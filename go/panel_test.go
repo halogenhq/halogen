@@ -13,6 +13,7 @@ import (
 	"halogenhq.dev/halogen/export"
 	"halogenhq.dev/halogen/form"
 	"halogenhq.dev/halogen/imports"
+	"halogenhq.dev/halogen/schema"
 	"halogenhq.dev/halogen/table"
 )
 
@@ -168,7 +169,7 @@ func TestAResourceRefusesAFormThatACreateCouldSubmitWithoutARequiredColumn(t *te
 		},
 		"a create could leave out title, words, whose column the model requires": func(n *note) *form.Form {
 			hidden := form.Field(&n.Pinned).IsTrue()
-			return form.New(form.NewToggle(&n.Pinned), form.NewTextInput(&n.Title).Required().HiddenWhen(hidden), form.NewTextInput(&n.Words).HiddenOn(halogen.OperationCreate))
+			return form.New(form.NewToggle(&n.Pinned), form.NewTextInput(&n.Title).Required().HiddenWhen(hidden), form.NewTextInput(&n.Words).HiddenOn(schema.OperationCreate))
 		},
 	} {
 		if message := boot(t, halogen.NewPanel("admin", everyone()).Resources(notes(build))); !strings.Contains(message, want) {
@@ -183,7 +184,7 @@ func TestAResourceRefusesAFormThatACreateCouldSubmitWithoutARequiredColumn(t *te
 	complete := notes(func(n *note) *form.Form {
 		return form.New(
 			form.NewTextInput(&n.Title).Required(),
-			form.NewTextInput(&n.Words).HiddenOn(halogen.OperationCreate).Default(0),
+			form.NewTextInput(&n.Words).HiddenOn(schema.OperationCreate).Default(0),
 			form.NewTextInput(&n.Summary),
 			form.NewToggle(&n.Pinned),
 			form.NewTextInput(&n.CreatedAt),

@@ -20,6 +20,7 @@ import (
 	"go.laravel.com/workflow"
 
 	"halogenhq.dev/halogen/internal/files"
+	"halogenhq.dev/halogen/schema"
 )
 
 // importedRowsTable is the table where each row of a queued import is
@@ -294,7 +295,7 @@ func (w importWorkflow[U]) Failed(ctx context.Context, _ error) error {
 	}
 	notification := NewNotification(p.trans(req, "imports.failed.title", nil)).
 		Body(p.trans(req, "imports.failed.body", nil)).
-		Status(StatusDanger)
+		Status(schema.StatusDanger)
 
 	return p.notifyQueued(req, notification)
 }

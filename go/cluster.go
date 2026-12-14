@@ -12,6 +12,7 @@ import (
 	"go.laravel.com/web"
 
 	"halogenhq.dev/halogen/i18n"
+	"halogenhq.dev/halogen/internal/names"
 	"halogenhq.dev/halogen/schema"
 )
 
@@ -43,7 +44,7 @@ type Cluster struct {
 func NewCluster[T i18n.Words](title T) *Cluster {
 	c := &Cluster{}
 	c.title, c.titleKey = wordsOf(title)
-	c.slug = Kebab(c.title)
+	c.slug = names.Kebab(c.title)
 
 	return c
 }
@@ -356,8 +357,8 @@ func (p *Panel[U]) clusterProblems() []error {
 		if c.navigationLabel(context.Background()) == "" {
 			problems = append(problems, fmt.Errorf("halogen: the %s panel's cluster at %q has an empty label: give NewCluster a title", p.id, c.slug))
 		}
-		if !IsKebab(c.slug) {
-			problems = append(problems, fmt.Errorf("halogen: the %s panel's cluster %q has the slug %q, which isn't in kebab case: set one with Slug, such as %q", p.id, c.title, c.slug, Kebab(c.slug)))
+		if !names.IsKebab(c.slug) {
+			problems = append(problems, fmt.Errorf("halogen: the %s panel's cluster %q has the slug %q, which isn't in kebab case: set one with Slug, such as %q", p.id, c.title, c.slug, names.Kebab(c.slug)))
 		}
 		if other := slices.IndexFunc(clusters[:i], func(o *Cluster) bool { return o.slug == c.slug }); other >= 0 {
 			problems = append(problems, fmt.Errorf("halogen: the %s panel's clusters %q and %q share the slug %q: give one another", p.id, clusters[other].title, c.title, c.slug))

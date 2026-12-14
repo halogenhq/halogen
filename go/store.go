@@ -12,6 +12,7 @@ import (
 	"go.laravel.com/event"
 	"go.laravel.com/web"
 
+	"halogenhq.dev/halogen/form"
 	"halogenhq.dev/halogen/internal/bind"
 	"halogenhq.dev/halogen/schema"
 )
@@ -46,7 +47,7 @@ type StoreFinder[R, U any] interface {
 type StoreCreator[R, U any] interface {
 	// Create creates a record from the form's validated data, and returns
 	// it.
-	Create(ctx context.Context, data *FormData[R], user *U) (*R, error)
+	Create(ctx context.Context, data *form.FormData[R], user *U) (*R, error)
 }
 
 // StoreUpdater is a record store that writes the form's data over a record,
@@ -56,7 +57,7 @@ type StoreUpdater[R, U any] interface {
 	// key, unless its version is no longer version, the one that the edit
 	// page was given: then it writes nothing and returns the current record
 	// as Stale.
-	Update(ctx context.Context, key, version string, data *FormData[R], user *U) (Stored[R], error)
+	Update(ctx context.Context, key, version string, data *form.FormData[R], user *U) (Stored[R], error)
 }
 
 // StoreDeleter is a record store that deletes a record, which the delete
@@ -253,7 +254,7 @@ func (r *Resource[M, U]) createStored(req *web.Request) (_ any, err error) {
 	if !ok {
 		return nil, web.Errorf(http.StatusNotFound, "Not Found")
 	}
-	written, err := r.validate(req, OperationCreate, nil)
+	written, err := r.validate(req, schema.OperationCreate, nil)
 	if err != nil {
 		return nil, err
 	}
@@ -261,17 +262,17 @@ func (r *Resource[M, U]) createStored(req *web.Request) (_ any, err error) {
 	if err != nil {
 		return nil, err
 	}
-	defer func() { err = uploads.settle(req, err) }()
+	defer func() { err = uploads.Settle(req, err) }()
 	if err := r.fillOnCreate(req, &written); err != nil {
 		return nil, err
 	}
-	data := r.formData(&written, OperationCreate)
+	data, values := r.formData(&written, schema.OperationCreate)
 	if r.mutateBeforeCreate != nil {
 		if err := r.mutateBeforeCreate(req, data); err != nil {
 			return nil, err
 		}
-		if data.err != nil {
-			return nil, fmt.Errorf("halogen: the %s resource's MutateBeforeCreate: %w", r.labels.Slug, data.err)
+		if values.Err != nil {
+			return nil, fmt.Errorf("halogen: the %s resource's MutateBeforeCreate: %w", r.labels.Slug, values.Err)
 		}
 	}
 	if r.beforeCreate != nil {
@@ -286,7 +287,7 @@ func (r *Resource[M, U]) createStored(req *web.Request) (_ any, err error) {
 	if record == nil {
 		return nil, fmt.Errorf("halogen: the %s resource's store created no record", r.labels.Slug)
 	}
-	uploads.hold(req)
+	uploads.Hold(req)
 	if r.afterCreate != nil {
 		if err := r.afterCreate(req, record); err != nil {
 			return nil, err
@@ -331,7 +332,7 @@ func (r *Resource[M, U]) updateStored(req *web.Request, stored *M) (err error) {
 			return err
 		}
 	}
-	written, err := r.validate(req, OperationEdit, stored)
+	written, err := r.validate(req, schema.OperationEdit, stored)
 	if err != nil {
 		return err
 	}
@@ -339,14 +340,14 @@ func (r *Resource[M, U]) updateStored(req *web.Request, stored *M) (err error) {
 	if err != nil {
 		return err
 	}
-	defer func() { err = uploads.settle(req, err) }()
-	data := r.formData(&written, OperationEdit)
+	defer func() { err = uploads.Settle(req, err) }()
+	data, values := r.formData(&written, schema.OperationEdit)
 	if r.mutateBeforeSave != nil {
 		if err := r.mutateBeforeSave(req, data, stored); err != nil {
 			return err
 		}
-		if data.err != nil {
-			return fmt.Errorf("halogen: the %s resource's MutateBeforeSave: %w", r.labels.Slug, data.err)
+		if values.Err != nil {
+			return fmt.Errorf("halogen: the %s resource's MutateBeforeSave: %w", r.labels.Slug, values.Err)
 		}
 	}
 	if r.beforeSave != nil {
@@ -372,7 +373,7 @@ func (r *Resource[M, U]) updateStored(req *web.Request, stored *M) (err error) {
 	if saved.Stale {
 		return r.storedConflict(req, saved.Record)
 	}
-	uploads.hold(req)
+	uploads.Hold(req)
 	*stored = *saved.Record
 	if r.afterSave != nil {
 		if err := r.afterSave(req, stored); err != nil {

@@ -210,7 +210,7 @@ func clicking(listed map[string]any, click ...any) map[string]any {
 }
 
 // onRows sets the row actions of a case, and no toolbar actions.
-func onRows(items ...halogen.ActionItem) func(r *halogen.Resource[post, staff]) *halogen.Resource[post, staff] {
+func onRows(items ...action.Item) func(r *halogen.Resource[post, staff]) *halogen.Resource[post, staff] {
 	return func(r *halogen.Resource[post, staff]) *halogen.Resource[post, staff] {
 		return r.RecordActions(items...).ToolbarActions()
 	}
@@ -302,7 +302,7 @@ func actionPresentation(t testing.TB) []any {
 }
 
 func toolbarActions(t testing.TB) []any {
-	onToolbar := func(items ...halogen.ActionItem) func(r *halogen.Resource[post, staff]) *halogen.Resource[post, staff] {
+	onToolbar := func(items ...action.Item) func(r *halogen.Resource[post, staff]) *halogen.Resource[post, staff] {
 		return func(r *halogen.Resource[post, staff]) *halogen.Resource[post, staff] {
 			return r.RecordActions().ToolbarActions(items...)
 		}
@@ -334,7 +334,7 @@ func optimisticActions(t testing.TB) []any {
 
 func formActions(t testing.TB) []any {
 	return []any{withProps(
-		formCase("actions beside a field's hint, inside its input's box and in a row among the form's components, which the browser runs alone or the server runs on the form's state", halogen.OperationCreate,
+		formCase("actions beside a field's hint, inside its input's box and in a row among the form's components, which the browser runs alone or the server runs on the form's state", schema.OperationCreate,
 			formOf(t, func(p *post) *form.Form {
 				return form.New(
 					form.NewTextInput(&p.Title).HintAction(action.NewFormAction(ShortenTitle{})),
@@ -353,7 +353,7 @@ func formActions(t testing.TB) []any {
 }
 
 func sectionActions(t testing.TB) []any {
-	return []any{formCase("a section that saves alone on the edit page", halogen.OperationEdit,
+	return []any{formCase("a section that saves alone on the edit page", schema.OperationEdit,
 		formOf(t, func(p *post) *form.Form {
 			return form.New(form.NewSection("Search").
 				FooterActions(action.NewSaveSectionAction()).
@@ -369,7 +369,7 @@ func sectionActions(t testing.TB) []any {
 func layoutOptionsWithActions(t testing.TB) []any {
 	others := layoutOptions(t)
 	flex := withProps(
-		formCase("a main column beside an aside in a Flex row, with fused fields and a section's header action", halogen.OperationEdit,
+		formCase("a main column beside an aside in a Flex row, with fused fields and a section's header action", schema.OperationEdit,
 			formOf(t, func(p *post) *form.Form {
 				return form.New(form.NewFlex().From(schema.ContainerSize4XL).Schema(
 					form.NewGroup().Schema(
@@ -398,7 +398,7 @@ func layoutOptionsWithActions(t testing.TB) []any {
 		map[string]any{"formActions": map[string]any{"check-links": map[string]any{}}},
 	)
 	content := withProps(
-		formCase("content among a form's components: a placeholder, text, an icon, an image, a list and a callout's actions", halogen.OperationCreate,
+		formCase("content among a form's components: a placeholder, text, an icon, an image, a list and a callout's actions", schema.OperationCreate,
 			formOf(t, func(*post) *form.Form {
 				return form.New(
 					form.NewEmptyState("No sources yet").Icon("inbox").Description("Sources show here once the post cites some."),
@@ -409,7 +409,7 @@ func layoutOptionsWithActions(t testing.TB) []any {
 					form.NewUnorderedList("Pick the date", "Check the cover"),
 					form.NewCallout("Links").
 						Description("Check them before publishing.").
-						Status(halogen.StatusInfo).
+						Status(schema.StatusInfo).
 						ControlActions(action.NewFormAction(ShortenTitle{})).
 						FooterActions(action.NewFormAction(CheckLinks{})),
 				)
@@ -425,7 +425,7 @@ func layoutOptionsWithActions(t testing.TB) []any {
 
 // managerCase is a case of a relation manager's actions: the posts' table
 // with a title column, the header's actions and the rows' actions.
-func managerCase(t testing.TB, name string, header []halogen.ActionItem, rows []halogen.ActionItem, expect ...any) map[string]any {
+func managerCase(t testing.TB, name string, header []action.Item, rows []action.Item, expect ...any) map[string]any {
 	t.Helper()
 	listed := actionsCase(t, name, func(r *halogen.Resource[post, staff]) *halogen.Resource[post, staff] {
 		return r.RecordActions(rows...).ToolbarActions()
@@ -459,15 +459,15 @@ func managerCase(t testing.TB, name string, header []halogen.ActionItem, rows []
 func relationManagerActions(t testing.TB) []any {
 	return []any{
 		managerCase(t, "a many-to-many manager's create, attach, edit and detach",
-			[]halogen.ActionItem{action.NewCreateAction(), action.NewAttachAction()},
-			[]halogen.ActionItem{action.NewEditAction(), action.NewDetachAction()},
+			[]action.Item{action.NewCreateAction(), action.NewAttachAction()},
+			[]action.Item{action.NewEditAction(), action.NewDetachAction()},
 			map[string]any{"role": "button", "name": map[string]any{"message": "resources.actions.new", "replace": map[string]any{"label": "post"}}},
 			roleNamed("button", "actions.attach"),
 			roleNamed("button", "actions.edit"), openRowActions,
 		),
 		managerCase(t, "a one-to-many manager's associate, delete and dissociate",
-			[]halogen.ActionItem{action.NewAssociateAction()},
-			[]halogen.ActionItem{action.NewDeleteAction(), action.NewDissociateAction()},
+			[]action.Item{action.NewAssociateAction()},
+			[]action.Item{action.NewDeleteAction(), action.NewDissociateAction()},
 			roleNamed("button", "actions.associate"), openRowActions,
 		),
 	}

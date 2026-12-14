@@ -692,7 +692,7 @@ func orderInfolist(build func(o *models.Order) *entries.Infolist) func() resourc
 
 // orderActions returns the resource that lists a sample's actions on each
 // order.
-func orderActions(actions ...halogen.ActionItem) func() resource {
+func orderActions(actions ...action.Item) func() resource {
 	return func() resource {
 		return orders().
 			Form(func(o *models.Order) *form.Form { return form.New(form.NewTextInput(&o.Number)) }).

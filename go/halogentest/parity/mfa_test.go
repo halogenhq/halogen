@@ -6,9 +6,9 @@ import (
 	"go.laravel.com/validation"
 	"go.laravel.com/validation/rule"
 
-	"halogenhq.dev/halogen"
 	"halogenhq.dev/halogen/form"
 	"halogenhq.dev/halogen/internal/bind"
+	"halogenhq.dev/halogen/schema"
 )
 
 func init() {
@@ -16,7 +16,7 @@ func init() {
 }
 
 func oneTimeCodeInput(t testing.TB) []any {
-	return []any{formCase("a six-digit code that submits once full, and a four-digit one", halogen.OperationCreate,
+	return []any{formCase("a six-digit code that submits once full, and a four-digit one", schema.OperationCreate,
 		formOf(t, func(p *post) *form.Form {
 			return form.New(
 				form.NewOneTimeCodeInput(&p.Slug).Required().SubmitOnCompletion(),

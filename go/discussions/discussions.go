@@ -61,10 +61,49 @@ import (
 	"go.laravel.com/model"
 	"go.laravel.com/str"
 
-	"halogenhq.dev/halogen"
 	"halogenhq.dev/halogen/internal/bind"
 	"halogenhq.dev/halogen/internal/dialect"
+	"halogenhq.dev/halogen/internal/discussion"
 )
+
+// ContextRef is the context of a discussion as the table keys it: the
+// panel's path, its type, a resource's slug or a page's, and its key, a
+// record's primary key as text, or for a page the key of the tenant that it
+// is discussed under, empty without one.
+type ContextRef struct {
+	Panel       string
+	ContextType string
+	Key         string
+}
+
+// NewMessage is a message to write.
+type NewMessage struct {
+	// Author is the author's key.
+	Author string
+	// Context is the discussion that it is posted in.
+	Context ContextRef
+	// Parent is the message that it replies to, which is never a reply
+	// itself, or "".
+	Parent string
+	// Body is the message's Markdown.
+	Body string
+	// Mentions is the keys of the users whom it mentions and who may read
+	// the context.
+	Mentions []jsontext.Value
+}
+
+// StoredMessage is a message as the store reads it, with its author while
+// their account exists.
+type StoredMessage[U any] struct {
+	ID        string
+	Parent    string
+	Author    *U
+	Body      string
+	Mentions  []jsontext.Value
+	CreatedAt time.Time
+	EditedAt  *time.Time
+	DeletedAt *time.Time
+}
 
 // Discussions keeps the discussions of the panels whose users are U in a
 // table of the application's database.
@@ -97,7 +136,7 @@ func (d *Discussions[U]) Register(app *laravel.Registrar) error {
 	if len(d.search) == 0 {
 		return errors.New("discussions: Search names at least one of the users' columns, such as \"name\"")
 	}
-	app.NotificationChannels(halogen.NewDiscussionChannel[U]())
+	app.NotificationChannels(discussion.NewChannel())
 	d.registered.Store(true)
 
 	return nil
@@ -127,12 +166,12 @@ func now(ctx context.Context) time.Time {
 }
 
 // in is the query of the messages of context.
-func (d *Discussions[U]) in(context halogen.ContextRef) *db.Query {
+func (d *Discussions[U]) in(context ContextRef) *db.Query {
 	return db.Table(d.table).WhereEq("panel", context.Panel).WhereEq("context_type", context.ContextType).WhereEq("context_key", context.Key)
 }
 
 // Post writes message and returns its ID.
-func (d *Discussions[U]) Post(ctx context.Context, message halogen.NewMessage) (string, error) {
+func (d *Discussions[U]) Post(ctx context.Context, message NewMessage) (string, error) {
 	author, err := userKey[U](message.Author)
 	if err != nil {
 		return "", err
@@ -160,7 +199,7 @@ func (d *Discussions[U]) Post(ctx context.Context, message halogen.NewMessage) (
 }
 
 // Page returns up to limit of the context's messages, newest first.
-func (d *Discussions[U]) Page(ctx context.Context, context halogen.ContextRef, before string, limit int) ([]halogen.StoredMessage[U], error) {
+func (d *Discussions[U]) Page(ctx context.Context, context ContextRef, before string, limit int) ([]StoredMessage[U], error) {
 	query := d.in(context)
 	if before != "" {
 		query = query.WhereLt("id", before)
@@ -174,7 +213,7 @@ func (d *Discussions[U]) Page(ctx context.Context, context halogen.ContextRef, b
 }
 
 // Find returns the context's message id, deleted or not.
-func (d *Discussions[U]) Find(ctx context.Context, context halogen.ContextRef, id string) (*halogen.StoredMessage[U], error) {
+func (d *Discussions[U]) Find(ctx context.Context, context ContextRef, id string) (*StoredMessage[U], error) {
 	rows, err := d.in(context).WhereEq("id", id).Get[row](ctx)
 	if err != nil || len(rows) == 0 {
 		return nil, err
@@ -206,7 +245,7 @@ func (d *Discussions[U]) Delete(ctx context.Context, id string) error {
 
 // Latest returns the ID of the context's newest message that isn't
 // deleted.
-func (d *Discussions[U]) Latest(ctx context.Context, context halogen.ContextRef) (string, error) {
+func (d *Discussions[U]) Latest(ctx context.Context, context ContextRef) (string, error) {
 	ids, err := d.in(context).WhereNull("deleted_at").OrderByDesc("id").Limit(1).Pluck[string](ctx, "id")
 	if err != nil || len(ids) == 0 {
 		return "", err
@@ -217,7 +256,7 @@ func (d *Discussions[U]) Latest(ctx context.Context, context halogen.ContextRef)
 
 // Unread returns how many of the others' messages that aren't deleted came
 // after the message seen.
-func (d *Discussions[U]) Unread(ctx context.Context, context halogen.ContextRef, reader *U, seen string) (int64, error) {
+func (d *Discussions[U]) Unread(ctx context.Context, context ContextRef, reader *U, seen string) (int64, error) {
 	key, err := userKey[U]((*reader).AuthIdentifier())
 	if err != nil {
 		return 0, err
@@ -234,7 +273,7 @@ func (d *Discussions[U]) Unread(ctx context.Context, context halogen.ContextRef,
 }
 
 // Participants returns the authors of the thread whose accounts exist.
-func (d *Discussions[U]) Participants(ctx context.Context, context halogen.ContextRef, thread string) ([]U, error) {
+func (d *Discussions[U]) Participants(ctx context.Context, context ContextRef, thread string) ([]U, error) {
 	authors, err := d.in(context).
 		WhereGroup(func(q *db.Query) *db.Query { return q.WhereEq("id", thread).OrWhereEq("parent_id", thread) }).
 		WhereNotNull("user_id").
@@ -306,7 +345,7 @@ func (d *Discussions[U]) HasTable(ctx context.Context) (bool, error) {
 }
 
 // stored returns rows as the discussions read them, with their authors.
-func (d *Discussions[U]) stored(ctx context.Context, rows []row) ([]halogen.StoredMessage[U], error) {
+func (d *Discussions[U]) stored(ctx context.Context, rows []row) ([]StoredMessage[U], error) {
 	var keys []string
 	for _, message := range rows {
 		if message.UserID != nil {
@@ -317,9 +356,9 @@ func (d *Discussions[U]) stored(ctx context.Context, rows []row) ([]halogen.Stor
 	if err != nil {
 		return nil, err
 	}
-	stored := make([]halogen.StoredMessage[U], len(rows))
+	stored := make([]StoredMessage[U], len(rows))
 	for i, message := range rows {
-		stored[i] = halogen.StoredMessage[U]{
+		stored[i] = StoredMessage[U]{
 			ID:        message.ID,
 			Body:      message.Body,
 			Mentions:  message.Mentions.V,

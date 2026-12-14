@@ -34,7 +34,7 @@ func TestANotificationsMarkdownBodyRendersOnTheServerAndLosesScript(t *testing.T
 
 func TestANotificationSetsHowItLooksAndHowLongItShows(t *testing.T) {
 	toast := halogen.NewNotification("Saved").
-		Status(halogen.StatusSuccess).
+		Status(schema.StatusSuccess).
 		Color(schema.ColorSuccess).
 		Icon("send").
 		IconColor(schema.ColorWarning).

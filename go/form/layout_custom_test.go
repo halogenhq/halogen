@@ -4,9 +4,9 @@ import (
 	"encoding/json/v2"
 	"testing"
 
-	"halogenhq.dev/halogen"
 	"halogenhq.dev/halogen/form"
 	"halogenhq.dev/halogen/halogentest"
+	"halogenhq.dev/halogen/schema"
 )
 
 func TestACustomLayoutDrawsItsChildrenAndShowsAsAGroupDoes(t *testing.T) {
@@ -16,7 +16,7 @@ func TestACustomLayoutDrawsItsChildrenAndShowsAsAGroupDoes(t *testing.T) {
 			form.NewCustomLayout("Postcard", form.NewTextInput(&s.Title)).
 				Props(map[string]string{"stamp": "Hà Nội"}).
 				ColumnSpan(2).
-				HiddenOn(halogen.OperationCreate).
+				HiddenOn(schema.OperationCreate).
 				VisibleWhen(form.Field(&s.Published).IsTrue()),
 		)
 	})
@@ -36,7 +36,7 @@ func TestACustomLayoutDrawsItsChildrenAndShowsAsAGroupDoes(t *testing.T) {
 	if err := halogentest.Validate("schema.schema.json#/$defs/CustomLayout", got); err != nil {
 		t.Error(err)
 	}
-	if title := bound.Inputs[1]; title.Writes(halogen.OperationCreate) || !title.Writes(halogen.OperationEdit) {
+	if title := bound.Inputs[1]; title.Writes(schema.OperationCreate) || !title.Writes(schema.OperationEdit) {
 		t.Error("the layout's field is written where the layout hides")
 	}
 }

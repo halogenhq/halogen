@@ -18,6 +18,7 @@ import (
 	"go.laravel.com/web"
 
 	"halogenhq.dev/halogen/internal/bind"
+	"halogenhq.dev/halogen/internal/upload"
 	"halogenhq.dev/halogen/schema"
 )
 
@@ -86,7 +87,7 @@ func keepUndo(ctx context.Context, key string, changes []FieldChange) error {
 func (r *Resource[M, U]) checksVersion() bool { return !r.withoutVersionCheck }
 
 func (pg *resourcePages[U]) deletedToast(r *web.Request, key string) error {
-	toast := NewNotification(pg.panel.trans(r, "resources.deleted", nil)).Status(StatusSuccess)
+	toast := NewNotification(pg.panel.trans(r, "resources.deleted", nil)).Status(schema.StatusSuccess)
 	return pg.offerUndo(r, toast, []string{key}, true, pg.manager == nil)
 }
 
@@ -114,12 +115,12 @@ func (pg *resourcePages[U]) respondWithUndo(r *web.Request, a *bind.Action, resu
 		} else if result.Notification != nil {
 			toast = &Notification{toast: *result.Notification}
 		}
-		result.Send = func(context.Context) error {
+		return pg.panel.respondSending(r, result, func(context.Context) error {
 			if result.Undo != nil {
 				return pg.offerReversal(r, toast, key, result.Undo)
 			}
 			return pg.offerUndo(r, toast, []string{key}, false, false)
-		}
+		})
 	}
 	return pg.panel.respond(r, result)
 }
@@ -162,7 +163,7 @@ func sendOriginal(ctx context.Context, toast *Notification) error {
 
 func (pg *resourcePages[U]) sendUndo(r *web.Request, toast *Notification, name, label, location string) error {
 	if toast == nil {
-		toast = NewNotification(pg.panel.trans(r, "actions.done", nil)).Status(StatusSuccess)
+		toast = NewNotification(pg.panel.trans(r, "actions.done", nil)).Status(schema.StatusSuccess)
 	}
 	return toast.Persistent().Actions(NewNotificationAction(name).Label(label).RunURL(location).Close()).Send(r)
 }
@@ -248,9 +249,9 @@ func (pg *resourcePages[U]) undo(r *web.Request) *web.Response {
 		return web.NoContent()
 	}
 	var restored, kept, refused int
-	err = inWriteTransaction(r, func(ctx context.Context) error {
+	err = upload.InWriteTransaction(r, func(ctx context.Context) error {
 		for _, patch := range pending.Records {
-			err := inWriteTransaction(ctx, func(ctx context.Context) error { return pg.putBack(ctx, patch) })
+			err := upload.InWriteTransaction(ctx, func(ctx context.Context) error { return pg.putBack(ctx, patch) })
 			switch {
 			case err == nil:
 				restored++
@@ -267,11 +268,11 @@ func (pg *resourcePages[U]) undo(r *web.Request) *web.Response {
 	if err != nil {
 		return web.Fail(err)
 	}
-	title, status := "actions.undo.undone", StatusSuccess
+	title, status := "actions.undo.undone", schema.StatusSuccess
 	if restored == 0 {
-		title, status = "actions.undo.nothing", StatusDanger
+		title, status = "actions.undo.nothing", schema.StatusDanger
 	} else if kept+refused > 0 {
-		status = StatusWarning
+		status = schema.StatusWarning
 	}
 	toast := NewNotification(pg.panel.trans(r, title, nil)).Status(status)
 	var lines []string

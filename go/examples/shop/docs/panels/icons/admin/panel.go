@@ -22,9 +22,9 @@ func Panel() *halogen.Panel[models.User] {
 			navigation.NewGroup("Sales").Icon("shopping-cart"),
 			navigation.NewGroup("Catalog").Icon("store"),
 		).
-		Icons(map[halogen.IconAlias]schema.Icon{
-			halogen.IconAliasDashboardNavigationItem: "chart-no-axes-column",
-			halogen.IconAliasTablesSearchField:       "text-search",
+		Icons(map[schema.IconAlias]schema.Icon{
+			schema.IconAliasDashboardNavigationItem: "chart-no-axes-column",
+			schema.IconAliasTablesSearchField:       "text-search",
 		})
 }
 

@@ -155,7 +155,7 @@ func (p *Panel[U]) sendVerificationLink(r *web.Request, user *U) error {
 	if err != nil {
 		return err
 	}
-	NewNotification(p.trans(r, "auth.email_verification.sent", nil)).Status(StatusSuccess).send(r)
+	NewNotification(p.trans(r, "auth.email_verification.sent", nil)).Status(schema.StatusSuccess).send(r)
 
 	return nil
 }

@@ -143,10 +143,10 @@ type SendTestEmail struct{}
 
 func (SendTestEmail) Definition(d *action.Definition[Settings, struct{}]) *action.Definition[Settings, struct{}] {
 	return d.Label("Send a test email").RateLimit(rate.PerHour(5)).
-		RateLimitedNotificationFunc(func(wait time.Duration) *halogen.Notification {
+		RateLimitedNotificationFunc(func(wait time.Duration) action.Notification {
 			return halogen.NewNotification("Five test emails an hour").
 				Body(fmt.Sprintf("Send the next one in %d minutes.", int(math.Ceil(wait.Minutes())))).
-				Status(halogen.StatusWarning)
+				Status(schema.StatusWarning)
 		})
 }
 

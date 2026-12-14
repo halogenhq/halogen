@@ -11,7 +11,6 @@ import (
 	"go.laravel.com/date"
 	"go.laravel.com/validation"
 
-	"halogenhq.dev/halogen"
 	"halogenhq.dev/halogen/i18n"
 	"halogenhq.dev/halogen/internal/bind"
 	"halogenhq.dev/halogen/schema"
@@ -233,7 +232,7 @@ func (d *DateRangePicker) ColumnOrder(order schema.Responsive[int]) *DateRangePi
 
 // HiddenOn hides the range on the pages of operations, where the panel
 // writes neither end.
-func (d *DateRangePicker) HiddenOn(operations ...halogen.Operation) *DateRangePicker {
+func (d *DateRangePicker) HiddenOn(operations ...schema.Operation) *DateRangePicker {
 	for _, picker := range d.pickers() {
 		picker.HiddenOn(operations...)
 	}

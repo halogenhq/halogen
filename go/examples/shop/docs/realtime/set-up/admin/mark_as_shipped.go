@@ -5,6 +5,7 @@ import (
 	"context"
 
 	"halogenhq.dev/halogen"
+	"halogenhq.dev/halogen/schema"
 
 	"shop/models"
 )
@@ -13,7 +14,7 @@ import (
 // warehouse.
 func TellShipped(ctx context.Context, order *models.Order, admin *models.User) error {
 	return halogen.NewNotification("Order #"+order.Number+" shipped").
-		Status(halogen.StatusSuccess).
+		Status(schema.StatusSuccess).
 		Broadcast(ctx, admin)
 }
 

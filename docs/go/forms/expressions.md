@@ -67,7 +67,7 @@ Apply visibility to a Section, Grid, Flex, Group, Fieldset, FusedGroup, Tabs, ta
 
 ## Show a field on some pages only
 
-`HiddenOn(halogen.OperationCreate)` omits a field from that operation. `VisibleOn` includes only the operations it names, and each call adds to the earlier ones. These restrictions operate independently of live-value expressions and are enforced by the write path.
+`HiddenOn(schema.OperationCreate)` omits a field from that operation; the operations are the constants of package `schema`. `VisibleOn` includes only the operations it names, and each call adds to the earlier ones. These restrictions operate independently of live-value expressions and are enforced by the write path.
 
 ::include[../../../go/examples/shop/docs/forms/expressions/admin/orders.go#forms/expressions/7]{meta='title="admin/orders.go"'}
 

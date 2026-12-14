@@ -5,7 +5,6 @@ import (
 	"errors"
 	"fmt"
 
-	"halogenhq.dev/halogen"
 	"halogenhq.dev/halogen/i18n"
 	"halogenhq.dev/halogen/internal/bind"
 	"halogenhq.dev/halogen/schema"
@@ -21,7 +20,7 @@ type Callout struct {
 	description    string
 	headingKey     *i18n.Label
 	descriptionKey *i18n.Label
-	status         halogen.Status
+	status         schema.Status
 	icon           schema.Icon
 	color          schema.Color
 	controlActions []Action
@@ -31,7 +30,7 @@ type Callout struct {
 // NewCallout returns a notice headed by heading, words or a catalog's
 // label, which reads in the request's locale:
 //
-//	form.NewCallout("Saving publishes the post").Status(halogen.StatusWarning).VisibleWhen(form.Field(&p.Published).IsTrue())
+//	form.NewCallout("Saving publishes the post").Status(schema.StatusWarning).VisibleWhen(form.Field(&p.Published).IsTrue())
 func NewCallout[T i18n.Words](heading T) *Callout {
 	c := &Callout{}
 	c.heading, c.headingKey = wordsOf(heading)
@@ -49,7 +48,7 @@ func (c *Callout) Description[T i18n.Words](description T) *Callout {
 
 // Status says what kind of notice it is, which gives it its color and icon,
 // and which screen readers announce before the heading.
-func (c *Callout) Status(status halogen.Status) *Callout {
+func (c *Callout) Status(status schema.Status) *Callout {
 	c.status = status
 
 	return c

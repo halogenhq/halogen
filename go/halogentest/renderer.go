@@ -9,6 +9,7 @@ import (
 	"testing"
 
 	"halogenhq.dev/halogen"
+	"halogenhq.dev/halogen/internal/bundle"
 	"halogenhq.dev/halogen/schema"
 )
 
@@ -33,7 +34,7 @@ func AssertRendererConforms(t testing.TB, renderer halogen.Renderer) {
 // rendererProblems returns every way that renderer breaks the renderer contract.
 func rendererProblems(renderer halogen.Renderer) []string {
 	var problems []string
-	if !halogen.IsPlainName(renderer.ID()) {
+	if !bundle.IsPlainName(renderer.ID()) {
 		problems = append(problems, fmt.Sprintf("its ID %q isn't a plain name, such as fixture", renderer.ID()))
 	}
 	if renderer.Schema() != schema.VersionNumber {
@@ -44,7 +45,7 @@ func rendererProblems(renderer halogen.Renderer) []string {
 		info, err := fs.Stat(assets, name)
 		return err == nil && !info.IsDir()
 	}
-	for _, file := range halogen.BundleFiles {
+	for _, file := range bundle.Files {
 		if !has(file) {
 			problems = append(problems, fmt.Sprintf("its bundle has no %s", file))
 		}
@@ -79,7 +80,7 @@ func rendererProblems(renderer halogen.Renderer) []string {
 		if !read {
 			break
 		}
-		key, _ := halogen.PageEntry(renderer, string(page))
+		key, _ := bundle.PageEntry(renderer, string(page))
 		chunk, ok := manifest[key]
 		switch {
 		case !ok:

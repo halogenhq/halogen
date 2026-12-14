@@ -5,9 +5,9 @@ import (
 	"encoding/json/v2"
 	"testing"
 
-	"halogenhq.dev/halogen"
 	"halogenhq.dev/halogen/form"
 	"halogenhq.dev/halogen/internal/bind"
+	"halogenhq.dev/halogen/schema"
 )
 
 type product struct {
@@ -21,7 +21,7 @@ func TestATextInputSendsItsColumnAndWhatItSets(t *testing.T) {
 	probe, p := bind.NewProbe[product]()
 	bound, err := form.New(
 		form.NewTextInput(&p.Name).Required().MaxLength(120).Placeholder("Linen Apron").HelperText("Shown in the shop."),
-		form.NewTextInput(&p.Description).HiddenOn(halogen.OperationCreate),
+		form.NewTextInput(&p.Description).HiddenOn(schema.OperationCreate),
 		form.NewTextInput(&p.CreatedAt).Disabled(),
 	).BindForm(probe)
 	if err != nil {
@@ -44,8 +44,8 @@ func TestATextInputSendsItsColumnAndWhatItSets(t *testing.T) {
 func TestAFieldThatIsHiddenOrDisabledIsNeverWritten(t *testing.T) {
 	probe, p := bind.NewProbe[product]()
 	bound, err := form.New(
-		form.NewTextInput(&p.Name).RequiredOn(halogen.OperationCreate),
-		form.NewTextInput(&p.Description).HiddenOn(halogen.OperationCreate),
+		form.NewTextInput(&p.Name).RequiredOn(schema.OperationCreate),
+		form.NewTextInput(&p.Description).HiddenOn(schema.OperationCreate),
 		form.NewTextInput(&p.CreatedAt).Disabled(),
 	).BindForm(probe)
 	if err != nil {
@@ -53,32 +53,32 @@ func TestAFieldThatIsHiddenOrDisabledIsNeverWritten(t *testing.T) {
 	}
 
 	name, description, createdAt := bound.Inputs[0], bound.Inputs[1], bound.Inputs[2]
-	if !name.Writes(halogen.OperationCreate) || !name.Writes(halogen.OperationEdit) {
+	if !name.Writes(schema.OperationCreate) || !name.Writes(schema.OperationEdit) {
 		t.Error("the name isn't written on both pages")
 	}
-	if len(name.RulesOn(halogen.OperationCreate, false)) != 1 || len(name.RulesOn(halogen.OperationEdit, false)) != 0 {
+	if len(name.RulesOn(schema.OperationCreate, false)) != 1 || len(name.RulesOn(schema.OperationEdit, false)) != 0 {
 		t.Error("the name isn't required on the create page alone")
 	}
-	if description.Writes(halogen.OperationCreate) || !description.Writes(halogen.OperationEdit) {
+	if description.Writes(schema.OperationCreate) || !description.Writes(schema.OperationEdit) {
 		t.Error("the description is written where it's hidden")
 	}
-	if createdAt.Writes(halogen.OperationCreate) || createdAt.Writes(halogen.OperationEdit) {
+	if createdAt.Writes(schema.OperationCreate) || createdAt.Writes(schema.OperationEdit) {
 		t.Error("a disabled field is written")
 	}
 }
 
 func TestAFormRefusesTwoFieldsThatWriteOneColumnOnOnePage(t *testing.T) {
 	probe, p := bind.NewProbe[product]()
-	_, err := form.New(form.NewTextInput(&p.Name), form.NewTextInput(&p.Name).Label("Title").HiddenOn(halogen.OperationCreate)).BindForm(probe)
+	_, err := form.New(form.NewTextInput(&p.Name), form.NewTextInput(&p.Name).Label("Title").HiddenOn(schema.OperationCreate)).BindForm(probe)
 	if err == nil || err.Error() != "the form has two fields that write product's name column on one page: keep one, or hide one there" {
 		t.Errorf("the error is %v", err)
 	}
 
 	bound, err := form.New(
 		form.NewHidden(&p.Name).FillOnCreateFunc(func(context.Context) (string, error) { return "Linen Apron", nil }),
-		form.NewTextInput(&p.Name).HiddenOn(halogen.OperationCreate).ReadOnly(),
-		form.NewTextInput(&p.Description).HiddenOn(halogen.OperationEdit),
-		form.NewTextInput(&p.Description).HiddenOn(halogen.OperationCreate),
+		form.NewTextInput(&p.Name).HiddenOn(schema.OperationCreate).ReadOnly(),
+		form.NewTextInput(&p.Description).HiddenOn(schema.OperationEdit),
+		form.NewTextInput(&p.Description).HiddenOn(schema.OperationCreate),
 	).BindForm(probe)
 	if err != nil {
 		t.Fatal(err)

@@ -4,9 +4,9 @@ import (
 	"errors"
 	"fmt"
 
-	"halogenhq.dev/halogen"
 	"halogenhq.dev/halogen/internal/bind"
 	"halogenhq.dev/halogen/internal/grid"
+	"halogenhq.dev/halogen/internal/names"
 	"halogenhq.dev/halogen/schema"
 )
 
@@ -197,7 +197,7 @@ func (t *Tab) ResponsiveColumns(columns schema.Responsive[int]) *Tab {
 }
 
 func (t *Tab) key() string {
-	return halogen.Kebab(t.label)
+	return names.Kebab(t.label)
 }
 
 func (t *Tab) bindTab(probe *bind.Probe, outer visibility) (schema.Component, []bind.Input, error) {

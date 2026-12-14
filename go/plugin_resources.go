@@ -11,35 +11,23 @@ import (
 	"go.laravel.com/auth"
 	"go.laravel.com/web"
 
+	"halogenhq.dev/halogen/action"
 	"halogenhq.dev/halogen/i18n"
 	"halogenhq.dev/halogen/internal/bind"
 	"halogenhq.dev/halogen/schema"
-)
-
-// ResourceAbility is an ability of a resource's policy that takes no
-// record, which an action that a panel adds to every resource's header
-// needs.
-type ResourceAbility string
-
-// The abilities of a resource's policy that take no record.
-const (
-	ResourceAbilityViewAny ResourceAbility = "view_any"
-	ResourceAbilityCreate  ResourceAbility = "create"
-	ResourceAbilityExport  ResourceAbility = "export"
-	ResourceAbilityImport  ResourceAbility = "import"
 )
 
 // ResourceAdditions is what a panel's ResourcesFunc adds to one of its
 // resources: actions of package action's panel-wide kinds, such as
 // action.NewPanelRecordAction, and columns of its own.
 type ResourceAdditions[U auth.Authenticatable] struct {
-	actions [places][]ActionItem
+	actions [places][]action.Item
 	columns []*PanelColumn[U]
 }
 
 // AddHeaderAction adds an action to the list's header, an
 // action.NewPanelResourceAction.
-func (a *ResourceAdditions[U]) AddHeaderAction(item ActionItem) *ResourceAdditions[U] {
+func (a *ResourceAdditions[U]) AddHeaderAction(item action.Item) *ResourceAdditions[U] {
 	a.actions[placeIndexHeader] = append(a.actions[placeIndexHeader], item)
 
 	return a
@@ -47,7 +35,7 @@ func (a *ResourceAdditions[U]) AddHeaderAction(item ActionItem) *ResourceAdditio
 
 // AddRecordAction adds an action to each row of the list, an
 // action.NewPanelRecordAction.
-func (a *ResourceAdditions[U]) AddRecordAction(item ActionItem) *ResourceAdditions[U] {
+func (a *ResourceAdditions[U]) AddRecordAction(item action.Item) *ResourceAdditions[U] {
 	a.actions[placeRecord] = append(a.actions[placeRecord], item)
 
 	return a
@@ -55,7 +43,7 @@ func (a *ResourceAdditions[U]) AddRecordAction(item ActionItem) *ResourceAdditio
 
 // AddRecordHeaderAction adds an action to the headers of the record's View
 // and edit pages, an action.NewPanelRecordAction.
-func (a *ResourceAdditions[U]) AddRecordHeaderAction(item ActionItem) *ResourceAdditions[U] {
+func (a *ResourceAdditions[U]) AddRecordHeaderAction(item action.Item) *ResourceAdditions[U] {
 	a.actions[placeViewHeader] = append(a.actions[placeViewHeader], item)
 	a.actions[placeEditHeader] = append(a.actions[placeEditHeader], item)
 
@@ -64,7 +52,7 @@ func (a *ResourceAdditions[U]) AddRecordHeaderAction(item ActionItem) *ResourceA
 
 // AddBulkAction adds an action to the list's toolbar, an
 // action.NewPanelBulkAction.
-func (a *ResourceAdditions[U]) AddBulkAction(item ActionItem) *ResourceAdditions[U] {
+func (a *ResourceAdditions[U]) AddBulkAction(item action.Item) *ResourceAdditions[U] {
 	a.actions[placeToolbar] = append(a.actions[placeToolbar], item)
 
 	return a
@@ -197,7 +185,7 @@ func (p *Panel[U]) bindAdditions(booted map[AnyResource]bool) []error {
 
 // bindAddition binds additions over resource.
 func (p *Panel[U]) bindAddition(resource AnyResource, additions *ResourceAdditions[U]) (*boundAdditions[U], error) {
-	target := bind.ActionTarget{User: reflect.TypeFor[U](), Resource: resource}
+	target := bind.ActionTarget{User: reflect.TypeFor[U](), Resource: &bind.PanelResource{Slug: resource.Labels().Slug, RouteKey: resource.RouteKey}}
 	ownActions, ownColumns := ownNames(resource)
 	bound := &boundAdditions[U]{columns: additions.columns}
 	var problems []error
@@ -264,15 +252,15 @@ func (r *Resource[M, U]) columnNames() []string {
 	return names
 }
 
-// authorizeAddition makes action, which a panel adds to resource, ask the
+// authorizeAddition makes bound, which a panel adds to resource, ask the
 // resource's policy for its ability before its own Authorize.
-func authorizeAddition(resource AnyResource, action *bind.Action) {
-	own, ability := action.Authorize, action.Ability
-	action.Authorize = func(ctx context.Context, record any) error {
+func authorizeAddition(resource AnyResource, bound *bind.Action) {
+	own, ability := bound.Authorize, bound.Ability
+	bound.Authorize = func(ctx context.Context, record any) error {
 		var err error
-		switch action.Kind {
+		switch bound.Kind {
 		case bind.ActionPage:
-			err = authorizeResource(ctx, resource, ResourceAbility(ability))
+			err = authorizeResource(ctx, resource, action.ResourceAbility(ability))
 		default:
 			err = resource.Authorize(ctx, schema.RecordAbility(ability), record)
 		}
@@ -286,17 +274,17 @@ func authorizeAddition(resource AnyResource, action *bind.Action) {
 
 // authorizeResource returns nil when the user on ctx may do ability with
 // resource's records.
-func authorizeResource(ctx context.Context, resource AnyResource, ability ResourceAbility) error {
+func authorizeResource(ctx context.Context, resource AnyResource, ability action.ResourceAbility) error {
 	switch ability {
-	case ResourceAbilityViewAny:
+	case action.ResourceAbilityViewAny:
 		return resource.AuthorizeViewAny(ctx)
-	case ResourceAbilityCreate:
+	case action.ResourceAbilityCreate:
 		return resource.AuthorizeCreate(ctx)
-	case ResourceAbilityExport:
+	case action.ResourceAbilityExport:
 		if moves, ok := resource.(interface{ authorizeExport(context.Context) error }); ok {
 			return moves.authorizeExport(ctx)
 		}
-	case ResourceAbilityImport:
+	case action.ResourceAbilityImport:
 		if moves, ok := resource.(interface{ authorizeImport(context.Context) error }); ok {
 			return moves.authorizeImport(ctx)
 		}

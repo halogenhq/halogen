@@ -94,7 +94,7 @@ func (pg *resourcePages[U]) recordOptions(r *web.Request) *web.Response {
 		if input.Field.Column != field || input.Options == nil {
 			continue
 		}
-		if operation == OperationView || !access.isShown(field) || !access.isWritable(field) {
+		if operation == schema.OperationView || !access.isShown(field) || !access.isWritable(field) {
 			return web.Abort(http.StatusForbidden)
 		}
 		query := optionsQuery(r)

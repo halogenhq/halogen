@@ -8,11 +8,10 @@ package tenancy
 import (
 	"context"
 	"errors"
-	"slices"
-	"strings"
 
 	"go.laravel.com/urls"
 
+	"halogenhq.dev/halogen/internal/names"
 	"halogenhq.dev/halogen/internal/tenant"
 )
 
@@ -98,21 +97,9 @@ func URL(ctx context.Context, record any) (string, error) {
 	return urls.Route(ctx, "halogen."+routing.Panel+".dashboard", "tenant", record)
 }
 
-// reservedSlugs are the paths at the root of a panel with tenants, whose
-// routes would shadow a tenant with that slug under {panel}/{tenant}: the
-// login pages', the registration of a tenant's, the web manifest's and the
-// panel's own.
-var reservedSlugs = []string{
-	"new", "login", "register", "forgot-password", "reset-password", "manifest.webmanifest",
-	"logout", "auth", "email-change", "impersonation", "uploads", "verify-email", "password",
-	"confirm-password", "database-notifications", "multi-factor-authentication", "queued-runs",
-	"global-search", "mcp", "oauth", "access-tokens", "ai-clients", "locale", "broadcasting",
-	"user-menu", "tenant-menu", "csp-reports", "ready",
-}
-
 // IsReservedSlug reports whether slug, in any case, is one of the paths of a
 // panel with tenants, such as new, login or logout, which a page that
 // registers a tenant refuses as its slug.
 func IsReservedSlug(slug string) bool {
-	return slices.ContainsFunc(reservedSlugs, func(reserved string) bool { return strings.EqualFold(reserved, slug) })
+	return names.IsReserved(slug)
 }

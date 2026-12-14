@@ -51,14 +51,14 @@ laravel: the package *halogen.Panel[shop/models.User]: halogen: the admin panel'
 | [Content after the label](#after_label) | `AfterLabel` | `*form.Slot` | Insert a text or icon slot between the label and hint. |
 | [Content below the input](#below_content) | `BelowContent` | `*form.Slot` | Insert a slot after helper text. |
 | [Required value](#required) | `Required` |  | Require a value on Create and Edit. |
-| [Operation-specific requirement](#required_on) | `RequiredOn` | `...halogen.Operation` | Require a value on the supplied operations. |
+| [Operation-specific requirement](#required_on) | `RequiredOn` | `...schema.Operation` | Require a value on the supplied operations. |
 | [Hidden required mark](#without_required_mark) | `WithoutRequiredMark` |  | Remove the label's visible and accessible required mark while retaining the rule and control's required state. |
 | [Initial value](#default) | `Default` | a value of the column's type | Use a fixed Create value, including when a writable field is omitted from the create request. |
 | [Initial value from the user](#default_with) | `DefaultFunc` | `func(ctx context.Context) (V, error)` | Compute the Create value for the request, whose context carries the user. |
-| [Excluded operation](#hidden_on) | `HiddenOn` | `...halogen.Operation` | Omit a field on the supplied Create, Edit or View operations. |
-| [Included operations](#visible_on) | `VisibleOn` | `...halogen.Operation` | Limit a field to the supplied operations. |
+| [Excluded operation](#hidden_on) | `HiddenOn` | `...schema.Operation` | Omit a field on the supplied Create, Edit or View operations. |
+| [Included operations](#visible_on) | `VisibleOn` | `...schema.Operation` | Limit a field to the supplied operations. |
 | [Disabled control](#disabled) | `Disabled` |  | Show the field as inactive and exclude it from validation and writes. |
-| [Operation-specific disabling](#disabled_on) | `DisabledOn` | `...halogen.Operation` | Disable the field on the supplied operations and exclude it from their validation and writes. |
+| [Operation-specific disabling](#disabled_on) | `DisabledOn` | `...schema.Operation` | Disable the field on the supplied operations and exclude it from their validation and writes. |
 | [Read-only value](#read_only) | `ReadOnly` |  | Show the value without accepting changes. |
 | [Initial focus](#autofocus) | `Autofocus` |  | Request focus when the page opens. |
 | [Grid span](#column_span) | `ColumnSpan`, `ResponsiveColumnSpan` | `int`, or a `schema.Responsive[schema.ColumnSpan]` | Choose a fixed or responsive number of parent-grid columns for the component. |
@@ -68,7 +68,7 @@ laravel: the package *halogen.Panel[shop/models.User]: halogen: the admin panel'
 | [Server action beside the hint](#hint_action) | `HintAction` | `action.NewFormAction(...)` | Place a form action beside the label-row hint. |
 | [Browser action beside the hint](#hint_client_action) | `HintAction` | a client action | Place a client action beside the hint, such as filling a slug or copying a value. |
 
-[Expressions](expressions.md), [validation](validation.md) and [transformation hooks](transforming-values.md) each have their own guide. `VisibleFor` and `EditableFor` show a field to, and let it be changed by, the users whom a policy ability allows; `Rules` adds any of Laravel for Go's validation rules.
+The operations are the constants of package `schema`: `schema.OperationCreate`, `schema.OperationEdit` and `schema.OperationView`. [Expressions](expressions.md), [validation](validation.md) and [transformation hooks](transforming-values.md) each have their own guide. `VisibleFor` and `EditableFor` show a field to, and let it be changed by, the users whom a policy ability allows; `Rules` adds any of Laravel for Go's validation rules.
 
 ## Label and help
 
@@ -195,7 +195,7 @@ Required fields display an asterisk and expose their requirement to assistive te
 Create starts from writable defaults or URL prefill. Edit loads stored values. At boot, each field over a column that the model requires needs an unconditional Create requirement, a default or a server assignment; a pointer column, the key, the timestamps and a column tagged `db:",default"` don't need that coverage. A potentially hidden or locked requirement does not count as unconditional. A `TextInput` over a number column that isn't a pointer is required wherever the page writes it, unless it has a default, since an empty input has no number to write. `laravel.New` returns, for Shop's product form whose SKU isn't required:
 
 ```text
-laravel: the package *halogen.Panel[shop/models.User]: halogen: the admin panel's products resource: its form: a create could leave out sku, whose column the model requires: show the field on create, with no expression or policy that hides or locks it, and make it Required or RequiredOn(halogen.OperationCreate), give it a Default, set it with a Hidden field's FillOnCreateFunc, or make the column a pointer or tag it db:",default"
+laravel: the package *halogen.Panel[shop/models.User]: halogen: the admin panel's products resource: its form: a create could leave out sku, whose column the model requires: show the field on create, with no expression or policy that hides or locks it, and make it Required or RequiredOn(schema.OperationCreate), give it a Default, set it with a Hidden field's FillOnCreateFunc, or make the column a pointer or tag it db:",default"
 ```
 
 ### Initial value [#default]

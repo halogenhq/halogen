@@ -7,7 +7,7 @@ import (
 
 	"go.laravel.com/db"
 
-	"halogenhq.dev/halogen"
+	"halogenhq.dev/halogen/form"
 	"halogenhq.dev/halogen/internal/bind"
 )
 
@@ -259,7 +259,7 @@ func (a *ForceDeleteBulkAction) BindAction(bind.ActionTarget) (bind.ActionItem, 
 //
 //	action.NewReplicateAction().Label("Duplicate as next month's meetup").
 //		ExcludedAttributes(func(m *models.Meetup) []any { return []any{&m.Slides} }).
-//		MutateRecordDataFunc(func(data *halogen.FormData[models.Meetup], meetup *models.Meetup) {
+//		MutateRecordDataFunc(func(data *form.FormData[models.Meetup], meetup *models.Meetup) {
 //			data.Set(&data.Record().StartsAt, meetup.StartsAt.AddDate(0, 1, 0))
 //		})
 type ReplicateAction struct {
@@ -289,7 +289,7 @@ func (a *ReplicateAction) ExcludedAttributes[M any](fields func(p *M) []any) *Re
 // MutateRecordDataFunc changes the values that the copy takes from record
 // before the create runs on them, as next month's meetup moves the dates
 // of this one.
-func (a *ReplicateAction) MutateRecordDataFunc[M any](mutate func(data *halogen.FormData[M], record *M)) *ReplicateAction {
+func (a *ReplicateAction) MutateRecordDataFunc[M any](mutate func(data *form.FormData[M], record *M)) *ReplicateAction {
 	a.mutate = mutate
 
 	return a

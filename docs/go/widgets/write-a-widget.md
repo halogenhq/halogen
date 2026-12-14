@@ -91,7 +91,7 @@ Halogen checks visibility before content on full visits and partial reloads. Den
 | `ColumnSpan(n)`, `ColumnSpanFull()`, `ResponsiveColumnSpan` | Sets the grid span. |
 | `VisibleFrom(schema.ContainerSize)` | Hides below a container width. |
 | `PlaceholderHeight(pixels)` | Reserves loading space. |
-| `On(pages...)` | Selects resource page kinds, `halogen.WidgetPageIndex`, `WidgetPageEdit` and `WidgetPageView`. |
+| `On(pages...)` | Selects resource page kinds, `widgets.PageIndex`, `widgets.PageEdit` and `widgets.PageView`. |
 
 Most widgets defer data into separate requests. Charts wait until visible and load their drawing code then. Eager content delays the initial response. A content failure stays inside the widget with a retry control.
 

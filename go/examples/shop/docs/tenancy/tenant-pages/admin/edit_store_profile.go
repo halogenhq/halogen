@@ -10,6 +10,7 @@ import (
 
 	"halogenhq.dev/halogen"
 	"halogenhq.dev/halogen/form"
+	"halogenhq.dev/halogen/schema"
 
 	"shop/models"
 )
@@ -49,7 +50,7 @@ func EditStoreProfilePage() *halogen.Page[StoreProfile, models.User] {
 			if err := model.Update(ctx, &store, db.Values{"name": profile.Name}); err != nil {
 				return nil, err
 			}
-			return halogen.NewNotification("Saved.").Status(halogen.StatusSuccess), nil
+			return halogen.NewNotification("Saved.").Status(schema.StatusSuccess), nil
 		})
 }
 

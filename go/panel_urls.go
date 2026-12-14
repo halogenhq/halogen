@@ -7,6 +7,8 @@ import (
 
 	"go.laravel.com/auth"
 	"go.laravel.com/urls"
+
+	"halogenhq.dev/halogen/form"
 )
 
 // urlIn returns the URL of the route verb, with params, of the resource or
@@ -42,7 +44,7 @@ func (r *Resource[M, U]) IndexURLIn(ctx context.Context, panel *Panel[U]) (strin
 // CreateURLIn returns the URL of the resource's create page in panel, which
 // may be another than the request's on ctx, whose form starts with the
 // values that fill sets, as CreateURL's.
-func (r *Resource[M, U]) CreateURLIn(ctx context.Context, panel *Panel[U], fill ...func(data *FormData[M])) (string, error) {
+func (r *Resource[M, U]) CreateURLIn(ctx context.Context, panel *Panel[U], fill ...func(data *form.FormData[M])) (string, error) {
 	location, err := pageURLIn(ctx, panel, r, "create", "")
 	if err != nil {
 		return "", err

@@ -76,6 +76,6 @@ func (r *Resource[M, U]) requiredColumnsProblem() error {
 		return nil
 	}
 
-	return fmt.Errorf("its form: a create could leave out %s, whose column the model requires: show the field on create, with no expression or policy that hides or locks it, and make it Required or RequiredOn(halogen.OperationCreate), give it a Default, set it with a Hidden field's FillOnCreateFunc, or make the column a pointer or tag it db:\",default\"",
+	return fmt.Errorf("its form: a create could leave out %s, whose column the model requires: show the field on create, with no expression or policy that hides or locks it, and make it Required or RequiredOn(schema.OperationCreate), give it a Default, set it with a Hidden field's FillOnCreateFunc, or make the column a pointer or tag it db:\",default\"",
 		strings.Join(fields, ", "))
 }

@@ -16,7 +16,7 @@ import (
 	"go.laravel.com/console"
 	"go.laravel.com/str"
 
-	"halogenhq.dev/halogen"
+	"halogenhq.dev/halogen/internal/names"
 )
 
 // MakeResource is make:halogen-resource, which writes a resource over a
@@ -109,14 +109,14 @@ func (m *MakeResource) make(ctx context.Context, c *console.Console, base, model
 		return err
 	}
 	function := str.Plural(modelName)
-	labels := halogen.NewLabels(modelName)
+	labels := names.LabelsOf(modelName)
 	data := map[string]any{
 		"Package":  m.dir,
 		"Module":   module,
 		"Model":    modelName,
 		"Function": function,
-		"Label":    labels.ModelLabel,
-		"Plural":   labels.PluralModelLabel,
+		"Label":    labels.Model,
+		"Plural":   labels.Plural,
 		"Slug":     labels.Slug,
 		"Fields":   []string{},
 		"Columns":  []string{`table.NewTextColumn(&p.ID).Label("ID").Sortable()`},
@@ -140,7 +140,7 @@ func (m *MakeResource) make(ctx context.Context, c *console.Console, base, model
 		if err != nil {
 			return err
 		}
-		data["Fields"], data["Columns"] = generated.fields, generated.columns
+		data["Fields"], data["Columns"], data["Schema"] = generated.fields, generated.columns, generated.schema
 		for _, skipped := range generated.skipped {
 			c.Warnf("The %s column is left out: no field of Halogen's edits its type, %s, yet.", skipped.column, skipped.goType)
 		}

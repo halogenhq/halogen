@@ -8,7 +8,6 @@ import (
 	"go.laravel.com/db"
 	"go.laravel.com/model"
 
-	"halogenhq.dev/halogen"
 	"halogenhq.dev/halogen/action"
 	"halogenhq.dev/halogen/form"
 	"halogenhq.dev/halogen/schema"
@@ -65,8 +64,8 @@ func ExplainedNumberForm(o *models.Order) *form.Form {
 func NumberOnCreateForm(o *models.Order) *form.Form {
 	return form.New(
 		form.NewTextInput(&o.Number).
-			RequiredOn(halogen.OperationCreate).
-			DisabledOn(halogen.OperationEdit),
+			RequiredOn(schema.OperationCreate).
+			DisabledOn(schema.OperationEdit),
 	)
 }
 
@@ -90,7 +89,7 @@ func PlacedNowForm(o *models.Order) *form.Form {
 // ShippedAtForm leaves the ship date off the create page, since a new order
 // hasn't shipped.
 func ShippedAtForm(o *models.Order) *form.Form {
-	return form.New(form.NewDateTimePicker(&o.ShippedAt).HiddenOn(halogen.OperationCreate))
+	return form.New(form.NewDateTimePicker(&o.ShippedAt).HiddenOn(schema.OperationCreate))
 }
 
 //#endregion forms/field-basics/19
@@ -101,7 +100,7 @@ func ShippedAtForm(o *models.Order) *form.Form {
 // alone.
 func NumberOnCreateAndViewForm(o *models.Order) *form.Form {
 	return form.New(
-		form.NewTextInput(&o.Number).VisibleOn(halogen.OperationCreate, halogen.OperationView),
+		form.NewTextInput(&o.Number).VisibleOn(schema.OperationCreate, schema.OperationView),
 	)
 }
 
@@ -115,7 +114,7 @@ func CustomerOnCreateForm(o *models.Order) *form.Form {
 	return form.New(
 		form.NewSelect(&o.CustomerID).
 			Relationship(&o.Customer, "name").
-			DisabledOn(halogen.OperationEdit),
+			DisabledOn(schema.OperationEdit),
 	)
 }
 

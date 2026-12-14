@@ -7,7 +7,6 @@ import (
 	"go.laravel.com/auth"
 	"go.laravel.com/web"
 
-	"halogenhq.dev/halogen"
 	"halogenhq.dev/halogen/internal/bind"
 	"halogenhq.dev/halogen/internal/validate"
 	"halogenhq.dev/halogen/schema"
@@ -19,19 +18,34 @@ import (
 // that resource's policy. Their definitions are over struct{}, so their
 // VisibleFunc and DisabledFunc receive &struct{}{}.
 
+// ResourceAbility is an ability of a resource's policy that takes no
+// record, which an action that a panel adds to every resource's header
+// needs.
+type ResourceAbility string
+
+// The abilities of a resource's policy that take no record.
+const (
+	ResourceAbilityViewAny ResourceAbility = "view_any"
+	ResourceAbilityCreate  ResourceAbility = "create"
+	ResourceAbilityExport  ResourceAbility = "export"
+	ResourceAbilityImport  ResourceAbility = "import"
+)
+
 // PanelResource is an action in the list's header of every resource that
 // it is added to, which runs on no record, for the user U, with the input I
 // that its modal collects. Each resource's policy decides who sees and runs
 // it, through its Ability, and an Authorize of its own may deny more:
 //
-//	func (SyncTranslations) Authorize(ctx context.Context, user *models.User, resource halogen.ResourceIdentity) error
+//	func (SyncTranslations) Authorize(ctx context.Context, user *models.User, resource string) error
+//
+// Each method receives the resource by its slug, such as "posts".
 type PanelResource[U, I any] interface {
 	// Definition sets how the action shows and what its modal collects.
 	Definition(d *Definition[struct{}, I]) *Definition[struct{}, I]
-	// Handle runs the action on resource, with the modal's validated input.
-	// No record is locked for it, so it opens a transaction of its own when
-	// its writes need one.
-	Handle(ctx context.Context, user *U, resource halogen.ResourceIdentity, input I) (*Result, error)
+	// Handle runs the action on the resource whose slug is resource, with
+	// the modal's validated input. No record is locked for it, so it opens a
+	// transaction of its own when its writes need one.
+	Handle(ctx context.Context, user *U, resource string, input I) (*Result, error)
 }
 
 // PanelRecord is an action on each row of the lists of the resources that
@@ -41,9 +55,9 @@ type PanelResource[U, I any] interface {
 type PanelRecord[U, I any] interface {
 	// Definition sets how the action shows and what its modal collects.
 	Definition(d *Definition[struct{}, I]) *Definition[struct{}, I]
-	// Handle runs the action on the record of resource whose route key is
-	// key, with the modal's validated input.
-	Handle(ctx context.Context, user *U, resource halogen.ResourceIdentity, key string, input I) (*Result, error)
+	// Handle runs the action on the record whose route key is key, of the
+	// resource whose slug is resource, with the modal's validated input.
+	Handle(ctx context.Context, user *U, resource, key string, input I) (*Result, error)
 }
 
 // PanelBulk is an action on the selected rows of the lists of the resources
@@ -53,9 +67,10 @@ type PanelBulk[U, I any] interface {
 	// Definition sets how the action shows and what its modal collects once
 	// for every record.
 	Definition(d *Definition[struct{}, I]) *Definition[struct{}, I]
-	// Handle runs the action on the record of resource whose route key is
-	// key. It returns Skip or Fail to tell why it didn't run on the record.
-	Handle(ctx context.Context, user *U, resource halogen.ResourceIdentity, key string, input I) error
+	// Handle runs the action on the record whose route key is key, of the
+	// resource whose slug is resource. It returns Skip or Fail to tell why it
+	// didn't run on the record.
+	Handle(ctx context.Context, user *U, resource, key string, input I) error
 }
 
 // PanelResourceAction is a PanelResource that a panel adds to its
@@ -65,14 +80,14 @@ type PanelResourceAction[U, I any] struct {
 	modal[*PanelResourceAction[U, I]]
 
 	action  PanelResource[U, I]
-	ability halogen.ResourceAbility
+	ability ResourceAbility
 }
 
 // NewPanelResourceAction returns the header action that action declares,
 // which a user sees and runs where the resource's policy allows ViewAny
 // unless Ability names another.
 func NewPanelResourceAction[U, I any](action PanelResource[U, I]) *PanelResourceAction[U, I] {
-	a := &PanelResourceAction[U, I]{action: action, ability: halogen.ResourceAbilityViewAny}
+	a := &PanelResourceAction[U, I]{action: action, ability: ResourceAbilityViewAny}
 	a.trigger.self, a.modal.self = a, a
 
 	return a
@@ -80,7 +95,7 @@ func NewPanelResourceAction[U, I any](action PanelResource[U, I]) *PanelResource
 
 // Ability sets the ability of each resource's policy that a user needs to
 // see and run the action.
-func (a *PanelResourceAction[U, I]) Ability(ability halogen.ResourceAbility) *PanelResourceAction[U, I] {
+func (a *PanelResourceAction[U, I]) Ability(ability ResourceAbility) *PanelResourceAction[U, I] {
 	a.ability = ability
 
 	return a
@@ -103,12 +118,12 @@ func (a *PanelResourceAction[U, I]) BindAction(target bind.ActionTarget) (bind.A
 	bound.Schema.IsResourceAction = new(true)
 	bound.Ability = string(a.ability)
 	if own, ok := a.action.(interface {
-		Authorize(ctx context.Context, user *U, resource halogen.ResourceIdentity) error
+		Authorize(ctx context.Context, user *U, resource string) error
 	}); ok {
-		bound.Authorize = func(ctx context.Context, _ any) error { return own.Authorize(ctx, auth.User[U](ctx), resource) }
+		bound.Authorize = func(ctx context.Context, _ any) error { return own.Authorize(ctx, auth.User[U](ctx), resource.Slug) }
 	}
 	bound.Handle = func(ctx context.Context, _ any, input any) (*bind.Result, error) {
-		result, err := a.action.Handle(ctx, auth.User[U](ctx), resource, input.(I))
+		result, err := a.action.Handle(ctx, auth.User[U](ctx), resource.Slug, input.(I))
 		return result.bound(), err
 	}
 
@@ -163,7 +178,7 @@ func (a *PanelRecordAction[U, I]) BindAction(target bind.ActionTarget) (bind.Act
 		if err != nil {
 			return nil, err
 		}
-		result, err := a.action.Handle(ctx, auth.User[U](ctx), resource, key, input.(I))
+		result, err := a.action.Handle(ctx, auth.User[U](ctx), resource.Slug, key, input.(I))
 		return result.bound(), err
 	}
 
@@ -227,7 +242,7 @@ func (a *PanelBulkAction[U, I]) BindAction(target bind.ActionTarget) (bind.Actio
 		if err != nil {
 			return nil, err
 		}
-		return nil, a.action.Handle(ctx, auth.User[U](ctx), resource, key, input.(I))
+		return nil, a.action.Handle(ctx, auth.User[U](ctx), resource.Slug, key, input.(I))
 	}
 
 	return bind.ActionItem{Action: bound}, nil
@@ -235,13 +250,12 @@ func (a *PanelBulkAction[U, I]) BindAction(target bind.ActionTarget) (bind.Actio
 
 // panelTarget returns the resource that a panel adds an action of every
 // resource to.
-func panelTarget(target bind.ActionTarget) (halogen.ResourceIdentity, error) {
-	resource, ok := target.Resource.(halogen.ResourceIdentity)
-	if !ok {
+func panelTarget(target bind.ActionTarget) (*bind.PanelResource, error) {
+	if target.Resource == nil {
 		return nil, fmt.Errorf("a panel-wide action runs on every resource of a panel: add it with the panel's ResourcesFunc, not to one resource")
 	}
 
-	return resource, nil
+	return target.Resource, nil
 }
 
 // bindPanelWide binds the definition of a panel-wide action of kind, such

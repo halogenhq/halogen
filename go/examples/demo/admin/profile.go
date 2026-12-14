@@ -49,7 +49,7 @@ func ProfilePage() *halogen.Page[Profile, models.User] {
 						CircleCropper().
 						Disk("public").
 						Directory("avatars").
-						Visibility(halogen.FileVisibilityPublic).
+						Visibility(form.FileVisibilityPublic).
 						MaxSize(1024),
 					form.NewTextarea(&p.Bio).Rows(3).MaxLength(500).HelperText("Printed under your articles."),
 					form.NewRadio(&p.Locale).
@@ -72,6 +72,6 @@ func ProfilePage() *halogen.Page[Profile, models.User] {
 				return nil, err
 			}
 
-			return halogen.NewNotification("Profile saved.").Status(halogen.StatusSuccess), nil
+			return halogen.NewNotification("Profile saved.").Status(schema.StatusSuccess), nil
 		})
 }

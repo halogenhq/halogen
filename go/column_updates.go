@@ -46,7 +46,7 @@ func (r *Resource[M, U]) editableProblems() []error {
 	var problems []error
 	for _, name := range slices.Sorted(maps.Keys(r.list.Editable)) {
 		if !slices.ContainsFunc(r.inputs, func(input bind.Input) bool {
-			return input.Field.Column == name && input.Writes(OperationEdit) && writesChoice(r.list.Editable[name], input)
+			return input.Field.Column == name && input.Writes(schema.OperationEdit) && writesChoice(r.list.Editable[name], input)
 		}) {
 			problems = append(problems, fmt.Errorf("its table's %s column writes through the form's field of the same column, which the form must have and its edit page write: add the field, or show the column with a column that doesn't edit", name))
 		}
@@ -131,13 +131,13 @@ func (pg *resourcePages[U]) updateColumn(r *web.Request) *web.Response {
 	_, conflict := errors.AsType[*ConflictError](err)
 	switch {
 	case conflict:
-		toast = NewNotification(pg.panel.trans(r, "actions.changed_since_opened", map[string]string{"label": labels.ModelLabel})).Status(StatusDanger)
+		toast = NewNotification(pg.panel.trans(r, "actions.changed_since_opened", map[string]string{"label": labels.ModelLabel})).Status(schema.StatusDanger)
 	case web.StatusOf(err) == http.StatusUnprocessableEntity, web.StatusOf(err) == http.StatusForbidden, web.StatusOf(err) == http.StatusNotFound:
 		return web.Fail(err)
 	case err != nil:
 		return pg.failed(r, err)
 	default:
-		toast = NewNotification(upperFirst(pg.panel.trans(r, "resources.notifications.saved", map[string]string{"label": labels.ModelLabel}))).Status(StatusSuccess)
+		toast = NewNotification(upperFirst(pg.panel.trans(r, "resources.notifications.saved", map[string]string{"label": labels.ModelLabel}))).Status(schema.StatusSuccess)
 		if hooks, ok := pg.resource.(savingHooks); ok {
 			title, err := hooks.recordTitle(record)
 			if err != nil {

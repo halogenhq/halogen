@@ -13,7 +13,6 @@ import (
 	"go.laravel.com/db"
 	"go.laravel.com/model"
 
-	"halogenhq.dev/halogen"
 	"halogenhq.dev/halogen/form"
 	"halogenhq.dev/halogen/internal/bind"
 	"halogenhq.dev/halogen/richcontent"
@@ -50,7 +49,7 @@ func TestANumberThatIsntAPointerIsRequiredUnlessTheFormGivesItADefault(t *testin
 		`"required":true`:  func(s *story) *form.TextInput { return form.NewTextInput(&s.Words) },
 		`"required":false`: func(s *story) *form.TextInput { return form.NewTextInput(&s.Words).Default(0) },
 		`"required":false,"requiredOn":["create","view"]`: func(s *story) *form.TextInput {
-			return form.NewTextInput(&s.Words).DisabledOn(halogen.OperationEdit)
+			return form.NewTextInput(&s.Words).DisabledOn(schema.OperationEdit)
 		},
 	} {
 		bound, err := bindForm(t, func(s *story) *form.Form { return form.New(build(s)) })
@@ -261,7 +260,7 @@ func TestAHiddenFieldFilledOnCreateIsNeverWrittenFromTheRequest(t *testing.T) {
 		t.Fatal(err)
 	}
 	input := bound.Inputs[0]
-	if input.Writes(halogen.OperationCreate) || input.FillOnCreate == nil {
+	if input.Writes(schema.OperationCreate) || input.FillOnCreate == nil {
 		t.Error("the hidden field takes the request's value")
 	}
 	value, err := input.FillOnCreate(t.Context())

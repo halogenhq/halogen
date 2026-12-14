@@ -10,9 +10,8 @@ import (
 	"go.laravel.com/model"
 {{- end}}
 
-	"halogenhq.dev/halogen/halogentest"{{if .Bulk}}
-	"halogenhq.dev/halogen/schema"{{else}}
-	"halogenhq.dev/halogen"{{end}}
+	"halogenhq.dev/halogen/halogentest"
+	"halogenhq.dev/halogen/schema"
 
 	"{{.Module}}/database/factories"
 	"{{.Module}}/tests"
@@ -26,7 +25,7 @@ func Test{{.Action}}RunsFromItsPage(t *testing.T) {
 	page := "{{.URL}}"
 
 	ran := halogentest.CallResourceAction(client.ActingAs(&user).From(page).Client, page, "{{.Name}}", nil).AssertOK()
-	halogentest.AssertNotified(t, ran, halogen.StatusSuccess, "Done.")
+	halogentest.AssertNotified(t, ran, schema.StatusSuccess, "Done.")
 }
 {{else if .Bulk}}
 // Test{{.Action}}RunsOnTheSelected{{.Plural}} runs the action on a
@@ -59,6 +58,6 @@ func Test{{.Action}}RunsOnA{{.Model}}(t *testing.T) {
 	list := "{{.URL}}"
 
 	ran := halogentest.CallAction(client.ActingAs(&user).From(list).Client, list+"/"+fmt.Sprint(key), "{{.Name}}", nil).AssertOK()
-	halogentest.AssertNotified(t, ran, halogen.StatusSuccess, "Done.")
+	halogentest.AssertNotified(t, ran, schema.StatusSuccess, "Done.")
 }
 {{end}}

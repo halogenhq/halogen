@@ -19,10 +19,13 @@ import (
 	"go.laravel.com/routing"
 	"go.laravel.com/web"
 
+	"halogenhq.dev/halogen/action"
 	"halogenhq.dev/halogen/i18n"
 	"halogenhq.dev/halogen/internal/bind"
 	"halogenhq.dev/halogen/internal/files"
 	"halogenhq.dev/halogen/internal/grid"
+	"halogenhq.dev/halogen/internal/names"
+	"halogenhq.dev/halogen/internal/upload"
 	"halogenhq.dev/halogen/internal/validate"
 	"halogenhq.dev/halogen/schema"
 )
@@ -51,7 +54,7 @@ type Dashboard[U auth.Authenticatable, F any] struct {
 	visible                      func(ctx context.Context) error
 	filters                      func(probe *bind.Probe, f *F) (bind.Form, error)
 	widgets                      []WidgetItem
-	actions                      []ActionItem
+	actions                      []action.Item
 	without                      []string
 
 	booted       bool
@@ -179,7 +182,7 @@ func (d *Dashboard[U, F]) Widgets(widgets ...WidgetItem) *Dashboard[U, F] {
 
 // HeaderActions sets the actions in the dashboard's header, page actions
 // that run on no record.
-func (d *Dashboard[U, F]) HeaderActions(items ...ActionItem) *Dashboard[U, F] {
+func (d *Dashboard[U, F]) HeaderActions(items ...action.Item) *Dashboard[U, F] {
 	d.actions = items
 
 	return d
@@ -255,8 +258,8 @@ func (d *Dashboard[U, F]) boot() error {
 	if d.in != nil && d.isHome() {
 		problems = append(problems, fmt.Errorf("a home dashboard cannot join a cluster"))
 	}
-	if d.slug != "" && !IsKebab(d.slug) {
-		problems = append(problems, fmt.Errorf("its slug %q isn't in kebab case, such as %q", d.slug, Kebab(d.slug)))
+	if d.slug != "" && !names.IsKebab(d.slug) {
+		problems = append(problems, fmt.Errorf("its slug %q isn't in kebab case, such as %q", d.slug, names.Kebab(d.slug)))
 	}
 	if d.columns.Default != nil && *d.columns.Default < 1 {
 		problems = append(problems, fmt.Errorf("its grid has %d columns: give Columns one or more", *d.columns.Default))
@@ -279,7 +282,7 @@ func (d *Dashboard[U, F]) boot() error {
 				problems = append(problems, fmt.Errorf("its filters can't have the unique rule of %s, which needs a table", input.Field.Column))
 			case input.StateUpdated != nil:
 				problems = append(problems, fmt.Errorf("its filters can't have the AfterStateUpdated of %s, which only a resource's form runs", input.Field.Column))
-			case takesUploads(input):
+			case upload.TakesUploads(input):
 				problems = append(problems, fmt.Errorf("its filters can't upload files, as %s does", input.Field.Column))
 			}
 		}
@@ -688,9 +691,9 @@ func (d *Dashboard[U, F]) runAction(r *web.Request, panel *Panel[U]) *web.Respon
 		return web.Fail(err)
 	}
 	// The action may write the stored files before it fails.
-	stored.hold(r)
+	stored.Hold(r)
 	result, err := action.Handle(r, nil, input)
-	if err = stored.settle(r, err); err != nil {
+	if err = stored.Settle(r, err); err != nil {
 		return pg.actionFailed(r, err)
 	}
 

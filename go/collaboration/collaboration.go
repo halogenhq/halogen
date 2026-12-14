@@ -35,9 +35,26 @@ import (
 	"go.laravel.com/date"
 	"go.laravel.com/db"
 	"go.laravel.com/str"
-
-	"halogenhq.dev/halogen"
 )
+
+// Document is one collaborative document: the field Field of the record
+// whose primary key is Key, as text, which stays the same when a save
+// changes its route key, of the resource Resource, its slug, of the panel at
+// Panel.
+type Document struct {
+	Panel    string
+	Resource string
+	Key      string
+	Field    string
+}
+
+// Draft is a document's stored draft: the Yjs document's state, as one
+// update in Yjs's first encoding, and how many times it changed, which a
+// replace checks so that no update is lost.
+type Draft struct {
+	State   []byte
+	Version int64
+}
 
 // Drafts keeps the collaborative documents' drafts in a table of the
 // application's database.
@@ -56,7 +73,7 @@ func now(ctx context.Context) time.Time {
 }
 
 // of is the query of document's draft.
-func (d *Drafts) of(document halogen.Document) *db.Query {
+func (d *Drafts) of(document Document) *db.Query {
 	return db.Table(d.table).
 		WhereEq("panel", document.Panel).
 		WhereEq("resource", document.Resource).
@@ -71,17 +88,17 @@ type row struct {
 }
 
 // Find returns the document's draft, or nil.
-func (d *Drafts) Find(ctx context.Context, document halogen.Document) (*halogen.Draft, error) {
+func (d *Drafts) Find(ctx context.Context, document Document) (*Draft, error) {
 	rows, err := d.of(document).Select("state", "version").Get[row](ctx)
 	if err != nil || len(rows) == 0 {
 		return nil, err
 	}
 
-	return &halogen.Draft{State: rows[0].State, Version: rows[0].Version}, nil
+	return &Draft{State: rows[0].State, Version: rows[0].Version}, nil
 }
 
 // Create stores state as the document's first draft, unless it has one.
-func (d *Drafts) Create(ctx context.Context, document halogen.Document, state []byte) (bool, error) {
+func (d *Drafts) Create(ctx context.Context, document Document, state []byte) (bool, error) {
 	at := now(ctx)
 	created, err := db.Table(d.table).InsertOrIgnore(ctx, db.Values{
 		"id":         str.ULID(),
@@ -100,7 +117,7 @@ func (d *Drafts) Create(ctx context.Context, document halogen.Document, state []
 
 // Replace replaces the state of the document's draft at version with state,
 // as the next version, unless another write changed it or it is gone.
-func (d *Drafts) Replace(ctx context.Context, document halogen.Document, version int64, state []byte) (bool, error) {
+func (d *Drafts) Replace(ctx context.Context, document Document, version int64, state []byte) (bool, error) {
 	replaced, err := d.of(document).WhereEq("version", version).Update(ctx, db.Values{
 		"state":      state,
 		"version":    version + 1,

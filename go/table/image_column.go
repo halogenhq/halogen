@@ -6,7 +6,7 @@ import (
 	"reflect"
 	"strings"
 
-	"halogenhq.dev/halogen"
+	"halogenhq.dev/halogen/form"
 	"halogenhq.dev/halogen/internal/bind"
 	"halogenhq.dev/halogen/internal/files"
 	"halogenhq.dev/halogen/schema"
@@ -103,7 +103,7 @@ func (c *ImageColumn) Disk(disk string) *ImageColumn {
 
 // Visibility sets whether the images have public URLs, or signed URLs that
 // last 30 minutes.
-func (c *ImageColumn) Visibility(visibility halogen.FileVisibility) *ImageColumn {
+func (c *ImageColumn) Visibility(visibility form.FileVisibility) *ImageColumn {
 	c.storageOf().Visibility = string(visibility)
 
 	return c

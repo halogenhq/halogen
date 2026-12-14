@@ -6,7 +6,6 @@ import (
 
 	"go.laravel.com/db"
 
-	"halogenhq.dev/halogen"
 	"halogenhq.dev/halogen/form"
 	"halogenhq.dev/halogen/halogentest"
 	"halogenhq.dev/halogen/schema"
@@ -28,7 +27,7 @@ type feature struct {
 }
 
 func fileUpload(t testing.TB) []any {
-	return []any{formCase("an image, and files that can be reordered", halogen.OperationCreate,
+	return []any{formCase("an image, and files that can be reordered", schema.OperationCreate,
 		formOf(t, func(f *feature) *form.Form {
 			return form.New(
 				form.NewFileUpload(&f.Cover).Image().MaxSize(2048),
@@ -43,7 +42,7 @@ func fileUploadHandling(t testing.TB) []any {
 	wide := form.AspectRatio{Width: 16, Height: 9}
 
 	return []any{
-		formCase("an avatar that the image editor crops round, and a grid of images", halogen.OperationCreate,
+		formCase("an avatar that the image editor crops round, and a grid of images", schema.OperationCreate,
 			formOf(t, func(f *feature) *form.Form {
 				return form.New(
 					form.NewFileUpload(&f.Cover).Avatar().CircleCropper(),
@@ -62,7 +61,7 @@ func fileUploadHandling(t testing.TB) []any {
 			}),
 			none, text("Cover"), text("Gallery"), text("Up to 6 files."),
 		),
-		formCase("stored files that download and open, and that stay", halogen.OperationEdit,
+		formCase("stored files that download and open, and that stay", schema.OperationEdit,
 			formOf(t, func(f *feature) *form.Form {
 				return form.New(
 					form.NewFileUpload(&f.Gallery).WithoutDeleting().Downloadable().Openable().WithoutPreviews(),

@@ -49,7 +49,7 @@ import (
 // together, and the editors plan each newsletter issue in its own thread.
 func Panel() *halogen.Panel[models.User] {
 	posts := Posts().NavigationIcon("newspaper").NavigationGroup(deskNewsroom).NavigationSort(1).
-		HeaderWidgets(halogenwidgets.New(widgets.PostsPerWeek{}).On(halogen.WidgetPageIndex))
+		HeaderWidgets(halogenwidgets.New(widgets.PostsPerWeek{}).On(halogenwidgets.PageIndex))
 	meetups := Meetups().NavigationIcon("calendar-days").NavigationGroup(deskEvents).NavigationSort(1)
 	agenda := AgendaItems(meetups)
 	// A meetup's pages: its details, its logistics, and its programme, whose
@@ -77,7 +77,7 @@ func Panel() *halogen.Panel[models.User] {
 		Colors(halogen.NewColors().Primary("#1447e6")).
 		// The way home in the sidebar wears the anvil of the magazine's
 		// logo, in the line of the panel's other icons.
-		Icons(map[halogen.IconAlias]schema.Icon{halogen.IconAliasDashboardNavigationItem: "anvil"}).
+		Icons(map[schema.IconAlias]schema.Icon{schema.IconAliasDashboardNavigationItem: "anvil"}).
 		DatabaseTransactions().
 		// Browsers revalidate the panel's pages, and keep no copy of a
 		// staff member's.
@@ -198,7 +198,7 @@ func newsroom(posts *halogen.Resource[models.Post, models.User], meetups *haloge
 		meetups,
 		agenda,
 		Venues().NavigationIcon("map-pin").NavigationGroup(deskEvents).NavigationSort(2).
-			FooterWidgets(halogenwidgets.New(widgets.VenueActivity{Meetups: meetups}).On(halogen.WidgetPageView)),
+			FooterWidgets(halogenwidgets.New(widgets.VenueActivity{Meetups: meetups}).On(halogenwidgets.PageView)),
 		Subscribers().NavigationIcon("mail").NavigationGroup(deskAudience).NavigationSort(1).
 			HeaderWidgets(
 				halogenwidgets.New(widgets.AudienceGrowth{}),

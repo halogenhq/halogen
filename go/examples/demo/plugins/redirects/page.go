@@ -13,6 +13,7 @@ import (
 	"halogenhq.dev/halogen/action"
 	"halogenhq.dev/halogen/entries"
 	"halogenhq.dev/halogen/form"
+	"halogenhq.dev/halogen/schema"
 )
 
 // LinksOverview is what the Check a link page shows of the website's links.
@@ -79,12 +80,12 @@ func (CheckLink[U]) Handle(ctx context.Context, _ *U, input CheckLinkInput) (*ac
 	redirect, err := model.Query[Redirect]().WhereEq("from_path", path).First(ctx)
 	switch {
 	case db.IsNotFound(err):
-		return action.Notify(halogen.NewNotification(path + " has no redirect: the website serves it as it is.").Status(halogen.StatusInfo)), nil
+		return action.Notify(halogen.NewNotification(path + " has no redirect: the website serves it as it is.").Status(schema.StatusInfo)), nil
 	case err != nil:
 		return nil, err
 	}
 
-	return action.Notify(halogen.NewNotification(fmt.Sprintf("%s leads to %s, with a %d.", path, redirect.ToPath, redirect.Status.Code())).Status(halogen.StatusSuccess)), nil
+	return action.Notify(halogen.NewNotification(fmt.Sprintf("%s leads to %s, with a %d.", path, redirect.ToPath, redirect.Status.Code())).Status(schema.StatusSuccess)), nil
 }
 
 // PathOf returns the path of link, without its scheme and host, its query

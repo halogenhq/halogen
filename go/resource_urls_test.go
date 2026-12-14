@@ -55,7 +55,7 @@ func (l links) Props(ctx context.Context, _ *staffer, _ struct{}) (map[string]st
 	if err != nil {
 		return nil, err
 	}
-	filled, err := l.fresh().CreateURL(ctx, func(data *halogen.FormData[post]) { data.Set(&data.Record().Title, "Shipped") })
+	filled, err := l.fresh().CreateURL(ctx, func(data *form.FormData[post]) { data.Set(&data.Record().Title, "Shipped") })
 	if err != nil {
 		return nil, err
 	}

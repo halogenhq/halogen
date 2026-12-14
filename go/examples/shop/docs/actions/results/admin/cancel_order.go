@@ -11,6 +11,7 @@ import (
 
 	"halogenhq.dev/halogen"
 	"halogenhq.dev/halogen/action"
+	"halogenhq.dev/halogen/schema"
 
 	"shop/models"
 	"shop/policies"
@@ -44,7 +45,7 @@ func (c CancelOrder) Handle(ctx context.Context, order *models.Order, _ *models.
 	}
 
 	return action.Notify(halogen.NewNotification("Order #" + order.Number + " cancelled.").
-		Status(halogen.StatusSuccess).
+		Status(schema.StatusSuccess).
 		Body("Let the customer know why.").
 		Persistent().
 		Actions(halogen.NewNotificationAction("Open customer").URL(url))), nil

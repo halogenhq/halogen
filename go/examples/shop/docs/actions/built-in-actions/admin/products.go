@@ -4,6 +4,7 @@ package admin
 import (
 	"halogenhq.dev/halogen"
 	"halogenhq.dev/halogen/action"
+	"halogenhq.dev/halogen/form"
 
 	"shop/models"
 )
@@ -16,7 +17,7 @@ func ProductActions(products *halogen.Resource[models.Product, models.User]) *ha
 		action.NewReplicateAction().
 			Label("Duplicate as a variant").
 			ExcludedAttributes(func(p *models.Product) []any { return []any{&p.Images} }).
-			MutateRecordDataFunc(func(data *halogen.FormData[models.Product], product *models.Product) {
+			MutateRecordDataFunc(func(data *form.FormData[models.Product], product *models.Product) {
 				data.Set(&data.Record().Slug, product.Slug+"-variant")
 				data.Set(&data.Record().SKU, product.SKU+"-V")
 				data.Set(&data.Record().Status, models.ProductStatusDraft)

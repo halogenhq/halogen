@@ -47,7 +47,7 @@ func TestAPanelRefusesAColorItDoesntRegisterAndAnIconItCantDraw(t *testing.T) {
 func TestAPanelDrawsItsRegisteredColorsLucidesIconsAndCustomOnes(t *testing.T) {
 	message := boot(t, halogen.NewPanel("admin", everyone()).
 		Colors(halogen.NewColors().Register("teal", "#0d9488")).
-		Icons(map[halogen.IconAlias]schema.Icon{halogen.IconAliasDashboardNavigationItem: schema.CustomIcon("shop-mark")}).
+		Icons(map[schema.IconAlias]schema.Icon{schema.IconAliasDashboardNavigationItem: schema.CustomIcon("shop-mark")}).
 		Resources(colored(schema.CustomColor("teal"), "book-open")))
 	for _, refused := range []string{"names the color", "names the icon", "names the custom icon"} {
 		if strings.Contains(message, refused) {

@@ -60,8 +60,8 @@ func Staff(posts *halogen.Resource[models.Post, models.User]) *halogen.Resource[
 			return staffForm(u,
 				form.NewTextInput(&u.Name).Required().MaxLength(255),
 				form.NewTextInput(&u.Email).Email().Required().Unique(),
-				form.NewSelect(&u.Role).EnumOptions(roles...).Required().DisabledOn(halogen.OperationEdit),
-				form.NewTextarea(&u.Bio).Rows(3).MaxLength(500).HiddenOn(halogen.OperationCreate),
+				form.NewSelect(&u.Role).EnumOptions(roles...).Required().DisabledOn(schema.OperationEdit),
+				form.NewTextarea(&u.Bio).Rows(3).MaxLength(500).HiddenOn(schema.OperationCreate),
 				// The website shows the portrait too, so it has a public URL.
 				// A round portrait, which the staff page and the website crop
 				// alike.
@@ -70,11 +70,11 @@ func Staff(posts *halogen.Resource[models.Post, models.User]) *halogen.Resource[
 					CircleCropper().
 					Disk("public").
 					Directory("avatars").
-					Visibility(halogen.FileVisibilityPublic).
+					Visibility(form.FileVisibilityPublic).
 					MaxSize(1024).
-					HiddenOn(halogen.OperationCreate),
+					HiddenOn(schema.OperationCreate),
 				// Only the profile tells when the email was verified.
-				entries.NewTextEntry(&u.EmailVerifiedAt).Label("Email verified").Placeholder("Not verified").DateTime().VisibleOn(halogen.OperationView),
+				entries.NewTextEntry(&u.EmailVerifiedAt).Label("Email verified").Placeholder("Not verified").DateTime().VisibleOn(schema.OperationView),
 			)
 		}).
 		Table(func(u *models.User) *table.Table {

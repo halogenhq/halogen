@@ -3,8 +3,8 @@ package action
 import (
 	"fmt"
 
-	"halogenhq.dev/halogen"
 	"halogenhq.dev/halogen/internal/bind"
+	"halogenhq.dev/halogen/internal/names"
 	"halogenhq.dev/halogen/schema"
 )
 
@@ -43,7 +43,7 @@ func NewCopyClientAction(label string, field any) *ClientAction {
 
 // BindFormAction binds the action over the form's model.
 func (a *ClientAction) BindFormAction(probe *bind.Probe) (bind.FormAction, error) {
-	name := halogen.Kebab(a.labelText)
+	name := names.Kebab(a.labelText)
 	field, err := probe.Resolve(a.field)
 	if err != nil {
 		return bind.FormAction{}, fmt.Errorf("the %s action's field: %w", name, err)

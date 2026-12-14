@@ -8,7 +8,7 @@ import (
 )
 
 func TestATenantMayNotTakeAPathOfThePanel(t *testing.T) {
-	for slug, want := range map[string]bool{"new": true, "Logout": true, "global-search": true, "manifest.webmanifest": true, "forge": false} {
+	for slug, want := range map[string]bool{"new": true, "Logout": true, "global-search": true, "manifest.webmanifest": true, "activity": true, "api": true, "forge": false} {
 		if got := tenancy.IsReservedSlug(slug); got != want {
 			t.Errorf("IsReservedSlug(%q) = %v", slug, got)
 		}

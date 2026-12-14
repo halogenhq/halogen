@@ -71,7 +71,7 @@
 //
 //	page := editor.Get("/admin/forge/posts/5/edit").AssertOK()
 //	halogentest.AssertHeaderActionVisible(t, page, "publish")
-//	halogentest.AssertNotified(t, editor.Get("/admin/forge/posts"), halogen.StatusSuccess, "Saved.")
+//	halogentest.AssertNotified(t, editor.Get("/admin/forge/posts"), schema.StatusSuccess, "Saved.")
 //
 // # Relation managers
 //

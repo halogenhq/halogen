@@ -12,7 +12,6 @@ import (
 
 	"go.laravel.com/auth"
 
-	"halogenhq.dev/halogen"
 	"halogenhq.dev/halogen/internal/bind"
 	"halogenhq.dev/halogen/schema"
 )
@@ -24,7 +23,7 @@ import (
 // carries what the form's components change for each request as the form
 // binds.
 type visibility struct {
-	hiddenOn    []halogen.Operation
+	hiddenOn    []schema.Operation
 	visibleWhen *schema.Expr
 	hiddenWhen  *schema.Expr
 	visibleFor  []func(ctx context.Context) (bool, error)
@@ -300,14 +299,14 @@ func (p *pane[C]) visibility(probe *bind.Probe, outer visibility, what string) (
 // each setter returns.
 type shown[C any] struct {
 	self        C
-	hiddenOn    []halogen.Operation
+	hiddenOn    []schema.Operation
 	visibleWhen []*Expression
 	hiddenWhen  []*Expression
 }
 
 // HiddenOn hides it, with the components it holds, on the pages of
 // operations.
-func (s *shown[C]) HiddenOn(operations ...halogen.Operation) C {
+func (s *shown[C]) HiddenOn(operations ...schema.Operation) C {
 	s.hiddenOn = appendNew(s.hiddenOn, operations...)
 
 	return s.self

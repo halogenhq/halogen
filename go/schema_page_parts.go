@@ -13,6 +13,7 @@ import (
 	"go.laravel.com/validation/rule"
 	"go.laravel.com/web"
 
+	"halogenhq.dev/halogen/action"
 	"halogenhq.dev/halogen/internal/bind"
 	"halogenhq.dev/halogen/schema"
 )
@@ -20,7 +21,7 @@ import (
 // HeaderActions sets the actions in the page's header, page actions that
 // run on no record, at POST {panel}/{slug}/actions/{action}, under the
 // page's ability and each action's own.
-func (pg *Page[D, U]) HeaderActions(items ...ActionItem) *Page[D, U] {
+func (pg *Page[D, U]) HeaderActions(items ...action.Item) *Page[D, U] {
 	pg.headerActions = items
 
 	return pg

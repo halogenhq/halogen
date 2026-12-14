@@ -13,6 +13,7 @@ import (
 	"halogenhq.dev/halogen"
 	"halogenhq.dev/halogen/halogentest"
 	"halogenhq.dev/halogen/react"
+	"halogenhq.dev/halogen/schema"
 
 	"shop/tests"
 )
@@ -28,7 +29,7 @@ func TestStaffCanUseTheEmailedLinkOnce(t *testing.T) {
 	const request = "/admin/forgot-password"
 	for _, address := range []string{"unknown@example.com", login} {
 		response := guest.From(request).PostJSON(request, map[string]any{"email": address}).AssertOK()
-		halogentest.AssertNotified(t, response, halogen.StatusSuccess, "If an account matches, we've emailed it a link to reset its password.")
+		halogentest.AssertNotified(t, response, schema.StatusSuccess, "If an account matches, we've emailed it a link to reset its password.")
 	}
 	halogentest.AssertSecurityEvent(t, events, func(e halogen.PasswordResetRequested) bool {
 		return e.Panel == "/admin" && e.Login == login

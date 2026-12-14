@@ -12,7 +12,7 @@ prerequisites:
 filament: Icons
 ---
 
-`schema.Icon` names a built-in shape by its kebab-case name, or a custom icon that your asset module registers; `halogen.IconAlias` names a place in the panel's interface whose shape you can replace.
+`schema.Icon` names a built-in shape by its kebab-case name, or a custom icon that your asset module registers; `schema.IconAlias` names a place in the panel's interface whose shape you can replace.
 
 ## Usage
 
@@ -63,7 +63,7 @@ The node data uses a 24-by-24 coordinate grid. Its data representation lets rend
 
 ## Interface aliases
 
-`Panel.Icons` adds replacements to those of earlier calls. A later value for the same alias takes precedence.
+`Panel.Icons` takes a `map[schema.IconAlias]schema.Icon` and adds its replacements to those of earlier calls. A later value for the same alias takes precedence. The aliases are constants of package `schema`:
 
 | Alias | Location |
 |---|---|
@@ -78,7 +78,7 @@ The node data uses a 24-by-24 coordinate grid. Its data representation lets rend
 | `IconAliasExportAction`, `IconAliasImportAction` | File workflows |
 | `IconAliasRestoreAction`, `IconAliasForceDeleteAction` | Trash controls |
 
-An action alias applies to each placement of that built-in action. [Icons API](https://pkg.go.dev/halogenhq.dev/halogen#Panel.Icons) lists the aliases, and [the icon contract](../../shared/icons.md) describes their wire representation.
+An action alias applies to each placement of that built-in action. [`schema.IconAlias`](https://pkg.go.dev/halogenhq.dev/halogen/schema#IconAlias) lists the aliases, [Icons API](https://pkg.go.dev/halogenhq.dev/halogen#Panel.Icons) the method that takes them, and [the icon contract](../../shared/icons.md) describes their wire representation.
 
 ## See also
 

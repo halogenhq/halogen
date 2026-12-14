@@ -21,8 +21,10 @@ import (
 
 	"halogenhq.dev/halogen"
 	"halogenhq.dev/halogen/databasenotifications"
+	"halogenhq.dev/halogen/discussions"
 	"halogenhq.dev/halogen/form"
 	"halogenhq.dev/halogen/halogentest"
+	"halogenhq.dev/halogen/internal/discussion"
 )
 
 // memoryDiscussions is a discussions' store in memory, a fixture of a
@@ -34,45 +36,45 @@ type memoryDiscussions struct {
 }
 
 type memoryMessage struct {
-	context halogen.ContextRef
-	halogen.StoredMessage[staffer]
+	context discussions.ContextRef
+	discussions.StoredMessage[staffer]
 }
 
 func (m *memoryDiscussions) IsRegistered() bool { return true }
 
-func (m *memoryDiscussions) Post(_ context.Context, message halogen.NewMessage) (string, error) {
+func (m *memoryDiscussions) Post(_ context.Context, message discussions.NewMessage) (string, error) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	id := fmt.Sprintf("01J%023d", len(m.messages)+1)
 	author, _ := strconv.ParseInt(message.Author, 10, 64)
-	m.messages = append(m.messages, memoryMessage{context: message.Context, StoredMessage: halogen.StoredMessage[staffer]{
+	m.messages = append(m.messages, memoryMessage{context: message.Context, StoredMessage: discussions.StoredMessage[staffer]{
 		ID: id, Parent: message.Parent, Author: &staffer{ID: author}, Body: message.Body, Mentions: message.Mentions, CreatedAt: time.Now(),
 	}})
 
 	return id, nil
 }
 
-func (m *memoryDiscussions) in(ref halogen.ContextRef) []halogen.StoredMessage[staffer] {
+func (m *memoryDiscussions) in(ref discussions.ContextRef) []discussions.StoredMessage[staffer] {
 	m.mu.Lock()
 	defer m.mu.Unlock()
-	var found []halogen.StoredMessage[staffer]
+	var found []discussions.StoredMessage[staffer]
 	for _, message := range m.messages {
 		if message.context == ref {
 			found = append(found, message.StoredMessage)
 		}
 	}
-	slices.SortFunc(found, func(a, b halogen.StoredMessage[staffer]) int { return cmp.Compare(b.ID, a.ID) })
+	slices.SortFunc(found, func(a, b discussions.StoredMessage[staffer]) int { return cmp.Compare(b.ID, a.ID) })
 
 	return found
 }
 
-func (m *memoryDiscussions) Page(_ context.Context, ref halogen.ContextRef, before string, limit int) ([]halogen.StoredMessage[staffer], error) {
-	page := slices.DeleteFunc(m.in(ref), func(message halogen.StoredMessage[staffer]) bool { return before != "" && message.ID >= before })
+func (m *memoryDiscussions) Page(_ context.Context, ref discussions.ContextRef, before string, limit int) ([]discussions.StoredMessage[staffer], error) {
+	page := slices.DeleteFunc(m.in(ref), func(message discussions.StoredMessage[staffer]) bool { return before != "" && message.ID >= before })
 
 	return page[:min(limit, len(page))], nil
 }
 
-func (m *memoryDiscussions) Find(_ context.Context, ref halogen.ContextRef, id string) (*halogen.StoredMessage[staffer], error) {
+func (m *memoryDiscussions) Find(_ context.Context, ref discussions.ContextRef, id string) (*discussions.StoredMessage[staffer], error) {
 	for _, message := range m.in(ref) {
 		if message.ID == id {
 			return &message, nil
@@ -82,7 +84,7 @@ func (m *memoryDiscussions) Find(_ context.Context, ref halogen.ContextRef, id s
 	return nil, nil
 }
 
-func (m *memoryDiscussions) change(id string, change func(message *halogen.StoredMessage[staffer])) {
+func (m *memoryDiscussions) change(id string, change func(message *discussions.StoredMessage[staffer])) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	for i := range m.messages {
@@ -93,7 +95,7 @@ func (m *memoryDiscussions) change(id string, change func(message *halogen.Store
 }
 
 func (m *memoryDiscussions) Edit(_ context.Context, id, body string, mentions []jsontext.Value) error {
-	m.change(id, func(message *halogen.StoredMessage[staffer]) {
+	m.change(id, func(message *discussions.StoredMessage[staffer]) {
 		message.Body, message.Mentions, message.EditedAt = body, mentions, new(time.Now())
 	})
 
@@ -101,12 +103,12 @@ func (m *memoryDiscussions) Edit(_ context.Context, id, body string, mentions []
 }
 
 func (m *memoryDiscussions) Delete(_ context.Context, id string) error {
-	m.change(id, func(message *halogen.StoredMessage[staffer]) { message.DeletedAt = new(time.Now()) })
+	m.change(id, func(message *discussions.StoredMessage[staffer]) { message.DeletedAt = new(time.Now()) })
 
 	return nil
 }
 
-func (m *memoryDiscussions) Latest(_ context.Context, ref halogen.ContextRef) (string, error) {
+func (m *memoryDiscussions) Latest(_ context.Context, ref discussions.ContextRef) (string, error) {
 	for _, message := range m.in(ref) {
 		if message.DeletedAt == nil {
 			return message.ID, nil
@@ -116,7 +118,7 @@ func (m *memoryDiscussions) Latest(_ context.Context, ref halogen.ContextRef) (s
 	return "", nil
 }
 
-func (m *memoryDiscussions) Unread(_ context.Context, ref halogen.ContextRef, reader *staffer, seen string) (int64, error) {
+func (m *memoryDiscussions) Unread(_ context.Context, ref discussions.ContextRef, reader *staffer, seen string) (int64, error) {
 	var unread int64
 	for _, message := range m.in(ref) {
 		if message.DeletedAt == nil && message.Author.ID != reader.ID && message.ID > seen {
@@ -127,7 +129,7 @@ func (m *memoryDiscussions) Unread(_ context.Context, ref halogen.ContextRef, re
 	return unread, nil
 }
 
-func (m *memoryDiscussions) Participants(_ context.Context, ref halogen.ContextRef, thread string) ([]staffer, error) {
+func (m *memoryDiscussions) Participants(_ context.Context, ref discussions.ContextRef, thread string) ([]staffer, error) {
 	var authors []staffer
 	for _, message := range m.in(ref) {
 		if (message.ID == thread || message.Parent == thread) && !slices.Contains(authors, *message.Author) {
@@ -195,7 +197,7 @@ func planningPanels(t *testing.T, store *memoryDiscussions) (func(who staffer) *
 	}
 	client := laraveltest.New(t, laravel.Options{
 		Packages:             []laravel.Package{notifications, panel("admin"), panel("write"), renderer},
-		NotificationChannels: []notification.Channel{halogen.NewDiscussionChannel[staffer]()},
+		NotificationChannels: []notification.Channel{discussion.NewChannel()},
 	})
 	fake := notificationtest.New(client)
 

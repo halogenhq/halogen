@@ -54,5 +54,5 @@ func (SubmitForReview) Handle(ctx context.Context, post *models.Post, _ *models.
 		return nil, err
 	}
 
-	return action.Notify(halogen.NewNotification("Sent for review.").Body(post.Title).Status(halogen.StatusSuccess)), nil
+	return action.Notify(halogen.NewNotification("Sent for review.").Body(post.Title).Status(schema.StatusSuccess)), nil
 }

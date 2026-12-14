@@ -74,7 +74,7 @@ func Meetups() *halogen.Resource[models.Meetup, models.User] {
 					LinkProtocols("webcal").
 					FileAttachmentsDisk("public").
 					FileAttachmentsDirectory("meetups").
-					FileAttachmentsVisibility(halogen.FileVisibilityPublic).
+					FileAttachmentsVisibility(form.FileVisibilityPublic).
 					ColumnSpanFull(),
 				// The event page offers each deck under the name its speaker
 				// gave it.
@@ -129,7 +129,7 @@ func speakers(m *models.Meetup) *form.Repeater {
 					Avatar().
 					Disk("public").
 					Directory("speakers").
-					Visibility(halogen.FileVisibilityPublic).
+					Visibility(form.FileVisibilityPublic).
 					MaxSize(1024),
 			}
 		}).
@@ -182,7 +182,7 @@ func nextMonth() *action.ReplicateAction {
 		Label("Duplicate as next month's meetup").
 		ModalDescription("The copy starts a month later, without this meetup's slides and agenda.").
 		ExcludedAttributes(func(m *models.Meetup) []any { return []any{&m.Slides, &m.SlideNames} }).
-		MutateRecordDataFunc(func(data *halogen.FormData[models.Meetup], meetup *models.Meetup) {
+		MutateRecordDataFunc(func(data *form.FormData[models.Meetup], meetup *models.Meetup) {
 			copied := data.Record()
 			data.Set(&copied.StartsAt, meetup.StartsAt.AddDate(0, 1, 0))
 			data.Set(&copied.EndsAt, later(meetup.EndsAt))

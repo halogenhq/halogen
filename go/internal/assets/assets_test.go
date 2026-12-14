@@ -1,4 +1,4 @@
-package halogen
+package assets
 
 import (
 	"slices"

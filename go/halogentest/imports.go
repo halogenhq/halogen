@@ -11,7 +11,7 @@ import (
 	"go.laravel.com/queuetest"
 	"go.laravel.com/webtest"
 
-	"halogenhq.dev/halogen"
+	"halogenhq.dev/halogen/internal/testhook"
 )
 
 // Import starts an import into the resource whose list is at resource,
@@ -101,7 +101,7 @@ func ImportRow[U auth.Authenticatable](t testing.TB, ctx context.Context, panel,
 	for i, cell := range row {
 		headers[i], cells[i] = cell[0], cell[1]
 	}
-	imported, reason, err := halogen.ImportRow(ctx, panel, tenant, resource, user, headers, cells, mapping)
+	imported, reason, err := testhook.ImportRow(ctx, panel, tenant, resource, user, headers, cells, mapping)
 	switch {
 	case err != nil:
 		return ImportOutcome{}, err

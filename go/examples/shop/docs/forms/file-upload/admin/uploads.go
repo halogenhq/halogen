@@ -3,7 +3,6 @@ package admin
 import (
 	"strings"
 
-	"halogenhq.dev/halogen"
 	"halogenhq.dev/halogen/form"
 
 	"shop/models"
@@ -18,7 +17,7 @@ func PublicPhotos(p *models.Product) *form.FileUpload {
 		Image().
 		Disk("s3").
 		Directory("products").
-		Visibility(halogen.FileVisibilityPublic)
+		Visibility(form.FileVisibilityPublic)
 }
 
 //#endregion forms/file-upload/3

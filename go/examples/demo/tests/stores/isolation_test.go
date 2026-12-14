@@ -79,7 +79,7 @@ func (s pitchStore) Find(ctx context.Context, key string, _ *models.User) (*pitc
 	return nil, nil
 }
 
-func (s pitchStore) Update(ctx context.Context, key, _ string, data *halogen.FormData[pitch], user *models.User) (halogen.Stored[pitch], error) {
+func (s pitchStore) Update(ctx context.Context, key, _ string, data *form.FormData[pitch], user *models.User) (halogen.Stored[pitch], error) {
 	found, err := s.Find(ctx, key, user)
 	if found == nil || err != nil {
 		return halogen.Stored[pitch]{}, err

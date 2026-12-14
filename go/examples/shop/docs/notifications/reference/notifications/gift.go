@@ -10,7 +10,7 @@ import (
 func GiftNotification() *halogen.Notification {
 	return halogen.NewNotification("Gift order").
 		MarkdownBody("Order **#10263** asks for gift wrap.").
-		Status(halogen.StatusInfo).
+		Status(schema.StatusInfo).
 		Color(schema.ColorInfo)
 }
 

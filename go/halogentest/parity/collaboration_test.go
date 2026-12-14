@@ -4,7 +4,6 @@ import (
 	"maps"
 	"testing"
 
-	"halogenhq.dev/halogen"
 	"halogenhq.dev/halogen/form"
 	"halogenhq.dev/halogen/halogentest"
 	"halogenhq.dev/halogen/schema"
@@ -27,7 +26,7 @@ func richEditorCollaborative(t testing.TB) []any {
 	})
 
 	return []any{
-		formCase("a collaborative editor", halogen.OperationEdit, collaborative, map[string]any{"content": "<p>Begin with the smallest change.</p>"},
+		formCase("a collaborative editor", schema.OperationEdit, collaborative, map[string]any{"content": "<p>Begin with the smallest change.</p>"},
 			role("textbox", "Content"), roleNamed("button", "forms.fields.editor.bold")),
 	}
 }

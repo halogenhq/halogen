@@ -9,6 +9,7 @@ import (
 	"go.laravel.com/laraveltest"
 
 	"halogenhq.dev/halogen"
+	"halogenhq.dev/halogen/form"
 	"halogenhq.dev/halogen/halogentest"
 	"halogenhq.dev/halogen/react"
 
@@ -41,7 +42,7 @@ func TestTheLinksLeadToTheirPanelsPages(t *testing.T) {
 	client.ActingAs(&user).Get(edit).AssertOK()
 
 	customer := client.Create(factories.Customer)
-	create, err := orders.CreateURLIn(client.Context(), warehouse, func(data *halogen.FormData[models.Order]) {
+	create, err := orders.CreateURLIn(client.Context(), warehouse, func(data *form.FormData[models.Order]) {
 		data.Set(&data.Record().CustomerID, customer.ID)
 	})
 	if err != nil {

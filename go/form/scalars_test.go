@@ -15,10 +15,10 @@ import (
 	"go.laravel.com/validation"
 	"go.laravel.com/web"
 
-	"halogenhq.dev/halogen"
 	"halogenhq.dev/halogen/form"
 	"halogenhq.dev/halogen/internal/bind"
 	"halogenhq.dev/halogen/internal/validate"
+	"halogenhq.dev/halogen/schema"
 )
 
 // vault keeps a secret encrypted.
@@ -48,10 +48,10 @@ func validated(t *testing.T, build func(d *device) *form.Form, body string) (*de
 	if err != nil {
 		t.Fatal(err)
 	}
-	wire := validate.Wire(bound.Inputs, halogen.OperationCreate)
+	wire := validate.Wire(bound.Inputs, schema.OperationCreate)
 	var rules []validation.FieldRules
 	for i, input := range bound.Inputs {
-		rules = append(rules, fieldRules{field: wire.Elem().Field(i).Addr().Interface(), rules: input.RulesOn(halogen.OperationCreate, false), label: input.Attribute})
+		rules = append(rules, fieldRules{field: wire.Elem().Field(i).Addr().Interface(), rules: input.RulesOn(schema.OperationCreate, false), label: input.Attribute})
 	}
 	request := httptest.NewRequest("POST", "/devices", strings.NewReader(body))
 	request.Header.Set("Content-Type", "application/json")

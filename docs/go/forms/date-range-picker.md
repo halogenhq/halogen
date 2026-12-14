@@ -58,7 +58,7 @@ string does not satisfy form.Moment (string missing in time.Time | go.laravel.co
 | [Full grid row](#column_span_full) | `ColumnSpanFull` | — | Span every column of the parent grid at every container size. |
 | [Starting grid column](#column_start) | `ColumnStart` | `schema.Responsive[int]` | Choose a one-based starting column, with responsive values. |
 | [Visual grid order](#column_order) | `ColumnOrder` | `schema.Responsive[int]` | Place negative orders before unordered components and positive orders after them. |
-| [Excluded operation](#hidden_on) | `HiddenOn` | `...halogen.Operation` | Omit the range on the Create, Edit or View operation. |
+| [Excluded operation](#hidden_on) | `HiddenOn` | `...schema.Operation` | Omit the range on the Create, Edit or View operation. |
 | [Visible while an expression holds](#visible_when) | `VisibleWhen` | `*form.Expression` | Evaluate the expression over live values and show the range only while it holds. |
 | [Hidden while an expression holds](#hidden_when) | `HiddenWhen` | `*form.Expression` | Hide the range while the expression holds. |
 
@@ -224,7 +224,7 @@ Place the pair together, and apply visibility to both ends.
 
 ### Excluded operation [#hidden_on]
 
-`HiddenOn` omits the range on the Create, Edit or View operation. The server leaves both ends out of that operation's validation and writes.
+`HiddenOn` omits the range on the operations it takes, `schema.OperationCreate`, `schema.OperationEdit` or `schema.OperationView`. The server leaves both ends out of that operation's validation and writes.
 
 [`DateRangePicker.HiddenOn` on pkg.go.dev](https://pkg.go.dev/halogenhq.dev/halogen/form#DateRangePicker.HiddenOn)
 

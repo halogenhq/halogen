@@ -10,7 +10,6 @@ import (
 	"go.laravel.com/date"
 	"go.laravel.com/db"
 
-	"halogenhq.dev/halogen"
 	"halogenhq.dev/halogen/form"
 	"halogenhq.dev/halogen/halogentest"
 	"halogenhq.dev/halogen/schema"
@@ -94,7 +93,7 @@ func withProps(formCase map[string]any, props map[string]any) map[string]any {
 
 func selectField(t testing.TB) []any {
 	return []any{
-		formCase("options with a default", halogen.OperationCreate,
+		formCase("options with a default", schema.OperationCreate,
 			formOf(t, func(p *story) *form.Form {
 				return form.New(form.NewSelect(&p.Status).
 					Options(form.Option("draft", "Draft"), form.Option("review", "In review"), form.Option("published", "Published")).
@@ -102,7 +101,7 @@ func selectField(t testing.TB) []any {
 					Required())
 			}),
 			none, role("combobox", "Status")),
-		formCase("a searchable multiple select with bounds", halogen.OperationCreate,
+		formCase("a searchable multiple select with bounds", schema.OperationCreate,
 			formOf(t, func(p *story) *form.Form {
 				return form.New(form.NewSelect(&p.Tags).
 					Options(form.Option("rust", "Rust"), form.Option("ops", "Operations"), form.Option("web", "Web")).
@@ -112,12 +111,12 @@ func selectField(t testing.TB) []any {
 					MaxItems(3))
 			}),
 			none, role("combobox", "Tags")),
-		formCase("a yes or no select", halogen.OperationCreate,
+		formCase("a yes or no select", schema.OperationCreate,
 			formOf(t, func(p *story) *form.Form {
 				return form.New(form.NewSelect(&p.Sponsored).Boolean())
 			}),
 			none, role("combobox", "Sponsored")),
-		formCase("option groups and a disabled option", halogen.OperationCreate,
+		formCase("option groups and a disabled option", schema.OperationCreate,
 			formOf(t, func(p *story) *form.Form {
 				return form.New(form.NewSelect(&p.Category).
 					OptionGroups(
@@ -127,18 +126,18 @@ func selectField(t testing.TB) []any {
 					DisabledOptionsFunc(func(category string) bool { return category == "jobs" }))
 			}),
 			none, role("combobox", "Category")),
-		formCase("a relationship whose options the server searches, on the edit page", halogen.OperationEdit,
+		formCase("a relationship whose options the server searches, on the edit page", schema.OperationEdit,
 			formOf(t, func(p *story) *form.Form {
 				return form.New(form.NewSelect(&p.AuthorID).Relationship(&p.Author, "name").Label("Author").Searchable().Preload())
 			}),
 			map[string]any{"author_id": 3}, role("combobox", "Author")),
-		withProps(formCase("the records of a many-to-many relation, on the edit page", halogen.OperationEdit,
+		withProps(formCase("the records of a many-to-many relation, on the edit page", schema.OperationEdit,
 			formOf(t, func(p *coauthored) *form.Form {
 				return form.New(form.NewBelongsToManySelect(&p.Author, "name").Label("Authors").Searchable())
 			}),
 			map[string]any{"author": []string{"3"}}, role("combobox", "Authors"), text("Ada Lovelace")),
 			map[string]any{"optionLabels": map[string]any{"author": []map[string]any{{"value": "3", "label": "Ada Lovelace"}}}}),
-		formCase("options that follow another field's value", halogen.OperationCreate,
+		formCase("options that follow another field's value", schema.OperationCreate,
 			formOf(t, func(p *story) *form.Form {
 				return form.New(
 					form.NewSelect(&p.Status).Options(form.Option("draft", "Draft"), form.Option("published", "Published")),
@@ -154,7 +153,7 @@ func selectField(t testing.TB) []any {
 // selectSearchResults finds a category as the user types, and labels the
 // category that the record holds.
 func selectSearchResults(t testing.TB) []any {
-	return []any{withProps(formCase("options that the server finds as the user types, on the edit page", halogen.OperationEdit,
+	return []any{withProps(formCase("options that the server finds as the user types, on the edit page", schema.OperationEdit,
 		formOf(t, func(p *story) *form.Form {
 			return form.New(form.NewSelect(&p.Category).
 				SearchResultsFunc(func(_ context.Context, search string) ([]schema.SelectOption, error) {
@@ -174,7 +173,7 @@ func selectSearchResults(t testing.TB) []any {
 
 func selectChoices(t testing.TB) []any {
 	return []any{
-		formCase("options with descriptions and icons, its own messages, affixes and a list above it", halogen.OperationCreate,
+		formCase("options with descriptions and icons, its own messages, affixes and a list above it", schema.OperationCreate,
 			formOf(t, func(p *story) *form.Form {
 				return form.New(form.NewSelect(&p.Status).
 					Options(form.Option("draft", "Draft"), form.Option("published", "Published")).
@@ -189,7 +188,7 @@ func selectChoices(t testing.TB) []any {
 					SuffixIcon("info"))
 			}),
 			none, role("combobox", "Status"), text("Now")),
-		formCase("a reorderable multiple select, on the edit page", halogen.OperationEdit,
+		formCase("a reorderable multiple select, on the edit page", schema.OperationEdit,
 			formOf(t, func(p *story) *form.Form {
 				return form.New(form.NewSelect(&p.Tags).
 					Options(form.Option("rust", "Rust"), form.Option("ops", "Operations")).
@@ -197,7 +196,7 @@ func selectChoices(t testing.TB) []any {
 					Reorderable())
 			}),
 			map[string]any{"tags": []string{"rust", "ops"}}, role("combobox", "Tags"), role("button", "Move Rust down")),
-		withProps(formCase("a relationship with its avatars and the option forms its user may open, on the edit page", halogen.OperationEdit,
+		withProps(formCase("a relationship with its avatars and the option forms its user may open, on the edit page", schema.OperationEdit,
 			formOf(t, func(p *story) *form.Form {
 				return form.New(form.NewSelect(&p.AuthorID).
 					Relationship(&p.Author, "name").
@@ -211,7 +210,7 @@ func selectChoices(t testing.TB) []any {
 }
 
 func treeSelect(t testing.TB) []any {
-	return []any{withProps(formCase("a tree of related records, on the edit page", halogen.OperationEdit,
+	return []any{withProps(formCase("a tree of related records, on the edit page", schema.OperationEdit,
 		formOf(t, func(p *story) *form.Form {
 			return form.New(form.NewTreeSelect(&p.AuthorID, &p.Author, "name", "id").Label("Mentor").Expanded())
 		}),
@@ -220,7 +219,7 @@ func treeSelect(t testing.TB) []any {
 }
 
 func checkboxList(t testing.TB) []any {
-	return []any{formCase("options in columns that can all be checked at once", halogen.OperationEdit,
+	return []any{formCase("options in columns that can all be checked at once", schema.OperationEdit,
 		formOf(t, func(p *story) *form.Form {
 			return form.New(form.NewCheckboxList(&p.Channels).
 				Options(form.Option("web", "Website"), form.Option("newsletter", "Newsletter"), form.Option("social", "Social media")).
@@ -233,7 +232,7 @@ func checkboxList(t testing.TB) []any {
 }
 
 func radio(t testing.TB) []any {
-	return []any{formCase("options with descriptions, and a yes or no choice on one line", halogen.OperationCreate,
+	return []any{formCase("options with descriptions, and a yes or no choice on one line", schema.OperationCreate,
 		formOf(t, func(p *story) *form.Form {
 			return form.New(
 				form.NewRadio(&p.Status).
@@ -250,7 +249,7 @@ func radio(t testing.TB) []any {
 
 func toggleButtons(t testing.TB) []any {
 	return []any{
-		formCase("options with colors and icons, grouped", halogen.OperationCreate,
+		formCase("options with colors and icons, grouped", schema.OperationCreate,
 			formOf(t, func(p *story) *form.Form {
 				return form.New(form.NewToggleButtons(&p.Status).
 					Options(form.Option("draft", "Draft"), form.Option("published", "Published")).
@@ -260,7 +259,7 @@ func toggleButtons(t testing.TB) []any {
 					Default("draft"))
 			}),
 			none, role("button", "Draft"), role("button", "Published")),
-		formCase("several choices, and a yes or no choice", halogen.OperationCreate,
+		formCase("several choices, and a yes or no choice", schema.OperationCreate,
 			formOf(t, func(p *story) *form.Form {
 				return form.New(
 					form.NewToggleButtons(&p.Channels).Options(form.Option("web", "Website"), form.Option("newsletter", "Newsletter")).Multiple(),
@@ -272,7 +271,7 @@ func toggleButtons(t testing.TB) []any {
 }
 
 func tagsInput(t testing.TB) []any {
-	return []any{formCase("tags with suggestions, and tags kept as text", halogen.OperationEdit,
+	return []any{formCase("tags with suggestions, and tags kept as text", schema.OperationEdit,
 		formOf(t, func(p *story) *form.Form {
 			return form.New(
 				form.NewTagsInput(&p.Tags).Suggestions("rust", "ops", "web"),
@@ -285,7 +284,7 @@ func tagsInput(t testing.TB) []any {
 }
 
 func keyValue(t testing.TB) []any {
-	return []any{formCase("pairs with their labels and placeholders", halogen.OperationEdit,
+	return []any{formCase("pairs with their labels and placeholders", schema.OperationEdit,
 		formOf(t, func(p *story) *form.Form {
 			return form.New(form.NewKeyValue(&p.Sources).
 				KeyLabel("Outlet").
@@ -299,7 +298,7 @@ func keyValue(t testing.TB) []any {
 }
 
 func colorPicker(t testing.TB) []any {
-	return []any{formCase("a color with a default", halogen.OperationCreate,
+	return []any{formCase("a color with a default", schema.OperationCreate,
 		formOf(t, func(p *story) *form.Form {
 			return form.New(form.NewColorPicker(&p.AccentColor).Default("#f97316"))
 		}),
@@ -309,7 +308,7 @@ func colorPicker(t testing.TB) []any {
 
 func textDetails(t testing.TB) []any {
 	return []any{
-		formCase("a money mask, a pattern mask, suggestions, a copy button and a capitalized name", halogen.OperationEdit,
+		formCase("a money mask, a pattern mask, suggestions, a copy button and a capitalized name", schema.OperationEdit,
 			formOf(t, func(p *story) *form.Form {
 				return form.New(
 					form.NewTextInput(&p.Fee).Mask(schema.Mask{Money: &schema.MaskMoney{Thousands: ",", Decimal: ".", Precision: 2}}).Prefix("$"),
@@ -320,7 +319,7 @@ func textDetails(t testing.TB) []any {
 			}),
 			map[string]any{"fee": 1250.5, "slug": "12-rust", "category": "Rust", "title": "Typed forms"},
 			role("textbox", "Fee"), role("textbox", "Slug"), role("combobox", "Category"), role("button", "Copy Title")),
-		formCase("an accepted toggle, and a narrow textarea that Grammarly leaves alone", halogen.OperationCreate,
+		formCase("an accepted toggle, and a narrow textarea that Grammarly leaves alone", schema.OperationCreate,
 			formOf(t, func(p *story) *form.Form {
 				return form.New(
 					form.NewToggle(&p.Sponsored).Accepted(),
@@ -328,7 +327,7 @@ func textDetails(t testing.TB) []any {
 				)
 			}),
 			none, role("switch", "Sponsored"), role("textbox", "Excerpt")),
-		formCase("an empty color with swatches, and a color in oklch with transparency", halogen.OperationCreate,
+		formCase("an empty color with swatches, and a color in oklch with transparency", schema.OperationCreate,
 			formOf(t, func(p *story) *form.Form {
 				return form.New(
 					form.NewColorPicker(&p.AccentColor).Swatches("#ef4444", "#f59e0b"),
@@ -340,7 +339,7 @@ func textDetails(t testing.TB) []any {
 }
 
 func moneyInput(t testing.TB) []any {
-	return []any{formCase("an amount of money, read and grouped in the page's formatting locale beside its currency's symbol", halogen.OperationEdit,
+	return []any{formCase("an amount of money, read and grouped in the page's formatting locale beside its currency's symbol", schema.OperationEdit,
 		formOf(t, func(p *story) *form.Form {
 			return form.New(form.NewTextInput(&p.Fee).Money("USD"))
 		}),
@@ -350,7 +349,7 @@ func moneyInput(t testing.TB) []any {
 
 func choiceDetails(t testing.TB) []any {
 	return []any{
-		formCase("checkboxes searched, described, bounded and filled down columns, with one disabled", halogen.OperationCreate,
+		formCase("checkboxes searched, described, bounded and filled down columns, with one disabled", schema.OperationCreate,
 			formOf(t, func(p *story) *form.Form {
 				return form.New(form.NewCheckboxList(&p.Channels).
 					Options(form.Option("web", "Website"), form.Option("newsletter", "Newsletter"), form.Option("print", "Print")).
@@ -362,7 +361,7 @@ func choiceDetails(t testing.TB) []any {
 					GridDirection(schema.GridDirectionColumn))
 			}),
 			none, role("checkbox", "Website"), text("The quarterly issue."), role("searchbox", "Search Channels")),
-		formCase("radios in columns with one disabled, and icon buttons explained by tooltips", halogen.OperationCreate,
+		formCase("radios in columns with one disabled, and icon buttons explained by tooltips", schema.OperationCreate,
 			formOf(t, func(p *story) *form.Form {
 				return form.New(
 					form.NewRadio(&p.Status).
@@ -379,7 +378,7 @@ func choiceDetails(t testing.TB) []any {
 				)
 			}),
 			none, role("radio", "Sent"), role("button", "Website"), role("button", "Newsletter")),
-		formCase("pairs whose keys are fixed, and tags with a prefix, split keys, a color and a limit", halogen.OperationEdit,
+		formCase("pairs whose keys are fixed, and tags with a prefix, split keys, a color and a limit", schema.OperationEdit,
 			formOf(t, func(p *story) *form.Form {
 				return form.New(
 					form.NewKeyValue(&p.Sources).WithoutEditingKeys().WithoutAdding().WithoutDeleting(),
@@ -396,7 +395,7 @@ func choiceDetails(t testing.TB) []any {
 }
 
 func timePicker(t testing.TB) []any {
-	return []any{formCase("a time without seconds", halogen.OperationEdit,
+	return []any{formCase("a time without seconds", schema.OperationEdit,
 		formOf(t, func(p *story) *form.Form {
 			return form.New(form.NewTimePicker(&p.NewsletterAt).WithoutSeconds())
 		}),
@@ -405,7 +404,7 @@ func timePicker(t testing.TB) []any {
 }
 
 func timePickerSteps(t testing.TB) []any {
-	return []any{formCase("a time listed in 30-minute steps between bounds", halogen.OperationEdit,
+	return []any{formCase("a time listed in 30-minute steps between bounds", schema.OperationEdit,
 		formOf(t, func(p *story) *form.Form {
 			return form.New(form.NewTimePicker(&p.NewsletterAt).MinutesStep(30).MinTime("07:00").MaxTime("10:00"))
 		}),
@@ -415,7 +414,7 @@ func timePickerSteps(t testing.TB) []any {
 
 func dateTimePickerCalendar(t testing.TB) []any {
 	return []any{
-		formCase("a calendar on Monday with unavailable dates and an open month, and a time in 15-minute steps", halogen.OperationEdit,
+		formCase("a calendar on Monday with unavailable dates and an open month, and a time in 15-minute steps", schema.OperationEdit,
 			formOf(t, func(p *story) *form.Form {
 				return form.New(
 					form.NewDateTimePicker(&p.PublishedAt).Timezone("Europe/Paris").MinutesStep(15).PrefixIcon("calendar"),
@@ -430,7 +429,7 @@ func dateTimePickerCalendar(t testing.TB) []any {
 			map[string]any{"published_at": "2026-11-02T09:30:00Z", "embargo_on": nil, "created_at": "2026-10-30T12:00:00Z"},
 			label("Published at"), role("button", "Choose a date for Published at"), role("combobox", "Time of Published at"),
 			label("Embargo on"), label("Created at")),
-		formCase("a time in seconds, typed part by part", halogen.OperationEdit,
+		formCase("a time in seconds, typed part by part", schema.OperationEdit,
 			formOf(t, func(p *story) *form.Form {
 				return form.New(form.NewDateTimePicker(&p.LaunchPartyAt).WithoutTimezone())
 			}),
@@ -440,7 +439,7 @@ func dateTimePickerCalendar(t testing.TB) []any {
 }
 
 func dateTimePickerWallTime(t testing.TB) []any {
-	return []any{formCase("a wall time, which no time zone shifts, between bounds", halogen.OperationEdit,
+	return []any{formCase("a wall time, which no time zone shifts, between bounds", schema.OperationEdit,
 		formOf(t, func(p *story) *form.Form {
 			return form.New(form.NewDateTimePicker(&p.LaunchPartyAt).
 				WithoutTimezone().
@@ -453,7 +452,7 @@ func dateTimePickerWallTime(t testing.TB) []any {
 }
 
 func dateRangePicker(t testing.TB) []any {
-	return []any{formCase("a range from a start to an end in one calendar, in 15-minute steps", halogen.OperationEdit,
+	return []any{formCase("a range from a start to an end in one calendar, in 15-minute steps", schema.OperationEdit,
 		formOf(t, func(p *meetup) *form.Form {
 			return form.New(form.NewDateRangePicker(&p.StartsAt, &p.EndsAt).
 				Label("When").
@@ -468,7 +467,7 @@ func dateRangePicker(t testing.TB) []any {
 }
 
 func slider(t testing.TB) []any {
-	return []any{formCase("a number in steps between bounds, and a range with a thumb for each end", halogen.OperationEdit,
+	return []any{formCase("a number in steps between bounds, and a range with a thumb for each end", schema.OperationEdit,
 		formOf(t, func(p *story) *form.Form {
 			return form.New(
 				form.NewSlider(&p.ReadingTime).MinValue(1).MaxValue(60).Step(1),
@@ -481,7 +480,7 @@ func slider(t testing.TB) []any {
 }
 
 func codeEditor(t testing.TB) []any {
-	return []any{formCase("JSON with its lines numbered, and plain text", halogen.OperationEdit,
+	return []any{formCase("JSON with its lines numbered, and plain text", schema.OperationEdit,
 		formOf(t, func(p *story) *form.Form {
 			return form.New(
 				form.NewCodeEditor(&p.SchemaMarkup).Language(schema.LanguageJSON),

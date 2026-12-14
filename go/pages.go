@@ -22,7 +22,10 @@ import (
 	"go.laravel.com/web"
 
 	"halogenhq.dev/halogen/internal/bind"
+	"halogenhq.dev/halogen/internal/bundle"
+	"halogenhq.dev/halogen/internal/upload"
 	"halogenhq.dev/halogen/schema"
+	"halogenhq.dev/halogen/widgets"
 )
 
 // The Inertia pages of a resource, by the names that the contract's pages
@@ -79,7 +82,7 @@ func (pg *resourcePages[U]) index(r *web.Request) *web.Response {
 	if err != nil {
 		return web.Fail(err)
 	}
-	headerWidgets, footerWidgets, widgetProps, err := pg.widgets(r, WidgetPageIndex, &query)
+	headerWidgets, footerWidgets, widgetProps, err := pg.widgets(r, widgets.PageIndex, &query)
 	if err != nil {
 		return web.Fail(err)
 	}
@@ -598,7 +601,7 @@ func (pg *resourcePages[U]) show(r *web.Request) *web.Response {
 	lazy["optionLabels"] = inertia.Lazy(func(context.Context) (schema.OptionLabels, error) { return pg.optionLabels(r, record) })
 	lazy["fileUrls"] = inertia.Lazy(func(ctx context.Context) (schema.FileURLs, error) { return pg.fileURLs(ctx, attributes, true) })
 	lazy["actionModal"] = pg.actionModal(r, recordView)
-	headerWidgets, footerWidgets, widgetProps, err := pg.widgets(r, WidgetPageView, nil)
+	headerWidgets, footerWidgets, widgetProps, err := pg.widgets(r, widgets.PageView, nil)
 	if err != nil {
 		return web.Fail(err)
 	}
@@ -612,7 +615,7 @@ func (pg *resourcePages[U]) show(r *web.Request) *web.Response {
 		RelationManagers:         tabs,
 		RelationManagersCombined: pg.isCombined(),
 	}
-	if props.Heading, err = pg.recordHeading(r, OperationView, record); err != nil {
+	if props.Heading, err = pg.recordHeading(r, schema.OperationView, record); err != nil {
 		return web.Fail(err)
 	}
 	if err := pg.viewEntries(r, record, &props, lazy); err != nil {
@@ -686,7 +689,7 @@ func (pg *resourcePages[U]) edit(r *web.Request) *web.Response {
 		return pg.fileURLs(ctx, attributes, viewer)
 	})
 	lazy["actionModal"] = pg.actionModal(r, recordEdit)
-	headerWidgets, footerWidgets, widgetProps, err := pg.widgets(r, WidgetPageEdit, nil)
+	headerWidgets, footerWidgets, widgetProps, err := pg.widgets(r, widgets.PageEdit, nil)
 	if err != nil {
 		return web.Fail(err)
 	}
@@ -710,7 +713,7 @@ func (pg *resourcePages[U]) edit(r *web.Request) *web.Response {
 		RelationManagers:         tabs,
 		RelationManagersCombined: pg.isCombined(),
 	}
-	if page.Heading, err = pg.recordHeading(r, OperationEdit, record); err != nil {
+	if page.Heading, err = pg.recordHeading(r, schema.OperationEdit, record); err != nil {
 		return web.Fail(err)
 	}
 	live, presence, err := pg.panel.liveRecord(r, pg.resource, record, attributes)
@@ -779,8 +782,8 @@ func (pg *resourcePages[U]) update(r *web.Request) *web.Response {
 	if _, ok := precognitionOf(r); ok {
 		return validateOnly(r, writes, func(r *web.Request) error { return writes.Update(r, record) })
 	}
-	attached := &attachedDocuments{}
-	r = r.WithContext(context.WithValue(r.Context(), attachedKey{}, attached))
+	ctx, attached := upload.WithAttached(r.Context())
+	r = r.WithContext(ctx)
 	err = trace.write(pg.withEditWrite(r), func(r *web.Request) error {
 		return pg.transaction(r, func(r *web.Request) error { return writes.Update(r, record) })
 	})
@@ -843,7 +846,7 @@ func (pg *resourcePages[U]) failed(r *web.Request, err error) *web.Response {
 		seconds := strconv.FormatInt(int64(max((tooMany.RetryAfter+time.Second-1)/time.Second, 1)), 10)
 		NewNotification(pg.panel.trans(r, "actions.throttled.title", nil)).
 			Body(pg.panel.trans(r, "actions.throttled.body", map[string]string{"seconds": seconds})).
-			Status(StatusDanger).
+			Status(schema.StatusDanger).
 			send(r)
 		return web.Back()
 	}
@@ -862,7 +865,7 @@ func (pg *resourcePages[U]) transaction(r *web.Request, write func(r *web.Reques
 		return write(r)
 	}
 
-	return inWriteTransaction(r, func(ctx context.Context) error { return write(r.WithContext(ctx)) })
+	return upload.InWriteTransaction(r, func(ctx context.Context) error { return write(r.WithContext(ctx)) })
 }
 
 // schemaProp returns the resource's schema as the user sees it as a once
@@ -974,7 +977,7 @@ func (p *Panel[U]) onceSchema(declared schema.Resource) (*inertia.Prop, error) {
 		return nil, err
 	}
 
-	return inertia.Once(declared).As("halogen.schema." + declared.Slug + "." + contentHash(encoded)), nil
+	return inertia.Once(declared).As("halogen.schema." + declared.Slug + "." + bundle.ContentHash(encoded)), nil
 }
 
 // writes returns the resource's writes when the user may do ability with
@@ -1086,7 +1089,7 @@ func (pg *resourcePages[U]) savedToast(r *web.Request, record any, created bool)
 		message = "resources.notifications.created"
 	}
 	labels := pg.resource.Labels().In(r)
-	toast := NewNotification(upperFirst(pg.panel.trans(r, message, map[string]string{"label": labels.ModelLabel}))).Status(StatusSuccess)
+	toast := NewNotification(upperFirst(pg.panel.trans(r, message, map[string]string{"label": labels.ModelLabel}))).Status(schema.StatusSuccess)
 	if hooks != nil {
 		title, err := hooks.recordTitle(record)
 		if err != nil {

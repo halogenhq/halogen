@@ -1,4 +1,4 @@
-package halogen
+package form
 
 import (
 	"errors"
@@ -15,7 +15,7 @@ import (
 // Set name by a pointer, such as a post's excerpt that a create fills in
 // when the writer leaves it blank:
 //
-//	resource.MutateBeforeCreate(func(ctx context.Context, data *halogen.FormData[models.Post]) error {
+//	resource.MutateBeforeCreate(func(ctx context.Context, data *form.FormData[models.Post]) error {
 //		post := data.Record()
 //		if excerpt, _ := data.Get(&post.Excerpt); excerpt == nil {
 //			data.Set(&post.Excerpt, new("By "+auth.User[models.User](ctx).Name))
@@ -28,33 +28,29 @@ import (
 // of Record fails the write.
 type FormData[M any] struct {
 	record *M
-	probe  *bind.Probe
-	// written are the fields whose values the write takes, or that the page
-	// shows.
-	written []bind.Input
-	// field, when set, finds the form's field of a column that Set sets,
-	// whose value the write takes from then on.
-	field func(column string) (bind.Input, bool)
-	err   error
+	values *bind.FormValues
 }
 
 // NewFormData returns the form's values on record, which hold none of its
 // fields until Set sets one, as a test gives a record store the data that a
 // save would:
 //
-//	data := halogen.NewFormData(&stores.Image{})
+//	data := form.NewFormData(&stores.Image{})
 //	data.Set(&data.Record().Name, "hanoi-2026.png")
 func NewFormData[M any](record *M) *FormData[M] {
-	return newFormData(record, nil, func(column string) (bind.Input, bool) {
+	return FormDataOf(record, &bind.FormValues{Field: func(column string) (bind.Input, bool) {
 		return bind.Input{Field: bind.Field{Column: column}}, true
-	})
+	}})
 }
 
-// newFormData returns the values of record, of which written are the
-// fields' that the write takes, and field finds the field of a column that
-// Set adds to them, or nil when Set adds none.
-func newFormData[M any](record *M, written []bind.Input, field func(column string) (bind.Input, bool)) *FormData[M] {
-	return &FormData[M]{record: record, probe: bind.ProbeOf(record), written: written, field: field}
+// FormDataOf returns the values of record that values hold, which the panel
+// reads back once a hook has changed them.
+func FormDataOf[M any](record *M, values *bind.FormValues) *FormData[M] {
+	if values.Probe == nil {
+		values.Probe = bind.ProbeOf(record)
+	}
+
+	return &FormData[M]{record: record, values: values}
 }
 
 // Record returns the values as a record of the model, whose fields Get and
@@ -68,9 +64,9 @@ func (d *FormData[M]) Record() *M {
 // it or a hook set it, and on the edit and View pages, whether a field of
 // the form shows it.
 func (d *FormData[M]) Get[V any](field *V) (V, bool) {
-	column, err := d.probe.Resolve(field)
+	column, err := d.values.Probe.Resolve(field)
 	if err != nil {
-		d.err = errors.Join(d.err, err)
+		d.values.Err = errors.Join(d.values.Err, err)
 		var zero V
 		return zero, false
 	}
@@ -81,21 +77,21 @@ func (d *FormData[M]) Get[V any](field *V) (V, bool) {
 // Set sets the field of Record that field points to to value, which the
 // write takes when a field of the form writes its column.
 func (d *FormData[M]) Set[V any](field *V, value V) {
-	column, err := d.probe.Resolve(field)
+	column, err := d.values.Probe.Resolve(field)
 	if err != nil {
-		d.err = errors.Join(d.err, err)
+		d.values.Err = errors.Join(d.values.Err, err)
 		return
 	}
 	*field = value
-	if d.field == nil || d.has(column.Column) {
+	if d.values.Field == nil || d.has(column.Column) {
 		return
 	}
-	if input, ok := d.field(column.Column); ok {
-		d.written = append(d.written, input)
+	if input, ok := d.values.Field(column.Column); ok {
+		d.values.Written = append(d.values.Written, input)
 	}
 }
 
 // has reports whether the values hold a field of column.
 func (d *FormData[M]) has(column string) bool {
-	return slices.ContainsFunc(d.written, func(input bind.Input) bool { return input.Field.Column == column })
+	return slices.ContainsFunc(d.values.Written, func(input bind.Input) bool { return input.Field.Column == column })
 }

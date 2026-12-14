@@ -9,10 +9,10 @@ import (
 
 	"go.laravel.com/date"
 
-	"halogenhq.dev/halogen"
 	"halogenhq.dev/halogen/i18n"
 	"halogenhq.dev/halogen/internal/bind"
 	"halogenhq.dev/halogen/internal/markdown"
+	"halogenhq.dev/halogen/internal/names"
 	"halogenhq.dev/halogen/schema"
 )
 
@@ -733,7 +733,7 @@ func (c *TextColumn) bind(probe *bind.Probe) (bound, error) {
 	}
 	if c.action != nil {
 		// The resource puts the action's own name in place at boot.
-		text.Action = new(halogen.Kebab(bind.TypeName(c.action)))
+		text.Action = new(names.Kebab(bind.TypeName(c.action)))
 	}
 	cell, err := c.cells.state(probe, field.Column)
 	problems = append(problems, err, c.lazyColumn(text, shown))

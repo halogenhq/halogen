@@ -38,7 +38,7 @@ func TestALiveFieldsHookReadsAndChangesOnlyWhatTheUserMaySeeAndChange(t *testing
 	})
 	state := map[string]jsontext.Value{"title": jsontext.Value(`"Rust"`), "published_at": jsontext.Value(`"2026-01-01"`), "unknown": jsontext.Value(`1`)}
 
-	patch, err := resource.UpdateState(t.Context(), OperationCreate, "title", state)
+	patch, err := resource.UpdateState(t.Context(), schema.OperationCreate, "title", state)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -58,7 +58,7 @@ func TestALiveFieldThatThePageDoesntShowOrThatTheUserMayNotChangeIsRefused(t *te
 	var read map[string]jsontext.Value
 	resource := stories(t, func(inputs map[string]*bind.Input) {
 		inputs["title"].StateUpdated = fillNote(&read)
-		inputs["title"].HiddenOn = []schema.Operation{OperationEdit}
+		inputs["title"].HiddenOn = []schema.Operation{schema.OperationEdit}
 		inputs["note"].StateUpdated = fillNote(&read)
 		inputs["note"].EditableFor = deny
 	})
@@ -67,10 +67,10 @@ func TestALiveFieldThatThePageDoesntShowOrThatTheUserMayNotChangeIsRefused(t *te
 		operation schema.Operation
 		status    int
 	}{
-		{"title", OperationEdit, http.StatusNotFound},
-		{"published", OperationCreate, http.StatusNotFound},
-		{"missing", OperationCreate, http.StatusNotFound},
-		{"note", OperationCreate, http.StatusForbidden},
+		{"title", schema.OperationEdit, http.StatusNotFound},
+		{"published", schema.OperationCreate, http.StatusNotFound},
+		{"missing", schema.OperationCreate, http.StatusNotFound},
+		{"note", schema.OperationCreate, http.StatusForbidden},
 	} {
 		_, err := resource.UpdateState(t.Context(), refused.operation, refused.field, nil)
 		if status, ok := errors.AsType[*web.Error](err); !ok || status.Status != refused.status {
@@ -95,7 +95,7 @@ func TestALiveFieldOfABlockRunsOverItsItemByItsPath(t *testing.T) {
 	}}}
 	state := map[string]jsontext.Value{"sections": jsontext.Value(`[{"type":"heading","data":{"content":"News"}},{"type":"story","data":{"title":"Rust 2026","summary":""}}]`)}
 
-	patch, err := updateState(t.Context(), []bind.Input{sections}, OperationCreate, "sections.1.data.title", state)
+	patch, err := updateState(t.Context(), []bind.Input{sections}, schema.OperationCreate, "sections.1.data.title", state)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -110,7 +110,7 @@ func TestALiveFieldOfABlockRunsOverItsItemByItsPath(t *testing.T) {
 		t.Errorf("the patch is %s, not %s", got, want)
 	}
 	for _, field := range []string{"sections.0.data.title", "sections.7.data.title", "sections.1.title", "chapters.1.data.title"} {
-		_, err := updateState(t.Context(), []bind.Input{sections}, OperationCreate, field, state)
+		_, err := updateState(t.Context(), []bind.Input{sections}, schema.OperationCreate, field, state)
 		if status, ok := errors.AsType[*web.Error](err); !ok || status.Status != http.StatusNotFound {
 			t.Errorf("%s answers %v, not a 404", field, err)
 		}

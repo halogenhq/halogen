@@ -8,6 +8,7 @@ import (
 	"context"
 
 	"halogenhq.dev/halogen"
+	"halogenhq.dev/halogen/schema"
 
 	"shop/models"
 )
@@ -21,7 +22,7 @@ func OfferShipping(ctx context.Context, order *models.Order) error {
 	}
 
 	return halogen.NewNotification("Order #" + order.Number + " created").
-		Status(halogen.StatusSuccess).
+		Status(schema.StatusSuccess).
 		Actions(halogen.NewNotificationAction("Ship now").Button().RunURL(ship).Close()).
 		Send(ctx)
 }

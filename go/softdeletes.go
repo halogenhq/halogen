@@ -15,6 +15,7 @@ import (
 	"go.laravel.com/web"
 
 	"halogenhq.dev/halogen/internal/bind"
+	"halogenhq.dev/halogen/internal/upload"
 	"halogenhq.dev/halogen/schema"
 )
 
@@ -171,7 +172,7 @@ func (r *Resource[M, U]) ForceDelete(ctx context.Context, record any) error {
 }
 
 func (pg *resourcePages[U]) recoverRecord(r *web.Request, a *bind.Action, record any) *web.Response {
-	err := inWriteTransaction(r, func(ctx context.Context) error {
+	err := upload.InWriteTransaction(r, func(ctx context.Context) error {
 		current, err := pg.resource.(recordLocks).lockRecord(ctx, record)
 		if err != nil {
 			return err
@@ -182,10 +183,10 @@ func (pg *resourcePages[U]) recoverRecord(r *web.Request, a *bind.Action, record
 		return web.Fail(err)
 	}
 	if a.Builtin == bind.BuiltinForceDelete {
-		NewNotification(pg.panel.trans(r, "resources.force_deleted", nil)).Status(StatusSuccess).send(r)
+		NewNotification(pg.panel.trans(r, "resources.force_deleted", nil)).Status(schema.StatusSuccess).send(r)
 		return pg.redirect(r, "index", "")
 	}
-	NewNotification(pg.panel.trans(r, "resources.restored", nil)).Status(StatusSuccess).send(r)
+	NewNotification(pg.panel.trans(r, "resources.restored", nil)).Status(schema.StatusSuccess).send(r)
 	return web.Back()
 }
 
@@ -217,7 +218,7 @@ func (pg *resourcePages[U]) deleteLocked(r *web.Request, writes ResourceWrites, 
 	if !ok || !soft.HasSoftDeletes() {
 		return pg.transaction(r, func(r *web.Request) error { return pg.deleteWithEvent(r, writes, record, "delete", "") })
 	}
-	return inWriteTransaction(r, func(ctx context.Context) error {
+	return upload.InWriteTransaction(r, func(ctx context.Context) error {
 		current, err := pg.resource.(recordLocks).lockRecord(ctx, record)
 		if err != nil {
 			return err

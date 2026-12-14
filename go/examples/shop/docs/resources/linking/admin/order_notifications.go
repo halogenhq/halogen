@@ -7,6 +7,7 @@ import (
 	"context"
 
 	"halogenhq.dev/halogen"
+	"halogenhq.dev/halogen/schema"
 
 	"shop/models"
 )
@@ -21,7 +22,7 @@ func AboutOrder(ctx context.Context, orders *halogen.Resource[models.Order, mode
 
 	return notification.
 		Body("Order #" + order.Number).
-		Status(halogen.StatusInfo).
+		Status(schema.StatusInfo).
 		Icon("shopping-cart").
 		Actions(halogen.NewNotificationAction("Open the order").URL(url).MarkAsRead()), nil
 }

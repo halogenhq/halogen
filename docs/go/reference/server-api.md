@@ -21,7 +21,7 @@ The module path is `halogenhq.dev/halogen`. Its root package is `halogen`. Impor
 |---|---|
 | `halogen` | Panel registration, resource operations, pages and integration with Laravel |
 | `react` | The renderer package and its embedded assets. List `react.New()` with the application packages and choose it with `Renderer` on the panel. |
-| `schema` | The versioned document types, shared props, page props, enums and `Nullable[T]` for values that distinguish absence from null |
+| `schema` | The versioned document types, shared props, page props, enums such as `Operation`, `Status` and `IconAlias`, and `Nullable[T]` for values that distinguish absence from null |
 | `console` | Application commands grouped by `console.Commands` |
 
 ## Server modules [#modules-of-halogen]
@@ -30,25 +30,25 @@ The paths below start at the module root. Use the public packages for applicatio
 
 | Package | What to look up |
 |---|---|
-| `action` | [Record, bulk, page and form actions](../actions/index.md), definitions, built-ins and results |
+| `action` | [Record, bulk, page and form actions](../actions/index.md), definitions, built-ins, results and the resource abilities that a panel-wide action checks |
 | `activitylog` | The database log and its entries |
 | `auth` | [Account flows](../users-and-access/index.md), registration, address verification, social login, impersonation and second factors |
-| `collaboration` | `New` creates the draft store used by collaborative rich editors |
-| `databasenotifications` | Storage for the [notification drawer](../notifications/index.md) |
-| `discussions` | Message storage and recipient lookup for record and page discussions |
+| `collaboration` | `New` creates the draft store used by collaborative rich editors, over its `Document` and `Draft` types |
+| `databasenotifications` | `New` creates the storage for the [notification drawer](../notifications/index.md) |
+| `discussions` | `New` creates the message storage and recipient lookup for record and page discussions, with `ContextRef`, `NewMessage` and `StoredMessage` |
 | `doctor` | The report returned by a panel checkup |
 | `entries` | [Infolists](../infolists/index.md) and their read-only entries |
 | `export`, `export/xlsx` | Export columns, CSV and workbook output |
-| `form` | [Fields](../forms/index.md), layouts, expressions and validation rules |
+| `form` | [Fields](../forms/index.md), layouts, expressions, validation rules, `FileVisibility` and `FormData`, the record and input that the write hooks receive |
 | `halogentest` | [Feature test helpers](../testing/index.md), contract checks, event assertions and `AssertStoreConforms` |
 | `i18n` | Catalogs, labels, the request's locale and [time zone](../panels/time-zones.md) |
 | `imports` | Column mapping and validation for imported records |
 | `navigation` | Groups, links, the navigation builder and [menu items](../panels/user-menu.md) |
 | `richcontent` | Rich-text blocks, mentions, merge tags and rendering |
-| `savedviews` | Saved list settings and changes to them |
+| `savedviews` | `New` creates the storage of saved list settings and the changes to them |
 | `table` | [Columns, filters and list controls](../tables/index.md) |
 | `tenancy` | [Store membership](../tenancy/set-up.md), `Key`, `URL` and `BillingProvider[T]` |
-| `widgets` | [Stats and charts](../widgets/index.md) and the widget context |
+| `widgets` | [Stats and charts](../widgets/index.md), the widget context and the resource pages a widget shows on |
 
 ## The root package [#the-crate-root]
 
@@ -57,14 +57,17 @@ Use `halogen.NewPanel` to build a Laravel package. It registers its own routes a
 | Area | Entry points |
 |---|---|
 | Panel and appearance | `Panel`, `Renderer`, `NewColors`, `NewFormDefaults`, `CurrentPanel` |
-| Models and policies | `NewResource`, `Policy`, `FormData`, `NewRelationManager`, `NewHasOneRelationManager` |
+| Models and policies | `NewResource`, `Policy`, `NewRelationManager`, `NewHasOneRelationManager` |
 | Resource capabilities | `AnyResource`, `ResourceIdentity`, `ResourceSchema`, `ResourceNavigation`, `ResourceReads`, `ResourceWrites`, `ResourceAuthorization`, `ResourceGlobalSearch`, `ResourceTenancy`, `ResourceDiscussions` |
 | Pages | `NewPage`, `NewRecordPage`, `NewCustomPage`, `PageHandler`, `PanelPage`, `Dashboard`, `NewCluster` |
 | External records | `TableSource`, `NewStoreResource`, `StoreFinder`, `StoreCreator`, `StoreUpdater`, `StoreDeleter`, `StoreVersioner`, `Stored` |
-| Messages and live updates | `NewNotification`, `NewNotificationAction`, `DiscussionStore`, `CollaborationDraftStore`, [write and broadcast events](events.md) |
+| Messages and live updates | `NewNotification`, `NewNotificationAction`, [write and broadcast events](events.md) |
+| Stores of optional features | `DiscussionStore`, `CollaborationDraftStore`, `DatabaseNotificationStore`, `SavedViewStore` |
 | Extensions | `Plugin`, `NewRenderHook`, `NewAssetModule`, `NewEmbeddedAssetModule`, `ContentSecurityPolicy` |
 
 A table source lists rows. A record store implements the interfaces for the operations it offers. For example, `StoreUpdater` receives the key, version, validated form data and user. It returns a `Stored` result so the caller can distinguish a save from a stale edit.
+
+Each store of an optional feature is an interface of the root package that the panel's setter takes: `Discussions`, `CollaborationDrafts`, `DatabaseNotifications` and `SavedViews`. The package of the same name implements it over a database table, as `savedviews.New("saved_views")` does, and an application can pass its own implementation instead.
 
 ## Declarations and builders [#the-macros]
 

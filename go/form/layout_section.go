@@ -4,9 +4,9 @@ import (
 	"errors"
 	"fmt"
 
-	"halogenhq.dev/halogen"
 	"halogenhq.dev/halogen/internal/bind"
 	"halogenhq.dev/halogen/internal/grid"
+	"halogenhq.dev/halogen/internal/names"
 	"halogenhq.dev/halogen/schema"
 )
 
@@ -179,7 +179,7 @@ func (s *Section) bindWithin(probe *bind.Probe, outer visibility) (schema.Compon
 		if !outer.infolist {
 			err = errors.Join(err, fmt.Errorf("%s is lazy, which only an infolist's section is: leave Lazy off in a form", what))
 		}
-		shown.lazy = halogen.Kebab(s.heading)
+		shown.lazy = names.Kebab(s.heading)
 		lazy = &shown.lazy
 	}
 	children, inputs, childErr := bindChildren(probe, shown, what, s.components)

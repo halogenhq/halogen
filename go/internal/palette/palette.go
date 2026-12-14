@@ -1,4 +1,12 @@
-package halogen
+// Package palette derives the shades of a color that a panel's tokens need
+// from one brand color (DS-02): each slot keeps the brand's hue and its
+// chroma up to the slot's limit, softer for the dark theme's solid and
+// hover, starts at the lightness of the default theme's own slot and moves
+// away from what it sits on until it reaches WCAG 2.x contrast against the
+// theme's surfaces. csscolorparser reads the brand color and converts it to
+// and from Oklch; this package holds only Halogen's policy, as the Rust
+// edition's palette does.
+package palette
 
 import (
 	"fmt"
@@ -6,14 +14,6 @@ import (
 
 	"github.com/mazznoer/csscolorparser"
 )
-
-// The shades of a color that the panel's tokens need, derived from one
-// brand color (DS-02): each slot keeps the brand's hue and its chroma up to
-// the slot's limit, softer for the dark theme's solid and hover, starts at
-// the lightness of the default theme's own slot and moves away from what it
-// sits on until it reaches WCAG 2.x contrast against the theme's surfaces.
-// csscolorparser reads the brand color and converts it to and from Oklch;
-// this file holds only Halogen's policy, as the Rust edition's palette does.
 
 // rgb is an sRGB color of 8-bit channels, as the stylesheet gets it.
 type rgb [3]uint8
@@ -146,14 +146,14 @@ type shades struct {
 	solid, foreground, hover, subtle, text, ring, chart rgb
 }
 
-// palette is a color's shades in the light and the dark theme.
-type palette struct {
+// Palette is a color's shades in the light and the dark theme.
+type Palette struct {
 	light, dark shades
 }
 
 // derivePalette returns brand's shades in both themes.
-func derivePalette(brand oklch) palette {
-	return palette{light: deriveShades(brand, lightTheme), dark: deriveShades(brand, darkTheme)}
+func derivePalette(brand oklch) Palette {
+	return Palette{light: deriveShades(brand, lightTheme), dark: deriveShades(brand, darkTheme)}
 }
 
 func deriveShades(brand oklch, theme paletteTheme) shades {
@@ -222,4 +222,38 @@ func fit(color oklch, lighter bool, backgrounds []rgb, ratio, opacity float64) (
 		}
 		color.l = min(max(color.l+step, 0), 1)
 	}
+}
+
+// Of returns the palette that color derives, such as #1447e6, royalblue,
+// rgb(20 71 230) or oklch(0.505 0.2 268), or false when it isn't an opaque
+// CSS color.
+func Of(color string) (Palette, bool) {
+	brand, ok := parseBrandColor(color)
+	if !ok {
+		return Palette{}, false
+	}
+
+	return derivePalette(brand), true
+}
+
+// Declarations returns the tokens of the color named name in light or dark
+// mode, as CSS declarations, with the focus ring and the chart mark for the
+// primary color.
+func (p Palette) Declarations(name string, dark bool) []string {
+	shades := p.light
+	if dark {
+		shades = p.dark
+	}
+	tokens := []string{
+		"--" + name + ":" + shades.solid.String(),
+		"--" + name + "-foreground:" + shades.foreground.String(),
+		"--" + name + "-hover:" + shades.hover.String(),
+		"--" + name + "-subtle:" + shades.subtle.String(),
+		"--" + name + "-text:" + shades.text.String(),
+	}
+	if name == "primary" {
+		tokens = append(tokens, "--ring:"+shades.ring.String(), "--chart-1:"+shades.chart.String())
+	}
+
+	return tokens
 }

@@ -7,6 +7,7 @@ import (
 	"context"
 
 	"halogenhq.dev/halogen"
+	"halogenhq.dev/halogen/schema"
 
 	"shop/admin"
 	"shop/models"
@@ -21,7 +22,7 @@ func PaymentCleared(ctx context.Context, orders *halogen.Resource[models.Order, 
 	}
 
 	return halogen.NewNotification("Order #" + order.Number + " is paid").
-		Status(halogen.StatusSuccess).
+		Status(schema.StatusSuccess).
 		Actions(halogen.NewNotificationAction("Mark as shipped").Button().RunURL(ship).Close()).
 		Send(ctx)
 }
