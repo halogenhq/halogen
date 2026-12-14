@@ -205,7 +205,7 @@ func (pg *resourcePages[U]) managerProps(r *web.Request, record any, page record
 	if len(badged) == 0 {
 		return tabs, props, nil, nil
 	}
-	badges := inertia.Defer(func(context.Context) (map[string]schema.NavigationBadge, error) {
+	prop := inertia.Defer(func(context.Context) (map[string]schema.NavigationBadge, error) {
 		owner, err := pg.owner(r, key, page)
 		if err != nil {
 			return nil, err
@@ -223,7 +223,7 @@ func (pg *resourcePages[U]) managerProps(r *web.Request, record any, page record
 		return badges, nil
 	})
 
-	return tabs, props, badges, nil
+	return tabs, props, prop, nil
 }
 
 // isCombined reports whether the resource shows its record's form as the
