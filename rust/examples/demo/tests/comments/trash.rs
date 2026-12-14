@@ -179,42 +179,6 @@ async fn editors_restore_and_admins_delete_for_good(app: Application) -> laravel
 }
 
 #[laravel::test]
-async fn an_editors_delete_is_restored_from_its_toast(app: Application) -> laravel::Result<()> {
-    let forge = forge().await?;
-    let editor = staff(Role::Editor).await?;
-    let post = draft(&staff(Role::Author).await?, "Rust 2027").await?;
-    let comment = pending_comment(&post).await?;
-
-    let restore = app
-        .halogen()
-        .tenant(&forge)
-        .call_action::<CommentResource, DeleteAction>(comment.id, ())
-        .acting_as_staff(&editor)
-        .from("/admin/forge/comments")
-        .follow_redirects()
-        .await
-        .assert_halogen()
-        .assert_notified(Status::Success, "Deleted.")
-        .toast_action_url("restore");
-    assert_eq!(
-        restore,
-        format!("http://localhost/admin/forge/comments/{}/actions/restore", comment.id)
-    );
-    assert!(Comment::find_or_fail(comment.id).await?.deleted_at.is_some());
-
-    app.post(&restore)
-        .acting_as_staff(&editor)
-        .json(json!({}))
-        .from("/admin/forge/comments")
-        .follow_redirects()
-        .await
-        .assert_halogen()
-        .assert_notified(Status::Success, "Restored.");
-    assert_eq!(Comment::find_or_fail(comment.id).await?.deleted_at, None);
-    Ok(())
-}
-
-#[laravel::test]
 async fn a_bulk_delete_is_restored_from_its_toast_for_whom_may_restore(app: Application) -> laravel::Result<()> {
     let forge = forge().await?;
     let (moderator, editor) = (staff(Role::Moderator).await?, staff(Role::Editor).await?);

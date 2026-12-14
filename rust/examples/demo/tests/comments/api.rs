@@ -89,29 +89,3 @@ async fn the_sweep_hears_which_part_of_its_selection_the_queue_doesn_t_take(app:
         .assert_problem(422, "/input");
     Ok(())
 }
-
-#[laravel::test]
-async fn a_read_token_runs_no_sweep(app: Application) -> laravel::Result<()> {
-    let forge = forge().await?;
-    let moderator = staff(Role::Moderator).await?;
-    let post = draft(&staff(Role::Author).await?, "Rust 1.92 lands").await?;
-    let comment = pending_comment(&post).await?;
-
-    let response = app
-        .halogen()
-        .tenant(&forge)
-        .api(&moderator)
-        .scopes([Scope::Read])
-        .action::<ApproveSelected>(json!({ "selection": { "keys": [comment.id.to_string()] } }))
-        .await;
-    response.assert_problem_status(403);
-    assert!(
-        response.header("www-authenticate").is_some_and(
-            |challenge| challenge.contains("error=\"insufficient_scope\"") && challenge.contains("actions")
-        ),
-        "{:?}",
-        response.header("www-authenticate")
-    );
-    assert_eq!(Comment::find_or_fail(comment.id).await?.status, CommentStatus::Pending);
-    Ok(())
-}

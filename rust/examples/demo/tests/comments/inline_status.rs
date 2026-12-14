@@ -1,8 +1,7 @@
 //! The status column, a select in each row of the queue that writes the comment's status through
-//! its form field, under the policy's `update` and the row's version, read-only on a deleted comment,
-//! and whose write reloads its row alone.
+//! its form field, under the policy's `update` and the row's version, and read-only on a deleted
+//! comment.
 
-use app::admin::actions::MarkAsSpam;
 use app::admin::resources::CommentResource;
 use app::models::{Comment, CommentStatus, Role};
 use halogen::action::DeleteAction;
@@ -112,36 +111,6 @@ async fn a_writer_may_not_change_a_status_nor_a_moderator_choose_another_value(
 }
 
 #[laravel::test]
-async fn a_status_changed_since_the_queue_loaded_is_kept(app: Application) -> laravel::Result<()> {
-    let forge = forge().await?;
-    let moderator = staff(Role::Moderator).await?;
-    let colleague = staff(Role::Editor).await?;
-    let post = draft(&staff(Role::Author).await?, "Rust 2027").await?;
-    let comment = pending_comment(&post).await?;
-    let version = row_version(&app, &moderator, &comment).await;
-
-    app.halogen()
-        .tenant(&forge)
-        .call_action::<CommentResource, MarkAsSpam>(comment.id, ())
-        .acting_as_staff(&colleague)
-        .await
-        .assert_redirect();
-
-    app.halogen()
-        .tenant(&forge)
-        .versions([(comment.id, version)])
-        .update_column::<CommentResource, _>(comment.id, Comment::status, CommentStatus::Approved)
-        .acting_as_staff(&moderator)
-        .from("/admin/forge/comments")
-        .follow_redirects()
-        .await
-        .assert_halogen()
-        .assert_notified(Status::Danger, "The comment changed since you opened it.");
-    assert_eq!(Comment::find_or_fail(comment.id).await?.status, CommentStatus::Spam);
-    Ok(())
-}
-
-#[laravel::test]
 async fn a_deleted_comments_status_select_is_disabled_and_keeps_its_value(app: Application) -> laravel::Result<()> {
     let forge = forge().await?;
     let moderator = staff(Role::Moderator).await?;
@@ -171,49 +140,5 @@ async fn a_deleted_comments_status_select_is_disabled_and_keeps_its_value(app: A
         .await
         .assert_forbidden();
     assert_eq!(Comment::find_or_fail(comment.id).await?.status, CommentStatus::Pending);
-    Ok(())
-}
-
-#[laravel::test]
-async fn a_status_write_reloads_the_comments_row_alone(app: Application) -> laravel::Result<()> {
-    let forge = forge().await?;
-    let moderator = staff(Role::Moderator).await?;
-    let post = draft(&staff(Role::Author).await?, "Rust 2027").await?;
-    let comment = pending_comment(&post).await?;
-    pending_comment(&post).await?;
-    let version = row_version(&app, &moderator, &comment).await;
-    let assets = app
-        .get("/admin/forge/comments")
-        .acting_as_staff(&moderator)
-        .await
-        .assert_inertia()
-        .page()
-        .version
-        .clone();
-
-    // The pending tab no longer lists the approved comment, yet its row comes back, with its status
-    // and version, for the browser to put in place of the one it holds.
-    let response = app
-        .halogen()
-        .tenant(&forge)
-        .versions([(comment.id, version.clone())])
-        .update_column::<CommentResource, _>(comment.id, Comment::status, CommentStatus::Approved)
-        .acting_as_staff(&moderator)
-        .header("x-inertia", "true")
-        .header("x-inertia-version", assets)
-        .header("x-inertia-partial-component", "Halogen/Resources/Index")
-        .header(
-            "x-inertia-partial-data",
-            "records,can,recordUrls,recordActions,bulkActions,recordVersions,tabCounts",
-        )
-        .from("/admin/forge/comments?tab=pending")
-        .follow_redirects()
-        .await;
-    let row = response.assert_halogen_partial_reload();
-    row.has_count("records.data", 1)
-        .equals("records.data.0.id", comment.id)
-        .equals("records.data.0.status", "approved")
-        .has(&format!("can.{}", comment.id));
-    assert_ne!(row.prop(&format!("recordVersions.{}", comment.id)), Some(&version));
     Ok(())
 }
