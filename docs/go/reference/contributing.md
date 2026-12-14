@@ -24,11 +24,11 @@ Go runs in `go/`, and in each example app's directory, which is a module of its 
 | `conformance/parity` | Builder parity: the corpus files that each language's builders reproduce, and the cases a language doesn't build yet |
 | `conformance/http` | HTTP cases that each language's Forge answers the same, and Shop's smoke cases in `smoke/` |
 | `conformance/browser` | The browser suite: Playwright scenarios, accessibility and screenshot checks against a running Forge |
-| `go` | The module `halogenhq.dev/halogen`: package `halogen`, with the panel, its stack, routes, login and tenants, the resource, its capability interfaces and the places and runs of its actions, toasts, events and the naming rule, and the panel's root view in `views/` |
-| `go/form`, `go/table` | The builders of a resource's form and table |
-| `go/action` | The actions: record, bulk and form actions as types, the built-in View, Edit and Delete, groups, and URL and client actions |
-| `go/internal` | The probe that resolves a builder's field to its column, and the grid's columns by container size |
-| `go/schema` | The contract's types, tested against the copy of the contract that it embeds |
+| `go` | The module `halogenhq.dev/halogen`: package `halogen`, the generic glue of the panel, its stack, routes, login and tenants, the resource, its capability interfaces, the places and runs of its actions, toasts and events, the interfaces of the optional stores, and the panel's root view in `views/` |
+| `go/form`, `go/table`, `go/entries` | The builders of a resource's form, table and infolist |
+| `go/action`, `go/widgets` | The actions, as types, with the built-in View, Edit and Delete, groups and URL and client actions, and the dashboard's and the resource pages' widgets. Like the builders, they never import the root package |
+| `go/internal` | The engines that the panel and its builders share, a package each: the naming rule and the reserved segments (`names`), the probe that resolves a builder's field to its column (`bind`), the Content-Security-Policy (`csp`), the colors' shades (`palette`), the renderer's bundle and the asset modules (`bundle`, `assets`), the root view's first paint (`layout`), uploads (`upload`), the discussions' deliveries and the collaborative drafts (`discussion`, `drafts`), and what `halogentest` reads of a panel (`testhook`) |
+| `go/schema` | The contract's types and its enums, such as `schema.OperationEdit`, tested against the copy of the contract that it embeds |
 | `go/react` | The React renderer's package, `react.New()`, and its copy of the bundle in `dist/`, which CI builds and commits |
 | `go/lang` | The `en` catalog, CI's copy of core's |
 | `go/console` | `halogen:install`, `make:halogen-resource`, `make:halogen-action` and `make:halogen-user`, with their stubs |
@@ -118,14 +118,14 @@ Read the writing skill, outline and Shop inventory. Rewrite affected pages whole
 | Code the compiler rejects | The compiler's output in a `text` fence, with the code named in the prose |
 | An API that Go doesn't have | No Go page: the page stays in `docs/go/known-missing.json` with the phase that writes it |
 
-The docs test reads every Go page and every region of Go Shop; it lives in the Rust workspace, so run it in `rust/`:
+The docs test reads every Go page and every region of Go Shop beside the Rust edition's. It is a test of Rust Shop, so run it in `rust/`:
 
 ```shell
 (cd go/examples/shop && go vet ./... && go test ./...)
-(cd rust && cargo test -p halogen --test docs)
+(cd rust && cargo test -p halogen-shop --test docs_pages)
 ```
 
-A Rust page that adds or removes a fence renumbers the samples after it, and the change renames Go Shop's regions with them.
+A sample's ID is the name of its Rust region, which stays as the Rust page moves or adds samples, so Go Shop's regions keep theirs.
 
 ## Follow the conventions
 
