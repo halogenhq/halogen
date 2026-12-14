@@ -367,7 +367,6 @@ pub async fn run_chunk<U: PanelUser>(user: &U, run: &QueuedRun, chunk: u64) -> l
                     run.versions.clone(),
                     run.input.clone(),
                     &related,
-                    panel.writes.database_transactions,
                 )
                 .await?;
             Outcomes {
@@ -383,15 +382,7 @@ pub async fn run_chunk<U: PanelUser>(user: &U, run: &QueuedRun, chunk: u64) -> l
             let key = keys.first().cloned().unwrap_or_default();
             let ran = resource
                 .actions()
-                .run_action(
-                    user,
-                    &key,
-                    &run.action,
-                    run.input.clone(),
-                    version.as_deref(),
-                    &related,
-                    panel.writes.database_transactions,
-                )
+                .run_action(user, &key, &run.action, run.input.clone(), version.as_deref(), &related)
                 .await;
             let (outcome, toast) = match ran {
                 Ok(result) => (RecordOutcome::Succeeded, result.toast(&*panel)),

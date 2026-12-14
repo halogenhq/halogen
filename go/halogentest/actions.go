@@ -133,10 +133,10 @@ func AssertRecordActionEnabled(t testing.TB, page *webtest.Response, key, name s
 	}
 }
 
-// AssertRecordActionURL fails t unless the action named name leads to want
+// AssertRecordActionHasURL fails t unless the action named name leads to want
 // on the record whose route key is key, as a URL action or a built-in that
 // opens a page does.
-func AssertRecordActionURL(t testing.TB, page *webtest.Response, key, name, want string) {
+func AssertRecordActionHasURL(t testing.TB, page *webtest.Response, key, name, want string) {
 	t.Helper()
 	state := AssertRecordActionVisible(t, page, key, name)
 	if state.URL == nil || *state.URL != want {

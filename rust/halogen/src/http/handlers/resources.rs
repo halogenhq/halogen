@@ -75,7 +75,7 @@ pub(super) async fn list<U: PanelUser>(
         return Ok(default_view.into_response());
     }
     let query_string = request.uri().query().unwrap_or_default();
-    let query = applied(TableQuery::parse(query_string), &schema.table).with_defaults(&schema.table, query_string);
+    let query = applied(TableQuery::parse(query_string), &schema.table).apply_defaults(&schema.table, query_string);
     let row = row_key(query_string)
         .filter(|_| schema.table.infinite_scroll && request.header("x-inertia-partial-data").is_some());
     let query = match &row {
@@ -132,7 +132,7 @@ pub(super) async fn list<U: PanelUser>(
         )?,
         false => Vec::new(),
     };
-    let after_page = loaded_after_page(schema.table.is_lazy_loaded);
+    let after_page = loaded_after_page(schema.table.lazy_loaded);
     // A list that scrolls infinitely appends each page's records, and what goes with them, to the
     // pages it shows.
     let row_prop = |pick| {
@@ -211,7 +211,7 @@ async fn guest_list<U: PanelUser>(
         (guest_schema(&*resource).await?, FieldAccess::default()),
     )?;
     let query_string = request.uri().query().unwrap_or_default();
-    let query = applied(TableQuery::parse(query_string), &schema.table).with_defaults(&schema.table, query_string);
+    let query = applied(TableQuery::parse(query_string), &schema.table).apply_defaults(&schema.table, query_string);
     let counted: Vec<String> = schema
         .table
         .tabs
@@ -228,7 +228,7 @@ async fn guest_list<U: PanelUser>(
     };
     let page = (&resource, None, &query, None);
     // A guest's list is the same table as a member's, and loads its records after its page as theirs does.
-    let after_page = loaded_after_page(schema.table.is_lazy_loaded);
+    let after_page = loaded_after_page(schema.table.lazy_loaded);
     let props = props! {
         resource => schema_prop,
         filters => inertia::null(),
@@ -759,7 +759,7 @@ async fn store_record<U: PanelUser>(
     let stored = resource
         .writes()
         .ok_or_else(|| laravel::abort(404))?
-        .store(user, input, &related, panel.writes.database_transactions)
+        .store(user, input, &related)
         .await;
     if Precognition::current().is_some() {
         return precognition::respond(stored);
@@ -1371,14 +1371,14 @@ async fn update_record<U: PanelUser>(
         let updated = resource
             .writes()
             .ok_or_else(|| laravel::abort(404))?
-            .update(user, key, input, &related, panel.writes.database_transactions)
+            .update(user, key, input, &related)
             .await;
         return precognition::respond(updated);
     }
     let updated = resource
         .writes()
         .ok_or_else(|| laravel::abort(404))?
-        .update(user, key, input, &related, panel.writes.database_transactions)
+        .update(user, key, input, &related)
         .await;
     // A conflict goes back to the edit page, never as a 409 or a 423: Inertia reads a 409 as a
     // version or location change, and any other status that isn't a page opens its error modal.

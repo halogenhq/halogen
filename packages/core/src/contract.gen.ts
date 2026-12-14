@@ -4493,7 +4493,7 @@ export interface GlobalSearchResultAction {
     /**
      * Whether it opens in a new tab.
      */
-    shouldOpenUrlInNewTab?: boolean;
+    openUrlInNewTab?: boolean;
     /**
      * The URL it opens, relative or of a scheme that the panel links to.
      */
@@ -5456,17 +5456,9 @@ export type Builder = FieldBase & {
      */
     addBetween?: boolean;
     /**
-     * Whether the user may add blocks.
-     */
-    addable?: boolean;
-    /**
      * Whether each block's heading carries its type's icon, which the picker shows anyway.
      */
     blockIcons?: boolean;
-    /**
-     * Whether each block's heading carries its position in the list.
-     */
-    blockNumbers?: boolean;
     /**
      * The columns that the picker of the types of block lays them out in, one when unset.
      */
@@ -5497,10 +5489,6 @@ export type Builder = FieldBase & {
      */
     collapsible?: boolean;
     /**
-     * Whether the user may delete blocks.
-     */
-    deletable?: boolean;
-    /**
      * The most blocks the list takes, past which it can't add one.
      */
     maxItems?: number;
@@ -5508,10 +5496,6 @@ export type Builder = FieldBase & {
      * The fewest blocks the list takes.
      */
     minItems?: number;
-    /**
-     * Whether the user may move blocks, by dragging them or with the keyboard.
-     */
-    reorderable?: boolean;
     /**
      * Whether each block also has buttons that move it up and down.
      */
@@ -5525,9 +5509,25 @@ export type Builder = FieldBase & {
      */
     searchable?: boolean;
     /**
-     * Whether a long heading of a block is cut to one line, as it is unless the builder says not.
+     * Prevents adding to the list.
      */
-    truncateBlockLabel?: boolean;
+    withoutAdding?: boolean;
+    /**
+     * Lets long block headings wrap.
+     */
+    withoutBlockLabelTruncation?: boolean;
+    /**
+     * Omits the block number from each heading.
+     */
+    withoutBlockNumbers?: boolean;
+    /**
+     * Prevents deleting from the list.
+     */
+    withoutDeleting?: boolean;
+    /**
+     * Keeps the list in its original order.
+     */
+    withoutReordering?: boolean;
 };
 /**
  * The name of one of Halogen's built-in actions, which the renderer shows in the panel's own words.
@@ -6176,10 +6176,6 @@ export type Textarea = FieldBase & {
      */
     cols?: number;
     /**
-     * Whether the input asks Grammarly's extension to leave it alone, as for code or a log.
-     */
-    disableGrammarly?: boolean;
-    /**
      * The most characters the value may have.
      */
     maxLength?: number;
@@ -6195,6 +6191,10 @@ export type Textarea = FieldBase & {
      * How many lines of text the input shows. It defaults to the browser's.
      */
     rows?: number;
+    /**
+     * Whether the input asks Grammarly's extension to leave it alone, as for code or a log.
+     */
+    withoutGrammarly?: boolean;
 };
 /**
  * A choice among options, or among the records of a related model.
@@ -6214,14 +6214,14 @@ export type Select = FieldBase & {
      */
     createOptionForm?: boolean;
     /**
-     * Whether, in a list's items, the options that another item of the list chose are shown but
-     * can't be chosen.
-     */
-    disableOptionsWhenSelectedInSiblingRepeaterItems?: boolean;
-    /**
      * The values of the options that are shown but can't be chosen.
      */
     disabledOptions?: string[];
+    /**
+     * Whether, in a list's items, the options that another item of the list chose are shown but
+     * can't be chosen.
+     */
+    distinctSiblingOptions?: boolean;
     /**
      * Whether the user may edit the chosen related record in a modal, through the related resource's
      * form, which the field's option-form endpoint serves and saves.
@@ -6372,10 +6372,6 @@ export type Toggle = FieldBase & {
  */
 export type DateTimePicker = FieldBase & {
     /**
-     * Whether picking a date closes the calendar, which it does unless this is `false`.
-     */
-    closeOnDateSelection?: boolean;
-    /**
      * The date the calendar opens on while the input is empty, as `YYYY-MM-DD`, rather than today.
      */
     defaultFocusedDate?: string;
@@ -6429,6 +6425,10 @@ export type DateTimePicker = FieldBase & {
      * than the browser's. The wire still carries the instant in UTC.
      */
     timezone?: string;
+    /**
+     * Keeps the calendar open after the user picks a date.
+     */
+    withoutClosingOnDateSelection?: boolean;
     /**
      * Whether the input picks hours and minutes only, without seconds.
      */
@@ -6791,22 +6791,6 @@ export type TagsInput = FieldBase & {
  */
 export type KeyValue = FieldBase & {
     /**
-     * Whether the user may add rows.
-     */
-    addable?: boolean;
-    /**
-     * Whether the user may delete rows.
-     */
-    deletable?: boolean;
-    /**
-     * Whether the user may change the keys of the rows that are there.
-     */
-    editableKeys?: boolean;
-    /**
-     * Whether the user may change the values.
-     */
-    editableValues?: boolean;
-    /**
      * The heading of the keys' column. The renderer's default is the catalog's.
      */
     keyLabel?: string;
@@ -6822,6 +6806,22 @@ export type KeyValue = FieldBase & {
      * Text shown in an empty value input.
      */
     valuePlaceholder?: string;
+    /**
+     * Prevents adding to the list.
+     */
+    withoutAdding?: boolean;
+    /**
+     * Prevents deleting from the list.
+     */
+    withoutDeleting?: boolean;
+    /**
+     * Locks the keys of existing rows.
+     */
+    withoutEditingKeys?: boolean;
+    /**
+     * Locks row values.
+     */
+    withoutEditingValues?: boolean;
 };
 /**
  * A color input. The wire carries the color as CSS text in the picker's `format`: hex by default,
@@ -7676,10 +7676,6 @@ export type Repeater = FieldBase & {
      */
     addBetween?: boolean;
     /**
-     * Whether the user may add items.
-     */
-    addable?: boolean;
-    /**
      * The fields and layouts of each item.
      */
     children: Component[];
@@ -7708,10 +7704,6 @@ export type Repeater = FieldBase & {
      */
     defaultItems?: number;
     /**
-     * Whether the user may delete items.
-     */
-    deletable?: boolean;
-    /**
      * The actions on each item beside its own buttons, which the browser runs on the item's values.
      */
     extraItemActions?: FormAction[];
@@ -7736,10 +7728,6 @@ export type Repeater = FieldBase & {
      */
     minItems?: number;
     /**
-     * Whether the user may move items, by dragging them or with the keyboard.
-     */
-    reorderable?: boolean;
-    /**
      * Whether each item also has buttons that move it up and down.
      */
     reorderableWithButtons?: boolean;
@@ -7757,9 +7745,21 @@ export type Repeater = FieldBase & {
      */
     table?: RepeaterColumn[];
     /**
-     * Whether a long heading of an item is cut to one line, as it is unless the repeater says not.
+     * Prevents adding to the list.
      */
-    truncateItemLabel?: boolean;
+    withoutAdding?: boolean;
+    /**
+     * Prevents deleting from the list.
+     */
+    withoutDeleting?: boolean;
+    /**
+     * Lets long item headings wrap.
+     */
+    withoutItemLabelTruncation?: boolean;
+    /**
+     * Keeps the list in its original order.
+     */
+    withoutReordering?: boolean;
 };
 /**
  * A range of dates, or of dates and times, that one calendar picks from its start to its end: one
@@ -9125,6 +9125,10 @@ export interface Action {
      */
     badge?: NavigationBadge;
     /**
+     * Whether a notification's action closes the toast once the user picks it.
+     */
+    close?: boolean;
+    /**
      * The trigger's color.
      */
     color?: Color;
@@ -9137,11 +9141,6 @@ export interface Action {
      * starting from this modal's validated input, and runs instead of it.
      */
     extraFooterActions?: Action[];
-    /**
-     * Whether the modal opens with what the page loads for its record, as the `actionModal` prop: the
-     * input it starts from, its heading and description, or its content's entries.
-     */
-    hasRecordModal?: boolean;
     /**
      * The trigger's icon.
      */
@@ -9156,11 +9155,6 @@ export interface Action {
      */
     inModal?: boolean;
     /**
-     * Whether the action runs on no record, as a resource's list or create page runs it: at
-     * `{resource}/actions/{name}` rather than at a record's or the selection's endpoint.
-     */
-    isResourceAction?: boolean;
-    /**
      * The keyboard shortcuts that run the action, in one string, each apart by a space, as UI SDK
      * takes them: `mod+s`, or `p mod+shift+p`.
      */
@@ -9174,6 +9168,14 @@ export interface Action {
      * button.
      */
     labeledFrom?: ContainerSize;
+    /**
+     * Whether a notification's action marks the notification as read before it opens its URL.
+     */
+    markAsRead?: boolean;
+    /**
+     * Whether a notification's action marks the notification as unread.
+     */
+    markAsUnread?: boolean;
     /**
      * How the modal aligns its heading, description and content: at the start, or for a modal of
      * `sm` width or less, in its center.
@@ -9217,6 +9219,10 @@ export interface Action {
      */
     name: string;
     /**
+     * Whether the action's URL opens in a new tab.
+     */
+    openUrlInNewTab?: boolean;
+    /**
      * The values that each row the action runs on shows at once, by column name, until the server
      * answers: what the action writes, the same on every record, for a bulk action's selected rows
      * and a record action's row alike. A record action whose state has its own `optimistic` shows
@@ -9235,6 +9241,11 @@ export interface Action {
      */
     queued?: boolean;
     /**
+     * Whether the modal opens with what the page loads for its record, as the `actionModal` prop: the
+     * input it starts from, its heading and description, or its content's entries.
+     */
+    recordModal?: boolean;
+    /**
      * Whether the action asks the user to confirm before it runs.
      */
     requiresConfirmation: boolean;
@@ -9250,6 +9261,11 @@ export interface Action {
      */
     requiresVersion?: boolean;
     /**
+     * Whether the action runs on no record, as a resource's list or create page runs it: at
+     * `{resource}/actions/{name}` rather than at a record's or the selection's endpoint.
+     */
+    resourceAction?: boolean;
+    /**
      * The endpoint that a notification's action posts to, which runs a record action there under its
      * authorization and rate limit, instead of opening a URL.
      */
@@ -9263,22 +9279,6 @@ export interface Action {
      * records when the action runs on a row, as "Copy category to selected" reads them.
      */
     selectedRecordsField?: string;
-    /**
-     * Whether a notification's action closes the toast once the user picks it.
-     */
-    shouldClose?: boolean;
-    /**
-     * Whether a notification's action marks the notification as read before it opens its URL.
-     */
-    shouldMarkAsRead?: boolean;
-    /**
-     * Whether a notification's action marks the notification as unread.
-     */
-    shouldMarkAsUnread?: boolean;
-    /**
-     * Whether the action's URL opens in a new tab.
-     */
-    shouldOpenUrlInNewTab?: boolean;
     /**
      * The trigger's size, which defaults to `sm`.
      */
@@ -9844,13 +9844,13 @@ export interface EntryBase {
      */
     name: string;
     /**
+     * Whether the entry's URL, when the record gives it one, opens in a new tab.
+     */
+    openUrlInNewTab?: boolean;
+    /**
      * Text shown when the entry has no value, as on the create page.
      */
     placeholder?: string;
-    /**
-     * Whether the entry's URL, when the record gives it one, opens in a new tab.
-     */
-    shouldOpenUrlInNewTab?: boolean;
     /**
      * The action whose button follows the value.
      */
@@ -10879,6 +10879,7 @@ export interface OpenColumn {
      * The name that the plugin registers the column under.
      */
     component: string;
+    custom?: never;
     /**
      * Whether the column takes the width that the others leave, in the table and in a split.
      */
@@ -10931,7 +10932,6 @@ export interface OpenColumn {
      * Whether the header wraps onto more lines rather than widen the column.
      */
     wrapHeader?: boolean;
-    custom?: never;
     [k: string]: unknown;
 }
 /**
@@ -11166,10 +11166,6 @@ export interface EmptyStateComponent {
  */
 export interface ExportColumn {
     /**
-     * Whether the dialog starts with the column checked.
-     */
-    isSelected?: boolean;
-    /**
      * The column's header in the file.
      */
     label: string;
@@ -11177,6 +11173,10 @@ export interface ExportColumn {
      * The column's name, which the request's `columns` lists.
      */
     name: string;
+    /**
+     * Whether the dialog starts with the column checked.
+     */
+    selected?: boolean;
 }
 /**
  * An export of a list's records, whose dialog chooses its columns and its kind of file.
@@ -11398,10 +11398,6 @@ export interface ImportColumn {
      */
     guesses?: string[];
     /**
-     * Whether the import needs a column of the file for it.
-     */
-    isMappingRequired?: boolean;
-    /**
      * The column's label, which the dialog matches the file's headers with.
      */
     label: string;
@@ -11409,6 +11405,10 @@ export interface ImportColumn {
      * The record attribute that the column writes, the key of the request's `mapping`.
      */
     name: string;
+    /**
+     * Whether the import needs a column of the file for it.
+     */
+    requiredMapping?: boolean;
 }
 /**
  * An import of a list's records from a CSV file or an Excel workbook, whose dialog maps the file's
@@ -11514,10 +11514,6 @@ export interface Page {
      */
     form: Form;
     /**
-     * Whether the page submits its form. A page that doesn't shows its form read-only.
-     */
-    hasSubmit?: boolean;
-    /**
      * The actions in the page's header, which run on no record.
      */
     headerActions?: ActionItem[];
@@ -11533,6 +11529,10 @@ export interface Page {
      * The line under the page's heading, when it has one.
      */
     subheading?: string;
+    /**
+     * Whether the page submits its form. A page that doesn't shows its form read-only.
+     */
+    submit?: boolean;
     /**
      * Why the user may not submit the page's form, which shows above the form, read-only and without
      * its submit button, when the page submits but its `authorize_submit` denies the user.
@@ -11924,7 +11924,7 @@ export interface Table {
      * Whether the list loads its records after its page, which paints the table's frame and
      * placeholders of its rows at once, for a table whose query is slow.
      */
-    isLazyLoaded?: boolean;
+    lazyLoaded?: boolean;
     /**
      * Refreshes the records as they change.
      */
@@ -12603,7 +12603,7 @@ export interface MenuItem {
     /**
      * Whether the link opens in a new tab.
      */
-    shouldOpenUrlInNewTab?: boolean;
+    openUrlInNewTab?: boolean;
     /**
      * Where the link leads, for a link.
      */
@@ -12672,7 +12672,7 @@ export interface NavigationItem {
     /**
      * Whether the link opens in a new tab.
      */
-    shouldOpenUrlInNewTab?: boolean;
+    openUrlInNewTab?: boolean;
     /**
      * The item's place in its group, lowest first. Items without one follow, in the panel's order.
      */

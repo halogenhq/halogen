@@ -38,7 +38,7 @@ pub enum TenantOwnership {
         /// The tenants' model.
         tenant: TenantType,
         /// What holds the record's tenant.
-        by: OwnedBy,
+        by: Ownership,
     },
 }
 
@@ -61,7 +61,7 @@ impl TenantType {
 
 /// What holds the tenant of a tenant-owned record.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum OwnedBy {
+pub enum Ownership {
     /// A column that holds the tenant's key, such as `publication_id`.
     Column(&'static str),
     /// A `#[belongs_to]` relation, such as `post`, to a record of the model `model` that a tenant owns.
@@ -78,7 +78,7 @@ pub enum OwnedBy {
     Pivot(&'static str),
 }
 
-impl OwnedBy {
+impl Ownership {
     /// How the problems name it: `the column `publication_id``, `the relation `post``.
     fn describe(self) -> String {
         match self {
@@ -120,7 +120,7 @@ struct Registered {
     resource: &'static str,
     /// The tenants' type, as `type_name` names it, which the request's tenant is compared with.
     tenant: &'static str,
-    by: OwnedBy,
+    by: Ownership,
     owner: Box<dyn Any + Send + Sync>,
 }
 
@@ -133,7 +133,7 @@ static OWNERS: LazyLock<RwLock<HashMap<TypeId, Registered>>> = LazyLock::new(RwL
 /// reports.
 pub fn register_owner<M: 'static, T: 'static, C: 'static, B: 'static>(
     resource: &'static str,
-    by: OwnedBy,
+    by: Ownership,
     owner: ModelOwner<M, C, B>,
 ) -> Option<String> {
     let mut owners = OWNERS.write().unwrap_or_else(|poisoned| poisoned.into_inner());
@@ -196,7 +196,7 @@ pub fn tenant_problems<M: 'static>(
         return Vec::new();
     };
     let mut problems = Vec::new();
-    if let OwnedBy::Parent { relation, .. } = by {
+    if let Ownership::Parent { relation, .. } = by {
         if owning.is_empty() {
             problems.push(format!(
                 "{resource} is owned through `{relation}`, which isn't a `#[belongs_to]` relation: a record is owned \
@@ -315,7 +315,7 @@ fn problems(tenants: Option<(TypeId, &'static str)>, resources: &[PanelResource<
                 TenantOwnership::Owned {
                     tenant,
                     by:
-                        OwnedBy::Parent {
+                        Ownership::Parent {
                             relation,
                             model,
                             model_name,
@@ -362,7 +362,7 @@ mod tests {
 
     const POST_ID: TypeId = TypeId::of::<Post>();
 
-    fn owned_by(by: OwnedBy) -> TenantOwnership {
+    fn owned_by(by: Ownership) -> TenantOwnership {
         TenantOwnership::Owned {
             tenant: TenantType::of::<Publication>(),
             by,
@@ -378,7 +378,7 @@ mod tests {
     }
 
     fn through_post() -> TenantOwnership {
-        owned_by(OwnedBy::Parent {
+        owned_by(Ownership::Parent {
             relation: "post",
             model: POST_ID,
             model_name: "Post",
@@ -390,7 +390,7 @@ mod tests {
         let problems = problems(
             publications(),
             &[
-                resource("posts", POST_ID, owned_by(OwnedBy::Column("publication_id"))),
+                resource("posts", POST_ID, owned_by(Ownership::Column("publication_id"))),
                 resource("staff", TypeId::of::<Team>(), TenantOwnership::Shared),
                 resource("media", TypeId::of::<Team>(), TenantOwnership::Store),
                 resource("redirects", TypeId::of::<Comment>(), TenantOwnership::Undeclared),
@@ -403,7 +403,11 @@ mod tests {
 
     #[test]
     fn a_tenant_owned_resource_needs_the_panels_tenants() {
-        let posts = [resource("posts", POST_ID, owned_by(OwnedBy::Column("publication_id")))];
+        let posts = [resource(
+            "posts",
+            POST_ID,
+            owned_by(Ownership::Column("publication_id")),
+        )];
         let without = problems(None, &posts);
         assert_eq!(without.len(), 1);
         assert!(without[0].contains("the panel has no tenants: name them with `.tenant::<Publication>()`"));
@@ -430,7 +434,7 @@ mod tests {
         let owned_posts = problems(
             publications(),
             &[
-                resource("posts", POST_ID, owned_by(OwnedBy::Column("publication_id"))),
+                resource("posts", POST_ID, owned_by(Ownership::Column("publication_id"))),
                 resource("comments", TypeId::of::<Comment>(), through_post()),
             ],
         );
@@ -450,7 +454,7 @@ mod tests {
             .filters([SelectFilter::new(Post::TITLE).options([("forge", "The Forge")])]);
         let problems = tenant_problems(
             "PostResource",
-            owned_by(OwnedBy::Column("title")),
+            owned_by(Ownership::Column("title")),
             &["title"],
             &form,
             &table,
@@ -499,7 +503,7 @@ mod tests {
             fill,
             attach,
         };
-        let column = OwnedBy::Column("publication_id");
+        let column = Ownership::Column("publication_id");
         assert_eq!(
             register_owner::<Owned, Publication, _, _>("PostResource", column, owner),
             None

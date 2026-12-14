@@ -1,4 +1,5 @@
 import {
+    trim,
     isWriting,
     type Chart,
     type ContainerSize,
@@ -158,7 +159,7 @@ function Poll({ prop, interval }: { prop: string; interval: number }) {
 
 function Loading({ widget }: { widget: Widget }) {
     const t = useTranslator();
-    const label = t('widgets.loading', { heading: widget.heading ?? '' }).trim();
+    const label = trim(t('widgets.loading', { heading: widget.heading ?? '' }));
     // A widget that sets its placeholder's height holds that much room, as tall as what it shows once loaded.
     if (widget.placeholderHeight != null) {
         return (

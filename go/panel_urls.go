@@ -125,7 +125,7 @@ func (d *Dashboard[U, F]) URLIn(ctx context.Context, panel *Panel[U]) (string, e
 
 // PageURLIn returns the URL of page, a custom page that panel registers,
 // in panel, which may be another than the request's on ctx.
-func PageURLIn[U auth.Authenticatable, P, Q any](ctx context.Context, panel *Panel[U], page CustomPage[U, P, Q]) (string, error) {
+func PageURLIn[U auth.Authenticatable, P, Q any](ctx context.Context, panel *Panel[U], page CustomPageDefinition[U, P, Q]) (string, error) {
 	return panel.urlIn(ctx, page.Slug(), "show")
 }
 

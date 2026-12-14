@@ -1,3 +1,4 @@
+import { isObject, sameJson } from './json';
 import { dateRange } from './date-filter';
 import type { Translator } from './i18n';
 import type { CustomFilter, Filter, FilterValue, FiltersFormComponent, FiltersLayout, Table } from './contract.gen';
@@ -94,7 +95,7 @@ export function shownFilters(filters: Filter[], values: Record<string, FilterVal
 /** How many filters `draft` sets otherwise than `applied` does, which a deferred form's Apply counts. */
 export function changedFilters(applied: Record<string, FilterValue>, draft: Record<string, FilterValue>): number {
     const names = new Set([...Object.keys(applied), ...Object.keys(draft)]);
-    return [...names].filter((name) => JSON.stringify(applied[name]) !== JSON.stringify(draft[name])).length;
+    return [...names].filter((name) => !sameJson(applied[name], draft[name])).length;
 }
 
 /** A part of a table's filters form with the filters it lays out, or `null` for the filters that no part names. */
@@ -150,7 +151,7 @@ export function formFilterValue(values: Record<string, unknown>): FilterValue | 
             const items = value.map(text).filter((item): item is string => typeof item === 'string');
             return items.length ? items : undefined;
         }
-        if (typeof value === 'object') return formFilterValue(value as Record<string, unknown>);
+        if (isObject(value)) return formFilterValue(value);
         return undefined;
     };
     const fields = Object.entries(values).flatMap(([name, value]) => {
@@ -162,7 +163,7 @@ export function formFilterValue(values: Record<string, unknown>): FilterValue | 
 
 /** The values that a custom filter's form starts with: the fields of its value, or none. */
 export function formFilterRecord(value: FilterValue | undefined): Record<string, FilterValue> {
-    return value && typeof value === 'object' && !Array.isArray(value) ? value : {};
+    return isObject(value) ? value : {};
 }
 
 /** A filter's value as a list: none, its one value, or its values. A form's fields aren't a list. */
@@ -190,7 +191,7 @@ export function selectOptions(filter: Filter, t: Translator): FilterOption[] {
             ? [{ value: EMPTY_OPTION, label: stringProp(filter, 'emptyOptionLabel') ?? t('table.filters.none') }]
             : [];
     const options = filter.options;
-    if (!options || typeof options !== 'object' || Array.isArray(options)) return empty;
+    if (!isObject(options)) return empty;
     return [...empty, ...Object.entries(options).map(([value, label]) => ({ value, label: String(label) }))];
 }
 

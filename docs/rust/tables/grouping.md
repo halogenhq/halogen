@@ -18,7 +18,7 @@ Give staff two ways to scan the [orders list](index.md). They can work through o
 
 In `OrderResource::table`, pass both choices to `Table::groups`. A tuple lets you combine a status and a timestamp. An array works for groups of one value type. Select **Day placed** in **View** to see the latest day first.
 
-::include[../../../rust/examples/shop/src/docs/tables/grouping.rs#tables/grouping/1]{meta='title="src/admin/resources/orders.rs" preview="Orders grouped under the days they were placed, newest first: November 21, November 20 and November 14, 2026, each over its order."'}
+::include[../../../rust/examples/shop/docs/tables/src/grouping.rs#tables/grouping/1]{meta='title="src/admin/resources/orders.rs" preview="Orders grouped under the days they were placed, newest first: November 21, November 20 and November 14, 2026, each over its order."'}
 
 The URL records the choice. Open `?group=status` to group by status or `?group=-status` to reverse the order. The list applies its other sorts after the group order. A group that spans pages repeats its heading on each page.
 
@@ -38,7 +38,7 @@ Timestamps follow the request's time zone. Civil dates keep their stored day. A 
 
 For products, pass `Product::category` and `Category::name` to `Group::relationship`. Each category gets a collapsible group. The name supplies the heading and sort order. The foreign key keeps two categories with identical names in separate groups.
 
-::include[../../../rust/examples/shop/src/docs/tables/grouping.rs#tables/grouping/2]{meta='title="src/admin/resources/products.rs"'}
+::include[../../../rust/examples/shop/docs/tables/src/grouping.rs#tables/grouping/2]{meta='title="src/admin/resources/products.rs"'}
 
 Use `?group=category__name` to select this grouping. The control takes the relation's name unless you set `label`. Records missing a related record appear last under **None**.
 
@@ -48,7 +48,7 @@ Write both paths in the resource's `table` method so the macro can load the cate
 
 This `table` function takes and returns `Table<Order>`. `Table::default_group` adds **Day placed** to the choices and selects it on the first visit. An empty `?group=` clears the default.
 
-::include[../../../rust/examples/shop/src/docs/tables/grouping.rs#tables/grouping/3]{meta='preview="Orders 10265, 10264 and 10263 under the day headings Saturday, November 21, Friday, November 20 and Saturday, November 14, 2026."'}
+::include[../../../rust/examples/shop/docs/tables/src/grouping.rs#tables/grouping/3]{meta='preview="Orders 10265, 10264 and 10263 under the day headings Saturday, November 21, Friday, November 20 and Saturday, November 14, 2026."'}
 
 ## Sum up each group
 

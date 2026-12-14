@@ -59,7 +59,7 @@ jobs:
       - run: npm run copies
       - run: npm run copies:check
       - run: |
-          copies=(rust/halogen-react/dist rust/halogen/resources/lang/en.json rust/examples/demo/public/build go/react/dist
+          copies=(rust/halogen-react/dist rust/halogen-react/stubs rust/halogen/resources/lang/en.json rust/examples/demo/public/build go/react/dist
             go/react/stubs go/lang/en.json go/examples/demo/resources/lang/halogen)
           git add --all -- "${copies[@]}"
           if git diff --cached --quiet; then

@@ -85,7 +85,7 @@ impl<C: ?Sized> Fieldset<C> {
 
     /// Places it in its grid's order at every size, before the components without one below zero and
     /// after them above it, or at each size of a [`Responsive`](crate::schema::Responsive), as in
-    /// `column_order(Responsive::new(-1).at(ContainerSize::Xl2, 0))`.
+    /// `column_order(Responsive::new(-1).from(ContainerSize::Xl2, 0))`.
     pub fn column_order(mut self, order: impl Into<Responsive<i16>>) -> Self {
         self.group = self.group.column_order(order);
         self

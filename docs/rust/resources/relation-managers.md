@@ -1,6 +1,6 @@
 ---
 title: Manage related records
-description: Define owner-scoped related tables, modal forms, relationship actions, join-row columns and manager tabs on resource pages.
+description: Manage related records from their owner’s page.
 type: how-to
 related:
   - resources/record-pages
@@ -13,7 +13,7 @@ filament: RelationManager
 roadmap: [P9]
 ---
 
-Let the team manage orders on a customer's Edit page. Register [resources](index.md) for both models so the orders resource supplies its policy and scope.
+To manage orders on a customer’s Edit page, register [resources](index.md) for customers and orders. The order resource supplies the policy and scope. The manager defines what the team can do from the customer’s page.
 
 ## Generate a related table
 
@@ -34,7 +34,7 @@ The command creates the manager file and adds it to the owner. It supports has-m
 
 The two declarations below show both sides of registration. `OrdersRelationManager` builds an order form and a table with status badges. `CustomerResource::relation_managers` adds that manager to the customer.
 
-::include[../../../rust/examples/shop/src/docs/resources/relation_managers.rs#resources/relation-managers/3]{meta='title="src/admin/relation_managers/orders.rs"'}
+::include[../../../rust/examples/shop/docs/resources-structure/src/relation_managers.rs#resources/relation-managers/3]{meta='title="src/admin/relation_managers/orders.rs"'}
 
 If you keep the generated files separate, import the manager in the resource module. Registration checks the owner type. Boot requires a resource for the related model.
 
@@ -54,11 +54,11 @@ Use the header to create, attach or associate records. Row actions operate on on
 
 For a supplier that delivers many products, store delivery details on the link. `Supplier::products` names `Supply` as the second type of `BelongsToMany`. Its `#[join_row]` names the table and declares the preference and lead time.
 
-::include[../../../rust/examples/shop/src/docs/resources/relation_managers.rs#resources/relation-managers/4]{meta='title="src/models/supplier.rs"'}
+::include[../../../rust/examples/shop/docs/resources-structure/src/relation_managers.rs#resources/relation-managers/4]{meta='title="src/models/supplier.rs"'}
 
 Bring `Supplier`, `Supply` and `SupplierPolicy` into the manager module. The manager preloads **Attach** choices and searches by SKU or name. The supplier resource registers it.
 
-::include[../../../rust/examples/shop/src/docs/resources/relation_managers.rs#resources/relation-managers/5]{meta='title="src/admin/relation_managers/products.rs"'}
+::include[../../../rust/examples/shop/docs/resources-structure/src/relation_managers.rs#resources/relation-managers/5]{meta='title="src/admin/relation_managers/products.rs"'}
 
 Attach and detach require a belongs-to-many relation and update access to the related record. Detach removes the link and leaves the product intact. Bulk detach checks each product.
 
@@ -93,7 +93,7 @@ For a foreign key such as `Order::customer_id`, declare `foreign_key` and use `A
 
 Import `MarkAsShipped` from `crate::admin::actions` and implement `Action<OrdersRelationManager>` for it. This manager puts it beside **Edit** and **Delete**. The handler sets the status and shipment time.
 
-::include[../../../rust/examples/shop/src/docs/resources/relation_managers.rs#resources/relation-managers/7]{meta='title="src/admin/relation_managers/orders.rs"'}
+::include[../../../rust/examples/shop/docs/resources-structure/src/relation_managers.rs#resources/relation-managers/7]{meta='title="src/admin/relation_managers/orders.rs"'}
 
 The order must belong to the customer. Both `OrderPolicy::ship` and related update access must allow the write. The table refreshes after the run.
 
@@ -111,13 +111,17 @@ One manager appears as a section. Several become tabs selected by the `relation`
 
 The async `badge` method counts a customer's orders and omits zero.
 
-::include[../../../rust/examples/shop/src/docs/resources/relation_managers.rs#resources/relation-managers/8]{meta='title="src/admin/relation_managers/orders.rs"'}
+::include[../../../rust/examples/shop/docs/resources-structure/src/relation_managers.rs#resources/relation-managers/8]{meta='title="src/admin/relation_managers/orders.rs"'}
 
 Apply any additional scope to the count yourself. Use the separate synchronous `is_visible` hook to hide a tab. Hidden managers return `404`.
 
 ## Choose declarations and placement
 
-The attribute accepts the relationship, labels, icon, title attribute, foreign key, user, input, version, projection and transaction settings. Managers support rules, mutations, hooks, locks, notifications and replacement writes.
+Use `title` in `#[halogen::relation_manager]` for the tab text. The title defaults to the relationship name in title case. Use `record_title_attribute` for the column that identifies an individual related record.
+
+Set `Table::model_label` and `Table::plural_model_label` in the manager’s `table` method to change the words used for one record and several records. Supply both when the singular comes from the catalog.
+
+The attribute also takes the relationship, icon, foreign key, user, input, version, projection and transaction settings. The manager can define its own rules, mutations, hooks, locks, notifications and replacement writes.
 
 Keep infolists, scopes, navigation and global search on the related resource. A manager has no redirect hooks. Choose a [relation page](record-pages.md) for a dedicated list or a [nested resource](nested-resources.md) for full child pages.
 

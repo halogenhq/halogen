@@ -18,7 +18,7 @@ A field binds a control to a typed value. Its shared options tell the user what 
 
 `ProductResource::form` takes and returns `Form<Product>`. The name gets focus and a store hint. The SKU has an example, instructions and a character counter. Stock starts at zero and shows its unit.
 
-::include[../../../rust/examples/shop/src/docs/forms/field_basics.rs#forms/field-basics/1]{meta='title="src/admin/resources/products.rs" preview="A product form: Name with a blue Shown on the store hint, SKU AUD-1001 with helper text and an 8 / 32 count, Stock 25 units."'}
+::include[../../../rust/examples/shop/docs/forms/src/field_basics.rs#forms/field-basics/1]{meta='title="src/admin/resources/products.rs" preview="A product form: Name with a blue Shown on the store hint, SKU AUD-1001 with helper text and an 8 / 32 count, Stock 25 units."'}
 
 **Binds to:** a model column or an input member accepted by the field constructor.
 
@@ -67,7 +67,7 @@ Halogen turns the column name into a sentence-case label. Keep a label even when
 
 `TextInput::label` replaces **Number** with **Order number** in this order form. You can also pass a catalog key that resolves in the request locale.
 
-::include[../../../rust/examples/shop/src/docs/forms/field_basics.rs#forms/field-basics/2]{meta='title="src/admin/resources/orders.rs" preview="A text input labelled Order number in place of the column’s name, holding the order’s number 10263."'}
+::include[../../../rust/examples/shop/docs/forms/src/field_basics.rs#forms/field-basics/2]{meta='title="src/admin/resources/orders.rs" preview="A text input labelled Order number in place of the column’s name, holding the order’s number 10263."'}
 
 [`label` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.TextInput.html#method.label)
 
@@ -75,7 +75,7 @@ Halogen turns the column name into a sentence-case label. Keep a label even when
 
 The **Product name** section already identifies its only input. `hidden_label` removes the repeated visible label while retaining the control's accessible name.
 
-::include[../../../rust/examples/shop/src/docs/forms/field_basics.rs#forms/field-basics/3]{meta='preview="A Product name section containing Aria Wireless Headphones in an input without a visible field label."'}
+::include[../../../rust/examples/shop/docs/forms/src/field_basics.rs#forms/field-basics/3]{meta='preview="A Product name section containing Aria Wireless Headphones in an input without a visible field label."'}
 
 [`hidden_label` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.TextInput.html#method.hidden_label)
 
@@ -83,7 +83,7 @@ The **Product name** section already identifies its only input. `hidden_label` r
 
 `inline_label` places the phone label beside the control when its container reaches 24 rem. In a narrower space it sits above the input.
 
-::include[../../../rust/examples/shop/src/docs/forms/field_basics.rs#forms/field-basics/4]{meta='title="src/admin/resources/customers.rs" preview="A Phone input with its label set to the left of the box, holding Ethan Carter’s number +1 415 555 0142."'}
+::include[../../../rust/examples/shop/docs/forms/src/field_basics.rs#forms/field-basics/4]{meta='title="src/admin/resources/customers.rs" preview="A Phone input with its label set to the left of the box, holding Ethan Carter’s number +1 415 555 0142."'}
 
 [`inline_label` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.TextInput.html#method.inline_label)
 
@@ -91,7 +91,7 @@ The **Product name** section already identifies its only input. `hidden_label` r
 
 `ContactInput` derives `halogen::Input` and declares an optional phone number. Its placeholder shows an example until the user types.
 
-::include[../../../rust/examples/shop/src/docs/forms/field_basics.rs#forms/field-basics/5]{meta='preview="An empty Phone input showing the placeholder +1 555 0100."'}
+::include[../../../rust/examples/shop/docs/forms/src/field_basics.rs#forms/field-basics/5]{meta='preview="An empty Phone input showing the placeholder +1 555 0100."'}
 
 [`placeholder` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.TextInput.html#method.placeholder)
 
@@ -99,7 +99,7 @@ The **Product name** section already identifies its only input. `hidden_label` r
 
 The stock input keeps the reorder threshold visible below the control. `helper_text` accepts plain text or sanitized `Text::markdown`.
 
-::include[../../../rust/examples/shop/src/docs/forms/field_basics.rs#forms/field-basics/6]{meta='title="src/admin/resources/products.rs" preview="A Stock input holding 25 with the helper text Reordered below 10 units under the box."'}
+::include[../../../rust/examples/shop/docs/forms/src/field_basics.rs#forms/field-basics/6]{meta='title="src/admin/resources/products.rs" preview="A Stock input holding 25 with the helper text Reordered below 10 units under the box."'}
 
 [`helper_text` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.TextInput.html#method.helper_text)
 
@@ -107,7 +107,7 @@ The stock input keeps the reorder threshold visible below the control. `helper_t
 
 Put a short explanation at the end of the label row. The shipping country hint explains which address to use. Hints accept text or sanitized Markdown.
 
-::include[../../../rust/examples/shop/src/docs/forms/field_basics.rs#forms/field-basics/7]{meta='title="src/admin/resources/orders.rs" preview="A Shipping country input holding United States, with the hint Where the parcel goes at the end of its label row."'}
+::include[../../../rust/examples/shop/docs/forms/src/field_basics.rs#forms/field-basics/7]{meta='title="src/admin/resources/orders.rs" preview="A Shipping country input holding United States, with the hint Where the parcel goes at the end of its label row."'}
 
 [`hint` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.TextInput.html#method.hint)
 
@@ -115,7 +115,7 @@ Put a short explanation at the end of the label row. The shipping country hint e
 
 Import `halogen::Icon` to add a lock beside **Set by the store**. The icon can also stand alone.
 
-::include[../../../rust/examples/shop/src/docs/forms/field_basics.rs#forms/field-basics/8]{meta='title="src/admin/resources/orders.rs" preview="A Number input holding 10263, with a lock icon and the hint Set by the store at the end of its label row."'}
+::include[../../../rust/examples/shop/docs/forms/src/field_basics.rs#forms/field-basics/8]{meta='title="src/admin/resources/orders.rs" preview="A Number input holding 10263, with a lock icon and the hint Set by the store at the end of its label row."'}
 
 [`hint_icon` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.TextInput.html#method.hint_icon)
 
@@ -123,7 +123,7 @@ Import `halogen::Icon` to add a lock beside **Set by the store**. The icon can a
 
 `Color::Warning` draws attention to the tax included in the price. The colour applies to both hint and icon.
 
-::include[../../../rust/examples/shop/src/docs/forms/field_basics.rs#forms/field-basics/9]{meta='title="src/admin/resources/products.rs" preview="A Price input holding 249.00, with an amber Includes tax hint at the end of its label row."'}
+::include[../../../rust/examples/shop/docs/forms/src/field_basics.rs#forms/field-basics/9]{meta='title="src/admin/resources/products.rs" preview="A Price input holding 249.00, with an amber Includes tax hint at the end of its label row."'}
 
 [`hint_color` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.TextInput.html#method.hint_color)
 
@@ -131,7 +131,7 @@ Import `halogen::Icon` to add a lock beside **Set by the store**. The icon can a
 
 Hovering over or focusing the lock explains when the store assigns the order number. The tooltip also supplies the icon's accessible description.
 
-::include[../../../rust/examples/shop/src/docs/forms/field_basics.rs#forms/field-basics/10]{meta='title="src/admin/resources/orders.rs"'}
+::include[../../../rust/examples/shop/docs/forms/src/field_basics.rs#forms/field-basics/10]{meta='title="src/admin/resources/orders.rs"'}
 
 [`hint_icon_tooltip` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.TextInput.html#method.hint_icon_tooltip)
 
@@ -139,7 +139,7 @@ Hovering over or focusing the lock explains when the store assigns the order num
 
 Add a text or icon `Slot` between the label and hint. Here a grey globe and **Public** identify the name customers see. A character counter in this position panics during construction.
 
-::include[../../../rust/examples/shop/src/docs/forms/field_basics.rs#forms/field-basics/11]{meta='preview="A Name input holding Aria Wireless Headphones with a gray globe icon and Public after its label."'}
+::include[../../../rust/examples/shop/docs/forms/src/field_basics.rs#forms/field-basics/11]{meta='preview="A Name input holding Aria Wireless Headphones with a gray globe icon and Public after its label."'}
 
 [`after_label` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.TextInput.html#method.after_label)
 
@@ -147,7 +147,7 @@ Add a text or icon `Slot` between the label and hint. Here a grey globe and **Pu
 
 Use `below_content` after any helper text. `Slot::character_count` compares the SKU length with 32 and turns red above the limit.
 
-::include[../../../rust/examples/shop/src/docs/forms/field_basics.rs#forms/field-basics/12]{meta='title="src/admin/resources/products.rs" preview="A SKU input holding AUD-1001 with a character count of 8 / 32 under the box."'}
+::include[../../../rust/examples/shop/docs/forms/src/field_basics.rs#forms/field-basics/12]{meta='title="src/admin/resources/products.rs" preview="A SKU input holding AUD-1001 with a character count of 8 / 32 under the box."'}
 
 [`below_content` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.TextInput.html#method.below_content)
 
@@ -159,7 +159,7 @@ The label shows an asterisk and assistive technology can announce the requiremen
 
 `required` applies to the customer name on Create and Edit. Trimming leaves a whitespace-only name empty.
 
-::include[../../../rust/examples/shop/src/docs/forms/field_basics.rs#forms/field-basics/13]{meta='title="src/admin/resources/customers.rs" preview="A Name input with a required asterisk after its label, holding Ethan Carter."'}
+::include[../../../rust/examples/shop/docs/forms/src/field_basics.rs#forms/field-basics/13]{meta='title="src/admin/resources/customers.rs" preview="A Name input with a required asterisk after its label, holding Ethan Carter."'}
 
 [`required` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.TextInput.html#method.required)
 
@@ -167,7 +167,7 @@ The label shows an asterisk and assistive technology can announce the requiremen
 
 Require the order number on Create. Disable it on Edit to preserve the assigned number.
 
-::include[../../../rust/examples/shop/src/docs/forms/field_basics.rs#forms/field-basics/14]{meta='title="src/admin/resources/orders.rs" preview="A disabled Number input holding 10263 on the order’s edit page, with no required mark on its label."'}
+::include[../../../rust/examples/shop/docs/forms/src/field_basics.rs#forms/field-basics/14]{meta='title="src/admin/resources/orders.rs" preview="A disabled Number input holding 10263 on the order’s edit page, with no required mark on its label."'}
 
 [`required_on` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.TextInput.html#method.required_on)
 
@@ -175,7 +175,7 @@ Require the order number on Create. Disable it on Edit to preserve the assigned 
 
 `without_required_mark` removes the mark from the visible and accessible label. The category name remains required on the control and on save.
 
-::include[../../../rust/examples/shop/src/docs/forms/field_basics.rs#forms/field-basics/15]{meta='title="src/admin/resources/categories.rs" preview="A Name input holding Headphones, with no asterisk on its label although the category’s name is required."'}
+::include[../../../rust/examples/shop/docs/forms/src/field_basics.rs#forms/field-basics/15]{meta='title="src/admin/resources/categories.rs" preview="A Name input holding Headphones, with no asterisk on its label although the category’s name is required."'}
 
 [`without_required_mark` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.TextInput.html#method.without_required_mark)
 
@@ -193,7 +193,7 @@ a create could leave out `sku`, whose column the model requires: show the field 
 
 Import `HasOptions` for `ProductStatus::options`. `Select::default` selects Draft on Create and supplies it when the request omits the writable status.
 
-::include[../../../rust/examples/shop/src/docs/forms/field_basics.rs#forms/field-basics/17]{meta='title="src/admin/resources/products.rs"'}
+::include[../../../rust/examples/shop/docs/forms/src/field_basics.rs#forms/field-basics/17]{meta='title="src/admin/resources/products.rs"'}
 
 [`default` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.TextInput.html#method.default)
 
@@ -201,7 +201,7 @@ Import `HasOptions` for `ProductStatus::options`. `Select::default` selects Draf
 
 `DateTimePicker::default_with` takes a callback over the panel user. This one ignores the user and reads the clock for `Order::placed_at`. An incompatible return value causes a server error.
 
-::include[../../../rust/examples/shop/src/docs/forms/field_basics.rs#forms/field-basics/18]{meta='title="src/admin/resources/orders.rs"'}
+::include[../../../rust/examples/shop/docs/forms/src/field_basics.rs#forms/field-basics/18]{meta='title="src/admin/resources/orders.rs"'}
 
 [`default_with` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.TextInput.html#method.default_with)
 
@@ -213,7 +213,7 @@ Operation-hidden, disabled and read-only fields skip validation and writes. Edit
 
 `hidden_on` leaves the shipment date off Create. A submitted date can't restore it to that operation.
 
-::include[../../../rust/examples/shop/src/docs/forms/field_basics.rs#forms/field-basics/19]{meta='title="src/admin/resources/orders.rs"'}
+::include[../../../rust/examples/shop/docs/forms/src/field_basics.rs#forms/field-basics/19]{meta='title="src/admin/resources/orders.rs"'}
 
 [`hidden_on` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.TextInput.html#method.hidden_on)
 
@@ -221,7 +221,7 @@ Operation-hidden, disabled and read-only fields skip validation and writes. Edit
 
 Repeat `visible_on` to list all allowed operations. This order number appears on Create and View alone.
 
-::include[../../../rust/examples/shop/src/docs/forms/field_basics.rs#forms/field-basics/20]{meta='title="src/admin/resources/orders.rs"'}
+::include[../../../rust/examples/shop/docs/forms/src/field_basics.rs#forms/field-basics/20]{meta='title="src/admin/resources/orders.rs"'}
 
 [`visible_on` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.TextInput.html#method.visible_on)
 
@@ -229,7 +229,7 @@ Repeat `visible_on` to list all allowed operations. This order number appears on
 
 `disabled` leaves the SKU visible but inactive. A default can still affect what Create displays.
 
-::include[../../../rust/examples/shop/src/docs/forms/field_basics.rs#forms/field-basics/21]{meta='title="src/admin/resources/products.rs" preview="A disabled SKU input holding AUD-1001, its text muted on an inset surface."'}
+::include[../../../rust/examples/shop/docs/forms/src/field_basics.rs#forms/field-basics/21]{meta='title="src/admin/resources/products.rs" preview="A disabled SKU input holding AUD-1001, its text muted on an inset surface."'}
 
 [`disabled` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.TextInput.html#method.disabled)
 
@@ -237,7 +237,7 @@ Repeat `visible_on` to list all allowed operations. This order number appears on
 
 The customer select shows names through `Customer::name`. `disabled_on` prevents reassignment on Edit.
 
-::include[../../../rust/examples/shop/src/docs/forms/field_basics.rs#forms/field-basics/22]{meta='title="src/admin/resources/orders.rs" preview="A disabled Customer id select showing Ethan Carter on the order’s edit page."'}
+::include[../../../rust/examples/shop/docs/forms/src/field_basics.rs#forms/field-basics/22]{meta='title="src/admin/resources/orders.rs" preview="A disabled Customer id select showing Ethan Carter on the order’s edit page."'}
 
 [`disabled_on` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.TextInput.html#method.disabled_on)
 
@@ -245,7 +245,7 @@ The customer select shows names through `Customer::name`. `disabled_on` prevents
 
 `read_only` shows the dollar total and preserves it even if the request includes a different total.
 
-::include[../../../rust/examples/shop/src/docs/forms/field_basics.rs#forms/field-basics/23]{meta='title="src/admin/resources/orders.rs" preview="A read-only Total input with a $ prefix holding 378.00, on a clear surface with a dashed border."'}
+::include[../../../rust/examples/shop/docs/forms/src/field_basics.rs#forms/field-basics/23]{meta='title="src/admin/resources/orders.rs" preview="A read-only Total input with a $ prefix holding 378.00, on a clear surface with a dashed border."'}
 
 [`read_only` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.TextInput.html#method.read_only)
 
@@ -257,7 +257,7 @@ Choose the control the user needs first. A failed submission can move focus to a
 
 `autofocus` requests focus for the product name on open. The first visible field requesting focus receives it.
 
-::include[../../../rust/examples/shop/src/docs/forms/field_basics.rs#forms/field-basics/24]{meta='title="src/admin/resources/products.rs"'}
+::include[../../../rust/examples/shop/docs/forms/src/field_basics.rs#forms/field-basics/24]{meta='title="src/admin/resources/products.rs"'}
 
 [`autofocus` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.TextInput.html#method.autofocus)
 
@@ -269,7 +269,7 @@ Set the number of columns on the [parent layout](../layouts/compose.md). Fixed s
 
 In a two-column order form, number and total each occupy one column. The three-row notes field spans both.
 
-::include[../../../rust/examples/shop/src/docs/forms/field_basics.rs#forms/field-basics/25]{meta='preview="Number 10263 and Total $378.00 share a row, with Notes spanning both columns below."'}
+::include[../../../rust/examples/shop/docs/forms/src/field_basics.rs#forms/field-basics/25]{meta='preview="Number 10263 and Total $378.00 share a row, with Notes spanning both columns below."'}
 
 [`column_span` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.TextInput.html#method.column_span)
 
@@ -277,7 +277,7 @@ In a two-column order form, number and total each occupy one column. The three-r
 
 `column_span_full` puts notes below number and shipping country. Notes keep the entire row if the number of columns changes.
 
-::include[../../../rust/examples/shop/src/docs/forms/field_basics.rs#forms/field-basics/26]{meta='preview="Number and Shipping country share a row above a Notes textarea spanning the full grid."'}
+::include[../../../rust/examples/shop/docs/forms/src/field_basics.rs#forms/field-basics/26]{meta='preview="Number and Shipping country share a row above a Notes textarea spanning the full grid."'}
 
 [`column_span_full` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.TextInput.html#method.column_span_full)
 
@@ -285,7 +285,7 @@ In a two-column order form, number and total each occupy one column. The three-r
 
 Columns start at one. This three-column form starts the total in column three, leaving a gap after the number. Shipping country fills the next row.
 
-::include[../../../rust/examples/shop/src/docs/forms/field_basics.rs#forms/field-basics/27]{meta='preview="Number 10263 starts in column one and Total $378.00 in column three, with a gap between them."'}
+::include[../../../rust/examples/shop/docs/forms/src/field_basics.rs#forms/field-basics/27]{meta='preview="Number 10263 starts in column one and Total $378.00 in column three, with a gap between them."'}
 
 [`column_start` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.TextInput.html#method.column_start)
 
@@ -293,7 +293,7 @@ Columns start at one. This three-column form starts the total in column three, l
 
 A negative order puts the total before unordered controls. A positive order would put it after them. Keyboard navigation and screen readers follow declaration order.
 
-::include[../../../rust/examples/shop/src/docs/forms/field_basics.rs#forms/field-basics/28]{meta='preview="Total $378.00 appears before Number 10263, followed by Shipping country on the next row."'}
+::include[../../../rust/examples/shop/docs/forms/src/field_basics.rs#forms/field-basics/28]{meta='preview="Total $378.00 appears before Number 10263, followed by Shipping country on the next row."'}
 
 [`column_order` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.TextInput.html#method.column_order)
 
@@ -305,7 +305,7 @@ A negative order puts the total before unordered controls. A positive order woul
 
 `UseCustomerCountry` implements `FormAction<Order>`. Its `authorize` permits the action and `handle` looks up the customer in `FormState<Order>`. Add the shipping country input shown here alongside a customer select so the action has an ID to read.
 
-::include[../../../rust/examples/shop/src/docs/forms/field_basics.rs#forms/field-basics/29]{meta='title="src/admin/resources/orders.rs"'}
+::include[../../../rust/examples/shop/docs/forms/src/field_basics.rs#forms/field-basics/29]{meta='title="src/admin/resources/orders.rs"'}
 
 [`hint_action` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.TextInput.html#method.hint_action)
 
@@ -313,7 +313,7 @@ A negative order puts the total before unordered controls. A positive order woul
 
 Place the slug field alongside a product name input. `ClientAction::set` runs `Derive::Slug` on that name when the user presses **Generate from name**. The save still validates the generated value.
 
-::include[../../../rust/examples/shop/src/docs/forms/field_basics.rs#forms/field-basics/30]{meta='title="src/admin/resources/products.rs" preview="A Slug input holding aria-wireless-headphones, with a Generate from name link at the end of its label row."'}
+::include[../../../rust/examples/shop/docs/forms/src/field_basics.rs#forms/field-basics/30]{meta='title="src/admin/resources/products.rs" preview="A Slug input holding aria-wireless-headphones, with a Generate from name link at the end of its label row."'}
 
 [`hint_client_action` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.TextInput.html#method.hint_client_action)
 
@@ -321,7 +321,7 @@ Place the slug field alongside a product name input. `ClientAction::set` runs `D
 
 `Panel::form_defaults` sets defaults during a request. Text usually trims and time controls show seconds. This `panel` function keeps `AdminPolicy::view_panel` as the access check and hides seconds across the panel.
 
-::include[../../../rust/examples/shop/src/docs/forms/field_basics.rs#forms/field-basics/31]{meta='title="src/admin/mod.rs"'}
+::include[../../../rust/examples/shop/docs/forms/src/field_basics.rs#forms/field-basics/31]{meta='title="src/admin/mod.rs"'}
 
 `without_trim` and `live_validation` change the other defaults. Explicit field settings win. Outside a request, forms use `FormDefaults::new()`.
 
@@ -329,7 +329,7 @@ Place the slug field alongside a product name input. `ClientAction::set` runs `D
 
 This [form test](../testing/forms.md) imports the registered `ProductResource`. An admin submits a name, slug, decimal price and category without a SKU. The JSON response must be `422` and include an error for `sku`.
 
-::include[../../../rust/examples/shop/tests/docs/forms/field_basics.rs#forms/field-basics/32]{meta='title="tests/products.rs"'}
+::include[../../../rust/examples/shop/docs/forms/tests/samples/field_basics.rs#forms/field-basics/32]{meta='title="tests/products.rs"'}
 
 ## See also
 

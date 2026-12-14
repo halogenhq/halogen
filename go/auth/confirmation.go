@@ -13,11 +13,13 @@ import (
 
 	"go.laravel.com/auth"
 	"go.laravel.com/date"
+	"go.laravel.com/inertia"
 	"go.laravel.com/rate"
 	"go.laravel.com/urls"
 	"go.laravel.com/web"
 
 	"halogenhq.dev/halogen/internal/accountsession"
+	"halogenhq.dev/halogen/internal/pages"
 	"halogenhq.dev/halogen/schema"
 )
 
@@ -140,7 +142,7 @@ func (a *Accounts[U, P]) enabled(user *U) []string {
 func (a *Accounts[U, P]) showConfirmation(r *web.Request) *web.Response {
 	user := auth.User[U](r)
 	intended, _ := r.Session().Value[string](a.Intended)
-	props := schema.AuthConfirmPasswordProps{URL: urls.To(r, a.Path+"/confirm-password"), CancelURL: cmp.Or(intended, urls.To(r, a.Path)), Providers: []schema.MultiFactorChallengeProvider{}, Provider: schema.Null[string](), ResendURL: schema.Null[string]()}
+	props := pages.AuthConfirmPassword{URL: urls.To(r, a.Path+"/confirm-password"), CancelURL: cmp.Or(intended, urls.To(r, a.Path)), Providers: []schema.MultiFactorChallengeProvider{}, Provider: schema.Null[string](), ResendURL: schema.Null[string]()}
 	enabled := a.enabled(user)
 	if len(enabled) > 0 {
 		selected := r.URL.Query().Get("provider")
@@ -162,7 +164,7 @@ func (a *Accounts[U, P]) showConfirmation(r *web.Request) *web.Response {
 			props.ResendURL = schema.NewNullable(props.URL + "/codes")
 		}
 	}
-	return a.Render(string(schema.PageComponentAuthConfirmPassword), props, nil)
+	return inertia.RenderPage(props)
 }
 
 func (a *Accounts[U, P]) resend(r *web.Request) *web.Response {

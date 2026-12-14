@@ -39,7 +39,7 @@ Choose one widget kind. Table generation requires a resource and rejects model a
 
 Derive `Widget` for the name. Implement the trait with `User`, no filters and `StatsOverviewWidget` content. The async method builds both counts from scoped order queries and links them with `ListUrl<OrderResource>`.
 
-::include[../../../rust/examples/shop/src/docs/widgets/write_a_widget.rs#widgets/write-a-widget/2]{meta='title="src/admin/widgets/orders_to_ship.rs"'}
+::include[../../../rust/examples/shop/docs/widgets/src/write_a_widget.rs#widgets/write-a-widget/2]{meta='title="src/admin/widgets/orders_to_ship.rs"'}
 
 Aggregates don't infer access from a column. Pass a scoped query to each one. If the panel has no resource for that model, `scope` leaves the builder unchanged.
 
@@ -56,7 +56,7 @@ Aggregates don't infer access from a column. Pass a scoped query to each one. If
 
 Use `Filters = ()` for resource widgets and unfiltered dashboards. To address the user by name, add this method to the widget implementation.
 
-::include[../../../rust/examples/shop/src/docs/widgets/write_a_widget.rs#widgets/write-a-widget/3]{meta='title="src/admin/widgets/orders_to_ship.rs"'}
+::include[../../../rust/examples/shop/docs/widgets/src/write_a_widget.rs#widgets/write-a-widget/3]{meta='title="src/admin/widgets/orders_to_ship.rs"'}
 
 The heading runs with the page. Keep expensive queries in `content` so they can load separately.
 
@@ -64,7 +64,7 @@ The heading runs with the page. Keep expensive queries in `content` so they can 
 
 The [naming rule](../reference/routes.md) turns `OrdersToShip` into `orders-to-ship`. The name identifies the prop and URL state such as `orders-to-ship[page]=2`. To retain it when renaming the type, set it explicitly.
 
-::include[../../../rust/examples/shop/src/docs/widgets/write_a_widget.rs#widgets/write-a-widget/4]{meta='title="src/admin/widgets/orders_to_ship.rs"'}
+::include[../../../rust/examples/shop/docs/widgets/src/write_a_widget.rs#widgets/write-a-widget/4]{meta='title="src/admin/widgets/orders_to_ship.rs"'}
 
 Use lowercase ASCII words and digits joined by single dashes. Invalid names fail compilation. Keep names unique within a page.
 
@@ -76,7 +76,7 @@ Define `ReportPolicy::view_revenue` to admit admins.
 
 Export the policy from `crate::policies`. Apply it to both widgets that include revenue. Leave `OrdersByStatus` available to everyone on the dashboard.
 
-::include[../../../rust/examples/shop/src/docs/widgets/write_a_widget.rs#widgets/write-a-widget/6]{meta='title="src/admin/dashboard.rs"'}
+::include[../../../rust/examples/shop/docs/widgets/src/write_a_widget.rs#widgets/write-a-widget/6]{meta='title="src/admin/dashboard.rs"'}
 
 Full visits and partial reloads check visibility before computing content. Denied users receive neither schema nor data. A [table widget](table-widgets.md) also checks `view_any`.
 
@@ -102,7 +102,7 @@ Responsive hiding can still load stats and tables. Use an ability to restrict pr
 
 This registration combines order broadcasts with a one-minute polling fallback. The local widget returns an empty overview. Use the same `add_with` call with the counts defined above in your dashboard's `widgets` method.
 
-::include[../../../rust/examples/shop/src/docs/widgets/write_a_widget.rs#widgets/write-a-widget/7]{meta='title="src/admin/dashboard.rs"'}
+::include[../../../rust/examples/shop/docs/widgets/src/write_a_widget.rs#widgets/write-a-widget/7]{meta='title="src/admin/dashboard.rs"'}
 
 A connected Reverb subscription replaces polling and requires `view_any`. A partial reload fetches the widget prop while keeping form and table state. Table widgets follow their own resource automatically.
 
@@ -110,7 +110,7 @@ A connected Reverb subscription replaces polling and requires `view_any`. A part
 
 In the dashboard, register `RevenuePerWeek` with ten minutes of freshness and a one-hour cache window.
 
-::include[../../../rust/examples/shop/src/docs/widgets/write_a_widget.rs#widgets/write-a-widget/8]{meta='title="src/admin/dashboard.rs"'}
+::include[../../../rust/examples/shop/docs/widgets/src/write_a_widget.rs#widgets/write-a-widget/8]{meta='title="src/admin/dashboard.rs"'}
 
 During the rest of the hour, users can see stale data while the query runs again. The key includes widget type, user, tenant, validated filters, record or table context and widget URL state.
 
@@ -118,7 +118,7 @@ During the rest of the hour, users can see stale data while the query runs again
 
 In `OrderResource::header_widgets`, add `OrdersByStatus` to List alone. Keep the required rule for the order number in your form.
 
-::include[../../../rust/examples/shop/src/docs/widgets/write_a_widget.rs#widgets/write-a-widget/9]{meta='title="src/admin/resources/orders.rs"'}
+::include[../../../rust/examples/shop/docs/widgets/src/write_a_widget.rs#widgets/write-a-widget/9]{meta='title="src/admin/resources/orders.rs"'}
 
 Without `on`, the widget appears on List, Edit and View. Overlapping header and footer registrations fail boot. See [resource context](../resources/widgets.md) for record keys and list filters.
 

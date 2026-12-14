@@ -19,7 +19,7 @@ filament: RepeatableEntry
 
 Put this builder in the customer resource's `infolist` method. It takes and returns `Infolist<Customer>`. Inside `Customer::orders`, the child entries read `Order` columns.
 
-::include[../../../rust/examples/shop/src/docs/infolists/repeatable_entry.rs#infolists/repeatable-entry/1]{meta='title="src/admin/resources/customers.rs" preview="A customer’s name over their orders as the rows of a table: each order’s number, status badge, total in dollars and placed date."'}
+::include[../../../rust/examples/shop/docs/infolists/src/repeatable_entry.rs#infolists/repeatable-entry/1]{meta='title="src/admin/resources/customers.rs" preview="A customer’s name over their orders as the rows of a table: each order’s number, status badge, total in dollars and placed date."'}
 
 The customer's name spans the grid above the orders table. The four headings follow the order of the four entries. **Total** gets an end-aligned column eight rem wide.
 
@@ -57,11 +57,11 @@ The relation loads in one query. A registered orders resource supplies its [scop
 
 Use `RepeatableEntry::new` for `Customer::addresses`. The item type must serialize and deserialize. Derive `halogen::Input` to give `Address` typed fields for the child entries.
 
-::include[../../../rust/examples/shop/src/docs/infolists/repeatable_entry.rs#infolists/repeatable-entry/3]{meta='title="src/models/customer.rs"'}
+::include[../../../rust/examples/shop/docs/infolists/src/repeatable_entry.rs#infolists/repeatable-entry/3]{meta='title="src/models/customer.rs"'}
 
 Export `Address` from the models module. In the customer infolist, use the address label, a primary indicator, street, city and country. The stored postal code stays out of the entry state because the schema omits it.
 
-::include[../../../rust/examples/shop/src/docs/infolists/repeatable_entry.rs#infolists/repeatable-entry/4]{meta='title="src/admin/resources/customers.rs" preview="Ethan Carter’s two addresses as cards side by side: Home with a green check, Office with a red cross, each with street, city and country."'}
+::include[../../../rust/examples/shop/docs/infolists/src/repeatable_entry.rs#infolists/repeatable-entry/4]{meta='title="src/admin/resources/customers.rs" preview="Ethan Carter’s two addresses as cards side by side: Home with a green check, Office with a red cross, each with street, city and country."'}
 
 A scalar such as `Order::notes` can't provide items, even when it holds text that looks like JSON.
 
@@ -108,7 +108,7 @@ Call `table` after `schema`. Give each component a `TableColumn` in order. A cou
 
 To list addresses without a card around each one, call `without_container()`. This `Infolist<Customer>` keeps only the label and street and spans the outer grid.
 
-::include[../../../rust/examples/shop/src/docs/infolists/repeatable_entry.rs#infolists/repeatable-entry/7]{meta='title="src/admin/resources/customers.rs" preview="Addresses shows Home at 1480 Valencia Street and Office at 600 Montgomery Street without card borders."'}
+::include[../../../rust/examples/shop/docs/infolists/src/repeatable_entry.rs#infolists/repeatable-entry/7]{meta='title="src/admin/resources/customers.rs" preview="Addresses shows Home at 1480 Valencia Street and Office at 600 Montgomery Street without card borders."'}
 
 [API reference](https://docs.rs/halogen/latest/halogen/entries/struct.RepeatableEntry.html#method.without_container)
 
@@ -124,7 +124,7 @@ The `orders` entry processes at most 1000 items.
 
 To cap one order at 100 lines for display, put this component in the order resource's `infolist`. It reads quantity and unit price from `OrderItem`. A 101st line rejects the request instead of starting another page.
 
-::include[../../../rust/examples/shop/src/docs/infolists/repeatable_entry.rs#infolists/repeatable-entry/9]{meta='title="src/admin/resources/orders.rs"'}
+::include[../../../rust/examples/shop/docs/infolists/src/repeatable_entry.rs#infolists/repeatable-entry/9]{meta='title="src/admin/resources/orders.rs"'}
 
 [API reference](https://docs.rs/halogen/latest/halogen/entries/struct.RepeatableEntry.html#method.max_items_for_processing)
 
@@ -138,7 +138,7 @@ To cap one order at 100 lines for display, put this component in the order resou
 
 The [View test](../testing/resources.md) creates a customer with an Austin address that includes a postal code. It checks the first item's `values.city` and verifies that `values.postal_code` is absent from the response.
 
-::include[../../../rust/examples/shop/tests/docs/infolists/repeatable_entry.rs#infolists/repeatable-entry/10]{meta='title="tests/customer_view.rs"'}
+::include[../../../rust/examples/shop/docs/infolists/tests/samples/repeatable_entry.rs#infolists/repeatable-entry/10]{meta='title="tests/customer_view.rs"'}
 
 ## See also
 

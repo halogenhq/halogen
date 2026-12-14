@@ -53,8 +53,9 @@ pub struct DateTimePicker {
     pub minutes_step: Option<u8>,
     /// The step of the seconds: the time's second is a multiple of it.
     pub seconds_step: Option<u8>,
-    /// Whether picking a date closes the calendar, which it does unless this is `false`.
-    pub close_on_date_selection: Option<bool>,
+    /// Keeps the calendar open after the user picks a date.
+    #[serde(default, skip_serializing_if = "is_false")]
+    pub without_closing_on_date_selection: bool,
     /// The date the calendar opens on while the input is empty, as `YYYY-MM-DD`, rather than today.
     pub default_focused_date: Option<String>,
 }
@@ -92,7 +93,7 @@ mod tests {
             "hoursStep",
             "minutesStep",
             "secondsStep",
-            "closeOnDateSelection",
+            "withoutClosingOnDateSelection",
             "defaultFocusedDate",
         ] {
             assert!(at.get(absent).is_none(), "{absent}");
@@ -127,14 +128,14 @@ mod tests {
             first_day_of_week: Some(1),
             disabled_dates: vec!["2026-12-25".into()],
             minutes_step: Some(15),
-            close_on_date_selection: Some(false),
+            without_closing_on_date_selection: true,
             default_focused_date: Some("2027-01-04".into()),
             ..DateTimePicker::default()
         }));
         assert_eq!(stepped["firstDayOfWeek"], json!(1));
         assert_eq!(stepped["disabledDates"], json!(["2026-12-25"]));
         assert_eq!(stepped["minutesStep"], json!(15));
-        assert_eq!(stepped["closeOnDateSelection"], json!(false));
+        assert_eq!(stepped["withoutClosingOnDateSelection"], json!(true));
         assert_eq!(stepped["defaultFocusedDate"], json!("2027-01-04"));
         let native = round_trip(BuiltinComponent::DateTimePicker(DateTimePicker {
             field: field("at"),

@@ -16,7 +16,7 @@ Give each resource a [test application](set-up.md), a factory and a user with fu
 
 Pass an async factory to `assert_resource_smoke::<R>`. Shop tests orders and products separately. Each test creates an admin and a staff member, then supplies a closure that can create as many records as the check needs.
 
-::include[../../../rust/examples/shop/tests/docs/testing/smoke_tests.rs#testing/smoke-tests/1]{meta='title="tests/smoke.rs"'}
+::include[../../../rust/examples/shop/docs/testing/tests/samples/smoke_tests.rs#testing/smoke-tests/1]{meta='title="tests/smoke.rs"'}
 
 The helper tries each sortable column in both directions, applies filters and opens each tab. It visits Create and Edit, submits the Edit values, deletes the record and creates another from its values. For a simple resource it opens the list modals.
 
@@ -61,7 +61,7 @@ the panel at `/admin` can't boot:
 
 Boot checks don't read your tables. After migrations, run `halogen:doctor --strict` to catch missing tables, nullability mismatches and missing indexes on the paths the command checks. Strict mode makes a finding fail the command.
 
-::include[../../../rust/examples/shop/tests/docs/testing/smoke_tests.rs#testing/smoke-tests/5]{meta='title="tests/doctor.rs"'}
+::include[../../../rust/examples/shop/docs/testing/tests/samples/smoke_tests.rs#testing/smoke-tests/5]{meta='title="tests/doctor.rs"'}
 
 ## See also
 

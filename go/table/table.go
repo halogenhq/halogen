@@ -608,7 +608,7 @@ func (t *Table) BindTable(probe *bind.Probe, title string) (bind.Table, error) {
 		&table.Schema.SelectCurrentPageOnly:   t.selectCurrentPageOnly,
 		&table.Schema.WithoutPagination:       t.withoutPagination,
 		&table.Schema.InfiniteScroll:          t.infiniteScroll,
-		&table.Schema.IsLazyLoaded:            t.lazyLoaded,
+		&table.Schema.LazyLoaded:              t.lazyLoaded,
 	} {
 		if set {
 			*flag = new(true)

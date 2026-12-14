@@ -4,7 +4,7 @@
 // shell leaves out.
 import { http } from '@inertiajs/core';
 import type { DiscussionMessage, DiscussionPosted, DiscussionThread, DiscussionUser } from './contract.gen';
-import { readStorage, type StorageOwner, userStorageKey, writeStorage } from './user-storage';
+import { readJson, type StorageOwner, userStorageKey, writeJson } from './user-storage';
 import { afterWrites } from './writes';
 
 async function request<T>(config: {
@@ -153,17 +153,17 @@ export function lastSeenKey(owner: StorageOwner, url: string): string {
 
 /** The newest message that the user saw, under `key`. */
 export function readLastSeen(key: string): string | null {
-    return readStorage(key);
+    return readJson(key, 'text');
 }
 
 /** Notes that the user saw `id`, unless they saw a newer message already. */
 export function writeLastSeen(key: string, id: string | null | undefined): void {
     const seen = readLastSeen(key);
-    if (id && (!seen || compareIds(id, seen) > 0)) writeStorage(key, id);
+    if (id && (!seen || compareIds(id, seen) > 0)) writeJson(key, id, 'text');
 }
 
 /** The key of the draft of the discussion at `url`, which Inertia's remembered state keeps per context. */
-export function draftKey(url: string): string {
+export function discussionDraftKey(url: string): string {
     return `halogen:discussion:${url}`;
 }
 

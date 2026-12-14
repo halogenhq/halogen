@@ -18,7 +18,7 @@ Choose when teammates should see each other's work. A shipping list usually need
 
 Call `Panel::broadcasting` on the panel that serves the team. This `panel` function keeps Shop's `AdminPolicy::view_panel` access check and React renderer.
 
-::include[../../../rust/examples/shop/src/docs/realtime/index.rs#realtime/index/1]{meta='title="src/admin/mod.rs"'}
+::include[../../../rust/examples/shop/docs/realtime/src/index.rs#realtime/index/1]{meta='title="src/admin/mod.rs"'}
 
 Connect Reverb and run a queue worker. Open lists and edit forms subscribe to the channels they need. A widget declares which models affect it. Table widgets and navigation badges follow their resources.
 

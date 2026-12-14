@@ -19,7 +19,7 @@ func FeaturedForm(p *models.Product) *form.Form {
 		form.NewTextInput(&p.Stock),
 		form.NewToggle(&p.Featured).VisibleWhen(
 			form.Field(&p.Status).Eq(models.ProductStatusActive).
-				And(form.Field(&p.Stock).Gt(0)),
+				And(form.Field(&p.Stock).GT(0)),
 		),
 	)
 }
@@ -47,7 +47,7 @@ func Products() *halogen.Resource[models.Product, models.User] {
 				form.NewCallout("Running low").
 					Description("Fewer than 10 units are left. Reorder before they run out.").
 					Status(schema.StatusWarning).
-					VisibleWhen(form.Field(&p.Stock).Lt(10)),
+					VisibleWhen(form.Field(&p.Stock).LT(10)),
 				form.NewGroup().
 					VisibleWhen(form.Field(&p.Status).Eq(models.ProductStatusActive)).
 					Schema(form.NewToggle(&p.Featured)),

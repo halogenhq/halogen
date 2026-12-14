@@ -15,10 +15,10 @@ type Action struct {
 	// ExtraFooterActions is the actions beside the modal's submit button, each of which opens its own
 	// modal over this one, starting from this modal's validated input, and runs instead of it.
 	ExtraFooterActions []Action `json:"extraFooterActions,omitzero"`
-	// HasRecordModal is whether the modal opens with what the page loads for its record, as the
+	// RecordModal is whether the modal opens with what the page loads for its record, as the
 	// `actionModal` prop: the input it starts from, its heading and description, or its content's
 	// entries.
-	HasRecordModal *bool `json:"hasRecordModal,omitzero"`
+	RecordModal *bool `json:"recordModal,omitzero"`
 	// Icon is the trigger's icon.
 	Icon Icon `json:"icon,omitzero"`
 	// IconPosition is where the trigger's icon sits beside its label, which defaults to before it.
@@ -26,9 +26,9 @@ type Action struct {
 	// InModal is whether the action shows its page, such as the record's View page, in a modal over
 	// the current page instead of going to it.
 	InModal *bool `json:"inModal,omitzero"`
-	// IsResourceAction is whether the action runs on no record, as a resource's list or create page
+	// ResourceAction is whether the action runs on no record, as a resource's list or create page
 	// runs it: at `{resource}/actions/{name}` rather than at a record's or the selection's endpoint.
-	IsResourceAction *bool `json:"isResourceAction,omitzero"`
+	ResourceAction *bool `json:"resourceAction,omitzero"`
 	// KeyBindings is the keyboard shortcuts that run the action, in one string, each apart by a space,
 	// as UI SDK takes them: `mod+s`, or `p mod+shift+p`.
 	KeyBindings *string `json:"keyBindings,omitzero"`
@@ -91,15 +91,15 @@ type Action struct {
 	// table's selected records when the action runs on a row, as "Copy category to selected" reads
 	// them.
 	SelectedRecordsField *string `json:"selectedRecordsField,omitzero"`
-	// ShouldClose is whether a notification's action closes the toast once the user picks it.
-	ShouldClose *bool `json:"shouldClose,omitzero"`
-	// ShouldMarkAsRead is whether a notification's action marks the notification as read before it
+	// Close is whether a notification's action closes the toast once the user picks it.
+	Close *bool `json:"close,omitzero"`
+	// MarkAsRead is whether a notification's action marks the notification as read before it
 	// opens its URL.
-	ShouldMarkAsRead *bool `json:"shouldMarkAsRead,omitzero"`
-	// ShouldMarkAsUnread is whether a notification's action marks the notification as unread.
-	ShouldMarkAsUnread *bool `json:"shouldMarkAsUnread,omitzero"`
-	// ShouldOpenURLInNewTab is whether the action's URL opens in a new tab.
-	ShouldOpenURLInNewTab *bool `json:"shouldOpenUrlInNewTab,omitzero"`
+	MarkAsRead *bool `json:"markAsRead,omitzero"`
+	// MarkAsUnread is whether a notification's action marks the notification as unread.
+	MarkAsUnread *bool `json:"markAsUnread,omitzero"`
+	// OpenURLInNewTab is whether the action's URL opens in a new tab.
+	OpenURLInNewTab *bool `json:"openUrlInNewTab,omitzero"`
 	// Size is the trigger's size, which defaults to `sm`.
 	Size ActionSize `json:"size,omitzero"`
 	// SlideOver is whether the modal slides over from the side of the page, rather than opening in its
@@ -587,8 +587,8 @@ type EntryStates struct {
 
 // ExportColumn is a column that an export may write, which the dialog offers as a checkbox.
 type ExportColumn struct {
-	// IsSelected is whether the dialog starts with the column checked.
-	IsSelected *bool `json:"isSelected,omitzero"`
+	// Selected is whether the dialog starts with the column checked.
+	Selected *bool `json:"selected,omitzero"`
 	// Label is the column's header in the file.
 	Label string `json:"label"`
 	// Name is the column's name, which the request's `columns` lists.
@@ -982,8 +982,8 @@ type ImportColumn struct {
 	// Guesses is more headers that the dialog maps to the column, beside its label and name, ignoring
 	// case.
 	Guesses []string `json:"guesses,omitzero"`
-	// IsMappingRequired is whether the import needs a column of the file for it.
-	IsMappingRequired *bool `json:"isMappingRequired,omitzero"`
+	// RequiredMapping is whether the import needs a column of the file for it.
+	RequiredMapping *bool `json:"requiredMapping,omitzero"`
 	// Label is the column's label, which the dialog matches the file's headers with.
 	Label string `json:"label"`
 	// Name is the record attribute that the column writes, the key of the request's `mapping`.
@@ -1168,8 +1168,8 @@ type OptionLabels map[string]OptionLabel
 type Page struct {
 	// Form is the page's form, of fields, entries and layouts.
 	Form Form `json:"form"`
-	// HasSubmit is whether the page submits its form. A page that doesn't shows its form read-only.
-	HasSubmit *bool `json:"hasSubmit,omitzero"`
+	// Submit is whether the page submits its form. A page that doesn't shows its form read-only.
+	Submit *bool `json:"submit,omitzero"`
 	// HeaderActions is the actions in the page's header, which run on no record.
 	HeaderActions []ActionItem `json:"headerActions,omitzero"`
 	// MaxContentWidth is how wide the page's content is at most, or the panel's `maxContentWidth`.
@@ -1534,9 +1534,9 @@ type Table struct {
 	// InfiniteScroll is whether the list pages by cursor and loads the next page as its end scrolls
 	// into view, the records of each joining those above them.
 	InfiniteScroll *bool `json:"infiniteScroll,omitzero"`
-	// IsLazyLoaded is whether the list loads its records after its page, which paints the table's
+	// LazyLoaded is whether the list loads its records after its page, which paints the table's
 	// frame and placeholders of its rows at once, for a table whose query is slow.
-	IsLazyLoaded *bool `json:"isLazyLoaded,omitzero"`
+	LazyLoaded *bool `json:"lazyLoaded,omitzero"`
 	// Live refreshes the records as they change.
 	Live *Live `json:"live,omitzero"`
 	// MaxSelectableRecords is the most records that a bulk action runs on. The list offers to select
@@ -1996,11 +1996,11 @@ const (
 	// since the field's column type keeps instants and wall times apart. Any other value, such as
 	// `null` or a number and a date, compares with nothing, so it fails.
 	ExprOpGt ExprOp = "gt"
-	// The value is greater than or equal to `than`, as `Gt` compares them.
+	// The value is greater than or equal to `than`, as `GT` compares them.
 	ExprOpGte ExprOp = "gte"
-	// The value is less than `than`, as `Gt` compares them.
+	// The value is less than `than`, as `GT` compares them.
 	ExprOpLt ExprOp = "lt"
-	// The value is less than or equal to `than`, as `Gt` compares them.
+	// The value is less than or equal to `than`, as `GT` compares them.
 	ExprOpLte ExprOp = "lte"
 	// The value is text that holds `value`, case-sensitively. Any other value fails.
 	ExprOpContains ExprOp = "contains"

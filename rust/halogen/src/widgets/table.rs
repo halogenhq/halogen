@@ -260,7 +260,7 @@ pub(crate) async fn page<U: PanelUser>(
     }
     let asked = TableQuery::parse(query_string);
     let (asks_sort, asks_per_page) = (!asked.sort.is_empty(), asked.per_page.is_some());
-    let mut query = asked.with_defaults(&schema.table, query_string);
+    let mut query = asked.apply_defaults(&schema.table, query_string);
     if let (false, Some((column, direction))) = (asks_sort, defaults.sort) {
         query.sort = vec![SortLevel {
             name: column.to_owned(),

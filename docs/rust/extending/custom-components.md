@@ -70,7 +70,7 @@ npx json2ts -i 'resources/js/halogen/*.schema.json' -o resources/js/halogen --un
 
 Import `StockStepper` and `StockStepperProps` from `crate::admin::components`. Bring `CustomField` into scope for the constructor. This `ProductResource` makes the name searchable and adds a required stepper that moves in tens.
 
-::include[../../../rust/examples/shop/src/docs/extending/custom_components.rs#extending/custom-components/5]{meta='title="src/admin/resources/products.rs"'}
+::include[../../../rust/examples/shop/docs/extending/src/custom_components.rs#extending/custom-components/5]{meta='title="src/admin/resources/products.rs"'}
 
 The control sends changes through `onChange`. The resource authorizes and saves stock with the other fields. Input that can't decode as `i32` fails validation with “The stock field is invalid.”
 
@@ -86,7 +86,7 @@ An `i32` stepper accepts an `i32` or `Option<i32>` column. The latter allows an 
 
 List each component your entry registers on every panel that uses it. This `panel` function chooses `React` and registers one React entry for all five components.
 
-::include[../../../rust/examples/shop/src/docs/extending/custom_components.rs#extending/custom-components/7]{meta='title="src/admin/mod.rs"'}
+::include[../../../rust/examples/shop/docs/extending/src/custom_components.rs#extending/custom-components/7]{meta='title="src/admin/mod.rs"'}
 
 Match the manifest to each `COMPONENT` constant. The boot check verifies the renderer and names. A browser test checks that each loader resolves.
 
@@ -100,7 +100,7 @@ Define both displays in `stock_level.rs`. `StockLevel` implements `CustomColumn`
 
 In this version of `ProductResource::table`, import `LEVELS` and `StockLevel` from `crate::admin::components`. Align the sortable bar at the end of its cell. Show the SKU below it and compute the tooltip from `&Product`.
 
-::include[../../../rust/examples/shop/src/docs/extending/custom_components.rs#extending/custom-components/9]{meta='title="src/admin/resources/products.rs"'}
+::include[../../../rust/examples/shop/docs/extending/src/custom_components.rs#extending/custom-components/9]{meta='title="src/admin/resources/products.rs"'}
 
 `tooltip_with` computes text per record on the server. Use `tooltip` for fixed text. `description` reads a column and `description_with` computes text. Both descriptions appear in smaller, muted type.
 
@@ -112,7 +112,7 @@ The component gets the projected record values and your props. Empty nullable va
 
 For the View page, bring `CustomEntry` into scope and import `StockLevelEntry` with `LEVELS`. The resource's `infolist` places the stock bar after the product name.
 
-::include[../../../rust/examples/shop/src/docs/extending/custom_components.rs#extending/custom-components/10]{meta='title="src/admin/resources/products.rs"'}
+::include[../../../rust/examples/shop/docs/extending/src/custom_components.rs#extending/custom-components/10]{meta='title="src/admin/resources/products.rs"'}
 
 List both display names in the module so the renderer can resolve the cell and entry separately.
 
@@ -120,7 +120,7 @@ List both display names in the module so the renderer can resolve the cell and e
 
 Use a [custom filter](../tables/filter-basics.md) to keep products between two stock levels. The slider receives `StockSliderProps` with an upper limit of 100. Its `Value` is a `StockBounds` input with both thumb positions.
 
-::include[../../../rust/examples/shop/src/docs/extending/custom_components.rs#extending/custom-components/11]{meta='title="src/admin/resources/products.rs"'}
+::include[../../../rust/examples/shop/docs/extending/src/custom_components.rs#extending/custom-components/11]{meta='title="src/admin/resources/products.rs"'}
 
 The browser sends a range such as `filter[stock][min]=10&filter[stock][max]=40`. The `#[filter("stock")]` method takes a `Builder<Product>`, the user and `&StockBounds`. Both endpoints count. `indicators_with` gives the user a removable range indicator. Without it the indicator uses the filter label.
 
@@ -134,7 +134,7 @@ ProductResource can't apply `QueryFilter::new("stock")`: add a `#[filter("stock"
 
 Implement `CustomLayout` to frame the price and sale price as a shelf tag. `ShelfTagProps` supplies the currency. The renderer places each child in a slot and the form retains both values.
 
-::include[../../../rust/examples/shop/src/docs/extending/custom_components.rs#extending/custom-components/13]{meta='title="src/admin/resources/products.rs"'}
+::include[../../../rust/examples/shop/docs/extending/src/custom_components.rs#extending/custom-components/13]{meta='title="src/admin/resources/products.rs"'}
 
 The tag takes one grid column and hides on View. Use `column_start` and `column_order` to position it. The fields inherit `hidden_on`, `visible_when`, `hidden_when` and `visible_for`. The resource skips denied fields during validation and writes. A layout can hold entries in an infolist too.
 

@@ -29,7 +29,7 @@ laravel make:migration create_products_table
 
 In the generated file, import `Transaction` and define `migrate`. Give the SKU a unique index and a 32-character limit. Store the price with two decimal places and default the stock to zero.
 
-::include[../../../rust/examples/shop/src/docs/getting_started/quickstart.rs#getting-started/quickstart/2]{meta='title="database/migrations/2026_12_10_090000_create_products_table.rs"'}
+::include[../../../rust/examples/shop/docs/getting-started/src/quickstart.rs#getting-started/quickstart/2]{meta='title="database/migrations/2026_12_10_090000_create_products_table.rs"'}
 
 Apply the migration so the resource generator can read the table.
 
@@ -41,7 +41,7 @@ laravel migrate
 
 Put `Product`, `ProductPolicy` and `ProductFactory` in one module. The model uses `Decimal` for price and marks stock with `#[default]` so an insert can use the database default.
 
-::include[../../../rust/examples/shop/src/docs/getting_started/quickstart.rs#getting-started/quickstart/4]{meta='title="src/models/product.rs"'}
+::include[../../../rust/examples/shop/docs/getting-started/src/quickstart.rs#getting-started/quickstart/4]{meta='title="src/models/product.rs"'}
 
 Declare the module in `src/models/mod.rs` and export all three types. Run `cargo check` to catch missing imports or incompatible declarations.
 
@@ -57,7 +57,7 @@ laravel make:halogen-resource Product --generate
 
 Check the panel registration and generated tests. Use this declaration in the resource file. The attribute connects the model and policy, puts a package icon beside **Products** and uses the product name in record titles.
 
-::include[../../../rust/examples/shop/src/docs/getting_started/quickstart.rs#getting-started/quickstart/6]{meta='title="src/admin/resources/products.rs"'}
+::include[../../../rust/examples/shop/docs/getting-started/src/quickstart.rs#getting-started/quickstart/6]{meta='title="src/admin/resources/products.rs"'}
 
 Open **Products**. The table shows the SKU under the name, prices in USD and whole units in stock. Try sorting each column. The form's [text inputs](../forms/text-input.md) enforce the numeric minimums. The [text columns](../tables/text-column.md) format the saved values for the list.
 
@@ -71,7 +71,7 @@ Search for **lamp** and sort by price. Check that the policy keeps the lamp in t
 
 Open the generated integration test. It imports the resource and models from `app` and uses the Halogen and Laravel for Rust testing preludes.
 
-::include[../../../rust/examples/shop/tests/docs/getting_started/quickstart.rs#getting-started/quickstart/7]{meta='title="tests/products_resource.rs"'}
+::include[../../../rust/examples/shop/docs/getting-started/tests/samples/quickstart.rs#getting-started/quickstart/7]{meta='title="tests/products_resource.rs"'}
 
 The [smoke test](../testing/smoke-tests.md) creates a product through the factory. The factory omits stock, so the database supplies zero and the user can complete the delete step. The empty array means the test supplies no restricted users.
 

@@ -1,4 +1,5 @@
 import {
+    isBlankText,
     errorId,
     initialValues,
     shownFields,
@@ -57,7 +58,7 @@ type Props = FieldProps<Repeater> & {
  * after a confirmation with `requiresDeleteConfirmation`, collapse it, and run the repeater's `extraItemActions` on its
  * values. A button under the list, at `addActionAlignment`, adds an item of the components' defaults, and with
  * `addBetween`, a button between two items adds one there. An item's heading is its `itemLabel` value or its
- * position, after its number with `itemNumbers`, on one line unless `truncateItemLabel` is off. An item's fields
+ * position, after its number with `itemNumbers`, on one line unless `withoutItemLabelTruncation` is set. An item's fields
  * evaluate their conditions over the item, and show the server's errors under their path, such as `members.1.name`.
  * A collapsed item keeps its fields mounted, and expands when one of them has an error or fails the browser's
  * validation.
@@ -214,7 +215,7 @@ export function RepeaterField(props: Props) {
                                     collapsible={!!component.collapsible}
                                     collapsed={!!component.collapsed && initial.has(key)}
                                     compact={!!component.compact}
-                                    truncate={component.truncateItemLabel !== false}
+                                    truncate={!component.withoutItemLabelTruncation}
                                     invalid={invalid}
                                     error={store.errors[path]}
                                     errorId={errorId(`${id}.${index}`)}
@@ -472,5 +473,5 @@ function SimpleItem({
 /** The item's `itemLabel` value, unless it has none yet. */
 function itemLabelOf(item: Item, itemLabel: string | null | undefined) {
     const value = itemLabel ? item[itemLabel] : undefined;
-    return (typeof value === 'string' && value.trim() !== '') || typeof value === 'number' ? String(value) : undefined;
+    return (typeof value === 'string' && !isBlankText(value)) || typeof value === 'number' ? String(value) : undefined;
 }

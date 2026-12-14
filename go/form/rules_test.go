@@ -11,6 +11,7 @@ import (
 	"testing"
 
 	"go.laravel.com/auth"
+	"go.laravel.com/model"
 	"go.laravel.com/validation"
 	"go.laravel.com/web"
 
@@ -273,20 +274,32 @@ func TestANumberComparesWithAnotherFieldAndStepsByItsMultiple(t *testing.T) {
 	}
 }
 
+func TestExistsInWhereResolvesTheRelatedProbeColumn(t *testing.T) {
+	_, err := bindForm(t, func(s *story) *form.Form {
+		return form.New(form.NewTextInput(&s.AuthorID).ExistsInWhere(
+			func(a *author) *int64 { return &a.ID },
+			func(query *model.Builder[author]) *model.Builder[author] { return query.WhereNotNull("name") },
+		))
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+}
+
 func TestARuleThatItsColumnCantTakeKeepsThePanelFromBooting(t *testing.T) {
 	_, err := bindForm(t, func(s *story) *form.Form {
 		return form.New(
 			form.NewTextInput(&s.Title).GT(&s.Words),
 			form.NewTextInput(&s.Words).LT(&s.Status),
 			form.NewTextInput(&s.Status).CurrentPassword(),
-			form.NewTextInput(&s.AuthorID).ExistsIn[author]("slug"),
+			form.NewTextInput(&s.AuthorID).ExistsIn(func(*author) *string { return new(string) }),
 		)
 	})
 	for _, want := range []string{
 		"the title field is text, which GT compares as a number",
 		"LT compares it with the status column, which isn't a number",
 		"the status field takes the current password without masking it: call Password",
-		"form_test.author has no slug column for its exists rule",
+		"a field of type string isn't a column of author",
 	} {
 		if err == nil || !strings.Contains(err.Error(), want) {
 			t.Errorf("the panel boots with %v, not %q", err, want)

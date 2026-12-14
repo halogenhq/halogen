@@ -11,7 +11,7 @@ pub struct Textarea<M> {
     rows: Option<u32>,
     autosize: bool,
     cols: Option<u32>,
-    disable_grammarly: bool,
+    without_grammarly: bool,
     model: PhantomData<fn() -> M>,
 }
 
@@ -22,7 +22,7 @@ impl<M> std::fmt::Debug for Textarea<M> {
             .field("rows", &self.rows)
             .field("autosize", &self.autosize)
             .field("cols", &self.cols)
-            .field("disable_grammarly", &self.disable_grammarly)
+            .field("without_grammarly", &self.without_grammarly)
             .finish_non_exhaustive()
     }
 }
@@ -42,7 +42,7 @@ impl<M> Textarea<M> {
             rows: None,
             autosize: false,
             cols: None,
-            disable_grammarly: false,
+            without_grammarly: false,
             model: PhantomData,
         }
     }
@@ -90,7 +90,7 @@ impl<M> Textarea<M> {
     /// Asks Grammarly's browser extension to leave the input alone, as for code or a log, whose
     /// text it would mark up.
     pub fn without_grammarly(mut self) -> Self {
-        self.disable_grammarly = true;
+        self.without_grammarly = true;
         self
     }
 
@@ -104,7 +104,7 @@ impl<M> Textarea<M> {
             rows: self.rows,
             autosize: self.autosize,
             cols: self.cols,
-            disable_grammarly: self.disable_grammarly,
+            without_grammarly: self.without_grammarly,
         }
     }
 }
@@ -156,7 +156,7 @@ mod tests {
         assert_eq!((&body["rows"], &body["autosize"]), (&json!(6), &json!(true)));
         let plain = serde_json::to_value(FormComponent::<Post>::to_schema(&Textarea::new(Post::BODY))).unwrap();
         assert_eq!((plain.get("rows"), plain.get("autosize")), (None, None));
-        assert_eq!((plain.get("cols"), plain.get("disableGrammarly")), (None, None));
+        assert_eq!((plain.get("cols"), plain.get("withoutGrammarly")), (None, None));
     }
 
     #[test]
@@ -165,6 +165,6 @@ mod tests {
             &Textarea::new(Post::BODY).cols(60).without_grammarly(),
         ))
         .unwrap();
-        assert_eq!((&log["cols"], &log["disableGrammarly"]), (&json!(60), &json!(true)));
+        assert_eq!((&log["cols"], &log["withoutGrammarly"]), (&json!(60), &json!(true)));
     }
 }

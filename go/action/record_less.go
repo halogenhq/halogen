@@ -54,7 +54,7 @@ func (a *ResourceAction[U, I]) BindAction(target bind.ActionTarget) (bind.Action
 	a.trigger.apply(&bound.Schema, "")
 	a.bindLabel(bound)
 	a.modal.apply(&bound.Schema)
-	bound.Schema.IsResourceAction = new(true)
+	bound.Schema.ResourceAction = new(true)
 
 	return bind.ActionItem{Action: bound}, nil
 }

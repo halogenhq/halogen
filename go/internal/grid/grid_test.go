@@ -3,7 +3,20 @@ package grid
 import (
 	"encoding/json/v2"
 	"testing"
+
+	"halogenhq.dev/halogen/schema"
 )
+
+func TestCountsBoundsEachSizeWithoutChangingTheDeclaration(t *testing.T) {
+	declared := schema.NewResponsive(0).From(schema.ContainerSizeMD, -1).From(schema.ContainerSizeXL, 256)
+	got := Counts(declared)
+	if *got.Default != 1 || got.At[schema.ContainerSizeMD] != 1 || got.At[schema.ContainerSizeXL] != 255 {
+		t.Errorf("bounded grid counts = %+v", got)
+	}
+	if *declared.Default != 0 || declared.At[schema.ContainerSizeMD] != -1 || declared.At[schema.ContainerSizeXL] != 256 {
+		t.Error("Counts changed its argument")
+	}
+}
 
 func TestAGridShowsAsManyColumnsAsFitItsContainer(t *testing.T) {
 	for columns, want := range map[int]string{

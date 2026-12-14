@@ -11,6 +11,7 @@ import (
 	"go.laravel.com/web"
 
 	"halogenhq.dev/halogen/internal/grid"
+	"halogenhq.dev/halogen/internal/pages"
 	"halogenhq.dev/halogen/schema"
 )
 
@@ -102,32 +103,34 @@ func (a *Accounts[U, P]) GuestQuery(r *web.Request, query schema.TableQuery, tab
 }
 
 // GuestList keeps the table's deferred reads and discards the member's action and saved view props.
-func (a *Accounts[U, P]) GuestList(page schema.ResourcesIndexProps, lazy inertia.Props, simple bool) *web.Response {
-	for _, key := range []string{"recordActions", "bulkActions", "recordVersions", "savedViews"} {
-		lazy[key] = nil
-	}
-	lazy["canCreate"] = false
+func (a *Accounts[U, P]) GuestList(page pages.ResourcesIndex, simple bool) *web.Response {
+	page.RecordActions, page.BulkActions, page.RecordVersions, page.SavedViews = pages.Null(), pages.Null(), pages.Null(), pages.Null()
+	page.CanCreate = pages.Value(false)
 	page.ActionStates = map[string]schema.RecordActionState{}
 	page.HeaderActions, page.HeaderWidgets, page.FooterWidgets = nil, nil, nil
 	if simple {
 		page.Simple = new(true)
 	}
-	return a.Render(string(schema.PageComponentResourcesIndex), page, lazy)
+	return inertia.RenderPage(page)
 }
 
 // GuestView gives a guest the record's View page with its infolist and lazy
 // sections alone, or, for a resource without an infolist, with the form
 // that form fills, read-only, with no action.
-func (a *Accounts[U, P]) GuestView(r *web.Request, record any, attributes schema.ResourceRecord, entries func(*web.Request, any, *schema.ResourcesViewProps, inertia.Props) error, form func(*web.Request, any, inertia.Props) error) *web.Response {
-	page := schema.ResourcesViewProps{Record: attributes, CanView: true, ActionStates: map[string]schema.RecordActionState{}}
-	lazy := inertia.Props{}
-	if err := entries(r, record, &page, lazy); err != nil {
+func (a *Accounts[U, P]) GuestView(r *web.Request, record any, attributes schema.ResourceRecord, entries, form func(*web.Request, any, *pages.ResourcesView) error) *web.Response {
+	page := pages.ResourcesView{
+		Record:        attributes,
+		CanView:       true,
+		ActionStates:  pages.Value(map[string]schema.RecordActionState{}),
+		HeaderActions: pages.Value([]schema.ActionItem{}),
+	}
+	if err := entries(r, record, &page); err != nil {
 		return web.Fail(err)
 	}
-	if lazy["resource"] == nil {
-		if err := form(r, record, lazy); err != nil {
+	if page.Resource == nil {
+		if err := form(r, record, &page); err != nil {
 			return web.Fail(err)
 		}
 	}
-	return a.Render(string(schema.PageComponentResourcesView), page, lazy)
+	return inertia.RenderPage(page)
 }

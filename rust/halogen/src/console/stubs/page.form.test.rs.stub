@@ -16,7 +16,7 @@ async fn the_{{ snake }}_page_shows_its_form(app: Application) -> laravel::Resul
         .assert_ok()
         .assert_halogen()
         .component("Halogen/Pages/Show")
-        .equals("page.hasSubmit", true)
+        .equals("page.submit", true)
         .equals("record.title", "{{ title }}");
     Ok(())
 }

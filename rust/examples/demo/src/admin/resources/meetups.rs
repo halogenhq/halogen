@@ -3,8 +3,8 @@ use halogen::action::{
 };
 use halogen::entries::{IconEntry, Infolist, RepeatableEntry, TableColumn, TextEntry};
 use halogen::form::{
-    self, Actions as FormActions, Callout, CheckboxList, DateRangePicker, DateTimePicker, Fieldset, FileUpload,
-    FileVisibility, Form, FormState, Group, Hidden, Repeater, RichEditor, RichEditorTool, Select, SplitKey, TagsInput,
+    self, Callout, CheckboxList, DateRangePicker, DateTimePicker, Fieldset, FileUpload, FileVisibility, Form,
+    FormActions, FormState, Group, Hidden, Repeater, RichEditor, RichEditorTool, Select, SplitKey, TagsInput,
     TextInput, TimePicker, Toggle, ToggleButtons, field,
 };
 use halogen::i18n::{Catalog, Label, timezone};
@@ -211,7 +211,7 @@ impl MeetupResource {
                     .disk("public")
                     .directory("slides")
                     .accepted_file_types(["application/pdf"])
-                    .max_size_kb(20_480)
+                    .max_size(20_480)
                     .store_file_names_in(Meetup::slide_names)
                     .downloadable()
                     .helper_text("The speakers' decks, after the meetup.")
@@ -243,7 +243,7 @@ impl MeetupResource {
                                 .disk("public")
                                 .directory("speakers")
                                 .visibility(FileVisibility::Public)
-                                .max_size_kb(1024),
+                                .max_size(1024),
                         ))
                     })
                     .item_label(Speaker::name)
@@ -457,9 +457,9 @@ impl MeetupResource {
                         .excluded_attributes((Meetup::slides, Meetup::slide_names))
                         .mutate_record_data_with(|data, meetup: &Meetup| {
                             let next_month = |at: Timestamp| at.plus(1.month());
-                            data.set(Meetup::starts_at, next_month(meetup.starts_at));
-                            data.set(Meetup::ends_at, meetup.ends_at.map(next_month));
-                            data.set(
+                            data.insert(Meetup::starts_at, next_month(meetup.starts_at));
+                            data.insert(Meetup::ends_at, meetup.ends_at.map(next_month));
+                            data.insert(
                                 Meetup::registration_closes_at,
                                 meetup.registration_closes_at.map(next_month),
                             );

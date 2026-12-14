@@ -25,7 +25,7 @@ cargo run -- make:halogen-page Register --registration
 
 Implement `Registration` for `RegisterPage`. This version uses the supplied fields and sets `Data = ()`. Its async `register` method accepts a `NewAccount<()>` and a request, checks the work domain and creates a staff member.
 
-::include[../../../rust/examples/shop/src/docs/users_and_access/registration.rs#users-and-access/registration/2]{meta='title="src/admin/pages/register.rs"'}
+::include[../../../rust/examples/shop/docs/users-and-access/src/registration.rs#users-and-access/registration/2]{meta='title="src/admin/pages/register.rs"'}
 
 The form lowercases the login with `dehydrate_state_with`. The [uniqueness check](../pages/schema-pages.md#choose-related-records-and-check-unique-values) and the insert both use that value. A guest form has no backing table, so use `unique_in(User::email)`. The page rejects `unique()`. Keep a unique database index to cover concurrent submissions.
 
@@ -35,7 +35,7 @@ The panel validates the fields, password rules and confirmation before calling `
 
 The helper `with_registration<P>()` accepts a registration page for `User`. Call it with `RegisterPage` and select the renderer on the returned panel. `TeamPolicy` admits both roles while they wait for verification.
 
-::include[../../../rust/examples/shop/src/docs/users_and_access/registration.rs#users-and-access/registration/3]{meta='title="src/admin/mod.rs"'}
+::include[../../../rust/examples/shop/docs/users-and-access/src/registration.rs#users-and-access/registration/3]{meta='title="src/admin/mod.rs"'}
 
 The panel serves `{panel}/register` and adds **Sign up** to login. On **Create account**, it signs in the returned user and dispatches `Registered`. With verification enabled, the user goes to the prompt. Otherwise they go home. The protected destination still checks admission.
 
@@ -45,7 +45,7 @@ Registration allows two attempts per minute per IP address and two per login. Fu
 
 To require acceptance of the team's rules, use this alternative `RegisterPage`. Derive `Input` on `TeamRules` and use it for `Data`, `Form`, `RegistrationFields` and `NewAccount`.
 
-::include[../../../rust/examples/shop/src/docs/users_and_access/registration.rs#users-and-access/registration/4]{meta='title="src/admin/pages/register.rs"'}
+::include[../../../rust/examples/shop/docs/users-and-access/src/registration.rs#users-and-access/registration/4]{meta='title="src/admin/pages/register.rs"'}
 
 The login's `ends_with` and `unique_in` rules run with the checkbox's `accepted()` rule. This version checks the submitted address as written. Retain the earlier lowercase conversion if addresses should compare without regard to case.
 
@@ -61,7 +61,7 @@ Registration creates no tenant membership. Users can wait for an invitation or o
 
 Run this test against a panel with the rules form and email verification enabled. It posts Ana's details with `accepts_rules`, checks the redirect to the prompt and reads the stored account.
 
-::include[../../../rust/examples/shop/tests/docs/users_and_access/registration.rs#users-and-access/registration/5]{meta='title="tests/registration.rs"'}
+::include[../../../rust/examples/shop/docs/users-and-access/tests/samples/registration.rs#users-and-access/registration/5]{meta='title="tests/registration.rs"'}
 
 The assertion requires a matching user with no verification timestamp. Also test missing fields, a duplicate login and denial on the protected destination. Use mail and event fakes for the verification message and `Registered`.
 

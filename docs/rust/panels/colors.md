@@ -18,7 +18,7 @@ filament: Colors
 
 Pass a palette to `Panel::colors`. This `panel()` sets the primary accent in hex and the success color in OKLCH. Apply the palette to your panel alongside its renderer and resource registrations.
 
-::include[../../../rust/examples/shop/src/docs/panels/colors.rs#panels/colors/1]{meta='title="src/admin/mod.rs"'}
+::include[../../../rust/examples/shop/docs/panels/src/colors.rs#panels/colors/1]{meta='title="src/admin/mod.rs"'}
 
 Roles you leave out keep the theme's colors. Each value must be an opaque CSS color. You can use hex, named colors, RGB, HSL, OKLCH or display P3. Invalid and translucent colors panic during construction.
 
@@ -48,7 +48,7 @@ Choose the role that describes the component. Users can then recognize the same 
 
 For Shop's blue accent alone, chain this call on the panel builder.
 
-::include[../../../rust/examples/shop/src/docs/panels/colors.rs#panels/colors/3]{meta='title="src/admin/mod.rs"'}
+::include[../../../rust/examples/shop/docs/panels/src/colors.rs#panels/colors/3]{meta='title="src/admin/mod.rs"'}
 
 The accent also colors links, selections, focus rings, active navigation and the first chart series. [`Colors::primary`](https://docs.rs/halogen/latest/halogen/struct.Colors.html#method.primary)
 
@@ -76,11 +76,11 @@ Choose `Color::Gray` for a neutral badge. The theme still controls body text and
 
 Give featured products a distinct color without changing the meaning of success. In `panel()`, keep Shop's primary accent and register `teal` alongside it.
 
-::include[../../../rust/examples/shop/src/docs/panels/colors.rs#panels/colors/4]{meta='title="src/admin/mod.rs"'}
+::include[../../../rust/examples/shop/docs/panels/src/colors.rs#panels/colors/4]{meta='title="src/admin/mod.rs"'}
 
 In the products resource, import `halogen::Color` and declare `TEAL` once. The `table` function takes and returns a `Table<Product>`. Its icon column uses `TEAL` when `Product::featured` is true.
 
-::include[../../../rust/examples/shop/src/docs/panels/colors.rs#panels/colors/5]{meta='title="src/admin/resources/products.rs"'}
+::include[../../../rust/examples/shop/docs/panels/src/colors.rs#panels/colors/5]{meta='title="src/admin/resources/products.rs"'}
 
 `Color::custom` accepts kebab-case names. An invalid name fails constant evaluation in a constant and panics at runtime elsewhere. The schema carries `custom:teal`. You can use the same constant for entries, badges, actions and notifications.
 

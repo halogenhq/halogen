@@ -91,7 +91,7 @@ pub(crate) fn resource() -> Resource {
                 columns: vec![ImportColumn {
                     name: "email".into(),
                     label: "Email".into(),
-                    is_mapping_required: true,
+                    required_mapping: true,
                     ..ImportColumn::default()
                 }],
                 max_rows: 10_000,
@@ -115,7 +115,7 @@ pub(crate) fn resource() -> Resource {
                 badge_color: None,
             }],
             filters_layout: FiltersLayout::AboveContent,
-            filters_form_columns: Responsive::default().at(ContainerSize::Sm, 2),
+            filters_form_columns: Responsive::default().from(ContainerSize::Sm, 2),
             empty_state_heading: Some("No users".into()),
             empty_state_description: None,
             empty_state_icon: Some(Icon::Users),
@@ -167,7 +167,7 @@ fn resource_round_trips_with_camel_case_keys() {
     assert_eq!(json["table"]["searchable"], json!(true));
     assert_eq!(
         json["table"]["importer"],
-        json!({ "columns": [{ "name": "email", "label": "Email", "isMappingRequired": true }], "maxRows": 10_000 })
+        json!({ "columns": [{ "name": "email", "label": "Email", "requiredMapping": true }], "maxRows": 10_000 })
     );
     assert_eq!(json["table"]["paginationPageOptions"], json!([10, 25, 50]));
     assert_eq!(json["table"]["defaultPaginationPageOption"], json!(25));

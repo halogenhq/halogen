@@ -24,7 +24,7 @@ Cover foreign keys used by counts and relationship filters. Check the default or
 
 This `OrderResource` has a required number field and a two-column table. It searches by number, sorts by placement time descending and caps the count at 10,000.
 
-::include[../../../rust/examples/shop/src/docs/deployment/performance.rs#deployment/performance/1]{meta='title="src/admin/resources/orders.rs"'}
+::include[../../../rust/examples/shop/docs/deployment/src/performance.rs#deployment/performance/1]{meta='title="src/admin/resources/orders.rs"'}
 
 The count reads at most 10,001 matching keys. The extra key distinguishes an exact total from a lower bound. A page-only reload can reuse the total.
 
@@ -59,7 +59,7 @@ Selects fetch choices when opened. With `preload()` they load ahead of time, up 
 
 In `ShopDashboard::widgets`, load `ShopOverview` eagerly, cache `RevenuePerWeek` and leave `OrdersByStatus` on its default loading schedule.
 
-::include[../../../rust/examples/shop/src/docs/deployment/performance.rs#deployment/performance/2]{meta='title="src/admin/dashboard.rs"'}
+::include[../../../rust/examples/shop/docs/deployment/src/performance.rs#deployment/performance/2]{meta='title="src/admin/dashboard.rs"'}
 
 Widgets defer data by default. Charts wait until visible. The revenue value stays fresh for ten minutes. Until it reaches one hour old, the panel can show it while recomputing in the background.
 

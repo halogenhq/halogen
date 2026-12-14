@@ -611,32 +611,32 @@
         {
           "name": "number",
           "label": "Order",
-          "isSelected": true
+          "selected": true
         },
         {
           "name": "customer__name",
           "label": "Customer",
-          "isSelected": true
+          "selected": true
         },
         {
           "name": "status",
           "label": "Status",
-          "isSelected": true
+          "selected": true
         },
         {
           "name": "items_count",
           "label": "Items",
-          "isSelected": true
+          "selected": true
         },
         {
           "name": "total",
           "label": "Total (USD)",
-          "isSelected": true
+          "selected": true
         },
         {
           "name": "placed_at",
           "label": "Placed",
-          "isSelected": true
+          "selected": true
         }
       ],
       "formats": [

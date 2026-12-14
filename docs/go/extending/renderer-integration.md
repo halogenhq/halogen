@@ -15,31 +15,40 @@ Package a renderer's built frontend in a Go package and choose it on a Go panel.
 
 ## Prepare the bundle
 
-The package carries its prebuilt `dist` directory: `app.js`, `app.css`, `fonts.css` and Vite's `manifest.json`, with the shared runtime entries, each page's chunk and the chunks they import. Commit the files that the published module embeds as real files: the Go module's zip drops symbolic links.
+The package carries its prebuilt `dist` directory: `app.js`, `app.css`, `fonts.css`, Vite's `manifest.json` and `version.json`, with the shared runtime entries, each page's chunk and the chunks they import. Commit the files that the published module embeds as real files: the Go module's zip drops symbolic links.
+
+`version.json` declares the schema version that the bundle renders, such as `{"schema": 1}`. The frontend's build writes it from the `VERSION` of the `@halogenhq/core` it runs, so the package states no version of its own. The panel reads the file from the embedded bundle when it starts, and refuses a bundle built for another version:
+
+```text
+halogen: the admin panel: the renderer svelte was built for schema version 2, but this Halogen's is version 1: update it to a release built for version 1
+```
+
+A bundle whose file isn't `{"schema": N}` fails the same way, naming `version.json`, and a bundle without it lists the file among those it lacks.
 
 The frontend's build and its page handling are Shared's. The package binds those files to Halogen's server, generators, import map and preloads.
 
 ## Declare the renderer
 
-Implement the `halogen.Renderer` interface, and `laravel.Package`, which serves the bundle:
+Implement the `halogen.Renderer` interface, whose one method, `Bundle`, returns a `halogen.RendererBundle`, and `laravel.Package`, which serves the bundle:
 
 ::include[../../../go/examples/shop/docs/extending/renderer-integration/svelte/svelte.go#extending/renderer-integration/1]{meta='title="svelte/svelte.go"'}
 
-A real package embeds its built `dist` and its templates. The sample shows the interface's shape; embedding a bundle that boots a panel but holds no page doesn't make a conforming renderer.
+A real package embeds its built `dist` and its templates. The sample shows the bundle's shape; embedding a bundle that boots a panel but holds no page doesn't make a conforming renderer.
 
-| Method | Purpose |
+| Field | Purpose |
 |---|---|
-| `ID` | The renderer's plain name, the suffix of its vendor namespace and its asset modules' target |
+| `ID` | The renderer's plain name, the suffix of its vendor namespace |
 | `Package` | The frontend package that a theme installs |
 | `Stylesheet` | The stylesheet inside that package |
-| `Schema` | The schema version that the bundle draws |
 | `Assets` | The embedded files |
 | `SharedModules` | The import map's specifiers, each with its runtime entry |
 | `Extension` | The file extension of its pages and generated components |
 | `Pages` | The directory of its pages' sources, as the manifest keys them |
 | `Stubs` | The generator templates, by the contract's names |
 
-`Register` serves the bundle under `/vendor/halogen-{ID}/`, as Laravel for Go's package assets, which the application can override file by file in `public/vendor/halogen-{ID}/`.
+The renderer's value also has an `ID` method that returns the bundle's ID. That makes it a `halogen.ModuleTarget`, so an application's asset module for the renderer names its value, as `halogen.NewAssetModule(svelte.New(), url)`. `Register` serves the bundle under `/vendor/halogen-{ID}/`, as Laravel for Go's package assets, which the application can override file by file in `public/vendor/halogen-{ID}/`.
+
+`Panel.Renderer` reads the bundle once. `RendererBundle.Check` returns what keeps it from serving a panel, joined: an ID that isn't a plain name, the schema version, a missing file of the contract or shared entry, and a manifest with no entry of `app.js`. The panel's start runs it, and so does the test kit.
 
 ## Preload the first page
 
@@ -55,9 +64,9 @@ The shared [asset-module contract](../../shared/asset-module-contract.md) define
 
 ## Supply generator templates [#stubs]
 
-Provide `component.field`, `component.column`, `component.entry`, `page.custom`, `extensions.vite.config` and `theme.css`, the names of `halogen.StubNames`. Their names don't depend on the frontend's file extension, which `Extension` gives the generated components.
+Provide `component.field`, `component.column`, `component.entry`, `page.custom`, `extensions.vite.config` and `theme.css`, the names of `halogen.StubNames`, in `Stubs`. Their names don't depend on the frontend's file extension, which `Extension` gives the generated components.
 
-The templates target the renderer's public package entries and build options. [Customize the generators](generators.md) explains an application's overrides.
+The templates target the renderer's public package entries and build options. Keep them in the frontend package, where its tests fill and compile them, and embed a copy in the Go package with a test that compares the copy with the source, as `halogenhq.dev/halogen/react` does with `packages/react/stubs`. The `extensions.vite.config` template builds an application's asset module into a directory of its own with the Vite manifest beside it, which the [asset module contract](../../shared/asset-module-contract.md#vite-builds) describes. [Customize the generators](generators.md) explains an application's overrides.
 
 ## Register the renderer on a panel
 
@@ -69,7 +78,7 @@ halogen: the admin panel has no renderer: set one with Renderer, and list the sa
 
 ## Check both packages
 
-`halogentest.AssertRendererConforms(t, svelte.New())` checks the package's ID, its schema version, the required files, the manifest's entries, the shared entries, an entry for every built-in page under `Pages` with its chunk in the bundle, the stylesheet's package path and the six templates. Run it in the package's tests against the files it embeds. A page that the manifest lacks fails it by name. The sample's bundle holds no page, so its failure lists each, starting with:
+`halogentest.AssertRendererConforms(t, svelte.New())` runs the bundle's `Check`, the panel's own check, then checks what the boot doesn't: every shared entry in the manifest, an entry for every built-in page under `Pages` with its chunk in the bundle, the stylesheet's package path, the six templates, and that the value's `ID` is the bundle's. Run it in the package's tests against the files it embeds. A page that the manifest lacks fails it by name. The sample's bundle holds no page, so its failure lists each, starting with:
 
 ```text
 the renderer svelte doesn't conform:

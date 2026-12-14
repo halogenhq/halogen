@@ -20,7 +20,7 @@ Use a relationship column to show a related value, an aggregate to summarize rel
 
 In `OrderResource::table`, write the relation and column paths directly in each constructor. **Customer** shows the buyer's name. **Lines** counts item records. **Units** sums their quantities, so a single line can contribute several units.
 
-::include[../../../rust/examples/shop/src/docs/tables/relationship_columns.rs#tables/relationship-columns/1]{meta='title="src/admin/resources/orders.rs" preview="A list of orders: each number beside its customer’s name, its count of lines and its sum of units."'}
+::include[../../../rust/examples/shop/docs/tables-columns/src/relationship_columns.rs#tables/relationship-columns/1]{meta='title="src/admin/resources/orders.rs" preview="A list of orders: each number beside its customer’s name, its count of lines and its sum of units."'}
 
 **Binds to:** a relation of the table model and, where needed, a column of the related model. A computed column takes a closure over the table model.
 
@@ -44,7 +44,7 @@ See [Column basics](column-basics.md) for placement, visibility and links.
 
 For an order's customer, `TextColumn::relationship` combines `Order::customer` and `Customer::name`. The resource macro names the result `customer__name`.
 
-::include[../../../rust/examples/shop/src/docs/tables/relationship_columns.rs#tables/relationship-columns/2]{meta='preview="A Customer column with each order’s customer: Ethan Carter, Poppy Turner and Hugo Fontaine."'}
+::include[../../../rust/examples/shop/docs/tables-columns/src/relationship_columns.rs#tables/relationship-columns/2]{meta='preview="A Customer column with each order’s customer: Ethan Carter, Poppy Turner and Hugo Fontaine."'}
 
 A missing key or a customer excluded by the relation's filter leaves the cell empty. To give a cell a separate destination, use [`url_with`](column-basics.md#url_with).
 
@@ -60,7 +60,7 @@ Sorting by related text requires `#[belongs_to]` and joins the related table und
 
 `TextColumn::count` returns `{relation}_count`. On a customer row, `orders_count` gives the number of orders. You can sort by this count except with [cursor paging](pagination.md#page-by-cursor), which rejects the sort at boot.
 
-::include[../../../rust/examples/shop/src/docs/tables/relationship_columns.rs#tables/relationship-columns/3]{meta='preview="A sortable Orders column with the two customers’ order counts, 7 and 1."'}
+::include[../../../rust/examples/shop/docs/tables-columns/src/relationship_columns.rs#tables/relationship-columns/3]{meta='preview="A sortable Orders column with the two customers’ order counts, 7 and 1."'}
 
 When the related resource uses soft deletes, counts and their ordering exclude trashed records. The same rule applies to presence, sums and averages. Without that resource or its soft-delete setting, the aggregate includes every record in the relation.
 
@@ -70,7 +70,7 @@ When the related resource uses soft deletes, counts and their ordering exclude t
 
 In the products table, `TextColumn::exists` gives `order_items_exists` the heading **Ever sold**. It displays a localized **Yes** or **No**. Use [`IconColumn::exists`](icon-column.md#iconcolumnexists) for a check or cross. Presence has no sort.
 
-::include[../../../rust/examples/shop/src/docs/tables/relationship_columns.rs#tables/relationship-columns/4]{meta='preview="An Ever sold column reading Yes for both the headphones and the earbuds."'}
+::include[../../../rust/examples/shop/docs/tables-columns/src/relationship_columns.rs#tables/relationship-columns/4]{meta='preview="An Ever sold column reading Yes for both the headphones and the earbuds."'}
 
 [API reference](https://docs.rs/halogen/latest/halogen/table/struct.TextColumn.html#method.exists)
 
@@ -78,7 +78,7 @@ In the products table, `TextColumn::exists` gives `order_items_exists` the headi
 
 In the customers table, `TextColumn::sum` adds `Order::total` under `orders_sum_total`. The cell formats the result as dollars and shows zero without contributing values. A sum can't supply a sort.
 
-::include[../../../rust/examples/shop/src/docs/tables/relationship_columns.rs#tables/relationship-columns/5]{meta='preview="A Spent column with the two customers’ order totals in dollars, $1,149.00 and $129.00."'}
+::include[../../../rust/examples/shop/docs/tables-columns/src/relationship_columns.rs#tables/relationship-columns/5]{meta='preview="A Spent column with the two customers’ order totals in dollars, $1,149.00 and $129.00."'}
 
 [API reference](https://docs.rs/halogen/latest/halogen/table/struct.TextColumn.html#method.sum)
 
@@ -86,7 +86,7 @@ In the customers table, `TextColumn::sum` adds `Order::total` under `orders_sum_
 
 Use `TextColumn::avg` on the same relation for `orders_avg_total`. This column shows the average order amount in dollars. With no contributing values the cell stays empty. An average has no sort.
 
-::include[../../../rust/examples/shop/src/docs/tables/relationship_columns.rs#tables/relationship-columns/6]{meta='preview="An Average order column with $164.14 for the first customer and $129.00 for the second."'}
+::include[../../../rust/examples/shop/docs/tables-columns/src/relationship_columns.rs#tables/relationship-columns/6]{meta='preview="An Average order column with $164.14 for the first customer and $129.00 for the second."'}
 
 [API reference](https://docs.rs/halogen/latest/halogen/table/struct.TextColumn.html#method.avg)
 
@@ -94,7 +94,7 @@ Use `TextColumn::avg` on the same relation for `orders_avg_total`. This column s
 
 Give `TextColumn::computed` a name distinct from other columns and model attributes. Its closure runs once per returned record. The **Contact** cell displays a phone number when present and falls back to email.
 
-::include[../../../rust/examples/shop/src/docs/tables/relationship_columns.rs#tables/relationship-columns/7]
+::include[../../../rust/examples/shop/docs/tables-columns/src/relationship_columns.rs#tables/relationship-columns/7]
 
 `sortable_by` orders by email even when the cell shows a phone number. Both fields participate in search. Separate `searchable_by` calls accommodate the optional phone and required email types. You can also repeat `sortable_by` for different types. [Browser tables](client-side.md) reject mapped sorts at boot.
 
@@ -104,7 +104,7 @@ Give `TextColumn::computed` a name distinct from other columns and model attribu
 
 Use `lazy()` when the list can display orders before a calculation finishes. The following orders table passes the synchronous `fraud_risk` function to `computed`. US and Canadian orders return **Low**. Elsewhere, gift wrapping gives **Review** and other orders return **Medium**.
 
-::include[../../../rust/examples/shop/src/docs/tables/relationship_columns.rs#tables/relationship-columns/8]{meta='title="src/admin/resources/orders.rs"'}
+::include[../../../rust/examples/shop/docs/tables-columns/src/relationship_columns.rs#tables/relationship-columns/8]{meta='title="src/admin/resources/orders.rs"'}
 
 The initial rows omit the result. A placeholder announces **Loading Fraud risk…**. When the table enters view, the browser requests `lazyStates` for the waiting route keys, such as `lazy[]=10263&lazy[]=10264`. It batches a page at a time and keeps the list URL intact. Markdown and HTML still go through sanitization.
 
@@ -116,7 +116,7 @@ Each incoming row gets its own calculation. That includes rows added by scrollin
 
 The test creates an order without items and requests `OrderResource` as a signed-in user. It checks `records.data.0.items_count` for zero. With several orders, put the fixture first or narrow the list to its number.
 
-::include[../../../rust/examples/shop/tests/docs/tables/relationship_columns.rs#tables/relationship-columns/9]{meta='title="tests/tables.rs"'}
+::include[../../../rust/examples/shop/docs/tables-columns/tests/samples/relationship_columns.rs#tables/relationship-columns/9]{meta='title="tests/tables.rs"'}
 
 Check computed declarations with `assert_computed_column_exists`. Use `sort_relationship` or `sort_computed` for sorting. For a lazy value, call `reload_only(&["lazyStates"])` and compare `lazyStates.<route key>.<column>` with `equals`.
 

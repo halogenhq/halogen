@@ -7,13 +7,13 @@ import { cn } from '@/lib/cn';
 
 /**
  * A textarea that shows `rows` lines, and with `autosize`, grows with its text from there. With `cols` it is that many
- * characters wide rather than as wide as its column, and with `disableGrammarly` it asks Grammarly's extension, by the
+ * characters wide rather than as wide as its column, and with `withoutGrammarly` it asks Grammarly's extension, by the
  * attributes that the extension reads, to leave it alone.
  */
 export function TextareaField(props: FieldProps<Textarea>) {
     const { component, value, onChange, onBlur, id, ariaDescribedBy, error, disabled } = props;
-    const { name, required, placeholder, maxLength, minLength, autosize, readOnly, cols, disableGrammarly } = component;
-    const grammarly = disableGrammarly
+    const { name, required, placeholder, maxLength, minLength, autosize, readOnly, cols, withoutGrammarly } = component;
+    const grammarly = withoutGrammarly
         ? { 'data-gramm': 'false', 'data-gramm_editor': 'false', 'data-enable-grammarly': 'false' }
         : {};
     const rows = component.rows ?? 4;

@@ -14,7 +14,7 @@
                         "copyable": true,
                         "name": "title",
                         "label": "Title",
-                        "shouldOpenUrlInNewTab": true
+                        "openUrlInNewTab": true
                     },
                     {
                         "component": "TextEntry",

@@ -14,10 +14,11 @@ import (
 	"go.laravel.com/web"
 
 	factors "halogenhq.dev/halogen/auth"
+	"halogenhq.dev/halogen/internal/pages"
 	"halogenhq.dev/halogen/schema"
 )
 
-func (p *Panel[U]) profileFactors(r *web.Request, props *schema.PagesShowProps) error {
+func (p *Panel[U]) profileFactors(r *web.Request, props *pages.PagesShow) error {
 	if !props.IsProfile || p.mfa == nil {
 		return nil
 	}
@@ -44,7 +45,7 @@ func (p *Panel[U]) showSetup(r *web.Request) *web.Response {
 	if err != nil {
 		return web.Fail(err)
 	}
-	props := schema.AuthSetUpRequiredMultiFactorAuthenticationProps{
+	props := pages.AuthSetUpRequiredMultiFactorAuthentication{
 		MultiFactorAuthentication: state,
 		ContinueURL:               schema.Null[string](),
 	}
@@ -55,7 +56,7 @@ func (p *Panel[U]) showSetup(r *web.Request) *web.Response {
 		}
 		props.ContinueURL = schema.NewNullable(target)
 	}
-	return render(string(schema.PageComponentAuthSetUpRequiredMultiFactorAuthentication), props, nil)
+	return inertia.RenderPage(props)
 }
 
 func (p *Panel[U]) createAuthenticator(r *web.Request) *web.Response {

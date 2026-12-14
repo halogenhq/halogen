@@ -96,7 +96,7 @@ func (c Callback) Check(owner string, model, user reflect.Type) error {
 type Constraint struct {
 	Column string
 	Op     ConstraintOp
-	// Values are what Eq, Gt, Ge, Lt and Le compare with, one, what In
+	// Values are what Eq, GT, GTE, LT and LTE compare with, one, what In
 	// takes, and the two ends of Between.
 	Values []any
 	// Scope, for ConstraintScope, narrows the list's query, a

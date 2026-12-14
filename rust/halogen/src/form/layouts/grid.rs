@@ -15,9 +15,9 @@ use crate::schema::{self, ColumnSpan, Responsive, Visibility};
 ///
 /// ```ignore
 /// Grid::new()
-///     .columns(Responsive::default().at(ContainerSize::Md, 2).at(ContainerSize::Xl, 3))
+///     .columns(Responsive::default().from(ContainerSize::Md, 2).from(ContainerSize::Xl, 3))
 ///     .schema((
-///         TextInput::new(Post::title).column_span(Responsive::default().at(ContainerSize::Xl, 2)),
+///         TextInput::new(Post::title).column_span(Responsive::default().from(ContainerSize::Xl, 2)),
 ///         Select::new(Post::status),
 ///     ))
 /// ```
@@ -88,13 +88,13 @@ impl<C: ?Sized> Grid<C> {
     /// Starts the grid at a column of its parent's grid: a number at every container size, or
     /// [`Responsive`] of them.
     pub fn column_start(mut self, start: impl Into<Responsive<u8>>) -> Self {
-        self.column_start = start.into();
+        self.column_start = start.into().map(|n| n.max(1));
         self
     }
 
     /// Places it in its grid's order at every size, before the components without one below zero and
     /// after them above it, or at each size of a [`Responsive`](crate::schema::Responsive), as in
-    /// `column_order(Responsive::new(-1).at(ContainerSize::Xl2, 0))`.
+    /// `column_order(Responsive::new(-1).from(ContainerSize::Xl2, 0))`.
     pub fn column_order(mut self, order: impl Into<Responsive<i16>>) -> Self {
         self.column_order = order.into();
         self
@@ -222,7 +222,7 @@ mod tests {
     fn a_grid_lays_out_nested_components_in_its_columns() {
         let form = Form::<Post>::new().components((Grid::new().columns(3).schema((
             TextInput::new(Post::TITLE).required().column_span(2),
-            Toggle::new(Post::PUBLISHED).column_start(Responsive::default().at(ContainerSize::Lg, 3)),
+            Toggle::new(Post::PUBLISHED).column_start(Responsive::default().from(ContainerSize::Lg, 3)),
             Section::new("More").schema([Textarea::new(Post::BODY)]),
         )),));
         assert_eq!(form.writable(Operation::Edit), ["title", "published", "body"]);
@@ -243,7 +243,11 @@ mod tests {
         let schema = |grid: PostGrid| serde_json::to_value(grid.to_schema()).unwrap();
         assert_eq!(schema(Grid::new())["columns"], json!({ "default": 1, "md": 2 }));
         assert_eq!(schema(Grid::new().columns(0))["columns"], json!({ "default": 1 }));
-        let responsive = Grid::new().columns(Responsive::default().at(ContainerSize::Md, 2).at(ContainerSize::Xl, 0));
+        let responsive = Grid::new().columns(
+            Responsive::default()
+                .from(ContainerSize::Md, 2)
+                .from(ContainerSize::Xl, 0),
+        );
         assert_eq!(schema(responsive)["columns"], json!({ "md": 2, "xl": 1 }));
     }
 
@@ -257,13 +261,20 @@ mod tests {
         let placed = Grid::new()
             .column_span(
                 Responsive::default()
-                    .at(ContainerSize::Md, ColumnSpan::Columns(2))
-                    .at(ContainerSize::Lg, ColumnSpan::Full),
+                    .from(ContainerSize::Md, ColumnSpan::Columns(2))
+                    .from(ContainerSize::Lg, ColumnSpan::Full),
             )
             .column_start(2);
         assert_eq!(schema(placed)["columnSpan"], json!({ "md": 2, "lg": "full" }));
-        let numbers = Grid::new().column_span(Responsive::default().at(ContainerSize::Md, 2));
+        let numbers = Grid::new().column_span(Responsive::default().from(ContainerSize::Md, 2));
         assert_eq!(schema(numbers)["columnSpan"], json!({ "md": 2 }));
+        let first = schema(
+            Grid::new()
+                .column_span(0)
+                .column_start(Responsive::new(0).from(ContainerSize::Md, 2)),
+        );
+        assert_eq!(first["columnSpan"], json!({ "default": 1 }));
+        assert_eq!(first["columnStart"], json!({ "default": 1, "md": 2 }));
         assert_eq!(
             schema(Grid::new().column_start(2))["columnStart"],
             json!({ "default": 2 })

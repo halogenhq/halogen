@@ -44,7 +44,7 @@ test("a viewer reads the settings under the submit policy's reason", async ({ pa
 
 test("a host page whose module is missing is the panel's error page", { tag: '@react' }, async ({ page, errors }) => {
     errors.allow(/asset module failed to load|Failed to load resource|dynamically imported module|ERR_FAILED/);
-    await page.route('**/build/halogen-extensions.js*', (route) => route.abort());
+    await page.route('**/build/halogen-extensions/extensions.js*', (route) => route.abort());
     await logIn(page);
 
     const sidebar = page.getByRole('complementary', { name: 'Sidebar' });

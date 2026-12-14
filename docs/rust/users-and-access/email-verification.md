@@ -18,11 +18,11 @@ Send unverified team members to an email prompt before they can open protected p
 
 Keep the renderer on your panel. This version of `panel()` enables password recovery and adds the verification gate with `email_verification()`.
 
-::include[../../../rust/examples/shop/src/docs/users_and_access/email_verification.rs#users-and-access/email-verification/1]{meta='title="src/admin/mod.rs"'}
+::include[../../../rust/examples/shop/docs/users-and-access/src/email_verification.rs#users-and-access/email-verification/1]{meta='title="src/admin/mod.rs"'}
 
 Derive `MustVerifyEmail` alongside `Authenticatable` on `User`. The derive reads `email` and `email_verified_at`. Implement `From<&User> for Address` to address the message.
 
-::include[../../../rust/examples/shop/src/docs/users_and_access/email_verification.rs#users-and-access/email-verification/2]{meta='title="src/models/user.rs"'}
+::include[../../../rust/examples/shop/docs/users-and-access/src/email_verification.rs#users-and-access/email-verification/2]{meta='title="src/models/user.rs"'}
 
 Admit unverified team members in the [panel rule](panel-access.md). Denying them there prevents them from reaching the prompt.
 
@@ -30,7 +30,7 @@ Admit unverified team members in the [panel rule](panel-access.md). Denying them
 
 The panel supplies the prompt and resend routes. Your application handles the signed link in `VerificationEmail`. Register the following routes through the application's web routing in `src/app.rs`, with authentication on the verification route.
 
-::include[../../../rust/examples/shop/tests/docs/users_and_access/email_verification.rs#users-and-access/email-verification/3]{meta='title="src/http.rs"'}
+::include[../../../rust/examples/shop/docs/users-and-access/tests/samples/email_verification.rs#users-and-access/email-verification/3]{meta='title="src/http.rs"'}
 
 The route includes the user ID and email hash and allows six requests per minute. The marked `verify` handler takes `EmailVerification<User>` and awaits `verify()`. It redirects to the intended page, falling back to `home`, which sends users to `/admin`.
 

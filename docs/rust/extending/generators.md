@@ -60,7 +60,7 @@ Keep the placeholders the template needs, the imports and the model's and the po
 
 Delete the copies you didn't change, so that those templates keep following the installed package. Running `halogen:stubs` again writes the copies that are missing and keeps the ones you have. `--force` overwrites them, so read the diff in version control before you keep the result.
 
-Read your copies again on each upgrade: a bundled template may follow an API change that your copy hides, such as the `type Value` that a custom field's trait asks for.
+Read your copies again on each upgrade: a bundled template may follow an API change that your copy hides, such as the `type Value` that a custom field's trait asks for, or the Vite manifest that the asset module's build writes.
 
 ## Choose the template
 
@@ -77,7 +77,7 @@ Read your copies again on each upgrade: a bundled template may follow an API cha
 
 A field, a column and an entry bind to a column, so their templates write a value beside the props: `type Value = String` in the Rust declaration, `{{ name }}Value` under the `$defs` of `component.value.schema.json.stub`, and the renderer's and the element's templates type the component's value with it. A widget, a hook and a custom page bind to none, and their templates write props alone.
 
-A renderer provides six templates by name: `component.field`, `component.column`, `component.entry`, `page.custom`, `extensions.vite.config` and `theme.css`, each with its renderer's file extension. The [command reference](../reference/commands.md) lists each command's files and flags.
+A renderer provides six templates by name: `component.field`, `component.column`, `component.entry`, `page.custom`, `extensions.vite.config` and `theme.css`, each with its renderer's file extension. Its frontend package keeps them and type-checks them as the generators fill them, and its crate carries a copy. The [command reference](../reference/commands.md) lists each command's files and flags.
 
 ### The asset module's build
 
@@ -86,13 +86,14 @@ A renderer provides six templates by name: `component.field`, `component.column`
 | Placeholder | The application's module | A plugin crate's module |
 |---|---|---|
 | `{{ entry }}` | `resources/js/halogen-extensions.ts` | `resources/js/<plugin>.ts` |
-| `{{ out_dir }}` | `public/build` | `dist`, the directory that the crate embeds |
-| `{{ file_name }}` | `halogen-extensions.js` | `<plugin>.js` |
-| `{{ chunks }}` | `halogen/[name].js` | `[name].js` |
+| `{{ out_dir }}` | `public/build/halogen-extensions` | `dist`, the directory that the crate embeds |
+| `{{ file_name }}` | `extensions.js` | `<plugin>.js` |
 | `{{ build_script }}`, `{{ watch_script }}` | `build:halogen`, `watch:halogen` | `build`, `watch` |
 | `{{ external }}` | The import map's specifiers, which the build leaves to the panel | The same |
 
 Keep `{{ external }}` in the build's external modules: a module that bundles its own copy of a shared specifier breaks the registry that the panel's components share.
+
+Keep `manifest: 'manifest.json'` and Vite's default chunk names as well. The panel versions the module by the manifest beside it and loads the chunks by their hashed names, as [asset modules](asset-modules.md#loading-and-versions) explains. `{{ out_dir }}` is a directory of the module's own, which the build empties first, so no chunk of an earlier build stays behind and no other build's manifest shares it.
 
 ## Use the flags they share
 
@@ -123,7 +124,7 @@ A custom component and a custom page also need the asset module that registers t
 
 ```text {title="src/admin/mod.rs"}
 .asset_module(
-    halogen::AssetModule::new::<halogen_react::React>("/build/halogen-extensions.js")
+    halogen::AssetModule::new::<halogen_react::React>("/build/halogen-extensions/extensions.js")
         .components([components::MapPicker::COMPONENT, components::Rating::COMPONENT])
         .pages([pages::CalendarPage::COMPONENT]),
 )
@@ -165,7 +166,11 @@ Check that the file is in `stubs/halogen` at the application's root, under the e
 
 ### A build writes to the wrong place
 
-A copy of `extensions.vite.config` that hard-codes `public/build` or `resources/js/halogen-extensions.ts` writes a plugin crate's module there too. Replace the paths with the placeholders above.
+A copy of `extensions.vite.config` that hard-codes `public/build/halogen-extensions` or `resources/js/halogen-extensions.ts` writes a plugin crate's module there too. Replace the paths with the placeholders above.
+
+### A changed chunk doesn't reach open pages
+
+A copy of `extensions.vite.config` without `manifest: 'manifest.json'`, or with chunk names of its own, such as `chunkFileNames: 'halogen/[name].js'`, builds a module that the panel versions by its entry alone. A change to a chunk then leaves the module's version as it was, and browsers keep the chunk they cached. Publish the template again with `--force` and carry your changes over, or add the manifest and remove the chunk names.
 
 ## See also
 

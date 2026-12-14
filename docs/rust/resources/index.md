@@ -28,7 +28,7 @@ flowchart LR
 
 In `CustomerResource`, the table shows the customer's name, country and order count. The form asks for the email address in place of the count. Both builders take columns from `Customer`.
 
-::include[../../../rust/examples/shop/src/docs/resources/index.rs#resources/index/2]{meta='title="src/admin/resources/customers.rs" preview="A Customers list with a New customer button, a search field and sortable Name, Country and Orders columns over two customers."'}
+::include[../../../rust/examples/shop/docs/resources/src/index.rs#resources/index/2]{meta='title="src/admin/resources/customers.rs" preview="A Customers list with a New customer button, a search field and sortable Name, Country and Orders columns over two customers."'}
 
 [Register the resource](create-a-resource.md) to give it routes. The model's route key identifies each record. Shop uses an ID for a customer, a slug for a product and a number for an order.
 

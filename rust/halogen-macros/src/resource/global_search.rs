@@ -300,7 +300,7 @@ pub(super) fn global_search(
                 return ::core::result::Result::Ok(each_term.into_iter().fold(builder, |builder, condition| builder.filter(condition)));
             };
             let mut branches: ::std::vec::Vec<::laravel::db::Condition> =
-                full_text_match(table, &index, &terms)?.into_iter().collect();
+                ::halogen::macro_support::full_text_match(table, &index, &terms)?.into_iter().collect();
             if !others.is_empty() || !related.is_empty() {
                 branches.push(::laravel::db::all(each_term));
             }
@@ -491,8 +491,7 @@ pub(super) fn global_search(
             /// The route key of `parent`, which names it in the paths of its nested records' pages.
             fn parent_route_key(parent: &ParentModel) -> ::laravel::Result<::std::string::String> {
                 let record = ::halogen::macro_support::to_wire(::halogen::json::to_value(parent)?);
-                let name = <ParentModel as ::laravel::model::Model>::META.route_key;
-                ::halogen::macro_support::option_text(&record[name]).ok_or_else(|| ::laravel::abort(500))
+                ::halogen::macro_support::route_key::<ParentModel>(&record)
             }
         }
     });

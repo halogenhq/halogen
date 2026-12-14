@@ -35,7 +35,7 @@ import (
 type RelationManager[O, R any, U auth.Authenticatable] struct {
 	relation func(owner *O) any
 	declared *Resource[R, U]
-	label    string
+	title    string
 	icon     schema.Icon
 	eager    bool
 	badge    func(ctx context.Context, owner *O) (*schema.NavigationBadge, error)
@@ -90,9 +90,9 @@ func (createAction) BindAction(bind.ActionTarget) (bind.ActionItem, error) {
 	return bind.ActionItem{Action: bind.NewBuiltinAction(bind.BuiltinCreate, bind.ActionPage)}, nil
 }
 
-// Label sets the text of the manager's tab and heading.
-func (m *RelationManager[O, R, U]) Label(label string) *RelationManager[O, R, U] {
-	m.label = label
+// Title sets the text of the manager's tab and heading.
+func (m *RelationManager[O, R, U]) Title(title string) *RelationManager[O, R, U] {
+	m.title = title
 
 	return m
 }
@@ -339,7 +339,7 @@ func (m *RelationManager[O, R, U]) user() reflect.Type {
 }
 
 func (m *RelationManager[O, R, U]) tab() schema.RelationManagerTab {
-	label := m.label
+	label := m.title
 	if label == "" {
 		label = names.Headline(m.resolved.Name)
 	}

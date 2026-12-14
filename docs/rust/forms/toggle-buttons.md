@@ -18,7 +18,7 @@ filament: ToggleButtons
 
 `ProductResource` groups the status buttons below the category tree and starts on Draft. Import `HasOptions`, `HasColor` and `HasIcon` to use the mappings on `ProductStatus`.
 
-::include[../../../rust/examples/shop/src/docs/forms/toggle_buttons.rs#forms/toggle-buttons/1]{meta='title="src/admin/resources/products.rs" preview="A product’s form ending in its status as three joined buttons, Draft, Active and Archived, with Active chosen."'}
+::include[../../../rust/examples/shop/docs/forms-fields/src/toggle_buttons.rs#forms/toggle-buttons/1]{meta='title="src/admin/resources/products.rs" preview="A product’s form ending in its status as three joined buttons, Draft, Active and Archived, with Active chosen."'}
 
 **Binds to:** scalar or list columns, including nullable forms.
 
@@ -69,7 +69,7 @@ Use one option source. Values must fit the scalar or list item type. Duplicate v
 
 In the order form, pass `OrderStatus::options()` to build one button for each status in order.
 
-::include[../../../rust/examples/shop/src/docs/forms/toggle_buttons.rs#forms/toggle-buttons/3]{meta='preview="A Status field of five buttons, Pending, Processing, Shipped, Delivered and Cancelled, with Shipped chosen."'}
+::include[../../../rust/examples/shop/docs/forms-fields/src/toggle_buttons.rs#forms/toggle-buttons/3]{meta='preview="A Status field of five buttons, Pending, Processing, Shipped, Delivered and Cancelled, with Shipped chosen."'}
 
 [`options` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.ToggleButtons.html#method.options)
 
@@ -77,7 +77,7 @@ In the order form, pass `OrderStatus::options()` to build one button for each st
 
 For gift wrap, `boolean` offers **Yes** and **No** using the catalog's `values.true` and `values.false` keys.
 
-::include[../../../rust/examples/shop/src/docs/forms/toggle_buttons.rs#forms/toggle-buttons/4]{meta='preview="A Gift wrap field of joined Yes and No buttons, with Yes chosen for order 10263."'}
+::include[../../../rust/examples/shop/docs/forms-fields/src/toggle_buttons.rs#forms/toggle-buttons/4]{meta='preview="A Gift wrap field of joined Yes and No buttons, with Yes chosen for order 10263."'}
 
 [`boolean` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.ToggleButtons.html#method.boolean)
 
@@ -97,7 +97,7 @@ For gift wrap, `boolean` offers **Yes** and **No** using the catalog's `values.t
 
 Bind `Customer::newsletters` to let users choose several subscriptions. `multiple` makes the list requirement explicit. Each newsletter supplies its own icon.
 
-::include[../../../rust/examples/shop/src/docs/forms/toggle_buttons.rs#forms/toggle-buttons/5]{meta='preview="A Newsletters field of three buttons with icons, New arrivals, Offers and Back in stock, with the first two chosen."'}
+::include[../../../rust/examples/shop/docs/forms-fields/src/toggle_buttons.rs#forms/toggle-buttons/5]{meta='preview="A Newsletters field of three buttons with icons, New arrivals, Offers and Back in stock, with the first two chosen."'}
 
 [`multiple` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.ToggleButtons.html#method.multiple)
 
@@ -109,7 +109,7 @@ Declare the choices before adding colours, icons and descriptions. The mappings 
 
 `ProductStatus::colors` supplies the selected colours. A choice without an override uses `Color::Primary`.
 
-::include[../../../rust/examples/shop/src/docs/forms/toggle_buttons.rs#forms/toggle-buttons/6]{meta='preview="Draft, Active and Archived status buttons with Active selected in green."'}
+::include[../../../rust/examples/shop/docs/forms-fields/src/toggle_buttons.rs#forms/toggle-buttons/6]{meta='preview="Draft, Active and Archived status buttons with Active selected in green."'}
 
 [`colors` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.ToggleButtons.html#method.colors)
 
@@ -117,7 +117,7 @@ Declare the choices before adding colours, icons and descriptions. The mappings 
 
 Pair `ProductStatus::icons` with the same enum's options. An icon for an unknown choice stops boot.
 
-::include[../../../rust/examples/shop/src/docs/forms/toggle_buttons.rs#forms/toggle-buttons/7]{meta='preview="Draft, Active and Archived status buttons with pencil, circle-check and archive icons."'}
+::include[../../../rust/examples/shop/docs/forms-fields/src/toggle_buttons.rs#forms/toggle-buttons/7]{meta='preview="Draft, Active and Archived status buttons with pencil, circle-check and archive icons."'}
 
 [`icons` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.ToggleButtons.html#method.icons)
 
@@ -131,7 +131,7 @@ Pair `ProductStatus::icons` with the same enum's options. An icon for an unknown
 
 Use `Newsletter::descriptions` for tooltips before hiding the visible labels. Accessible labels remain. Boot checks that every choice has an icon and tooltip.
 
-::include[../../../rust/examples/shop/src/docs/forms/toggle_buttons.rs#forms/toggle-buttons/8]{meta='preview="A Newsletters field of three icon-only buttons, sparkles, percent badge and package check, with the first two chosen."'}
+::include[../../../rust/examples/shop/docs/forms-fields/src/toggle_buttons.rs#forms/toggle-buttons/8]{meta='preview="A Newsletters field of three icon-only buttons, sparkles, percent badge and package check, with the first two chosen."'}
 
 [`hidden_button_labels` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.ToggleButtons.html#method.hidden_button_labels)
 
@@ -139,7 +139,7 @@ Use `Newsletter::descriptions` for tooltips before hiding the visible labels. Ac
 
 Leave **Delivered** visible while reserving that transition for the carrier. The predicate receives the serialized status. A direct submission of the disabled choice also fails.
 
-::include[../../../rust/examples/shop/src/docs/forms/toggle_buttons.rs#forms/toggle-buttons/9]{meta='preview="Five Status buttons with Shipped selected and Delivered disabled."'}
+::include[../../../rust/examples/shop/docs/forms-fields/src/toggle_buttons.rs#forms/toggle-buttons/9]{meta='preview="Five Status buttons with Shipped selected and Delivered disabled."'}
 
 [`disabled_options_with` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.ToggleButtons.html#method.disabled_options_with)
 
@@ -151,7 +151,7 @@ Choose how to arrange the buttons within the field's space.
 
 `grouped` joins the product statuses into a single segmented control.
 
-::include[../../../rust/examples/shop/src/docs/forms/toggle_buttons.rs#forms/toggle-buttons/10]{meta='preview="Joined Draft, Active and Archived status buttons with Active selected."'}
+::include[../../../rust/examples/shop/docs/forms-fields/src/toggle_buttons.rs#forms/toggle-buttons/10]{meta='preview="Joined Draft, Active and Archived status buttons with Active selected."'}
 
 [`grouped` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.ToggleButtons.html#method.grouped)
 
@@ -159,7 +159,7 @@ Choose how to arrange the buttons within the field's space.
 
 Display order statuses in up to two columns. A numeric count leaves at least 14 rem per column. Use `Responsive` for specific container widths.
 
-::include[../../../rust/examples/shop/src/docs/forms/toggle_buttons.rs#forms/toggle-buttons/11]{meta='preview="Five Status buttons in two columns filled across, with Shipped selected."'}
+::include[../../../rust/examples/shop/docs/forms-fields/src/toggle_buttons.rs#forms/toggle-buttons/11]{meta='preview="Five Status buttons in two columns filled across, with Shipped selected."'}
 
 [`columns` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.ToggleButtons.html#method.columns)
 
@@ -167,7 +167,7 @@ Display order statuses in up to two columns. A numeric count leaves at least 14 
 
 `GridDirection::Column` fills down before moving across. `GridDirection::Row` fills across each row first.
 
-::include[../../../rust/examples/shop/src/docs/forms/toggle_buttons.rs#forms/toggle-buttons/12]{meta='preview="Five Status buttons filling down two columns, with Shipped selected."'}
+::include[../../../rust/examples/shop/docs/forms-fields/src/toggle_buttons.rs#forms/toggle-buttons/12]{meta='preview="Five Status buttons filling down two columns, with Shipped selected."'}
 
 [`grid_direction` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.ToggleButtons.html#method.grid_direction)
 
@@ -175,7 +175,7 @@ Display order statuses in up to two columns. A numeric count leaves at least 14 
 
 The default is `ActionSize::Medium`. Choose `ExtraSmall`, `Small` or `Large` to change it. This product field combines large buttons with the full row width.
 
-::include[../../../rust/examples/shop/src/docs/forms/toggle_buttons.rs#forms/toggle-buttons/13]{meta='preview="Three large Status buttons, Draft, Active and Archived, stretched across the form, with Active chosen."'}
+::include[../../../rust/examples/shop/docs/forms-fields/src/toggle_buttons.rs#forms/toggle-buttons/13]{meta='preview="Three large Status buttons, Draft, Active and Archived, stretched across the form, with Active chosen."'}
 
 [`size` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.ToggleButtons.html#method.size)
 
@@ -183,7 +183,7 @@ The default is `ActionSize::Medium`. Choose `ExtraSmall`, `Small` or `Large` to 
 
 Use `full_width` alone to stretch the product status choices at their default size.
 
-::include[../../../rust/examples/shop/src/docs/forms/toggle_buttons.rs#forms/toggle-buttons/14]{meta='preview="Draft, Active and Archived buttons stretched across the Status field, with Active selected."'}
+::include[../../../rust/examples/shop/docs/forms-fields/src/toggle_buttons.rs#forms/toggle-buttons/14]{meta='preview="Draft, Active and Archived buttons stretched across the Status field, with Active selected."'}
 
 [`full_width` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.ToggleButtons.html#method.full_width)
 
@@ -191,7 +191,7 @@ Use `full_width` alone to stretch the product status choices at their default si
 
 This [test](../testing/forms.md) submits `OrderStatus::Processing` as staff. It checks the redirect and reloads the order to confirm the status changed.
 
-::include[../../../rust/examples/shop/tests/docs/forms/toggle_buttons.rs#forms/toggle-buttons/15]{meta='title="tests/orders.rs"'}
+::include[../../../rust/examples/shop/docs/forms-fields/tests/samples/toggle_buttons.rs#forms/toggle-buttons/15]{meta='title="tests/orders.rs"'}
 
 ## See also
 

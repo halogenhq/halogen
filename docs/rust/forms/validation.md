@@ -18,7 +18,7 @@ Put rules beside the [fields](field-basics.md) they check. When the user submits
 
 In `ProductResource::form`, require a name, slug, SKU and price. The slug follows the name until the user edits it. Both slug and SKU must be unique. A price of zero passes.
 
-::include[../../../rust/examples/shop/src/docs/forms/validation.rs#forms/validation/1]{meta='title="src/admin/resources/products.rs"'}
+::include[../../../rust/examples/shop/docs/forms/src/validation.rs#forms/validation/1]{meta='title="src/admin/resources/products.rs"'}
 
 `SLUG` allows the letters, marks and numbers that `Derive::Slug` keeps, with single dashes between groups. The SKU uses `alpha_dash` and a 32-character limit. Halogen also checks that each value decodes as its column type.
 
@@ -26,7 +26,7 @@ In `ProductResource::form`, require a name, slug, SKU and price. The slug follow
 
 Use `required` on both Create and Edit or `required_on(Operation::Create)` for Create alone. To require a shipment date when an order ships, include the status select and pass `OrderStatus::Shipped` to `required_if`.
 
-::include[../../../rust/examples/shop/src/docs/forms/validation.rs#forms/validation/2]{meta='preview="A Shipped status select and Shipped at picker with a required asterisk."'}
+::include[../../../rust/examples/shop/docs/forms/src/validation.rs#forms/validation/2]{meta='preview="A Shipped status select and Shipped at picker with a required asterisk."'}
 
 Any matching requirement makes the value mandatory. Whitespace alone leaves a trimmed text field empty.
 
@@ -34,7 +34,7 @@ Any matching requirement makes the value mandatory. Whitespace alone leaves a tr
 
 This category form accepts lowercase ASCII letters and digits in dash-separated groups. `not_one_of` reserves four paths for the store.
 
-::include[../../../rust/examples/shop/src/docs/forms/validation.rs#forms/validation/3]{meta='title="src/admin/resources/categories.rs"'}
+::include[../../../rust/examples/shop/docs/forms/src/validation.rs#forms/validation/3]{meta='title="src/admin/resources/categories.rs"'}
 
 For a [pattern](validation-rules.md#text-rules) the browser also checks, anchor the Rust expression to the whole input. Choose syntax compatible with JavaScript's `v` flag.
 
@@ -42,7 +42,7 @@ For a [pattern](validation-rules.md#text-rules) the browser also checks, anchor 
 
 `unique` checks the model's table and connection, excluding the edited record. `unique_where` keeps that exclusion and adds a filter. This rule checks for a matching name among categories without a parent.
 
-::include[../../../rust/examples/shop/src/docs/forms/validation.rs#forms/validation/4]{meta='title="src/admin/resources/categories.rs"'}
+::include[../../../rust/examples/shop/docs/forms/src/validation.rs#forms/validation/4]{meta='title="src/admin/resources/categories.rs"'}
 
 For a [schema page](../pages/schema-pages.md#choose-related-records-and-check-unique-values) or [record page](../resources/record-pages.md#choose-related-records-check-unique-values-and-upload-files), name a column with `unique_in(Product::sku)`. Use `unique_in_where` to narrow the query. A check against the record's own model excludes that record. To prevent duplicates among sibling items, use `distinct`.
 
@@ -58,13 +58,13 @@ Use `same` or `different` with a typed column. `confirmed` looks for a matching 
 
 Import `laravel::validation::Rule` to add a server rule without a field method. Here `Rule::uppercase()` checks the SKU. Set a custom message on the rule itself. This adds no browser constraint.
 
-::include[../../../rust/examples/shop/src/docs/forms/validation.rs#forms/validation/5]{meta='title="src/admin/resources/products.rs"'}
+::include[../../../rust/examples/shop/docs/forms/src/validation.rs#forms/validation/5]{meta='title="src/admin/resources/products.rs"'}
 
 ## Check what depends on the user or the record
 
 `OrderResource::rules` takes `&User` and `Option<&Order>` and returns `Rules<Order>`. Create passes `None`. Admins get no additional rules. For staff, `Rule::not_one_of` rejects a submitted status of `OrderStatus::Cancelled`.
 
-::include[../../../rust/examples/shop/src/docs/forms/validation.rs#forms/validation/6]{meta='title="src/admin/resources/orders.rs"'}
+::include[../../../rust/examples/shop/docs/forms/src/validation.rs#forms/validation/6]{meta='title="src/admin/resources/orders.rs"'}
 
 Resource rules supplement field rules for writable values. A rule targeting a column the form never writes stops boot. For a decision about the entire write, use a [lifecycle hook](../resources/lifecycle-hooks.md).
 
@@ -72,13 +72,13 @@ Resource rules supplement field rules for writable values. A rule targeting a co
 
 Name the shipment date with `validation_attribute`. Override `RuleKind::Required` with `validation_message`. When a shipped order lacks a date, the user sees **A shipped order needs its ship date.**
 
-::include[../../../rust/examples/shop/src/docs/forms/validation.rs#forms/validation/7]{meta='title="src/admin/resources/products.rs"'}
+::include[../../../rust/examples/shop/docs/forms/src/validation.rs#forms/validation/7]{meta='title="src/admin/resources/products.rs"'}
 
 ## Validate a field as the user leaves it
 
 Add `live_validation` to check a changed SKU on blur. The Precognition request uses the save route and checks authorization and uniqueness without writing. Correcting the value clears the error. Leaving it unchanged avoids another check.
 
-::include[../../../rust/examples/shop/src/docs/forms/validation.rs#forms/validation/8]{meta='title="src/admin/resources/products.rs"'}
+::include[../../../rust/examples/shop/docs/forms/src/validation.rs#forms/validation/8]{meta='title="src/admin/resources/products.rs"'}
 
 The panel can enable live validation by default and a field can opt out. Resource, relation manager, schema page and record page forms support it. An action modal validates on run. Current-password checks wait for submit. The panel allows 60 Precognition requests per user per minute.
 

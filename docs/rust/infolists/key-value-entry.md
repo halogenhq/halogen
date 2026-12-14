@@ -18,7 +18,7 @@ filament: KeyValueEntry
 
 In `Infolist<Product>`, bind the entry to `Product::specifications`. Give the first column the heading **Specification** and span the full grid. An empty map displays **No specifications**.
 
-::include[../../../rust/examples/shop/src/docs/infolists/key_value_entry.rs#infolists/key-value-entry/1]{meta='title="src/admin/resources/products.rs" preview="A product’s specifications as a table of keys and values for its weight, battery and Bluetooth version."'}
+::include[../../../rust/examples/shop/docs/infolists/src/key_value_entry.rs#infolists/key-value-entry/1]{meta='title="src/admin/resources/products.rs" preview="A product’s specifications as a table of keys and values for its weight, battery and Bluetooth version."'}
 
 **Binds to:** `Json<BTreeMap<String, String>>` or its `Option` form.
 
@@ -58,7 +58,7 @@ Headings describe the map's contents. They leave the keys and values intact. Wit
 
 `KeyValueEntry::value_label` replaces **Value**. Put this entry in the product infolist's component tuple to pair **Specification** with **Detail**. An empty value cell displays a dash.
 
-::include[../../../rust/examples/shop/src/docs/infolists/key_value_entry.rs#infolists/key-value-entry/4]{meta='title="src/admin/resources/products.rs" preview="A Specifications table with Specification and Detail headings, listing the headphones’ battery of 40 hours, Bluetooth 5.3 and weight of 250 g."'}
+::include[../../../rust/examples/shop/docs/infolists/src/key_value_entry.rs#infolists/key-value-entry/4]{meta='title="src/admin/resources/products.rs" preview="A Specifications table with Specification and Detail headings, listing the headphones’ battery of 40 hours, Bluetooth 5.3 and weight of 250 g."'}
 
 [API reference](https://docs.rs/halogen/latest/halogen/entries/struct.KeyValueEntry.html#method.value_label)
 
@@ -66,7 +66,7 @@ Headings describe the map's contents. They leave the keys and values intact. Wit
 
 The [View test](../testing/resources.md) saves a `BTreeMap` with one pair and requests the product by slug. `assert_infolist_entry_state` checks that `Weight` maps to `250 g` before the browser adds the headings.
 
-::include[../../../rust/examples/shop/tests/docs/infolists/key_value_entry.rs#infolists/key-value-entry/5]{meta='title="tests/product_view.rs"'}
+::include[../../../rust/examples/shop/docs/infolists/tests/samples/key_value_entry.rs#infolists/key-value-entry/5]{meta='title="tests/product_view.rs"'}
 
 ## See also
 

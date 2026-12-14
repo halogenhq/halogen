@@ -465,7 +465,9 @@ fn a_component_that_no_asset_module_lists_fails_the_boot() {
     let panel = Panel::<User>::new(any_user)
         .renderer::<React>()
         .custom_page::<CalendarPage>()
-        .asset_module(AssetModule::new::<React>("/build/halogen-extensions.js").components([MapPicker::COMPONENT]));
+        .asset_module(
+            AssetModule::new::<React>("/build/halogen-extensions/extensions.js").components([MapPicker::COMPONENT]),
+        );
     assert_eq!(
         boot_report(&panel),
         "the panel at `/admin` can't boot:

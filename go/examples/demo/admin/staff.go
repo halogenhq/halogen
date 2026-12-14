@@ -244,7 +244,7 @@ func StaffPosts(posts *halogen.Resource[models.Post, models.User]) *halogen.Rela
 // tab counts the drafts that still await their review.
 func Reviews() *halogen.RelationManager[models.User, models.Post, models.User] {
 	return halogen.NewRelationManager[models.User](func(u *models.User) *[]models.Post { return &u.ReviewedPosts }).
-		Label("Reviews").
+		Title("Reviews").
 		Icon("clipboard-check").
 		RecordTitleAttribute(func(p *models.Post) *string { return &p.Title }).
 		BadgeFunc(func(ctx context.Context, owner *models.User) (*schema.NavigationBadge, error) {

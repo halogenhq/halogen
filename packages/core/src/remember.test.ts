@@ -1,6 +1,6 @@
 import { router } from '@inertiajs/core';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { draftKey, isSecret, rememberDraft, restoreDraft } from './remember';
+import { formDraftKey, isSecret, rememberDraft, restoreDraft } from './remember';
 import type { FieldComponent } from './components';
 import type { Component, FieldBase } from './contract.gen';
 
@@ -24,10 +24,10 @@ function rememberInMemory() {
 
 afterEach(() => vi.restoreAllMocks());
 
-describe('draftKey', () => {
+describe('formDraftKey', () => {
     it("names the record's key, or a new record", () => {
-        expect(draftKey('posts', '7')).toBe('halogen:posts:7');
-        expect(draftKey('posts')).toBe('halogen:posts:new');
+        expect(formDraftKey('posts', '7')).toBe('halogen:posts:7');
+        expect(formDraftKey('posts')).toBe('halogen:posts:new');
     });
 });
 

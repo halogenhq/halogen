@@ -19,7 +19,7 @@ A [registered resource](create-a-resource.md) speaks in the words your team uses
 
 Shop lists its users as **Team** at `/admin/team`. One user is a team member, titled by their name, and `TeamPolicy` lets admins manage the team but never delete themselves.
 
-::include[../../../rust/examples/shop/src/docs/resources/labels_and_urls.rs#resources/labels-and-urls/1]{meta='title="src/admin/resources/team.rs"'}
+::include[../../../rust/examples/shop/docs/resources-structure/src/labels_and_urls.rs#resources/labels-and-urls/1]{meta='title="src/admin/resources/team.rs"'}
 
 The model labels word page headings, buttons, palette commands and messages. A literal `model_label` gives the plural unless you set `plural_model_label`, and the plural gives the navigation label unless you set that as well.
 
@@ -53,7 +53,7 @@ The resource's arguments place its item in the sidebar.
 
 Shop puts categories under products in `Department::Catalog`. The parent opens while its child's page is active.
 
-::include[../../../rust/examples/shop/src/docs/resources/labels_and_urls.rs#resources/labels-and-urls/3]{meta='title="src/admin/resources/categories.rs"'}
+::include[../../../rust/examples/shop/docs/resources-structure/src/labels_and_urls.rs#resources/labels-and-urls/3]{meta='title="src/admin/resources/categories.rs"'}
 
 The [navigation](../panels/navigation.md) shows the item to a user whose policy allows `view_any`. Hiding the item doesn't touch its routes, which the policy still authorizes.
 
@@ -61,7 +61,7 @@ The [navigation](../panels/navigation.md) shows the item to a user whose policy 
 
 The orders item counts the processing orders in `navigation_badge`. It starts from `Self::scoped_query(user)?`, so the count takes in only the orders that user can reach. A count above zero shows as a warning badge, and zero returns `None`, which shows none.
 
-::include[../../../rust/examples/shop/src/docs/resources/labels_and_urls.rs#resources/labels-and-urls/4]{meta='title="src/admin/resources/orders.rs"'}
+::include[../../../rust/examples/shop/docs/resources-structure/src/labels_and_urls.rs#resources/labels-and-urls/4]{meta='title="src/admin/resources/orders.rs"'}
 
 Badges load after the page does. In a cluster, they show in its sub-navigation. A [nested resource's badge](nested-resources.md#count-records-on-the-parents-sub-navigation) takes the parent record as well and shows under it.
 
@@ -69,7 +69,7 @@ Badges load after the page does. In a cluster, they show in its sub-navigation. 
 
 `record_title_attribute` names the column that titles a record and that the column pickers search. Without it, the route key titles the record. An order stays searchable by its number while `record_title` adds the customer's name to the title it shows.
 
-::include[../../../rust/examples/shop/src/docs/resources/labels_and_urls.rs#resources/labels-and-urls/5]{meta='title="src/admin/resources/orders.rs"'}
+::include[../../../rust/examples/shop/docs/resources-structure/src/labels_and_urls.rs#resources/labels-and-urls/5]{meta='title="src/admin/resources/orders.rs"'}
 
 The title function is synchronous and reads the customer that `query` loads. A save can hand back an order whose relations aren't loaded: `try_loaded()` then gives `None`, and the toast names the order by its number.
 
@@ -79,7 +79,7 @@ A record's title also shows in headings, browser tabs, breadcrumbs, confirmation
 
 Each page's heading comes from a catalog message, such as `resources.pages.create.title`, over the resource's labels and the record's title. `page_heading` words it yourself: here the list reminds the team when orders ship, and a shipped order's edit page says that it has left.
 
-::include[../../../rust/examples/shop/src/docs/resources/labels_and_urls.rs#resources/labels-and-urls/6]{meta='title="src/admin/resources/orders.rs"'}
+::include[../../../rust/examples/shop/docs/resources-structure/src/labels_and_urls.rs#resources/labels-and-urls/6]{meta='title="src/admin/resources/orders.rs"'}
 
 The hook returns a `PageHeading`, and each field it sets replaces one part of the page.
 
@@ -96,7 +96,7 @@ A field left `None` keeps its default. The hook takes the page as a `ResourcePag
 
 One orders table serves two routes. `OrderList::All` is the default, and `OrderList::Packing` lists the processing orders at `packing-queue`, with no create page. The enum implements `ResourceConfiguration`, and the resource attribute names it.
 
-::include[../../../rust/examples/shop/src/docs/resources/labels_and_urls.rs#resources/labels-and-urls/7]{meta='title="src/admin/resources/orders.rs"'}
+::include[../../../rust/examples/shop/docs/resources-structure/src/labels_and_urls.rs#resources/labels-and-urls/7]{meta='title="src/admin/resources/orders.rs"'}
 
 Each method of the configuration overrides one part of the resource for its registration.
 
@@ -109,7 +109,7 @@ Each method of the configuration overrides one part of the resource for its regi
 
 `query` and `page_heading` may take the configuration as their third argument. The panel's module brings `OrderList` and `OrderResource` into scope, registers the default with `resource` and the packing queue with `configured_resource`.
 
-::include[../../../rust/examples/shop/src/docs/resources/labels_and_urls.rs#resources/labels-and-urls/8]{meta='title="src/admin/mod.rs"'}
+::include[../../../rust/examples/shop/docs/resources-structure/src/labels_and_urls.rs#resources/labels-and-urls/8]{meta='title="src/admin/mod.rs"'}
 
 `packing_queue` links to that registration's list with `configured_url`, and `configured_url_in::<P>` does the same in another panel. `url` and `scoped_query` use the default configuration.
 

@@ -16,7 +16,7 @@ Choose a fake for the effect you want to check. In a [test application](set-up.m
 
 Create the staff member, customer and order before installing `event::fake()`. Import `RecordUpdated` and `ActionRan` from `halogen::events`. Use the first to check a customer move and the second to check a shipment.
 
-::include[../../../rust/examples/shop/tests/docs/testing/events_and_notifications.rs#testing/events-and-notifications/1]{meta='title="tests/customers.rs"'}
+::include[../../../rust/examples/shop/docs/testing/tests/samples/events_and_notifications.rs#testing/events-and-notifications/1]{meta='title="tests/customers.rs"'}
 
 The update sends only `country`. When testing Shop's full Edit form, send the customer's name and email too. Both are required. Check that the actor matches the staff member and that the country changed to Japan.
 
@@ -28,7 +28,7 @@ A [write](../concepts/writes.md) that changes nothing emits no `RecordUpdated`. 
 
 Send the staff member's email and a wrong password to the login URL. Even on a tenant panel, use the outer panel's URL. Check for a `422` and match the login on `LoginFailed` to the email you submitted.
 
-::include[../../../rust/examples/shop/tests/docs/testing/events_and_notifications.rs#testing/events-and-notifications/2]{meta='title="tests/login.rs"'}
+::include[../../../rust/examples/shop/docs/testing/tests/samples/events_and_notifications.rs#testing/events-and-notifications/2]{meta='title="tests/login.rs"'}
 
 `assert_security_event` also covers account changes, denied requests, exports and imports. See the [event payloads](../reference/events.md).
 

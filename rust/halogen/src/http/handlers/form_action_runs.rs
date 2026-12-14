@@ -8,7 +8,7 @@ use serde_json::{Map, Value};
 use super::form_states::{Save, authorize_save};
 use crate::Panel;
 use crate::PanelId;
-use crate::action::form_action::FormActions;
+use crate::action::form_action::FormActionRunner;
 use crate::http::PanelUser;
 use crate::resource::Resource;
 use crate::schema::{FormActionResult, Operation, RecordActionState};
@@ -48,7 +48,7 @@ pub(crate) async fn store<U: PanelUser, I: PanelId>(
         Some(key) => format!("{slug}|{key}"),
         None => slug.clone(),
     };
-    let result = FormActions::new(resource.schema().form_actions(), &fields, &access, operation)
+    let result = FormActionRunner::new(resource.schema().form_actions(), &fields, &access, operation)
         .run(&user, owner.as_ref(), &action, &scope, run.state)
         .await?;
     Ok(Json(result))
@@ -78,7 +78,7 @@ pub(super) async fn states<U: PanelUser>(
     };
     let (_, access) = resource.schema().form_for(user).await?;
     let fields = resource.schema().form_fields();
-    FormActions::new(actions, &fields, &access, operation)
+    FormActionRunner::new(actions, &fields, &access, operation)
         .states(user, owner.as_ref())
         .await
 }
@@ -94,7 +94,7 @@ pub(crate) mod pages {
     use serde_json::{Map, Value};
 
     use crate::Panel;
-    use crate::action::form_action::FormActions;
+    use crate::action::form_action::FormActionRunner;
     use crate::form::FieldAccess;
     use crate::page::{Page, Registered};
     use crate::schema::{FormActionResult, Operation, RecordActionState};
@@ -125,7 +125,7 @@ pub(crate) mod pages {
         let operation = Registered::<P>::operation(P::mount(&user).await?.is_some(), true);
         let access = page.form().access(&user).await?;
         let fields: Vec<_> = page.form().fields().collect();
-        let result = FormActions::new(page.form().actions().collect(), &fields, &access, operation)
+        let result = FormActionRunner::new(page.form().actions().collect(), &fields, &access, operation)
             .run(&user, None, &action, &format!("page:{}", P::SLUG), run.state)
             .await?;
         Ok(Json(result))
@@ -140,7 +140,7 @@ pub(crate) mod pages {
         operation: Operation,
     ) -> laravel::Result<BTreeMap<String, RecordActionState>> {
         let fields: Vec<_> = page.form().fields().collect();
-        FormActions::new(page.form().actions().collect(), &fields, access, operation)
+        FormActionRunner::new(page.form().actions().collect(), &fields, access, operation)
             .states(user, None)
             .await
     }

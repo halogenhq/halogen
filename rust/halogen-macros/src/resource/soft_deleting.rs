@@ -34,23 +34,34 @@ pub(super) fn soft_deleting(
     let Context {
         resource, user, labels, ..
     } = *context;
-    let Some(column) = &args.soft_deletes else {
-        return SoftDeleting {
-            items: quote! {
-                /// `builder`, whose records no trash holds.
-                fn untrashed(builder: ::laravel::db::Builder<ResourceModel>) -> ::laravel::db::Builder<ResourceModel> {
-                    builder
-                }
+    let deleted_at = args
+        .soft_deletes
+        .as_ref()
+        .map(|column| quote_spanned!(column.span()=> ResourceModel::#column));
+    let trash_column = match &deleted_at {
+        Some(deleted_at) => quote!(::core::option::Option::Some(#deleted_at)),
+        None => quote!(::core::option::Option::None),
+    };
+    let scopes = quote! {
+        /// The column of the records' deletion time, when the resource soft-deletes them.
+        const DELETED_AT: ::core::option::Option<::halogen::macro_support::DeletedAt<ResourceModel>> = #trash_column;
 
-                /// `builder`, whose records no trash holds, whatever a `TrashedFilter` asks.
-                fn trashed_scope(
-                    builder: ::laravel::db::Builder<ResourceModel>,
-                    trashed: ::core::option::Option<::halogen::table::Trashed>,
-                ) -> ::laravel::db::Builder<ResourceModel> {
-                    let _ = trashed;
-                    builder
-                }
-            },
+        /// `builder` without the records in the trash.
+        fn untrashed(builder: ::laravel::db::Builder<ResourceModel>) -> ::laravel::db::Builder<ResourceModel> {
+            ::halogen::macro_support::untrashed(builder, DELETED_AT)
+        }
+
+        /// `builder`'s records outside the trash, or as a `TrashedFilter` asks, with them or only them.
+        fn trashed_scope(
+            builder: ::laravel::db::Builder<ResourceModel>,
+            trashed: ::core::option::Option<::halogen::table::Trashed>,
+        ) -> ::laravel::db::Builder<ResourceModel> {
+            ::halogen::macro_support::trashed_scope(builder, DELETED_AT, trashed)
+        }
+    };
+    let (Some(column), Some(deleted_at)) = (&args.soft_deletes, deleted_at) else {
+        return SoftDeleting {
+            items: scopes,
             delete: quote!(record.delete()),
             model_resource: TokenStream::new(),
             soft_deletes_impl: TokenStream::new(),
@@ -64,7 +75,6 @@ pub(super) fn soft_deleting(
         };
     };
     let (restore, force_delete) = (policy_check("restore"), policy_check("force_delete"));
-    let deleted_at = quote_spanned!(column.span()=> ResourceModel::#column);
     SoftDeleting {
         items: quote! {
             // The trash's column is a nullable time, which a delete sets and a restore clears.
@@ -73,22 +83,7 @@ pub(super) fn soft_deleting(
                     #deleted_at;
             };
 
-            /// `builder` without the records in the trash.
-            fn untrashed(builder: ::laravel::db::Builder<ResourceModel>) -> ::laravel::db::Builder<ResourceModel> {
-                builder.filter(#deleted_at.is_null())
-            }
-
-            /// `builder`'s records outside the trash, or as a `TrashedFilter` asks, with them or only them.
-            fn trashed_scope(
-                builder: ::laravel::db::Builder<ResourceModel>,
-                trashed: ::core::option::Option<::halogen::table::Trashed>,
-            ) -> ::laravel::db::Builder<ResourceModel> {
-                match trashed {
-                    ::core::option::Option::None => builder.filter(#deleted_at.is_null()),
-                    ::core::option::Option::Some(::halogen::table::Trashed::With) => builder,
-                    ::core::option::Option::Some(::halogen::table::Trashed::Only) => builder.filter(#deleted_at.is_not_null()),
-                }
-            }
+            #scopes
 
             /// Puts `record` in the trash through the model's setter.
             async fn trash_record(mut record: ResourceModel) -> ::laravel::Result<()> {

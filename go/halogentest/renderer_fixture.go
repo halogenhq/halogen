@@ -1,7 +1,7 @@
 package halogentest
 
 import (
-	"io/fs"
+	"fmt"
 	"maps"
 	"strings"
 	"testing/fstest"
@@ -58,17 +58,17 @@ var fixtureStubs = map[string]string{
 	"page.custom":      "/** The `{{ name }}` page. */\nexport default function {{ name }}(props) {\n    return JSON.stringify(props.props);\n}\n",
 	"extensions.vite.config": "// Builds the asset module `{{ entry }}` into `{{ out_dir }}` with `npm run {{ build_script }}`.\n" +
 		"import { defineConfig } from 'vite';\n\nexport default defineConfig({\n    publicDir: false,\n    build: {\n" +
-		"        outDir: '{{ out_dir }}',\n        emptyOutDir: false,\n" +
+		"        outDir: '{{ out_dir }}',\n        emptyOutDir: true,\n        manifest: 'manifest.json',\n" +
 		"        lib: { entry: '{{ entry }}', formats: ['es'], fileName: () => '{{ file_name }}' },\n" +
-		"        rolldownOptions: { external: [{{ external }}], output: { chunkFileNames: '{{ chunks }}' } },\n    },\n});\n",
+		"        rolldownOptions: { external: [{{ external }}] },\n    },\n});\n",
 	"theme.css": "/* The panel's stylesheet, which Panel.Theme loads in place of the fixture's own. Build it with `{{ build }}`. */\n\n@import '{{ stylesheet }}';\n",
 }
 
 // FixtureRenderer is a renderer over a static bundle, which proves that a panel assumes nothing of
 // a framework: an empty module for each file of the bundle and each shared entry, a chunk of each
-// of Halogen's pages, a stylesheet, a manifest and a stub of each of the contract's names. A test
-// of the module that draws no page lists it where an application lists its renderer. It is never
-// offered to hosts.
+// of Halogen's pages, a stylesheet, a manifest, the schema version and a stub of each of the
+// contract's names. A test of the module that draws no page lists it where an application lists its
+// renderer. It is never offered to hosts.
 type FixtureRenderer struct {
 	assets fstest.MapFS
 }
@@ -81,6 +81,7 @@ func NewFixtureRenderer() *FixtureRenderer {
 		"app.css":                          file(":root { --background: #ffffff; --foreground: #000000; }\n"),
 		"fonts.css":                        file("/* The fixture's fonts, of which it has none. */\n"),
 		"manifest.json":                    file(fixtureManifest),
+		"version.json":                     file(fmt.Sprintf("{\"schema\": %d}\n", schema.VersionNumber)),
 		"runtime/halogen-core.js":          file("export {};\n"),
 		"runtime/halogen-core-registry.js": file("export {};\n"),
 		"runtime/inertia-core.js":          file("export {};\n"),
@@ -96,49 +97,25 @@ func NewFixtureRenderer() *FixtureRenderer {
 	return &FixtureRenderer{assets: assets}
 }
 
-// ID returns "fixture", which names the bundle's vendor namespace.
+// ID returns "fixture", the renderer's ID, by which an asset module names it as its target.
 func (*FixtureRenderer) ID() string {
 	return "fixture"
 }
 
-// Package returns the fixture's npm package, which no registry holds.
-func (*FixtureRenderer) Package() string {
-	return "@halogenhq/fixture"
-}
-
-// Stylesheet returns the fixture's stylesheet, a file of its package.
-func (*FixtureRenderer) Stylesheet() string {
-	return "@halogenhq/fixture/app.css"
-}
-
-// Schema returns the schema version that this module writes.
-func (*FixtureRenderer) Schema() int {
-	return schema.VersionNumber
-}
-
-// Assets returns the fixture's bundle.
-func (r *FixtureRenderer) Assets() fs.FS {
-	return r.assets
-}
-
-// SharedModules returns the fixture's one bare specifier, beside Halogen's.
-func (*FixtureRenderer) SharedModules() []halogen.SharedModule {
-	return []halogen.SharedModule{{Specifier: "@halogenhq/fixture", Entry: "runtime/fixture.js"}}
-}
-
-// Extension returns js, the extension of the fixture's components and pages.
-func (*FixtureRenderer) Extension() string {
-	return "js"
-}
-
-// Pages returns src/pages, where the fixture's manifest keys Halogen's pages.
-func (*FixtureRenderer) Pages() string {
-	return "src/pages"
-}
-
-// Stubs returns the fixture's generator stubs.
-func (*FixtureRenderer) Stubs() map[string]string {
-	return maps.Clone(fixtureStubs)
+// Bundle returns the fixture's bundle, of the npm package @halogenhq/fixture, which no registry
+// holds, with one bare specifier beside Halogen's, its components and pages in js and Halogen's
+// pages keyed under src/pages.
+func (r *FixtureRenderer) Bundle() halogen.RendererBundle {
+	return halogen.RendererBundle{
+		ID:            r.ID(),
+		Package:       "@halogenhq/fixture",
+		Stylesheet:    "@halogenhq/fixture/app.css",
+		Assets:        r.assets,
+		SharedModules: []halogen.SharedModule{{Specifier: "@halogenhq/fixture", Entry: "runtime/fixture.js"}},
+		Extension:     "js",
+		Pages:         "src/pages",
+		Stubs:         maps.Clone(fixtureStubs),
+	}
 }
 
 // Register serves the bundle at /vendor/halogen-fixture/.

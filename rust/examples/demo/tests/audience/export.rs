@@ -71,7 +71,7 @@ async fn only_the_member_who_exported_the_list_gets_its_workbook(app: Applicatio
             notification.title == "Export ready"
                 && notification.body.as_deref() == Some("1 row exported.")
                 && action.label == "Download"
-                && action.should_open_url_in_new_tab
+                && action.open_url_in_new_tab
         })
         .assert_database_notification_not_sent::<Notification>(&colleague);
     let link = link.into_inner().unwrap();

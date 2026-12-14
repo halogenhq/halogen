@@ -195,7 +195,7 @@ func (s *panelShell[U]) hasBadges(user *U, targets []navigationTarget) bool {
 		switch target := target.(type) {
 		case ResourceNavigationBadge:
 			return target.HasNavigationBadge()
-		case *RegisteredPage[U]:
+		case *CustomPage[U]:
 			return target.badge != nil
 		case badgedPage:
 			return target.navigationBadge() != nil

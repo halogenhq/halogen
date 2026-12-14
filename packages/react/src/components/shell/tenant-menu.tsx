@@ -81,7 +81,7 @@ function TenantPopover({
         const url = item.url ?? '';
         return (
             <li key={url}>
-                {item.shouldOpenUrlInNewTab ? (
+                {item.openUrlInNewTab ? (
                     <a href={url} target="_blank" rel="noopener noreferrer" className={className} onClick={close}>
                         {content}
                     </a>

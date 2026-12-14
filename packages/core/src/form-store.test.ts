@@ -13,7 +13,6 @@ import {
     mergeConflict,
     mergeSaved,
     movedPaths,
-    numberValue,
     resolveForm,
     runTransform,
     shownFields,
@@ -40,6 +39,8 @@ describe('initialValue', () => {
         ['no password', field('TextInput', { type: 'password' }), undefined, ''],
         ['a number', field('TextInput', { type: 'number' }), 1.5, 1.5],
         ['a decimal string', field('TextInput', { type: 'number' }), '12.50', 12.5],
+        ['an exact integer', field('TextInput', { type: 'number' }), '9007199254740993', '9007199254740993'],
+        ['an exact decimal', field('TextInput', { type: 'number' }), '99999999999999.99', '99999999999999.99'],
         ['no number', field('TextInput', { type: 'number' }), null, null],
         ['a textarea', field('Textarea'), 'Body', 'Body'],
         ['a choice', field('Select'), 3, 3],
@@ -236,19 +237,6 @@ describe('textValue', () => {
     });
 });
 
-describe('numberValue', () => {
-    it.each([
-        ['', null],
-        [' 12 ', 12],
-        ['-1.25', -1.25],
-        ['1e3', 1000],
-        ['abc', 'abc'],
-        ['9007199254740993', '9007199254740993'],
-    ])('reads %j', (text, expected) => {
-        expect(numberValue(text)).toEqual(expected);
-    });
-});
-
 describe('shownFields', () => {
     it("finds the page's fields inside layouts", () => {
         const components: Component[] = [
@@ -403,7 +391,7 @@ describe('list items', () => {
     });
 
     it('takes what the other items chose, but blanks and the own choice', () => {
-        expect(siblingChoices(['edit', null, '', 'photo', 'edit'], 'photo')).toEqual(['edit']);
+        expect(siblingChoices(['edit', null, '', '\u0085', 'photo', 'edit'], 'photo')).toEqual(['edit']);
         expect(siblingChoices([['a', 'b'], ['c'], 4], ['b'])).toEqual(['a', 'c', '4']);
         expect(siblingChoices([true, false], null)).toEqual(['true', 'false']);
         expect(siblingChoices([], 'edit')).toEqual([]);

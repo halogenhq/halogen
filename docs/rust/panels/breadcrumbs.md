@@ -41,7 +41,7 @@ The top bar holds the trail. If you use top navigation or remove the bar, the tr
 
 Chain `Panel::without_breadcrumbs` after selecting the renderer in the panel declaration.
 
-::include[../../../rust/examples/shop/src/docs/panels/breadcrumbs.rs#panels/breadcrumbs/1]{meta='title="src/admin/mod.rs"'}
+::include[../../../rust/examples/shop/docs/panels/src/breadcrumbs.rs#panels/breadcrumbs/1]{meta='title="src/admin/mod.rs"'}
 
 This removes trails on error pages too. Page headings and navigation stay visible. Check a nested record as well as a top-level record when testing your labels.
 

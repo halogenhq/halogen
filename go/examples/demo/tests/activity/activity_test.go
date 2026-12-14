@@ -102,7 +102,7 @@ func TestTheStaffHeaderOpensTheActorsHistory(t *testing.T) {
 	as := halogentest.ActAsFirst[models.User](t, c.Context(), "role")
 	for _, role := range []string{"admin", "viewer"} {
 		page := as(c.Client.NewBrowser(), role).Get("/admin/forge/staff/2").AssertOK()
-		halogentest.AssertRecordActionURL(t, page, "", "activity", "http://example.com/admin/forge/activity?filter[user_id][]=2")
+		halogentest.AssertRecordActionHasURL(t, page, "", "activity", "http://example.com/admin/forge/activity?filter[user_id][]=2")
 	}
 	halogentest.AssertHeaderActionHidden(t, as(c.Client.NewBrowser(), "editor").Get("/admin/forge/staff/2").AssertOK(), "activity")
 }

@@ -71,7 +71,7 @@ function NotificationAction({
         // page shows its toast. The notification stays unless it says to close.
         const run = (event: MouseEvent) => {
             const send = () => router.post(runUrl, {}, { preserveScroll: true });
-            if (action.shouldClose) onClose?.();
+            if (action.close) onClose?.();
             if (onAction) onAction(action, event, send);
             else send();
         };
@@ -90,6 +90,6 @@ function NotificationAction({
 }
 
 function link(url: string, action: Action, panelPath: string | undefined) {
-    if (action.shouldOpenUrlInNewTab) return <a href={url} target="_blank" rel="noopener noreferrer" />;
+    if (action.openUrlInNewTab) return <a href={url} target="_blank" rel="noopener noreferrer" />;
     return panelPath && isPanelUrl(url, panelPath) ? <Link href={url} /> : <a href={url} />;
 }

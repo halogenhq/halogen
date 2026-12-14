@@ -56,8 +56,8 @@ func TestAnEditorKeepsAColleaguesContactDetailsOnTheirOwnPage(t *testing.T) {
 
 	// A viewer reads the details but can't change them.
 	read := viewer.Get(path).AssertOK().Prop[schema.Page]("page")
-	if read.HasSubmit == nil || *read.HasSubmit {
-		t.Errorf("a viewer's page submits: %+v", read.HasSubmit)
+	if read.Submit != nil {
+		t.Errorf("a viewer's page submits: %+v", read.Submit)
 	}
 	viewer.From(path).PatchJSON(path, map[string]any{"email": "x@example.com"}).AssertForbidden()
 }

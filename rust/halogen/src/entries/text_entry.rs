@@ -201,7 +201,13 @@ impl<M, V, S> TextEntry<M, V, S> {
     }
 
     /// Cuts the text after `lines` lines.
+    ///
+    /// # Panics
+    ///
+    /// Panics if `lines` is zero.
+    #[track_caller]
     pub fn line_clamp(mut self, lines: u8) -> Self {
+        assert!(lines > 0, "line_clamp needs at least one line");
         self.builtin.line_clamp = Some(lines);
         self
     }
@@ -723,6 +729,12 @@ mod tests {
     }
 
     #[test]
+    #[should_panic(expected = "line_clamp needs at least one line")]
+    fn an_entry_must_show_at_least_one_line() {
+        let _ = TextEntry::new(Post::TITLE).line_clamp(0);
+    }
+
+    #[test]
     fn an_entry_is_labelled_after_its_name() {
         let created = TextEntry::new(Post::CREATED_AT)
             .hidden_on(Operation::Create)
@@ -769,7 +781,7 @@ mod tests {
                 "helperText": "As readers see it.",
                 "tooltip": "The post's title",
                 "alignment": "center",
-                "shouldOpenUrlInNewTab": true,
+                "openUrlInNewTab": true,
             })
         );
     }

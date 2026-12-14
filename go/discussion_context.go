@@ -396,23 +396,18 @@ func (p *Panel[U]) pageDiscussionProp(ctx context.Context, page discussedPage) (
 	return p.liveDiscussion(prop, shown), nil
 }
 
-// addDiscussionProp adds the discussion prop of a record's page to props,
-// for a user who may read the record's discussion.
-func (p *Panel[U]) addDiscussionProp(ctx context.Context, resource AnyResource, record any, props inertia.Props) error {
+// recordPageDiscussion returns the discussion prop of a record's page, for
+// a user who may read the record's discussion, or else nil.
+func (p *Panel[U]) recordPageDiscussion(ctx context.Context, resource AnyResource, record any) (*inertia.Prop, error) {
 	if p.discussions.store == nil || !hasDiscussions(resource) {
-		return nil
+		return nil, nil
 	}
 	routeKey, err := resource.RouteKey(record)
 	if err != nil {
-		return err
+		return nil, err
 	}
-	prop, err := p.recordDiscussionProp(ctx, resource, routeKey)
-	if err != nil || prop == nil {
-		return err
-	}
-	props["discussion"] = prop
 
-	return nil
+	return p.recordDiscussionProp(ctx, resource, routeKey)
 }
 
 // discussionOf returns the prop of discussion as the button and the sheet

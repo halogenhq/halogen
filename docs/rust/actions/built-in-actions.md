@@ -39,7 +39,7 @@ Import the actions from `halogen::action` and `ExportBulkAction` from `halogen::
 
 Use `add_with` to change one occurrence. This `record_actions` function returns an `Actions<OrderResource>` menu with a large **View** slide-over, the usual **Edit** action and a renamed delete command.
 
-::include[../../../rust/examples/shop/src/docs/actions/built_in_actions.rs#actions/built-in-actions/1]{meta='title="src/admin/resources/orders.rs"'}
+::include[../../../rust/examples/shop/docs/actions/src/built_in_actions.rs#actions/built-in-actions/1]{meta='title="src/admin/resources/orders.rs"'}
 
 Only `ViewAction` takes `in_modal`. It can open a read-only sheet even when a View page exists. A regular resource's **Edit** still navigates to the editor.
 
@@ -47,7 +47,7 @@ Only `ViewAction` takes `in_modal`. It can open a read-only sheet even when a Vi
 
 `ReplicateAction` starts with exposed form values. In the product row menu, omit photos and change the slug, SKU and status before validation.
 
-::include[../../../rust/examples/shop/src/docs/actions/built_in_actions.rs#actions/built-in-actions/2]{meta='title="src/admin/resources/products.rs"'}
+::include[../../../rust/examples/shop/docs/actions/src/built_in_actions.rs#actions/built-in-actions/2]{meta='title="src/admin/resources/products.rs"'}
 
 The copy starts as a draft. Passwords start blank and related repeater records stay with the original. A repeated suffix can still violate uniqueness. Invalid values return `422` without creating a product.
 

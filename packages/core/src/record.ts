@@ -1,3 +1,4 @@
+import { isObject } from './json';
 import type { Breadcrumb, CellState, Resource, ResourceRecord } from './contract.gen';
 import type { BreadcrumbItem } from './types';
 
@@ -47,6 +48,6 @@ export const CELL_STATES = '$cells';
  */
 export function cellState(record: ResourceRecord, name: string): CellState | undefined {
     const cells = record[CELL_STATES];
-    if (!cells || typeof cells !== 'object' || Array.isArray(cells)) return undefined;
+    if (!isObject(cells)) return undefined;
     return (cells as Record<string, CellState | undefined>)[name] ?? undefined;
 }

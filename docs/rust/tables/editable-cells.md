@@ -19,7 +19,7 @@ Let catalog admins change stock, select a status and feature a product without o
 
 In `ProductResource`, pair each editable column with a field on the same model column. The stock field sets the minimum at zero. The table gives its input an `8rem` width and repeats the **units** suffix. Both status controls use the enum's options.
 
-::include[../../../rust/examples/shop/src/docs/tables/editable_cells.rs#tables/editable-cells/1]{meta='title="src/admin/resources/products.rs" preview="A list of products with a stock input followed by units, a status select on Active, and a Featured switch with an amber star when on."'}
+::include[../../../rust/examples/shop/docs/tables/src/editable_cells.rs#tables/editable-cells/1]{meta='title="src/admin/resources/products.rs" preview="A list of products with a stock input followed by units, a status select on Active, and a Featured switch with an amber star when on."'}
 
 A select saves on selection. A switch or [checkbox](checkbox-column.md) saves on change. A text input saves a changed value on blur or `Enter`. Press `Escape` to restore the loaded value. Clear a nullable input to write `null`.
 
@@ -41,7 +41,7 @@ On an [infinite list](pagination.md#scroll-without-a-pager), the redirect identi
 
 To show the saved status until the server accepts a change, replace the status column in `table.columns` with this declaration.
 
-::include[../../../rust/examples/shop/src/docs/tables/editable_cells.rs#tables/editable-cells/3]
+::include[../../../rust/examples/shop/docs/tables/src/editable_cells.rs#tables/editable-cells/3]
 
 Cell writes wait for in-flight requests. Their toasts offer no undo. Use an undoable action if users need to reverse the operation.
 
@@ -51,7 +51,7 @@ A control takes its accessible name from the column header. Using it leaves row 
 
 For an orders table, disable status changes once `shipped_at` has a value. `SelectColumn::disabled_with` receives each `&Order` when Halogen reads the list.
 
-::include[../../../rust/examples/shop/src/docs/tables/editable_cells.rs#tables/editable-cells/4]
+::include[../../../rust/examples/shop/docs/tables/src/editable_cells.rs#tables/editable-cells/4]
 
 The control still shows the saved status. Inside the write transaction Halogen checks the closure again. A disabled cell returns `403` and leaves the record unchanged.
 
@@ -59,7 +59,7 @@ The control still shows the saved status. Inside the write transaction Halogen c
 
 The test imports `ProductResource` from `app::admin::resources`. It creates a staff user, addresses the product by slug and checks that an attempt to feature it returns `403`.
 
-::include[../../../rust/examples/shop/tests/docs/tables/editable_cells.rs#tables/editable-cells/5]{meta='title="tests/products.rs"'}
+::include[../../../rust/examples/shop/docs/tables/tests/samples/editable_cells.rs#tables/editable-cells/5]{meta='title="tests/products.rs"'}
 
 Also test an allowed edit and read the saved value back. For invalid and stale requests, check that the stored value survives. [Test tables](../testing/tables.md) covers the version argument.
 

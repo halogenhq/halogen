@@ -40,7 +40,7 @@ Unsupported methods return errors. Supply an external revision with `version(rec
 
 Export both types from `crate::stores`. Set `store = ProductPhotos` and register `ProductPhotoResource` on the panel. The list sorts largest first and offers pages of 25 or 50 files.
 
-::include[../../../rust/examples/shop/tests/docs/resources/record_stores.rs#resources/record-stores/2]{meta='title="src/admin/resources/photos.rs"'}
+::include[../../../rust/examples/shop/docs/resources-data/tests/samples/record_stores.rs#resources/record-stores/2]{meta='title="src/admin/resources/photos.rs"'}
 
 `ProductPhotoPolicy` lets the team browse. Only admins can delete, and only after removing the photo from every product. Users add and change images through the product form.
 
@@ -62,7 +62,7 @@ Remove an unsupported control or implement its method and declare the capability
 
 In the integration test, bring `app::stores` into the crate root for the `crate::stores` import. Fake the public disk and put three photos inside the folder and a logo outside it.
 
-::include[../../../rust/examples/shop/tests/docs/resources/record_stores.rs#resources/record-stores/4]{meta='title="tests/photos.rs"'}
+::include[../../../rust/examples/shop/docs/resources-data/tests/samples/record_stores.rs#resources/record-stores/4]{meta='title="tests/photos.rs"'}
 
 `StoreFixtures` lists allowed keys, two expected matches for **aria**, the size sort and an inaccessible key. The two Aria photos are the same size, so the check sees the sort break a tie. `assert_store_conforms` checks key ordering and unsupported operations too. A store with deletion support cleans up rows the checks create. Follow with [page tests](../testing/resources.md) using string keys.
 

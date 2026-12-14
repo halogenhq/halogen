@@ -42,7 +42,7 @@ pub struct NavigationItem {
     pub sort: Option<i32>,
     /// Whether the link opens in a new tab.
     #[serde(default, skip_serializing_if = "is_false")]
-    pub should_open_url_in_new_tab: bool,
+    pub open_url_in_new_tab: bool,
     /// Refreshes the badge as records change.
     pub live: Option<Live>,
     /// The items under this one, in order, which the navigation nests below it. A child has none.
@@ -194,7 +194,7 @@ pub struct MenuItem {
     pub url: Option<String>,
     /// Whether the link opens in a new tab.
     #[serde(default, skip_serializing_if = "is_false")]
-    pub should_open_url_in_new_tab: bool,
+    pub open_url_in_new_tab: bool,
     /// The action that the item runs, for an action, with its modal.
     pub action: Option<Action>,
     /// The icon before the item's text.
@@ -306,12 +306,12 @@ mod tests {
             items: vec![NavigationItem {
                 sort: Some(2),
                 live: Some(Live { auto: true }),
-                should_open_url_in_new_tab: true,
+                open_url_in_new_tab: true,
                 ..NavigationItem::default()
             }],
         });
         assert_eq!(group["collapsed"], json!(true));
-        assert_eq!(group["items"][0]["shouldOpenUrlInNewTab"], json!(true));
+        assert_eq!(group["items"][0]["openUrlInNewTab"], json!(true));
         assert_eq!(group["icon"], json!("shopping-cart"));
         assert_eq!(group["collapsible"], json!(true));
         assert_eq!(group["items"][0]["sort"], json!(2));

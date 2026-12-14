@@ -18,7 +18,7 @@ filament: TagsInput
 
 `CustomerResource` suggests three tags. It lets staff enter up to five, each matching `Rule::alpha_dash` and limited to 20 characters. Import `Rule` from `laravel::validation`.
 
-::include[../../../rust/examples/shop/src/docs/forms/tags_input.rs#forms/tags-input/1]{meta='title="src/admin/resources/customers.rs" preview="A customer’s form with a Tags input holding wholesale and vip."'}
+::include[../../../rust/examples/shop/docs/forms-rich-fields/src/tags_input.rs#forms/tags-input/1]{meta='title="src/admin/resources/customers.rs" preview="A customer’s form with a Tags input holding wholesale and vip."'}
 
 **Binds to:** `Vec<String>`, `Json<Vec<String>>` and their nullable forms. Use `separated` for text storage.
 
@@ -67,7 +67,7 @@ error[E0277]: a tags input can't write a column of type `String`
 
 In a product form, `TagsInput::separated` joins keywords with a comma and splits them again on Edit. Typing the separator finishes a tag. Empty or whitespace-only separators stop boot. Clearing a nullable field writes `null`.
 
-::include[../../../rust/examples/shop/src/docs/forms/tags_input.rs#forms/tags-input/3]{meta='preview="A Keywords tags input with over-ear, noise cancelling, bluetooth and travel chips, over helper text about shopper searches."'}
+::include[../../../rust/examples/shop/docs/forms-rich-fields/src/tags_input.rs#forms/tags-input/3]{meta='preview="A Keywords tags input with over-ear, noise cancelling, bluetooth and travel chips, over helper text about shopper searches."'}
 
 [`TagsInput::separated` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.TagsInput.html#method.separated)
 
@@ -85,7 +85,7 @@ Press `Enter` or leave the field to finish a tag. `Escape` discards pending text
 
 This customer field accepts comma and space alongside `Enter`. With `SplitKey::Tab`, a tab finishes pending text or moves focus when the input is empty.
 
-::include[../../../rust/examples/shop/src/docs/forms/tags_input.rs#forms/tags-input/4]{meta='title="src/admin/resources/products.rs"'}
+::include[../../../rust/examples/shop/docs/forms-rich-fields/src/tags_input.rs#forms/tags-input/4]{meta='title="src/admin/resources/products.rs"'}
 
 [`split_keys` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.TagsInput.html#method.split_keys)
 
@@ -97,7 +97,7 @@ Change chip presentation without changing the stored text.
 
 Prefix customer tags with `#` so `vip` appears as `#vip`.
 
-::include[../../../rust/examples/shop/src/docs/forms/tags_input.rs#forms/tags-input/5]{meta='preview="Tags chips displaying #wholesale and #vip."'}
+::include[../../../rust/examples/shop/docs/forms-rich-fields/src/tags_input.rs#forms/tags-input/5]{meta='preview="Tags chips displaying #wholesale and #vip."'}
 
 [`tag_prefix` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.TagsInput.html#method.tag_prefix)
 
@@ -105,7 +105,7 @@ Prefix customer tags with `#` so `vip` appears as `#vip`.
 
 Append a space and `customer` to show `vip customer` for the same tag.
 
-::include[../../../rust/examples/shop/src/docs/forms/tags_input.rs#forms/tags-input/6]{meta='preview="Tags chips displaying wholesale customer and vip customer."'}
+::include[../../../rust/examples/shop/docs/forms-rich-fields/src/tags_input.rs#forms/tags-input/6]{meta='preview="Tags chips displaying wholesale customer and vip customer."'}
 
 [`tag_suffix` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.TagsInput.html#method.tag_suffix)
 
@@ -113,7 +113,7 @@ Append a space and `customer` to show `vip customer` for the same tag.
 
 Import `halogen::Color` to replace the neutral chip colour. This form combines `Color::Info` with the hash prefix.
 
-::include[../../../rust/examples/shop/src/docs/forms/tags_input.rs#forms/tags-input/7]{meta='preview="A Tags input with blue wholesale and vip chips, each with a # before the tag."'}
+::include[../../../rust/examples/shop/docs/forms-rich-fields/src/tags_input.rs#forms/tags-input/7]{meta='preview="A Tags input with blue wholesale and vip chips, each with a # before the tag."'}
 
 [`color` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.TagsInput.html#method.color)
 
@@ -137,7 +137,7 @@ Check the list length separately from the spelling of each item.
 
 `tag_rules` applies each rule to each tag. This customer form checks characters and length. An error on the third tag uses `tags.2`.
 
-::include[../../../rust/examples/shop/src/docs/forms/tags_input.rs#forms/tags-input/8]{meta='title="src/admin/resources/products.rs"'}
+::include[../../../rust/examples/shop/docs/forms-rich-fields/src/tags_input.rs#forms/tags-input/8]{meta='title="src/admin/resources/products.rs"'}
 
 [`tag_rules` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.TagsInput.html#method.tag_rules)
 
@@ -161,7 +161,7 @@ The order the user chooses becomes the stored sequence.
 
 `reorderable` lets the user drag customer tags into position.
 
-::include[../../../rust/examples/shop/src/docs/forms/tags_input.rs#forms/tags-input/9]{meta='preview="Wholesale and vip tags in stored order, each with a drag handle."'}
+::include[../../../rust/examples/shop/docs/forms-rich-fields/src/tags_input.rs#forms/tags-input/9]{meta='preview="Wholesale and vip tags in stored order, each with a drag handle."'}
 
 [`reorderable` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.TagsInput.html#method.reorderable)
 
@@ -169,7 +169,7 @@ The order the user chooses becomes the stored sequence.
 
 `reorderable_with_buttons` adds up and down buttons alongside the handles.
 
-::include[../../../rust/examples/shop/src/docs/forms/tags_input.rs#forms/tags-input/10]{meta='preview="Wholesale and vip tags with drag handles and backward and forward movement controls."'}
+::include[../../../rust/examples/shop/docs/forms-rich-fields/src/tags_input.rs#forms/tags-input/10]{meta='preview="Wholesale and vip tags with drag handles and backward and forward movement controls."'}
 
 [`reorderable_with_buttons` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.TagsInput.html#method.reorderable_with_buttons)
 
@@ -193,7 +193,7 @@ The server cleans each tag before checking it. See the [value lifecycle](form-st
 
 Remove every `#` before trimming and validation. Repeated calls add to the set of characters to remove.
 
-::include[../../../rust/examples/shop/src/docs/forms/tags_input.rs#forms/tags-input/11]{meta='title="src/admin/resources/products.rs"'}
+::include[../../../rust/examples/shop/docs/forms-rich-fields/src/tags_input.rs#forms/tags-input/11]{meta='title="src/admin/resources/products.rs"'}
 
 [`strip_characters` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.TagsInput.html#method.strip_characters)
 
@@ -201,7 +201,7 @@ Remove every `#` before trimming and validation. Repeated calls add to the set o
 
 Register the customer tag rules before running this [test](../testing/forms.md). Staff submit `vip` and `two words`. The space breaks `alpha_dash` on the second tag, so the test expects `422` and `tags.1`.
 
-::include[../../../rust/examples/shop/tests/docs/forms/tags_input.rs#forms/tags-input/12]{meta='title="tests/customers.rs"'}
+::include[../../../rust/examples/shop/docs/forms-rich-fields/tests/samples/tags_input.rs#forms/tags-input/12]{meta='title="tests/customers.rs"'}
 
 ## See also
 

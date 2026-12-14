@@ -13,7 +13,7 @@ fn reporting_api_report() -> String {
             "documentURL": "http://localhost/admin/forge/posts?search=draft",
             "effectiveDirective": "style-src-elem",
             "blockedURL": "inline",
-            "sourceFile": "http://localhost/build/halogen-extensions.js",
+            "sourceFile": "http://localhost/build/halogen-extensions/extensions.js",
             "lineNumber": 4,
             "disposition": "enforce",
         },

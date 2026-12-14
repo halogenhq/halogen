@@ -36,11 +36,11 @@ use halogen::schema::{
     SelectPosition,
 };
 use halogen::table::{
-    Average, CheckboxColumn, ColorColumn, ColumnGroup, ColumnManagerLayout, DateFilter, DateStyle, FiltersGrid,
-    FiltersSection, FontFamily, FontWeight, IconColumn, IconSize, ImageColumn, Panel, QueryBuilder, QueryFilter, Range,
-    RecordActionsPosition, RecordClick, RelationKey, RelationValue, SelectColumn, SelectConstraint, SelectFilter,
-    Split, Stack, Sum, Table, TableDensity, TernaryFilter, TextColumn, TextConstraint, TextInputColumn, TextSize,
-    ToggleColumn, TrashedFilter,
+    Average, CheckboxColumn, CollapsiblePanel, ColorColumn, ColumnGroup, ColumnManagerLayout, DateFilter, DateStyle,
+    FiltersGrid, FiltersSection, FontFamily, FontWeight, IconColumn, IconSize, ImageColumn, QueryBuilder, QueryFilter,
+    Range, RecordActionsPosition, RecordClick, RelationKey, RelationValue, SelectColumn, SelectConstraint,
+    SelectFilter, Split, Stack, Sum, Table, TableDensity, TernaryFilter, TextColumn, TextConstraint, TextInputColumn,
+    TextSize, ToggleColumn, TrashedFilter,
 };
 use halogen::testing::dashboard_schema;
 use halogen::widgets::{
@@ -621,13 +621,13 @@ fn text_input() -> Vec<Value> {
             "column spans and starts in a responsive grid",
             Operation::Create,
             Form::<Post>::new()
-                .columns(Responsive::new(1).at(ContainerSize::Md, 2).at(ContainerSize::Xl, 3))
+                .columns(Responsive::new(1).from(ContainerSize::Md, 2).from(ContainerSize::Xl, 3))
                 .components((
                     TextInput::new(Post::title).column_span_full(),
                     TextInput::new(Post::slug)
                         .column_span(2)
-                        .column_start(Responsive::new(1).at(ContainerSize::Xl, 2))
-                        .column_order(Responsive::<i16>::new(0).at(ContainerSize::Xl, -1)),
+                        .column_start(Responsive::new(1).from(ContainerSize::Xl, 2))
+                        .column_order(Responsive::<i16>::new(0).from(ContainerSize::Xl, -1)),
                 )),
             json!({}),
             vec![role("textbox", "Title"), role("textbox", "Slug")],
@@ -1291,10 +1291,7 @@ fn file_upload() -> Vec<Value> {
         "an image, and files that can be reordered",
         Operation::Create,
         Form::<Post>::new().components((
-            FileUpload::new(Post::cover)
-                .image()
-                .max_size_kb(2048)
-                .directory("covers"),
+            FileUpload::new(Post::cover).image().max_size(2048).directory("covers"),
             FileUpload::new(Post::gallery)
                 .accepted_file_types(["image/png", "image/jpeg"])
                 .reorderable(),
@@ -1317,7 +1314,7 @@ fn file_upload_handling() -> Vec<Value> {
                     .image_aspect_ratio(AspectRatio::new(16, 9))
                     .image_editor_aspect_ratios([AspectRatio::new(16, 9), AspectRatio::SQUARE])
                     .automatically_resize_to_width(1920)
-                    .min_size_kb(10)
+                    .min_size(10)
                     .max_files(6)
                     .panel_layout(PanelLayout::Grid)
                     .append_files()
@@ -1598,7 +1595,7 @@ fn list_items() -> Vec<Value> {
                     TextInput::new(Credit::name).distinct(),
                     Select::new(Credit::role)
                         .options([("photo", "Photography"), ("edit", "Editing")])
-                        .disable_options_when_selected_in_sibling_repeater_items(),
+                        .distinct_sibling_options(),
                 ))
             }),)),
             json!({ "credits": [{ "name": "Ada Lovelace", "role": "edit" }, { "name": "Grace Hopper", "role": null }] }),
@@ -1888,7 +1885,7 @@ fn form_actions() -> Vec<Value> {
                             .icon_button(),
                     ),
                 TextInput::new(Post::keywords).prefix_action::<SuggestKeywords>(),
-                halogen::form::Actions::new().add::<CheckLinks>(),
+                halogen::form::FormActions::new().add::<CheckLinks>(),
             )),
             json!({ "title": "Hello, World!" }),
             vec![
@@ -2133,7 +2130,7 @@ fn layout_options() -> Vec<Value> {
                         Section::new("Publishing")
                             .icon(Icon::Eye)
                             .compact()
-                            .header_actions(halogen::form::Actions::new().add::<CheckLinks>())
+                            .header_actions(halogen::form::FormActions::new().add::<CheckLinks>())
                             .schema((Toggle::new(Post::published),)),
                         Section::new("Search engines")
                             .secondary()
@@ -2184,8 +2181,8 @@ fn layout_options() -> Vec<Value> {
                     Callout::new("Links")
                         .description("Check them before publishing.")
                         .status(Status::Info)
-                        .control_actions(halogen::form::Actions::new().add::<ShortenTitle>())
-                        .footer_actions(halogen::form::Actions::new().add::<CheckLinks>()),
+                        .control_actions(halogen::form::FormActions::new().add::<ShortenTitle>())
+                        .footer_actions(halogen::form::FormActions::new().add::<CheckLinks>()),
                 )),
                 json!({}),
                 vec![
@@ -3014,7 +3011,7 @@ fn filters() -> Vec<Value> {
                         .label("Author")
                         .searchable()
                         .preload()
-                        .has_empty_option()
+                        .empty_option()
                         .empty_option_label("Nobody"),
                     TernaryFilter::new(Post::featured).default(true),
                 ))
@@ -4040,7 +4037,7 @@ fn table_cards() -> Vec<Value> {
                     TextColumn::new(Post::reading_time).suffix(" min").grow(),
                 ))
                 .from(ContainerSize::Sm),
-                Panel::new((TextColumn::new(Post::excerpt),)).collapsed(),
+                CollapsiblePanel::new((TextColumn::new(Post::excerpt),)).collapsed(),
             ))
             .content_grid(2)
             .to_schema()

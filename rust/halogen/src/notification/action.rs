@@ -165,10 +165,10 @@ impl NotificationAction {
             tooltip: self.trigger.tooltip,
             url: self.url,
             run_url: self.run_url,
-            should_open_url_in_new_tab: self.open_url_in_new_tab,
-            should_mark_as_read: self.mark_as_read,
-            should_mark_as_unread: self.mark_as_unread,
-            should_close: self.close,
+            open_url_in_new_tab: self.open_url_in_new_tab,
+            mark_as_read: self.mark_as_read,
+            mark_as_unread: self.mark_as_unread,
+            close: self.close,
             ..schema::Action::default()
         }
     }
@@ -205,19 +205,19 @@ mod tests {
                 "view": "link",
                 "requiresConfirmation": false,
                 "url": "/admin/posts/1",
-                "shouldOpenUrlInNewTab": true,
-                "shouldMarkAsRead": true,
+                "openUrlInNewTab": true,
+                "markAsRead": true,
             })
         );
         let unread = NotificationAction::new("Later").mark_as_unread().button().into_schema();
-        assert!(unread.should_mark_as_unread && !unread.should_mark_as_read);
+        assert!(unread.mark_as_unread && !unread.mark_as_read);
         assert_eq!(unread.view, Some(schema::ActionView::Button));
     }
 
     #[test]
     fn an_action_may_close_its_toast() {
         let action = NotificationAction::new("Dismiss").close().into_schema();
-        assert!(action.should_close && action.url.is_none() && action.run_url.is_none());
-        assert_eq!(serde_json::to_value(action).unwrap()["shouldClose"], json!(true));
+        assert!(action.close && action.url.is_none() && action.run_url.is_none());
+        assert_eq!(serde_json::to_value(action).unwrap()["close"], json!(true));
     }
 }

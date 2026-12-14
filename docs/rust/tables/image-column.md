@@ -19,7 +19,7 @@ filament: ImageColumn
 
 In `ProductResource::table`, put the photos before the searchable name. `Product::images` holds a list of paths on the public disk. The **Photos** column stacks up to three square images and describes each as **Product photo**.
 
-::include[../../../rust/examples/shop/src/docs/tables/image_column.rs#tables/image-column/1]{meta='title="src/admin/resources/products.rs"'}
+::include[../../../rust/examples/shop/docs/tables-columns/src/image_column.rs#tables/image-column/1]{meta='title="src/admin/resources/products.rs"'}
 
 **Binds to:** `String`, `Json<Vec<String>>` and their nullable forms.
 
@@ -72,7 +72,7 @@ See [Column basics](column-basics.md) for the width of the whole cell and its la
 
 Use `ImageColumn::alt` when the photos convey information. In the products column tuple, the same description applies to every photo in each list.
 
-::include[../../../rust/examples/shop/src/docs/tables/image_column.rs#tables/image-column/3]
+::include[../../../rust/examples/shop/docs/tables-columns/src/image_column.rs#tables/image-column/3]
 
 [API reference](https://docs.rs/halogen/latest/halogen/table/struct.ImageColumn.html#method.alt)
 
@@ -80,7 +80,7 @@ Use `ImageColumn::alt` when the photos convey information. In the products colum
 
 When adjacent text already conveys the image's meaning, use `decorative()`. This declaration supplies an empty text alternative and shows a single thumbnail.
 
-::include[../../../rust/examples/shop/src/docs/tables/image_column.rs#tables/image-column/4]
+::include[../../../rust/examples/shop/docs/tables-columns/src/image_column.rs#tables/image-column/4]
 
 [API reference](https://docs.rs/halogen/latest/halogen/table/struct.ImageColumn.html#method.decorative)
 
@@ -90,7 +90,7 @@ When adjacent text already conveys the image's meaning, use `decorative()`. This
 
 With no storage settings, the values are URLs. For paths, name the disk with `disk`. The disk named `public` produces public URLs.
 
-::include[../../../rust/examples/shop/src/docs/tables/image_column.rs#tables/image-column/5]
+::include[../../../rust/examples/shop/docs/tables-columns/src/image_column.rs#tables/image-column/5]
 
 Other disks default to signed URLs valid for 30 minutes. Halogen resolves them for records the user can view.
 
@@ -100,7 +100,7 @@ Other disks default to signed URLs valid for 30 minutes. Halogen resolves them f
 
 Import `FileVisibility` from `halogen::form`. This declaration requests public URLs for the `s3` disk.
 
-::include[../../../rust/examples/shop/src/docs/tables/image_column.rs#tables/image-column/6]
+::include[../../../rust/examples/shop/docs/tables-columns/src/image_column.rs#tables/image-column/6]
 
 Choose `FileVisibility::Private` for signed URLs. Setting visibility alone resolves paths on the application's default disk.
 
@@ -110,7 +110,7 @@ Choose `FileVisibility::Private` for signed URLs. Setting visibility alone resol
 
 Use `default_url` for a product without a photo. The fallback here is the site's `/images/no-photo.svg`. Omit it for the usual empty cell.
 
-::include[../../../rust/examples/shop/src/docs/tables/image_column.rs#tables/image-column/7]
+::include[../../../rust/examples/shop/docs/tables-columns/src/image_column.rs#tables/image-column/7]
 
 [API reference](https://docs.rs/halogen/latest/halogen/table/struct.ImageColumn.html#method.default_url)
 
@@ -132,7 +132,7 @@ Use `image_width` for a fixed width in CSS pixels. Without a width, an uncropped
 
 `image_size` sets both dimensions. This decorative thumbnail occupies a 32 by 32 pixel box, regardless of the source dimensions.
 
-::include[../../../rust/examples/shop/src/docs/tables/image_column.rs#tables/image-column/8]
+::include[../../../rust/examples/shop/docs/tables-columns/src/image_column.rs#tables/image-column/8]
 
 [API reference](https://docs.rs/halogen/latest/halogen/table/struct.ImageColumn.html#method.image_size)
 
@@ -166,7 +166,7 @@ Use `square()` for a consistent crop across portrait and landscape photos, as in
 
 `ring` accepts 0 to 8 CSS pixels and defaults to 2. Larger values panic with `a stacked image's ring is at most 8 pixels wide`. These circular photos overlap by 12 pixels with a 3-pixel ring.
 
-::include[../../../rust/examples/shop/src/docs/tables/image_column.rs#tables/image-column/9]
+::include[../../../rust/examples/shop/docs/tables-columns/src/image_column.rs#tables/image-column/9]
 
 [API reference](https://docs.rs/halogen/latest/halogen/table/struct.ImageColumn.html#method.ring)
 
@@ -194,7 +194,7 @@ Use `wrap()` to continue a list of photos on another line when the column runs o
 
 The test stores `products/aria-front.jpg` in a JSON list and reads `records.data.0.images.0` from the admin's response. It expects a resolved URL ending in `/products/aria-front.jpg`. Put the fixture first or narrow the list before using that path.
 
-::include[../../../rust/examples/shop/tests/docs/tables/image_column.rs#tables/image-column/10]{meta='title="tests/products.rs"'}
+::include[../../../rust/examples/shop/docs/tables-columns/tests/samples/image_column.rs#tables/image-column/10]{meta='title="tests/products.rs"'}
 
 For signed files, [check the URL's presence](../testing/tables.md). The signature can vary between requests.
 

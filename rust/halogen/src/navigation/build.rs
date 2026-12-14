@@ -232,7 +232,7 @@ async fn item_entry<U: PanelUser>(
         entry.item.icon = item.icon.or(entry.item.icon);
         entry.item.active_icon = item.active_icon.or(entry.item.active_icon);
         entry.item.sort = item.sort.or(entry.item.sort);
-        entry.item.should_open_url_in_new_tab = item.new_tab;
+        entry.item.open_url_in_new_tab = item.new_tab;
         entry
     }))
 }

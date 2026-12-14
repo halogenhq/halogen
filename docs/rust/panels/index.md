@@ -19,7 +19,7 @@ Choose who can enter the panel and where they should land. Shop's sales and cata
 
 Use the `Department` enum to give resources a choice of two sidebar groups. The `panel()` function returns a `Panel<User>`. It checks `AdminPolicy::view_panel` for admission and selects `halogen_react::React` to draw the pages.
 
-::include[../../../rust/examples/shop/src/docs/panels/index.rs#panels/index/1]{meta='title="src/admin/mod.rs"'}
+::include[../../../rust/examples/shop/docs/panels/src/index.rs#panels/index/1]{meta='title="src/admin/mod.rs"'}
 
 `ShopDashboard` supplies the home page. The four resource registrations put orders, customers, products and categories in the panel. The builder also sets Shop's accent color and hides seconds on time inputs.
 

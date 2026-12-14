@@ -137,6 +137,9 @@ func (e *TextEntry) Words(words int) *TextEntry {
 
 // LineClamp cuts the text after lines.
 func (e *TextEntry) LineClamp(lines int) *TextEntry {
+	if lines < 1 || lines > 255 {
+		e.problems = append(e.problems, fmt.Errorf("LineClamp needs 1 to 255 lines, got %d", lines))
+	}
 	e.text.LineClamp = new(lines)
 
 	return e

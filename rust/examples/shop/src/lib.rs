@@ -1,9 +1,6 @@
 pub mod admin;
 mod app;
 pub mod billing;
-// The samples keep the reader's private items, which nothing in Shop calls.
-#[allow(dead_code)]
-pub mod docs;
 pub mod events;
 pub mod http;
 pub mod models;

@@ -51,7 +51,7 @@ func (d *Definition[M, I]) bindContent(action *bind.Action) error {
 	}
 	action.Content = &content
 	action.Schema.ModalContent = &content.Schema
-	action.Schema.HasRecordModal = new(true)
+	action.Schema.RecordModal = new(true)
 
 	return nil
 }

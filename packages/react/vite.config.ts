@@ -3,6 +3,7 @@ import react from '@vitejs/plugin-react';
 import { createRequire } from 'node:module';
 import { fileURLToPath } from 'node:url';
 import { defaultClientConditions, defineConfig, type Plugin } from 'vite';
+import { VERSION } from '../core/src/version';
 
 // The modules that a host's asset module (`Panel::asset_module`) imports by bare specifier, which the page's import map
 // resolves to these entries, so that the host's components share the panel's module instances: one core, one registry,
@@ -44,6 +45,21 @@ function reactEntries(): Plugin {
     };
 }
 
+// The bundle's `version.json`, the schema version that the panel's boot reads to refuse a bundle that core built for
+// another version.
+function schemaVersion(): Plugin {
+    return {
+        name: 'halogen:schema-version',
+        generateBundle() {
+            this.emitFile({
+                type: 'asset',
+                fileName: 'version.json',
+                source: `${JSON.stringify({ schema: VERSION })}\n`,
+            });
+        },
+    };
+}
+
 // Lucide's `DynamicIcon` loads each icon as its own chunk through a map of every icon, and an icon that the renderer
 // imports by name is a chunk of its own too, since the map imports it as well. Each icon chunk is named by its content
 // hash, which the panel serves `immutable`, so a browser fetches an icon once per release and never revalidates it.
@@ -77,7 +93,7 @@ function isIcon(chunk: { facadeModuleId: string | null; moduleIds: string[] }): 
 export default defineConfig({
     base: '/vendor/halogen-react/',
     publicDir: false,
-    plugins: [react(), tailwindcss(), reactEntries()],
+    plugins: [react(), tailwindcss(), reactEntries(), schemaVersion()],
     resolve: {
         alias: { '@': fileURLToPath(new URL('./src', import.meta.url)) },
         // `@halogenhq/core` resolves to its sources, so the panel bundles core's modules rather than its library build.

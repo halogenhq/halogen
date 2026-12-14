@@ -61,7 +61,7 @@ SESSION_DRIVER=database
 
 In `configure()`, add both calls to your existing `with_middleware` closure. Replace the example proxy range with the networks that actually terminate HTTPS. List the application, panel and tenant hosts you serve.
 
-::include[../../../rust/examples/shop/src/docs/deployment/deployment.rs#deployment/deployment/3]{meta='title="src/app.rs"'}
+::include[../../../rust/examples/shop/docs/deployment/src/deployment.rs#deployment/deployment/3]{meta='title="src/app.rs"'}
 
 A trusted proxy lets the application recover the client address for throttling and the HTTPS scheme for secure cookies. Without that trust, multiple visitors can share the proxy's address. The explicit host list replaces the default. Other hosts receive `400`. Serve the panel over HTTPS for passkeys and browser history encryption.
 

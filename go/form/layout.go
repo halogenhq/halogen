@@ -13,6 +13,7 @@ import (
 	"go.laravel.com/auth"
 
 	"halogenhq.dev/halogen/internal/bind"
+	"halogenhq.dev/halogen/internal/grid"
 	"halogenhq.dev/halogen/schema"
 )
 
@@ -392,7 +393,7 @@ func (p *placed[C]) ResponsiveColumnSpan(span schema.Responsive[schema.ColumnSpa
 // ColumnStart starts it at a column of its parent's grid, which may follow
 // the container's size.
 func (p *placed[C]) ColumnStart(start schema.Responsive[int]) C {
-	p.columnStart = &start
+	p.columnStart = new(grid.Counts(start))
 
 	return p.self
 }

@@ -33,7 +33,7 @@ func (i *Infolist) Columns(columns int) *Infolist {
 // ResponsiveColumns lays the components out in columns by the container's
 // size.
 func (i *Infolist) ResponsiveColumns(columns schema.Responsive[int]) *Infolist {
-	i.columns = columns
+	i.columns = grid.Counts(columns)
 
 	return i
 }

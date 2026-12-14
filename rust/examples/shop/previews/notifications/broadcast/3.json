@@ -11,7 +11,7 @@
                     "label": "Restock",
                     "requiresConfirmation": false,
                     "url": "/admin/products/pulse-sport-earbuds/edit",
-                    "shouldMarkAsRead": true
+                    "markAsRead": true
                 }
             ]
         }

@@ -1,4 +1,5 @@
 import {
+    isBlankText,
     colorClass,
     formatDate,
     type AppAuthenticationSecret,
@@ -529,7 +530,7 @@ function AddPasskey({ base, onDone }: { base: string; onDone: () => void }) {
                             />
                             <FieldError>{errors.name ?? errors.credential}</FieldError>
                         </Field>
-                        <SubmitButton pending={pending} disabled={!name.trim()} className="w-full">
+                        <SubmitButton pending={pending} disabled={isBlankText(name)} className="w-full">
                             {t('auth.multi_factor.passkey.add')}
                         </SubmitButton>
                     </FieldGroup>

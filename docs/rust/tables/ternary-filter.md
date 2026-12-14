@@ -18,7 +18,7 @@ filament: TernaryFilter
 
 In `OrderResource`, use `Order::shipped_at` to tell whether an order has shipped. Give each choice a label that describes the orders it keeps.
 
-::include[../../../rust/examples/shop/src/docs/tables/ternary_filter.rs#tables/ternary-filter/1]{meta='title="src/admin/resources/orders.rs"'}
+::include[../../../rust/examples/shop/docs/tables-filters/src/ternary_filter.rs#tables/ternary-filter/1]{meta='title="src/admin/resources/orders.rs"'}
 
 **Binds to:** `bool` and `Option<bool>` compare the stored boolean. Other `Option<T>` columns test whether a value exists.
 
@@ -78,7 +78,7 @@ See [Filter basics](filter-basics.md) for query names and visibility.
 
 Use `TernaryFilter::default` with a boolean when the URL sets no table filters. In the products filter tuple, `true` starts the list on products featured on the home page.
 
-::include[../../../rust/examples/shop/src/docs/tables/ternary_filter.rs#tables/ternary-filter/3]
+::include[../../../rust/examples/shop/docs/tables-filters/src/ternary_filter.rs#tables/ternary-filter/3]
 
 [API reference](https://docs.rs/halogen/latest/halogen/table/struct.TernaryFilter.html#method.default)
 
@@ -86,7 +86,7 @@ Use `TernaryFilter::default` with a boolean when the URL sets no table filters. 
 
 For a question that spans records, pair `TernaryFilter::query("has_orders")` with `#[ternary("has_orders")]`. The customer resource receives the scoped `Builder<Customer>`, a `&User` and an `Option<bool>`.
 
-::include[../../../rust/examples/shop/src/docs/tables/ternary_filter.rs#tables/ternary-filter/4]{meta='title="src/admin/resources/customers.rs"'}
+::include[../../../rust/examples/shop/docs/tables-filters/src/ternary_filter.rs#tables/ternary-filter/4]{meta='title="src/admin/resources/customers.rs"'}
 
 `Some(true)` requires at least one order. `Some(false)` requires none. For an unrestricted or invalid choice, `None` returns the original query. Boot checks both sides of the pairing.
 
@@ -101,7 +101,7 @@ CustomerResource's `#[ternary("has_orders")]` method applies nothing: add `Terna
 
 With `has_orders` on the registered `CustomerResource`, use `filter_named` for **Never ordered**. This staff request should include the customer without orders and exclude the buyer.
 
-::include[../../../rust/examples/shop/tests/docs/tables/ternary_filter.rs#tables/ternary-filter/6]{meta='title="tests/customers.rs"'}
+::include[../../../rust/examples/shop/docs/tables-filters/tests/samples/ternary_filter.rs#tables/ternary-filter/6]{meta='title="tests/customers.rs"'}
 
 Use `filter` for column questions. Check both answers and the unrestricted list, including a null value for an optional boolean. [Test tables](../testing/tables.md) covers the helpers.
 
