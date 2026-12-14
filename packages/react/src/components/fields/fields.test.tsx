@@ -2125,6 +2125,11 @@ describe('FileUploadField', () => {
         ));
         const tray = screen.getByRole('button', { name: 'Remove me.png' }).parentElement!;
         expect(tray.className.split(' ')).toEqual(expect.arrayContaining(['absolute', '-end-1', '-bottom-1']));
+        // P72: on the page's grey, the tray read as a hole in the portrait beside the drop zone's Replace on the card.
+        expect(tray.className.split(' ')).toEqual(
+            expect.arrayContaining(['bg-card', 'in-data-halogen-modal:bg-popover', 'in-data-halogen-sheet:bg-popover']),
+        );
+        expect(tray.className.split(' ')).not.toContain('bg-background');
         const portrait = tray.closest('li')!;
         expect(portrait.className.split(' ')).toContain('relative');
         expect(portrait.closest('ul')!.parentElement!.className.split(' ')).toContain('items-center');

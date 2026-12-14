@@ -57,14 +57,15 @@ export function FileItem({ item, layout, component, handle, children }: ItemProp
         ) : (
             <li className={className}>{content}</li>
         );
-    // A portrait's buttons sit on its corner, as a profile picture's editor puts them, rather than under it.
+    // A portrait's buttons sit on its corner, as a profile picture's editor puts them, rather than under it. Their tray
+    // is opaque over the picture, on the surface the field shows.
     if (layout === 'avatar') {
         return row(
             'relative size-24 shrink-0',
             <>
                 <Thumbnail preview={item.preview} className="size-24 rounded-full" />
                 <span className="sr-only">{item.label}</span>
-                <div className="absolute -end-1 -bottom-1 flex items-center rounded-lg border bg-background p-0.5 shadow-xs empty:hidden">
+                <div className="absolute -end-1 -bottom-1 flex items-center rounded-lg border bg-card p-0.5 shadow-xs empty:hidden in-data-halogen-modal:bg-popover in-data-halogen-sheet:bg-popover">
                     {handle}
                     {links}
                     {children}
