@@ -46,8 +46,8 @@ type Opened = {
 };
 
 // The table's state lives under the relation's name in the page's query string, and each write reloads the manager's
-// table alone. Without a heading to share their row, the header's actions sit in the table's toolbar, as a list's
-// Filters and View do.
+// table alone. Without a heading to share their row, the header's actions sit in the table's toolbar beside its search,
+// or above it on a narrow list.
 export function RelationManagerTable(props: Props) {
     const table = usePage().props[managerProp(props.name)] as Table | undefined;
     return table ? <ManagerTable {...props} table={table} /> : null;
@@ -123,7 +123,7 @@ function ManagerTable({ name, owner, record, readOnly, heading, table }: Props &
                 )
             }
             label={t('table.actions.label')}
-            className={heading ? 'flex-1 justify-end' : undefined}
+            className="flex-1 justify-end"
         />
     );
 

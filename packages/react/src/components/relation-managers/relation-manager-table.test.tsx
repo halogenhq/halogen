@@ -73,26 +73,37 @@ function renderManager(heading?: string) {
             heading={heading && <h2>{heading}</h2>}
         />,
     );
-    return screen.getByRole('group', { name: 'Actions' });
+    return screen.getAllByRole('group', { name: 'Actions' });
 }
 
 describe('RelationManagerTable', () => {
     it("fills the create as the page's primary action, as the list's New is", () => {
-        const button = within(renderManager()).getByRole('button', { name: 'New tag' });
+        const button = within(renderManager()[0]).getByRole('button', { name: 'New tag' });
         expect(button.className.split(' ')).toEqual(expect.arrayContaining(['bg-primary', 'text-primary-foreground']));
         expect(button.className.split(' ')).not.toContain('bg-card');
     });
 
-    it("sits in the table's toolbar beside its search without a heading, rather than on a row of its own", () => {
-        const actions = renderManager();
+    // P72: in a group that never shrinks, the toolbar measured only what it showed, so what it folded never came back
+    // and the search gave up its room instead; a narrow list holds them on a row of their own above its search.
+    it("sits in the table's toolbar beside its search without a heading, growing into the row's room", () => {
+        const [above, beside] = renderManager();
         const search = screen.getByRole('textbox', { name: 'Search' });
-        const row = actions.parentElement!.parentElement!;
-        expect(row.contains(search), 'on the search field’s row').toBe(true);
-        expect(within(actions).getByRole('button', { name: 'Attach' })).toBeTruthy();
+        const place = beside.parentElement!;
+        expect(place.parentElement!.contains(search), 'on the search field’s row').toBe(true);
+        expect(place.className.split(' ')).toEqual(
+            expect.arrayContaining(['hidden', '@xl/list:block', 'min-w-0', 'flex-auto']),
+        );
+        expect(beside.closest('.shrink-0'), "outside the row's end, which never shrinks").toBeNull();
+        expect(above.parentElement!.className.split(' ')).toContain('@xl/list:hidden');
+        expect(above.parentElement!.nextElementSibling!.contains(search), 'above the search field’s row').toBe(true);
+        for (const actions of [above, beside]) {
+            expect(actions.className.split(' ')).toEqual(expect.arrayContaining(['flex-1', 'justify-end']));
+            expect(within(actions).getByRole('button', { name: 'Attach' })).toBeTruthy();
+        }
     });
 
     it('shares the row of a heading', () => {
-        const actions = renderManager('Tags');
+        const [actions] = renderManager('Tags');
         const heading = screen.getByRole('heading', { name: 'Tags' });
         expect(actions.parentElement).toBe(heading.parentElement);
         expect(actions.parentElement!.contains(screen.getByRole('textbox', { name: 'Search' }))).toBe(false);

@@ -210,7 +210,8 @@ export type EmbeddedTable = {
     runnerFor: (record: ResourceRecord) => ActionRunner;
     url: string;
     runner: ActionRunner;
-    // The embedding page's own actions for the table, as a relation manager's header actions, before Filters and View.
+    // The embedding page's own actions for the table, as a relation manager's header actions: a toolbar that fills the
+    // room it gets, between the search and Filters, or on a narrow list in a row of its own above them.
     actions?: ReactNode;
 };
 
@@ -905,6 +906,7 @@ function ListTable({
 
     const listBody = (
         <>
+            {embedded?.actions && <div className="@xl/list:hidden">{embedded.actions}</div>}
             {/* The selection bar takes the row's place at the row's own height, so nothing under it moves. */}
             <div className="flex min-h-control min-w-0 items-center gap-2">
                 {!selecting && <RenderHook hook="tableToolbarStart" />}
@@ -943,6 +945,12 @@ function ListTable({
                         />
                     </Suspense>
                 )}
+                {/* Grows from what it shows, so that its toolbar measures the row's room rather than its own width. */}
+                {embedded?.actions && (
+                    <div className={cn('hidden min-w-0 flex-auto', !selecting && '@xl/list:block')}>
+                        {embedded.actions}
+                    </div>
+                )}
                 {/* Hidden rather than gone while records are selected, so that the polling goes on. */}
                 <div className={cn('ms-auto flex shrink-0 items-center gap-2', selecting && 'hidden')}>
                     {live && panel.broadcasting && (
@@ -970,7 +978,6 @@ function ListTable({
                     {reorderable && (
                         <ReorderToggle reordering={reordering} onToggle={setReordering} inTableOrder={inTableOrder} />
                     )}
-                    {embedded?.actions}
                     {hasFilters && (
                         <div
                             className={cn(
