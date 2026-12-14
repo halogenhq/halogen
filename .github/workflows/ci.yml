@@ -1,0 +1,513 @@
+name: ci
+
+# The checks of every pull request and of every push to main and to a release branch, reported by the `ci` job, the
+# only required check (D73). A pull request runs the jobs of the areas it changes; a push runs them all, and a release
+# branch's push adds the full matrix (full.yml), which `craft publish` waits for through `ci`.
+
+on:
+  pull_request:
+    # `labeled`, for the `e2e` label.
+    types: [opened, synchronize, reopened, labeled]
+  push:
+    branches: [main, 'release/**']
+  workflow_dispatch:
+
+permissions: {}
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.sha }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  # The areas that a pull request changes, against its merge base. A change to CI itself runs everything.
+  changes:
+    runs-on: ubuntu-slim
+    timeout-minutes: 5
+    permissions:
+      pull-requests: read
+    outputs:
+      frontend: ${{ github.event_name != 'pull_request' || steps.areas.outputs.workflow == 'true' || steps.frontend.outputs.frontend == 'true' }}
+      rust: ${{ github.event_name != 'pull_request' || steps.areas.outputs.workflow == 'true' || steps.areas.outputs.rust == 'true' }}
+      crates: ${{ github.event_name != 'pull_request' || steps.areas.outputs.workflow == 'true' || steps.areas.outputs.crates == 'true' }}
+      go: ${{ github.event_name != 'pull_request' || steps.areas.outputs.workflow == 'true' || steps.areas.outputs.go == 'true' }}
+      docs: ${{ github.event_name != 'pull_request' || steps.areas.outputs.workflow == 'true' || steps.areas.outputs.docs == 'true' }}
+    steps:
+      # The frontend's checks read the whole tree (the neutrality gate, Knip, the docs' and skills' words), and the
+      # copies feed every backend's tests, so every change but the roadmap's and CI's own runs them.
+      - id: frontend
+        if: github.event_name == 'pull_request'
+        uses: dorny/paths-filter@ceb8a2b8f2d89434be7ff52d3de7ec3738c5cc9d # v4.0.3
+        with:
+          predicate-quantifier: every
+          filters: |
+            frontend:
+              - '**'
+              - '!roadmap/**'
+              - '!.github/**'
+              - '!art/**'
+      - id: areas
+        if: github.event_name == 'pull_request'
+        uses: dorny/paths-filter@ceb8a2b8f2d89434be7ff52d3de7ec3738c5cc9d # v4.0.3
+        with:
+          filters: |
+            workflow:
+              - '.github/workflows/ci.yml'
+              - '.github/workflows/e2e.yml'
+              - '.github/actions/**'
+            rust:
+              - 'rust/**'
+              - 'contract/**'
+              - 'conformance/**'
+              - 'packages/**'
+              - 'package.json'
+              - 'package-lock.json'
+            crates:
+              - 'rust/Cargo.toml'
+              - 'rust/Cargo.lock'
+              - 'rust/rust-toolchain.toml'
+              - 'rust/halogen/**'
+              - 'rust/halogen-macros/**'
+              - 'rust/halogen-schema/**'
+              - 'rust/halogen-react/**'
+              - 'rust/examples/shop/**'
+              - 'rust/examples/demo/plugins/**'
+            go:
+              - 'go/**'
+              - 'contract/**'
+              - 'conformance/**'
+              - 'packages/**'
+              - 'package.json'
+              - 'package-lock.json'
+              - 'rust/examples/demo/resources/**'
+              - 'rust/examples/demo/vite.halogen.config.ts'
+              - 'rust/examples/shop/previews/**'
+              - 'rust/halogen-react/stubs/**'
+            docs:
+              - 'docs/**'
+              - '**/README.md'
+              - 'lychee.toml'
+              - 'rust/examples/shop/**'
+              - 'go/examples/shop/**'
+
+  # The npm workspaces' checks, and the copies of the bundle, the catalogs and the stubs that every backend job below
+  # tests with, built once from this commit's sources.
+  frontend:
+    needs: changes
+    if: needs.changes.outputs.frontend == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: $/.github/actions/build-copies
+      - run: npm run copies:check
+      # The Redirects plugin's stylesheet is committed with its sources, which the build above rebuilt it from.
+      - run: git diff --exit-code -- rust/examples/demo/plugins/redirects/dist
+      - run: npm run check
+      - run: npm run types:check
+      - run: npm test
+      - run: npm run size --workspace @halogenhq/react
+
+  rust-lint:
+    needs: changes
+    if: needs.changes.outputs.rust == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    permissions:
+      contents: read
+    defaults:
+      run:
+        working-directory: rust
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: $/.github/actions/setup-rust
+        with:
+          cache: lint
+      - uses: taiki-e/install-action@062d82859d20a0f57c83c675991076a8024f2d02 # v2.91.1
+        with:
+          tool: cargo-deny@0.22.3,cargo-machete@0.10.1
+          fallback: none
+      - run: cargo fmt --all --check
+      - run: cargo clippy --workspace --all-targets --locked -- -D warnings
+      - run: cargo clippy -p halogen --no-default-features --lib --tests --locked -- -D warnings
+      - run: cargo machete
+      - run: cargo doc --no-deps -p halogen -p halogen-schema -p halogen-macros --features laravel-rust/database-postgres --locked
+        env:
+          RUSTDOCFLAGS: -D warnings
+      - run: cargo deny check advisories licenses sources
+      - run: cargo deny --manifest-path halogen/Cargo.toml --all-features --exclude-dev check --config deny.toml bans
+      # The published crates, packaged together so that each verifies against the others of this commit.
+      - run: cargo package -p halogen-schema -p halogen-macros -p halogen -p halogen-react --locked --features laravel-rust/database-postgres
+
+  # The workspace's test binaries, built once into a nextest archive that `rust-test` runs, with the tests that need
+  # the build directory itself: trybuild's cases, on the pinned toolchain, and the doctests.
+  rust-build:
+    needs: [changes, frontend]
+    if: needs.changes.outputs.rust == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 75
+    permissions:
+      contents: read
+    services:
+      postgres:
+        image: postgres:18
+        env:
+          POSTGRES_PASSWORD: password
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres" --health-interval 5s --health-timeout 5s --health-retries 10
+    env:
+      DATABASE_URL: postgres://postgres:password@127.0.0.1:5432/halogen
+    defaults:
+      run:
+        working-directory: rust
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: $/.github/actions/use-copies
+      - uses: $/.github/actions/setup-rust
+        with:
+          cache: tests
+      - uses: taiki-e/install-action@062d82859d20a0f57c83c675991076a8024f2d02 # v2.91.1
+        with:
+          tool: cargo-nextest@0.9.152
+          fallback: none
+      - run: cargo nextest archive --workspace --cargo-profile ci --locked --archive-file "$RUNNER_TEMP/tests.tar.zst"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: rust-tests
+          path: ${{ runner.temp }}/tests.tar.zst
+          if-no-files-found: error
+          retention-days: 1
+      - run: cargo nextest run --workspace --cargo-profile ci --locked --no-fail-fast -E 'binary(=ui) | binary(=compile_fail)'
+      - run: cargo test --workspace --doc --profile ci --locked
+
+  rust-test:
+    name: rust-test (${{ matrix.name }})
+    needs: [changes, rust-build]
+    if: needs.changes.outputs.rust == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    permissions:
+      contents: read
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: the crates and Shop on PostgreSQL
+            filter: not (package(halogen-demo) | binary(=ui) | binary(=compile_fail))
+            postgres: postgres:18
+            url: postgres://postgres:password@127.0.0.1:5432/halogen
+          - name: The Forge on PostgreSQL
+            filter: package(halogen-demo)
+            postgres: postgres:18
+            url: postgres://postgres:password@127.0.0.1:5432/halogen
+          # U31: a parallel test can reclaim a SQLite file before the previous one rolls back.
+          - name: The Forge on SQLite
+            filter: package(halogen-demo)
+            url: sqlite:///tmp/halogen.sqlite?mode=rwc
+            threads: 1
+    services:
+      postgres:
+        image: ${{ matrix.postgres || '' }}
+        env:
+          POSTGRES_PASSWORD: password
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres" --health-interval 5s --health-timeout 5s --health-retries 10
+    env:
+      DATABASE_URL: ${{ matrix.url }}
+    defaults:
+      run:
+        working-directory: rust
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: $/.github/actions/use-copies
+      # The generators' tests format what they write with rustfmt.
+      - uses: $/.github/actions/setup-rust
+      - uses: taiki-e/install-action@062d82859d20a0f57c83c675991076a8024f2d02 # v2.91.1
+        with:
+          tool: cargo-nextest@0.9.152
+          fallback: none
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: rust-tests
+          path: ${{ runner.temp }}
+      - run: >-
+          cargo nextest run --archive-file "$RUNNER_TEMP/tests.tar.zst" --workspace-remap . --no-fail-fast
+          -E "$FILTER" ${THREADS:+--test-threads "$THREADS"}
+        env:
+          FILTER: ${{ matrix.filter }}
+          THREADS: ${{ matrix.threads }}
+
+  # The oldest toolchain that the published crates' `rust-version` promises.
+  msrv:
+    needs: changes
+    if: needs.changes.outputs.rust == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    permissions:
+      contents: read
+    defaults:
+      run:
+        working-directory: rust
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: $/.github/actions/setup-rust
+      - uses: taiki-e/install-action@062d82859d20a0f57c83c675991076a8024f2d02 # v2.91.1
+        with:
+          tool: cargo-hack@0.6.48
+          fallback: none
+      - run: >-
+          cargo hack check --rust-version --workspace --workspace-behavior=cargo --all-targets --locked
+          --exclude halogen-demo --exclude halogen-shop --exclude halogen-redirects
+
+  go-lint:
+    name: go-lint (${{ matrix.module }})
+    needs: changes
+    if: needs.changes.outputs.go == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: read
+    strategy:
+      fail-fast: false
+      matrix:
+        module: [go, go/examples/shop, go/examples/demo, go/examples/demo/plugins/redirects]
+    defaults:
+      run:
+        working-directory: ${{ matrix.module }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: $/.github/actions/setup-go
+      - run: test -z "$(gofmt -l .)"
+      - run: go mod tidy -diff
+      - run: go tool -modfile="$GITHUB_WORKSPACE/go/tools/go.mod" golangci-lint run ./...
+      - run: go tool -modfile="$GITHUB_WORKSPACE/go/tools/go.mod" govulncheck ./...
+
+  # The module's tests, and Shop's smoke cases and The Forge's and its Redirects plugin's tests on each engine.
+  go-test:
+    name: go-test (${{ matrix.name }})
+    needs: [changes, frontend]
+    if: needs.changes.outputs.go == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    permissions:
+      contents: read
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: SQLite
+            url: 'sqlite::memory:'
+          - name: PostgreSQL 18
+            postgres: postgres:18
+            url: postgres://postgres:password@127.0.0.1:5432/halogen
+    services:
+      postgres:
+        image: ${{ matrix.postgres || '' }}
+        env:
+          POSTGRES_PASSWORD: password
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres" --health-interval 5s --health-timeout 5s --health-retries 10
+    env:
+      DATABASE_URL: ${{ matrix.url }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: $/.github/actions/use-copies
+      - uses: $/.github/actions/setup-go
+      - if: matrix.name == 'SQLite'
+        run: go test ./...
+        working-directory: go
+      - run: go test ./...
+        working-directory: go/examples/shop
+      - run: go test ./...
+        working-directory: go/examples/demo
+      - run: go test ./...
+        working-directory: go/examples/demo/plugins/redirects
+
+  # The links of the docs and the READMEs, offline (full.yml checks the web's), and the pages' structure, includes and
+  # anchors, which lychee can't read from the site's custom heading IDs.
+  docs:
+    needs: changes
+    if: needs.changes.outputs.docs == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: lycheeverse/lychee-action@e7477775783ea5526144ba13e8db5eec57747ce8 # v2.9.0
+        with:
+          lycheeVersion: v0.24.2
+          args: >-
+            --config lychee.toml --offline
+            --remap 'https://github.com/halogenhq/halogen/blob/main file://${{ github.workspace }}'
+            --remap 'https://github.com/halogenhq/halogen/tree/main file://${{ github.workspace }}'
+            'docs/**/*.md' README.md rust/halogen/README.md rust/halogen-react/README.md rust/examples/demo/README.md
+            rust/examples/shop/README.md go/examples/shop/README.md
+      - uses: $/.github/actions/setup-rust
+        with:
+          cache: tests
+          save: false
+      - run: cargo test -p halogen-shop --test docs_pages --profile ci --locked
+        working-directory: rust
+
+  # The crate that `make:halogen-plugin --crate --migration --element` writes from Shop's console, outside the
+  # workspace, on this commit's halogen and halogen-react: what `halogenhq/plugin-template` holds for a fixed name.
+  plugin-template:
+    needs: [changes, frontend]
+    if: needs.changes.outputs.crates == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    permissions:
+      contents: read
+    env:
+      DB_CONNECTION: sqlite
+      DATABASE_URL: 'sqlite::memory:'
+      PATCH: patch.crates-io.halogen.path='${{ github.workspace }}/rust/halogen'
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: $/.github/actions/use-copies
+      - uses: $/.github/actions/setup-rust
+        with:
+          cache: plugin-template
+          workspaces: |
+            rust -> target
+            plugin-template -> target
+      - working-directory: rust/examples/shop
+        run: |
+          cp .env.example .env
+          cargo run --locked --no-default-features --features sqlite -- key:generate
+          cargo run --locked --no-default-features --features sqlite -- make:halogen-plugin Example --crate --migration --element
+          mv packages/halogen-example "$GITHUB_WORKSPACE/plugin-template"
+      # The generator formats the crate with the settings of the application it runs in, Shop's.
+      - run: cp rust/examples/shop/rustfmt.toml rust/rust-toolchain.toml plugin-template/
+      - run: cargo add --dev halogen-react --path "$GITHUB_WORKSPACE/rust/halogen-react" --config "$PATCH"
+        working-directory: plugin-template
+      - run: cargo fmt --all --check
+        working-directory: plugin-template
+      - run: cargo clippy --all-targets --features laravel-rust/database-sqlite --config "$PATCH" -- -D warnings
+        working-directory: plugin-template
+      - run: cargo test --config "$PATCH"
+        working-directory: plugin-template
+
+  # The Go module that `make:halogen-plugin --module --migration --element` writes from Go Shop's console, outside
+  # Shop, on this commit's module: what `halogenhq/plugin-template`'s `go/` holds for a fixed name.
+  go-plugin-template:
+    needs: [changes, frontend]
+    if: needs.changes.outputs.go == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+    env:
+      DATABASE_URL: 'sqlite::memory:'
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: $/.github/actions/use-copies
+      - uses: $/.github/actions/setup-go
+      - working-directory: go/examples/shop
+        run: |
+          go run . make:halogen-plugin Example --module --migration --element --repository github.com/halogenhq/halogen-example
+          mv packages/halogen-example "$GITHUB_WORKSPACE/go-plugin-template"
+      - working-directory: go-plugin-template/go
+        run: |
+          go mod edit -replace "halogenhq.dev/halogen=$GITHUB_WORKSPACE/go"
+          go mod tidy
+      - run: test -z "$(gofmt -l .)"
+        working-directory: go-plugin-template/go
+      - run: go vet ./...
+        working-directory: go-plugin-template/go
+      - run: go test ./...
+        working-directory: go-plugin-template/go
+
+  # The Redirects plugin as a plugin crate's own CI checks it: alone, with the driver that it leaves to the application,
+  # and its tests on the plugin harness's in-memory SQLite, a database per test. `rust-test` runs them on PostgreSQL.
+  redirects:
+    needs: [changes, frontend]
+    if: needs.changes.outputs.crates == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    permissions:
+      contents: read
+    defaults:
+      run:
+        working-directory: rust
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: $/.github/actions/use-copies
+      - uses: $/.github/actions/setup-rust
+        with:
+          cache: redirects
+      - run: cargo clippy -p halogen-redirects --all-targets --locked --features laravel-rust/database-sqlite -- -D warnings
+      - run: cargo test -p halogen-redirects --profile ci --locked
+
+  e2e:
+    needs: frontend
+    if: github.event_name == 'pull_request' && contains(github.event.pull_request.labels.*.name, 'e2e')
+    permissions:
+      contents: read
+    uses: ./.github/workflows/e2e.yml
+    with:
+      copies: copies
+
+  full:
+    if: github.event_name == 'push' && startsWith(github.ref, 'refs/heads/release/')
+    permissions:
+      contents: read
+    uses: ./.github/workflows/full.yml
+
+  ci:
+    if: always()
+    needs:
+      - changes
+      - frontend
+      - rust-lint
+      - rust-build
+      - rust-test
+      - msrv
+      - go-lint
+      - go-test
+      - docs
+      - plugin-template
+      - go-plugin-template
+      - redirects
+      - e2e
+      - full
+    runs-on: ubuntu-slim
+    timeout-minutes: 5
+    permissions: {}
+    steps:
+      - uses: re-actors/alls-green@b5b5b37504aa4183270bd3d855c52a67f212be35 # v1.3.0
+        with:
+          allowed-skips: >-
+            frontend, rust-lint, rust-build, rust-test, msrv, go-lint, go-test, docs, plugin-template,
+            go-plugin-template, redirects, e2e, full
+          jobs: ${{ toJSON(needs) }}
