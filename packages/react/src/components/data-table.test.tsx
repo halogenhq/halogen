@@ -314,6 +314,22 @@ describe('cards', () => {
         expect(meta.querySelector('.truncate')?.textContent).toBe('published');
     });
 
+    // P72: a card's triggers keep a row's glyphs, which the registry's extra small sizes would shrink beside its text.
+    it("keeps the glyphs of a card's triggers a row's in their line-high boxes", async () => {
+        onPhone();
+        renderTable(undefined, {
+            columns: [{ ...column('title', 'Title'), card: 'title' }],
+            expansion: { components: [{ component: 'TextEntry', name: 'body', label: 'Comment' }] },
+        } as unknown as Partial<Resource['table']>);
+        const [card] = within(await screen.findByRole('list', { name: 'Posts' })).getAllByRole('listitem');
+        const toggle = await within(card).findByRole('button', { name: 'Show more of Rust in production' });
+        for (const trigger of [toggle, within(card).getByRole('button', { name: t('table.actions.open') })]) {
+            const classes = trigger.className.split(' ');
+            expect(classes).toEqual(expect.arrayContaining(['size-6', 'relative', 'hit-area']));
+            expect(classes.filter((name) => name.endsWith(':size-3'))).toEqual([]);
+        }
+    });
+
     // A table selects its page from its header's checkbox, which cards have no header to hold.
     it('selects every card of the page from a labelled checkbox above them', async () => {
         onPhone();

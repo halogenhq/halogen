@@ -49,22 +49,25 @@ export const PopupContainer = createContext<HTMLElement | null>(null);
 
 type TriggerStyle = Pick<ActionGroup, 'color' | 'outlined' | 'size' | 'iconPosition' | 'labeledFrom' | 'badge'>;
 
+type Size = {
+    label: 'xs' | 'sm' | 'default' | 'lg';
+    icon: 'icon-xs' | 'icon-sm' | 'icon' | 'icon-lg';
+    height?: string;
+    square?: string;
+};
+
 // The density's token beside the registry's size wins in the stylesheet, so a trigger follows the density and a
 // coarse pointer as the controls beside it do.
-const SIZES: Record<
-    ActionSize,
-    {
-        label: 'xs' | 'sm' | 'default' | 'lg';
-        icon: 'icon-xs' | 'icon-sm' | 'icon' | 'icon-lg';
-        height?: string;
-        square?: string;
-    }
-> = {
+const SIZES: Record<ActionSize, Size> = {
     xs: { label: 'xs', icon: 'icon-xs' },
     sm: { label: 'sm', icon: 'icon-sm', height: 'h-control-sm', square: 'size-control-sm' },
     md: { label: 'default', icon: 'icon', height: 'h-control', square: 'size-control' },
     lg: { label: 'lg', icon: 'icon-lg', height: 'h-control-lg', square: 'size-control-lg' },
 };
+
+// A trigger in a line of text is a row's small one in the registry's extra small box, whose own sizes would shrink its
+// text and glyph too.
+const LINE: Size = { label: 'sm', icon: 'icon-sm', height: 'h-6', square: 'size-6' };
 
 const LABELED_FROM: Record<ContainerSize, string> = {
     xs: 'hidden @xs:inline',
@@ -122,7 +125,7 @@ export function triggerButton(
     { joined = false, inline = false, hint = false }: Place = {},
 ): ComponentProps<typeof Button> & ButtonHooks {
     const line = inline || hint;
-    const size = SIZES[line ? 'xs' : (style.size ?? 'sm')];
+    const size = line ? LINE : SIZES[style.size ?? 'sm'];
     const color = style.color ?? undefined;
     const shared = cn('data-disabled:cursor-not-allowed data-disabled:opacity-50', line && 'relative hit-area');
     const named = view === 'iconButton' || style.labeledFrom ? label : undefined;

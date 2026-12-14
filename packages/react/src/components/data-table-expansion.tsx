@@ -96,8 +96,8 @@ export function ExpandToggle({ expanded, controls, title, onToggle, inline }: Ex
         <Button
             type="button"
             variant="ghost"
-            size={inline ? 'icon-xs' : 'icon-sm'}
-            className={cn(disclosureToggle, inline && 'relative hit-area')}
+            size="icon-sm"
+            className={cn(disclosureToggle, inline && 'relative hit-area size-6')}
             aria-expanded={expanded}
             aria-controls={controls}
             aria-label={t(expanded ? 'table.expand.hide' : 'table.expand.show', { title })}

@@ -175,6 +175,12 @@ describe('RowActions', () => {
         }
         expect(screen.getByRole('button', { name: 'Archive' }).className.split(' ')).toContain('h-6');
         expect(screen.getByRole('button', { name: 'Open actions' }).className.split(' ')).toContain('size-6');
+        // P72: in the line-high box, the text and the glyphs stay a row's, which the registry's extra small sizes shrink.
+        for (const name of ['Archive', 'Publish', 'Open actions']) {
+            const classes = screen.getByRole('button', { name }).className.split(' ');
+            expect(classes).not.toContain('text-xs');
+            expect(classes.filter((each) => each.endsWith(':size-3'))).toEqual([]);
+        }
     });
 
     it("posts the table's selection in the input of an action that reads it, and waits for one", async () => {
