@@ -1,7 +1,12 @@
 // @vitest-environment jsdom
 import { http } from '@inertiajs/core';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { actionUploadTarget, createUploadQueue, storedFileName, uploadFile } from './upload';
+import { trackRequests } from './writes';
+
+beforeAll(() => {
+    trackRequests();
+});
 
 function fire(name: 'start' | 'finish', method: string) {
     document.dispatchEvent(new CustomEvent(`inertia:${name}`, { detail: { visit: { method } } }));

@@ -1,8 +1,13 @@
 // @vitest-environment jsdom
 import { http } from '@inertiajs/core';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import type { Action } from './contract.gen';
 import { forgetUndo, undoUrl } from './undo';
+import { trackRequests } from './writes';
+
+beforeAll(() => {
+    trackRequests();
+});
 
 const action = (name: string, runUrl: string | null) => ({ name, label: name, runUrl }) as Action;
 

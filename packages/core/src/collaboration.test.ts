@@ -1,7 +1,7 @@
 import { HttpResponseError } from '@inertiajs/core';
 import { describe, expect, it, vi } from 'vitest';
 import * as Y from 'yjs';
-import { CARET_AWARENESS, COLLABORATION_UPDATED } from '../realtime';
+import { CARET_AWARENESS, COLLABORATION_UPDATED } from './realtime';
 import {
     collaborationChannel,
     CollaborationProvider,
@@ -10,7 +10,7 @@ import {
     toBase64,
     type CollaborationChannel,
     type CollaborationTransport,
-} from '.';
+} from './collaboration';
 
 /** The sync route and the document's channel, as the server keeps the draft and relays to the others. */
 class Server {

@@ -11,9 +11,9 @@ import type {
     CollaborationSync,
     CollaborationUpdate,
     CollaborationUpdated,
-} from '../contract.gen';
-import { CARET_AWARENESS, COLLABORATION_UPDATED } from '../realtime';
-import { afterWrites } from '../writes';
+} from './contract.gen';
+import { CARET_AWARENESS, COLLABORATION_UPDATED } from './realtime';
+import { afterWrites } from './writes';
 
 /** The event of each successful subscription to the channel: the first, and each again after the socket reconnects. */
 export const SUBSCRIBED = 'pusher:subscription_succeeded';

@@ -1,24 +1,29 @@
 import type { FilterValue } from './contract.gen';
 
-/** A date filter's value for its ends, `from..until`, or `undefined` when both are open. */
+// A date filter's value is `from..until`, and an end that the range leaves open is empty.
+export function dateRange(value: FilterValue | undefined): [string, string] {
+    if (typeof value !== 'string') return ['', ''];
+    const [from = '', until = ''] = value.split('..');
+    return [from, until];
+}
+
 export function toDateRange(from: string, until: string): FilterValue | undefined {
     return from || until ? `${from}..${until}` : undefined;
 }
 
-/** An end of a date filter's range, `YYYY-MM-DD` or `YYYY-MM-DDTHH:MM`, as its day and its time, `null` without one. */
+// An end is `YYYY-MM-DD` or `YYYY-MM-DDTHH:MM`.
 export function splitEnd(end: string): { date: string | null; time: string | null } {
     if (!end) return { date: null, time: null };
     const [date, time] = end.split('T');
     return { date: date || null, time: time ? time.slice(0, 5) : null };
 }
 
-/** An end of a date filter's range from its day and time: the day alone without a time, and empty without a day. */
 export function joinEnd(date: string | null, time: string | null): string {
     if (!date) return '';
     return time ? `${date}T${time.slice(0, 5)}` : date;
 }
 
-/** A date filter's preset ranges, by the catalog's names. */
+// The catalog's names of the preset ranges.
 export const DATE_PRESETS = [
     'today',
     'yesterday',
@@ -31,7 +36,7 @@ export const DATE_PRESETS = [
 
 export type DatePreset = (typeof DATE_PRESETS)[number];
 
-/** Today's date, `YYYY-MM-DD`, in `timeZone`, as the panel shows dates. */
+// The panel shows dates in its time zone, whose today may not be the browser's.
 export function todayIn(timeZone: string, now: Date = new Date()): string {
     const parts = new Intl.DateTimeFormat('en-US', {
         timeZone,
@@ -43,7 +48,6 @@ export function todayIn(timeZone: string, now: Date = new Date()): string {
     return `${part('year')}-${part('month')}-${part('day')}`;
 }
 
-/** The days, `[from, until]`, that `preset` names when today is `today`, a `YYYY-MM-DD` date. */
 export function presetRange(preset: DatePreset, today: string): [string, string] {
     const [year, month, day] = today.split('-').map(Number);
     const date = (y: number, m: number, d: number) => new Date(Date.UTC(y, m - 1, d)).toISOString().slice(0, 10);

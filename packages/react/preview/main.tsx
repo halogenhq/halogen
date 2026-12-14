@@ -1,5 +1,6 @@
 import '@halogenhq/core/fonts.css';
 import '@/css/app.css';
+import { followPage, trackRequests } from '@halogenhq/core';
 import { createInertiaApp, http, router } from '@inertiajs/react';
 import { useEffect, type ReactNode } from 'react';
 import { previewClient, type PreviewScene } from './client';
@@ -43,6 +44,8 @@ const scene = await load();
 
 router.on('before', () => false);
 http.setClient(previewClient(scene));
+trackRequests();
+followPage();
 const { url, props } = scenePage(scene);
 
 let markRendered = () => {};

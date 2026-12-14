@@ -1,9 +1,14 @@
+import { followPage, trackRequests } from '@halogenhq/core';
 import { afterEach, inject, vi } from 'vitest';
 import translations from '@halogenhq/core/lang/en.json';
 
 declare global {
     var __UI_SDK_STRICT__: boolean | undefined;
 }
+
+// What the app's entry starts before Inertia, which the components' writes and toasts read.
+trackRequests();
+followPage();
 
 // UI SDK's development warnings fail the test that causes them.
 globalThis.__UI_SDK_STRICT__ = true;

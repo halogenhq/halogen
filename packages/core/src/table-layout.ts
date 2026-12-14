@@ -121,7 +121,6 @@ function isObject(value: unknown): value is Record<string, unknown> {
     return typeof value === 'object' && value !== null && !Array.isArray(value);
 }
 
-/** `width`, in pixels, within the widths a viewer may give a column. */
-export function clampWidth(width: number) {
+function clampWidth(width: number) {
     return Math.round(Math.min(MAX_COLUMN_WIDTH, Math.max(MIN_COLUMN_WIDTH, width)));
 }

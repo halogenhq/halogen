@@ -1,6 +1,12 @@
-import { describe, expect, it } from 'vitest';
-import { placement, unreachable } from './components';
+import { describe, expect, expectTypeOf, it } from 'vitest';
+import { BUILTINS, placement, unreachable } from './components';
 import type { BuiltinComponent } from './contract.gen';
+
+describe('BUILTINS', () => {
+    it('names every built-in of the contract', () => {
+        expectTypeOf<(typeof BUILTINS)[number]>().toEqualTypeOf<BuiltinComponent['component']>();
+    });
+});
 
 describe('placement', () => {
     it("places a built-in in its parent's grid, but a tab or a step, which has no place of its own", () => {

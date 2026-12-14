@@ -1,5 +1,5 @@
-import type { FormDataConvertible, PageProps } from '@inertiajs/core';
-import type { Flash, SharedProps, Width } from './contract.gen';
+import type { FormDataConvertible } from '@inertiajs/core';
+import type { Width } from './contract.gen';
 
 // A plugin's field takes the props of a built-in one.
 export type FieldProps<C> = {
@@ -28,15 +28,6 @@ export type LayoutProps<Node = unknown> = {
     maxContentWidth?: Width | null;
 };
 
-// Every page's props are the shared ones and its own, so the shared props stand for any page's as Inertia's `PageProps`.
 // Inertia keeps a once prop, such as a resource page's `resource`, from the visit that sent it, so the page has it
 // though a later visit leaves it out.
 export type WithOnceProps<P, K extends keyof P> = P & { [Key in K]-?: NonNullable<P[Key]> };
-
-declare module '@inertiajs/core' {
-    export interface InertiaConfig {
-        flashDataType: Flash;
-        sharedPageProps: SharedProps & PageProps;
-        layoutProps: LayoutProps;
-    }
-}
