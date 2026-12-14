@@ -46,8 +46,12 @@ type Notification interface {
 }
 
 // Notify returns a run's result whose toast is notification, with the
-// status, body and duration it sets.
+// status, body and duration it sets. A nil notification, or a nil
+// *halogen.Notification, shows no toast of its own, as None does.
 func Notify(notification Notification) *Result {
+	if value := reflect.ValueOf(notification); !value.IsValid() || value.Kind() == reflect.Pointer && value.IsNil() {
+		return None()
+	}
 	toast := notification.Toast()
 
 	return &Result{notification: &toast}
