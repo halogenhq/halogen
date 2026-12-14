@@ -4,7 +4,7 @@
 
 use proc_macro2::TokenStream;
 use quote::{format_ident, quote};
-use syn::{Ident, LitStr, Path};
+use syn::{Ident, Path};
 
 /// An import's code: the items beside the resource, and its methods of `Resource`.
 pub(crate) struct ImportCode {
@@ -19,9 +19,8 @@ pub(crate) fn import_code(resource: &Ident, user: &Path) -> ImportCode {
     let workflow = format_ident!("{resource}Import");
     let chunk = format_ident!("{resource}ImportChunk");
     let batch_finished = format_ident!("{resource}ImportBatchFinished");
-    // Runs in flight find their workflow by its name, which a stable one keeps across a move of the
-    // resource to another module.
-    let name = LitStr::new(&format!("halogen.import.{resource}"), resource.span());
+    // The workflow, its job and its callback take laravel's names, their types' paths, so that two
+    // resources of one name in two modules each import, as their jobs did.
     let items = quote! {
         /// The durable run of an import into the resource's records, as `halogen::import` describes
         /// it: a queue batch for each ten chunks of the file, which the run waits for once, and the
@@ -32,7 +31,7 @@ pub(crate) fn import_code(resource: &Ident, user: &Path) -> ImportCode {
             import: ::halogen::import::QueuedImport,
         }
 
-        #[::laravel::workflow::workflow(name = #name)]
+        #[::laravel::workflow::workflow]
         impl #workflow {
             async fn handle(self, run: &::laravel::workflow::Run) -> ::laravel::Result<()> {
                 let import = &self.import;
