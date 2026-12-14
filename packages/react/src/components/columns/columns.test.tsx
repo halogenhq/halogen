@@ -92,6 +92,20 @@ describe('TextColumnCell', () => {
         expect(screen.getByText('Two left').classList).toContain('text-muted-foreground');
     });
 
+    // P72: beside its label on a card, the value's text sets its baseline, which the icon would set at its bottom edge.
+    it('takes its baseline from its text rather than from its icon, and keeps its copy button in their middle', async () => {
+        const { container } = render(
+            <TextColumnCell column={{ ...base, icon: 'pin', copyable: true }} value="Ada" record={{}} />,
+        );
+        await waitFor(() => expect(container.querySelector('.lucide-pin')).not.toBeNull());
+        const icon = container.querySelector('.lucide-pin')!;
+        expect(icon.classList).toContain('self-center');
+        expect(icon.parentElement!.className.split(' ')).toContain('items-baseline');
+        expect(icon.parentElement!.textContent).toBe('Ada');
+        const copy = screen.getByRole('button', { name: 'Copy Value' });
+        expect(copy.parentElement!.className.split(' ')).toContain('items-center');
+    });
+
     it('renders the HTML that the server sanitized, as prose', () => {
         const { container } = render(
             <TextColumnCell column={{ ...base, html: true }} value="<strong>Fast</strong> builds" record={{}} />,

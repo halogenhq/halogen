@@ -296,6 +296,7 @@ describe('cards', () => {
             columns: [
                 { ...column('title', 'Title'), card: 'title' },
                 { ...column('status', 'Status'), card: 'meta' },
+                { ...column('id', 'Pinned'), component: 'IconColumn', boolean: true, card: 'meta' },
             ],
         } as Partial<Resource['table']>);
         const [card] = within(await screen.findByRole('list', { name: 'Posts' })).getAllByRole('listitem');
@@ -307,9 +308,11 @@ describe('cards', () => {
         expect(actions!.className.split(' ')).toContain('-my-0.5');
         expect(menu.className.split(' ')).toEqual(expect.arrayContaining(['size-6', 'relative', 'hit-area']));
         expect(menu.className.split(' ')).not.toContain('size-control-sm');
-        const meta = within(card).getByRole('definition');
-        expect(meta.closest('dl')!.className.split(' ')).toContain('items-center');
-        expect(meta.parentElement!.className.split(' ')).toContain('items-center');
+        const [meta, icon] = within(card).getAllByRole('definition');
+        // P72: a label sits on its value's first line, and centres on a value without text, which has no baseline.
+        expect(meta.closest('dl')!.className.split(' ')).toContain('items-baseline');
+        expect(meta.parentElement!.className.split(' ')).toContain('items-baseline');
+        expect(icon.parentElement!.className.split(' ')).toContain('items-center');
         expect(meta.className).not.toMatch(/(^|\s)(truncate|overflow-hidden)(\s|$)/);
         expect(meta.querySelector('.truncate')?.textContent).toBe('published');
     });

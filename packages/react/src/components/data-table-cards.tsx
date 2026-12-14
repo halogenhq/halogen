@@ -37,6 +37,9 @@ const STACK_ALIGNMENTS: Record<Alignment, string> = {
 
 const ONE_COLUMN: ResponsiveCount = { default: 1 };
 
+// A value without text has no baseline but its bottom edge, which would lift it over its label, so it centres on it.
+const WITHOUT_TEXT = new Set<Column['component']>(['IconColumn', 'ImageColumn', 'ToggleColumn', 'CheckboxColumn']);
+
 type Props = {
     label: string;
     records: ResourceRecord[];
@@ -177,11 +180,16 @@ function Placed({
                 </div>
             )}
             {meta.length > 0 && (
-                // Centred rather than on a baseline: a value that starts with an icon takes the icon's bottom for its
-                // baseline, which would lift it over its label.
-                <dl className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-0.5 text-small">
+                // On the values' first lines, which a value of two lines would leave if its label were centred on it.
+                <dl className="flex min-w-0 flex-wrap items-baseline gap-x-3 gap-y-0.5 text-small">
                     {meta.map((column) => (
-                        <div key={column.name} className="flex max-w-full min-w-0 items-center gap-1">
+                        <div
+                            key={column.name}
+                            className={cn(
+                                'flex max-w-full min-w-0 gap-1',
+                                WITHOUT_TEXT.has(column.component) ? 'items-center' : 'items-baseline',
+                            )}
+                        >
                             <dt className="shrink-0 text-muted-foreground">{column.label}</dt>
                             {/* The value cuts its own text, so a tooltip's trigger in it keeps its hit area. */}
                             <dd data-column={column.name} className="flex min-w-0">
