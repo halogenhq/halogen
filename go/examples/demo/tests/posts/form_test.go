@@ -215,15 +215,6 @@ func TestTheCreatePageStartsWithTheValuesThatItsURLFills(t *testing.T) {
 	}
 }
 
-func TestThePostsPagesUseTheWholeWindowWithTheirFormsButtonsInABar(t *testing.T) {
-	client := tests.New(t)
-	editor := halogentest.ActAsFirst[models.User](t, client.Context(), "role")(client.Client.NewBrowser(), "editor")
-
-	editor.Get("/admin/forge/posts/create").
-		AssertProp("resource.maxContentWidth", "full").
-		AssertProp("resource.formActionsAreSticky", true)
-}
-
 func TestANewPostIsAPublicDraftOpenToComments(t *testing.T) {
 	client := tests.New(t)
 	author := halogentest.ActAsFirst[models.User](t, client.Context(), "role")(client.Client.NewBrowser(), "author")

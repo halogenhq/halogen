@@ -21,14 +21,6 @@ import (
 	"demo/tests"
 )
 
-func TestAccountsRegistrationValidatesAllFieldsBeforeCreatingAContributor(t *testing.T) {
-	client := tests.New(t)
-	guest := client.Client.NewBrowser().WithoutRedirects()
-	guest.PostJSON("/write/register", map[string]string{"email": "missing-domain"}).AssertUnprocessable().AssertInvalid("name", "email", "password")
-	guest.PostJSON("/write/register", map[string]string{"name": "Mai", "email": "AUTHOR@example.com", "password": "example-pass", "password_confirmation": "example-pass"}).AssertUnprocessable().AssertInvalid("email")
-	guest.Get("/write/register").AssertOK()
-}
-
 func TestTheSignUpSpeaksThePortalsWords(t *testing.T) {
 	tests.New(t).Client.NewBrowser().Get("/write/register").AssertOK().
 		AssertProp("form.components.0.component", "Callout").

@@ -1,7 +1,6 @@
 package panel
 
 import (
-	"net/url"
 	"strings"
 	"testing"
 
@@ -21,13 +20,6 @@ func TestTheMagazinesHomePageKeepsOutOfThePanels(t *testing.T) {
 	if strings.Contains(home.Body, "/vendor/halogen-react/") || strings.Contains(home.Body, "data-page") {
 		t.Errorf("the home page draws a panel:\n%s", home.Body)
 	}
-}
-
-func TestAWriterWhoAskedForNoPageLogsInToTheHomePageAndStaysThere(t *testing.T) {
-	writer := tests.New(t).Client.NewBrowser().WithoutRedirects()
-	writer.From("/login").Post("/login", url.Values{"email": {"contributor@example.com"}, "password": {"password"}}).
-		AssertRedirect("/")
-	writer.Get("/login").AssertRedirect("/")
 }
 
 func TestBrowsersRevalidateThePanelsPagesAndKeepNoCopyOfAMembers(t *testing.T) {

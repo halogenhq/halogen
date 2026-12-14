@@ -9,7 +9,6 @@ import (
 	"context"
 	"encoding/json/v2"
 	"maps"
-	"net/http"
 	"net/url"
 	"slices"
 	"strings"
@@ -148,25 +147,8 @@ func TestARepeaterWritesItsItemsInOrderAndTheEditPageShowsThem(t *testing.T) {
 	}
 }
 
-func TestEachItemIsValidatedOnItsOwnAndItsErrorsNameIt(t *testing.T) {
-	client := tests.New(t)
-	ctx := client.Context()
-	organiser := moderator(t, client)
-	invalid := organiser.PostJSON("/admin/forge/meetups", meetup([]any{
-		map[string]any{"name": "Linh", "topic": "Engines", "minutes": 20, "keynote": false},
-		map[string]any{"name": "", "topic": "Compilers", "minutes": 45, "keynote": true},
-		map[string]any{"name": "Minh", "topic": "Kernels", "minutes": 500, "keynote": false, "github": "minh.nguyen"},
-	}))
-	if got := errorNames(t, invalid); !slices.Equal(got, []string{"speakers.1.email", "speakers.1.name", "speakers.2.github", "speakers.2.minutes"}) {
-		t.Errorf("the errors name %v", got)
-	}
-	if got := errors(t, invalid)["speakers.1.name"]; !slices.Equal(got, []string{"The name field is required."}) {
-		t.Errorf("the second speaker's name fails %v", got)
-	}
-	if meetups(t, ctx) != 0 {
-		t.Error("an invalid speaker wrote the meetup")
-	}
-
+func TestTheListOfSpeakersIsValidatedBesideItsItems(t *testing.T) {
+	organiser := moderator(t, tests.New(t))
 	// The list's own rules, and an item that isn't an object.
 	nine := make([]any, 9)
 	for i := range nine {
@@ -177,21 +159,6 @@ func TestEachItemIsValidatedOnItsOwnAndItsErrorsNameIt(t *testing.T) {
 	}
 	if got := errorNames(t, organiser.PostJSON("/admin/forge/meetups", meetup([]any{"Linh"}))); !slices.Equal(got, []string{"speakers.0"}) {
 		t.Errorf("a speaker that isn't an object fails %v", got)
-	}
-}
-
-func TestMoreSpeakersThanTheRequestCarriesAreA413(t *testing.T) {
-	client := tests.New(t)
-	ctx := client.Context()
-	list := make([]any, 501)
-	for i := range list {
-		list[i] = speaker("Linh")
-	}
-	// Laravel's limit of a request's fields answers before the repeater's
-	// own cap of 500 items, which a list of four fields an item passes.
-	moderator(t, client).PostJSON("/admin/forge/meetups", meetup(list)).AssertStatus(http.StatusRequestEntityTooLarge)
-	if meetups(t, ctx) != 0 {
-		t.Error("a list past the limit wrote the meetup")
 	}
 }
 

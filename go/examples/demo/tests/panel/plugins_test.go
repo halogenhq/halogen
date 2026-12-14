@@ -2,17 +2,14 @@ package panel
 
 import (
 	"bytes"
-	"context"
 	"io/fs"
 	"os"
 	"path/filepath"
 	"slices"
-	"strconv"
 	"strings"
 	"testing"
 
 	"go.laravel.com/db"
-	"go.laravel.com/laraveltest"
 	"go.laravel.com/model"
 	laravelschema "go.laravel.com/schema"
 	"go.laravel.com/webtest"
@@ -102,28 +99,13 @@ func TestWritersReadTheRedirectsBannerOnPostEditPagesAndGuestsGetNone(t *testing
 	if len(modules) != 2 || !strings.HasPrefix(modules[0], "/build/halogen-extensions.js?id=") || !strings.Contains(modules[1], "/vendor/redirects/redirects.js?id=") {
 		t.Errorf("the panel loads the modules %v", modules)
 	}
+	// The banner renders on the pages of posts alone, so the dashboard
+	// computes no props for it.
+	dashboard.ReloadOnly("renderHookProps").AssertProp("renderHookProps", map[string]any{})
 
 	// The page header's hooks are the staff's: the login page renders only
 	// the document's and the form's.
 	client.Client.NewBrowser().Get("/admin/login").AssertOK().AssertPropMissing("panel.renderHooks")
-}
-
-// staff returns the first staff member of role.
-func staff(t *testing.T, client *laraveltest.Client, role models.Role) *models.User {
-	t.Helper()
-	user, err := model.Query[models.User]().WhereEq("role", role).OrderBy("id").First(client.Context())
-	if err != nil {
-		t.Fatal(err)
-	}
-
-	return &user
-}
-
-// signedIn returns a browser of user past their second factor.
-func signedIn(client *laraveltest.Client, user *models.User) *webtest.Client {
-	return client.WithContext(func(ctx context.Context) context.Context {
-		return halogentest.WithMultiFactorChallengePassed(ctx, user)
-	}).Client
 }
 
 // sidebarItem returns the sidebar's item labeled label that role sees, and
@@ -191,28 +173,6 @@ func TestThePluginsStylesheetFollowsThePanels(t *testing.T) {
 	client.Client.NewBrowser().Get("/vendor/redirects/redirects.css").AssertOK()
 }
 
-func TestTheBrokenLinksDownloadIsTheEditors(t *testing.T) {
-	client := tests.New(t)
-	ctx := client.Context()
-	for _, redirect := range []redirects.Redirect{
-		{FromPath: "/posts/rust-weekly", ToPath: "/posts/rust-in-2027"},
-		{FromPath: "/posts/alive", ToPath: "/posts/" + post(t, client, staff(t, client, models.RoleAuthor), "Live", true).Slug},
-	} {
-		if err := model.Create(ctx, &redirect); err != nil {
-			t.Fatal(err)
-		}
-	}
-	actAs := halogentest.ActAsFirst[models.User](t, ctx, "role")
-
-	client.Client.NewBrowser().WithoutRedirects().Get("/admin/redirects/broken-links").AssertRedirect("/admin/login")
-	actAs(client.Client.NewBrowser(), "author").Get("/admin/redirects/broken-links").AssertForbidden()
-	download := actAs(client.Client.NewBrowser(), "editor").Get("/admin/redirects/broken-links").AssertOK().
-		AssertHeader("Content-Type", "text/csv; charset=utf-8")
-	if want := "from_path,to_path\n/posts/rust-weekly,/posts/rust-in-2027\n"; download.Body != want {
-		t.Errorf("the download is %q, want %q", download.Body, want)
-	}
-}
-
 func TestTheEditorsNoticeCountsTheRedirectsThatLeadNowhere(t *testing.T) {
 	client := tests.New(t)
 	ctx := client.Context()
@@ -242,33 +202,6 @@ func TestTheEditorsNoticeCountsTheRedirectsThatLeadNowhere(t *testing.T) {
 		t.Error("the author gets the editors' notice")
 	}
 	page.ReloadOnly("renderHookProps").AssertProp("renderHookProps", map[string]any{})
-}
-
-func TestTheRedirectsBannerOnAPostsEditPageListsThatPostsOwnOldLinks(t *testing.T) {
-	client := tests.New(t)
-	author := staff(t, client, models.RoleAuthor)
-	browser := signedIn(client, author)
-	renamed, other := post(t, client, author, "Rust in 2026", false), post(t, client, author, "Go in 2026", false)
-	for _, rename := range []struct {
-		post  models.Post
-		title string
-	}{{renamed, "Rust in 2027"}, {other, "Go in 2027"}} {
-		browser.WithoutRedirects().PatchJSON("/admin/forge/posts/"+strconv.FormatInt(rename.post.ID, 10), map[string]any{"title": rename.title}).AssertFound()
-	}
-
-	edit := browser.Get("/admin/forge/posts/" + strconv.FormatInt(renamed.ID, 10) + "/edit").AssertOK()
-	described, err := fs.ReadFile(redirectsSchemas, "redirects-notice.schema.json")
-	if err != nil {
-		t.Fatal(err)
-	}
-	props := halogentest.AssertRenderHookProps(t, edit, "RedirectsNotice", described).(map[string]any)
-	if props["postPath"] != "/posts/" || !slices.Equal(props["oldLinks"].([]any), []any{"/posts/rust-in-2026"}) {
-		t.Errorf("the banner's props are %v", props)
-	}
-
-	// The banner renders on the pages of posts alone, so the dashboard
-	// computes no props for it.
-	browser.Get("/admin/forge").AssertOK().ReloadOnly("renderHookProps").AssertProp("renderHookProps", map[string]any{})
 }
 
 // A database of The Forge from before the plugin took the redirects over

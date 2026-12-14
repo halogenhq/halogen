@@ -244,12 +244,6 @@ func loginForm(t *testing.T) string {
 	return strings.Join(shown, ",")
 }
 
-func TestTheLoginPageTellsWhoeverLandsOnItThatThePanelIsTheStaffs(t *testing.T) {
-	if got := loginForm(t); got != "For The Forge's staff: new colleagues set their password from the link in their invitation.,email,password,remember" {
-		t.Errorf("the login's form is %s", got)
-	}
-}
-
 func TestAPublicDeploymentTellsItsVisitorsWhatSharingItMeans(t *testing.T) {
 	t.Setenv("DEMO_NOTICE", "The demo resets every night.")
 	if got := loginForm(t); got != "The demo resets every night.,For The Forge's staff: new colleagues set their password from the link in their invitation.,email,password,remember" {

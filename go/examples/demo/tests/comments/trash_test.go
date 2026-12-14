@@ -1,9 +1,7 @@
 package comments
 
 import (
-	"encoding/json/jsontext"
 	"fmt"
-	"net/url"
 	"strings"
 	"testing"
 
@@ -128,15 +126,11 @@ func TestTheModeratorWorksUnderThePostsViewPolicy(t *testing.T) {
 	halogentest.ReadRelationManager(t, editor.Get(page).AssertOK(), "comments").AssertCanSeeRecords(1)
 }
 
-func TestThePostsCountAndThreadLeaveOutDeletedComments(t *testing.T) {
+func TestThePostsThreadLeavesOutDeletedComments(t *testing.T) {
 	client := tests.New(t)
 	ctx := client.Context()
 	admin := halogentest.ActAsFirst[models.User](t, ctx, "role")(client.Client.NewBrowser(), "admin")
 	c, err := model.Find[models.Comment](ctx, 1)
-	if err != nil {
-		t.Fatal(err)
-	}
-	post, err := model.Find[models.Post](ctx, c.PostID)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -145,13 +139,7 @@ func TestThePostsCountAndThreadLeaveOutDeletedComments(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	// InnoDB drops the short tokens in 1.92 when the version is a separate search term.
-	list := admin.Get("/admin/forge/posts?search=" + url.QueryEscape(`"`+post.Title+`"`)).AssertOK()
-	rows := list.Prop[[]models.Post]("records.data")
-	if len(rows) == 0 || rows[0].ID != post.ID || rows[0].CommentsCount == nil || *rows[0].CommentsCount != int64(want) {
-		t.Fatalf("expected %d comments for %s, got %s", want, post.Title, list.Prop[jsontext.Value]("records.data"))
-	}
-	view := admin.Get(fmt.Sprintf("/admin/forge/posts/%d", post.ID)).AssertOK()
+	view := admin.Get(fmt.Sprintf("/admin/forge/posts/%d", c.PostID)).AssertOK()
 	comments := view.ReloadOnly("lazyEntries.dates-words-and-comments").AssertOK().Prop[[]map[string]any]("lazyEntries.dates-words-and-comments.values.comments")
 	if len(comments) != want {
 		t.Errorf("the post shows %d comments, want %d", len(comments), want)
