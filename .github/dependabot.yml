@@ -1,0 +1,53 @@
+# Weekly updates, one grouped pull request per ecosystem, each release a week old before it's proposed.
+version: 2
+updates:
+  - package-ecosystem: github-actions
+    directories: ['/', '/.github/actions/*']
+    schedule:
+      interval: weekly
+    cooldown:
+      default-days: 7
+    groups:
+      actions:
+        patterns: ['*']
+
+  - package-ecosystem: cargo
+    directory: /rust
+    schedule:
+      interval: weekly
+    cooldown:
+      default-days: 7
+      semver-major-days: 14
+    versioning-strategy: lockfile-only
+    # The lock file holds laravel-rust's minimum, which every pull request tests; full.yml tests its latest (D20).
+    ignore:
+      - dependency-name: 'laravel-rust*'
+    groups:
+      cargo:
+        patterns: ['*']
+
+  - package-ecosystem: gomod
+    directories: ['/go', '/go/tools', '/go/examples/*', '/go/examples/demo/plugins/redirects']
+    schedule:
+      interval: weekly
+    cooldown:
+      default-days: 7
+      semver-major-days: 14
+    # go.mod requires Laravel for Go's minimum, which every pull request tests; full.yml tests its latest (D20).
+    ignore:
+      - dependency-name: go.laravel.com
+    groups:
+      go:
+        patterns: ['*']
+
+  - package-ecosystem: npm
+    directories: ['/', '/rust/examples/demo/deploy/cloudflare']
+    schedule:
+      interval: weekly
+    cooldown:
+      default-days: 7
+      semver-major-days: 14
+    versioning-strategy: increase-if-necessary
+    groups:
+      npm:
+        patterns: ['*']

@@ -580,36 +580,22 @@ Complete each applicable item before the lane finishes:
 5. Every name that the lane adds or renames read against [Words and setters](#words-and-setters) and the vocabulary's reference, every public type it adds implementing `Debug`, and a rename recorded in the release's upgrade guide with no alias (D36).
 6. For a change to the wire, its Rust type and its contract file in `contract/v1` changed together and copied into both backends, `cargo test -p halogen-schema` and `cargo test -p halogen --test parity` in `rust/`, `go test ./schema` in `go/`, `npm test --workspace @halogenhq/conformance`, core's `npm run contract:types --workspace @halogenhq/core` and a review of the regenerated `contract.gen.ts`, and the corpus files with the checksum of any file that the version gains, its parity case and each language's declaration or known-missing entry.
 7. For an interactive control, the `ui-sdk` skill loaded and followed: UI SDK's component where it ships one, a core primitive on its behaviours where it doesn't, and the keyboard tests of [Accessibility and keyboard tests](#accessibility-and-keyboard-tests), with the break-it count of a primitive the lane adds in its report.
-8. Build locally with root `npm run build`, then `npm --prefix rust/examples/demo run build:theme` and `npm --prefix rust/examples/demo run build:halogen`, and copy what the backends embed. Run root `npm run check`, `types:check` and `test` after building, since the renderer's bundle and tree checks read `dist` (`halogen-frontend`). Core's Vitest covers the logic that the feature adds there; the renderer's tests cover the component's `value` and `onChange` (`fields/fields.test.tsx` for a field, `columns/columns.test.tsx` for a column and an editable cell, `entries/entry.test.tsx` for an entry and a field's View presentation, `form-renderer.test.tsx` for a layout, `data-table.test.tsx`, `filters/query-builder.test.tsx` and the hooks' tests for a list's parts, `actions/record-actions.test.tsx` for an action's run, `widgets/widget.test.tsx` and `widgets/chart.test.tsx` for a widget); and `src/corpus.test.tsx` renders its corpus cases through `@halogenhq/conformance` under axe. `npm run size --workspace @halogenhq/react` checks the bundle's budgets.
-9. Keep the local build for feature tests and the browser suite, using a rebuilt demo binary or `APP_DEBUG=true` for disk reads. The phase integrator in `.claude/workflows/halogen-phase.js` keeps its build until the browser suite finishes. For behavior that the browser decides, add a scenario to `conformance/browser`, which finds its elements by role, label and text (`testing-halogen`). Visual baselines belong to each renderer project: update intended React changes with `npx playwright test --project=react visual --update-snapshots` from `conformance/browser`, in its Playwright Linux Docker image, and inspect the images. Hide or mask clock- and weekday-dependent content.
+8. Build locally with root `npm run copies`, which builds the workspaces, The Forge's theme and asset module among them, and copies what the backends embed. Run root `npm run check`, `types:check` and `test` after building, since the renderer's bundle and tree checks read `dist` (`halogen-frontend`). Core's Vitest covers the logic that the feature adds there; the renderer's tests cover the component's `value` and `onChange` (`fields/fields.test.tsx` for a field, `columns/columns.test.tsx` for a column and an editable cell, `entries/entry.test.tsx` for an entry and a field's View presentation, `form-renderer.test.tsx` for a layout, `data-table.test.tsx`, `filters/query-builder.test.tsx` and the hooks' tests for a list's parts, `actions/record-actions.test.tsx` for an action's run, `widgets/widget.test.tsx` and `widgets/chart.test.tsx` for a widget); and `src/corpus.test.tsx` renders its corpus cases through `@halogenhq/conformance` under axe. `npm run size --workspace @halogenhq/react` checks the bundle's budgets.
+9. Keep the local build for feature tests, using a rebuilt demo binary or `APP_DEBUG=true` for disk reads. For behavior that the browser decides, add a scenario to `conformance/browser`, which finds its elements by role, label and text (`testing-halogen`), and label the pull request `e2e` so that CI runs the browser suite. Visual baselines belong to each renderer: for an intended change of look, label the pull request `update snapshots`, and CI retakes them in Playwright's Linux image and commits them to the branch; inspect the images. Hide or mask clock- and weekday-dependent content.
 10. Rewrite every affected user docs page whole under `AGENTS.md`, the coverage map included, and for a breaking change write its entry in the upgrade guide of the minor that ships it (`docs/rust/upgrade/`).
-11. Keep reviewed generated contracts and baselines with their sources. After the last test that uses the local build, restore the five paths below before committing. Leave build output out of agent branches and pull requests.
+11. Keep reviewed generated contracts and baselines with their sources. After the last test that uses the local build, run `npm run copies:restore` before committing. Leave build output out of agent branches and pull requests.
 
 ### Build output
 
-CI alone commits the files the backends embed and The Forge's theme and asset module in `rust/examples/demo/public/build`. For a component change, edit the renderer or the catalog at its source. Use these copies for local tests.
+CI alone commits the files the backends embed and The Forge's theme and asset module in `rust/examples/demo/public/build`. For a component change, edit the renderer, the catalog or the generators' stubs at its source; `npm run copies` writes these copies for local tests:
 
 | Source | Rust copy | Go copy |
 |---|---|---|
 | `packages/react/dist/panel` | `rust/halogen-react/dist` | `go/react/dist` |
 | `packages/core/lang/en.json` | `rust/halogen/resources/lang/en.json` | `go/lang/en.json` |
+| `rust/halogen-react/stubs` | | `go/react/stubs` |
+| `rust/examples/demo/resources/lang/halogen` | | `go/examples/demo/resources/lang/halogen` |
 
-Commit the contract's copies in `rust/halogen-schema/contract/v1` and `go/schema/contract/v1` with each change to `contract/v1`. The `tests` workflow builds the frontend and prepares the backend copies before the jobs that use them. It fails if a bundle, catalog or contract copy differs from its source.
+Commit the contract's copies in `rust/halogen-schema/contract/v1` and `go/schema/contract/v1` with each change to `contract/v1`. CI's `frontend` job builds the copies once for every backend job, and `npm run copies:check` fails when a copy, the contract's included, differs from its source. `npm run copies:restore` puts the committed copies back and removes added chunks before a commit.
 
-Restore the local build to `HEAD` and remove any added chunks just before committing.
-
-```shell
-git restore --source=HEAD --staged --worktree -- rust/halogen-react/dist rust/halogen/resources/lang/en.json rust/examples/demo/public/build go/react/dist go/lang/en.json
-git clean -fdq -- rust/halogen-react/dist rust/examples/demo/public/build go/react/dist go/lang/en.json
-```
-
-On a push to `main`, the `build` workflow watches the inputs to both the frontend and The Forge's binary.
-
-- The contract and frontend live under `contract/**`, `packages/core/**` and `packages/react/**`.
-- The root files are `package.json`, `package-lock.json` and `.node-version`.
-- The Rust workspace files are `rust/Cargo.toml` and `rust/Cargo.lock`. The crates are `rust/halogen/**`, `rust/halogen-macros/**`, `rust/halogen-react/**` and `rust/halogen-schema/**`.
-- The workflow also watches all of `rust/examples/demo/**` and its own file, `.github/workflows/build.yml`.
-
-The workflow uses the `halogen-bot` GitHub App token to check out the latest commit on `main` and push any changed output. It commits as `halogen-bot[bot]` with `[skip ci]` in the message, so the push starts no workflow.
-
-Completion of `build` on `main` triggers `demo` in `.github/workflows/demo.yml`. It deploys The Forge to [demo.halogenhq.dev](https://demo.halogenhq.dev) only if the build succeeded, even when the output was unchanged. Both workflows also accept manual runs on `main`. The [halogenhq.dev](https://halogenhq.dev) website is built and deployed by hand outside this repository.
+After a merge to `main` that changes the copies' sources or The Forge's binary, `build.yml` commits the copies as Halogen Bot with `[skip ci]`, so the push starts no workflow, and `deploy.yml` deploys The Forge to [demo.halogenhq.dev](https://demo.halogenhq.dev) once the build succeeded, even when the copies were unchanged. Both workflows also accept manual runs on `main`. The [halogenhq.dev](https://halogenhq.dev) website is built and deployed by hand outside this repository.

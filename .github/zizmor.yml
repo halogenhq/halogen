@@ -1,0 +1,5 @@
+rules:
+  self-repository:
+    # `$/` downloads the repository's 127 MB archive in each job that uses a shared action, and the archive's skill
+    # links into node_modules don't resolve; the shared actions run by path after the checkout.
+    disable: true

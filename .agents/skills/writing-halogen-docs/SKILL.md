@@ -118,7 +118,7 @@ Shop's library builds no tests, so a region that holds a test is a file of `test
 ::include[../../../rust/examples/shop/tests/compile_fail/forms/text_input/usage_2.rs#forms/text-input/2]{lang="rust,compile_fail" meta='title="src/admin/resources/customers.rs"'}
 ```
 
-The site labels such a sample “Doesn't compile”. The compiler's error follows the include right away, in a `text` block, and the docs test compares its lines that begin with `error` with the case's `.stderr`. Write the expected diagnostics with `TRYBUILD=overwrite cargo test -p halogen-shop --test compile_fail` on CI's toolchain, check that the diff shows the intended failure, and run again without the override. A nonempty `HALOGEN_SKIP_COMPILE_FAIL` skips trybuild.
+The site labels such a sample “Doesn't compile”. The compiler's error follows the include right away, in a `text` block, and the docs test compares its lines that begin with `error` with the case's `.stderr`. Write the expected diagnostics with `TRYBUILD=overwrite cargo test -p halogen-shop --test compile_fail` on the toolchain that `rust/rust-toolchain.toml` pins, with the committed lock file, check that the diff shows the intended failure, and run again without the override. CI compares them on that toolchain alone.
 
 Upgrade guides are ordered by minor version, newest first after the index. For `upgrade/0-3`, the code before is in `tests/compile_fail/upgrade/v0_3/`, the code after compiles in `src/docs/upgrade/v0_3.rs`, the import's test is `tests/docs/upgrade/v0_3.rs` and the origin migration is in `database/migrations/`. When the next guide takes its place, the outgoing guide's samples freeze together. The historic `upgrade/0-2` includes only `samples/upgrade/0-2.rs` and names its releases in its opening. Nothing under `samples/` compiles. Both guides are Rust only, and a release with a Go migration gets a Go guide.
 
@@ -335,7 +335,7 @@ Then run the targets that hold the samples you changed.
 
 [Verification](shop.md#verification) lists Shop's full checks. In `go/examples/shop/`, run `go vet ./...` and `go test ./...`, which include the scene comparisons.
 
-The `docs` job of `.github/workflows/tests.yml` runs lychee with `lychee.toml` over the docs and the READMEs, mapping this repository's `blob/main` and `tree/main` URLs to the checkout. Regular runs stay offline, and the daily run checks the web as well, leaving out loopback and Halogen's published API documentation. Anchors are the docs test's, since lychee can't read the site's `[#id]` syntax.
+The `docs` job of `.github/workflows/ci.yml` runs lychee with `lychee.toml` over the docs and the READMEs offline, mapping this repository's `blob/main` and `tree/main` URLs to the checkout, and runs `docs_pages`; it runs for a pull request that changes the docs, a README, `lychee.toml` or either Shop. The nightly full matrix checks the web's links as well, leaving out loopback and Halogen's published API documentation. Anchors are the docs test's, since lychee can't read the site's `[#id]` syntax.
 
 ## Site and agent contract
 

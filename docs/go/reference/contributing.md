@@ -51,21 +51,22 @@ Run the module's checks in `go/`, then each example app's. The apps' tests use S
 ```shell
 cd go
 gofmt -l .
-go vet ./...
 go tool -modfile=tools/go.mod golangci-lint run ./...
 go tool -modfile=tools/go.mod govulncheck ./...
 go test ./...
 cd examples/shop
-go vet ./...
+go tool -modfile=../../tools/go.mod golangci-lint run ./...
 go test ./...
 cd ../demo
-go vet ./...
+go tool -modfile=../../tools/go.mod golangci-lint run ./...
 go test ./...
 ```
 
+golangci-lint runs the standard linters that `go/.golangci.yml` names, govet among them, in each module.
+
 In `go/`, `go test ./...` runs the contract's suite in `schema`, which validates and round-trips the corpus and the presence cases, and builder parity in `halogentest/parity`, which compares each declaration with its frozen data. The Forge runs the HTTP cases. Its `known-missing.json` lists the cases it doesn't pass yet, each with the phase that passes it, and the runner runs those as well and fails on a listed case that passes, which keeps the list true. Shop runs the smoke cases and passes every one.
 
-A local `go.work` that uses the module and an app is fine, as long as it stays uncommitted. CI runs the module and both apps on SQLite and PostgreSQL against Laravel for Go's minimum, which `go.mod` requires, its latest tag and its `0.x` branch.
+A local `go.work` that uses the module and an app is fine, as long as it stays uncommitted. Each pull request runs the module and both apps on SQLite and PostgreSQL against Laravel for Go's minimum, which `go.mod` requires, and a nightly run adds MySQL, MariaDB and other PostgreSQL releases, Laravel for Go's latest tag and its `0.x` branch.
 
 ## Run the frontend checks
 
@@ -73,7 +74,7 @@ Install the pinned Node toolchain from the root lock file, and build before the 
 
 ```shell
 npm ci
-npm run build
+npm run copies
 npm run check
 npm run types:check
 npm test
@@ -81,20 +82,13 @@ npm test
 
 ## Leave the build output to CI
 
-Build locally to test a frontend change. CI copies `packages/react/dist/panel` into `go/react/dist` as real files, since a Go module's zip drops symbolic links, and `packages/core/lang/en.json` into `go/lang`. The build workflow commits both after the merge, so restore them before you commit.
-
-| Command | Output |
-|---|---|
-| `npm run build` | `packages/react/dist/panel`, the panel's bundle, and the libraries of core, the renderer and conformance, which git ignores |
-| `rm -rf go/react/dist && cp -R packages/react/dist/panel go/react/dist` | The bundle that `go/react` embeds |
-| `cp packages/core/lang/en.json go/lang/en.json` | The catalog that `go/lang` embeds |
+Build locally to test a frontend change. `npm run copies` builds the workspaces and copies `packages/react/dist/panel` into `go/react/dist` as real files, since a Go module's zip drops symbolic links, `packages/core/lang/en.json` into `go/lang`, the generators' stubs into `go/react/stubs` and The Forge's catalogs into the Go Forge, beside the Rust edition's copies. The build workflow commits them after the merge, so put the committed ones back before you commit.
 
 ```shell
-git restore --source=HEAD --staged --worktree -- go/react/dist go/lang/en.json
-git clean -fdq -- go/react/dist go/lang/en.json
+npm run copies:restore
 ```
 
-The contract works the other way: a change to it commits its copy under `go/schema/contract/v1` in the same change, made with `rm -rf go/schema/contract/v1 && cp -R contract/v1 go/schema/contract/v1`. CI fails on any difference.
+The contract works the other way: a change to it commits its copy under `go/schema/contract/v1` in the same change, made with `rm -rf go/schema/contract/v1 && cp -R contract/v1 go/schema/contract/v1`. `npm run copies:check`, which CI runs, fails on any difference.
 
 ## Review generated files
 
@@ -135,11 +129,15 @@ A sample's ID is the name of its Rust region, which keeps its name when the Rust
 
 One concept has one name in every language and on the wire. A constructor is `NewX` in its area's package and returns `*X`, and a builder chains through pointer receivers and takes a pointer to a field of the probe. Setters tell apart a fixed value, an operation, an expression, a callback, an ability and a size as `X`, `XOn`, `XWhen`, `XFunc`, `XFor` and `XFrom`, with `WithoutX` for an opt-out, and none takes a `bool`. A builder records its problems for `Register`, which joins them, and never panics.
 
-Format with `gofmt`, start the doc comment of every exported name with that name, and keep `go vet` and golangci-lint clean. Schema props are camelCase, record attributes keep their column names and query strings are snake_case. A change deletes the code and dependencies it supersedes.
+Format with `gofmt`, start the doc comment of every exported name with that name, and keep golangci-lint clean. Schema props are camelCase, record attributes keep their column names and query strings are snake_case. A change deletes the code and dependencies it supersedes.
+
+## Open the pull request
+
+A contribution is a focused branch with a change that reads well in review. CI runs the checks of the areas it touches, and its `ci` check reports them all; the pull request merges once it passes. The `e2e` label runs the browser suite against both Forges, and the `update snapshots` label retakes the screenshot baselines for an intended visual change.
 
 ## Release workflow
 
-Every package carries one product version, and the release workflow publishes the artifacts in dependency order once CI passes. From the release that completes Go parity, each release `vX.Y.Z` also tags the Go module `go/vX.Y.Z`, as Go names the tags of a module in a subdirectory. A contribution is a focused branch with a change that reads well in review. The project's workflow and release policy are in the [shared contribution guide](../../shared/contributing.md) and the [support policy](../../shared/support-policy.md).
+Every package carries one product version, and the release workflow publishes the artifacts in dependency order once the release branch passes CI with the full matrix. From the release that completes Go parity, each release `vX.Y.Z` also tags the Go module `go/vX.Y.Z`, as Go names the tags of a module in a subdirectory. The project's workflow and release policy are in the [shared contribution guide](../../shared/contributing.md) and the [support policy](../../shared/support-policy.md).
 
 ## See also
 

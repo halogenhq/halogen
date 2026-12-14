@@ -115,7 +115,10 @@ func TestAModeratorMovedToTheEditorsDeskBeforeThePlanRunsExportsNoReader(t *test
 	}
 	client.Attempt(plan).AssertFailed()
 	fake.AssertNothingBatched()
-	for path := range client.Disk("local").AllFiles(ctx, "halogen-files") {
+	for path, err := range client.Disk("local").AllFiles(ctx, "halogen-files") {
+		if err != nil {
+			t.Fatal(err)
+		}
 		t.Errorf("the plan wrote %s", path)
 	}
 }
@@ -146,7 +149,10 @@ func TestAModeratorMovedToTheEditorsDeskWhileTheExportRunsIsToldItFailed(t *test
 	client.Attempt(halogentest.QueuedExportFinish(t, fake, "subscribers")).AssertSucceeded()
 
 	// The frozen keys go, and the member is told, in their language.
-	for path := range client.Disk("local").AllFiles(ctx, "halogen-files") {
+	for path, err := range client.Disk("local").AllFiles(ctx, "halogen-files") {
+		if err != nil {
+			t.Fatal(err)
+		}
 		t.Errorf("the failed export left %s behind", path)
 	}
 	halogentest.AssertDatabaseNotificationSent[*halogen.Notification](t, notifications, &member, func(n schema.Notification) bool {

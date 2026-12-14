@@ -415,64 +415,30 @@ Measure gzip before adding a heavy dependency or raising a budget, and record th
 
 ### Build output and CI
 
-A checkout can serve the panel without Node because each published crate or Go module carries the files it embeds. Copy the bundle as real files and the catalog from core.
+A checkout can serve the panel without Node because each published crate or Go module carries the files it embeds. `npm run copies` builds every workspace and writes them as real files, since a Go module's zip drops symbolic links:
 
 | Source | Rust copy | Go copy |
 |---|---|---|
 | `packages/react/dist/panel` | `rust/halogen-react/dist` | `go/react/dist` |
 | `packages/core/lang/en.json` | `rust/halogen/resources/lang/en.json` | `go/lang/en.json` |
+| `rust/halogen-react/stubs` | | `go/react/stubs` |
+| `rust/examples/demo/resources/lang/halogen` | | `go/examples/demo/resources/lang/halogen` |
 
-The fifth path is `rust/examples/demo/public/build`. It holds only `halogen/theme.css` from `build:theme` and the asset module, `halogen-extensions.js` and `halogen/*.js`, from `build:halogen`. CI alone commits these five outputs. Keep them out of agent branches and pull requests. Commit the contract copies in `rust/halogen-schema/contract/v1` and `go/schema/contract/v1` with each change to `contract/v1`.
+The demo's `build`, which the root `build` runs, empties `rust/examples/demo/public/build` and writes `halogen/theme.css` from `build:theme` and the asset module, `halogen-extensions.js` and `halogen/*.js`, from `build:halogen`; the demo's Vite config keeps the output directory so that the theme survives the asset build, and the empty start keeps obsolete chunks out. CI alone commits these copies. Keep them out of agent branches and pull requests. Commit the contract copies in `rust/halogen-schema/contract/v1` and `go/schema/contract/v1` with each change to `contract/v1`; `npm run copies:check` compares every copy, the contract's included, with its source.
 
 #### Verify a local build
 
-Run these commands from the repository root after `npm ci`.
-
-```shell
-npm run build
-rm -rf rust/halogen-react/dist go/react/dist
-cp -R packages/react/dist/panel rust/halogen-react/dist
-cp -R packages/react/dist/panel go/react/dist
-cp packages/core/lang/en.json rust/halogen/resources/lang/en.json
-cp packages/core/lang/en.json go/lang/en.json
-rm -rf rust/examples/demo/public/build
-npm --prefix rust/examples/demo run build:theme
-npm --prefix rust/examples/demo run build:halogen
-npm run check
-```
-
-Rebuild the demo binary to embed the bundle or set `APP_DEBUG=true` to read it from disk. Keep the local build through the tests and browser suite. Follow the order in `.claude/workflows/halogen-phase.js` and restore the output and remove added hashed chunks just before committing.
-
-```shell
-git restore --source=HEAD --staged --worktree -- rust/halogen-react/dist rust/halogen/resources/lang/en.json rust/examples/demo/public/build go/react/dist go/lang/en.json
-git clean -fdq -- rust/halogen-react/dist rust/examples/demo/public/build go/react/dist go/lang/en.json
-```
+After `npm ci` at the repository's root, run `npm run copies` and then `npm run check`, whose bundle and tree checks read `dist`. Rebuild the demo binary to embed the bundle, or set `APP_DEBUG=true` to read it from disk. Keep the copies through the tests that need them, then run `npm run copies:restore`, which puts the committed copies back and removes added hashed chunks, just before committing.
 
 #### Check a pull request
 
-Both `.github/workflows/tests.yml` and `.github/workflows/bench.yml` build from the commit under test. Their `frontend` jobs run `npm ci` and `npm run build`, copy the bundle and catalog into both backends, then clear `rust/examples/demo/public/build` before running `build:theme` and `build:halogen`. The demo's Vite config preserves the output directory so the theme survives the asset build. Starting with an empty directory keeps obsolete chunks out.
-
-| Artifact | Contents | Jobs that replace the committed output |
-|---|---|---|
-| `frontend-build` | Rust bundle and catalog copies and The Forge's theme and asset module | `tests` runs `rust`, `databases`, `plugin-template`, `skeleton`, `e2e` and `mcp-authorization-server`. The Rust benchmark runs in `bench`. |
-| `go-copies` | Go bundle and catalog copies | `tests` runs `go` and `go-databases`. The Go benchmark runs in `go-bench`. |
-
-The `tests` workflow checks every bundle, catalog and contract copy against its source. The `bench` workflow runs on pushes to `main` and on pull requests that change `rust/halogen*/**`, `rust/examples/demo/**`, `go/**`, `packages/core/**`, `packages/react/**`, `package.json`, `package-lock.json`, `.node-version`, `rust/Cargo.toml`, `rust/Cargo.lock` or `.github/workflows/bench.yml`.
-
-The `assets` workflow runs `npm audit`, then builds before `npm run check`, `npm run types:check`, `npm test` and size-limit. Its `extension` job type-checks and builds the demo's components in a separate project against the packed core and renderer.
+`ci.yml`'s `frontend` job runs `npm ci` and `npm run copies` once from the commit under test and uploads the copies as the `copies` artifact; every Rust and Go job, the browser suite included, replaces the committed copies with it. The job then runs `copies:check`, compares the Redirects plugin's rebuilt stylesheet with the committed one, and runs `npm run check`, `npm run types:check`, `npm test` and size-limit. It runs for every change outside the roadmap and CI, since the root check reads the whole tree and every backend job needs the copies. The bench (`bench.yml`) builds its own copies weekly, and the full matrix (`full.yml`) its own with `npm audit` (D73).
 
 #### Build and deploy from main
 
-A push to `main` starts `build` when it changes a watched path. These include the inputs to The Forge's binary, so a Rust change can trigger a deploy even when the bundle and catalog stay the same.
+A push to `main` starts `build.yml` when it changes the copies' sources or The Forge's binary: `contract/**`, `packages/**`, the root's `package.json`, `package-lock.json` and `.node-version`, `rust/Cargo.toml`, `rust/Cargo.lock`, `rust/rust-toolchain.toml`, the four crates, `rust/examples/demo/**` and the workflow itself. With Halogen Bot's token it checks out the latest commit on `main`, runs `npm run copies` and `copies:check`, and when a copy changed, commits them as `halogen-bot[bot]` with `[skip ci]` in the message, so the push starts no workflow. Runs queue in order; a push that races a merge fails, and the merge's own run builds next.
 
-- The contract and frontend live under `contract/**`, `packages/core/**` and `packages/react/**`.
-- The root files are `package.json`, `package-lock.json` and `.node-version`.
-- The Rust workspace files are `rust/Cargo.toml` and `rust/Cargo.lock`. The crates are `rust/halogen/**`, `rust/halogen-macros/**`, `rust/halogen-react/**` and `rust/halogen-schema/**`.
-- The workflow also watches all of `rust/examples/demo/**` and its own file, `.github/workflows/build.yml`.
-
-With the `halogen-bot` GitHub App token, `build` checks out the latest commit on `main`. It builds the workspaces, copies the bundle and catalog into both backends, checks those copies and the contract copies, then builds the theme and asset module in an empty `public/build`. If any of the five outputs changed, it commits as `halogen-bot[bot]` and pushes with the same token. The commit message includes `[skip ci]`, so the push starts no workflow.
-
-The `demo` workflow in `.github/workflows/demo.yml` runs when `build` completes on `main`. A successful run deploys The Forge from the latest commit on `main` to [demo.halogenhq.dev](https://demo.halogenhq.dev), even if there was nothing to commit. Any other build result skips the deployment. Both workflows also accept manual runs on `main`.
+`deploy.yml` runs when `build` completes on `main`. A successful run deploys The Forge from the latest commit on `main` to [demo.halogenhq.dev](https://demo.halogenhq.dev), even if there was nothing to commit; any other build result skips the deployment. Both workflows also accept manual runs on `main`.
 
 ### Checks
 

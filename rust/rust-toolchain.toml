@@ -1,0 +1,5 @@
+# The toolchain that CI builds, tests and releases with, and that the compile-fail cases' expected errors come from.
+[toolchain]
+channel = "1.100.1"
+components = ["clippy", "rustfmt"]
+profile = "minimal"

@@ -46,7 +46,7 @@ A change to emitted or consumed JSON changes `contract/v1` in the same contribut
 
 Update builder parity, HTTP or renderer cases at the boundary that owns the behavior. Preserve the frozen corpus checksums. Keep renderer-framework names and imports out of framework-free packages and contract data.
 
-The contract copies shipped by backend packages change with the source contract. CI checks that the copies match.
+The contract copies shipped by backend packages change with the source contract. `npm run copies:check`, which CI runs, checks that the copies match.
 
 ## Write documentation as a whole
 
@@ -60,15 +60,15 @@ Install and check the frontend workspace from the repository root:
 
 ```shell
 npm ci
+npm run copies
 npm run check
 npm run types:check
 npm test
-npm run build
 ```
 
-Run checks appropriate to the change. The repository instructions and CI define the required gates. The [server reference](../rust/reference/server-api.md) lists backend commands and features. [Frontend conformance](frontend-conformance.md) describes renderer verification.
+Run checks appropriate to the change. CI runs the checks of the areas a pull request touches and reports them in one `ci` check, which a pull request needs to merge. The [server reference](../rust/reference/server-api.md) lists backend commands and features. [Frontend conformance](frontend-conformance.md) describes renderer verification.
 
-CI commits renderer bundles, catalog copies and demo build output. Build them locally when verification needs them, then restore those generated files before submitting.
+CI commits renderer bundles, catalog copies and demo build output, which `npm run copies` builds and writes. Build them locally when verification needs them, then run `npm run copies:restore` before submitting.
 
 ## Send a pull request
 
@@ -76,9 +76,11 @@ Use a lowercase branch name and imperative commit subjects. Keep one logical cha
 
 Include the feature's application example and coverage in the same change. The reviewer should be able to reproduce the result from the pull request.
 
+A maintainer adds the `e2e` label to run the browser suite against both backends, and the `update snapshots` label to retake the screenshot baselines after an intended visual change. CI commits the retaken baselines to the pull request's branch.
+
 ## Releases
 
-Maintainers publish through the CI-gated release branch. One product version covers the crates and npm packages. The Go module joins that version when it reaches parity.
+Maintainers publish through the release branch, which passes CI with the full matrix first. One product version covers the crates and npm packages. The Go module joins that version when it reaches parity.
 
 Write each release's changelog section before preparing the release. Each section covers all packages. The release workflow refuses a version without a section and uses that section for the GitHub release notes.
 

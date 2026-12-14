@@ -50,23 +50,23 @@ The phase specifications draw on these sources.
 
 ## Releases
 
-Every release carries one version for the npm packages and the crates, and from the release that completes Go parity for the Go module, tagged `go/vX.Y.Z` beside `vX.Y.Z`. Craft releases them (D8): the release workflow's `prepare` stage cuts `release/X.Y.Z` from `main` once `CHANGELOG.md`'s section for the version is written, and its `publish` stage, once that branch's CI is green, publishes the npm packages and the crates, tags the commit, writes the GitHub release and merges the branch into `main`.
+The crates and npm packages share one version. Starting with the release that completes Go parity, the Go module gets the same version under a second tag, `go/vX.Y.Z`, on the same commit as `vX.Y.Z` ([D8](decisions.md#d8-releases-and-the-gate)).
 
 | Release | What it is | Status |
 |---|---|---|
-| 0.1.0 | The first preview: the crates and npm packages on laravel-rust `^0.2` (PR #57, tag `v0.1.0`) | published 2026-12-08 |
+| 0.1.0 | The first preview with the crates and npm packages on laravel-rust `^0.2` (PR #57, tag `v0.1.0`) | published 2026-12-08 |
 | 0.2.0 | The preview on laravel-rust `^0.3`, with everything merged since 0.1.0 (`CHANGELOG.md`'s `[0.2.0]`, PR #93, tag `v0.2.0`) | published 2026-12-10 |
-| 0.3.0 | The first release through the release workflow, with P67, P68 and P69: the capability traits, the setter grammar's renames and the contract (`upgrade/0-3.md`) | next |
+| 0.3.0 | The first release through the release workflow, with the capability traits, setter renames and wire contract from P67, P68 and P69 | next |
 | 1.0 | Verified v1 crates and npm packages, including the renderers, both stable MCP servers and the Go module if P70 is complete. Only P56's provider layer can ship experimental (D60, D68). | after wave Z and the [gate](phases/p21-launch.md) |
 
-**0.3** is cut once wave U3 (P69) has merged and the tasks below are done:
+For **0.3.0**, the maintainer dispatches the [release workflow](../.github/workflows/release.yml) twice from `main`. Once the preparation pull request merges, `prepare` checks the changelog and cuts `release/0.3.0`. Once CI passes on that branch, `publish` publishes the crates and npm packages, tags the commit, writes the GitHub release and merges the branch into `main`.
 
 | Task | Where | Status |
 |---|---|---|
-| The release tool chosen on evidence, with its configuration and workflow | P69 T69.11, D8 | done |
-| The organization's GitHub App, Halogen Bot, installed on this repository with permission to push to `main` and `release/**`, its client ID in the repository variable `HALOGEN_BOT_CLIENT_ID` and its key in the secret `HALOGEN_BOT_PRIVATE_KEY`, and a `release` environment that only the maintainer may approve | the repository's settings | todo |
-| Trusted publishing for `@halogenhq/core` and `@halogenhq/react` on npm, and for the four crates on crates.io, each naming `release.yml` and the `release` environment | npm and crates.io, by the maintainer | todo |
-| `CHANGELOG.md`'s Unreleased becomes `[0.3.0]`, and `upgrade/0-3.md` covers every breaking change | the release's preparation pull request | todo |
+| Choose and configure Craft and the release workflow | P69 T69.11, D8 | done |
+| Install Halogen Bot with permission to push to `main` and `release/**`. Store its client ID in the variable `HALOGEN_BOT_CLIENT_ID` and its key in the secret `HALOGEN_BOT_PRIVATE_KEY`. Restrict the `release` environment to `main` and approval by the maintainer alone. | Repository settings | done 2026-12-11 |
+| Configure trusted publishing for `release.yml` and the `release` environment for `@halogenhq/core` and `@halogenhq/react` on npm and `halogen`, `halogen-schema`, `halogen-macros` and `halogen-react` on crates.io | Maintainer on npm and crates.io | done 2026-12-14 |
+| Prepare the [0.3.0 changelog](../CHANGELOG.md) and cover the breaking changes in [Upgrade to 0.3](../docs/rust/upgrade/0-3.md) | Release preparation pull request | done |
 
 **0.2** was cut from `main` once wave S had merged, because 0.1.0 requires laravel-rust `^0.2` and doesn't build in an application on 0.3, which the skeleton uses since 2026-12-08. It needed:
 
@@ -169,7 +169,7 @@ Phases in one row own disjoint files and run together in one workflow call.
   - **Y2 hardens the release candidate** with CI coverage, a security review and the bench on the finished code, so the guide's numbers describe what ships.
   - **Y3 closes what no wave owned:** the open v1 tasks that waves T to Y left outside their rows, and the Backlog rows that waves X and Y found.
   - **Y3c polishes the panel's details (D64)** before Y4, so the official plugins, the assistant and the Vue and Svelte renderers are built on the polished components.
-  - **Q1 to Q6 run P73 alone** after Y3c and P70 G10, before Y4. The six waves cover both editions and the frontend. Q2 takes the hosted matrix and branch protection from P36 T36.8 (T73.9, D72).
+  - **Q1 to Q6 run P73 alone** after Y3c and P70 G10, before Y4. The six waves cover both editions and the frontend. Q2 takes the hosted matrix and branch protection from P36 T36.8 (T73.9, D72, D73).
   - **Y4 to Y7 build what D60 moved into v1,** on the finished core and in dependency order. Y4 first finishes P65: the security settings that stay the host's (T65.30), and by D65 to D67 the directory, the theme contract's version, renderer modules named by ID and conformance on a configured value, since the official plugins build on them. Then it takes the official plugins (P66), so they exercise P65's platform before its contract freezes, beside dev-time MCP (P57), which needs none of the later phases. Y5 takes the MCP server (P55) beside the HTTP API (P59), whose reads and writes reuse P55 T55.2–T55.3's JSON Schemas and access check and follow those tasks inside the wave, and P54's review closes there with P55's tools. Y6 takes P56 alone, the chat first, since it runs P55's tools and its screens touch the shell, the navigation and the macro. Y7 takes P71 alone and last, so the Vue and Svelte renderers port a React renderer that holds every component of v1. Each is about two to three recent waves' worth of lane-days (D60).
   - **The official plugins and additional renderers are on hold.** P66 and G11's plugins, and P71 and G13's renderers, remain in v1. Whether 1.0 waits for them is undecided. Y4 runs P65 and P57 without P66. Y6 follows Y4.
   - **Y8 verifies what Y4 to Y7 added** (P36 T36.10–T36.12): CI as the gate for it, a security review of its surface, and accessibility and visual baselines per renderer. Verification, not building, is the limit of this plan (D60).
@@ -438,12 +438,12 @@ What Halogen needs from Laravel for Go (`laravel/go-framework`, module `go.larav
 
 Pass one phase such as `{ "phase": "R1" }` or one row such as `{ "phase": ["P22", "P35"] }` to `.claude/workflows/halogen-phase.js`. A run shares one integration branch, `phase/p22-p35` in the second example.
 
-1. Read the specs and group open tasks into waves. Give each wave three to five balanced lanes, at most six. Warm `.claude/target-seed`.
-2. Give each lane a worktree and an APFS copy-on-write clone of the seed. Run the checks for its tasks there.
-3. Merge the lanes and run the full local checks once. Include the browser suite for HTTP or UI changes.
+1. Read the specs and group open tasks into waves. Give each wave three to five balanced lanes, at most six.
+2. Give each lane a worktree. Run the targeted checks of its files there, and leave builds and suites to CI (D72).
+3. Merge the lanes into the pull request. Label it `e2e` for HTTP or UI changes, so that CI runs the browser suite.
 4. Run the standard and adversarial Codex reviews through codex-plugin-cc in read-only mode. Stop if either fails to run.
 5. Have one agent verify and resolve findings, close remaining gaps, rerun checks and record results.
 
-The orchestrator opens each pull request against `main` on `halogenhq/halogen` and merges it as soon as the full local checks pass, without waiting for CI. It pulls `main` and fixes CI failures forward (D72). Lane agents never push, publish or merge.
+The orchestrator opens each pull request against `main` on `halogenhq/halogen` with auto-merge on, and GitHub merges it once `ci` passes (D72, D73). Lane agents never push, publish or merge.
 
 The commercial roadmap lives in the gitignored `commercial.md`.

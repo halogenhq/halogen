@@ -20,6 +20,12 @@ jsonschema = { version = "0.65.0", default-features = false }
 # The JSON Schema 2020-12 of what a write takes or a read returns, which MCP's tools and the API's document carry.
 schemars = { version = "1.2.3", default-features = false, features = ["std"] }
 
+# CI's builds: the dev profile without debug info, which keeps the workspace's test binaries within a hosted runner's
+# memory and disk.
+[profile.ci]
+inherits = "dev"
+debug = false
+
 # laravel-rust's library is `laravel`, the name its code imports.
 [workspace.metadata.cargo-machete.renamed]
 laravel-rust = "laravel"

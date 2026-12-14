@@ -1,0 +1,18 @@
+name: Commit as Halogen Bot
+description: Makes Halogen Bot, the organization's GitHub App, git's author, from an installation token that actions/create-github-app-token minted before the checkout.
+inputs:
+  token:
+    required: true
+  app-slug:
+    required: true
+runs:
+  using: composite
+  steps:
+    - shell: bash
+      env:
+        GH_TOKEN: ${{ inputs.token }}
+        APP_SLUG: ${{ inputs.app-slug }}
+      run: |
+        id=$(gh api "/users/${APP_SLUG}[bot]" --jq .id)
+        git config --global user.name "${APP_SLUG}[bot]"
+        git config --global user.email "${id}+${APP_SLUG}[bot]@users.noreply.github.com"
