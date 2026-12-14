@@ -34,7 +34,8 @@ use crate::relation_manager::{ModelQuery, RelationManager};
 use crate::resource::finders::record_object;
 use crate::resource::{
     Abilities, BoxFuture, ErasedRecord, Exposure, FormRecord, IndexRecords, Labels, Narrowing, PageHeaders,
-    RecordOptions, SavedRecord, TableActions, TableQuery, Update, edit_attributes, index_attributes, version_token,
+    RecordOptions, SavedRecord, TableActions, TableQuery, Update, edit_attributes, index_attributes, project,
+    version_token,
 };
 use crate::resource::{
     ResourceActions, ResourceActivityLog, ResourceAuthorization, ResourceIdentity, ResourceNavigation, ResourceReads,
@@ -344,8 +345,9 @@ impl<R: StoreResource> StoreParts<R> {
     /// The record as the edit and View pages receive it: its key, its title and the form's fields,
     /// as their states hydrate them.
     fn edit_record(&self, record: &R::Model, schema: &schema::Resource) -> laravel::Result<Value> {
-        let projected = project(&to_json(record)?, &edit_attributes(schema));
-        self.form().format_states(projected)
+        let names = edit_attributes(schema);
+        let projected = project(to_json(record)?, names.iter().map(String::as_str), &names);
+        self.form().format_states(Value::Object(projected))
     }
 
     /// The record's version token (D24): the store's own, or else a hash of its edit record. None
@@ -528,10 +530,8 @@ impl<R: StoreResource> StoreParts<R> {
         };
         for record in &page.rows {
             let key = record_key(record)?;
-            let mut row = project(&to_json(record)?, &shown);
-            if let Value::Object(row) = &mut row {
-                row.extend(table.computed_states(record, LazyStates::Inline));
-            }
+            let mut row = project(to_json(record)?, shown.iter().map(String::as_str), &shown);
+            row.extend(table.computed_states(record, LazyStates::Inline));
             match table.record_url_of(record) {
                 RecordUrl::Page => {}
                 RecordUrl::Url(url) => {
@@ -1636,16 +1636,6 @@ fn changes<M: Row>(before: Option<&M>, after: Option<&M>) -> laravel::Result<Vec
             })
         })
         .collect())
-}
-
-/// `record` with the attributes `names` alone.
-fn project(record: &Value, names: &[String]) -> Value {
-    Value::Object(
-        names
-            .iter()
-            .filter_map(|name| Some((name.clone(), record.get(name)?.clone())))
-            .collect(),
-    )
 }
 
 /// `query` as the server reads it for `table`: without its search when the browser searches the

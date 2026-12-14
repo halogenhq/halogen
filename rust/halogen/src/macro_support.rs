@@ -28,7 +28,7 @@ pub use crate::resource::{
     Abilities, BoxFuture, ExposedActions, ExposedSchema, FormRecord, FoundRecord, IndexRecords, Labels, Narrowing,
     PageHeader, PageHeaders, RecordLessPage, RecordOptions, Reordering, ResourcePolicy, SavedRecord, TableActions,
     TableQuery, Update, bound_slug, configured_labels, decode_key, edit_attributes, exposed_schema, index_attributes,
-    nested_parent, parse_key, registration_slug, version_token,
+    nested_parent, parse_key, project, registration_slug, version_token,
 };
 pub use crate::resource_url::current_url;
 pub use crate::table::columns::check_written_cell;

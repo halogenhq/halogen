@@ -424,11 +424,9 @@ pub(crate) fn generate(args: Args, mut block: ItemImpl, manager: Option<Manager>
     }
 
     let Projection {
-        rows: row_structs,
-        row_impls,
+        keys: projected_keys,
         attributes_fields,
         construct,
-        index_row,
         index_names,
         index_row_of,
         edit_record_of,
@@ -492,7 +490,7 @@ pub(crate) fn generate(args: Args, mut block: ItemImpl, manager: Option<Manager>
         constructor,
         write_impls,
         mode.items,
-        row_impls,
+        projected_keys,
         capabilities.items,
         resource_schema(
             declaration,
@@ -503,7 +501,7 @@ pub(crate) fn generate(args: Args, mut block: ItemImpl, manager: Option<Manager>
         write_helpers(&columns),
         queries(declaration, &marks),
         sorting(&index_names, &index_row_of, &relations.sort_values, resource, user),
-        rows(&index_row, resource, &mode.row_states, user),
+        rows(resource, &mode.row_states, user),
         record_writes,
         change_items(&columns),
         database(),
@@ -539,18 +537,17 @@ pub(crate) fn generate(args: Args, mut block: ItemImpl, manager: Option<Manager>
         }
     });
     let fields = quote!(#action_fields #attributes_fields #configuration_field);
-    expansion(declaration, &block, &fields, &row_structs, &items)
+    expansion(declaration, &block, &fields, &items)
 }
 
-/// The resource's struct, of the fields of `new`'s parts with `fields`, its rows' structs, `rows`,
-/// and its `items` in a `const` block that names its model `ResourceModel`, beside `block`, the
-/// `impl` that declares it. A resource generic over the user declares its struct with the block's
-/// generics, and each of its items that names the user declares the parameter.
+/// The resource's struct, of the fields of `new`'s parts with `fields`, and its `items` in a `const`
+/// block that names its model `ResourceModel`, beside `block`, the `impl` that declares it. A resource
+/// generic over the user declares its struct with the block's generics, and each of its items that
+/// names the user declares the parameter.
 fn expansion(
     declaration: &Declaration,
     block: &ItemImpl,
     fields: &TokenStream,
-    rows: &TokenStream,
     items: &[TokenStream],
 ) -> syn::Result<TokenStream> {
     let Declaration {
@@ -608,8 +605,6 @@ fn expansion(
         #block
 
         #declared
-
-        #rows
 
         const _: () = {
             use ::halogen::json::{Map, Value};
