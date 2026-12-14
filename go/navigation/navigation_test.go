@@ -27,7 +27,7 @@ func TestAnItemLeadsWhereItsURLFuncSendsTheUserAndMatchesItExactly(t *testing.T)
 	if err != nil || !ok {
 		t.Fatal(ok, err)
 	}
-	if shown.URL != "/admin/forge/posts?author=7" || shown.ActivePattern != shown.URL || group != "Newsroom" || *shown.Sort != 1 || shown.ShouldOpenURLInNewTab != nil {
+	if shown.URL != "/admin/forge/posts?author=7" || shown.ActivePattern != shown.URL || group != "Newsroom" || *shown.Sort != 1 || shown.OpenURLInNewTab != nil {
 		t.Fatalf("the item is %+v in %q", shown, group)
 	}
 }
@@ -65,7 +65,7 @@ func TestAResourcesItemLaysItsOwnSettingsOverTheResourcesAndLeadsToItsList(t *te
 	item := navigation.NewResourceItem[user]("posts").Icon("pen").Sort(2).OpenURLInNewTab()
 	sort := int64(5)
 	shown, group := item.Overlay(schema.NavigationItem{Label: "Posts", URL: "/admin/posts", Icon: "file", ActiveIcon: "file-text", Sort: &sort}, "Newsroom")
-	if shown.Label != "Posts" || shown.Icon != "pen" || shown.ActiveIcon != "file-text" || *shown.Sort != 2 || !*shown.ShouldOpenURLInNewTab || group != "Newsroom" {
+	if shown.Label != "Posts" || shown.Icon != "pen" || shown.ActiveIcon != "file-text" || *shown.Sort != 2 || !*shown.OpenURLInNewTab || group != "Newsroom" {
 		t.Errorf("the item is %+v in %q", shown, group)
 	}
 	if problem := item.Problem(); problem != nil {

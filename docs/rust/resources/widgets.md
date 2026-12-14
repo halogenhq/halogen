@@ -18,7 +18,7 @@ Show stock counts above the product list or a customer's spending below their re
 
 Define `StockLevels` and register it in `ProductResource::header_widgets`. The widget starts each query with active products in scope. Low stock means one to nine units. Sold out includes zero and negative stock.
 
-::include[../../../rust/examples/shop/src/docs/resources/widgets.rs#resources/widgets/1]{meta='title="src/admin/resources/products.rs"'}
+::include[../../../rust/examples/shop/docs/resources-structure/src/widgets.rs#resources/widgets/1]{meta='title="src/admin/resources/products.rs"'}
 
 The three stats appear between the heading and the table. Deferred content lets rows appear first. Choose `eager` when the initial response must include the figures.
 
@@ -38,7 +38,7 @@ Excluded pages receive neither the component code nor its data. `page()` identif
 
 `CustomerOrders` parses the route key as an `i64` and returns an empty overview if it can't. The two footer stats count orders and sum spending in USD, excluding cancelled orders.
 
-::include[../../../rust/examples/shop/src/docs/resources/widgets.rs#resources/widgets/2]{meta='title="src/admin/resources/customers.rs"'}
+::include[../../../rust/examples/shop/docs/resources-structure/src/widgets.rs#resources/widgets/2]{meta='title="src/admin/resources/customers.rs"'}
 
 The key arrives as text. Keep it as text for a product slug. The page authorizes the customer, but your order query still needs the customer predicate.
 
@@ -50,7 +50,7 @@ The key arrives as text. Keep it as text for a product slug. The page authorizes
 
 Import `std::time::Duration` and replace the product resource's header method to poll once a minute for users who can create products.
 
-::include[../../../rust/examples/shop/src/docs/resources/widgets.rs#resources/widgets/3]{meta='title="src/admin/resources/products.rs"'}
+::include[../../../rust/examples/shop/docs/resources-structure/src/widgets.rs#resources/widgets/3]{meta='title="src/admin/resources/products.rs"'}
 
 `visible_for` checks access before sending schema or data. Responsive hiding alone provides no [access check](../concepts/authorization.md).
 

@@ -89,15 +89,7 @@ async fn run<U: PanelUser, I: PanelId>(
     let version = sent_version(&request);
     let ran = resource
         .actions()
-        .run_action(
-            user,
-            &key,
-            &action,
-            input,
-            version.as_deref(),
-            &related,
-            panel.writes.database_transactions,
-        )
+        .run_action(user, &key, &action, input, version.as_deref(), &related)
         .await;
     if Precognition::current().is_some() {
         return precognition::respond(ran);
@@ -266,7 +258,6 @@ pub(crate) mod downloads {
                 pending.input,
                 pending.version.as_deref(),
                 &related,
-                panel.writes.database_transactions,
             )
             .await?;
         let download = result.take_download().ok_or_else(|| {

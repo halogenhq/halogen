@@ -21,7 +21,7 @@ Keep decisions that vary by panel on the plugin value. The application sets them
 
 For Stock Alerts, the section sets the number of units that trigger a warning. This panel uses `plugin_with` to put the notice before the resource links.
 
-::include[../../../rust/examples/shop/src/docs/plugins/index.rs#plugins/index/1]{meta='title="src/admin/mod.rs"'}
+::include[../../../rust/examples/shop/docs/plugins/src/index.rs#plugins/index/1]{meta='title="src/admin/mod.rs"'}
 
 `.plugin::<StockAlerts>()` puts it at the end of navigation. Two panels can pick different locations. Handlers and pages read the value for the panel serving the request.
 

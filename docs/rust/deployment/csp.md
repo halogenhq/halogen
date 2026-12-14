@@ -16,7 +16,7 @@ Allow product images from a CDN while keeping the panel's default restrictions o
 
 Import `Directive` from `halogen::csp`. In `panel()`, extend `ImgSrc` through `content_security_policy`. This permits images from the store's CDN without adding that host to other directives.
 
-::include[../../../rust/examples/shop/src/docs/deployment/csp.rs#deployment/csp/1]{meta='title="src/admin/mod.rs"'}
+::include[../../../rust/examples/shop/docs/deployment/src/csp.rs#deployment/csp/1]{meta='title="src/admin/mod.rs"'}
 
 Pass one source per string. Empty strings, whitespace, semicolons and commas cause a panic. `ScriptSrc` also rejects `'unsafe-eval'`, `'unsafe-inline'`, `'unsafe-hashes'` and `*`. `StyleSrc` rejects `'unsafe-inline'` for style elements.
 
@@ -62,7 +62,7 @@ document.head.append(style);
 
 Keep the CDN rule and add `report_to_panel()` to send violations to `POST /admin/csp-reports` on this panel.
 
-::include[../../../rust/examples/shop/src/docs/deployment/csp.rs#deployment/csp/4]{meta='title="src/admin/mod.rs"'}
+::include[../../../rust/examples/shop/docs/deployment/src/csp.rs#deployment/csp/4]{meta='title="src/admin/mod.rs"'}
 
 The route accepts modern and legacy reports without a session or CSRF token. It allows 60 requests per minute per address and bodies up to 64 KiB. Each request logs at most 20 violations.
 
@@ -72,7 +72,7 @@ Logs omit query strings, fragments and blocked code samples. Paths remain, so re
 
 This configuration tests the default policy without the CDN exception. `report_only()` asks the browser to report violations without blocking content under this policy.
 
-::include[../../../rust/examples/shop/src/docs/deployment/csp.rs#deployment/csp/5]{meta='title="src/admin/mod.rs"'}
+::include[../../../rust/examples/shop/docs/deployment/src/csp.rs#deployment/csp/5]{meta='title="src/admin/mod.rs"'}
 
 Exercise each workflow, including custom components. Fix missing nonces and add the origins you intend to trust. Remove `report_only()`, keep reporting enabled and test again under enforcement.
 

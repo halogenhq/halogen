@@ -19,7 +19,7 @@ roadmap: [P26]
 
 In `OrderResource`, the form uses `ToggleButtons` and the table uses a `10rem` select. Both write `Order::status`. Import `HasOptions` for `OrderStatus::options()` on the form. The column gets the same choices through `enum_options()`.
 
-::include[../../../rust/examples/shop/src/docs/tables/select_column.rs#tables/select-column/1]{meta='title="src/admin/resources/orders.rs" preview="A list of orders with a status select in each row, on Shipped, Processing and Pending."'}
+::include[../../../rust/examples/shop/docs/tables-columns/src/select_column.rs#tables/select-column/1]{meta='title="src/admin/resources/orders.rs" preview="A list of orders with a status select in each row, on Shipped, Processing and Pending."'}
 
 **Binds to:** selectable text, numbers, enums and nullable equivalents. A relationship stores a foreign key.
 
@@ -71,7 +71,7 @@ For width and labels, see [Column basics](column-basics.md).
 
 In the orders column tuple, use `SelectColumn::options` to offer three statuses with workflow labels. Users see **Packing** for `OrderStatus::Processing`.
 
-::include[../../../rust/examples/shop/src/docs/tables/select_column.rs#tables/select-column/4]{meta='preview="A Status column of selects with the sample’s own labels: On its way, Packing and Waiting for payment."'}
+::include[../../../rust/examples/shop/docs/tables-columns/src/select_column.rs#tables/select-column/4]{meta='preview="A Status column of selects with the sample’s own labels: On its way, Packing and Waiting for payment."'}
 
 Pass pairs in display order. Use text or numeric keys that decode as the column type. Duplicate values panic during construction. A write must name an enabled option.
 
@@ -87,7 +87,7 @@ Call `enum_options()` to include all variants in declaration order. The enum's `
 
 Keep **Shipped** visible but reserve that transition for the shipping action, which records the shipment time. `disabled_options_with` receives the serialized value as `&str`. The server also rejects the disabled value.
 
-::include[../../../rust/examples/shop/src/docs/tables/select_column.rs#tables/select-column/5]
+::include[../../../rust/examples/shop/docs/tables-columns/src/select_column.rs#tables/select-column/5]
 
 Related options come from a query. Applying this closure to a relationship panics while building the table.
 
@@ -103,7 +103,7 @@ Restrict which related keys the form accepts with [`query_with`](../forms/relati
 
 To edit a product's category, import `Product` and `Category` from `crate::models`. Add this entry to the products column tuple. `SelectColumn::relationship` takes `Product::category_id` and the title `Category::name`.
 
-::include[../../../rust/examples/shop/src/docs/tables/select_column.rs#tables/select-column/7]{meta='title="src/admin/resources/products.rs"'}
+::include[../../../rust/examples/shop/docs/tables-columns/src/select_column.rs#tables/select-column/7]{meta='title="src/admin/resources/products.rs"'}
 
 The cell shows the chosen name before opening. One query reads the titles for the page. A null key shows the [placeholder](#placeholder). The cell remembers titles so a failed save can restore the earlier label. A reload refreshes them.
 
@@ -151,7 +151,7 @@ By default, the select shows the pending choice and restores the saved one on fa
 
 Use `disabled_with` to lock every choice for a particular record. This orders column displays the saved status but disables the select once `shipped_at` has a value.
 
-::include[../../../rust/examples/shop/src/docs/tables/select_column.rs#tables/select-column/9]
+::include[../../../rust/examples/shop/docs/tables-columns/src/select_column.rs#tables/select-column/9]
 
 Halogen checks the record again during the write. A disabled cell returns `403`. See [read-only cells](editable-cells.md#where-cells-stay-read-only).
 
@@ -175,7 +175,7 @@ Halogen checks the record again during the write. A disabled cell returns `403`.
 
 Register the orders table with the editable status column. The staff request sends `OrderStatus::Processing` to `update_column` using the order number. It follows the redirect, checks **Order saved** and reads the status back. Sending `"lost"` should fail validation on `status`.
 
-::include[../../../rust/examples/shop/tests/docs/tables/select_column.rs#tables/select-column/10]{meta='title="tests/orders.rs"'}
+::include[../../../rust/examples/shop/docs/tables-columns/tests/samples/select_column.rs#tables/select-column/10]{meta='title="tests/orders.rs"'}
 
 For a relationship, request `column_options` and include `search` to check title matches. [Test tables](../testing/tables.md) also covers version checks.
 

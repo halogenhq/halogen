@@ -19,7 +19,7 @@ Choosing a customer can fill an order's shipping country while leaving the team 
 
 Register `fill_shipping_country` with `after_state_updated` on the customer relationship select. The async function takes `&mut FormState<Order>` and `&User` and returns `laravel::Result<()>`.
 
-::include[../../../rust/examples/shop/src/docs/forms/live_fields.rs#forms/live-fields/1]{meta='title="src/admin/resources/orders.rs"'}
+::include[../../../rust/examples/shop/docs/forms/src/live_fields.rs#forms/live-fields/1]{meta='title="src/admin/resources/orders.rs"'}
 
 The hook looks up the selected ID with `Customer::find`. If it finds a customer, it sets `Order::shipping_country`. Otherwise it leaves the field alone. The change stays in the form until the user saves.
 
@@ -33,7 +33,7 @@ The hook looks up the selected ID with `Customer::find`. If it finds a customer,
 
 A field with a hook sends each change by default. Use `live_on_blur` to wait for focus to leave or `live_debounced` to wait for a pause. Here `normalize_number` trims the order number after 500 milliseconds of inactivity.
 
-::include[../../../rust/examples/shop/src/docs/forms/live_fields.rs#forms/live-fields/2]{meta='title="src/admin/resources/orders.rs"'}
+::include[../../../rust/examples/shop/docs/forms/src/live_fields.rs#forms/live-fields/2]{meta='title="src/admin/resources/orders.rs"'}
 
 `live` restores the per-change timing. A timing setting alone sends nothing.
 
@@ -41,7 +41,7 @@ A field with a hook sends each change by default. Use `live_on_blur` to wait for
 
 Inside a [repeater](repeater.md) or [builder](builder.md), type the state for the item. The outer form holds an `Order`. The closure passed to `Repeater::has_many(Order::items).schema` builds a `Form<OrderItem>`.
 
-::include[../../../rust/examples/shop/src/docs/forms/live_fields.rs#forms/live-fields/3]{meta='title="src/admin/resources/orders.rs"'}
+::include[../../../rust/examples/shop/docs/forms/src/live_fields.rs#forms/live-fields/3]{meta='title="src/admin/resources/orders.rs"'}
 
 `fill_unit_price` reads the selected product and sets that line's price. The team can still edit it. A change at `items.1.product_id` updates `items.1.unit_price` alone. A builder path includes `data`, as in `sections.2.data.title`. The list's access restrictions apply to each item.
 
@@ -81,7 +81,7 @@ Before saving, the browser sends pending debounced changes and waits for outstan
 
 Register the customer hook on the `OrderResource` your test imports. `form_state` starts with order number `10264` on Create. The staff user selects a customer, and `assert_set` checks the country in the response.
 
-::include[../../../rust/examples/shop/tests/docs/forms/live_fields.rs#forms/live-fields/5]{meta='title="tests/orders.rs"'}
+::include[../../../rust/examples/shop/docs/forms/tests/samples/live_fields.rs#forms/live-fields/5]{meta='title="tests/orders.rs"'}
 
 Add `record(key)` to exercise Edit. Check persistence separately. For a page, relation manager or list item, post the field path and JSON state to its form route.
 

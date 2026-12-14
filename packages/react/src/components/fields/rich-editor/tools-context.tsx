@@ -1,4 +1,11 @@
-import { colorClass, type MergeTag, type RichEditorBlock, type RichEditorTool, type TextColor } from '@halogenhq/core';
+import {
+    trim,
+    colorClass,
+    type MergeTag,
+    type RichEditorBlock,
+    type RichEditorTool,
+    type TextColor,
+} from '@halogenhq/core';
 import { useEditorState, type Editor } from '@tiptap/react';
 import { createPopoverController, type PopoverController } from '@ui-sdk/react/popover';
 import { createContext, use, useId, useRef, useState, type MouseEvent, type ReactNode } from 'react';
@@ -115,7 +122,8 @@ function LinkPopover({
     const address = useRef<HTMLInputElement>(null);
     const apply = (next: string) => {
         const chain = editor.chain().focus().extendMarkRange('link');
-        (next.trim() === '' ? chain.unsetLink() : chain.setLink({ href: next.trim() })).run();
+        const href = trim(next);
+        (href === '' ? chain.unsetLink() : chain.setLink({ href })).run();
         controller.close();
     };
 

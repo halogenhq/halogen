@@ -9,6 +9,7 @@ import (
 	"go.laravel.com/validation"
 
 	"halogenhq.dev/halogen/internal/bind"
+	"halogenhq.dev/halogen/internal/grid"
 	"halogenhq.dev/halogen/schema"
 )
 
@@ -84,7 +85,7 @@ func (r *Radio) Columns(columns int) *Radio {
 // ResponsiveColumns lays the options out in columns that follow their
 // container's size.
 func (r *Radio) ResponsiveColumns(columns schema.Responsive[int]) *Radio {
-	r.columns = &columns
+	r.columns = new(grid.Counts(columns))
 
 	return r
 }

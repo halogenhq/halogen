@@ -9,7 +9,7 @@ use crate::action::form_action::FormActionEntry;
 use crate::entries::{
     Entry, EntryRelation, InfolistAccess, InfolistActions, InfolistComponent, InfolistEntry, InfolistLayout,
 };
-use crate::form::{Actions, Field, FieldAccess, FormComponent, IntoComponents, Restriction};
+use crate::form::{Field, FieldAccess, FormActions, FormComponent, IntoComponents, Restriction};
 use crate::schema::{self, ColumnSpan, Icon, Responsive, Visibility, names};
 
 /// A titled group of components, laid out in the form's columns unless it sets its own, that the
@@ -20,7 +20,7 @@ use crate::schema::{self, ColumnSpan, Icon, Responsive, Visibility, names};
 ///     .description("When readers see the post.")
 ///     .icon(Icon::Eye)
 ///     .collapsible()
-///     .header_actions(Actions::new().add::<PublishNow>())
+///     .header_actions(FormActions::new().add::<PublishNow>())
 ///     .schema((Toggle::new(Post::published), DateTimePicker::new(Post::published_at)))
 /// ```
 ///
@@ -191,13 +191,13 @@ impl<C: LayoutChild + ?Sized> Section<C> {
     /// Starts the section at a column of its parent's grid: a number at every container size,
     /// or [`Responsive`] of them.
     pub fn column_start(mut self, start: impl Into<Responsive<u8>>) -> Self {
-        self.column_start = start.into();
+        self.column_start = start.into().map(|n| n.max(1));
         self
     }
 
     /// Places it in its grid's order at every size, before the components without one below zero and
     /// after them above it, or at each size of a [`Responsive`](crate::schema::Responsive), as in
-    /// `column_order(Responsive::new(-1).at(ContainerSize::Xl2, 0))`.
+    /// `column_order(Responsive::new(-1).from(ContainerSize::Xl2, 0))`.
     pub fn column_order(mut self, order: impl Into<Responsive<i16>>) -> Self {
         self.column_order = order.into();
         self
@@ -220,7 +220,7 @@ impl<C: LayoutChild + ?Sized> Section<C> {
         self
     }
 
-    /// The actions in the section's header, beside its heading. In a form, a row of [`Actions`],
+    /// The actions in the section's header, beside its heading. In a form, a row of [`FormActions`],
     /// which run on the form's state, as in "Publish now" beside a post's publishing fields. In an
     /// infolist, [`InfolistActions`]: the resource's record actions, which run on the record that
     /// the View page shows, each as the record offers it to the user.
@@ -244,14 +244,14 @@ impl<C: LayoutChild + ?Sized> Layout for Section<C> {
 
 visibility!(Section, "section", infolist);
 
-/// What a section's [`header_actions`](Section::header_actions) take: a row of [`Actions`] in a
+/// What a section's [`header_actions`](Section::header_actions) take: a row of [`FormActions`] in a
 /// form, and [`InfolistActions`] in an infolist.
 pub trait SectionHeader<C: LayoutChild + ?Sized> {
     /// The actions, in order.
     fn into_header(self) -> C::HeaderActions;
 }
 
-impl<M: Send + Sync + 'static> SectionHeader<dyn FormComponent<M>> for Actions<M> {
+impl<M: Send + Sync + 'static> SectionHeader<dyn FormComponent<M>> for FormActions<M> {
     fn into_header(self) -> Vec<FormActionEntry> {
         self.into_entries()
     }
@@ -264,7 +264,7 @@ impl<M: 'static> SectionHeader<dyn InfolistComponent<M>> for InfolistActions<M> 
 }
 
 /// What a section's [`footer_actions`](Section::footer_actions) take: a row of
-/// [`Actions`], or [`SaveSectionAction`]s, which save the section alone from the edit page.
+/// [`FormActions`], or [`SaveSectionAction`]s, which save the section alone from the edit page.
 pub trait SectionFooter<M> {
     /// The actions, in order.
     fn into_footer(self) -> Vec<FooterAction>;
@@ -279,7 +279,7 @@ impl std::fmt::Debug for FooterAction {
     }
 }
 
-impl<M: Send + Sync + 'static> SectionFooter<M> for Actions<M> {
+impl<M: Send + Sync + 'static> SectionFooter<M> for FormActions<M> {
     fn into_footer(self) -> Vec<FooterAction> {
         self.into_entries()
             .into_iter()
@@ -295,7 +295,7 @@ impl<M, const N: usize> SectionFooter<M> for [SaveSectionAction; N] {
 }
 
 impl<M: Send + Sync + 'static> Section<dyn FormComponent<M>> {
-    /// The actions under the section's components: a row of [`Actions`], which run on the form's
+    /// The actions under the section's components: a row of [`FormActions`], which run on the form's
     /// state, or [`SaveSectionAction`], which saves the section alone from the edit page.
     pub fn footer_actions(mut self, actions: impl SectionFooter<M>) -> Self {
         self.footer_actions
@@ -521,7 +521,7 @@ mod tests {
     fn a_plain_section_leaves_its_options_out() {
         let section = Section::<dyn FormComponent<Post>>::new("Details")
             .column_span(1)
-            .column_start(Responsive::default().at(ContainerSize::Md, 2));
+            .column_start(Responsive::default().from(ContainerSize::Md, 2));
         assert_eq!(
             serde_json::to_value(section.to_schema()).unwrap(),
             json!({

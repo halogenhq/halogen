@@ -111,7 +111,7 @@ export default function Index({
                 <Widgets widgets={headerWidgets} />
                 <RenderHook hook="pageHeaderWidgetsAfter" />
                 <RenderHook hook="listRecordsTableBefore" />
-                {schema.table.isLazyLoaded ? (
+                {schema.table.lazyLoaded ? (
                     <Deferred data={TABLE_PROPS} fallback={<DataTableLoading resource={resource} />}>
                         {table}
                     </Deferred>

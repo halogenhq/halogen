@@ -32,8 +32,8 @@ func TestOnlyTheEditorsSaveTheSettingsThatTheirReadersSee(t *testing.T) {
 
 	viewer := actAs(client.Client.NewBrowser(), "viewer")
 	page := viewer.Get("/admin/forge/website/settings").AssertOK().Prop[schema.Page]("page")
-	if *page.HasSubmit || page.SubmitDenial == nil || *page.SubmitDenial != "Only editors change the settings." {
-		t.Fatalf("a viewer's settings page submits %v, under %v", *page.HasSubmit, page.SubmitDenial)
+	if page.Submit != nil || page.SubmitDenial == nil || *page.SubmitDenial != "Only editors change the settings." {
+		t.Fatalf("a viewer's settings page submits %v, under %v", page.Submit, page.SubmitDenial)
 	}
 	viewer.PatchJSON("/admin/forge/website/settings", settings).AssertForbidden()
 	if !sidebarHas(viewer.Get("/admin/forge").AssertOK().Prop[schema.Panel]("panel"), "Website") {

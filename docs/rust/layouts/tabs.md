@@ -18,7 +18,7 @@ Use `Tabs` to let users switch between groups of fields or entries in any order.
 
 `ProductResource::form` opens on **Details**, where users choose a category and edit the description. **Pricing** groups price, SKU and stock. **Specifications** uses `KeyValue` for pairs of names and values.
 
-::include[../../../rust/examples/shop/src/docs/layouts/tabs.rs#layouts/tabs/1]{meta='title="src/admin/resources/products.rs" preview="A product’s form in three tabs, Details, Pricing and Specifications, open on Details with its name, slug, category and description."'}
+::include[../../../rust/examples/shop/docs/layouts/src/tabs.rs#layouts/tabs/1]{meta='title="src/admin/resources/products.rs" preview="A product’s form in three tabs, Details, Pricing and Specifications, open on Details with its name, slug, category and description."'}
 
 **Binds to:** The enclosing form or infolist's model. Each tab here edits the same `Product`. Its name identifies the record and supplies the searchable table column.
 
@@ -60,7 +60,7 @@ Call `Tabs::tab` once per group in display order. Tabs with no visible content d
 
 `Tabs::vertical` puts **Details** and **Pricing** beside their content at the medium viewport breakpoint. Narrow screens keep a horizontal strip users can scroll.
 
-::include[../../../rust/examples/shop/src/docs/layouts/tabs.rs#layouts/tabs/2]
+::include[../../../rust/examples/shop/docs/layouts/src/tabs.rs#layouts/tabs/2]
 
 [API](https://docs.rs/halogen/latest/halogen/form/struct.Tabs.html#method.vertical).
 
@@ -68,7 +68,7 @@ Call `Tabs::tab` once per group in display order. Tabs with no visible content d
 
 `Tabs::active_tab` counts positions starting at one. This product form opens on **Pricing** when the URL names no tab. A missing or inaccessible position falls back to the first visible tab.
 
-::include[../../../rust/examples/shop/src/docs/layouts/tabs.rs#layouts/tabs/3]{meta='preview="Details and Pricing tabs open on Pricing, with Price 249.00."'}
+::include[../../../rust/examples/shop/docs/layouts/src/tabs.rs#layouts/tabs/3]{meta='preview="Details and Pricing tabs open on Pricing, with Price 249.00."'}
 
 [API](https://docs.rs/halogen/latest/halogen/form/struct.Tabs.html#method.active_tab).
 
@@ -76,7 +76,7 @@ Call `Tabs::tab` once per group in display order. Tabs with no visible content d
 
 If a section already frames the product fields, use `Tabs::without_container` to leave out the box around the tabs.
 
-::include[../../../rust/examples/shop/src/docs/layouts/tabs.rs#layouts/tabs/4]{meta='preview="Details and Pricing tabs without a surrounding box, open on the Name input holding Aria Wireless Headphones."'}
+::include[../../../rust/examples/shop/docs/layouts/src/tabs.rs#layouts/tabs/4]{meta='preview="Details and Pricing tabs without a surrounding box, open on the Name input holding Aria Wireless Headphones."'}
 
 [API](https://docs.rs/halogen/latest/halogen/form/struct.Tabs.html#method.without_container).
 
@@ -90,7 +90,7 @@ If a section already frames the product fields, use `Tabs::without_container` to
 
 `Tabs::inline_label` applies to both tabs. In **Details**, the name label moves beside the input once the field has 24rem.
 
-::include[../../../rust/examples/shop/src/docs/layouts/tabs.rs#layouts/tabs/5]{meta='preview="Details and Pricing tabs with the Name label beside Aria Wireless Headphones."'}
+::include[../../../rust/examples/shop/docs/layouts/src/tabs.rs#layouts/tabs/5]{meta='preview="Details and Pricing tabs with the Name label beside Aria Wireless Headphones."'}
 
 [API](https://docs.rs/halogen/latest/halogen/form/struct.Tabs.html#method.inline_label).
 
@@ -124,7 +124,7 @@ Pass a distinct label to `Tab::new`. Halogen splits its words and joins them in 
 
 `Tab::badge` adds text after the label. The product form marks **Details** as **Public** without changing its URL key.
 
-::include[../../../rust/examples/shop/src/docs/layouts/tabs.rs#layouts/tabs/6]{meta='preview="A Details tab with a Public badge above the product Name input."'}
+::include[../../../rust/examples/shop/docs/layouts/src/tabs.rs#layouts/tabs/6]{meta='preview="A Details tab with a Public badge above the product Name input."'}
 
 [API](https://docs.rs/halogen/latest/halogen/form/struct.Tab.html#method.badge).
 
@@ -132,7 +132,7 @@ Pass a distinct label to `Tab::new`. Halogen splits its words and joins them in 
 
 The badge starts gray. Pass `Color::Success` to `Tab::badge_color` for a green **Public** badge.
 
-::include[../../../rust/examples/shop/src/docs/layouts/tabs.rs#layouts/tabs/7]{meta='preview="A Details tab with a green Public badge above the product Name input."'}
+::include[../../../rust/examples/shop/docs/layouts/src/tabs.rs#layouts/tabs/7]{meta='preview="A Details tab with a green Public badge above the product Name input."'}
 
 [API](https://docs.rs/halogen/latest/halogen/form/struct.Tab.html#method.badge_color).
 
@@ -140,7 +140,7 @@ The badge starts gray. Pass `Color::Success` to `Tab::badge_color` for a green *
 
 In a `Form<Order>`, give `Tab::badge_count` and `Repeater::has_many` the same `Order::items` relation. Each `Form<OrderItem>` holds a product, quantity and unit price.
 
-::include[../../../rust/examples/shop/src/docs/layouts/tabs.rs#layouts/tabs/8]{meta='preview="An Items tab with a badge of 2 above the order’s two item forms."'}
+::include[../../../rust/examples/shop/docs/layouts/src/tabs.rs#layouts/tabs/8]{meta='preview="An Items tab with a badge of 2 above the order’s two item forms."'}
 
 The badge counts rows as the user adds or removes them. Changing the quantity in one row leaves the count alone.
 
@@ -158,7 +158,7 @@ Place the entire group with `column_span`, `column_start` and `column_order`. Pa
 
 Apply an operation, expression or ability to `Tabs` or a single `Tab`. In this order form, `Tab::visible_for` checks `User::is_admin` before showing **Totals**.
 
-::include[../../../rust/examples/shop/src/docs/layouts/tabs.rs#layouts/tabs/9]
+::include[../../../rust/examples/shop/docs/layouts/src/tabs.rs#layouts/tabs/9]
 
 Staff see **Order** only. The server omits the denied total and prevents staff from writing it.
 
@@ -168,7 +168,7 @@ Staff see **Order** only. The server omits the denied total and prevents staff f
 
 `a_product_needs_a_name` submits an empty name as an admin. It addresses the product by slug and checks for a 422 response with an error on `name`.
 
-::include[../../../rust/examples/shop/tests/docs/layouts/tabs.rs#layouts/tabs/10]{meta='title="tests/products.rs"'}
+::include[../../../rust/examples/shop/docs/layouts/tests/samples/tabs.rs#layouts/tabs/10]{meta='title="tests/products.rs"'}
 
 In a browser, submit the form from **Pricing** with an empty name. Check that **Details** opens and the name field receives focus.
 

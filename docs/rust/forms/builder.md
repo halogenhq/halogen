@@ -18,11 +18,11 @@ filament: Builder
 
 In `CategoryResource`, bind `Builder` to `Category::page`. The team can combine a banner with an image, Markdown text and product cards. Limit the page to 20 blocks and the banner to one.
 
-::include[../../../rust/examples/shop/src/docs/forms/builder.rs#forms/builder/1]{meta='title="src/admin/resources/categories.rs" preview="A category’s form ending in its page as three blocks, a banner with its heading and subheading, a Markdown text and a featured product, each headed by its icon and type."'}
+::include[../../../rust/examples/shop/docs/forms-rich-fields/src/builder.rs#forms/builder/1]{meta='title="src/admin/resources/categories.rs" preview="A category’s form ending in its page as three blocks, a banner with its heading and subheading, a Markdown text and a featured product, each headed by its icon and type."'}
 
 Each variant of `PageBlock` wraps its own input struct. Derive `halogen::Input` on the structs and `halogen::Blocks` on the enum. The serde attributes put the snake-case variant name in `type` and its fields in `data`.
 
-::include[../../../rust/examples/shop/src/docs/forms/builder.rs#forms/builder/2]{meta='title="src/models/category.rs"'}
+::include[../../../rust/examples/shop/docs/forms-rich-fields/src/builder.rs#forms/builder/2]{meta='title="src/models/category.rs"'}
 
 **Binds to:** `Json<Vec<PageBlock>>` or its nullable form, with an enum that implements the block contract.
 
@@ -131,7 +131,7 @@ A builder with one type inserts it directly. With several types, **Add a block**
 
 This `Form<Category>` gives each block one field. It arranges the three choices in two columns and caps the picker at `Width::Large`.
 
-::include[../../../rust/examples/shop/src/docs/forms/builder.rs#forms/builder/5]{meta='title="src/admin/resources/products.rs"'}
+::include[../../../rust/examples/shop/docs/forms-rich-fields/src/builder.rs#forms/builder/5]{meta='title="src/admin/resources/products.rs"'}
 
 [`block_picker_width` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.Builder.html#method.block_picker_width)
 
@@ -267,7 +267,7 @@ The button starts at `Alignment::Start`. Pass `Center` or `End` to `add_action_a
 
 Register the page builder on the category form. This [test](../testing/forms.md) puts a banner after a text block and leaves its heading empty. It expects `422` and checks the second block's path, `page.1.data.heading`.
 
-::include[../../../rust/examples/shop/tests/docs/forms/builder.rs#forms/builder/6]{meta='title="tests/categories.rs"'}
+::include[../../../rust/examples/shop/docs/forms-rich-fields/tests/samples/builder.rs#forms/builder/6]{meta='title="tests/categories.rs"'}
 
 ## See also
 

@@ -50,7 +50,7 @@ func bindFooter[M, U, I, P any](footer Footer[M, U, I, P], target bind.ActionTar
 	}
 	bound := item.Action
 	// The modal loads what its record offers, filled from its parent's input.
-	bound.Schema.HasRecordModal = new(true)
+	bound.Schema.RecordModal = new(true)
 	own, inputs := bound.Modal, bound.Inputs
 	bound.FooterModal = func(ctx context.Context, record any, parent any) (schema.ActionModal, error) {
 		var modal schema.ActionModal
@@ -89,7 +89,7 @@ func (a *RecordAction[M, U, I]) bindFooters(bound *bind.Action, target bind.Acti
 	}
 	if len(bound.Footers) > 0 {
 		// The modal loads its footer actions' states on its record.
-		bound.Schema.HasRecordModal = new(true)
+		bound.Schema.RecordModal = new(true)
 	}
 
 	return errors.Join(problems...)

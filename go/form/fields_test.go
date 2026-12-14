@@ -280,7 +280,7 @@ func TestExpressionsFlattenTheirOperandsAndUnwrapADoubleNot(t *testing.T) {
 	bound, err := bindForm(t, func(s *story) *form.Form {
 		published := form.Field(&s.Published).IsTrue()
 		return form.New(
-			form.NewTextInput(&s.Title).VisibleWhen(published.And(form.Field(&s.Words).Gt(10)).And(form.Field(&s.Status).Eq("draft"))),
+			form.NewTextInput(&s.Title).VisibleWhen(published.And(form.Field(&s.Words).GT(10)).And(form.Field(&s.Status).Eq("draft"))),
 			form.NewTextInput(&s.Status).HiddenWhen(form.Field(&s.PublishedAt).Blank().Not()),
 		)
 	})
@@ -386,8 +386,8 @@ func TestAFormRefusesExpressionsThatHideOrDisableTheirFieldsInACycle(t *testing.
 		// the cycle.
 		"(words → author_id → words)": func(s *story) *form.Form {
 			return form.New(
-				form.NewTextInput(&s.Words).HiddenWhen(form.Field(&s.ID).GtField(form.Field(&s.AuthorID))),
-				form.NewTextInput(&s.AuthorID).DisabledWhen(form.Field(&s.ID).LteField(form.Field(&s.Words))),
+				form.NewTextInput(&s.Words).HiddenWhen(form.Field(&s.ID).GTField(form.Field(&s.AuthorID))),
+				form.NewTextInput(&s.AuthorID).DisabledWhen(form.Field(&s.ID).LTEField(form.Field(&s.Words))),
 			)
 		},
 	} {
@@ -428,5 +428,43 @@ func TestARichEditorLoadsItsPluginsOnce(t *testing.T) {
 		return form.New(form.NewRichEditor(&s.Title).Plugin(richcontent.Plugin{}))
 	}); err == nil || !strings.Contains(err.Error(), "its plugin has no name") {
 		t.Errorf("a plugin without a name fails with %v", err)
+	}
+}
+
+func TestOneTimeCodeLengthAtBoot(t *testing.T) {
+	for _, length := range []uint8{0, 1, 255} {
+		_, err := bindForm(t, func(s *story) *form.Form {
+			return form.New(form.NewOneTimeCodeInput(&s.Title).Length(length))
+		})
+		if (err == nil) != (length > 0) {
+			t.Errorf("one-time code length %d returned %v", length, err)
+		}
+	}
+}
+
+func TestPickerBoundsAtBoot(t *testing.T) {
+	for _, test := range []struct {
+		day                     time.Weekday
+		hours, minutes, seconds int
+		valid                   bool
+	}{
+		{time.Sunday, 1, 1, 1, true},
+		{time.Saturday, 23, 59, 59, true},
+		{-1, 1, 1, 1, false},
+		{7, 1, 1, 1, false},
+		{0, 0, 1, 1, false},
+		{0, 24, 1, 1, false},
+		{0, 1, 0, 1, false},
+		{0, 1, 60, 1, false},
+		{0, 1, 1, 0, false},
+		{0, 1, 1, 60, false},
+	} {
+		_, err := bindForm(t, func(s *story) *form.Form {
+			return form.New(form.NewDateTimePicker(&s.PublishedAt).
+				FirstDayOfWeek(test.day).HoursStep(test.hours).MinutesStep(test.minutes).SecondsStep(test.seconds))
+		})
+		if (err == nil) != test.valid {
+			t.Errorf("picker %+v returned %v", test, err)
+		}
 	}
 }

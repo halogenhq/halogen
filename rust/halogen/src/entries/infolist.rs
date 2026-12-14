@@ -530,7 +530,7 @@ async fn resource_actions<R: ModelResource>(
     for place in places {
         let mut states = place.states(user, record).await?;
         if let Some(version) = version {
-            place.with_version(&mut states, version);
+            place.set_version(&mut states, version);
         }
         for item in place.to_schema_for(user).await? {
             for action in item.actions() {

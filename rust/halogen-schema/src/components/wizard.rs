@@ -79,7 +79,7 @@ mod tests {
     #[test]
     fn round_trips_with_its_steps() {
         let wizard = BuiltinComponent::Wizard(Wizard {
-            column_start: Responsive::default().at(ContainerSize::Md, 2),
+            column_start: Responsive::default().from(ContainerSize::Md, 2),
             children: vec![
                 Step {
                     key: "account".into(),

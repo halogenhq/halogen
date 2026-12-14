@@ -18,7 +18,7 @@ Choose numbered pages when staff need a total or want to jump to a page. Use sim
 
 In `OrderResource::table`, `Table::paginated` offers 25, 50 and 100 orders per page. `default_pagination_page_option` opens the list at 50. `extreme_pagination_links` adds first and last page buttons. Narrow footers keep **Previous** and **Next**.
 
-::include[../../../rust/examples/shop/src/docs/tables/pagination.rs#tables/pagination/1]{meta='title="src/admin/resources/orders.rs" preview="Orders 10263 to 10265 with their totals in dollars, over a pager with a page-size select on 50 and first, previous, next and last buttons."'}
+::include[../../../rust/examples/shop/docs/tables/src/pagination.rs#tables/pagination/1]{meta='title="src/admin/resources/orders.rs" preview="Orders 10263 to 10265 with their totals in dollars, over a pager with a page-size select on 50 and first, previous, next and last buttons."'}
 
 The standard sizes are 10, 25, 50 and 100. The first size is the default unless you choose another offered size. An unsupported `per_page` falls back to that default.
 
@@ -34,7 +34,7 @@ To bound that work, cap the count. To skip it, choose simple or cursor pages.
 
 This customer table sets `Table::count_limit` to 10,000. It reads up to 10,001 matches. Above the limit the footer shows **10000+** and offers **Previous** and **Next**. Narrowing the query to 10,000 or fewer restores exact totals and page links.
 
-::include[../../../rust/examples/shop/src/docs/tables/pagination.rs#tables/pagination/2]
+::include[../../../rust/examples/shop/docs/tables/src/pagination.rs#tables/pagination/2]
 
 The limit must be positive. Boot rejects a limit on simple, cursor, infinite or unpaginated tables.
 
@@ -42,13 +42,13 @@ The limit must be positive. Boot rejects a limit on simple, cursor, infinite or 
 
 This `table` function calls `Table::simple_paginate` on the order numbers list. It uses an offset and asks for one extra record to decide whether to offer **Next**. End controls can reach the first page. The last page is unknown.
 
-::include[../../../rust/examples/shop/src/docs/tables/pagination.rs#tables/pagination/3]
+::include[../../../rust/examples/shop/docs/tables/src/pagination.rs#tables/pagination/3]
 
 ## Page by cursor
 
 For a long order history, `Table::cursor_paginate` reads after the stored sort values. This table starts at the most recent placement time. It skips the count and avoids an offset over earlier pages.
 
-::include[../../../rust/examples/shop/src/docs/tables/pagination.rs#tables/pagination/4]
+::include[../../../rust/examples/shop/docs/tables/src/pagination.rs#tables/pagination/4]
 
 Check every sort and group, including defaults. Cursor paging needs non-null values. Boot rejects counts as sort keys, named sort methods and full-text relevance.
 
@@ -56,7 +56,7 @@ Check every sort and group, including defaults. Cursor paging needs non-null val
 
 Keep the same placement order and call `Table::infinite_scroll` to append cursor pages as the user reaches the end.
 
-::include[../../../rust/examples/shop/src/docs/tables/pagination.rs#tables/pagination/5]
+::include[../../../rust/examples/shop/docs/tables/src/pagination.rs#tables/pagination/5]
 
 Selection spans loaded pages. Changing a tab, search, filter, group or sort restarts the list. The URL keeps the starting cursor, so reloading begins there. Polling refreshes only the first loaded page. Relation managers and widgets offer **Previous** and **Next**.
 
@@ -64,7 +64,7 @@ Selection spans loaded pages. Changing a tab, search, filter, group or sort rest
 
 For a short category list, `Table::without_pagination` removes the page-size selector. The selection cap still bounds each batch and users can reach further batches. Cursor and infinite modes conflict with this setting.
 
-::include[../../../rust/examples/shop/src/docs/tables/pagination.rs#tables/pagination/6]{meta='preview="The Headphones category on a list with no page-size selector."'}
+::include[../../../rust/examples/shop/docs/tables/src/pagination.rs#tables/pagination/6]{meta='preview="The Headphones category on a list with no page-size selector."'}
 
 To search and sort that batch locally, use a [browser table](client-side.md).
 

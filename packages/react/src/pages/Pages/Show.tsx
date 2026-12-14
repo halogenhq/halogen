@@ -61,10 +61,10 @@ export default function Show({
     const { panel } = usePage().props;
     const t = useTranslator();
     const url = `${panel.path}/${page.slug}`;
-    const operation: Operation = !page.hasSubmit ? 'view' : record ? 'edit' : 'create';
-    const endpoint: FormEndpoint | undefined = page.hasSubmit ? { method: 'patch', url } : undefined;
+    const operation: Operation = !page.submit ? 'view' : record ? 'edit' : 'create';
+    const endpoint: FormEndpoint | undefined = page.submit ? { method: 'patch', url } : undefined;
     // A page authorizes its form's live fields and actions as its submit, which reads the form's state alone.
-    const live: LiveEndpoint | undefined = page.hasSubmit ? { url: `${url}/form-state` } : undefined;
+    const live: LiveEndpoint | undefined = page.submit ? { url: `${url}/form-state` } : undefined;
     const actions: ActionsEndpoint = { url: `${url}/form-actions`, states: formActions };
     const components = useMemo(
         () => page.form.components.filter((component) => component.component !== 'AiAccess'),

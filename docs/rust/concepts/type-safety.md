@@ -17,7 +17,7 @@ When a product form fails, start with the information the check needs. Rust know
 
 Laravel for Rust's `#[model]` gives each stored field a typed column. The column identifies both its model and its value type. A `Form<Product>` can use that information throughout the component tuple.
 
-::include[../../../rust/examples/shop/src/docs/concepts/type_safety.rs#concepts/type-safety/1]{meta='title="src/admin/resources/products.rs"'}
+::include[../../../rust/examples/shop/docs/concepts/src/type_safety.rs#concepts/type-safety/1]{meta='title="src/admin/resources/products.rs"'}
 
 The first `TextInput` limits an SKU to 32 characters. The second takes a numeric minimum and displays **units** beside the stock. The toggle edits the boolean `featured` flag.
 

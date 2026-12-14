@@ -28,7 +28,7 @@ The [panel access rule](../users-and-access/panel-access.md) admits a user to th
 
 Shop's `OrderPolicy` uses `bool` for three decisions that apply to everyone on the team. The other two use Laravel for Rust's `Access` so the panel can explain a refusal.
 
-::include[../../../rust/examples/shop/src/docs/concepts/authorization.rs#concepts/authorization/1]{meta='title="src/models/order.rs"'}
+::include[../../../rust/examples/shop/docs/concepts/src/authorization.rs#concepts/authorization/1]{meta='title="src/models/order.rs"'}
 
 The delete ability checks the user. The shipping ability checks the record. `OrderStatus::is_open` accepts pending and processing orders. An admin can delete an order but still can't ship a delivered one.
 
@@ -50,7 +50,7 @@ A bulk action checks each selected order. If a selection contains a pending orde
 
 [Field abilities](../forms/field-authorization.md) control which values reach the browser and which values a user may change. Here `ContactDetailsPolicy::view_phone` checks the user's role. The `Form<Customer>` builder applies that ability to the phone input.
 
-::include[../../../rust/examples/shop/src/docs/concepts/authorization.rs#concepts/authorization/2]{meta='title="src/admin/resources/customers.rs"'}
+::include[../../../rust/examples/shop/docs/concepts/src/authorization.rs#concepts/authorization/2]{meta='title="src/admin/resources/customers.rs"'}
 
 Staff receive the name field. Only admins receive the phone field and its value. If staff should see the number but leave it intact, use `editable_for`. In both cases Halogen excludes an unauthorized change from validation and persistence.
 

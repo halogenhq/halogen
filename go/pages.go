@@ -1,6 +1,7 @@
 package halogen
 
 import (
+	"cmp"
 	"context"
 	"encoding/json/jsontext"
 	"encoding/json/v2"
@@ -23,18 +24,10 @@ import (
 
 	"halogenhq.dev/halogen/internal/bind"
 	"halogenhq.dev/halogen/internal/bundle"
+	"halogenhq.dev/halogen/internal/pages"
 	"halogenhq.dev/halogen/internal/upload"
 	"halogenhq.dev/halogen/schema"
 	"halogenhq.dev/halogen/widgets"
-)
-
-// The Inertia pages of a resource, by the names that the contract's pages
-// give them.
-const (
-	pageIndex  = "Halogen/Resources/Index"
-	pageCreate = "Halogen/Resources/Create"
-	pageEdit   = "Halogen/Resources/Edit"
-	pageView   = "Halogen/Resources/View"
 )
 
 // resourcePages answers a resource's routes in a panel.
@@ -71,7 +64,7 @@ func (pg *resourcePages[U]) index(r *web.Request) *web.Response {
 		return view
 	}
 	query := pg.panel.GuestQuery(r, resource.Query(r), declared.Table)
-	lazyLoaded := deref(declared.Table.IsLazyLoaded)
+	lazyLoaded := deref(declared.Table.LazyLoaded)
 	rows := sync.OnceValues(func() (indexRows, error) { return pg.rows(r, trace, query) })
 	// The list's states hold its toolbar's too, which run on no record.
 	headerStates, err := pg.recordLessStates(r, placeIndexHeader, placeToolbar)
@@ -86,7 +79,7 @@ func (pg *resourcePages[U]) index(r *web.Request) *web.Response {
 	if err != nil {
 		return web.Fail(err)
 	}
-	page := schema.ResourcesIndexProps{
+	page := pages.ResourcesIndex{
 		ActionStates:  headerStates,
 		HeaderActions: headerActions,
 		HeaderWidgets: headerWidgets,
@@ -95,110 +88,109 @@ func (pg *resourcePages[U]) index(r *web.Request) *web.Response {
 	if page.Heading, err = pg.heading(r, RecordLessPageIndex); err != nil {
 		return web.Fail(err)
 	}
-	resourceProp, err := pg.schemaProp(r)
-	if err != nil {
+	if page.Resource, err = pg.schemaProp(r); err != nil {
 		return web.Fail(err)
 	}
-	lazyStates, err := pg.lazyStatesProp(r, query, declared.Table.MaxSelectableRecords)
-	if err != nil {
+	if page.LazyStates, err = pg.lazyStatesProp(r, query, declared.Table.MaxSelectableRecords); err != nil {
 		return web.Fail(err)
 	}
-	lazy := inertia.Props{
-		"resource":  resourceProp,
-		"tabCounts": nil,
-		"filters":   nil,
-		"records": loadedAfterPage(lazyLoaded, func(context.Context) (schema.Records, error) {
-			read, err := rows()
-			return read.listing.Records, err
-		}),
-		"can": loadedAfterPage(lazyLoaded, func(context.Context) (schema.RecordAbilities, error) {
-			read, err := rows()
-			return read.can, err
-		}),
-		"recordActions": loadedAfterPage(lazyLoaded, func(context.Context) (schema.RecordActionStates, error) {
+	page.Records = loadedAfterPage(lazyLoaded, func(context.Context) (schema.Records, error) {
+		read, err := rows()
+		return read.listing.Records, err
+	})
+	page.Can = loadedAfterPage(lazyLoaded, func(context.Context) (schema.RecordAbilities, error) {
+		read, err := rows()
+		return read.can, err
+	})
+	if !deref(declared.Table.ReadOnly) {
+		page.RecordActions = loadedAfterPage(lazyLoaded, func(context.Context) (schema.RecordActionStates, error) {
 			read, err := rows()
 			return read.recordActions, err
-		}),
-		"bulkActions": loadedAfterPage(lazyLoaded, func(context.Context) (schema.BulkActionNames, error) {
+		})
+		page.BulkActions = loadedAfterPage(lazyLoaded, func(context.Context) (schema.BulkActionNames, error) {
 			read, err := rows()
 			return read.bulkActions, err
-		}),
-		"recordVersions": loadedAfterPage(lazyLoaded, func(context.Context) (schema.Nullable[schema.RecordVersions], error) {
+		})
+		page.RecordVersions = loadedAfterPage(lazyLoaded, func(context.Context) (schema.Nullable[schema.RecordVersions], error) {
 			read, err := rows()
 			if err != nil {
 				return schema.Nullable[schema.RecordVersions]{}, err
 			}
 			return pg.recordVersions(r, read.listing.Rows, hasEditableCells(declared.Table))
-		}),
-		"filterIndicators": loadedAfterPage(lazyLoaded, func(context.Context) (map[string][]schema.FilterIndicator, error) {
-			read, err := rows()
-			return read.listing.FilterIndicators, err
-		}),
-		"summaries": loadedAfterPage(lazyLoaded, func(context.Context) (*schema.TableSummaries, error) {
-			summarizing, ok := resource.(summarizing)
-			if !ok {
-				return nil, nil
-			}
-			read, err := rows()
-			if err != nil {
-				return nil, err
-			}
-			return summarizing.summaries(r, query, read.listing)
-		}),
-		"canCreate": inertia.Lazy(func(context.Context) (bool, error) { return pg.canCreate(r) }),
+		})
 	}
-	if deref(declared.Table.ReadOnly) {
-		lazy["recordActions"], lazy["bulkActions"], lazy["recordVersions"] = nil, nil, nil
-	}
+	page.FilterIndicators = loadedAfterPage(lazyLoaded, func(context.Context) (map[string][]schema.FilterIndicator, error) {
+		read, err := rows()
+		return read.listing.FilterIndicators, err
+	})
+	page.Summaries = loadedAfterPage(lazyLoaded, func(context.Context) (*schema.TableSummaries, error) {
+		summarizing, ok := resource.(summarizing)
+		if !ok {
+			return nil, nil
+		}
+		read, err := rows()
+		if err != nil {
+			return nil, err
+		}
+		return summarizing.summaries(r, query, read.listing)
+	})
+	page.CanCreate = inertia.Lazy(func(context.Context) (bool, error) { return pg.canCreate(r) })
 	if !hasEditPage(resource) {
 		// The renderer leads a row that the user may update to its edit page
 		// unless the row has a URL of its own.
-		lazy["recordUrls"] = loadedAfterPage(lazyLoaded, func(context.Context) (schema.RecordURLs, error) {
+		page.RecordURLs = loadedAfterPage(lazyLoaded, func(context.Context) (schema.RecordURLs, error) {
 			read, err := rows()
 			return read.recordURLs, err
 		})
 	}
-	pg.listProps(r, query, rows, lazy, lazyLoaded)
-	scrollProps(declared, rows, lazy)
-	lazy["savedViews"] = pg.savedViewsProp(r, declared.Table)
+	pg.listProps(r, query, rows, &page, lazyLoaded)
+	scrollProps(declared, rows, &page)
+	page.SavedViews = pg.savedViewsProp(r, declared.Table)
 	if lazyLoaded {
-		lazy["query"] = inertia.Defer(func(context.Context) (*schema.TableQuery, error) {
+		page.Query = inertia.Defer(func(context.Context) (*schema.TableQuery, error) {
 			_, err := rows()
 			return &query, err
 		})
 	} else {
-		page.Query = &query
-	}
-	if lazyStates != nil {
-		lazy["lazyStates"] = lazyStates
+		page.Query = pages.Value(&query)
 	}
 	if slices.ContainsFunc(declared.Table.Tabs, func(tab schema.TableTab) bool { return tab.BadgeCount != nil && *tab.BadgeCount }) {
-		lazy["tabCounts"] = inertia.Defer(resource.TabCounts)
+		page.TabCounts = inertia.Defer(resource.TabCounts)
 	}
-	if filters, ok := pg.filtersProp(r, declared.Table.Filters); ok {
-		lazy["filters"] = filters
-	}
+	page.Filters = pg.filtersProp(r, declared.Table.Filters)
 	if declared.Table.SearchMode == schema.SearchModeEngine {
-		lazy["searchCapped"] = loadedAfterPage(lazyLoaded, func(context.Context) (bool, error) {
+		page.SearchCapped = loadedAfterPage(lazyLoaded, func(context.Context) (bool, error) {
 			read, err := rows()
 			return read.listing.SearchCapped, err
 		})
 	}
 	if pg.panel.IsGuestRead(r) {
-		return pg.panel.GuestList(page, lazy, resource.IsSimple())
+		withNulls(&page)
+		return pg.panel.GuestList(page, resource.IsSimple())
 	}
 	if resource.IsSimple() {
 		page.Simple = new(true)
-		lazy["recordModal"] = pg.recordModal(r)
+		page.RecordModal = pg.recordModal(r)
 	}
-	lazy["actionModal"] = pg.actionModal(r, recordView)
-	pg.panel.liveList(r, resource, lazy, deref(declared.Table.InfiniteScroll))
-	maps.Copy(lazy, widgetProps)
-	if page.SubNavigation, err = pg.listSubNavigation(r, lazy); err != nil {
+	page.ActionModal = pg.actionModal(r, recordView)
+	pg.panel.liveList(r, resource, &page, deref(declared.Table.InfiniteScroll))
+	if page.SubNavigation, page.SubNavigationBadges, err = pg.listSubNavigation(r); err != nil {
 		return web.Fail(err)
 	}
+	withNulls(&page)
 
-	return render(pageIndex, page, lazy)
+	return pages.Render(page, widgetProps)
+}
+
+// withNulls gives the list null for each prop that it has none of where the
+// contract writes null: the tab counts of a table without counted tabs, the
+// filters of one without relationship filters, the saved views of a list
+// without them, and the record actions, bulk actions and versions of a
+// read-only table. It comes once nothing makes a prop live or merged.
+func withNulls(page *pages.ResourcesIndex) {
+	for _, prop := range []**inertia.Prop{&page.TabCounts, &page.Filters, &page.SavedViews, &page.RecordActions, &page.BulkActions, &page.RecordVersions} {
+		*prop = cmp.Or(*prop, pages.Null())
+	}
 }
 
 // indexRows is what the list's page reads of its records, once for the
@@ -270,14 +262,14 @@ func (pg *resourcePages[U]) rows(r *web.Request, trace trace, query schema.Table
 
 // filtersProp returns the list's filters with the first options of each
 // relationship filter that loads them with the page, within the related
-// resource's scope, and false for a table without a relationship filter,
+// resource's scope, and nil for a table without a relationship filter,
 // whose filters the resource prop holds. A filter whose related records the
 // user may not list offers none; one with more than its page holds searches
 // them as the user types, starting from the first ones.
-func (pg *resourcePages[U]) filtersProp(r *web.Request, filters []schema.Filter) (*inertia.Prop, bool) {
+func (pg *resourcePages[U]) filtersProp(r *web.Request, filters []schema.Filter) *inertia.Prop {
 	options, ok := pg.resource.(ResourceOptions)
 	if !ok || !slices.ContainsFunc(filters, func(filter schema.Filter) bool { return filter.Props["relationship"] != nil }) {
-		return nil, false
+		return nil
 	}
 
 	return inertia.Lazy(func(ctx context.Context) ([]schema.Filter, error) {
@@ -304,7 +296,7 @@ func (pg *resourcePages[U]) filtersProp(r *web.Request, filters []schema.Filter)
 			filled[i] = withOptions(filter, found)
 		}
 		return filled, nil
-	}), true
+	})
 }
 
 // withOptions returns filter with found, a relationship filter's first
@@ -475,21 +467,17 @@ func (pg *resourcePages[U]) create(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 
-	props := inertia.Props{
-		"resource":      resourceProp,
-		"actionStates":  actionStates,
-		"formActions":   formActions,
-		"headerActions": headerActions,
-		"optionLabels":  schema.OptionLabels{},
+	page := pages.ResourcesCreate{
+		Resource:      resourceProp,
+		ActionStates:  actionStates,
+		FormActions:   formActions,
+		HeaderActions: headerActions,
+		OptionLabels:  schema.OptionLabels{},
 	}
-	heading, err := pg.heading(r, RecordLessPageCreate)
-	if err != nil {
+	if page.Heading, err = pg.heading(r, RecordLessPageCreate); err != nil {
 		return web.Fail(err)
 	}
-	if heading != nil {
-		props["heading"] = heading
-	}
-	return inertia.Render(pageCreate, props)
+	return inertia.RenderPage(page)
 }
 
 // formFilling is a resource whose create page starts its form with the
@@ -587,26 +575,16 @@ func (pg *resourcePages[U]) show(r *web.Request) *web.Response {
 	if err != nil {
 		return web.Fail(err)
 	}
-	tabs, lazy, err := pg.managerProps(r, record, recordView)
+	tabs, keyed, managerBadges, err := pg.managerProps(r, record, recordView)
 	if err != nil {
 		return web.Fail(err)
 	}
-	lazy["resource"] = resourceProp
-	lazy["actionStates"] = inertia.Lazy(func(context.Context) (map[string]schema.RecordActionState, error) {
-		return pg.actionStates(r, pg.placed(placeViewHeader), record)
-	})
-	lazy["headerActions"] = inertia.Lazy(func(ctx context.Context) ([]schema.ActionItem, error) {
-		return actionSchema(ctx, pg.placed(placeViewHeader))
-	})
-	lazy["optionLabels"] = inertia.Lazy(func(context.Context) (schema.OptionLabels, error) { return pg.optionLabels(r, record) })
-	lazy["fileUrls"] = inertia.Lazy(func(ctx context.Context) (schema.FileURLs, error) { return pg.fileURLs(ctx, attributes, true) })
-	lazy["actionModal"] = pg.actionModal(r, recordView)
 	headerWidgets, footerWidgets, widgetProps, err := pg.widgets(r, widgets.PageView, nil)
 	if err != nil {
 		return web.Fail(err)
 	}
-	maps.Copy(lazy, widgetProps)
-	props := schema.ResourcesViewProps{
+	maps.Copy(keyed, widgetProps)
+	page := pages.ResourcesView{
 		Record:                   attributes,
 		CanView:                  true,
 		EntryURLs:                map[string]string{},
@@ -614,21 +592,34 @@ func (pg *resourcePages[U]) show(r *web.Request) *web.Response {
 		FooterWidgets:            footerWidgets,
 		RelationManagers:         tabs,
 		RelationManagersCombined: pg.isCombined(),
+		RelationManagerBadges:    managerBadges,
+		Resource:                 resourceProp,
+		ActionStates: inertia.Lazy(func(context.Context) (map[string]schema.RecordActionState, error) {
+			return pg.actionStates(r, pg.placed(placeViewHeader), record)
+		}),
+		HeaderActions: inertia.Lazy(func(ctx context.Context) ([]schema.ActionItem, error) {
+			return actionSchema(ctx, pg.placed(placeViewHeader))
+		}),
+		OptionLabels: inertia.Lazy(func(context.Context) (schema.OptionLabels, error) { return pg.optionLabels(r, record) }),
+		FileURLs: inertia.Lazy(func(ctx context.Context) (schema.FileURLs, error) {
+			return pg.fileURLs(ctx, attributes, true)
+		}),
+		ActionModal: pg.actionModal(r, recordView),
 	}
-	if props.Heading, err = pg.recordHeading(r, schema.OperationView, record); err != nil {
+	if page.Heading, err = pg.recordHeading(r, schema.OperationView, record); err != nil {
 		return web.Fail(err)
 	}
-	if err := pg.viewEntries(r, record, &props, lazy); err != nil {
+	if err := pg.viewEntries(r, record, &page); err != nil {
 		return web.Fail(err)
 	}
-	if props.SubNavigation, err = pg.pageSubNavigation(r, record, "view", lazy); err != nil {
+	if page.SubNavigation, page.SubNavigationBadges, err = pg.pageSubNavigation(r, record, "view"); err != nil {
 		return web.Fail(err)
 	}
-	if err := pg.panel.addDiscussionProp(r, pg.resource, record, lazy); err != nil {
+	if page.Discussion, err = pg.panel.recordPageDiscussion(r, pg.resource, record); err != nil {
 		return web.Fail(err)
 	}
 
-	return pg.viewWithActivity(r, record, props, lazy)
+	return pg.viewWithActivity(r, record, page, keyed)
 }
 
 // edit answers a record's edit page, which a simple resource has none of.
@@ -662,56 +653,53 @@ func (pg *resourcePages[U]) edit(r *web.Request) *web.Response {
 	if err != nil {
 		return web.Fail(err)
 	}
-	tabs, lazy, err := pg.managerProps(r, record, recordEdit)
+	tabs, keyed, managerBadges, err := pg.managerProps(r, record, recordEdit)
 	if err != nil {
+		return web.Fail(err)
+	}
+	headerWidgets, footerWidgets, widgetProps, err := pg.widgets(r, widgets.PageEdit, nil)
+	if err != nil {
+		return web.Fail(err)
+	}
+	maps.Copy(keyed, widgetProps)
+	entryURLs := map[string]string{}
+	if err := pg.formEntries(r, record, schema.OperationEdit, attributes, entryURLs); err != nil {
 		return web.Fail(err)
 	}
 	canView := sync.OnceValues(func() (bool, error) {
 		return isAllowed(pg.resource.Authorize(r, schema.RecordAbilityView, record))
 	})
-	lazy["resource"] = resourceProp
-	lazy["actionStates"] = inertia.Lazy(func(context.Context) (map[string]schema.RecordActionState, error) {
-		return pg.actionStates(r, pg.placed(placeEditHeader), record)
-	})
-	lazy["formActions"] = inertia.Lazy(func(context.Context) (map[string]schema.RecordActionState, error) {
-		return pg.formActionStates(r, schema.OperationEdit, record)
-	})
-	lazy["headerActions"] = inertia.Lazy(func(ctx context.Context) ([]schema.ActionItem, error) {
-		return actionSchema(ctx, pg.placed(placeEditHeader))
-	})
-	lazy["canView"] = inertia.Lazy(func(context.Context) (bool, error) { return canView() })
-	lazy["optionLabels"] = inertia.Lazy(func(context.Context) (schema.OptionLabels, error) { return pg.optionLabels(r, record) })
-	lazy["fileUrls"] = inertia.Lazy(func(ctx context.Context) (schema.FileURLs, error) {
-		viewer, err := canView()
-		if err != nil {
-			return nil, err
-		}
-		return pg.fileURLs(ctx, attributes, viewer)
-	})
-	lazy["actionModal"] = pg.actionModal(r, recordEdit)
-	headerWidgets, footerWidgets, widgetProps, err := pg.widgets(r, widgets.PageEdit, nil)
-	if err != nil {
-		return web.Fail(err)
-	}
-	maps.Copy(lazy, widgetProps)
-	entryURLs := map[string]string{}
-	if err := pg.formEntries(r, record, schema.OperationEdit, attributes, entryURLs); err != nil {
-		return web.Fail(err)
-	}
-
-	subNavigation, err := pg.pageSubNavigation(r, record, "edit", lazy)
-	if err != nil {
-		return web.Fail(err)
-	}
-
-	page := schema.ResourcesEditProps{
-		SubNavigation:            subNavigation,
-		Record:                   attributes,
+	page := pages.ResourcesEdit{
+		Record:                   pages.Value(attributes),
+		EntryURLs:                entryURLs,
 		HeaderWidgets:            headerWidgets,
 		FooterWidgets:            footerWidgets,
-		EntryURLs:                entryURLs,
 		RelationManagers:         tabs,
 		RelationManagersCombined: pg.isCombined(),
+		RelationManagerBadges:    managerBadges,
+		Resource:                 resourceProp,
+		ActionStates: inertia.Lazy(func(context.Context) (map[string]schema.RecordActionState, error) {
+			return pg.actionStates(r, pg.placed(placeEditHeader), record)
+		}),
+		FormActions: inertia.Lazy(func(context.Context) (map[string]schema.RecordActionState, error) {
+			return pg.formActionStates(r, schema.OperationEdit, record)
+		}),
+		HeaderActions: inertia.Lazy(func(ctx context.Context) ([]schema.ActionItem, error) {
+			return actionSchema(ctx, pg.placed(placeEditHeader))
+		}),
+		CanView:      inertia.Lazy(func(context.Context) (bool, error) { return canView() }),
+		OptionLabels: inertia.Lazy(func(context.Context) (schema.OptionLabels, error) { return pg.optionLabels(r, record) }),
+		FileURLs: inertia.Lazy(func(ctx context.Context) (schema.FileURLs, error) {
+			viewer, err := canView()
+			if err != nil {
+				return nil, err
+			}
+			return pg.fileURLs(ctx, attributes, viewer)
+		}),
+		ActionModal: pg.actionModal(r, recordEdit),
+	}
+	if page.SubNavigation, page.SubNavigationBadges, err = pg.pageSubNavigation(r, record, "edit"); err != nil {
+		return web.Fail(err)
 	}
 	if page.Heading, err = pg.recordHeading(r, schema.OperationEdit, record); err != nil {
 		return web.Fail(err)
@@ -721,14 +709,13 @@ func (pg *resourcePages[U]) edit(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 	if live != nil {
-		lazy["record"] = live
-		page.Presence = schema.NewNullable(presence)
+		page.Record, page.Presence = live, schema.NewNullable(presence)
 	}
-	if err := pg.panel.addDiscussionProp(r, pg.resource, record, lazy); err != nil {
+	if page.Discussion, err = pg.panel.recordPageDiscussion(r, pg.resource, record); err != nil {
 		return web.Fail(err)
 	}
 
-	return render(pageEdit, page, lazy)
+	return pages.Render(page, keyed)
 }
 
 // find reads the record that the route names, within the resource's scope,
@@ -893,47 +880,43 @@ func (pg *resourcePages[U]) declared(r *web.Request) (schema.Resource, error) {
 	return declared, err
 }
 
-// listSubNavigation returns the sub-navigation of the resource's list: a
-// nested resource's parent record's, or its cluster's, whose badges it
-// gives lazy.
-func (pg *resourcePages[U]) listSubNavigation(r *web.Request, lazy inertia.Props) ([]schema.SubNavigationItem, error) {
+// listSubNavigation returns the sub-navigation of the resource's list, a
+// nested resource's parent record's or its cluster's, and the prop of its
+// badges, or nil.
+func (pg *resourcePages[U]) listSubNavigation(r *web.Request) ([]schema.SubNavigationItem, *inertia.Prop, error) {
 	if parent, ok := pg.resource.(interface {
 		parentRecord() (AnyResource, any, string, string)
 	}); ok {
 		if resource, record, key, slug := parent.parentRecord(); resource != nil {
 			owner := &resourcePages[U]{panel: pg.panel, resource: resource}
-			return owner.recordNavigation(r, record, key, slug, lazy)
+			return owner.recordNavigation(r, record, key, slug)
 		}
 	}
 	c := clusterOf(pg.resource)
 	if c == nil {
-		return nil, nil
+		return nil, nil, nil
 	}
-	items, badges, err := pg.panel.clusterProps(r, c, pg.resource.Labels().Slug)
-	maps.Copy(lazy, badges)
 
-	return items, err
+	return pg.panel.clusterProps(r, c, pg.resource.Labels().Slug)
 }
 
 // pageSubNavigation returns the sub-navigation of record's page at active,
-// view or edit: the record's, or its resource's cluster's, whose badges it
-// gives lazy.
-func (pg *resourcePages[U]) pageSubNavigation(r *web.Request, record any, active string, lazy inertia.Props) ([]schema.SubNavigationItem, error) {
+// view or edit, the record's or its resource's cluster's, and the prop of
+// its badges, or nil.
+func (pg *resourcePages[U]) pageSubNavigation(r *web.Request, record any, active string) ([]schema.SubNavigationItem, *inertia.Prop, error) {
 	if navigated, ok := pg.resource.(interface{ subPages() []subPage[U] }); ok && len(navigated.subPages()) > 0 {
 		key, err := pg.resource.RouteKey(record)
 		if err != nil {
-			return nil, err
+			return nil, nil, err
 		}
-		return pg.recordNavigation(r, record, key, active, lazy)
+		return pg.recordNavigation(r, record, key, active)
 	}
 	c := clusterOf(pg.resource)
 	if c == nil {
-		return nil, nil
+		return nil, nil, nil
 	}
-	items, badges, err := pg.panel.clusterProps(r, c, pg.resource.Labels().Slug)
-	maps.Copy(lazy, badges)
 
-	return items, err
+	return pg.panel.clusterProps(r, c, pg.resource.Labels().Slug)
 }
 
 // recordSchemaProp returns the edit page's schema prop: the resource's

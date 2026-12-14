@@ -2,12 +2,7 @@ use proc_macro2::TokenStream;
 use quote::{ToTokens, quote};
 
 /// The rows of a page of a table's records, with each one's abilities, actions and URL.
-pub(super) fn rows(
-    index_row: &impl ToTokens,
-    resource: &impl ToTokens,
-    row_states: &impl ToTokens,
-    user: &impl ToTokens,
-) -> TokenStream {
+pub(super) fn rows(resource: &impl ToTokens, row_states: &impl ToTokens, user: &impl ToTokens) -> TokenStream {
     quote! {
         /// The rows of a page's records, with the values of the `shown` relation columns, what the
         /// user may do to each, where the rows that the table gives a URL of their own lead, what
@@ -18,10 +13,10 @@ pub(super) fn rows(
             resource: &#resource,
             records: &[ResourceModel],
             shown: &[&str],
-            row: impl Fn(&ResourceModel, Value) -> (#index_row, ::core::option::Option<::halogen::json::Map<::std::string::String, Value>>),
+            row: impl Fn(&ResourceModel, Value) -> (Value, ::core::option::Option<::halogen::json::Map<::std::string::String, Value>>),
             scope: Scope<'_>,
         ) -> ::laravel::Result<(
-            ::std::vec::Vec<#index_row>,
+            ::std::vec::Vec<Value>,
             (
                 ::std::collections::BTreeMap<::std::string::String, ::halogen::macro_support::Abilities>,
                 ::std::collections::BTreeMap<::std::string::String, ::core::option::Option<::std::string::String>>,

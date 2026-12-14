@@ -18,7 +18,7 @@ Let the team archive a large product selection and leave the page while the work
 
 Add `ActionDefinition::queued` to a record, bulk or collection action. `ArchiveSelected` asks for confirmation, excludes archived products and checks `ProductPolicy::update` before changing a product's status.
 
-::include[../../../rust/examples/shop/src/docs/actions/queued_actions.rs#actions/queued-actions/1]{meta='title="src/admin/actions/archive_selected.rs"'}
+::include[../../../rust/examples/shop/docs/actions/src/queued_actions.rs#actions/queued-actions/1]{meta='title="src/admin/actions/archive_selected.rs"'}
 
 The request checks access and input before dispatch. A record action creates one job. A bulk run fixes the selected route keys in groups of 100, up to 100,000 records. A collection action puts its selection in one job and keeps the resource's collection limit.
 

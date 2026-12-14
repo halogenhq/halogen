@@ -118,7 +118,7 @@ type Repeater struct {
 
 	items         *itemForm
 	simple        bool
-	table         []*RepeaterColumn
+	table         []*TableColumn
 	compact       bool
 	grid          *schema.Responsive[int]
 	defaultItems  int
@@ -168,7 +168,7 @@ func (r *Repeater) Simple[I any](build func(item *I) Component) *Repeater {
 // Table shows the items as the rows of a table, whose columns head the item
 // form's components in the same order. Each field's own label then goes to
 // screen readers alone.
-func (r *Repeater) Table(columns ...*RepeaterColumn) *Repeater {
+func (r *Repeater) Table(columns ...*TableColumn) *Repeater {
 	r.table = columns
 
 	return r
@@ -437,14 +437,14 @@ func (r *Repeater) bind(probe *bind.Probe) (schema.Component, []bind.Input, erro
 		ExtraItemActions:   extra,
 	}
 	r.flags(&listFlags{
-		addBetween: &repeater.AddBetween, addable: &repeater.Addable, deletable: &repeater.Deletable,
-		reorderable: &repeater.Reorderable, reorderableWithButtons: &repeater.ReorderableWithButtons,
+		addBetween: &repeater.AddBetween, withoutAdding: &repeater.WithoutAdding, withoutDeleting: &repeater.WithoutDeleting,
+		withoutReordering: &repeater.WithoutReordering, reorderableWithButtons: &repeater.ReorderableWithButtons,
 		requiresDeleteConfirmation: &repeater.RequiresDeleteConfirmation, cloneable: &repeater.Cloneable,
 		collapsible: &repeater.Collapsible, collapsed: &repeater.Collapsed,
 	})
 	setFlags(map[**bool]bool{&repeater.ItemNumbers: r.itemNumbers, &repeater.Compact: r.compact, &repeater.Simple: r.simple})
 	if r.withoutTrunc {
-		repeater.TruncateItemLabel = new(false)
+		repeater.WithoutItemLabelTruncation = new(true)
 	}
 	for value, count := range map[**int]int{&repeater.MinItems: r.minItems, &repeater.MaxItems: r.maxItems, &repeater.DefaultItems: r.defaultItems} {
 		if count > 0 {
@@ -475,8 +475,8 @@ func (r *Repeater) checkCounts(name string) error {
 
 // listFlags are where a list's schema takes its flags.
 type listFlags struct {
-	addBetween, addable, deletable, reorderable, reorderableWithButtons **bool
-	requiresDeleteConfirmation, cloneable, collapsible, collapsed       **bool
+	addBetween, withoutAdding, withoutDeleting, withoutReordering, reorderableWithButtons **bool
+	requiresDeleteConfirmation, cloneable, collapsible, collapsed                         **bool
 }
 
 // flags writes the list's flags, each that differs from its default.
@@ -485,12 +485,9 @@ func (l list) flags(into *listFlags) {
 		into.addBetween: l.addBetween, into.reorderableWithButtons: l.reorderableWithButtons,
 		into.requiresDeleteConfirmation: l.requiresDeleteConfirmation, into.cloneable: l.cloneable,
 		into.collapsible: l.collapsible, into.collapsed: l.collapsed,
+		into.withoutAdding: l.withoutAdding, into.withoutDeleting: l.withoutDeleting,
+		into.withoutReordering: l.withoutReordering,
 	})
-	for value, off := range map[**bool]bool{into.addable: l.withoutAdding, into.deletable: l.withoutDeleting, into.reorderable: l.withoutReordering} {
-		if off {
-			*value = new(false)
-		}
-	}
 }
 
 // listItem returns the type of the items of t, a db.JSON column of a list
@@ -571,48 +568,48 @@ func writeItem(bound bind.Item, into reflect.Value) error {
 	return nil
 }
 
-// RepeaterColumn is a column of a [Repeater]'s table, which heads the cells
+// TableColumn is a column of a [Repeater]'s table, which heads the cells
 // of the item form's component in the same place.
-type RepeaterColumn struct {
+type TableColumn struct {
 	column schema.RepeaterColumn
 }
 
-// NewRepeaterColumn returns a column headed label.
-func NewRepeaterColumn(label string) *RepeaterColumn {
-	return &RepeaterColumn{column: schema.RepeaterColumn{Label: label}}
+// NewTableColumn returns a column headed label.
+func NewTableColumn(label string) *TableColumn {
+	return &TableColumn{column: schema.RepeaterColumn{Label: label}}
 }
 
 // HiddenHeaderLabel hides the header from sight, which screen readers still
 // read out.
-func (c *RepeaterColumn) HiddenHeaderLabel() *RepeaterColumn {
+func (c *TableColumn) HiddenHeaderLabel() *TableColumn {
 	c.column.HiddenHeaderLabel = new(true)
 
 	return c
 }
 
 // MarkAsRequired gives the header the required mark.
-func (c *RepeaterColumn) MarkAsRequired() *RepeaterColumn {
+func (c *TableColumn) MarkAsRequired() *TableColumn {
 	c.column.Required = new(true)
 
 	return c
 }
 
 // WrapHeader lets a long header wrap onto more lines.
-func (c *RepeaterColumn) WrapHeader() *RepeaterColumn {
+func (c *TableColumn) WrapHeader() *TableColumn {
 	c.column.WrapHeader = new(true)
 
 	return c
 }
 
 // Alignment aligns the header and its cells.
-func (c *RepeaterColumn) Alignment(alignment schema.Alignment) *RepeaterColumn {
+func (c *TableColumn) Alignment(alignment schema.Alignment) *TableColumn {
 	c.column.Alignment = alignment
 
 	return c
 }
 
 // Width sets the column's width, a CSS length.
-func (c *RepeaterColumn) Width(width string) *RepeaterColumn {
+func (c *TableColumn) Width(width string) *TableColumn {
 	c.column.Width = &width
 
 	return c

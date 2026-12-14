@@ -42,7 +42,7 @@ Choose pagination by what the user needs to know before moving on.
 
 This `CustomerResource` names `CustomerPolicy` and uses the customer's name as the record title. Its form requires the name. Its table makes that column searchable and sortable and sets the count limit on the table itself.
 
-::include[../../../rust/examples/shop/src/docs/concepts/performance.rs#concepts/performance/1]{meta='title="src/admin/resources/customers.rs"'}
+::include[../../../rust/examples/shop/docs/concepts/src/performance.rs#concepts/performance/1]{meta='title="src/admin/resources/customers.rs"'}
 
 Keep the other fields required on Create, including email and country, in the full customer form. The count setting affects list queries independently of those fields.
 

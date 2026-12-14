@@ -15,6 +15,7 @@ import (
 
 	"halogenhq.dev/halogen/action"
 	"halogenhq.dev/halogen/internal/bind"
+	"halogenhq.dev/halogen/internal/pages"
 	"halogenhq.dev/halogen/schema"
 )
 
@@ -292,7 +293,7 @@ func (pg *Page[D, U]) formActionStates(r *web.Request, operation schema.Operatio
 // form: its heading, subheading and submit label for them, its header
 // actions and their states, its form's actions' states, and its widgets
 // with the props of their data.
-func (pg *Page[D, U]) showParts(p *Panel[U], r *web.Request, data *D, operation schema.Operation, props *schema.PagesShowProps) (inertia.Props, error) {
+func (pg *Page[D, U]) showParts(p *Panel[U], r *web.Request, data *D, operation schema.Operation, props *pages.PagesShow) (inertia.Props, error) {
 	user, page := auth.User[U](r), &props.Page
 	if pg.heading != nil {
 		page.Title = pg.heading(r, user, data)

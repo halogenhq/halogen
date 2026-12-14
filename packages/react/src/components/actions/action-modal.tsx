@@ -77,7 +77,7 @@ type ModalProps = ActionModalProps & { loaded: Loaded };
 // `actionModal`, which the server authorizes as the run.
 export function ActionModal(props: ActionModalProps) {
     const { action, url, open, options, parentInput, onOpenChange, onInvalid } = props;
-    const loads = action.hasRecordModal === true || options.authorize === true;
+    const loads = action.recordModal === true || options.authorize === true;
     const loaded = useRecordModal(
         loads,
         url,

@@ -1,7 +1,6 @@
 package halogentest
 
 import (
-	"encoding/json/jsontext"
 	"encoding/json/v2"
 	"fmt"
 	"net/url"
@@ -42,18 +41,13 @@ func Reorder(browser *webtest.Client, resource string, keys ...string) *webtest.
 // cell's write sends back, failing t when the list carries none.
 func TableRecordVersion(t testing.TB, response *webtest.Response, key any) *schema.RecordVersion {
 	t.Helper()
-	p := listPage(t, response)
-	var versions map[string]jsontext.Value
-	if err := json.Unmarshal(p.Props["recordVersions"], &versions); err != nil {
-		t.Fatalf("the list page has no record versions: %v", err)
+	versions, ok := ReadPage[schema.ResourcesIndexProps](t, response).RecordVersions.Value()
+	if !ok {
+		t.Fatal("the list page has no record versions")
 	}
-	encoded, ok := versions[fmt.Sprint(key)]
+	version, ok := versions[fmt.Sprint(key)]
 	if !ok {
 		t.Fatalf("the list carries no version of the record %v", key)
-	}
-	var version schema.RecordVersion
-	if err := json.Unmarshal(encoded, &version); err != nil {
-		t.Fatalf("the record %v's version %s: %v", key, encoded, err)
 	}
 
 	return &version

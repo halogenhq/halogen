@@ -106,44 +106,44 @@ func (r *FieldRef) Blank() *Expression {
 	return r.Filled().Not()
 }
 
-// Gt holds while the value, a number or a date, is greater than value.
-func (r *FieldRef) Gt(value any) *Expression {
+// GT holds while the value, a number or a date, is greater than value.
+func (r *FieldRef) GT(value any) *Expression {
 	return r.compare(schema.ExprOpGt, value)
 }
 
-// Gte holds while the value is greater than or equal to value.
-func (r *FieldRef) Gte(value any) *Expression {
+// GTE holds while the value is greater than or equal to value.
+func (r *FieldRef) GTE(value any) *Expression {
 	return r.compare(schema.ExprOpGte, value)
 }
 
-// Lt holds while the value is less than value.
-func (r *FieldRef) Lt(value any) *Expression {
+// LT holds while the value is less than value.
+func (r *FieldRef) LT(value any) *Expression {
 	return r.compare(schema.ExprOpLt, value)
 }
 
-// Lte holds while the value is less than or equal to value.
-func (r *FieldRef) Lte(value any) *Expression {
+// LTE holds while the value is less than or equal to value.
+func (r *FieldRef) LTE(value any) *Expression {
 	return r.compare(schema.ExprOpLte, value)
 }
 
-// GtField holds while the value is greater than other's, another field of
-// the form, as in form.Field(&p.Ends).GtField(form.Field(&p.Starts)).
-func (r *FieldRef) GtField(other *FieldRef) *Expression {
+// GTField holds while the value is greater than other's, another field of
+// the form, as in form.Field(&p.Ends).GTField(form.Field(&p.Starts)).
+func (r *FieldRef) GTField(other *FieldRef) *Expression {
 	return r.compareField(schema.ExprOpGt, other)
 }
 
-// GteField holds while the value is greater than or equal to other's.
-func (r *FieldRef) GteField(other *FieldRef) *Expression {
+// GTEField holds while the value is greater than or equal to other's.
+func (r *FieldRef) GTEField(other *FieldRef) *Expression {
 	return r.compareField(schema.ExprOpGte, other)
 }
 
-// LtField holds while the value is less than other's.
-func (r *FieldRef) LtField(other *FieldRef) *Expression {
+// LTField holds while the value is less than other's.
+func (r *FieldRef) LTField(other *FieldRef) *Expression {
 	return r.compareField(schema.ExprOpLt, other)
 }
 
-// LteField holds while the value is less than or equal to other's.
-func (r *FieldRef) LteField(other *FieldRef) *Expression {
+// LTEField holds while the value is less than or equal to other's.
+func (r *FieldRef) LTEField(other *FieldRef) *Expression {
 	return r.compareField(schema.ExprOpLte, other)
 }
 

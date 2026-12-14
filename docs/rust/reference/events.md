@@ -38,7 +38,7 @@ Use `change(field)` to find one `FieldChange { field, old, new }`. Secret values
 
 This listener takes an `Event<RecordUpdated>`. It checks for a stock change to zero on products, reads the integer primary key and removes the product from the home page if it's featured.
 
-::include[../../../rust/examples/shop/tests/docs/reference/events.rs#reference/events/1]{meta='title="src/listeners/products.rs"'}
+::include[../../../rust/examples/shop/docs/reference/tests/samples/events.rs#reference/events/1]{meta='title="src/listeners/products.rs"'}
 
 `#[listener(at_dispatch)]` puts the listener in the write's transaction when one is active. Other listeners wait for commit.
 

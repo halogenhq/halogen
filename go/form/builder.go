@@ -288,17 +288,15 @@ func (b *Builder) bind(probe *bind.Probe) (schema.Component, []bind.Input, error
 		BlockPickerWidth:   b.blockPickerWidth,
 	}
 	b.flags(&listFlags{
-		addBetween: &builder.AddBetween, addable: &builder.Addable, deletable: &builder.Deletable,
-		reorderable: &builder.Reorderable, reorderableWithButtons: &builder.ReorderableWithButtons,
+		addBetween: &builder.AddBetween, withoutAdding: &builder.WithoutAdding, withoutDeleting: &builder.WithoutDeleting,
+		withoutReordering: &builder.WithoutReordering, reorderableWithButtons: &builder.ReorderableWithButtons,
 		requiresDeleteConfirmation: &builder.RequiresDeleteConfirmation, cloneable: &builder.Cloneable,
 		collapsible: &builder.Collapsible, collapsed: &builder.Collapsed,
 	})
-	setFlags(map[**bool]bool{&builder.Searchable: b.searchable, &builder.BlockIcons: b.blockIcons, &builder.BlockPreviews: b.blockPreviews})
-	for value, off := range map[**bool]bool{&builder.BlockNumbers: b.withoutNumbers, &builder.TruncateBlockLabel: b.withoutTrunc} {
-		if off {
-			*value = new(false)
-		}
-	}
+	setFlags(map[**bool]bool{
+		&builder.Searchable: b.searchable, &builder.BlockIcons: b.blockIcons, &builder.BlockPreviews: b.blockPreviews,
+		&builder.WithoutBlockNumbers: b.withoutNumbers, &builder.WithoutBlockLabelTruncation: b.withoutTrunc,
+	})
 	for value, count := range map[**int]int{&builder.MinItems: b.minItems, &builder.MaxItems: b.maxItems} {
 		if count > 0 {
 			*value = new(count)

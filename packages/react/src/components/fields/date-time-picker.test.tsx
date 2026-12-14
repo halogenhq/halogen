@@ -7,7 +7,7 @@ import { checkPattern } from '@ui-sdk/core/testing';
 import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { useState } from 'react';
 import { afterEach, describe, expect, it } from 'vitest';
-import { DateTimePickerField } from '@/components/fields/date-time-picker';
+import { calendarProps, DateTimePickerField } from '@/components/fields/date-time-picker';
 import { base, classes, controlled, field, native, picker } from '@/test/fields';
 
 afterEach(cleanup);
@@ -132,6 +132,11 @@ describe('DateTimePickerField, designed', () => {
         expect(screen.getByRole('group', { name: 'Time of Title' })).toBeTruthy();
         expect(screen.getByText('GMT+7').getAttribute('title')).toBe('Asia/Ho_Chi_Minh');
         expect(screen.getByLabelText('Title').getAttribute('aria-describedby')).toBe('title-time-zone');
+    });
+
+    it('closes the calendar on selection unless the picker opts out', () => {
+        expect(calendarProps(picker, 'UTC').closeOnSelect).toBe(true);
+        expect(calendarProps({ ...picker, withoutClosingOnDateSelection: true }, 'UTC').closeOnSelect).toBe(false);
     });
 
     it('picks a date in the calendar, which opens on the stored month and offers no disabled date', async () => {

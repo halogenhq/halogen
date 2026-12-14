@@ -18,7 +18,7 @@ filament: Checkbox
 
 `OrderResource::form` puts `Order::gift_wrap` after the order details. Its helper text explains why the packing slip on a gift omits prices.
 
-::include[../../../rust/examples/shop/src/docs/forms/checkbox.rs#forms/checkbox/1]{meta='title="src/admin/resources/orders.rs" preview="An order’s form with its number, customer, total, shipping country and placed date, and the Gift wrap checkbox checked under its helper text."'}
+::include[../../../rust/examples/shop/docs/forms-fields/src/checkbox.rs#forms/checkbox/1]{meta='title="src/admin/resources/orders.rs" preview="An order’s form with its number, customer, total, shipping country and placed date, and the Gift wrap checkbox checked under its helper text."'}
 
 **Binds to:** a `bool` column or input member.
 
@@ -61,7 +61,7 @@ Create starts unchecked unless you supply a default. Edit uses the stored flag.
 
 Replace the gift wrap checkbox in the order form to start it checked. An omitted writable value also takes this default on Create.
 
-::include[../../../rust/examples/shop/src/docs/forms/checkbox.rs#forms/checkbox/3]{meta='title="src/admin/resources/products.rs"'}
+::include[../../../rust/examples/shop/docs/forms-fields/src/checkbox.rs#forms/checkbox/3]{meta='title="src/admin/resources/products.rs"'}
 
 [`default` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.Checkbox.html#method.default)
 
@@ -79,7 +79,7 @@ The server checks direct requests too. Combining `accepted` and `declined` stops
 
 `CancelOrder` permits pending and processing orders. Its modal requires the user to confirm the refund through `CancelOrderInput::refunded` before `handle` sets the status to cancelled. The team handles the refund separately.
 
-::include[../../../rust/examples/shop/src/docs/forms/checkbox.rs#forms/checkbox/4]{meta='title="src/admin/actions/cancel_order.rs"'}
+::include[../../../rust/examples/shop/docs/forms-fields/src/checkbox.rs#forms/checkbox/4]{meta='title="src/admin/actions/cancel_order.rs"'}
 
 [`accepted` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.Checkbox.html#method.accepted)
 
@@ -93,7 +93,7 @@ The server checks direct requests too. Combining `accepted` and `declined` stops
 
 With the checkbox on the registered order form, this [test](../testing/forms.md) submits `true` as staff. It checks the redirect and reloads the order by ID to verify gift wrap.
 
-::include[../../../rust/examples/shop/tests/docs/forms/checkbox.rs#forms/checkbox/5]{meta='title="tests/orders.rs"'}
+::include[../../../rust/examples/shop/docs/forms-fields/tests/samples/checkbox.rs#forms/checkbox/5]{meta='title="tests/orders.rs"'}
 
 ## See also
 

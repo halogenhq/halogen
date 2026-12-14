@@ -25,7 +25,7 @@ flowchart LR
 
 `ProductResource` takes a `Table<Product>` and returns it with four columns and a filter. The name column shows the SKU underneath. The category column follows `Product::category` to `Category::name`.
 
-::include[../../../rust/examples/shop/src/docs/tables/index.rs#tables/index/2]{meta='title="src/admin/resources/products.rs" preview="Products under a search box and Filters and View buttons, each with its SKU under the name, Headphones, a dollar price and a green Active badge."'}
+::include[../../../rust/examples/shop/docs/tables/src/index.rs#tables/index/2]{meta='title="src/admin/resources/products.rs" preview="Products under a search box and Filters and View buttons, each with its SKU under the name, Headphones, a dollar price and a green Active badge."'}
 
 Import `HasOptions` to use the same status labels in the badges and the filter. `HasColor` supplies the badge colors. The form edits the name independently of which columns the list displays.
 

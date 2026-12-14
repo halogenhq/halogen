@@ -243,7 +243,7 @@
                     "description": "The item's text.",
                     "type": "string"
                 },
-                "shouldOpenUrlInNewTab": {
+                "openUrlInNewTab": {
                     "description": "Whether the link opens in a new tab.",
                     "type": "boolean"
                 },
@@ -321,7 +321,7 @@
                     "$ref": "./schema.schema.json#/$defs/Live",
                     "description": "Refreshes the badge as records change."
                 },
-                "shouldOpenUrlInNewTab": {
+                "openUrlInNewTab": {
                     "description": "Whether the link opens in a new tab.",
                     "type": "boolean"
                 },

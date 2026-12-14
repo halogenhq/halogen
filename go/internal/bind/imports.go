@@ -77,7 +77,7 @@ func (i *Importer) Schema() schema.Importer {
 	for _, column := range i.Columns {
 		shown := schema.ImportColumn{Name: column.Name, Label: column.Label, Example: column.Example, Guesses: column.Guesses}
 		if column.Required {
-			shown.IsMappingRequired = new(true)
+			shown.RequiredMapping = new(true)
 		}
 		importer.Columns = append(importer.Columns, shown)
 	}

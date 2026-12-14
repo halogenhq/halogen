@@ -18,7 +18,7 @@ Use `Table::client_side` when a whole catalog fits in one batch. Staff can searc
 
 In `CategoryResource`, mark the name searchable and both columns sortable. `TextColumn::count` gives the browser a number for each category. Call `client_side()` on the resulting `Table<Category>`.
 
-::include[../../../rust/examples/shop/src/docs/tables/client_side.rs#tables/client-side/1]{meta='title="src/admin/resources/categories.rs"'}
+::include[../../../rust/examples/shop/docs/tables/src/client_side.rs#tables/client-side/1]{meta='title="src/admin/resources/categories.rs"'}
 
 The server checks [access and record scope](../concepts/authorization.md) and applies the tab and filters before sending records. Changing a tab or filter fetches records again. The browser handles global search, column search and sorting within those records. The URL keeps the query.
 

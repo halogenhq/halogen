@@ -215,16 +215,8 @@ pub(crate) async fn store<U: PanelUser, I: PanelId>(
     let writes = related.writes().ok_or_else(|| laravel::abort(404))?;
     let resources = panel.related_resources(related);
     let saved = match create_form(&panel, &user, &slug, &field).await? {
-        Some(form) => {
-            writes
-                .store_with_form(&user, &*form, input, &resources, panel.writes.database_transactions)
-                .await
-        }
-        None => {
-            writes
-                .store(&user, input, &resources, panel.writes.database_transactions)
-                .await
-        }
+        Some(form) => writes.store_with_form(&user, &*form, input, &resources).await,
+        None => writes.store(&user, input, &resources).await,
     };
     let option = match saved {
         Ok(saved) => Ok(saved_option(&panel, &user, &slug, &field, related, saved).await?),
@@ -301,13 +293,7 @@ pub(crate) async fn update<U: PanelUser, I: PanelId>(
     let updated = related
         .writes()
         .ok_or_else(|| laravel::abort(404))?
-        .update(
-            &user,
-            &key,
-            input,
-            &panel.related_resources(related),
-            panel.writes.database_transactions,
-        )
+        .update(&user, &key, input, &panel.related_resources(related))
         .await;
     let option = match updated {
         Ok(Update::Saved(saved)) => Ok(saved_option(&panel, &user, &slug, &field, related, saved).await?),

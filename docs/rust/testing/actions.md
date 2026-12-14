@@ -16,7 +16,7 @@ Choose a [registered action](../actions/index.md) and the page where the user ru
 
 Import `MarkAsShipped` from `app::admin::actions`. Pass the order number and the action's empty input `()` to `call_action::<OrderResource, MarkAsShipped>`. The test's order, `87101`, has a number that no seeded order has, since the seed numbers them `10001` through `10320`.
 
-::include[../../../rust/examples/shop/tests/docs/testing/actions.rs#testing/actions/1]{meta='title="tests/mark_as_shipped.rs"'}
+::include[../../../rust/examples/shop/docs/testing/tests/samples/actions.rs#testing/actions/1]{meta='title="tests/mark_as_shipped.rs"'}
 
 Follow the redirect to check the toast. Fetch the order by ID to check its status and shipment time. Try shipping it again as the same staff member and expect `403`.
 
@@ -26,7 +26,7 @@ Rust checks the action kind and resource. An unregistered action at that locatio
 
 Create a pending order and a delivered one. The test opens the list as staff and checks the shipping and delete triggers on individual rows. It also checks the bulk shipping action's visibility and label.
 
-::include[../../../rust/examples/shop/tests/docs/testing/actions.rs#testing/actions/2]{meta='title="tests/mark_as_shipped.rs"'}
+::include[../../../rust/examples/shop/docs/testing/tests/samples/actions.rs#testing/actions/2]{meta='title="tests/mark_as_shipped.rs"'}
 
 Make sure both orders appear on the page you request. Shop sorts by placement time, newest first. The factory picks dates across the last 30 days. With a populated seed, control the placement times or narrow the query before calling `index`.
 
@@ -36,7 +36,7 @@ Use `assert_record_action_disabled::<A>(key, tooltip)` or `assert_page_action_di
 
 Give `MarkSelectedAsShipped` both order numbers. The handler decides which orders qualify. Check the warning and the outcome for each key. Read the pending order again to check its status.
 
-::include[../../../rust/examples/shop/tests/docs/testing/actions.rs#testing/actions/3]{meta='title="tests/mark_as_shipped.rs"'}
+::include[../../../rust/examples/shop/docs/testing/tests/samples/actions.rs#testing/actions/3]{meta='title="tests/mark_as_shipped.rs"'}
 
 Use `bulk_outcome()` to read results and reasons in order. Use `assert_partial()` for a mix of successes and refusals. Matching-selection helpers apply the search, filters and tab and skip deselected keys. For a single run over the entire selection, call `call_bulk_collection_action`.
 

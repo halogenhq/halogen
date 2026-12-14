@@ -61,7 +61,7 @@
                         },
                         "blockPickerWidth": "lg",
                         "searchable": true,
-                        "blockNumbers": false
+                        "withoutBlockNumbers": true
                     }
                 ]
             },
@@ -158,7 +158,7 @@
                             },
                             {
                                 "component": "Select",
-                                "disableOptionsWhenSelectedInSiblingRepeaterItems": true,
+                                "distinctSiblingOptions": true,
                                 "name": "role",
                                 "label": "Role",
                                 "required": false,

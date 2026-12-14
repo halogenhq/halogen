@@ -18,7 +18,7 @@ Give a header action or the focused row's action a keyboard shortcut. Choose the
 
 Import `Key` and `KeyBinding` from `halogen`. Pass a list of bindings to `ActionDefinition::key_bindings`. This version of `MarkAsShipped` binds `S` and predicts a shipped status.
 
-::include[../../../rust/examples/shop/src/docs/actions/key_bindings.rs#actions/key-bindings/1]{meta='title="src/admin/actions/mark_as_shipped.rs"'}
+::include[../../../rust/examples/shop/docs/actions/src/key_bindings.rs#actions/key-bindings/1]{meta='title="src/admin/actions/mark_as_shipped.rs"'}
 
 On a focused order row, `S` activates the same trigger as a button press. The example permits the run and returns `ActionResult::none()` without saving the status. Use the [shipping implementation](optimistic.md#patch-the-row-at-once) for the policy and write.
 

@@ -41,7 +41,7 @@
                     "default": 1
                 },
                 "itemLabel": "label",
-                "reorderable": false
+                "withoutReordering": true
             }
         ]
     },

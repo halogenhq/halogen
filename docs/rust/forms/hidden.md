@@ -18,7 +18,7 @@ filament: Hidden
 
 A phone order should record the team member who took it. In `OrderResource::form`, `Hidden::fill_on_create` reads the signed-in user's ID and assigns `Order::user_id`.
 
-::include[../../../rust/examples/shop/src/docs/forms/hidden.rs#forms/hidden/1]{meta='title="src/admin/resources/orders.rs"'}
+::include[../../../rust/examples/shop/docs/forms-fields/src/hidden.rs#forms/hidden/1]{meta='title="src/admin/resources/orders.rs"'}
 
 **Binds to:** a column that can decode the serialized value you supply.
 
@@ -39,7 +39,7 @@ A phone order should record the team member who took it. In `OrderResource::form
 
 In the product form, pair a PDF [upload](file-upload.md) with a hidden field for its original filename. `store_file_names_in` names the companion column.
 
-::include[../../../rust/examples/shop/src/docs/forms/hidden.rs#forms/hidden/2]{meta='title="src/admin/resources/products.rs"'}
+::include[../../../rust/examples/shop/docs/forms-fields/src/hidden.rs#forms/hidden/2]{meta='title="src/admin/resources/products.rs"'}
 
 `Hidden::new` draws no visible control. A request can still supply a different value, so validate it like any other input.
 
@@ -59,7 +59,7 @@ A default initializes a browser field on Create. Edit loads the saved value.
 
 At a collection counter, start `Order::shipping_method` at `ShippingMethod::Pickup`. The default also fills a missing writable value on Create.
 
-::include[../../../rust/examples/shop/src/docs/forms/hidden.rs#forms/hidden/3]{meta='title="src/admin/resources/products.rs"'}
+::include[../../../rust/examples/shop/docs/forms-fields/src/hidden.rs#forms/hidden/3]{meta='title="src/admin/resources/products.rs"'}
 
 [`default` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.Hidden.html#method.default)
 
@@ -73,7 +73,7 @@ At a collection counter, start `Order::shipping_method` at `ShippingMethod::Pick
 
 Register the order form with the server assignment. The [test](../testing/forms.md) sends an admin's ID while signed in as staff, then finds order `10500` and checks that it holds the staff ID.
 
-::include[../../../rust/examples/shop/tests/docs/forms/hidden.rs#forms/hidden/4]{meta='title="tests/orders.rs"'}
+::include[../../../rust/examples/shop/docs/forms-fields/tests/samples/hidden.rs#forms/hidden/4]{meta='title="tests/orders.rs"'}
 
 ## See also
 

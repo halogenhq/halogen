@@ -15,8 +15,8 @@ type Repeater struct {
 	AddActionLabel *string `json:"addActionLabel,omitzero"`
 	// AddBetween is whether a button between two items adds one there.
 	AddBetween *bool `json:"addBetween,omitzero"`
-	// Addable is whether the user may add items.
-	Addable *bool `json:"addable,omitzero"`
+	// WithoutAdding prevents adding to the list.
+	WithoutAdding *bool `json:"withoutAdding,omitzero"`
 	// Children is the fields and layouts of each item.
 	Children []Component `json:"children"`
 	// Cloneable is whether the user may add a copy of an item after it.
@@ -31,8 +31,8 @@ type Repeater struct {
 	Compact *bool `json:"compact,omitzero"`
 	// DefaultItems is how many items a form without a value starts with, when more than MinItems.
 	DefaultItems *int `json:"defaultItems,omitzero"`
-	// Deletable is whether the user may delete items.
-	Deletable *bool `json:"deletable,omitzero"`
+	// WithoutDeleting prevents deleting from the list.
+	WithoutDeleting *bool `json:"withoutDeleting,omitzero"`
 	// ExtraItemActions is the actions on each item beside its own buttons, which the browser runs on
 	// the item's values.
 	ExtraItemActions []FormAction `json:"extraItemActions,omitzero"`
@@ -46,8 +46,8 @@ type Repeater struct {
 	MaxItems *int `json:"maxItems,omitzero"`
 	// MinItems is the fewest items the list takes, which a form without a value starts with.
 	MinItems *int `json:"minItems,omitzero"`
-	// Reorderable is whether the user may move items, by dragging them or with the keyboard.
-	Reorderable *bool `json:"reorderable,omitzero"`
+	// WithoutReordering keeps the list in its original order.
+	WithoutReordering *bool `json:"withoutReordering,omitzero"`
 	// ReorderableWithButtons is whether each item also has buttons that move it up and down.
 	ReorderableWithButtons *bool `json:"reorderableWithButtons,omitzero"`
 	// RequiresDeleteConfirmation is whether deleting an item asks the user to confirm first.
@@ -57,9 +57,8 @@ type Repeater struct {
 	// Table is the columns of the table whose rows are the items, each heading the cell of the
 	// component of Children in the same place. Empty for cards.
 	Table []RepeaterColumn `json:"table,omitzero"`
-	// TruncateItemLabel is whether a long heading of an item is cut to one line, as it is unless the
-	// repeater says not.
-	TruncateItemLabel *bool `json:"truncateItemLabel,omitzero"`
+	// WithoutItemLabelTruncation lets long item headings wrap.
+	WithoutItemLabelTruncation *bool `json:"withoutItemLabelTruncation,omitzero"`
 }
 
 // RepeaterColumn is a column of a [Repeater]'s table, which heads the cells of one of its components.
@@ -93,13 +92,13 @@ type Builder struct {
 	AddActionLabel *string `json:"addActionLabel,omitzero"`
 	// AddBetween is whether a button between two blocks adds one there.
 	AddBetween *bool `json:"addBetween,omitzero"`
-	// Addable is whether the user may add blocks.
-	Addable *bool `json:"addable,omitzero"`
+	// WithoutAdding prevents adding to the list.
+	WithoutAdding *bool `json:"withoutAdding,omitzero"`
 	// BlockIcons is whether each block's heading carries its type's icon, which the picker shows
 	// anyway.
 	BlockIcons *bool `json:"blockIcons,omitzero"`
-	// BlockNumbers is whether each block's heading carries its position in the list.
-	BlockNumbers *bool `json:"blockNumbers,omitzero"`
+	// WithoutBlockNumbers omits the block number from each heading.
+	WithoutBlockNumbers *bool `json:"withoutBlockNumbers,omitzero"`
 	// BlockPickerColumns is the columns that the picker of the types of block lays them out in, one
 	// when unset.
 	BlockPickerColumns *Responsive[int] `json:"blockPickerColumns,omitzero"`
@@ -116,23 +115,22 @@ type Builder struct {
 	Collapsed *bool `json:"collapsed,omitzero"`
 	// Collapsible is whether the user can collapse each block.
 	Collapsible *bool `json:"collapsible,omitzero"`
-	// Deletable is whether the user may delete blocks.
-	Deletable *bool `json:"deletable,omitzero"`
+	// WithoutDeleting prevents deleting from the list.
+	WithoutDeleting *bool `json:"withoutDeleting,omitzero"`
 	// MaxItems is the most blocks the list takes, past which it can't add one.
 	MaxItems *int `json:"maxItems,omitzero"`
 	// MinItems is the fewest blocks the list takes.
 	MinItems *int `json:"minItems,omitzero"`
-	// Reorderable is whether the user may move blocks, by dragging them or with the keyboard.
-	Reorderable *bool `json:"reorderable,omitzero"`
+	// WithoutReordering keeps the list in its original order.
+	WithoutReordering *bool `json:"withoutReordering,omitzero"`
 	// ReorderableWithButtons is whether each block also has buttons that move it up and down.
 	ReorderableWithButtons *bool `json:"reorderableWithButtons,omitzero"`
 	// RequiresDeleteConfirmation is whether deleting a block asks the user to confirm first.
 	RequiresDeleteConfirmation *bool `json:"requiresDeleteConfirmation,omitzero"`
 	// Searchable is whether the picker filters the types of block by label as the user types.
 	Searchable *bool `json:"searchable,omitzero"`
-	// TruncateBlockLabel is whether a long heading of a block is cut to one line, as it is unless the
-	// builder says not.
-	TruncateBlockLabel *bool `json:"truncateBlockLabel,omitzero"`
+	// WithoutBlockLabelTruncation lets long block headings wrap.
+	WithoutBlockLabelTruncation *bool `json:"withoutBlockLabelTruncation,omitzero"`
 }
 
 // BuilderBlock is a type of block of a [Builder]: the type its blocks carry, and the form of its

@@ -41,44 +41,44 @@ type Labeled interface {
 type Select struct {
 	field[*Select]
 
-	options            []schema.SelectOption
-	groups             []schema.OptionGroup
-	disabledOptions    []string
-	disabledFunc       func(value string) bool
-	boolean            bool
-	multiple           bool
-	searchable         bool
-	preload            bool
-	minItems           int
-	maxItems           int
-	relationship       func(probe *bind.Probe, column bind.Field) (selectSource, error)
-	link               func(probe *bind.Probe) (linked, error)
-	titleColumn        string
-	optionsFrom        []any
-	optionsFunc        func(ctx context.Context, parents []string) ([]schema.SelectOption, error)
-	searchResults      func(ctx context.Context, search string) ([]schema.SelectOption, error)
-	resultLabels       func(ctx context.Context, values []string) ([]schema.SelectOption, error)
-	descriptions       map[string]string
-	icons              map[string]schema.Icon
-	decorators         []decorator
-	narrow             *narrowing
-	searchColumns      []string
-	optionLabel        *decorator
-	optionsLimit       int
-	reorderable        bool
-	withoutWrapping    bool
-	withoutPlaceholder bool
-	position           schema.SelectPosition
-	prefix             string
-	prefixIcon         schema.Icon
-	suffix             string
-	suffixIcon         schema.Icon
-	searchDebounce     time.Duration
-	messages           map[string]string
-	processing         int
-	createOptionForm   bool
-	editOptionForm     bool
-	siblingsDisable    bool
+	options                []schema.SelectOption
+	groups                 []schema.OptionGroup
+	disabledOptions        []string
+	disabledFunc           func(value string) bool
+	boolean                bool
+	multiple               bool
+	searchable             bool
+	preload                bool
+	minItems               int
+	maxItems               int
+	relationship           func(probe *bind.Probe, column bind.Field) (selectSource, error)
+	link                   func(probe *bind.Probe) (linked, error)
+	titleColumn            string
+	optionsFrom            []any
+	optionsFunc            func(ctx context.Context, parents []string) ([]schema.SelectOption, error)
+	searchResults          func(ctx context.Context, search string) ([]schema.SelectOption, error)
+	resultLabels           func(ctx context.Context, values []string) ([]schema.SelectOption, error)
+	descriptions           map[string]string
+	icons                  map[string]schema.Icon
+	decorators             []decorator
+	narrow                 *narrowing
+	searchColumns          []string
+	optionLabel            *decorator
+	optionsLimit           int
+	reorderable            bool
+	withoutWrapping        bool
+	withoutPlaceholder     bool
+	position               schema.SelectPosition
+	prefix                 string
+	prefixIcon             schema.Icon
+	suffix                 string
+	suffixIcon             schema.Icon
+	searchDebounce         time.Duration
+	messages               map[string]string
+	processing             int
+	createOptionForm       bool
+	editOptionForm         bool
+	distinctSiblingOptions bool
 }
 
 // decorator gives a relationship's option more of its record, such as its
@@ -739,15 +739,15 @@ func (s *Select) bind(probe *bind.Probe) (schema.Component, []bind.Input, error)
 		}
 	}
 	setFlags(map[**bool]bool{
-		&sel.Boolean:       s.boolean,
-		&sel.Multiple:      s.multiple,
-		&sel.Searchable:    s.searchable,
-		&sel.SearchResults: s.searchResults != nil,
-		&sel.Nullable:      isNullable(column.Type) && s.link == nil,
-		&sel.Reorderable:   s.reorderable,
-		&sel.DisableOptionsWhenSelectedInSiblingRepeaterItems: s.siblingsDisable,
-		&sel.WithoutOptionLabelWrapping:                       s.withoutWrapping,
-		&sel.WithoutSelectablePlaceholder:                     s.withoutPlaceholder,
+		&sel.Boolean:                      s.boolean,
+		&sel.Multiple:                     s.multiple,
+		&sel.Searchable:                   s.searchable,
+		&sel.SearchResults:                s.searchResults != nil,
+		&sel.Nullable:                     isNullable(column.Type) && s.link == nil,
+		&sel.Reorderable:                  s.reorderable,
+		&sel.DistinctSiblingOptions:       s.distinctSiblingOptions,
+		&sel.WithoutOptionLabelWrapping:   s.withoutWrapping,
+		&sel.WithoutSelectablePlaceholder: s.withoutPlaceholder,
 	})
 	for value, text := range map[**string]string{
 		&sel.SearchPrompt:           s.messages["searchPrompt"],
@@ -853,13 +853,10 @@ func decoratorsOf[R any](decorators []decorator) ([]func(record *R, option *sche
 	return typed, nil
 }
 
-// DisableOptionsWhenSelectedInSiblingRepeaterItems shows, in a list's
-// items, the options that another item of the list chose, but keeps them
-// from being chosen, such as a speaker who already holds a slot. The field
-// is Distinct too, so a write that chooses one option in two items fails on
-// the later item.
-func (s *Select) DisableOptionsWhenSelectedInSiblingRepeaterItems() *Select {
-	s.siblingsDisable = true
+// DistinctSiblingOptions disables choices taken by other items in the list.
+// It also applies Distinct so the server rejects the later duplicate.
+func (s *Select) DistinctSiblingOptions() *Select {
+	s.distinctSiblingOptions = true
 
 	return s.Distinct()
 }

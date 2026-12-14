@@ -77,7 +77,7 @@ The `halogen.mcp.enterprise` section configures [enterprise authorization](../in
 
 Import `laravel::config::Section` and derive it alongside `Clone`. The reviews plugin reads `REVIEWS_PER_PAGE` into a `u32` and defaults to 20 reviews per product page.
 
-::include[../../../rust/examples/shop/src/docs/reference/configuration.rs#reference/configuration/1]{meta='title="src/admin/plugins/reviews.rs"'}
+::include[../../../rust/examples/shop/docs/reference/src/configuration.rs#reference/configuration/1]{meta='title="src/admin/plugins/reviews.rs"'}
 
 Register the section through the plugin provider so the panel can read it from the application configuration. A missing section causes a [plugin boot error](boot-configuration.md).
 

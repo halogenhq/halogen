@@ -19,7 +19,7 @@ Use `Wizard` to check an order one step at a time. **Next** validates the open s
 
 Build the item table first in `OrderResource::form`. Its [repeater](../forms/repeater.md) requires at least one item, with a product, a positive quantity and a unit price. Put it between **Customer** and **Review**.
 
-::include[../../../rust/examples/shop/src/docs/layouts/wizard.rs#layouts/wizard/1]{meta='title="src/admin/resources/orders.rs" preview="An order’s form as a wizard of three steps, Customer, Items and Review, on its first step with the customer and the shipping country."'}
+::include[../../../rust/examples/shop/docs/layouts/src/wizard.rs#layouts/wizard/1]{meta='title="src/admin/resources/orders.rs" preview="An order’s form as a wizard of three steps, Customer, Items and Review, on its first step with the customer and the shipping country."'}
 
 **Binds to:** The fields of `Order`. Each row of `Order::items` has a separate `Form<OrderItem>`.
 
@@ -88,7 +88,7 @@ Each step follows the [section visibility rules](section-and-fieldset.md#visibil
 
 `Wizard::completed_icon` replaces the default check. This two-step `Form<Order>` starts on **Review**, so **Customer** shows `Icon::CircleCheck` beside the active step.
 
-::include[../../../rust/examples/shop/src/docs/layouts/wizard.rs#layouts/wizard/2]{meta='preview="A two-step wizard open on Review with a Total of 378.00, its Customer step marked done with a circled check."'}
+::include[../../../rust/examples/shop/docs/layouts/src/wizard.rs#layouts/wizard/2]{meta='preview="A two-step wizard open on Review with a Total of 378.00, its Customer step marked done with a circled check."'}
 
 [API](https://docs.rs/halogen/latest/halogen/form/struct.Wizard.html#method.completed_icon).
 
@@ -128,7 +128,7 @@ Use `Step::description` for a line below the label. **Customer** explains that t
 
 Use `Step::after_validation` to supply a default for a later step. This version separates the customer selector and shipping country. After **Customer** passes validation, `ship_to_customer` looks up the customer and sets the country for **Shipping**.
 
-::include[../../../rust/examples/shop/src/docs/layouts/wizard.rs#layouts/wizard/3]{meta='title="src/admin/resources/orders.rs"'}
+::include[../../../rust/examples/shop/docs/layouts/src/wizard.rs#layouts/wizard/3]{meta='title="src/admin/resources/orders.rs"'}
 
 The async function receives `&mut FormState<Order>` with the validated values and `&User` for the panel user. It returns `laravel::Result<()>`. A missing customer leaves the country alone. The user can edit the suggested country before saving.
 
@@ -160,7 +160,7 @@ The wizard skips empty steps and steps hidden by expressions. A denied step and 
 
 Send the headers for **Customer** to `store::<OrderResource>`. As staff, supply a shipping country and omit the customer. The test expects 422 and an error on `customer_id`.
 
-::include[../../../rust/examples/shop/tests/docs/layouts/wizard.rs#layouts/wizard/4]{meta='title="tests/orders.rs"'}
+::include[../../../rust/examples/shop/docs/layouts/tests/samples/wizard.rs#layouts/wizard/4]{meta='title="tests/orders.rs"'}
 
 The last assertion checks that the request wrote no order: the seed ships nothing to Iceland.
 

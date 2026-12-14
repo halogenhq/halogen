@@ -19,7 +19,7 @@ Offer **Undo** when restoring changed form fields can reverse an [action](write-
 
 Call `ActionDefinition::undoable` on the shipping action. `MarkSelectedAsShipped` checks each order, saves the status and shipment time and clears the selection.
 
-::include[../../../rust/examples/shop/src/docs/actions/undo.rs#actions/undo/1]{meta='title="src/admin/actions/mark_as_shipped.rs"'}
+::include[../../../rust/examples/shop/docs/actions/src/undo.rs#actions/undo/1]{meta='title="src/admin/actions/mark_as_shipped.rs"'}
 
 The [optimistic patch](optimistic.md#patch-the-selected-rows) shows the predicted status during the request. After the write, **Undo** appears after the other toast buttons. If there was no toast, Halogen supplies **Done.**
 
@@ -52,7 +52,7 @@ A nested resource puts Undo under its parent URL. A manager targeting a nested r
 
 Use `ActionResult::undo::<A>()` for a reversal with its own rules. `CancelOrder` puts the quantities back in stock. `ReopenOrder` takes them out again and sets the order to pending, even if it was processing before cancellation.
 
-::include[../../../rust/examples/shop/src/docs/actions/undo.rs#actions/undo/2]{meta='title="src/admin/actions/cancel_order.rs"'}
+::include[../../../rust/examples/shop/docs/actions/src/undo.rs#actions/undo/2]{meta='title="src/admin/actions/cancel_order.rs"'}
 
 Register the reversal in the row or record header actions. The completed record must allow it for the button to appear. The reversal takes no input and opens no modal or URL. The server checks its access again. Automatic Undo takes precedence if you configure both.
 

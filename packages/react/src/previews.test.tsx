@@ -1,16 +1,16 @@
 // @vitest-environment jsdom
-import type { Scene } from '@halogenhq/conformance';
+import { isScene, type Scene } from '@halogenhq/conformance/scene';
 import { http, router } from '@inertiajs/react';
 import { act, render, screen, waitFor, within } from '@testing-library/react';
 import type { ReactNode } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import translations from '@halogenhq/core/lang/en.json';
-import { previewClient, type PreviewScene } from '../preview/client';
+import { previewClient, type DocsPreview } from '../preview/client';
 import { atRest } from '../preview/rest';
 import { scenePage, SceneView, type ScenePage } from '../preview/scene';
 
-// The scenes of the docs' live previews, which `rust/examples/shop/tests/docs_previews.rs` writes from the pages' samples.
-const scenes = import.meta.glob<PreviewScene>('../../../rust/examples/shop/previews/**/*.json', {
+// The scenes of the docs' live previews, which `rust/examples/shop/docs/previews` writes from the pages' samples.
+const scenes = import.meta.glob<DocsPreview>('../../../rust/examples/shop/previews/**/*.json', {
     eager: true,
     import: 'default',
 });
@@ -62,13 +62,13 @@ it.each(Object.entries(scenes))('draws %s with no unknown component and no error
     vi.spyOn(http, 'getClient').mockReturnValue(previewClient(scene));
     Object.assign(page, scenePage(scene));
     // jsdom lays nothing out, so a chart measured through the setup's ResizeObserver would be drawn at no size.
-    if ('widgets' in scene) vi.stubGlobal('ResizeObserver', undefined);
+    if (isScene(scene, 'widgets')) vi.stubGlobal('ResizeObserver', undefined);
     const { unmount } = await act(async () => render(<SceneView scene={scene} />));
     // Let lazy components finish importing before checking the content, especially the first chart.
     await act(() => vi.dynamicImportSettled());
     await waitFor(() => expect(document.body.textContent).not.toBe(''));
     expect(document.body.textContent).not.toContain(translations['forms.unknown_component']);
-    if ('actions' in scene) {
+    if (isScene(scene, 'action')) {
         for (const action of scene.actions) {
             if ('group' in action || action.name !== scene.open || !action.extraFooterActions?.length) continue;
             const modal = within(await screen.findByRole('dialog'));

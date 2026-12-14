@@ -91,7 +91,7 @@ type CalendarPage struct {
 // desk after the meetups and venues, as wide as the window, since a month
 // grid reads better the wider it is, with the meetups of the week in its
 // badge.
-func Calendar(posts *halogen.Resource[models.Post, models.User], meetups *halogen.Resource[models.Meetup, models.User]) *halogen.RegisteredPage[models.User] {
+func Calendar(posts *halogen.Resource[models.Post, models.User], meetups *halogen.Resource[models.Meetup, models.User]) *halogen.CustomPage[models.User] {
 	return halogen.NewCustomPage(CalendarPage{posts: posts, meetups: meetups}).
 		NavigationIcon("calendar").
 		NavigationGroup(deskEvents).

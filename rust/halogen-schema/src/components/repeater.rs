@@ -8,7 +8,7 @@ use crate::Component;
 /// are keyed by its path, such as `members.0.name`. The items show as cards, one under another or
 /// in its `grid`, as the rows of its `table`, or, `simple`, as their one field each.
 #[serde_with::skip_serializing_none]
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Repeater {
     /// The props every field has.
@@ -27,9 +27,9 @@ pub struct Repeater {
     /// Whether each item's heading starts with its position in the list.
     #[serde(default, skip_serializing_if = "is_false")]
     pub item_numbers: bool,
-    /// Whether a long heading of an item is cut to one line, as it is unless the repeater says not.
-    #[serde(default = "allowed", skip_serializing_if = "is_allowed")]
-    pub truncate_item_label: bool,
+    /// Lets long item headings wrap.
+    #[serde(default, skip_serializing_if = "is_false")]
+    pub without_item_label_truncation: bool,
     /// The label of the button that adds an item. The renderer's default is the catalog's.
     pub add_action_label: Option<String>,
     /// Where the button that adds an item sits under the list: at its start unless set.
@@ -37,15 +37,15 @@ pub struct Repeater {
     /// Whether a button between two items adds one there.
     #[serde(default, skip_serializing_if = "is_false")]
     pub add_between: bool,
-    /// Whether the user may add items.
-    #[serde(default = "allowed", skip_serializing_if = "is_allowed")]
-    pub addable: bool,
-    /// Whether the user may delete items.
-    #[serde(default = "allowed", skip_serializing_if = "is_allowed")]
-    pub deletable: bool,
-    /// Whether the user may move items, by dragging them or with the keyboard.
-    #[serde(default = "allowed", skip_serializing_if = "is_allowed")]
-    pub reorderable: bool,
+    /// Prevents adding to the list.
+    #[serde(default, skip_serializing_if = "is_false")]
+    pub without_adding: bool,
+    /// Prevents deleting from the list.
+    #[serde(default, skip_serializing_if = "is_false")]
+    pub without_deleting: bool,
+    /// Keeps the list in its original order.
+    #[serde(default, skip_serializing_if = "is_false")]
+    pub without_reordering: bool,
     /// Whether each item also has buttons that move it up and down.
     #[serde(default, skip_serializing_if = "is_false")]
     pub reorderable_with_buttons: bool,
@@ -102,46 +102,6 @@ pub struct RepeaterColumn {
     pub width: Option<String>,
 }
 
-impl Default for Repeater {
-    fn default() -> Self {
-        Self {
-            field: FieldBase::default(),
-            columns: Responsive::default(),
-            min_items: None,
-            default_items: None,
-            max_items: None,
-            item_label: None,
-            item_numbers: false,
-            truncate_item_label: true,
-            add_action_label: None,
-            add_action_alignment: None,
-            add_between: false,
-            addable: true,
-            deletable: true,
-            reorderable: true,
-            reorderable_with_buttons: false,
-            requires_delete_confirmation: false,
-            cloneable: false,
-            collapsible: false,
-            collapsed: false,
-            compact: false,
-            grid: None,
-            table: Vec::new(),
-            simple: false,
-            extra_item_actions: Vec::new(),
-            children: Vec::new(),
-        }
-    }
-}
-
-pub(super) fn allowed() -> bool {
-    true
-}
-
-pub(super) fn is_allowed(allowed: &bool) -> bool {
-    *allowed
-}
-
 builtin!(Repeater);
 
 #[cfg(test)]
@@ -162,7 +122,7 @@ mod tests {
             max_items: Some(5),
             item_label: Some("name".into()),
             add_action_label: Some("Add member".into()),
-            reorderable: false,
+            without_reordering: true,
             cloneable: true,
             collapsible: true,
             children: vec![
@@ -186,7 +146,7 @@ mod tests {
                 "maxItems": 5,
                 "itemLabel": "name",
                 "addActionLabel": "Add member",
-                "reorderable": false,
+                "withoutReordering": true,
                 "cloneable": true,
                 "collapsible": true,
                 "children": [{ "component": "TextInput", "name": "name", "label": "Label", "required": false }],
@@ -198,16 +158,16 @@ mod tests {
             ..Repeater::default()
         }));
         for absent in [
-            "addable",
-            "deletable",
-            "reorderable",
+            "withoutAdding",
+            "withoutDeleting",
+            "withoutReordering",
             "reorderableWithButtons",
             "cloneable",
             "collapsed",
             "minItems",
             "defaultItems",
             "itemNumbers",
-            "truncateItemLabel",
+            "withoutItemLabelTruncation",
             "addActionAlignment",
             "addBetween",
             "requiresDeleteConfirmation",
@@ -227,7 +187,7 @@ mod tests {
             field: field("lines"),
             default_items: Some(2),
             item_numbers: true,
-            truncate_item_label: false,
+            without_item_label_truncation: true,
             add_action_alignment: Some(Alignment::End),
             add_between: true,
             reorderable_with_buttons: true,
@@ -245,9 +205,9 @@ mod tests {
             (
                 &lines["defaultItems"],
                 &lines["itemNumbers"],
-                &lines["truncateItemLabel"]
+                &lines["withoutItemLabelTruncation"]
             ),
-            (&json!(2), &json!(true), &json!(false))
+            (&json!(2), &json!(true), &json!(true))
         );
         assert_eq!(
             (

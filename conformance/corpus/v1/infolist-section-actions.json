@@ -34,7 +34,7 @@
                                     "name": "view-on-the-blog",
                                     "label": "View on the blog",
                                     "requiresConfirmation": false,
-                                    "shouldOpenUrlInNewTab": true
+                                    "openUrlInNewTab": true
                                 },
                                 "state": {
                                     "url": "https://forge.example/rust"

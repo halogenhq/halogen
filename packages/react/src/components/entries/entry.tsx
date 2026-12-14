@@ -65,7 +65,7 @@ export function EntryView({ component, value, url, renderSchema, renderSuffixAct
     const labelId = `${name}-label`;
     const shown = <EntryContent component={component} value={value} renderSchema={renderSchema} nested={nested} />;
     const href = url && isSafeUrl(url) ? url : undefined;
-    const newTab = !!component.shouldOpenUrlInNewTab;
+    const newTab = !!component.openUrlInNewTab;
     let content: ReactNode = href ? link(href, newTab, panel.path, shown) : shown;
     if (tooltip) {
         // A tooltip shows on hover and on focus of its trigger, which it describes: the value's link, or a button.

@@ -162,7 +162,7 @@ impl<R: ModelResource> RecordAction<R> {
         let mut schema = definition.to_schema(A::NAME);
         schema.modal_content = record_modal.content_schema();
         // The modal loads its footer actions' states on its record, which hide or disable them.
-        schema.has_record_modal = fill.is_some() || record_modal.is_set() || !footers.is_empty();
+        schema.record_modal = fill.is_some() || record_modal.is_set() || !footers.is_empty();
         schema.extra_footer_actions = footers.iter().map(|footer| footer.action.schema.clone()).collect();
         schema.modal_width = width.or_else(|| schema.default_modal_width());
         schema.selected_records_field = selected_records.map(str::to_owned);

@@ -18,7 +18,7 @@ Use `Icon` to choose a shape and `IconAlias` to change the shape at a particular
 
 Shop imports `Department` from `crate::admin` and assigns a cart to Sales and a store to Catalog. The same `panel()` replaces the dashboard and table search icons. Keep your renderer registration when applying these calls.
 
-::include[../../../rust/examples/shop/src/docs/panels/icons.rs#panels/icons/1]{meta='title="src/admin/mod.rs"'}
+::include[../../../rust/examples/shop/docs/panels/src/icons.rs#panels/icons/1]{meta='title="src/admin/mod.rs"'}
 
 You can also give icons to actions, columns, entries and enum variants. The control supplies the size and text color. Give an icon-only control an accessible label.
 
@@ -32,7 +32,7 @@ Look up the kebab-case name in the [icon catalog](../../shared/icons.md) and use
 
 Declare `SHOP_MARK` with `Icon::custom`. This version of `panel()` assigns the mark to the dashboard navigation item.
 
-::include[../../../rust/examples/shop/src/docs/panels/icons.rs#panels/icons/2]{meta='title="src/admin/mod.rs"'}
+::include[../../../rust/examples/shop/docs/panels/src/icons.rs#panels/icons/2]{meta='title="src/admin/mod.rs"'}
 
 Use the same name in a loaded [asset module](../extending/asset-modules.md). Pass the SVG nodes to `registerHalogenIcon` on a 24-by-24 grid.
 

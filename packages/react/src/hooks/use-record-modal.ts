@@ -1,4 +1,5 @@
 import {
+    isObject,
     describeError,
     type ActionModal as RecordModal,
     type FormStoreValues,
@@ -91,7 +92,7 @@ function answer(failure: unknown): Answer | undefined {
     if (!(failure instanceof HttpResponseError)) return undefined;
     try {
         const body = JSON.parse(failure.response.data) as unknown;
-        return typeof body === 'object' && body !== null ? (body as Answer) : undefined;
+        return isObject(body) ? body : undefined;
     } catch {
         return undefined;
     }
@@ -101,7 +102,7 @@ function answer(failure: unknown): Answer | undefined {
 function fieldErrors(failure: unknown): Record<string, string> | undefined {
     if (!(failure instanceof HttpResponseError) || failure.response.status !== 422) return undefined;
     const errors = answer(failure)?.errors;
-    if (typeof errors !== 'object' || errors === null) return undefined;
+    if (!isObject(errors)) return undefined;
     const first = Object.entries(errors).flatMap(([field, messages]) => {
         const message = Array.isArray(messages) ? messages[0] : messages;
         return typeof message === 'string' ? [[field, message] as const] : [];

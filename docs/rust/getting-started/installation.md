@@ -23,7 +23,7 @@ cargo add halogen halogen-react
 
 In `src/app.rs`, keep the builder returned by `configure()`. Add the command provider to its `with_providers` block alongside your existing providers. Preserve your migrations, authentication, routes and middleware.
 
-::include[../../../rust/examples/shop/src/docs/getting_started/installation.rs#getting-started/installation/2]{meta='title="src/app.rs"'}
+::include[../../../rust/examples/shop/docs/getting-started/src/installation.rs#getting-started/installation/2]{meta='title="src/app.rs"'}
 
 The type argument selects the renderer for the installer. This provider makes the command available before you have a panel. Your application supplies the database driver throughout.
 
@@ -57,13 +57,13 @@ If you're signed in to `gh` and haven't starred `halogenhq/halogen`, the install
 
 For a model with `email_verified_at`, the generated `AdminPolicy::view_panel` checks both the environment and verification. It imports `Environment` from `laravel::config::app`.
 
-::include[../../../rust/examples/shop/src/docs/getting_started/installation.rs#getting-started/installation/4]{meta='title="src/policies/admin.rs"'}
+::include[../../../rust/examples/shop/docs/getting-started/src/installation.rs#getting-started/installation/4]{meta='title="src/policies/admin.rs"'}
 
 Without that column the generated rule checks the environment alone. Both variants deny entry in production. Define your [panel access rule](../users-and-access/panel-access.md) before deployment.
 
 For an admin-only panel with Shop's roles, replace the policy file with this version. It imports `Role` alongside `User` and checks the role in every environment.
 
-::include[../../../rust/examples/shop/src/docs/getting_started/installation.rs#getting-started/installation/5]{meta='title="src/policies/admin.rs"'}
+::include[../../../rust/examples/shop/docs/getting-started/src/installation.rs#getting-started/installation/5]{meta='title="src/policies/admin.rs"'}
 
 The panel rule governs entry. Resource policies decide what admitted users can read and change.
 

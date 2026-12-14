@@ -39,7 +39,7 @@ A literal slug must use lowercase ASCII letters and digits separated into words 
 
 Import `CatalogCluster` from `crate::admin::clusters`. Both resource declarations set `cluster = CatalogCluster` and bind their form and table to the model's name. Products sorts first. Categories uses a simple resource and sorts second.
 
-::include[../../../rust/examples/shop/src/docs/panels/clusters.rs#panels/clusters/2]{meta='title="src/admin/resources/products.rs"'}
+::include[../../../rust/examples/shop/docs/panels/src/clusters.rs#panels/clusters/2]{meta='title="src/admin/resources/products.rs"'}
 
 Copy the two resource registrations into your panel alongside its renderer. The panel discovers the cluster through its members. A [schema page](../pages/schema-pages.md) joins with the same `cluster` argument on `#[halogen::page]`.
 
@@ -49,7 +49,7 @@ Opening `/admin/catalog` redirects to the first accessible member or returns `40
 
 Set `CustomPage::CLUSTER` to `Some(ClusterInfo::of::<CatalogCluster>())`. The `StockCountPage` implementation names the `StockCount` component, uses unit types for props and query, and checks `ProductPolicy::view_any` in `authorize`.
 
-::include[../../../rust/examples/shop/src/docs/panels/clusters.rs#panels/clusters/3]{meta='title="src/admin/pages/stock_count.rs"'}
+::include[../../../rust/examples/shop/docs/panels/src/clusters.rs#panels/clusters/3]{meta='title="src/admin/pages/stock_count.rs"'}
 
 Register `custom_page::<StockCountPage>()` on the panel. `StockCountPage::url()` points to `/admin/catalog/stock-count`. Header actions and handlers use the same prefix. The renderer draws `breadcrumbs` and `subNavigation` around the component. A [custom page](../pages/custom-pages.md) can supply its own breadcrumbs through `layout`.
 
@@ -61,7 +61,7 @@ To place a [plugin's](../plugins/reference.md) page, call `page.cluster(ClusterI
 
 For a resource, return the chosen cluster from [`ResourceConfiguration::cluster`](../resources/labels-and-urls.md#register-a-configured-resource). The plugin's `Placement` stores an `Option<ClusterInfo>` and returns it unchanged.
 
-::include[../../../rust/examples/shop/src/docs/panels/clusters.rs#panels/clusters/4]{meta='title="src/placement.rs"'}
+::include[../../../rust/examples/shop/docs/panels/src/clusters.rs#panels/clusters/4]{meta='title="src/placement.rs"'}
 
 Have the plugin builder accept `cluster::<C: Cluster>()` and store `ClusterInfo::of::<C>()`. Pass the placement to `Resource::with_configuration` when calling `configured_resource`. A supplied cluster overrides the resource's declaration.
 
@@ -73,7 +73,7 @@ Members sort by `navigation_sort`, then registration order, with resources befor
 
 To put links above the content on both cluster and record pages, add `sub_navigation_position` to your panel builder.
 
-::include[../../../rust/examples/shop/src/docs/panels/clusters.rs#panels/clusters/5]{meta='title="src/admin/mod.rs"'}
+::include[../../../rust/examples/shop/docs/panels/src/clusters.rs#panels/clusters/5]{meta='title="src/admin/mod.rs"'}
 
 `Start` is the default. `End` puts the links after the content. Below the large viewport breakpoint, all three positions use a row above the content.
 
@@ -83,7 +83,7 @@ A member's [navigation badge](navigation.md#show-a-count-beside-an-item) loads b
 
 For a count on **Catalog** itself, use the clustered `ProductResource` defined above. Add a `NavigationItem::cluster` to the same panel. Its async `badge_with` closure counts products with five or fewer units in stock.
 
-::include[../../../rust/examples/shop/src/docs/panels/clusters.rs#panels/clusters/6]{meta='title="src/admin/mod.rs"'}
+::include[../../../rust/examples/shop/docs/panels/src/clusters.rs#panels/clusters/6]{meta='title="src/admin/mod.rs"'}
 
 The callback returns a danger badge only for a positive count. The cluster never sums member badges. It keeps its own label, icon, group and sort unless you override them. Users need access to at least one member to see the item and badge. You can also place it in `navigation_with`.
 

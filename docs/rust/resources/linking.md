@@ -17,7 +17,7 @@ Use a resource's URL helpers to link to [pages](index.md) and actions. Halogen r
 
 In `about_order`, pass the order number to `ResourcePage::Edit`. The function adds the resulting link to a notification and marks it read when the user follows **Open the order**.
 
-::include[../../../rust/examples/shop/src/docs/resources/linking.rs#resources/linking/1]{meta='title="src/notifications.rs"'}
+::include[../../../rust/examples/shop/docs/resources-structure/src/linking.rs#resources/linking/1]{meta='title="src/notifications.rs"'}
 
 | Variant | Opens |
 |---|---|
@@ -36,7 +36,7 @@ Use `&product.slug` instead. URL construction returns an error if the panel lack
 
 `url` targets `Admin`. With your `Warehouse` panel ID type in scope, choose that panel with `url_in::<Warehouse>`.
 
-::include[../../../rust/examples/shop/src/docs/resources/linking.rs#resources/linking/3]{meta='title="src/admin/links.rs"'}
+::include[../../../rust/examples/shop/docs/resources-structure/src/linking.rs#resources/linking/3]{meta='title="src/admin/links.rs"'}
 
 The target panel supplies the tenant path or domain. Jobs dispatched during a tenant request retain its context. Without a tenant, the panel path starts default-tenant resolution.
 
@@ -46,7 +46,7 @@ Clusters contribute their prefix. [Simple resources](simple-resources.md) use qu
 
 For an email about an order awaiting shipment, import `MarkAsShipped` and pass its type to `OrderResource::action_url`.
 
-::include[../../../rust/examples/shop/src/docs/resources/linking.rs#resources/linking/4]{meta='title="src/mail/to_ship.rs"'}
+::include[../../../rust/examples/shop/docs/resources-structure/src/linking.rs#resources/linking/4]{meta='title="src/mail/to_ship.rs"'}
 
 Following the link opens the row action's modal. Shipping still requires submission and authorization. Use a notification's `run` only for immediate actions that take no input.
 
@@ -54,7 +54,7 @@ Following the link opens the row action's modal. Shipping still requires submiss
 
 Start an order from a customer with `create_url_with`. The closure sets `Order::customer_id` to the customer's ID.
 
-::include[../../../rust/examples/shop/src/docs/resources/linking.rs#resources/linking/5]{meta='title="src/admin/links.rs"'}
+::include[../../../rust/examples/shop/docs/resources-structure/src/linking.rs#resources/linking/5]{meta='title="src/admin/links.rs"'}
 
 Only prefill values you can expose in a URL. The server still validates input and supplies ownership. Test the generated links in the intended panel and tenant. Give bookmarked actions stable IDs if you rename their types.
 

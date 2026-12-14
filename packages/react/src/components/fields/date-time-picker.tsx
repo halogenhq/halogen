@@ -237,7 +237,7 @@ export function calendarProps(component: DateTimePicker, zone: string) {
         max: component.maxDate ?? undefined,
         unavailable: component.disabledDates?.length ? component.disabledDates : undefined,
         weekStartsOn: component.firstDayOfWeek ?? undefined,
-        closeOnSelect: component.closeOnDateSelection ?? true,
+        closeOnSelect: !component.withoutClosingOnDateSelection,
         timeZone: component.withoutTime || component.withoutTimezone ? undefined : zone,
     };
 }

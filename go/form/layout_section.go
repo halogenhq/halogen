@@ -76,7 +76,7 @@ func (s *Section) Columns(columns int) *Section {
 // ResponsiveColumns lays the section's components out in columns that
 // follow the container's size.
 func (s *Section) ResponsiveColumns(columns schema.Responsive[int]) *Section {
-	s.columns = &columns
+	s.columns = new(grid.Counts(columns))
 
 	return s
 }
@@ -316,7 +316,7 @@ func (f *Fieldset) Columns(columns int) *Fieldset {
 // ResponsiveColumns lays the fieldset's components out in columns that
 // follow the container's size.
 func (f *Fieldset) ResponsiveColumns(columns schema.Responsive[int]) *Fieldset {
-	f.columns = columns
+	f.columns = grid.Counts(columns)
 
 	return f
 }

@@ -7,6 +7,7 @@ import (
 	"go.laravel.com/inertia"
 	"go.laravel.com/web"
 
+	"halogenhq.dev/halogen/internal/pages"
 	"halogenhq.dev/halogen/schema"
 )
 
@@ -64,10 +65,17 @@ func (pg *resourcePages[U]) relatedPage(r *web.Request, manager relationManaging
 	if declared.RecordTitleAttribute != nil {
 		columns = append(columns, *declared.RecordTitleAttribute)
 	}
-	lazy := frame.badges
-	lazy["resource"], lazy["actionModal"] = resource, pg.actionModal(r, recordView)
-	lazy[managerPrefix+tab.Name] = inertia.Lazy(func(context.Context) (schema.RelationManagerTable, error) {
+	page := pages.ResourcesRelated{
+		Title:               tab.Label,
+		Record:              project(owner, columns),
+		Relation:            tab,
+		Breadcrumbs:         frame.breadcrumbs,
+		SubNavigation:       frame.items,
+		SubNavigationBadges: frame.badges,
+		Resource:            resource,
+		ActionModal:         pg.actionModal(r, recordView),
+	}
+	return pages.Render(page, inertia.Props{managerPrefix + tab.Name: inertia.Lazy(func(context.Context) (schema.RelationManagerTable, error) {
 		return mp.table(namespaced(r, tab.Name), recordEdit)
-	})
-	return render("Halogen/Resources/Related", schema.ResourcesRelatedProps{Title: tab.Label, Record: project(owner, columns), Relation: tab, Breadcrumbs: frame.breadcrumbs, SubNavigation: frame.items}, lazy)
+	})})
 }

@@ -70,7 +70,7 @@ Users can also follow and cancel imports in their queued runs.
 
 Invoke `schedule:run` every minute. Register `schedule` with `#[schedule::tasks]` to prune panel data hourly, recover workflows every five minutes and prune workflow history daily.
 
-::include[../../../rust/examples/shop/tests/docs/deployment/workers.rs#deployment/workers/6]{meta='title="src/console/mod.rs"'}
+::include[../../../rust/examples/shop/docs/deployment/tests/samples/workers.rs#deployment/workers/6]{meta='title="src/console/mod.rs"'}
 
 With several schedulers, use `on_one_runner()` and a shared cache. These are the removal rules for `halogen:prune`.
 

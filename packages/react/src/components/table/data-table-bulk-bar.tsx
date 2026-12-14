@@ -117,7 +117,7 @@ export function DataTableBulkBar({
         return allMatching && params.size ? `${url}?${params}` : url;
     };
     const run = (action: Action, trigger: HTMLElement | null) => {
-        if (action.isResourceAction) {
+        if (action.resourceAction) {
             const denial = states[action.name]?.authorizationNotification;
             if (denial) return void toast({ status: 'danger', title: denial });
             return resourceActions.run(action, trigger);
@@ -169,7 +169,7 @@ export function DataTableBulkBar({
         runner.run(action, url(action), trigger, options);
     };
     const isRunning = (action: Action) =>
-        action.isResourceAction ? resourceActions.isRunning(action) : runner.running === url(action);
+        action.resourceAction ? resourceActions.isRunning(action) : runner.running === url(action);
     const rowsOnly: RecordActionState = {
         disabled: true,
         tooltip: t('table.selection.rows_only'),
@@ -213,12 +213,12 @@ export function DataTableBulkBar({
 
     if (count === 0) {
         // The actions that run on no record, alone or in groups of their own, show when the user may run them.
-        const own = (action: Action) => (action.isResourceAction && states[action.name] ? [action] : []);
+        const own = (action: Action) => (action.resourceAction && states[action.name] ? [action] : []);
         const items = resource.table.toolbarActions.flatMap((item, index): ToolbarItem[] => {
             const actions = 'group' in item ? actionsOf(item.group) : [item];
             const shown = actions.flatMap(own);
             // A group of bulk actions too gives its bulk actions to the selection bar, and its others to the toolbar.
-            if (!('group' in item) || !actions.every((action) => action.isResourceAction))
+            if (!('group' in item) || !actions.every((action) => action.resourceAction))
                 return shown.map((action) => actionItem(action, states[action.name], false));
             if (!shown.length) return [];
             return [
@@ -256,7 +256,7 @@ export function DataTableBulkBar({
     }
 
     const bulkActions = actionsOf(resource.table.toolbarActions).filter(
-        (action) => !action.isResourceAction && isOfferedOnPage(builtinName(action), action.name, allowed),
+        (action) => !action.resourceAction && isOfferedOnPage(builtinName(action), action.name, allowed),
     );
     return (
         <>

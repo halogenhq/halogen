@@ -18,7 +18,7 @@ use serde::Serialize;
 use crate::Colors;
 use crate::csp::{ContentSecurityPolicy, Directive};
 use crate::panel::AnyPanel;
-use crate::plugin::{Source, content_hash, is_plain_name, resolve};
+use crate::plugin::{Source, content_hash, is_plain_name};
 use crate::schema::Density;
 
 /// A theme that a crate ships: a stylesheet of overrides of the design tokens under `:root`, `.dark` and each
@@ -258,6 +258,23 @@ fn locate(url: &str) -> Location {
         url if url.starts_with('/') => Location::Public,
         _ => Location::Relative,
     }
+}
+
+/// The path that the relative `url` names from the stylesheet at `path`, or none when it leaves the theme's files.
+fn resolve(path: &str, url: &str) -> Option<String> {
+    let url = url.split(['?', '#']).next().unwrap_or_default();
+    let mut segments: Vec<&str> = path.split('/').collect();
+    segments.pop();
+    for segment in url.split('/') {
+        match segment {
+            "" | "." => {}
+            ".." => {
+                segments.pop()?;
+            }
+            segment => segments.push(segment),
+        }
+    }
+    Some(segments.join("/"))
 }
 
 /// Whether `csp` loads a `data:` URL for `directive`: images do by the policy's own `data:`, the rest only when the
@@ -507,6 +524,19 @@ mod tests {
             colors: Colors::new(),
             version: Arc::default(),
         }
+    }
+
+    #[test]
+    fn a_relative_url_resolves_inside_the_themes_files() {
+        assert_eq!(
+            resolve("theme.css", "./fonts/serif.woff2?v=1").as_deref(),
+            Some("fonts/serif.woff2")
+        );
+        assert_eq!(
+            resolve("css/print.css", "../shared/./tokens.css").as_deref(),
+            Some("shared/tokens.css")
+        );
+        assert_eq!(resolve("theme.css", "../outside.css"), None);
     }
 
     #[test]

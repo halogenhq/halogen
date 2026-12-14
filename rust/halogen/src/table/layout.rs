@@ -1,5 +1,5 @@
 //! The layouts of a table's columns: a columns layout, which lays each record out as a card of its
-//! columns with [`Split`], [`Stack`] and [`Panel`], and the [`ColumnGroup`]s whose headings show
+//! columns with [`Split`], [`Stack`] and [`CollapsiblePanel`], and the [`ColumnGroup`]s whose headings show
 //! over some of a table's columns.
 
 use crate::custom::HostColumn;
@@ -7,10 +7,10 @@ use crate::form::tuples;
 use crate::schema::{self, Alignment, ColumnLayout, ContainerSize};
 use crate::table::{ColorColumn, Described, IconColumn, ImageColumn, IntoColumns, TableColumn, TextColumn};
 
-/// A part of a table's columns layout: a column, or a [`Split`], a [`Stack`] or a [`Panel`] of parts.
+/// A part of a table's columns layout: a column, or a [`Split`], a [`Stack`] or a [`CollapsiblePanel`] of parts.
 #[diagnostic::on_unimplemented(
     message = "`{Self}` isn't a part of a `Table<{M}>`'s columns layout",
-    label = "expected a column of `{M}`, or a `Split`, `Stack` or `Panel` of them",
+    label = "expected a column of `{M}`, or a `Split`, `Stack` or `CollapsiblePanel` of them",
     note = "a columns layout holds the table's own columns, as in `Stack::new((TextColumn::new(Venue::name), TextColumn::new(Venue::city)))`"
 )]
 pub trait LayoutComponent<M>: Send + Sync + 'static {
@@ -34,10 +34,10 @@ pub(super) enum PartKind<M> {
     Column(Box<dyn TableColumn<M>>),
     Split(Vec<Part<M>>, Option<ContainerSize>),
     Stack(Vec<Part<M>>, Option<Alignment>),
-    Panel(Vec<Part<M>>, Collapse),
+    CollapsiblePanel(Vec<Part<M>>, Collapse),
 }
 
-/// Whether a [`Panel`] collapses, and how it starts.
+/// Whether a [`CollapsiblePanel`] collapses, and how it starts.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 pub(super) struct Collapse {
     collapsible: bool,
@@ -64,7 +64,7 @@ impl<M: 'static> Part<M> {
                 components: parts(components),
                 alignment,
             },
-            PartKind::Panel(components, collapse) => ColumnLayout::Panel {
+            PartKind::CollapsiblePanel(components, collapse) => ColumnLayout::Panel {
                 components: parts(components),
                 collapsible: collapse.collapsible,
                 collapsed: collapse.collapsed,
@@ -166,18 +166,18 @@ impl<M: 'static> Stack<M> {
 
 /// Its parts on a surface of their own, under the record's other parts, for details that a reader
 /// opens when they need them, such as a subscriber's contact details.
-pub struct Panel<M> {
+pub struct CollapsiblePanel<M> {
     components: Vec<Part<M>>,
     collapse: Collapse,
 }
 
-impl<M> std::fmt::Debug for Panel<M> {
+impl<M> std::fmt::Debug for CollapsiblePanel<M> {
     fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        formatter.debug_struct("Panel").finish_non_exhaustive()
+        formatter.debug_struct("CollapsiblePanel").finish_non_exhaustive()
     }
 }
 
-impl<M: 'static> Panel<M> {
+impl<M: 'static> CollapsiblePanel<M> {
     /// A panel of `components`, a tuple of up to 32 columns and layouts.
     pub fn new(components: impl IntoLayoutComponents<M>) -> Self {
         Self {
@@ -218,10 +218,10 @@ impl<M: 'static> LayoutComponent<M> for Stack<M> {
     }
 }
 
-impl<M: 'static> LayoutComponent<M> for Panel<M> {
+impl<M: 'static> LayoutComponent<M> for CollapsiblePanel<M> {
     fn into_part(self) -> Part<M> {
         Part {
-            kind: PartKind::Panel(self.components, self.collapse),
+            kind: PartKind::CollapsiblePanel(self.components, self.collapse),
         }
     }
 }
@@ -254,7 +254,7 @@ impl<M: 'static, V: 'static> LayoutComponent<M> for ImageColumn<M, V, Described>
     }
 }
 
-/// The parts that a [`Split`], a [`Stack`], a [`Panel`] or a table's
+/// The parts that a [`Split`], a [`Stack`], a [`CollapsiblePanel`] or a table's
 /// [`columns_layout`](crate::table::Table::columns_layout) takes: a tuple of up to 32 columns and
 /// layouts, or an array or `Vec` of one type.
 #[diagnostic::on_unimplemented(

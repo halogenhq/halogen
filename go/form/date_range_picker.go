@@ -13,6 +13,7 @@ import (
 
 	"halogenhq.dev/halogen/i18n"
 	"halogenhq.dev/halogen/internal/bind"
+	"halogenhq.dev/halogen/internal/grid"
 	"halogenhq.dev/halogen/schema"
 )
 
@@ -218,7 +219,7 @@ func (d *DateRangePicker) ResponsiveColumnSpan(span schema.Responsive[schema.Col
 
 // ColumnStart starts the range at a column of the form's grid.
 func (d *DateRangePicker) ColumnStart(start schema.Responsive[int]) *DateRangePicker {
-	d.columnStart = &start
+	d.columnStart = new(grid.Counts(start))
 
 	return d
 }

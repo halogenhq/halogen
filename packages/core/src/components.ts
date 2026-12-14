@@ -1,4 +1,13 @@
-import type { BuiltinComponent, Component, CustomEntry, CustomField, CustomLayout } from './contract.gen';
+import { isBuiltinFilter } from './filters';
+import type {
+    BuiltinColumn,
+    BuiltinComponent,
+    Column,
+    Component,
+    CustomEntry,
+    CustomField,
+    CustomLayout,
+} from './contract.gen';
 
 export const BUILTINS = [
     'TextInput',
@@ -51,6 +60,27 @@ export const BUILTINS = [
     'OneTimeCodeInput',
     'AiAccess',
 ] as const satisfies readonly BuiltinComponent['component'][];
+
+const builtinColumns: Record<BuiltinColumn['component'], true> = {
+    TextColumn: true,
+    IconColumn: true,
+    ImageColumn: true,
+    ColorColumn: true,
+    ToggleColumn: true,
+    CheckboxColumn: true,
+    SelectColumn: true,
+    TextInputColumn: true,
+};
+
+export function isBuiltinColumn(column: Column): column is BuiltinColumn {
+    return Object.hasOwn(builtinColumns, column.component);
+}
+
+export function isBuiltinName(name: string): boolean {
+    return (
+        (BUILTINS as readonly string[]).includes(name) || Object.hasOwn(builtinColumns, name) || isBuiltinFilter(name)
+    );
+}
 
 // A component's props narrow only once `isBuiltin` has split the built-ins from the untyped fallback.
 export function isBuiltin(component: Component): component is BuiltinComponent {

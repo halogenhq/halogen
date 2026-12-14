@@ -1,4 +1,4 @@
-import type { Alignment, Component, EntryStates, RepeatableEntry } from '@halogenhq/core';
+import { isObject, type Alignment, type Component, type EntryStates, type RepeatableEntry } from '@halogenhq/core';
 import type { ReactNode } from 'react';
 import * as grid from '@/components/fields/grid';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
@@ -105,5 +105,5 @@ export function RepeatableEntryContent({
 }
 
 function isEntryStates(item: unknown): item is EntryStates {
-    return !!item && typeof item === 'object' && 'values' in item && !!item.values && typeof item.values === 'object';
+    return isObject(item) && isObject(item.values);
 }

@@ -1,6 +1,6 @@
 ---
 title: Lay out a table on every screen
-description: Configure mobile cards, card grids, responsive columns, grouped headers, user layouts and read-only tables.
+description: Arrange table rows as cards, groups or responsive columns.
 type: how-to
 related:
   - tables/column-basics
@@ -13,7 +13,7 @@ prerequisites:
 filament: stackedOnMobile
 ---
 
-Choose which order details fit on a phone and which product details deserve a card on every screen. Start with the columns in your [resource table](index.md).
+Start with the columns in your [resource table](index.md). Choose the details a phone card should show, then decide whether to use a card layout on wider screens too.
 
 ## Show records as cards on a phone
 
@@ -25,15 +25,15 @@ By default, Halogen uses the record title column or the first text column withou
 
 Assigning a role switches to explicit placement. In `OrderResource`, the order number becomes the title, the customer's name the description and the status the badge. Total and placement time fill the metadata slots. The shipping country stays in the row layout.
 
-::include[../../../rust/examples/shop/src/docs/tables/layout.rs#tables/layout/1]{meta='title="src/admin/resources/orders.rs"'}
+::include[../../../rust/examples/shop/docs/tables/src/layout.rs#tables/layout/1]{meta='title="src/admin/resources/orders.rs"'}
 
 Hidden columns stay off cards. To keep scrolling rows on phones, call `Table::without_stacked_on_mobile`.
 
 ## Lay records out as cards
 
-For a product grid at every width, use `Table::columns_layout`. This resource stacks up to three images, then puts the name above the category in a `Stack`. A `Split` places the price alongside that stack from `ContainerSize::Xs`. The SKU starts inside a collapsed `Panel`.
+Use `Table::columns_layout` for cards at every width. Each product card shows up to three images and a `Stack` with the product name above its category. From `ContainerSize::Xs`, a `Split` places the price beside the stack. Open the `CollapsiblePanel` to see the SKU.
 
-::include[../../../rust/examples/shop/src/docs/tables/layout.rs#tables/layout/2]{meta='title="src/admin/resources/products.rs"'}
+::include[../../../rust/examples/shop/docs/tables/src/layout.rs#tables/layout/2]{meta='title="src/admin/resources/products.rs"'}
 
 Growing children share the split's spare width. `content_grid` starts with one card per row, then fits two at `Xl3` and three at `Xl5`. A numeric grid keeps a `14rem` minimum per card. Users can still manage columns and sort.
 
@@ -45,7 +45,7 @@ Set `visible_from` on a column to use the table container's width. Wide rows scr
 
 In the orders table, pass a `ColumnGroup` to `Table::column_group`. **Fulfilment** spans the destination and the shipment time. An unshipped order shows **Not yet**.
 
-::include[../../../rust/examples/shop/src/docs/tables/layout.rs#tables/layout/3]{meta='preview="A Fulfilment heading over two columns, Ships to with each order’s country and Shipped at with 10263’s date and Not yet for the others."'}
+::include[../../../rust/examples/shop/docs/tables/src/layout.rs#tables/layout/3]{meta='preview="A Fulfilment heading over two columns, Ships to with each order’s country and Shipped at with 10263’s date and Not yet for the others."'}
 
 You can align the heading and allow it to wrap. Hiding a member reduces the span. Moving columns can split the heading. Hiding every member removes it.
 
@@ -53,7 +53,7 @@ You can align the heading and allow it to wrap. Hiding a member reduces the span
 
 Mark at least one column `toggleable()` to offer **Columns** under **View**. This `Table<Order>` function lets users toggle status and total. It opens a two-column modal and changes the default compact density to `Comfortable`.
 
-::include[../../../rust/examples/shop/src/docs/tables/layout.rs#tables/layout/4]{meta='preview="Orders 10263, 10264 and 10265 with their statuses and dollar totals in comfortable rows, under a View button."'}
+::include[../../../rust/examples/shop/docs/tables/src/layout.rs#tables/layout/4]{meta='preview="Orders 10263, 10264 and 10265 with their statuses and dollar totals in comfortable rows, under a View button."'}
 
 Use a dropdown or modal with one to four form columns. Users can hide, reorder, pin at the start and resize columns between 48 and 960 pixels. **Apply** commits their choices. **Reset layout** restores the declaration.
 
@@ -63,13 +63,13 @@ The browser remembers layouts per user, panel and resource. It discards missing 
 
 Use `heading` and `description` above the table or `column_borders()` for vertical rules. This product table shades alternate rows with `striped()`. The server calls `record_color_with` for each product and returns `Color::Danger` when stock falls below 30.
 
-::include[../../../rust/examples/shop/src/docs/tables/layout.rs#tables/layout/5]
+::include[../../../rust/examples/shop/docs/tables/src/layout.rs#tables/layout/5]
 
 ## Make a table read-only for some users
 
 Pass a record-free ability to `Table::read_only_for`. Here `CatalogPolicy::reads_only` returns true for staff. `ProductPolicy` remains the resource policy. Staff can navigate and search the product names.
 
-::include[../../../rust/examples/shop/src/docs/tables/layout.rs#tables/layout/6]{meta='title="src/admin/resources/products.rs"'}
+::include[../../../rust/examples/shop/docs/tables/src/layout.rs#tables/layout/6]{meta='title="src/admin/resources/products.rs"'}
 
 Read-only users get no selection, reorder controls or table actions. Halogen suppresses empty-state and column actions and disables editable cells. Cell requests return `403`. Page header actions still use their own authorization.
 

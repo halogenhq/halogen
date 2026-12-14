@@ -18,7 +18,7 @@ Serve a [panel](index.md) in Spanish while keeping English for messages you have
 
 Pass a BCP 47 tag and a flat JSON object to `Panel::translations`. Shop's `panel()` sets Spanish as the default and supplies a creation message and two forms of the login throttle message.
 
-::include[../../../rust/examples/shop/src/docs/panels/languages.rs#panels/languages/1]{meta='title="src/admin/mod.rs"'}
+::include[../../../rust/examples/shop/docs/panels/src/languages.rs#panels/languages/1]{meta='title="src/admin/mod.rs"'}
 
 The crate embeds the English catalog from `packages/core/lang/en.json`. Omitted keys keep their English text. Copy its values to translate the full interface. Keep placeholders such as `:count` in each [plural form](../../shared/catalog.md).
 
@@ -32,7 +32,7 @@ the `es` translations name messages that Halogen doesn't have: `resources.creado
 
 Set `layout.direction` to `rtl` for right-to-left text or `ltr` for left-to-right text. This Arabic panel changes direction and leaves the remaining messages in English.
 
-::include[../../../rust/examples/shop/src/docs/panels/languages.rs#panels/languages/3]{meta='title="src/admin/mod.rs"'}
+::include[../../../rust/examples/shop/docs/panels/src/languages.rs#panels/languages/3]{meta='title="src/admin/mod.rs"'}
 
 The request locale sets the document's `lang` and `dir` attributes. Use logical spacing and start and end alignment in your components so they follow the same direction.
 
@@ -40,7 +40,7 @@ The request locale sets the document's `lang` and `dir` attributes. Use logical 
 
 To show **Saved to the shop.** after creation, override `resources.created` for `en` on the panel builder.
 
-::include[../../../rust/examples/shop/src/docs/panels/languages.rs#panels/languages/4]{meta='title="src/admin/mod.rs"'}
+::include[../../../rust/examples/shop/docs/panels/src/languages.rs#panels/languages/4]{meta='title="src/admin/mod.rs"'}
 
 Other English messages keep their defaults. If you select a different fixed locale, register messages for it before boot.
 
@@ -52,7 +52,7 @@ the panel's locale `es` has no messages: add them with `Panel::translations("es"
 
 Use `Panel::locale_with` to prefer the user's stored locale. If it's missing, this resolver reads the first language in `Accept-Language`. It stops at the first comma or semicolon.
 
-::include[../../../rust/examples/shop/src/docs/panels/languages.rs#panels/languages/6]{meta='title="src/admin/mod.rs"'}
+::include[../../../rust/examples/shop/docs/panels/src/languages.rs#panels/languages/6]{meta='title="src/admin/mod.rs"'}
 
 The closure takes `&Request` and `Option<&User>` and returns `Option<String>`. A regional tag can use its language's catalog, so `es-MX` can use `es`. A missing result or unavailable language falls back to `Panel::locale`. Jobs dispatched by the request inherit its locale.
 
@@ -60,7 +60,7 @@ The closure takes `&Request` and `Option<&User>` and returns `Option<String>`. A
 
 List English and Spanish in menu order with `Panel::locales`. Import `chosen_locale` from `halogen::i18n` to read the browser's choice. This resolver prefers the saved user setting. The `on_locale_changed` callback updates the signed-in user's row by ID.
 
-::include[../../../rust/examples/shop/src/docs/panels/languages.rs#panels/languages/7]{meta='title="src/admin/mod.rs"'}
+::include[../../../rust/examples/shop/docs/panels/src/languages.rs#panels/languages/7]{meta='title="src/admin/mod.rs"'}
 
 The [user menu](user-menu.md) shows **English** and **Español**. Choosing Spanish sends `PUT {panel}/locale` with `{ "locale": "es" }`. The redirect back preserves scroll position and unsaved input. An unlisted language produces a validation error on `locale` and saves nothing.
 
@@ -77,7 +77,7 @@ the panel's locales ["en", "fr"] leave out its own locale `es`: add it to `Panel
 
 Import `halogen::i18n::Catalog` and derive it on `ShopText`. The products resource's `table` function uses `ShopText::Stock` as the label for `Product::stock`.
 
-::include[../../../rust/examples/shop/src/docs/panels/languages.rs#panels/languages/9]{meta='title="src/admin/resources/products.rs"'}
+::include[../../../rust/examples/shop/docs/panels/src/languages.rs#panels/languages/9]{meta='title="src/admin/resources/products.rs"'}
 
 The derive converts `LowStock` to `low_stock`. The `key` attribute maps `Stock` to `in_stock`. You can also use keys for page titles, navigation labels, badge tooltips and enum labels.
 
@@ -85,13 +85,13 @@ Halogen pluralizes and title-cases English words. If `model_label` uses a key, s
 
 In the widget module, bring `ShopText` and the `Catalog` trait into scope. The `low_stock` function passes its `i32` argument to `message_with` as the value of `:count`.
 
-::include[../../../rust/examples/shop/src/docs/panels/languages.rs#panels/languages/10]{meta='title="src/admin/widgets/low_stock.rs"'}
+::include[../../../rust/examples/shop/docs/panels/src/languages.rs#panels/languages/10]{meta='title="src/admin/widgets/low_stock.rs"'}
 
 ## Register every used catalog
 
 Import the same `ShopText` enum into each panel that uses its labels. Chain `catalog::<ShopText>()` alongside the Spanish interface translations.
 
-::include[../../../rust/examples/shop/src/docs/panels/languages.rs#panels/languages/11]{meta='title="src/admin/mod.rs"'}
+::include[../../../rust/examples/shop/docs/panels/src/languages.rs#panels/languages/11]{meta='title="src/admin/mod.rs"'}
 
 At boot, Halogen checks every declared key in English and every locale you registered. Extra keys also fail the check. A missing translation identifies the enum, locale and key.
 

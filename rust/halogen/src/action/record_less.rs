@@ -118,7 +118,7 @@ impl<U: Send + Sync + 'static> RecordLessAction<U> {
     {
         assert_not_builtin::<A>(A::NAME);
         let (mut action, form) = Self::defined(A::NAME, type_name::<A>(), A::definition(ActionDefinition::new()));
-        action.schema.is_resource_action = true;
+        action.schema.resource_action = true;
         action.runner = Some(Box::new(Typed::<A, R> {
             form,
             action: PhantomData,
@@ -130,7 +130,7 @@ impl<U: Send + Sync + 'static> RecordLessAction<U> {
     /// export and import endpoints, under their own checks.
     pub(super) fn builtin(name: BuiltinActionName) -> Self {
         let mut action = Self::defined::<()>(name.as_str(), name.as_str(), ActionDefinition::new()).0;
-        action.schema.is_resource_action = true;
+        action.schema.resource_action = true;
         action
     }
 

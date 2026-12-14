@@ -2,7 +2,6 @@
 //! column's type. `#[halogen::resource]` calls the model's typed setter with each decoded value.
 
 use std::collections::BTreeMap;
-use std::marker::PhantomData;
 use std::net::{IpAddr, Ipv4Addr, Ipv6Addr};
 
 use laravel::db::Json;
@@ -22,11 +21,10 @@ use super::fields::repeater_relationship::ItemKeys;
 use super::fields::tree_select::nests_under;
 use super::json_schema::{ULID, array_of, nullable, schema, string_matching, string_of};
 use super::state::Reach;
-use super::{Field, Form, Operation};
+use super::{Field, Form, FormData, Operation};
 use crate::Resource;
 use crate::http::handlers::passwords::CurrentPasswordCheck;
 use crate::http::precognition::Precognition;
-use crate::model_column::ModelColumn;
 use crate::schema::FormStatePatch;
 use crate::table::option_text;
 
@@ -997,7 +995,7 @@ impl FormInput {
 
     /// Puts back the values that [`take_data`](Self::take_data) moved out.
     pub fn put_data<M>(&mut self, data: FormData<M>) {
-        self.values = data.values;
+        self.values = data.into_values();
     }
 
     /// Fails with the field errors, if any value didn't decode.
@@ -1024,71 +1022,6 @@ pub(crate) fn save_alone(fields: Vec<String>) {
 fn saved_alone() -> Option<Vec<String>> {
     laravel::context::Context::current()?;
     laravel::context::get_hidden(SAVED_ALONE)
-}
-
-/// The values of a form, typed by its model `M`: what a create or an update writes once its input is
-/// valid, which a resource's `mutate_before_create` and `mutate_before_save` change before the
-/// model's setters take them, and the record that the edit and View pages start from, which its
-/// `mutate_before_fill` changes.
-///
-/// ```ignore
-/// fn mutate_before_create(data: &mut FormData<Post>, user: &User) -> laravel::Result<()> {
-///     if data.get(Post::excerpt).flatten().is_none() {
-///         data.set(Post::excerpt, Some(format!("By {}", user.name)));
-///     }
-///     Ok(())
-/// }
-/// ```
-///
-/// Only the form's columns are written, so a value set for a column without a field goes nowhere.
-#[derive(Debug, Clone, PartialEq)]
-pub struct FormData<M> {
-    values: Map<String, Value>,
-    model: PhantomData<fn() -> M>,
-}
-
-impl<M> FormData<M> {
-    /// No values.
-    pub fn new() -> Self {
-        Self::from_values(Map::new())
-    }
-
-    pub(crate) fn from_values(values: Map<String, Value>) -> Self {
-        Self {
-            values,
-            model: PhantomData,
-        }
-    }
-
-    pub(crate) fn into_values(self) -> Map<String, Value> {
-        self.values
-    }
-
-    /// The value of `column`, as its field writes it: `None` when there is none, or when it isn't
-    /// one the column takes.
-    pub fn get<C>(&self, column: C) -> Option<<C::Value as FormValue>::Input>
-    where
-        C: ModelColumn<M>,
-        C::Value: FormValue,
-    {
-        <C::Value as FormValue>::decode(self.values.get(column.name())?.clone())
-    }
-
-    /// Sets the value of `column`, as in `data.set(Post::title, "Hello")`.
-    pub fn set<C>(&mut self, column: C, value: impl Into<<C::Value as FormValue>::Input>)
-    where
-        C: ModelColumn<M>,
-        C::Value: FormValue,
-    {
-        let value = <C::Value as FormValue>::encode(value.into());
-        self.values.insert(column.name().to_owned(), value);
-    }
-}
-
-impl<M> Default for FormData<M> {
-    fn default() -> Self {
-        Self::new()
-    }
 }
 
 /// Checks each filled [`current_password`](crate::form::TextInput::current_password) field of `input`

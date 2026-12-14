@@ -1,3 +1,4 @@
+import { isBlankText } from './whitespace';
 import type { FilterValue, QueryBuilderProps, QueryConstraint, QueryOperator } from './contract.gen';
 
 /** The suffix of an operator that keeps the records its operator doesn't, as `contains.inverse`. */
@@ -127,7 +128,7 @@ export function newRule(constraint: QueryConstraint): Rule {
 export function isComplete(rule: Rule, constraint: QueryConstraint | undefined): boolean {
     if (!constraint || !operatorsOf(constraint).includes(rule.operator)) return false;
     if (valueKind(constraint, rule.operator) === 'none') return true;
-    return Array.isArray(rule.value) ? rule.value.length > 0 : !!rule.value?.trim();
+    return Array.isArray(rule.value) ? rule.value.length > 0 : !isBlankText(rule.value ?? '');
 }
 
 /** `group` without its rules that say too little to filter, and the Or groups that they empty. */

@@ -45,7 +45,7 @@ func TestANotificationSetsHowItLooksAndHowLongItShows(t *testing.T) {
 		t.Errorf("the toast shows for %d ms", milliseconds)
 	}
 	open := toast.Actions[0]
-	if open.Name != "open-the-post" || !*open.ShouldMarkAsRead || open.View != schema.ActionViewButton || *open.Tooltip != "Opens it" {
+	if open.Name != "open-the-post" || !*open.MarkAsRead || open.View != schema.ActionViewButton || *open.Tooltip != "Opens it" {
 		t.Errorf("the action reads %+v", open)
 	}
 	if persistent := halogen.NewNotification("Saved").Persistent().Toast(); *persistent.Duration != schema.NotificationDurationPersistent {

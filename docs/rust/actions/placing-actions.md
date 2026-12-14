@@ -27,7 +27,7 @@ Place an [action](write-an-action.md) where the team chooses its target. A row s
 
 Declaring a list replaces its defaults. This `record_actions` function takes and returns `Actions<OrderResource>`. It puts shipping beside a menu containing a link to the customer and two built-in actions.
 
-::include[../../../rust/examples/shop/src/docs/actions/placing_actions.rs#actions/placing-actions/1]{meta='title="src/admin/resources/orders.rs"'}
+::include[../../../rust/examples/shop/docs/actions/src/placing_actions.rs#actions/placing-actions/1]{meta='title="src/admin/resources/orders.rs"'}
 
 Use `add` for a record action, `add_with` to adjust it at this placement and `add_url` for a record link. For work without a record use `add_resource_action` or `add_resource_url`. `BulkActions<R>` accepts per-record and collection actions. The compiler checks the target type.
 
@@ -66,7 +66,7 @@ Register each action once across the list and its groups. Duplicates fail boot w
 
 Use `ResourceAction<OrderResource>` for a command that chooses its own records. `CancelStaleOrders` asks an admin to confirm and cancels pending orders placed more than 30 days ago.
 
-::include[../../../rust/examples/shop/src/docs/actions/placing_actions.rs#actions/placing-actions/2]{meta='title="src/admin/actions/cancel_stale_orders.rs" preview="A Cancel stale orders confirmation over the orders list, saying that pending orders placed more than 30 days ago are cancelled."'}
+::include[../../../rust/examples/shop/docs/actions/src/placing_actions.rs#actions/placing-actions/2]{meta='title="src/admin/actions/cancel_stale_orders.rs" preview="A Cancel stale orders confirmation over the orders list, saying that pending orders placed more than 30 days ago are cancelled."'}
 
 Register it with `add_resource_action` in a header or toolbar. `authorize` receives only the user. This example gives admins authority over all matching orders through `Order::query()`. If access varies by record, scope the query and check each write in the handler.
 
@@ -76,13 +76,13 @@ For navigation to a list with a count, use a [resource link](url-actions.md#open
 
 Implement `PageAction<ShopDashboard>` for `ArchiveSoldOut`. The handler finds active products at zero stock and reports how many it archives. The `header_actions` function shows the registration in `PageActions<ShopDashboard>`.
 
-::include[../../../rust/examples/shop/src/docs/actions/placing_actions.rs#actions/placing-actions/3]{meta='title="src/admin/dashboard.rs"'}
+::include[../../../rust/examples/shop/docs/actions/src/placing_actions.rs#actions/placing-actions/3]{meta='title="src/admin/dashboard.rs"'}
 
 Use `header_actions` on a dashboard, schema page or [custom page](../../shared/custom-pages.md). The endpoint checks both page admission and action authorization. `count_badge_with` supplies a badge for the current user. Denied actions disappear unless you choose a tooltip or notification.
 
 To collect maintenance tasks, define `ReorderLowStock` as another action on `ShopDashboard` and bring both types into scope. This alternative header opens an outlined **Catalog** menu with a **Stock** section.
 
-::include[../../../rust/examples/shop/src/docs/actions/placing_actions.rs#actions/placing-actions/4]{meta='title="src/admin/dashboard.rs"'}
+::include[../../../rust/examples/shop/docs/actions/src/placing_actions.rs#actions/placing-actions/4]{meta='title="src/admin/dashboard.rs"'}
 
 The group disappears when the user can't see any of its actions. Each visible action keeps its confirmation and endpoint checks.
 
@@ -90,7 +90,7 @@ The group disappears when the user can't see any of its actions. Each visible ac
 
 For a change to the signed-in account, implement `UserMenuAction<User>`. `ChangeMyName` accepts one required name of up to 255 characters and updates the signed-in user.
 
-::include[../../../rust/examples/shop/src/docs/actions/placing_actions.rs#actions/placing-actions/5]{meta='title="src/admin/actions/change_my_name.rs"'}
+::include[../../../rust/examples/shop/docs/actions/src/placing_actions.rs#actions/placing-actions/5]{meta='title="src/admin/actions/change_my_name.rs"'}
 
 Pass `MenuItem::action::<ChangeMyName>()` to the panel's [user menu](../panels/user-menu.md) through `user_menu_items`. The action has its own input and receives no resource record or upload scope.
 
@@ -98,7 +98,7 @@ Pass `MenuItem::action::<ChangeMyName>()` to the panel's [user menu](../panels/u
 
 Use `in_panel` to vary a shared resource's list by `PanelId`. This version of `record_actions` offers shipping everywhere. The admin panel adds editing and deletion. The warehouse labels its edit operation **Add a packing note**.
 
-::include[../../../rust/examples/shop/src/docs/actions/placing_actions.rs#actions/placing-actions/6]{meta='title="src/admin/resources/orders.rs"'}
+::include[../../../rust/examples/shop/docs/actions/src/placing_actions.rs#actions/placing-actions/6]{meta='title="src/admin/resources/orders.rs"'}
 
 A different label doesn't restrict editable fields. Each panel checks admission and the destination still checks access. [Relation managers](../resources/relation-managers.md) have separate action lists and check the parent before related work. Entries and notification buttons can reuse a registered record action by type.
 

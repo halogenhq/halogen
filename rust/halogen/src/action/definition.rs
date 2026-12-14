@@ -66,8 +66,16 @@ impl CountBadge {
             self.user_type,
             type_name::<U>(),
         );
-        let badge = self.badge;
-        Box::new(move |user| badge(user).unwrap_or_else(|| Box::pin(async { Err(laravel::abort(500)) })))
+        let (user_type, badge) = (self.user_type, self.badge);
+        let name = name.to_owned();
+        Box::new(move |user| {
+            badge(user).unwrap_or_else(|| {
+                let error = laravel::Error::msg(format!(
+                    "the action `{name}`'s `count_badge_with` takes a `{user_type}`, not the panel's user"
+                ));
+                Box::pin(async move { Err(error) })
+            })
+        })
     }
 }
 
@@ -504,7 +512,7 @@ impl<M: 'static, I: 'static> ActionDefinition<M, I> {
             A::NAME,
         );
         let mut action = RecordAction::<A::Resource>::new::<A>(|definition| definition);
-        action.schema.has_record_modal = true;
+        action.schema.record_modal = true;
         self.footers.push(FooterEntry {
             name: A::NAME,
             footer: Box::new(Footer::<A::Resource, I> {
@@ -722,7 +730,7 @@ impl<M: 'static, I: 'static> ActionDefinition<M, I> {
     ///
     /// ```ignore
     /// definition.mutate_record_data_with(|data, meetup: &Meetup| {
-    ///     data.set(Meetup::starts_at, meetup.starts_at.add_months(1));
+    ///     data.insert(Meetup::starts_at, meetup.starts_at.add_months(1));
     /// })
     /// ```
     pub fn mutate_record_data_with(mut self, mutate: impl Fn(&mut FormData<M>, &M) + Send + Sync + 'static) -> Self {

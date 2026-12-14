@@ -23,7 +23,7 @@ Finish [Manage products and categories](products.md). Keep the two team logins a
 
 In `src/models/category.rs`, keep the model and factory. Replace the policy and add `keeps_catalog`. Merge the imports with yours and omit the import of `Category` when it's defined in the same module.
 
-::include[../../../rust/examples/shop/src/docs/tutorial/roles.rs#tutorial/roles/1]{meta='title="src/models/category.rs"'}
+::include[../../../rust/examples/shop/docs/tutorial/src/roles.rs#tutorial/roles/1]{meta='title="src/models/category.rs"'}
 
 `view_any` lets either role browse. The three write methods return `Access` so staff get a reason for the denial. Re-export the shared function with `pub use category::keeps_catalog;` in `src/models/mod.rs`.
 
@@ -31,7 +31,7 @@ In `src/models/category.rs`, keep the model and factory. Replace the policy and 
 
 Apply the same rule to `ProductPolicy`. Keep the product enum, model and factory. Import `Access` and `keeps_catalog` alongside your existing imports. The local model already supplies `Product`.
 
-::include[../../../rust/examples/shop/src/docs/tutorial/roles.rs#tutorial/roles/2]{meta='title="src/models/product.rs"'}
+::include[../../../rust/examples/shop/docs/tutorial/src/roles.rs#tutorial/roles/2]{meta='title="src/models/product.rs"'}
 
 Run `cargo check`. Both policies use `User::is_admin` through the same function, so a staff write gets the same message in either resource.
 

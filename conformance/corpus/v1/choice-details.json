@@ -156,13 +156,13 @@
                 "components": [
                     {
                         "component": "KeyValue",
-                        "editableKeys": false,
+                        "withoutEditingKeys": true,
                         "name": "sources",
                         "label": "Sources",
                         "required": false,
                         "default": {},
-                        "addable": false,
-                        "deletable": false
+                        "withoutAdding": true,
+                        "withoutDeleting": true
                     },
                     {
                         "component": "TagsInput",

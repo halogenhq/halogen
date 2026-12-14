@@ -51,6 +51,10 @@ func TestAColumnRefusesAFormatThatItsColumnCantShow(t *testing.T) {
 		build func(s *story) *table.Table
 		want  string
 	}{
+		"no visible lines": {
+			func(s *story) *table.Table { return table.New(table.NewTextColumn(&s.Title).LineClamp(0)) },
+			"LineClamp needs 1 to 255 lines",
+		},
 		"a date of text": {
 			func(s *story) *table.Table { return table.New(table.NewTextColumn(&s.Title).Date()) },
 			"whose type is string, shows a date",

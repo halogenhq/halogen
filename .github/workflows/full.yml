@@ -112,7 +112,16 @@ jobs:
       - run: cargo nextest run -p halogen-demo --cargo-profile ci --locked --no-fail-fast ${THREADS:+--test-threads "$THREADS"}
         env:
           THREADS: ${{ matrix.threads }}
-      - run: cargo nextest run -p halogen-shop --cargo-profile ci --locked --no-fail-fast ${THREADS:+--test-threads "$THREADS"}
+      # Shop, then each of its docs crates in a run of its own, as ci.yml runs them. The previews read no database, which
+      # ci.yml covers.
+      - run: |
+          status=0
+          for manifest in examples/shop/Cargo.toml examples/shop/docs/*/Cargo.toml; do
+            [ "$manifest" = examples/shop/docs/previews/Cargo.toml ] && continue
+            cargo nextest run --manifest-path "$manifest" --cargo-profile ci --locked --no-fail-fast --no-tests pass \
+              ${THREADS:+--test-threads "$THREADS"} || status=1
+          done
+          exit "$status"
         env:
           THREADS: ${{ matrix.threads }}
       - run: cargo nextest run -p halogen-redirects --cargo-profile ci --locked --no-fail-fast ${THREADS:+--test-threads "$THREADS"}
@@ -193,10 +202,11 @@ jobs:
         run: |
           cargo update -p laravel-rust ${CONFIG:+--config "$CONFIG"}
           if git diff --quiet -- Cargo.lock; then echo changed=false; else echo changed=true; fi >> "$GITHUB_OUTPUT"
-      # The compile-fail cases hold the lock file's wording.
+      # The compile-fail cases hold the lock file's wording. Two units build at a time: Shop's docs crates and the
+      # previews' targets expand up to about 20 resources each, which together outgrow a hosted runner.
       - if: steps.update.outputs.changed == 'true'
         run: >-
-          cargo nextest run --workspace --cargo-profile ci --no-fail-fast ${CONFIG:+--config "$CONFIG"}
+          cargo nextest run --workspace --cargo-profile ci --build-jobs 2 --no-fail-fast ${CONFIG:+--config "$CONFIG"}
           -E 'not (test(=ui_compile_fail) | binary(=compile_fail))'
 
   # Laravel for Go's latest tag when it is newer than go.mod's minimum, and its 0.x branch, as rust-framework does.
@@ -340,8 +350,8 @@ jobs:
           tool: cargo-hack@0.6.48
           fallback: none
       - run: >-
-          cargo hack check --rust-version --workspace --workspace-behavior=cargo --all-targets --locked
-          --exclude halogen-demo --exclude halogen-shop --exclude halogen-redirects
+          cargo hack check --rust-version --workspace-behavior=cargo --all-targets --locked
+          -p halogen-schema -p halogen-macros -p halogen -p halogen-react
 
   plugin-template:
     needs: copies

@@ -9,6 +9,20 @@ type AuthEmailVerificationPromptProps struct {
 	Email string `json:"email"`
 }
 
+// AuthRegisterProps is the props of the sign-up page, `Halogen/Auth/Register`.
+type AuthRegisterProps struct {
+	SharedProps
+
+	// Form is the sign-up form: the name, the login, the password and its confirmation, unless the
+	// page sets others.
+	Form Form `json:"form"`
+	// LoginURL is where those who have an account log in, which the page links to: the panel's login
+	// page, or the panel's own path, where the application's login page takes a guest.
+	LoginURL string `json:"loginUrl"`
+	// URL is where the form posts.
+	URL string `json:"url"`
+}
+
 // AuthRequestPasswordResetProps is the props of the page that asks for the login of the account
 // whose password to reset, `Halogen/Auth/RequestPasswordReset`.
 type AuthRequestPasswordResetProps struct {

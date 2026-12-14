@@ -184,7 +184,7 @@ A completed report exits `0` by default. Use strict mode in production to exit `
 
 Add `readiness_route()` to your panel. This `panel()` function uses `AdminPolicy::view_panel` for panel access and registers the probe alongside the renderer.
 
-::include[../../../rust/examples/shop/src/docs/deployment/doctor.rs#deployment/doctor/18]{meta='title="src/admin/mod.rs"'}
+::include[../../../rust/examples/shop/docs/deployment/src/doctor.rs#deployment/doctor/18]{meta='title="src/admin/mod.rs"'}
 
 `GET /admin/ready` needs no login. It returns `204` for a clean report or `503` for findings, without disclosing details. Inspection errors propagate. During [maintenance](deployment.md#hold-the-panels-in-maintenance), it returns `503` with the configured `Retry-After` before running checks.
 

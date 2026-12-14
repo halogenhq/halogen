@@ -18,7 +18,7 @@ filament: DateFilter
 
 Show `Order::placed_at` as a sortable date and time. In `OrderResource::table`, add a separate **Placed** filter on the same column. Users can enter either boundary alone.
 
-::include[../../../rust/examples/shop/src/docs/tables/date_filter.rs#tables/date-filter/1]{meta='title="src/admin/resources/orders.rs"'}
+::include[../../../rust/examples/shop/docs/tables-filters/src/date_filter.rs#tables/date-filter/1]{meta='title="src/admin/resources/orders.rs"'}
 
 **Binds to:** `Timestamp`, `civil::Date`, `civil::DateTime` and their `Option` forms.
 
@@ -78,7 +78,7 @@ filter[placed_at]=2026-11-27T09:00..2026-11-27T17:30
 
 Replace the **Placed** entry in the orders filter tuple with this declaration.
 
-::include[../../../rust/examples/shop/src/docs/tables/date_filter.rs#tables/date-filter/5]
+::include[../../../rust/examples/shop/docs/tables-filters/src/date_filter.rs#tables/date-filter/5]
 
 Without `time()`, a bound containing a time is invalid. Calling it on a civil date panics during construction with ``DateFilter `…` takes no time: its column holds dates``.
 
@@ -88,7 +88,7 @@ Without `time()`, a bound containing a time is invalid. Calling it on a civil da
 
 On an orders resource with the placement filter, pass the range string to `filter`. This test creates an order at `2026-11-20T15:00:00Z` and expects one November match and none from December onward.
 
-::include[../../../rust/examples/shop/tests/docs/tables/date_filter.rs#tables/date-filter/6]{meta='title="tests/orders.rs"'}
+::include[../../../rust/examples/shop/docs/tables-filters/tests/samples/date_filter.rs#tables/date-filter/6]{meta='title="tests/orders.rs"'}
 
 Those counts assume no other matching orders. On a populated list, check the specific order numbers. Also test the last included minute in a fixed user time zone. [Test tables](../testing/tables.md) covers record assertions.
 
