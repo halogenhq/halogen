@@ -6,6 +6,7 @@ mod capabilities;
 mod configuration;
 pub(crate) mod exposed;
 mod exposure;
+pub(crate) mod list;
 mod record;
 
 use std::any::{Any, TypeId, type_name};

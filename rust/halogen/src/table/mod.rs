@@ -32,7 +32,7 @@ pub use columns::select_column::SelectColumn;
 pub use columns::text_column::{Aggregated, Computed, Counted, Joined, Loaded, Related, Stored, TextColumn};
 pub use columns::text_input_column::TextInputColumn;
 pub use columns::toggle_column::ToggleColumn;
-pub use count::{limited_total, reversed_window};
+pub(crate) use count::{limited_total, reversed_window};
 pub use filter::{
     Constraint, Filter, FilterValue, FiltersFormPart, FiltersGrid, FiltersSection, IntoFiltersFormParts,
     MAX_FILTER_DEPTH, MAX_FILTER_VALUES,
