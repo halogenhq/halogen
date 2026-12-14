@@ -106,6 +106,7 @@ jobs:
         image: ${{ matrix.postgres || '' }}
         env:
           POSTGRES_PASSWORD: password
+          POSTGRES_DB: halogen
         ports:
           - 5432:5432
         options: >-
@@ -115,6 +116,7 @@ jobs:
         image: ${{ matrix.mysql || '' }}
         env:
           MYSQL_ROOT_PASSWORD: password
+          MYSQL_DATABASE: halogen
         ports:
           - 3306:3306
         options: >-
@@ -194,6 +196,7 @@ jobs:
         image: postgres:18
         env:
           POSTGRES_PASSWORD: password
+          POSTGRES_DB: halogen
         ports:
           - 5432:5432
         options: >-
@@ -290,6 +293,7 @@ jobs:
         image: postgres:18
         env:
           POSTGRES_PASSWORD: password
+          POSTGRES_DB: skeleton
         ports:
           - 5432:5432
         options: >-

@@ -165,6 +165,7 @@ jobs:
         image: postgres:18
         env:
           POSTGRES_PASSWORD: password
+          POSTGRES_DB: halogen
         ports:
           - 5432:5432
         options: >-
@@ -226,6 +227,7 @@ jobs:
         image: ${{ matrix.postgres || '' }}
         env:
           POSTGRES_PASSWORD: password
+          POSTGRES_DB: halogen
         ports:
           - 5432:5432
         options: >-
@@ -329,6 +331,7 @@ jobs:
         image: ${{ matrix.postgres || '' }}
         env:
           POSTGRES_PASSWORD: password
+          POSTGRES_DB: halogen
         ports:
           - 5432:5432
         options: >-
