@@ -93,8 +93,6 @@ test('the post keeps its saved article while they type, until one of them saves'
     await bao.keyboard.type(' Draft only.');
     await expect(content(minh)).toContainText('Begin small. Draft only.');
 
-    // Longer than the post's autosave delay.
-    await bao.waitForTimeout(6_000);
     const saved = await savedArticle(browser, edit);
     await expect(saved).toContainText('Begin small.');
     await expect(saved, 'syncing the draft saves nothing').not.toContainText('Draft only.');

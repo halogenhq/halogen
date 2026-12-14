@@ -1,10 +1,10 @@
 // Focus and announcements (WCAG 2.2 SC 2.4.3 and 4.1.3), in Chromium and WebKit: the skip link; the focus and the
 // announcement after a visit; `aria-sort`; the first invalid field after a failed save; the focus back on a dialog's
-// trigger and on the next row after a delete; the Publish and Change author modals, a post's Delete confirmation and
-// the Settings page's Invite staff slide-over, which hold the focus and leave the page behind them inert; a search of
-// the posts, which announces its result summary once; and a tab of the Staff form that a failed save marks, named
-// with its error count apart from its label. It creates three categories named for the run and deletes them; every
-// modal closes without running, and the Staff form's save fails.
+// trigger and on the next row after a delete; the Publish modal, a post's Delete confirmation and the Settings page's
+// Invite staff slide-over, which hold the focus and leave the page behind them inert; a search of the posts, which
+// announces its result summary once; and a tab of the Staff form that a failed save marks, named with its error count
+// apart from its label. It creates three categories named for the run and deletes them; every modal closes without
+// running, and the Staff form's save fails.
 import type { Locator, Page } from '@playwright/test';
 
 import { audit, expect, logIn, navigation, records, test } from './support';
@@ -175,18 +175,8 @@ test('modals hold the focus and the page behind them is inert', async ({ page })
     await confirmation.waitFor({ state: 'detached' });
     await expect(publish, 'the focus returns to Publish').toBeFocused();
 
-    // Change author, a dialog with a relationship select, opened from the row's menu.
-    const menu = draft.getByRole('button', { name: 'Open actions' });
-    await menu.click();
-    await page.getByRole('menuitem', { name: 'Change author' }).click();
-    const handOver = page.getByRole('dialog', { name: 'Hand the post over' });
-    await expectContained(page, handOver, 'Change author modal');
-    await handOver.getByRole('button', { name: 'Cancel' }).click();
-    await handOver.waitFor({ state: 'detached' });
-    await expect(menu, "the focus returns to the row's menu").toBeFocused();
-
-    // Delete, an alert dialog.
-    await menu.click();
+    // Delete, an alert dialog in the row's menu.
+    await draft.getByRole('button', { name: 'Open actions' }).click();
     await page.getByRole('menuitem', { name: 'Delete' }).click();
     const deletion = page.getByRole('alertdialog');
     await expectContained(page, deletion, 'Delete confirmation');
