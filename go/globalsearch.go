@@ -48,10 +48,10 @@ type GlobalSearchDetail struct {
 
 // GlobalSearchAction is a link beside a search result.
 type GlobalSearchAction struct {
-	Name                  string `json:"name"`
-	Label                 string `json:"label"`
-	URL                   string `json:"url"`
-	ShouldOpenURLInNewTab bool   `json:"shouldOpenUrlInNewTab,omitzero"`
+	Name            string `json:"name"`
+	Label           string `json:"label"`
+	URL             string `json:"url"`
+	OpenURLInNewTab bool   `json:"openUrlInNewTab,omitzero"`
 }
 
 // ResourceGlobalSearch is the optional capability of a resource that the

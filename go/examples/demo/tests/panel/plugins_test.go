@@ -146,7 +146,7 @@ func TestTheEditorsFindLostLinksInSearchConsole(t *testing.T) {
 	actAs := halogentest.ActAsFirst[models.User](t, client.Context(), "role")
 	console, _ := sidebarItem(t, actAs(client.Client.NewBrowser(), "editor"), "Search Console")
 	if console == nil || console.URL != "https://search.google.com/search-console/index?resource_id=https://theforge.example/" ||
-		console.ShouldOpenURLInNewTab == nil || !*console.ShouldOpenURLInNewTab || console.Icon != "search-check" {
+		console.OpenURLInNewTab == nil || !*console.OpenURLInNewTab || console.Icon != "search-check" {
 		t.Errorf("the editor's Search Console is %+v", console)
 	}
 	if console, _ := sidebarItem(t, actAs(client.Client.NewBrowser(), "viewer"), "Search Console"); console != nil {

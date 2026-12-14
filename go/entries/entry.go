@@ -24,6 +24,7 @@ import (
 	"halogenhq.dev/halogen/form"
 	"halogenhq.dev/halogen/i18n"
 	"halogenhq.dev/halogen/internal/bind"
+	"halogenhq.dev/halogen/internal/grid"
 	"halogenhq.dev/halogen/internal/safeurl"
 	"halogenhq.dev/halogen/schema"
 )
@@ -269,7 +270,7 @@ func (e *entry[C]) ResponsiveColumnSpan(span schema.Responsive[schema.ColumnSpan
 
 // ColumnStart sets the column of its parent's grid that it starts at.
 func (e *entry[C]) ColumnStart(start schema.Responsive[int]) C {
-	e.columnStart = &start
+	e.columnStart = new(grid.Counts(start))
 
 	return e.self
 }
@@ -406,19 +407,19 @@ func (e *entry[C]) bind(probe *bind.Probe, place bind.EntryPlace) (bound, error)
 		}
 	}
 	b.base = schema.EntryBase{
-		Name:                  name,
-		Label:                 e.label,
-		HiddenLabel:           flagOn(e.hiddenLabel),
-		InlineLabel:           flagOn(e.inlineLabel),
-		HiddenOn:              b.entry.HiddenOn,
-		Placeholder:           textOrNil(e.placeholder),
-		HelperText:            textOrNil(e.helperText),
-		Tooltip:               textOrNil(e.tooltip),
-		Alignment:             e.alignment,
-		ShouldOpenURLInNewTab: flagOn(e.openURLInNewTab),
-		ColumnSpan:            e.columnSpan,
-		ColumnStart:           e.columnStart,
-		ColumnOrder:           e.columnOrder,
+		Name:            name,
+		Label:           e.label,
+		HiddenLabel:     flagOn(e.hiddenLabel),
+		InlineLabel:     flagOn(e.inlineLabel),
+		HiddenOn:        b.entry.HiddenOn,
+		Placeholder:     textOrNil(e.placeholder),
+		HelperText:      textOrNil(e.helperText),
+		Tooltip:         textOrNil(e.tooltip),
+		Alignment:       e.alignment,
+		OpenURLInNewTab: flagOn(e.openURLInNewTab),
+		ColumnSpan:      e.columnSpan,
+		ColumnStart:     e.columnStart,
+		ColumnOrder:     e.columnOrder,
 	}
 	if b.base.Label == "" {
 		b.base.Label = labelFor(name)

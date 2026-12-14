@@ -143,7 +143,7 @@ func NewBuiltinAction(builtin Builtin, kind ActionKind) *Action {
 		if kind == ActionBulk {
 			action.Schema.Icon = "download"
 		} else {
-			action.Schema.IsResourceAction = new(true)
+			action.Schema.ResourceAction = new(true)
 		}
 	}
 	if kind == ActionBulk {

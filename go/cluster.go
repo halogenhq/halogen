@@ -216,7 +216,7 @@ func (p *Panel[U]) subNavigation(ctx context.Context, c *Cluster, base, active s
 					entry.badge, badged = counted.NavigationBadge, member
 				}
 			}
-		case *RegisteredPage[U]:
+		case *CustomPage[U]:
 			entry, ok, err = member.navigationEntry(ctx, base)
 			if ok && member.badge != nil {
 				entry.badge = func(ctx context.Context) (*schema.NavigationBadge, error) {

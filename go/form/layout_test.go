@@ -51,7 +51,7 @@ func TestALayoutHidesItsFieldsWhereItHides(t *testing.T) {
 						HiddenWhen(form.Field(&s.Status).Eq("archived")).
 						Schema(form.NewDateTimePicker(&s.PublishedAt).
 							HiddenOn(schema.OperationView).
-							VisibleWhen(form.Field(&s.Words).Gt(0))),
+							VisibleWhen(form.Field(&s.Words).GT(0))),
 				),
 		)
 	})
@@ -92,7 +92,7 @@ func TestEachConditionOfALayoutMustHold(t *testing.T) {
 	bound, err := bindForm(t, func(s *story) *form.Form {
 		return form.New(form.NewCallout("Live").
 			VisibleWhen(form.Field(&s.Published).IsTrue()).
-			VisibleWhen(form.Field(&s.Words).Gt(0)).
+			VisibleWhen(form.Field(&s.Words).GT(0)).
 			HiddenWhen(form.Field(&s.Status).Eq("archived")).
 			HiddenWhen(form.Field(&s.Status).Eq("draft")))
 	})

@@ -6,11 +6,9 @@ import (
 	"fmt"
 	"maps"
 	"reflect"
-	"slices"
 	"strconv"
 	"strings"
 
-	"go.laravel.com/db"
 	"go.laravel.com/model"
 	"go.laravel.com/numeric"
 	"go.laravel.com/validation"
@@ -136,39 +134,26 @@ func (f *field[F]) UniqueWhere[M any](scope func(query *model.Builder[M]) *model
 	return f.self
 }
 
-// ExistsIn requires a value that some record of the model R holds in
-// column, as Laravel's exists rule checks it in the database:
-//
-//	form.NewTextInput(&p.CategoryID).ExistsIn[models.Category]("id")
-func (f *field[F]) ExistsIn[R any](column string) F {
-	f.columnRules = append(f.columnRules, func(*bind.Probe) (validation.Rule, error) {
-		return existsIn[R](column, nil)
-	})
+// ExistsIn requires a value that a record of R holds in column.
+func (f *field[F]) ExistsIn[R, V any](column func(*R) *V) F {
+	return f.ExistsInWhere(column, nil)
+}
 
+// ExistsInWhere limits ExistsIn to the records kept by scope.
+func (f *field[F]) ExistsInWhere[R, V any](column func(*R) *V, scope func(*model.Builder[R]) *model.Builder[R]) F {
+	f.columnRules = append(f.columnRules, func(*bind.Probe) (validation.Rule, error) {
+		probe, p := bind.NewProbe[R]()
+		field, err := probe.Resolve(column(p))
+		if err != nil {
+			return nil, err
+		}
+		return existsIn(field.Column, scope)
+	})
 	return f.self
 }
 
-// ExistsInFunc requires a value that one of the records of the model R that
-// scope keeps holds in column, a narrowing of R's query:
-//
-//	form.NewTextInput(&p.CategoryID).ExistsInFunc("id", func(query *model.Builder[models.Category]) *model.Builder[models.Category] {
-//		return query.WhereNull("archived_at")
-//	})
-func (f *field[F]) ExistsInFunc[R any](column string, scope func(query *model.Builder[R]) *model.Builder[R]) F {
-	f.columnRules = append(f.columnRules, func(*bind.Probe) (validation.Rule, error) {
-		return existsIn(column, scope)
-	})
-
-	return f.self
-}
-
-// existsIn returns the exists rule of R's column, narrowed by scope when it
-// is set, or the problem of a column that R doesn't have.
-func existsIn[R any](column string, scope func(query *model.Builder[R]) *model.Builder[R]) (exists validation.Rule, err error) {
+func existsIn[R any](column string, scope func(*model.Builder[R]) *model.Builder[R]) (exists validation.Rule, err error) {
 	related := reflect.TypeFor[R]()
-	if related.Kind() != reflect.Struct || !slices.ContainsFunc(db.Fields(related), func(field db.Field) bool { return field.Column == column }) {
-		return nil, fmt.Errorf("%s has no %s column for its exists rule", related, column)
-	}
 	// Laravel for Go's rule panics on a type that is no model.
 	defer func() {
 		if recovered := recover(); recovered != nil {

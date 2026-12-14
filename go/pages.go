@@ -71,7 +71,7 @@ func (pg *resourcePages[U]) index(r *web.Request) *web.Response {
 		return view
 	}
 	query := pg.panel.GuestQuery(r, resource.Query(r), declared.Table)
-	lazyLoaded := deref(declared.Table.IsLazyLoaded)
+	lazyLoaded := deref(declared.Table.LazyLoaded)
 	rows := sync.OnceValues(func() (indexRows, error) { return pg.rows(r, trace, query) })
 	// The list's states hold its toolbar's too, which run on no record.
 	headerStates, err := pg.recordLessStates(r, placeIndexHeader, placeToolbar)
