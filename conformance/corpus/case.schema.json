@@ -40,6 +40,7 @@
         },
         "CorpusCase": {
             "description": "A case of the schema corpus (D31), each item of a corpus file's `cases`: a form, an infolist, a list page, a dashboard's widgets or a dashboard's page that the builders produce, what to click on it, and what it must then show.",
+            "type": "object",
             "allOf": [
                 {
                     "type": "object",
