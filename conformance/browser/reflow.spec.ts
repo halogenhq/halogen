@@ -116,17 +116,7 @@ async function everyPage(page: Page, email: string): Promise<string[]> {
     return reached;
 }
 
-/**
- * What breaks the page's layout at the current width, as a list of findings that is empty when nothing does:
- * - the page wider than the window, and the top bar's controls that end past it;
- * - two interactive elements that overlap, apart from what sticks or floats over the page by design;
- * - text that a box clips, unless the box ends it in an ellipsis or a clamp, or scrolls, and a date's or a time's
- *   segment whose value runs out of it or that is wider than its value;
- * - a form's field wider than the box it sits in;
- * - the inputs of one row of a form's grid that start at different heights.
- * An element's box is cut to the boxes of the ancestors that clip it, so that what a table scrolls out of view takes
- * no room.
- */
+// What breaks the page's layout at the current width, as findings that are empty when nothing does.
 function layout(page: Page) {
     return page.evaluate(() => {
         const findings: string[] = [];
@@ -209,6 +199,20 @@ function layout(page: Page) {
                 const height = Math.min(a.box.bottom, b.box.bottom) - Math.max(a.box.top, b.box.top);
                 if (width > 1 && height > 1) findings.push(`${name(a.element)} overlaps ${name(b.element)}`);
             }
+        }
+
+        // A tab that its list squeezes below its label's width lets the label run over the next tab.
+        for (const tab of document.querySelectorAll('[role="tab"]')) {
+            if (!shown(tab)) continue;
+            const range = document.createRange();
+            range.selectNodeContents(tab);
+            const [label, box] = [range.getBoundingClientRect(), tab.getBoundingClientRect()];
+            const spills =
+                label.left < box.left - 1 ||
+                label.right > box.right + 1 ||
+                label.top < box.top - 1 ||
+                label.bottom > box.bottom + 1;
+            if (spills) findings.push(`${name(tab)} doesn't hold its label`);
         }
 
         const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);

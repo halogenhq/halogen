@@ -6,8 +6,7 @@
 // collapsed sidebar; the overlays are an action's modal (a bottom sheet on a phone), the delete confirmation, the
 // command palette and a toast. A page is shot whole in a window as tall as the page, so what sticks to the window, the
 // top bar and the form's action bar, stays in its place; both are shot on their own besides, as the window holds them
-// over a page that scrolls. An overlay is shot on its own, without the page behind it. Before a page is shot, its tabs,
-// the record's tabs among them, must each hold their label and lie apart, which a picture's small diff could hide.
+// over a page that scrolls. An overlay is shot on its own, without the page behind it.
 //
 // Both browsers are Playwright's Linux image's (playwright.config.ts), in UTC and US English, with reduced motion so
 // that the charts draw at once. The Forge has one panel, in the comfortable density; the compact shots set the density
@@ -72,46 +71,6 @@ async function settle(page: Page) {
     await page.evaluate(() => window.scrollTo(0, 0));
 }
 
-/**
- * Checks that each tab on the page holds its label and that no two tabs lie over one another: a tab list too narrow for
- * its tabs scrolls instead, under a coarse pointer too, where each tab is at least a target wide.
- */
-async function expectTabsApart(page: Page) {
-    const tabs = await page.getByRole('tab').evaluateAll((tabs) =>
-        tabs.map((tab) => {
-            const { left, right, top, bottom } = tab.getBoundingClientRect();
-            // The label is the tab's content, its icon and badge included, without the decoration that the tab draws
-            // past its own edge.
-            const range = document.createRange();
-            range.selectNodeContents(tab);
-            const label = range.getBoundingClientRect();
-            return {
-                name: tab.textContent ?? '',
-                left,
-                right,
-                top,
-                bottom,
-                spills:
-                    label.left < left - 1 ||
-                    label.right > right + 1 ||
-                    label.top < top - 1 ||
-                    label.bottom > bottom + 1,
-            };
-        }),
-    );
-    expect(
-        tabs.filter((tab) => tab.spills).map((tab) => tab.name),
-        'each tab holds its label',
-    ).toEqual([]);
-    const overlaps = tabs.flatMap((a, index) =>
-        tabs
-            .slice(index + 1)
-            .filter((b) => a.left < b.right - 1 && b.left < a.right - 1 && a.top < b.bottom - 1 && b.top < a.bottom - 1)
-            .map((b) => `${a.name} and ${b.name}`),
-    );
-    expect(overlaps, 'no two tabs overlap').toEqual([]);
-}
-
 /** The row, or on a phone the card, of the first seeded post that is still a draft, which offers Publish. */
 const draft = (page: Page) =>
     records(page.getByRole('table', { name: 'Posts', exact: true }))
@@ -134,10 +93,8 @@ for (const { width, height, touch, density, colorScheme } of VARIANTS) {
             stylePath: fileURLToPath(new URL('visual.css', import.meta.url)),
         });
 
-        /**
-         * Compares the whole page, in a window as tall as the page, with its baseline. The page takes the screenshot's
-         * styles before it is measured, since they can change its height, as a `<time>` that wraps in a phone's card.
-         */
+        // The page takes the screenshot's styles before it is measured, since they can change its height, as a `<time>`
+        // that wraps in a phone's card.
         const page = async (page: Page, name: string) => {
             await page.addStyleTag({ path: fileURLToPath(new URL('visual.css', import.meta.url)) });
             await settle(page);
@@ -154,7 +111,6 @@ for (const { width, height, touch, density, colorScheme } of VARIANTS) {
                 await expect(page.getByRole('status').filter({ hasText: 'Loading more' })).toHaveCount(0);
             }
             await settle(page);
-            await expectTabsApart(page);
             await expect(page).toHaveScreenshot(`${name}-${variant}.png`, options(page));
             await page.setViewportSize({ width, height });
         };
