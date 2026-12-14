@@ -27,12 +27,12 @@ pub(crate) async fn update<U: PanelUser, I: PanelId>(
     auth: Auth<U>,
     Valid(input): Valid<UpdateLocale>,
 ) -> laravel::Result<Redirect> {
-    let Some(locale) = panel.translator.offered_locale(&input.locale) else {
+    let Some(locale) = panel.localization.translator.offered_locale(&input.locale) else {
         return Err(InvalidInput::new()
             .with("locale", panel.trans("layout.user_menu.unknown_locale", &[]))
             .into());
     };
-    if let (Some(save), Some(user)) = (&panel.locale_changed, auth.user().await?) {
+    if let (Some(save), Some(user)) = (&panel.localization.locale_changed, auth.user().await?) {
         save(&user, locale).await?;
     }
     let path = match panel.path.as_ref() {

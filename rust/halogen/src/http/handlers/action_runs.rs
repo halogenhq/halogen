@@ -96,7 +96,7 @@ async fn run<U: PanelUser, I: PanelId>(
             input,
             version.as_deref(),
             &related,
-            panel.database_transactions,
+            panel.writes.database_transactions,
         )
         .await;
     if Precognition::current().is_some() {
@@ -266,7 +266,7 @@ pub(crate) mod downloads {
                 pending.input,
                 pending.version.as_deref(),
                 &related,
-                panel.database_transactions,
+                panel.writes.database_transactions,
             )
             .await?;
         let download = result.take_download().ok_or_else(|| {

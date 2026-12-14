@@ -93,7 +93,7 @@ impl Panels {
             files: PanelFiles::of(&panel),
             doctor: PanelDoctor::of(&panel),
             discussions: PanelDiscussions::of(&panel),
-            openapi: panel.api.is_some().then(|| {
+            openapi: panel.ai.api.is_some().then(|| {
                 let panel = Arc::clone(&panel);
                 Arc::new(move || Ok(serde_json::to_string_pretty(&crate::api::openapi::document(&panel)?)?))
                     as OpenApiDocument

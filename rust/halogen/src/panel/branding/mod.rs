@@ -1,24 +1,31 @@
+//! The panel's brand: its name, logos, icons, theme, colors, fonts, the host's theme and the theme
+//! presets.
+
 mod palette;
 
 use std::borrow::Cow;
+use std::collections::BTreeMap;
 use std::fmt::Write;
 use std::sync::{Arc, OnceLock};
 
+use laravel::config::Config;
 use laravel::config::app::App;
 use laravel::view::Html;
 use serde_json::{Value, json};
 
 use self::palette::{Palette, Rgb, Shades};
+use super::{AnyPanel, Panel};
+use crate::Color;
 use crate::http::PanelUser;
+use crate::panel_id::PanelId;
 use crate::renderer::PanelRenderer;
-use crate::schema::ThemeMode;
+use crate::schema::{self, Density, Icon, IconAlias, ThemeMode};
 use crate::theme::Preset;
-use crate::{Color, Panel, PanelId};
 
-/// How a panel looks besides its name: its logos, icons, theme, colors, fonts, the host's theme and the theme
-/// presets.
 #[derive(Debug, Clone, Default)]
 pub(crate) struct Branding {
+    /// The panel's name, or until it registers without one, none: it then takes the application's.
+    pub(crate) name: Option<Cow<'static, str>>,
     pub(crate) logo: Option<Cow<'static, str>>,
     pub(crate) dark_mode_logo: Option<Cow<'static, str>>,
     pub(crate) logo_height: Option<Cow<'static, str>>,
@@ -32,6 +39,8 @@ pub(crate) struct Branding {
     pub(crate) host_theme: Option<HostTheme>,
     /// The themes of crates that [`Panel::theme_preset`] layers over the stylesheet, in order.
     pub(crate) presets: Vec<Preset>,
+    /// The icons that replace the panel's own.
+    pub(crate) icons: BTreeMap<IconAlias, Icon>,
 }
 
 /// The host's theme ([`Panel::theme`](crate::Panel::theme)): the stylesheet that `make:halogen-theme`'s
@@ -128,6 +137,118 @@ pub(crate) struct Fonts {
 }
 
 impl<U: PanelUser, I: PanelId> Panel<U, I> {
+    /// Names the panel in the sidebar and the page titles. It defaults to the application's name,
+    /// `APP_NAME`, as the panel reads it from the configuration when it registers.
+    pub fn brand_name(mut self, brand_name: impl Into<Cow<'static, str>>) -> Self {
+        self.checks.sets("brand_name");
+        self.branding.name = Some(brand_name.into());
+        self
+    }
+
+    /// Shows the logo at `url`, such as `/images/logo.svg`, instead of the brand name in the sidebar and
+    /// on the login page. The brand name stays its text alternative and the page titles' suffix.
+    pub fn brand_logo(mut self, url: impl Into<Cow<'static, str>>) -> Self {
+        self.checks.sets("brand_logo");
+        self.branding.logo = Some(url.into());
+        self
+    }
+
+    /// Shows the logo at `url` in dark mode instead of the [`brand_logo`](Self::brand_logo).
+    pub fn dark_mode_brand_logo(mut self, url: impl Into<Cow<'static, str>>) -> Self {
+        self.checks.sets("dark_mode_brand_logo");
+        self.branding.dark_mode_logo = Some(url.into());
+        self
+    }
+
+    /// The logo's height, a CSS length such as `2rem`. It defaults to `1.5rem`.
+    pub fn brand_logo_height(mut self, height: impl Into<Cow<'static, str>>) -> Self {
+        self.checks.sets("brand_logo_height");
+        self.branding.logo_height = Some(height.into());
+        self
+    }
+
+    /// The icon that browsers show in the panel's tabs, at `url`, such as `/favicon.svg`.
+    pub fn favicon(mut self, url: impl Into<Cow<'static, str>>) -> Self {
+        self.checks.sets("favicon");
+        self.branding.favicon = Some(url.into());
+        self
+    }
+
+    /// Replaces some of the theme's colors, such as the primary color, each derived from one brand
+    /// color into its light and dark shades.
+    pub fn colors(mut self, colors: Colors) -> Self {
+        self.checks.sets("colors");
+        self.branding.colors = colors;
+        self
+    }
+
+    /// Replaces the renderer's stylesheet with the host's theme, the stylesheet at `url` that
+    /// `make:halogen-theme`'s entry compiles into the public directory, such as
+    /// `/build/halogen/theme.css`, as Filament's `viteTheme`. The entry imports the renderer's
+    /// stylesheet ([`Renderer::STYLESHEET`]), with its tokens and the sources of its components, and
+    /// adds the host's components as sources, so that Tailwind compiles the panel's utilities and the
+    /// host's in one pass and in its own order, against the same tokens. It may override any of the
+    /// tokens under `:root` and `.dark`, such as `--radius`. The renderer's fonts load from a
+    /// stylesheet of their own beside it, and the [`theme_preset`](Self::theme_preset)s, the
+    /// [`colors`](Self::colors) and the [`font`](Self::font)s apply after it.
+    ///
+    /// The page loads the file at its content hash, which joins the panel's Inertia version, as an
+    /// [`asset_module`](Self::asset_module)'s does. The panel fails to boot when `url` isn't a path of
+    /// the public directory, or its file isn't there. Rebuild the theme whenever Halogen is updated, so
+    /// that it holds the classes of Halogen's components.
+    ///
+    /// [`Renderer::STYLESHEET`]: crate::Renderer::STYLESHEET
+    pub fn theme(mut self, url: impl Into<Cow<'static, str>>) -> Self {
+        self.checks.sets("theme");
+        let theme = HostTheme::new(url.into());
+        if let Some(problem) = theme.problem() {
+            self.checks.problem(problem);
+        }
+        self.branding.host_theme = Some(theme);
+        self
+    }
+
+    /// Layers the theme `T`, a crate's [`Theme`](crate::Theme), over the renderer's stylesheet or the host's
+    /// [`theme`](Self::theme): the page links `T`'s `theme.css` after them, from `/vendor/{ID}/` at its
+    /// content hash, which joins the panel's Inertia version, then the rules of the theme's colors, and
+    /// the panel's own [`colors`](Self::colors) and [`font`](Self::font)s after both. Presets layer in
+    /// the order the panel adds them, so a theme of density combines with a theme of colors, and a
+    /// preset added twice layers once. The theme's density applies unless the panel sets one with
+    /// [`density`](Self::density), and the last preset's wins.
+    ///
+    /// ```ignore
+    /// Panel::new(AdminPolicy::view_panel)
+    ///     .theme_preset::<halogen_soft_theme::Soft>()
+    ///     .colors(Colors::new().primary("#1447e6"))
+    /// ```
+    ///
+    /// The panel fails to boot when the theme's ID isn't a plain name of its own, its files have no
+    /// `theme.css`, or the stylesheet loads a file that its files lack, one of the public directory, or
+    /// a font, an image or a stylesheet from an origin that the panel's Content Security Policy doesn't
+    /// allow.
+    pub fn theme_preset<T: crate::Theme>(mut self) -> Self {
+        let preset = Preset::of::<T>();
+        if !self.branding.presets.iter().any(|added| added.is(&preset)) {
+            self.branding.presets.push(preset);
+        }
+        self
+    }
+
+    /// Replaces the icons that the panel shows of its own, by the place they show in, with lucide's
+    /// or with icons that an [`asset_module`](Self::asset_module) registers, as Filament's
+    /// `FilamentIcon::register`:
+    ///
+    /// ```ignore
+    /// Panel::new(AdminPolicy::view_panel).icons([
+    ///     (IconAlias::DashboardNavigationItem, Icon::custom("forge-anvil")),
+    ///     (IconAlias::TablesSearchField, Icon::TextSearch),
+    /// ])
+    /// ```
+    pub fn icons(mut self, icons: impl IntoIterator<Item = (IconAlias, Icon)>) -> Self {
+        self.branding.icons.extend(icons);
+        self
+    }
+
     /// Shows the logo at `url`, such as a square mark, in the sidebar collapsed to its icons, where the
     /// [`brand_logo`](Self::brand_logo) has no room.
     pub fn brand_logo_collapsed(mut self, url: impl Into<Cow<'static, str>>) -> Self {
@@ -216,6 +337,55 @@ impl<U: PanelUser, I: PanelId> Panel<U, I> {
         self.branding.fonts.serif = Some(font);
         self.checks.sets("serif_font");
         self
+    }
+}
+
+/// The problems of the panel's brand: with the application's final `config`, a host theme that the
+/// public directory doesn't have, then its theme presets', and the colors that its schemas name.
+pub(crate) fn problems<U: PanelUser>(panel: &AnyPanel<U>, config: Option<&Config>) -> Vec<String> {
+    let mut problems: Vec<String> = config
+        .and_then(|config| panel.branding.host_theme.as_ref()?.file_problem(&config.app))
+        .into_iter()
+        .collect();
+    problems.extend(crate::theme::problems(panel));
+    problems.extend(color_problems(panel));
+    problems
+}
+
+/// The registered colors that the panel's schemas name and that neither its colors nor its theme
+/// presets' register, and those whose name isn't kebab-case.
+fn color_problems<U>(panel: &AnyPanel<U>) -> Vec<String> {
+    let branding = &panel.branding;
+    let registered: Vec<&str> = branding
+        .colors
+        .registered()
+        .chain(branding.presets.iter().flat_map(|preset| preset.colors.registered()))
+        .collect();
+    let mut problems = Vec::new();
+    for (owner, color) in &panel.checks.colors {
+        match serde_json::from_value(Value::String(color.clone())) {
+            Ok(schema::Color::Custom(name)) if registered.contains(&name) => {}
+            Ok(schema::Color::Custom(name)) => problems.push(format!(
+                "{owner} names the color `{name}`, which the panel doesn't register: add it to the panel's colors, \
+                 as `Colors::new().register(\"{name}\", \"#0d9488\")`"
+            )),
+            _ => problems.push(format!(
+                "{owner} names the color `{color}`, whose name isn't kebab-case: name it with \
+                 `Color::custom(\"..\")`, such as `Color::custom(\"teal\")`"
+            )),
+        }
+    }
+    problems
+}
+
+impl<U> AnyPanel<U> {
+    /// How much room the panel's controls, rows and sections take: the panel's own
+    /// [`density`](Panel::density), or else the last theme preset's, or else comfortable.
+    pub(crate) fn applied_density(&self) -> Density {
+        self.layout
+            .density
+            .or_else(|| self.branding.presets.iter().rev().find_map(|preset| preset.density))
+            .unwrap_or_default()
     }
 }
 
@@ -649,6 +819,7 @@ pub(crate) fn attribute(value: &str) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::panel::tests::User;
 
     fn css(branding: Branding) -> Option<String> {
         branding.css()
@@ -818,6 +989,31 @@ mod tests {
         assert_eq!(
             attribute(r#"/logo.svg?a=1&b="2"<"#),
             "/logo.svg?a=1&amp;b=&quot;2&quot;&lt;"
+        );
+    }
+
+    #[test]
+    fn a_named_color_is_one_that_the_panel_registers() {
+        let schema = serde_json::json!({
+            "table": {
+                "columns": [
+                    { "name": "stage", "colors": [{ "value": "draft", "color": "custom:teal" }] },
+                    { "name": "pinned", "trueColor": "custom:amber-2", "trueIcon": "custom:forge-anvil" },
+                ],
+                "recordActions": [{ "name": "publish", "color": "custom:teal", "icon": "custom:teal" }],
+            },
+            "form": { "components": [{ "component": "Text", "props": { "color": "custom:Plum" } }] },
+        });
+        let mut panel = Panel::new(crate::any_user::<User>).colors(crate::Colors::new().register("teal", "#0d9488"));
+        panel.checks.custom_colors("PostResource", &schema);
+        assert_eq!(
+            color_problems(&panel),
+            [
+                "PostResource names the color `amber-2`, which the panel doesn't register: add it to the panel's \
+                 colors, as `Colors::new().register(\"amber-2\", \"#0d9488\")`",
+                "PostResource names the color `custom:Plum`, whose name isn't kebab-case: name it with \
+                 `Color::custom(\"..\")`, such as `Color::custom(\"teal\")`",
+            ]
         );
     }
 }

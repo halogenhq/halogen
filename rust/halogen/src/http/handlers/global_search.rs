@@ -108,6 +108,7 @@ pub(crate) async fn groups<U: PanelUser>(
     })
     .await?;
     let providers = panel
+        .features
         .global_search
         .as_ref()
         .filter(|_| with_providers)

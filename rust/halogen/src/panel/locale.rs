@@ -8,13 +8,66 @@ use laravel::auth::Authenticatable;
 use laravel::http::Request;
 use serde::Serialize;
 
-use super::Panel;
-use crate::i18n;
+use super::{AnyPanel, Panel};
+use crate::i18n::{self, Translator};
 use crate::panel_id::PanelId;
 use crate::resource::BoxFuture;
 
+/// Picks a request's locale from the request and its logged-in user.
+pub(crate) type BoxLocaleResolver<U> = Arc<dyn Fn(&Request, Option<&U>) -> Option<String> + Send + Sync>;
+/// Picks the time zone of a logged-in user's requests.
+pub(crate) type BoxTimezoneResolver<U> = Arc<dyn Fn(&U) -> Option<String> + Send + Sync>;
 /// Saves the locale that a logged-in user chose in the user menu with their own settings.
 pub(crate) type BoxLocaleChanged<U> = Arc<dyn for<'a> Fn(&'a U, &'a str) -> BoxFuture<'a, ()> + Send + Sync>;
+
+/// The languages, catalogs, time zone and formats that the panel speaks and writes in.
+pub(crate) struct Localization<U> {
+    pub(crate) locale: Cow<'static, str>,
+    pub(crate) locale_resolver: Option<BoxLocaleResolver<U>>,
+    pub(crate) locale_changed: Option<BoxLocaleChanged<U>>,
+    pub(crate) translator: Arc<Translator>,
+    /// The checks of the application's catalogs that [`catalog`](Panel::catalog) registers, each
+    /// given the panel's locales.
+    pub(crate) catalogs: Vec<(TypeId, i18n::CatalogCheck)>,
+    /// The IANA name of the zone that the panel shows and reads dates in.
+    pub(crate) timezone: Cow<'static, str>,
+    pub(crate) timezone_resolver: Option<BoxTimezoneResolver<U>>,
+    /// The BCP 47 locale that numbers and dates are written in, apart from the catalog's.
+    pub(crate) formatting_locale: Option<Cow<'static, str>>,
+    pub(crate) formatting_locale_resolver: Option<BoxLocaleResolver<U>>,
+}
+
+impl<U> Default for Localization<U> {
+    fn default() -> Self {
+        Self {
+            locale: Cow::Borrowed(i18n::FALLBACK),
+            locale_resolver: None,
+            locale_changed: None,
+            translator: Arc::default(),
+            catalogs: Vec::new(),
+            timezone: Cow::Borrowed(i18n::UTC),
+            timezone_resolver: None,
+            formatting_locale: None,
+            formatting_locale_resolver: None,
+        }
+    }
+}
+
+impl<U> Clone for Localization<U> {
+    fn clone(&self) -> Self {
+        Self {
+            locale: self.locale.clone(),
+            locale_resolver: self.locale_resolver.clone(),
+            locale_changed: self.locale_changed.clone(),
+            translator: Arc::clone(&self.translator),
+            catalogs: self.catalogs.clone(),
+            timezone: self.timezone.clone(),
+            timezone_resolver: self.timezone_resolver.clone(),
+            formatting_locale: self.formatting_locale.clone(),
+            formatting_locale_resolver: self.formatting_locale_resolver.clone(),
+        }
+    }
+}
 
 impl<U: Authenticatable + Serialize, I: PanelId> Panel<U, I> {
     /// Shows the panel in `locale`, a BCP 47 tag such as `vi` or `pt-BR`. It defaults to `en`, the
@@ -23,7 +76,7 @@ impl<U: Authenticatable + Serialize, I: PanelId> Panel<U, I> {
     /// locale, and the catalog's `layout.direction` message sets the direction, `ltr` or `rtl`.
     pub fn locale(mut self, locale: impl Into<Cow<'static, str>>) -> Self {
         self.checks.sets("locale");
-        self.locale = locale.into();
+        self.localization.locale = locale.into();
         self
     }
 
@@ -42,7 +95,7 @@ impl<U: Authenticatable + Serialize, I: PanelId> Panel<U, I> {
         F: Fn(&Request, Option<&U>) -> Option<String> + Send + Sync + 'static,
     {
         self.checks.sets("locale_with");
-        self.locale_resolver = Some(Arc::new(resolve));
+        self.localization.locale_resolver = Some(Arc::new(resolve));
         self
     }
 
@@ -72,7 +125,7 @@ impl<U: Authenticatable + Serialize, I: PanelId> Panel<U, I> {
                 self.checks.problem(format!("the panel's locales: {problem}"));
             }
         }
-        Arc::make_mut(&mut self.translator).offer(locales);
+        Arc::make_mut(&mut self.localization.translator).offer(locales);
         self
     }
 
@@ -93,7 +146,7 @@ impl<U: Authenticatable + Serialize, I: PanelId> Panel<U, I> {
         F: for<'a> Fn(&'a U, &'a str) -> BoxFuture<'a, ()> + Send + Sync + 'static,
     {
         self.checks.sets("on_locale_changed");
-        self.locale_changed = Some(Arc::new(save));
+        self.localization.locale_changed = Some(Arc::new(save));
         self
     }
 
@@ -104,7 +157,7 @@ impl<U: Authenticatable + Serialize, I: PanelId> Panel<U, I> {
     /// The panel fails to boot when `locale` isn't a language tag, or `json` isn't an object of
     /// strings, or names a key that Halogen has no message for, as a misspelt key does.
     pub fn translations(mut self, locale: &str, json: &str) -> Self {
-        if let Err(problem) = Arc::make_mut(&mut self.translator).add(locale, json) {
+        if let Err(problem) = Arc::make_mut(&mut self.localization.translator).add(locale, json) {
             self.checks.problem(problem);
         }
         self
@@ -117,8 +170,15 @@ impl<U: Authenticatable + Serialize, I: PanelId> Panel<U, I> {
     /// [`translations`](Self::translations) adds, has no messages in the catalog or lacks the message
     /// of one of its keys, and when the catalog's messages name a key that it doesn't declare.
     pub fn catalog<C: i18n::Catalog>(mut self) -> Self {
-        if !self.catalogs.iter().any(|(catalog, _)| *catalog == TypeId::of::<C>()) {
-            self.catalogs.push((TypeId::of::<C>(), i18n::catalog_problems::<C>));
+        if !self
+            .localization
+            .catalogs
+            .iter()
+            .any(|(catalog, _)| *catalog == TypeId::of::<C>())
+        {
+            self.localization
+                .catalogs
+                .push((TypeId::of::<C>(), i18n::catalog_problems::<C>));
         }
         self
     }
@@ -136,7 +196,7 @@ impl<U: Authenticatable + Serialize, I: PanelId> Panel<U, I> {
         if let Some(problem) = i18n::zone_problem(&zone) {
             self.checks.problem(format!("the panel's time zone: {problem}"));
         }
-        self.timezone = zone;
+        self.localization.timezone = zone;
         self
     }
 
@@ -154,7 +214,7 @@ impl<U: Authenticatable + Serialize, I: PanelId> Panel<U, I> {
         F: Fn(&U) -> Option<String> + Send + Sync + 'static,
     {
         self.checks.sets("timezone_with");
-        self.timezone_resolver = Some(Arc::new(resolve));
+        self.localization.timezone_resolver = Some(Arc::new(resolve));
         self
     }
 
@@ -174,7 +234,7 @@ impl<U: Authenticatable + Serialize, I: PanelId> Panel<U, I> {
         if let Some(problem) = i18n::tag_problem(&locale) {
             self.checks.problem(format!("the panel's formatting locale: {problem}"));
         }
-        self.formatting_locale = Some(locale);
+        self.localization.formatting_locale = Some(locale);
         self
     }
 
@@ -191,7 +251,74 @@ impl<U: Authenticatable + Serialize, I: PanelId> Panel<U, I> {
         F: Fn(&Request, Option<&U>) -> Option<String> + Send + Sync + 'static,
     {
         self.checks.sets("formatting_locale_with");
-        self.formatting_locale_resolver = Some(Arc::new(resolve));
+        self.localization.formatting_locale_resolver = Some(Arc::new(resolve));
         self
+    }
+}
+
+/// The locale's messages that the panel lacks, and the catalogs' messages that its locales lack.
+pub(crate) fn problems<U>(panel: &AnyPanel<U>) -> Vec<String> {
+    let mut problems = Vec::new();
+    problems.extend(
+        panel
+            .localization
+            .translator
+            .locale_problems(&panel.localization.locale),
+    );
+    let locales = panel.localization.translator.locales();
+    problems.extend(
+        panel
+            .localization
+            .catalogs
+            .iter()
+            .flat_map(|(_, check)| check(&locales)),
+    );
+    problems
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::panel::tests::User;
+
+    #[test]
+    fn a_catalog_key_missing_from_a_locale_of_the_panel_fails_the_boot() {
+        use std::sync::LazyLock;
+
+        use crate::i18n::{Catalog, Messages};
+        use crate::renderer::fixture::Fixture;
+
+        #[derive(Clone, Copy)]
+        enum Desk {
+            Newsroom,
+        }
+
+        impl Catalog for Desk {
+            const KEYS: &'static [Self] = &[Self::Newsroom];
+            const LOCALES: &'static [(&'static str, &'static str)] =
+                &[("en", r#"{ "newsroom": "Newsroom" }"#), ("vi", "{}")];
+
+            fn key(self) -> &'static str {
+                "newsroom"
+            }
+
+            fn messages() -> &'static Messages {
+                static MESSAGES: LazyLock<Messages> = LazyLock::new(|| Messages::new(Desk::LOCALES));
+                &MESSAGES
+            }
+        }
+
+        let panel = || {
+            Panel::new(crate::any_user::<User>)
+                .renderer::<Fixture>()
+                .catalog::<Desk>()
+                .catalog::<Desk>()
+        };
+        assert!(panel().check().is_ok(), "the panel's one locale is `en`");
+        assert_eq!(
+            panel().translations("vi", "{}").check().unwrap_err().problems,
+            ["the `Desk` catalog's `vi` messages lack `newsroom`"],
+            "once, however often the catalog is registered"
+        );
     }
 }

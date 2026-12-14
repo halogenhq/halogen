@@ -24,11 +24,14 @@ use serde::de::{DeserializeOwned, MapAccess, Visitor};
 use serde::{Deserialize, Deserializer, Serialize};
 use serde_json::Value;
 
+use crate::boot::and_list;
 use crate::http::PanelUser;
 use crate::model_column::HasKey;
 use crate::navigation::MenuItem;
 use crate::page::Page;
+use crate::panel::AnyPanel;
 use crate::resource::{BoxFuture, key_segment};
+use crate::routes::{PANEL_SEGMENTS, TENANT_ROOT_SEGMENTS};
 use crate::schema::Icon;
 
 pub use self::billing::BillingProvider;
@@ -154,22 +157,11 @@ pub fn url<T: Tenant>(tenant: &T) -> laravel::Result<String> {
 /// whose routes would shadow a tenant with that slug under `{panel}/{tenant}`: the page that
 /// registers a tenant refuses it.
 pub fn is_reserved_slug(slug: &str) -> bool {
-    RESERVED_SLUGS
+    TENANT_ROOT_SEGMENTS
         .iter()
-        .chain(&crate::boot::RESERVED_SLUGS)
+        .chain(&PANEL_SEGMENTS)
         .any(|reserved| reserved.eq_ignore_ascii_case(slug))
 }
-
-/// The paths at the root of a panel with tenants besides those that [`crate::boot::RESERVED_SLUGS`]
-/// lists: the login pages' default slugs, the page that registers a tenant and the web manifest.
-const RESERVED_SLUGS: [&str; 6] = [
-    "new",
-    "login",
-    "register",
-    "forgot-password",
-    "reset-password",
-    "manifest.webmanifest",
-];
 
 /// The request's tenant as the panel shows it, which [`IdentifyTenant`] keeps in the request's hidden
 /// context once it found the tenant.
@@ -741,6 +733,141 @@ impl<U: PanelUser + HasTenants<T>, T: Tenant> Members<U> for TenantsOf<T> {
             Ok(None)
         })
     }
+}
+
+/// The problems of the panel's tenancy, then those of its resources' tenant ownership.
+pub(crate) fn problems<U: 'static>(panel: &AnyPanel<U>) -> Vec<String> {
+    let mut problems = tenancy_problems(panel);
+    problems.extend(ownership::panel_problems(panel));
+    problems
+}
+
+/// The problems of the panel's tenancy: a tenant's setting without
+/// [`tenant`](crate::Panel::tenant), a slug attribute of another model than the tenants', guest
+/// access, since a guest belongs to no tenant, a tenant domain beside what shapes a tenant's path,
+/// and a subscription that no billing provider can confirm.
+fn tenancy_problems<U: 'static>(panel: &AnyPanel<U>) -> Vec<String> {
+    let tenancy = &panel.tenancy;
+    let Some((model, model_name)) = tenancy.model() else {
+        let settings = [
+            tenancy.slug_attribute.map(|_| "`tenant_slug_attribute`"),
+            tenancy.route_prefix.as_ref().map(|_| "`tenant_route_prefix`"),
+            (!tenancy.menu_items.is_empty()).then_some("`tenant_menu_items`"),
+            tenancy.registration.map(|_| "`tenant_registration`"),
+            tenancy.profile.map(|_| "`tenant_profile`"),
+            tenancy.domain.as_ref().map(|_| "`tenant_domain`"),
+            tenancy.billing.as_ref().map(|_| "`tenant_billing_provider`"),
+            tenancy
+                .requires_subscription
+                .then_some("`requires_tenant_subscription`"),
+        ];
+        let settings: Vec<&str> = settings.into_iter().flatten().collect();
+        return match settings.is_empty() {
+            true => Vec::new(),
+            false => vec![format!(
+                "it sets {} without tenants: name them with `.tenant::<T>()`",
+                and_list(&settings)
+            )],
+        };
+    };
+    let mut problems = Vec::new();
+    if let Some(attribute) = tenancy.slug_attribute
+        && attribute.model != model
+    {
+        problems.push(format!(
+            "its tenant slug attribute `{}` is a column of `{}`, not of its tenants' `{model_name}`",
+            attribute.column, attribute.model_name,
+        ));
+    }
+    if panel.auth.guest_access {
+        problems.push(
+            "it has tenants and guest access, but a guest belongs to no tenant, under which the panel's pages \
+             answer: drop `guest_access()`"
+                .to_owned(),
+        );
+    }
+    if let Some(domain) = &tenancy.domain {
+        let path = [
+            tenancy.slug_attribute.map(|_| "`tenant_slug_attribute`"),
+            tenancy.route_prefix.as_ref().map(|_| "`tenant_route_prefix`"),
+        ];
+        let path: Vec<&str> = path.into_iter().flatten().collect();
+        if !path.is_empty() {
+            problems.push(format!(
+                "its tenants answer on their own hosts, `{domain}`, where {} has no path to shape: drop it, and \
+                 find the tenants by their model's route key, as `#[model(route_key = \"slug\")]` sets it",
+                and_list(&path)
+            ));
+        }
+    }
+    problems.extend(billing_problems(panel, model, model_name));
+    problems
+}
+
+/// The problems of the tenants' billing: a provider of another model than the tenants', a slug
+/// that a page or a resource takes, and a subscription that a panel, a page or a resource requires
+/// without a provider, which nothing could confirm.
+fn billing_problems<U: 'static>(panel: &AnyPanel<U>, model: TypeId, model_name: &str) -> Vec<String> {
+    let tenancy = &panel.tenancy;
+    let mut problems = Vec::new();
+    let Some(billing) = &tenancy.billing else {
+        let requiring: Vec<String> = tenancy
+            .requires_subscription
+            .then(|| "the panel".to_owned())
+            .into_iter()
+            .chain(
+                panel
+                    .resources
+                    .iter()
+                    .filter(|resource| {
+                        resource
+                            .tenancy()
+                            .and_then(|tenancy| tenancy.requires_tenant_subscription())
+                            .is_some()
+                    })
+                    .map(|resource| format!("the `{}` resource", resource.identity().slug())),
+            )
+            .chain(
+                panel
+                    .pages
+                    .iter()
+                    .filter(|page| page.requires_tenant_subscription().is_some())
+                    .map(|page| format!("the `{}` page", page.slug())),
+            )
+            .collect();
+        if !requiring.is_empty() {
+            let verb = match requiring.len() {
+                1 => "says",
+                _ => "say",
+            };
+            problems.push(format!(
+                "{} {verb} whether a tenant's subscription is required, which no billing provider confirms: \
+                 add one with `.tenant_billing_provider(provider)`",
+                and_list(&requiring.iter().map(String::as_str).collect::<Vec<_>>())
+            ));
+        }
+        return problems;
+    };
+    let (provider_model, provider_model_name) = billing.model();
+    if provider_model != model {
+        problems.push(format!(
+            "its billing provider bills `{provider_model_name}`, not its tenants' `{model_name}`"
+        ));
+    }
+    let slug = tenancy.billing_route_slug.as_ref();
+    let taken = panel
+        .resources
+        .iter()
+        .map(|resource| resource.identity().slug())
+        .chain(panel.pages.iter().map(|page| page.slug()))
+        .any(|other| other == slug);
+    if taken {
+        problems.push(format!(
+            "its billing page is at `{slug}` under a tenant, which a resource or a page takes too: give the one \
+             or the other another slug, as with `tenant_billing_route_slug`"
+        ));
+    }
+    problems
 }
 
 #[cfg(test)]

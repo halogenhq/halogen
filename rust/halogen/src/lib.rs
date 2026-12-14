@@ -15,7 +15,6 @@ pub mod ai;
 pub mod api;
 pub mod auth;
 mod boot;
-mod branding;
 pub mod broadcast;
 pub mod cluster;
 pub mod collaboration;
@@ -69,7 +68,6 @@ mod workplace;
 pub use action::{
     Action, ActionDefinition, ActionResult, BulkAction, BulkCollectionAction, Fail, Input, RowPatch, Skip,
 };
-pub use branding::{Colors, Font, ThemeColor};
 pub use cluster::Cluster;
 pub use custom_elements::CustomElements;
 pub use dashboard::Dashboard;
@@ -96,7 +94,8 @@ pub use notification::{Notification, NotificationAction};
 pub use options::{EnumColumn, HasColor, HasDescription, HasIcon, HasLabel, HasOptions};
 pub use page::{NestedResource, Page, PageOptions, PageTable, PanelPage, RecordPage, SubNavigation, SubNavigationPage};
 pub use panel::{
-    AbilitySubject, AnyPanel, AuthorizeWith, HalogenServiceProvider, Panel, PanelAbility, PolicyAbility, any_user,
+    AbilitySubject, AnyPanel, AuthorizeWith, Colors, Font, HalogenServiceProvider, Panel, PanelAbility, PolicyAbility,
+    ThemeColor, any_user,
 };
 pub use panel_id::{Admin, PanelId, is_panel};
 pub use plugin::{AssetModule, ModuleTarget, Plugin, plugin};

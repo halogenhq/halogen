@@ -30,6 +30,7 @@ use crate::options::HasLabel;
 use crate::panel::AnyPanel;
 use crate::relation_manager::{ManagesRelation, OwnedBy, Owner, RelationManager, scoped_query};
 use crate::resource::{BoxFuture, Labels, TableQuery, key_segment};
+use crate::routes::RECORD_SEGMENTS;
 use crate::schema::{self, Icon, SelectOption, Version, Width};
 use crate::table::{Row, SourceQuery, Table, TableSource, source_problems};
 use crate::widgets::{TableDefaults, TableWidget, WidgetConfiguration, Widgets, can_list, table_page};
@@ -1330,7 +1331,7 @@ where
         problems.extend(live_fields_problem(&self.form, &format!("{name}'s form")));
         problems.extend(after_validation_problem(&self.form, &format!("{name}'s form")));
         problems.extend(form_action::form_actions_problem(&self.form, &format!("{name}'s form")));
-        if RESERVED_SLUGS.contains(&P::SLUG) {
+        if RECORD_SEGMENTS.contains(&P::SLUG) {
             problems.push(format!(
                 "{name} takes the path of one of the record's own routes: give it another slug"
             ));
@@ -1473,18 +1474,6 @@ pub(crate) fn parse_record_page_path(path: &str) -> Option<(&str, String, &str)>
 pub(crate) fn relation_slug(relationship: &str) -> String {
     relationship.replace('_', "-")
 }
-
-/// The path segments under a record that its own routes take, which no page of the record may.
-pub(crate) const RESERVED_SLUGS: [&str; 8] = [
-    "edit",
-    "columns",
-    "fields",
-    "actions",
-    "relations",
-    "discussion",
-    "access-tokens",
-    "ai-clients",
-];
 
 /// The pages of a record of the resource `R`, in the order of its sub-navigation, which its
 /// `fn record_sub_navigation(pages: SubNavigation<Self>) -> SubNavigation<Self>` lists:
@@ -1672,7 +1661,7 @@ pub trait NestedResource: ModelResource {
 /// record's own routes takes, which its list at `{parent}/{key}/{slug}` would shadow.
 pub fn nested_problems(resource: &str, slug: &str) -> Vec<String> {
     let mut problems = Vec::new();
-    if RESERVED_SLUGS.contains(&slug) || slug == "create" {
+    if RECORD_SEGMENTS.contains(&slug) || slug == "create" {
         problems.push(format!(
             "{resource}'s slug `{slug}` is one of its parent record's own routes: give it another"
         ));

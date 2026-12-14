@@ -855,7 +855,7 @@ impl<'a, U: PanelUser> Exposed<'a, U> {
         let values = self.input(values, &schema.create)?;
         let related = self.panel.related_resources(self.resource);
         self.writes()?
-            .store(self.user, values, &related, self.panel.database_transactions)
+            .store(self.user, values, &related, self.panel.writes.database_transactions)
             .await
     }
 
@@ -878,7 +878,13 @@ impl<'a, U: PanelUser> Exposed<'a, U> {
         let related = self.panel.related_resources(self.resource);
         let updated = self
             .writes()?
-            .update(self.user, key, values, &related, self.panel.database_transactions)
+            .update(
+                self.user,
+                key,
+                values,
+                &related,
+                self.panel.writes.database_transactions,
+            )
             .await?;
         match updated {
             Update::Saved(saved) => {
@@ -920,7 +926,7 @@ impl<'a, U: PanelUser> Exposed<'a, U> {
                 Map::new(),
                 version,
                 &related,
-                self.panel.database_transactions,
+                self.panel.writes.database_transactions,
             )
             .await?;
         Ok(())
@@ -1050,7 +1056,7 @@ impl<'a, U: PanelUser> Exposed<'a, U> {
         self.refuse_read_only(action).await?;
         let related = self.panel.related_resources(self.resource);
         let actions = self.resource.actions();
-        let transactions = self.panel.database_transactions;
+        let transactions = self.panel.writes.database_transactions;
         precognition::check(async {
             match run {
                 RunOn::Record { key, version } => actions
@@ -1112,7 +1118,7 @@ impl<'a, U: PanelUser> Exposed<'a, U> {
         let slug = self.resource.identity().slug().to_owned();
         let related = self.panel.related_resources(self.resource);
         let actions = self.resource.actions();
-        let transactions = self.panel.database_transactions;
+        let transactions = self.panel.writes.database_transactions;
         match run {
             RunOn::Record { key, version } => {
                 let mut result = actions

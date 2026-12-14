@@ -516,7 +516,7 @@ pub(crate) fn connection(config: &Config, path: &str) -> Option<schema::props::B
 /// Whether `panel` broadcasts its writes to browsers that a Reverb connection reaches, whose lists
 /// then refresh on its broadcasts rather than poll.
 pub(crate) fn is_connected<U>(panel: &AnyPanel<U>) -> bool {
-    panel.broadcasting && connection(&laravel::config(), &panel.path).is_some()
+    panel.http.broadcasting && connection(&laravel::config(), &panel.path).is_some()
 }
 
 /// The websocket origin of the panel's Reverb server, which its Content Security Policy allows the

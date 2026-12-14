@@ -66,7 +66,7 @@ pub(crate) async fn update<U: PanelUser, I: PanelId>(
     let updated = resource
         .writes()
         .ok_or_else(|| laravel::abort(404))?
-        .update(&user, &key, input, &related, panel.database_transactions)
+        .update(&user, &key, input, &related, panel.writes.database_transactions)
         .await;
     let label = resource.schema().declared().model_label;
     let toast = match updated {

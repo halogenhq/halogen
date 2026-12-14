@@ -98,7 +98,7 @@ fn has_import<U: 'static>(resource: &dyn Resource<U>) -> bool {
 
 impl PanelFiles {
     pub(crate) fn of<U: 'static>(panel: &AnyPanel<U>) -> Self {
-        let mut files = vec![panel.files_disk.clone()];
+        let mut files = vec![panel.files.disk.clone()];
         for resource in &panel.resources {
             let mut named = vec![
                 resource.exports().and_then(|exports| exports.export_file_disk()),
@@ -122,7 +122,7 @@ impl PanelFiles {
                 }
             }
         }
-        let activity_log = panel.activity_log.as_ref().and_then(|log| {
+        let activity_log = panel.features.activity_log.as_ref().and_then(|log| {
             let store: Arc<dyn PruneActivity> = log.store.clone();
             Some((panel.path.to_string(), log.retention?, store))
         });
@@ -133,22 +133,25 @@ impl PanelFiles {
             .map(|resource| Arc::new(Arc::clone(resource)) as Arc<dyn PruneImportedRows>)
             .collect();
         let collaboration_drafts = panel
+            .features
             .collaboration_drafts
             .as_ref()
             .map(|drafts| (panel.path.to_string(), drafts.retention, Arc::clone(&drafts.store)));
         Self {
-            uploads: panel.files_disk.clone(),
+            uploads: panel.files.disk.clone(),
             files,
-            retention: panel.exports_retention,
+            retention: panel.files.exports_retention,
             activity_log,
             imports,
             discussions: PruneDiscussions::of(panel),
             collaboration_drafts,
             access_tokens: panel
+                .ai
                 .access_tokens
                 .clone()
                 .map(|tokens| Arc::new(tokens) as Arc<dyn PruneAccessTokens>),
             oauth: panel
+                .ai
                 .oauth
                 .clone()
                 .map(|oauth| Arc::new(oauth) as Arc<dyn PruneAccessTokens>),

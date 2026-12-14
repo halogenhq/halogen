@@ -64,7 +64,7 @@ pub(crate) async fn callback<U: HasSocialLogin, I: PanelId>(
     let path = panel.path.to_string();
     let buckets = [
         (format!("halogen.login:{account}|{ip}"), LOGIN_LIMIT),
-        (format!("halogen.login.ip:{ip}"), panel.login_rate_limit),
+        (format!("halogen.login.ip:{ip}"), panel.auth.login_rate_limit),
     ];
     for (key, limit) in &buckets {
         if rate_limit::check(key, *limit).await?.is_err() {
@@ -79,7 +79,7 @@ pub(crate) async fn callback<U: HasSocialLogin, I: PanelId>(
         }
     }
     let user = match U::find_for_social_login(&profile).await? {
-        Some(user) if panel.access.check(&user).await?.allowed() => user,
+        Some(user) if panel.access.rule.check(&user).await?.allowed() => user,
         _ => {
             for (key, limit) in &buckets {
                 rate_limit::hit(key, *limit).await?;
@@ -96,7 +96,7 @@ pub(crate) async fn callback<U: HasSocialLogin, I: PanelId>(
     };
     rate_limit::clear(&buckets[0].0).await?;
 
-    if let Some(mfa) = &panel.multi_factor_authentication
+    if let Some(mfa) = &panel.auth.multi_factor_authentication
         && mfa.is_enabled(&user)
     {
         multi_factor_authentication::begin(request.session()?, &panel.path, &user, false)?;
@@ -115,6 +115,7 @@ pub(crate) async fn callback<U: HasSocialLogin, I: PanelId>(
 /// The provider named `name` that the panel offers, configured, or a `404`.
 fn offered<'a, U: PanelUser>(panel: &'a AnyPanel<U>, name: &str) -> laravel::Result<&'a Provider> {
     panel
+        .auth
         .social_login
         .as_ref()
         .and_then(|social| social.providers.iter().find(|provider| provider.name() == name))

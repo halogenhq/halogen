@@ -31,9 +31,11 @@ pub(crate) fn note_denial() {
 /// reuses the answer.
 pub(crate) async fn panel_access<U: PanelUser>(panel: &AnyPanel<U>, user: &U) -> laravel::Result<Access> {
     let id = (panel.path.to_string(), serde_json::to_string(&user.auth_id())?);
-    memo::once(id, (panel.access.clone(), user.clone()), |(access, user)| async move {
-        access.check(&user).await
-    })
+    memo::once(
+        id,
+        (panel.access.rule.clone(), user.clone()),
+        |(access, user)| async move { access.check(&user).await },
+    )
     .await
 }
 
@@ -42,10 +44,11 @@ impl<U: PanelUser, P: PanelId> Middleware for Authenticate<U, P> {
         let Some(user) = request.user::<U>().await? else {
             // The application's login page is no Inertia page: an Inertia visit, such as the sign-up's
             // link to the login, loads the page in full, which the application then takes there.
-            if self.0.login.is_none() && *request.method() == Method::GET && request.header("x-inertia").is_some() {
+            if self.0.auth.login.is_none() && *request.method() == Method::GET && request.header("x-inertia").is_some()
+            {
                 return Ok(laravel::inertia::location(request.full_url())?.into_response());
             }
-            if self.0.login.is_none() || request.expects_json() {
+            if self.0.auth.login.is_none() || request.expects_json() {
                 return laravel::auth::Authenticate.handle(request, next).await;
             }
             // A prefetch, such as of a hovered row, isn't a page the guest asked to return to.
@@ -70,7 +73,7 @@ impl<U: PanelUser, P: PanelId> Middleware for Authenticate<U, P> {
         }
         laravel::context::add_hidden(ACTOR, user.auth_id());
         laravel::context::add_hidden(PANEL, self.0.path.clone());
-        self.0.form_defaults.share();
+        self.0.layout.form_defaults.share();
         let response = next.run(request).await;
         let denied_otherwise = laravel::context::get_hidden::<bool>(DENIED).unwrap_or_default();
         if response.status() == StatusCode::FORBIDDEN || denied_otherwise {
@@ -93,7 +96,7 @@ impl<U: PanelUser, P: PanelId> Middleware for AllowGuests<U, P> {
         }
         let panel = &self.0.0;
         laravel::context::add_hidden(PANEL, panel.path.clone());
-        panel.form_defaults.share();
+        panel.layout.form_defaults.share();
         Ok(next.run(request).await)
     }
 }
@@ -106,7 +109,7 @@ pub(crate) fn deny_guest<U: PanelUser>(
     denial: laravel::Error,
 ) -> laravel::Result<Response> {
     let visit = *request.method() == Method::GET && !request.prefetch() && !request.expects_json();
-    if panel.login.is_none() || !visit || denial.status() != StatusCode::FORBIDDEN {
+    if panel.auth.login.is_none() || !visit || denial.status() != StatusCode::FORBIDDEN {
         return Err(denial);
     }
     request.session()?.put("url.intended", request.full_url());

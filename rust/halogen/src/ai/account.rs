@@ -90,8 +90,8 @@ impl Offer {
         {
             let schema = resource.schema();
             let accesses: Vec<_> = [
-                panel.mcp.is_some().then(|| schema.mcp_access()),
-                panel.api.is_some().then(|| schema.api_access()),
+                panel.ai.mcp.is_some().then(|| schema.mcp_access()),
+                panel.ai.api.is_some().then(|| schema.api_access()),
             ]
             .into_iter()
             .flatten()
@@ -208,7 +208,7 @@ pub(crate) async fn state<U: PanelUser>(
     place: Place<'_>,
 ) -> laravel::Result<Option<AiAccessState>> {
     let oauth = oauth(panel);
-    if panel.access_tokens.is_none() && oauth.is_none() {
+    if panel.ai.access_tokens.is_none() && oauth.is_none() {
         return Ok(None);
     }
     let now = laravel::now().timestamp();
@@ -221,7 +221,7 @@ pub(crate) async fn state<U: PanelUser>(
         mcp_url: mcp_url(panel),
         ..AiAccessState::default()
     };
-    if let Some(store) = &panel.access_tokens {
+    if let Some(store) = &panel.ai.access_tokens {
         let tokens = store.tokens(user).await?;
         state.tokens = tokens.iter().map(|token| item(panel, token, now)).collect();
         state.tokens_url = Some(panel.url(&format!("{base}{TOKENS}")));
@@ -240,8 +240,8 @@ pub(crate) async fn state<U: PanelUser>(
 
 /// The panel's OAuth server, when its MCP server takes OAuth's tokens.
 fn oauth<U>(panel: &AnyPanel<U>) -> Option<&super::Oauth<U>> {
-    let has_oauth = panel.mcp.as_ref().is_some_and(|mcp| mcp.has_oauth);
-    panel.oauth.as_ref().filter(|_| has_oauth)
+    let has_oauth = panel.ai.mcp.as_ref().is_some_and(|mcp| mcp.has_oauth);
+    panel.ai.oauth.as_ref().filter(|_| has_oauth)
 }
 
 /// The URL of the panel's MCP server, which every client connects to.
@@ -318,7 +318,8 @@ pub(crate) fn record_props<U: PanelUser>(
     key: &str,
     props: Props,
 ) -> Props {
-    if resource.identity().model() != TypeId::of::<U>() || (panel.access_tokens.is_none() && oauth(panel).is_none()) {
+    if resource.identity().model() != TypeId::of::<U>() || (panel.ai.access_tokens.is_none() && oauth(panel).is_none())
+    {
         return props;
     }
     let (panel, user, resource, key) = (panel.clone(), user.clone(), Arc::clone(resource), key.to_owned());

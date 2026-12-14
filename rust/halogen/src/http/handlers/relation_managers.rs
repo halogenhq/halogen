@@ -377,7 +377,7 @@ pub(crate) async fn store<U: PanelUser, I: PanelId>(
     let stored = manager
         .writes()
         .ok_or_else(|| laravel::abort(404))?
-        .store(&user, input, &related, panel.database_transactions)
+        .store(&user, input, &related, panel.writes.database_transactions)
         .await;
     if Precognition::current().is_some() {
         return precognition::respond(stored);
@@ -483,14 +483,14 @@ pub(crate) async fn update<U: PanelUser, I: PanelId>(
         let updated = manager
             .writes()
             .ok_or_else(|| laravel::abort(404))?
-            .update(&user, &related_key, input, &related, panel.database_transactions)
+            .update(&user, &related_key, input, &related, panel.writes.database_transactions)
             .await;
         return precognition::respond(updated);
     }
     let updated = manager
         .writes()
         .ok_or_else(|| laravel::abort(404))?
-        .update(&user, &related_key, input, &related, panel.database_transactions)
+        .update(&user, &related_key, input, &related, panel.writes.database_transactions)
         .await;
     let saved = match updated {
         Ok(Update::Saved(saved)) => Ok(saved),
@@ -542,7 +542,7 @@ pub(crate) mod actions {
                 input,
                 version.as_deref(),
                 &related,
-                panel.database_transactions,
+                panel.writes.database_transactions,
             )
             .await;
         if Precognition::current().is_some() {
@@ -654,7 +654,7 @@ pub(crate) mod bulk_actions {
                     BTreeMap::new(),
                     run.input,
                     &related,
-                    panel.database_transactions,
+                    panel.writes.database_transactions,
                 )
                 .await;
             return precognition::respond(validated);
@@ -691,7 +691,7 @@ pub(crate) mod bulk_actions {
                     BTreeMap::new(),
                     run.input.clone(),
                     &related,
-                    panel.database_transactions,
+                    panel.writes.database_transactions,
                 )
                 .await?;
             let queued = QueuedRun::bulk(&user, (&slug, &action, &definition.label), keys, versions, run.input)
@@ -708,7 +708,7 @@ pub(crate) mod bulk_actions {
                 versions,
                 run.input,
                 &related,
-                panel.database_transactions,
+                panel.writes.database_transactions,
             )
             .await?;
         let undo = match undoing(&panel, &*manager) {
@@ -779,7 +779,7 @@ pub(crate) mod links {
             _ => Vec::new(),
         };
         let linked = manager
-            .link(&user, &action, &keys, &input, panel.database_transactions)
+            .link(&user, &action, &keys, &input, panel.writes.database_transactions)
             .await;
         if Precognition::current().is_some() {
             return precognition::respond(linked);

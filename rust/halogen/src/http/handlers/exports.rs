@@ -150,7 +150,7 @@ async fn start<U: PanelUser, I: PanelId>(
     }
     // An export that may queue whatever its size needs the notifications to boot, so only a list
     // above the row cap gets here without them.
-    if panel.database_notifications.is_none() {
+    if panel.notifications.database.is_none() {
         let (rows, cap) = (export.rows(), export.row_cap());
         Notification::new(panel.trans("exports.too_many_rows.title", &[]))
             .body(panel.trans("exports.too_many_rows.body", &[("rows", &rows), ("max", &cap)]))
@@ -158,9 +158,9 @@ async fn start<U: PanelUser, I: PanelId>(
             .send()?;
         return Ok(back().into_response());
     }
-    panel.access.check(user).await?.authorize()?;
+    panel.access.rule.check(user).await?.authorize()?;
     let to_page = back();
-    let queued = export.into_queued(&slug, user, panel.files_disk.as_deref(), manager);
+    let queued = export.into_queued(&slug, user, panel.files.disk.as_deref(), manager);
     exports.queue_export(user, queued).await?;
     Notification::new(panel.trans("exports.queued.title", &[]))
         .body(panel.trans("exports.queued.body", &[]))
@@ -215,7 +215,7 @@ pub(crate) mod streams {
             .export(&user, pending.request)
             .await?
             .ok_or_else(|| laravel::abort(404))?;
-        panel.access.check(&user).await?.authorize()?;
+        panel.access.rule.check(&user).await?.authorize()?;
         dispatch_security(ExportDownloaded {
             panel: panel.path.to_string(),
             resource: place(&slug, pending.manager.as_ref()),
@@ -304,7 +304,7 @@ pub(crate) mod files {
             resource
                 .exports()
                 .and_then(|exports| exports.export_file_disk())
-                .or(panel.files_disk.as_deref()),
+                .or(panel.files.disk.as_deref()),
             &path,
             format!("{name}.{extension}"),
         )
@@ -344,10 +344,10 @@ pub(crate) mod files {
     /// it yet. The framework's error pages tell a `410` by its reason alone, so the panel renders its
     /// own.
     pub(crate) fn expired<U: PanelUser>(panel: &AnyPanel<U>, path: &str) -> Option<Response> {
-        if !is_expired(path, panel.exports_retention) {
+        if !is_expired(path, panel.files.exports_retention) {
             return None;
         }
-        let days = (panel.exports_retention + 86_399) / 86_400;
+        let days = (panel.files.exports_retention + 86_399) / 86_400;
         let error = PageError {
             status: 410,
             message: panel.trans("exports.expired", &[("days", &days)]),

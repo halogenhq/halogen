@@ -76,8 +76,8 @@ use laravel::view::Html;
 use serde_json::{Value, json};
 
 use crate::boot::short_name;
-use crate::branding::attribute;
 use crate::csp::{ContentSecurityPolicy, Directive};
+use crate::panel::attribute;
 use crate::panel::{AnyPanel, Panels, current_name};
 use crate::renderer::PanelRenderer;
 use crate::resource::BoxFuture;
@@ -880,33 +880,6 @@ impl<U, I: PanelId, P: Plugin<U, I>> AnyPlugin<U, I> for Registered<P> {
     }
 }
 
-impl<U: Send + Sync + 'static, I: PanelId> Panel<U, I> {
-    /// The panel with its plugins registered, in the order they were added, with their sections of
-    /// `config`, or their default sections without one. A plugin may add another, which registers
-    /// after it. Then what [`resources_with`](Panel::resources_with) adds goes to every resource,
-    /// the plugins' among them.
-    pub(crate) fn with_plugins(&self, config: Option<&Config>) -> Self {
-        let mut panel = self.clone();
-        loop {
-            let plugins = std::mem::take(&mut panel.plugins);
-            if plugins.is_empty() {
-                let hooks = std::mem::take(&mut panel.resources_with);
-                if !hooks.is_empty() {
-                    let any = &mut *panel;
-                    for problem in crate::resource::add_to_resources(&mut any.resources, &hooks) {
-                        any.checks.problem(problem);
-                    }
-                }
-                return panel;
-            }
-            for plugin in plugins {
-                panel = plugin.register(panel, config);
-                panel.registered_plugins.push(plugin);
-            }
-        }
-    }
-}
-
 /// The panel that installs each plugin in the application, by the plugin's ID: the first of the
 /// application's panels to add it, whose provider's `config` runs first. It keeps a plugin that two
 /// panels add from registering its migrations and listeners twice.
@@ -1289,13 +1262,13 @@ mod tests {
         let panel = panel.with_plugins(None);
         assert_eq!(panel.pages.len(), 1);
         assert!(matches!(
-            &panel.asset_modules[..],
+            &panel.assets.modules[..],
             [AssetModule {
                 source: Source::Public { url },
                 ..
             }] if url == "/build/reports.js"
         ));
-        assert_eq!(panel.render_hooks[0].item.component, "Notice");
+        assert_eq!(panel.assets.render_hooks[0].item.component, "Notice");
         assert!(panel.check().is_ok());
     }
 

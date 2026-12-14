@@ -15,7 +15,7 @@ pub(crate) struct RequireVerifiedEmail<U, P: PanelId = Admin>(pub Panel<U, P>);
 
 impl<U: PanelUser, P: PanelId> Middleware for RequireVerifiedEmail<U, P> {
     async fn handle(&self, request: Request, next: Next) -> laravel::Result<Response> {
-        let Some(verification) = self.0.verification else {
+        let Some(verification) = self.0.auth.verification else {
             return Ok(next.run(request).await);
         };
         let user = request.user::<U>().await?;

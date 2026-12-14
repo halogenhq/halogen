@@ -15,7 +15,7 @@ use laravel::auth::Authenticatable;
 use laravel::embed::Embedded;
 use serde::Serialize;
 
-use crate::branding::Colors;
+use crate::Colors;
 use crate::csp::{ContentSecurityPolicy, Directive};
 use crate::panel::AnyPanel;
 use crate::plugin::{Source, content_hash, is_plain_name, resolve};
@@ -202,7 +202,7 @@ pub(crate) fn problems<U: Authenticatable + Serialize>(panel: &AnyPanel<U>) -> V
     let mut problems = Vec::new();
     let presets = &panel.branding.presets;
     for (index, preset) in presets.iter().enumerate() {
-        let (_, own) = preset.stylesheets(&panel.content_security_policy);
+        let (_, own) = preset.stylesheets(&panel.http.content_security_policy);
         problems.extend(
             own.into_iter()
                 .map(|problem| format!("the theme `{}`: {problem}", preset.name)),

@@ -74,7 +74,8 @@ pub(crate) mod all {
 /// The panel's store, whose routes only a panel with database notifications has.
 fn store<U>(panel: &AnyPanel<U>) -> laravel::Result<&dyn UserNotifications<U>> {
     panel
-        .database_notifications
+        .notifications
+        .database
         .as_deref()
         .ok_or_else(|| laravel::abort(404))
 }

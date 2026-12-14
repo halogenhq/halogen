@@ -181,7 +181,7 @@ impl<'a, U: PanelUser, T> TestApi<'a, U, T> {
                     })
                     .map(|resource| resource.identity().slug())
                     .collect();
-                let is_panel_action = panel.api.as_ref().is_some_and(|api| api.actions.contains(name));
+                let is_panel_action = panel.ai.api.as_ref().is_some_and(|api| api.actions.contains(name));
                 match (opening.as_slice(), is_panel_action) {
                     ([slug], false) => format!("/{slug}/actions/{name}"),
                     ([], true) => format!("/actions/{name}"),

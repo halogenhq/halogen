@@ -359,7 +359,8 @@ fn plugins<U>(panel: &AnyPanel<U>) -> Vec<PluginReport> {
             version: plugin.version,
             schema: plugin.schema,
             asset_modules: panel
-                .asset_modules
+                .assets
+                .modules
                 .iter()
                 .filter(|module| module.plugin == Some(plugin.id))
                 .map(|module| ModuleReport {
@@ -386,19 +387,19 @@ async fn panel_findings<U: PanelUser>(panel: &AnyPanel<U>) -> Vec<String> {
     let config = laravel::config();
     let mut findings = Vec::new();
     let is_development = matches!(config.app.env, Environment::Local | Environment::Testing);
-    if panel.admits_any_user && !is_development {
+    if panel.access.admits_any_user && !is_development {
         findings.push(
             "The panel lets in every signed-in user (`any_user`): give it a policy method such as `AdminPolicy::view_panel`."
                 .to_owned(),
         );
     }
-    if !panel.encrypt_history {
+    if !panel.auth.encrypt_history {
         findings.push(
             "`without_history_encryption` lets a browser's history restore the pages a user saw after they log out."
                 .to_owned(),
         );
     }
-    if panel.allows_public_files_disk {
+    if panel.files.allows_public_disk {
         findings.push(
             "`allow_public_files_disk` lets anyone with a link download the uploads, exports and failed import rows."
                 .to_owned(),
@@ -411,7 +412,7 @@ async fn panel_findings<U: PanelUser>(panel: &AnyPanel<U>) -> Vec<String> {
             queue.default
         ));
     }
-    if let Some(store) = &panel.database_notifications {
+    if let Some(store) = &panel.notifications.database {
         match store.has_table().await {
             Ok(true) => {}
             Ok(false) => findings.push(
@@ -420,7 +421,7 @@ async fn panel_findings<U: PanelUser>(panel: &AnyPanel<U>) -> Vec<String> {
             Err(error) => findings.push(format!("The table of notifications can't be read: {error}")),
         }
     }
-    if let Some(tokens) = &panel.access_tokens {
+    if let Some(tokens) = &panel.ai.access_tokens {
         match tokens.has_table().await {
             Ok(true) => {}
             Ok(false) => findings.push(
@@ -430,7 +431,7 @@ async fn panel_findings<U: PanelUser>(panel: &AnyPanel<U>) -> Vec<String> {
             Err(error) => findings.push(format!("The table of personal access tokens can't be read: {error}")),
         }
     }
-    if let Some(store) = &panel.saved_views {
+    if let Some(store) = &panel.features.saved_views {
         match store.has_table().await {
             Ok(true) => {}
             Ok(false) => findings.push(
@@ -440,7 +441,7 @@ async fn panel_findings<U: PanelUser>(panel: &AnyPanel<U>) -> Vec<String> {
             Err(error) => findings.push(format!("The table of saved views can't be read: {error}")),
         }
     }
-    if let Some(log) = &panel.activity_log {
+    if let Some(log) = &panel.features.activity_log {
         match log.store.has_table().await {
             Ok(true) => {}
             Ok(false) => findings.push(
@@ -450,7 +451,7 @@ async fn panel_findings<U: PanelUser>(panel: &AnyPanel<U>) -> Vec<String> {
             Err(error) => findings.push(format!("The activity log's table can't be read: {error}")),
         }
     }
-    if let Some(discussions) = &panel.discussions {
+    if let Some(discussions) = &panel.features.discussions {
         match discussions.store.has_table().await {
             Ok(true) => {}
             Ok(false) => findings.push(
@@ -461,10 +462,10 @@ async fn panel_findings<U: PanelUser>(panel: &AnyPanel<U>) -> Vec<String> {
         }
     }
     findings.extend(import_findings(panel).await);
-    if let Err(error) = probe(panel.files_disk.as_deref()).await {
+    if let Err(error) = probe(panel.files.disk.as_deref()).await {
         findings.push(format!(
             "The panel's files disk `{}` can't be written to: {error}",
-            panel.files_disk.as_deref().unwrap_or(&config.filesystems.default)
+            panel.files.disk.as_deref().unwrap_or(&config.filesystems.default)
         ));
     }
     findings

@@ -1,22 +1,57 @@
 //! How the panel meets the application: its own routes, boot hook, broadcasting and plugins, its
-//! middleware, content security policy and login rate limit, its uploads, files and exports, and
-//! its readiness route.
+//! middleware, content security policy, session lock and readiness route.
 
 use std::sync::Arc;
 use std::time::Duration;
 
 use laravel::auth::Authenticatable;
-use laravel::http::IntoMiddleware;
-use laravel::rate_limit::Limit;
+use laravel::config::Config;
+use laravel::http::{IntoMiddleware, MiddlewareGroup};
 use laravel::routing::Router;
 use laravel::time::{Span, SpanTotal, Unit};
 use serde::Serialize;
 
 use super::{AnyPanel, Panel};
 use crate::csp::ContentSecurityPolicy;
+use crate::http::middleware::BlockSession;
 use crate::panel_id::PanelId;
 use crate::plugin::Plugin;
 use crate::resource::BoxFuture;
+
+/// Registers the host's routes inside the panel's route group.
+pub(crate) type BoxRoutes = Arc<dyn Fn(&mut Router) + Send + Sync>;
+
+#[derive(Clone)]
+pub(crate) struct Http {
+    /// The host's routes under the panel's middleware.
+    pub(crate) routes: Vec<BoxRoutes>,
+    /// The host's routes of the panel's logged-in users.
+    pub(crate) authenticated_routes: Vec<BoxRoutes>,
+    pub(crate) middleware: MiddlewareGroup,
+    pub(crate) auth_middleware: MiddlewareGroup,
+    pub(crate) content_security_policy: Arc<ContentSecurityPolicy>,
+    /// The lock that runs one request of a session at a time, or none.
+    pub(crate) session_lock: Option<BlockSession>,
+    /// Whether the panel answers `GET {path}/ready` with the outcome of `halogen:doctor`.
+    pub(crate) has_readiness_route: bool,
+    /// Whether the panel broadcasts its writes.
+    pub(crate) broadcasting: bool,
+}
+
+impl Default for Http {
+    fn default() -> Self {
+        Self {
+            routes: Vec::new(),
+            authenticated_routes: Vec::new(),
+            middleware: MiddlewareGroup::new(),
+            auth_middleware: MiddlewareGroup::new(),
+            content_security_policy: Arc::default(),
+            session_lock: Some(BlockSession::default()),
+            has_readiness_route: false,
+            broadcasting: false,
+        }
+    }
+}
 
 impl<U: Authenticatable + Serialize, I: PanelId> Panel<U, I> {
     /// Mounts the routes that `register` adds under the panel's path and its middleware, the
@@ -31,7 +66,7 @@ impl<U: Authenticatable + Serialize, I: PanelId> Panel<U, I> {
     ///
     /// A route answers ahead of the resources' `/{resource}`, so its fixed path wins over a slug.
     pub fn routes(mut self, register: impl Fn(&mut Router) + Send + Sync + 'static) -> Self {
-        self.routes.push(Arc::new(register));
+        self.http.routes.push(Arc::new(register));
         self
     }
 
@@ -40,7 +75,7 @@ impl<U: Authenticatable + Serialize, I: PanelId> Panel<U, I> {
     /// [`auth_middleware`](Self::auth_middleware), as Filament's `Panel::authenticatedRoutes`. A
     /// guest is sent to the login page, and a user whom the panel denies gets a `403`.
     pub fn authenticated_routes(mut self, register: impl Fn(&mut Router) + Send + Sync + 'static) -> Self {
-        self.authenticated_routes.push(Arc::new(register));
+        self.http.authenticated_routes.push(Arc::new(register));
         self
     }
 
@@ -76,7 +111,7 @@ impl<U: Authenticatable + Serialize, I: PanelId> Panel<U, I> {
     /// Reverb server's origin to its Content Security Policy's `connect-src`. Without a Reverb
     /// connection, as with `BROADCAST_CONNECTION=log`, a list polls its records instead.
     pub fn broadcasting(mut self) -> Self {
-        self.broadcasting = true;
+        self.http.broadcasting = true;
         self
     }
 
@@ -106,12 +141,39 @@ impl<U: Authenticatable + Serialize, I: PanelId> Panel<U, I> {
     }
 }
 
+impl<U: Send + Sync + 'static, I: PanelId> Panel<U, I> {
+    /// The panel with its plugins registered, in the order they were added, with their sections of
+    /// `config`, or their default sections without one. A plugin may add another, which registers
+    /// after it. Then what [`resources_with`](Panel::resources_with) adds goes to every resource,
+    /// the plugins' among them.
+    pub(crate) fn with_plugins(&self, config: Option<&Config>) -> Self {
+        let mut panel = self.clone();
+        loop {
+            let plugins = std::mem::take(&mut panel.plugins);
+            if plugins.is_empty() {
+                let hooks = std::mem::take(&mut panel.resources_with);
+                if !hooks.is_empty() {
+                    let any = &mut *panel;
+                    for problem in crate::resource::add_to_resources(&mut any.resources, &hooks) {
+                        any.checks.problem(problem);
+                    }
+                }
+                return panel;
+            }
+            for plugin in plugins {
+                panel = plugin.register(panel, config);
+                panel.registered_plugins.push(plugin);
+            }
+        }
+    }
+}
+
 impl<U: Authenticatable + Serialize, I: PanelId> Panel<U, I> {
     /// Adds middleware to every route of the panel, its login page included. It runs after
     /// Halogen's own, inside the session, the locale, Inertia, the CSRF check and the Content Security
     /// Policy, so it can read the request's nonce with `laravel::view::csp_nonce()`.
     pub fn middleware(mut self, middleware: impl IntoMiddleware) -> Self {
-        self.middleware.append(middleware);
+        self.http.middleware.append(middleware);
         self
     }
 
@@ -132,7 +194,7 @@ impl<U: Authenticatable + Serialize, I: PanelId> Panel<U, I> {
         mut self,
         configure: impl FnOnce(ContentSecurityPolicy) -> ContentSecurityPolicy,
     ) -> Self {
-        let earlier = Arc::clone(&self.content_security_policy);
+        let earlier = Arc::clone(&self.http.content_security_policy);
         let policy = configure((*earlier).clone());
         if !policy.keeps_sources_of(&earlier) {
             self.checks.problem(
@@ -144,80 +206,14 @@ impl<U: Authenticatable + Serialize, I: PanelId> Panel<U, I> {
         for setting in policy.changed_settings(&earlier) {
             self.checks.sets(setting);
         }
-        self.content_security_policy = Arc::new(policy);
+        self.http.content_security_policy = Arc::new(policy);
         self
     }
 
     /// Adds middleware to the routes of logged-in users, which runs after the panel lets the user
     /// in.
     pub fn auth_middleware(mut self, middleware: impl IntoMiddleware) -> Self {
-        self.auth_middleware.append(middleware);
-        self
-    }
-
-    /// Throttles the failed logins from one IP address, whatever login they try, to `limit`, rather
-    /// than five a minute, as in `login_rate_limit(Limit::per_minute(10))`. Above it, every attempt
-    /// from the address, a right password's too, is a `429` until the limit lets one through. A
-    /// success doesn't count, so staff who share an office's address don't lock each other out.
-    /// The address is `request.ip()`: behind a load balancer, trust it with
-    /// `middleware.trust_proxies([..])`, or every user shares its address.
-    pub fn login_rate_limit(mut self, limit: Limit) -> Self {
-        self.checks.sets("login_rate_limit");
-        self.login_rate_limit = limit;
-        self
-    }
-
-    /// Refuses an upload, with a `422` on the file, once the uploads that one user's saves haven't
-    /// taken yet would hold more than `bytes`. Without it, the per-user throttle of 60 uploads a
-    /// minute and each field's `max_size_kb` bound them.
-    pub fn max_pending_upload_bytes(mut self, bytes: u64) -> Self {
-        self.checks.sets("max_pending_upload_bytes");
-        self.max_pending_upload_bytes = Some(bytes);
-        self
-    }
-
-    /// Keeps the panel's own files on the disk named `disk`, as `config/filesystems` configures it,
-    /// rather than on the default disk: the uploads that wait for a save, and the files of the exports
-    /// and imports whose `file_disk` names no other. The panel serves them only through its own
-    /// authorized downloads, so the disk must be private: the panel fails to boot when it isn't
-    /// configured, or when anyone may download its files, as from the `public` disk, a local disk
-    /// marked `public()` or a public Laravel Cloud bucket, unless
-    /// [`allow_public_files_disk`](Self::allow_public_files_disk). An S3 bucket's policy, which the
-    /// panel can't read, decides whether its files are public.
-    ///
-    /// `halogen:prune`, which the application schedules, deletes the stale files.
-    pub fn files_disk(mut self, disk: impl Into<String>) -> Self {
-        self.checks.sets("files_disk");
-        self.files_disk = Some(disk.into());
-        self
-    }
-
-    /// Keeps the files of queued exports and imports, the downloads that their notifications link to
-    /// and the rows that an import failed on, for `retention`, in days of 24 hours or shorter units,
-    /// as in `.exports_retention(30.days())`, rather than for a week. A download of an older file
-    /// answers that it expired, even before `halogen:prune` deletes it.
-    ///
-    /// # Panics
-    ///
-    /// When `retention` isn't positive, or counts months or years, whose length varies, so that the
-    /// panel fails to build.
-    #[track_caller]
-    pub fn exports_retention(mut self, retention: Span) -> Self {
-        let seconds = retention
-            .total(SpanTotal::from(Unit::Second).days_are_24_hours())
-            .unwrap_or_else(|error| panic!("the exports' retention `{retention}` has no fixed length: {error}"));
-        assert!(seconds >= 1.0, "the exports' retention `{retention}` isn't positive");
-        self.checks.sets("exports_retention");
-        self.exports_retention = seconds as i64;
-        self
-    }
-
-    /// Lets the panel's [`files_disk`](Self::files_disk), and an export's or import's `file_disk`,
-    /// be a public disk, whose files anyone with their URL downloads: the users' uploads, exports of
-    /// the records they may list and the rows their imports failed on. Only for a disk whose public
-    /// URLs nobody can guess or list.
-    pub fn allow_public_files_disk(mut self) -> Self {
-        self.allows_public_files_disk = true;
+        self.http.auth_middleware.append(middleware);
         self
     }
 
@@ -226,7 +222,7 @@ impl<U: Authenticatable + Serialize, I: PanelId> Panel<U, I> {
     /// tells. A deploy's readiness probe reads it. Each request inspects every resource's table and
     /// counts its rows, so a probe asks seldom, and the route allows 6 requests a minute.
     pub fn readiness_route(mut self) -> Self {
-        self.has_readiness_route = true;
+        self.http.has_readiness_route = true;
         self
     }
 
@@ -250,7 +246,7 @@ impl<U: Authenticatable + Serialize, I: PanelId> Panel<U, I> {
         let seconds = seconds(lock, "session lock");
         assert!(seconds >= 1.0, "the session lock `{lock}` is shorter than a second");
         self.checks.sets("session_lock");
-        self.session_lock.get_or_insert_default().lock = Duration::from_secs_f64(seconds);
+        self.http.session_lock.get_or_insert_default().lock = Duration::from_secs_f64(seconds);
         self
     }
 
@@ -268,7 +264,7 @@ impl<U: Authenticatable + Serialize, I: PanelId> Panel<U, I> {
         let seconds = seconds(wait, "session lock's wait");
         assert!(seconds >= 0.0, "the session lock's wait `{wait}` is negative");
         self.checks.sets("session_lock_wait");
-        self.session_lock.get_or_insert_default().wait = Duration::from_secs_f64(seconds);
+        self.http.session_lock.get_or_insert_default().wait = Duration::from_secs_f64(seconds);
         self
     }
 
@@ -277,9 +273,24 @@ impl<U: Authenticatable + Serialize, I: PanelId> Panel<U, I> {
     /// wrote, such as a save's toast or a logout.
     pub fn without_session_lock(mut self) -> Self {
         self.checks.sets("without_session_lock");
-        self.session_lock = None;
+        self.http.session_lock = None;
         self
     }
+}
+
+/// The channels of the host's events that the resources' lists follow and that the panel can't
+/// listen on.
+pub(crate) fn problems<U>(panel: &AnyPanel<U>) -> Vec<String> {
+    let has_tenants = panel.tenancy.is_enabled();
+    panel
+        .checks
+        .live_channels
+        .iter()
+        .filter_map(|(owner, channel)| {
+            let problem = crate::broadcast::live_channel_problem(channel, has_tenants)?;
+            Some(format!("{owner}'s list follows the channel `{channel}`, {problem}"))
+        })
+        .collect()
 }
 
 /// The seconds of `span`, whose days are 24 hours long.
@@ -287,4 +298,26 @@ impl<U: Authenticatable + Serialize, I: PanelId> Panel<U, I> {
 fn seconds(span: Span, what: &str) -> f64 {
     span.total(SpanTotal::from(Unit::Second).days_are_24_hours())
         .unwrap_or_else(|error| panic!("the {what} `{span}` has no fixed length: {error}"))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::panel::tests::User;
+
+    #[test]
+    fn a_followed_channel_is_one_that_the_panel_can_listen_on() {
+        let mut panel = Panel::new(crate::any_user::<User>);
+        panel.checks.live_channels = vec![
+            ("CommentResource".to_owned(), "comments.{tenant}"),
+            ("OrderResource".to_owned(), "storefront.orders"),
+        ];
+        assert_eq!(
+            problems(&panel),
+            [
+                "CommentResource's list follows the channel `comments.{tenant}`, whose `{tenant}` a panel without \
+              tenants has none of: drop it"
+            ]
+        );
+    }
 }

@@ -9,20 +9,40 @@ use laravel::auth::Authenticatable;
 use serde::Serialize;
 use serde_json::{Map, Value};
 
-use super::{AnyPanel, HomeUrl, Panel, Profile};
+use super::auth::Profile;
+use super::{AnyPanel, HomeUrl, Panel};
 use crate::ActionResult;
 use crate::boot::short_name;
 use crate::cluster::{ClusterInfo, RegisteredCluster};
 use crate::custom::{CustomPage, RegisteredPage};
 use crate::dashboard::{AnyDashboard, Dashboard, RegisteredDashboard};
 use crate::http::PanelUser;
-use crate::page::{AnyPage, Page, PageOptions, PanelPage, Registered};
+use crate::page::{AnyPage, Page, PageOptions, PanelPage, Registered, SubPage};
 use crate::panel_id::PanelId;
 use crate::resource::exposed::ExposedAction;
 use crate::resource::{BoxFuture, Resource};
 use crate::resource_url::RedirectPage;
 use crate::schema::Icon;
 use crate::widgets::{Widget, WidgetOptions, Widgets};
+
+/// How the panel's resources write: in a transaction or not, and where their create and edit pages
+/// go once they save.
+#[derive(Clone, Copy)]
+pub(crate) struct Writes {
+    pub(crate) database_transactions: bool,
+    pub(crate) create_page_redirect: RedirectPage,
+    pub(crate) edit_page_redirect: RedirectPage,
+}
+
+impl Default for Writes {
+    fn default() -> Self {
+        Self {
+            database_transactions: false,
+            create_page_redirect: RedirectPage::Edit,
+            edit_page_redirect: RedirectPage::Edit,
+        }
+    }
+}
 
 impl<U: Authenticatable + Serialize, I: PanelId> Panel<U, I> {
     /// Wraps each write in a database transaction on the model's connection: the policy check,
@@ -35,7 +55,7 @@ impl<U: Authenticatable + Serialize, I: PanelId> Panel<U, I> {
     /// An update that carries the edit page's version runs in a transaction either way, since the
     /// version check locks the row until the write ends.
     pub fn database_transactions(mut self) -> Self {
-        self.database_transactions = true;
+        self.writes.database_transactions = true;
         self
     }
 
@@ -46,7 +66,7 @@ impl<U: Authenticatable + Serialize, I: PanelId> Panel<U, I> {
     /// page.
     pub fn resource_create_page_redirect(mut self, page: RedirectPage) -> Self {
         self.checks.sets("resource_create_page_redirect");
-        self.create_page_redirect = page;
+        self.writes.create_page_redirect = page;
         self
     }
 
@@ -55,7 +75,7 @@ impl<U: Authenticatable + Serialize, I: PanelId> Panel<U, I> {
     /// A resource's own `edit_page_redirect` hook overrides it.
     pub fn resource_edit_page_redirect(mut self, page: RedirectPage) -> Self {
         self.checks.sets("resource_edit_page_redirect");
-        self.edit_page_redirect = page;
+        self.writes.edit_page_redirect = page;
         self
     }
 }
@@ -202,7 +222,7 @@ impl<U: Authenticatable + Serialize, I: PanelId> Panel<U, I> {
     pub fn profile<P: Page<User = U>>(mut self) -> Self {
         self.checks.sets("profile");
         self = self.page::<P>();
-        self.profile = Some(Profile {
+        self.auth.profile = Some(Profile {
             page: TypeId::of::<P>(),
             label: P::navigation_label,
             icon: P::NAVIGATION_ICON.unwrap_or(Icon::CircleUser),
@@ -434,9 +454,129 @@ fn run<'a, P: PanelPage>(
         let (page, actions) = panel.find_page_actions::<P>()?;
         page.authorize(user).await?.authorize()?;
         P::transaction(
-            panel.database_transactions,
+            panel.writes.database_transactions,
             Box::pin(actions.run(user, page.slug(), name, input)),
         )
         .await
     })
+}
+
+/// The problems of what the panel serves: slugs that its own paths or each other take, a home
+/// dashboard's widgets and its path, the related models that have no resource of the panel, which
+/// would scope and authorize their records, and its relation managers' own.
+pub(crate) fn problems<U: PanelUser>(panel: &AnyPanel<U>) -> Vec<String> {
+    let mut problems = Vec::new();
+    let auth = &panel.auth.slugs;
+    // The Activity page's route, which the panel registers before its resources'.
+    let activity = panel
+        .features
+        .activity_log
+        .as_ref()
+        .and_then(|log| log.page.as_ref())
+        .map(|_| "activity");
+    let own: Vec<&str> = [
+        &auth.login,
+        &auth.request_password_reset,
+        &auth.reset_password,
+        &auth.registration,
+    ]
+    .into_iter()
+    .map(|slug| slug.as_ref())
+    .chain(activity)
+    .collect();
+    problems.extend(panel.checks.slug_problems(&own));
+    if let Some(dashboard) = &panel.dashboard {
+        problems.extend(dashboard.panel_widget_problems(&panel.widgets));
+    }
+    if panel.dashboard.is_some() && panel.home_url.is_some() {
+        problems.push(
+            "it has a home dashboard and a `home_url`, which both claim the panel's own path: give the dashboard \
+             a slug, or drop the `home_url`"
+                .to_owned(),
+        );
+    }
+    for page in &panel.pages {
+        for (field, model) in page.related_models() {
+            if panel.resource_of(model).is_none() {
+                problems.push(format!(
+                    "the `{}` page's `{field}` relates to a model that the panel has no resource for: add that \
+                     model's resource, whose query scope and policy bound the records it offers",
+                    page.slug(),
+                ));
+            }
+        }
+        if page
+            .table_model()
+            .is_some_and(|model| panel.resource_of(model).is_none())
+        {
+            problems.push(format!(
+                "the `{}` page's table lists the records of a model that the panel has no resource for: add \
+                 that model's resource, whose table and policy the page's table follows",
+                page.slug(),
+            ));
+        }
+    }
+    for resource in &panel.resources {
+        for page in resource.navigation().sub_navigation() {
+            let SubPage::Page(page) = page.kind() else {
+                continue;
+            };
+            for (field, model) in page.related_models() {
+                if panel.resource_of(model).is_none() {
+                    problems.push(format!(
+                        "the `{}` resource's record page `{}`'s `{field}` relates to a model that the panel has \
+                         no resource for: add that model's resource, whose query scope and policy bound the \
+                         records it offers",
+                        resource.identity().slug(),
+                        page.slug(),
+                    ));
+                }
+            }
+        }
+    }
+    for resource in &panel.resources {
+        for (field, model) in resource.identity().relationships() {
+            if panel.resource_of(model).is_none() {
+                problems.push(format!(
+                    "the `{}` resource's `{field}` relates to a model that the panel has no resource for: add \
+                         that model's resource, whose query scope and policy bound the records it offers and writes",
+                    resource.identity().slug(),
+                ));
+            }
+        }
+        for field in resource.schema().form_fields() {
+            let Some(options) = field.relationship() else {
+                continue;
+            };
+            let (Some(form), Some(related)) = (
+                options.create_form(),
+                options.model().and_then(|model| panel.resource_of(model)),
+            ) else {
+                continue;
+            };
+            for problem in related.schema().create_option_form_problems(&*form) {
+                problems.push(format!(
+                    "the `{}` resource's `{}` creates a record through a form that the `{}` resource can't \
+                         save: {problem}",
+                    resource.identity().slug(),
+                    field.name(),
+                    related.identity().slug(),
+                ));
+            }
+        }
+        for manager in resource.schema().relation_managers() {
+            let manager = manager.manager();
+            problems.extend_from_slice(manager.problems());
+            if panel.resource_of(manager.related_model()).is_none() {
+                problems.push(format!(
+                    "the `{}` resource's relation manager of `{}` manages records of a model that the panel has \
+                         no resource for: add that model's resource, whose query scope and policy the manager's \
+                         records keep to",
+                    resource.identity().slug(),
+                    manager.relationship(),
+                ));
+            }
+        }
+    }
+    problems
 }

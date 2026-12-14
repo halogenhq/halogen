@@ -56,7 +56,7 @@ pub(crate) async fn index<U: PanelUser, I: PanelId>(
     let resource = Arc::clone(panel.find(&slug)?);
     match request.user::<U>().await? {
         Some(user) => list(&panel, user, resource, &request, Props::new()).await,
-        None if panel.guest_access => guest_list(&panel, resource, &request).await,
+        None if panel.auth.guest_access => guest_list(&panel, resource, &request).await,
         None => Err(laravel::abort(401)),
     }
 }
@@ -755,7 +755,7 @@ async fn store_record<U: PanelUser>(
     let stored = resource
         .writes()
         .ok_or_else(|| laravel::abort(404))?
-        .store(user, input, &related, panel.database_transactions)
+        .store(user, input, &related, panel.writes.database_transactions)
         .await;
     if Precognition::current().is_some() {
         return precognition::respond(stored);
@@ -769,7 +769,7 @@ async fn store_record<U: PanelUser>(
         Redirect::to(match (query.another, saved.redirect.clone()) {
             (true, _) => panel.url(&format!("/{slug}/create")),
             (false, Some(redirect)) => redirect,
-            (false, None) => saved_url(panel, slug, &saved, panel.create_page_redirect),
+            (false, None) => saved_url(panel, slug, &saved, panel.writes.create_page_redirect),
         })
     })
 }
@@ -785,7 +785,7 @@ pub(crate) async fn show<U: PanelUser, I: PanelId>(
 ) -> laravel::Result<Response> {
     let user = match request.user::<U>().await? {
         Some(user) => user,
-        None if panel.guest_access => return guest_record_page(&panel, panel.find(&slug)?, &key, &request).await,
+        None if panel.auth.guest_access => return guest_record_page(&panel, panel.find(&slug)?, &key, &request).await,
         None => return Err(laravel::abort(401)),
     };
     let resource = &panel.resource_at(&user, &slug).await?;
@@ -1151,7 +1151,7 @@ fn once_schema<U: PanelUser>(
     if let Some(cluster) = resource.identity().cluster() {
         schema.breadcrumbs.insert(0, cluster.breadcrumb(panel));
     }
-    schema.table.live = match panel.broadcasting {
+    schema.table.live = match panel.http.broadcasting {
         true => Some(schema.table.live.unwrap_or_default()),
         false => None,
     };
@@ -1362,14 +1362,14 @@ async fn update_record<U: PanelUser>(
         let updated = resource
             .writes()
             .ok_or_else(|| laravel::abort(404))?
-            .update(user, key, input, &related, panel.database_transactions)
+            .update(user, key, input, &related, panel.writes.database_transactions)
             .await;
         return precognition::respond(updated);
     }
     let updated = resource
         .writes()
         .ok_or_else(|| laravel::abort(404))?
-        .update(user, key, input, &related, panel.database_transactions)
+        .update(user, key, input, &related, panel.writes.database_transactions)
         .await;
     // A conflict goes back to the edit page, never as a 409 or a 423: Inertia reads a 409 as a
     // version or location change, and any other status that isn't a page opens its error modal.
@@ -1396,7 +1396,7 @@ async fn update_record<U: PanelUser>(
         Redirect::to(match (query.section || query.autosave, saved.redirect.clone()) {
             (true, _) => saved_url(panel, slug, &saved, RedirectPage::Edit),
             (false, Some(redirect)) => redirect,
-            (false, None) => saved_url(panel, slug, &saved, panel.edit_page_redirect),
+            (false, None) => saved_url(panel, slug, &saved, panel.writes.edit_page_redirect),
         })
     })
 }
@@ -1502,7 +1502,7 @@ pub(super) fn respond_with<U: PanelUser, T>(
         Err(error) => error,
     };
     let status = error.status();
-    let notifications = &panel.error_notifications;
+    let notifications = &panel.notifications.errors;
     let toast = match status {
         StatusCode::NOT_FOUND => notifications.toast(status, || panel.trans("resources.missing", &[])),
         status if status.is_server_error() => notifications

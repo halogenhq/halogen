@@ -267,6 +267,7 @@ pub(crate) fn code_sent<U: PanelUser>(panel: &AnyPanel<U>, prepared: &Prepared) 
 /// The panel's multi-factor authentication, without which its routes don't exist.
 pub(crate) fn multi_factor_authentication<U>(panel: &AnyPanel<U>) -> laravel::Result<&MultiFactorAuthentication<U>> {
     panel
+        .auth
         .multi_factor_authentication
         .as_deref()
         .ok_or_else(|| laravel::abort(404))

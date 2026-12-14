@@ -2,7 +2,7 @@ use laravel::http::header::{HeaderValue, VARY};
 use laravel::http::{Middleware, Next};
 use laravel::prelude::*;
 
-use crate::branding::Theme;
+use crate::panel::Theme;
 use crate::schema::ThemeMode;
 
 /// The cookie that keeps the user menu's Light, Dark or System choice, which the browser writes.

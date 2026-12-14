@@ -104,7 +104,7 @@ pub(crate) async fn store<P: Registration, I: PanelId>(
     })
     .await;
     let home = laravel::url::route(dashboard::show::<P::User, I>, ())?;
-    if panel.verification.is_some() {
+    if panel.auth.verification.is_some() {
         let session = request.session()?;
         session.put(verification::SEND_LINK, true);
         // The application's page that the link opens returns to the intended page, which the user
@@ -139,5 +139,5 @@ fn form<P: Registration>(panel: &AnyPanel<P::User>) -> Form<P::Data> {
 
 /// Where the sign-up form posts.
 pub(crate) fn url<U: crate::http::PanelUser>(panel: &AnyPanel<U>) -> String {
-    panel.url(&format!("/{}", panel.auth_slugs.registration))
+    panel.url(&format!("/{}", panel.auth.slugs.registration))
 }

@@ -56,7 +56,7 @@ where
         if user.auth_id() == record.auth_id() || !record.can_be_impersonated() {
             return denied("auth.impersonation.protected");
         }
-        if !panel.access.check(record).await?.allowed() {
+        if !panel.access.rule.check(record).await?.allowed() {
             return denied("auth.impersonation.no_access");
         }
         Ok(Access::allow())
@@ -65,6 +65,7 @@ where
     async fn handle(record: &mut U, _user: &U, _input: ()) -> laravel::Result<ActionResult> {
         let panel = crate::panel::current::<U>().await?;
         let routes = panel
+            .auth
             .impersonation
             .ok_or_else(|| laravel::Error::msg("`ImpersonateAction` needs the panel's `impersonation()`"))?;
         Ok(ActionResult::none().redirect_external((routes.link)(user_param(record)?)?))
