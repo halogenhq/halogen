@@ -7,42 +7,60 @@ import type { Flash, ResourceRecord } from './contract.gen';
 // it leads to. The panel keeps its requests apart in the browser as well. A background request (a lazy prop, a poll, a
 // field's options) waits until no write visit is in flight, and a save waits until no other request is, such as the
 // badges that each page reloads as it lands, just as a save that another overtook sends itself again.
-let writes = 0;
-let requests = 0;
+interface Counts {
+    writes: number;
+    requests: number;
+}
+
+let counts: Counts = { writes: 0, requests: 0 };
 const listeners = new Set<() => void>();
 
-function track(change: { writes?: number; requests?: number }) {
-    writes += change.writes ?? 0;
-    requests += change.requests ?? 0;
-    listeners.forEach((listener) => listener());
+// A response to a request sent before `trackRequests` stopped and started again can't take the new count below zero.
+function track(of: Counts, change: { writes?: number; requests?: number }) {
+    of.writes = Math.max(0, of.writes + (change.writes ?? 0));
+    of.requests = Math.max(0, of.requests + (change.requests ?? 0));
+    if (of === counts) listeners.forEach((listener) => listener());
 }
 
 let stopTracking: (() => void) | undefined;
+const stoppedVisits = new WeakSet<object>();
 
 // A visit starts as it is made, before its request goes out, and every visit that starts finishes, so the router's
 // events count the visits. The `http` client's handlers count every request on the wire, the visits' a second time,
 // which keeps the count above zero for exactly as long as one of them is in flight. The renderer starts counting before
-// its app, and a second call returns the first one's stop.
+// its app, and a second call returns the first one's stop. The stop clears what is in flight, and Inertia hands a
+// visit's `start` and `finish` the same object, so a visit that the stop cut off doesn't count once it finishes.
 export function trackRequests(): () => void {
     if (stopTracking) return stopTracking;
+    const session = counts;
+    const visits = new Set<object>();
     const stops = [
-        router.on('start', ({ detail: { visit } }) => track({ requests: 1, writes: visit.method !== 'get' ? 1 : 0 })),
-        router.on('finish', ({ detail: { visit } }) =>
-            track({ requests: -1, writes: visit.method !== 'get' ? -1 : 0 }),
-        ),
+        router.on('start', ({ detail: { visit } }) => {
+            visits.add(visit);
+            track(session, { requests: 1, writes: visit.method !== 'get' ? 1 : 0 });
+        }),
+        router.on('finish', ({ detail: { visit } }) => {
+            visits.delete(visit);
+            if (stoppedVisits.delete(visit)) return;
+            track(session, { requests: -1, writes: visit.method !== 'get' ? -1 : 0 });
+        }),
         http.onRequest((config) => {
-            track({ requests: 1 });
+            track(session, { requests: 1 });
             return config;
         }),
         http.onResponse((response) => {
-            track({ requests: -1 });
+            track(session, { requests: -1 });
             return response;
         }),
-        http.onError(() => track({ requests: -1 })),
+        http.onError(() => track(session, { requests: -1 })),
     ];
     const stop = () => {
+        if (stopTracking !== stop) return;
         stops.forEach((each) => each());
+        visits.forEach((visit) => stoppedVisits.add(visit));
         stopTracking = undefined;
+        counts = { writes: 0, requests: 0 };
+        listeners.forEach((listener) => listener());
     };
     stopTracking = stop;
     return stop;
@@ -69,12 +87,12 @@ export function retryingLockedSession(client: HttpClient): HttpClient {
 }
 
 export function isWriting(): boolean {
-    return writes > 0;
+    return counts.writes > 0;
 }
 
 // A write that `afterRequests` let go counts until it has sent its own request.
 export function isRequesting(): boolean {
-    return requests > 0;
+    return counts.requests > 0;
 }
 
 export function subscribeToRequests(listener: () => void): () => void {
@@ -99,8 +117,9 @@ export function afterRequests(): Promise<void> {
     return new Promise((resolve) => {
         const take = () => {
             if (isRequesting()) return false;
-            track({ requests: 1 });
-            setTimeout(() => track({ requests: -1 }));
+            const turn = counts;
+            track(turn, { requests: 1 });
+            setTimeout(() => track(turn, { requests: -1 }));
             resolve();
             return true;
         };
