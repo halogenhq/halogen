@@ -1,6 +1,9 @@
 //! The panel's shell (P23): the theme that the first page paints and the chunks it preloads (T42.6),
 //! the toast of an expired page, the user menu, the panel's middleware and its Content Security
-//! Policy.
+//! Policy; and The Forge's own look (T44.5): the theme that Tailwind compiles from Halogen's
+//! stylesheet and the asset module's components, which the panel loads in place of its own
+//! stylesheet at the theme's content hash, and the anvil of the logo on the dashboard's navigation
+//! item, from lucide's set like the panel's other icons (U15).
 
 use app::admin::actions::{ChangeAuthor, ChangeAuthorInput, Publish, PublishInput};
 use app::admin::resources::{CategoryResource, PostResource};
@@ -522,5 +525,37 @@ async fn the_widest_pages_take_the_whole_width_and_the_others_keep_the_panels(ap
         .assert_halogen()
         .missing("panel.simplePageMaxContentWidth")
         .missing("panel.sidebar.breakpoint");
+    Ok(())
+}
+
+#[laravel::test]
+async fn the_theme_replaces_the_panels_stylesheet(app: Application) -> laravel::Result<()> {
+    let editor = staff(Role::Editor).await?;
+
+    let html = app.get("/admin/forge").acting_as_staff(&editor).await.text();
+    let fonts = html
+        .find("/vendor/halogen-react/fonts.css?id=")
+        .expect("the page loads Halogen's fonts");
+    let theme = html
+        .find(r#"<link rel="stylesheet" href="/build/halogen/theme.css?id="#)
+        .expect("the page loads the theme at its content hash");
+    assert!(fonts < theme, "{html}");
+    // Both compiles' utilities on one page would let the theme's `border` beat Halogen's variants.
+    assert!(
+        !html.contains("/vendor/halogen-react/app.css"),
+        "the theme holds Halogen's styles: {html}"
+    );
+    Ok(())
+}
+
+#[laravel::test]
+async fn the_dashboards_navigation_item_shows_the_forges_anvil(app: Application) -> laravel::Result<()> {
+    let editor = staff(Role::Editor).await?;
+
+    app.get("/admin/forge")
+        .acting_as_staff(&editor)
+        .await
+        .assert_halogen()
+        .equals("panel.icons", json!({ "dashboardNavigationItem": "anvil" }));
     Ok(())
 }

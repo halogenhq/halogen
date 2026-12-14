@@ -2,15 +2,21 @@
 //! page's item under Administration (T53.5), Categories under Posts (T50.7), the archive of posts
 //! beside them (T50.6), the Website cluster's one item (T50.3), the resources left out of it, the
 //! items each role may see (T23.1), the Calendar's badge and the sidebar's collapsed state (T23.6);
-//! and beside it the resources that the command palette offers Create for on every page (T42.10).
+//! beside it the resources that the command palette offers Create for on every page (T42.10); and the
+//! Website cluster's sub-navigation and path, which lead each role to the members it may open: the
+//! publication's settings, and the Redirects plugin's resource and Check a link page, which the panel
+//! files there with the plugin's configuration (T65.25).
 
-use app::models::Role;
+use app::admin::pages::SettingsPage;
+use app::models::{Role, Setting};
 use halogen::testing::prelude::*;
 use laravel::testing::prelude::*;
 use serde_json::{Value, json};
 
 use crate::support::ActingAsStaff;
-use crate::support::Masthead;
+use crate::support::{Masthead, forge};
+
+const WEBSITE: &str = "http://localhost/admin/forge/website";
 
 /// Each group's label and its items' labels, with a parent's children after its label.
 fn sidebar(page: &AssertableHalogenPage) -> Value {
@@ -223,5 +229,54 @@ async fn the_palette_offers_create_for_what_each_role_may_create(app: Applicatio
             .iter()
             .any(|(label, _)| label == "post" || label == "category")
     );
+    Ok(())
+}
+
+#[laravel::test]
+async fn the_sub_navigation_lists_the_members_each_role_may_open(app: Application) -> laravel::Result<()> {
+    let forge = forge().await?;
+    Setting::factory().create().await?;
+    let masthead = Masthead::hire().await?;
+    let settings =
+        json!({ "label": "Settings", "icon": "settings", "url": format!("{WEBSITE}/settings"), "isActive": true });
+
+    // Editors keep the website's links, and writers have no need of them.
+    for (user, items) in [
+        (
+            &masthead.editor,
+            json!([
+                settings,
+                { "label": "Redirects", "icon": "arrow-right-left", "url": format!("{WEBSITE}/redirects") },
+                { "label": "Check a link", "icon": "search", "url": format!("{WEBSITE}/check-link") },
+            ]),
+        ),
+        (&masthead.author, json!([settings])),
+    ] {
+        app.halogen()
+            .tenant(&forge)
+            .page::<SettingsPage>()
+            .acting_as_staff(user)
+            .await
+            .assert_halogen()
+            .equals("subNavigation", items);
+    }
+    Ok(())
+}
+
+#[laravel::test]
+async fn the_clusters_path_leads_to_the_first_member_the_user_may_open(app: Application) -> laravel::Result<()> {
+    let masthead = Masthead::hire().await?;
+
+    for user in [&masthead.editor, &masthead.author] {
+        app.get("/admin/forge/website")
+            .acting_as_staff(user)
+            .await
+            .assert_redirect_to("/admin/forge/website/settings");
+    }
+    // Moderators look after the comments, and none of the website's pages.
+    app.get("/admin/forge/website")
+        .acting_as_staff(&masthead.moderator)
+        .await
+        .assert_status(403);
     Ok(())
 }
