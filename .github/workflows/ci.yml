@@ -138,7 +138,7 @@ jobs:
         env:
           RUSTDOCFLAGS: -D warnings
       - run: cargo deny check advisories licenses sources
-      - run: cargo deny --manifest-path halogen/Cargo.toml --all-features --exclude-dev check --config deny.toml bans
+      - run: cargo deny --manifest-path halogen/Cargo.toml --all-features --exclude-dev --config deny.toml check bans
       # The published crates, packaged together so that each verifies against the others of this commit.
       - run: cargo package -p halogen-schema -p halogen-macros -p halogen -p halogen-react --locked --features laravel-rust/database-postgres
 
