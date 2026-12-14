@@ -99,7 +99,7 @@ func TestWritersReadTheRedirectsBannerOnPostEditPagesAndGuestsGetNone(t *testing
 		t.Errorf("the author's render hooks are %v", hooks)
 	}
 	modules := dashboard.Prop[[]string]("panel.assetModules")
-	if len(modules) != 2 || !strings.HasPrefix(modules[0], "/build/halogen-extensions.js?id=") || !strings.Contains(modules[1], "/vendor/redirects/redirects.js?id=") {
+	if len(modules) != 2 || !strings.HasPrefix(modules[0], "/build/halogen-extensions/extensions.js?id=") || !strings.Contains(modules[1], "/vendor/redirects/redirects.js?id=") {
 		t.Errorf("the panel loads the modules %v", modules)
 	}
 

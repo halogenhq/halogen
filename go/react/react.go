@@ -1,6 +1,6 @@
 // Package react is Halogen's React renderer: the bundle that @halogenhq/react builds, embedded in
 // the module, which a panel serves with no Node. dist is CI's copy of packages/react's dist/panel,
-// and stubs the generators' stubs of rust/halogen-react, which the tests hold equal.
+// and stubs CI's copy of packages/react's generator stubs, which the tests hold equal.
 package react
 
 import (
@@ -20,7 +20,6 @@ import (
 	"go.laravel.com/web"
 
 	"halogenhq.dev/halogen"
-	"halogenhq.dev/halogen/schema"
 )
 
 //go:embed all:dist
@@ -29,9 +28,12 @@ var dist embed.FS
 //go:embed stubs
 var stubs embed.FS
 
+// ID is the renderer's ID, which names its vendor namespace and its asset modules' target.
+const ID = "react"
+
 // Namespace is the vendor namespace that the bundle is served under, at /vendor/halogen-react/,
 // with each file's content hash as its ?id=.
-const Namespace = "halogen-react"
+const Namespace = "halogen-" + ID
 
 // React draws a panel's pages with React 19, Inertia's React adapter and shadcn's components on UI
 // SDK. A panel chooses it, and the application registers it as a package, which serves its bundle.
@@ -42,29 +44,46 @@ func New() *React {
 	return &React{}
 }
 
-// ID returns the renderer's ID, which names its vendor namespace and its asset modules' target.
+// ID returns the renderer's ID, by which a host's asset module names it as its target, as in
+// halogen.NewAssetModule(react.New(), url).
 func (*React) ID() string {
-	return "react"
+	return ID
 }
 
-// Package returns the npm package that a host's theme and asset module import.
-func (*React) Package() string {
-	return "@halogenhq/react"
+// Bundle returns the built bundle, with app.js, app.css, fonts.css, Vite's manifest.json,
+// version.json and an entry of each shared module, Halogen's and React's, and what a host's
+// components, pages, asset module and theme are written with: @halogenhq/react, its app.css, tsx
+// and the generators' stubs. UI SDK isn't among the shared modules: a host composes the primitives
+// that @halogenhq/react exports, which run on the panel's one copy of UI SDK's core.
+func (*React) Bundle() halogen.RendererBundle {
+	return halogen.RendererBundle{
+		ID:         ID,
+		Package:    "@halogenhq/react",
+		Stylesheet: "@halogenhq/react/app.css",
+		Assets:     assets(),
+		SharedModules: []halogen.SharedModule{
+			{Specifier: "react", Entry: "runtime/react.js"},
+			{Specifier: "react/jsx-runtime", Entry: "runtime/react-jsx-runtime.js"},
+			{Specifier: "react-dom", Entry: "runtime/react-dom.js"},
+			{Specifier: "@inertiajs/react", Entry: "runtime/inertia-react.js"},
+			{Specifier: "@halogenhq/react", Entry: "runtime/halogen-react.js"},
+			{Specifier: "@tiptap/core", Entry: "runtime/tiptap-core.js"},
+		},
+		Extension: "tsx",
+		Pages:     "src/pages",
+		Stubs: map[string]string{
+			"component.field":        stub("component.field.tsx.stub"),
+			"component.column":       stub("component.column.tsx.stub"),
+			"component.entry":        stub("component.entry.tsx.stub"),
+			"page.custom":            stub("page.custom.tsx.stub"),
+			"extensions.vite.config": stub("extensions.vite.config.stub"),
+			"theme.css":              stub("theme.css.stub"),
+		},
+	}
 }
 
-// Stylesheet returns the stylesheet that a host's theme imports, a file of [React.Package].
-func (*React) Stylesheet() string {
-	return "@halogenhq/react/app.css"
-}
-
-// Schema returns the schema version that the bundle renders, the one that this module writes.
-func (*React) Schema() int {
-	return schema.VersionNumber
-}
-
-// Assets returns the built bundle: app.js, app.css, fonts.css, Vite's manifest.json and an entry
-// of each shared module, Halogen's and React's.
-func (*React) Assets() fs.FS {
+// assets returns the embedded bundle.
+func assets() fs.FS {
 	files, err := fs.Sub(dist, "dist")
 	if err != nil {
 		panic(err)
@@ -73,49 +92,14 @@ func (*React) Assets() fs.FS {
 	return files
 }
 
-// SharedModules returns React's own bare specifiers, beside [halogen.HalogenModules], and the
-// bundle's entry of each. UI SDK isn't among them: a host composes the primitives that
-// @halogenhq/react exports, which run on the panel's one copy of UI SDK's core.
-func (*React) SharedModules() []halogen.SharedModule {
-	return []halogen.SharedModule{
-		{Specifier: "react", Entry: "runtime/react.js"},
-		{Specifier: "react/jsx-runtime", Entry: "runtime/react-jsx-runtime.js"},
-		{Specifier: "react-dom", Entry: "runtime/react-dom.js"},
-		{Specifier: "@inertiajs/react", Entry: "runtime/inertia-react.js"},
-		{Specifier: "@halogenhq/react", Entry: "runtime/halogen-react.js"},
-		{Specifier: "@tiptap/core", Entry: "runtime/tiptap-core.js"},
-	}
-}
-
-// Extension returns tsx, the extension of a host's components and pages.
-func (*React) Extension() string {
-	return "tsx"
-}
-
-// Pages returns src/pages, where the bundle's manifest keys the panel's pages.
-func (*React) Pages() string {
-	return "src/pages"
-}
-
-// Stubs returns the generators' stubs of a host's components and pages, its asset module's Vite
-// config and its theme, by [halogen.StubNames]' names.
-func (*React) Stubs() map[string]string {
-	read := func(file string) string {
-		stub, err := stubs.ReadFile("stubs/" + file)
-		if err != nil {
-			panic(err)
-		}
-		return string(stub)
+// stub returns the embedded stub file.
+func stub(file string) string {
+	content, err := stubs.ReadFile("stubs/" + file)
+	if err != nil {
+		panic(err)
 	}
 
-	return map[string]string{
-		"component.field":        read("component.field.tsx.stub"),
-		"component.column":       read("component.column.tsx.stub"),
-		"component.entry":        read("component.entry.tsx.stub"),
-		"page.custom":            read("page.custom.tsx.stub"),
-		"extensions.vite.config": read("extensions.vite.config.stub"),
-		"theme.css":              read("theme.css.stub"),
-	}
+	return string(content)
 }
 
 // Register serves the bundle at /vendor/halogen-react/, compressed, through a route of its own,
@@ -124,9 +108,9 @@ func (*React) Stubs() map[string]string {
 // hash, are cached for good at any URL, since the entry imports them by name with no ?id= (LG6); any
 // other file is cached for good at the ?id= that view.VendorAsset gives it, and revalidated
 // elsewhere.
-func (r *React) Register(app *laravel.Registrar) error {
-	assets := r.Assets()
-	app.Assets(Namespace, assets)
+func (*React) Register(app *laravel.Registrar) error {
+	files := assets()
+	app.Assets(Namespace, files)
 	// Gzip, where Rust's panel sends Brotli or gzip: the browser accepts zstd too, which neither
 	// edition sends. Bodies from 32 bytes compress, as tower-http's default, so the icons' chunks do.
 	compress, err := gzhttp.NewWrapper(gzhttp.EnableZstd(false), gzhttp.MinSize(32))
@@ -136,7 +120,7 @@ func (r *React) Register(app *laravel.Registrar) error {
 	app.Bare(func(route *routing.Router, _ *config.Config) {
 		route.Get("/vendor/"+Namespace+"/{file...}", func(req *web.Request) *web.Response {
 			name := req.PathValue("file")
-			contents, err := fs.ReadFile(assets, name)
+			contents, err := fs.ReadFile(files, name)
 			if err != nil {
 				return web.Abort(http.StatusNotFound)
 			}

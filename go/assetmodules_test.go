@@ -35,16 +35,22 @@ func (b banner) Register(panel *halogen.Panel[user]) {
 	panel.AssetModules(b.modules...)
 }
 
-func TestAnAssetModuleLoadsThroughTheImportMapAtItsContentHashes(t *testing.T) {
+func TestAnAssetModuleLoadsItsChunksFromItsManifestAtTheirContentHashes(t *testing.T) {
 	renderer := halogentest.NewFixtureRenderer()
 	files := fstest.MapFS{
-		"extensions.js": {Data: []byte(`// import "./commented.js"
-import { registerHalogenPage } from '@halogenhq/core/registry';
-registerHalogenPage('Reports', () => import("./reports.js"));
+		"extensions.js": {Data: []byte(`import { registerHalogenPage } from '@halogenhq/core/registry';
+import { label } from './shared-B1x2.js';
+registerHalogenPage('Reports', () => import('./reports-C3y4.js'));
+export { label };
 `)},
-		"reports.js":      {Data: []byte(`export * from './shared/chart.js';`)},
-		"shared/chart.js": {Data: []byte(`export const chart = 1;`)},
-		"extensions.css":  {Data: []byte(`.report { color: red; }`)},
+		"shared-B1x2.js":  {Data: []byte(`export const label = 'Reports';`)},
+		"reports-C3y4.js": {Data: []byte(`import { label } from './shared-B1x2.js'; export default label;`)},
+		"manifest.json": {Data: []byte(`{
+  "resources/js/extensions.ts": { "file": "extensions.js", "isEntry": true, "imports": ["_shared-B1x2.js"], "dynamicImports": ["resources/js/reports.ts"] },
+  "_shared-B1x2.js": { "file": "shared-B1x2.js" },
+  "resources/js/reports.ts": { "file": "reports-C3y4.js", "isDynamicEntry": true, "imports": ["_shared-B1x2.js"] }
+}`)},
+		"extensions.css": {Data: []byte(`.report { color: red; }`)},
 	}
 	panel := halogen.NewPanel("admin", everyone()).Renderer(renderer).AssetModules(
 		halogen.NewEmbeddedAssetModule(renderer, "reports", files, "extensions.js").Stylesheets("extensions.css"),
@@ -54,9 +60,9 @@ registerHalogenPage('Reports', () => import("./reports.js"));
 	for _, want := range []*regexp.Regexp{
 		regexp.MustCompile(`<script type="importmap" nonce="[^"]+">\{"imports":\{"@halogenhq/core":"[^"]*/vendor/halogen-fixture/runtime/halogen-core\.js\?id=[^"]+"`),
 		regexp.MustCompile(`"@halogenhq/fixture":"[^"]*/vendor/halogen-fixture/runtime/fixture\.js\?id=[^"]+"`),
-		regexp.MustCompile(`"[^"]*/vendor/reports/reports\.js":"[^"]*/vendor/reports/reports\.js\?id=[^"]+"`),
-		regexp.MustCompile(`"[^"]*/vendor/reports/shared/chart\.js":"[^"]*/vendor/reports/shared/chart\.js\?id=[^"]+"`),
-		regexp.MustCompile(`<link rel="modulepreload" href="[^"]*/vendor/reports/extensions\.js\?id=[^"]+" nonce="[^"]+">`),
+		regexp.MustCompile(`"[^"]*/vendor/reports/shared-B1x2\.js":"[^"]*/vendor/reports/shared-B1x2\.js\?id=[^"]+"`),
+		regexp.MustCompile(`"[^"]*/vendor/reports/reports-C3y4\.js":"[^"]*/vendor/reports/reports-C3y4\.js\?id=[^"]+"`),
+		regexp.MustCompile(`<link rel="modulepreload" href="[^"]*/vendor/reports/extensions\.js\?id=[^"]+" nonce="[^"]+"><link rel="modulepreload" href="[^"]*/vendor/reports/shared-B1x2\.js\?id=[^"]+" nonce="[^"]+">`),
 		regexp.MustCompile(`<link rel="stylesheet" href="[^"]*/vendor/reports/extensions\.css\?id=[^"]+">`),
 		regexp.MustCompile(`"assetModules":\["[^"]*/vendor/reports/extensions\.js\?id=[^"]+"\]`),
 	} {
@@ -64,10 +70,30 @@ registerHalogenPage('Reports', () => import("./reports.js"));
 			t.Errorf("the page doesn't hold %s:\n%s", want, body)
 		}
 	}
-	if strings.Contains(body, "commented.js") {
-		t.Errorf("the import map loads a file that a comment names:\n%s", body)
+	if strings.Contains(body, "manifest.json") || strings.Contains(body, `modulepreload" href="http://localhost/vendor/reports/reports-`) {
+		t.Errorf("the page loads the manifest or preloads a chunk that the module imports with import():\n%s", body)
 	}
-	client.Get("/vendor/reports/shared/chart.js").AssertOK()
+	client.Get("/vendor/reports/reports-C3y4.js").AssertOK()
+}
+
+func TestAModuleWithoutAManifestIsOneFile(t *testing.T) {
+	renderer := halogentest.NewFixtureRenderer()
+	files := fstest.MapFS{
+		"redirects.js":        {Data: []byte(`import './redirects-notice.js';`)},
+		"redirects-notice.js": {Data: []byte(`export {};`)},
+	}
+	panel := halogen.NewPanel("admin", everyone()).Renderer(renderer).AssetModules(
+		halogen.NewEmbeddedAssetModule(renderer, "redirects", files, "redirects.js"),
+	)
+	client := laraveltest.New(t, laravel.Options{Packages: []laravel.Package{panel, renderer}})
+	body := client.Get("/admin/login").AssertOK().Body
+	if !regexp.MustCompile(`<link rel="modulepreload" href="[^"]*/vendor/redirects/redirects\.js\?id=[^"]+"`).MatchString(body) {
+		t.Errorf("the page doesn't load the module at its hash:\n%s", body)
+	}
+	if strings.Contains(body, "redirects-notice.js") {
+		t.Errorf("the page maps or preloads a file that a module without a manifest imports:\n%s", body)
+	}
+	client.Get("/vendor/redirects/redirects-notice.js").AssertOK()
 }
 
 func TestAPanelWithoutAssetModulesHasNoImportMap(t *testing.T) {
@@ -92,9 +118,14 @@ func TestTheBootRefusesWhatTheAssetModulesCantLoad(t *testing.T) {
 			testModule(other).Components("ForgeClock"),
 			testModule(renderer).Components("ForgeClock").Schema(schema.VersionNumber+1),
 			testModule(halogen.CustomElements{}).Components("ForgeClock"),
+			halogen.NewEmbeddedAssetModule(renderer, "stray", fstest.MapFS{
+				"stray.js":      {Data: []byte("export {};\n")},
+				"manifest.json": {Data: []byte(`{"src/app.ts": {"file": "app.js", "isEntry": true}}`)},
+			}, "stray.js"),
 		)
 	err := panel.Check()
 	for _, want := range []string{
+		`the asset module stray/stray.js has a manifest.json beside it with no entry whose file is stray.js: build it with the renderer's extensions.vite.config`,
 		`the asset module "build/extensions.js" isn't a path of the public directory`,
 		`the embedded asset module's namespace "halogen-tools" isn't a plain name of its own`,
 		`the embedded asset module tools/tools.js isn't in its bundle`,

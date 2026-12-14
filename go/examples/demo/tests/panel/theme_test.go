@@ -52,7 +52,7 @@ func TestStaffPinThePanelToTheirPhonesInTheMagazinesColors(t *testing.T) {
 
 func TestThePanelLoadsTheMagazinesAssetModuleAndTheme(t *testing.T) {
 	login := tests.New(t).Get("/admin/login").AssertOK()
-	module := regexp.MustCompile(`"/build/halogen-extensions\.js\?id=[0-9a-f]{16}"`)
+	module := regexp.MustCompile(`"/build/halogen-extensions/extensions\.js\?id=[0-9a-f]{16}"`)
 	if !strings.Contains(login.Body, `<script type="importmap"`) || !module.MatchString(login.Body) {
 		t.Error("the login page imports no asset module at its hash")
 	}

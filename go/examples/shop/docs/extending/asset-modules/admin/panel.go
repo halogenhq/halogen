@@ -17,7 +17,7 @@ func Panel() *halogen.Panel[models.User] {
 	return halogen.NewPanel("admin", policies.ViewPanel()).
 		Renderer(react.New()).
 		AssetModules(
-			halogen.NewAssetModule(react.New(), "/build/halogen-extensions.js").
+			halogen.NewAssetModule(react.New(), "/build/halogen-extensions/extensions.js").
 				Components("StockStepper", "StockLevel", "StockLevelEntry").
 				Pages("Restock"),
 			halogen.NewAssetModule(halogen.CustomElements{}, "/halogen/elements.js").

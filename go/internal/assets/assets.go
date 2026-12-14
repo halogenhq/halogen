@@ -1,17 +1,19 @@
 // Package assets reads the asset modules that a panel loads beside its
-// renderer's bundle: each module's graph of files with their hashes, its
-// version, the namespace that serves an embedded one, and the import map and
-// preloads that the root view loads them with.
+// renderer's bundle: each module's version and chunks from the Vite manifest
+// beside it, the namespace that serves an embedded one, and the import map
+// and preloads that the root view loads them with.
 package assets
 
 import (
 	"context"
 	"encoding/json/v2"
+	"errors"
+	"fmt"
 	"html"
 	"html/template"
 	"io/fs"
+	"path"
 	"runtime"
-	"slices"
 	"strings"
 	"sync"
 	"weak"
@@ -22,147 +24,74 @@ import (
 	"halogenhq.dev/halogen/internal/bundle"
 )
 
-// File is a file that an asset module is made of: its path in the directory
-// that holds the module, and its content hash.
-type File struct {
-	Path string
-	Hash string
+// ManifestFile is the manifest that Vite writes beside an asset module that
+// it builds, with build.manifest: 'manifest.json'.
+const ManifestFile = "manifest.json"
+
+// Module is an asset module as its files make it.
+type Module struct {
+	// Version is a hash of the module's file and of its manifest.
+	Version string
+	// Chunks are the paths of the chunks that it loads, in the directory
+	// that holds it, each once: those that its manifest's entry imports,
+	// statically or with import(), and those import in turn.
+	Chunks []string
+	// Preloads are the paths of the chunks that it imports statically,
+	// which load before it runs.
+	Preloads []string
 }
 
-// Graph returns the files of the module at entry, a path that read reads,
-// and of every file that it imports by a relative specifier and those
-// import in turn, each once, the module's first. A file that it imports and
-// read can't read is left out.
-func Graph(entry string, read func(path string) ([]byte, bool)) []File {
-	var files []File
-	queue := []string{entry}
-	for len(queue) > 0 {
-		path := queue[0]
-		queue = queue[1:]
-		if slices.ContainsFunc(files, func(file File) bool { return file.Path == path }) {
+// Read reads the module at entry of files: one file, or with a Vite
+// manifest beside it, the file and the chunks that the manifest's entry of
+// it loads. It fails when the module's file can't be read, and, with what
+// the manifest lacks, when the manifest isn't Vite's or has no entry whose
+// file is the module's.
+func Read(files fs.FS, entry string) (Module, error) {
+	content, err := fs.ReadFile(files, entry)
+	if err != nil {
+		return Module{}, err
+	}
+	directory, file := path.Split(entry)
+	described, err := fs.ReadFile(files, directory+ManifestFile)
+	if errors.Is(err, fs.ErrNotExist) {
+		return Module{Version: bundle.ContentHash(content)}, nil
+	}
+	if err != nil {
+		return Module{}, err
+	}
+	var manifest bundle.Manifest
+	if err := json.Unmarshal(described, &manifest); err != nil {
+		return Module{}, fmt.Errorf("has a %s beside it that isn't a Vite manifest", ManifestFile)
+	}
+	for _, chunk := range manifest {
+		if !chunk.IsEntry || chunk.File != file {
 			continue
 		}
-		content, ok := read(path)
-		if !ok {
-			continue
+		var chunks, preloads []string
+		manifest.Imported(chunk, true, &chunks)
+		manifest.Imported(chunk, false, &preloads)
+		for i := range chunks {
+			chunks[i] = directory + chunks[i]
 		}
-		for _, specifier := range relativeImports(string(content)) {
-			if resolved, ok := resolveImport(path, specifier); ok {
-				queue = append(queue, resolved)
-			}
+		for i := range preloads {
+			preloads[i] = directory + preloads[i]
 		}
-		files = append(files, File{Path: path, Hash: bundle.ContentHash(content)})
+
+		return Module{Version: bundle.ContentHash(append(content, described...)), Chunks: chunks, Preloads: preloads}, nil
 	}
 
-	return files
-}
-
-// Version returns the hash of a module's files.
-func Version(graph []File) string {
-	hashes := make([]string, len(graph))
-	for i, file := range graph {
-		hashes[i] = file.Hash
-	}
-
-	return bundle.ContentHash([]byte(strings.Join(hashes, ",")))
+	return Module{}, fmt.Errorf("has a %s beside it with no entry whose file is %s", ManifestFile, file)
 }
 
 // Hashes returns the content hash of each of paths that read reads, as the
 // page loads a module's stylesheets.
 func Hashes(paths []string, read func(path string) []byte) []string {
 	hashes := make([]string, 0, len(paths))
-	for _, path := range paths {
-		hashes = append(hashes, bundle.ContentHash(read(path)))
+	for _, name := range paths {
+		hashes = append(hashes, bundle.ContentHash(read(name)))
 	}
 
 	return hashes
-}
-
-// relativeImports returns the relative specifiers, such as ./chunk.js, that
-// the JavaScript code imports or exports from, or loads with import(): the
-// string literals that start with ./ or ../ after from, import or import(,
-// outside comments.
-func relativeImports(code string) []string {
-	var found []string
-	for at := 0; at < len(code); {
-		switch {
-		case strings.HasPrefix(code[at:], "//"):
-			end := strings.IndexByte(code[at:], '\n')
-			if end < 0 {
-				return found
-			}
-			at += end
-		case strings.HasPrefix(code[at:], "/*"):
-			end := strings.Index(code[at+2:], "*/")
-			if end < 0 {
-				return found
-			}
-			at += end + 4
-		case code[at] == '\'' || code[at] == '"' || code[at] == '`':
-			quote, end := code[at], at+1
-			for end < len(code) && code[end] != quote {
-				if code[end] == '\\' {
-					end++
-				}
-				end++
-			}
-			literal := code[at+1 : min(end, len(code))]
-			if (strings.HasPrefix(literal, "./") || strings.HasPrefix(literal, "../")) && !strings.Contains(literal, "${") && followsImport(code[:at]) {
-				found = append(found, literal)
-			}
-			at = end + 1
-		default:
-			at++
-		}
-	}
-
-	return found
-}
-
-// followsImport reports whether code ends with the keyword from or import,
-// or with import(.
-func followsImport(code string) bool {
-	code = strings.TrimRight(code, " \t\r\n")
-	if trimmed, ok := strings.CutSuffix(code, "("); ok {
-		code = strings.TrimRight(trimmed, " \t\r\n")
-	}
-	for _, keyword := range []string{"from", "import"} {
-		before, ok := strings.CutSuffix(code, keyword)
-		if !ok {
-			continue
-		}
-		if before == "" {
-			return true
-		}
-		if last := rune(before[len(before)-1]); !bundle.IsWordRune(last) && last != '$' && last != '.' {
-			return true
-		}
-	}
-
-	return false
-}
-
-// resolveImport returns the path that the relative specifier names from the
-// file at path, or false when it leaves the directory that holds the module.
-func resolveImport(path, specifier string) (string, bool) {
-	specifier, _, _ = strings.Cut(specifier, "?")
-	specifier, _, _ = strings.Cut(specifier, "#")
-	segments := strings.Split(path, "/")
-	segments = segments[:len(segments)-1]
-	for segment := range strings.SplitSeq(specifier, "/") {
-		switch segment {
-		case "", ".":
-		case "..":
-			if len(segments) == 0 {
-				return "", false
-			}
-			segments = segments[:len(segments)-1]
-		default:
-			segments = append(segments, segment)
-		}
-	}
-
-	return strings.Join(segments, "/"), true
 }
 
 // served holds, for each application, the namespaces that its panels serve

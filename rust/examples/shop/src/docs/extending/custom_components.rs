@@ -44,13 +44,14 @@ pub mod register_asset_module {
         Panel::new(AdminPolicy::view_panel)
             .renderer::<React>()
             .asset_module(
-                AssetModule::new::<React>("/build/halogen-extensions.js").components([
-                    "StockStepper",
-                    "StockLevel",
-                    "StockLevelEntry",
-                    "StockSlider",
-                    "ShelfTag",
-                ]),
+                AssetModule::new::<React>("/build/halogen-extensions/extensions.js")
+                    .components([
+                        "StockStepper",
+                        "StockLevel",
+                        "StockLevelEntry",
+                        "StockSlider",
+                        "ShelfTag",
+                    ]),
             )
     }
     //#endregion extending/custom-components/7

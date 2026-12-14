@@ -48,6 +48,7 @@ type Panel[U auth.Authenticatable] struct {
 	userName              func(user *U) string
 	access                auth.Ability[U]
 	renderer              Renderer
+	rendererBundle        RendererBundle
 	resources             []AnyResource
 	tenancy               members[U]
 	tenantOptions         tenantOptions[U]
@@ -157,6 +158,9 @@ func (p *Panel[U]) UserNameFunc(name func(user *U) string) *Panel[U] {
 func (p *Panel[U]) Renderer(renderer Renderer) *Panel[U] {
 	p.checks.sets("Renderer")
 	p.renderer = renderer
+	if renderer != nil {
+		p.rendererBundle = renderer.Bundle()
+	}
 
 	return p
 }

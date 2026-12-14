@@ -1,6 +1,6 @@
 ---
 title: Register and serve asset modules
-description: Register components with ES modules, their targets and which of a plugin's modules load, manifests, content versions, stylesheets on Halogen's utilities and boot checks.
+description: Register components with ES modules, their targets and which of a plugin's modules load, manifests, Vite builds and versions, stylesheets on Halogen's utilities and boot checks.
 type: reference
 related:
   - extending/custom-components
@@ -30,7 +30,9 @@ This `panel` function returns a `Panel<User>` guarded by `AdminPolicy::view_pane
 
 ::include[../../../rust/examples/shop/src/docs/extending/asset_modules.rs#extending/asset-modules/1]{meta='title="src/admin/mod.rs"'}
 
-Start each entry path with `/` and omit query strings and fragments. The boot check looks for the entry under `public`. Deploy its imported chunks alongside it. An unreadable import contributes nothing to the version and fails when the browser requests it.
+Start each entry path with `/` and omit query strings and fragments. The React entry is the output of [the module's Vite build](#building-a-module), `public/build/halogen-extensions/extensions.js`, with its chunks and the Vite `manifest.json` beside it. The custom element entry is a plain ES module with no build and no manifest.
+
+The boot check looks for each entry under `public`, and reads the manifest beside a built one. Deploy the whole build directory: a chunk that the manifest lists and the server lacks fails when the browser requests it.
 
 ## Embedded files [#embedded]
 
@@ -38,7 +40,7 @@ Package the Stock Alerts files with `laravel::embed!`. The `module` function ret
 
 ::include[../../../rust/examples/shop/src/docs/extending/asset_modules.rs#extending/asset-modules/2]{meta='title="src/admin/plugins/stock_alerts.rs"'}
 
-Keep imports relative to the entry. Include both `stock-alerts.js` and `stock-alerts.css` in the embedded directory. Choose a plain namespace. Halogen reserves `halogen` and names beginning with `halogen-`.
+Keep imports relative to the entry. Include both `stock-alerts.js` and `stock-alerts.css` in the embedded directory. A module that Vite builds keeps its `manifest.json` in the same directory: `embed!` leaves out every file whose name starts with a dot, so Vite's default `.vite/manifest.json` wouldn't reach the crate. Choose a plain namespace. Halogen reserves `halogen` and names beginning with `halogen-`.
 
 ## Component manifest [#components]
 
@@ -75,7 +77,7 @@ Add `tailwindcss`, `@tailwindcss/cli` and `@halogenhq/core` as development depen
 npx @tailwindcss/cli -i src/admin/plugins/stock_alerts/css/stock-alerts.css -o src/admin/plugins/stock_alerts/dist/stock-alerts.css --minify
 ```
 
-List the output in `stylesheets` and ship it with the crate. The application can load it without a CSS build. Plugin utilities live in the `components` layer, below the panel and theme's `utilities` layer.
+List the output in `stylesheets` and ship it with the crate. The application can load it without a CSS build. Plugin utilities live in the `components` layer, below the panel and theme's `utilities` layer. When Vite builds the plugin's module into the same directory, compile the stylesheet after it: the build empties its directory, and the stylesheet's `@source` reads the files it writes.
 
 ## Targets
 
@@ -102,30 +104,45 @@ If two loaded modules claim one name, the error identifies both entries.
 
 ```text
 the panel at `/admin` can't boot:
-- the asset module `/build/halogen-extensions.js` and the asset module `/halogen/elements.js` both list `LoginHelp`, which the page loads and would register twice: list it in one of them
+- the asset module `/build/halogen-extensions/extensions.js` and the asset module `/halogen/elements.js` both list `LoginHelp`, which the page loads and would register twice: list it in one of them
 ```
 
 Keep a single registration for each name the page loads. When renaming a component, change the declaration, manifest and browser registration together.
 
+A Vite manifest beside an entry must hold that entry. A manifest of another build in the same directory, such as an application's own, fails the boot check:
+
+```text
+the panel at `/admin` can't boot:
+- the asset module `/build/halogen-extensions/extensions.js` has a `manifest.json` beside it with no entry whose file is `extensions.js`: build it with the renderer's `extensions.vite.config`, which writes the module's own manifest beside it
+```
+
 ## Loading and versions
 
-The public entry's version covers its readable relative imports. An embedded entry uses its own content hash. Its import graph also contributes to the Inertia asset version. The import map versions shared files individually.
+A module with a Vite manifest beside it loads at a version that hashes its entry and that manifest. Its chunks are named by their content's hash, and a change to a chunk renames it and every chunk that imports it, so the manifest and the version change with any of them. The page preloads the chunks that the entry imports statically, and the chunks that it loads with `import()` load on first use.
 
-Only selected modules affect the page and its version. Production reads the files once. With `APP_DEBUG`, Halogen rereads public files on each request. A version change causes a full reload on the next Inertia visit. The renderer registers modules before resolving the page.
+| Module | Entry | Chunks |
+|---|---|---|
+| Public, built | `/build/halogen-extensions/extensions.js?id=<version>` | Their plain URLs, `/build/halogen-extensions/<name>-<hash>.js` |
+| Embedded, built | Its vendor URL at the version | The import map maps each to its vendor URL at its own hash, which Halogen serves as immutable |
+| Without a manifest | Its URL at its own content hash | Their plain URLs, unversioned |
+
+A module without a manifest is one file to the panel. The hand-written Stock Alerts entry loads `stock-alerts-notice.js` with `import()`, at the notice's plain URL, which the vendor route revalidates by its ETag. A change to the notice alone leaves the module's version, and the pages that browsers have open, as they are, while the next load fetches the new file. Build a module with Vite to version every file it loads.
+
+Only selected modules affect the page and its version, which joins the Inertia asset version. Production reads the files once. With `APP_DEBUG`, Halogen rereads public files on each request. A version change causes a full reload on the next Inertia visit. The renderer registers modules before resolving the page.
 
 ## Building a module
 
-Use the generated library build for renderer components.
+Use the generated library build for renderer components. `make:halogen-component` writes `vite.halogen.config.ts` from the renderer's `extensions.vite.config` template, with `build:halogen` and `watch:halogen` scripts.
 
 ```shell
 npm run build:halogen
 ```
 
-Keep shared import map specifiers external and deploy the entire output. Plain JavaScript custom elements can run directly from `public`.
+The build writes `public/build/halogen-extensions/`, a directory of its own that it empties first, with `extensions.js`, the hashed chunks and `manifest.json`. The directory keeps the module's manifest apart from the one an application's own Vite build writes at the root of `public/build`. Keep shared import map specifiers external and deploy the entire output. Plain JavaScript custom elements can run directly from `public`.
 
 ## Testing
 
-Boot your panel to check targets, manifests, versions and local files. Run `assert_plugin_conforms::<User, P, R>()` for each renderer a plugin supports. Check props against their JSON Schema and exercise the loaders with [frontend conformance](../../shared/frontend-conformance.md).
+Boot your panel to check targets, manifests, Vite manifests and local files. Run `assert_plugin_conforms::<User, P, R>()` for each renderer a plugin supports. Check props against their JSON Schema and exercise the loaders with [frontend conformance](../../shared/frontend-conformance.md).
 
 ## See also
 

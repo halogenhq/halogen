@@ -1,6 +1,6 @@
-// Builds the asset module `{{ entry }}` into `{{ out_dir }}`: `npm run {{ build_script }}` once, or
-// `npm run {{ watch_script }}` on each change. The panel loads it as `{{ file_name }}`, and each component's chunk, which
-// loads with its first use, beside it as `{{ chunks }}`.
+// Builds the asset module `{{ entry }}` into `{{ out_dir }}`, with the Vite manifest that the panel reads beside it:
+// `npm run {{ build_script }}` once, or `npm run {{ watch_script }}` on each change. The panel loads the module as
+// `{{ file_name }}`, and each component's chunk, named by its content's hash, with its first use.
 import react from '@vitejs/plugin-react';
 import { defineConfig } from 'vite';
 
@@ -13,7 +13,10 @@ export default defineConfig({
     publicDir: false,
     build: {
         outDir: '{{ out_dir }}',
-        emptyOutDir: false,
+        // The directory is the module's own, so no chunk of an earlier build stays behind.
+        emptyOutDir: true,
+        // The panel versions the module by this manifest and loads the chunks that it lists.
+        manifest: 'manifest.json',
         lib: {
             entry: '{{ entry }}',
             formats: ['es'],
@@ -21,8 +24,6 @@ export default defineConfig({
         },
         rolldownOptions: {
             external: [{{ external }}, /^@ui-sdk\//],
-            // The panel versions each file by its content, so the chunks keep their names from build to build.
-            output: { chunkFileNames: '{{ chunks }}' },
         },
     },
 });
