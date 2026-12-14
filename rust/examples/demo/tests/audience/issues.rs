@@ -833,7 +833,7 @@ async fn a_sent_issue_no_longer_changes(app: Application) -> laravel::Result<()>
         .tenant(&forge)
         .scope(async || {
             IssueResource::new()
-                .update(&editor, &sent.id.to_string(), input, &[], false)
+                .update(&editor, &sent.id.to_string(), input, &[])
                 .await
         })
         .await;
@@ -1261,7 +1261,7 @@ async fn a_save_without_a_version_checks_the_lock_again_once_it_holds_the_issue(
     input.insert("subject".to_owned(), json!("Changed"));
 
     let updated = ContestedIssueResource::new()
-        .update(&editor, &issue.id.to_string(), input, &[], false)
+        .update(&editor, &issue.id.to_string(), input, &[])
         .await;
     assert_eq!(updated.err().map(|error| error.status().as_u16()), Some(409));
     let issue = Issue::find_or_fail(issue.id).await?;

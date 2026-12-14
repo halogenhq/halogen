@@ -33,15 +33,24 @@ describe('the registry', () => {
     });
 
     it("refuses a built-in's name, Halogen's page namespace and a second registration", () => {
-        expect(() => registerHalogenComponent('TextInput', load)).toThrow();
-        expect(() => registerHalogenComponent('SelectFilter', load)).toThrow();
+        expect(() => registerHalogenComponent('TextInput', load)).toThrow('TextInput is a built-in');
+        expect(() => registerHalogenComponent('SelectFilter', load)).toThrow('SelectFilter is a built-in');
+        expect(() => registerHalogenComponent('TextColumn', load)).toThrow('TextColumn is a built-in');
+        expect(() => registerHalogenPage('IconColumn', load)).toThrow('IconColumn is a built-in');
+        expect(() => registerHalogenComponent('Halogen/Map', load)).toThrow(
+            'Halogen/Map uses the reserved Halogen/ prefix',
+        );
         registerHalogenComponent('PointPicker', load);
-        expect(() => registerHalogenComponent('PointPicker', load)).toThrow();
-        expect(() => registerHalogenPage('Halogen/Reports', load)).toThrow();
+        expect(() => registerHalogenComponent('PointPicker', load)).toThrow(
+            'Another module already registered PointPicker',
+        );
+        expect(() => registerHalogenPage('Halogen/Reports', load)).toThrow(
+            'Halogen/Reports uses the reserved Halogen/ prefix',
+        );
         registerHalogenPage('Reports', load);
-        expect(() => registerHalogenPage('Reports', load)).toThrow();
+        expect(() => registerHalogenPage('Reports', load)).toThrow('Another module already registered Reports');
         registerHalogenIcon('forge-hammer', []);
-        expect(() => registerHalogenIcon('forge-hammer', [])).toThrow();
+        expect(() => registerHalogenIcon('forge-hammer', [])).toThrow('already registered the icon forge-hammer');
     });
 
     it("keeps a rich editor plugin's extensions by its name, once", async () => {
@@ -49,7 +58,9 @@ describe('the registry', () => {
         registerHalogenEditorExtensions('callouts', extensions);
         expect(await registeredEditorExtensions('callouts')?.()).toEqual({ default: ['callout'] });
         expect(registeredEditorExtensions('missing')).toBeUndefined();
-        expect(() => registerHalogenEditorExtensions('callouts', extensions)).toThrow();
+        expect(() => registerHalogenEditorExtensions('callouts', extensions)).toThrow(
+            'already registered the editor extensions callouts',
+        );
     });
 });
 
@@ -70,15 +81,23 @@ describe('the custom elements', () => {
         expect(() => registerHalogenElement('Byline', 'byline', define)).toThrow(/hyphen/);
         expect(() => registerHalogenElement('Byline', 'Forge-Byline', define)).toThrow(/hyphen/);
         expect(() => registerHalogenElement('Byline', 'halogen-byline', define)).toThrow(/halogen- prefix/);
-        expect(() => registerHalogenElement('TextInput', 'forge-text-input', define)).toThrow(/registered already/);
-        expect(() => registerHalogenElement('Halogen/Byline', 'forge-byline', define)).toThrow(/registered already/);
+        expect(() => registerHalogenElement('TextInput', 'forge-text-input', define)).toThrow(
+            'TextInput is a built-in',
+        );
+        expect(() => registerHalogenElement('Halogen/Byline', 'forge-byline', define)).toThrow(
+            'Halogen/Byline uses the reserved Halogen/ prefix',
+        );
 
         registerHalogenElement('Byline', 'forge-byline', define);
-        expect(() => registerHalogenElement('Byline', 'forge-byline-two', define)).toThrow(/registered already/);
-        expect(() => registerHalogenComponent('Byline', load)).toThrow(/registered already/);
-        expect(() => registerHalogenPage('Byline', load)).toThrow(/registered already/);
+        expect(() => registerHalogenElement('Byline', 'forge-byline-two', define)).toThrow(
+            /Another module already registered Byline/,
+        );
+        expect(() => registerHalogenComponent('Byline', load)).toThrow(/Another module already registered Byline/);
+        expect(() => registerHalogenPage('Byline', load)).toThrow(/Another module already registered Byline/);
         registerHalogenComponent('Dateline', load);
-        expect(() => registerHalogenElement('Dateline', 'forge-dateline', define)).toThrow(/registered already/);
+        expect(() => registerHalogenElement('Dateline', 'forge-dateline', define)).toThrow(
+            /Another module already registered Dateline/,
+        );
     });
 
     it('resolve to their tag once the module defines it, or to nothing when it fails or defines none', async () => {

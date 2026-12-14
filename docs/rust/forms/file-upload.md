@@ -1,6 +1,6 @@
 ---
 title: FileUpload
-description: FileUpload uploads the files a user picks before the form saves, and stores their paths in the record's column.
+description: Upload one file or a list and store the paths with a record.
 type: reference
 related:
   - forms/form-state
@@ -12,7 +12,7 @@ prerequisites:
 filament: FileUpload
 ---
 
-`FileUpload` transfers each file as the user picks, drops or pastes it. Saving the form writes the stored paths to the record.
+A `FileUpload` field transfers a file as soon as the user picks, drops or pastes it. The form waits for the uploads before saving their paths.
 
 ## Usage
 
@@ -20,7 +20,7 @@ filament: FileUpload
 
 ::include[../../../rust/examples/shop/src/docs/forms/file_upload.rs#forms/file-upload/1]{meta='title="src/admin/resources/products.rs"'}
 
-The drop zone shows progress for each file. The form waits for uploads to finish before saving. The manual's 20,480 KB field limit also needs a [multipart request limit](#max_size_kb) large enough for the file and form data.
+The drop zone shows progress for each file. The form waits for uploads to finish before saving. The manual's 20,480 KB field limit also needs a [multipart request limit](#max_size) large enough for the file and form data.
 
 **Binds to:** `String` for a single path or `Json<Vec<String>>` for a list. Both accept nullable forms.
 
@@ -57,8 +57,8 @@ error[E0277]: a file component can't take a column of type `i32`
 | [Automatic crop](#automatically_crop_to) | `automatically_crop_to` | `AspectRatio` | Center a crop. |
 | [Automatic resize](#automatically_resize_to_width) | `automatically_resize_to_width` | `u32` | Scale down wide images. |
 | [Accepted file types](#accepted_file_types) | `accepted_file_types` | `impl IntoIterator<Item = impl Into<String>>` | Limit formats. |
-| [Minimum file size](#min_size_kb) | `min_size_kb` | `u32` | Enforce a minimum size. |
-| [Maximum file size](#max_size_kb) | `max_size_kb` | `u32` | Enforce a maximum size. |
+| [Minimum file size](#min_size) | `min_size` | `u32` | Enforce a minimum size. |
+| [Maximum file size](#max_size) | `max_size` | `u32` | Enforce a maximum size. |
 | [Image dimensions](#image_dimensions) | `image_dimensions` | `ImageDimensions` | Check pixel dimensions. |
 | [Image shape](#image_aspect_ratio) | `image_aspect_ratio` | `AspectRatio` | Require a ratio. |
 | [Minimum file count](#min_files) | `min_files` | `u32` | Require a minimum count. |
@@ -170,17 +170,17 @@ The drop zone describes the constraints before selection. Halogen checks individ
 
 [`accepted_file_types` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.FileUpload.html#method.accepted_file_types)
 
-### Minimum file size [#min_size_kb]
+### Minimum file size [#min_size]
 
-`min_size_kb` sets a per-file minimum in units of 1,024 bytes.
+Set `min_size` in units of 1,024 bytes. Each file must meet the minimum on its own.
 
-[`min_size_kb` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.FileUpload.html#method.min_size_kb)
+[`min_size` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.FileUpload.html#method.min_size)
 
-### Maximum file size [#max_size_kb]
+### Maximum file size [#max_size]
 
-`max_size_kb` uses the same units. Laravel for Rust limits multipart requests to 16 MB by default. Raise `LimitUploads` above the largest file you allow to leave room for multipart data. An oversized request returns `413` before field validation.
+Set `max_size` in the same units. Laravel for Rust defaults to a 16 MB multipart request limit. Allow room in `LimitUploads` for the largest file plus the rest of the request. A request above that limit returns `413` before the field rules run.
 
-[`max_size_kb` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.FileUpload.html#method.max_size_kb)
+[`max_size` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.FileUpload.html#method.max_size)
 
 ### Image dimensions [#image_dimensions]
 

@@ -6,7 +6,7 @@ const bytes = (text: string) => new TextEncoder().encode(text);
 
 const importer: Importer = {
     columns: [
-        { name: 'email', label: 'Email', isMappingRequired: true, guesses: ['E-mail', 'Email address'] },
+        { name: 'email', label: 'Email', requiredMapping: true, guesses: ['E-mail', 'Email address'] },
         { name: 'first_name', label: 'First name' },
         { name: 'last_name', label: 'Last name' },
     ],

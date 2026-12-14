@@ -21,7 +21,7 @@ pub mod usage {
                 TextInput::new(Product::slug).required().unique(),
                 Select::relationship(Product::category_id, Category::name).required(),
                 Section::new("Pricing & inventory").schema((Grid::new()
-                    .columns(Responsive::new(1).at(ContainerSize::Md, 3))
+                    .columns(Responsive::new(1).from(ContainerSize::Md, 3))
                     .schema((
                         TextInput::new(Product::price)
                             .prefix("$")
@@ -55,7 +55,7 @@ pub mod column_span {
             //#region layouts/grid-and-flex/2
             Grid::new().columns(3).schema((
                 TextInput::new(Product::name)
-                    .column_span(Responsive::new(1).at(ContainerSize::Xl2, 2)),
+                    .column_span(Responsive::new(1).from(ContainerSize::Xl2, 2)),
                 TextInput::new(Product::sku),
             )),
             //#endregion layouts/grid-and-flex/2

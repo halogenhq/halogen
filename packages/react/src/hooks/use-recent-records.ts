@@ -1,4 +1,12 @@
-import { recordKey, recordTitle, type Resource, type ResourceRecord, storageOwnerKey } from '@halogenhq/core';
+import {
+    readJson,
+    writeJson,
+    recordKey,
+    recordTitle,
+    type Resource,
+    type ResourceRecord,
+    storageOwnerKey,
+} from '@halogenhq/core';
 import { usePage } from '@inertiajs/react';
 import { useEffect } from 'react';
 
@@ -20,22 +28,13 @@ type Stored = { owner: string; records: RecentRecord[] };
 const STORAGE = 'halogen:recent-records';
 const LIMIT = 5;
 
-function read(): Stored | null {
-    try {
-        const stored = JSON.parse(window.localStorage.getItem(STORAGE) ?? 'null') as Stored | null;
-        return stored && Array.isArray(stored.records) ? stored : null;
-    } catch {
-        return null;
-    }
-}
-
 /**
  * The records that `owner` opened last, newest first: none when the browser's last user was another, or the same user
  * under another tenant, whose records the panel's URLs don't reach.
  */
 export function recentRecords(owner: string | undefined): RecentRecord[] {
-    const stored = read();
-    return stored && owner !== undefined && stored.owner === owner ? stored.records : [];
+    const stored = readJson<Stored>(STORAGE);
+    return owner !== undefined && stored?.owner === owner && Array.isArray(stored.records) ? stored.records : [];
 }
 
 /** The URL of a recent record's page under the panel's `path`. */
@@ -60,14 +59,7 @@ export function useRecentRecordTracking() {
             edit,
         };
         const others = recentRecords(owner).filter((other) => other.slug !== opened.slug || other.key !== opened.key);
-        try {
-            window.localStorage.setItem(
-                STORAGE,
-                JSON.stringify({ owner, records: [opened, ...others].slice(0, LIMIT) } satisfies Stored),
-            );
-        } catch {
-            return;
-        }
+        writeJson(STORAGE, { owner, records: [opened, ...others].slice(0, LIMIT) } satisfies Stored);
         // Once per page that the user opens, with the props it opened with.
     }, [component, url]);
 }

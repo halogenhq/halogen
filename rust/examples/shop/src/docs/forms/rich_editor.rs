@@ -169,7 +169,7 @@ pub mod images {
                     "image/png",
                     "image/webp",
                 ])
-                .file_attachments_max_size_kb(4_096)
+                .file_attachments_max_size(4_096)
                 .resizable_images(),
             //#endregion forms/rich-editor/9
         ))

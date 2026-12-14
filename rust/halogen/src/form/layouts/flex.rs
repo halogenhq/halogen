@@ -74,13 +74,13 @@ impl<C: ?Sized> Flex<C> {
     /// Starts the row at a column of its parent's grid: a number at every container size, or
     /// [`Responsive`] of them.
     pub fn column_start(mut self, start: impl Into<Responsive<u8>>) -> Self {
-        self.column_start = start.into();
+        self.column_start = start.into().map(|n| n.max(1));
         self
     }
 
     /// Places it in its grid's order at every size, before the components without one below zero and
     /// after them above it, or at each size of a [`Responsive`](crate::schema::Responsive), as in
-    /// `column_order(Responsive::new(-1).at(ContainerSize::Xl2, 0))`.
+    /// `column_order(Responsive::new(-1).from(ContainerSize::Xl2, 0))`.
     pub fn column_order(mut self, order: impl Into<Responsive<i16>>) -> Self {
         self.column_order = order.into();
         self

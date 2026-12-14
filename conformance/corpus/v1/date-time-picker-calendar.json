@@ -33,7 +33,7 @@
                         "disabledDates": [
                             "2026-12-25"
                         ],
-                        "closeOnDateSelection": false
+                        "withoutClosingOnDateSelection": true
                     },
                     {
                         "component": "DateTimePicker",

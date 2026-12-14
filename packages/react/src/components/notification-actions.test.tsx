@@ -46,7 +46,7 @@ describe('NotificationActions', () => {
     it('opens a new tab when the action says so, and reports the action picked and closes', () => {
         const onAction = vi.fn();
         const onClose = vi.fn();
-        const download = { ...action('download', 'Download', 'https://example.com/1'), shouldOpenUrlInNewTab: true };
+        const download = { ...action('download', 'Download', 'https://example.com/1'), openUrlInNewTab: true };
         render(
             <NotificationActions
                 actions={[download, action('later', 'Later')]}
@@ -68,7 +68,7 @@ describe('NotificationActions', () => {
         try {
             const onClose = vi.fn();
             const approve = { ...action('approve', 'Approve'), runUrl: '/admin/comments/7/actions/approve' };
-            const spam = { ...action('spam', 'Spam'), runUrl: '/admin/comments/7/actions/spam', shouldClose: true };
+            const spam = { ...action('spam', 'Spam'), runUrl: '/admin/comments/7/actions/spam', close: true };
             render(<NotificationActions actions={[approve, spam]} onClose={onClose} />);
 
             fireEvent.click(screen.getByRole('button', { name: 'Approve' }));
@@ -93,7 +93,7 @@ describe('NotificationActions', () => {
             const approve = {
                 ...action('approve', 'Approve'),
                 runUrl: '/admin/comments/7/actions/approve',
-                shouldMarkAsRead: true,
+                markAsRead: true,
             };
             render(<NotificationActions actions={[approve]} onAction={onAction} onClose={onClose} />);
 

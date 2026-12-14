@@ -1,8 +1,8 @@
 error[E0277]: the trait bound `halogen::form::Columns: From<Responsive<ColumnSpan>>` is not satisfied
  --> tests/ui/responsive_of_the_wrong_kind.rs:8:41
   |
-8 |     let _ = Form::<Post>::new().columns(Responsive::new(ColumnSpan::Full).at(ContainerSize::Md, ColumnSpan::Columns(2)));
-  |                                 ------- ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ the trait `From<Responsive<ColumnSpan>>` is not implemented for `halogen::form::Columns`
+8 |     let _ = Form::<Post>::new().columns(Responsive::new(ColumnSpan::Full).from(ContainerSize::Md, ColumnSpan::Columns(2)));
+  |                                 ------- ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ the trait `From<Responsive<ColumnSpan>>` is not implemented for `halogen::form::Columns`
   |                                 |
   |                                 required by a bound introduced by this call
   |
@@ -24,7 +24,7 @@ note: required by a bound in `halogen::form::Form::<M>::columns`
   |                                            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^ required by this bound in `Form::<M>::columns`
 help: consider removing this method call, as the receiver has type `Responsive<ColumnSpan>` and `Responsive<ColumnSpan>: From<Responsive<ColumnSpan>>` trivially holds
   |
-8 -     let _ = Form::<Post>::new().columns(Responsive::new(ColumnSpan::Full).at(ContainerSize::Md, ColumnSpan::Columns(2)));
+8 -     let _ = Form::<Post>::new().columns(Responsive::new(ColumnSpan::Full).from(ContainerSize::Md, ColumnSpan::Columns(2)));
 8 +     let _ = Form::<Post>::new().columns(Responsive::new(ColumnSpan::Full));
   |
 

@@ -34,7 +34,7 @@ type BoxCast = Arc<dyn Fn(&str) -> Option<String> + Send + Sync>;
 pub(super) struct Column {
     pub(super) name: &'static str,
     pub(super) label: Option<String>,
-    pub(super) is_mapping_required: bool,
+    pub(super) required_mapping: bool,
     pub(super) is_list: bool,
     pub(super) decode: fn(Value) -> Value,
     pub(super) cast: Option<BoxCast>,
@@ -88,7 +88,7 @@ impl<M> ImportColumn<M> {
             column: Column {
                 name,
                 label: None,
-                is_mapping_required: false,
+                required_mapping: false,
                 is_list: V::LIST,
                 decode: V::from_query,
                 cast: None,
@@ -114,7 +114,7 @@ impl<M> ImportColumn<M> {
     /// Requires the user to choose the file's column for this one before the import starts. A column
     /// that the form requires on create needs it, unless the import only updates.
     pub fn required_mapping(mut self) -> Self {
-        self.column.is_mapping_required = true;
+        self.column.required_mapping = true;
         self
     }
 

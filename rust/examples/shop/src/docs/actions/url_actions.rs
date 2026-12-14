@@ -19,8 +19,8 @@ pub mod add_url_action {
             .icon(Icon::ShoppingCart)
             .url_with(|customer: &Customer| {
                 OrderResource::create_url_with(|data| {
-                    data.set(Order::customer_id, customer.id);
-                    data.set(Order::shipping_country, customer.country.clone());
+                    data.insert(Order::customer_id, customer.id);
+                    data.insert(Order::shipping_country, customer.country.clone());
                 })
                 .ok()
             })
@@ -68,7 +68,7 @@ pub mod show_only_users_who {
             .icon(Icon::Plus)
             .url_with(|category: &Category| {
                 ProductResource::create_url_with(|data| {
-                    data.set(Product::category_id, category.id);
+                    data.insert(Product::category_id, category.id);
                 })
                 .ok()
             })

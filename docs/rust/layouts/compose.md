@@ -1,6 +1,6 @@
 ---
 title: "Compose sections, columns and tabs"
-description: Combine sections, grids, tabs and width limits into forms that fit their containing page or modal.
+description: Group fields and adapt the form to the width of its container.
 type: how-to
 related:
   - layouts/section-and-fieldset
@@ -13,7 +13,7 @@ prerequisites:
 filament: Layout
 ---
 
-Give product details most of the space on a wide page. In a narrow modal, put the same controls in one stack. Start with the [fields](../forms/index.md) your resource needs and group them by task.
+Start with the [fields](../forms/index.md) that edit a product. On a wide page, put details beside a narrower group of settings. In a modal, stack the same groups so the controls have room.
 
 ## Group related fields in sections
 
@@ -43,7 +43,7 @@ Use `Responsive` to choose the widths at which the column count changes. This cu
 
 ::include[../../../rust/examples/shop/src/docs/layouts/compose.rs#layouts/compose/3]{meta='title="src/admin/resources/customers.rs" preview="A grid of Ethan Carter’s Name, Email, Phone and Country inputs, four side by side in one row."'}
 
-The grid starts with one column. `Responsive::at` switches it to two at 24rem and four at 36rem. For standard fitting steps, pass a number to `columns`. See [Container sizes](grid-and-flex.md#container-sizes).
+Start with one column. Chain `Responsive::from` for each width where the grid changes, here two columns from 24rem and four from 36rem. Pass a count to `columns` for the standard [container sizes](grid-and-flex.md#container-sizes).
 
 ## Group fields in tabs
 

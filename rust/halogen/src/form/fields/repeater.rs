@@ -83,13 +83,13 @@ pub struct Repeater<M, I> {
     max_items: Option<u32>,
     item_label: Option<&'static str>,
     item_numbers: bool,
-    truncate_item_label: bool,
+    without_item_label_truncation: bool,
     add_action_label: Option<String>,
     add_action_alignment: Option<Alignment>,
     add_between: bool,
-    addable: bool,
-    deletable: bool,
-    pub(super) reorderable: bool,
+    without_adding: bool,
+    without_deleting: bool,
+    pub(super) without_reordering: bool,
     reorderable_with_buttons: bool,
     requires_delete_confirmation: bool,
     cloneable: bool,
@@ -115,12 +115,12 @@ impl<M, I> std::fmt::Debug for Repeater<M, I> {
             .field("max_items", &self.max_items)
             .field("item_label", &self.item_label)
             .field("item_numbers", &self.item_numbers)
-            .field("truncate_item_label", &self.truncate_item_label)
+            .field("without_item_label_truncation", &self.without_item_label_truncation)
             .field("add_action_label", &self.add_action_label)
             .field("add_between", &self.add_between)
-            .field("addable", &self.addable)
-            .field("deletable", &self.deletable)
-            .field("reorderable", &self.reorderable)
+            .field("without_adding", &self.without_adding)
+            .field("without_deleting", &self.without_deleting)
+            .field("without_reordering", &self.without_reordering)
             .field("reorderable_with_buttons", &self.reorderable_with_buttons)
             .field("requires_delete_confirmation", &self.requires_delete_confirmation)
             .field("cloneable", &self.cloneable)
@@ -162,13 +162,13 @@ impl<M, I: 'static> Repeater<M, I> {
             max_items: None,
             item_label: None,
             item_numbers: false,
-            truncate_item_label: true,
+            without_item_label_truncation: false,
             add_action_label: None,
             add_action_alignment: None,
             add_between: false,
-            addable: true,
-            deletable: true,
-            reorderable: true,
+            without_adding: false,
+            without_deleting: false,
+            without_reordering: false,
             reorderable_with_buttons: false,
             requires_delete_confirmation: false,
             cloneable: false,
@@ -333,7 +333,7 @@ impl<M, I: 'static> Repeater<M, I> {
 
     /// Wraps a long heading of an item onto more lines, rather than cutting it to one.
     pub fn without_item_label_truncation(mut self) -> Self {
-        self.truncate_item_label = false;
+        self.without_item_label_truncation = true;
         self
     }
 
@@ -357,28 +357,28 @@ impl<M, I: 'static> Repeater<M, I> {
 
     /// Keeps the user from adding items. `max_items` still validates what a save submits.
     pub fn without_adding(mut self) -> Self {
-        self.addable = false;
+        self.without_adding = true;
         self
     }
 
     /// Keeps the user from deleting items. `min_items` still validates what a save submits, and a
     /// has-many repeater keeps the related records that a save leaves out.
     pub fn without_deleting(mut self) -> Self {
-        self.deletable = false;
+        self.without_deleting = true;
         self.with_items()
     }
 
     /// Keeps the user from moving items, which they can by default: by dragging an item's handle,
     /// or from the keyboard, with Space on the handle, the arrow keys and Space again.
     pub fn without_reordering(mut self) -> Self {
-        self.reorderable = false;
+        self.without_reordering = true;
         self
     }
 
     /// Adds buttons that move each item up and down, beside its handle, for a user who moves one
     /// item by a step or two.
     pub fn reorderable_with_buttons(mut self) -> Self {
-        self.reorderable = true;
+        self.without_reordering = false;
         self.reorderable_with_buttons = true;
         self
     }
@@ -436,7 +436,7 @@ impl<M, I: 'static> Repeater<M, I> {
                 .map(Field::name)
                 .chain(self.form.entry_names())
                 .collect(),
-            is_deletable: self.deletable,
+            is_deletable: !self.without_deleting,
             max_items_for_processing: self.max_items_for_processing,
             nested: self
                 .form
@@ -517,13 +517,13 @@ impl<M, I: 'static> Repeater<M, I> {
             max_items: self.max_items,
             item_label: self.item_label.map(Into::into),
             item_numbers: self.item_numbers,
-            truncate_item_label: self.truncate_item_label,
+            without_item_label_truncation: self.without_item_label_truncation,
             add_action_label: self.add_action_label.clone(),
             add_action_alignment: self.add_action_alignment,
             add_between: self.add_between,
-            addable: self.addable,
-            deletable: self.deletable,
-            reorderable: self.reorderable,
+            without_adding: self.without_adding,
+            without_deleting: self.without_deleting,
+            without_reordering: self.without_reordering,
             reorderable_with_buttons: self.reorderable_with_buttons,
             requires_delete_confirmation: self.requires_delete_confirmation,
             cloneable: self.cloneable,
@@ -1492,14 +1492,14 @@ mod tests {
         assert_eq!(schema["addActionLabel"], json!("Add member"));
         assert_eq!(
             (
-                &schema["reorderable"],
+                &schema["withoutReordering"],
                 &schema["cloneable"],
                 &schema["collapsible"],
                 &schema["collapsed"]
             ),
-            (&json!(false), &json!(true), &json!(true), &json!(true))
+            (&json!(true), &json!(true), &json!(true), &json!(true))
         );
-        assert!(schema.get("addable").is_none() && schema.get("deletable").is_none());
+        assert!(schema.get("withoutAdding").is_none() && schema.get("withoutDeleting").is_none());
         let children = schema["children"].as_array().unwrap();
         assert_eq!(children.len(), 3);
         assert_eq!(
@@ -1737,8 +1737,8 @@ mod tests {
             (&json!(true), &json!({ "default": 1, "md": 2 }), &json!(2))
         );
         assert_eq!(
-            (&schema["itemNumbers"], &schema["truncateItemLabel"]),
-            (&json!(true), &json!(false))
+            (&schema["itemNumbers"], &schema["withoutItemLabelTruncation"]),
+            (&json!(true), &json!(true))
         );
         assert_eq!(
             (&schema["addActionAlignment"], &schema["addBetween"]),
@@ -1752,7 +1752,7 @@ mod tests {
             schema["extraItemActions"][0]["transform"],
             json!({ "type": "copy", "field": "email" })
         );
-        assert!(schema.get("reorderable").is_none() && schema.get("simple").is_none());
+        assert!(schema.get("withoutReordering").is_none() && schema.get("simple").is_none());
     }
 
     #[test]

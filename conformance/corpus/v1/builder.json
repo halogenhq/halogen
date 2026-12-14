@@ -94,7 +94,7 @@
                 "components": [
                     {
                         "component": "Builder",
-                        "reorderable": false,
+                        "withoutReordering": true,
                         "name": "blocks",
                         "label": "Blocks",
                         "required": false,
@@ -116,8 +116,8 @@
                                 ]
                             }
                         ],
-                        "addable": false,
-                        "deletable": false
+                        "withoutAdding": true,
+                        "withoutDeleting": true
                     }
                 ]
             },

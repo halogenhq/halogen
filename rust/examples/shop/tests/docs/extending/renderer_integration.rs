@@ -25,7 +25,6 @@ mod svelte_halogen {
         const PATH: &'static str = "svelte_halogen::Svelte";
         const PACKAGE: &'static str = "svelte-halogen";
         const STYLESHEET: &'static str = "svelte-halogen/app.css";
-        const SCHEMA: u32 = halogen::schema::VERSION;
         const ASSETS: Embedded = BUNDLE;
         const DIST: &'static str = concat!(env!("CARGO_MANIFEST_DIR"), "/dist");
         const SHARED_MODULES: &'static [(&'static str, &'static str)] = &[

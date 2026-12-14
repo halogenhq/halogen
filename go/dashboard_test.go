@@ -132,8 +132,12 @@ func TestADashboardsColumnsFollowTheContainersSize(t *testing.T) {
 	}
 
 	none := halogen.NewDashboard[user, struct{}]("none").Title("None").ResponsiveColumns(schema.NewResponsive(1).From(schema.ContainerSizeXL, 0))
-	if message := boot(t, halogen.NewPanel("admin", everyone()).Dashboards(none)); !strings.Contains(message, "its grid has 0 columns from xl: give ResponsiveColumns one or more at each size") {
+	if message := boot(t, halogen.NewPanel("admin", everyone()).Dashboards(none)); !strings.Contains(message, "its grid has 0 columns from xl: give ResponsiveColumns 1 to 255 at each size") {
 		t.Errorf("the boot error doesn't refuse a size without columns:\n%s", message)
+	}
+	wide := halogen.NewDashboard[user, struct{}]("wide").Title("Wide").Columns(256)
+	if message := boot(t, halogen.NewPanel("admin", everyone()).Dashboards(wide)); !strings.Contains(message, "its grid has 256 columns") {
+		t.Errorf("the boot error doesn't refuse too many columns:\n%s", message)
 	}
 }
 

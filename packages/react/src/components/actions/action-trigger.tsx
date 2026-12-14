@@ -407,7 +407,7 @@ export function ActionMenuItem({ action: schema, state, running, onRun, bulk }: 
 // A URL that could run script links nowhere, and one in a new tab gets no access to the panel's window.
 function link(url: string, action: Action, panelPath: string) {
     if (!isSafeUrl(url)) return <a />;
-    if (action.shouldOpenUrlInNewTab) return <a href={url} target="_blank" rel="noopener noreferrer" />;
+    if (action.openUrlInNewTab) return <a href={url} target="_blank" rel="noopener noreferrer" />;
     // A built-in action's page is the panel's, at the path of the URL that the application's own URL builds.
     if (builtinName(action)) return <Link href={pathOf(url)} />;
     return isPanelUrl(url, panelPath) ? <Link href={url} /> : <a href={url} />;

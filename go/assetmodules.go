@@ -19,8 +19,9 @@ import (
 )
 
 // ModuleTarget is what an asset module's components are written for: a
-// Renderer, whose modules a panel loads when that renderer draws it, or
-// CustomElements, whose modules it loads on every renderer.
+// renderer, by a value whose ID is the renderer's, such as its package's
+// value or a RendererID, whose modules a panel loads when that renderer draws
+// it, or CustomElements, whose modules it loads on every renderer.
 type ModuleTarget interface {
 	ID() string
 }
@@ -47,10 +48,18 @@ func (id RendererID) ID() string {
 // is built with those left external and shares the panel's framework,
 // Inertia router and registry.
 //
-// The panel loads the module, and each file that it imports by a relative
-// path and those import in turn, at its content hash, and folds the hashes
-// into its Inertia version, so that a deploy that changes any of them
-// reloads the pages that browsers have open.
+// A module that Vite builds has the manifest of its build beside it,
+// manifest.json in the directory that holds it (build.manifest:
+// 'manifest.json', as the renderer's extensions.vite.config stub sets),
+// whose chunks are named by their content hashes. The panel loads the module
+// at a version that hashes its file and its manifest, which a change to any
+// chunk changes too, and folds it into its Inertia version, so that a deploy
+// that changes the module or a chunk reloads the pages that browsers have
+// open. The page preloads the chunks that the module imports statically,
+// and the import map loads each chunk of an embedded module at its content
+// hash, which the vendor route caches for good. A module without a manifest
+// is one file, versioned by its content: a file that it imports loads at its
+// own URL.
 type AssetModule struct {
 	target      ModuleTarget
 	url         string
@@ -62,27 +71,29 @@ type AssetModule struct {
 	pages       []string
 	schema      int
 	stylesheets []string
-	// graph is the module's files and those it imports, the module's first,
-	// as Register reads them.
-	graph []assets.File
+	// loaded is the module's version and chunks, as Register reads them.
+	loaded assets.Module
 }
 
 // NewAssetModule returns the module at url, a path of the application's
-// public directory such as /build/halogen-extensions.js, whose components
-// are written for target: the panel's renderer, by its value or its
-// RendererID, or CustomElements{}. The panel fails to boot when the public
-// directory has no file there.
+// public directory such as /build/halogen-extensions/extensions.js, whose
+// components are written for target: the panel's renderer, by its value or
+// its RendererID, or CustomElements{}. The panel fails to boot when the
+// public directory has no file there, and when the manifest beside it has no
+// entry of it or names a chunk that isn't there.
 func NewAssetModule(target ModuleTarget, url string) *AssetModule {
 	return &AssetModule{target: target, url: url}
 }
 
 // NewEmbeddedAssetModule returns the module at path of files, the bundle
-// that a plugin embeds, whose components are written for target, a
-// RendererID or CustomElements{}. The panel
-// serves the bundle's files at /vendor/<namespace>/, as a package's assets,
-// so the module imports its chunks by relative paths. The panel fails to
-// boot when namespace isn't a plain name of its own, outside Halogen's
-// halogen and its renderers' halogen-<id>, and when files has no path.
+// that a plugin embeds, with the Vite manifest of its build beside the
+// module when Vite builds it, whose components are written for target, a
+// RendererID or CustomElements{}. The panel serves the bundle's files at
+// /vendor/<namespace>/, as a package's assets, so the module imports its
+// chunks by relative paths. The panel fails to boot when namespace isn't a
+// plain name of its own, outside Halogen's halogen and its renderers'
+// halogen-<id>, when files has no path, and when the manifest beside it has
+// no entry of it or names a chunk that files lacks.
 func NewEmbeddedAssetModule(target ModuleTarget, namespace string, files fs.FS, path string) *AssetModule {
 	return &AssetModule{target: target, namespace: namespace, files: files, path: path}
 }
@@ -214,7 +225,8 @@ func (m *AssetModule) targetName() string {
 
 // problems returns what keeps the module from loading: a URL that isn't a
 // path of the public directory, or an embedded bundle that the panel can't
-// serve.
+// serve, whose manifest has no entry of the module, or that lacks a chunk
+// that the manifest lists.
 func (m *AssetModule) problems() []error {
 	switch {
 	case m.target == nil:
@@ -227,6 +239,10 @@ func (m *AssetModule) problems() []error {
 		return []error{fmt.Errorf("the embedded asset module's namespace %q isn't a plain name of its own, such as redirects: name it after the plugin, outside Halogen's halogen and its renderers' halogen-<id>", m.namespace)}
 	case m.isEmbedded() && !bundle.HasFile(m.files, m.path):
 		return []error{fmt.Errorf("the embedded asset module %s isn't in its bundle: embed the directory that holds it", m.name())}
+	case m.isEmbedded():
+		if _, err := assets.Read(m.files, m.path); err != nil {
+			return []error{m.manifestProblem(err)}
+		}
 	}
 	var problems []error
 	for _, path := range m.stylesheets {
@@ -241,9 +257,16 @@ func (m *AssetModule) problems() []error {
 	return problems
 }
 
-// read reads the module's graph from public, the application's public
-// directory, or its bundle, and fails when the module's file or a
-// stylesheet of the public directory isn't there.
+// manifestProblem returns the boot's problem of a module whose manifest is
+// err.
+func (m *AssetModule) manifestProblem(err error) error {
+	return fmt.Errorf("the asset module %s %w: build it with the renderer's extensions.vite.config, which writes the module's own manifest beside it", m.name(), err)
+}
+
+// read reads the module's version and chunks from public, the
+// application's public directory, or its bundle, and fails when the
+// module's file or a stylesheet of the public directory isn't there, or its
+// manifest has no entry of it or names a chunk that isn't there.
 func (m *AssetModule) read(public string) error {
 	files := m.files
 	entry := m.path
@@ -258,10 +281,11 @@ func (m *AssetModule) read(public string) error {
 			}
 		}
 	}
-	m.graph = assets.Graph(entry, func(path string) ([]byte, bool) {
-		content, err := fs.ReadFile(files, path)
-		return content, err == nil
-	})
+	module, err := assets.Read(files, entry)
+	if err != nil {
+		return m.manifestProblem(err)
+	}
+	m.loaded = module
 
 	return nil
 }
@@ -279,31 +303,38 @@ func (m *AssetModule) stylesheetHashes(public string) []string {
 	})
 }
 
-// load returns the module's URL with its version, and adds to imports the
-// entries that load each file it imports at its content hash, with its
-// stylesheets' URLs, on the request ctx.
-func (m *AssetModule) load(ctx context.Context, stylesheetHashes []string, imports *assets.ImportMap) (url string, stylesheets []string) {
+// load returns the module's URL with its version and the URLs of the
+// chunks that it imports statically, which the page preloads, and adds to
+// imports the entries that load each chunk of an embedded module at its
+// content hash, with its stylesheets' URLs, on the request ctx.
+func (m *AssetModule) load(ctx context.Context, stylesheetHashes []string, imports *assets.ImportMap) (urls, stylesheets []string) {
 	if m.isEmbedded() {
-		// The vendor route serves each file at its own hash.
-		for _, file := range m.graph[1:] {
-			versioned := view.VendorAsset(ctx, m.namespace, file.Path)
+		// The vendor route serves each file as immutable at its own hash only.
+		urls = append(urls, view.VendorAsset(ctx, m.namespace, m.path))
+		for _, chunk := range m.loaded.Chunks {
+			versioned := view.VendorAsset(ctx, m.namespace, chunk)
 			plain, _, _ := strings.Cut(versioned, "?")
 			imports.Add(plain, versioned)
+		}
+		for _, chunk := range m.loaded.Preloads {
+			urls = append(urls, view.VendorAsset(ctx, m.namespace, chunk))
 		}
 		for _, path := range m.stylesheets {
 			stylesheets = append(stylesheets, view.VendorAsset(ctx, m.namespace, path))
 		}
 
-		return view.VendorAsset(ctx, m.namespace, m.path), stylesheets
+		return urls, stylesheets
 	}
-	for _, file := range m.graph[1:] {
-		imports.Add("/"+file.Path, "/"+file.Path+"?id="+file.Hash)
+	// The chunks' names hold their content hashes, so each loads at its plain URL.
+	urls = append(urls, m.url+"?id="+m.loaded.Version)
+	for _, chunk := range m.loaded.Preloads {
+		urls = append(urls, "/"+chunk)
 	}
 	for i, path := range m.stylesheets {
 		stylesheets = append(stylesheets, path+"?id="+stylesheetHashes[i])
 	}
 
-	return m.url + "?id=" + assets.Version(m.graph), stylesheets
+	return urls, stylesheets
 }
 
 // panelAssets is what the panel's pages load beside the renderer's bundle,
@@ -327,7 +358,7 @@ func (p *Panel[U]) loadedModules() []*AssetModule {
 	if p.renderer == nil {
 		return p.look.modules
 	}
-	renderer := p.renderer.ID()
+	renderer := p.rendererBundle.ID
 	var loaded []*AssetModule
 	for _, module := range p.look.modules {
 		hasRendererModule := module.plugin != "" && slices.ContainsFunc(p.look.modules, func(other *AssetModule) bool {
@@ -345,9 +376,9 @@ func (p *Panel[U]) loadedModules() []*AssetModule {
 // panel loads, serves the embedded ones under their namespaces, and folds
 // their hashes and the theme's into the panel's Inertia version.
 func (p *Panel[U]) registerAssets(app *laravel.Registrar) error {
-	read, err := bundle.Read(p.renderer)
+	read, err := bundle.Read(p.rendererBundle.Assets, p.rendererBundle.Pages, p.rendererBundle.Extension)
 	if err != nil {
-		return fmt.Errorf("halogen: the %s panel's renderer %s: %w", p.id, p.renderer.ID(), err)
+		return fmt.Errorf("halogen: the %s panel's renderer %s: %w", p.id, p.rendererBundle.ID, err)
 	}
 	public := app.Config().App.PublicPath()
 	loaded := &panelAssets{bundle: read, modules: p.loadedModules()}
@@ -378,7 +409,7 @@ func (p *Panel[U]) registerAssets(app *laravel.Registrar) error {
 		}
 		hashes := module.stylesheetHashes(public)
 		loaded.stylesheetHashes = append(loaded.stylesheetHashes, hashes)
-		parts = append(parts, assets.Version(module.graph))
+		parts = append(parts, module.loaded.Version)
 		parts = append(parts, hashes...)
 	}
 	loaded.version = read.Hash()
@@ -396,8 +427,8 @@ func (p *Panel[U]) registerAssets(app *laravel.Registrar) error {
 func (a *panelAssets) moduleURLs(ctx context.Context) []string {
 	urls := make([]string, 0, len(a.modules))
 	for i, module := range a.modules {
-		url, _ := module.load(ctx, a.stylesheetHashes[i], &assets.ImportMap{})
-		urls = append(urls, url)
+		loaded, _ := module.load(ctx, a.stylesheetHashes[i], &assets.ImportMap{})
+		urls = append(urls, loaded[0])
 	}
 
 	return urls
@@ -406,20 +437,21 @@ func (a *panelAssets) moduleURLs(ctx context.Context) []string {
 // head returns the import map and the module preloads that the page loads
 // the asset modules with, and the links of their stylesheets, or nothing
 // for a panel without modules. The import map resolves Halogen's and the
-// renderer's bare specifiers to the bundle's entries, and each file that a
-// module imports to its URL at its content hash.
-func (a *panelAssets) head(ctx context.Context, renderer Renderer) (modules template.HTML, stylesheets []string) {
+// renderer's bare specifiers to the bundle's entries, and each chunk of an
+// embedded module to its URL at its content hash; the preloads are each
+// module's and the chunks that it imports statically.
+func (a *panelAssets) head(ctx context.Context, renderer RendererBundle) (modules template.HTML, stylesheets []string) {
 	if len(a.modules) == 0 {
 		return "", nil
 	}
 	var imports assets.ImportMap
-	for _, shared := range slices.Concat(HalogenModules, renderer.SharedModules()) {
-		imports.Add(shared.Specifier, view.VendorAsset(ctx, vendorNamespace(renderer), shared.Entry))
+	for _, shared := range slices.Concat(HalogenModules, renderer.SharedModules) {
+		imports.Add(shared.Specifier, view.VendorAsset(ctx, renderer.vendorNamespace(), shared.Entry))
 	}
 	var urls []string
 	for i, module := range a.modules {
-		url, links := module.load(ctx, a.stylesheetHashes[i], &imports)
-		urls = append(urls, url)
+		loaded, links := module.load(ctx, a.stylesheetHashes[i], &imports)
+		urls = append(urls, loaded...)
 		stylesheets = append(stylesheets, links...)
 	}
 
@@ -500,8 +532,8 @@ func (p *Panel[U]) moduleProblems(booted map[AnyResource]bool) []error {
 		if module.schema != 0 && module.schema != schema.VersionNumber {
 			problems = append(problems, fmt.Errorf("halogen: the %s panel's asset module %s lists schema version %d, but this Halogen's is version %d: rebuild it with the @halogenhq/core of this Halogen", p.id, module.name(), module.schema, schema.VersionNumber))
 		}
-		if p.renderer != nil && !module.isCustomElements() && !module.isOf(p.renderer.ID()) {
-			problems = append(problems, fmt.Errorf("halogen: the %s panel's asset module %s is written for the renderer %s, but the panel's renderer is %s (%s): build it for the panel's renderer, or as custom elements", p.id, module.name(), module.targetName(), p.renderer.ID(), typeName(p.renderer)))
+		if p.renderer != nil && !module.isCustomElements() && !module.isOf(p.rendererBundle.ID) {
+			problems = append(problems, fmt.Errorf("halogen: the %s panel's asset module %s is written for the renderer %s, but the panel's renderer is %s (%s): build it for the panel's renderer, or as custom elements", p.id, module.name(), module.targetName(), p.rendererBundle.ID, typeName(p.renderer)))
 		}
 	}
 	for _, plugin := range p.checks.plugins {
@@ -554,7 +586,7 @@ func (p *Panel[U]) pluginRenderProblems(rendered renderedComponent, method strin
 		}
 		return []error{fmt.Errorf("halogen: %s renders the component %s, which none of the plugin's asset modules lists: register it in one, and list it, as in NewAssetModule(halogen.CustomElements{}, url).%s(%q)", rendered.owner, rendered.component, method, rendered.component)}
 	}
-	renderer := p.renderer.ID()
+	renderer := p.rendererBundle.ID
 	hasRendererModule := slices.ContainsFunc(own, func(module *AssetModule) bool { return module.isOf(renderer) })
 	if slices.ContainsFunc(own, func(module *AssetModule) bool {
 		return module.isLoadedBy(renderer, hasRendererModule) && module.lists(rendered.component, rendered.isPage)

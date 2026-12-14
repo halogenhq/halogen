@@ -14,6 +14,8 @@ const fixtures = () => import('@halogenhq/conformance/elements');
 runPluginElements({
     load: async () => {
         registerHalogenElement('RedirectsField', tags.field, fixtures);
+        registerHalogenElement('RedirectsFilter', tags.filter, fixtures);
+        registerHalogenElement('RedirectsLayout', tags.layout, fixtures);
         registerHalogenElement('RedirectsColumn', tags.column, fixtures);
         registerHalogenElement('RedirectsWidget', tags.widget, fixtures);
         registerHalogenElement('RedirectsNotice', tags.hook, fixtures);
@@ -28,6 +30,38 @@ runPluginElements({
             helperText: 'Where the old link sends its readers.',
             props: { value: '/posts/rust-in-production', error: 'The target must start with a slash.' },
             input: { value: '/posts/rust-in-practice', detail: '/posts/rust-in-practice' },
+        },
+        {
+            name: "a filter's control, labelled by the filter and writing its value",
+            kind: 'filter',
+            component: 'RedirectsFilter',
+            label: 'Minimum hits',
+            props: {
+                filter: {
+                    component: 'RedirectsFilter',
+                    custom: 'filter',
+                    props: null,
+                    name: 'hits',
+                    label: 'Minimum hits',
+                },
+                value: { min: '10' },
+            },
+            input: { value: '100', detail: { min: '100' } },
+        },
+        {
+            name: 'a layout, placing each child in its slot',
+            kind: 'layout',
+            component: 'RedirectsLayout',
+            props: {
+                component: {
+                    component: 'RedirectsLayout',
+                    custom: 'layout',
+                    props: { stamp: 'Old links' },
+                    children: [],
+                },
+            },
+            children: ['Every renamed post keeps its old link.', 'A redirect counts its hits.'],
+            expect: [{ text: 'Every renamed post keeps its old link.' }, { text: 'A redirect counts its hits.' }],
         },
         {
             name: "a column's cell, showing the record's value",

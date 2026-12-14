@@ -35,7 +35,7 @@ async fn an_editor_keeps_a_colleagues_contact_details_current(app: Application) 
         .assert_halogen();
     shown
         .component("Halogen/Pages/Show")
-        .equals("page.hasSubmit", true)
+        .equals("page.submit", true)
         .equals("record.email", author.email.as_str())
         .equals("breadcrumbs.1.title", author.name.as_str());
     let labels: Vec<&str> = shown
@@ -177,7 +177,7 @@ async fn a_viewer_reads_the_details_and_a_moderator_opens_none(app: Application)
         .acting_as_staff(&viewer)
         .await
         .assert_halogen()
-        .missing("page.hasSubmit")
+        .missing("page.submit")
         .equals("page.submitDenial", "You can't edit staff.");
     app.halogen()
         .tenant(&forge)

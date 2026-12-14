@@ -175,7 +175,7 @@ mod tests {
                 name: "download".into(),
                 label: "Download".into(),
                 url: Some("/exports/1".into()),
-                should_mark_as_read: true,
+                mark_as_read: true,
                 ..Action::default()
             }],
         });
@@ -194,7 +194,7 @@ mod tests {
                     "label": "Download",
                     "requiresConfirmation": false,
                     "url": "/exports/1",
-                    "shouldMarkAsRead": true,
+                    "markAsRead": true,
                 }],
             })
         );

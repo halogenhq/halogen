@@ -1,6 +1,6 @@
 ---
 title: Filament to Halogen
-description: Map Filament concepts, builders, commands and tests to Halogen’s typed declarations.
+description: Translate Filament declarations into typed Halogen builders.
 type: reference
 related:
   - reference/index
@@ -10,7 +10,7 @@ prerequisites:
   - concepts/schema-and-renderers
 ---
 
-Use the tables to find the Halogen declaration behind a Filament example. Read [the comparison](../getting-started/coming-from-filament.md) before translating a whole workflow.
+Find a Filament call in the left column and use the Rust declaration beside it. For a whole workflow, read [how the two frameworks compare](../getting-started/coming-from-filament.md).
 
 ## The rules of the translation
 
@@ -136,7 +136,7 @@ A resource is an `impl` block under `#[halogen::resource]`; [Resources](../resou
 | `->resourceCreatePageRedirect('index')` | `.resource_create_page_redirect(RedirectPage::Index)` on the panel |
 | `EditRecord::stickyFormActions()` | The default; `without_sticky_form_actions` turns it off, `autosave = Duration::from_secs(5)` saves by itself |
 | `OrderResource::getUrl('edit', ['record' => $order])` | `OrderResource::url(ResourcePage::Edit(&order.number))` |
-| `CreateAction::make()->fillForm([..])` as a link | `OrderResource::create_url_with(\|data\| data.set(Order::customer_id, customer.id))` |
+| `CreateAction::make()->fillForm([..])` as a link | `OrderResource::create_url_with(\|data\| data.insert(Order::customer_id, customer.id))` |
 | `getHeaderWidgets()`, `getFooterWidgets()` on a page | `fn header_widgets`, `fn footer_widgets`, on resource pages, restricted with `on(WidgetPage::Index)` |
 | `getGloballySearchableAttributes()`, `getGlobalSearchResultDetails()` | `globally_searchable_attributes = [Order::number, (Order::customer, Customer::name)]`, `fn global_search_result_details` |
 | `getRecordSubNavigation()` | `fn record_sub_navigation(pages: SubNavigation<Self>) -> SubNavigation<Self>` |
@@ -178,7 +178,7 @@ Fields take the model's typed columns; [Forms](../forms/index.md) covers each fi
 | `->unique(ignoreRecord: true)` | `.unique()`, which ignores the edited record |
 | `->rules([..])`, `->regex(..)` | Typed rules: `.regex(..)`, `.min_length(..)`, and `fn rules` in the resource |
 | `Section`, `Fieldset`, `Grid`, `Group`, `Tabs`, `Wizard`, `Flex`, `FusedGroup` | The same names, with `new` |
-| `->columns(['sm' => 2])`, `->columnSpan(['md' => 2])` | `.columns(2)` or `Responsive::new(1).at(ContainerSize::Sm, 2)`, measured on the container, not the window |
+| `->columns(['sm' => 2])`, `->columnSpan(['md' => 2])` | `.columns(2)` or `Responsive::new(1).from(ContainerSize::Sm, 2)`, measured on the container, not the window |
 | `__('shop.sku')` as a label | `.label(ShopText::Sku)`, a key of a catalog enum |
 | A `JsField` or a custom field's view | A `CustomField` type and your component, registered with `registerHalogenComponent` or as a custom element |
 

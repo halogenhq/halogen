@@ -1,6 +1,7 @@
-// Builds the panel's asset module, `resources/js/halogen-extensions.ts`, into `public/build`: `npm run build:halogen`
-// once, or `npm run watch:halogen` on each change. The panel loads it at `/build/halogen-extensions.js`, and each
-// component's chunk, which loads with its first use, from `public/build/halogen`.
+// Builds the panel's asset module, `resources/js/halogen-extensions.ts`, into `public/build/halogen-extensions`, with the
+// Vite manifest that the panel reads beside it: `npm run build:halogen` once, or `npm run watch:halogen` on each change.
+// The panel loads it at `/build/halogen-extensions/extensions.js`, and each component's chunk, named by its content's
+// hash, with its first use.
 import react from '@vitejs/plugin-react';
 import { defineConfig } from 'vite';
 
@@ -12,12 +13,15 @@ export default defineConfig({
     // The build writes into the public directory, so it copies none of it there.
     publicDir: false,
     build: {
-        outDir: 'public/build',
-        emptyOutDir: false,
+        outDir: 'public/build/halogen-extensions',
+        // The directory is the module's own, so no chunk of an earlier build stays behind.
+        emptyOutDir: true,
+        // The panel versions the module by this manifest and loads the chunks that it lists.
+        manifest: 'manifest.json',
         lib: {
             entry: 'resources/js/halogen-extensions.ts',
             formats: ['es'],
-            fileName: () => 'halogen-extensions.js',
+            fileName: () => 'extensions.js',
         },
         rolldownOptions: {
             external: [
@@ -32,8 +36,6 @@ export default defineConfig({
                 '@tiptap/core',
                 /^@ui-sdk\//,
             ],
-            // The panel versions each file by its content, so the chunks keep their names from build to build.
-            output: { chunkFileNames: 'halogen/[name].js' },
         },
     },
 });

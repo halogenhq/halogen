@@ -29,8 +29,8 @@ func TestTheTeamReadsTheSettingsThatAnAdminChanges(t *testing.T) {
 	read.AssertProp("subNavigation.0.url", settingsURL).AssertProp("subNavigation.0.isActive", true)
 	read.AssertProp("breadcrumbs.0.title", "Store")
 	page := read.Prop[schema.Page]("page")
-	if page.HasSubmit != nil && *page.HasSubmit || page.SubmitDenial == nil || *page.SubmitDenial != "Only an admin changes the store's settings." {
-		t.Fatalf("the staff's settings page submits %v, under %v", page.HasSubmit, page.SubmitDenial)
+	if page.Submit != nil && *page.Submit || page.SubmitDenial == nil || *page.SubmitDenial != "Only an admin changes the store's settings." {
+		t.Fatalf("the staff's settings page submits %v, under %v", page.Submit, page.SubmitDenial)
 	}
 	if name := read.Prop[string]("record.store_name"); name != "Shop" {
 		t.Errorf("the page opens on the store name %q, want the default Shop", name)

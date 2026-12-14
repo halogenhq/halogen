@@ -192,7 +192,7 @@ function Control({ component, state, context }: BuiltinFieldProps) {
             const options = store.patches[name]?.options;
             // In a list's items, what the other items chose may be shown but not chosen.
             const taken =
-                component.disableOptionsWhenSelectedInSiblingRepeaterItems && context.siblings
+                component.distinctSiblingOptions && context.siblings
                     ? siblingChoices(
                           context.siblings.map((sibling) => sibling[name]),
                           store.values[name],

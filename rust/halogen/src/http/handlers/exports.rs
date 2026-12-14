@@ -117,7 +117,7 @@ async fn start<U: PanelUser, I: PanelId>(
         None => page_query.clone(),
     };
     let export_request = ExportRequest {
-        query: TableQuery::parse(&query_string).with_defaults(&resource.schema().declared().table, &query_string),
+        query: TableQuery::parse(&query_string).apply_defaults(&resource.schema().declared().table, &query_string),
         columns: input.columns,
         format: input.format,
         keys: input.keys,

@@ -111,15 +111,7 @@ pub(crate) async fn store<U: PanelUser, I: PanelId>(
     if Precognition::current().is_some() {
         let validated = resource
             .actions()
-            .run_bulk_action(
-                &user,
-                &action,
-                &[],
-                BTreeMap::new(),
-                run.input,
-                &related,
-                panel.writes.database_transactions,
-            )
+            .run_bulk_action(&user, &action, &[], BTreeMap::new(), run.input, &related)
             .await;
         return precognition::respond(validated);
     }
@@ -149,15 +141,7 @@ pub(crate) async fn store<U: PanelUser, I: PanelId>(
         // queue's jobs then run it on the selected records, which the selection freezes.
         resource
             .actions()
-            .run_bulk_action(
-                &user,
-                &action,
-                &[],
-                BTreeMap::new(),
-                run.input.clone(),
-                &related,
-                panel.writes.database_transactions,
-            )
+            .run_bulk_action(&user, &action, &[], BTreeMap::new(), run.input.clone(), &related)
             .await?;
         let queued = QueuedRun::bulk(&user, (&slug, &action, &definition.label), keys, versions, run.input);
         resource.actions().queue_run(&user, queued).await?;
@@ -165,15 +149,7 @@ pub(crate) async fn store<U: PanelUser, I: PanelId>(
     }
     let outcome = resource
         .actions()
-        .run_bulk_action(
-            &user,
-            &action,
-            &keys,
-            versions,
-            run.input,
-            &related,
-            panel.writes.database_transactions,
-        )
+        .run_bulk_action(&user, &action, &keys, versions, run.input, &related)
         .await?;
     let undo = bulk_undo(&panel, &user, &**resource, &action, &succeeded(&outcome)).await?;
     bulk_response(

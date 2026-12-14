@@ -55,7 +55,7 @@
                 "status": 200,
                 "component": "Halogen/Resources/Index",
                 "props": { "recordActions": { "1": { "restore": "$any", "$etc": true } }, "$etc": true },
-                "flash": { "toasts": [{ "title": "Đã xóa.", "duration": "persistent", "actions": [{ "name": "restore", "label": "Khôi phục", "runUrl": "http://localhost/admin/forge/comments/1/actions/restore", "shouldClose": true, "$etc": true }], "$etc": true }], "$etc": true }
+                "flash": { "toasts": [{ "title": "Đã xóa.", "duration": "persistent", "actions": [{ "name": "restore", "label": "Khôi phục", "runUrl": "http://localhost/admin/forge/comments/1/actions/restore", "close": true, "$etc": true }], "$etc": true }], "$etc": true }
             }
         },
         {

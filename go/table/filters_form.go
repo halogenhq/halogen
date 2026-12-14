@@ -32,7 +32,7 @@ func (t *Table) FiltersFormColumns(columns int) *Table {
 // ResponsiveFiltersFormColumns lays the filters out in columns of equal
 // width, columns of them by their container's size.
 func (t *Table) ResponsiveFiltersFormColumns(columns schema.Responsive[int]) *Table {
-	t.filtersForm.columns = &columns
+	t.filtersForm.columns = new(grid.Counts(columns))
 
 	return t
 }
@@ -107,7 +107,7 @@ func NewFiltersGrid(columns int) *FiltersGrid {
 // NewResponsiveFiltersGrid returns a grid of columns of equal width, columns
 // of them by its container's size.
 func NewResponsiveFiltersGrid(columns schema.Responsive[int]) *FiltersGrid {
-	return &FiltersGrid{columns: columns}
+	return &FiltersGrid{columns: grid.Counts(columns)}
 }
 
 // Filters lays out the filters of these names, in order.
@@ -155,7 +155,7 @@ func (s *FiltersSection) Columns(columns int) *FiltersSection {
 // ResponsiveColumns lays the section's filters out in columns by its
 // container's size.
 func (s *FiltersSection) ResponsiveColumns(columns schema.Responsive[int]) *FiltersSection {
-	s.columns = &columns
+	s.columns = new(grid.Counts(columns))
 
 	return s
 }

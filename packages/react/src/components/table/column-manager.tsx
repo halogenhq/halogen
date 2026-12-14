@@ -1,4 +1,6 @@
 import {
+    isBlankText,
+    sameJson,
     colorClass,
     MAX_COLUMN_WIDTH,
     MIN_COLUMN_WIDTH,
@@ -119,8 +121,8 @@ export function ColumnManager({
     );
     const buttons = (
         <Buttons
-            isDefault={same(draft, defaultLayout)}
-            isChanged={!same(draft, layout)}
+            isDefault={sameJson(draft, defaultLayout)}
+            isChanged={!sameJson(draft, layout)}
             onReset={() => setDraft(defaultLayout)}
             onApply={apply}
         />
@@ -296,10 +298,6 @@ function Buttons({ isDefault, isChanged, onReset, onApply }: ButtonsProps): Reac
     );
 }
 
-function same(one: TableLayout, other: TableLayout) {
-    return JSON.stringify(one) === JSON.stringify(other);
-}
-
 type WidthFieldProps = {
     width: number | undefined;
     label: string;
@@ -313,7 +311,7 @@ function WidthField({ width, label, placeholder, onChange }: WidthFieldProps) {
     const commit = () => {
         if (typed === null) return;
         const value = Number(typed);
-        onChange(typed.trim() === '' || !Number.isFinite(value) ? undefined : value);
+        onChange(isBlankText(typed) || !Number.isFinite(value) ? undefined : value);
         setTyped(null);
     };
     return (

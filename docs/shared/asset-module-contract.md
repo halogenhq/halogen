@@ -1,6 +1,6 @@
 ---
 title: "Asset modules, manifests and loading"
-description: ES module registration, declared component manifests, shared imports, stylesheets and content-versioned loading.
+description: ES module registration, declared component manifests, shared imports, Vite builds, stylesheets and content-versioned loading.
 type: reference
 related:
   - shared/custom-components
@@ -9,7 +9,7 @@ related:
   - shared/element-contract
 ---
 
-An asset module registers application or plugin components as it executes. Its declared manifest tells the server which names it provides without executing browser code at boot.
+An asset module registers application or plugin components as it executes. Its declared manifest tells the server which names it provides without executing browser code at boot, and the Vite manifest beside a built module tells it which chunks the module loads.
 
 ## Module format
 
@@ -47,7 +47,7 @@ Application declarations can use compatible modules anywhere on their panel. A p
 
 Renderer components load only for their target renderer. Custom-element modules load for every renderer. An application module targeting a different renderer prevents boot; plugins can offer several targets and the panel selects compatible ones.
 
-A public entry uses an absolute public path without a query or fragment. Embedded plugin entries are served from their namespace under `/vendor/`. Relative imports resolve beside the entry. The entry and declared local stylesheets must exist; deploy every imported chunk as well.
+A public entry uses an absolute public path without a query or fragment, such as `/build/halogen-extensions/extensions.js`. Embedded plugin entries are served from their namespace under `/vendor/`. Relative imports resolve beside the entry. The entry and declared local stylesheets must exist, and so must every chunk that the module imports.
 
 Namespaces are nonempty, don't begin with a dot and use ASCII letters, digits, dashes, underscores or dots. `halogen` and the `halogen-` prefix are reserved.
 
@@ -57,13 +57,61 @@ Leave the [import-map specifiers](renderer-contract.md#the-import-map) external.
 
 For React, compose primitives exported by `@halogenhq/react`. `@ui-sdk/*` has no browser import-map entry and can't be imported directly from an application module.
 
+## Vite builds
+
+The renderer's `extensions.vite.config` template builds the module in Vite's library mode into a directory of its own, emptied on each build, and writes the build's manifest beside the module:
+
+```ts {title="vite.halogen.config.ts"}
+export default defineConfig({
+    plugins: [react()],
+    publicDir: false,
+    build: {
+        outDir: 'public/build/halogen-extensions',
+        emptyOutDir: true,
+        manifest: 'manifest.json',
+        lib: {
+            entry: 'resources/js/halogen-extensions.ts',
+            formats: ['es'],
+            fileName: () => 'extensions.js',
+        },
+        rolldownOptions: {
+            external: ['@halogenhq/core', '@halogenhq/core/registry', '@inertiajs/core', 'react', /^@ui-sdk\//],
+        },
+    },
+});
+```
+
+| File | Role |
+|---|---|
+| `extensions.js` | The entry, at the stable name the server declares |
+| `manifest.json` | Vite's manifest, `manifest.json` in the directory that holds the entry |
+| `<name>-<hash>.js` | Each chunk, named by Vite's library default after its content's hash |
+
+The manifest goes in the module's own directory, not at the root of `public/build`. An application's own Vite build writes its manifest there, where laravel-vite-plugin puts it, and the two builds would overwrite each other's. A file name starting with a dot, such as Vite's default `.vite/manifest.json`, is left out of an embedded bundle, so `manifest.json` serves both public and embedded modules.
+
+The server finds the manifest's entry whose `file` is the module's file name. From it, it reads the chunks that the entry imports, statically and with `import()`, and those chunks' imports in turn, each once. The other entries of the manifest aren't the module's.
+
+A module without a manifest beside it is one file, as a hand-written custom-element module is: it needs no Node and no build.
+
 ## Loading and versions
 
-The root document preloads asset entries. The renderer awaits `loadAssetModules(panel.assetModules)` before resolving its first page. Each URL imports once; individual component loaders start when needed.
+The root document preloads asset entries, each with the chunks that it imports statically. The renderer awaits `loadAssetModules(panel.assetModules)` before resolving its first page. Each URL imports once; individual component loaders start when needed.
 
-Public entry URLs carry a hash of the readable relative-import graph. Embedded entry URLs carry their entry hash. Full readable graphs contribute to Inertia's asset version, while import-map entries version their imported files individually. Missing relative imports can escape hashing and fail on request, so the entry's existence doesn't prove deployment completeness.
+| Module | Entry URL | Its chunks |
+|---|---|---|
+| Public, built with Vite | `?id=` a hash of the entry and its manifest | Plain URLs, whose names change with their content |
+| Embedded, built with Vite | `?id=` a hash of the entry and its manifest | The import map maps each plain URL to the vendor URL at its own hash, which the server caches for good |
+| Without a manifest | `?id=` a hash of the entry alone | Plain URLs |
 
-A version mismatch during an Inertia visit triggers a full reload. Local CSS is content-versioned; external stylesheets retain their URLs and require the origin in the panel's CSP.
+A change to a chunk renames it, and every chunk that imports it, since a chunk's hash covers the names it imports. The new names change the manifest, so the entry's version changes too. Each version joins Inertia's asset version, and a version mismatch during an Inertia visit triggers a full reload.
+
+A module without a manifest is versioned by its entry alone. A file that it imports loads at its plain URL: the vendor route revalidates an embedded one with its ETag, and the application's server answers for a public one. A change to that file alone leaves the version and the open pages as they are, so build a module whose imports change on their own with Vite.
+
+Local CSS is content-versioned; external stylesheets retain their URLs and require the origin in the panel's CSP.
+
+## Boot checks
+
+The boot reads each entry and the manifest beside it. It fails, naming the module, when the entry is missing, when the manifest isn't a Vite manifest, and when the manifest has no entry whose file is the module's, as when another build's manifest shares the directory. Rebuild the module with the renderer's template, into its own directory.
 
 ## Failure behavior
 
@@ -79,5 +127,6 @@ Failures are logged and don't block unrelated modules. `describeMissing` supplie
 ## See also
 
 - How-to: [Build custom components](custom-components.md)
+- Reference: [Renderer requirements](renderer-contract.md)
 - Reference: [Core JavaScript exports](javascript-core.md)
 - Testing: [Frontend conformance](frontend-conformance.md)

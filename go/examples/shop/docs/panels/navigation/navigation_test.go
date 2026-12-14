@@ -68,7 +68,7 @@ func TestTheGroupsFileTheResources(t *testing.T) {
 
 func TestTheNewOrderLinkLeadsTheSalesGroup(t *testing.T) {
 	navigation := sidebar(t, complete(items.Panel()), true)
-	assertHolds(t, navigation, `"label":"New order","sort":0,"url":"http://example.com/admin/orders/create"`, `"label":"Storefront","shouldOpenUrlInNewTab":true,"url":"https://shop.example.com"`)
+	assertHolds(t, navigation, `"label":"New order","sort":0,"url":"http://example.com/admin/orders/create"`, `"label":"Storefront","openUrlInNewTab":true,"url":"https://shop.example.com"`)
 }
 
 func TestTheOrdersCountTheirPendingOnes(t *testing.T) {

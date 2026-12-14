@@ -134,7 +134,7 @@ pub(super) fn tenancy(args: &Args, resource: &Ident, user: &syn::Path, lists_its
             note = "a `#[belongs_to_many]` relation holds them when it relates the tenants' model, with a join table of no columns of its own"
         )]
         trait TenantOwner<Marker>: ::core::marker::Copy {
-            fn owned_by(self, relation: &'static str) -> ::halogen::tenancy::OwnedBy;
+            fn owned_by(self, relation: &'static str) -> ::halogen::tenancy::Ownership;
 
             fn condition(self, key: TenantKey) -> ::core::option::Option<::laravel::db::Condition>;
 
@@ -164,9 +164,9 @@ pub(super) fn tenancy(args: &Args, resource: &Ident, user: &syn::Path, lists_its
         struct ByPivot;
 
         impl TenantOwner<ByColumn> for ::laravel::model::Column<ResourceModel, TenantKey> {
-            fn owned_by(self, relation: &'static str) -> ::halogen::tenancy::OwnedBy {
+            fn owned_by(self, relation: &'static str) -> ::halogen::tenancy::Ownership {
                 let _ = relation;
-                ::halogen::tenancy::OwnedBy::Column(::laravel::model::Column::name(&self))
+                ::halogen::tenancy::Ownership::Column(::laravel::model::Column::name(&self))
             }
 
             fn condition(self, key: TenantKey) -> ::core::option::Option<::laravel::db::Condition> {
@@ -205,8 +205,8 @@ pub(super) fn tenancy(args: &Args, resource: &Ident, user: &syn::Path, lists_its
             F: Fn(&ResourceModel) -> ::laravel::db::Builder<R> + ::core::marker::Copy + Send + Sync + 'static,
             R: ::laravel::model::Model + 'static,
         {
-            fn owned_by(self, relation: &'static str) -> ::halogen::tenancy::OwnedBy {
-                ::halogen::tenancy::OwnedBy::Parent {
+            fn owned_by(self, relation: &'static str) -> ::halogen::tenancy::Ownership {
+                ::halogen::tenancy::Ownership::Parent {
                     relation,
                     model: ::core::any::TypeId::of::<R>(),
                     model_name: <R as ::laravel::model::Model>::META.name,
@@ -256,8 +256,8 @@ pub(super) fn tenancy(args: &Args, resource: &Ident, user: &syn::Path, lists_its
                 + Sync
                 + 'static,
         {
-            fn owned_by(self, relation: &'static str) -> ::halogen::tenancy::OwnedBy {
-                ::halogen::tenancy::OwnedBy::Pivot(relation)
+            fn owned_by(self, relation: &'static str) -> ::halogen::tenancy::Ownership {
+                ::halogen::tenancy::Ownership::Pivot(relation)
             }
 
             fn condition(self, key: TenantKey) -> ::core::option::Option<::laravel::db::Condition> {
@@ -290,7 +290,7 @@ pub(super) fn tenancy(args: &Args, resource: &Ident, user: &syn::Path, lists_its
             }
         }
 
-        fn tenant_owned_by() -> ::halogen::tenancy::OwnedBy {
+        fn tenant_owned_by() -> ::halogen::tenancy::Ownership {
             TenantOwner::owned_by(#owner, #relation)
         }
 
@@ -403,7 +403,7 @@ pub(super) fn tenancy(args: &Args, resource: &Ident, user: &syn::Path, lists_its
         // and the relations whose key it is, or the join table's relation; for a parent, its foreign
         // key, which the form may write.
         let owning: ::std::vec::Vec<&str> = match tenant_owned_by() {
-            ::halogen::tenancy::OwnedBy::Column(column) => ::core::iter::once(column)
+            ::halogen::tenancy::Ownership::Column(column) => ::core::iter::once(column)
                 .chain(
                     <ResourceModel as ::laravel::model::Model>::META
                         .columns
@@ -412,13 +412,13 @@ pub(super) fn tenancy(args: &Args, resource: &Ident, user: &syn::Path, lists_its
                         .flat_map(|field| field.relations.iter().copied()),
                 )
                 .collect(),
-            ::halogen::tenancy::OwnedBy::Parent { relation, .. } => <ResourceModel as ::laravel::model::Model>::META
+            ::halogen::tenancy::Ownership::Parent { relation, .. } => <ResourceModel as ::laravel::model::Model>::META
                 .columns
                 .iter()
                 .filter(|field| field.relations.contains(&relation))
                 .map(|field| field.name)
                 .collect(),
-            ::halogen::tenancy::OwnedBy::Pivot(relation) => ::std::vec![relation],
+            ::halogen::tenancy::Ownership::Pivot(relation) => ::std::vec![relation],
         };
         problems.extend(::halogen::macro_support::tenant_problems(
             ::core::stringify!(#resource),

@@ -20,14 +20,22 @@ pub use crate::http::handlers::resources::replicated;
 pub use crate::model_column::{HasExistsRule, HasKey, HasQuery, HasUniqueInRule, HasUniqueRule, KeyOf, StoredRecords};
 pub use crate::model_database::{connection, is_null, quote_column, settle, text_matches, transaction};
 pub use crate::page::nested_problems;
-pub use crate::resource::conditions::{FilterColumns, Filtered, TypedLiteral, UntypedLiteral, condition, untyped};
-pub use crate::resource::finders::{finds_every_key, key_value, reaches_nothing, route_key};
+pub use crate::resource::conditions::{
+    FilterColumns, Filtered, TypedLiteral, UntypedLiteral, column, condition, qualified, untyped,
+};
+pub use crate::resource::finders::{
+    find_record, finds_every_key, first_record, key_value, offered_page, reaches_nothing, record_json, record_object,
+    required_columns, route_key, route_keys, select_options,
+};
 pub use crate::resource::list::{ListOrder, cursor_page, numbered_page, simple_page};
+pub use crate::resource::query::{full_text_match, full_text_search};
+pub use crate::resource::trash::{DeletedAt, trashed_scope, untrashed};
+pub use crate::resource::writes::{SaveTransactions, database_transactions};
 pub use crate::resource::{
     Abilities, BoxFuture, ExposedActions, ExposedSchema, FormRecord, FoundRecord, IndexRecords, Labels, Narrowing,
     PageHeader, PageHeaders, RecordLessPage, RecordOptions, Reordering, ResourcePolicy, SavedRecord, TableActions,
     TableQuery, Update, bound_slug, configured_labels, decode_key, edit_attributes, exposed_schema, index_attributes,
-    nested_parent, parse_key, registration_slug, version_token,
+    nested_parent, parse_key, project, registration_slug, version_token,
 };
 pub use crate::resource_url::current_url;
 pub use crate::table::columns::check_written_cell;
@@ -223,8 +231,12 @@ pub async fn form_for<M: 'static, U: PanelUser>(
 /// [`Select::create_option_form_with`](crate::form::Select::create_option_form_with)), as the
 /// `Form` of `M` that a resource of `M` saves it through.
 pub fn form_of<M: 'static>(form: &(dyn Any + Send + Sync)) -> laravel::Result<&Form<M>> {
-    form.downcast_ref::<Form<M>>()
-        .ok_or_else(|| laravel::abort_with(500, "a create option form is a form of another model"))
+    form.downcast_ref::<Form<M>>().ok_or_else(|| {
+        laravel::Error::msg(format!(
+            "the create option form is a form of another model than the `{}` that the resource saves",
+            std::any::type_name::<Form<M>>()
+        ))
+    })
 }
 
 /// The create page's form of `resource` as `user` may see it, as [`form_for`] gives it, starting
@@ -386,4 +398,16 @@ impl<I: crate::action::Input> FilterArgument for I {
 /// The argument of a `#[filter(name)]` method for `value`, typed by the method's signature.
 pub fn filter_argument<A: FilterArgument>(value: &crate::table::FilterValue) -> Option<A> {
     A::from_filter_value(value)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_create_option_form_of_another_model_names_the_form_it_was_read_as() {
+        let form: Box<dyn Any + Send + Sync> = Box::new(());
+        let error = form_of::<String>(&*form).unwrap_err();
+        assert!(error.to_string().contains("Form<alloc::string::String>"), "{error}");
+    }
 }

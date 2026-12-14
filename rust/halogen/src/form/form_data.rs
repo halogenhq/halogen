@@ -5,34 +5,65 @@ use laravel::db::Json;
 use laravel::hash::Password;
 use serde_json::{Map, Value};
 
-use crate::form::{FormValue, relation_name};
+use super::{FormValue, relation_name};
 use crate::{HasRelation, ModelColumn};
 
-/// The input of a create or an update of a record of `M`, as the panel's form sends it, typed by
-/// the model's columns:
+/// The values of a form, typed by its model `M`: what a create or an update writes once its input is
+/// valid, which a resource's `mutate_before_create` and `mutate_before_save` change before the
+/// model's setters take them, and the record that the edit and View pages start from, which its
+/// `mutate_before_fill` changes.
 ///
 /// ```ignore
-/// FormData::<Post>::new()
-///     .set(Post::title, "Hello")
-///     .set(Post::published, true)
-///     .set_relationship(Post::tags, [rust.id]);
+/// fn mutate_before_create(data: &mut FormData<Post>, user: &User) -> laravel::Result<()> {
+///     if data.get(Post::excerpt).flatten().is_none() {
+///         data.insert(Post::excerpt, Some(format!("By {}", user.name)));
+///     }
+///     Ok(())
+/// }
 /// ```
 ///
-/// A value that its column's type doesn't take, or a column of another model, fails to compile.
-/// [`TestPanel::store_raw`](super::TestPanel::store_raw) sends any other JSON, for the input that
-/// the form never sends.
+/// Only the form's columns are written, so a value set for a column without a field goes nowhere.
+#[derive(PartialEq)]
 pub struct FormData<M> {
     values: Map<String, Value>,
     model: PhantomData<fn() -> M>,
 }
 
 impl<M> FormData<M> {
-    /// Input without any field, which writes the fields' defaults.
+    /// No values.
     pub fn new() -> Self {
+        Self::from_values(Map::new())
+    }
+
+    pub(crate) fn from_values(values: Map<String, Value>) -> Self {
         Self {
-            values: Map::new(),
+            values,
             model: PhantomData,
         }
+    }
+
+    pub(crate) fn into_values(self) -> Map<String, Value> {
+        self.values
+    }
+
+    /// The value of `column`, as its field writes it: `None` when there is none, or when it isn't
+    /// one the column takes.
+    pub fn get<C>(&self, column: C) -> Option<<C::Value as FormValue>::Input>
+    where
+        C: ModelColumn<M>,
+        C::Value: FormValue,
+    {
+        <C::Value as FormValue>::decode(self.values.get(column.name())?.clone())
+    }
+
+    /// Sets the value of `column`, as in `data.insert(Post::title, "Hello")`.
+    pub fn insert<C>(&mut self, column: C, value: impl IntoInput<<C::Value as FormValue>::Input>)
+    where
+        C: ModelColumn<M>,
+        C::Value: FormValue,
+    {
+        let value = <C::Value as FormValue>::encode(value.into_input());
+        self.values.insert(column.name().to_owned(), value);
     }
 
     /// Sets the field of `column` to `value`, of the type that its field writes (see [`IntoInput`]):
@@ -43,8 +74,7 @@ impl<M> FormData<M> {
         C: ModelColumn<M>,
         C::Value: FormValue,
     {
-        let value = <C::Value as FormValue>::encode(value.into_input());
-        self.values.insert(column.name().to_owned(), value);
+        self.insert(column, value);
         self
     }
 
@@ -65,10 +95,6 @@ impl<M> FormData<M> {
     pub fn version(mut self, version: Value) -> Self {
         self.values.insert("version".to_owned(), version);
         self
-    }
-
-    pub(super) fn into_values(self) -> Map<String, Value> {
-        self.values
     }
 }
 
@@ -207,10 +233,10 @@ mod tests {
     }
 
     #[test]
-    fn a_later_value_replaces_an_earlier_one() {
-        let input = FormData::<Post>::new()
-            .set(Post::TITLE, "First")
-            .set(Post::TITLE, String::from("Second"));
+    fn a_hook_can_read_and_replace_a_value_set_by_the_caller() {
+        let mut input = FormData::<Post>::new().set(Post::TITLE, "First");
+        assert_eq!(input.get(Post::TITLE).as_deref(), Some("First"));
+        input.insert(Post::TITLE, String::from("Second"));
         assert_eq!(Value::Object(input.into_values()), json!({ "title": "Second" }));
     }
 }

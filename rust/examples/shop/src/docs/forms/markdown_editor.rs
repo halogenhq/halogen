@@ -93,7 +93,7 @@ pub mod images {
                 ])
                 .file_attachments_directory("orders/notes")
                 .file_attachments_accepted_file_types(["image/jpeg", "image/png"])
-                .file_attachments_max_size_kb(8_192),
+                .file_attachments_max_size(8_192),
             //#endregion forms/markdown-editor/5
         ))
     }

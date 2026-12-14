@@ -109,7 +109,7 @@ async fn the_list_offers_the_partner_feed_and_the_import_above_it_and_the_export
         .assert_halogen()
         .equals("headerActions.0.name", "sync-partner-feed")
         .equals("headerActions.0.label", "Sync partner feed")
-        .equals("headerActions.0.isResourceAction", true)
+        .equals("headerActions.0.resourceAction", true)
         .equals("headerActions.1.name", "import")
         .assert_header_action_visible::<SyncPartnerFeed>()
         .equals("resource.table.toolbarActions.0.name", "export")

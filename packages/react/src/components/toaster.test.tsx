@@ -213,7 +213,7 @@ describe('Toaster', () => {
             name: 'undo',
             label: 'Undo',
             runUrl: `/admin/comments/undo/${id}`,
-            shouldClose: true,
+            close: true,
             requiresConfirmation: false,
         });
         try {

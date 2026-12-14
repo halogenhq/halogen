@@ -20,6 +20,7 @@ import (
 	"go.laravel.com/web"
 
 	"halogenhq.dev/halogen/internal/bind"
+	"halogenhq.dev/halogen/internal/pages"
 	"halogenhq.dev/halogen/internal/validate"
 	"halogenhq.dev/halogen/schema"
 )
@@ -61,7 +62,6 @@ type AccountRoutes[U auth.Authenticatable] struct {
 	Trans                                               func(context.Context, string, map[string]string) string
 	Throttled                                           func(context.Context, time.Duration) string
 	Notify                                              func(context.Context, schema.Notification)
-	Render                                              func(string, any, inertia.Props) *web.Response
 	PasswordField                                       func(context.Context, string, string) *schema.TextInput
 	AfterPassword                                       func(*web.Request, *U, bool) *web.Response
 	LoginFailed, Lockout                                func(*web.Request, string)
@@ -203,12 +203,6 @@ func (a *Accounts[U, P]) registrationPath() string {
 	return strings.TrimSuffix(a.Path, "/") + "/" + a.RegistrationSlug
 }
 
-type registrationProps struct {
-	Form     schema.Form `json:"form"`
-	URL      string      `json:"url"`
-	LoginURL string      `json:"loginUrl"`
-}
-
 func (a *Accounts[U, P]) showRegistration(r *web.Request) *web.Response {
 	page := a.registration
 	form, err := bind.Adjust(r, page.form.Adjustments, page.form.Schema)
@@ -224,7 +218,7 @@ func (a *Accounts[U, P]) showRegistration(r *web.Request) *web.Response {
 		}
 		form.Components = append(form.Components, component)
 	}
-	return a.Render(string(schema.PageComponentAuthRegister), registrationProps{form, urls.To(r, a.registrationPath()), urls.To(r, a.Login)}, nil)
+	return inertia.RenderPage(pages.AuthRegister{Form: form, URL: urls.To(r, a.registrationPath()), LoginURL: urls.To(r, a.Login)})
 }
 
 // Registered records a successful sign-up.

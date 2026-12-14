@@ -1,14 +1,15 @@
-import type { Scene } from '@halogenhq/conformance';
+import { isScene, type Scene } from '@halogenhq/conformance/scene';
 import type { ActionModal, SelectOption } from '@halogenhq/core';
 import { HttpNetworkError, type HttpClient } from '@inertiajs/core';
 import { actionsOf } from '@/components/actions/action-group-menu';
 
-export type PreviewScene = Scene & { options?: Record<string, SelectOption[]> };
+/** A docs page's preview: the scene that its sample emits, and the options that its selects search, by field. */
+export type DocsPreview = Scene & { options?: Record<string, SelectOption[]> };
 
-export function previewClient(scene: PreviewScene): HttpClient {
+export function previewClient(scene: DocsPreview): HttpClient {
     return {
         async request({ url, params, headers }) {
-            if ('actions' in scene && headers?.['X-Inertia-Partial-Data'] === 'actionModal') {
+            if (isScene(scene, 'action') && headers?.['X-Inertia-Partial-Data'] === 'actionModal') {
                 const query = new URL(url, window.location.href).searchParams;
                 const action = actionsOf(scene.actions).find((item) => item.name === query.get('action'));
                 if (action?.extraFooterActions?.length) {

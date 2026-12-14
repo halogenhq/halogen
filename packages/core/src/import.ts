@@ -1,6 +1,7 @@
 // `@halogenhq/core/import`: how an import's dialog reads the header row of the file that the user picks, and which of
 // its headers each of the import's columns reads. Only a renderer's import dialog imports it, so it stays out of the
 // panel's shell chunk.
+import { isBlankText, trim } from './whitespace';
 import type { ImportColumn, Importer } from './contract.gen';
 
 /** How much of a file the import's dialog reads for its header row. */
@@ -21,13 +22,13 @@ export function isWorkbook(name: string): boolean {
  * that the header holds most outside quotes. A file without a header that holds text has none.
  */
 export function importHeaders(bytes: Uint8Array, importer: Pick<Importer, 'headerOffset'>): string[] {
-    const rows = lines(decode(bytes)).filter((line) => line.trim() !== '');
+    const rows = lines(decode(bytes)).filter((line) => !isBlankText(line));
     const line = rows[importer.headerOffset ?? 0];
     if (line === undefined) {
         return [];
     }
     const cells = split(line, separator(line));
-    return cells.some((cell) => cell.trim() !== '') ? cells : [];
+    return cells.some((cell) => !isBlankText(cell)) ? cells : [];
 }
 
 /**
@@ -35,8 +36,8 @@ export function importHeaders(bytes: Uint8Array, importer: Pick<Importer, 'heade
  * of its guesses, ignoring case, or none.
  */
 export function guessHeader(column: ImportColumn, headers: string[]): string | undefined {
-    const names = [column.label, column.name, ...(column.guesses ?? [])].map((name) => name.trim().toLowerCase());
-    return headers.find((header) => names.includes(header.trim().toLowerCase()));
+    const names = [column.label, column.name, ...(column.guesses ?? [])].map((name) => trim(name).toLowerCase());
+    return headers.find((header) => names.includes(trim(header).toLowerCase()));
 }
 
 /**

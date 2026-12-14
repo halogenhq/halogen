@@ -103,7 +103,11 @@ func (e *Exporter) CanQueue() bool {
 func (e *Exporter) Schema(sheet Sheet) schema.Exporter {
 	exporter := schema.Exporter{Columns: make([]schema.ExportColumn, 0, len(sheet))}
 	for _, column := range sheet {
-		exporter.Columns = append(exporter.Columns, schema.ExportColumn{Name: column.Name, Label: column.Label, IsSelected: new(column.Selected)})
+		shown := schema.ExportColumn{Name: column.Name, Label: column.Label}
+		if column.Selected {
+			shown.Selected = new(true)
+		}
+		exporter.Columns = append(exporter.Columns, shown)
 	}
 	for _, format := range e.Formats {
 		exporter.Formats = append(exporter.Formats, schema.ExportFormat(format.ID()))

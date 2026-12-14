@@ -36,7 +36,15 @@ Set `Renderer::ID` to a plain vendor name such as `react`; slashes cannot identi
 the renderer `react` (React) was built for schema version 2, but this Halogen's is version 1: update it to a release built for version 1
 ```
 
-Update server and renderer together so both declare the same schema version.
+The bundle's `version.json` names the schema version of the `@halogenhq/core` that built it. Update server and renderer together so both read the same schema version.
+
+### A renderer's version file that names no version
+
+```text
+the renderer `react` (React)'s `version.json` isn't `{"schema": N}`, the schema version that its build writes: rebuild it with the `@halogenhq/core` of this Halogen
+```
+
+Rebuild the renderer, whose build writes the file from core's `VERSION`, and embed the output unchanged.
 
 ### A renderer's bundle lacks a file
 
@@ -44,12 +52,12 @@ Update server and renderer together so both declare the same schema version.
 the renderer `react` (React)'s bundle has no `app.css`: build it, and embed the directory that holds it
 ```
 
-Build the renderer and embed its complete output, including styles, script, fonts, manifest and shared entries.
+Build the renderer and embed its complete output, including styles, script, fonts, manifest, `version.json` and shared entries.
 
 ### An asset module for another renderer
 
 ```text
-the asset module `/build/halogen-extensions.js` is written for the renderer `vue` (Vue), but the panel's renderer is `react` (React): build it for the panel's renderer, as `AssetModule::new::<React>(url)`, or as custom elements
+the asset module `/build/halogen-extensions/extensions.js` is written for the renderer `vue` (Vue), but the panel's renderer is `react` (React): build it for the panel's renderer, as `AssetModule::new::<React>(url)`, or as custom elements
 ```
 
 Rebuild the module for the selected renderer, or target `CustomElements` for renderer-independent components.
@@ -57,7 +65,7 @@ Rebuild the module for the selected renderer, or target `CustomElements` for ren
 ### An asset module of another schema version
 
 ```text
-the asset module `/build/halogen-extensions.js` lists schema version 2, but this Halogen's is version 1: rebuild it with the `@halogenhq/core` of this Halogen
+the asset module `/build/halogen-extensions/extensions.js` lists schema version 2, but this Halogen's is version 1: rebuild it with the `@halogenhq/core` of this Halogen
 ```
 
 Install matching core packages and rebuild the module against the server’s wire version.
@@ -73,7 +81,7 @@ Add the component to its module’s `.components([..])`; list custom page compon
 ### An asset module, stylesheet or theme missing from the public directory
 
 ```text
-the asset module `/build/halogen-extensions.js` isn't in the public directory, at `/srv/shop/public/build/halogen-extensions.js`: build it before the server starts
+the asset module `/build/halogen-extensions/extensions.js` isn't in the public directory, at `/srv/shop/public/build/halogen-extensions/extensions.js`: build it before the server starts
 ```
 
 ```text
@@ -81,6 +89,14 @@ the theme `/build/halogen/theme.css` isn't in the public directory, at `/srv/sho
 ```
 
 Build the module or compile the stylesheet before starting the application. Keep local URLs inside the public directory.
+
+### An asset module whose Vite manifest lacks it
+
+```text
+the asset module `/build/halogen-extensions/extensions.js` has a `manifest.json` beside it with no entry whose file is `extensions.js`: build it with the renderer's `extensions.vite.config`, which writes the module's own manifest beside it
+```
+
+The `manifest.json` beside the module belongs to another build, such as the application's own, which shares its directory. Build the module into a directory of its own with the renderer's template, as [asset modules](../extending/asset-modules.md#building-a-module) shows. A file there that isn't a Vite manifest fails the same way, saying so.
 
 ### A stylesheet on an origin the policy refuses
 

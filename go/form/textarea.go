@@ -23,7 +23,7 @@ type Textarea struct {
 	rows             int
 	cols             int
 	autosize         bool
-	disableGrammarly bool
+	withoutGrammarly bool
 }
 
 // NewTextarea returns a field that edits the text column of field, a
@@ -65,7 +65,7 @@ func (t *Textarea) Autosize() *Textarea {
 // WithoutGrammarly asks Grammarly's extension to leave the input alone, as
 // for code or a log.
 func (t *Textarea) WithoutGrammarly() *Textarea {
-	t.disableGrammarly = true
+	t.withoutGrammarly = true
 
 	return t
 }
@@ -93,8 +93,8 @@ func (t *Textarea) bind(probe *bind.Probe) (schema.Component, []bind.Input, erro
 	if t.autosize {
 		textarea.Autosize = new(true)
 	}
-	if t.disableGrammarly {
-		textarea.DisableGrammarly = new(true)
+	if t.withoutGrammarly {
+		textarea.WithoutGrammarly = new(true)
 	}
 	textarea.MinLength, textarea.MaxLength = t.lengths()
 	if isNullable(resolved.field.Type) {

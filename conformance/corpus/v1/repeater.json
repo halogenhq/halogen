@@ -103,9 +103,9 @@
                             "default": 1
                         },
                         "itemLabel": "name",
-                        "addable": false,
-                        "deletable": false,
-                        "reorderable": false,
+                        "withoutAdding": true,
+                        "withoutDeleting": true,
+                        "withoutReordering": true,
                         "collapsible": true,
                         "collapsed": true
                     }

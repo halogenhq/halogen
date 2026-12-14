@@ -1,11 +1,11 @@
 import {
     breadcrumbItems,
     linkCacheTags,
-    readStorage,
+    readJson,
     removeStorage,
     translator,
     userStorageKey,
-    writeStorage,
+    writeJson,
     type DashboardProps,
     type FormStoreValues,
     type SharedProps,
@@ -48,7 +48,7 @@ function useRememberedFilters(dashboard: DashboardProps['dashboard'], errors: Da
         const current = filtersQuery(window.location.search);
         if (!restored.current) {
             restored.current = true;
-            const stored = readStorage(key);
+            const stored = readJson(key, 'text');
             if (current === '' && stored) {
                 router.visit(`${dashboard.url}?${stored}`, {
                     preserveState: true,
@@ -59,7 +59,7 @@ function useRememberedFilters(dashboard: DashboardProps['dashboard'], errors: Da
             }
         }
         if (current === '') removeStorage(key);
-        else if (Object.keys(errors ?? {}).length === 0) writeStorage(key, current);
+        else if (Object.keys(errors ?? {}).length === 0) writeJson(key, current, 'text');
     }, [url]);
 }
 

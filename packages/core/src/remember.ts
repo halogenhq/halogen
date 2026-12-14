@@ -1,6 +1,7 @@
 import { router } from '@inertiajs/core';
 import { isCustomField, type FormField } from './components';
 import { shownFields, type FormStoreValues } from './form-store';
+import { sameJson } from './json';
 
 /** A form's unsaved values, and the version of the record they were edited from. */
 type Draft = { version: unknown; values: FormStoreValues };
@@ -9,7 +10,7 @@ type Draft = { version: unknown; values: FormStoreValues };
  * The key that the resource `slug`'s form remembers its draft under: the record's route `key` on the edit page, and
  * `new` on the create page.
  */
-export function draftKey(slug: string, key?: string): string {
+export function formDraftKey(slug: string, key?: string): string {
     return `halogen:${slug}:${key ?? 'new'}`;
 }
 
@@ -21,7 +22,7 @@ export function draftKey(slug: string, key?: string): string {
  */
 export function restoreDraft(key: string, version: unknown): FormStoreValues | undefined {
     const draft = router.restore<Draft | null>(key);
-    return draft && JSON.stringify(draft.version) === JSON.stringify(version ?? null) ? draft.values : undefined;
+    return draft && sameJson(draft.version, version ?? null) ? draft.values : undefined;
 }
 
 /**

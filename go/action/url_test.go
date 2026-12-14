@@ -66,7 +66,7 @@ func TestAResourcesURLActionReadsItsURLAndBadgeForTheUser(t *testing.T) {
 		t.Fatal(err)
 	}
 	action := item.Action
-	if action.Schema.Name != "pending" || action.Kind != bind.ActionURL || action.Schema.IsResourceAction == nil || action.CountBadge == nil {
+	if action.Schema.Name != "pending" || action.Kind != bind.ActionURL || action.Schema.ResourceAction == nil || action.CountBadge == nil {
 		t.Fatalf("the action binds as %+v", action)
 	}
 	ctx := auth.WithUser(t.Context(), &editor{canEdit: true})

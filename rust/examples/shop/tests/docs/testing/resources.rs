@@ -284,7 +284,7 @@ mod open_create_page_values {
             .halogen::<User>()
             .scope(async || {
                 OrderResource::create_url_with(|data| {
-                    data.set(Order::customer_id, customer.id)
+                    data.insert(Order::customer_id, customer.id)
                 })
             })
             .await?;

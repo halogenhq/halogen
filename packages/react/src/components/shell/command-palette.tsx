@@ -216,7 +216,7 @@ export function CommandPalette({ open, onOpenChange, onShowShortcuts }: Props) {
                                     value={`page:${item.url}`}
                                     label={item.label}
                                     keywords={group.label ? [group.label] : undefined}
-                                    onSelect={() => visit(item.url, item.shouldOpenUrlInNewTab)}
+                                    onSelect={() => visit(item.url, item.openUrlInNewTab)}
                                 >
                                     {item.icon ? <Icon name={item.icon} /> : <FileTextIcon />}
                                     <Title>{item.label}</Title>

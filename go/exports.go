@@ -34,6 +34,7 @@ import (
 	"halogenhq.dev/halogen/i18n"
 	"halogenhq.dev/halogen/internal/bind"
 	"halogenhq.dev/halogen/internal/files"
+	"halogenhq.dev/halogen/internal/pages"
 	"halogenhq.dev/halogen/schema"
 )
 
@@ -451,7 +452,7 @@ func (p *Panel[U]) expired(ctx context.Context, id string) *web.Response {
 	days := (p.retention() + 24*time.Hour - 1) / (24 * time.Hour)
 	message := p.trans(ctx, "exports.expired", map[string]string{"days": strconv.FormatInt(int64(days), 10)})
 
-	return inertia.Render(errorPage, inertia.Props{"error": map[string]any{"status": http.StatusGone, "message": message}}).
+	return inertia.RenderPage(pages.Error{Error: schema.PageError{Status: http.StatusGone, Message: message}}).
 		WithStatus(http.StatusGone)
 }
 

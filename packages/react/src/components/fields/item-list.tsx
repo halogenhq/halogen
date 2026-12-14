@@ -46,19 +46,19 @@ export type ListAbilities = {
 
 export function listAbilities(
     component: {
-        addable?: boolean;
-        deletable?: boolean;
-        reorderable?: boolean;
+        withoutAdding?: boolean;
+        withoutDeleting?: boolean;
+        withoutReordering?: boolean;
         reorderableWithButtons?: boolean;
         cloneable?: boolean;
     },
     disabled: boolean,
     full: boolean,
 ): ListAbilities {
-    const reorder = !disabled && component.reorderable !== false;
+    const reorder = !disabled && !component.withoutReordering;
     return {
-        add: !disabled && component.addable !== false && !full,
-        delete: !disabled && component.deletable !== false,
+        add: !disabled && !component.withoutAdding && !full,
+        delete: !disabled && !component.withoutDeleting,
         reorder,
         buttons: reorder && !!component.reorderableWithButtons,
         clone: !disabled && !!component.cloneable && !full,

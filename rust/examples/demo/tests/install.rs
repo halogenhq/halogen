@@ -418,7 +418,7 @@ async fn every_generator_takes_the_same_flags_and_writes_formatted_code() {
         2,
         "{panel}"
     );
-    assert!(panel.contains("\"/build/halogen-extensions.js\""), "{panel}");
+    assert!(panel.contains("\"/build/halogen-extensions/extensions.js\""), "{panel}");
     assert!(panel.contains("\"/halogen/elements.js\""), "{panel}");
     // One compile of the renderer's stylesheet and the host's sources, its components and custom elements, with no
     // second `tailwindcss` import, whose utilities would come after Halogen's and beat its variants.
@@ -747,7 +747,11 @@ async fn make_halogen_exporter_and_importer_add_to_a_resource() {
 /// writing into the skeleton that `Skeleton::new("tables")` makes.
 fn with_tables() -> Application {
     let base = std::env::temp_dir().join(format!("halogen-skeleton-tables-{}", std::process::id()));
-    for file in ["public/build/halogen-extensions.js", "public/build/halogen/theme.css"] {
+    for file in [
+        "public/build/halogen-extensions/extensions.js",
+        "public/build/halogen-extensions/manifest.json",
+        "public/build/halogen/theme.css",
+    ] {
         let source = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join(file);
         let target = base.join(file);
         fs::create_dir_all(target.parent().unwrap()).unwrap();

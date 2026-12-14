@@ -114,8 +114,8 @@ pub mod arrange_filters_columns {
             .filters_layout(FiltersLayout::AboveContent)
             .filters_form_columns(
                 Responsive::new(1)
-                    .at(ContainerSize::Sm, 2)
-                    .at(ContainerSize::Lg, 4),
+                    .from(ContainerSize::Sm, 2)
+                    .from(ContainerSize::Lg, 4),
             )
     }
     //#endregion tables/filter-layout/4

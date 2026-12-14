@@ -92,3 +92,23 @@ func TestASectionHeaderKeepsAFormActionApartFromARecordAction(t *testing.T) {
 		t.Error("an empty header action writes")
 	}
 }
+
+func TestColumnSpansStayWithinTheGrid(t *testing.T) {
+	for _, raw := range []string{"0", "-1", "256"} {
+		var span schema.ColumnSpan
+		if err := json.Unmarshal([]byte(raw), &span); err == nil {
+			t.Errorf("accepted a span of %s", raw)
+		}
+	}
+	for span, want := range map[schema.ColumnSpan]string{
+		{}:                        "1",
+		schema.NewColumnSpan(-1):  "1",
+		schema.NewColumnSpan(256): "255",
+		schema.ColumnSpanFull:     `"full"`,
+	} {
+		got, err := json.Marshal(span)
+		if err != nil || string(got) != want {
+			t.Errorf("span %v wrote %s, want %s (error %v)", span, got, want, err)
+		}
+	}
+}

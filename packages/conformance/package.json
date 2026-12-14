@@ -38,6 +38,11 @@
             "@halogenhq/source": "./src/plugin.ts",
             "types": "./dist/src/plugin.d.ts",
             "import": "./dist/plugin.js"
+        },
+        "./scene": {
+            "@halogenhq/source": "./src/scene.ts",
+            "types": "./dist/src/scene.d.ts",
+            "import": "./dist/scene.js"
         }
     },
     "publishConfig": {
@@ -48,7 +53,8 @@
         "types:check": "tsc --noEmit",
         "lint": "oxlint --deny-warnings",
         "format": "oxfmt",
-        "check": "oxfmt --check && oxlint --deny-warnings",
+        "case:types": "node scripts/case-types.mjs",
+        "check": "oxfmt --check && oxlint --deny-warnings && npm run case:types && git diff --exit-code -- src/case.gen.ts",
         "test": "vitest run"
     },
     "dependencies": {
@@ -61,6 +67,8 @@
         "ajv": "^8.20.0",
         "ajv-formats": "^3.0.1",
         "axe-core": "^4.14.1",
+        "jsdom": "^31.0.1",
+        "json-schema-to-typescript": "^16.0.0",
         "oxfmt": "^0.81.0",
         "oxlint": "^1.96.0",
         "typescript": "^5.9.3",

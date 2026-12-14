@@ -63,7 +63,9 @@ pub mod prefill_creation {
 
     /// The order form, with `customer` chosen.
     pub fn new_order_for(customer: &Customer) -> laravel::Result<String> {
-        OrderResource::create_url_with(|data| data.set(Order::customer_id, customer.id))
+        OrderResource::create_url_with(|data| {
+            data.insert(Order::customer_id, customer.id)
+        })
     }
     //#endregion resources/linking/5
 }

@@ -1,5 +1,5 @@
 import {
-    draftKey,
+    formDraftKey,
     failed,
     isBuiltin,
     isLayout,
@@ -121,7 +121,7 @@ function DraftedForm({
         url: `${base}/form-actions`,
         states: formActions,
     };
-    const key = draftKey(resource.slug, record && recordKey(resource, record));
+    const key = formDraftKey(resource.slug, record && recordKey(resource, record));
     const [draft] = useState(() => restoreDraft(key, record?.version));
     const locked = !!resource.form.locked;
     // A locked record takes no save, so its form validates nothing either, and its wizard moves freely between steps.

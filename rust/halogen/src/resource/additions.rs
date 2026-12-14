@@ -12,6 +12,7 @@ use std::sync::Arc;
 use laravel::auth::Access;
 use serde_json::{Map, Value};
 
+use super::writes::database_transactions;
 use super::{
     BoxFuture, Exposure, FormRecord, IndexRecords, Narrowing, PageHeader, PageHeaders, ParentRecord, RecordAbility,
     RecordLessPage, RecordOptions, Resource, ResourceActions, ResourceActivityLog, ResourceAuthorization,
@@ -391,14 +392,13 @@ impl<U: Send + Sync + 'static> Added<U> {
 
     /// Runs `run` with what the policy says of `user` running an added record or bulk action under
     /// `ability` on the record whose route key is `key`: in one transaction, on the record read
-    /// again and locked, when the panel's `database_transactions` is on, which an error of `run`
-    /// rolls back.
+    /// again and locked, when `transactions` is on, which an error of `run` rolls back.
     async fn on_record<T, F, Fut>(
         &self,
         user: &U,
         key: &str,
         ability: RecordAbility,
-        database_transactions: bool,
+        transactions: bool,
         run: F,
     ) -> laravel::Result<Option<T>>
     where
@@ -406,7 +406,7 @@ impl<U: Send + Sync + 'static> Added<U> {
         F: FnOnce(laravel::Result<Access>) -> Fut + Send,
         Fut: Future<Output = laravel::Result<Option<T>>> + Send,
     {
-        if !database_transactions {
+        if !transactions {
             return run(self.record_access(user, key, ability, false).await).await;
         }
         let mut result = None;
@@ -429,11 +429,11 @@ impl<U: Send + Sync + 'static> Added<U> {
         user: &U,
         key: &str,
         ability: RecordAbility,
-        database_transactions: bool,
+        transactions: bool,
         prepared: &dyn PreparedBulk<U>,
     ) -> laravel::Result<Option<bool>> {
         let identity = self.inner.identity();
-        self.on_record(user, key, ability, database_transactions, move |access| async move {
+        self.on_record(user, key, ability, transactions, move |access| async move {
             if !access.is_ok_and(|access| access.allowed()) {
                 return Ok(None);
             }
@@ -878,23 +878,23 @@ impl<U: Send + Sync + 'static> ResourceActions<U> for Added<U> {
         input: Map<String, Value>,
         version: Option<&'a str>,
         related: &'a [(&'a str, &'a dyn Resource<U>)],
-        database_transactions: bool,
     ) -> BoxFuture<'a, ActionResult> {
         let Some(added) = self.find(action, is_record) else {
             return self
                 .inner
                 .actions()
-                .run_action(user, key, action, input, version, related, database_transactions);
+                .run_action(user, key, action, input, version, related);
         };
         Box::pin(async move {
             let (Placement::Record(ability) | Placement::RecordHeader(ability)) = added.placement else {
                 return Err(laravel::abort(404));
             };
+            let transactions = database_transactions::<U>(None).await;
             let relationships = Relationships::new(self, related).for_action(action);
             let relationships = &relationships;
             let identity = self.inner.identity();
             let ran = self
-                .on_record(user, key, ability, database_transactions, move |access| async move {
+                .on_record(user, key, ability, transactions, move |access| async move {
                     added.authorize(access?)?;
                     added.require_confirmation(Some((identity.slug(), key))).await?;
                     Ok(Some(added.run(user, identity, Some(key), input, relationships).await?))
@@ -956,18 +956,12 @@ impl<U: Send + Sync + 'static> ResourceActions<U> for Added<U> {
         versions: BTreeMap<String, String>,
         input: Map<String, Value>,
         related: &'a [(&'a str, &'a dyn Resource<U>)],
-        database_transactions: bool,
     ) -> BoxFuture<'a, BulkOutcome> {
         let Some(added) = self.find(action, is_bulk) else {
-            return self.inner.actions().run_bulk_action(
-                user,
-                action,
-                keys,
-                versions,
-                input,
-                related,
-                database_transactions,
-            );
+            return self
+                .inner
+                .actions()
+                .run_bulk_action(user, action, keys, versions, input, related);
         };
         Box::pin(async move {
             let Placement::Bulk(ability) = added.placement else {
@@ -980,10 +974,9 @@ impl<U: Send + Sync + 'static> ResourceActions<U> for Added<U> {
             let prepared = &*prepared;
             let mut outcome = added.outcome(keys);
             if !added.is_atomic() {
+                let transactions = database_transactions::<U>(None).await;
                 for key in keys {
-                    let ran = self
-                        .run_bulk_on(user, key, ability, database_transactions, prepared)
-                        .await;
+                    let ran = self.run_bulk_on(user, key, ability, transactions, prepared).await;
                     counts(&mut outcome, key, ran);
                 }
                 return Ok(outcome);

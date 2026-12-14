@@ -5,10 +5,12 @@
     "$schema": "https://unpkg.com/knip@6/schema.json",
     "ignoreWorkspaces": ["rust/examples/demo", "rust/examples/demo/plugins/redirects", "conformance/browser"],
     // The registry's primitives are shadcn's files as its CLI writes them (`ui:check`), exports and all. Core's main
-    // entry exports every wire type that the contract generates, which hosts read whether the renderer does or not.
+    // entry exports every wire type that the contract generates, which hosts read whether the renderer does or not, and
+    // the conformance suites' case types are generated whole from their schema.
     "ignoreIssues": {
         "packages/react/src/components/ui/**": ["exports"],
-        "packages/core/src/contract.gen.ts": ["types"]
+        "packages/core/src/contract.gen.ts": ["types"],
+        "packages/conformance/src/case.gen.ts": ["types"]
     },
     "workspaces": {
         // The root holds no code of its own: `lucide-static` is the icon list that `halogen-schema`'s tests read, and

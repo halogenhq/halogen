@@ -1,3 +1,5 @@
+import { isObject } from './json';
+import { trim } from './whitespace';
 import type { Derive } from './contract.gen';
 
 /**
@@ -5,7 +7,7 @@ import type { Derive } from './contract.gen';
  * the fields it names from `values`, the form's values.
  */
 export function derive(using: Derive, value: unknown, values: Record<string, unknown> = {}): string {
-    if (typeof using === 'object') return fill(using.template, values);
+    if (isObject(using)) return fill(using.template, values);
     const text = value == null ? '' : String(value);
     switch (using) {
         case 'slug':
@@ -17,7 +19,7 @@ export function derive(using: Derive, value: unknown, values: Record<string, unk
         case 'uppercase':
             return text.toUpperCase();
         case 'trim':
-            return text.replace(LEADING_BLANK, '').replace(TRAILING_BLANK, '');
+            return trim(text);
         default:
             throw new Error(`Unknown derivation ${JSON.stringify(using satisfies never)}`);
     }
@@ -25,7 +27,7 @@ export function derive(using: Derive, value: unknown, values: Record<string, unk
 
 /** The fields whose values a field derives from: the one it follows, or those that its template names. */
 export function derivedFrom({ field, using }: { field: string; using: Derive }): string[] {
-    return typeof using === 'object' ? placeholders(using.template) : [field];
+    return isObject(using) ? placeholders(using.template) : [field];
 }
 
 /** A `{name}`, or a brace written twice, which stands for itself. */
@@ -44,10 +46,6 @@ function fill(template: string, values: Record<string, unknown>): string {
         return value == null ? '' : String(value);
     });
 }
-
-/** Unicode's White_Space at the start or the end of a text, which Rust's `str::trim` strips, as the server trims. */
-const LEADING_BLANK = /^[\t\n\v\f\r \u0085\u00a0\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000]+/;
-const TRAILING_BLANK = /[\t\n\v\f\r \u0085\u00a0\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000]+$/;
 
 const LETTER_OR_DIGIT = /[\p{Alphabetic}\p{N}]/u;
 const SEPARATOR = /[\p{White_Space}_-]/u;

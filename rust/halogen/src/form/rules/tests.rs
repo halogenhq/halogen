@@ -368,9 +368,8 @@ fn a_distinct_field_outside_any_list_keeps_the_form_from_booting() {
         "{error}"
     );
 
-    let sibling = Form::<Post>::new().components((Select::new(Post::BODY)
-        .options([("a", "A")])
-        .disable_options_when_selected_in_sibling_repeater_items(),));
+    let sibling =
+        Form::<Post>::new().components((Select::new(Post::BODY).options([("a", "A")]).distinct_sibling_options(),));
     assert_eq!(sibling.check(&[]).unwrap_err().fields(), ["body"]);
     assert_eq!(sibling.check_item_form(), Ok(()), "a list's items may be distinct");
 }

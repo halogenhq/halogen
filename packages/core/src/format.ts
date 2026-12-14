@@ -1,3 +1,4 @@
+import { trim, trimEnd } from './whitespace';
 import type { DateFormat, DateStyle, NumberFormat } from './contract.gen';
 
 const units: [Intl.RelativeTimeFormatUnit, number][] = [
@@ -9,6 +10,33 @@ const units: [Intl.RelativeTimeFormatUnit, number][] = [
     ['minute', 60],
     ['second', 1],
 ];
+
+export function decimalParts(text: string) {
+    const parts = /^([+-]?)(\d*)(?:\.(\d*))?$/.exec(text);
+    return parts && (parts[2] || parts[3]) ? parts : null;
+}
+
+// Number accepts U+FEFF as whitespace even after the server's trim rule has kept it.
+export function plainNumber(text: string): number {
+    return text.includes('\ufeff') ? NaN : Number(text);
+}
+
+// Keep the digits if JSON would round an integer or lose a decimal place.
+export function readDigits(text: string): number | string | null {
+    const typed = trim(text);
+    if (!typed) return null;
+    const number = plainNumber(typed);
+    if (!Number.isFinite(number)) return text;
+    const unsafe = Number.isInteger(number) && !Number.isSafeInteger(number);
+    if (!unsafe && typed.length < 16) return number;
+    const parts = decimalParts(typed);
+    if (!parts) return unsafe ? text : number;
+    const [, sign, integer, decimals = ''] = parts;
+    const fraction = decimals.replace(/0+$/, '');
+    const whole = integer.replace(/^0+/, '') || '0';
+    const digits = (sign === '-' ? '-' : '') + whole + (fraction ? '.' + fraction : '');
+    return unsafe || String(number) !== digits ? digits : number;
+}
 
 /**
  * A number in `panelLocale`, the page's formatting locale (`panel.formattingLocale`), or in the format's own `locale`, with `decimalPlaces` digits after the
@@ -22,13 +50,13 @@ export function formatNumber(
     { decimalPlaces, currency, divideBy, locale, compact }: NumberFormat,
     panelLocale: string,
 ): string | null {
-    const text = typeof value === 'string' ? value.trim() : '';
-    const number = typeof value === 'number' ? value : text ? Number(text) : NaN;
+    const text = typeof value === 'string' ? trim(value) : '';
+    const number = typeof value === 'number' ? value : text ? plainNumber(text) : NaN;
     if (!Number.isFinite(number)) return null;
     const digits = decimalPlaces ?? undefined;
     // A decimal's text formats exactly, past the 15 or so significant digits that a number keeps, and so does its
     // division by a power of ten, which only moves its decimal point.
-    const exact = text ? (divideBy ? shifted(text, divideBy) : text) : null;
+    const exact = text ? (divideBy ? divided(text, divideBy) : text) : null;
     const amount = exact ?? (divideBy ? number / divideBy : number);
     return new Intl.NumberFormat(locale ?? panelLocale, {
         ...(currency ? { style: 'currency', currency } : {}),
@@ -39,14 +67,19 @@ export function formatNumber(
 }
 
 /** The decimal `text` divided by `divisor` as text, when the divisor is a power of ten, or null. */
-function shifted(text: string, divisor: number): string | null {
+function divided(text: string, divisor: number): string | null {
     const places = Math.log10(divisor);
-    const match = /^([+-]?)(\d+)(?:\.(\d+))?$/.exec(text);
+    const match = decimalParts(text);
     if (!Number.isInteger(places) || !match) return null;
     if (places === 0) return text;
     const [, sign, whole, fraction = ''] = match;
-    const digits = whole.padStart(places + 1, '0');
-    return `${sign}${digits.slice(0, digits.length - places)}.${digits.slice(digits.length - places)}${fraction}`;
+    return sign + shifted(whole + fraction, places + fraction.length);
+}
+
+export function shifted(text: string, places: number): string {
+    if (places === 0) return text;
+    const digits = text.padStart(places + 1, '0');
+    return digits.slice(0, -places) + '.' + digits.slice(-places);
 }
 
 /** A moment as text in a date format, its machine-readable form for `<time dateTime>`, and its full form. */
@@ -126,7 +159,7 @@ export function limitWords(text: string, count: number): { text: string; cut: bo
     let words = 0;
     for (const segment of segments) {
         if (!segment.isWordLike) continue;
-        if (words === count) return { text: `${text.slice(0, segment.index).trimEnd()}…`, cut: true };
+        if (words === count) return { text: `${trimEnd(text.slice(0, segment.index))}…`, cut: true };
         words += 1;
     }
     return { text, cut: false };
@@ -136,6 +169,6 @@ export function limitWords(text: string, count: number): { text: string; cut: bo
 export function splitList(text: string, separator: string): string[] {
     return text
         .split(separator)
-        .map((item) => item.trim())
+        .map(trim)
         .filter((item) => item !== '');
 }

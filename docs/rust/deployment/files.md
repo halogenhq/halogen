@@ -1,6 +1,6 @@
 ---
 title: Store uploads and generated files
-description: Choose private working disks, durable field storage, upload limits and file retention.
+description: Choose storage and upload limits for a deployed panel.
 type: how-to
 related:
   - deployment/index
@@ -10,7 +10,7 @@ prerequisites:
   - concepts/schema-and-renderers
 ---
 
-Keep working files private while publishing the photos your storefront needs. Define the disks in [Laravel for Rust](https://laravel.com/rust/docs/0.x/filesystem), then choose where each file goes before and after a save.
+Define the application’s disks in [Laravel for Rust](https://laravel.com/rust/docs/0.x/filesystem). Keep working files private. Choose the final destination and visibility of each field’s files separately.
 
 ## Choose a disk for each kind of file
 
@@ -63,7 +63,7 @@ Set field limits for individual files and a panel quota for uploads awaiting a s
 
 | Limit | Default | Setting or response |
 |---|---|---|
-| Individual file | Field rules | `FileUpload::max_size_kb` |
+| Individual file | Field rules | `FileUpload::max_size` |
 | Request body | 16 MiB | Framework `LimitUploads` middleware |
 | Rate | 60 files per user per minute | `429` above the limit |
 | Pending bytes | No cap | `Panel::max_pending_upload_bytes` returns a `422` field error on excess. |

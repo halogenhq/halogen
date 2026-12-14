@@ -8,6 +8,7 @@ import (
 	"go.laravel.com/validation/rule"
 
 	"halogenhq.dev/halogen/internal/bind"
+	"halogenhq.dev/halogen/internal/grid"
 	"halogenhq.dev/halogen/schema"
 )
 
@@ -111,7 +112,7 @@ func (c *CheckboxList) Columns(columns int) *CheckboxList {
 // ResponsiveColumns lays the checkboxes out in columns that follow their
 // container's size.
 func (c *CheckboxList) ResponsiveColumns(columns schema.Responsive[int]) *CheckboxList {
-	c.columns = &columns
+	c.columns = new(grid.Counts(columns))
 
 	return c
 }
