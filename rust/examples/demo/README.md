@@ -1,14 +1,14 @@
 # The Forge, Halogen's reference app
 
-[The Forge](https://demo.halogenhq.dev) is a software magazine and its community. Editors commission, review and publish articles. Moderators look after comments, meetups and newsletter readers. Admins pay writers. Explore the same newsroom through the app, the feature tests, the shared browser scenarios and the benchmark. The [coverage map](#coverage-map) explains why each feature belongs here.
+[The Forge](https://demo.halogenhq.dev) is a software magazine and its community. Follow a post from a contributor's draft through review and publication, moderate its comments or plan a meetup. The [coverage map](#coverage-map) connects each Halogen feature to the newsroom task that uses it and identifies tests for features the magazine leaves out.
 
-The app mounts two `halogen::Panel`s on [Laravel for Rust](https://laravel.com/rust). Staff use `/admin` and contributors use `/write`. The `halogen-react` crate renders both. The app uses the MIT-licensed Laravel for Rust skeleton (see `LICENSE.md`) without its Vite frontend. The magazine's React components live in `resources/js/`. CI builds their TSX with Vite and commits the asset module and theme under `public/build/` so you can [serve a checkout](#serving-the-app) without Node.
+The staff panel at `/admin` and the contributors' portal at `/write` run on [Laravel for Rust](https://laravel.com/rust). Both use `halogen-react`. The app uses the MIT-licensed skeleton (see `LICENSE.md`) without its Vite frontend. CI builds the magazine's components in `resources/js/` with Vite and commits the asset module and theme in `public/build/`. You can [serve a checkout](#serving-the-app) without Node.
 
-Work in `rust/examples/demo` for the app, feature tests and benchmark and in `conformance/browser` for browser scenarios. The Cargo workspace in `rust/` supplies `halogen` and `halogen-react` by path. The root npm workspace resolves `@halogenhq/react` and `@halogenhq/core` to `packages/react` and `packages/core`. See [Building the theme](#building-the-theme) to test a framework change with its use in The Forge before they land together.
+The app, feature tests and benchmark live in `rust/examples/demo`. The Cargo workspace in `rust/` supplies `halogen` and `halogen-react` by path. The root npm workspace resolves `@halogenhq/react` and `@halogenhq/core` to `packages/react` and `packages/core`. For a framework change, [build the theme](#building-the-theme) and test the app with the shared scenarios in `conformance/browser`.
 
 ## The domain
 
-A staff member is a user whose `role` identifies their persona. Access decisions follow that role and the rules of the record being read or changed.
+A staff member's `role` determines their persona. Policies check the role and the record involved in each request.
 
 | Role | Who | What sets the role apart from an editor |
 |---|---|---|
@@ -19,13 +19,13 @@ A staff member is a user whose `role` identifies their persona. Access decisions
 | `Moderator` | Community managers | Comments, meetups, venues and subscribers. Moderators write no posts and have no staff list. On a meetup they edit the logistics, while the agenda stays the editors' programme. A comment they delete goes to the trash, which they can't empty or restore from. |
 | `Viewer` | Board members and analysts | Everything but the subscribers and the venues' door codes, read only, and the activity log, which they read beside the admins. |
 
-These rules apply across roles:
+The following rules apply across roles.
 
-- nobody can delete their own account;
-- a published post has to be unpublished before anyone can delete it;
-- a deleted comment goes to the trash, out of the website, the moderation queue and its post's Comments page, until an editor restores it or an admin deletes it for good;
-- a confirmed slot of an agenda can move to another time but can't disappear, so a meetup that holds one can't be deleted;
-- the hooks of the post model decide who publishes a post and who chooses its reviewer, and the form, the actions and the relation managers all go through them, so they enforce one rule.
+- Nobody can delete their own account.
+- Unpublish a post before deleting it.
+- Deleting a comment moves it to the trash. It stays off the website, the moderation queue and the post's Comments page until an editor restores it or an admin deletes it permanently.
+- A confirmed agenda slot can move to another time. It must stay on the programme, so the meetup that holds it can't be deleted.
+- The post model's hooks enforce the same rules for publishing and choosing a reviewer across forms, actions and relation managers.
 
 ### The panel's pages
 
@@ -46,15 +46,15 @@ Categories and Tags use simple resources. Their lists open create and edit modal
 
 ### The publisher's titles
 
-The publisher runs The Forge and The Anvil, its sister title about hardware and the code that runs on it. A `Publication` stores each title's name, slug, tagline, accent and logo on the `public` disk, together with its staff membership. Writers work for one title; the section editor, community manager and board serve both. Admins run every title without membership rows. A freelance writer's sign-up grants no title until an editor adds one.
+The publisher runs The Forge and The Anvil, a magazine about hardware and the code that runs on it. Each `Publication` has a name, slug, tagline, accent, logo on the `public` disk and staff memberships. Writers work for one title. The section editor, community manager and board serve both. Admins run every title without membership rows. The staff panel opens the oldest title the user works for. Admins can register a publication or edit its profile from the publication menu.
 
-A title owns its posts and their comments, sections, tags, newsletter issues and readers. `/admin/anvil` therefore lists none of The Forge's records. Each title numbers its issues and maintains its taxonomy independently. Readers subscribe to each title separately: The Anvil can share a News section name, Rust tag, issue number 1 and reader addresses with The Forge. Staff, meetups, venues, programmes, article images and website redirects serve both titles. The panel and login open the oldest title the user works for, The Forge for its staff. Admins launch titles and edit the selected title's profile through the publication menu.
+A title owns its posts, comments, sections, tags, newsletter issues and readers. Open `/admin/anvil` to see The Anvil's own News section, Rust tag and issue number 1. A reader can subscribe to both titles with the same address. The publisher shares staff, meetups, venues, programmes, article images and website redirects across titles.
 
 ### The contributors' portal
 
-Staff and freelance writers use the Vietnamese-only contributors' portal at `/write`. Its login goes through the magazine's `/login` page and returns to the portal. That page links to `/write/register`, whose login link returns an existing writer through the same magazine login. Registration creates a contributor; the portal requires the emailed verification link before granting access and displays a waiting message until an editor assigns a title.
+Writers enter the Vietnamese portal at `/write` through the magazine's `/login` page or the **Contributor portal** link in the staff menu. The login page links to `/write/register`, where returning writers can follow the link back to login. A freelancer who signs up becomes a contributor. They must verify their email and wait for an editor to assign a title.
 
-The portal opens on the writer's drafts, such as `/write/forge/drafts`, and has no dashboard. Its top bar includes the staff Calendar as Gặp mặt, with the month's meetups for planning talks and write-ups. A writer's user menu in `/admin` also links to it as Contributor portal.
+The portal opens on the writer's drafts at a URL such as `/write/forge/drafts`. It has no dashboard. The top bar links to the shared Calendar as **Gặp mặt**, where writers can plan talks and write-ups around the month's meetups.
 
 ## Logins
 
@@ -70,7 +70,7 @@ The portal opens on the writer's drafts, such as `/write/forge/drafts`, and has 
 | `viewer@example.com` | Dung Hoang | Viewer | The Forge and The Anvil | English | `Europe/Berlin` |
 | `invited@example.com` | Hai Do | Author, invited, with an unverified email | The Forge | English | Hanoi, the panel's |
 
-The deterministic seed writes the same records on each run, with dates at fixed offsets from the run's day:
+The seed uses fixed offsets from the day of the run. It creates the same records in the same order each time.
 
 - the publisher's two titles, The Forge, with its anvil for a logo, and The Anvil, with the staff who work for each, The Forge's rows first, so that its keys are those of a seed with one title;
 - the sections with their subsections: News › Releases and Industry, Tutorials › Databases and Web, and Opinion;
@@ -86,14 +86,14 @@ The deterministic seed writes the same records on each run, with dates at fixed 
 
 ## Getting the app
 
-Clone Halogen to get the app at `rust/examples/demo`:
+Clone the repository to get the app and its workspace dependencies.
 
 ```sh
 git clone https://github.com/halogenhq/halogen
 cd halogen
 ```
 
-The repository keeps one root per toolchain. Cargo commands run in `rust/`, the Cargo workspace's root, or below it, and npm commands run at the repository's root, which holds the npm workspace. Each command block below starts from the repository's root and changes directory where it needs to.
+Each command block starts at the repository root. Run Cargo in `rust/` or the app directory and npm at the root unless the command specifies a workspace.
 
 ## Serving the app
 
@@ -151,14 +151,12 @@ git clean -fdq -- rust/halogen-react/dist rust/examples/demo/public/build go/rea
 
 ### Testing the source in CI
 
-Both `.github/workflows/tests.yml` and `.github/workflows/bench.yml` build from the commit under test. Their `frontend` jobs run `npm ci` and `npm run build`, copy the bundle and catalog into both backends, then clear `rust/examples/demo/public/build` before running `build:theme` and `build:halogen`. The demo's Vite config preserves the output directory so the theme survives the asset build. Starting with an empty directory keeps obsolete chunks out.
+The `frontend` jobs in `.github/workflows/tests.yml` and `.github/workflows/bench.yml` install and build the npm workspaces from the commit under test. They copy the bundle and catalog into each backend and clear the demo's build directory before building the theme and asset module. The tests workflow compares the bundle, catalog and contract copies with their sources.
 
-| Artifact | Contents | Jobs that replace the committed output |
+| Artifact | Contents | Consumers |
 |---|---|---|
-| `frontend-build` | Rust bundle and catalog copies and The Forge's theme and asset module | `tests` runs `rust`, `databases`, `plugin-template`, `skeleton`, `e2e` and `mcp-authorization-server`. The Rust benchmark runs in `bench`. |
-| `go-copies` | Go bundle and catalog copies | `tests` runs `go` and `go-databases`. The Go benchmark runs in `go-bench`. |
-
-The `tests` workflow compares both backends' copies of the bundle, catalog and contract with their sources. The Rust jobs use the Cargo workspace in `rust/`.
+| `frontend-build` | Rust bundle and catalog, demo theme and asset module | `rust`, `databases`, `plugin-template`, `skeleton`, `e2e`, `mcp-authorization-server` and the Rust benchmark |
+| `go-copies` | Go bundle and catalog | `go`, `go-databases`, `go-plugin-template`, Go browser runs and the Go benchmark |
 
 The `assets` workflow in `.github/workflows/assets.yml` builds before running `npm run check`, `npm run types:check`, `npm test` and size-limit. It doesn't compare the committed output with the sources. Its `extension` job builds the demo components in a separate project against packed packages, matching an application's npm installation.
 
@@ -179,7 +177,7 @@ The [halogenhq.dev](https://halogenhq.dev) website is built and deployed by hand
 
 ## Layout
 
-Rust declares the panels and behavior; the asset module supplies the app's components. Paths below are relative to `rust/examples/demo`:
+The following paths start in `rust/examples/demo`. Rust declares both panels. The asset module supplies the magazine's components.
 
 - `src/models/`: the models with their enums, factories and policies, among them `SavedView`, in which the staff keep their views of the lists, and `ActivityEntry`, the newsroom's activity log. `Publication` is a title of the publisher, which a `User` switches between as `HasTenants<Publication>` says. `AdminPolicy`, in `src/policies/admin.rs`, decides who may enter the panel, who reads Analytics, the style guide and the activity log, and who sees and changes the settings. Beside it, `MediaPolicy` decides who keeps the articles' images, `PortalPolicy` who enters the contributors' portal, and `PublicationPolicy` who launches a title and edits its profile.
 - `src/stores/`: the records that no table holds, which Halogen reads and writes through record stores: `MediaStore`, the images of the rich editor's folder.
@@ -210,15 +208,15 @@ Rust declares the panels and behavior; the asset module supplies the app's compo
 - `vite.halogen.config.ts`: the asset module's build, from the React renderer's template.
 - `resources/lang/halogen/vi.json`: the panels' Vietnamese messages, every one of Halogen's, and `resources/lang/portal/` and `resources/lang/newsroom/`: the `Portal` and `Newsroom` catalogs' English and Vietnamese messages.
 - `resources/views/`: the magazine's pages outside the panels, in their layout (`layouts/site.html`): its home and error pages, which the root view (`app.html`) renders on the server, and its login page; the post's preview, the meetup card that both the preview and the editor draw, and the issue's mail.
-- `tests/`: the feature tests, in one crate for each area of the domain, all sharing `tests/support`, whose staff work for The Forge and whose `forge()` and `anvil()` give the two titles:
-  - `posts`, `comments`, `taxonomy`, `events`, `audience`, `staff` and `media`, each covering its part of the magazine, the pages of its records included;
-  - `pages`: the two dashboards, Settings and the Calendar;
-  - `activity`: the activity log, from a post's timeline as each role reads it to the Activity page's filters and the year that `halogen:prune` keeps;
-  - `panel`: the login and the other auth pages, the shell, its navigation and its clusters, the history, the theme and the icons, the time zone, the notifications and their store, the languages, the routes, the Content Security Policy, the security events, the plugins, and the release checks, which are the boot check and the doctor;
-  - `portal`: the contributors' portal, from the magazine's login page and the sign-up to `SubmitForReview`, and the titles that each member of staff works for;
-  - `smoke`: each resource walked through as each role;
-  - `snapshots`: the posts' schema as each role receives it;
-  - `install.rs`: `halogen:install` and the generators, run on the skeleton in `tests/fixtures`.
+- `tests/` holds one test crate per domain area. The helpers in `tests/support/` supply staff and the two publications through `forge()` and `anvil()`.
+  - `posts`, `comments`, `taxonomy`, `events`, `audience`, `staff` and `media` exercise records and their pages. `posts/discussions.rs` checks membership at mention and delivery.
+  - `pages` covers the dashboards, Settings and Calendar.
+  - `activity` checks timelines, the publication recorded for each write, the Activity page's filters and the year of history that `halogen:prune` keeps.
+  - `panel` covers authentication, navigation, clusters, history, themes, icons, time zones, notifications and storage, languages, routes, Content Security Policy, security events, plugins, boot checks and the doctor. `panel/boot_check.rs` checks both panels and rejects invalid social login and action registrations.
+  - `tenancy` covers membership, registration, profiles, isolation, ownership, the API and MCP.
+  - `portal` covers the magazine login, sign-up and email verification, drafts, language, title access and `SubmitForReview`.
+  - `smoke` walks resources by role. `snapshots` holds the post schema each role receives.
+  - `conformance.rs` runs the shared HTTP cases against the seed. `install.rs` runs `halogen:install` and the generators on the skeleton in `tests/fixtures`.
 - `benches/panel/`: the benchmark, which grows The Forge to the scale you choose and times the requests that its staff make most often.
 - `deploy/cloudflare/`: the [public deployment](#deploying-the-forge) of The Forge.
 
@@ -226,7 +224,7 @@ The [browser scenarios](#running-the-e2e-scenarios) in `conformance/browser/` dr
 
 ## Running the tests
 
-Set `DATABASE_URL` in the environment. Cargo selects PostgreSQL by default, `mysql` for MySQL or MariaDB and `sqlite` for SQLite. On a server, `refresh_database` creates a database for each test. Give the test user permission to create databases.
+Set `DATABASE_URL` to a database reserved for your run. PostgreSQL is the default. Use the `mysql` feature for MySQL and MariaDB or `sqlite` for SQLite. On a database server, `refresh_database` needs permission to create a database per test.
 
 ```sh
 cd rust
@@ -240,7 +238,7 @@ DATABASE_URL=mariadb://root@127.0.0.1/halogen_demo cargo test -p halogen-demo --
 DATABASE_URL=sqlite:///tmp/halogen_demo.sqlite?mode=rwc cargo test -p halogen-demo --no-default-features --features sqlite
 ```
 
-On SQLite, `refresh_database` gives each test in parallel a numbered copy of the file that `DATABASE_URL` names. MySQL and MariaDB skip the posts' full-text tests: InnoDB indexes committed rows, while the tests run inside transactions (upstream ask U49).
+Run one area with `cargo test -p halogen-demo --test posts` or the shared HTTP cases with `cargo test -p halogen-demo --test conformance`. On SQLite each parallel test uses a numbered copy beside the named file. The posts' full-text tests skip MySQL and MariaDB because InnoDB indexes committed rows and these tests run in transactions (U49).
 
 In `tests/posts/export.rs` and `tests/audience/export.rs`, the queue fake keeps the export request's planning job. Run `app.job(queue.queued_export_plan::<R, _>())` before `assert_export_queued` or `queued_export` inspects its batch. Without the fake, the sync queue runs the plan, range jobs and callback during the request.
 
@@ -287,7 +285,6 @@ export DATABASE_URL=postgres://postgres@127.0.0.1/halogen_e2e
 npx playwright test                    # every scenario
 npx playwright test reactivity         # one of them
 E2E_PORT=8002 npx playwright test      # on another port
-npx playwright test --project=react visual --update-snapshots   # the React baselines, after a change of style
 ```
 
 To test an app already serving, set `BASE_URL`. Prepare it with a fresh seed and direct its stderr to `SERVER_LOG`.
@@ -302,7 +299,7 @@ Whole-page screenshots use a window as tall as the document. This keeps the stic
 
 The React baselines live under `__screenshots__/react/` for Chromium and `__screenshots__/react-webkit/` for WebKit. Inspect each diff against the committed image. After confirming an intended change, run `npx playwright test --project=react visual --update-snapshots` in `conformance/browser` to capture both sets.
 
-For each Halogen change, the `e2e` job in `.github/workflows/tests.yml` runs every scenario against PostgreSQL on `ubuntu-24.04-arm` and retains failing traces. The workflow's `databases` job runs feature tests and an E2E smoke against each engine's oldest and newest supported releases. The smoke comprises `posts-table`, `relation-managers`, `conflict-merge`, `session-lock` and `dashboard`.
+The `e2e` job in `.github/workflows/tests.yml` exercises both backends on PostgreSQL 18, MySQL 8.4, MariaDB 11.8 and SQLite. The arm64 runners compare each engine with the same baselines and retain traces on failure. `backend.ts` records which scenarios each backend supports.
 
 ### The scenarios
 
@@ -427,15 +424,15 @@ cd rust
 DATABASE_URL=postgres://127.0.0.1/halogen_bench BENCH_ROWS=10000,1000000 cargo bench -p halogen-demo --bench panel
 ```
 
-Select the engine's Cargo feature as for tests. `benches/panel/main.rs` documents the remaining variables: samples per case, report path and a baseline report for regression checks. Reports go to `rust/target/bench/` unless `BENCH_OUT` names another path. The `bench` workflow in `.github/workflows/bench.yml` runs every engine at 10,000 and 1,000,000 rows. It fails pull requests that regress against main's latest report. [Performance](../../../docs/rust/concepts/performance.md) publishes the results.
+Use the same engine feature as for the tests. `benches/panel/main.rs` describes the sample count, report path and baseline. Reports go to `rust/target/bench/` unless you set `BENCH_OUT`. [Performance](../../../docs/rust/concepts/performance.md) publishes the results.
 
-The `bench` workflow runs on pushes to `main` and on pull requests that change `rust/halogen*/**`, `rust/examples/demo/**`, `go/**`, `packages/core/**`, `packages/react/**`, `package.json`, `package-lock.json`, `.node-version`, `rust/Cargo.toml`, `rust/Cargo.lock` or `.github/workflows/bench.yml`. Its `frontend` job uploads `frontend-build` for the Rust benchmark and `go-copies` for the Go benchmark. Each benchmark replaces the committed output with its artifact.
+The `bench` workflow runs on every pull request, pushes to `main` and manual dispatch. Both benchmarks use the frontend artifacts for the commit under test. The Rust benchmark measures all four engines at 10,000 and 1,000,000 rows and compares each pull request with a passing report for that engine on `main`. The Go benchmark runs on PostgreSQL and SQLite.
 
 ## Coverage map
 
-Read each row from a feature to the place the newsroom uses it, the reason and the [documentation](../../../docs/rust/getting-started/index.md). Paths beginning with `e2e/` refer to `conformance/browser/`. Keep the row with the change that places, moves or removes the feature. [Test helpers](#test-helpers) lists the uses of `halogen::testing`. [Planned phases](#planned-phases) records intended placements and [Not placed](#not-placed) lists features covered outside the magazine.
+Use the tables to find where the newsroom uses a feature, why it belongs there and its [documentation](../../../docs/rust/getting-started/index.md). Paths starting with `e2e/` refer to `conformance/browser/`. Keep each row with the change that places, moves or removes its feature. [Test helpers](#test-helpers) maps the uses of `halogen::testing`. [Planned phases](#planned-phases) records intended placements. [Not placed](#not-placed) identifies coverage outside the magazine.
 
-**Runs on:** PostgreSQL 15 to 19, MySQL 8.4 and 9.7, MariaDB 10.11 to 12.3, and SQLite. Use the commands in [Running the tests](#running-the-tests) with the presets in `.env.example`. The `databases` job in `.github/workflows/tests.yml` runs the feature suite and E2E smoke on each engine's oldest and newest supported releases, SQLite's on files.
+The `databases` job runs the feature tests on PostgreSQL 15 and 19, MySQL 8.4 and 9.7, MariaDB 10.11 and 12.3, and SQLite files. See [Running the tests](#running-the-tests) for commands and `.env.example` for connection presets.
 
 ### The panel and its shell (`src/admin/mod.rs`)
 
@@ -1306,11 +1303,11 @@ The phase specs also assign these places to their features:
 | P55 MCP server | The official MCP conformance suite against the server in CI, once the suite can send a credential (T55.1); Posts: the tags manager opened with `McpAccess::relation_manager::<TagsRelationManager>()`, so that an editor's agent tags a post (T55.8); an action's own input for agents with `McpAccess::action_with::<A>()` (T55.8); a token or a consent limited to some titles, refused under another title's URL (T55.8, with P54's credentials); a list's lens by name in `read` once P49 T49.5 builds lenses. |
 | P56 in-panel agent chat (T56.4, T56.5, T56.7–T56.11) | Posts: an editor shares a post and his unsaved draft and accepts the suggested excerpt while keeping the title he typed; a selection of five posts in review that `Publish` still names after a visit to Categories; Comments: a moderator's pending comments rendered in the sheet, paged and sorted with no further turn, and approved after the modal; Dashboard: an admin's Posts per week chart in the conversation; a post's discussion: the assistant's summary of the reviewers' notes, which a contributor reads without seeing other writers' posts. The assistant is off in `.env.example`, and the tests use the fake provider. After v1 (T56.1–T56.3): an editor's "Review desk" screen, and the Posts table inside Claude as an MCP App. |
 | P57 dev-time MCP | The app's own development: before changing a resource, its developers ask the `halogen` dev server to describe `PostResource` and run the doctor on the app's schema. |
-| P59 HTTP API | The routes over what each resource's `ApiAccess` opens (T59.3–T59.6), each operation it doesn't open a `404`: Comments: a moderator's hourly script approves the pending comments, all but the ones it flags, with her personal access token, one outcome per comment (`tests/comments/api.rs`); Posts: the newsroom's weekly digest lists the week's published posts grouped by category, and its search-engine script rewrites a post's SEO title with the post's `ETag` in `If-Match`, a `428` without it and a `412` with the post as it is now when an editor saved it since, without the writers' fees for anyone (`tests/posts/api.rs`); Issues: the queued `Send` answered `202` and followed at its run URL, another staff member's a `404` (`tests/audience/api.rs`); AgendaItems: a slot read under another meetup a `404` (`tests/events/api.rs`). |
+| P59 HTTP API | The routes over what each resource's `ApiAccess` opens (T59.3–T59.6), each operation it doesn't open a `404`: Comments: a moderator's hourly script approves the pending comments, all but the ones it flags, with her personal access token, one outcome per comment (`tests/comments/api.rs`); Posts: the newsroom's weekly digest lists the week's published posts grouped by category, and its search-engine script rewrites a post's SEO title with the post's `ETag` in `If-Match`, a `428` without it and a `412` with the saved post when an editor has changed it, without the writers' fees for anyone (`tests/posts/api.rs`); Issues: the queued `Send` answered `202` and followed at its run URL, another staff member's a `404` (`tests/audience/api.rs`); AgendaItems: a slot read under another meetup a `404` (`tests/events/api.rs`). |
 
 ### Not placed
 
-These features have no honest place in the magazine. Each entry retains the reason and the tests or other evidence that cover it instead:
+The magazine has no use for the following features. Each entry explains why and points to the tests or other evidence that cover it.
 
 - **Siblings of a placed feature, which run its code path:** `gt`, `gte` and `lt` (beside `lte`), `before` and `after_or_equal` (beside `after` and `before_or_equal`), `max_date` (beside `min_date`), `ImageEntry::circular` (beside `ImageColumn::circular`), `TextEntry::url` and `open_url_in_new_tab` (beside the canonical URL's `suffix_url_action`, whose `UrlAction` opens the original in a tab of its own), `TextEntry::color` (beside `colors`), `format_state_with` (beside `dehydrate_state_with`), `TextColumn::exists` and its Yes or No (beside `IconColumn::exists`), `ActionResult::danger` (beside `success` and `notify`), `success_notification_title` (beside `failure_notification_title`), `created_notification` (beside `saved_notification`), `edit_page_redirect` (beside `create_page_redirect`), a `ViewAction` in an edit page's header (beside the staff's and the venues' rows; the post's tabs lead from its edit page to its View page), an action's `link()` (beside the rows' and the hints' links, which their place draws without it) and `badge()` (beside a header button's count badge, which reads as a control where a badge-shaped trigger reads as a status), `RichEditor::without_toolbar_buttons` and `MarkdownEditor::without_toolbar_buttons` (beside `toolbar_buttons`), `MarkdownEditor::min_height` and the Markdown attachments' `file_attachments_disk`, `file_attachments_accepted_file_types` and `file_attachments_max_size_kb` (beside the comments' `max_height` and `file_attachments_directory`), `Mentions::query_with` (beside `searchable_columns`), `CustomBlock::preview` (beside `render`), `RichContentRenderer`'s `text_colors`, `link_protocols`, `plugin` and `file_attachments_visibility` (beside the preview's `file_attachments_disk`), the rich editor's `H5`, `H6`, alignment, underline, subscript and superscript, and the other tools of the table and the grid (beside the post's), and `@halogenhq/core`'s `formatNumber` (beside `formatDate`, and run by the panel's own columns, stats and charts). Crate unit tests and Vitest cover them, and [the docs](../../../docs/rust/getting-started/index.md) document them.
 - **The parts of a nested list that the Agenda page has no use for:** an import, relation managers, a record sub-navigation of the nested resource's own, header actions on its list, form actions, uploads, `relationship` and `options_from` selects, and live fields. A slot is a title, a time and a length, which the editors write one at a time or on the meetup form, with no file, related list or page of its own. Each runs the handler that a resource of its own runs, bound to the parent record by the panel's one resolver, which `conformance/http/nested` exercises on the Agenda page, and [Resources](../../../docs/rust/resources/nested-resources.md) documents them.
@@ -1407,9 +1404,9 @@ These features have no honest place in the magazine. Each entry retains the reas
 - **The global search's other knobs:** a related column such as `(Post::user, User::name)`, since the writer is found in the Staff group, as the posts list finds no post by its author's name either; `global_search_results_limit`, `global_search_sort`, `split_global_search_terms`, `global_search_result_url` and `global_search_result_actions` on a resource, and `without_global_search`, `global_search_debounce` and `global_search_key_bindings` on the panel. Ten results a resource in the panel's order, split terms, the record's own page and ⌘K serve every desk of the magazine. A column that a table shows only to some users, searched only for them, has no place either: none of the searchable columns of The Forge is hidden from a role that reaches its list. Crate unit tests (`global_search.rs`, `boot.rs`) and Vitest (`command-palette.test.tsx`) cover them.
 - **`without_activity_log` on a resource:** every write of The Forge's staff belongs in its history, the subscribers' included, whose changes the magazine keeps as the trail of their consent. A crate test (`activity_log_tenants.rs`) checks that such a resource records nothing and shows no timeline, and [Activity log](../../../docs/rust/resources/activity-log.md) documents it.
 - **Tenant domains and records owned through a join table** (P16 T16.7): `Panel::tenant_domain` and `tenant_ownership_relationship` over a `#[belongs_to_many]` relation. A tenant domain moves every title of a panel to a host of its own, while The Forge's titles live under `/admin/{publication}`, and a panel's providers are built before the application reads its environment, so no deployment of the magazine switches its titles to hosts that the tests could follow. The venues are the one record that both titles book, and the publisher shares every venue between them, so no venue belongs to some titles and not to others. The crate's `tests/tenant_domain.rs` covers the hosts, its unit tests (`tenancy/ownership.rs`) and the compiled samples of its guide cover the join table, and [Panel](../../../docs/rust/tenancy/domains.md) and [Resources](../../../docs/rust/tenancy/index.md) document them.
-- **One discussion of a record read from two panels** (P16 T16.12): each panel holds its own discussions, so a post's review thread in the contributors' portal would be a thread apart from the staff's at `/admin`, and the portal lets no editor in (`PortalPolicy`), so the writer alone would read it. The crate's `tests/discussions_in_panels.rs` covers each panel's own deliveries, a page's thread for each tenant and a delivery dropped once its reader leaves the tenant, and [Discussions](../../../docs/rust/realtime/discussions.md) documents them.
+- **One discussion of a record read from two panels** (P16 T16.12). A post's review thread belongs to the staff panel. Editors can't enter the portal, where the writer would be the only reader of a separate thread. The crate's `tests/discussions_in_panels.rs` checks each panel's delivery and access rules. In The Forge, `a_mention_requires_membership_at_posting_and_delivery` in `tests/posts/discussions.rs` checks that a mention skips outsiders and a queued notification stops if its recipient leaves the publication. See [Discussions](../../../docs/rust/realtime/discussions.md).
 - **Tenant billing hooks** (D44): `Panel::tenant_billing_provider` with a `BillingProvider`, `tenant_billing_route_slug`, `requires_tenant_subscription` on the panel, and the argument of that name on a resource and a page. The Forge and The Anvil belong to one publisher, which doesn't bill itself. Crate tests (`tests/billing.rs`) cover them with a provider fixture whose tenants are and aren't subscribed, and [Panel](../../../docs/rust/tenancy/billing.md) documents them.
-- **Actions that a shared resource or page shows in one panel alone,** which P16 T16.9 adds: `in_panel::<P>` on `Actions`, `BulkActions` and `PageActions`, and `PageActions::add_with`. The Forge's two panels list the posts through resources of their own, the staff's Posts and the portal's drafts, each of which places `SubmitForReview` where its panel needs it, and the Calendar, the one page that both are to share, runs no action. Crate tests (`tests/actions_in_panels.rs`) cover it, and [Actions](../../../docs/rust/actions/placing-actions.md) documents it.
+- **Actions that a shared resource or page shows in one panel alone** (P16 T16.9). Staff Posts and portal Drafts are separate resources. Each places `SubmitForReview` itself. The shared Calendar has no actions. For `in_panel::<P>` on `Actions` and `BulkActions`, the crate's `tests/activity_log_tenants.rs` checks placement in `each_panel_shows_the_action_as_it_configures_it`, execution in `one_test_runs_the_same_action_in_each_panel` and missing registrations in `a_run_posted_to_a_panel_that_didnt_add_the_action_is_not_found`. For `PageActions::in_panel` and `PageActions::add_with`, `only_the_panel_that_adds_a_page_action_can_run_it` in `tests/schema_pages.rs` checks visibility and execution. See [Actions](../../../docs/rust/actions/placing-actions.md).
 - **A page's discussion, one for each tenant** (`#[halogen::page(.., discussions)]`), which P16 T16.12 keys under its tenant: the magazine talks about its posts and its issues, each a record with a thread of its own, and none of its pages holds a conversation of its own. Crate tests (`tests/discussions_in_panels.rs`) cover a page's thread under two tenants and its notifications in two panels, and [Discussions](../../../docs/rust/realtime/discussions.md) documents it.
 - **Right-to-left layouts:** a catalog whose `layout.direction` is `rtl` lays the panel out from right to left, with the sidebar at the inline start, logical sides throughout and mirrored arrows. The Forge publishes in English and Vietnamese, which both run left to right, so a right-to-left catalog would exist only to show the feature. The renderer's Vitest tests (`rtl.test.tsx`) draw the shell, a list, a form, a modal and a menu under `dir="rtl"`, and [Panel](../../../docs/rust/panels/languages.md) documents them.
 - **A `Money` mask's fixed separators:** The Forge's staff type the fees and the meetups' prices as their own language writes them, with `TextInput::money("VND")`, so no amount of the magazine keeps one country's separators. Crate unit tests (`form/fields/text_input.rs`), the trybuild case of its type bound, the schema corpus (`text-details.json`) and Vitest (`fields.test.tsx`) cover it, and [Fields](../../../docs/rust/forms/text-input.md#mask) documents it.

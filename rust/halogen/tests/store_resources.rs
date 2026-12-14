@@ -6,7 +6,6 @@
 //! impersonation, which it finds by its type rather than by its name. The stores live in memory
 //! here, so that the panel's guarantees are tested apart from a disk or a directory.
 
-use std::panic::{AssertUnwindSafe, catch_unwind};
 use std::sync::Mutex;
 
 use halogen::action::{Actions, BulkActions, DeleteAction, EditAction, ImpersonateAction};
@@ -16,80 +15,25 @@ use halogen::form::{FileUpload, Form, TextInput};
 use halogen::store::{Capability, RecordStore, Stored};
 use halogen::table::{SourcePage, SourceQuery, Table, TableSource, TextColumn};
 use halogen::testing::prelude::*;
-use halogen::{
-    Action, ActionDefinition, ActionResult, BulkCollectionAction, Panel, Renderer, Row, Status, any_user, schema,
-};
-use laravel::auth::{Access, Authenticatable, UserProvider};
-use laravel::embed::Embedded;
+use halogen::{Action, ActionDefinition, ActionResult, BulkCollectionAction, Panel, Row, Status, any_user, schema};
+use laravel::auth::Access;
 use laravel::event::{self, Event};
-use laravel::foundation::ApplicationBuilder;
-use laravel::hash::PasswordHash;
 use laravel::http::client::Attachment;
 use laravel::storage;
 use laravel::testing::prelude::*;
 use serde::Serialize;
 use serde_json::json;
 
-#[path = "support/renderer/mod.rs"]
-mod renderer;
+pub mod support;
 
-use renderer::Fixture;
-
-#[derive(Clone, Serialize, Row)]
-pub struct User {
-    #[row(key)]
-    id: i64,
-}
+use support::renderer::Fixture;
+use support::{EDITOR, User, WRITER, boot_report};
 
 impl HasImpersonation for User {
     async fn find_for_impersonation(_id: i64) -> laravel::Result<Option<User>> {
         Ok(None)
     }
 }
-
-impl Authenticatable for User {
-    type Id = i64;
-
-    fn auth_id(&self) -> i64 {
-        self.id
-    }
-
-    fn auth_password(&self) -> Option<&PasswordHash> {
-        None
-    }
-
-    fn remember_token(&self) -> Option<&str> {
-        None
-    }
-}
-
-/// The session guard's provider, which finds no user: each request is sent `acting_as` its user.
-struct Users;
-
-impl UserProvider for Users {
-    type User = User;
-
-    async fn find(&self, _id: &i64) -> laravel::Result<Option<User>> {
-        Ok(None)
-    }
-
-    async fn find_for_login(&self, _login: &str) -> laravel::Result<Option<User>> {
-        Ok(None)
-    }
-
-    async fn update_password(&self, _user: &User, _password: &PasswordHash) -> laravel::Result<()> {
-        Ok(())
-    }
-
-    async fn update_remember_token(&self, _user: &User, _token: &str) -> laravel::Result<()> {
-        Ok(())
-    }
-}
-
-/// An editor, who renames and deletes the images.
-const EDITOR: User = User { id: 1 };
-/// A writer, who only browses them.
-const WRITER: User = User { id: 2 };
 
 /// An image of the library, whose name is its key.
 #[derive(Debug, Clone, PartialEq, Serialize, Row)]
@@ -527,16 +471,11 @@ fn panel() -> Panel<User> {
         .resource::<ReleaseResource>()
 }
 
-fn configure() -> ApplicationBuilder {
-    Application::configure()
-        .for_testing(env!("CARGO_MANIFEST_DIR"))
+fn create() -> Application {
+    support::configure(panel())
         .with_services(|app| {
-            app.instance(Users);
             app.instance(Library::default());
             app.instance(Releases::default());
-        })
-        .with_auth(|auth, _| {
-            auth.session::<Users>();
         })
         .with_events(|events, _| {
             // A listener that fails once the store holds the image renamed `broken.jpg`.
@@ -547,13 +486,7 @@ fn configure() -> ApplicationBuilder {
                 }
             });
         })
-        .with_providers(|providers| {
-            providers.add(panel());
-        })
-}
-
-fn create() -> Application {
-    configure().create()
+        .create()
 }
 
 #[test]
@@ -566,8 +499,7 @@ fn an_edit_page_over_a_store_that_doesnt_update_fails_the_boot_naming_both() {
     let panel = Panel::new(any_user::<User>)
         .renderer::<Fixture>()
         .resource::<ReadOnlyImageResource>();
-    let panic = catch_unwind(AssertUnwindSafe(|| assert_panel_boots(&panel))).expect_err("the panel boots");
-    let report = panic.downcast::<String>().expect("the report");
+    let report = boot_report(&panel);
     assert!(
         report.contains("ReadOnlyImageResource has an Edit page, which its store `")
             && report.contains("ReadOnlyLibrary` can't serve: the store's capabilities don't name `update`"),
@@ -585,8 +517,7 @@ fn an_impersonate_action_in_a_panel_without_impersonation_fails_the_boot_naming_
     let panel = Panel::new(any_user::<User>)
         .renderer::<Fixture>()
         .resource::<StaffResource>();
-    let panic = catch_unwind(AssertUnwindSafe(|| assert_panel_boots(&panel))).expect_err("the panel boots");
-    let report = panic.downcast::<String>().expect("the report");
+    let report = boot_report(&panel);
     assert!(
         report.contains("the `users` resource's `ImpersonateAction` acts as another user")
             && report.contains("add `impersonation()` to the panel"),

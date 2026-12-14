@@ -11,73 +11,19 @@ use halogen::custom::CustomPage;
 use halogen::form::{FormState, Step, TextInput, Wizard};
 use halogen::testing::prelude::*;
 use halogen::{
-    Action, ActionDefinition, ActionResult, AssetModule, Badge, CustomElements, Input, Panel, PanelPage, Renderer,
-    any_user,
+    Action, ActionDefinition, ActionResult, AssetModule, Badge, CustomElements, Input, Panel, PanelPage, any_user,
 };
-use laravel::auth::{Access, Authenticatable, UserProvider};
-use laravel::embed::Embedded;
-use laravel::foundation::ApplicationBuilder;
-use laravel::hash::PasswordHash;
+use laravel::auth::Access;
 use laravel::testing::prelude::*;
 use serde::{Deserialize, Serialize};
 use serde_json::json;
 
-#[path = "support/renderer/mod.rs"]
-mod renderer;
+pub mod support;
 
-use halogen::schema;
-use renderer::Fixture;
+use support::renderer::Fixture;
+use support::{EDITOR, User};
 
-#[derive(Clone, Serialize)]
-struct User {
-    id: i64,
-    is_editor: bool,
-}
-
-impl Authenticatable for User {
-    type Id = i64;
-
-    fn auth_id(&self) -> i64 {
-        self.id
-    }
-
-    fn auth_password(&self) -> Option<&PasswordHash> {
-        None
-    }
-
-    fn remember_token(&self) -> Option<&str> {
-        None
-    }
-}
-
-/// The session guard's provider, which finds no user: each request is sent `acting_as` its user.
-struct Users;
-
-impl UserProvider for Users {
-    type User = User;
-
-    async fn find(&self, _id: &i64) -> laravel::Result<Option<User>> {
-        Ok(None)
-    }
-
-    async fn find_for_login(&self, _login: &str) -> laravel::Result<Option<User>> {
-        Ok(None)
-    }
-
-    async fn update_password(&self, _user: &User, _password: &PasswordHash) -> laravel::Result<()> {
-        Ok(())
-    }
-
-    async fn update_remember_token(&self, _user: &User, _token: &str) -> laravel::Result<()> {
-        Ok(())
-    }
-}
-
-const EDITOR: User = User { id: 1, is_editor: true };
-const VIEWER: User = User {
-    id: 2,
-    is_editor: false,
-};
+const VIEWER: User = User::new(2, "Bao");
 
 /// The reasons that the runs of [`Archive`] were given, which its modal collects.
 static ARCHIVED: Mutex<Vec<String>> = Mutex::new(Vec::new());
@@ -309,22 +255,8 @@ fn panel() -> Panel<User> {
         )
 }
 
-fn configure() -> ApplicationBuilder {
-    Application::configure()
-        .for_testing(env!("CARGO_MANIFEST_DIR"))
-        .with_services(|app| {
-            app.instance(Users);
-        })
-        .with_auth(|auth, _| {
-            auth.session::<Users>();
-        })
-        .with_providers(|providers| {
-            providers.add(panel());
-        })
-}
-
 fn create() -> Application {
-    configure().create()
+    support::create(panel())
 }
 
 #[test]

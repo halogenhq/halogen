@@ -14,63 +14,16 @@ use halogen::custom::BoxFuture;
 use halogen::form::{Form, OneTimeCodeInput};
 use halogen::testing::prelude::*;
 use halogen::testing::{FakeGlobalSearchProvider, PassesMultiFactorChallenges};
-use halogen::{Action, ActionDefinition, ActionResult, Input, Page, Panel, PanelPage, Renderer, any_user, schema};
-use laravel::auth::{Access, Authenticatable, UserProvider};
-use laravel::embed::Embedded;
-use laravel::foundation::ApplicationBuilder;
-use laravel::hash::PasswordHash;
+use halogen::{Action, ActionDefinition, ActionResult, Input, Page, Panel, PanelPage, any_user, schema};
+use laravel::auth::Access;
 use laravel::testing::prelude::*;
 use serde::{Deserialize, Serialize};
 use serde_json::json;
 
-#[path = "support/renderer/mod.rs"]
-mod renderer;
+pub mod support;
 
-use renderer::Fixture;
-
-#[derive(Clone, Serialize)]
-struct User {
-    id: i64,
-}
-
-impl Authenticatable for User {
-    type Id = i64;
-
-    fn auth_id(&self) -> i64 {
-        self.id
-    }
-
-    fn auth_password(&self) -> Option<&PasswordHash> {
-        None
-    }
-
-    fn remember_token(&self) -> Option<&str> {
-        None
-    }
-}
-
-/// The session guard's provider, which finds no user: each request is sent `acting_as` its user.
-struct Users;
-
-impl UserProvider for Users {
-    type User = User;
-
-    async fn find(&self, _id: &i64) -> laravel::Result<Option<User>> {
-        Ok(None)
-    }
-
-    async fn find_for_login(&self, _login: &str) -> laravel::Result<Option<User>> {
-        Ok(None)
-    }
-
-    async fn update_password(&self, _user: &User, _password: &PasswordHash) -> laravel::Result<()> {
-        Ok(())
-    }
-
-    async fn update_remember_token(&self, _user: &User, _token: &str) -> laravel::Result<()> {
-        Ok(())
-    }
-}
+use support::User;
+use support::renderer::Fixture;
 
 /// The users who turned codes by text message on, as a plugin keeps them in its own table.
 static ENROLLED: Mutex<Vec<i64>> = Mutex::new(Vec::new());
@@ -103,7 +56,7 @@ impl MultiFactorAuthenticationProvider<User> for SmsAuthentication {
     }
 
     fn find_user<'a>(&'a self, id: i64) -> BoxFuture<'a, Option<User>> {
-        Box::pin(async move { Ok(Some(User { id })) })
+        Box::pin(async move { Ok(Some(User::new(id, "Ada"))) })
     }
 
     fn prepare<'a>(&'a self, _challenge: Challenge<'a, User>) -> BoxFuture<'a, Prepared> {
@@ -223,22 +176,8 @@ fn panel() -> Panel<User> {
         .global_search_provider(HELP_CENTER.clone())
 }
 
-fn configure() -> ApplicationBuilder {
-    Application::configure()
-        .for_testing(env!("CARGO_MANIFEST_DIR"))
-        .with_services(|app| {
-            app.instance(Users);
-        })
-        .with_auth(|auth, _| {
-            auth.session::<Users>();
-        })
-        .with_providers(|providers| {
-            providers.add(panel());
-        })
-}
-
 fn create() -> Application {
-    configure().create()
+    support::create(panel())
 }
 
 #[test]
@@ -248,7 +187,7 @@ fn a_panel_with_a_plugins_providers_boots() {
 
 #[laravel::test(app = create)]
 async fn a_hosts_second_factor_is_set_up_and_turned_off_from_the_profile(app: Application) {
-    let user = User { id: 7 };
+    let user = User::new(7, "Ada");
     let profile = app
         .halogen()
         .page::<Profile>()
@@ -312,7 +251,7 @@ async fn a_hosts_second_factor_is_set_up_and_turned_off_from_the_profile(app: Ap
 
 #[laravel::test(app = create)]
 async fn a_global_search_providers_results_show_as_a_group_of_their_own(app: Application) {
-    let user = User { id: 8 };
+    let user = User::new(8, "Bob");
     let search = app
         .get("/admin/global-search?search=%20writ%20")
         .acting_as(&user)

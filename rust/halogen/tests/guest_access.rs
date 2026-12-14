@@ -7,70 +7,22 @@
 
 use std::sync::Mutex;
 
+use halogen::auth::{NewAccount, Registration};
 use halogen::form::{Form, TextInput};
 use halogen::store::{Capability, RecordStore};
 use halogen::table::{SourcePage, SourceQuery, Table, TableSource, TextColumn};
 use halogen::testing::prelude::*;
-use halogen::{NavigationItem, Panel, Renderer, Row, any_user, schema};
-use laravel::auth::{Authenticatable, UserProvider};
-use laravel::embed::Embedded;
+use halogen::{NavigationItem, Panel, Row, any_user};
 use laravel::foundation::ApplicationBuilder;
-use laravel::hash::PasswordHash;
+use laravel::http::Request;
 use laravel::testing::prelude::*;
 use serde::Serialize;
 use serde_json::json;
 
-#[path = "support/renderer/mod.rs"]
-mod renderer;
+pub mod support;
 
-use renderer::Fixture;
-
-#[derive(Clone, Serialize, Row)]
-pub struct User {
-    #[row(key)]
-    id: i64,
-}
-
-impl Authenticatable for User {
-    type Id = i64;
-
-    fn auth_id(&self) -> i64 {
-        self.id
-    }
-
-    fn auth_password(&self) -> Option<&PasswordHash> {
-        None
-    }
-
-    fn remember_token(&self) -> Option<&str> {
-        None
-    }
-}
-
-/// The session guard's provider, which finds no user: each user's request is sent `acting_as` them.
-struct Users;
-
-impl UserProvider for Users {
-    type User = User;
-
-    async fn find(&self, _id: &i64) -> laravel::Result<Option<User>> {
-        Ok(None)
-    }
-
-    async fn find_for_login(&self, _login: &str) -> laravel::Result<Option<User>> {
-        Ok(None)
-    }
-
-    async fn update_password(&self, _user: &User, _password: &PasswordHash) -> laravel::Result<()> {
-        Ok(())
-    }
-
-    async fn update_remember_token(&self, _user: &User, _token: &str) -> laravel::Result<()> {
-        Ok(())
-    }
-}
-
-const EDITOR: User = User { id: 1 };
+use support::renderer::Fixture;
+use support::{EDITOR, User};
 
 /// An image of the library, whose name is its key.
 #[derive(Debug, Clone, PartialEq, Serialize, Row)]
@@ -190,22 +142,13 @@ fn panel() -> Panel<User> {
 }
 
 fn configure(panel: Panel<User>) -> ApplicationBuilder {
-    Application::configure()
-        .for_testing(env!("CARGO_MANIFEST_DIR"))
-        .with_services(|app| {
-            app.instance(Users);
-            app.instance(Library {
-                images: Mutex::new(vec![Image {
-                    name: "cover".to_owned(),
-                }]),
-            });
-        })
-        .with_auth(|auth, _| {
-            auth.session::<Users>();
-        })
-        .with_providers(move |providers| {
-            providers.add(panel.clone());
-        })
+    support::configure(panel).with_services(|app| {
+        app.instance(Library {
+            images: Mutex::new(vec![Image {
+                name: "cover".to_owned(),
+            }]),
+        });
+    })
 }
 
 fn with_guests() -> Application {
@@ -214,6 +157,39 @@ fn with_guests() -> Application {
 
 fn without_guests() -> Application {
     configure(panel()).create()
+}
+
+struct Register;
+
+impl Registration for Register {
+    type User = User;
+    type Data = ();
+
+    async fn register(account: NewAccount<()>, _request: &Request) -> laravel::Result<User> {
+        Ok(User {
+            name: account.name.into(),
+            ..support::WRITER
+        })
+    }
+}
+
+fn with_registration() -> Application {
+    support::create(
+        Panel::new(any_user::<User>)
+            .renderer::<Fixture>()
+            .registration::<Register>(),
+    )
+}
+
+#[laravel::test(app = with_registration)]
+async fn the_login_page_links_to_the_sign_up_page(app: Application) {
+    let page = app.get("/admin/login").await.assert_ok().assert_halogen();
+    page.component("Halogen/Auth/Login")
+        .equals("registrationUrl", "http://localhost/admin/register");
+    let page = app.get("/admin/register").await.assert_ok().assert_halogen();
+    page.component("Halogen/Auth/Register")
+        .equals("form.components.0.name", "name")
+        .equals("loginUrl", "http://localhost/admin/login");
 }
 
 #[test]

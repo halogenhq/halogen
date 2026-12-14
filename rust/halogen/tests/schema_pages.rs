@@ -1,73 +1,26 @@
-//! What the reference app has no place for on a schema page: a heading that follows the user, widgets
-//! above and below the page's content, a table of a `TableSource`'s rows under it, which its own query
-//! pages and the boot holds to what the source can do, the page's typed URL, and a live field of its
-//! form, which only a user who may submit the page changes.
+//! The same schema pages in two panels. Usage has a heading, widgets and a paginated table,
+//! with its own slug and navigation in each panel. Greetings has a live field and a header
+//! action that only the contributors' panel registers.
 
-use std::panic::{AssertUnwindSafe, catch_unwind};
-
+use halogen::action::{PageAction, PageActions};
 use halogen::form::{Form, FormState, TextInput};
 use halogen::table::{SourcePage, SourceQuery, Table, TableSource, TextColumn};
 use halogen::testing::prelude::*;
 use halogen::widgets::{Context, StatsOverviewWidget, Widget, Widgets};
-use halogen::{ActionResult, Input, Page, PageTable, Panel, PanelPage, Renderer, Row, any_user, schema};
-use laravel::auth::{Access, Authenticatable, UserProvider};
-use laravel::embed::Embedded;
-use laravel::foundation::ApplicationBuilder;
-use laravel::hash::PasswordHash;
+use halogen::{
+    Action, ActionDefinition, ActionResult, Input, Page, PageTable, Panel, PanelPage, Row, any_user, is_panel,
+};
+use laravel::auth::Access;
 use laravel::testing::prelude::*;
 use serde::{Deserialize, Serialize};
-use serde_json::json;
+use serde_json::{Value, json};
 
-#[path = "support/renderer/mod.rs"]
-mod renderer;
+pub mod support;
 
-use renderer::Fixture;
+use support::renderer::Fixture;
+use support::{User, Write, boot_report};
 
-#[derive(Clone, Serialize)]
-struct User {
-    id: i64,
-}
-
-impl Authenticatable for User {
-    type Id = i64;
-
-    fn auth_id(&self) -> i64 {
-        self.id
-    }
-
-    fn auth_password(&self) -> Option<&PasswordHash> {
-        None
-    }
-
-    fn remember_token(&self) -> Option<&str> {
-        None
-    }
-}
-
-/// The session guard's provider, which finds no user: each request is sent `acting_as` its user.
-struct Users;
-
-impl UserProvider for Users {
-    type User = User;
-
-    async fn find(&self, _id: &i64) -> laravel::Result<Option<User>> {
-        Ok(None)
-    }
-
-    async fn find_for_login(&self, _login: &str) -> laravel::Result<Option<User>> {
-        Ok(None)
-    }
-
-    async fn update_password(&self, _user: &User, _password: &PasswordHash) -> laravel::Result<()> {
-        Ok(())
-    }
-
-    async fn update_remember_token(&self, _user: &User, _token: &str) -> laravel::Result<()> {
-        Ok(())
-    }
-}
-
-const USER: User = User { id: 7 };
+const USER: User = User::new(7, "Ada");
 
 /// A widget without figures.
 #[derive(Widget)]
@@ -144,8 +97,12 @@ impl Page for Usage {
         "Usage".into()
     }
 
-    async fn authorize(_user: &User) -> laravel::Result<Access> {
-        Ok(Access::allow())
+    async fn authorize(user: &User) -> laravel::Result<Access> {
+        Ok(if user.id == USER.id {
+            Access::allow()
+        } else {
+            Access::deny("Only the owner reads the report.")
+        })
     }
 
     fn components(form: Form<()>) -> Form<()> {
@@ -153,6 +110,9 @@ impl Page for Usage {
     }
 
     fn heading(user: &User, _data: Option<&()>) -> String {
+        if is_panel::<Write>() {
+            return "Your report".to_owned();
+        }
         format!("Usage of user {}", user.id)
     }
 
@@ -246,6 +206,10 @@ impl Page for Greetings {
         Ok(Access::allow())
     }
 
+    fn header_actions(actions: PageActions<Self>) -> PageActions<Self> {
+        actions.in_panel::<Write>(|actions| actions.add_with::<SendGreeting>(|action| action.label("Send greeting")))
+    }
+
     fn components(form: Form<Greeting>) -> Form<Greeting> {
         form.components((
             TextInput::new(Greeting::name).after_state_updated(greet),
@@ -265,6 +229,25 @@ impl Page for Greetings {
     }
 }
 
+#[derive(Action)]
+struct SendGreeting;
+
+impl PageAction<Greetings> for SendGreeting {
+    type Input = ();
+
+    fn definition(definition: ActionDefinition<(), ()>) -> ActionDefinition<(), ()> {
+        definition.label("Send")
+    }
+
+    async fn authorize(_user: &User) -> laravel::Result<Access> {
+        Ok(Access::allow())
+    }
+
+    async fn handle(_user: &User, _input: ()) -> laravel::Result<ActionResult> {
+        Ok(ActionResult::success("Sent."))
+    }
+}
+
 fn panel() -> Panel<User> {
     Panel::new(any_user::<User>)
         .renderer::<Fixture>()
@@ -272,22 +255,86 @@ fn panel() -> Panel<User> {
         .page::<Greetings>()
 }
 
-fn configure() -> ApplicationBuilder {
-    Application::configure()
-        .for_testing(env!("CARGO_MANIFEST_DIR"))
-        .with_services(|app| {
-            app.instance(Users);
-        })
-        .with_auth(|auth, _| {
-            auth.session::<Users>();
-        })
+fn create() -> Application {
+    support::configure(panel())
         .with_providers(|providers| {
-            providers.add(panel());
+            providers.add(
+                Panel::new(any_user::<User>)
+                    .id::<Write>()
+                    .path("/write")
+                    .renderer::<Fixture>()
+                    .page::<Greetings>()
+                    .page_with::<Usage>(|page| page.slug("report").navigation_label("Report").navigation_sort(1)),
+            );
         })
+        .create()
 }
 
-fn create() -> Application {
-    configure().create()
+/// The labels of the items of the page's sidebar.
+fn navigation(page: &AssertableHalogenPage) -> Vec<String> {
+    page.prop("panel.navigation")
+        .and_then(Value::as_array)
+        .into_iter()
+        .flatten()
+        .flat_map(|group| group["items"].as_array().into_iter().flatten())
+        .filter_map(|item| Some(item["label"].as_str()?.to_owned()))
+        .collect()
+}
+
+#[laravel::test(app = create)]
+async fn a_shared_page_uses_each_panels_registration_and_access_check(app: Application) {
+    assert_eq!(Usage::url_in::<Write>().unwrap(), "http://localhost/write/report");
+    let page = app
+        .get("/write/report")
+        .acting_as(&USER)
+        .await
+        .assert_ok()
+        .assert_halogen();
+    page.schema_page_at::<Usage>("report")
+        .equals("page.title", "Your report");
+    let items = navigation(&page);
+    assert!(items.contains(&"Report".to_owned()), "{items:?}");
+    assert!(!items.contains(&"Usage".to_owned()), "{items:?}");
+    app.get("/write/usage").acting_as(&USER).await.assert_not_found();
+    for url in ["/admin/usage", "/write/report"] {
+        app.get(url).acting_as(&support::WRITER).await.assert_forbidden();
+    }
+}
+
+#[laravel::test(app = create)]
+async fn only_the_panel_that_adds_a_page_action_can_run_it(app: Application) {
+    let write = app.halogen().panel::<Write>();
+    write
+        .page::<Greetings>()
+        .acting_as(&USER)
+        .await
+        .assert_ok()
+        .assert_halogen()
+        .has_count("page.headerActions", 1)
+        .assert_page_action_visible::<SendGreeting>()
+        .assert_action_has_label::<SendGreeting>("Send greeting");
+    let page = app
+        .halogen()
+        .page::<Greetings>()
+        .acting_as(&USER)
+        .await
+        .assert_ok()
+        .assert_halogen();
+    page.assert_page_action_hidden::<SendGreeting>();
+    assert!(
+        page.prop("page.headerActions")
+            .is_none_or(|actions| actions == &json!([]))
+    );
+    write
+        .call_page_action::<Greetings, SendGreeting>(())
+        .acting_as(&USER)
+        .await
+        .assert_redirect();
+    app.halogen()
+        .call_page_action::<Greetings, SendGreeting>(())
+        .acting_as(&USER)
+        .await
+        .assert_not_found();
 }
 
 #[laravel::test(app = create)]
@@ -300,7 +347,9 @@ async fn a_page_has_its_users_heading_its_widgets_and_its_table(app: Application
         .await
         .assert_ok()
         .assert_halogen();
-    page.component("Halogen/Pages/Show")
+    assert!(navigation(&page).contains(&"Usage".to_owned()));
+    page.schema_page::<Usage>()
+        .component("Halogen/Pages/Show")
         .equals("page.title", "Usage of user 7")
         .equals("page.subheading", "Since the start of the month")
         .equals("headerWidgets.0.name", "figures")
@@ -341,7 +390,7 @@ async fn a_live_field_of_the_pages_form_fills_another(app: Application) {
     // A user who may open the page but not submit it sees the form read-only, and changes none of it.
     app.post("/admin/greetings/form-state")
         .json(change("name"))
-        .acting_as(&User { id: 8 })
+        .acting_as(&User::new(8, "Bob"))
         .await
         .assert_forbidden();
 }
@@ -349,8 +398,7 @@ async fn a_live_field_of_the_pages_form_fills_another(app: Application) {
 #[test]
 fn the_boot_refuses_a_table_that_claims_more_than_its_source() {
     let panel = Panel::new(any_user::<User>).renderer::<Fixture>().page::<Unsorted>();
-    let panic = catch_unwind(AssertUnwindSafe(|| assert_panel_boots(&panel))).expect_err("the panel boots");
-    let report = panic.downcast::<String>().expect("the report");
+    let report = boot_report(&panel);
     assert!(report.contains("`clicks`"), "{report}");
 }
 

@@ -8,19 +8,24 @@
 
 use std::panic::{AssertUnwindSafe, catch_unwind};
 
-use app::admin::actions::ClearMyDrafts;
+use app::admin::actions::{ClearMyDrafts, SubmitForReview};
 use app::admin::components::MapPicker;
 use app::admin::pages::CalendarPage;
 use app::admin::panel;
 use app::admin::resources::{IssueResource, PostResource, SubscriberResource};
 use app::models::{Category, CategoryPolicy, Post, PostPolicy, User};
+use app::write::Write;
 use halogen::action::{Actions, BulkActions, DeleteAction, EditAction};
+use halogen::auth::social::Provider;
 use halogen::custom::CustomField;
 use halogen::form::{Form, Rule, Rules, Select, TextInput};
 use halogen::import::{ImportAction, ImportColumn};
 use halogen::table::{Group, Table, TextColumn};
 use halogen::testing::assert_panel_boots;
-use halogen::{Action, ActionDefinition, ActionResult, AssetModule, Input, Key, KeyBinding, MenuItem, Panel, any_user};
+use halogen::{
+    Action, ActionDefinition, ActionResult, Admin, AssetModule, Input, Key, KeyBinding, MenuItem, Panel, PanelId,
+    any_user,
+};
 use halogen_react::React;
 use laravel::auth::Access;
 use serde::{Deserialize, Serialize};
@@ -30,9 +35,55 @@ use serde::{Deserialize, Serialize};
 mod installed;
 
 /// The report that `panel` fails to boot with.
-pub fn boot_report(panel: &Panel<User>) -> String {
+pub fn boot_report<I: PanelId>(panel: &Panel<User, I>) -> String {
     let panic = catch_unwind(AssertUnwindSafe(|| assert_panel_boots(panel))).expect_err("the panel boots");
     *panic.downcast::<String>().expect("the report")
+}
+
+#[laravel::test]
+fn the_contributors_panel_boots(_app: laravel::Application) {
+    assert_panel_boots(&app::write::panel());
+}
+
+#[test]
+fn a_panel_named_after_its_pages_fails_to_boot() {
+    let panel = Panel::new(any_user::<User>)
+        .renderer::<React>()
+        .custom_page::<CalendarPage>()
+        .id::<Write>();
+    let report = boot_report(&panel);
+    assert!(
+        report.contains("`.id::<Write>()` comes right after `Panel::new`"),
+        "{report}"
+    );
+    assert!(report.contains("the page `CalendarPage`"), "{report}");
+}
+
+#[test]
+#[should_panic(expected = "the action `submit-for-review` is added twice")]
+fn an_action_shows_once_in_each_panel() {
+    let _ = Actions::<PostResource>::new()
+        .add::<SubmitForReview>()
+        .in_panel::<Write>(|actions| actions.add::<SubmitForReview>());
+}
+
+#[test]
+#[should_panic(expected = "shows in another panel")]
+fn a_panels_actions_name_no_other_panel() {
+    let _ = Actions::<PostResource>::new()
+        .in_panel::<Write>(|actions| actions.in_panel::<Admin>(|actions| actions.add::<SubmitForReview>()));
+}
+
+#[test]
+fn the_boot_refuses_a_social_login_without_providers_with_one_twice_or_without_a_login_page() {
+    let panel = || Panel::new(any_user::<User>).renderer::<React>();
+    let none = boot_report(&panel().social_login([]));
+    assert!(none.contains("its social login has no providers"), "{none}");
+    let twice = boot_report(&panel().social_login([Provider::github(), Provider::github()]));
+    assert!(twice.contains("offers the provider `github` twice"), "{twice}");
+    let hidden = boot_report(&panel().without_login().social_login([Provider::github()]));
+    assert!(hidden.contains("it has a social login and no login page"), "{hidden}");
+    assert_panel_boots(&panel().social_login([Provider::github(), Provider::google()]));
 }
 
 #[halogen::resource(model = Category, policy = CategoryPolicy, without_tenant_scope, user = User, slug = "unlabeled-categories")]

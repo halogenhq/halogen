@@ -10,125 +10,19 @@ use halogen::form::{Form, TextInput};
 use halogen::store::{Capability, RecordStore, Stored};
 use halogen::table::{SourcePage, SourceQuery, Table, TextColumn};
 use halogen::testing::prelude::*;
-use halogen::{BillingProvider, HasTenants, Page, Panel, PanelPage, Renderer, Row, Status, Tenant, any_user, schema};
-use laravel::auth::{Access, Authenticatable, UserProvider};
-use laravel::embed::Embedded;
-use laravel::hash::PasswordHash;
+use halogen::{BillingProvider, Page, Panel, PanelPage, Row, Status, any_user};
+use laravel::auth::Access;
 use laravel::http::{Redirect, Request, Response};
 use laravel::prelude::IntoResponse;
-use laravel::routing::RouteModel;
 use laravel::testing::prelude::*;
-use laravel::url::RouteParam;
 use serde::Serialize;
 use serde_json::json;
 
-#[path = "support/renderer/mod.rs"]
-mod renderer;
+pub mod support;
 
-use renderer::Fixture;
-
-#[derive(Clone, Serialize)]
-pub struct User {
-    id: i64,
-}
-
-impl Authenticatable for User {
-    type Id = i64;
-
-    fn auth_id(&self) -> i64 {
-        self.id
-    }
-
-    fn auth_password(&self) -> Option<&PasswordHash> {
-        None
-    }
-
-    fn remember_token(&self) -> Option<&str> {
-        None
-    }
-}
-
-/// The session guard's provider, which finds no user: each request is sent `acting_as` its user.
-struct Users;
-
-impl UserProvider for Users {
-    type User = User;
-
-    async fn find(&self, _id: &i64) -> laravel::Result<Option<User>> {
-        Ok(None)
-    }
-
-    async fn find_for_login(&self, _login: &str) -> laravel::Result<Option<User>> {
-        Ok(None)
-    }
-
-    async fn update_password(&self, _user: &User, _password: &PasswordHash) -> laravel::Result<()> {
-        Ok(())
-    }
-
-    async fn update_remember_token(&self, _user: &User, _token: &str) -> laravel::Result<()> {
-        Ok(())
-    }
-}
-
-/// An editor of both publications.
-const EDITOR: User = User { id: 1 };
-
-/// A publication, found by its slug, its route key.
-#[derive(Debug, Clone, Serialize)]
-pub struct Publication {
-    id: i64,
-    slug: &'static str,
-    name: &'static str,
-}
-
-const FORGE: Publication = Publication {
-    id: 1,
-    slug: "forge",
-    name: "The Forge",
-};
-const ANVIL: Publication = Publication {
-    id: 2,
-    slug: "anvil",
-    name: "The Anvil",
-};
-
-impl RouteModel for Publication {
-    const PARAMETER: &'static str = "tenant";
-    type Key = String;
-
-    async fn find(slug: String) -> laravel::Result<Option<Self>> {
-        Ok([FORGE, ANVIL].into_iter().find(|publication| publication.slug == slug))
-    }
-}
-
-impl RouteParam for Publication {
-    fn to_route_param(&self) -> String {
-        self.slug.to_owned()
-    }
-}
-
-impl halogen::macro_support::HasKey for Publication {
-    type Key = i64;
-
-    const KEY_COLUMN: &'static str = "id";
-}
-
-impl Tenant for Publication {
-    fn name(&self) -> String {
-        self.name.to_owned()
-    }
-}
-
-impl HasTenants<Publication> for User {
-    async fn tenants(&self) -> laravel::Result<Vec<Publication>> {
-        Ok(vec![FORGE, ANVIL])
-    }
-
-    async fn can_access_tenant(&self, _publication: &Publication) -> laravel::Result<bool> {
-        Ok(true)
-    }
-}
+use support::renderer::Fixture;
+use support::tenants::{ANVIL, FORGE, PUBLISHER, Publication};
+use support::{User, boot_report};
 
 /// The publisher's subscriptions, which The Forge holds and The Anvil doesn't, and its billing portal
 /// on another site.
@@ -317,17 +211,9 @@ fn panel() -> Panel<User> {
 }
 
 fn create() -> Application {
-    Application::configure()
-        .for_testing(env!("CARGO_MANIFEST_DIR"))
+    support::configure(panel())
         .with_services(|app| {
-            app.instance(Users);
             app.instance(Pitches::default());
-        })
-        .with_auth(|auth, _| {
-            auth.session::<Users>();
-        })
-        .with_providers(|providers| {
-            providers.add(panel());
         })
         .create()
 }
@@ -338,7 +224,7 @@ async fn version(app: &Application) -> String {
         .halogen()
         .tenant(&FORGE)
         .page::<Masthead>()
-        .acting_as(&EDITOR)
+        .acting_as(&PUBLISHER)
         .await
         .assert_halogen();
     page.page().version.clone()
@@ -370,10 +256,7 @@ fn a_subscription_that_no_provider_confirms_fails_the_boot() {
         .tenant::<Publication>()
         .requires_tenant_subscription()
         .page::<StyleGuide>();
-    let report = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| assert_panel_boots(&panel)))
-        .expect_err("the panel boots")
-        .downcast::<String>()
-        .expect("the report");
+    let report = boot_report(&panel);
     assert!(
         report.contains("the panel and the `style-guide` page say whether"),
         "{report}"
@@ -384,10 +267,7 @@ fn a_subscription_that_no_provider_confirms_fails_the_boot() {
 #[test]
 fn a_billing_page_that_a_resource_takes_fails_the_boot() {
     let panel = panel().tenant_billing_route_slug("pitches");
-    let report = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| assert_panel_boots(&panel)))
-        .expect_err("the panel boots")
-        .downcast::<String>()
-        .expect("the report");
+    let report = boot_report(&panel);
     assert!(report.contains("its billing page is at `pitches`"), "{report}");
 }
 
@@ -396,13 +276,13 @@ async fn a_subscribed_tenant_opens_its_pages(app: Application) {
     app.halogen()
         .tenant(&FORGE)
         .index::<PitchResource>()
-        .acting_as(&EDITOR)
+        .acting_as(&PUBLISHER)
         .await
         .assert_ok();
     app.halogen()
         .tenant(&FORGE)
         .page::<Masthead>()
-        .acting_as(&EDITOR)
+        .acting_as(&PUBLISHER)
         .await
         .assert_ok()
         .assert_halogen()
@@ -419,7 +299,7 @@ async fn an_unsubscribed_tenants_visit_goes_to_its_billing_with_a_toast(app: App
         .index::<PitchResource>()
         .header("x-inertia", "true")
         .header("x-inertia-version", &version)
-        .acting_as(&EDITOR)
+        .acting_as(&PUBLISHER)
         .await;
     visit
         .assert_status(303)
@@ -427,14 +307,14 @@ async fn an_unsubscribed_tenants_visit_goes_to_its_billing_with_a_toast(app: App
     app.halogen()
         .tenant(&FORGE)
         .page::<Masthead>()
-        .acting_as(&EDITOR)
+        .acting_as(&PUBLISHER)
         .with_cookies_from(&visit)
         .await
         .assert_halogen()
         .assert_notified(Status::Warning, "The Anvil has no active subscription.");
     for path in ["/admin/anvil", "/admin/anvil/masthead", "/admin/anvil/pitches/draft"] {
         app.get(path)
-            .acting_as(&EDITOR)
+            .acting_as(&PUBLISHER)
             .await
             .assert_redirect_to("http://localhost/admin/anvil/billing");
     }
@@ -445,11 +325,11 @@ async fn a_resource_that_needs_no_subscription_stays_open_to_an_unsubscribed_ten
     app.halogen()
         .tenant(&ANVIL)
         .index::<StyleDeskResource>()
-        .acting_as(&EDITOR)
+        .acting_as(&PUBLISHER)
         .await
         .assert_ok();
     app.get("/admin/anvil/pitches")
-        .acting_as(&EDITOR)
+        .acting_as(&PUBLISHER)
         .await
         .assert_redirect_to("http://localhost/admin/anvil/billing");
 }
@@ -462,7 +342,7 @@ async fn an_unsubscribed_tenants_write_runs_nothing(app: Application) {
         .tenant(&ANVIL)
         .update_raw::<PitchResource>("draft", json!({ "title": "renamed" }))
         .submitted_from(&edit_page)
-        .acting_as(&EDITOR)
+        .acting_as(&PUBLISHER)
         .await
         .assert_status(303)
         .assert_redirect_to("http://localhost/admin/anvil/billing");
@@ -471,14 +351,14 @@ async fn an_unsubscribed_tenants_write_runs_nothing(app: Application) {
         .tenant(&ANVIL)
         .update_raw::<PitchResource>("draft", json!({ "title": "renamed" }))
         .header("accept", "application/json")
-        .acting_as(&EDITOR)
+        .acting_as(&PUBLISHER)
         .await
         .assert_status(402);
     assert_eq!(titles(&app).await, ["draft"]);
     app.halogen()
         .tenant(&FORGE)
         .update_raw::<PitchResource>("draft", json!({ "title": "renamed" }))
-        .acting_as(&EDITOR)
+        .acting_as(&PUBLISHER)
         .await
         .assert_redirect();
     assert_eq!(titles(&app).await, ["renamed"]);
@@ -487,24 +367,24 @@ async fn an_unsubscribed_tenants_write_runs_nothing(app: Application) {
 #[laravel::test(app = create)]
 async fn the_billing_page_and_the_pages_that_say_so_stay_open(app: Application) {
     app.get("/admin/anvil/billing")
-        .acting_as(&EDITOR)
+        .acting_as(&PUBLISHER)
         .await
         .assert_redirect_to("https://billing.example.com/portal/anvil");
     app.get("/admin/anvil/billing")
         .header("x-inertia", "true")
         .header("x-inertia-version", version(&app).await)
-        .acting_as(&EDITOR)
+        .acting_as(&PUBLISHER)
         .await
         .assert_status(409)
         .assert_header("x-inertia-location", "https://billing.example.com/portal/anvil");
     app.halogen()
         .tenant(&ANVIL)
         .page::<StyleGuide>()
-        .acting_as(&EDITOR)
+        .acting_as(&PUBLISHER)
         .await
         .assert_ok();
     app.post("/admin/anvil/logout")
-        .acting_as(&EDITOR)
+        .acting_as(&PUBLISHER)
         .await
         .assert_redirect();
 }

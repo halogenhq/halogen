@@ -11,123 +11,16 @@ use halogen::macro_support::{BoxFuture, HasKey, StoredRecords};
 use halogen::store::{Capability, RecordStore, Stored};
 use halogen::table::{SourcePage, SourceQuery, Table, TableSource, TextColumn};
 use halogen::testing::assert_tenant_isolation;
-use halogen::{HasTenants, Panel, Renderer, Row, Tenant, any_user, schema};
-use laravel::auth::{Authenticatable, UserProvider};
-use laravel::embed::Embedded;
-use laravel::hash::PasswordHash;
-use laravel::routing::RouteModel;
+use halogen::{Panel, Row, any_user};
 use laravel::testing::prelude::*;
-use laravel::url::RouteParam;
 use serde::Serialize;
 use serde_json::Value;
 
-#[path = "support/renderer/mod.rs"]
-mod renderer;
+pub mod support;
 
-use renderer::Fixture;
-
-#[derive(Clone, Serialize)]
-pub struct User {
-    id: i64,
-}
-
-impl Authenticatable for User {
-    type Id = i64;
-
-    fn auth_id(&self) -> i64 {
-        self.id
-    }
-
-    fn auth_password(&self) -> Option<&PasswordHash> {
-        None
-    }
-
-    fn remember_token(&self) -> Option<&str> {
-        None
-    }
-}
-
-/// The session guard's provider, which finds no user: each request is sent `acting_as` its user.
-struct Users;
-
-impl UserProvider for Users {
-    type User = User;
-
-    async fn find(&self, _id: &i64) -> laravel::Result<Option<User>> {
-        Ok(None)
-    }
-
-    async fn find_for_login(&self, _login: &str) -> laravel::Result<Option<User>> {
-        Ok(None)
-    }
-
-    async fn update_password(&self, _user: &User, _password: &PasswordHash) -> laravel::Result<()> {
-        Ok(())
-    }
-
-    async fn update_remember_token(&self, _user: &User, _token: &str) -> laravel::Result<()> {
-        Ok(())
-    }
-}
-
-/// An editor of The Forge alone.
-const EDITOR: User = User { id: 1 };
-
-/// A publication, found by its slug, its route key.
-#[derive(Debug, Clone, Serialize)]
-pub struct Publication {
-    id: i64,
-    slug: &'static str,
-    name: &'static str,
-}
-
-const FORGE: Publication = Publication {
-    id: 1,
-    slug: "forge",
-    name: "The Forge",
-};
-const ANVIL: Publication = Publication {
-    id: 2,
-    slug: "anvil",
-    name: "The Anvil",
-};
-
-impl RouteModel for Publication {
-    const PARAMETER: &'static str = "tenant";
-    type Key = String;
-
-    async fn find(slug: String) -> laravel::Result<Option<Self>> {
-        Ok([FORGE, ANVIL].into_iter().find(|publication| publication.slug == slug))
-    }
-}
-
-impl RouteParam for Publication {
-    fn to_route_param(&self) -> String {
-        self.slug.to_owned()
-    }
-}
-
-impl HasKey for Publication {
-    type Key = i64;
-
-    const KEY_COLUMN: &'static str = "id";
-}
-
-impl Tenant for Publication {
-    fn name(&self) -> String {
-        self.name.to_owned()
-    }
-}
-
-impl HasTenants<Publication> for User {
-    async fn tenants(&self) -> laravel::Result<Vec<Publication>> {
-        Ok(vec![FORGE])
-    }
-
-    async fn can_access_tenant(&self, publication: &Publication) -> laravel::Result<bool> {
-        Ok(publication.id == FORGE.id)
-    }
-}
+use support::renderer::Fixture;
+use support::tenants::{ANVIL, FORGE, Publication};
+use support::{EDITOR, User};
 
 /// A pitch for a publication, whose title is its key.
 #[derive(Debug, Clone, PartialEq, Serialize, Row)]
@@ -296,17 +189,9 @@ fn panel() -> Panel<User> {
 }
 
 fn create() -> Application {
-    Application::configure()
-        .for_testing(env!("CARGO_MANIFEST_DIR"))
+    support::configure(panel())
         .with_services(|app| {
-            app.instance(Users);
             app.instance(Pitches::default());
-        })
-        .with_auth(|auth, _| {
-            auth.session::<Users>();
-        })
-        .with_providers(|providers| {
-            providers.add(panel());
         })
         .create()
 }

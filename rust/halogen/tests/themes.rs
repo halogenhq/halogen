@@ -2,64 +2,17 @@
 //! its stylesheet after the renderer's at its content hash with the theme's colors after it and the panel's own
 //! last, takes the theme's density unless it sets one, and fails to boot on a theme that loads what it can't serve.
 
-use std::panic::{AssertUnwindSafe, catch_unwind};
-
 use halogen::csp::Directive;
 use halogen::testing::assert_panel_boots;
 use halogen::testing::prelude::*;
-use halogen::{Colors, Density, Panel, Renderer, Theme, any_user, schema};
-use laravel::auth::{Authenticatable, UserProvider};
+use halogen::{Colors, Density, Panel, Theme, any_user};
 use laravel::embed::Embedded;
-use laravel::hash::PasswordHash;
 use laravel::testing::prelude::*;
-use serde::Serialize;
 
-#[path = "support/renderer/mod.rs"]
-mod renderer;
+pub mod support;
 
-use renderer::Fixture;
-
-#[derive(Clone, Serialize)]
-struct User;
-
-impl Authenticatable for User {
-    type Id = i64;
-
-    fn auth_id(&self) -> i64 {
-        1
-    }
-
-    fn auth_password(&self) -> Option<&PasswordHash> {
-        None
-    }
-
-    fn remember_token(&self) -> Option<&str> {
-        None
-    }
-}
-
-/// The provider of the session guard, which finds no user: the pages that these tests visit are a guest's.
-struct Users;
-
-impl UserProvider for Users {
-    type User = User;
-
-    async fn find(&self, _id: &i64) -> laravel::Result<Option<User>> {
-        Ok(None)
-    }
-
-    async fn find_for_login(&self, _login: &str) -> laravel::Result<Option<User>> {
-        Ok(None)
-    }
-
-    async fn update_password(&self, _user: &User, _password: &PasswordHash) -> laravel::Result<()> {
-        Ok(())
-    }
-
-    async fn update_remember_token(&self, _user: &User, _token: &str) -> laravel::Result<()> {
-        Ok(())
-    }
-}
+use support::renderer::Fixture;
+use support::{User, boot_report};
 
 /// Softer corners and a violet primary, with a compact density and a success color of its own.
 struct Soft;
@@ -99,33 +52,12 @@ fn panel() -> Panel<User> {
         .theme_preset::<Soft>()
 }
 
-fn application(panel: Panel<User>) -> Application {
-    Application::configure()
-        .for_testing(env!("CARGO_MANIFEST_DIR"))
-        .with_services(|app| {
-            app.instance(Users);
-        })
-        .with_auth(|auth, _| {
-            auth.session::<Users>();
-        })
-        .with_providers(|providers| {
-            providers.add(panel);
-        })
-        .create()
-}
-
 fn create() -> Application {
-    application(panel())
+    support::create(panel())
 }
 
 fn comfortable() -> Application {
-    application(panel().density(Density::Comfortable))
-}
-
-/// The report that `panel` fails to boot with.
-fn boot_report(panel: &Panel<User>) -> String {
-    let panic = catch_unwind(AssertUnwindSafe(|| assert_panel_boots(panel))).expect_err("the panel boots");
-    *panic.downcast::<String>().expect("the report")
+    support::create(panel().density(Density::Comfortable))
 }
 
 #[test]
