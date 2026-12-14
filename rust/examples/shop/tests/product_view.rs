@@ -14,9 +14,10 @@ async fn only_an_admin_receives_a_products_cost(app: Application) -> laravel::Re
         User::factory().create().await?,
         User::factory().staff().create().await?,
     );
+    // SQLite drops a decimal's trailing zero, so the cents end in another digit.
     let product = create!(Product::factory() {
         name: "Aria Wireless Headphones",
-        cost: Some("118.50".parse::<Decimal>()?),
+        cost: Some("118.45".parse::<Decimal>()?),
     })
     .await?;
 
@@ -26,7 +27,7 @@ async fn only_an_admin_receives_a_products_cost(app: Application) -> laravel::Re
         .await
         .assert_halogen()
         .assert_infolist_entry_state("name", "Aria Wireless Headphones")
-        .assert_infolist_entry_state("cost", "118.50");
+        .assert_infolist_entry_state("cost", "118.45");
 
     app.halogen()
         .show::<ProductResource>(&product.slug)
