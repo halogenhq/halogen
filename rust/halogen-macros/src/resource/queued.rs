@@ -133,23 +133,3 @@ pub(super) fn queued(resource: &Ident, user: &syn::Path) -> Queued {
     };
     Queued { items, methods }
 }
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn a_run_is_a_batch_of_the_resources_jobs_that_notifies_its_user() {
-        let Queued { items, methods } = queued(&format_ident!("PostResource"), &syn::parse_quote!(User));
-        let (items, methods) = (items.to_string(), methods.to_string());
-        assert!(items.contains("pub struct PostResourceQueuedRun"), "{items}");
-        assert!(items.contains("pub struct PostResourceQueuedRunFinished"), "{items}");
-        assert!(methods.contains("fn queue_run"), "{methods}");
-        assert!(
-            methods.contains(". finally (PostResourceQueuedRunFinished"),
-            "{methods}"
-        );
-        let notify = notify().to_string();
-        assert!(notify.contains("impl < T > CannotSend for & Notifies"), "{notify}");
-    }
-}

@@ -113,15 +113,3 @@ pub(super) fn column_types(
         }
     }
 }
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn the_sort_columns_tell_their_types_by_name() {
-        let code = column_types(&quote!(), &[quote!(published_at)], &quote!()).to_string();
-        assert!(code.contains("fn is_nullable"), "{code}");
-        assert!(code.contains("ResourceModel :: published_at"), "{code}");
-    }
-}

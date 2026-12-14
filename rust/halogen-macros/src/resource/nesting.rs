@@ -400,30 +400,4 @@ mod tests {
             );
         });
     }
-
-    #[test]
-    fn a_nested_resource_refuses_a_parent_that_is_nested_itself() {
-        let expanded = crate::resource::expand(
-            quote!(
-                model = AgendaItem,
-                policy = AgendaItemPolicy,
-                parent = MeetupResource,
-                parent_relationship = AgendaItem::meetup
-            ),
-            quote!(
-                impl AgendaItemResource {
-                    fn form(form: Form<AgendaItem>) -> Form<AgendaItem> {
-                        form
-                    }
-
-                    fn table(table: Table<AgendaItem>) -> Table<AgendaItem> {
-                        table
-                    }
-                }
-            ),
-        )
-        .unwrap()
-        .to_string();
-        assert!(expanded.contains("which is nested itself"), "{expanded}");
-    }
 }

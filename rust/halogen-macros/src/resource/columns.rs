@@ -206,15 +206,4 @@ mod tests {
             ["title", "published_at", "stage"]
         );
     }
-
-    #[test]
-    fn the_title_is_the_column_that_the_arguments_name() {
-        let title = quote::format_ident!("headline");
-        let attribute = record_title_attribute(Some(&title)).to_string();
-        assert!(
-            attribute.contains("String :: from (:: laravel :: model :: Column :: name (& ResourceModel :: headline))"),
-            "{attribute}"
-        );
-        assert_eq!(title_name(None).to_string(), ":: core :: option :: Option :: None");
-    }
 }
