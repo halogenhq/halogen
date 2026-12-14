@@ -10,8 +10,9 @@ on:
 
 permissions: {}
 
+# Another label's event gets a group of its own, so that it leaves a retake running.
 concurrency:
-  group: ${{ github.workflow }}-${{ github.event.pull_request.number }}
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number }}-${{ github.event.label.name }}
   cancel-in-progress: true
 
 jobs:
