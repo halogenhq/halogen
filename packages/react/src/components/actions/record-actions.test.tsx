@@ -739,8 +739,8 @@ describe('ActionTrigger', () => {
 
     // A field's hint is a line of text: its action keeps that height, and its hit area takes a coarse pointer's target.
     // P72: a neutral ghost button there read as a second label, so the link is a link, in the primary without a color.
-    it('draws an inline link as a line-high link, with its target in its hit area', () => {
-        render(<ActionTrigger action={archive} state={{}} view="link" inline running={false} onRun={() => {}} />);
+    it("draws a hint's link as a line-high link, with its target in its hit area", () => {
+        render(<ActionTrigger action={archive} state={{}} view="link" hint running={false} onRun={() => {}} />);
         const trigger = screen.getByRole('button', { name: 'Archive' });
         const classes = trigger.className.split(' ');
         expect(classes).toEqual(
@@ -755,12 +755,42 @@ describe('ActionTrigger', () => {
                 action={{ ...archive, color: 'danger' }}
                 state={{}}
                 view="link"
-                inline
+                hint
                 running={false}
                 onRun={() => {}}
             />,
         );
         expect(screen.getByRole('button', { name: 'Archive' }).className).toContain('text-danger-text');
+    });
+
+    // P72 T72.3: a card's first line is a line of text too, but its link is a record's action, a neutral ghost button
+    // as in the table's row, and only an action's own colour colours it.
+    it("keeps a card's link a neutral ghost button a line high, coloured only by the action", () => {
+        function Card({ action }: { action: Action }) {
+            const runner = useActionRunner('posts', '/admin/posts');
+            return (
+                <RowActions
+                    items={[action]}
+                    states={{ [action.name]: {} }}
+                    resource={resource}
+                    record={{ id: 1, title: 'Hello' }}
+                    recordUrl="/admin/posts/1"
+                    runner={runner}
+                    view="link"
+                    slots={rowSlots([action], true)}
+                    reserved={{ primary: true, menu: false }}
+                    inline
+                />
+            );
+        }
+        const { rerender } = render(<Card action={archive} />);
+        const classes = screen.getByRole('button', { name: 'Archive' }).className.split(' ');
+        expect(classes).toEqual(expect.arrayContaining(['hover:bg-muted', 'h-6', 'relative', 'hit-area']));
+        expect(classes.filter((name) => /^text-(primary|.*-text)$|underline/.test(name))).toEqual([]);
+        rerender(<Card action={{ ...archive, color: 'success' }} />);
+        const coloured = screen.getByRole('button', { name: 'Archive' }).className.split(' ');
+        expect(coloured).toEqual(expect.arrayContaining(['hover:bg-muted', 'text-success-text']));
+        expect(coloured.filter((name) => /underline/.test(name))).toEqual([]);
     });
 
     it('keeps an inline button a line high, with its target in its hit area', () => {

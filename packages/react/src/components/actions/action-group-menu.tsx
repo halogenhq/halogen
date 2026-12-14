@@ -140,7 +140,7 @@ function Menu({ group, states, running, onRun, bulk, joined, inline }: Props) {
     const label = group.label ?? t(bulk ? 'table.actions.open_bulk' : 'table.actions.open');
     const icon = group.icon ? <Icon name={group.icon} /> : view === 'iconButton' && <MoreHorizontalIcon />;
     const button = (
-        <Button {...triggerButton(view, group, label, joined, inline)}>
+        <Button {...triggerButton(view, group, label, { joined, inline })}>
             <TriggerContent view={view} style={group} label={label} icon={icon} />
         </Button>
     );

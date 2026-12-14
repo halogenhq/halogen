@@ -31,10 +31,16 @@ type TriggerProps = {
     // The trigger is where the focus returns once the action's modal closes.
     onRun: (trigger: HTMLElement) => void;
     bulk?: boolean;
-    joined?: boolean;
     // The model a built-in create makes, which names the trigger "New :label".
     modelLabel?: string;
+} & Place;
+
+type Place = {
+    joined?: boolean;
+    // A line of text, as a record's card or an entry's suffix, which the trigger keeps to.
     inline?: boolean;
+    // A field's hint, whose line of text a link joins as a link, where a ghost button would read as a second label.
+    hint?: boolean;
 };
 
 // A joined group's popups render beside it: its child rules would round the last popup as its last button
@@ -107,18 +113,18 @@ type ButtonHooks = {
 
 // A link and an icon button are neutral ghost buttons unless the action gives them a color, which then colors their
 // text: color marks what means something, as danger does, rather than every row's action. A joined icon button keeps
-// the group's neutral outline, since outlines in two colours meet at its seam. An inline trigger, in a place that is a
-// line of text, as a field's hint or a record's card, keeps that high, and its hit area takes the pointer's target.
+// the group's neutral outline, since outlines in two colours meet at its seam. A trigger in a line of text keeps that
+// high, and its hit area takes the pointer's target.
 export function triggerButton(
     view: ActionView,
     style: TriggerStyle,
     label: string,
-    joined = false,
-    inline = false,
+    { joined = false, inline = false, hint = false }: Place = {},
 ): ComponentProps<typeof Button> & ButtonHooks {
-    const size = SIZES[inline ? 'xs' : (style.size ?? 'sm')];
+    const line = inline || hint;
+    const size = SIZES[line ? 'xs' : (style.size ?? 'sm')];
     const color = style.color ?? undefined;
-    const shared = cn('data-disabled:cursor-not-allowed data-disabled:opacity-50', inline && 'relative hit-area');
+    const shared = cn('data-disabled:cursor-not-allowed data-disabled:opacity-50', line && 'relative hit-area');
     const named = view === 'iconButton' || style.labeledFrom ? label : undefined;
     switch (view) {
         case 'button':
@@ -137,8 +143,7 @@ export function triggerButton(
                 'data-halogen-color': color,
             };
         case 'link':
-            // In a line of text, as a field's hint, a ghost button reads as a second label.
-            if (inline)
+            if (hint)
                 return {
                     variant: 'link',
                     className: cn('h-auto p-0', colorClass(color ?? 'primary', 'text'), shared),
@@ -253,6 +258,7 @@ export function ActionTrigger({
     joined,
     modelLabel,
     inline,
+    hint,
 }: TriggerProps) {
     const { panel } = usePage().props;
     const t = useTranslator();
@@ -273,7 +279,7 @@ export function ActionTrigger({
     ) : null;
     // An icon whose label hides, as an icon button's or a narrow container's, shows the label as its tooltip.
     const tooltip = state.tooltip ?? action.tooltip ?? (view === 'iconButton' || labeledFrom ? label : undefined);
-    const props = triggerButton(view, action, label, joined, inline);
+    const props = triggerButton(view, action, label, { joined, inline, hint });
     // The selection bar draws the trigger under a coarse pointer's target.
     if (bulk) props.className = cn(props.className, 'relative hit-area');
     const content = <TriggerContent view={view} style={action} label={label} icon={icon} running={running} />;

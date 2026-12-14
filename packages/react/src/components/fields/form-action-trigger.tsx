@@ -55,7 +55,7 @@ export function FormActionTrigger({
                 action={action}
                 state={waiting}
                 view={place === 'hint' ? 'link' : 'button'}
-                inline={place === 'hint'}
+                hint={place === 'hint'}
                 running={running}
                 onRun={run}
             />
