@@ -381,7 +381,8 @@ impl<U: PanelUser, T> TestPanel<'_, U, T> {
             }
             let query_string = self.query_string();
             let request = ExportRequest {
-                query: TableQuery::parse(query_string).with_defaults(&resource.schema().declared().table, query_string),
+                query: TableQuery::parse(query_string)
+                    .apply_defaults(&resource.schema().declared().table, query_string),
                 columns: choice.columns,
                 format: Some(Csv.id().to_owned()),
                 keys: choice.keys,

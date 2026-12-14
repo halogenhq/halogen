@@ -233,7 +233,7 @@ func TestMakePageWritesEachKindOfPage(t *testing.T) {
 	client.Command("make:halogen-page Settings --form").AssertSuccessful()
 	assertHolds(t, read(t, base, "admin/settings.go"), "type Settings struct {", "SubmitFunc(func(context.Context, *models.User, Settings) (*halogen.Notification, error) {")
 	assertHolds(t, read(t, base, "admin/settings_test.go"),
-		`AssertProp("page.hasSubmit", true)`,
+		`AssertProp("page.submit", true)`,
 		`AssertProp("record.title", "Settings")`,
 		`PatchJSON("/admin/settings", map[string]any{"title": "Settings"})`,
 		`halogentest.AssertNotified(t, saved, schema.StatusSuccess, "Saved.")`,

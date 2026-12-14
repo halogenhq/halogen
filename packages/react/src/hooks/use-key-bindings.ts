@@ -148,7 +148,7 @@ export function useActionKeyBindings(
 /** Opens a URL action's `url`, as its trigger's link would. */
 function follow(action: Action, url: string, panelPath: string) {
     if (!isSafeUrl(url)) return;
-    if (action.shouldOpenUrlInNewTab) window.open(url, '_blank', 'noopener,noreferrer');
+    if (action.openUrlInNewTab) window.open(url, '_blank', 'noopener,noreferrer');
     else if (builtinName(action) || isPanelUrl(url, panelPath)) router.visit(pathOf(url));
     else window.location.assign(url);
 }

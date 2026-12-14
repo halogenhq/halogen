@@ -62,7 +62,7 @@ pub(super) fn doctor(args: &Args) -> TokenStream {
                 parent_key: #parent_key,
                 tenant_key: match tenant_ownership() {
                     ::halogen::tenancy::TenantOwnership::Owned {
-                        by: ::halogen::tenancy::OwnedBy::Column(column),
+                        by: ::halogen::tenancy::Ownership::Column(column),
                         ..
                     } => ::core::option::Option::Some(column),
                     _ => ::core::option::Option::None,

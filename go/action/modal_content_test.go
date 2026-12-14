@@ -88,7 +88,7 @@ func TestARecordActionsModalShowsTheRecordsContent(t *testing.T) {
 	if bound.Schema.ModalContent == nil || len(bound.Schema.ModalContent.Components) != 1 {
 		t.Errorf("the action's schema shows the content %+v", bound.Schema.ModalContent)
 	}
-	if bound.Schema.HasRecordModal == nil || !*bound.Schema.HasRecordModal {
+	if bound.Schema.RecordModal == nil || !*bound.Schema.RecordModal {
 		t.Error("the page doesn't load the modal on its record")
 	}
 	if bound.Schema.ModalWidth != "2xl" {

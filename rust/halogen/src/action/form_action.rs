@@ -1,5 +1,5 @@
 //! Actions in forms (ACT-02): beside a field's hint, before or after its input, or in a row of
-//! [`Actions`](crate::form::Actions) among the form's components.
+//! [`FormActions`](crate::form::FormActions) among the form's components.
 
 use std::any::{Any, TypeId, type_name};
 use std::collections::BTreeMap;
@@ -52,7 +52,7 @@ use crate::schema::{self, FormActionResult, FormTransform, RecordActionState, na
 /// ```
 ///
 /// A field shows it beside its hint (`hint_action`), or a text input before or after its input
-/// (`prefix_action`, `suffix_action`), and `Actions::new().add::<A>()` shows it in a row among the
+/// (`prefix_action`, `suffix_action`), and `FormActions::new().add::<A>()` shows it in a row among the
 /// form's components. The create and edit pages of a resource and a schema page that submits run
 /// form actions, at `{form}/form-actions/{name}`; any other form fails to boot. An action shows on
 /// the page when `authorize` allows it, on the record being edited or on none, on a create page or
@@ -181,7 +181,7 @@ type HandleFn =
 
 /// An action of a form, with its types erased: a [`FormAction`] that runs on the server, or a
 /// [`ClientAction`] that the browser runs alone. The form holds it where it shows: on a field, or
-/// in a row of [`Actions`](crate::form::Actions).
+/// in a row of [`FormActions`](crate::form::FormActions).
 #[derive(Clone)]
 pub struct FormActionEntry {
     schema: schema::FormAction,
@@ -380,12 +380,12 @@ fn user_of<A: FormAction<M>, M>(user: &(dyn Any + Send + Sync)) -> laravel::Resu
 
 /// The actions of one form, on one page, for one user: those of `actions` that its page shows them,
 /// with the fields that `fields` and `access` let them reach.
-pub(crate) struct FormActions<'a> {
+pub(crate) struct FormActionRunner<'a> {
     actions: Vec<&'a FormActionEntry>,
     reach: Reach<'a>,
 }
 
-impl<'a> FormActions<'a> {
+impl<'a> FormActionRunner<'a> {
     /// The actions of `actions` on `operation`'s page of the form of `fields`, for the user whose
     /// `access` it is.
     pub(crate) fn new(
@@ -515,7 +515,7 @@ mod tests {
     use serde_json::json;
 
     use super::*;
-    use crate::form::{Actions, Fieldset, FormComponent, TextInput};
+    use crate::form::{Fieldset, FormActions, FormComponent, TextInput};
     use crate::model_column::fixtures::Post;
     use crate::schema::Derive;
 
@@ -594,13 +594,14 @@ mod tests {
             TextInput::new(Post::VIEWS),
             Fieldset::new("Body")
                 .hidden_on(Operation::Edit)
-                .schema((TextInput::new(Post::BODY), Actions::new().add::<Clear>())),
+                .schema((TextInput::new(Post::BODY), FormActions::new().add::<Clear>())),
         ))
     }
 
     fn states(form: &Form<Post>, access: &FieldAccess, operation: Operation, user: &Editor) -> Value {
         let fields: Vec<&Field> = form.fields().collect();
-        let states = ready(FormActions::new(form.actions().collect(), &fields, access, operation).states(user, None));
+        let states =
+            ready(FormActionRunner::new(form.actions().collect(), &fields, access, operation).states(user, None));
         serde_json::to_value(states.unwrap()).unwrap()
     }
 
@@ -680,7 +681,7 @@ mod tests {
     fn a_form_names_the_actions_that_it_cant_tell_apart_or_run() {
         let twice = Form::<Post>::new().components((
             TextInput::new(Post::TITLE).suffix_action::<Clear>(),
-            Actions::new()
+            FormActions::new()
                 .add::<Clear>()
                 .add_client(ClientAction::copy("Copy", Post::TITLE)),
         ));

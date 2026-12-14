@@ -12,7 +12,7 @@ use crate::models::{Beat, Category, User};
 #[halogen::relation_manager(
     relationship = User::categories,
     record_title_attribute = Category::name,
-    label = "Beats",
+    title = "Beats",
     icon = Icon::Folder
 )]
 impl BeatsRelationManager {

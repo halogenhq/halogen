@@ -411,7 +411,7 @@ impl<U: PanelUser, S: TableSource<U>> SourceTable<U> for Sourced<U, S> {
     fn data<'a>(&'a self, user: &'a U, slug: &'a str, query_string: &'a str) -> BoxFuture<'a, Value> {
         Box::pin(async move {
             let table = self.table.to_schema();
-            let query = TableQuery::parse(query_string).with_defaults(&table, query_string);
+            let query = TableQuery::parse(query_string).apply_defaults(&table, query_string);
             let asked = SourceQuery::new(&self.table, &query);
             let page = self.source.records(&asked, user).await?;
             let full = page.rows.len() as u64 >= asked.per_page;
@@ -816,7 +816,7 @@ impl<P: Page> Registered<P> {
             title: self.options.title_or(P::title).text(),
             subheading: None,
             form: self.form.to_schema(),
-            has_submit: P::HAS_SUBMIT,
+            submit: P::HAS_SUBMIT,
             submit_label: None,
             submit_denial: None,
             header_actions: self.actions.to_schema(),
@@ -1726,7 +1726,7 @@ pub(crate) async fn sub_navigation<U: PanelUser>(
                         None => false,
                     };
                 (
-                    manager.label(),
+                    manager.title(),
                     manager.icon(),
                     format!("{base}/{}", relation_slug(manager.relationship())),
                     allowed,

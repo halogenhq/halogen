@@ -260,7 +260,7 @@ func listItems(t testing.TB) []any {
 		return form.New(form.NewRepeater(&s.Credits).Schema(func(c *credit) []form.Component {
 			return []form.Component{
 				form.NewTextInput(&c.Name),
-				form.NewSelect(&c.Role).Options(roles...).DisableOptionsWhenSelectedInSiblingRepeaterItems(),
+				form.NewSelect(&c.Role).Options(roles...).DistinctSiblingOptions(),
 			}
 		}))
 	})
@@ -290,8 +290,8 @@ func listModes(t testing.TB) []any {
 				return []form.Component{form.NewTextInput(&c.Name).Required(), form.NewSelect(&c.Role).Options(roles...)}
 			}).
 			Table(
-				form.NewRepeaterColumn("Name").MarkAsRequired(),
-				form.NewRepeaterColumn("Role").Width("12rem").Alignment(schema.AlignmentStart),
+				form.NewTableColumn("Name").MarkAsRequired(),
+				form.NewTableColumn("Role").Width("12rem").Alignment(schema.AlignmentStart),
 			).
 			Compact().
 			ItemLabel(name))

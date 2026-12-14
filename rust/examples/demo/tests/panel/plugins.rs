@@ -223,7 +223,7 @@ async fn the_editors_find_lost_links_in_search_console(app: Application) -> lara
         console["url"],
         "https://search.google.com/search-console/index?resource_id=https://theforge.example/"
     );
-    assert_eq!(console["shouldOpenUrlInNewTab"], true);
+    assert_eq!(console["openUrlInNewTab"], true);
     assert_eq!(console["icon"], "search-check");
     assert!(
         sidebar_item(&app, Role::Viewer, "Search Console").await?.is_none(),

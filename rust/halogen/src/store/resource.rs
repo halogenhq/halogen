@@ -453,7 +453,7 @@ impl<R: StoreResource> StoreParts<R> {
         };
         let mut action_states = actions.states(user, record).await?;
         if let Some(version) = version.as_ref().filter(|_| actions.requires_version()) {
-            actions.with_version(&mut action_states, version);
+            actions.set_version(&mut action_states, version);
         }
         Ok(FormRecord {
             key: key_value(record)?,
@@ -550,7 +550,7 @@ impl<R: StoreResource> StoreParts<R> {
             };
             let mut states = self.record_actions.states(user, record).await?;
             if let Some(version) = version.as_ref().filter(|_| self.record_actions.requires_version()) {
-                self.record_actions.with_version(&mut states, version);
+                self.record_actions.set_version(&mut states, version);
             }
             index.record_actions.insert(key.clone(), states);
             let allowed = self.toolbar_actions.allowed(user, record).await?;

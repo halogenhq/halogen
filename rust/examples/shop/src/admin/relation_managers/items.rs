@@ -7,7 +7,7 @@ use crate::models::{Order, OrderItem, Product};
 
 /// What a customer ordered, under the order: the team reads the lines on the order's View
 /// page, and adds, changes or removes one on its edit page when the customer calls.
-#[halogen::relation_manager(relationship = Order::items, label = "Items", icon = Icon::Package)]
+#[halogen::relation_manager(relationship = Order::items, title = "Items", icon = Icon::Package)]
 impl ItemsRelationManager {
     fn form(form: Form<OrderItem>) -> Form<OrderItem> {
         form.components((

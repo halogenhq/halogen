@@ -1,6 +1,6 @@
 ---
 title: Test actions
-description: Run typed actions and inspect their records, outcomes, modals, notifications and queued work.
+description: Exercise actions through HTTP and check their effects.
 type: how-to
 related:
   - testing/index
@@ -10,7 +10,7 @@ prerequisites:
   - testing/set-up
 ---
 
-Run Shop's shipping actions through HTTP and check what they store. [Set up the tests](set-up.md) first, and register each action in the place it belongs.
+[Set up the tests](set-up.md) and register each shipping action where the user will find it. Check the trigger, run the action and inspect the order after the request.
 
 ## Run a record action
 
@@ -20,7 +20,9 @@ Run Shop's shipping actions through HTTP and check what they store. [Set up the 
 
 ## Check what the page offers
 
-Each place has its assertions. On a list, `AssertRecordActionVisible(t, page, key, name)` and `AssertRecordActionHidden` check a record's row, and with `key` empty an edit or View page's header; `AssertRecordActionDisabled(t, page, key, name, tooltip)` checks a disabled trigger and its tooltip, and `AssertRecordActionURL` a URL action's link. `AssertBulkActionVisible` and `AssertBulkActionHidden` check the selection bar, and `AssertHeaderActionVisible` and `AssertHeaderActionHidden` a resource page's header. A schema page, a custom page or a dashboard has `AssertPageActionVisible`, `AssertPageActionHidden`, `AssertPageActionEnabled` and `AssertPageActionDisabled(t, page, name, tooltip)`. `AssertActionHasLabel` finds the action wherever the page shows it.
+On a list, pass a record key to `AssertRecordActionVisible(t, page, key, name)` or `AssertRecordActionHidden`. An empty key selects the header of an Edit or View page. Use `AssertRecordActionDisabled(t, page, key, name, tooltip)` for a disabled trigger. Check a URL action’s destination with `AssertRecordActionHasURL(t, page, key, name, want)`.
+
+Check the selection bar with `AssertBulkActionVisible` and `AssertBulkActionHidden`. Use `AssertHeaderActionVisible` and `AssertHeaderActionHidden` for a resource page’s header. On a schema page, custom page or dashboard, use `AssertPageActionVisible`, `AssertPageActionHidden`, `AssertPageActionEnabled` or `AssertPageActionDisabled(t, page, name, tooltip)`. `AssertActionHasLabel` checks the text wherever the action appears.
 
 ::include[../../../go/examples/shop/docs/testing/actions/tests/offers_test.go#testing/actions/2]{meta='title="tests/mark_as_shipped_test.go"'}
 

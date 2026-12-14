@@ -58,11 +58,11 @@ func TestAFooterActionShowsInItsParentsModalAndStartsFromItsInput(t *testing.T) 
 		t.Fatal(err)
 	}
 	parent := item.Action
-	if len(parent.Footers) != 1 || parent.Footers[0].Parent != parent || parent.Schema.HasRecordModal == nil || !*parent.Schema.HasRecordModal {
+	if len(parent.Footers) != 1 || parent.Footers[0].Parent != parent || parent.Schema.RecordModal == nil || !*parent.Schema.RecordModal {
 		t.Fatalf("the parent binds %+v", parent)
 	}
 	footers := parent.Schema.ExtraFooterActions
-	if len(footers) != 1 || footers[0].Name != "snooze" || footers[0].Label != "Snooze instead" || footers[0].HasRecordModal == nil {
+	if len(footers) != 1 || footers[0].Name != "snooze" || footers[0].Label != "Snooze instead" || footers[0].RecordModal == nil {
 		t.Errorf("the parent's modal offers %+v", footers)
 	}
 	ctx := auth.WithUser(context.Background(), &editor{})

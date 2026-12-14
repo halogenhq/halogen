@@ -75,7 +75,7 @@ pub mod actions {
     use crate::models::Order;
 
     fn form(form: Form<Order>) -> Form<Order> {
-        form.components((Actions::new()
+        form.components((FormActions::new()
             .add::<UseCustomerCountry>()
             .add_client(ClientAction::copy("Copy order number", Order::number)),))
     }

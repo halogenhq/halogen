@@ -87,6 +87,10 @@ func TestAnEntryRefusesAColumnThatDoesntHoldWhatItShows(t *testing.T) {
 		build func(p *post) *entries.Infolist
 		want  string
 	}{
+		"no visible lines": {
+			func(p *post) *entries.Infolist { return entries.New(entries.NewTextEntry(&p.Title).LineClamp(0)) },
+			"LineClamp needs 1 to 255 lines",
+		},
 		"colors of a number": {
 			func(p *post) *entries.Infolist { return entries.New(entries.NewColorEntry(&p.AuthorID)) },
 			"the author_id entry shows CSS colors, which its column, whose type is int64, doesn't hold",

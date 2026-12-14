@@ -6,7 +6,7 @@ pub mod arrange_grid {
     impl ShopDashboard {
         //#region widgets/dashboards/2
         fn columns() -> Columns {
-            Responsive::new(1).at(ContainerSize::Xl3, 3).into()
+            Responsive::new(1).from(ContainerSize::Xl3, 3).into()
         }
         //#endregion widgets/dashboards/2
     }

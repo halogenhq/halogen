@@ -23,7 +23,7 @@ import (
 	"halogenhq.dev/halogen/schema"
 )
 
-// CustomPage is a page of the panel whose content a host's component draws,
+// CustomPageDefinition is a page of the panel whose content a host's component draws,
 // under the name that its asset module registers, with the props P that the
 // page gives the user for the query string's parameters Q, a struct that
 // Laravel's query binding reads, struct{} for none:
@@ -49,7 +49,7 @@ import (
 // Halogen's own pages. Its props are a partial prop, which the component
 // reloads alone for other parameters, such as the month that a calendar
 // shows.
-type CustomPage[U auth.Authenticatable, P, Q any] interface {
+type CustomPageDefinition[U auth.Authenticatable, P, Q any] interface {
 	// Component returns the name that the asset module registers the page's
 	// component under.
 	Component() string
@@ -89,14 +89,14 @@ type PageHandler[U, I, O any] interface {
 	Handle(ctx context.Context, user *U, input I) (O, error)
 }
 
-// RegisteredPage is a custom page as the panel registers it: its title, its
+// CustomPage is a custom page as the panel registers it: its title, its
 // sidebar item, its content's width, the actions in its header and its
 // handlers. Each panel registers a value of its own, so one page shows in
 // two panels with options of each:
 //
 //	admin.CustomPages(halogen.NewCustomPage(CalendarPage{}).NavigationGroup("Events"))
 //	portal.CustomPages(halogen.NewCustomPage(CalendarPage{}).Title(portal.Label(PortalCalendar)))
-type RegisteredPage[U auth.Authenticatable] struct {
+type CustomPage[U auth.Authenticatable] struct {
 	component       string
 	slug            string
 	title           func(ctx context.Context) string
@@ -129,8 +129,8 @@ type pageHandler[U any] struct {
 // and the page's header:
 //
 //	halogen.NewCustomPage(CalendarPage{}).NavigationIcon("calendar").NavigationGroup("Events")
-func NewCustomPage[U auth.Authenticatable, P, Q any](page CustomPage[U, P, Q]) *RegisteredPage[U] {
-	c := &RegisteredPage[U]{
+func NewCustomPage[U auth.Authenticatable, P, Q any](page CustomPageDefinition[U, P, Q]) *CustomPage[U] {
+	c := &CustomPage[U]{
 		component:    page.Component(),
 		slug:         page.Slug(),
 		title:        page.Title,
@@ -158,7 +158,7 @@ func NewCustomPage[U auth.Authenticatable, P, Q any](page CustomPage[U, P, Q]) *
 // Title sets the page's heading and the title of its browser tab in this
 // panel, in place of the page's Title: words, or a catalog's label, which
 // reads in the request's locale.
-func (c *RegisteredPage[U]) Title[T i18n.Words](title T) *RegisteredPage[U] {
+func (c *CustomPage[U]) Title[T i18n.Words](title T) *CustomPage[U] {
 	c.title = wordsFunc(title)
 
 	return c
@@ -166,7 +166,7 @@ func (c *RegisteredPage[U]) Title[T i18n.Words](title T) *RegisteredPage[U] {
 
 // NavigationLabel sets the label of the page's item in the sidebar, its
 // title unless set: words, or a catalog's label.
-func (c *RegisteredPage[U]) NavigationLabel[T i18n.Words](label T) *RegisteredPage[U] {
+func (c *CustomPage[U]) NavigationLabel[T i18n.Words](label T) *CustomPage[U] {
 	c.navigationLabel = wordsFunc(label)
 
 	return c
@@ -185,7 +185,7 @@ func wordsFunc[T i18n.Words](words T) func(ctx context.Context) string {
 // Cluster puts the page in cl, under its path, as website/redirect-check,
 // with cl's sub-navigation and breadcrumbs, in place of its own item in the
 // sidebar.
-func (c *RegisteredPage[U]) Cluster(cl *Cluster) *RegisteredPage[U] {
+func (c *CustomPage[U]) Cluster(cl *Cluster) *CustomPage[U] {
 	if c.in == nil {
 		c.in, c.slug = cl, cl.path(c.slug)
 	}
@@ -193,10 +193,10 @@ func (c *RegisteredPage[U]) Cluster(cl *Cluster) *RegisteredPage[U] {
 	return c
 }
 
-func (c *RegisteredPage[U]) cluster() *Cluster { return c.in }
+func (c *CustomPage[U]) cluster() *Cluster { return c.in }
 
 // NavigationIcon sets the icon of the page's item in the sidebar.
-func (c *RegisteredPage[U]) NavigationIcon(icon schema.Icon) *RegisteredPage[U] {
+func (c *CustomPage[U]) NavigationIcon(icon schema.Icon) *CustomPage[U] {
 	c.navigation.icon = icon
 
 	return c
@@ -205,7 +205,7 @@ func (c *RegisteredPage[U]) NavigationIcon(icon schema.Icon) *RegisteredPage[U] 
 // NavigationGroup puts the page's item in the sidebar's group labeled
 // label, words or a catalog's label, which the panel's NavigationGroups
 // declares.
-func (c *RegisteredPage[U]) NavigationGroup[T i18n.Words](label T) *RegisteredPage[U] {
+func (c *CustomPage[U]) NavigationGroup[T i18n.Words](label T) *CustomPage[U] {
 	c.navigation.group, _ = wordsOf(label)
 
 	return c
@@ -213,7 +213,7 @@ func (c *RegisteredPage[U]) NavigationGroup[T i18n.Words](label T) *RegisteredPa
 
 // NavigationSort places the page's item among its group's: the items with a
 // sort come first, lowest first.
-func (c *RegisteredPage[U]) NavigationSort(sort int) *RegisteredPage[U] {
+func (c *CustomPage[U]) NavigationSort(sort int) *CustomPage[U] {
 	c.navigation.sort = new(int64(sort))
 
 	return c
@@ -222,7 +222,7 @@ func (c *RegisteredPage[U]) NavigationSort(sort int) *RegisteredPage[U] {
 // NavigationBadgeFunc shows the badge that badge returns for the user beside
 // the page's item, such as a count, or none when it returns nil. The page
 // loads the badges after it shows.
-func (c *RegisteredPage[U]) NavigationBadgeFunc(badge func(ctx context.Context, user *U) (*schema.NavigationBadge, error)) *RegisteredPage[U] {
+func (c *CustomPage[U]) NavigationBadgeFunc(badge func(ctx context.Context, user *U) (*schema.NavigationBadge, error)) *CustomPage[U] {
 	c.badge = badge
 
 	return c
@@ -230,7 +230,7 @@ func (c *RegisteredPage[U]) NavigationBadgeFunc(badge func(ctx context.Context, 
 
 // WithoutNavigation leaves the page's item out of the sidebar, while the
 // page stays open to the users whom its Authorize allows.
-func (c *RegisteredPage[U]) WithoutNavigation() *RegisteredPage[U] {
+func (c *CustomPage[U]) WithoutNavigation() *CustomPage[U] {
 	c.navigation.hidden = true
 
 	return c
@@ -238,7 +238,7 @@ func (c *RegisteredPage[U]) WithoutNavigation() *RegisteredPage[U] {
 
 // MaxContentWidth sets how wide the page's content grows, the panel's width
 // unless set.
-func (c *RegisteredPage[U]) MaxContentWidth(width schema.Width) *RegisteredPage[U] {
+func (c *CustomPage[U]) MaxContentWidth(width schema.Width) *CustomPage[U] {
 	c.width = width
 
 	return c
@@ -249,7 +249,7 @@ func (c *RegisteredPage[U]) MaxContentWidth(width schema.Width) *RegisteredPage[
 // header, whatever draws the page's content, and runs them at
 // {panel}/{slug}/actions/{action} under the page's Authorize and the
 // action's own.
-func (c *RegisteredPage[U]) HeaderActions(items ...action.Item) *RegisteredPage[U] {
+func (c *CustomPage[U]) HeaderActions(items ...action.Item) *CustomPage[U] {
 	c.actions = items
 
 	return c
@@ -262,7 +262,7 @@ func (c *RegisteredPage[U]) HeaderActions(items ...action.Item) *RegisteredPage[
 //
 // The page fails to boot when its name isn't one kebab-case path segment,
 // is actions, which the header actions take, or is another handler's.
-func (c *RegisteredPage[U]) Handler[I, O any](handler PageHandler[U, I, O]) *RegisteredPage[U] {
+func (c *CustomPage[U]) Handler[I, O any](handler PageHandler[U, I, O]) *CustomPage[U] {
 	name := handler.Name()
 	switch {
 	case !names.IsKebab(name):
@@ -301,7 +301,7 @@ func (c *RegisteredPage[U]) Handler[I, O any](handler PageHandler[U, I, O]) *Reg
 
 // PageURL returns the URL of page in the panel of the request on ctx, under
 // its tenant.
-func PageURL[U auth.Authenticatable, P, Q any](ctx context.Context, page CustomPage[U, P, Q]) (string, error) {
+func PageURL[U auth.Authenticatable, P, Q any](ctx context.Context, page CustomPageDefinition[U, P, Q]) (string, error) {
 	return panelURL(ctx, page.Slug(), "show")
 }
 
@@ -310,13 +310,13 @@ func PageURL[U auth.Authenticatable, P, Q any](ctx context.Context, page CustomP
 // component posts to:
 //
 //	moveURL, err := halogen.HandlerURL(ctx, page, MoveMeetup{})
-func HandlerURL[U auth.Authenticatable, P, Q, I, O any](ctx context.Context, page CustomPage[U, P, Q], handler PageHandler[U, I, O]) (string, error) {
+func HandlerURL[U auth.Authenticatable, P, Q, I, O any](ctx context.Context, page CustomPageDefinition[U, P, Q], handler PageHandler[U, I, O]) (string, error) {
 	return panelURL(ctx, page.Slug(), "handlers", "handler", handler.Name())
 }
 
 // CustomPages registers custom pages in the panel, whose items join the
 // sidebar beside the resources'.
-func (p *Panel[U]) CustomPages(pages ...*RegisteredPage[U]) *Panel[U] {
+func (p *Panel[U]) CustomPages(pages ...*CustomPage[U]) *Panel[U] {
 	p.customPages = append(p.customPages, pages...)
 
 	return p
@@ -324,7 +324,7 @@ func (p *Panel[U]) CustomPages(pages ...*RegisteredPage[U]) *Panel[U] {
 
 // boot binds the page's header actions for the user type U, and returns
 // every problem of the page.
-func (c *RegisteredPage[U]) boot() []error {
+func (c *CustomPage[U]) boot() []error {
 	problems := slices.Clone(c.problems)
 	if slices.ContainsFunc(strings.Split(c.slug, "/"), func(segment string) bool { return !names.IsKebab(segment) }) {
 		problems = append(problems, fmt.Errorf("its slug %q isn't in kebab case: use lowercase letters and digits between single dashes, such as reports", c.slug))
@@ -379,7 +379,7 @@ func bindHeaderActions(items []action.Item, user reflect.Type) ([]bind.ActionIte
 // navigationEntry returns the page's item in the sidebar of the panel whose
 // pages are under base, for the user on ctx, and false when the sidebar
 // leaves it out or the user may not open the page.
-func (c *RegisteredPage[U]) navigationEntry(ctx context.Context, base string) (navigationEntry, bool, error) {
+func (c *CustomPage[U]) navigationEntry(ctx context.Context, base string) (navigationEntry, bool, error) {
 	if c.navigation.hidden {
 		return navigationEntry{}, false, nil
 	}
@@ -402,13 +402,13 @@ func (c *RegisteredPage[U]) navigationEntry(ctx context.Context, base string) (n
 	}}, true, nil
 }
 
-func (c *RegisteredPage[U]) sidebarPlace() (name, group string) {
+func (c *CustomPage[U]) sidebarPlace() (name, group string) {
 	return "the " + c.slug + " page", c.navigation.group
 }
 
 // navigationBadge returns the badge of the page's item for the user on ctx,
 // with the item's URL under base, or nil.
-func (c *RegisteredPage[U]) navigationBadge(ctx context.Context, base string) (string, *schema.NavigationBadge, error) {
+func (c *CustomPage[U]) navigationBadge(ctx context.Context, base string) (string, *schema.NavigationBadge, error) {
 	if c.badge == nil || c.navigation.hidden {
 		return "", nil, nil
 	}
@@ -425,7 +425,7 @@ func (c *RegisteredPage[U]) navigationBadge(ctx context.Context, base string) (s
 // routes registers the page's routes, named halogen.<panel>.<slug>.<verb>:
 // show, actions for its header actions' runs, and handlers for its
 // handlers.
-func (c *RegisteredPage[U]) routes(p *Panel[U], route *routing.Router) {
+func (c *CustomPage[U]) routes(p *Panel[U], route *routing.Router) {
 	route.Prefix("/" + c.slug).Name(dotted(c.slug) + ".").Group(func(route *routing.Router) {
 		route.Get("/", func(r *web.Request) *web.Response { return c.show(p, r) }).Name("show")
 		route.Post("/actions/{action}", func(r *web.Request) *web.Response { return c.runAction(p, r) }).
@@ -440,7 +440,7 @@ func (c *RegisteredPage[U]) routes(p *Panel[U], route *routing.Router) {
 // its content's width, the header actions that the user may see and the
 // props that the page gives the user for the query string, which a partial
 // reload of props asks for alone.
-func (c *RegisteredPage[U]) show(p *Panel[U], r *web.Request) *web.Response {
+func (c *CustomPage[U]) show(p *Panel[U], r *web.Request) *web.Response {
 	user := auth.User[U](r)
 	if err := c.authorize(r, user); err != nil {
 		return web.Fail(err)
@@ -499,7 +499,7 @@ func headerActionStates[U auth.Authenticatable](p *Panel[U], r *web.Request, bou
 // one that the page doesn't offer the user a 403, invalid input a 422 and a
 // run over the action's rate limit a 429; any other error of the action's
 // own that the user caused shows as a danger toast.
-func (c *RegisteredPage[U]) runAction(p *Panel[U], r *web.Request) *web.Response {
+func (c *CustomPage[U]) runAction(p *Panel[U], r *web.Request) *web.Response {
 	if err := c.authorize(r, auth.User[U](r)); err != nil {
 		return web.Fail(err)
 	}
@@ -551,7 +551,7 @@ func runHeaderAction[U auth.Authenticatable](p *Panel[U], r *web.Request, bound 
 // page's Authorize, in a transaction when the panel runs its writes in one,
 // and answers its output as JSON. A name that the page has no handler of is
 // a 404.
-func (c *RegisteredPage[U]) handle(p *Panel[U], r *web.Request) *web.Response {
+func (c *CustomPage[U]) handle(p *Panel[U], r *web.Request) *web.Response {
 	index := slices.IndexFunc(c.handlers, func(handler pageHandler[U]) bool { return handler.name == r.PathValue("handler") })
 	if index < 0 {
 		return web.Fail(web.Errorf(http.StatusNotFound, "Not Found"))

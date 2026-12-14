@@ -19,7 +19,7 @@ describe('TextareaField', () => {
     });
 
     it('takes its width in characters and keeps Grammarly out when it asks', () => {
-        const component = { ...base, cols: 60, disableGrammarly: true };
+        const component = { ...base, cols: 60, withoutGrammarly: true };
         controlled('', (props) => <TextareaField component={component} {...props} />);
         const textarea = screen.getByLabelText('Title');
         expect(textarea.getAttribute('cols')).toBe('60');

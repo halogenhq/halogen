@@ -382,7 +382,7 @@ mod tests {
 
     #[test]
     fn options_keep_their_order_in_columns() {
-        let schema = schema(tags().columns(Responsive::default().at(ContainerSize::Md, 3)));
+        let schema = schema(tags().columns(Responsive::default().from(ContainerSize::Md, 3)));
         assert_eq!(schema["component"], "CheckboxList");
         assert_eq!(schema["options"][0], json!({ "value": "rust", "label": "Rust" }));
         assert_eq!(schema["columns"], json!({ "md": 3 }));

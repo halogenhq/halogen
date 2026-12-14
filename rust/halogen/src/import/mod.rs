@@ -383,7 +383,7 @@ impl<M: 'static> ImportAction<M> {
                             .map(|field| field.label())
                             .unwrap_or_else(|| column.name.into())
                     }),
-                    is_mapping_required: column.is_mapping_required,
+                    required_mapping: column.required_mapping,
                     guesses: column.guesses.clone(),
                     example: column.example.clone(),
                 })
@@ -522,7 +522,7 @@ impl Importer {
             };
             match index {
                 Some(index) => mapped.push((column.name.to_owned(), index)),
-                None if column.is_mapping_required => missing.push(column.name),
+                None if column.required_mapping => missing.push(column.name),
                 None => {}
             }
         }

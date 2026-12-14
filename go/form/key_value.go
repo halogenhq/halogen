@@ -125,14 +125,10 @@ func (k *KeyValue) bind(probe *bind.Probe) (schema.Component, []bind.Input, erro
 			*value = new(text)
 		}
 	}
-	for value, off := range map[**bool]bool{
-		&editor.Addable: k.withoutAdding, &editor.Deletable: k.withoutDeleting,
-		&editor.EditableKeys: k.withoutEditingKeys, &editor.EditableValues: k.withoutEditingValues,
-	} {
-		if off {
-			*value = new(false)
-		}
-	}
+	setFlags(map[**bool]bool{
+		&editor.WithoutAdding: k.withoutAdding, &editor.WithoutDeleting: k.withoutDeleting,
+		&editor.WithoutEditingKeys: k.withoutEditingKeys, &editor.WithoutEditingValues: k.withoutEditingValues,
+	})
 	input := resolved.input
 	input.Wire, input.Dehydrate = unwrapped(column.Type)
 	component, err := schema.ComponentOf(schema.BuiltinComponent{KeyValue: editor})

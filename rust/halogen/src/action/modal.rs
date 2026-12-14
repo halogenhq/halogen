@@ -274,7 +274,7 @@ mod tests {
             "slideOver",
             "slideOverPosition",
             "modalContent",
-            "hasRecordModal",
+            "recordModal",
         ] {
             assert!(schema.get(key).is_none(), "{key}");
         }

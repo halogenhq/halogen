@@ -436,8 +436,10 @@ func (pg *Page[D, U]) show(p *Panel[U], r *web.Request) *web.Response {
 		Slug:         pg.path(),
 		Title:        pg.pageTitle(r),
 		Form:         form,
-		HasSubmit:    new(pg.submit != nil && denial == nil),
 		SubmitDenial: denial,
+	}
+	if pg.submit != nil && denial == nil {
+		page.Submit = new(true)
 	}
 	if pg.subheading != "" {
 		page.Subheading = &pg.subheading
@@ -466,7 +468,7 @@ func (pg *Page[D, U]) show(p *Panel[U], r *web.Request) *web.Response {
 		if props.FileURLs, err = upload.FileURLs(r, pg.inputs, record, true); err != nil {
 			return web.Fail(err)
 		}
-		if pg.versions != nil && *page.HasSubmit {
+		if pg.versions != nil && page.Submit != nil {
 			version, err := pg.versions.version(r)
 			if err != nil {
 				return web.Fail(err)

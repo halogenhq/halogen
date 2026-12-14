@@ -10,6 +10,10 @@
                     "$ref": "#/$defs/NavigationBadge",
                     "description": "The badge on the trigger's corner, such as a count."
                 },
+                "close": {
+                    "description": "Whether a notification's action closes the toast once the user picks it.",
+                    "type": "boolean"
+                },
                 "color": {
                     "$ref": "#/$defs/Color",
                     "description": "The trigger's color."
@@ -25,10 +29,6 @@
                     },
                     "type": "array"
                 },
-                "hasRecordModal": {
-                    "description": "Whether the modal opens with what the page loads for its record, as the `actionModal` prop: the\ninput it starts from, its heading and description, or its content's entries.",
-                    "type": "boolean"
-                },
                 "icon": {
                     "$ref": "./icons.schema.json#/$defs/Icon",
                     "description": "The trigger's icon."
@@ -39,10 +39,6 @@
                 },
                 "inModal": {
                     "description": "Whether the action shows its page, such as the record's View page, in a modal over the current\npage instead of going to it.",
-                    "type": "boolean"
-                },
-                "isResourceAction": {
-                    "description": "Whether the action runs on no record, as a resource's list or create page runs it: at\n`{resource}/actions/{name}` rather than at a record's or the selection's endpoint.",
                     "type": "boolean"
                 },
                 "keyBindings": {
@@ -56,6 +52,14 @@
                 "labeledFrom": {
                     "$ref": "#/$defs/ContainerSize",
                     "description": "The size of its container from which the trigger shows its label: below it, it is an icon\nbutton."
+                },
+                "markAsRead": {
+                    "description": "Whether a notification's action marks the notification as read before it opens its URL.",
+                    "type": "boolean"
+                },
+                "markAsUnread": {
+                    "description": "Whether a notification's action marks the notification as unread.",
+                    "type": "boolean"
                 },
                 "modalAlignment": {
                     "$ref": "#/$defs/Alignment",
@@ -93,6 +97,10 @@
                     "description": "The action's wire ID.",
                     "type": "string"
                 },
+                "openUrlInNewTab": {
+                    "description": "Whether the action's URL opens in a new tab.",
+                    "type": "boolean"
+                },
                 "optimistic": {
                     "additionalProperties": true,
                     "description": "The values that each row the action runs on shows at once, by column name, until the server\nanswers: what the action writes, the same on every record, for a bulk action's selected rows\nand a record action's row alike. A record action whose state has its own `optimistic` shows\nthat instead. A refused run puts the rows back.",
@@ -106,6 +114,10 @@
                     "description": "Whether the action runs on the queue rather than during the request: its run answers at once,\nand the shared `queuedRuns` prop reports its progress until a notification sums it up.",
                     "type": "boolean"
                 },
+                "recordModal": {
+                    "description": "Whether the modal opens with what the page loads for its record, as the `actionModal` prop: the\ninput it starts from, its heading and description, or its content's entries.",
+                    "type": "boolean"
+                },
                 "requiresConfirmation": {
                     "description": "Whether the action asks the user to confirm before it runs.",
                     "type": "boolean"
@@ -116,6 +128,10 @@
                 },
                 "requiresVersion": {
                     "description": "Whether a run carries the version of the record as the page or the row showed it, which the\nserver compares with the record's current one before the action runs: a record action's in\nits state's `version`, a bulk action's per selected row in the list's `recordVersions`.",
+                    "type": "boolean"
+                },
+                "resourceAction": {
+                    "description": "Whether the action runs on no record, as a resource's list or create page runs it: at\n`{resource}/actions/{name}` rather than at a record's or the selection's endpoint.",
                     "type": "boolean"
                 },
                 "runUrl": {
@@ -132,22 +148,6 @@
                 "selectedRecordsField": {
                     "description": "The field of a record action's input that receives the route keys of the table's selected\nrecords when the action runs on a row, as \"Copy category to selected\" reads them.",
                     "type": "string"
-                },
-                "shouldClose": {
-                    "description": "Whether a notification's action closes the toast once the user picks it.",
-                    "type": "boolean"
-                },
-                "shouldMarkAsRead": {
-                    "description": "Whether a notification's action marks the notification as read before it opens its URL.",
-                    "type": "boolean"
-                },
-                "shouldMarkAsUnread": {
-                    "description": "Whether a notification's action marks the notification as unread.",
-                    "type": "boolean"
-                },
-                "shouldOpenUrlInNewTab": {
-                    "description": "Whether the action's URL opens in a new tab.",
-                    "type": "boolean"
                 },
                 "size": {
                     "$ref": "#/$defs/ActionSize",
@@ -565,16 +565,8 @@
                             "description": "Whether a button between two blocks adds one there.",
                             "type": "boolean"
                         },
-                        "addable": {
-                            "description": "Whether the user may add blocks.",
-                            "type": "boolean"
-                        },
                         "blockIcons": {
                             "description": "Whether each block's heading carries its type's icon, which the picker shows anyway.",
-                            "type": "boolean"
-                        },
-                        "blockNumbers": {
-                            "description": "Whether each block's heading carries its position in the list.",
                             "type": "boolean"
                         },
                         "blockPickerColumns": {
@@ -608,10 +600,6 @@
                             "description": "Whether the user can collapse each block.",
                             "type": "boolean"
                         },
-                        "deletable": {
-                            "description": "Whether the user may delete blocks.",
-                            "type": "boolean"
-                        },
                         "maxItems": {
                             "description": "The most blocks the list takes, past which it can't add one.",
                             "minimum": 0,
@@ -621,10 +609,6 @@
                             "description": "The fewest blocks the list takes.",
                             "minimum": 0,
                             "type": "integer"
-                        },
-                        "reorderable": {
-                            "description": "Whether the user may move blocks, by dragging them or with the keyboard.",
-                            "type": "boolean"
                         },
                         "reorderableWithButtons": {
                             "description": "Whether each block also has buttons that move it up and down.",
@@ -638,8 +622,24 @@
                             "description": "Whether the picker filters the types of block by label as the user types.",
                             "type": "boolean"
                         },
-                        "truncateBlockLabel": {
-                            "description": "Whether a long heading of a block is cut to one line, as it is unless the builder says not.",
+                        "withoutAdding": {
+                            "description": "Prevents adding to the list.",
+                            "type": "boolean"
+                        },
+                        "withoutBlockLabelTruncation": {
+                            "description": "Lets long block headings wrap.",
+                            "type": "boolean"
+                        },
+                        "withoutBlockNumbers": {
+                            "description": "Omits the block number from each heading.",
+                            "type": "boolean"
+                        },
+                        "withoutDeleting": {
+                            "description": "Prevents deleting from the list.",
+                            "type": "boolean"
+                        },
+                        "withoutReordering": {
+                            "description": "Keeps the list in its original order.",
                             "type": "boolean"
                         }
                     },
@@ -3394,10 +3394,6 @@
                 {
                     "type": "object",
                     "properties": {
-                        "closeOnDateSelection": {
-                            "description": "Whether picking a date closes the calendar, which it does unless this is `false`.",
-                            "type": "boolean"
-                        },
                         "defaultFocusedDate": {
                             "description": "The date the calendar opens on while the input is empty, as `YYYY-MM-DD`, rather than today.",
                             "type": "string"
@@ -3411,14 +3407,14 @@
                         },
                         "firstDayOfWeek": {
                             "description": "The day the calendar's weeks start on, from 0 for Sunday to 6 for Saturday, or the locale's.",
-                            "maximum": 255,
+                            "maximum": 6,
                             "minimum": 0,
                             "type": "integer"
                         },
                         "hoursStep": {
                             "description": "The step of the hours: the time's hour is a multiple of it.",
-                            "maximum": 255,
-                            "minimum": 0,
+                            "maximum": 23,
+                            "minimum": 1,
                             "type": "integer"
                         },
                         "inputWidth": {
@@ -3435,8 +3431,8 @@
                         },
                         "minutesStep": {
                             "description": "The step of the minutes: the time's minute is a multiple of it.",
-                            "maximum": 255,
-                            "minimum": 0,
+                            "maximum": 59,
+                            "minimum": 1,
                             "type": "integer"
                         },
                         "native": {
@@ -3449,8 +3445,8 @@
                         },
                         "secondsStep": {
                             "description": "The step of the seconds: the time's second is a multiple of it.",
-                            "maximum": 255,
-                            "minimum": 0,
+                            "maximum": 59,
+                            "minimum": 1,
                             "type": "integer"
                         },
                         "suffixIcon": {
@@ -3460,6 +3456,10 @@
                         "timezone": {
                             "description": "The IANA time zone, such as `Asia/Ho_Chi_Minh`, that the input shows an instant in, rather\nthan the browser's. The wire still carries the instant in UTC.",
                             "type": "string"
+                        },
+                        "withoutClosingOnDateSelection": {
+                            "description": "Keeps the calendar open after the user picks a date.",
+                            "type": "boolean"
                         },
                         "withoutSeconds": {
                             "description": "Whether the input picks hours and minutes only, without seconds.",
@@ -3733,13 +3733,13 @@
                     "description": "The key of the entry's value in the record.",
                     "type": "string"
                 },
+                "openUrlInNewTab": {
+                    "description": "Whether the entry's URL, when the record gives it one, opens in a new tab.",
+                    "type": "boolean"
+                },
                 "placeholder": {
                     "description": "Text shown when the entry has no value, as on the create page.",
                     "type": "string"
-                },
-                "shouldOpenUrlInNewTab": {
-                    "description": "Whether the entry's URL, when the record gives it one, opens in a new tab.",
-                    "type": "boolean"
                 },
                 "suffixAction": {
                     "$ref": "#/$defs/EntryAction",
@@ -3782,10 +3782,6 @@
         "ExportColumn": {
             "description": "A column that an export may write, which the dialog offers as a checkbox.",
             "properties": {
-                "isSelected": {
-                    "description": "Whether the dialog starts with the column checked.",
-                    "type": "boolean"
-                },
                 "label": {
                     "description": "The column's header in the file.",
                     "type": "string"
@@ -3793,6 +3789,10 @@
                 "name": {
                     "description": "The column's name, which the request's `columns` lists.",
                     "type": "string"
+                },
+                "selected": {
+                    "description": "Whether the dialog starts with the column checked.",
+                    "type": "boolean"
                 }
             },
             "required": [
@@ -5639,10 +5639,6 @@
                     },
                     "type": "array"
                 },
-                "isMappingRequired": {
-                    "description": "Whether the import needs a column of the file for it.",
-                    "type": "boolean"
-                },
                 "label": {
                     "description": "The column's label, which the dialog matches the file's headers with.",
                     "type": "string"
@@ -5650,6 +5646,10 @@
                 "name": {
                     "description": "The record attribute that the column writes, the key of the request's `mapping`.",
                     "type": "string"
+                },
+                "requiredMapping": {
+                    "description": "Whether the import needs a column of the file for it.",
+                    "type": "boolean"
                 }
             },
             "required": [
@@ -5771,22 +5771,6 @@
                 {
                     "type": "object",
                     "properties": {
-                        "addable": {
-                            "description": "Whether the user may add rows.",
-                            "type": "boolean"
-                        },
-                        "deletable": {
-                            "description": "Whether the user may delete rows.",
-                            "type": "boolean"
-                        },
-                        "editableKeys": {
-                            "description": "Whether the user may change the keys of the rows that are there.",
-                            "type": "boolean"
-                        },
-                        "editableValues": {
-                            "description": "Whether the user may change the values.",
-                            "type": "boolean"
-                        },
                         "keyLabel": {
                             "description": "The heading of the keys' column. The renderer's default is the catalog's.",
                             "type": "string"
@@ -5802,6 +5786,22 @@
                         "valuePlaceholder": {
                             "description": "Text shown in an empty value input.",
                             "type": "string"
+                        },
+                        "withoutAdding": {
+                            "description": "Prevents adding to the list.",
+                            "type": "boolean"
+                        },
+                        "withoutDeleting": {
+                            "description": "Prevents deleting from the list.",
+                            "type": "boolean"
+                        },
+                        "withoutEditingKeys": {
+                            "description": "Locks the keys of existing rows.",
+                            "type": "boolean"
+                        },
+                        "withoutEditingValues": {
+                            "description": "Locks row values.",
+                            "type": "boolean"
                         }
                     }
                 }
@@ -6190,7 +6190,7 @@
                         "length": {
                             "description": "How many digits the code has, one box each.",
                             "maximum": 255,
-                            "minimum": 0,
+                            "minimum": 1,
                             "type": "integer"
                         },
                         "nullable": {
@@ -6227,6 +6227,7 @@
                     },
                     "description": "The name that the plugin registers the column under."
                 },
+                "custom": false,
                 "grow": {
                     "description": "Whether the column takes the width that the others leave, in the table and in a split.",
                     "type": "boolean"
@@ -6278,8 +6279,7 @@
                 "wrapHeader": {
                     "description": "Whether the header wraps onto more lines rather than widen the column.",
                     "type": "boolean"
-                },
-                "custom": false
+                }
             },
             "required": [
                 "component",
@@ -6473,10 +6473,6 @@
                     "$ref": "#/$defs/Form",
                     "description": "The page's form, of fields, entries and layouts."
                 },
-                "hasSubmit": {
-                    "description": "Whether the page submits its form. A page that doesn't shows its form read-only.",
-                    "type": "boolean"
-                },
                 "headerActions": {
                     "description": "The actions in the page's header, which run on no record.",
                     "items": {
@@ -6495,6 +6491,10 @@
                 "subheading": {
                     "description": "The line under the page's heading, when it has one.",
                     "type": "string"
+                },
+                "submit": {
+                    "description": "Whether the page submits its form. A page that doesn't shows its form read-only.",
+                    "type": "boolean"
                 },
                 "submitDenial": {
                     "description": "Why the user may not submit the page's form, which shows above the form, read-only and without\nits submit button, when the page submits but its `authorize_submit` denies the user.",
@@ -7089,10 +7089,6 @@
                             "description": "Whether a button between two items adds one there.",
                             "type": "boolean"
                         },
-                        "addable": {
-                            "description": "Whether the user may add items.",
-                            "type": "boolean"
-                        },
                         "children": {
                             "description": "The fields and layouts of each item.",
                             "items": {
@@ -7125,10 +7121,6 @@
                             "minimum": 0,
                             "type": "integer"
                         },
-                        "deletable": {
-                            "description": "Whether the user may delete items.",
-                            "type": "boolean"
-                        },
                         "extraItemActions": {
                             "description": "The actions on each item beside its own buttons, which the browser runs on the item's values.",
                             "items": {
@@ -7158,10 +7150,6 @@
                             "minimum": 0,
                             "type": "integer"
                         },
-                        "reorderable": {
-                            "description": "Whether the user may move items, by dragging them or with the keyboard.",
-                            "type": "boolean"
-                        },
                         "reorderableWithButtons": {
                             "description": "Whether each item also has buttons that move it up and down.",
                             "type": "boolean"
@@ -7181,8 +7169,20 @@
                             },
                             "type": "array"
                         },
-                        "truncateItemLabel": {
-                            "description": "Whether a long heading of an item is cut to one line, as it is unless the repeater says not.",
+                        "withoutAdding": {
+                            "description": "Prevents adding to the list.",
+                            "type": "boolean"
+                        },
+                        "withoutDeleting": {
+                            "description": "Prevents deleting from the list.",
+                            "type": "boolean"
+                        },
+                        "withoutItemLabelTruncation": {
+                            "description": "Lets long item headings wrap.",
+                            "type": "boolean"
+                        },
+                        "withoutReordering": {
+                            "description": "Keeps the list in its original order.",
                             "type": "boolean"
                         }
                     },
@@ -7365,73 +7365,73 @@
                 "2xl": {
                     "description": "The value from `2xl` (42rem) up.",
                     "maximum": 255,
-                    "minimum": 0,
+                    "minimum": 1,
                     "type": "integer"
                 },
                 "3xl": {
                     "description": "The value from `3xl` (48rem) up.",
                     "maximum": 255,
-                    "minimum": 0,
+                    "minimum": 1,
                     "type": "integer"
                 },
                 "4xl": {
                     "description": "The value from `4xl` (56rem) up.",
                     "maximum": 255,
-                    "minimum": 0,
+                    "minimum": 1,
                     "type": "integer"
                 },
                 "5xl": {
                     "description": "The value from `5xl` (64rem) up.",
                     "maximum": 255,
-                    "minimum": 0,
+                    "minimum": 1,
                     "type": "integer"
                 },
                 "6xl": {
                     "description": "The value from `6xl` (72rem) up.",
                     "maximum": 255,
-                    "minimum": 0,
+                    "minimum": 1,
                     "type": "integer"
                 },
                 "7xl": {
                     "description": "The value from `7xl` (80rem) up.",
                     "maximum": 255,
-                    "minimum": 0,
+                    "minimum": 1,
                     "type": "integer"
                 },
                 "default": {
                     "description": "The value below the first size that sets one, and at every size when none does.",
                     "maximum": 255,
-                    "minimum": 0,
+                    "minimum": 1,
                     "type": "integer"
                 },
                 "lg": {
                     "description": "The value from `lg` (32rem) up.",
                     "maximum": 255,
-                    "minimum": 0,
+                    "minimum": 1,
                     "type": "integer"
                 },
                 "md": {
                     "description": "The value from `md` (28rem) up.",
                     "maximum": 255,
-                    "minimum": 0,
+                    "minimum": 1,
                     "type": "integer"
                 },
                 "sm": {
                     "description": "The value from `sm` (24rem) up.",
                     "maximum": 255,
-                    "minimum": 0,
+                    "minimum": 1,
                     "type": "integer"
                 },
                 "xl": {
                     "description": "The value from `xl` (36rem) up.",
                     "maximum": 255,
-                    "minimum": 0,
+                    "minimum": 1,
                     "type": "integer"
                 },
                 "xs": {
                     "description": "The value from `xs` (20rem) up.",
                     "maximum": 255,
-                    "minimum": 0,
+                    "minimum": 1,
                     "type": "integer"
                 }
             },
@@ -8098,16 +8098,16 @@
                             "description": "Whether the user may create a related record in a modal, through the related resource's\nform, which the field's option-form endpoint serves and saves, and choose it.",
                             "type": "boolean"
                         },
-                        "disableOptionsWhenSelectedInSiblingRepeaterItems": {
-                            "description": "Whether, in a list's items, the options that another item of the list chose are shown but\ncan't be chosen.",
-                            "type": "boolean"
-                        },
                         "disabledOptions": {
                             "description": "The values of the options that are shown but can't be chosen.",
                             "items": {
                                 "type": "string"
                             },
                             "type": "array"
+                        },
+                        "distinctSiblingOptions": {
+                            "description": "Whether, in a list's items, the options that another item of the list chose are shown but\ncan't be chosen.",
+                            "type": "boolean"
                         },
                         "editOptionForm": {
                             "description": "Whether the user may edit the chosen related record in a modal, through the related resource's\nform, which the field's option-form endpoint serves and saves.",
@@ -8693,7 +8693,7 @@
                 "columnManagerColumns": {
                     "description": "How many columns the column manager lists the table's columns in, one without it.",
                     "maximum": 255,
-                    "minimum": 0,
+                    "minimum": 1,
                     "type": "integer"
                 },
                 "columnManagerLayout": {
@@ -8860,7 +8860,7 @@
                     "description": "Whether the list pages by cursor and loads the next page as its end scrolls into view, the\nrecords of each joining those above them.",
                     "type": "boolean"
                 },
-                "isLazyLoaded": {
+                "lazyLoaded": {
                     "description": "Whether the list loads its records after its page, which paints the table's frame and\nplaceholders of its rows at once, for a table whose query is slow.",
                     "type": "boolean"
                 },
@@ -9410,7 +9410,7 @@
                 "lineClamp": {
                     "description": "How many lines wrapped text shows before it is cut.",
                     "maximum": 255,
-                    "minimum": 0,
+                    "minimum": 1,
                     "type": "integer"
                 },
                 "list": {
@@ -9717,10 +9717,6 @@
                             "minimum": 0,
                             "type": "integer"
                         },
-                        "disableGrammarly": {
-                            "description": "Whether the input asks Grammarly's extension to leave it alone, as for code or a log.",
-                            "type": "boolean"
-                        },
                         "maxLength": {
                             "description": "The most characters the value may have.",
                             "minimum": 0,
@@ -9741,6 +9737,10 @@
                             "description": "How many lines of text the input shows. It defaults to the browser's.",
                             "minimum": 0,
                             "type": "integer"
+                        },
+                        "withoutGrammarly": {
+                            "description": "Whether the input asks Grammarly's extension to leave it alone, as for code or a log.",
+                            "type": "boolean"
                         }
                     }
                 }
@@ -9766,8 +9766,8 @@
                         },
                         "minutesStep": {
                             "description": "The step of the minutes: the time's minute is a multiple of it, and the input lists only the\ntimes it allows.",
-                            "maximum": 255,
-                            "minimum": 0,
+                            "maximum": 59,
+                            "minimum": 1,
                             "type": "integer"
                         },
                         "native": {

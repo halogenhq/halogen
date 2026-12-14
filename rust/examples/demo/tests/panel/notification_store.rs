@@ -129,7 +129,7 @@ async fn sending_to_the_database_goes_through_the_channel(_app: Application) -> 
     notifications.assert_sent_to_where::<Notification>(&ann, |sent| {
         sent.message::<Database>()
             .is_some_and(|message: &schema::Notification| {
-                message.title == "Export ready" && message.actions[0].should_mark_as_read && !sent.queued()
+                message.title == "Export ready" && message.actions[0].mark_as_read && !sent.queued()
             })
     });
 

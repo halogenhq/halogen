@@ -127,7 +127,7 @@ pub trait Dashboard: PanelPage {
     /// The columns that the widgets lay out in: unless set, two, which sit side by side once each
     /// keeps 14rem in the dashboard's width (see [`Columns`]). A dashboard that wants other steps
     /// returns them as a [`Responsive`](crate::schema::Responsive), as in
-    /// `Responsive::new(1).at(ContainerSize::Xl3, 3).into()`.
+    /// `Responsive::new(1).from(ContainerSize::Xl3, 3).into()`.
     fn columns() -> Columns {
         2.into()
     }

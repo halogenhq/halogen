@@ -63,7 +63,7 @@ pub mod enum_options {
     }
 }
 
-pub mod has_empty_option {
+pub mod empty_option {
     use crate::models::Category;
     use halogen::table::{SelectFilter, Table};
     pub fn table(table: Table<Category>) -> Table<Category> {
@@ -71,7 +71,7 @@ pub mod has_empty_option {
             //#region tables/select-filter/5
             SelectFilter::relationship(Category::parent, Category::name)
                 .label("Parent")
-                .has_empty_option()
+                .empty_option()
                 .empty_option_label("Top level"),
             //#endregion tables/select-filter/5
         ))

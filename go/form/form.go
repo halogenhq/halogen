@@ -57,7 +57,7 @@ func (f *Form) Columns(columns int) *Form {
 //
 //	form.New(...).ResponsiveColumns(schema.NewResponsive(1).From(schema.ContainerSizeMD, 2))
 func (f *Form) ResponsiveColumns(columns schema.Responsive[int]) *Form {
-	f.columns = columns
+	f.columns = grid.Counts(columns)
 
 	return f
 }

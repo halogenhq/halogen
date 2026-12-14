@@ -140,7 +140,7 @@ func (d *Dashboard[U, F]) FiltersInModal() *Dashboard[U, F] {
 // three from 2xl, four from 4xl, five from 6xl, and every one from 7xl.
 func (d *Dashboard[U, F]) Columns(columns int) *Dashboard[U, F] {
 	d.columns = grid.Columns(columns)
-	if columns < 1 {
+	if columns < 1 || columns > 255 {
 		d.columns = schema.NewResponsive(columns)
 	}
 
@@ -262,12 +262,12 @@ func (d *Dashboard[U, F]) boot() error {
 	if d.slug != "" && !names.IsKebab(d.slug) {
 		problems = append(problems, fmt.Errorf("its slug %q isn't in kebab case, such as %q", d.slug, names.Kebab(d.slug)))
 	}
-	if d.columns.Default != nil && *d.columns.Default < 1 {
-		problems = append(problems, fmt.Errorf("its grid has %d columns: give Columns one or more", *d.columns.Default))
+	if n := d.columns.Default; n != nil && (*n < 1 || *n > 255) {
+		problems = append(problems, fmt.Errorf("its grid has %d columns: give Columns 1 to 255", *n))
 	}
 	for _, size := range slices.Sorted(maps.Keys(d.columns.At)) {
-		if columns := d.columns.At[size]; columns < 1 {
-			problems = append(problems, fmt.Errorf("its grid has %d columns from %s: give ResponsiveColumns one or more at each size", columns, size))
+		if columns := d.columns.At[size]; columns < 1 || columns > 255 {
+			problems = append(problems, fmt.Errorf("its grid has %d columns from %s: give ResponsiveColumns 1 to 255 at each size", columns, size))
 		}
 	}
 	if d.filters != nil {

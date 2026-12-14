@@ -131,7 +131,7 @@ pub mod columns {
             //#region forms/checkbox-list/9
             CheckboxList::new(Customer::newsletters)
                 .enum_options()
-                .columns(Responsive::new(1).at(ContainerSize::Md, 3)),
+                .columns(Responsive::new(1).from(ContainerSize::Md, 3)),
             //#endregion forms/checkbox-list/9
         ))
     }

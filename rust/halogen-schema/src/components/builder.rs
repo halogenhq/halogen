@@ -1,6 +1,5 @@
 use serde::{Deserialize, Serialize};
 
-use super::repeater::{allowed, is_allowed};
 use super::{Alignment, FieldBase, Responsive, is_false};
 use crate::{Component, Icon, Width};
 
@@ -8,7 +7,7 @@ use crate::{Component, Icon, Width};
 /// JSON array of `{ "type": .., "data": .. }` objects, `data` holding the values of the block's
 /// fields by name, and a block's errors are keyed by its path, such as `content.0.data.title`.
 #[serde_with::skip_serializing_none]
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Builder {
     /// The props every field has.
@@ -27,15 +26,15 @@ pub struct Builder {
     /// Whether a button between two blocks adds one there.
     #[serde(default, skip_serializing_if = "is_false")]
     pub add_between: bool,
-    /// Whether the user may add blocks.
-    #[serde(default = "allowed", skip_serializing_if = "is_allowed")]
-    pub addable: bool,
-    /// Whether the user may delete blocks.
-    #[serde(default = "allowed", skip_serializing_if = "is_allowed")]
-    pub deletable: bool,
-    /// Whether the user may move blocks, by dragging them or with the keyboard.
-    #[serde(default = "allowed", skip_serializing_if = "is_allowed")]
-    pub reorderable: bool,
+    /// Prevents adding to the list.
+    #[serde(default, skip_serializing_if = "is_false")]
+    pub without_adding: bool,
+    /// Prevents deleting from the list.
+    #[serde(default, skip_serializing_if = "is_false")]
+    pub without_deleting: bool,
+    /// Keeps the list in its original order.
+    #[serde(default, skip_serializing_if = "is_false")]
+    pub without_reordering: bool,
     /// Whether each block also has buttons that move it up and down.
     #[serde(default, skip_serializing_if = "is_false")]
     pub reorderable_with_buttons: bool,
@@ -58,12 +57,12 @@ pub struct Builder {
     /// Whether the picker filters the types of block by label as the user types.
     #[serde(default, skip_serializing_if = "is_false")]
     pub searchable: bool,
-    /// Whether each block's heading carries its position in the list.
-    #[serde(default = "allowed", skip_serializing_if = "is_allowed")]
-    pub block_numbers: bool,
-    /// Whether a long heading of a block is cut to one line, as it is unless the builder says not.
-    #[serde(default = "allowed", skip_serializing_if = "is_allowed")]
-    pub truncate_block_label: bool,
+    /// Omits the block number from each heading.
+    #[serde(default, skip_serializing_if = "is_false")]
+    pub without_block_numbers: bool,
+    /// Lets long block headings wrap.
+    #[serde(default, skip_serializing_if = "is_false")]
+    pub without_block_label_truncation: bool,
     /// Whether each block's heading carries its type's icon, which the picker shows anyway.
     #[serde(default, skip_serializing_if = "is_false")]
     pub block_icons: bool,
@@ -71,35 +70,6 @@ pub struct Builder {
     /// edits it.
     #[serde(default, skip_serializing_if = "is_false")]
     pub block_previews: bool,
-}
-
-impl Default for Builder {
-    fn default() -> Self {
-        Self {
-            field: FieldBase::default(),
-            blocks: Vec::new(),
-            min_items: None,
-            max_items: None,
-            add_action_label: None,
-            add_action_alignment: None,
-            add_between: false,
-            addable: true,
-            deletable: true,
-            reorderable: true,
-            reorderable_with_buttons: false,
-            requires_delete_confirmation: false,
-            cloneable: false,
-            collapsible: false,
-            collapsed: false,
-            block_picker_columns: None,
-            block_picker_width: None,
-            searchable: false,
-            block_numbers: true,
-            truncate_block_label: true,
-            block_icons: false,
-            block_previews: false,
-        }
-    }
 }
 
 builtin!(Builder);
@@ -157,12 +127,12 @@ mod tests {
             }],
             max_items: Some(5),
             add_action_label: Some("Add block".into()),
-            deletable: false,
+            without_deleting: true,
             collapsed: true,
             block_picker_columns: Some(2.into()),
             block_picker_width: Some(Width::TwoExtraLarge),
             searchable: true,
-            block_numbers: false,
+            without_block_numbers: true,
             block_icons: true,
             block_previews: true,
             ..Builder::default()
@@ -185,12 +155,12 @@ mod tests {
                 }],
                 "maxItems": 5,
                 "addActionLabel": "Add block",
-                "deletable": false,
+                "withoutDeleting": true,
                 "collapsed": true,
                 "blockPickerColumns": { "default": 2 },
                 "blockPickerWidth": "2xl",
                 "searchable": true,
-                "blockNumbers": false,
+                "withoutBlockNumbers": true,
                 "blockIcons": true,
                 "blockPreviews": true,
             })
@@ -204,7 +174,7 @@ mod tests {
             "blockPickerColumns",
             "blockPickerWidth",
             "searchable",
-            "blockNumbers",
+            "withoutBlockNumbers",
             "blockIcons",
             "blockPreviews",
         ] {

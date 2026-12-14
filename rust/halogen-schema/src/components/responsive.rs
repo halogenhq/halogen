@@ -76,7 +76,7 @@ impl ContainerSize {
     }
 }
 
-/// A value that follows the width of the component's container: `Responsive::new(1).at(ContainerSize::Md,
+/// A value that follows the width of the component's container: `Responsive::new(1).from(ContainerSize::Md,
 /// 2)` holds 1 in a container narrower than 28rem and 2 from there up. Each value holds from its size up,
 /// until a wider size sets another, and the value of [`new`](Self::new) holds below the first size.
 #[serde_with::skip_serializing_none]
@@ -116,7 +116,7 @@ pub struct Responsive<T> {
 }
 
 impl<T> Responsive<T> {
-    /// `value` below the first size that [`at`](Self::at) sets.
+    /// `value` below the first size that [`from`](Self::from) sets.
     pub fn new(value: T) -> Self {
         Self {
             default: Some(value),
@@ -130,7 +130,7 @@ impl<T> Responsive<T> {
     }
 
     /// `value` from `size` up, until a wider size sets another.
-    pub fn at(mut self, size: ContainerSize, value: T) -> Self {
+    pub fn from(mut self, size: ContainerSize, value: T) -> Self {
         *self.slot(Some(size)) = Some(value);
         self
     }
@@ -218,14 +218,14 @@ impl<T> From<T> for Responsive<T> {
 /// Spans that many columns at every size, or the grid's every column where it has fewer.
 impl From<u8> for Responsive<ColumnSpan> {
     fn from(columns: u8) -> Self {
-        Self::all(ColumnSpan::Columns(columns))
+        Self::all(ColumnSpan::Columns(columns.max(1)))
     }
 }
 
 /// Spans as many columns as each size's number.
 impl From<Responsive<u8>> for Responsive<ColumnSpan> {
     fn from(columns: Responsive<u8>) -> Self {
-        columns.map(ColumnSpan::Columns)
+        columns.map(|n| ColumnSpan::Columns(n.max(1)))
     }
 }
 
@@ -237,7 +237,7 @@ pub const COLUMN_FLOOR_REM: u8 = 14;
 /// A bare `n` gives as many of its `n` columns as keep at least 14rem each in the grid's container:
 /// one below `md` (28rem), two from `md`, three from `2xl` (42rem), four from `4xl` (56rem), five from
 /// `6xl` (72rem), and six or more from `7xl` (80rem). A grid that wants other steps sets them with
-/// `Responsive`, as in `Responsive::new(1).at(ContainerSize::Sm, 2)`.
+/// `Responsive`, as in `Responsive::new(1).from(ContainerSize::Sm, 2)`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Columns(Responsive<u8>);
 
@@ -257,7 +257,7 @@ impl From<u8> for Columns {
             let fits = (size.rem() / COLUMN_FLOOR_REM).min(columns);
             let fits = if size == ContainerSize::Xl7 { columns } else { fits };
             if fits > shown {
-                steps = steps.at(size, fits);
+                steps = steps.from(size, fits);
                 shown = fits;
             }
         }
@@ -289,7 +289,9 @@ mod tests {
 
     #[test]
     fn serializes_the_sizes_it_sets_under_their_tailwind_names() {
-        let columns = Responsive::new(1).at(ContainerSize::Md, 2).at(ContainerSize::Xl4, 4);
+        let columns = Responsive::new(1)
+            .from(ContainerSize::Md, 2)
+            .from(ContainerSize::Xl4, 4);
         let json = json!({ "default": 1, "md": 2, "4xl": 4 });
         assert_eq!(serde_json::to_value(columns).unwrap(), json);
         assert_eq!(serde_json::from_value::<Responsive<u8>>(json).unwrap(), columns);
@@ -297,7 +299,7 @@ mod tests {
         assert!(!columns.is_empty());
         assert!(
             Responsive::<u8>::default()
-                .at(ContainerSize::Xl7, 1)
+                .from(ContainerSize::Xl7, 1)
                 .get(Some(ContainerSize::Xl7))
                 == Some(&1)
         );
@@ -345,7 +347,7 @@ mod tests {
 
     #[test]
     fn written_steps_stay_as_written_with_at_least_one_column() {
-        let steps = Responsive::new(0).at(ContainerSize::Sm, 3);
+        let steps = Responsive::new(0).from(ContainerSize::Sm, 3);
         assert_eq!(
             serde_json::to_value(Columns::from(steps).into_responsive()).unwrap(),
             json!({ "default": 1, "sm": 3 })
@@ -354,15 +356,11 @@ mod tests {
 
     #[test]
     fn a_bare_span_or_value_holds_at_every_size() {
-        assert_eq!(
-            serde_json::to_value(Responsive::<ColumnSpan>::from(2)).unwrap(),
-            json!({ "default": 2 })
-        );
-        assert_eq!(
-            serde_json::to_value(Responsive::<u8>::from(3)).unwrap(),
-            json!({ "default": 3 })
-        );
-        let spans = Responsive::<ColumnSpan>::from(Responsive::default().at(ContainerSize::Md, 2));
+        let span: Responsive<ColumnSpan> = 2.into();
+        assert_eq!(serde_json::to_value(span).unwrap(), json!({ "default": 2 }));
+        let count: Responsive<u8> = 3.into();
+        assert_eq!(serde_json::to_value(count).unwrap(), json!({ "default": 3 }));
+        let spans: Responsive<ColumnSpan> = Responsive::default().from(ContainerSize::Md, 2).into();
         assert_eq!(serde_json::to_value(spans).unwrap(), json!({ "md": 2 }));
     }
 }

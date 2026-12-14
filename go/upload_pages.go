@@ -36,9 +36,9 @@ func (pg *Page[D, U]) actionUploadField(r *web.Request, p *Panel[U], name, path 
 	return headerActionUploadField(r, p, pg.boundHeader, name, path)
 }
 
-func (c *RegisteredPage[U]) uploadPath() string { return c.slug }
+func (c *CustomPage[U]) uploadPath() string { return c.slug }
 
-func (c *RegisteredPage[U]) actionUploadField(r *web.Request, p *Panel[U], name, path string) (bind.Input, error) {
+func (c *CustomPage[U]) actionUploadField(r *web.Request, p *Panel[U], name, path string) (bind.Input, error) {
 	if err := c.authorize(r, auth.User[U](r)); err != nil {
 		return bind.Input{}, err
 	}
@@ -46,7 +46,7 @@ func (c *RegisteredPage[U]) actionUploadField(r *web.Request, p *Panel[U], name,
 	return headerActionUploadField(r, p, c.bound, name, path)
 }
 
-func (c *RegisteredPage[U]) uploadInputs() []bind.Input { return modalInputs(c.bound) }
+func (c *CustomPage[U]) uploadInputs() []bind.Input { return modalInputs(c.bound) }
 
 func (d *Dashboard[U, F]) uploadPath() string { return d.slug }
 

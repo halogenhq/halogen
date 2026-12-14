@@ -302,7 +302,7 @@ func (i *Item[U]) Overlay(target schema.NavigationItem, group string) (schema.Na
 	if i.sort != nil {
 		target.Sort = i.sort
 	}
-	target.ShouldOpenURLInNewTab = flag(i.newTab)
+	target.OpenURLInNewTab = flag(i.newTab)
 
 	return target, cmp.Or(i.group, group)
 }
@@ -329,11 +329,11 @@ func (i *Item[U]) Resolve(ctx context.Context) (schema.NavigationItem, string, b
 		URL:   url,
 		// Exact, since a URL such as / would otherwise be the prefix of
 		// every page.
-		ActivePattern:         url,
-		Icon:                  i.icon,
-		ActiveIcon:            i.active,
-		Sort:                  i.sort,
-		ShouldOpenURLInNewTab: flag(i.newTab),
+		ActivePattern:   url,
+		Icon:            i.icon,
+		ActiveIcon:      i.active,
+		Sort:            i.sort,
+		OpenURLInNewTab: flag(i.newTab),
 	}, i.group, true, nil
 }
 
@@ -548,7 +548,7 @@ func (m *MenuItem[U]) Resolve(ctx context.Context) (schema.MenuItem, bool, error
 		label = m.catalogLabel.Message(ctx)
 	}
 
-	return schema.MenuItem{Label: label, URL: &url, Icon: m.icon, Color: m.color, ShouldOpenURLInNewTab: flag(m.newTab)}, true, nil
+	return schema.MenuItem{Label: label, URL: &url, Icon: m.icon, Color: m.color, OpenURLInNewTab: flag(m.newTab)}, true, nil
 }
 
 // leadsTo returns url, or where urlFunc leads the user on ctx, whom a guest

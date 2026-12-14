@@ -152,12 +152,15 @@ var ColumnSpanFull = ColumnSpan{full: true}
 
 // NewColumnSpan returns the span of that many of the grid's columns, from 1 to 255.
 func NewColumnSpan(columns int) ColumnSpan {
-	return ColumnSpan{columns: columns}
+	return ColumnSpan{columns: min(255, max(1, columns))}
 }
 
 // Columns returns how many columns the span takes, and false when it takes every one.
 func (s ColumnSpan) Columns() (int, bool) {
-	return s.columns, !s.full
+	if s.full {
+		return 0, false
+	}
+	return max(1, s.columns), true
 }
 
 // MarshalJSONTo writes the number of columns, or "full".
@@ -166,7 +169,7 @@ func (s ColumnSpan) MarshalJSONTo(enc *jsontext.Encoder) error {
 		return enc.WriteToken(jsontext.String("full"))
 	}
 
-	return enc.WriteToken(jsontext.Int(int64(s.columns)))
+	return enc.WriteToken(jsontext.Int(int64(max(1, s.columns))))
 }
 
 // UnmarshalJSONFrom reads a number of columns, or "full".
@@ -181,6 +184,9 @@ func (s *ColumnSpan) UnmarshalJSONFrom(dec *jsontext.Decoder) error {
 	}
 	if word != "" {
 		return fmt.Errorf(`schema: a column span is a number or "full", not %q`, word)
+	}
+	if n < 1 || n > 255 {
+		return fmt.Errorf("schema: a column span must be from 1 to 255, got %d", n)
 	}
 	*s = NewColumnSpan(int(n))
 

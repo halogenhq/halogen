@@ -512,7 +512,7 @@ impl<M: 'static, I: 'static> ActionDefinition<M, I> {
             A::NAME,
         );
         let mut action = RecordAction::<A::Resource>::new::<A>(|definition| definition);
-        action.schema.has_record_modal = true;
+        action.schema.record_modal = true;
         self.footers.push(FooterEntry {
             name: A::NAME,
             footer: Box::new(Footer::<A::Resource, I> {
@@ -730,7 +730,7 @@ impl<M: 'static, I: 'static> ActionDefinition<M, I> {
     ///
     /// ```ignore
     /// definition.mutate_record_data_with(|data, meetup: &Meetup| {
-    ///     data.set(Meetup::starts_at, meetup.starts_at.add_months(1));
+    ///     data.insert(Meetup::starts_at, meetup.starts_at.add_months(1));
     /// })
     /// ```
     pub fn mutate_record_data_with(mut self, mutate: impl Fn(&mut FormData<M>, &M) + Send + Sync + 'static) -> Self {

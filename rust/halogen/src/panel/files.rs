@@ -39,7 +39,7 @@ impl Default for Files {
 impl<U: Authenticatable + Serialize, I: PanelId> Panel<U, I> {
     /// Refuses an upload, with a `422` on the file, once the uploads that one user's saves haven't
     /// taken yet would hold more than `bytes`. Without it, the per-user throttle of 60 uploads a
-    /// minute and each field's `max_size_kb` bound them.
+    /// minute and each field's `max_size` bound them.
     pub fn max_pending_upload_bytes(mut self, bytes: u64) -> Self {
         self.checks.sets("max_pending_upload_bytes");
         self.files.max_pending_upload_bytes = Some(bytes);

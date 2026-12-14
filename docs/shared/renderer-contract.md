@@ -9,7 +9,7 @@ related:
   - shared/frontend-conformance
 ---
 
-A renderer resolves every built-in page, draws every built-in schema component and hosts application extensions. Its frontend package and each edition's server package implement the same agreement.
+A renderer supplies the assets and runtime entries for a panel. It resolves the page name, draws the schema and loads components registered by the application. Its frontend and server packages share the following contract.
 
 ## Bundle files
 
@@ -83,7 +83,7 @@ Resolve the complete [page-component inventory](pages.md#page-components). A typ
 
 Load each built-in page as a lazy import of its own source module, which the bundler splits into a chunk and the manifest lists as a dynamic entry. Its key is the pages' source directory, the page component's name without `Halogen/`, and the framework's file extension: the React renderer's `Halogen/Resources/Index` is `src/pages/Resources/Index.tsx`. Each edition's server package names the directory and the extension, and its packaging check fails on a page whose entry or chunk is missing.
 
-Honor once schemas, optional modal props, deferred records, badges and widget data, live updates and partial visits. Absent optional props must not be replaced with null. A list whose table sets `isLazyLoaded` receives its `records`, `can` and `query` as deferred props: draw the table's frame with placeholders of its rows until they arrive. A registered custom page renders inside the persistent panel layout with its title, width and authorized header actions.
+Preserve omission on partial visits. Support once schemas, optional modal props, deferred records, badges and widget data, and live updates. If `table.lazyLoaded` is true, show placeholders inside the table frame until `records`, `can` and `query` arrive. Keep a registered custom page inside the panel layout and honor its title, width and authorized header actions.
 
 ## The registry
 

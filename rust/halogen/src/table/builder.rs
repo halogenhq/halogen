@@ -71,7 +71,7 @@ impl<M: 'static> Table<M> {
 
     /// Lays each record out as a card of its columns, as `layout` places them, rather than as a row
     /// of cells, on every screen, and adds the columns after the table's other columns. `layout` is
-    /// a tuple of up to 32 columns, [`Split`]s, [`Stack`]s and [`Panel`]s, one above the other:
+    /// a tuple of up to 32 columns, [`Split`]s, [`Stack`]s and [`CollapsiblePanel`]s, one above the other:
     ///
     /// ```ignore
     /// table.columns_layout((
@@ -80,7 +80,7 @@ impl<M: 'static> Table<M> {
     ///         Stack::new((TextColumn::new(Venue::name).weight(FontWeight::SemiBold), TextColumn::new(Venue::city))),
     ///     ))
     ///     .from(ContainerSize::Md),
-    ///     Panel::new((TextColumn::new(Venue::capacity).numeric(0),)).collapsible(),
+    ///     CollapsiblePanel::new((TextColumn::new(Venue::capacity).numeric(0),)).collapsible(),
     /// ))
     /// ```
     ///
@@ -93,7 +93,7 @@ impl<M: 'static> Table<M> {
     ///
     /// [`Split`]: super::Split
     /// [`Stack`]: super::Stack
-    /// [`Panel`]: super::Panel
+    /// [`CollapsiblePanel`]: super::CollapsiblePanel
     #[track_caller]
     pub fn columns_layout(mut self, layout: impl IntoLayoutComponents<M>) -> Self {
         for part in layout.into_parts() {
@@ -105,7 +105,7 @@ impl<M: 'static> Table<M> {
     }
 
     /// Sets the cards of the [`columns_layout`](Self::columns_layout) side by side, `columns` of
-    /// them by the list's container size, as in `Responsive::new(1).at(ContainerSize::Md, 2).at(ContainerSize::Xl, 3)`.
+    /// them by the list's container size, as in `Responsive::new(1).from(ContainerSize::Md, 2).from(ContainerSize::Xl, 3)`.
     /// One card fills each line without it.
     pub fn content_grid(mut self, columns: impl Into<crate::schema::Columns>) -> Self {
         self.content_grid = Some(columns.into().into_responsive());
@@ -294,7 +294,7 @@ impl<M: 'static> Table<M> {
 
     /// Lays the filters out in `columns` of equal width, each with its label above its control: a
     /// number, of which the container shows as many as keep 14rem each, or [`Responsive`] of them,
-    /// as in `filters_form_columns(Responsive::new(1).at(ContainerSize::Sm, 2).at(ContainerSize::Lg, 4))`.
+    /// as in `filters_form_columns(Responsive::new(1).from(ContainerSize::Sm, 2).from(ContainerSize::Lg, 4))`.
     /// Without it, they take as many of four columns as their container holds: four above a wide
     /// table, and one in a popover, a sheet or a sidebar.
     ///

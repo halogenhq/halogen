@@ -42,9 +42,12 @@ pub mod copy_record {
                         .label("Duplicate as a variant")
                         .excluded_attributes((Product::images,))
                         .mutate_record_data_with(|data, product: &Product| {
-                            data.set(Product::slug, format!("{}-variant", product.slug));
-                            data.set(Product::sku, format!("{}-V", product.sku));
-                            data.set(Product::status, ProductStatus::Draft);
+                            data.insert(
+                                Product::slug,
+                                format!("{}-variant", product.slug),
+                            );
+                            data.insert(Product::sku, format!("{}-V", product.sku));
+                            data.insert(Product::status, ProductStatus::Draft);
                         })
                 })
                 .add::<DeleteAction>(),

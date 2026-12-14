@@ -1,6 +1,6 @@
 ---
 title: FileUpload
-description: FileUpload uploads selected files before saving the form and stores their paths with the record.
+description: Store a path for each file in a record.
 type: reference
 related:
   - forms/form-state
@@ -12,7 +12,7 @@ prerequisites:
 filament: FileUpload
 ---
 
-`FileUpload` uploads selected files before saving the form and stores their paths with the record.
+A `FileUpload` field transfers files as the user selects them. The form waits for each upload to finish before it sends the paths for storage.
 
 ## Usage
 
@@ -50,8 +50,8 @@ laravel: the package *halogen.Panel[shop/models.User]: halogen: the admin panel'
 | [Automatic crop](#automatically_crop_to) | `AutomaticallyCropTo` | `form.AspectRatio` | Crop images about their middle to the shape before they upload. |
 | [Automatic resize](#automatically_resize_to_width) | `AutomaticallyResizeToWidth` | `int64` pixels | Scale wider images down to the width before they upload. |
 | [Accepted file types](#accepted_file_types) | `AcceptedFileTypes` | `...string`, MIME types or extensions | Take only files of these types. |
-| [Minimum file size](#min_size_kb) | `MinSize` | `int64` kilobytes | Require each file to hold at least this many kilobytes of 1,024 bytes. |
-| [Maximum file size](#max_size_kb) | `MaxSize` | `int64` kilobytes | Cap each file at this many kilobytes of 1,024 bytes. |
+| [Minimum file size](#min_size) | `MinSize` | `int64` kilobytes | Require each file to hold at least this many kilobytes of 1,024 bytes. |
+| [Maximum file size](#max_size) | `MaxSize` | `int64` kilobytes | Cap each file at this many kilobytes of 1,024 bytes. |
 | [Image dimensions](#image_dimensions) | `ImageDimensions` | `form.ImageDimensions` | Require an image's width and height within bounds, in pixels. |
 | [Image shape](#image_aspect_ratio) | `ImageAspectRatio` | `form.AspectRatio` | Require an image of the shape, within a pixel of rounding. |
 | [Minimum file count](#min_files) | `MinFiles` | `int64` | Require at least this many files in a list. |
@@ -159,13 +159,13 @@ These rules check each file apart from how many there are. The drop zone states 
 
 [`FileUpload.AcceptedFileTypes` on pkg.go.dev](https://pkg.go.dev/halogenhq.dev/halogen/form#FileUpload.AcceptedFileTypes)
 
-### Minimum file size [#min_size_kb]
+### Minimum file size [#min_size]
 
 `MinSize` requires each file to hold at least that many kilobytes of 1,024 bytes.
 
 [`FileUpload.MinSize` on pkg.go.dev](https://pkg.go.dev/halogenhq.dev/halogen/form#FileUpload.MinSize)
 
-### Maximum file size [#max_size_kb]
+### Maximum file size [#max_size]
 
 `MaxSize` caps each file at that many kilobytes of 1,024 bytes. The upload route takes a request as large as the largest `MaxSize` of the panel's file fields and their actions' modals, with a mebibyte for the request's other fields, or Laravel for Go's 16 MiB for a request with files when that is more, as it is for a field without a `MaxSize`. A larger request is a `413` before the field's rules run.
 

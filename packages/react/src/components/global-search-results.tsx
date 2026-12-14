@@ -41,10 +41,10 @@ export function GlobalSearchResults({
                                 value={`${value}:${action.name}`}
                                 label={`${action.label}: ${result.title}`}
                                 aria-label={`${action.label}: ${result.title}`}
-                                onSelect={() => visit(action.url, action.shouldOpenUrlInNewTab)}
+                                onSelect={() => visit(action.url, action.openUrlInNewTab)}
                                 className="ps-8"
                             >
-                                {action.shouldOpenUrlInNewTab ? (
+                                {action.openUrlInNewTab ? (
                                     <ExternalLinkIcon />
                                 ) : (
                                     <CornerDownRightIcon className="rtl:rotate-180" />

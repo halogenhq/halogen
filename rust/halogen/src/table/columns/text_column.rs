@@ -646,7 +646,13 @@ impl<M, V, S> TextColumn<M, V, S> {
     }
 
     /// Wraps long text, and cuts it after `lines` lines.
+    ///
+    /// # Panics
+    ///
+    /// Panics if `lines` is zero.
+    #[track_caller]
     pub fn line_clamp(mut self, lines: u8) -> Self {
+        assert!(lines > 0, "line_clamp needs at least one line");
         self.builtin.line_clamp = Some(lines);
         self.wrap()
     }
@@ -1020,6 +1026,12 @@ mod tests {
 
     fn schema<V: 'static, S: 'static>(column: TextColumn<Post, V, S>) -> Value {
         serde_json::to_value(column.to_schema()).unwrap()
+    }
+
+    #[test]
+    #[should_panic(expected = "line_clamp needs at least one line")]
+    fn a_column_must_show_at_least_one_line() {
+        let _ = TextColumn::new(Post::TITLE).line_clamp(0);
     }
 
     #[test]

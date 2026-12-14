@@ -217,7 +217,11 @@ describe('BuilderField', () => {
 
     it('heads a block without its position, after its icon, when told', async () => {
         const blocks = [builder.blocks[0], { ...builder.blocks[1], icon: 'space' }];
-        await renderForm({ id: 1, content: [gap] }, {}, { ...builder, blocks, blockNumbers: false, blockIcons: true });
+        await renderForm(
+            { id: 1, content: [gap] },
+            {},
+            { ...builder, blocks, withoutBlockNumbers: true, blockIcons: true },
+        );
         const spacer = screen.getByRole('group', { name: 'Spacer' });
         expect(spacer.querySelector('svg')).not.toBeNull();
     });

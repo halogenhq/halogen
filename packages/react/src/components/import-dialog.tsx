@@ -134,7 +134,7 @@ export function ImportDialog({ importer, url, slug, label, open, onOpenChange }:
                                     label: column.label,
                                     value: [
                                         t(
-                                            column.isMappingRequired
+                                            column.requiredMapping
                                                 ? 'imports.columns.required'
                                                 : 'imports.columns.optional',
                                         ),
@@ -168,7 +168,7 @@ export function ImportDialog({ importer, url, slug, label, open, onOpenChange }:
                                             className="min-w-0 flex-1! font-normal wrap-break-word"
                                         >
                                             {column.label}
-                                            {column.isMappingRequired && (
+                                            {column.requiredMapping && (
                                                 <span aria-hidden className="text-destructive">
                                                     *
                                                 </span>

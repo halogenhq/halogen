@@ -95,7 +95,7 @@ func (a *URLAction[M]) BindAction(target bind.ActionTarget) (bind.ActionItem, er
 	}
 	action := &bind.Action{
 		Kind:   bind.ActionURL,
-		Schema: schema.Action{Name: name, ShouldOpenURLInNewTab: flagOn(a.newTab)},
+		Schema: schema.Action{Name: name, OpenURLInNewTab: flagOn(a.newTab)},
 		URL: func(ctx context.Context, record any) (string, error) {
 			return a.url(ctx, record.(*M))
 		},
@@ -190,7 +190,7 @@ func (a *ResourceURLAction[U]) BindAction(target bind.ActionTarget) (bind.Action
 	url := a.url
 	action := &bind.Action{
 		Kind:   bind.ActionURL,
-		Schema: schema.Action{Name: name, ShouldOpenURLInNewTab: flagOn(a.newTab), IsResourceAction: new(true)},
+		Schema: schema.Action{Name: name, OpenURLInNewTab: flagOn(a.newTab), ResourceAction: new(true)},
 		URL: func(ctx context.Context, _ any) (string, error) {
 			return url(ctx, auth.User[U](ctx))
 		},

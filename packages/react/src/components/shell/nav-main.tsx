@@ -92,7 +92,7 @@ export function useNavLinks() {
             active,
             childActive: hasActiveChild(item, url),
             badge: badges[item.url],
-            newTab: item.shouldOpenUrlInNewTab,
+            newTab: item.openUrlInNewTab,
             children: (item.children ?? []).map(link),
         };
     };

@@ -60,7 +60,7 @@ pub struct DeleteBulkAction;
 ///     definition
 ///         .label("Duplicate as next month's meetup")
 ///         .excluded_attributes((Meetup::slides,))
-///         .mutate_record_data_with(|data, meetup: &Meetup| data.set(Meetup::starts_at, next_month(meetup.starts_at)))
+///         .mutate_record_data_with(|data, meetup: &Meetup| data.insert(Meetup::starts_at, next_month(meetup.starts_at)))
 /// })
 /// ```
 #[derive(Debug)]

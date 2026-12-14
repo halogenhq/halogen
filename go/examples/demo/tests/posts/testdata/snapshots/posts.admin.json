@@ -998,87 +998,87 @@
     "exporter": {
       "columns": [
         {
-          "isSelected": true,
+          "selected": true,
           "label": "ID",
           "name": "id"
         },
         {
-          "isSelected": true,
+          "selected": true,
           "label": "Title",
           "name": "title"
         },
         {
-          "isSelected": true,
+          "selected": true,
           "label": "Slug",
           "name": "slug"
         },
         {
-          "isSelected": true,
+          "selected": true,
           "label": "Stage",
           "name": "stage"
         },
         {
-          "isSelected": true,
+          "selected": true,
           "label": "Author",
           "name": "user__name"
         },
         {
-          "isSelected": true,
+          "selected": true,
           "label": "Category",
           "name": "category_id"
         },
         {
-          "isSelected": true,
+          "selected": true,
           "label": "Published",
           "name": "published"
         },
         {
-          "isSelected": true,
+          "selected": true,
           "label": "Published at",
           "name": "published_at"
         },
         {
-          "isSelected": true,
+          "selected": true,
           "label": "Expires on",
           "name": "expires_on"
         },
         {
-          "isSelected": true,
+          "selected": true,
           "label": "Featured",
           "name": "featured"
         },
         {
-          "isSelected": false,
+          "selected": false,
           "label": "Reading time",
           "name": "reading_time"
         },
         {
-          "isSelected": true,
+          "selected": true,
           "label": "Fee (VND)",
           "name": "fee"
         },
         {
-          "isSelected": true,
+          "selected": true,
           "label": "Comments",
           "name": "comments_count"
         },
         {
-          "isSelected": true,
+          "selected": true,
           "label": "Comments open",
           "name": "comments_enabled"
         },
         {
-          "isSelected": true,
+          "selected": true,
           "label": "Created",
           "name": "created_at"
         },
         {
-          "isSelected": true,
+          "selected": true,
           "label": "Original URL",
           "name": "canonical_url"
         },
         {
-          "isSelected": true,
+          "selected": true,
           "label": "Tags",
           "name": "tags__name"
         }
@@ -1242,13 +1242,13 @@
       "columns": [
         {
           "example": "Async traits land",
-          "isMappingRequired": true,
+          "requiredMapping": true,
           "label": "Title",
           "name": "title"
         },
         {
           "example": "https://partner.example/async-traits",
-          "isMappingRequired": true,
+          "requiredMapping": true,
           "label": "Original URL",
           "name": "canonical_url"
         },
@@ -1283,7 +1283,7 @@
         "color": "success",
         "extraFooterActions": [
           {
-            "hasRecordModal": true,
+            "recordModal": true,
             "label": "Schedule instead",
             "modalHeading": "Schedule the post",
             "modalIcon": "calendar-clock",
@@ -1304,7 +1304,7 @@
             ]
           }
         ],
-        "hasRecordModal": true,
+        "recordModal": true,
         "icon": "send",
         "keyBindings": "alt+shift+p",
         "label": "Publish",
@@ -1327,7 +1327,7 @@
       },
       {
         "color": "warning",
-        "hasRecordModal": true,
+        "recordModal": true,
         "icon": "scan-eye",
         "label": "Submit for review",
         "modalWidth": "md",
@@ -1344,7 +1344,7 @@
                 "requiresConfirmation": false
               },
               {
-                "hasRecordModal": true,
+                "recordModal": true,
                 "icon": "user-pen",
                 "label": "Change author",
                 "modalDescription": "The new author can edit, publish and delete it.",
@@ -1384,7 +1384,7 @@
             "label": "Open original",
             "name": "open-original",
             "requiresConfirmation": false,
-            "shouldOpenUrlInNewTab": true
+            "openUrlInNewTab": true
           },
           {
             "icon": "pencil",
@@ -1428,7 +1428,7 @@
     ],
     "toolbarActions": [
       {
-        "isResourceAction": true,
+        "resourceAction": true,
         "label": "Export",
         "name": "export",
         "requiresConfirmation": false

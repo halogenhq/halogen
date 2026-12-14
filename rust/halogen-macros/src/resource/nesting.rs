@@ -144,7 +144,7 @@ pub(super) fn nesting(args: &Args, context: &Context) -> Nesting {
                 }
 
                 /// The URL of the create page, starting the fields that `fill` sets with its values, as in
-                /// `CommentResource::create_url_with(|data| data.set(Comment::post_id, post.id))`. The page
+                /// `CommentResource::create_url_with(|data| data.insert(Comment::post_id, post.id))`. The page
                 /// leaves out a value for a field that the user may not see or change.
                 pub fn create_url_with(
                     fill: impl ::core::ops::FnOnce(&mut ::halogen::form::FormData<#model>),

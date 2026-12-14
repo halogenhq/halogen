@@ -230,13 +230,13 @@
                             "name": "import",
                             "label": "Import",
                             "requiresConfirmation": false,
-                            "isResourceAction": true
+                            "resourceAction": true
                         },
                         {
                             "name": "export",
                             "label": "Export",
                             "requiresConfirmation": false,
-                            "isResourceAction": true
+                            "resourceAction": true
                         }
                     ],
                     "headerActions": [],
@@ -247,7 +247,7 @@
                             {
                                 "name": "title",
                                 "label": "Title",
-                                "isMappingRequired": true
+                                "requiredMapping": true
                             },
                             {
                                 "name": "excerpt",

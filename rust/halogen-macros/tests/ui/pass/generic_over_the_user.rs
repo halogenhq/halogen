@@ -134,7 +134,7 @@ mod board {
         }
     }
 
-    #[halogen::relation_manager(relationship = Board::notices, record_title_attribute = Notice::title)]
+    #[halogen::relation_manager(relationship = Board::notices, title = "On this board", record_title_attribute = Notice::title)]
     impl<U: BoardUser> NoticesRelationManager<U> {
         fn is_visible(_owner: &Board) -> bool {
             true
@@ -145,7 +145,10 @@ mod board {
         }
 
         fn table(table: Table<Notice>) -> Table<Notice> {
-            table.columns((TextColumn::new(Notice::title).searchable(),))
+            table
+                .model_label("announcement")
+                .plural_model_label("announcements")
+                .columns((TextColumn::new(Notice::title).searchable(),))
         }
 
         fn record_actions(actions: Actions<Self>) -> Actions<Self> {

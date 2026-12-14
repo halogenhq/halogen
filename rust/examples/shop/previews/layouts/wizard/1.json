@@ -75,7 +75,7 @@
                                     "default": 1
                                 },
                                 "minItems": 1,
-                                "reorderable": false,
+                                "withoutReordering": true,
                                 "table": [
                                     {
                                         "label": "Product"

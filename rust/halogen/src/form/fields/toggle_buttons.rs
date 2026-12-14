@@ -301,7 +301,7 @@ impl<M, V, Tip> ToggleButtons<M, V, Tip> {
     }
 
     /// Lays the buttons out in `columns` columns, as `columns(3)`, of which the container shows as
-    /// many as keep 14rem each, or `Responsive::new(1).at(ContainerSize::Md, 4)`, rather than in a row that wraps.
+    /// many as keep 14rem each, or `Responsive::new(1).from(ContainerSize::Md, 4)`, rather than in a row that wraps.
     pub fn columns(mut self, columns: impl Into<crate::schema::Columns>) -> Self {
         self.columns = columns.into().into_responsive();
         self

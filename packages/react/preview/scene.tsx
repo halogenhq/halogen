@@ -218,12 +218,12 @@ function listProps({ resource, records, props }: ListScene) {
     );
     const bulkActions: BulkActionNames = each(() =>
         actionsOf(resource.table.toolbarActions)
-            .filter((action) => !action.isResourceAction)
+            .filter((action) => !action.resourceAction)
             .map((action) => action.name),
     );
     const toolbarStates = Object.fromEntries(
         actionsOf(resource.table.toolbarActions)
-            .filter((action) => action.isResourceAction)
+            .filter((action) => action.resourceAction)
             .map((action) => [action.name, {}]),
     );
     const query: TableQuery = {

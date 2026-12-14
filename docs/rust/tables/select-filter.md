@@ -1,6 +1,6 @@
 ---
 title: SelectFilter
-description: Filter records by one or several options, including enum values and authorized related records.
+description: Filter rows by a set of values or a related record.
 type: reference
 related:
   - tables/filter-basics
@@ -12,7 +12,7 @@ prerequisites:
 filament: SelectFilter
 ---
 
-`SelectFilter` narrows the list to selected values or to records linked to a selected related record.
+Use `SelectFilter` to restrict a list by a model column. For a belongs-to relation, offer records from the related resource and match their keys.
 
 ## Usage
 
@@ -50,7 +50,7 @@ error[E0277]: `laravel::model::Column<Customer, std::string::String>` isn't a co
 | [Enum choices](#enum_options) | `enum_options` | None | Reads the choices from the column type. |
 | [Empty value text](#placeholder) | `placeholder` | `impl Into<String>` | Names the unrestricted choice. |
 | [Multiple choices](#multiple) | `multiple` | None | Matches any selected value. |
-| [Empty choice](#has_empty_option) | `has_empty_option` | None | Finds missing values or relations. |
+| [Empty choice](#empty_option) | `empty_option` | None | Finds missing values or relations. |
 | [Empty choice label](#empty_option_label) | `empty_option_label` | `impl Into<String>` | Names the missing-value choice. |
 | [Search](#searchable) | `searchable` | None | Lets users search the options. |
 | [Default value](#default) | `default` | a value, or a list of values | Applies an initial selection. |
@@ -93,13 +93,13 @@ Use `enum_options()` in the products filter tuple to offer every status in decla
 
 [API reference](https://docs.rs/halogen/latest/halogen/table/struct.SelectFilter.html#method.multiple)
 
-### Empty choice [#has_empty_option]
+### Empty choice [#empty_option]
 
-On a categories table, `has_empty_option()` lets users find categories without a parent. The query value `__empty` selects records with no value or related record.
+Call `empty_option()` to let users find categories without a parent. The filter sends `__empty` in the URL and matches records missing the value or relation.
 
 ::include[../../../rust/examples/shop/src/docs/tables/select_filter.rs#tables/select-filter/5]
 
-[API reference](https://docs.rs/halogen/latest/halogen/table/struct.SelectFilter.html#method.has_empty_option)
+[API reference](https://docs.rs/halogen/latest/halogen/table/struct.SelectFilter.html#method.empty_option)
 
 ### Empty choice label [#empty_option_label]
 

@@ -102,7 +102,7 @@
                     },
                     {
                         "component": "Textarea",
-                        "disableGrammarly": true,
+                        "withoutGrammarly": true,
                         "name": "excerpt",
                         "label": "Excerpt",
                         "required": false,

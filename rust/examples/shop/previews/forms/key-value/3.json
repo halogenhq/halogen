@@ -7,13 +7,13 @@
         "components": [
             {
                 "component": "KeyValue",
-                "editableKeys": false,
+                "withoutEditingKeys": true,
                 "name": "specifications",
                 "label": "Specifications",
                 "required": false,
                 "default": {},
-                "addable": false,
-                "deletable": false
+                "withoutAdding": true,
+                "withoutDeleting": true
             }
         ]
     },

@@ -80,7 +80,7 @@ type Panel[U auth.Authenticatable] struct {
 	factorActions         map[string][]*bind.Action
 	passwordReset         bool
 	account               accountOptions
-	customPages           []*RegisteredPage[U]
+	customPages           []*CustomPage[U]
 	csp                   ContentSecurityPolicy
 	errorNotifications    errorNotifications
 	checks                bootChecks

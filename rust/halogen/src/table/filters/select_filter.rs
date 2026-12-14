@@ -12,7 +12,7 @@ use crate::resource::RecordOptions;
 use crate::schema;
 use crate::table::{Constraint, Filter, FilterValue, TableFilter, filter};
 
-/// The value of the choice that [`has_empty_option`](SelectFilter::has_empty_option) adds, which
+/// The value of the choice that [`empty_option`](SelectFilter::empty_option) adds, which
 /// keeps the records without a value, as Filament names it.
 pub const EMPTY_OPTION: &str = "__empty";
 
@@ -192,8 +192,7 @@ impl<M, V, R> SelectFilter<M, V, R> {
     ///
     /// # Panics
     ///
-    /// When the filter [`has_empty_option`](Self::has_empty_option): a list query can't keep the
-    /// records equal to some values or without one.
+    /// Panics if the filter offers an [empty option](Self::empty_option).
     #[track_caller]
     pub fn multiple(mut self) -> Self {
         assert!(
@@ -228,14 +227,14 @@ impl<M, V, R> SelectFilter<M, V, R> {
     ///
     /// When the filter is [`multiple`](Self::multiple).
     #[track_caller]
-    pub fn has_empty_option(mut self) -> Self {
+    pub fn empty_option(mut self) -> Self {
         assert!(!self.multiple, "a `multiple` select filter can't have an empty option");
         self.empty_option = true;
         self.filter.prop("emptyOption", true);
         self
     }
 
-    /// Sets the label of the choice that [`has_empty_option`](Self::has_empty_option) adds.
+    /// Sets the label of the choice that [`empty_option`](Self::empty_option) adds.
     pub fn empty_option_label(mut self, label: impl Into<String>) -> Self {
         self.filter.prop("emptyOptionLabel", label.into());
         self
@@ -490,7 +489,7 @@ mod tests {
 
         let author = SelectFilter::relationship(Post::user, User::NAME)
             .name("author")
-            .has_empty_option();
+            .empty_option();
         assert_eq!(
             serde_json::to_value(author.to_schema()).unwrap()["name"],
             json!("author")
@@ -526,7 +525,7 @@ mod tests {
     fn the_empty_option_keeps_the_records_without_a_value() {
         let filter = SelectFilter::<Post>::new(Post::BODY)
             .options([("x", "X")])
-            .has_empty_option()
+            .empty_option()
             .empty_option_label("No body");
         let schema = serde_json::to_value(filter.to_schema()).unwrap();
         assert_eq!(
@@ -551,7 +550,7 @@ mod tests {
     #[test]
     #[should_panic(expected = "can't be `multiple`")]
     fn an_empty_option_and_several_values_dont_mix() {
-        let _ = SelectFilter::<Post>::new(Post::BODY).has_empty_option().multiple();
+        let _ = SelectFilter::<Post>::new(Post::BODY).empty_option().multiple();
     }
 
     struct Stage;
