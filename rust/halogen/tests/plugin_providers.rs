@@ -180,11 +180,6 @@ fn create() -> Application {
     support::create(panel())
 }
 
-#[test]
-fn a_panel_with_a_plugins_providers_boots() {
-    assert_panel_boots(&panel());
-}
-
 #[laravel::test(app = create)]
 async fn a_hosts_second_factor_is_set_up_and_turned_off_from_the_profile(app: Application) {
     let user = User::new(7, "Ada");

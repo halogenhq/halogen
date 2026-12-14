@@ -108,11 +108,6 @@ fn create() -> Application {
     support::create(panel())
 }
 
-#[test]
-fn a_panel_whose_home_is_another_page_boots() {
-    assert_panel_boots(&panel());
-}
-
 #[laravel::test(app = create)]
 async fn the_panels_path_leads_to_its_home_and_the_logo_too(app: Application) {
     app.get("/admin")

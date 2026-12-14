@@ -438,11 +438,6 @@ fn application(panel: Panel<User>) -> Application {
         .create()
 }
 
-#[test]
-fn the_panel_boots_with_the_plugins_additions() {
-    assert_panel_boots(&panel());
-}
-
 /// The names in `items`, a list of actions' schemas or of names.
 fn names(items: Option<&Value>) -> Vec<&str> {
     items

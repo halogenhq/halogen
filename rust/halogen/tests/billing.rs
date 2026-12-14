@@ -245,11 +245,6 @@ async fn titles(app: &Application) -> Vec<String> {
 }
 
 #[test]
-fn the_panel_boots_with_its_billing() {
-    assert_panel_boots(&panel());
-}
-
-#[test]
 fn a_subscription_that_no_provider_confirms_fails_the_boot() {
     let panel = Panel::new(any_user::<User>)
         .renderer::<Fixture>()

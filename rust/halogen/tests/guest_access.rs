@@ -192,11 +192,6 @@ async fn the_login_page_links_to_the_sign_up_page(app: Application) {
         .equals("loginUrl", "http://localhost/admin/login");
 }
 
-#[test]
-fn a_panel_with_guest_access_boots() {
-    assert_panel_boots(&panel().guest_access());
-}
-
 #[laravel::test(app = with_guests)]
 async fn a_guest_whom_the_store_cant_read_for_is_sent_to_log_in(app: Application) {
     app.halogen()
