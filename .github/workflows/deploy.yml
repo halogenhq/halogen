@@ -28,11 +28,11 @@ jobs:
       name: demo
       url: https://demo.halogenhq.dev
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/checkout@v7.0.1
         with:
           ref: main
           persist-credentials: false
-      - uses: $/.github/actions/setup-rust
+      - uses: ./.github/actions/setup-rust
         with:
           cache: deploy
       # The container runs the demo on SQLite, which it migrates and seeds as it starts.
@@ -40,7 +40,7 @@ jobs:
         working-directory: rust
       - run: ./container/prepare.sh ../../../../target/release/halogen-demo
         working-directory: rust/examples/demo/deploy/cloudflare
-      - uses: $/.github/actions/setup-node
+      - uses: ./.github/actions/setup-node
         with:
           cache-dependency-path: rust/examples/demo/deploy/cloudflare/package-lock.json
       - run: npm ci

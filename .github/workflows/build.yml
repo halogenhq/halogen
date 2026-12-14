@@ -41,16 +41,20 @@ jobs:
     permissions: {}
     steps:
       - id: bot
-        uses: $/.github/actions/halogen-bot
+        uses: actions/create-github-app-token@v3.4.0
         with:
           client-id: ${{ vars.HALOGEN_BOT_CLIENT_ID }}
           private-key: ${{ secrets.HALOGEN_BOT_PRIVATE_KEY }}
           permission-contents: write
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/checkout@v7.0.1
         with:
           ref: main
           token: ${{ steps.bot.outputs.token }} # zizmor: ignore[artipacked] the job pushes with it
-      - uses: $/.github/actions/setup-node
+      - uses: ./.github/actions/halogen-bot
+        with:
+          token: ${{ steps.bot.outputs.token }}
+          app-slug: ${{ steps.bot.outputs.app-slug }}
+      - uses: ./.github/actions/setup-node
       - run: npm ci
       - run: npm run copies
       - run: npm run copies:check

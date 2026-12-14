@@ -1,0 +1,9 @@
+rules:
+  unpinned-uses:
+    config:
+      policies:
+        # .github/workflows/actions.lock pins every action and its dependencies to a commit.
+        "*": ref-pin
+  self-repository:
+    # `$/` downloads the repository as an archive, which fails on the skills linked into node_modules.
+    disable: true

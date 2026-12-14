@@ -7,7 +7,7 @@ inputs:
 runs:
   using: composite
   steps:
-    - uses: $/.github/actions/setup-node
+    - uses: ./.github/actions/setup-node
     - shell: bash
       run: npm ci
     - shell: bash
