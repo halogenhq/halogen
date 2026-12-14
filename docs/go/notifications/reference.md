@@ -16,7 +16,7 @@ filament: Notification
 
 ## Usage
 
-Create the content before choosing its delivery. `halogen.NewNotification` takes the title and defaults to `halogen.StatusInfo`:
+Create the content before choosing its delivery. `halogen.NewNotification` takes the title and defaults to `schema.StatusInfo`:
 
 ::include[../../../go/examples/shop/docs/notifications/reference/notifications/saved.go#notifications/reference/1]{meta='title="notifications/saved.go"'}
 
@@ -30,7 +30,7 @@ Create the content before choosing its delivery. `halogen.NewNotification` takes
 |---|---|---|---|
 | [Title](#title) | `NewNotification` | `string` | Constructs the message with an info status. |
 | [Body](#body) | `Body`, `MarkdownBody` | `string`; Markdown `string` | Places text below the title. |
-| [Status](#status) | `Status` | `halogen.Status` | Sets the default icon and icon color. |
+| [Status](#status) | `Status` | `schema.Status` | Sets the default icon and icon color. |
 | [Background](#background) | `Color` | `schema.Color` | Tints the background. |
 | [Icon](#icon) | `Icon`, `IconColor` | `schema.Icon`; `schema.Color` | Overrides the status appearance. |
 | [Actions](#actions) | `Actions` | `...*halogen.NotificationAction` | Adds the follow-up actions. |
@@ -48,19 +48,19 @@ Pass a readable outcome to `NewNotification`, such as **Order #10263 shipped.** 
 
 ### Status
 
-`halogen.StatusSuccess` confirms a completed operation:
+The statuses are constants of package `schema`. `schema.StatusSuccess` confirms a completed operation:
 
 ::include[../../../go/examples/shop/docs/notifications/reference/notifications/shipped.go#notifications/reference/2]{meta='title="notifications/shipped.go"'}
 
-`halogen.StatusWarning` calls attention to a condition the user can address:
+`schema.StatusWarning` calls attention to a condition the user can address:
 
 ::include[../../../go/examples/shop/docs/notifications/reference/notifications/out_of_stock.go#notifications/reference/3]{meta='title="notifications/out_of_stock.go"'}
 
-`halogen.StatusDanger` reports a failure and uses immediate screen-reader announcements:
+`schema.StatusDanger` reports a failure and uses immediate screen-reader announcements:
 
 ::include[../../../go/examples/shop/docs/notifications/reference/notifications/shipping_failed.go#notifications/reference/4]{meta='title="notifications/shipping_failed.go"'}
 
-`halogen.StatusInfo` is the default. Status determines the fallback icon and icon color; a separate background color is optional.
+`schema.StatusInfo` is the default. Status determines the fallback icon and icon color; a separate background color is optional.
 
 [Status option](https://pkg.go.dev/halogenhq.dev/halogen#Notification.Status).
 

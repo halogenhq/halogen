@@ -24,7 +24,7 @@ Put requirements and constraints on the field receiving each value. This product
 
 ## Require a value
 
-Use `Required()` for both Create and Edit or `RequiredOn(halogen.OperationCreate)` for creation alone. Conditional requirements can compare another field's value (`RequiredIf`, `RequiredUnless`), inspect its presence (`RequiredWith`, `RequiredWithout`, `RequiredIfAccepted`) or evaluate an expression (`RequiredWhen`). The first five accumulate onto the field's `RequiredWhen`, and any matching one requires a value; `RequiredWhen` replaces the conditions set before it. Declare the referenced field in the same form. Whitespace-only input is empty, since the panel trims text before it checks it.
+Use `Required()` for both Create and Edit or `RequiredOn(schema.OperationCreate)` for creation alone, with the operation from package `schema`. Conditional requirements can compare another field's value (`RequiredIf`, `RequiredUnless`), inspect its presence (`RequiredWith`, `RequiredWithout`, `RequiredIfAccepted`) or evaluate an expression (`RequiredWhen`). The first five accumulate onto the field's `RequiredWhen`, and any matching one requires a value; `RequiredWhen` replaces the conditions set before it. Declare the referenced field in the same form. Whitespace-only input is empty, since the panel trims text before it checks it.
 
 ::include[../../../go/examples/shop/docs/forms/validation/admin/orders.go#forms/validation/2]{meta='title="admin/orders.go"'}
 

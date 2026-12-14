@@ -26,18 +26,18 @@ The stock summary appears between the products' heading and their table. Its dat
 
 ## Select resource page kinds
 
-Without `On`, a widget appears on Index, Edit and View. `On` takes every page that shows it:
+Without `On`, a widget appears on Index, Edit and View. `On` takes every page that shows it, each a `widgets.Page`:
 
 | Page | Context |
 |---|---|
-| `halogen.WidgetPageIndex` | `TableQuery()` gives the table's state. |
-| `halogen.WidgetPageEdit` | `RecordKey()` gives the route key. |
-| `halogen.WidgetPageView` | `RecordKey()` gives the route key. |
+| `widgets.PageIndex` | `TableQuery()` gives the table's state. |
+| `widgets.PageEdit` | `RecordKey()` gives the route key. |
+| `widgets.PageView` | `RecordKey()` gives the route key. |
 
 Excluded pages receive neither the widget nor its data. `Context.Page` gives the resource's page and `true`, and `false` on a dashboard. A page that isn't one of the three fails the boot:
 
 ```text
-laravel: the package *halogen.Panel[shop/models.User]: halogen: the admin panel's products resource: its header widget stock-levels shows on "create", which is no page of a resource: give On halogen.WidgetPageIndex, WidgetPageEdit or WidgetPageView
+laravel: the package *halogen.Panel[shop/models.User]: halogen: the admin panel's products resource: its header widget stock-levels shows on "create", which is no page of a resource: give On widgets.PageIndex, PageEdit or PageView
 ```
 
 ## Compute record-specific figures

@@ -36,13 +36,13 @@ A fixed value goes directly to the setter, as in `MaxLength(32)`. A flag takes n
 
 | Argument | Example | When it applies |
 |---|---|---|
-| Operation | `HiddenOn(halogen.OperationEdit)` | Editing a record |
+| Operation | `HiddenOn(schema.OperationEdit)` | Editing a record |
 | Expression | `VisibleWhen(form.Field(&p.Featured).IsTrue())` | The browser and server evaluate the form's values |
 | Function | `DefaultFunc` | The server computes the default |
 | Ability | `VisibleFor(policies.ViewProductCost)` | The server checks the user's access |
 | Container size | `VisibleFrom(schema.ContainerSizeMD)` | A table column has enough room |
 
-Callbacks name the point in the operation when they run. A field's `AfterStateUpdated` responds to a change in form state. A resource's `BeforeSave` runs during the save. [Form expressions](../forms/expressions.md) cover conditions you can evaluate without a server callback.
+The operations, the container sizes and the other values that the wire carries are constants of package `schema`. Callbacks name the point in the operation when they run. A field's `AfterStateUpdated` responds to a change in form state. A resource's `BeforeSave` runs during the save. [Form expressions](../forms/expressions.md) cover conditions you can evaluate without a server callback.
 
 ## Policies and scopes
 

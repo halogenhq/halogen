@@ -41,7 +41,7 @@ laravel: the package *halogen.Panel[shop/models.User]: halogen: the admin panel'
 |---|---|---|---|
 | [Storage disk](#disk) | `Disk` | `string` | Store files on the named disk. |
 | [Storage directory](#directory) | `Directory` | `string` | Store files below the directory on the disk. |
-| [File URLs](#visibility) | `Visibility` | `halogen.FileVisibility` | Choose public or signed URLs for the previews. |
+| [File URLs](#visibility) | `Visibility` | `form.FileVisibility` | Choose public or signed URLs for the previews. |
 | [Image-only uploads](#image) | `Image` | — | Take images, checked by their content, and show thumbnails. |
 | [Portrait uploads](#avatar) | `Avatar` | — | Take one round portrait. |
 | [Editing before upload](#image_editor) | `ImageEditor` | — | Open crop, turn and flip controls before an image uploads. |
@@ -95,7 +95,7 @@ Choose the disk and the directory that hold the stored paths. Laravel for Go's [
 
 ### File URLs [#visibility]
 
-`Visibility` chooses public URLs with `halogen.FileVisibilityPublic`, or with `halogen.FileVisibilityPrivate`, signed URLs that last 30 minutes, in place of the disk's own choice.
+`Visibility` chooses public URLs with `form.FileVisibilityPublic`, or with `form.FileVisibilityPrivate`, signed URLs that last 30 minutes, in place of the disk's own choice. The table's image column and the infolist's image entry take the same `form.FileVisibility`.
 
 ::include[../../../go/examples/shop/docs/forms/file-upload/admin/uploads.go#forms/file-upload/3]{meta='title="admin/products.go"'}
 
