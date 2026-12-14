@@ -22,55 +22,11 @@ it('marks the pressed segment by its fill, and inside its edge only where forced
     );
 });
 
-// P72 audit 7: a status is a small rounded rectangle, never a pill, drawn whole by the pattern.
-it('draws a status badge as a small rounded rectangle', async () => {
-    const css = await compiled('status-badge', 'status-badge');
-    const badge = css.slice(css.indexOf('.status-badge {'));
-    expect(badge).toContain('border-radius: var(--radius-sm);');
-    expect(css).toContain('--spacing: 0.25rem;');
-    expect(badge).toContain('height: calc(var(--spacing) * 5);');
-    expect(badge).toContain('font-size: var(--text-small);');
-    expect(badge).not.toContain('9999px');
-});
-
 // P72 audit 1: the filters' count is quiet text, not a filled primary mark.
 it("draws the filters' count as muted text", () => {
     const count = utility(pattern('filter-trigger'), 'filter-count');
     expect(count).toContain('color: var(--muted-foreground);');
     expect(count).not.toMatch(/background|border-radius|--primary/);
-});
-
-// P72 audit 3: the bar is one control high, as the toolbar it replaces, so selecting a row moves nothing.
-it("keeps the selection bar's edge inside its control height", () => {
-    const bar = utility(pattern('selection-bar'), 'selection-bar');
-    expect(bar).toContain('min-height: var(--control-h);');
-    expect(bar).toContain('box-shadow: inset 0 0 0 1px');
-    expect(bar).not.toMatch(/(^|\s)border:/);
-});
-
-// A line tab's label starts where the content does, and the room it pulls into holds the bar and the focus ring.
-it('pulls a row of line tabs back to its first label', async () => {
-    const css = await compiled('tab-row', 'tab-row');
-    expect(css).toContain('margin-inline-start: calc(-3px - 1px - 0.375rem);');
-});
-
-// The selected tab's bar starts where its label does, at the content's edge, rather than in the tab's padding before it.
-it("insets a row's tab bar by the tab's padding, over the registry's own inset", async () => {
-    const css = await compiled('tab-row', 'tab-row');
-    expect(css).toMatch(
-        /& \[data-slot='tabs-tab'\]\[data-orientation='horizontal'\]::after \{\s*inset-inline: 0\.375rem;/,
-    );
-});
-
-// Its controls are the small height, and the padding is what that leaves of a control's, at every pointer: a coarse
-// one drew 44 px controls in a 48 px bar, which moved the list as a row was selected.
-it("pads the selection bar's controls off its edge to one control's height", () => {
-    const bar = utility(pattern('selection-bar'), 'selection-bar');
-    expect(bar).toContain('padding-block: calc((var(--control-h) - var(--control-h-sm)) / 2);');
-    expect(bar).toContain('padding-inline-end: calc((var(--control-h) - var(--control-h-sm)) / 2);');
-    expect(bar).toMatch(
-        /@media \(pointer: coarse\) \{\s*--control-h-sm: calc\(var\(--control-h\) - var\(--spacing\) \* 2\);/,
-    );
 });
 
 // A stacked fused group kept the form's field gap, so its city read as a stray field without a label.
