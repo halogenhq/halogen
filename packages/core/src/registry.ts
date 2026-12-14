@@ -1,5 +1,4 @@
-import { isBuiltin } from './components';
-import { isBuiltinFilter } from './filters';
+import { isBuiltinName } from './components';
 import type { Translator } from './i18n';
 
 /**
@@ -32,21 +31,28 @@ const elements = new Map<string, HalogenElement>();
 const icons = new Map<string, IconNode>();
 const editorExtensions = new Map<string, Loader<unknown[]>>();
 
-/** Whether `name` is a component or page that is registered already. */
-function isRegistered(name: string): boolean {
-    return components.has(name) || pages.has(name) || elements.has(name);
+function duplicate(name: string) {
+    return new Error(`Another module already registered ${name}. Remove the duplicate registration or rename it.`);
+}
+
+function assertAvailable(name: string) {
+    if (isBuiltinName(name)) {
+        throw new Error(`${name} is a built-in Halogen component. Choose a different name.`);
+    }
+    if (name.startsWith('Halogen/')) {
+        throw new Error(`${name} uses the reserved Halogen/ prefix. Use your own namespace.`);
+    }
+    if (components.has(name) || pages.has(name) || elements.has(name)) throw duplicate(name);
 }
 
 /**
  * Registers the loader of the component that renders the server's custom field, column, entry, filter, layout, widget or
  * render hook whose `COMPONENT` is `name`. The renderer loads it the first time a page shows it.
  *
- * @throws when `name` is a built-in's, or is registered already.
+ * @throws when `name` belongs to a built-in, starts with `Halogen/` or is already registered.
  */
 export function registerHalogenComponent<C>(name: string, load: Loader<C>): void {
-    if (isBuiltin({ component: name }) || isBuiltinFilter(name) || isRegistered(name)) {
-        throw new Error(`The Halogen component ${name} is registered already`);
-    }
+    assertAvailable(name);
     components.set(name, load);
 }
 
@@ -54,12 +60,10 @@ export function registerHalogenComponent<C>(name: string, load: Loader<C>): void
  * Registers the loader of the page component of the server's custom page whose `COMPONENT` is `name`. The renderer
  * loads it on the page's first visit.
  *
- * @throws when `name` is in Halogen's own `Halogen/` namespace, or is registered already.
+ * @throws when `name` belongs to a built-in, starts with `Halogen/` or is already registered.
  */
 export function registerHalogenPage<C>(name: string, load: Loader<C>): void {
-    if (name.startsWith('Halogen/') || isRegistered(name)) {
-        throw new Error(`The Halogen page ${name} is registered already`);
-    }
+    assertAvailable(name);
     pages.set(name, load);
 }
 
@@ -79,9 +83,7 @@ export function registerHalogenElement(name: string, tag: string, load: () => Pr
     if (tag.startsWith('halogen-')) {
         throw new Error(`The custom element ${tag} of ${name} is under Halogen's own halogen- prefix`);
     }
-    if (isBuiltin({ component: name }) || isBuiltinFilter(name) || name.startsWith('Halogen/') || isRegistered(name)) {
-        throw new Error(`The Halogen component ${name} is registered already`);
-    }
+    assertAvailable(name);
     elements.set(name, { tag, load });
 }
 
@@ -93,7 +95,7 @@ export function registerHalogenElement(name: string, tag: string, load: () => Pr
  * @throws when `name` is registered already.
  */
 export function registerHalogenIcon(name: string, icon: IconNode): void {
-    if (icons.has(name)) throw new Error(`The Halogen icon ${name} is registered already`);
+    if (icons.has(name)) throw duplicate(`the icon ${name}`);
     icons.set(name, icon);
 }
 
@@ -105,7 +107,7 @@ export function registerHalogenIcon(name: string, icon: IconNode): void {
  * @throws when `name` is registered already.
  */
 export function registerHalogenEditorExtensions(name: string, load: Loader<unknown[]>): void {
-    if (editorExtensions.has(name)) throw new Error(`The Halogen editor extensions ${name} are registered already`);
+    if (editorExtensions.has(name)) throw duplicate(`the editor extensions ${name}`);
     editorExtensions.set(name, load);
 }
 
