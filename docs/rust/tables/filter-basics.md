@@ -18,7 +18,7 @@ A filter narrows a [resource list](index.md) by a stored value, a related record
 
 Open the orders list on pending and processing orders. In `OrderResource::table`, `SelectFilter` uses `OrderStatus::options()` from `HasOptions` and starts with both statuses selected. Staff can also filter by shipment and placement date.
 
-::include[../../../rust/examples/shop/src/docs/tables/filter_basics.rs#tables/filter-basics/1]{meta='title="src/admin/resources/orders.rs" preview="Orders 10264 and 10265 under a Filters button that counts one active filter, and a Status: Pending, Processing chip beside Reset."'}
+::include[../../../rust/examples/shop/docs/tables-filters/src/filter_basics.rs#tables/filter-basics/1]{meta='title="src/admin/resources/orders.rs" preview="Orders 10264 and 10265 under a Filters button that counts one active filter, and a Status: Pending, Processing chip beside Reset."'}
 
 **Binds to:** the table's model. Each filter names a column, a relation or a query method on its resource.
 
@@ -87,7 +87,7 @@ Withholding an attribute removes filters and query builder constraints that read
 
 In this [table test](../testing/tables.md), `filter` selects active products and `filter_relationship` restricts them to the chosen category. The staff user sees the active product. The assertions exclude a draft in that category and a product elsewhere.
 
-::include[../../../rust/examples/shop/tests/docs/tables/filter_basics.rs#tables/filter-basics/3]{meta='title="tests/products.rs"'}
+::include[../../../rust/examples/shop/docs/tables-filters/tests/samples/filter_basics.rs#tables/filter-basics/3]{meta='title="tests/products.rs"'}
 
 Use `filter_named` for renamed filters and custom query methods.
 

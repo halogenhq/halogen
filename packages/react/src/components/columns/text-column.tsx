@@ -1,4 +1,5 @@
 import {
+    trimEnd,
     cellState,
     colorClass,
     type FontFamily,
@@ -324,7 +325,7 @@ export function valueText(value: unknown) {
 function Cut({ text, options: { words, limit } }: { text: string; options: TextFormat }) {
     const kept = words ? limitWords(text, words).text : text;
     const characters = Array.from(kept);
-    const cut = limit && characters.length > limit ? `${characters.slice(0, limit).join('').trimEnd()}…` : kept;
+    const cut = limit && characters.length > limit ? `${trimEnd(characters.slice(0, limit).join(''))}…` : kept;
     if (cut === text) return text;
     return <span title={text}>{cut}</span>;
 }

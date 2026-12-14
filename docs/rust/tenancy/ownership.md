@@ -36,7 +36,7 @@ the `categories` resource doesn't say whose its records are, in a panel whose te
 
 On `CouponResource`, set `tenant = Store` and `tenant_ownership_relationship = Coupon::store_id`. The form takes a code up to 32 characters and a discount from 1 to 100. The table lets users search the code and shows the discount with a percent sign.
 
-::include[../../../rust/examples/shop/src/docs/tenancy/ownership.rs#tenancy/ownership/2]{meta='title="src/admin/resources/coupons.rs"'}
+::include[../../../rust/examples/shop/docs/tenancy/src/ownership.rs#tenancy/ownership/2]{meta='title="src/admin/resources/coupons.rs"'}
 
 `CouponPolicy` lets team members list coupons and limits writes to admins. The request supplies `store_id` regardless of submitted input. Halogen rejects a form field, editable or searchable column, or filter over that key at boot. Rust rejects optional keys, mismatched key types and incomplete declarations.
 
@@ -46,7 +46,7 @@ For ownership through a parent, supply its typed belongs-to relation and registe
 
 Add `without_tenant_scope` to share the category list. This simple resource uses `Category::name` for the required input, list column and record title.
 
-::include[../../../rust/examples/shop/src/docs/tenancy/ownership.rs#tenancy/ownership/3]{meta='title="src/admin/resources/categories.rs"'}
+::include[../../../rust/examples/shop/docs/tenancy/src/ownership.rs#tenancy/ownership/3]{meta='title="src/admin/resources/categories.rs"'}
 
 `CategoryPolicy` and the resource query still apply. [Record stores](../resources/record-stores.md) handle tenant access themselves and take no model ownership declaration.
 
@@ -54,7 +54,7 @@ Add `without_tenant_scope` to share the category list. This simple resource uses
 
 Set `tenant_ownership_relationship = Supplier::stores` to share suppliers with a subset of stores. The resource collects the supplier's name and email. `SupplierPolicy` allows listing and reserves creation, updates and deletion for admins.
 
-::include[../../../rust/examples/shop/src/docs/tenancy/ownership.rs#tenancy/ownership/4]{meta='title="src/admin/resources/suppliers.rs"'}
+::include[../../../rust/examples/shop/docs/tenancy/src/ownership.rs#tenancy/ownership/4]{meta='title="src/admin/resources/suppliers.rs"'}
 
 The belongs-to-many relation must target `Store`. Its pivot can hold only the two keys. Rust rejects another target or extra pivot data.
 

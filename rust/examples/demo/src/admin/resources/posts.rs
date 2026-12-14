@@ -6,9 +6,9 @@ use halogen::entries::{IconEntry, ImageEntry, Infolist, InfolistActions, Repeata
 use halogen::events::{RecordCreated, RecordUpdated};
 use halogen::export::{ExportAction, ExportColumn};
 use halogen::form::{
-    Actions as FormActions, AspectRatio, Checkbox, DatePicker, DateTimePicker, Derive, FileUpload, Flex, Form,
-    FormData, Grid, Group, Hidden, ImageDimensions, Operation, Radio, RichEditor, RichEditorNode, RichEditorTool,
-    Section, Select, Slot, Text, TextInput, Textarea, Toggle, ToggleButtons, ToolbarButtonGroup, ToolbarItem, field,
+    AspectRatio, Checkbox, DatePicker, DateTimePicker, Derive, FileUpload, Flex, Form, FormActions, FormData, Grid,
+    Group, Hidden, ImageDimensions, Operation, Radio, RichEditor, RichEditorNode, RichEditorTool, Section, Select,
+    Slot, Text, TextInput, Textarea, Toggle, ToggleButtons, ToolbarButtonGroup, ToolbarItem, field,
 };
 use halogen::i18n::{Catalog, Label};
 use halogen::import::{ImportAction, ImportColumn};
@@ -255,7 +255,7 @@ impl PostResource {
     /// A post without a reading time opens with an estimate from its words, which a save keeps.
     fn mutate_before_fill(data: &mut FormData<Post>, post: &Post, _user: &User) -> laravel::Result<()> {
         if data.get(Post::reading_time) == Some(None) {
-            data.set(Post::reading_time, Some(reading_time(post)));
+            data.insert(Post::reading_time, Some(reading_time(post)));
         }
         Ok(())
     }
@@ -408,7 +408,7 @@ impl PostResource {
                         .file_attachments_disk("local")
                         .file_attachments_directory("posts")
                         .file_attachments_accepted_file_types(["image/jpeg", "image/png", "image/webp"])
-                        .file_attachments_max_size_kb(4_096)
+                        .file_attachments_max_size(4_096)
                         .column_span_full(),
                     // Covers are licensed: the `local` disk is private, and the previews use signed URLs that
                     // expire. The website's cover slot is 16:9 and 640 pixels wide.
@@ -417,7 +417,7 @@ impl PostResource {
                         .disk("local")
                         .directory("covers")
                         .accepted_file_types(["image/jpeg", "image/png", "image/webp"])
-                        .max_size_kb(2_048)
+                        .max_size(2_048)
                         .image_aspect_ratio(AspectRatio::new(16, 9))
                         .image_dimensions(ImageDimensions::new().min_width(640))
                         .column_span_full(),
@@ -711,7 +711,7 @@ impl PostResource {
                 SelectFilter::relationship(Post::category, Category::name)
                     .label("Category")
                     .preload()
-                    .has_empty_option()
+                    .empty_option()
                     .empty_option_label("Uncategorized"),
                 QueryFilter::new("mine").label("My posts").toggle(),
                 TernaryFilter::query("has_comments").label("Has comments"),
@@ -779,9 +779,9 @@ impl PostResource {
             .filters_form_schema((
                 FiltersGrid::new(
                     Responsive::new(1)
-                        .at(ContainerSize::Sm, 2)
-                        .at(ContainerSize::Xl3, 3)
-                        .at(ContainerSize::Xl6, 6),
+                        .from(ContainerSize::Sm, 2)
+                        .from(ContainerSize::Xl3, 3)
+                        .from(ContainerSize::Xl6, 6),
                 )
                 .filters(["published", "cover", "stage", "user", "category", "mine"]),
                 FiltersGrid::new(2).filters(["has_comments", "reading_time"]),
@@ -941,7 +941,7 @@ fn day_first(cell: &str) -> Option<String> {
 /// Dates a post that the form publishes without a date: it goes out now.
 fn publish_now(data: &mut FormData<Post>) {
     if data.get(Post::published) == Some(true) && data.get(Post::published_at) == Some(None) {
-        data.set(Post::published_at, Some(laravel::now().timestamp()));
+        data.insert(Post::published_at, Some(laravel::now().timestamp()));
     }
 }
 

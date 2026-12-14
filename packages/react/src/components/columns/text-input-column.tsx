@@ -1,4 +1,5 @@
-import { colorClass, type Color, type TextInputColumn } from '@halogenhq/core';
+import { colorClass, isBlankText, type Color, type TextInputColumn } from '@halogenhq/core';
+import { readNumber } from '@halogenhq/core/number-input';
 import { useState, type KeyboardEvent } from 'react';
 import { CellControl, useCellWrite } from '@/components/columns/cell-write';
 import type { ColumnCellProps } from '@/components/columns/column-cell';
@@ -24,8 +25,8 @@ export function TextInputColumnCell({ column, value, write }: ColumnCellProps<Te
     const number = column.type === 'number';
     const commit = () => {
         if (draft === shown) return;
-        const blank = draft.trim() === '';
-        const next = blank && column.nullable === true ? null : number && !blank ? Number(draft) : draft;
+        const blank = isBlankText(draft);
+        const next = blank && column.nullable === true ? null : number && !blank ? readNumber(draft) : draft;
         save(next);
     };
     const onKeyDown = (event: KeyboardEvent<HTMLInputElement>) => {

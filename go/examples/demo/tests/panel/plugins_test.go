@@ -99,7 +99,7 @@ func TestWritersReadTheRedirectsBannerOnPostEditPagesAndGuestsGetNone(t *testing
 		t.Errorf("the author's render hooks are %v", hooks)
 	}
 	modules := dashboard.Prop[[]string]("panel.assetModules")
-	if len(modules) != 2 || !strings.HasPrefix(modules[0], "/build/halogen-extensions.js?id=") || !strings.Contains(modules[1], "/vendor/redirects/redirects.js?id=") {
+	if len(modules) != 2 || !strings.HasPrefix(modules[0], "/build/halogen-extensions/extensions.js?id=") || !strings.Contains(modules[1], "/vendor/redirects/redirects.js?id=") {
 		t.Errorf("the panel loads the modules %v", modules)
 	}
 
@@ -146,7 +146,7 @@ func TestTheEditorsFindLostLinksInSearchConsole(t *testing.T) {
 	actAs := halogentest.ActAsFirst[models.User](t, client.Context(), "role")
 	console, _ := sidebarItem(t, actAs(client.Client.NewBrowser(), "editor"), "Search Console")
 	if console == nil || console.URL != "https://search.google.com/search-console/index?resource_id=https://theforge.example/" ||
-		console.ShouldOpenURLInNewTab == nil || !*console.ShouldOpenURLInNewTab || console.Icon != "search-check" {
+		console.OpenURLInNewTab == nil || !*console.OpenURLInNewTab || console.Icon != "search-check" {
 		t.Errorf("the editor's Search Console is %+v", console)
 	}
 	if console, _ := sidebarItem(t, actAs(client.Client.NewBrowser(), "viewer"), "Search Console"); console != nil {

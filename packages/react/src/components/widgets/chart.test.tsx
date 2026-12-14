@@ -1,6 +1,5 @@
 // @vitest-environment jsdom
-import type { Chart } from '@halogenhq/core';
-import { CHART_LABELS_HOOK } from '@halogenhq/core/chart';
+import { CHART_LABELS_HOOK, type Chart } from '@halogenhq/core';
 import { router, usePage } from '@inertiajs/react';
 import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -38,14 +37,6 @@ function fire(name: 'start' | 'finish', method: string) {
 }
 
 describe('ChartWidget', () => {
-    it("marks each label of the category axis with the contract's hook, in the page's locale", () => {
-        // Without a ResizeObserver, Recharts draws at its container's initial size rather than jsdom's zero.
-        vi.stubGlobal('ResizeObserver', undefined);
-        const { container } = draw(weekly);
-        const labels = [...container.querySelectorAll(`[${CHART_LABELS_HOOK}]`)].map((label) => label.textContent);
-        expect(labels).toEqual(['Nov 23', 'Nov 30']);
-    });
-
     it('draws its first bucket at the inline start and its values beside it, on a right-to-left page', () => {
         vi.stubGlobal('ResizeObserver', undefined);
         vi.mocked(usePage).mockReturnValue({

@@ -23,7 +23,7 @@ Complete [Ship orders with an action](actions.md). Keep the order editor, table 
 
 The example places `infolist` in a resource with a one-field form and table. Bring `Infolist` and `TextEntry` into your orders module from `halogen::entries`. Copy the `infolist` method into your existing `OrderResource`.
 
-::include[../../../rust/examples/shop/src/docs/tutorial/view_page.rs#tutorial/view-page/1]{meta='title="src/admin/resources/orders.rs"'}
+::include[../../../rust/examples/shop/docs/tutorial/src/view_page.rs#tutorial/view-page/1]{meta='title="src/admin/resources/orders.rs"'}
 
 The [infolist](../infolists/index.md) reads the customer name through `Order::customer`. The status badge uses the same labels and colours as the table. A missing shipment time displays **Not shipped**.
 
@@ -39,7 +39,7 @@ Open **View** on a pending order. Look for the order number, total and shipment 
 
 In `src/models/order.rs`, keep the existing `OrderItem` declaration shown below and add its policy and factory. Use the local `Order` and merge the other imports. The factory makes a one-unit line with a generated unit price.
 
-::include[../../../rust/examples/shop/src/docs/tutorial/view_page.rs#tutorial/view-page/3]{meta='title="src/models/order.rs"'}
+::include[../../../rust/examples/shop/docs/tutorial/src/view_page.rs#tutorial/view-page/3]{meta='title="src/models/order.rs"'}
 
 Export `OrderItemPolicy` and `OrderItemFactory` beside `OrderItem`. Define an item resource with searchable order and product choices. Set `navigation = false` to keep the sidebar focused on orders.
 
@@ -57,11 +57,11 @@ Bind the [relation manager](../resources/relation-managers.md) to `Order::items`
 
 This compact resource shows where to register the manager. Add the `RelationManagers` and `ItemsRelationManager` imports and the `relation_managers` method to your full resource. Keep the infolist and actions.
 
-::include[../../../rust/examples/shop/src/docs/tutorial/view_page.rs#tutorial/view-page/6]{meta='title="src/admin/resources/orders.rs"'}
+::include[../../../rust/examples/shop/docs/tutorial/src/view_page.rs#tutorial/view-page/6]{meta='title="src/admin/resources/orders.rs"'}
 
 Keep your module declarations and register `OrderItemResource` in `panel()` after the other resources.
 
-::include[../../../rust/examples/shop/src/docs/tutorial/view_page.rs#tutorial/view-page/7]{meta='title="src/admin/mod.rs"'}
+::include[../../../rust/examples/shop/docs/tutorial/src/view_page.rs#tutorial/view-page/7]{meta='title="src/admin/mod.rs"'}
 
 Open **View** and check the products, quantities and unit prices under **Items**. Switch to **Edit** and add a line. It belongs to the order you're editing.
 

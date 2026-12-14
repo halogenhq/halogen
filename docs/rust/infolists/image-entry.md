@@ -19,7 +19,7 @@ filament: ImageEntry
 
 Build an `Infolist<Product>` that reads `Product::images` from the public disk. The stack spans the grid and shows up to four photos at 96 pixels high. An empty gallery shows **No photos**.
 
-::include[../../../rust/examples/shop/src/docs/infolists/image_entry.rs#infolists/image-entry/1]{meta='title="src/admin/resources/products.rs"'}
+::include[../../../rust/examples/shop/docs/infolists/src/image_entry.rs#infolists/image-entry/1]{meta='title="src/admin/resources/products.rs"'}
 
 **Binds to:** `String`, `Json<Vec<String>>` and their optional forms. Each string holds a direct URL or a storage path.
 
@@ -72,7 +72,7 @@ Choose the alternative according to what the photo tells the reader.
 
 If nearby text already conveys the image's meaning, use `decorative()` for empty alternative text. This component shows only the first product photo.
 
-::include[../../../rust/examples/shop/src/docs/infolists/image_entry.rs#infolists/image-entry/4]{meta='title="src/admin/resources/products.rs"'}
+::include[../../../rust/examples/shop/docs/infolists/src/image_entry.rs#infolists/image-entry/4]{meta='title="src/admin/resources/products.rs"'}
 
 [API reference](https://docs.rs/halogen/latest/halogen/entries/struct.ImageEntry.html#method.decorative)
 
@@ -84,7 +84,7 @@ Without storage settings, the entry treats strings as URLs. When you supply a di
 
 Add this entry to the product infolist's component tuple to read the same `public` disk as the upload field. That disk produces public URLs. Other disks default to signed links lasting 30 minutes.
 
-::include[../../../rust/examples/shop/src/docs/infolists/image_entry.rs#infolists/image-entry/5]{meta='title="src/admin/resources/products.rs"'}
+::include[../../../rust/examples/shop/docs/infolists/src/image_entry.rs#infolists/image-entry/5]{meta='title="src/admin/resources/products.rs"'}
 
 [API reference](https://docs.rs/halogen/latest/halogen/entries/struct.ImageEntry.html#method.disk)
 
@@ -98,7 +98,7 @@ Set `visibility` to `FileVisibility::Public` or `FileVisibility::Private` to ove
 
 Use `check_file_existence()` to leave missing photos out of a list. A missing single photo falls back to the default image or placeholder. Budget one storage lookup per path. The option doesn't check direct URLs.
 
-::include[../../../rust/examples/shop/src/docs/infolists/image_entry.rs#infolists/image-entry/6]{meta='title="src/admin/resources/products.rs"'}
+::include[../../../rust/examples/shop/docs/infolists/src/image_entry.rs#infolists/image-entry/6]{meta='title="src/admin/resources/products.rs"'}
 
 [API reference](https://docs.rs/halogen/latest/halogen/entries/struct.ImageEntry.html#method.check_file_existence)
 
@@ -106,7 +106,7 @@ Use `check_file_existence()` to leave missing photos out of a list. A missing si
 
 Point `default_url` at an image the browser can load. This product entry uses `/images/no-photo.svg` when there's no photo to show.
 
-::include[../../../rust/examples/shop/src/docs/infolists/image_entry.rs#infolists/image-entry/7]{meta='title="src/admin/resources/products.rs"'}
+::include[../../../rust/examples/shop/docs/infolists/src/image_entry.rs#infolists/image-entry/7]{meta='title="src/admin/resources/products.rs"'}
 
 [API reference](https://docs.rs/halogen/latest/halogen/entries/struct.ImageEntry.html#method.default_url)
 
@@ -156,7 +156,7 @@ Bind these options to a list of paths or URLs.
 
 Choose a `ring` thickness from 0 to 8 CSS pixels. The default is 2. Larger values panic with `a stacked image's ring is at most 8 pixels wide`. This component combines a 3-pixel ring with circular photos.
 
-::include[../../../rust/examples/shop/src/docs/infolists/image_entry.rs#infolists/image-entry/8]{meta='title="src/admin/resources/products.rs"'}
+::include[../../../rust/examples/shop/docs/infolists/src/image_entry.rs#infolists/image-entry/8]{meta='title="src/admin/resources/products.rs"'}
 
 [API reference](https://docs.rs/halogen/latest/halogen/entries/struct.ImageEntry.html#method.ring)
 
@@ -176,7 +176,7 @@ Use `wrap()` to continue the image list on another line when it runs out of spac
 
 The [View test](../testing/resources.md) stores `products/headphones.jpg` in a JSON list and requests the product by slug. It checks that the response contains `record.images.0`. For private files, check for a resolved URL without hard-coding a signature that varies by request.
 
-::include[../../../rust/examples/shop/tests/docs/infolists/image_entry.rs#infolists/image-entry/9]{meta='title="tests/product_view.rs"'}
+::include[../../../rust/examples/shop/docs/infolists/tests/samples/image_entry.rs#infolists/image-entry/9]{meta='title="tests/product_view.rs"'}
 
 ## See also
 

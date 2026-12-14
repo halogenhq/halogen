@@ -8,7 +8,7 @@ afterEach(cleanup);
 const importer = {
     maxRows: 10000,
     columns: [
-        { name: 'title', label: 'Title', isMappingRequired: true, example: 'Rust in production' },
+        { name: 'title', label: 'Title', requiredMapping: true, example: 'Rust in production' },
         { name: 'published_at', label: 'Date of first publication on the website' },
     ],
 };

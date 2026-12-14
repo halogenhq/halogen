@@ -9,6 +9,7 @@ import (
 	"go.laravel.com/validation/rule"
 
 	"halogenhq.dev/halogen/internal/bind"
+	"halogenhq.dev/halogen/internal/grid"
 	"halogenhq.dev/halogen/schema"
 )
 
@@ -139,7 +140,7 @@ func (t *ToggleButtons) Columns(columns int) *ToggleButtons {
 // ResponsiveColumns lays the buttons out in columns that follow their
 // container's size.
 func (t *ToggleButtons) ResponsiveColumns(columns schema.Responsive[int]) *ToggleButtons {
-	t.columns = &columns
+	t.columns = new(grid.Counts(columns))
 
 	return t
 }

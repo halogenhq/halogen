@@ -18,7 +18,7 @@ filament: ToggleColumn
 
 Add `Toggle` to the product form and `ToggleColumn` to the list. Both bind to `Product::featured`. The form explains where featured products appear. The table gives the switch the label **On the home page**.
 
-::include[../../../rust/examples/shop/src/docs/tables/toggle_column.rs#tables/toggle-column/1]{meta='title="src/admin/resources/products.rs" preview="A list of products with an On the home page column of toggles, the first one switched on."'}
+::include[../../../rust/examples/shop/docs/tables-columns/src/toggle_column.rs#tables/toggle-column/1]{meta='title="src/admin/resources/products.rs" preview="A list of products with an On the home page column of toggles, the first one switched on."'}
 
 **Binds to:** non-null `bool` values.
 
@@ -66,7 +66,7 @@ See [Column basics](column-basics.md) for labels and sizing.
 
 Import `Color` and `Icon` from `halogen`. In the products column tuple, use `ToggleColumn::on_icon` to put a star on the switch when the product is featured.
 
-::include[../../../rust/examples/shop/src/docs/tables/toggle_column.rs#tables/toggle-column/4]{meta='preview="A Featured column of switches, the headphones’ on with an amber star and the earbuds’ off with a crossed-out eye."'}
+::include[../../../rust/examples/shop/docs/tables-columns/src/toggle_column.rs#tables/toggle-column/4]{meta='preview="A Featured column of switches, the headphones’ on with an amber star and the earbuds’ off with a crossed-out eye."'}
 
 [API reference](https://docs.rs/halogen/latest/halogen/table/struct.ToggleColumn.html#method.on_icon)
 
@@ -94,7 +94,7 @@ The true state uses the panel's primary color by default. The example selects `C
 
 By default the switch moves when the user changes it and moves back if the save fails. Use `without_optimistic()` on the featured column to wait for the server. Both modes check the form field and update policy.
 
-::include[../../../rust/examples/shop/src/docs/tables/toggle_column.rs#tables/toggle-column/5]
+::include[../../../rust/examples/shop/docs/tables-columns/src/toggle_column.rs#tables/toggle-column/5]
 
 [API reference](https://docs.rs/halogen/latest/halogen/table/struct.ToggleColumn.html#method.without_optimistic)
 
@@ -102,7 +102,7 @@ By default the switch moves when the user changes it and moves back if the save 
 
 Use `disabled_with` when staff should see the existing flag but leave it alone. With `ProductStatus` in scope, this closure locks the switch for archived products. Archiving a product doesn't clear its flag through this declaration.
 
-::include[../../../rust/examples/shop/src/docs/tables/toggle_column.rs#tables/toggle-column/6]
+::include[../../../rust/examples/shop/docs/tables-columns/src/toggle_column.rs#tables/toggle-column/6]
 
 The server checks the record again before writing and returns `403` for a disabled switch. See [read-only cells](editable-cells.md#where-cells-stay-read-only).
 
@@ -120,7 +120,7 @@ The server checks the record again before writing and returns `403` for a disabl
 
 With the editable switch on `ProductResource`, the admin request sets `featured` to true and follows the redirect. The test checks the **Product saved** notification and reads the flag back. Staff then try to clear it and should receive `403`.
 
-::include[../../../rust/examples/shop/tests/docs/tables/toggle_column.rs#tables/toggle-column/7]{meta='title="tests/products.rs"'}
+::include[../../../rust/examples/shop/docs/tables-columns/tests/samples/toggle_column.rs#tables/toggle-column/7]{meta='title="tests/products.rs"'}
 
 Use [Test tables](../testing/tables.md) to cover stale versions and failed writes too.
 

@@ -1,6 +1,6 @@
 ---
 title: "Page components and shared props"
-description: Every built-in Inertia page, its props, shared data and the loading modes that preserve partial visits.
+description: Locate page components and interpret their props on full and partial visits.
 type: reference
 related:
   - shared/schema
@@ -9,7 +9,7 @@ related:
   - shared/flash-and-errors
 ---
 
-An Inertia component name selects a page and its prop contract. A renderer resolves every built-in name and hosts registered application pages outside the `Halogen/` namespace.
+Use the Inertia component name to choose a page and its prop contract. Resolve every built-in name under `Halogen/`. Application pages use registered names outside that namespace.
 
 ## Page components
 
@@ -60,7 +60,7 @@ An absent optional prop isn't an empty result. A renderer must preserve retained
 
 A resource schema is a once prop. Visits sharing that schema can leave `resource` out. Optional modal props load when a modal opens. Badge counts and widget data can arrive after the page. A lazy section loads its entries on demand.
 
-A list whose table sets `isLazyLoaded` leaves its records out of its first response: `records`, `can` and `query`, with `recordUrls`, `recordActions`, `bulkActions`, `recordVersions`, `groups`, `summaries`, `filterIndicators` and `searchCapped`, arrive as deferred props in the `default` group, which the browser asks for in one partial reload right after the page paints. Later visits of the list, a turned page or a search among them, carry them as on any list.
+When `table.lazyLoaded` is true, draw the list frame on the first visit. The browser requests the `default` group in a partial reload after the page paints. It receives `records`, `can` and `query` together with `recordUrls`, `recordActions`, `bulkActions`, `recordVersions`, `groups`, `summaries`, `filterIndicators` and `searchCapped`. Subsequent searches and page changes carry the same props as any other list.
 
 Widget data is keyed as `widget:{name}`, for example `widget:shop-overview`. Relation manager tables use `relationManager:{relation}`, for example `relationManager:items`. Reloading one manager replaces its whole table prop. The manager includes `resource`, `optionLabels`, `records`, `can`, `recordActions`, `bulkActions` and `query`, with optional groups and version tokens.
 

@@ -82,7 +82,7 @@ func (pg *Page[D, U]) ability() PolicyAbility {
 }
 
 // ability returns the custom page's Authorize, as the inventory names it.
-func (c *RegisteredPage[U]) ability() PolicyAbility {
+func (c *CustomPage[U]) ability() PolicyAbility {
 	return PolicyAbility{Name: c.component + "Page::authorize"}
 }
 

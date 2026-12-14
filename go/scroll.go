@@ -10,6 +10,7 @@ import (
 	"go.laravel.com/web"
 
 	"halogenhq.dev/halogen/internal/bind"
+	"halogenhq.dev/halogen/internal/pages"
 	"halogenhq.dev/halogen/schema"
 )
 
@@ -66,25 +67,34 @@ func (p scrollPage) ScrollMetadata() pagination.ScrollMetadata {
 	return p.metadata
 }
 
-var rowProps = []string{"can", "recordUrls", "recordActions", "bulkActions", "recordVersions", "groups"}
+// rowProps returns the props of the list's page that hold or follow its
+// rows, those that it has.
+func rowProps(page *pages.ResourcesIndex) []*inertia.Prop {
+	var props []*inertia.Prop
+	for _, prop := range []*inertia.Prop{page.Can, page.RecordURLs, page.RecordActions, page.BulkActions, page.RecordVersions, page.Groups} {
+		if prop != nil {
+			props = append(props, prop)
+		}
+	}
 
-func scrollProps(resource schema.Resource, rows func() (indexRows, error), props inertia.Props) {
+	return props
+}
+
+func scrollProps(resource schema.Resource, rows func() (indexRows, error), page *pages.ResourcesIndex) {
 	if !deref(resource.Table.InfiniteScroll) {
 		return
 	}
-	props["records"] = inertia.Scroll(func(context.Context) (any, error) {
-		page, err := rows()
+	page.Records = inertia.Scroll(func(context.Context) (any, error) {
+		read, err := rows()
 		if err != nil {
 			return nil, err
 		}
-		return scrollPage{page.listing.Records.Cursor, page.listing.scroll}, nil
+		return scrollPage{read.listing.Records.Cursor, read.listing.scroll}, nil
 	}).MatchOn("data." + resource.RecordRouteKeyName)
-	if _, exists := props["recordUrls"]; !exists {
-		props["recordUrls"] = inertia.Lazy(func(context.Context) (schema.RecordURLs, error) { return nil, nil })
+	if page.RecordURLs == nil {
+		page.RecordURLs = inertia.Lazy(func(context.Context) (schema.RecordURLs, error) { return nil, nil })
 	}
-	for _, name := range rowProps {
-		if prop, ok := props[name].(*inertia.Prop); ok {
-			prop.Merge()
-		}
+	for _, prop := range rowProps(page) {
+		prop.Merge()
 	}
 }

@@ -36,7 +36,7 @@ use crate::schema::Icon;
 
 pub use self::billing::BillingProvider;
 pub(crate) use self::billing::{ROUTE_SLUG as BILLING_ROUTE_SLUG, TenantBilling, show as show_billing};
-pub use self::ownership::{OwnedBy, TenantOwnership, TenantType};
+pub use self::ownership::{Ownership, TenantOwnership, TenantType};
 
 /// A tenant of a panel, such as a publication, which [`Panel::tenant`](crate::Panel::tenant) names:
 /// a model, found by its route key or the

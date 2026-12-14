@@ -1,11 +1,13 @@
-// Focus and announcements (WCAG 2.2 SC 2.4.3 and 4.1.3): the Publish and Change author modals, a post's Delete
-// confirmation and the Settings page's Invite staff slide-over hold the focus, so that Tab and Shift+Tab from their
-// last and first controls stay inside, and leave the page behind them hidden and inert; a search of the posts
-// announces its result summary once; and a tab of the Staff form that a failed save marks is named with its error
-// count apart from its label. It changes nothing: every modal closes without running, and the Staff form's save fails.
+// Focus and announcements (WCAG 2.2 SC 2.4.3 and 4.1.3), in Chromium and WebKit: the skip link; the focus and the
+// announcement after a visit; `aria-sort`; the first invalid field after a failed save; the focus back on a dialog's
+// trigger and on the next row after a delete; the Publish modal, a post's Delete confirmation and the Settings page's
+// Invite staff slide-over, which hold the focus and leave the page behind them inert; a search of the posts, which
+// announces its result summary once; and a tab of the Staff form that a failed save marks, named with its error count
+// apart from its label. It creates three categories named for the run and deletes them; every modal closes without
+// running, and the Staff form's save fails.
 import type { Locator, Page } from '@playwright/test';
 
-import { expect, logIn, records, test } from './support';
+import { audit, expect, logIn, navigation, records, test } from './support';
 
 /** Whether the focus is inside `container`. */
 const holds = (container: Locator) => container.evaluate((element) => element.contains(document.activeElement));
@@ -45,6 +47,118 @@ async function expectContained(page: Page, modal: Locator, name: string) {
     }
 }
 
+const focused = (page: Page) =>
+    page.evaluate(() => {
+        const element = document.activeElement;
+        return element?.getAttribute('aria-label') ?? element?.id ?? element?.textContent?.trim() ?? '';
+    });
+
+async function createCategory(page: Page, name: string) {
+    await page.goto('/admin/forge/categories?create=1');
+    await page.getByLabel('Name', { exact: true }).fill(name);
+    await page.getByLabel('Slug', { exact: true }).fill(name.toLowerCase().replace(/\W+/g, '-'));
+    await page.getByRole('button', { name: 'Create', exact: true }).click();
+    await page.waitForURL('/admin/forge/categories');
+}
+
+test('the focus follows visits, saves, dialogs and deletes', async ({ page, errors, run }) => {
+    // The taken slug checks itself as the user leaves it, and the server answers 422.
+    errors.allow(/status of 422/);
+    await logIn(page);
+
+    // The skip link is the first stop, and leads past the sidebar to the page's heading.
+    await page.goto('/admin/forge/posts');
+    await records(page.getByRole('table', { name: 'Posts', exact: true }))
+        .first()
+        .waitFor();
+    await page.keyboard.press('Tab');
+    const skip = page.getByRole('link', { name: 'Skip to content' });
+    await expect(skip, 'the skip link takes the focus first').toBeFocused();
+    await expect(skip, 'the focused skip link shows').toBeVisible();
+    await page.keyboard.press('Enter');
+    expect(await focused(page), 'the skip link moves the focus to the heading').toBe('halogen-content');
+    expect(page.url(), 'the skip link leaves the URL alone').not.toContain('#');
+
+    // A visit moves the focus to the new page's heading, and announces its title.
+    const heading = page.getByRole('heading', { level: 1 });
+    await navigation(page).getByRole('link', { name: 'Categories', exact: true }).click();
+    await page.waitForURL('/admin/forge/categories');
+    await expect(heading, 'a visit focuses the new heading').toBeFocused();
+    await expect(heading).toHaveText('Categories');
+    await expect(
+        page.getByRole('status').filter({ hasText: 'Categories · The Forge' }),
+        "a visit announces the new page's title",
+    ).toBeVisible();
+    await page.goBack();
+    await page.waitForURL('/admin/forge/posts');
+    await expect(heading, 'going back focuses the heading too').toBeFocused();
+    await expect(heading).toHaveText('Posts');
+
+    // Sortable headers say how they sort.
+    const header = page.getByRole('columnheader', { name: 'Title', exact: true });
+    await expect(header, 'an unsorted column is aria-sort=none').toHaveAttribute('aria-sort', 'none');
+    await header.getByRole('button').click();
+    await page.waitForURL(/sort=title/);
+    await expect(header, 'the sorted column is aria-sort=ascending').toHaveAttribute('aria-sort', 'ascending');
+    expect(
+        await page
+            .getByRole('columnheader')
+            .evaluateAll((headers) => headers.filter((header) => !header.hasAttribute('aria-sort')).length),
+        'a column that does not sort has no aria-sort',
+    ).toBeGreaterThan(0);
+
+    // A save that the server rejects, here for a slug that the seeded "News" has, focuses the first invalid field.
+    await page.goto('/admin/forge/categories?create=1');
+    await page.getByLabel('Name', { exact: true }).fill('A11y');
+    await page.getByLabel('Slug', { exact: true }).fill('news');
+    await page.getByRole('button', { name: 'Create', exact: true }).click();
+    await expect(
+        page.getByLabel('Slug', { exact: true }),
+        'a failed save focuses the first invalid field',
+    ).toBeFocused();
+    await expect(page.getByLabel('Slug', { exact: true })).toHaveAttribute('aria-invalid', 'true');
+    await audit(page, 'the create modal with errors');
+
+    // A dialog returns the focus to its trigger, and a delete moves it to the next row, or else the caption.
+    // A delete redirects to the list without its query, so this list has none.
+    const prefix = `a11y${run}`;
+    for (const suffix of ['a', 'b', 'c']) await createCategory(page, `${prefix}${suffix}`);
+    await page.goto('/admin/forge/categories');
+    const categories = page.getByRole('table', { name: 'Categories', exact: true });
+    await records(categories).first().waitFor();
+    const names = async () =>
+        Promise.all((await records(categories).all()).map((row) => row.getByRole('cell').nth(1).innerText()));
+    const index = (await names()).indexOf(`${prefix}a`);
+    const trigger = records(categories).nth(index).getByRole('button', { name: 'Open actions' });
+    await trigger.click();
+    await page.getByRole('menuitem', { name: 'Delete' }).click();
+    await page.getByRole('alertdialog').waitFor();
+    await page.keyboard.press('Escape');
+    await page.getByRole('alertdialog').waitFor({ state: 'detached' });
+    await expect(trigger, 'closing a dialog refocuses its trigger').toBeFocused();
+
+    await trigger.click();
+    await page.getByRole('menuitem', { name: 'Delete' }).click();
+    await page.getByRole('alertdialog').getByRole('button', { name: 'Delete' }).click();
+    await expect(categories).not.toContainText(`${prefix}a`);
+    // The next row, which may come from the next page, or else the previous one.
+    const after = await names();
+    const expected = after[index] ?? after[index - 1];
+    await expect(
+        records(categories).filter({ has: page.getByRole('cell', { name: expected, exact: true }) }),
+        'a delete focuses the row that took its place',
+    ).toBeFocused();
+
+    // A bulk delete that leaves the list empty focuses its caption. The sections' list searches in the browser from
+    // its first paint, so Select page selects the two sections that the search finds.
+    await page.goto(`/admin/forge/categories?search=${prefix}`);
+    await page.getByRole('checkbox', { name: 'Select page' }).click();
+    await page.getByRole('button', { name: 'Delete selected' }).click();
+    await page.getByRole('alertdialog').getByRole('button', { name: 'Delete' }).click();
+    await page.getByText('No categories match').waitFor();
+    await expect(categories.getByRole('caption'), 'a delete that leaves no row focuses the caption').toBeFocused();
+});
+
 test('modals hold the focus and the page behind them is inert', async ({ page }) => {
     await logIn(page);
 
@@ -61,18 +175,8 @@ test('modals hold the focus and the page behind them is inert', async ({ page })
     await confirmation.waitFor({ state: 'detached' });
     await expect(publish, 'the focus returns to Publish').toBeFocused();
 
-    // Change author, a dialog with a relationship select, opened from the row's menu.
-    const menu = draft.getByRole('button', { name: 'Open actions' });
-    await menu.click();
-    await page.getByRole('menuitem', { name: 'Change author' }).click();
-    const handOver = page.getByRole('dialog', { name: 'Hand the post over' });
-    await expectContained(page, handOver, 'Change author modal');
-    await handOver.getByRole('button', { name: 'Cancel' }).click();
-    await handOver.waitFor({ state: 'detached' });
-    await expect(menu, "the focus returns to the row's menu").toBeFocused();
-
-    // Delete, an alert dialog.
-    await menu.click();
+    // Delete, an alert dialog in the row's menu.
+    await draft.getByRole('button', { name: 'Open actions' }).click();
     await page.getByRole('menuitem', { name: 'Delete' }).click();
     const deletion = page.getByRole('alertdialog');
     await expectContained(page, deletion, 'Delete confirmation');

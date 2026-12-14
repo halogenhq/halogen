@@ -1,29 +1,10 @@
-import { translator, type MessageKey, type SharedProps } from '@halogenhq/core';
-import { screen, waitFor, type ByRoleMatcher } from '@testing-library/dom';
+import { translator, type SharedProps } from '@halogenhq/core';
+import { screen, waitFor } from '@testing-library/dom';
 import axe from 'axe-core';
 import { afterEach, beforeEach, expect, vi, type MockInstance } from 'vitest';
 import translations from '@halogenhq/core/lang/en.json';
+import type { Message, Query } from './case.gen';
 import type { Unmount } from './scene';
-
-/**
- * A name in the panel's own words, such as a built-in action's: the key of its message, which hosts translate by that
- * key, so that a frozen corpus doesn't hold a renderer's wording.
- */
-export type Message = { message: MessageKey; replace?: Record<string, string> };
-
-/**
- * What a case expects the page to show, as Testing Library queries it: an element of a role, with its name or not, a
- * control by its label, or a text, its own or the panel's; or an element that carries one of the renderer contract's `data-halogen-*` hooks,
- * with `text` as its whole text, where the hook itself is what the case checks.
- */
-export type Query =
-    | { role: ByRoleMatcher; name?: string | Message }
-    | { label: string }
-    | { text: string | Message }
-    | { hook: `data-halogen-${string}`; text: string };
-
-/** A query by role, which is what a case clicks. */
-export type RoleQuery = Extract<Query, { role: ByRoleMatcher }>;
 
 const t = translator({ panel: { locale: 'en' } as SharedProps['panel'], translations });
 

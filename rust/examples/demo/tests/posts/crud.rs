@@ -191,7 +191,7 @@ async fn a_published_post_is_unpublished_before_it_is_deleted(app: Application) 
         .tenant(&forge)
         .scope(async || {
             PostResource::new()
-                .run_bulk_action(&editor, "delete", &keys, Default::default(), Map::new(), &[], true)
+                .run_bulk_action(&editor, "delete", &keys, Default::default(), Map::new(), &[])
                 .await
         })
         .await?;

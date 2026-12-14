@@ -19,7 +19,7 @@ Ask the team how many units arrived, validate the quantity and add it to a produ
 
 Give `RestockInput` an `i32` quantity and derive `Input`, `Serialize` and `Deserialize`. Bind `TextInput` to `RestockInput::quantity` in `ActionDefinition<Product, RestockInput>`.
 
-::include[../../../rust/examples/shop/src/docs/actions/modals.rs#actions/modals/1]{meta='title="src/admin/actions/restock.rs" preview="A Restock modal over the page of Pulse Sport Earbuds, with a Units received field measured in units and Add to stock and Cancel buttons."'}
+::include[../../../rust/examples/shop/docs/actions/src/modals.rs#actions/modals/1]{meta='title="src/admin/actions/restock.rs" preview="A Restock modal over the page of Pulse Sport Earbuds, with a Units received field measured in units and Add to stock and Cancel buttons."'}
 
 **Add to stock** accepts 1 through 10,000 units. The server checks `ProductPolicy::update`, validates the fields and decodes the submitted input before calling `handle`. An invalid quantity keeps the modal open with the field error. For an action with no fields, use `Input = ()`.
 
@@ -51,7 +51,7 @@ Closing a changed form follows the panel's unsaved-changes setting.
 
 `ChangeCustomer` takes the current `customer_id` from the order in `fill_with`. The callback receives both order and user. `modal_heading_with` puts the order number in the question.
 
-::include[../../../rust/examples/shop/src/docs/actions/modals.rs#actions/modals/2]{meta='title="src/admin/actions/change_customer.rs"'}
+::include[../../../rust/examples/shop/docs/actions/src/modals.rs#actions/modals/2]{meta='title="src/admin/actions/change_customer.rs"'}
 
 The searchable select opens with the current customer. The handler saves the validated choice the user submits. Only a record action can initialize values from a record.
 
@@ -61,7 +61,7 @@ The preceding `Select::relationship` uses the order form's customer relationship
 
 For a fixed choice, the following version of `ChangeCustomer` uses `Select::new` with three explicit IDs and a fixed heading.
 
-::include[../../../rust/examples/shop/src/docs/actions/modals.rs#actions/modals/3]{meta='title="src/admin/actions/change_customer.rs" preview="A Move order modal with an empty required Customer select and Change customer and Cancel buttons."'}
+::include[../../../rust/examples/shop/docs/actions/src/modals.rs#actions/modals/3]{meta='title="src/admin/actions/change_customer.rs" preview="A Move order modal with an empty required Customer select and Change customer and Cancel buttons."'}
 
 The server checks the submitted value against those options. Keep a fixed list appropriate for every user who can run the action. It doesn't look up the resource's current customer choices.
 
@@ -69,7 +69,7 @@ The server checks the submitted value against those options. Keep a fixed list a
 
 `AddPhotosInput` holds paths in `Json<Vec<String>>`. The upload accepts up to eight images in this submission and writes them under `products` on the public disk.
 
-::include[../../../rust/examples/shop/src/docs/actions/modals.rs#actions/modals/4]{meta='title="src/admin/actions/add_photos.rs" preview="An Add photos modal for Pulse Sport Earbuds with a drop zone that takes up to 8 files, and Add photos and Cancel buttons."'}
+::include[../../../rust/examples/shop/docs/actions/src/modals.rs#actions/modals/4]{meta='title="src/admin/actions/add_photos.rs" preview="An Add photos modal for Pulse Sport Earbuds with a drop zone that takes up to 8 files, and Add photos and Cancel buttons."'}
 
 The handler appends the paths to any existing photos. The field limit applies to this batch. Check the combined length in your application if the whole gallery has a limit.
 
@@ -79,7 +79,7 @@ Record, resource and page actions have their own upload routes. Configure [file 
 
 Use `steps` to collect one `PhoneOrderInput` across two screens. `TakePhoneOrder` starts on a customer, asks for the number and total, then collects destination and placement time.
 
-::include[../../../rust/examples/shop/src/docs/actions/modals.rs#actions/modals/5]{meta='title="src/admin/actions/take_phone_order.rs" preview="The first of two steps of a Take phone order modal for Poppy Turner, with Number and Total fields and Next and Cancel buttons."'}
+::include[../../../rust/examples/shop/docs/actions/src/modals.rs#actions/modals/5]{meta='title="src/admin/actions/take_phone_order.rs" preview="The first of two steps of a Take phone order modal for Poppy Turner, with Number and Total fields and Next and Cancel buttons."'}
 
 Choose either `schema` or `steps` for the definition. The server validates the whole submission before creating the order. The success result opens the order editor. This example permits every run, so supply your order creation check in `authorize`.
 
@@ -87,7 +87,7 @@ Choose either `schema` or `steps` for the definition. The server validates the w
 
 Let staff activate the product as part of restocking. Register `RestockAndActivate` with `extra_footer_action` on `Restock`. Both actions use `ProductResource` and have their own input types.
 
-::include[../../../rust/examples/shop/src/docs/actions/modals.rs#actions/modals/6]{meta='title="src/admin/actions/restock_and_activate.rs" preview="A Restock modal for Pulse Sport Earbuds with a required Units received field and Add to stock, Restock and activate and Cancel buttons."'}
+::include[../../../rust/examples/shop/docs/actions/src/modals.rs#actions/modals/6]{meta='title="src/admin/actions/restock_and_activate.rs" preview="A Restock modal for Pulse Sport Earbuds with a required Units received field and Add to stock, Restock and activate and Cancel buttons."'}
 
 `FooterAction<RestockInput>::fill` copies the quantity into `RestockAndActivateInput`. The second handler updates stock and status together. It runs through the parent endpoint as `restock.restock-and-activate` with its own authorization and validation.
 

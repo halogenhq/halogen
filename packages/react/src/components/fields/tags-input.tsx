@@ -1,4 +1,12 @@
-import { colorClass, errorId, type FieldProps, type SplitKey, type TagsInput } from '@halogenhq/core';
+import {
+    isBlankText,
+    trim,
+    colorClass,
+    errorId,
+    type FieldProps,
+    type SplitKey,
+    type TagsInput,
+} from '@halogenhq/core';
 import type { ComboboxQueryChangeReason } from '@ui-sdk/react/combobox';
 import { ArrowLeftIcon, ArrowRightIcon } from 'lucide-react';
 import { useId, useState, type KeyboardEvent } from 'react';
@@ -42,7 +50,7 @@ export function TagsInputField(props: FieldProps<TagsInput>) {
     /** Adds the tags in `typed`, split at the separator, and keeps `rest` in the input. */
     const add = (typed: string, rest = '') => {
         const added = (separator ? typed.split(separator) : [typed])
-            .map((tag) => tag.trim())
+            .map(trim)
             .filter((tag, index, all) => tag !== '' && !tags.includes(tag) && all.indexOf(tag) === index)
             .slice(0, maxItems == null ? undefined : Math.max(0, maxItems - tags.length));
         setQuery(rest);
@@ -50,7 +58,7 @@ export function TagsInputField(props: FieldProps<TagsInput>) {
     };
     const split = (event: KeyboardEvent<HTMLInputElement>) => {
         if (event.nativeEvent.isComposing || !splitKeys?.includes(event.key as SplitKey)) return;
-        if (event.key === 'Tab' && query.trim() === '') return;
+        if (event.key === 'Tab' && isBlankText(query)) return;
         event.preventDefault();
         add(query);
     };

@@ -1,8 +1,8 @@
 import {
-    readStorage,
+    readJson,
     removeStorage,
     userStorageKey,
-    writeStorage,
+    writeJson,
     type FilterValue,
     type Records,
     type Resource,
@@ -183,13 +183,13 @@ export function useListQuery({
         if (!restored.current) {
             restored.current = true;
             const loaded = isDocumentLoad();
-            const stored = readStorage(listKey);
+            const stored = readJson(listKey, 'text');
             if (current === '' && stored && !loaded) {
                 router.visit(`${base}?${stored}`, visitOptions);
                 return;
             }
         }
-        writeStorage(listKey, withoutCarriedTotal(current));
+        writeJson(listKey, withoutCarriedTotal(current), 'text');
     }, [query]);
 
     return { loading, visit, visitOptions, sortBy, applyFilters, changeFilter, reset, searchInput };

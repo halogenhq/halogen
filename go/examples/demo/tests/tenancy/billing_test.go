@@ -149,7 +149,7 @@ func eventsDesk() *halogen.Panel[models.User] {
 		TenantBillingProvider(subscriptions{}).
 		RequiresTenantSubscription().
 		Resources(meetups, admin.AgendaItems(meetups), admin.Venues()).
-		AssetModules(halogen.NewAssetModule(renderer, "/build/halogen-extensions.js").
+		AssetModules(halogen.NewAssetModule(renderer, "/build/halogen-extensions/extensions.js").
 			Components("MapPicker", "LocationColumn", "LocationEntry"))
 }
 

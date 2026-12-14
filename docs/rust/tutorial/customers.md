@@ -27,7 +27,7 @@ Generate the migration with `laravel make:migration create_customers_table`. Mak
 
 Define `Customer`, `CustomerPolicy` and `CustomerFactory` together. Both roles can create and update contacts. The delete check returns a reason when the user isn't an admin.
 
-::include[../../../rust/examples/shop/src/docs/tutorial/customers.rs#tutorial/customers/2]{meta='title="src/models/customer.rs"'}
+::include[../../../rust/examples/shop/docs/tutorial/src/customers.rs#tutorial/customers/2]{meta='title="src/models/customer.rs"'}
 
 Declare `mod customer;` in `src/models/mod.rs` and export all three types. Run `laravel migrate` and `cargo check`. You can create a customer without an order or a phone number.
 
@@ -35,7 +35,7 @@ Declare `mod customer;` in `src/models/mod.rs` and export all three types. Run `
 
 Give `CustomerResource` a `Form<Customer>` and a `Table<Customer>`. Use the name as the record title so the team can identify a customer in other parts of the panel.
 
-::include[../../../rust/examples/shop/src/docs/tutorial/customers.rs#tutorial/customers/3]{meta='title="src/admin/resources/customers.rs"'}
+::include[../../../rust/examples/shop/docs/tutorial/src/customers.rs#tutorial/customers/3]{meta='title="src/admin/resources/customers.rs"'}
 
 The form checks email format and uniqueness. Its phone and country limits match the migration. In the list, the email sits below the searchable name so you can tell customers with the same name apart.
 
@@ -45,7 +45,7 @@ Declare the `customers` module in `src/admin/resources/mod.rs` and export `Custo
 
 Keep your module declarations. Import `FormDefaults`, add **Sales** above **Catalog** and register `CustomerResource` in `panel()`. The form defaults also set up minute precision for order times.
 
-::include[../../../rust/examples/shop/src/docs/tutorial/customers.rs#tutorial/customers/4]{meta='title="src/admin/mod.rs"'}
+::include[../../../rust/examples/shop/docs/tutorial/src/customers.rs#tutorial/customers/4]{meta='title="src/admin/mod.rs"'}
 
 Sign in as Sam. Open **Sales** and choose **Customers**. Save a name, email and country. Try the same email on a second contact and check the validation message.
 

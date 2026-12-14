@@ -68,7 +68,7 @@ export function NavUser({ placement }: { placement: 'sidebar' | 'topbar' }) {
             );
         }
         const url = item.url ?? '';
-        const render = item.shouldOpenUrlInNewTab ? (
+        const render = item.openUrlInNewTab ? (
             <a href={url} target="_blank" rel="noopener noreferrer" />
         ) : isPanelUrl(url, panel.path) ? (
             <Link href={url} />

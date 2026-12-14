@@ -62,8 +62,9 @@ use crate::widgets::WidgetConfiguration;
 /// relationship select may only choose a record of the related model's resource's scope (see
 /// [`ResourceWrites::update`]).
 ///
-/// The writes take whether the panel wraps them in a database transaction, as
-/// [`Panel::database_transactions`](crate::Panel::database_transactions) sets it.
+/// The writes run in a database transaction when the request's or the job's panel wraps them in
+/// one, as [`Panel::database_transactions`](crate::Panel::database_transactions) sets it, unless
+/// `#[halogen::resource(.., database_transactions = false)]` overrides it for the resource.
 ///
 /// The pages receive a projection of each record rather than the whole model: the list its route
 /// key, its title and its columns, and the edit and View pages its route key, its title and the
@@ -339,7 +340,7 @@ pub trait ResourceSchema<U>: Send + Sync {
     /// read.
     fn form_fields(&self) -> Vec<&Field>;
 
-    /// The form's actions, on its fields and in its rows of [`Actions`](crate::form::Actions),
+    /// The form's actions, on its fields and in its rows of [`FormActions`](crate::form::FormActions),
     /// which its pages show and run (see [`FormAction`](crate::action::FormAction)).
     fn form_actions(&self) -> Vec<&FormActionEntry>;
 
@@ -602,7 +603,6 @@ pub trait ResourceWrites<U>: Send + Sync {
         user: &'a U,
         input: Map<String, Value>,
         related: &'a [(&'a str, &'a dyn Resource<U>)],
-        database_transactions: bool,
     ) -> BoxFuture<'a, SavedRecord>;
 
     /// Creates a record from `input` as [`store`](Self::store) does, through `form`, a `Form` of the
@@ -614,9 +614,8 @@ pub trait ResourceWrites<U>: Send + Sync {
         form: &'a (dyn Any + Send + Sync),
         input: Map<String, Value>,
         related: &'a [(&'a str, &'a dyn Resource<U>)],
-        database_transactions: bool,
     ) -> BoxFuture<'a, SavedRecord> {
-        let _ = (user, form, input, related, database_transactions);
+        let _ = (user, form, input, related);
         Box::pin(async { Err(laravel::abort_with(500, "the resource saves no form but its own")) })
     }
 
@@ -637,7 +636,6 @@ pub trait ResourceWrites<U>: Send + Sync {
         key: &'a str,
         input: Map<String, Value>,
         related: &'a [(&'a str, &'a dyn Resource<U>)],
-        database_transactions: bool,
     ) -> BoxFuture<'a, Update>;
 
     /// Deletes `record`, a record of the resource's model, for `user`, as the resource deletes its
@@ -828,16 +826,12 @@ pub trait ResourceActions<U>: Send + Sync {
     /// chooses a record outside the scope of its resource in `related`, as for
     /// [`ResourceWrites::update`].
     ///
-    /// The action runs in a transaction when `database_transactions` is set, on the record read
-    /// again, locked until the transaction ends, and authorized again, so that a run that came
-    /// first, such as a change of owner, can't leave it to a user who may no longer run it. For an
+    /// The action runs in a transaction when the resource's writes do, on the record read again,
+    /// locked until the transaction ends, and authorized again, so that a run that came first, such
+    /// as a change of owner, can't leave it to a user who may no longer run it. For an
     /// action that [requires the version](crate::action::ActionDefinition::requires_version),
     /// `version` is the record's version as the page or the row showed it: a record whose version
     /// differs is a `409` before the action runs, and a run without one isn't checked.
-    #[expect(
-        clippy::too_many_arguments,
-        reason = "the run's record, action, input and version, its relations' resources and its transaction"
-    )]
     fn run_action<'a>(
         &'a self,
         user: &'a U,
@@ -846,7 +840,6 @@ pub trait ResourceActions<U>: Send + Sync {
         input: Map<String, Value>,
         version: Option<&'a str>,
         related: &'a [(&'a str, &'a dyn Resource<U>)],
-        database_transactions: bool,
     ) -> BoxFuture<'a, ActionResult>;
 
     /// Runs the action named `action` that runs on no record, one of a page's header or of the
@@ -913,10 +906,6 @@ pub trait ResourceActions<U>: Send + Sync {
     /// records whose run fails failed, rather than failing the run. For an action that requires
     /// versions, `versions` holds the rows' versions as the list showed them, by route key, and a
     /// record whose version differs is rejected as changed since the user selected it.
-    #[expect(
-        clippy::too_many_arguments,
-        reason = "the run's action, selection, versions and input, its relations' resources and its transaction"
-    )]
     fn run_bulk_action<'a>(
         &'a self,
         user: &'a U,
@@ -925,7 +914,6 @@ pub trait ResourceActions<U>: Send + Sync {
         versions: BTreeMap<String, String>,
         input: Map<String, Value>,
         related: &'a [(&'a str, &'a dyn Resource<U>)],
-        database_transactions: bool,
     ) -> BoxFuture<'a, BulkOutcome>;
 
     /// The run of the record action named `undo` on the record whose route key is `key`, under the
@@ -1011,7 +999,6 @@ pub trait ResourceImports<U>: Send + Sync {
         user: &'a U,
         input: Map<String, Value>,
         related: &'a [(&'a str, &'a dyn Resource<U>)],
-        database_transactions: bool,
         imported: Option<ImportedRow<'a>>,
     ) -> BoxFuture<'a, bool>;
 

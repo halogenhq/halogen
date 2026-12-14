@@ -220,7 +220,7 @@ impl<M, V> Radio<M, V> {
     }
 
     /// Lays the options out in `columns` columns, as `columns(2)`, of which the container shows as
-    /// many as keep 14rem each, or `Responsive::new(1).at(ContainerSize::Md, 3)`. Below the first, the options stack.
+    /// many as keep 14rem each, or `Responsive::new(1).from(ContainerSize::Md, 3)`. Below the first, the options stack.
     pub fn columns(mut self, columns: impl Into<crate::schema::Columns>) -> Self {
         self.columns = columns.into().into_responsive();
         self

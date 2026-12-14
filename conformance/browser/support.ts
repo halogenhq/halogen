@@ -131,11 +131,11 @@ function base32(secret: string) {
     return Buffer.from(bits.match(/.{8}/g)!.map((byte) => parseInt(byte, 2)));
 }
 
-/** The 30-second period that `time` falls in, which counts an authenticator app's codes. */
-export const period = (time = Date.now()) => Math.floor(time / 30_000);
+// The 30-second period that `time` falls in, which counts an authenticator app's codes.
+const period = (time = Date.now()) => Math.floor(time / 30_000);
 
-/** The six-digit code that an authenticator app with `secret` shows in `step` (RFC 6238: SHA-1, 30 seconds). */
-export function authenticationCode(secret: string, step = period()) {
+// RFC 6238: SHA-1, 30 seconds, six digits.
+function authenticationCode(secret: string, step = period()) {
     const counter = Buffer.alloc(8);
     counter.writeBigUInt64BE(BigInt(step));
     const hash = createHmac('sha1', base32(secret)).update(counter).digest();

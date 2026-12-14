@@ -131,7 +131,7 @@ async fn the_policy_guards_the_page_and_its_submit(app: Application) -> laravel:
             .await
             .assert_ok()
             .assert_halogen()
-            .missing("page.hasSubmit")
+            .missing("page.submit")
             .equals("page.submitDenial", "Only editors change the settings.")
             .equals("record.site_name", "The Forge")
             .assert_page_action_disabled::<PurgeCache>(Some("Only editors change the settings."))

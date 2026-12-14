@@ -1,6 +1,6 @@
 ---
 title: Store uploads and generated files
-description: Choose private working disks, durable field storage, upload limits and file retention.
+description: Choose storage and upload limits for a deployed panel.
 type: how-to
 related:
   - deployment/index
@@ -10,13 +10,13 @@ prerequisites:
   - concepts/schema-and-renderers
 ---
 
-Keep working files private while publishing the photos your storefront needs. Define the disks in [Laravel for Rust](https://laravel.com/rust/docs/0.x/filesystem), then choose where each file goes before and after a save.
+Define the application’s disks in [Laravel for Rust](https://laravel.com/rust/docs/0.x/filesystem). Keep working files private. Choose the final destination and visibility of each field’s files separately.
 
 ## Choose a disk for each kind of file
 
 An upload waits on the panel's files disk until an authorized write claims its token. The field determines the final destination. In this `ProductResource`, the form accepts up to eight images under `products` on the public disk. The table displays the product name.
 
-::include[../../../rust/examples/shop/src/docs/deployment/files.rs#deployment/files/1]{meta='title="src/admin/resources/products.rs"'}
+::include[../../../rust/examples/shop/docs/deployment/src/files.rs#deployment/files/1]{meta='title="src/admin/resources/products.rs"'}
 
 | File | Disk | How the user reaches it |
 |---|---|---|
@@ -44,7 +44,7 @@ Keep published catalog media on its own disk. Move existing files when you chang
 
 `Panel::files_disk` overrides the application default. This alternative selects `local` explicitly. In a multi-server deployment, mount shared private storage there or use the private bucket above.
 
-::include[../../../rust/examples/shop/src/docs/deployment/files.rs#deployment/files/3]{meta='title="src/admin/mod.rs"'}
+::include[../../../rust/examples/shop/docs/deployment/src/files.rs#deployment/files/3]{meta='title="src/admin/mod.rs"'}
 
 Boot checks reject unknown disks and disks Halogen recognizes as public, including read-through disks backed by public storage. The checks also apply to export and import overrides. Selecting `public` for working files produces this error.
 
@@ -59,11 +59,11 @@ Verify S3 bucket policy separately. `allow_public_files_disk()` bypasses the pri
 
 Set field limits for individual files and a panel quota for uploads awaiting a save. This panel caps each user's pending data at 200 MiB.
 
-::include[../../../rust/examples/shop/src/docs/deployment/files.rs#deployment/files/5]{meta='title="src/admin/mod.rs"'}
+::include[../../../rust/examples/shop/docs/deployment/src/files.rs#deployment/files/5]{meta='title="src/admin/mod.rs"'}
 
 | Limit | Default | Setting or response |
 |---|---|---|
-| Individual file | Field rules | `FileUpload::max_size_kb` |
+| Individual file | Field rules | `FileUpload::max_size` |
 | Request body | 16 MiB | Framework `LimitUploads` middleware |
 | Rate | 60 files per user per minute | `429` above the limit |
 | Pending bytes | No cap | `Panel::max_pending_upload_bytes` returns a `422` field error on excess. |
@@ -74,7 +74,7 @@ The server checks content on upload and again when a write claims the destinatio
 
 Exports and failed import rows remain available for seven days by default. Import `laravel::time::ToSpan` to set the retention to 30 days.
 
-::include[../../../rust/examples/shop/src/docs/deployment/files.rs#deployment/files/6]{meta='title="src/admin/mod.rs"'}
+::include[../../../rust/examples/shop/docs/deployment/src/files.rs#deployment/files/6]{meta='title="src/admin/mod.rs"'}
 
 Choose a fixed span of at least one second. Months and years have variable lengths and cause a panic. Expired downloads return `410` even before pruning removes the file.
 

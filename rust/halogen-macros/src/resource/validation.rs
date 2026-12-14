@@ -126,10 +126,9 @@ pub(super) fn validation(parts: Validation) -> TokenStream {
             // An edit's conditions read the record's values for the fields its input leaves out,
             // and the keys that its relations link for its `#[belongs_to_many]` fields.
             let #links_mut stored = match record {
-                ::core::option::Option::Some(record) => match to_json(record)? {
-                    Value::Object(stored) => ::core::option::Option::Some(stored),
-                    _ => return ::core::result::Result::Err(::laravel::abort(500)),
-                },
+                ::core::option::Option::Some(record) => {
+                    ::core::option::Option::Some(::halogen::macro_support::record_object::<ResourceModel>(to_json(record)?)?)
+                }
                 ::core::option::Option::None => ::core::option::Option::None,
             };
             #link_stored

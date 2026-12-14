@@ -32,6 +32,19 @@ fn on<const N: usize>(values: [(&'static str, &'static str); N]) -> BTreeMap<&'s
 }
 
 #[test]
+fn relation_model_labels_are_independent_of_the_tab_title() {
+    let table = Table::<Post>::new().model_label("story").plural_model_label("stories");
+    let labels = table
+        .clone()
+        .relation_labels(crate::resource::Labels::new("Post"))
+        .navigation_label("By this author");
+    assert_eq!(labels.model_label.text(), "story");
+    assert_eq!(labels.plural_model_label.text(), "stories");
+    assert_eq!(labels.navigation_label.text(), "By this author");
+    assert_eq!(labels.slug, "posts");
+}
+
+#[test]
 fn query_filters_are_shown_and_constrain_through_their_method() {
     let table = Table::<Post>::new()
         .columns((TextColumn::new(Post::RATING).hidden(),))
@@ -269,18 +282,18 @@ fn a_default_sort_sorts_a_query_that_asks_for_none() {
         json!({ "column": "published_at", "descending": true })
     );
 
-    let query = TableQuery::parse("search=x").with_defaults(&schema, "search=x");
+    let query = TableQuery::parse("search=x").apply_defaults(&schema, "search=x");
     assert_eq!(sort_param(&query.sort), "-published_at");
-    let query = TableQuery::parse("sort=title").with_defaults(&schema, "sort=title");
+    let query = TableQuery::parse("sort=title").apply_defaults(&schema, "sort=title");
     assert_eq!(sort_param(&query.sort), "title");
 
     let sorted = table().default_sort(Post::TITLE, SortDirection::Asc);
     assert_eq!(sorted.sortable_columns(), ["id", "title", "created_at"]);
-    let query = TableQuery::parse("").with_defaults(&sorted.to_schema(), "");
+    let query = TableQuery::parse("").apply_defaults(&sorted.to_schema(), "");
     assert_eq!(sort_param(&query.sort), "title");
     assert!(
         TableQuery::parse("")
-            .with_defaults(&table().to_schema(), "")
+            .apply_defaults(&table().to_schema(), "")
             .sort
             .is_empty()
     );
@@ -612,15 +625,15 @@ fn tabs_parse_from_the_query_string_and_open_the_first_by_default() {
         serde_json::to_value(&schema).unwrap()["tabs"],
         json!([{ "name": "all", "label": "All" }, { "name": "published", "label": "Published", "badgeCount": true }])
     );
-    let query = TableQuery::parse("tab=published").with_defaults(&schema, "tab=published");
+    let query = TableQuery::parse("tab=published").apply_defaults(&schema, "tab=published");
     assert_eq!(query.filters[TAB], "published".into());
     for raw in ["", "tab=other"] {
-        let query = TableQuery::parse(raw).with_defaults(&schema, raw);
+        let query = TableQuery::parse(raw).apply_defaults(&schema, raw);
         assert_eq!(query.filters[TAB], "all".into(), "{raw:?}");
     }
     assert!(
         !TableQuery::parse("")
-            .with_defaults(&table().to_schema(), "")
+            .apply_defaults(&table().to_schema(), "")
             .filters
             .contains_key(TAB)
     );
@@ -648,16 +661,16 @@ fn defaults_filter_a_list_whose_query_string_sets_no_filter() {
         ("published".to_owned(), "1".into()),
     ]);
     for raw in ["", "search=x&page=2", "tab=all", "filter[tab]=all"] {
-        let mut filters = TableQuery::parse(raw).with_defaults(&schema, raw).filters;
+        let mut filters = TableQuery::parse(raw).apply_defaults(&schema, raw).filters;
         filters.remove(TAB);
         assert_eq!(filters, defaults, "{raw:?}");
     }
-    let featured = TableQuery::parse("filter[featured]=1").with_defaults(&schema, "filter[featured]=1");
+    let featured = TableQuery::parse("filter[featured]=1").apply_defaults(&schema, "filter[featured]=1");
     assert_eq!(featured.filters, BTreeMap::from([("featured".to_owned(), "1".into())]));
     for cleared in ["filter[]=", "filter%5B%5D="] {
         assert!(
             TableQuery::parse(cleared)
-                .with_defaults(&schema, cleared)
+                .apply_defaults(&schema, cleared)
                 .filters
                 .is_empty()
         );
@@ -776,9 +789,9 @@ fn a_columns_layout_adds_its_columns_and_lays_the_cards_out() {
                 TextColumn::new(Post::VIEWS).grow(),
             ))
             .from(ContainerSize::Md),
-            Panel::new((TextColumn::new(Post::CREATED_AT).date_time(),)).collapsed(),
+            CollapsiblePanel::new((TextColumn::new(Post::CREATED_AT).date_time(),)).collapsed(),
         ))
-        .content_grid(Responsive::default().at(ContainerSize::Md, 2));
+        .content_grid(Responsive::default().from(ContainerSize::Md, 2));
     let schema = serde_json::to_value(table.to_schema()).unwrap();
     assert_eq!(
         names(&table.to_schema().columns),
@@ -816,7 +829,7 @@ fn a_layout_and_a_group_keep_only_the_columns_that_the_user_sees() {
     let table = Table::<Post>::new()
         .columns_layout((
             Stack::new((TextColumn::new(Post::TITLE),)),
-            Panel::new((TextColumn::new(Post::RATING).visible_for(view_rating),)),
+            CollapsiblePanel::new((TextColumn::new(Post::RATING).visible_for(view_rating),)),
         ))
         .column_group(
             ColumnGroup::new("Scores", (TextColumn::new(Post::VIEWS).visible_for(view_rating),))
@@ -928,7 +941,7 @@ fn the_filters_schema_describes_each_filter_a_client_may_send() {
             .multiple(),
         SelectFilter::new(Post::BODY)
             .options([(Status::Draft, "Draft")])
-            .has_empty_option(),
+            .empty_option(),
         SelectFilter::relationship(Post::user, User::NAME),
         DateFilter::new(Post::CREATED_AT).time(),
         TrashedFilter::new(),

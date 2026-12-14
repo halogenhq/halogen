@@ -1,6 +1,6 @@
 import {
     cellState,
-    type BuiltinColumn,
+    isBuiltinColumn,
     type Column,
     type CustomColumn,
     type CustomColumnProps,
@@ -25,17 +25,6 @@ const EditableCell = lazy(() =>
 // A cell that the user may not change has no `write`.
 export type ColumnCellProps<C> = { column: C; value: unknown; record: ResourceRecord; write?: CellWrite | null };
 
-const builtins: Record<BuiltinColumn['component'], true> = {
-    TextColumn: true,
-    IconColumn: true,
-    ImageColumn: true,
-    ColorColumn: true,
-    ToggleColumn: true,
-    CheckboxColumn: true,
-    SelectColumn: true,
-    TextInputColumn: true,
-};
-
 const editables = new Set<string>(['ToggleColumn', 'CheckboxColumn', 'SelectColumn', 'TextInputColumn']);
 
 // An editable cell holds no link and takes its own clicks.
@@ -43,12 +32,8 @@ export function isEditableColumn(column: Column) {
     return editables.has(column.component);
 }
 
-function isBuiltin(column: Column): column is BuiltinColumn {
-    return Object.hasOwn(builtins, column.component);
-}
-
 function isCustomColumn(column: Column): column is CustomColumn {
-    return !isBuiltin(column) && column.custom === 'column';
+    return !isBuiltinColumn(column) && column.custom === 'column';
 }
 
 export type RowLinkWrapper = (content: ReactNode) => ReactNode;
@@ -63,7 +48,7 @@ export function ColumnCell({
 }: Omit<ColumnCellProps<Column>, 'write'> & { link?: RowLinkWrapper; edit?: CellEdit | null; truncate?: boolean }) {
     const whole = (content: ReactNode) => (link ? link(content) : content);
     if (isCustomColumn(column)) return <HostColumnCell column={column} link={link} {...cell} />;
-    if (!isBuiltin(column)) {
+    if (!isBuiltinColumn(column)) {
         const { name, label, sortable, searchable, toggleable } = column;
         return (
             <TextColumnCell

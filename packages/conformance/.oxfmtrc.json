@@ -3,5 +3,5 @@
     "printWidth": 120,
     "tabWidth": 4,
     "singleQuote": true,
-    "ignorePatterns": ["corpus"]
+    "ignorePatterns": ["corpus", "src/case.gen.ts"]
 }

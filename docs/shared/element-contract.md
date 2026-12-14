@@ -8,7 +8,7 @@ related:
   - shared/frontend-conformance
 ---
 
-A custom element receives JavaScript properties and dispatches DOM events, and every renderer hosts it by the same contract, so one element serves the panel whatever draws it.
+A custom element receives JavaScript properties and dispatches DOM events. Every renderer hosts it by the same contract, so one element serves the panel whatever draws it.
 
 ## Registration
 
@@ -21,7 +21,7 @@ registerHalogenElement('StockNotice', 'shop-stock-notice',
     () => import('./halogen/elements/stock-notice'));
 ```
 
-A tag is lowercase with a hyphen, and `halogen-` starts none of yours. A name is never a built-in component's or filter's, and never starts with `Halogen/`. Components, pages and elements share one set of names, which refuses a name twice.
+A tag is lowercase with a hyphen, and none of yours starts with `halogen-`. A name is never a built-in component's or filter's, and never starts with `Halogen/`. Components, pages and elements share one set of names, which refuses a name twice.
 
 ## Properties
 
@@ -36,11 +36,13 @@ A tag is lowercase with a hyphen, and `halogen-` starts none of yours. A name is
 | Hook | `HalogenHookElement<P>` | `props` |
 | Page | `HalogenPageElement<P>` | `pageTitle`, `maxContentWidth`, `props` |
 
-`P` is the type of the element's own props and `V` the type of the value that a field writes and a column or an entry shows, both generated from the component's `.schema.json`, the value from its `$defs`. A field's, an entry's and a layout's own props are in `component.props`, a column's in `column.props` and a filter's in `filter.props`. A widget receives its data as `data`. Each property is a JavaScript value, never JSON in an HTML attribute.
+`P` is the type of the element's own props, and `V` the type of the value that a field writes and a column or an entry shows. Both come from the component's `.schema.json`, the value from its `$defs`. A field's, an entry's and a layout's own props are in `component.props`, a column's in `column.props` and a filter's in `filter.props`. A widget receives its data as `data`. Each property is a JavaScript value, never JSON in an HTML attribute.
 
-A field's, a column's and an entry's `value` is `null` for a record that holds none. A field's control takes `controlId` rather than the component's `id`, `describedBy` rather than `ariaDescribedBy`, and a page `pageTitle` rather than `title`, since `id` and `title` are the element's own platform properties. A filter's `value` is the filter's in the list's query string: a string, a list of strings, or an object of its fields, `undefined` while the filter is off, and its control takes its name from the label whose id is `labelId`, through `aria-labelledby`. A page's header actions stay in the panel's layout, and the element doesn't receive them.
+A field's, a column's and an entry's `value` is `null` for a record that holds none. A field's control takes `controlId` rather than the component's `id`, `describedBy` rather than `ariaDescribedBy`, and a page takes `pageTitle` rather than `title`, since `id` and `title` are the element's own platform properties.
 
-A column's tooltip and description, a filter's chips and a layout's place in its parent's grid and its visibility are the panel's: it draws them around the element, from the schema.
+A filter's `value` is the filter's in the list's query string: a string, a list of strings, or an object of its fields, and `undefined` while the filter is off. Its control takes its name from the label whose id is `labelId`, through `aria-labelledby`. A page's header actions stay in the panel's layout, and the element doesn't receive them.
+
+A column's tooltip and description, a filter's chips, and a layout's place in its parent's grid and its visibility belong to the panel, which draws them around the element from the schema.
 
 ## Events
 
@@ -66,7 +68,9 @@ export function changeValue(element: HTMLElement, value: unknown): void {
 
 ## Slots
 
-A layout element holds the components of its `children`, which the panel renders, each in a `<div>` of the element's light DOM whose `slot` attribute is the matching name of `slotNames`: `child-0`, `child-1` and on, in their order, as core's `layoutSlot(index)` gives them. The element attaches a shadow root with its own markup and places each child with a `<slot name>` of its name, as the platform's slots do. A child without a slot in the shadow root doesn't show.
+A layout element holds the components of its `children`, which the panel renders, each in a `<div>` of the element's light DOM. Each `<div>`'s `slot` attribute is the matching name of `slotNames`: `child-0`, `child-1` and on, in their order, as core's `layoutSlot(index)` gives them.
+
+The element attaches an open shadow root, `this.attachShadow({ mode: 'open' })`, with its own markup, and places each child with a `<slot name>` of its name, as the platform's slots do. A child without a slot in the shadow root doesn't show. The root is open because a closed one hides its slots from the children's `assignedSlot` and its markup from accessibility checks, so neither the conformance suites nor axe could check the layout.
 
 The children stay in the light DOM, so a field keeps its label, its errors and the theme's utilities, and the form's state reaches them as it reaches any field. `slotNames` changes when the layout's children do, and the element updates its slots in place.
 
@@ -74,13 +78,13 @@ The children stay in the light DOM, so a field keeps its label, its errors and t
 
 The renderer loads the definition, creates the element, assigns its properties before connecting it, and updates them in place on each later render. The constructor reads no assigned property: `connectedCallback` draws the first content, and the setters draw later values.
 
-Connection is repeatable: connecting twice duplicates no control or listener. `disconnectedCallback` removes the listeners, subscriptions and observers that reach outside the element. An update keeps a focused control in place rather than rebuilding it.
+Connection is repeatable, and connecting twice duplicates no control or listener. `disconnectedCallback` removes the listeners, subscriptions and observers that reach outside the element. An update keeps a focused control in place rather than rebuilding it.
 
 ## Light DOM and styling
 
-A field, a filter and the other kinds draw their controls in the light DOM. The panel renders a field's label, helper text and errors outside the element, and a filter's label above it; a light-DOM input whose `id` is `controlId`, or whose `aria-labelledby` is `labelId`, takes that label. A field's control sets `aria-describedby` from `describedBy`, says when it's invalid and honors `disabled`.
+A field, a filter and the other kinds but a layout draw their controls in the light DOM. The panel renders a field's label, helper text and errors outside the element, and a filter's label above it. A light-DOM input whose `id` is `controlId`, or whose `aria-labelledby` is `labelId`, takes that label. A field's control sets `aria-describedby` from `describedBy`, says when it's invalid and honors `disabled`.
 
-Style with the panel's tokens and the utilities the theme compiles. A shadow root cuts a control off from its label and from the theme's utilities, so a layout's shadow root holds only its own markup, which takes the panel's tokens, CSS custom properties that inherit into it, and its own styles, while its children stay in the light DOM.
+Style with the panel's tokens and the utilities the theme compiles. A shadow root cuts a control off from its label and from the theme's utilities. A layout's shadow root therefore holds only its own markup, which takes the panel's tokens, the CSS custom properties that inherit into it, and its own styles, while its children stay in the light DOM.
 
 ## Loading failures
 
@@ -88,7 +92,7 @@ Style with the panel's tokens and the utilities the theme compiles. A shadow roo
 
 ## Testing
 
-`runElements` checks every kind: the properties assigned, a field's label and its control, its changes and its blur, a filter's label, its value and its change, which filters the list, a layout's fields in its slots, each labelled and given its value, a widget's and a hook's data, and a page's layout event with its header's actions. Add your own checks for disconnection, repeated updates and keyboard use.
+`runElements` checks every kind as a renderer hosts it: the properties assigned, a field's label and control, its changes and its blur, a filter's label, value and change, which filters the list, a layout's fields in its slots, each labelled and given its value, a widget's and a hook's data, and a page's layout event with its header's actions. `runPluginElements` checks a plugin's own elements by the same contract, and fails a layout that attaches no open shadow root. Add your own checks for disconnection, repeated updates and keyboard use.
 
 ## See also
 

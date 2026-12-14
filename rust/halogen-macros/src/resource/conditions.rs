@@ -10,14 +10,14 @@ pub(super) fn conditions(
 ) -> TokenStream {
     quote! {
         fn column(name: &str) -> ::laravel::db::Expr {
-            ::laravel::db::col(qualified(name))
+            ::halogen::macro_support::column::<ResourceModel>(name)
         }
 
         use ::halogen::macro_support::quote_column;
 
         /// The model's column `name`, named with its table, as the list's joins need.
         fn qualified(name: &str) -> ::std::string::String {
-            ::std::format!("{}.{name}", <ResourceModel as ::laravel::model::Model>::META.table)
+            ::halogen::macro_support::qualified::<ResourceModel>(name)
         }
 
         fn text_matches(

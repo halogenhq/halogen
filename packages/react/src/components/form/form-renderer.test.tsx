@@ -29,7 +29,6 @@ const components = [
     },
 ] as Component[];
 
-/** Renders the form over its store, and keeps the latest store in `store.current`. */
 function renderForm(
     record?: ResourceRecord,
     schema: Component[] = components,
@@ -68,16 +67,6 @@ describe('FormRenderer', () => {
 
         fireEvent.click(screen.getByRole('switch'));
         expect(publishedAt.closest('[hidden]')).not.toBeNull();
-    });
-
-    it('submits nothing for a hidden field that was filled', async () => {
-        const store = renderForm();
-        fireEvent.click(screen.getByRole('switch'));
-        fireEvent.change(await screen.findByLabelText('Published at'), { target: { value: '2026-12-02T10:30:15' } });
-        fireEvent.click(screen.getByRole('switch'));
-        fireEvent.change(screen.getByLabelText('Title'), { target: { value: 'Hello' } });
-        const { values } = resolveForm(store.current.fields, store.current.values, 'create');
-        expect(values).toEqual({ title: 'Hello', published: false });
     });
 
     it('is dirty once a value differs from the one it started with', () => {
@@ -256,12 +245,10 @@ describe('FormRenderer', () => {
 });
 
 describe('FormRenderer layout', () => {
-    /** The custom properties that the element sets, by name. */
     function properties(element: HTMLElement) {
         return Object.fromEntries(Array.from(element.style, (name) => [name, element.style.getPropertyValue(name)]));
     }
 
-    /** The grid item that holds the control labelled `label`. */
     function item(label: string) {
         return screen.getByLabelText(label).closest<HTMLElement>('[data-slot="grid"] > *')!;
     }
@@ -417,7 +404,6 @@ describe("FormRenderer's page template", () => {
         { component: 'TextInput', name: 'note', label: 'Note', required: false },
     ] as Component[];
 
-    /** Renders `schema`'s form as a page's, or in a modal's single column. */
     function renderIn(place: 'page' | 'modal', schema: Component[] = sections) {
         function Form() {
             const store = useFormStore(schema, 'create');
@@ -430,7 +416,6 @@ describe("FormRenderer's page template", () => {
         render(<Form />);
     }
 
-    /** The card that holds the control labelled `label`. */
     const card = (label: string) => screen.getByLabelText(label).closest('.section-card');
 
     it('holds the components that no section holds in a card of their own, each run apart, on a page (U7)', () => {

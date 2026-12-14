@@ -5,14 +5,14 @@ use quote::{ToTokens, quote};
 pub(super) fn finders(creates_itself: &impl ToTokens, user: &impl ToTokens) -> TokenStream {
     quote! {
         fn to_json(record: &ResourceModel) -> ::laravel::Result<Value> {
-            ::core::result::Result::Ok(::halogen::macro_support::to_wire(::halogen::json::to_value(record)?))
+            ::halogen::macro_support::record_json(record)
         }
 
         /// The records' route keys, as URLs and a bulk action's selection name them.
         fn route_keys(
             records: ::std::vec::Vec<ResourceModel>,
         ) -> ::laravel::Result<::std::vec::Vec<::std::string::String>> {
-            records.iter().map(|record| route_key(&to_json(record)?)).collect()
+            ::halogen::macro_support::route_keys(&records)
         }
 
         fn route_key(record: &Value) -> ::laravel::Result<::std::string::String> {
@@ -49,7 +49,7 @@ pub(super) fn finders(creates_itself: &impl ToTokens, user: &impl ToTokens) -> T
             key: <ResourceModel as ::laravel::model::Model>::Key,
             scope: Scope<'_>,
         ) -> ::laravel::Result<::core::option::Option<ResourceModel>> {
-            scoped(user, scope).find(key).await
+            ::halogen::macro_support::find_record(scoped(user, scope), key).await
         }
 
         /// The page of `builder`'s records that `options` asks for, with their total. Its signature
@@ -58,7 +58,7 @@ pub(super) fn finders(creates_itself: &impl ToTokens, user: &impl ToTokens) -> T
             builder: &::laravel::db::Builder<ResourceModel>,
             options: &::halogen::macro_support::RecordOptions,
         ) -> ::laravel::Result<::laravel::pagination::Paginator<ResourceModel>> {
-            builder.paginate(options.limit()).page(options.page()).await
+            ::halogen::macro_support::offered_page(builder, options).await
         }
 
         /// The records of the user's scope that a relationship offers: as its `modify_query` narrows
@@ -83,11 +83,7 @@ pub(super) fn finders(creates_itself: &impl ToTokens, user: &impl ToTokens) -> T
             records: &[ResourceModel],
             options: &::halogen::macro_support::RecordOptions,
         ) -> ::laravel::Result<::std::vec::Vec<::halogen::schema::SelectOption>> {
-            let key = <ResourceModel as ::laravel::model::Model>::META.key.name();
-            records
-                .iter()
-                .map(|record| ::core::result::Result::Ok(options.option(record, &to_json(record)?, key)))
-                .collect()
+            ::halogen::macro_support::select_options(records, options)
         }
 
         async fn find_by_route_key<'u>(
@@ -111,7 +107,7 @@ pub(super) fn finders(creates_itself: &impl ToTokens, user: &impl ToTokens) -> T
         async fn first(
             query: ::laravel::db::Builder<ResourceModel>,
         ) -> ::laravel::Result<::core::option::Option<ResourceModel>> {
-            query.first().await
+            ::halogen::macro_support::first_record(query).await
         }
 
         #[allow(dead_code)]
@@ -126,12 +122,7 @@ pub(super) fn finders(creates_itself: &impl ToTokens, user: &impl ToTokens) -> T
             if #creates_itself {
                 return ::std::vec::Vec::new();
             }
-            <ResourceModel as ::laravel::model::Model>::META
-                .columns
-                .iter()
-                .filter(|column| column.required)
-                .map(|column| column.name)
-                .collect()
+            ::halogen::macro_support::required_columns::<ResourceModel>()
         }
 
         fn key_of(record: &ResourceModel) -> ::laravel::db::Value<'_> {

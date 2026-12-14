@@ -18,7 +18,7 @@ filament: KeyValue
 
 `ProductResource` gives specifications a full row below the category select. Each pair describes a product detail such as a weight of 250 g.
 
-::include[../../../rust/examples/shop/src/docs/forms/key_value.rs#forms/key-value/1]{meta='title="src/admin/resources/products.rs" preview="A product’s form ending in its specifications as rows of keys and values, such as Weight and 250 g."'}
+::include[../../../rust/examples/shop/docs/forms-rich-fields/src/key_value.rs#forms/key-value/1]{meta='title="src/admin/resources/products.rs" preview="A product’s form ending in its specifications as rows of keys and values, such as Weight and 250 g."'}
 
 **Binds to:** `Json<BTreeMap<String, String>>` or its nullable form.
 
@@ -104,7 +104,7 @@ These settings control editing in the browser. Use [field authorization](field-a
 
 To let the team update only existing specification values, combine `without_editing_keys` with the options that hide insertion and removal.
 
-::include[../../../rust/examples/shop/src/docs/forms/key_value.rs#forms/key-value/3]{meta='preview="A Specifications list whose keys Weight, Battery and Bluetooth are locked beside their editable values, with no add or delete buttons."'}
+::include[../../../rust/examples/shop/docs/forms-rich-fields/src/key_value.rs#forms/key-value/3]{meta='preview="A Specifications list whose keys Weight, Battery and Bluetooth are locked beside their editable values, with no add or delete buttons."'}
 
 [`without_editing_keys` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.KeyValue.html#method.without_editing_keys)
 
@@ -118,7 +118,7 @@ To let the team update only existing specification values, combine `without_edit
 
 With the map on the registered product form, the [test](../testing/forms.md) builds a `BTreeMap` for battery life and weight. It submits `Some(Json(...))`, checks the Edit redirect and compares the stored map after reloading.
 
-::include[../../../rust/examples/shop/tests/docs/forms/key_value.rs#forms/key-value/4]{meta='title="tests/products.rs"'}
+::include[../../../rust/examples/shop/docs/forms-rich-fields/tests/samples/key_value.rs#forms/key-value/4]{meta='title="tests/products.rs"'}
 
 ## See also
 

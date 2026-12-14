@@ -16,7 +16,7 @@ Use a [test application](set-up.md) to exercise each account route with the cook
 
 The order list needs an authenticated staff member. Import both testing preludes, pass the user to `acting_as` and mark the challenge complete for that same user.
 
-::include[../../../rust/examples/shop/tests/docs/testing/accounts.rs#testing/accounts/1]{meta='title="tests/orders.rs"'}
+::include[../../../rust/examples/shop/docs/testing/tests/samples/accounts.rs#testing/accounts/1]{meta='title="tests/orders.rs"'}
 
 This checks that staff reach the Index component with a completed session. [Resource smoke tests](smoke-tests.md) prepare that session for you.
 
@@ -59,7 +59,7 @@ Registration creates no tenant membership. Without tenant registration, a user w
 
 Leave out `acting_as`. Shop redirects an anonymous visit to the order list to its login page.
 
-::include[../../../rust/examples/shop/tests/docs/testing/accounts.rs#testing/accounts/2]{meta='title="tests/guests.rs"'}
+::include[../../../rust/examples/shop/docs/testing/tests/samples/accounts.rs#testing/accounts/2]{meta='title="tests/guests.rs"'}
 
 On a panel with guest access, open each public list and View page. Check that `auth.user` is null, navigation reflects access and guests can't create records or run table actions. Check denied JSON requests by status. Tenant panels can't enable guest access.
 

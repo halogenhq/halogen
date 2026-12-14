@@ -1,6 +1,6 @@
 ---
 title: "Grid, Flex and container sizes"
-description: Arrange typed components in container-responsive columns or a row with a fixed-width aside.
+description: Arrange fields in a grid or give a row a fixed-width aside.
 type: reference
 related:
   - layouts/compose
@@ -12,13 +12,13 @@ prerequisites:
 filament: Grid
 ---
 
-Use `Grid` to align fields in columns and `Flex` to share space between a main column and an aside.
+Choose `Grid` to align fields in columns. Choose `Flex` to place an aside next to content that takes the remaining width. Both respond to their container.
 
 ## Usage
 
 `ProductResource::form` keeps name, slug and category above **Pricing & inventory**. Inside the section, a `Grid` puts price, SKU and stock in one column until it has 28rem. At `ContainerSize::Md` it switches directly to three.
 
-::include[../../../rust/examples/shop/src/docs/layouts/grid_and_flex.rs#layouts/grid-and-flex/1]{meta='title="src/admin/resources/products.rs" preview="A product’s form with its name, slug and category, and a Pricing & inventory section that lays its price, SKU and stock out in three columns."'}
+::include[../../../rust/examples/shop/docs/layouts/src/grid_and_flex.rs#layouts/grid-and-flex/1]{meta='title="src/admin/resources/products.rs" preview="A product’s form with its name, slug and category, and a Pricing & inventory section that lays its price, SKU and stock out in three columns."'}
 
 **Binds to:** The children's columns. The layout itself has no stored value. `ProductResource::table` uses the same product name as the record title for search.
 
@@ -51,7 +51,7 @@ Each size measures the layout's container. A form in a modal can reach a differe
 | `Xl` | 36rem | `Xl6` | 72rem |
 | `Xl7` | 80rem | | |
 
-`Responsive::new(1).at(ContainerSize::Md, 2)` starts with one column and uses two at 28rem and above. `Responsive::all(2)` uses two at every width. Counts below one become one.
+Use `Responsive::new(1).from(ContainerSize::Md, 2)` for one column below 28rem and two from 28rem up. To keep two columns at every width, pass `Responsive::all(2)`. The grid treats counts below one as one.
 
 A numeric count uses steps that leave at least 14rem per column until the final step. The grid starts at one, then fits two at 28rem, three at 42rem, four at 56rem and five at 72rem. At 80rem it uses the requested count. It never exceeds that count.
 
@@ -73,7 +73,7 @@ Call `schema` on either layout to append children. Pass a tuple of up to 32 mixe
 
 `column_span` sizes a component in its parent. `Grid::column_span_full` gives the grid a row of its own. Add this grid to the product form's `components` tuple. At 42rem the name takes two columns and the SKU takes one.
 
-::include[../../../rust/examples/shop/src/docs/layouts/grid_and_flex.rs#layouts/grid-and-flex/2]{meta='preview="A three-column grid holding the Name input, Aria Wireless Headphones, and the SKU input, AUD-1001."'}
+::include[../../../rust/examples/shop/docs/layouts/src/grid_and_flex.rs#layouts/grid-and-flex/2]{meta='preview="A three-column grid holding the Name input, Aria Wireless Headphones, and the SKU input, AUD-1001."'}
 
 [API](https://docs.rs/halogen/latest/halogen/form/struct.Grid.html#method.column_span).
 
@@ -99,7 +99,7 @@ Use `column_start` to leave space before a layout. Pass a fixed column or vary i
 
 Fields directly in a `Form` take a full row by default. In this `Form<Customer>`, only email and phone request a single column. They share the second row when two columns fit.
 
-::include[../../../rust/examples/shop/src/docs/layouts/grid_and_flex.rs#layouts/grid-and-flex/3]{meta='preview="A customer form with Name across the full row and Email and Phone side by side below it, for Ethan Carter."'}
+::include[../../../rust/examples/shop/docs/layouts/src/grid_and_flex.rs#layouts/grid-and-flex/3]{meta='preview="A customer form with Name across the full row and Email and Phone side by side below it, for Ethan Carter."'}
 
 Layouts without their own column count inherit the form's arrangement. Use `Form::max_width` to [limit the form's width](compose.md#bound-the-forms-width).
 
@@ -109,7 +109,7 @@ Layouts without their own column count inherit the form's arrangement. Use `Form
 
 `Flex` keeps children side by side at every width unless you set `Flex::from`. Add this row to the product form. At 48rem the second `Group` keeps **Status** and **Organization** in a 20rem aside. **Details** gets the rest. Below 48rem the groups stack.
 
-::include[../../../rust/examples/shop/src/docs/layouts/grid_and_flex.rs#layouts/grid-and-flex/4]{meta='preview="A product form with a Details section of name and slug, a Status section with Featured on and an Organization section showing the Headphones category."'}
+::include[../../../rust/examples/shop/docs/layouts/src/grid_and_flex.rs#layouts/grid-and-flex/4]{meta='preview="A product form with a Details section of name and slug, a Status section with Featured on and an Organization section showing the Headphones category."'}
 
 Use `without_grow` on a `Group` or `Section` for an aside. Growing children split the remaining width.
 
@@ -119,7 +119,7 @@ Use `without_grow` on a `Group` or `Section` for an aside. Growing children spli
 
 `the_product_form_opens` creates an admin and requests the Create page for `ProductResource`. Its `assert_ok` checks access.
 
-::include[../../../rust/examples/shop/tests/docs/layouts/grid_and_flex.rs#layouts/grid-and-flex/5]{meta='title="tests/products.rs"'}
+::include[../../../rust/examples/shop/docs/layouts/tests/samples/grid_and_flex.rs#layouts/grid-and-flex/5]{meta='title="tests/products.rs"'}
 
 Check placement in a browser. Resize the section across 28rem and check that all three inputs move onto one row.
 

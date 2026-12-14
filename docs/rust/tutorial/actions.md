@@ -23,7 +23,7 @@ Finish [Connect customers, products and orders](orders.md). You'll use `OrderSta
 
 Add `ship` to `OrderPolicy` in the order module. The example shows the whole policy. Keep your existing models and factory, and use the local `Order` type in place of importing it again.
 
-::include[../../../rust/examples/shop/src/docs/tutorial/actions.rs#tutorial/actions/1]{meta='title="src/models/order.rs"'}
+::include[../../../rust/examples/shop/docs/tutorial/src/actions.rs#tutorial/actions/1]{meta='title="src/models/order.rs"'}
 
 Both roles may ship a pending or processing order. For any other status the ability returns **Only a pending or processing order ships.** The [action](../actions/write-an-action.md) asks this question again when the user runs it.
 
@@ -31,7 +31,7 @@ Both roles may ship a pending or processing order. For any other status the abil
 
 Declare `pub mod actions;` in `src/admin/mod.rs`. In `src/admin/actions/mod.rs`, declare `mod mark_as_shipped;` and re-export `MarkAsShipped`. Implement `Action<OrderResource>` in the action file.
 
-::include[../../../rust/examples/shop/src/docs/tutorial/actions.rs#tutorial/actions/2]{meta='title="src/admin/actions/mark_as_shipped.rs"'}
+::include[../../../rust/examples/shop/docs/tutorial/src/actions.rs#tutorial/actions/2]{meta='title="src/admin/actions/mark_as_shipped.rs"'}
 
 `Input = ()` means the user has nothing to fill in. `authorize` calls `OrderPolicy::ship`. The handler passes the mutable order to `ship`, which writes the status and server time together. For order 10263, success produces **Order #10263 shipped.**
 
@@ -41,7 +41,7 @@ The [optimistic patch](../actions/optimistic.md) changes only the displayed stat
 
 Import `MarkAsShipped` from `crate::admin::actions` and `Actions`, `ActionGroup`, `EditAction` and `DeleteAction` from `halogen::action`. Add `record_actions` to `OrderResource` alongside `form` and `table`.
 
-::include[../../../rust/examples/shop/src/docs/tutorial/actions.rs#tutorial/actions/3]{meta='title="src/admin/resources/orders.rs"'}
+::include[../../../rust/examples/shop/docs/tutorial/src/actions.rs#tutorial/actions/3]{meta='title="src/admin/resources/orders.rs"'}
 
 Choose **Mark as shipped** on a pending row. The shipping button sits outside the menu that holds **Edit** and **Delete**. Check the toast, then find the order under **Shipped**.
 
@@ -49,7 +49,7 @@ Choose **Mark as shipped** on a pending row. The shipping button sits outside th
 
 Replace the action file with both implementations. `BulkAction<OrderResource>` borrows the input and returns `laravel::Result<()>` for each order. Halogen combines those outcomes into one report.
 
-::include[../../../rust/examples/shop/src/docs/tutorial/actions.rs#tutorial/actions/4]{meta='title="src/admin/actions/mark_as_shipped.rs"'}
+::include[../../../rust/examples/shop/docs/tutorial/src/actions.rs#tutorial/actions/4]{meta='title="src/admin/actions/mark_as_shipped.rs"'}
 
 Re-export `MarkSelectedAsShipped` beside `MarkAsShipped`. Import it in the orders resource along with `BulkActions` and `DeleteBulkAction` from `halogen::action`. Add `toolbar_actions` beside `record_actions`.
 

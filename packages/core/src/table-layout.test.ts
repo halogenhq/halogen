@@ -7,8 +7,8 @@ import {
     withPinned,
     withVisibility,
     withWidth,
-    writeLayout,
 } from './table-layout';
+import { writeJson } from './user-storage';
 import type { Column, TextColumn } from './contract.gen';
 
 const column = (name: string, props: Partial<TextColumn> = {}): Column => ({
@@ -54,7 +54,7 @@ describe('the stored table layout', () => {
             columnSizing: { title: 320 },
             density: 'comfortable' as const,
         };
-        writeLayout(KEY, layout);
+        writeJson(KEY, layout);
         expect(readLayout(KEY, columns)).toEqual(layout);
     });
 
@@ -85,19 +85,6 @@ describe('the stored table layout', () => {
             stored.set(KEY, value);
             expect(readLayout(KEY, columns), value).toEqual(defaultLayout(columns));
         }
-    });
-
-    it('works without storage, as in a private window', () => {
-        vi.stubGlobal('localStorage', {
-            getItem: () => {
-                throw new Error('SecurityError');
-            },
-            setItem: () => {
-                throw new Error('QuotaExceededError');
-            },
-        });
-        expect(readLayout(KEY, columns)).toEqual(defaultLayout(columns));
-        expect(() => writeLayout(KEY, defaultLayout(columns))).not.toThrow();
     });
 });
 

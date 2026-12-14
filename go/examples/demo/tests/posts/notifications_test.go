@@ -45,7 +45,7 @@ func TestPublishingAnotherWritersPostNotifiesItsAuthor(t *testing.T) {
 		}
 		open := n.Actions[0]
 		return n.Title == "Published" && n.Status == schema.StatusSuccess && n.Body != nil && *n.Body == post.Title &&
-			open.Label == "Open the post" && open.URL != nil && strings.HasSuffix(*open.URL, at+"/edit") && open.ShouldMarkAsRead != nil && *open.ShouldMarkAsRead
+			open.Label == "Open the post" && open.URL != nil && strings.HasSuffix(*open.URL, at+"/edit") && open.MarkAsRead != nil && *open.MarkAsRead
 	})
 	halogentest.AssertDatabaseNotificationNotSent[*halogen.Notification](t, notifications, userWithEmail(t, ctx, "editor@example.com"))
 	halogentest.AssertNotificationBroadcast(t, broadcasts, author, "Published")

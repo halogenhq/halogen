@@ -16,7 +16,7 @@ After [installation](../getting-started/installation.md), give each test an isol
 
 Bring `halogen::testing::prelude::*` and `laravel::testing::prelude::*` into your test module. Laravel for Rust supplies the application and HTTP assertions. Halogen adds `app.halogen()` and `assert_halogen()`.
 
-::include[../../../rust/examples/shop/tests/docs/testing/set_up.rs#testing/set-up/1]{meta='title="tests/orders.rs"'}
+::include[../../../rust/examples/shop/docs/testing/tests/samples/set_up.rs#testing/set-up/1]{meta='title="tests/orders.rs"'}
 
 The test opens the default panel's order list as a staff member. Checking the component identifies a List page. Checking `OrderResource` distinguishes it from every other list.
 
@@ -54,7 +54,7 @@ cargo test
 
 `User::factory()` creates an admin. Use `staff()` for a staff member or omit `acting_as` for a guest. Compare the two signed-in users against the same customer.
 
-::include[../../../rust/examples/shop/tests/docs/testing/set_up.rs#testing/set-up/5]{meta='title="tests/customers.rs"'}
+::include[../../../rust/examples/shop/docs/testing/tests/samples/set_up.rs#testing/set-up/5]{meta='title="tests/customers.rs"'}
 
 Searching by name brings the customer onto the first page alongside any matching seed records. The staff member sees the row. Only the admin receives permission to delete it. Test the [delete request](authorization.md) separately.
 

@@ -31,7 +31,7 @@ cargo add acme-halogen-soft-theme
 
 In `panel`, select the React renderer and pass the theme type to `theme_preset`. Set the panel's primary color to `#1447e6`.
 
-::include[../../../rust/examples/shop/src/docs/extending/themes.rs#extending/themes/2]{meta='title="src/admin/mod.rs"'}
+::include[../../../rust/examples/shop/docs/extending/src/themes.rs#extending/themes/2]{meta='title="src/admin/mod.rs"'}
 
 The panel serves the crate's files under `/vendor/acme-halogen-soft-theme/`. It links `theme.css` after the base stylesheet and applies the theme's colors, then the panel's blue. The stylesheet's content hash contributes to the Inertia version. A change triggers a reload on the next visit.
 
@@ -56,7 +56,7 @@ The command writes `resources/css/halogen/theme.css` using the renderer's templa
 
 Point `Panel::theme` at the compiled file under `public`.
 
-::include[../../../rust/examples/shop/src/docs/extending/themes.rs#extending/themes/4]{meta='title="src/admin/mod.rs"'}
+::include[../../../rust/examples/shop/docs/extending/src/themes.rs#extending/themes/4]{meta='title="src/admin/mod.rs"'}
 
 Compile the entry after changes to Halogen or your components.
 
@@ -91,7 +91,7 @@ Use the printed `cargo add --dev` command to add the renderer for tests. Registe
 
 In the crate, define `FILES` as an `Embedded` constant using `laravel::embed!("dist")`. `Soft` uses that directory for `ASSETS`, defaults to compact density and supplies a violet primary color.
 
-::include[../../../rust/examples/shop/src/docs/extending/themes.rs#extending/themes/7]{meta='title="packages/acme-halogen-soft-theme/src/lib.rs"'}
+::include[../../../rust/examples/shop/docs/extending/src/themes.rs#extending/themes/7]{meta='title="packages/acme-halogen-soft-theme/src/lib.rs"'}
 
 Set the base radius on `:root`, the dark focus ring on `.dark` and the compact row height on the density selector.
 
@@ -121,7 +121,7 @@ Filament applications compile a theme with Vite and select it with `viteTheme`. 
 
 Import the crate's `Soft` type and the renderer the theme supports. `the_theme_conforms` checks the theme over React's stylesheet.
 
-::include[../../../rust/examples/shop/tests/docs/extending/themes.rs#extending/themes/9]{meta='title="packages/acme-halogen-soft-theme/tests/theme.rs"'}
+::include[../../../rust/examples/shop/docs/extending/tests/samples/themes.rs#extending/themes/9]{meta='title="packages/acme-halogen-soft-theme/tests/theme.rs"'}
 
 `assert_theme_conforms` resolves the base tokens, theme CSS and theme colors in both modes and densities. It reports all failures together.
 

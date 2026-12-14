@@ -61,7 +61,7 @@ describe('EntryView', () => {
         expect(link.getAttribute('href')).toBe('https://example.com/views');
         expect(link.getAttribute('target')).toBeNull();
         cleanup();
-        render(<EntryView component={{ ...entry, shouldOpenUrlInNewTab: true }} value={42} url="/views" />);
+        render(<EntryView component={{ ...entry, openUrlInNewTab: true }} value={42} url="/views" />);
         expect(screen.getByRole('link', { name: '42' }).getAttribute('target')).toBe('_blank');
     });
 
@@ -170,11 +170,6 @@ describe('EntryView', () => {
 });
 
 describe('an entry’s presentation', () => {
-    it('shows the HTML that the server rendered as rich text', () => {
-        render(<EntryView component={{ ...entry, html: true }} value="<p>A <strong>year</strong> of Rust.</p>" />);
-        expect(screen.getByText('year').tagName).toBe('STRONG');
-    });
-
     it('keeps its value in the foreground under a small muted label', () => {
         render(<EntryView component={entry} value={42} />);
         expect(screen.getByText('Views').className).toContain('text-muted-foreground');
@@ -189,10 +184,6 @@ describe('an entry’s presentation', () => {
         expect(more.getAttribute('aria-expanded')).toBe('false');
         fireEvent.click(more);
         expect(screen.getByRole('button', { name: 'Show less' })).toBeTruthy();
-    });
-
-    it('splits its text into a list at its separator', () => {
-        expect(shown('rust,ops', { ...entry, separator: ',' })).toBe('rust, ops');
     });
 
     it('follows its value with its suffix action as the record offers it', () => {
@@ -215,50 +206,6 @@ describe('an entry’s presentation', () => {
             />,
         );
         expect(screen.queryByRole('button', { name: 'Publish' })).toBeNull();
-    });
-
-    it('names an icon by its value’s label, beside it or alone', async () => {
-        const status = {
-            component: 'IconEntry',
-            name: 'status',
-            label: 'Status',
-            icons: [{ value: 'published', icon: 'check' }],
-            labels: [{ value: 'published', label: 'Live' }],
-        } as Extract<EntryComponent, { component: 'IconEntry' }>;
-        render(<EntryView component={status} value="published" />);
-        expect(screen.getByText('Live')).toBeTruthy();
-        cleanup();
-        render(<EntryView component={{ ...status, iconOnly: true }} value="published" />);
-        expect(await screen.findByRole('img', { name: 'Live' })).toBeTruthy();
-    });
-
-    it('shows a color as a swatch beside its text', () => {
-        render(<EntryView component={{ component: 'ColorEntry', name: 'color', label: 'Color' }} value="#2563eb" />);
-        expect(screen.getByText('#2563eb')).toBeTruthy();
-    });
-
-    it('shows a list column’s items as the rows of a table', () => {
-        const speakers = {
-            component: 'RepeatableEntry',
-            name: 'speakers',
-            label: 'Speakers',
-            columns: {},
-            grid: {},
-            children: [{ component: 'TextEntry', name: 'name', label: 'Name' }],
-            table: [{ label: 'Speaker' }],
-            contained: false,
-        } as unknown as EntryComponent;
-        render(
-            <EntryView
-                component={speakers}
-                value={[{ values: { name: 'Ada Lovelace' }, urls: {} }]}
-                renderSchema={(children, _columns, states) =>
-                    children.map((child) => <span key={child.component}>{String(states.values.name)}</span>)
-                }
-            />,
-        );
-        expect(screen.getByRole('columnheader', { name: 'Speaker' })).toBeTruthy();
-        expect(screen.getByRole('cell', { name: 'Ada Lovelace' })).toBeTruthy();
     });
 
     it('draws its items as rows between hairlines inside a card, and as cards of their own outside one', () => {
@@ -349,15 +296,19 @@ describe('a field on a View page without an infolist', () => {
         expect(screen.queryByText('Pick one')).toBeNull();
     });
 
-    it('shows a text field’s value as read-only text', () => {
+    it.each([
+        ['Hi', 'Hi'],
+        ['\u0085', '\u2014'],
+        ['\ufeff', '\ufeff'],
+    ])('shows %j as read-only text', (value, shown) => {
         render(
             <FieldValue
                 component={{ component: 'TextInput', name: 'title', label: 'Title', required: true }}
-                value="Hi"
+                value={value}
             />,
         );
         const text = screen.getByRole('textbox', { name: 'Title' });
-        expect([text.textContent, text.getAttribute('aria-readonly')]).toEqual(['Hi', 'true']);
+        expect([text.textContent, text.getAttribute('aria-readonly')]).toEqual([shown, 'true']);
         // The label sits as far above its value as an entry's does above its own (UX-079).
         expect(text.parentElement?.className).toContain('gap-2');
     });

@@ -18,7 +18,7 @@ Let staff browse the catalog while only admins change it. A [policy](../concepts
 
 Set `policy = ProductPolicy` on the [resource](definition.md). This policy allows everyone on the panel to list products. The other three methods call `keeps_catalog` so staff get the same reason for each refusal.
 
-::include[../../../rust/examples/shop/src/docs/resources/authorization.rs#resources/authorization/1]{meta='title="src/models/product.rs"'}
+::include[../../../rust/examples/shop/docs/resources/src/authorization.rs#resources/authorization/1]{meta='title="src/models/product.rs"'}
 
 An ability can return `bool`, `Access` or a `laravel::Result` wrapping either. It can run synchronously or asynchronously. Use `Access::deny` for a specific message. A missing required method fails compilation.
 
@@ -41,7 +41,7 @@ Halogen omits controls for denied operations. A direct visit to a denied page re
 
 Use `rules` when a user may edit an order but can't choose every status. Here staff get a field error if they submit `Cancelled`. Admins get no extra rule.
 
-::include[../../../rust/examples/shop/src/docs/resources/authorization.rs#resources/authorization/2]{meta='title="src/admin/resources/orders.rs"'}
+::include[../../../rust/examples/shop/docs/resources/src/authorization.rs#resources/authorization/2]{meta='title="src/admin/resources/orders.rs"'}
 
 `rules` takes the user and an optional stored order, which is `None` on Create. Its `Rules<Order>` supplement the select's required rule. Boot rejects a rule for a missing form field. Use `Hidden::fill_on_create` for a server-supplied value.
 
@@ -55,7 +55,7 @@ Custom actions check their own authorization. A relationship select that creates
 
 Build a role report with `Panel::abilities`. The list includes plugin contributions and reflects each resource's configuration, including separate View, trash, import and export abilities. A [schema page](../pages/schema-pages.md) contributes its declared policy method. A [custom page](../pages/custom-pages.md) contributes its type's `authorize`.
 
-::include[../../../rust/examples/shop/src/docs/resources/authorization.rs#resources/authorization/3]{meta='title="src/admin/access.rs"'}
+::include[../../../rust/examples/shop/docs/resources/src/authorization.rs#resources/authorization/3]{meta='title="src/admin/access.rs"'}
 
 `access_report` resolves `Panel<User>` and reads the resource or page slug from `AbilitySubject`. Each line gives the slug, policy and method, then the result of `Panel::allows`. A record-dependent ability such as `update` returns `None` because the report supplies no record.
 
@@ -65,7 +65,7 @@ The panel identifies a policy by the last segment of its path. Give policies and
 
 Register `verified_catalog` with `Panel::authorize_with` on the panel that serves products. The hook checks the policy name and method before deciding whether the user's email must be verified.
 
-::include[../../../rust/examples/shop/src/docs/resources/authorization.rs#resources/authorization/4]{meta='title="src/admin/mod.rs"'}
+::include[../../../rust/examples/shop/docs/resources/src/authorization.rs#resources/authorization/4]{meta='title="src/admin/mod.rs"'}
 
 An unverified user loses the product creation, editing and deletion controls. Direct requests fail with `403`. For every other check the hook returns `None`, leaving the decision to the next hook or the policy.
 

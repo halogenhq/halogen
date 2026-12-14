@@ -34,7 +34,7 @@ Use `()` for empty input or derive `Input`, `Serialize` and `Deserialize` on a s
 
 The derive sets `ActionName::NAME` by splitting the type name into words. `MarkAsShipped` gives `mark-as-shipped` and `ExportCSV` gives `export-csv`. Give `ShipOrder` an explicit ID to keep a name independent of the Rust type.
 
-::include[../../../rust/examples/shop/src/docs/actions/reference.rs#actions/reference/1]{meta='title="src/admin/actions/mark_as_shipped.rs"'}
+::include[../../../rust/examples/shop/docs/actions/src/reference.rs#actions/reference/1]{meta='title="src/admin/actions/mark_as_shipped.rs"'}
 
 An explicit ID must be lowercase ASCII kebab case or compilation fails. Registration rejects two actions with the same ID in one list.
 

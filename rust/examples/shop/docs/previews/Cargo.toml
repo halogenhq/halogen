@@ -1,0 +1,36 @@
+[package]
+name = "halogen-shop-docs-previews"
+version = "0.0.0"
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish = false
+
+# Each target writes the scenes of its pages' previews, `../../previews/<region>.json`, from
+# the samples' builders. The infolists' text entry and the tables' text column and text
+# formatting have targets of their own, so that no target expands more than about 20
+# resources.
+[dev-dependencies]
+app = { package = "halogen-shop", path = "../.." }
+# The features that the docs crates' tests build halogen and laravel-rust with, so that their
+# build serves these targets too.
+halogen = { path = "../../../../halogen", features = ["contract-checks"] }
+halogen-shop-docs-actions = { path = "../actions" }
+halogen-shop-docs-forms = { path = "../forms" }
+halogen-shop-docs-forms-fields = { path = "../forms-fields" }
+halogen-shop-docs-forms-rich-fields = { path = "../forms-rich-fields" }
+halogen-shop-docs-infolists = { path = "../infolists" }
+halogen-shop-docs-layouts = { path = "../layouts" }
+halogen-shop-docs-notifications = { path = "../notifications" }
+halogen-shop-docs-resources = { path = "../resources" }
+halogen-shop-docs-resources-data = { path = "../resources-data" }
+halogen-shop-docs-resources-structure = { path = "../resources-structure" }
+halogen-shop-docs-tables = { path = "../tables" }
+halogen-shop-docs-tables-columns = { path = "../tables-columns" }
+halogen-shop-docs-tables-filters = { path = "../tables-filters" }
+halogen-shop-docs-widgets = { path = "../widgets" }
+laravel-rust = { workspace = true, features = ["database-sqlite"] }
+# `previewed` reads the pages as CommonMark, as the site does.
+pulldown-cmark = { version = "0.13.6", default-features = false }
+serde.workspace = true
+serde_json.workspace = true

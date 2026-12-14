@@ -1,4 +1,12 @@
-import { isSafeUrl, type Action, type RecordActionState } from '@halogenhq/core';
+import {
+    isSafeUrl,
+    readJson,
+    removeStorage,
+    SINGLE_KEYS,
+    writeJson,
+    type Action,
+    type RecordActionState,
+} from '@halogenhq/core';
 import { router, usePage } from '@inertiajs/react';
 import { shortcuts } from '@ui-sdk/react/shortcuts';
 import { useEffect, useId, useRef, useSyncExternalStore, type RefObject } from 'react';
@@ -148,7 +156,7 @@ export function useActionKeyBindings(
 /** Opens a URL action's `url`, as its trigger's link would. */
 function follow(action: Action, url: string, panelPath: string) {
     if (!isSafeUrl(url)) return;
-    if (action.shouldOpenUrlInNewTab) window.open(url, '_blank', 'noopener,noreferrer');
+    if (action.openUrlInNewTab) window.open(url, '_blank', 'noopener,noreferrer');
     else if (builtinName(action) || isPanelUrl(url, panelPath)) router.visit(pathOf(url));
     else window.location.assign(url);
 }
@@ -162,15 +170,10 @@ function focused() {
  * Whether the user's browser runs single-key shortcuts, such as `a`: a user who speaks to the page or types by
  * mistake turns them off (WCAG 2.1.4). It is a preference of the browser's user, as the theme is, which a logout keeps.
  */
-const SINGLE_KEYS = 'halogen:single-key-shortcuts';
 const preferenceListeners = new Set<() => void>();
 
 function readSingleKeys() {
-    try {
-        return window.localStorage.getItem(SINGLE_KEYS) !== 'off';
-    } catch {
-        return true;
-    }
+    return readJson(SINGLE_KEYS, 'text') !== 'off';
 }
 
 function subscribeSingleKeys(listener: () => void) {
@@ -186,12 +189,8 @@ function subscribeSingleKeys(listener: () => void) {
 export function useSingleKeyShortcuts(): [boolean, (enabled: boolean) => void] {
     const enabled = useSyncExternalStore(subscribeSingleKeys, readSingleKeys);
     const set = (enabled: boolean) => {
-        try {
-            if (enabled) window.localStorage.removeItem(SINGLE_KEYS);
-            else window.localStorage.setItem(SINGLE_KEYS, 'off');
-        } catch {
-            return;
-        }
+        if (enabled) removeStorage(SINGLE_KEYS);
+        else writeJson(SINGLE_KEYS, 'off', 'text');
         for (const listener of preferenceListeners) listener();
     };
     return [enabled, set];

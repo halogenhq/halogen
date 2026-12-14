@@ -47,7 +47,7 @@ func (g *Grid) Columns(columns int) *Grid {
 // ResponsiveColumns lays the grid out in columns that follow the container's
 // size.
 func (g *Grid) ResponsiveColumns(columns schema.Responsive[int]) *Grid {
-	g.columns = columns
+	g.columns = grid.Counts(columns)
 
 	return g
 }
@@ -115,7 +115,7 @@ func (g *Group) Columns(columns int) *Group {
 // ResponsiveColumns lays the group out in columns that follow the
 // container's size.
 func (g *Group) ResponsiveColumns(columns schema.Responsive[int]) *Group {
-	g.columns = &columns
+	g.columns = new(grid.Counts(columns))
 
 	return g
 }
@@ -243,7 +243,7 @@ func (g *FusedGroup) Columns(columns int) *FusedGroup {
 // ResponsiveColumns sets the columns of the fields' row by the container's
 // size.
 func (g *FusedGroup) ResponsiveColumns(columns schema.Responsive[int]) *FusedGroup {
-	g.columns = &columns
+	g.columns = new(grid.Counts(columns))
 
 	return g
 }

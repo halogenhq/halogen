@@ -159,8 +159,8 @@ async fn a_row_the_form_refuses_comes_back_with_why_and_the_others_are_written(
         notification.body.as_deref() == Some("1 row imported. 2 rows failed.")
             && notification.status == Status::Warning
             && action.label == "Download failed rows"
-            && action.should_mark_as_read
-            && action.should_open_url_in_new_tab
+            && action.mark_as_read
+            && action.open_url_in_new_tab
     });
     let url = failures.into_inner().unwrap();
     assert!(url.contains("/admin/forge/posts/imports/"), "{url}");

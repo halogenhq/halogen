@@ -380,7 +380,7 @@ func (d *Definition[M, I]) bind(name string) (*bind.Action, error) {
 		action.Schema.KeyBindings = new(written(d.keyBindings))
 	}
 	if action.Modal = d.recordModal(inputs); action.Modal != nil {
-		action.Schema.HasRecordModal = new(true)
+		action.Schema.RecordModal = new(true)
 	}
 	if d.visible != nil {
 		visible := d.visible

@@ -19,7 +19,7 @@ Give staff a direct route to Orders and let admins browse grouped sales and cata
 
 Define `Department` with `halogen::HasLabel` so resources and pages can share group names. Register Sales before Catalog and let users fold Catalog.
 
-::include[../../../rust/examples/shop/src/docs/panels/navigation.rs#panels/navigation/1]{meta='title="src/admin/mod.rs"'}
+::include[../../../rust/examples/shop/docs/panels/src/navigation.rs#panels/navigation/1]{meta='title="src/admin/mod.rs"'}
 
 Ungrouped items, including the home dashboard, come first. Declared groups follow in order, then groups that only their items name. Inside a group, items sort by `navigation_sort`, with registration order breaking ties.
 
@@ -33,7 +33,7 @@ For plugin pages, set `navigation_group`, `navigation_label` and `navigation_sor
 
 Add two `NavigationItem` values. The order shortcut uses `OrderResource::url(ResourcePage::Create)` and checks `OrderPolicy::create`. **Storefront** opens a fixed address in another tab.
 
-::include[../../../rust/examples/shop/src/docs/panels/navigation.rs#panels/navigation/2]{meta='title="src/admin/mod.rs"'}
+::include[../../../rust/examples/shop/docs/panels/src/navigation.rs#panels/navigation/2]{meta='title="src/admin/mod.rs"'}
 
 | Method | Argument | Purpose |
 |---|---|---|
@@ -55,7 +55,7 @@ To replace an automatic item, use `NavigationItem::resource::<R>()`, `page::<P>(
 
 In `OrderResource`, keep the form and table bound to `Order::number`. Add an async `navigation_badge` that takes `&User` and counts pending orders through `OrderResource::scoped_query`.
 
-::include[../../../rust/examples/shop/src/docs/panels/navigation.rs#panels/navigation/3]{meta='title="src/admin/resources/orders.rs"'}
+::include[../../../rust/examples/shop/docs/panels/src/navigation.rs#panels/navigation/3]{meta='title="src/admin/resources/orders.rs"'}
 
 The query respects the list's tenant and resource scopes. A zero count returns `None`. Otherwise the user sees the count in the warning color with a **Pending orders** tooltip. The default primary and gray treatments use muted text. On the rail, a dot replaces the count.
 
@@ -65,13 +65,13 @@ Badges load after the page. Guests receive none. A link's `badge_with` overrides
 
 Import `ProductResource` and use it as `navigation_parent_item` on the simple `CategoryResource`. Both resources belong to Catalog.
 
-::include[../../../rust/examples/shop/src/docs/panels/navigation.rs#panels/navigation/4]{meta='title="src/admin/resources/categories.rs"'}
+::include[../../../rust/examples/shop/docs/panels/src/navigation.rs#panels/navigation/4]{meta='title="src/admin/resources/categories.rs"'}
 
 The child label lines up under Products without an icon. On the rail, Products stays active when Categories is open. Schema pages accept the same argument. For custom pages and dashboards, set `NAVIGATION_PARENT_ITEM` to `Some(NavigationParent::of::<ProductResource>())`.
 
 To choose the parent for one panel, register both resources and override the Categories item with `parent_item::<ProductResource>()`.
 
-::include[../../../rust/examples/shop/src/docs/panels/navigation.rs#panels/navigation/5]{meta='title="src/admin/mod.rs"'}
+::include[../../../rust/examples/shop/docs/panels/src/navigation.rs#panels/navigation/5]{meta='title="src/admin/mod.rs"'}
 
 Children share their parent's group and can nest only one level. If a user can't see the parent, the child appears directly in the group.
 
@@ -93,7 +93,7 @@ Choose only one of these calls. Each pair fails boot. See [layout](layout.md) fo
 
 Use `Panel::navigation_with` to build the menu for a signed-in user. Both roles get `ShopDashboard`. Admins get two groups. Staff get direct links to Orders, Customers and Products.
 
-::include[../../../rust/examples/shop/src/docs/panels/navigation.rs#panels/navigation/6]{meta='title="src/admin/mod.rs"'}
+::include[../../../rust/examples/shop/docs/panels/src/navigation.rs#panels/navigation/6]{meta='title="src/admin/mod.rs"'}
 
 `items` adds ungrouped links. `group` pairs a group with its items. Include a cluster with `NavigationItem::cluster::<CatalogCluster>()`. Each typed item retains its policy. An unregistered destination fails the request that builds this menu. Guests get the automatic navigation.
 

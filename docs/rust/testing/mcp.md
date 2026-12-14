@@ -17,7 +17,7 @@ Call the [MCP endpoint](../integrations/mcp-server.md) through the panel's middl
 
 `app.halogen().mcp(&user)` issues a read-only token on first use. Set `scopes` and `only::<R>()` to change its grant. To check issuance itself, create the token explicitly and pass it to the client.
 
-::include[../../../rust/examples/shop/tests/docs/testing/mcp.rs#testing/mcp/1]{meta='title="tests/mcp.rs"'}
+::include[../../../rust/examples/shop/docs/testing/tests/samples/mcp.rs#testing/mcp/1]{meta='title="tests/mcp.rs"'}
 
 The test imports `Scope`, `Tool` and `AccessTokenCreated`. Laravel for Rust's `ToSpan` supplies `30.days()`. The event predicate checks the actor. The client checks that staff can discover read tools for orders, then calls `ListRecords` and checks the structured resource name.
 
@@ -41,7 +41,7 @@ Read the advertised schema and hints with `tools().await.definition(Tool::ListRe
 
 Open deletes with `McpAccess::read().delete()` on the orders resource, and call as an admin with the read and delete scopes. The tool's key is the record's route key, the order number, which the list tool returns.
 
-::include[../../../rust/examples/shop/tests/docs/testing/mcp.rs#testing/mcp/2]{meta='title="tests/mcp.rs"'}
+::include[../../../rust/examples/shop/docs/testing/tests/samples/mcp.rs#testing/mcp/2]{meta='title="tests/mcp.rs"'}
 
 Check that the order survives both the initial prompt and a decline. Accept a fresh prompt and check the deletion. Reusing that prompt gives `invalid_confirmation`.
 

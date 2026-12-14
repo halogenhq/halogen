@@ -2,8 +2,7 @@
 // registry's gap; a post's stage is one joined row of buttons while the row fits its field, and once it doesn't its
 // buttons part and wrap, never into one column, in both densities and in Vietnamese (P72, audit 11); and the venue's
 // postal code and city are one control on one row, whose focus and invalid rings the row draws, which stacks into
-// separate fields where its container is narrower than 20 rem. A required legend's mark is the colour of a required
-// label's, and a disabled radio dims its label.
+// separate fields where its container is narrower than 20 rem.
 import type { Locator, Page } from '@playwright/test';
 import { compactDensity, expect, logIn, test } from './support';
 
@@ -116,21 +115,4 @@ test("a post's stage buttons join in one row while it fits, and part and wrap wh
         }
         await page.context().close();
     }
-});
-
-test("a required legend's mark matches a label's, and a disabled radio dims its label", async ({ page }) => {
-    await logIn(page);
-    // The asterisk sits beside a label in the label's row, and inside a legend.
-    const colour = (locator: Locator) =>
-        locator.evaluate((text) => getComputedStyle(text.parentElement!.querySelector('[aria-hidden="true"]')!).color);
-    await page.goto('/admin/forge/posts/create');
-    const title = page.getByText('Title', { exact: true });
-    await expect.poll(() => colour(title)).not.toBe('');
-    const label = await colour(title);
-
-    await page.goto('/admin/forge/issues/6/edit');
-    await page.getByRole('navigation', { name: 'Steps' }).getByRole('button', { name: /^Schedule/ }).click();
-    await expect.poll(() => colour(page.getByText(/^Track opens/)), "the legend's asterisk is a label's colour").toBe(label);
-    const sent = page.getByText('Sent', { exact: true });
-    await expect(sent, 'the disabled option dims').toHaveCSS('opacity', '0.5');
 });

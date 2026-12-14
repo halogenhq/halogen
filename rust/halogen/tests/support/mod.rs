@@ -2,7 +2,7 @@ use std::borrow::Cow;
 use std::panic::{AssertUnwindSafe, catch_unwind};
 
 use halogen::testing::assert_panel_boots;
-use halogen::{Panel, PanelId, Renderer, Row, schema};
+use halogen::{Panel, PanelId, Renderer, Row};
 use laravel::Application;
 use laravel::auth::{Authenticatable, UserProvider};
 use laravel::embed::Embedded;

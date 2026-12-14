@@ -31,7 +31,7 @@ Run `cargo test --test panel_boots`. Fix any declaration the boot check flags. F
 
 Import your resources and models from `app`. Give `assert_resource_smoke` an admin, the users who face denials and a factory callback for a fresh record.
 
-::include[../../../rust/examples/shop/tests/docs/tutorial/tests.rs#tutorial/tests/2]{meta='title="tests/smoke.rs"'}
+::include[../../../rust/examples/shop/docs/tutorial/tests/samples/tests.rs#tutorial/tests/2]{meta='title="tests/smoke.rs"'}
 
 Run `cargo test --test smoke`. The [smoke tests](../testing/smoke-tests.md) exercise the admin's workflow, including the category modals. They check staff denials for catalog writes and for deleting customers or orders.
 

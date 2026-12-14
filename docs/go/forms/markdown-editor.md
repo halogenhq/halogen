@@ -1,6 +1,6 @@
 ---
 title: MarkdownEditor
-description: MarkdownEditor stores editable Markdown text and supplies toolbar commands for its syntax.
+description: Write notes in Markdown and attach images.
 type: reference
 related:
   - forms/form-state
@@ -12,7 +12,7 @@ prerequisites:
 filament: MarkdownEditor
 ---
 
-`MarkdownEditor` stores editable Markdown text and supplies toolbar commands for its syntax.
+Use `MarkdownEditor` for notes that users edit as plain text with Markdown syntax. Toolbar commands insert the markup at the cursor.
 
 ## Usage
 
@@ -46,7 +46,7 @@ admin/orders.go:35:27: numeric.Decimal does not satisfy form.Textual (numeric.De
 | [Attachment disk](#file_attachments_disk) | `FileAttachmentsDisk` | a disk's name | Store images on a configured disk. |
 | [Attachment directory](#file_attachments_directory) | `FileAttachmentsDirectory` | `string` | Store images beneath the directory on their disk. |
 | [Attachment types](#file_attachments_accepted_file_types) | `FileAttachmentsAcceptedFileTypes` | MIME types | Restrict images by MIME type, checked from the file's content. |
-| [Attachment size](#file_attachments_max_size_kb) | `FileAttachmentsMaxSize` | `int` | Limit each image in kilobytes of 1,024 bytes. |
+| [Attachment size](#file_attachments_max_size) | `FileAttachmentsMaxSize` | `int` | Limit each image in kilobytes of 1,024 bytes. |
 | [Initial value](#default) | `Default` | `string` | Use a fixed Create value, including when a writable field is omitted from the create request. |
 | [Initial value from the user](#default_with) | `DefaultFunc` | `func(ctx context.Context) (string, error)` | Compute the Create value for the request, such as for the user on `ctx`. |
 
@@ -112,9 +112,9 @@ Add `schema.MarkdownEditorToolAttachFiles` to the toolbar to let the user attach
 
 [`MarkdownEditor.FileAttachmentsAcceptedFileTypes` on pkg.go.dev](https://pkg.go.dev/halogenhq.dev/halogen/form#MarkdownEditor.FileAttachmentsAcceptedFileTypes)
 
-### Attachment size [#file_attachments_max_size_kb]
+### Attachment size [#file_attachments_max_size]
 
-`FileAttachmentsMaxSize` limits each image in kilobytes of 1,024 bytes. The default is 12,288.
+Set `FileAttachmentsMaxSize` in units of 1,024 bytes. Each image has its own limit, which defaults to 12,288 units (12 MiB). The upload must also fit the server’s request limit.
 
 [`MarkdownEditor.FileAttachmentsMaxSize` on pkg.go.dev](https://pkg.go.dev/halogenhq.dev/halogen/form#MarkdownEditor.FileAttachmentsMaxSize)
 

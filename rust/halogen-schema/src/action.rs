@@ -52,19 +52,19 @@ pub struct Action {
     pub url: Option<String>,
     /// Whether the action's URL opens in a new tab.
     #[serde(default, skip_serializing_if = "is_false")]
-    pub should_open_url_in_new_tab: bool,
+    pub open_url_in_new_tab: bool,
     /// Whether a notification's action marks the notification as read before it opens its URL.
     #[serde(default, skip_serializing_if = "is_false")]
-    pub should_mark_as_read: bool,
+    pub mark_as_read: bool,
     /// Whether a notification's action marks the notification as unread.
     #[serde(default, skip_serializing_if = "is_false")]
-    pub should_mark_as_unread: bool,
+    pub mark_as_unread: bool,
     /// The endpoint that a notification's action posts to, which runs a record action there under its
     /// authorization and rate limit, instead of opening a URL.
     pub run_url: Option<String>,
     /// Whether a notification's action closes the toast once the user picks it.
     #[serde(default, skip_serializing_if = "is_false")]
-    pub should_close: bool,
+    pub close: bool,
     /// The modal's heading, which defaults to the action's label, followed by the record's title for a
     /// record action, as `Publish “Hello”`.
     pub modal_heading: Option<String>,
@@ -104,7 +104,7 @@ pub struct Action {
     /// Whether the modal opens with what the page loads for its record, as the `actionModal` prop: the
     /// input it starts from, its heading and description, or its content's entries.
     #[serde(default, skip_serializing_if = "is_false")]
-    pub has_record_modal: bool,
+    pub record_modal: bool,
     /// The actions beside the modal's submit button, each of which opens its own modal over this one,
     /// starting from this modal's validated input, and runs instead of it.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
@@ -116,7 +116,7 @@ pub struct Action {
     /// Whether the action runs on no record, as a resource's list or create page runs it: at
     /// `{resource}/actions/{name}` rather than at a record's or the selection's endpoint.
     #[serde(default, skip_serializing_if = "is_false")]
-    pub is_resource_action: bool,
+    pub resource_action: bool,
     /// Whether a bulk action clears the selection once it has run.
     #[serde(default, skip_serializing_if = "is_false")]
     pub deselect_records_after_completion: bool,
@@ -532,9 +532,9 @@ mod tests {
             icon: Some(Icon::Send),
             schema: Some(vec![]),
             url: Some("/admin/posts/1/preview".into()),
-            should_open_url_in_new_tab: true,
-            should_mark_as_read: true,
-            should_mark_as_unread: true,
+            open_url_in_new_tab: true,
+            mark_as_read: true,
+            mark_as_unread: true,
             modal_heading: Some("Publish the post?".into()),
             modal_description: Some("Readers see it at once.".into()),
             modal_submit_action_label: Some("Publish".into()),
@@ -542,7 +542,7 @@ mod tests {
             modal_width: Some(Width::TwoExtraLarge),
             slide_over: true,
             in_modal: true,
-            is_resource_action: true,
+            resource_action: true,
             deselect_records_after_completion: true,
             selected_records_field: Some("posts".into()),
             queued: true,
@@ -551,11 +551,11 @@ mod tests {
         }));
         assert_eq!(action["icon"], json!("send"));
         assert_eq!(action["schema"], json!([]));
-        assert_eq!(action["shouldOpenUrlInNewTab"], json!(true));
-        assert_eq!(action["shouldMarkAsRead"], json!(true));
-        assert_eq!(action["shouldMarkAsUnread"], json!(true));
+        assert_eq!(action["openUrlInNewTab"], json!(true));
+        assert_eq!(action["markAsRead"], json!(true));
+        assert_eq!(action["markAsUnread"], json!(true));
         assert_eq!(action["modalSubmitActionLabel"], json!("Publish"));
-        assert_eq!(action["isResourceAction"], json!(true));
+        assert_eq!(action["resourceAction"], json!(true));
         assert_eq!(action["modalIcon"], json!("send"));
         assert_eq!(action["modalWidth"], json!("2xl"));
         assert_eq!(action["slideOver"], json!(true));
@@ -576,7 +576,7 @@ mod tests {
             without_closing_by_clicking_away: true,
             slide_over_position: Some(SlideOverPosition::Start),
             modal_content: Some(Infolist::default()),
-            has_record_modal: true,
+            record_modal: true,
             extra_footer_actions: vec![publish()],
             ..publish()
         }));
@@ -587,7 +587,7 @@ mod tests {
         assert_eq!(action["withoutClosingByClickingAway"], json!(true));
         assert_eq!(action["slideOverPosition"], json!("start"));
         assert_eq!(action["modalContent"], json!({ "columns": {}, "components": [] }));
-        assert_eq!(action["hasRecordModal"], json!(true));
+        assert_eq!(action["recordModal"], json!(true));
         assert_eq!(action["extraFooterActions"][0]["name"], json!("publish"));
     }
 

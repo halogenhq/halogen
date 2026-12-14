@@ -28,7 +28,7 @@ flowchart LR
 
 This `ProductResource` gives each page a different job. The form edits the name and the table searches it. The `infolist` method takes and returns `Infolist<Product>` and supplies the read-only details. With `view = true`, `ProductPolicy::view` controls access.
 
-::include[../../../rust/examples/shop/src/docs/infolists/index.rs#infolists/index/2]{meta='title="src/admin/resources/products.rs"'}
+::include[../../../rust/examples/shop/docs/infolists/src/index.rs#infolists/index/2]{meta='title="src/admin/resources/products.rs"'}
 
 The photos span the grid. The status badge takes labels and colours from `ProductStatus`. The category entry follows `Product::category` to read the name. Price and stock use different number formats.
 

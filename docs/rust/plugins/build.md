@@ -27,7 +27,7 @@ The generator writes the plugin, config section, notice, asset directory and con
 
 Read the generated `StockAlerts` implementation first. It implements `Plugin<User>` for the default panel ID. `register` places `StockAlertsNotice` at `SidebarNavEnd` with empty props and registers its JavaScript entry.
 
-::include[../../../rust/examples/shop/src/docs/plugins/build.rs#plugins/build/2]{meta='title="src/admin/plugins/stock_alerts.rs"'}
+::include[../../../rust/examples/shop/docs/plugins/src/build.rs#plugins/build/2]{meta='title="src/admin/plugins/stock_alerts.rs"'}
 
 `BUNDLE` embeds the module and its imports under the `stock-alerts` namespace. `SCHEMA` and the module's `schema(1)` identify the format the assets understand. This number is independent of the crate release.
 
@@ -35,7 +35,7 @@ Read the generated `StockAlerts` implementation first. It implements `Plugin<Use
 
 Replace the generated file with the stock check and download handler. `StockAlertsConfig` reads `STOCK_ALERTS_THRESHOLD` with a default of ten. `low_on_stock` returns a `Builder<Product>` that selects active products with fewer units than that threshold.
 
-::include[../../../rust/examples/shop/src/docs/plugins/build.rs#plugins/build/3]{meta='title="src/admin/plugins/stock_alerts.rs"'}
+::include[../../../rust/examples/shop/docs/plugins/src/build.rs#plugins/build/3]{meta='title="src/admin/plugins/stock_alerts.rs"'}
 
 The notice and the CSV use the same query. When the browser asks for the notice, `props_with` counts matching products and resolves the URL of `download`. The count covers Shop's whole catalog, so the closure doesn't need the current [`HookPage`](../extending/render-hooks.md#read-the-pages-record).
 
@@ -47,7 +47,7 @@ For tenant-specific inventory, scope both queries to the tenant and serve the do
 
 `StockAlerts::render_hook` records a location on the plugin value. `register` reads it from `self`. To show the notice above the links, import `StockAlerts` from `crate::admin::plugins` and pass a value with `SidebarNavStart` to `plugin_with`.
 
-::include[../../../rust/examples/shop/src/docs/plugins/build.rs#plugins/build/4]{meta='title="src/admin/mod.rs"'}
+::include[../../../rust/examples/shop/docs/plugins/src/build.rs#plugins/build/4]{meta='title="src/admin/mod.rs"'}
 
 `.plugin::<StockAlerts>()` uses the default location at the end of navigation. A page or handler can [read the serving panel's value](reference.md#reading-the-plugin) with `halogen::plugin::<StockAlerts>().await?`.
 

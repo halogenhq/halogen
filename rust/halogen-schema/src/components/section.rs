@@ -154,7 +154,7 @@ mod tests {
 
         let plain = round_trip(BuiltinComponent::Section(Section {
             heading: "Details".into(),
-            column_start: Responsive::default().at(ContainerSize::Md, 2),
+            column_start: Responsive::default().from(ContainerSize::Md, 2),
             ..Section::default()
         }));
         assert_eq!(

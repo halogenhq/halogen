@@ -54,7 +54,7 @@ export function ExportDialog({ exporter, url, label, keys, except, count, open, 
         resource?: Resource;
     }>();
     const [columns, setColumns] = useState(() =>
-        exporter.columns.filter((column) => column.isSelected).map((column) => column.name),
+        exporter.columns.filter((column) => column.selected).map((column) => column.name),
     );
     const [format, setFormat] = useState<ExportFormat>(exporter.formats[0] ?? 'csv');
     const [errors, setErrors] = useState<Record<string, string>>({});

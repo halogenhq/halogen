@@ -1,3 +1,5 @@
+import { isObject } from './json';
+import { readJson } from './user-storage';
 import type { Column, TableDensity, TableLayout } from './contract.gen';
 
 /** The narrowest and widest a viewer may make a column, in pixels. */
@@ -27,12 +29,7 @@ export function defaultLayout(columns: Column[], density: TableDensity = 'compac
  */
 export function readLayout(key: string, columns: Column[], density?: TableDensity): TableLayout {
     const layout = defaultLayout(columns, density);
-    let stored: unknown;
-    try {
-        stored = JSON.parse(localStorage.getItem(key) ?? 'null');
-    } catch {
-        return layout;
-    }
+    const stored = readJson(key);
     if (!isObject(stored)) return layout;
     const names = new Set(columns.map((column) => column.name));
     const known = (value: unknown): value is string => typeof value === 'string' && names.has(value);
@@ -52,14 +49,6 @@ export function readLayout(key: string, columns: Column[], density?: TableDensit
     }
     if (stored.density === 'comfortable' || stored.density === 'compact') layout.density = stored.density;
     return layout;
-}
-
-export function writeLayout(key: string, layout: TableLayout) {
-    try {
-        localStorage.setItem(key, JSON.stringify(layout));
-    } catch {
-        // The layout then lasts until the page is left.
-    }
 }
 
 /** The table's columns, by name, in the order `layout` shows them: the pinned ones first, then the rest in its order. */
@@ -115,10 +104,6 @@ function swapped(order: string[], id: string, offset: -1 | 1, among: (name: stri
     const neighbour = index < 0 ? undefined : group[index + offset];
     if (neighbour === undefined) return order;
     return order.map((name) => (name === id ? neighbour : name === neighbour ? id : name));
-}
-
-function isObject(value: unknown): value is Record<string, unknown> {
-    return typeof value === 'object' && value !== null && !Array.isArray(value);
 }
 
 function clampWidth(width: number) {

@@ -185,9 +185,8 @@ impl<M, V: FormValue> Select<M, V> {
     /// being chosen, such as a speaker who already holds a slot. The field is
     /// [`distinct`](Self::distinct) too, so a write that chooses one option in two items is a `422`
     /// on the later item.
-    pub fn disable_options_when_selected_in_sibling_repeater_items(mut self) -> Self {
-        self.presentation
-            .disable_options_when_selected_in_sibling_repeater_items = true;
+    pub fn distinct_sibling_options(mut self) -> Self {
+        self.presentation.distinct_sibling_options = true;
         self.distinct()
     }
 
@@ -1525,17 +1524,10 @@ mod tests {
 
     #[test]
     fn options_that_a_sibling_item_chose_are_disabled_and_distinct() {
-        let select = status().disable_options_when_selected_in_sibling_repeater_items();
+        let select = status().distinct_sibling_options();
         assert!(select.field.is_distinct());
-        assert_eq!(
-            schema(select)["disableOptionsWhenSelectedInSiblingRepeaterItems"],
-            json!(true)
-        );
-        assert!(
-            schema(status())
-                .get("disableOptionsWhenSelectedInSiblingRepeaterItems")
-                .is_none()
-        );
+        assert_eq!(schema(select)["distinctSiblingOptions"], json!(true));
+        assert!(schema(status()).get("distinctSiblingOptions").is_none());
     }
 
     #[test]

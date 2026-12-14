@@ -19,7 +19,7 @@ Show a shipped status while the request runs. Use a fixed patch when every order
 
 Give `ActionDefinition::optimistic` a `RowPatch<Order>`. `MarkAsShipped` predicts the status and leaves the actual shipment time to the handler.
 
-::include[../../../rust/examples/shop/src/docs/actions/optimistic.rs#actions/optimistic/1]{meta='title="src/admin/actions/mark_as_shipped.rs"'}
+::include[../../../rust/examples/shop/docs/actions/src/optimistic.rs#actions/optimistic/1]{meta='title="src/admin/actions/mark_as_shipped.rs"'}
 
 `RowPatch::set` checks the value against the column type. The schema carries this fixed patch once. Inertia applies it for the visit and the response replaces it with the stored values. A refusal restores the row and shows the reason.
 
@@ -29,7 +29,7 @@ Lists, relation managers and table widgets have rows to patch. Edit and View hea
 
 Use the same patch on `MarkSelectedAsShipped`. Its `BulkAction<OrderResource>` implementation still checks `OrderPolicy::ship` and writes one order at a time.
 
-::include[../../../rust/examples/shop/src/docs/actions/optimistic.rs#actions/optimistic/2]{meta='title="src/admin/actions/mark_as_shipped.rs"'}
+::include[../../../rust/examples/shop/docs/actions/src/optimistic.rs#actions/optimistic/2]{meta='title="src/admin/actions/mark_as_shipped.rs"'}
 
 Only eligible selected rows on the page change. A delivered order stays delivered. Selecting all matches still previews only the rows the browser holds. The response restores any skipped rows and counts them in the toast.
 
@@ -37,7 +37,7 @@ Only eligible selected rows on the page change. A delivered order stays delivere
 
 `ToggleFeatured` needs the opposite of the product's current flag. Use `optimistic_with` to compute that value for each product and make the same change in `handle`.
 
-::include[../../../rust/examples/shop/src/docs/actions/optimistic.rs#actions/optimistic/3]{meta='title="src/admin/actions/toggle_featured.rs"'}
+::include[../../../rust/examples/shop/docs/actions/src/optimistic.rs#actions/optimistic/3]{meta='title="src/admin/actions/toggle_featured.rs"'}
 
 Only a record action has a single row to read. The record callback enables [version checking](#run-on-the-record-as-the-user-saw-it). If you set both kinds of patch, the last setter supplies the patch.
 
@@ -58,7 +58,7 @@ For a queued run, show [job progress](queued-actions.md#follow-and-cancel-a-run)
 
 Use `requires_version` when the decision depends on values the user reviewed. This `RefundOrder` demonstrates the confirmation and version check alone. Its handler returns `ActionResult::none()` and issues no refund.
 
-::include[../../../rust/examples/shop/src/docs/actions/optimistic.rs#actions/optimistic/4]{meta='title="src/admin/actions/refund_order.rs"'}
+::include[../../../rust/examples/shop/docs/actions/src/optimistic.rs#actions/optimistic/4]{meta='title="src/admin/actions/refund_order.rs"'}
 
 After locking and authorization, the server compares the submitted version before calling the handler. A mismatch leaves the order alone and reports **The order changed since you opened it.**
 

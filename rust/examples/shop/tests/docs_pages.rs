@@ -40,6 +40,20 @@ fn shop_dir() -> PathBuf {
     repository().join("rust/examples/shop")
 }
 
+/// The sources of Shop's library and of the docs crates' libraries under `docs/`, which
+/// build no tests.
+fn libraries() -> Vec<PathBuf> {
+    let mut libraries = vec![shop_dir().join("src")];
+    for entry in fs::read_dir(shop_dir().join("docs")).unwrap() {
+        let source = entry.unwrap().path().join("src");
+        if source.is_dir() {
+            libraries.push(source);
+        }
+    }
+    libraries.sort();
+    libraries
+}
+
 fn go_shop_dir() -> PathBuf {
     repository().join("go/examples/shop")
 }
@@ -1076,13 +1090,12 @@ fn every_region_of_shop_is_included_by_its_page() {
     assert!(problems.is_empty(), "{problems:#?}");
 }
 
-/// A test that a page shows runs: Shop's library builds no tests, so a region that holds
-/// one is a file of an integration target under `tests/`.
+/// A test that a page shows runs: the libraries build no tests, so a region that holds
+/// one is a file of an integration target under a crate's `tests/`.
 #[test]
 fn every_test_sample_is_in_a_test_target() {
-    let library = shop_dir().join("src");
     let mut problems = Vec::new();
-    for file in files(&library, "rs") {
+    for file in libraries().iter().flat_map(|library| files(library, "rs")) {
         let source = fs::read_to_string(&file).unwrap();
         for region in regions(&source) {
             let open = format!("//#region {region}");
@@ -1281,7 +1294,7 @@ const PREVIEWED: &[&str] = &[
     "notifications",
 ];
 
-/// A sample's `preview` is the alt text of the scene that `tests/docs_previews.rs` writes
+/// A sample's `preview` is the alt text of the scene that the `docs/previews` crate writes
 /// as `previews/<region>.json`, for an app's sample of a form, layout, list, infolist,
 /// action, widget, resource or notification page.
 #[test]
@@ -1303,20 +1316,17 @@ fn every_preview_has_its_scene() {
                 problems.push(format!(
                     "{at}: only the pages of {PREVIEWED:?} have previews"
                 ));
-            } else if !include
-                .file(&path)
-                .is_some_and(|file| file.starts_with(shop_dir().join("src")))
-            {
-                problems.push(format!(
-                    "{at}: only a sample of Shop's library has a preview"
-                ));
+            } else if !include.file(&path).is_some_and(|file| {
+                libraries().iter().any(|library| file.starts_with(library))
+            }) {
+                problems.push(format!("{at}: only a sample of a library has a preview"));
             } else if !shop_dir()
                 .join("previews")
                 .join(format!("{}.json", include.region))
                 .is_file()
             {
                 problems.push(format!(
-                    "{at}: run `cargo test -p halogen-shop --test docs_previews`"
+                    "{at}: run `cargo test -p halogen-shop-docs-previews`"
                 ));
             }
         }
@@ -1540,7 +1550,7 @@ fn anchors_follow_github_and_custom_ids() {
 fn includes_and_regions_are_read_as_fumadocs_reads_them() {
     let page = read_str(concat!(
         "---\ntitle: T\ndescription: D\ntype: how-to\n---\n\nIntro\n\n",
-        "::include[../../../rust/examples/shop/src/docs/forms/select.rs#forms/select/2]",
+        "::include[../../../rust/examples/shop/docs/forms-fields/src/select.rs#forms/select/2]",
         "{lang=\"rust,compile_fail\" meta='title=\"src/admin/resources/products.rs\" preview=\"A select.\"'}\n\n",
         "```text\nerror[E0277]: no\n```\n",
     ));
@@ -1550,7 +1560,7 @@ fn includes_and_regions_are_read_as_fumadocs_reads_them() {
     assert_eq!(include.line, 9);
     assert_eq!(
         include.path,
-        "../../../rust/examples/shop/src/docs/forms/select.rs"
+        "../../../rust/examples/shop/docs/forms-fields/src/select.rs"
     );
     assert_eq!(include.region, "forms/select/2");
     assert_eq!(include.lang(), Some("rust,compile_fail"));

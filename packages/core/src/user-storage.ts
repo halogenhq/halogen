@@ -5,8 +5,7 @@
  * tenant too, so that a user who switches tenants never gets the other tenant's last search. A logout forgets them all.
  */
 
-/** The keys that belong to the person at the browser rather than to a user, which a logout keeps. */
-const BROWSER_PREFERENCES = new Set(['halogen:single-key-shortcuts']);
+export const SINGLE_KEYS = 'halogen:single-key-shortcuts';
 
 /**
  * Whom a key belongs to, as the page's shared props tell: the user that `auth.user` names, and in a panel with tenants
@@ -37,18 +36,24 @@ export function storageOwnerKey(owner: StorageOwner): string | undefined {
     return tenant ? `${user}@${tenant}` : String(user);
 }
 
-/** The value under `key`, which storage may not offer, as in a private window. */
-export function readStorage(key: string) {
+// Query strings, identifiers and preference flags are stored as plain text.
+export function readJson(key: string, format: 'text'): string | null;
+export function readJson<T>(key: string): T | null;
+export function readJson(key: string, format?: 'text'): unknown {
     try {
-        return localStorage.getItem(key);
+        const value = localStorage.getItem(key);
+        return value === null || format === 'text' ? value : JSON.parse(value);
     } catch {
         return null;
     }
 }
 
-export function writeStorage(key: string, value: string) {
+export function writeJson(key: string, value: string, format: 'text'): void;
+export function writeJson(key: string, value: unknown): void;
+export function writeJson(key: string, value: unknown, format?: 'text') {
     try {
-        localStorage.setItem(key, value);
+        const text = format === 'text' ? String(value) : JSON.stringify(value);
+        if (text !== undefined) localStorage.setItem(key, text);
     } catch {
         // The value then lasts until the page is left.
     }
@@ -67,7 +72,7 @@ export function forgetUserStorage() {
     try {
         const keys = Array.from({ length: localStorage.length }, (_, index) => localStorage.key(index));
         for (const key of keys) {
-            if (key?.startsWith('halogen:') && !BROWSER_PREFERENCES.has(key)) localStorage.removeItem(key);
+            if (key?.startsWith('halogen:') && key !== SINGLE_KEYS) removeStorage(key);
         }
     } catch {
         // Storage that can't be read holds nothing to forget.

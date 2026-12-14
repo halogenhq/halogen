@@ -1,4 +1,5 @@
 import {
+    trim,
     afterWrites,
     descriptionId,
     errorId,
@@ -37,7 +38,7 @@ export function CheckboxListField(props: Props) {
     );
     const [search, setSearch] = useState('');
     const all = related?.options ?? component.options ?? [];
-    const query = search.trim().toLocaleLowerCase();
+    const query = trim(search).toLocaleLowerCase();
     const options = query ? all.filter((option) => option.label.toLocaleLowerCase().includes(query)) : all;
     const descriptions = component.descriptions ?? {};
     const disabledOptions = new Set(component.disabledOptions ?? []);

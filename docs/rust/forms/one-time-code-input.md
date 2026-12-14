@@ -18,7 +18,7 @@ filament: OneTimeCodeInput
 
 Derive `halogen::Input` and the serde traits on `ConfirmPhoneInput`. Its `form` function takes and returns `Form<ConfirmPhoneInput>`. The required code binds to a `String` so a leading zero survives.
 
-::include[../../../rust/examples/shop/src/docs/forms/one_time_code_input.rs#forms/one-time-code-input/1]{meta='title="src/admin/pages/confirm_phone.rs" preview="A required Code input with six empty digit boxes."'}
+::include[../../../rust/examples/shop/docs/forms-fields/src/one_time_code_input.rs#forms/one-time-code-input/1]{meta='title="src/admin/pages/confirm_phone.rs" preview="A required Code input with six empty digit boxes."'}
 
 **Binds to:** a text column or input member.
 
@@ -41,7 +41,7 @@ The default is six ASCII digits. Spaces, signs and separators fail validation. A
 
 `OneTimeCodeInput::length` changes both the box count and the server check. This version accepts eight digits when filled. A length of zero stops boot.
 
-::include[../../../rust/examples/shop/src/docs/forms/one_time_code_input.rs#forms/one-time-code-input/2]{meta='title="src/admin/actions/confirm_phone.rs" preview="An empty Code input of eight separate digit boxes, on a phone confirmation form."'}
+::include[../../../rust/examples/shop/docs/forms-fields/src/one_time_code_input.rs#forms/one-time-code-input/2]{meta='title="src/admin/actions/confirm_phone.rs" preview="An empty Code input of eight separate digit boxes, on a phone confirmation form."'}
 
 [`length` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.OneTimeCodeInput.html#method.length)
 
@@ -49,7 +49,7 @@ The default is six ASCII digits. Spaces, signs and separators fail validation. A
 
 `submit_on_completion` submits the entire form when all six boxes have digits. Authorization and the other fields' rules still apply.
 
-::include[../../../rust/examples/shop/src/docs/forms/one_time_code_input.rs#forms/one-time-code-input/3]{meta='title="src/admin/actions/confirm_phone.rs"'}
+::include[../../../rust/examples/shop/docs/forms-fields/src/one_time_code_input.rs#forms/one-time-code-input/3]{meta='title="src/admin/actions/confirm_phone.rs"'}
 
 [`submit_on_completion` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.OneTimeCodeInput.html#method.submit_on_completion)
 
@@ -57,7 +57,7 @@ The default is six ASCII digits. Spaces, signs and separators fail validation. A
 
 This test builds a required code field and passes its rules to `laravel::validation::Rules`. It checks that `12345` fails and `012345` passes. See [Test forms](../testing/forms.md) for submission checks.
 
-::include[../../../rust/examples/shop/tests/docs/forms/one_time_code_input.rs#forms/one-time-code-input/4]{meta='title="tests/phone_codes.rs"'}
+::include[../../../rust/examples/shop/docs/forms-fields/tests/samples/one_time_code_input.rs#forms/one-time-code-input/4]{meta='title="tests/phone_codes.rs"'}
 
 ## See also
 

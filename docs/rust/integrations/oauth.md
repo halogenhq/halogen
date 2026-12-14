@@ -17,7 +17,7 @@ Let staff connect a client to the [MCP server](mcp-server.md) by signing in and 
 
 Run `laravel halogen:install --ai` and apply the migrations. Register `OauthClient` with `Panel::oauth_store` and enable `Mcp::oauth` in the panel builder.
 
-::include[../../../rust/examples/shop/src/docs/integrations/oauth.rs#integrations/oauth/1]{meta='title="src/admin/mod.rs"'}
+::include[../../../rust/examples/shop/docs/integrations/src/oauth.rs#integrations/oauth/1]{meta='title="src/admin/mod.rs"'}
 
 The generated `OauthClient` stores the client ID, name, optional links, redirect URIs and registration state. `#[halogen::oauth_store(user = User)]` connects it to the panel's user model.
 

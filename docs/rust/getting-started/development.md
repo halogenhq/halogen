@@ -27,7 +27,7 @@ Open `/admin` at the printed address. Wait for the Rust build to finish and the 
 
 Import `Form` and `TextInput` from `halogen::form` and `Product` from your models module. This `form` function takes and returns a `Form<Product>`. It makes the name required and limits it to 255 characters.
 
-::include[../../../rust/examples/shop/src/docs/getting_started/development.rs#getting-started/development/2]{meta='title="src/admin/resources/products.rs"'}
+::include[../../../rust/examples/shop/docs/getting-started/src/development.rs#getting-started/development/2]{meta='title="src/admin/resources/products.rs"'}
 
 Use the imports at module level and put the function in `impl ProductResource`. Keep the other fields your product needs on Create. After the rebuild, revisit the form. The schema's reuse key changes with its declaration. Look for the required mark and length counter on **Name**.
 

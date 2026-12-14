@@ -3,7 +3,7 @@ use std::marker::PhantomData;
 use super::content;
 use super::section::hide_action;
 use crate::action::form_action::FormActionEntry;
-use crate::form::Actions;
+use crate::form::FormActions;
 use crate::schema::{self, Color, ColumnSpan, Icon, Responsive, Status, Visibility};
 
 /// A notice among a form's components, such as a warning about what saving does. It writes
@@ -15,7 +15,7 @@ use crate::schema::{self, Color, ColumnSpan, Icon, Responsive, Status, Visibilit
 ///     .description("Readers see it at once.")
 ///     .status(Status::Warning)
 ///     .visible_when(field(Post::published).is_true())
-///     .footer_actions(Actions::new().add::<SchedulePost>())
+///     .footer_actions(FormActions::new().add::<SchedulePost>())
 /// ```
 pub struct Callout<M> {
     heading: String,
@@ -114,17 +114,17 @@ impl<M> Callout<M> {
 }
 
 impl<M: Send + Sync + 'static> Callout<M> {
-    /// The form actions under the description, as a row of [`Actions`], such as "Test stream"
+    /// The form actions under the description, as a row of [`FormActions`], such as "Test stream"
     /// under a notice about an online meetup's stream.
-    pub fn footer_actions(mut self, actions: Actions<M>) -> Self {
+    pub fn footer_actions(mut self, actions: FormActions<M>) -> Self {
         self.footer_actions = actions.into_entries();
         self.hide_actions(&self.visibility.clone());
         self
     }
 
-    /// The form actions at the end of the heading's row, as a row of [`Actions`], such as one that
+    /// The form actions at the end of the heading's row, as a row of [`FormActions`], such as one that
     /// dismisses the notice.
-    pub fn control_actions(mut self, actions: Actions<M>) -> Self {
+    pub fn control_actions(mut self, actions: FormActions<M>) -> Self {
         self.control_actions = actions.into_entries();
         self.hide_actions(&self.visibility.clone());
         self

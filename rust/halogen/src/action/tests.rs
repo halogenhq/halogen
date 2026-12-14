@@ -270,8 +270,8 @@ fn a_resource_action_runs_on_no_record_beside_the_record_actions() {
     let schema = serde_json::to_value(actions.to_schema()).unwrap();
     assert_eq!(schema[1]["name"], json!("tidy"));
     assert_eq!(schema[1]["label"], json!("Tidy up"));
-    assert_eq!(schema[1]["isResourceAction"], json!(true));
-    assert!(schema[0].get("isResourceAction").is_none());
+    assert_eq!(schema[1]["resourceAction"], json!(true));
+    assert!(schema[0].get("resourceAction").is_none());
     assert_eq!(actions.record_action_names(), ["archive"]);
     assert_eq!(actions.record_less_names(), ["tidy", "sweep"]);
 
@@ -321,8 +321,8 @@ fn the_export_and_the_import_are_placed_as_actions_and_run_at_their_own_endpoint
     assert_eq!(
         schema,
         json!([
-            { "name": "import", "label": "Import", "requiresConfirmation": false, "isResourceAction": true },
-            { "name": "export", "label": "Export", "requiresConfirmation": false, "isResourceAction": true },
+            { "name": "import", "label": "Import", "requiresConfirmation": false, "resourceAction": true },
+            { "name": "export", "label": "Export", "requiresConfirmation": false, "resourceAction": true },
         ])
     );
     assert!(actions.has_builtin(BuiltinActionName::Export));
@@ -431,7 +431,7 @@ fn a_resource_url_action_opens_its_url_with_the_users_count_and_has_no_endpoint(
     let schema = serde_json::to_value(actions.to_schema()).unwrap();
     assert_eq!(schema[0]["name"], json!("waiting"));
     assert_eq!(schema[0]["view"], json!("badge"));
-    assert_eq!(schema[0]["isResourceAction"], json!(true));
+    assert_eq!(schema[0]["resourceAction"], json!(true));
     let states = ready(actions.record_less_states(&())).unwrap();
     assert_eq!(states["waiting"].url.as_deref(), Some("/notes?filter%5Btab%5D=waiting"));
     assert_eq!(
@@ -485,7 +485,7 @@ fn a_group_shows_its_actions_in_one_menu() {
     assert_eq!(schema[1]["label"], json!("More"));
     assert_eq!(schema[1]["group"][0]["name"], json!("publish"));
     assert_eq!(schema[1]["group"][1]["name"], json!("view-on-blog"));
-    assert_eq!(schema[1]["group"][1]["shouldOpenUrlInNewTab"], json!(true));
+    assert_eq!(schema[1]["group"][1]["openUrlInNewTab"], json!(true));
 }
 
 #[test]
@@ -873,12 +873,12 @@ fn opened(name: &str, title: &str, parent: Option<Value>) -> laravel::Result<sch
 #[test]
 fn a_modal_that_depends_on_its_record_says_so_and_offers_its_footer_actions() {
     let schema = serde_json::to_value(renames().to_schema()).unwrap();
-    assert_eq!(schema[0]["hasRecordModal"], json!(true));
+    assert_eq!(schema[0]["recordModal"], json!(true));
     assert_eq!(schema[0]["extraFooterActions"][0]["name"], json!("duplicate"));
-    assert_eq!(schema[0]["extraFooterActions"][0]["hasRecordModal"], json!(true));
+    assert_eq!(schema[0]["extraFooterActions"][0]["recordModal"], json!(true));
     assert_eq!(schema[0]["extraFooterActions"][0]["schema"][0]["name"], json!("title"));
     assert_eq!(
-        serde_json::to_value(actions().to_schema()).unwrap()[0].get("hasRecordModal"),
+        serde_json::to_value(actions().to_schema()).unwrap()[0].get("recordModal"),
         None
     );
 }

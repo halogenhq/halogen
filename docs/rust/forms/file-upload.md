@@ -1,6 +1,6 @@
 ---
 title: FileUpload
-description: FileUpload uploads the files a user picks before the form saves, and stores their paths in the record's column.
+description: Upload one file or a list and store the paths with a record.
 type: reference
 related:
   - forms/form-state
@@ -12,15 +12,15 @@ prerequisites:
 filament: FileUpload
 ---
 
-`FileUpload` transfers each file as the user picks, drops or pastes it. Saving the form writes the stored paths to the record.
+A `FileUpload` field transfers a file as soon as the user picks, drops or pastes it. The form waits for the uploads before saving their paths.
 
 ## Usage
 
 `ProductResource` groups photos and a manual in **Media**. The grid holds up to eight images. The team can drag a photo into first place to choose the cover. The second field accepts one PDF and keeps its original name in `Product::manual_name`.
 
-::include[../../../rust/examples/shop/src/docs/forms/file_upload.rs#forms/file-upload/1]{meta='title="src/admin/resources/products.rs"'}
+::include[../../../rust/examples/shop/docs/forms-rich-fields/src/file_upload.rs#forms/file-upload/1]{meta='title="src/admin/resources/products.rs"'}
 
-The drop zone shows progress for each file. The form waits for uploads to finish before saving. The manual's 20,480 KB field limit also needs a [multipart request limit](#max_size_kb) large enough for the file and form data.
+The drop zone shows progress for each file. The form waits for uploads to finish before saving. The manual's 20,480 KB field limit also needs a [multipart request limit](#max_size) large enough for the file and form data.
 
 **Binds to:** `String` for a single path or `Json<Vec<String>>` for a list. Both accept nullable forms.
 
@@ -57,8 +57,8 @@ error[E0277]: a file component can't take a column of type `i32`
 | [Automatic crop](#automatically_crop_to) | `automatically_crop_to` | `AspectRatio` | Center a crop. |
 | [Automatic resize](#automatically_resize_to_width) | `automatically_resize_to_width` | `u32` | Scale down wide images. |
 | [Accepted file types](#accepted_file_types) | `accepted_file_types` | `impl IntoIterator<Item = impl Into<String>>` | Limit formats. |
-| [Minimum file size](#min_size_kb) | `min_size_kb` | `u32` | Enforce a minimum size. |
-| [Maximum file size](#max_size_kb) | `max_size_kb` | `u32` | Enforce a maximum size. |
+| [Minimum file size](#min_size) | `min_size` | `u32` | Enforce a minimum size. |
+| [Maximum file size](#max_size) | `max_size` | `u32` | Enforce a maximum size. |
 | [Image dimensions](#image_dimensions) | `image_dimensions` | `ImageDimensions` | Check pixel dimensions. |
 | [Image shape](#image_aspect_ratio) | `image_aspect_ratio` | `AspectRatio` | Require a ratio. |
 | [Minimum file count](#min_files) | `min_files` | `u32` | Require a minimum count. |
@@ -108,7 +108,7 @@ Choose where the disk stores files and how the panel links to them. [Store uploa
 
 The `public` disk uses public links by default. Set `FileVisibility::Public` explicitly for a bucket serving store images. `FileVisibility::Private` uses signed links that expire after 30 minutes.
 
-::include[../../../rust/examples/shop/src/docs/forms/file_upload.rs#forms/file-upload/3]{meta='title="src/admin/resources/products.rs"'}
+::include[../../../rust/examples/shop/docs/forms-rich-fields/src/file_upload.rs#forms/file-upload/3]{meta='title="src/admin/resources/products.rs"'}
 
 [`visibility` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.FileUpload.html#method.visibility)
 
@@ -132,7 +132,7 @@ The browser applies EXIF orientation before cropping and resizing JPEG, PNG and 
 
 In a category form, use `image_editor` for a banner. The user can crop, rotate or flip the image before upload. **Cancel** skips that file. This field requires a 16:9 crop at least 1,200 pixels wide and scales widths above 2,400 down to 2,400.
 
-::include[../../../rust/examples/shop/src/docs/forms/file_upload.rs#forms/file-upload/4]{meta='title="src/admin/resources/products.rs"'}
+::include[../../../rust/examples/shop/docs/forms-rich-fields/src/file_upload.rs#forms/file-upload/4]{meta='title="src/admin/resources/products.rs"'}
 
 [`image_editor` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.FileUpload.html#method.image_editor)
 
@@ -170,17 +170,17 @@ The drop zone describes the constraints before selection. Halogen checks individ
 
 [`accepted_file_types` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.FileUpload.html#method.accepted_file_types)
 
-### Minimum file size [#min_size_kb]
+### Minimum file size [#min_size]
 
-`min_size_kb` sets a per-file minimum in units of 1,024 bytes.
+Set `min_size` in units of 1,024 bytes. Each file must meet the minimum on its own.
 
-[`min_size_kb` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.FileUpload.html#method.min_size_kb)
+[`min_size` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.FileUpload.html#method.min_size)
 
-### Maximum file size [#max_size_kb]
+### Maximum file size [#max_size]
 
-`max_size_kb` uses the same units. Laravel for Rust limits multipart requests to 16 MB by default. Raise `LimitUploads` above the largest file you allow to leave room for multipart data. An oversized request returns `413` before field validation.
+Set `max_size` in the same units. Laravel for Rust defaults to a 16 MB multipart request limit. Allow room in `LimitUploads` for the largest file plus the rest of the request. A request above that limit returns `413` before the field rules run.
 
-[`max_size_kb` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.FileUpload.html#method.max_size_kb)
+[`max_size` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.FileUpload.html#method.max_size)
 
 ### Image dimensions [#image_dimensions]
 
@@ -232,7 +232,7 @@ The field normally inserts a file first. Use `append_files` to keep the current 
 
 This product field appends photos and lets the team move them with buttons. `max_parallel_uploads(2)` runs two transfers at a time. The rest wait for a slot.
 
-::include[../../../rust/examples/shop/src/docs/forms/file_upload.rs#forms/file-upload/5]{meta='title="src/admin/resources/products.rs"'}
+::include[../../../rust/examples/shop/docs/forms-rich-fields/src/file_upload.rs#forms/file-upload/5]{meta='title="src/admin/resources/products.rs"'}
 
 [`max_parallel_uploads` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.FileUpload.html#method.max_parallel_uploads)
 
@@ -286,7 +286,7 @@ Edit and View display the record's files. Display settings don't expand the set 
 
 `file_name_with` receives only the last segment of the original name. Halogen also keeps only the last segment of its result. A random directory per file prevents collisions. This manual field lowercases the name and replaces spaces with dashes.
 
-::include[../../../rust/examples/shop/src/docs/forms/file_upload.rs#forms/file-upload/6]{meta='title="src/admin/resources/products.rs"'}
+::include[../../../rust/examples/shop/docs/forms-rich-fields/src/file_upload.rs#forms/file-upload/6]{meta='title="src/admin/resources/products.rs"'}
 
 [`file_name_with` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.FileUpload.html#method.file_name_with)
 
@@ -294,7 +294,7 @@ Edit and View display the record's files. Display settings don't expand the set 
 
 With the manual upload registered, this [test](../testing/forms.md) submits a path the product never held. It checks the error on `manual`, reloads the product and verifies that the column remains empty.
 
-::include[../../../rust/examples/shop/tests/docs/forms/file_upload.rs#forms/file-upload/7]{meta='title="tests/products.rs"'}
+::include[../../../rust/examples/shop/docs/forms-rich-fields/tests/samples/file_upload.rs#forms/file-upload/7]{meta='title="tests/products.rs"'}
 
 For schema and record pages, see [Test pages, dashboards and widgets](../testing/pages-and-widgets.md).
 

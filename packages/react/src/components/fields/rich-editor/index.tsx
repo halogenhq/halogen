@@ -1,4 +1,6 @@
 import {
+    isObject,
+    sameJson,
     cspNonce,
     errorId,
     proseClass,
@@ -241,7 +243,7 @@ function EditorField({
             onUpdate: ({ editor }) => {
                 if (loading) return;
                 const next = toValue(editor, !!json, !!nullable);
-                if (collaborating && isSame(next, written.current)) return;
+                if (collaborating && sameJson(next, written.current)) return;
                 written.current = next;
                 onChange(next);
             },
@@ -261,7 +263,7 @@ function EditorField({
 
     // A collaborative editor's content is the document's, which a value from elsewhere doesn't replace for everyone.
     useEffect(() => {
-        if (!editor || collaborating || isSame(value, written.current)) return;
+        if (!editor || collaborating || sameJson(value, written.current)) return;
         written.current = value;
         editor.commands.setContent(toContent(value, urls), { emitUpdate: false });
     }, [editor, collaborating, value, urls]);
@@ -274,7 +276,7 @@ function EditorField({
         if (!editor || !synced) return;
         const next = toValue(editor, !!json, !!nullable);
         written.current = next;
-        if (!seeded && !isSame(next, value)) onChange(next);
+        if (!seeded && !sameJson(next, value)) onChange(next);
         // Once per load of the document.
     }, [editor, synced]);
 
@@ -560,9 +562,5 @@ function toValue(editor: Editor, json: boolean, nullable: boolean): FormDataConv
 }
 
 function isDocument(value: unknown): value is JSONContent {
-    return typeof value === 'object' && value !== null && !Array.isArray(value) && 'type' in value;
-}
-
-function isSame(a: FormDataConvertible, b: FormDataConvertible) {
-    return a === b || (typeof a === 'object' && typeof b === 'object' && JSON.stringify(a) === JSON.stringify(b));
+    return isObject(value) && 'type' in value;
 }

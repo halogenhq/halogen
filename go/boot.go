@@ -77,9 +77,7 @@ func (p *Panel[U]) Check() error {
 		problems = append(problems, fmt.Errorf("halogen: the %s panel: %w", p.id, problem))
 	}
 	if p.renderer != nil {
-		for _, problem := range rendererProblems(p.renderer) {
-			problems = append(problems, fmt.Errorf("halogen: the %s panel: %w", p.id, problem))
-		}
+		problems = append(problems, p.rendererProblems()...)
 	}
 	booted := map[AnyResource]bool{}
 	for _, resource := range p.resources {

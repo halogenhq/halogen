@@ -17,7 +17,7 @@ prerequisites:
 
 `ProductResource` puts a **Runs** picker beside the sale price in a two-column **Sale** section. The user picks the first and last days, then sets each time in 15-minute steps.
 
-::include[../../../rust/examples/shop/src/docs/forms/date_range_picker.rs#forms/date-range-picker/1]{meta='title="src/admin/resources/products.rs" preview="A product’s form with a Sale section holding a sale price and the dates and times the sale runs between."'}
+::include[../../../rust/examples/shop/docs/forms-fields/src/date_range_picker.rs#forms/date-range-picker/1]{meta='title="src/admin/resources/products.rs" preview="A product’s form with a Sale section holding a sale price and the dates and times the sale runs between."'}
 
 **Binds to:** a pair of `Timestamp`, `civil::DateTime` or `civil::Date` columns, including nullable variants.
 
@@ -77,7 +77,7 @@ The range has a shared label. Its two inputs take their names from the respectiv
 
 `DateRangePicker::label` replaces the start column's label with text or a catalog key. This `Form<Product>` calls the pair **Sale window**.
 
-::include[../../../rust/examples/shop/src/docs/forms/date_range_picker.rs#forms/date-range-picker/3]{meta='preview="A Sale window range showing November 27 through November 30, 2026."'}
+::include[../../../rust/examples/shop/docs/forms-fields/src/date_range_picker.rs#forms/date-range-picker/3]{meta='preview="A Sale window range showing November 27 through November 30, 2026."'}
 
 [`label` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.DateRangePicker.html#method.label)
 
@@ -85,7 +85,7 @@ The range has a shared label. Its two inputs take their names from the respectiv
 
 Put an explanation below the range with `helper_text`. This product field tells the team when the store shows the sale price.
 
-::include[../../../rust/examples/shop/src/docs/forms/date_range_picker.rs#forms/date-range-picker/4]{meta='preview="A Sale date range from November 27 to November 30, 2026, with each end’s time and the helper text about the sale price under it."'}
+::include[../../../rust/examples/shop/docs/forms-fields/src/date_range_picker.rs#forms/date-range-picker/4]{meta='preview="A Sale date range from November 27 to November 30, 2026, with each end’s time and the helper text about the sale price under it."'}
 
 [`helper_text` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.DateRangePicker.html#method.helper_text)
 
@@ -97,7 +97,7 @@ Clearing one end clears both. A pair of nullable columns can remain empty. A non
 
 To require both sale timestamps on Create and Edit even with nullable columns, call `required`.
 
-::include[../../../rust/examples/shop/src/docs/forms/date_range_picker.rs#forms/date-range-picker/5]{meta='preview="A Sale starts at range with required marks on both date inputs."'}
+::include[../../../rust/examples/shop/docs/forms-fields/src/date_range_picker.rs#forms/date-range-picker/5]{meta='preview="A Sale starts at range with required marks on both date inputs."'}
 
 [`required` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.DateRangePicker.html#method.required)
 
@@ -105,7 +105,7 @@ To require both sale timestamps on Create and Edit even with nullable columns, c
 
 `without_time` stores both product timestamps at midnight UTC on their chosen days. A civil date-time uses midnight without an offset.
 
-::include[../../../rust/examples/shop/src/docs/forms/date_range_picker.rs#forms/date-range-picker/6]{meta='preview="A range from November 27 to November 30, 2026, with date inputs and no time controls."'}
+::include[../../../rust/examples/shop/docs/forms-fields/src/date_range_picker.rs#forms/date-range-picker/6]{meta='preview="A range from November 27 to November 30, 2026, with date inputs and no time controls."'}
 
 [`without_time` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.DateRangePicker.html#method.without_time)
 
@@ -113,7 +113,7 @@ To require both sale timestamps on Create and Edit even with nullable columns, c
 
 `without_seconds` uses whole minutes for both times regardless of the panel's seconds setting.
 
-::include[../../../rust/examples/shop/src/docs/forms/date_range_picker.rs#forms/date-range-picker/7]{meta='preview="A sale range with hours and minutes at each end and no seconds segments."'}
+::include[../../../rust/examples/shop/docs/forms-fields/src/date_range_picker.rs#forms/date-range-picker/7]{meta='preview="A sale range with hours and minutes at each end and no seconds segments."'}
 
 [`without_seconds` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.DateRangePicker.html#method.without_seconds)
 
@@ -121,7 +121,7 @@ To require both sale timestamps on Create and Edit even with nullable columns, c
 
 Use `seconds` to show seconds at both ends when the panel hides them.
 
-::include[../../../rust/examples/shop/src/docs/forms/date_range_picker.rs#forms/date-range-picker/8]{meta='title="src/admin/resources/products.rs"'}
+::include[../../../rust/examples/shop/docs/forms-fields/src/date_range_picker.rs#forms/date-range-picker/8]{meta='title="src/admin/resources/products.rs"'}
 
 [`seconds` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.DateRangePicker.html#method.seconds)
 
@@ -129,7 +129,7 @@ Use `seconds` to show seconds at both ends when the panel hides them.
 
 Display the sale in the store's zone with `timezone`. Both instants still submit in UTC. Use one valid IANA zone per range. Civil columns, invalid names and repeated declarations stop boot.
 
-::include[../../../rust/examples/shop/src/docs/forms/date_range_picker.rs#forms/date-range-picker/9]{meta='preview="A Sale starts at range shown in New York time, from November 26 at 7:00 PM to November 30 at 6:45 PM, with its GMT-5 offset."'}
+::include[../../../rust/examples/shop/docs/forms-fields/src/date_range_picker.rs#forms/date-range-picker/9]{meta='preview="A Sale starts at range shown in New York time, from November 26 at 7:00 PM to November 30 at 6:45 PM, with its GMT-5 offset."'}
 
 [`timezone` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.DateRangePicker.html#method.timezone)
 
@@ -153,7 +153,7 @@ Fixed bounds apply to both ends. The server checks the submitted pair even if ei
 
 `after_date` checks the start. `Date::Now` compares instants when the server validates. `Date::Today` compares calendar days. The end must still equal or follow the start.
 
-::include[../../../rust/examples/shop/src/docs/forms/date_range_picker.rs#forms/date-range-picker/10]{meta='title="src/admin/resources/products.rs"'}
+::include[../../../rust/examples/shop/docs/forms-fields/src/date_range_picker.rs#forms/date-range-picker/10]{meta='title="src/admin/resources/products.rs"'}
 
 [`after_date` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.DateRangePicker.html#method.after_date)
 
@@ -183,7 +183,7 @@ Steps apply to each end. The server checks that the corresponding component is a
 
 `seconds_step` accepts 1 to 59 and displays seconds. This variant uses 15-second intervals at both ends.
 
-::include[../../../rust/examples/shop/src/docs/forms/date_range_picker.rs#forms/date-range-picker/11]{meta='title="src/admin/resources/products.rs"'}
+::include[../../../rust/examples/shop/docs/forms-fields/src/date_range_picker.rs#forms/date-range-picker/11]{meta='title="src/admin/resources/products.rs"'}
 
 [`seconds_step` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.DateRangePicker.html#method.seconds_step)
 
@@ -237,7 +237,7 @@ Negative `column_order` values precede unordered fields and positive ones follow
 
 Include `Product::sale_price` in the form and pass its `filled` expression to `visible_when`. Entering a price reveals both date inputs. The server checks the same condition.
 
-::include[../../../rust/examples/shop/src/docs/forms/date_range_picker.rs#forms/date-range-picker/12]{meta='preview="Sale price $199.00 above a visible date range from November 27 to November 30, 2026."'}
+::include[../../../rust/examples/shop/docs/forms-fields/src/date_range_picker.rs#forms/date-range-picker/12]{meta='preview="Sale price $199.00 above a visible date range from November 27 to November 30, 2026."'}
 
 [`visible_when` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.DateRangePicker.html#method.visible_when)
 
@@ -251,7 +251,7 @@ Include `Product::sale_price` in the form and pass its `filled` expression to `v
 
 Register the range on the product form. The [test](../testing/forms.md) sets a start 48 hours ahead and an end one hour earlier. It expects the update to return to Edit with a `sale_ends_at` error.
 
-::include[../../../rust/examples/shop/tests/docs/forms/date_range_picker.rs#forms/date-range-picker/13]{meta='title="tests/products.rs"'}
+::include[../../../rust/examples/shop/docs/forms-fields/tests/samples/date_range_picker.rs#forms/date-range-picker/13]{meta='title="tests/products.rs"'}
 
 ## See also
 

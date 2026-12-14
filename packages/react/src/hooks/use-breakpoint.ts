@@ -1,4 +1,4 @@
-import type { ScreenSize } from '@halogenhq/core';
+import { trim, type ScreenSize } from '@halogenhq/core';
 import { useCallback, useSyncExternalStore } from 'react';
 
 /**
@@ -6,7 +6,7 @@ import { useCallback, useSyncExternalStore } from 'react';
  * before the theme's CSS has loaded.
  */
 function belowQuery(breakpoint: ScreenSize): string | undefined {
-    const width = getComputedStyle(document.documentElement).getPropertyValue(`--breakpoint-${breakpoint}`).trim();
+    const width = trim(getComputedStyle(document.documentElement).getPropertyValue(`--breakpoint-${breakpoint}`));
     return width ? `(width < ${width})` : undefined;
 }
 

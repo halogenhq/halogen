@@ -106,13 +106,6 @@ describe('TextColumnCell', () => {
         expect(copy.parentElement!.className.split(' ')).toContain('items-center');
     });
 
-    it('renders the HTML that the server sanitized, as prose', () => {
-        const { container } = render(
-            <TextColumnCell column={{ ...base, html: true }} value="<strong>Fast</strong> builds" record={{}} />,
-        );
-        expect(container.querySelector('strong')?.textContent).toBe('Fast');
-    });
-
     it('cuts the text after its words, with the whole text on hover', () => {
         render(<TextColumnCell column={{ ...base, words: 3 }} value="What a year of Rust" record={{}} />);
         expect(screen.getByTitle('What a year of Rust').textContent).toBe('What a year…');
@@ -310,6 +303,9 @@ describe('TextInputColumnCell', () => {
         fireEvent.change(input, { target: { value: '7.5' } });
         fireEvent.keyDown(input, { key: 'Enter' });
         expect(write).toHaveBeenLastCalledWith(7.5, expect.any(Function));
+        fireEvent.change(input, { target: { value: '9007199254740993' } });
+        fireEvent.keyDown(input, { key: 'Enter' });
+        expect(write).toHaveBeenLastCalledWith('9007199254740993', expect.any(Function));
         fireEvent.change(input, { target: { value: '' } });
         fireEvent.blur(input);
         expect(write).toHaveBeenLastCalledWith(null, expect.any(Function));

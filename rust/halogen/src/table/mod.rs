@@ -51,7 +51,7 @@ pub use filters::select_filter::{EMPTY_OPTION, SelectFilter};
 pub use filters::ternary_filter::TernaryFilter;
 pub use filters::trashed_filter::{Trashed, TrashedFilter};
 pub use group::{Group, GroupOrder, GroupSpec, IntoGroups};
-pub use layout::{ColumnGroup, IntoLayoutComponents, LayoutComponent, Panel, Part, Split, Stack};
+pub use layout::{CollapsiblePanel, ColumnGroup, IntoLayoutComponents, LayoutComponent, Part, Split, Stack};
 pub use pagination::{MAX_CLIENT_SIDE_RECORDS, MAX_SELECTABLE_RECORDS, PER_PAGE_OPTIONS, PaginationMode};
 pub use query::LazyStates;
 pub use reorder::ReorderColumn;
@@ -310,6 +310,8 @@ impl<M: 'static> TableFilter<M> for Box<dyn TableFilter<M>> {
 /// where each word matches one of those columns, unless
 /// [`without_split_search_terms`](Self::without_split_search_terms) searches for it as a whole.
 pub struct Table<M> {
+    model_label: Option<Label>,
+    plural_model_label: Option<Label>,
     /// The columns but the hidden ones, and once `visible_for` checked them for a user, but those the
     /// user may not see.
     columns: Vec<Arc<dyn TableColumn<M>>>,
@@ -463,9 +465,38 @@ impl<M> Clone for RowLink<M> {
 }
 
 impl<M: 'static> Table<M> {
+    /// Names one record in a relation manager's table.
+    pub fn model_label(mut self, label: impl Into<Label>) -> Self {
+        self.model_label = Some(label.into());
+        self
+    }
+
+    /// Names several records in a relation manager's table.
+    pub fn plural_model_label(mut self, label: impl Into<Label>) -> Self {
+        self.plural_model_label = Some(label.into());
+        self
+    }
+
+    #[doc(hidden)]
+    pub fn relation_labels(&self, mut labels: crate::resource::Labels) -> crate::resource::Labels {
+        if let Some(label) = &self.model_label {
+            assert!(
+                label.words().is_some() || self.plural_model_label.is_some(),
+                "give `plural_model_label` too for a translated model label"
+            );
+            labels = labels.model_label(label.clone());
+        }
+        if let Some(label) = &self.plural_model_label {
+            labels = labels.plural_model_label(label.clone());
+        }
+        labels
+    }
+
     /// A table with no columns.
     pub fn new() -> Self {
         Self {
+            model_label: None,
+            plural_model_label: None,
             columns: Vec::new(),
             withheld: Vec::new(),
             visibility_checked: false,
@@ -528,6 +559,8 @@ impl<M: 'static> Table<M> {
 impl<M> Clone for Table<M> {
     fn clone(&self) -> Self {
         Self {
+            model_label: self.model_label.clone(),
+            plural_model_label: self.plural_model_label.clone(),
             columns: self.columns.clone(),
             withheld: self.withheld.clone(),
             visibility_checked: self.visibility_checked,

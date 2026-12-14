@@ -1,4 +1,4 @@
-import type { GlobalSearchResultGroup } from '@halogenhq/core';
+import { trim, type GlobalSearchResultGroup } from '@halogenhq/core';
 import { http, HttpResponseError } from '@inertiajs/core';
 import { usePage } from '@inertiajs/react';
 import { useAsyncOptions } from '@ui-sdk/react/async-options';
@@ -51,7 +51,7 @@ export function useGlobalSearch() {
         status: searching ? search.status : ('idle' as const),
         /** Searches for `query`, trimmed as the server trims it; a composition in progress waits for its end. */
         setQuery: (query: string, details?: { composing?: boolean }) => {
-            if (isEnabled) search.setQuery(query.trim(), details);
+            if (isEnabled) search.setQuery(trim(query), details);
         },
     };
 }

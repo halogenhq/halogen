@@ -84,7 +84,7 @@ async fn the_list_paints_before_its_readers_arrive(app: Application) -> laravel:
         .acting_as_staff(&moderator)
         .await
         .assert_halogen();
-    page.equals("resource.table.isLazyLoaded", true)
+    page.equals("resource.table.lazyLoaded", true)
         .has("canCreate")
         .missing("records")
         .missing("can")

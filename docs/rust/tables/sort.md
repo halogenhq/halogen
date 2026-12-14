@@ -18,7 +18,7 @@ Open the [orders list](index.md) with recent orders first. Let staff change the 
 
 In `OrderResource::table`, mark each user choice `sortable()`. `Table::default_sort` puts the latest `placed_at` first. Sorting the **Customer** column follows `Order::customer` to `Customer::name`.
 
-::include[../../../rust/examples/shop/src/docs/tables/sort.rs#tables/sort/1]{meta='title="src/admin/resources/orders.rs" preview="Orders sorted by Placed at, newest first, with a down arrow on its header: #10265 for Hugo Fontaine, #10264 for Poppy Turner and #10263 for Ethan Carter."'}
+::include[../../../rust/examples/shop/docs/tables/src/sort.rs#tables/sort/1]{meta='title="src/admin/resources/orders.rs" preview="Orders sorted by Placed at, newest first, with a down arrow on its header: #10265 for Hugo Fontaine, #10264 for Poppy Turner and #10263 for Ethan Carter."'}
 
 Click **Total** for ascending order (`sort=total`) and again for descending (`sort=-total`). On cards, open **View** and choose **Sort by**. Halogen ignores names the table doesn't offer.
 
@@ -32,13 +32,13 @@ Hold `Shift` when clicking another header to add a level. For example, `sort=cus
 
 Use `Table::default_sort_by` for several levels. This `Table<Customer>` function sorts names alphabetically within each country. Defaults apply when the URL has no accepted sort. You can use a default without making its header sortable.
 
-::include[../../../rust/examples/shop/src/docs/tables/sort.rs#tables/sort/2]{meta='preview="Customers sorted by country and then name, with United Kingdom and Poppy Turner before United States and Ethan Carter."'}
+::include[../../../rust/examples/shop/docs/tables/src/sort.rs#tables/sort/2]{meta='preview="Customers sorted by country and then name, with United Kingdom and Poppy Turner before United States and Ethan Carter."'}
 
 ## Sort by an order that no column holds
 
 To show orders awaiting shipment first, pair `Sort::named` with a resource method carrying the same `#[sort]` name. The default uses `halogen::table::SortDirection`. The method receives `laravel::db::Direction` and returns the ordered `Builder<Order>`.
 
-::include[../../../rust/examples/shop/src/docs/tables/sort.rs#tables/sort/3]{meta='title="src/admin/resources/orders.rs"'}
+::include[../../../rust/examples/shop/docs/tables/src/sort.rs#tables/sort/3]{meta='title="src/admin/resources/orders.rs"'}
 
 In descending order, `waiting_first` puts null shipment times first, then sorts each set by placement time. Boot rejects an unmatched declaration or method. For a computed column backed by stored values, use `sortable_by` to name those columns.
 
@@ -46,13 +46,13 @@ In descending order, `waiting_first` puts null shipment times first, then sorts 
 
 Nulls fall last in both directions by default. In the orders column tuple, use `Nulls::First` to put orders awaiting shipment above shipped orders when sorting by shipment time.
 
-::include[../../../rust/examples/shop/src/docs/tables/sort.rs#tables/sort/4]{meta='preview="A Shipped at column sorted from its header, the two orders not yet shipped first as dashes, then Nov 15, 2026, 4:05 PM."'}
+::include[../../../rust/examples/shop/docs/tables/src/sort.rs#tables/sort/4]{meta='preview="A Shipped at column sorted from its header, the two orders not yet shipped first as dashes, then Nov 15, 2026, 4:05 PM."'}
 
 ## Sort codes by their characters
 
 For a product SKU, choose `Collation::Binary` on the sortable column. Otherwise PostgreSQL, MySQL and MariaDB use the database collation. SQLite uses `NOCASE` for ASCII case folding.
 
-::include[../../../rust/examples/shop/src/docs/tables/sort.rs#tables/sort/5]
+::include[../../../rust/examples/shop/docs/tables/src/sort.rs#tables/sort/5]
 
 ## What every sort guarantees
 

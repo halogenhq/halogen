@@ -18,7 +18,7 @@ Add provider buttons to [login](login.md) and match each returning profile to a 
 
 Import `Provider` from `halogen::auth::social`. Add the GitHub and Google providers to your panel alongside its renderer.
 
-::include[../../../rust/examples/shop/src/docs/users_and_access/social_login.rs#users-and-access/social-login/1]{meta='title="src/admin/mod.rs"'}
+::include[../../../rust/examples/shop/docs/users-and-access/src/social_login.rs#users-and-access/social-login/1]{meta='title="src/admin/mod.rs"'}
 
 The GitHub, Google and Microsoft constructors supply names and translated labels. A button appears when the application has a client ID and secret for that provider.
 
@@ -38,7 +38,7 @@ The button starts at `{panel}/auth/{provider}/redirect`. Laravel for Rust checks
 
 Implement `HasSocialLogin` for your authenticatable model. The async `find_for_social_login` method receives `&social::User` and returns `laravel::Result<Option<Self>>`.
 
-::include[../../../rust/examples/shop/src/docs/users_and_access/social_login.rs#users-and-access/social-login/3]{meta='title="src/models/user.rs"'}
+::include[../../../rust/examples/shop/docs/users-and-access/src/social_login.rs#users-and-access/social-login/3]{meta='title="src/models/user.rs"'}
 
 The lookup uses `verified_email()` and returns the first matching user. An unverified or unknown address yields `None`. This implementation creates no accounts.
 
@@ -54,7 +54,7 @@ Cancellation returns to login with feedback. An unmatched profile or refused acc
 
 Use `label` and `icon` to present Microsoft as **Shop account**. This panel also names a GitLab driver registered by the application and requests the `read_user` scope.
 
-::include[../../../rust/examples/shop/src/docs/users_and_access/social_login.rs#users-and-access/social-login/4]{meta='title="src/admin/mod.rs"'}
+::include[../../../rust/examples/shop/docs/users-and-access/src/social_login.rs#users-and-access/social-login/4]{meta='title="src/admin/mod.rs"'}
 
 Request only the scopes your lookup needs. At boot, the panel checks for at least one provider, unique names and a panel login page.
 

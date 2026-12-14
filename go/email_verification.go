@@ -8,16 +8,16 @@ import (
 	"reflect"
 
 	"go.laravel.com/auth"
+	"go.laravel.com/inertia"
 	"go.laravel.com/mail"
 	"go.laravel.com/rate"
 	"go.laravel.com/routing"
 	"go.laravel.com/urls"
 	"go.laravel.com/web"
 
+	"halogenhq.dev/halogen/internal/pages"
 	"halogenhq.dev/halogen/schema"
 )
-
-const pageEmailVerificationPrompt = "Halogen/Auth/EmailVerificationPrompt"
 
 // sendLinkKey is the session key that asks the prompt to send a link as it
 // shows, which a save of the profile puts, since the save may have changed
@@ -120,7 +120,7 @@ func (p *Panel[U]) showEmailVerificationPrompt(r *web.Request) *web.Response {
 	}
 	verifiable, _ := any(*user).(auth.MustVerifyEmail)
 
-	return render(pageEmailVerificationPrompt, schema.AuthEmailVerificationPromptProps{Email: verifiable.EmailForVerification()}, nil)
+	return inertia.RenderPage(pages.AuthEmailVerificationPrompt{Email: verifiable.EmailForVerification()})
 }
 
 // resendVerificationLink emails the user a new link, POST

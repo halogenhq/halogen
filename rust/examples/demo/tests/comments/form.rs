@@ -19,7 +19,7 @@ async fn a_comment_added_from_a_post_starts_on_that_post(app: Application) -> la
     let url = app
         .halogen::<User>()
         .tenant(&forge().await?)
-        .scope(async || CommentResource::create_url_with(|data| data.set(Comment::post_id, post.id)))
+        .scope(async || CommentResource::create_url_with(|data| data.insert(Comment::post_id, post.id)))
         .await?;
     assert!(
         url.ends_with(&format!("/admin/forge/comments/create?fill%5Bpost_id%5D={}", post.id)),

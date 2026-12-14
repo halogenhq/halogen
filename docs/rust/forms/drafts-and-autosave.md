@@ -26,7 +26,7 @@ The sticky bar keeps submit and **Cancel** in reach. An edit shows **Unsaved cha
 
 To place the buttons below the last field, set `without_sticky_form_actions` on the resource. Here the buttons follow the category name and slug.
 
-::include[../../../rust/examples/shop/src/docs/forms/drafts_and_autosave.rs#forms/drafts-and-autosave/1]{meta='title="src/admin/resources/categories.rs"'}
+::include[../../../rust/examples/shop/docs/forms/src/drafts_and_autosave.rs#forms/drafts-and-autosave/1]{meta='title="src/admin/resources/categories.rs"'}
 
 Wizards submit on the last step. Independently saved sections have their own button. Locked forms offer no save control.
 
@@ -34,7 +34,7 @@ Wizards submit on the last step. Independently saved sections have their own but
 
 Add `Panel::unsaved_changes_alerts` to your panel declaration. The example returns a `Panel<User>` with `AdminPolicy::view_panel` as its access check.
 
-::include[../../../rust/examples/shop/src/docs/forms/drafts_and_autosave.rs#forms/drafts-and-autosave/2]{meta='title="src/admin/mod.rs"'}
+::include[../../../rust/examples/shop/docs/forms/src/drafts_and_autosave.rs#forms/drafts-and-autosave/2]{meta='title="src/admin/mod.rs"'}
 
 In-app navigation asks “Leave this page? Your changes aren’t saved.” Closing or reloading uses the browser's prompt. Draft recovery works with either setting.
 
@@ -46,7 +46,7 @@ An offline banner tells the user when saving must wait. If a form save fails, th
 
 Import `std::time::Duration` and set `autosave` on `ProductResource`. Five seconds after editing stops, Edit submits the whole form, including the product name and rich description. Create still needs an explicit submit.
 
-::include[../../../rust/examples/shop/src/docs/forms/drafts_and_autosave.rs#forms/drafts-and-autosave/3]{meta='title="src/admin/resources/products.rs"'}
+::include[../../../rust/examples/shop/docs/forms/src/drafts_and_autosave.rs#forms/drafts-and-autosave/3]{meta='title="src/admin/resources/products.rs"'}
 
 The update runs the usual policy, rules, hooks and version check. Scroll stays in place. The bar reports **Saving…**, **Saved** or **Not saved** without a success toast. Field errors stay visible. Editing schedules another attempt, including edits made while the request runs.
 
@@ -60,7 +60,7 @@ If another user saves first, the submitted version can differ from the stored ve
 
 The test imports `ProductResource` from `app::admin::resources`. It creates an admin and a product, submits the name and description by slug, then checks the Edit redirect. Reloading by ID verifies the stored HTML.
 
-::include[../../../rust/examples/shop/tests/docs/forms/drafts_and_autosave.rs#forms/drafts-and-autosave/4]{meta='title="tests/products.rs"'}
+::include[../../../rust/examples/shop/docs/forms/tests/samples/drafts_and_autosave.rs#forms/drafts-and-autosave/4]{meta='title="tests/products.rs"'}
 
 The `autosave` helper sends the request directly. Use a browser test for the delay, draft restoration and retry on reconnect.
 

@@ -10,6 +10,7 @@ import type {
 } from '@halogenhq/core';
 import { lazy } from 'react';
 import { Suspense } from '@/components/suspense';
+import { isBlank } from '@/components/columns/placeholder';
 import { EntryView } from '@/components/entries/entry';
 import { ENTRY_LABEL } from '@/components/entries/entry-label';
 import { Skeleton } from '@/components/ui/skeleton';
@@ -119,7 +120,7 @@ function ReadOnlyText({
     value: unknown;
 }) {
     const labelId = `${component.name}-label`;
-    const blank = value === null || value === undefined || value === '';
+    const blank = isBlank(value);
     const prefix = component.component === 'TextInput' ? component.prefix : undefined;
     const suffix = component.component === 'TextInput' ? component.suffix : undefined;
     return (

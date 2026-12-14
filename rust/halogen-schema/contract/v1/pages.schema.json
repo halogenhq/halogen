@@ -1192,7 +1192,7 @@
                     "description": "The action's name, unique among the result's actions.",
                     "type": "string"
                 },
-                "shouldOpenUrlInNewTab": {
+                "openUrlInNewTab": {
                     "description": "Whether it opens in a new tab.",
                     "type": "boolean"
                 },

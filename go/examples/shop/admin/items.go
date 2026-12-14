@@ -14,7 +14,7 @@ import (
 // on its edit page when the customer calls.
 func OrderItemsManager() *halogen.RelationManager[models.Order, models.OrderItem, models.User] {
 	return halogen.NewRelationManager[models.User](func(o *models.Order) *[]models.OrderItem { return &o.Items }).
-		Label("Items").
+		Title("Items").
 		Icon("package").
 		Form(func(i *models.OrderItem) *form.Form {
 			return form.New(

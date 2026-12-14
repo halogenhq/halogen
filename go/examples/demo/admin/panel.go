@@ -160,7 +160,7 @@ func Panel() *halogen.Panel[models.User] {
 		// components' utilities, which the repository keeps built. The module
 		// lists what it registers, and the boot fails on a component that it
 		// leaves out.
-		AssetModules(halogen.NewAssetModule(renderer, "/build/halogen-extensions.js").
+		AssetModules(halogen.NewAssetModule(renderer, "/build/halogen-extensions/extensions.js").
 			Components("MapPicker", "LocationColumn", "LocationEntry", "NextMeetup").
 			Pages("Calendar")).
 		Theme("/build/halogen/theme.css").

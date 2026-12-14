@@ -16,7 +16,7 @@ Shop lets staff read the catalog and reserves changes for admins. [Create users 
 
 Use `acting_as` on each request. Search for **Cedar** to bring the product onto the first page. Its slug identifies the row and the Edit URL. The database lookup uses its ID.
 
-::include[../../../rust/examples/shop/tests/docs/testing/authorization.rs#testing/authorization/1]{meta='title="tests/products.rs"'}
+::include[../../../rust/examples/shop/docs/testing/tests/samples/authorization.rs#testing/authorization/1]{meta='title="tests/products.rs"'}
 
 Staff see the product with `canCreate` set to false. Edit returns `403`. For the update, `from` supplies the list URL. Following the redirect exposes the policy's danger toast. The last assertion proves the name stayed intact.
 

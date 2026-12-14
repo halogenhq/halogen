@@ -148,7 +148,7 @@ impl IssueResource {
                                         .disk("public")
                                         .directory("sponsors")
                                         .visibility(FileVisibility::Public)
-                                        .max_size_kb(1024),
+                                        .max_size(1024),
                                 ))
                             },
                         )

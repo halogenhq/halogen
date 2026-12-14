@@ -48,7 +48,7 @@ Check that both dependencies appear in `Cargo.toml`. Wait to run the migrations 
 
 Define `Role` alongside `User`. The panel uses the model for sign-in. Your policies will call `User::is_admin` to decide who can change the catalog.
 
-::include[../../../rust/examples/shop/src/docs/tutorial/set_up.rs#tutorial/set-up/4]{meta='title="src/models/user.rs"'}
+::include[../../../rust/examples/shop/docs/tutorial/src/set_up.rs#tutorial/set-up/4]{meta='title="src/models/user.rs"'}
 
 Export `Role`, `User` and `UserFactory` from `src/models/mod.rs`. The factory creates an admin by default. Call `staff()` on it to exercise the other side of a policy.
 
@@ -62,7 +62,7 @@ Keep the starter's other migrations. Run `cargo check` to catch missing imports 
 
 In `configure()`, add the command provider to the application's provider list. Keep the starter's configuration where the comment indicates.
 
-::include[../../../rust/examples/shop/src/docs/tutorial/set_up.rs#tutorial/set-up/6]{meta='title="src/app.rs"'}
+::include[../../../rust/examples/shop/docs/tutorial/src/set_up.rs#tutorial/set-up/6]{meta='title="src/app.rs"'}
 
 ```shell
 laravel halogen:install
@@ -86,7 +86,7 @@ Seed the accounts with their roles so each insert supplies the required column. 
 
 Declare `mod team;` and `pub use team::team;` in the seeders module. Call `team` from the default seeder.
 
-::include[../../../rust/examples/shop/tests/docs/tutorial/set_up.rs#tutorial/set-up/10]{meta='title="database/seeders/mod.rs"'}
+::include[../../../rust/examples/shop/docs/tutorial/tests/samples/set_up.rs#tutorial/set-up/10]{meta='title="database/seeders/mod.rs"'}
 
 :::warning
 The following command drops every table on the configured connection. Check that it points to Shop's disposable database. Keep these accounts out of production.
@@ -102,11 +102,11 @@ You can use `admin@example.com` for Olivia and `staff@example.com` for Sam. The 
 
 Copy `logo.svg`, `logo-dark.svg` and `favicon.svg` from [Shop's public files](https://github.com/halogenhq/halogen/tree/main/rust/examples/shop/public) into `public/`. Give `ShopDashboard` an empty slug so it opens at the panel root. Its `widgets` method returns the empty collection it receives.
 
-::include[../../../rust/examples/shop/src/docs/tutorial/set_up.rs#tutorial/set-up/12]{meta='title="src/admin/dashboard.rs"'}
+::include[../../../rust/examples/shop/docs/tutorial/src/set_up.rs#tutorial/set-up/12]{meta='title="src/admin/dashboard.rs"'}
 
 Keep `pub mod dashboard;` and `pub mod resources;` in `src/admin/mod.rs`. Leave the resources module empty. Connect the access rule, logos and dashboard in `panel()`.
 
-::include[../../../rust/examples/shop/src/docs/tutorial/set_up.rs#tutorial/set-up/13]{meta='title="src/admin/mod.rs"'}
+::include[../../../rust/examples/shop/docs/tutorial/src/set_up.rs#tutorial/set-up/13]{meta='title="src/admin/mod.rs"'}
 
 ```shell
 laravel dev

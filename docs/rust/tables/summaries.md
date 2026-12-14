@@ -18,7 +18,7 @@ Show the revenue and average order value for a page and for the whole filtered [
 
 Import `Sum` and `Average` from `halogen::table`. In the resource's `table` method, pass both to `TextColumn::summarize` on `Order::total`.
 
-::include[../../../rust/examples/shop/src/docs/tables/summaries.rs#tables/summaries/1]{meta='title="src/admin/resources/orders.rs"'}
+::include[../../../rust/examples/shop/docs/tables/src/summaries.rs#tables/summaries/1]{meta='title="src/admin/resources/orders.rs"'}
 
 Pass one summary or a tuple of up to four different kinds. Repeated calls append summaries. Repeating a kind fails boot with ``the `total` column summarizes its values with two sum summaries``.
 
@@ -33,7 +33,7 @@ Pass one summary or a tuple of up to four different kinds. Repeated calls append
 
 Use `Range` on `placed_at` to show the first and last placement dates. Use `Count` on the optional `shipped_at` to count orders with a shipment time. The label **Shipped** explains what the number means.
 
-::include[../../../rust/examples/shop/src/docs/tables/summaries.rs#tables/summaries/2]{meta='title="src/admin/resources/orders.rs"'}
+::include[../../../rust/examples/shop/docs/tables/src/summaries.rs#tables/summaries/2]{meta='title="src/admin/resources/orders.rs"'}
 
 Rust checks the summary against the column's value type. `Order::number` is a `String`. A range can compare its values, but summing them fails to compile.
 
@@ -43,7 +43,7 @@ Rust checks the summary against the column's value type. `Order::number` is a `S
 
 Set `Sum::label` to head the result **Revenue**. `locale("en-US")` fixes that summary's formatting even when the page or column uses another locale. Use a BCP 47 tag. An invalid tag such as `vi_VN` fails boot.
 
-::include[../../../rust/examples/shop/src/docs/tables/summaries.rs#tables/summaries/4]
+::include[../../../rust/examples/shop/docs/tables/src/summaries.rs#tables/summaries/4]
 
 ## How the values are counted
 

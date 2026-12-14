@@ -249,7 +249,7 @@ func (a *NotificationAction) RunURL(url string) *NotificationAction {
 
 // OpenURLInNewTab opens the action's URL in a new tab.
 func (a *NotificationAction) OpenURLInNewTab() *NotificationAction {
-	a.action.ShouldOpenURLInNewTab = new(true)
+	a.action.OpenURLInNewTab = new(true)
 
 	return a
 }
@@ -257,7 +257,7 @@ func (a *NotificationAction) OpenURLInNewTab() *NotificationAction {
 // MarkAsRead marks the notification read as the user picks the action, as a
 // link to what it names does.
 func (a *NotificationAction) MarkAsRead() *NotificationAction {
-	a.action.ShouldMarkAsRead = new(true)
+	a.action.MarkAsRead = new(true)
 
 	return a
 }
@@ -265,14 +265,14 @@ func (a *NotificationAction) MarkAsRead() *NotificationAction {
 // MarkAsUnread marks the notification unread as the user picks the action,
 // for one that they mean to come back to.
 func (a *NotificationAction) MarkAsUnread() *NotificationAction {
-	a.action.ShouldMarkAsUnread = new(true)
+	a.action.MarkAsUnread = new(true)
 
 	return a
 }
 
 // Close closes the toast as the user picks the action.
 func (a *NotificationAction) Close() *NotificationAction {
-	a.action.ShouldClose = new(true)
+	a.action.Close = new(true)
 
 	return a
 }

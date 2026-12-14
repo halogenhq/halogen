@@ -1,6 +1,7 @@
 import type { FilterValue, Table, TableQuery } from './contract.gen';
 import { groupParam } from './table-group';
 import { defaultLevels, sortParam } from './table-sort';
+import { isBlankText } from './whitespace';
 
 /** A list's query string, by key, as a visit sends it; an `undefined` value sends none. */
 export type ListParams = Record<string, FilterValue | number | undefined>;
@@ -45,7 +46,7 @@ export const LIST_SEARCH = '';
 // A reorderable table takes only this list's order, its default sort, which the server sends as the query's sort when
 // the list asks for none, since the server writes every record's position.
 export function listsTableOrder(query: TableQuery, table: Pick<Table, 'defaultSort' | 'defaultSortThen'>): boolean {
-    const searched = !!query.search || Object.values(query.searchColumns).some(Boolean);
+    const searched = searchValue(query.search) || Object.values(query.searchColumns).some(searchValue);
     const filtered = Object.values(query.filters).some((value) =>
         typeof value === 'string' ? value !== '' : Object.keys(value).length > 0,
     );
@@ -58,9 +59,15 @@ export function querySearches(query: TableQuery): Record<string, string> {
     return { ...query.searchColumns, [LIST_SEARCH]: query.search ?? '' };
 }
 
+function searchValue(value?: string | null) {
+    return value && !isBlankText(value) ? value : undefined;
+}
+
 /** Whether two sets of searches search the same, a blank search counting as none. */
 export function sameSearches(a: Record<string, string>, b: Record<string, string>): boolean {
-    return [...new Set([...Object.keys(a), ...Object.keys(b)])].every((name) => (a[name] ?? '') === (b[name] ?? ''));
+    return [...new Set([...Object.keys(a), ...Object.keys(b)])].every(
+        (name) => searchValue(a[name]) === searchValue(b[name]),
+    );
 }
 
 /** The query string of `searches`, each column's that is blank sending none. */
@@ -68,7 +75,7 @@ export function searchParams(searches: Record<string, string>): ListParams {
     return Object.fromEntries(
         Object.entries(searches).map(([name, value]) => [
             name === LIST_SEARCH ? 'search' : `search_columns[${name}]`,
-            value || undefined,
+            searchValue(value),
         ]),
     );
 }

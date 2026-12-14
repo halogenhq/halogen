@@ -1,18 +1,11 @@
-// The accessibility baseline (WCAG 2.2 AA): axe, whose WCAG 2.2 AA rules include its target-size check, finds no
-// violation of any impact, in light and dark mode, on the login and the forgotten password pages; the dashboard;
-// the posts' list, create, edit and View pages; the Comments queue with its filters' popover, and on a phone its View
-// sheet; the Venue and Subscriber View pages; a writer's edit page with its relation managers; the Settings page; the
-// Calendar; each step of the Issue wizard; the error page; the Publish modal, the delete confirmation, the command
-// palette and a toast. Then the skip link; the focus and the announcement after a visit; the focus on the first invalid
-// field after a failed save; `aria-sort`; the focus returning to a dialog's trigger; and the focus after a delete. axe
-// has no rule for non-text contrast (WCAG 1.4.11), so the scenarios measure it: in both modes every field's, select's,
-// box's and switch's boundary, and the ring of every stop that Tab reaches, stand out at 3:1. Every control is a target
-// of at least 24 px, and of 44 px on a phone's coarse pointer (WCAG 2.5.8, DS-10), and under reduced motion popups
-// neither slide nor zoom and nothing moves on the dashboard. It creates three categories named for the run, and deletes
-// them.
+// The accessibility baseline (WCAG 2.2 AA), in Chromium: axe, in light and dark mode, finds no violation on every
+// kind of page and overlay; every field's, select's, box's and switch's boundary and every focus ring stand out at
+// 3:1 (WCAG 1.4.11), which axe has no rule for; every control is a target of 24 px, and of 44 px on a phone's coarse
+// pointer (WCAG 2.5.8); and under reduced motion popups neither slide nor zoom and nothing moves on the dashboard.
+// `focus-and-announcements.spec.ts` holds the focus, and `reflow.spec.ts` the targets on every page, in WebKit too.
 import type { Locator, Page } from '@playwright/test';
 
-import { audit, cards, expect, logIn, navigation, records, smallTargets, test, toast } from './support';
+import { audit, cards, expect, logIn, records, smallTargets, test, toast } from './support';
 
 /** The href of the first record's first link in `resource`'s table or cards, which leads to the record's edit page. */
 const editLink = async (page: Page, resource: string) =>
@@ -22,21 +15,6 @@ const editLink = async (page: Page, resource: string) =>
         .getByRole('link')
         .first()
         .getAttribute('href'))!;
-
-/** The accessible name, or else the text, of the element that has the focus. */
-const focused = (page: Page) =>
-    page.evaluate(() => {
-        const element = document.activeElement;
-        return element?.getAttribute('aria-label') ?? element?.id ?? element?.textContent?.trim() ?? '';
-    });
-
-async function createCategory(page: Page, name: string) {
-    await page.goto('/admin/forge/categories?create=1');
-    await page.getByLabel('Name', { exact: true }).fill(name);
-    await page.getByLabel('Slug', { exact: true }).fill(name.toLowerCase().replace(/\W+/g, '-'));
-    await page.getByRole('button', { name: 'Create', exact: true }).click();
-    await page.waitForURL('/admin/forge/categories');
-}
 
 /** Fills the Issue wizard's first step, which the server finds valid, and opens the next. */
 async function compose(page: Page, run: string) {
@@ -188,104 +166,6 @@ for (const colorScheme of ['light', 'dark'] as const) {
         });
     });
 }
-
-test('the focus follows visits, saves, dialogs and deletes', async ({ page, errors, run }) => {
-    // The taken slug checks itself as the user leaves it, and the server answers 422.
-    errors.allow(/status of 422/);
-    await logIn(page);
-
-    // The skip link is the first stop, and leads past the sidebar to the page's heading.
-    await page.goto('/admin/forge/posts');
-    await records(page.getByRole('table', { name: 'Posts', exact: true }))
-        .first()
-        .waitFor();
-    await page.keyboard.press('Tab');
-    const skip = page.getByRole('link', { name: 'Skip to content' });
-    await expect(skip, 'the skip link takes the focus first').toBeFocused();
-    await expect(skip, 'the focused skip link shows').toBeVisible();
-    await page.keyboard.press('Enter');
-    expect(await focused(page), 'the skip link moves the focus to the heading').toBe('halogen-content');
-    expect(page.url(), 'the skip link leaves the URL alone').not.toContain('#');
-
-    // A visit moves the focus to the new page's heading, and announces its title.
-    const heading = page.getByRole('heading', { level: 1 });
-    await navigation(page).getByRole('link', { name: 'Categories', exact: true }).click();
-    await page.waitForURL('/admin/forge/categories');
-    await expect(heading, 'a visit focuses the new heading').toBeFocused();
-    await expect(heading).toHaveText('Categories');
-    await expect(
-        page.getByRole('status').filter({ hasText: 'Categories · The Forge' }),
-        "a visit announces the new page's title",
-    ).toBeVisible();
-    await page.goBack();
-    await page.waitForURL('/admin/forge/posts');
-    await expect(heading, 'going back focuses the heading too').toBeFocused();
-    await expect(heading).toHaveText('Posts');
-
-    // Sortable headers say how they sort.
-    const header = page.getByRole('columnheader', { name: 'Title', exact: true });
-    await expect(header, 'an unsorted column is aria-sort=none').toHaveAttribute('aria-sort', 'none');
-    await header.getByRole('button').click();
-    await page.waitForURL(/sort=title/);
-    await expect(header, 'the sorted column is aria-sort=ascending').toHaveAttribute('aria-sort', 'ascending');
-    expect(
-        await page
-            .getByRole('columnheader')
-            .evaluateAll((headers) => headers.filter((header) => !header.hasAttribute('aria-sort')).length),
-        'a column that does not sort has no aria-sort',
-    ).toBeGreaterThan(0);
-
-    // A save that the server rejects, here for a slug that the seeded "News" has, focuses the first invalid field.
-    await page.goto('/admin/forge/categories?create=1');
-    await page.getByLabel('Name', { exact: true }).fill('A11y');
-    await page.getByLabel('Slug', { exact: true }).fill('news');
-    await page.getByRole('button', { name: 'Create', exact: true }).click();
-    await expect(
-        page.getByLabel('Slug', { exact: true }),
-        'a failed save focuses the first invalid field',
-    ).toBeFocused();
-    await expect(page.getByLabel('Slug', { exact: true })).toHaveAttribute('aria-invalid', 'true');
-    await audit(page, 'the create modal with errors');
-
-    // A dialog returns the focus to its trigger, and a delete moves it to the next row, or else the caption.
-    // A delete redirects to the list without its query, so this list has none.
-    const prefix = `a11y${run}`;
-    for (const suffix of ['a', 'b', 'c']) await createCategory(page, `${prefix}${suffix}`);
-    await page.goto('/admin/forge/categories');
-    const categories = page.getByRole('table', { name: 'Categories', exact: true });
-    await records(categories).first().waitFor();
-    const names = async () =>
-        Promise.all((await records(categories).all()).map((row) => row.getByRole('cell').nth(1).innerText()));
-    const index = (await names()).indexOf(`${prefix}a`);
-    const trigger = records(categories).nth(index).getByRole('button', { name: 'Open actions' });
-    await trigger.click();
-    await page.getByRole('menuitem', { name: 'Delete' }).click();
-    await page.getByRole('alertdialog').waitFor();
-    await page.keyboard.press('Escape');
-    await page.getByRole('alertdialog').waitFor({ state: 'detached' });
-    await expect(trigger, 'closing a dialog refocuses its trigger').toBeFocused();
-
-    await trigger.click();
-    await page.getByRole('menuitem', { name: 'Delete' }).click();
-    await page.getByRole('alertdialog').getByRole('button', { name: 'Delete' }).click();
-    await expect(categories).not.toContainText(`${prefix}a`);
-    // The next row, which may come from the next page, or else the previous one.
-    const after = await names();
-    const expected = after[index] ?? after[index - 1];
-    await expect(
-        records(categories).filter({ has: page.getByRole('cell', { name: expected, exact: true }) }),
-        'a delete focuses the row that took its place',
-    ).toBeFocused();
-
-    // A bulk delete that leaves the list empty focuses its caption. The sections' list searches in the browser from
-    // its first paint, so Select page selects the two sections that the search finds.
-    await page.goto(`/admin/forge/categories?search=${prefix}`);
-    await page.getByRole('checkbox', { name: 'Select page' }).click();
-    await page.getByRole('button', { name: 'Delete selected' }).click();
-    await page.getByRole('alertdialog').getByRole('button', { name: 'Delete' }).click();
-    await page.getByText('No categories match').waitFor();
-    await expect(categories.getByRole('caption'), 'a delete that leaves no row focuses the caption').toBeFocused();
-});
 
 /**
  * The controls whose look identifies them, apart from a text label: fields, selects, checkboxes, radios and switches.
@@ -499,10 +379,18 @@ for (const colorScheme of ['light', 'dark'] as const) {
     test.describe(`in ${colorScheme} mode`, () => {
         test.use({ colorScheme });
 
-        test('boundaries and focus rings stand out at 3:1', async ({ page }) => {
+        // The targets don't change with the scheme, so the light walk measures them.
+        const targets = colorScheme === 'light';
+
+        test(`boundaries and focus rings stand out at 3:1${targets ? ', and no control is under 24 px' : ''}`, async ({
+            page,
+        }) => {
             await logIn(page);
             await walkControls(page, async (view) => {
                 expect.soft(await faintIndicators(page), `every boundary on ${view} is 3:1`).toEqual([]);
+                if (targets) {
+                    expect.soft(await smallTargets(page, 24), `no control on ${view} is under 24 px`).toEqual([]);
+                }
                 // Tabbing on would close a popup, whose items show focus as a fill rather than a ring.
                 if (/menu|options/.test(view)) return;
                 expect.soft(await faintFocusRings(page), `every focus ring on ${view} is 3:1`).toEqual([]);
@@ -510,13 +398,6 @@ for (const colorScheme of ['light', 'dark'] as const) {
         });
     });
 }
-
-test('no control is under 24 px', async ({ page }) => {
-    await logIn(page);
-    await walkControls(page, async (view) =>
-        expect.soft(await smallTargets(page, 24), `no control on ${view} is under 24 px`).toEqual([]),
-    );
-});
 
 test.describe('on a phone', () => {
     test.use({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });

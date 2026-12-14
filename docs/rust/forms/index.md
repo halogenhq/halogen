@@ -29,7 +29,7 @@ The browser draws the form and keeps track of edits. On submit, Halogen checks t
 
 `CustomerResource` uses `CustomerPolicy` for access and `Customer::name` for the record title. Its `form` takes and returns a `Form<Customer>`. Its `table` lists customers by searchable name.
 
-::include[../../../rust/examples/shop/src/docs/forms/index.rs#forms/index/2]{meta='title="src/admin/resources/customers.rs" preview="A customer’s edit form with Name, Email, Phone and Country inputs holding Ethan Carter’s details, the required ones marked with an asterisk."'}
+::include[../../../rust/examples/shop/docs/forms/src/index.rs#forms/index/2]{meta='title="src/admin/resources/customers.rs" preview="A customer’s edit form with Name, Email, Phone and Country inputs holding Ethan Carter’s details, the required ones marked with an asterisk."'}
 
 Create and Edit share the four inputs. Name, email and country are required. The email must be unique, and the optional phone number can take up to 32 characters. View uses the form in read-only mode unless you define an infolist.
 

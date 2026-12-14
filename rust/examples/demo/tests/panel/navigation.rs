@@ -96,12 +96,12 @@ async fn resources_appear_in_their_desks_by_sort(app: Application) -> laravel::R
             "panel.navigation.0.items.2.url",
             "http://localhost/admin/forge/posts/create",
         )
-        .missing("panel.navigation.0.items.2.shouldOpenUrlInNewTab")
+        .missing("panel.navigation.0.items.2.openUrlInNewTab")
         .equals("panel.navigation.3.items.1.url", "/admin/forge/website")
         .equals("panel.navigation.3.items.1.icon", "globe")
         .equals("panel.navigation.3.items.2.url", "https://analytics.theforge.example")
         .equals("panel.navigation.3.items.2.icon", "chart-line")
-        .equals("panel.navigation.3.items.2.shouldOpenUrlInNewTab", true)
+        .equals("panel.navigation.3.items.2.openUrlInNewTab", true)
         .equals("panel.navigation.3.items.3.url", "/admin/forge/activity")
         .equals("panel.navigation.3.items.3.icon", "activity");
     Ok(())

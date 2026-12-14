@@ -19,7 +19,7 @@ Serve Audio's orders at `audio.shop.example.com/admin/orders`. Keep the same [me
 
 In `panel()`, register `Store` and give `Panel::tenant_domain` a host pattern with one complete `{tenant}` label.
 
-::include[../../../rust/examples/shop/src/docs/tenancy/domains.rs#tenancy/domains/1]{meta='title="src/admin/mod.rs"'}
+::include[../../../rust/examples/shop/docs/tenancy/src/domains.rs#tenancy/domains/1]{meta='title="src/admin/mod.rs"'}
 
 The label comes from the model route key. Set `#[model(route_key = "slug")]` on `Store` to use `audio`. Domain parameters take no separate binding column.
 
@@ -37,7 +37,7 @@ SESSION_DOMAIN=.shop.example.com
 
 Configure DNS and TLS for the hosts you serve. To supply an explicit trusted-host list, import `Application` and `ApplicationBuilder`. This `configure()` function returns the builder after registering the middleware settings.
 
-::include[../../../rust/examples/shop/src/docs/tenancy/domains.rs#tenancy/domains/3]{meta='title="src/app.rs"'}
+::include[../../../rust/examples/shop/docs/tenancy/src/domains.rs#tenancy/domains/3]{meta='title="src/app.rs"'}
 
 The list replaces the default. It permits `shop.example.com`, its subdomains and the separate application host `store.example.org`. The cookie above covers only the shop domain and its subdomains. Keep the login that shares that cookie on a covered host. Share cookies only across subdomains your application controls.
 

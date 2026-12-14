@@ -19,7 +19,7 @@ Build a packing station that accepts a scanned order number and tells the packer
 
 Implement `CustomPage` for `ScanToShipPage`. The page checks `OrderPolicy::view_any` and loads orders shipped in the last 12 hours, latest first. The same file defines the input, response and `ShipScanned` handler.
 
-::include[../../../rust/examples/shop/src/docs/pages/custom_pages.rs#pages/custom-pages/1]{meta='title="src/admin/pages/scan_to_ship.rs"'}
+::include[../../../rust/examples/shop/docs/pages/src/custom_pages.rs#pages/custom-pages/1]{meta='title="src/admin/pages/scan_to_ship.rs"'}
 
 Register `.custom_page::<ScanToShipPage>()` on the panel. The slug gives the page its `scan-to-ship` path. Boot checks for duplicate or reserved paths and an empty title.
 
@@ -37,7 +37,7 @@ The [renderer](../concepts/schema-and-renderers.md) receives custom data under `
 
 For a report with an adjustable time range, replace the unit query with `Query<ScanQuery>`. This variant returns only a list of order numbers. It omits the scanner handler and URL.
 
-::include[../../../rust/examples/shop/src/docs/pages/custom_pages.rs#pages/custom-pages/2]{meta='title="src/admin/pages/scan_to_ship.rs"'}
+::include[../../../rust/examples/shop/docs/pages/src/custom_pages.rs#pages/custom-pages/2]{meta='title="src/admin/pages/scan_to_ship.rs"'}
 
 `Query<T>` reads and validates the parameters before `props` runs. The page defaults to 12 hours and clamps the requested window to 1 through 72 hours. Keep `type Query = ()` for a fixed window.
 

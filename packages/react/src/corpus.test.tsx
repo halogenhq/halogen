@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
-import { runCorpus, runElements, type Scene } from '@halogenhq/conformance';
+import { isScene, runCorpus, runElements, type Scene } from '@halogenhq/conformance';
+import type { Widget } from '@halogenhq/core';
 import { router } from '@inertiajs/react';
 import { act, render } from '@testing-library/react';
 import type { ReactNode } from 'react';
@@ -43,10 +44,12 @@ async function mount(scene: Scene, container: HTMLElement) {
     Object.assign(page, scenePage(scene));
     // jsdom lays nothing out, so a chart measured through the setup's ResizeObserver would be drawn at no size: without
     // one, Recharts draws at its container's initial size, axis labels included.
-    if ('data' in scene) {
-        const widgets = 'widgets' in scene ? scene.widgets : scene.dashboard.widgets;
-        if (widgets.some((widget) => widget.component === 'ChartWidget')) vi.stubGlobal('ResizeObserver', undefined);
-    }
+    const widgets: Widget[] = isScene(scene, 'widgets')
+        ? scene.widgets
+        : isScene(scene, 'dashboard')
+          ? scene.dashboard.widgets
+          : [];
+    if (widgets.some((widget) => widget.component === 'ChartWidget')) vi.stubGlobal('ResizeObserver', undefined);
     let unmount = () => {};
     await act(async () => {
         ({ unmount } = render(<SceneView scene={scene} />, { container }));

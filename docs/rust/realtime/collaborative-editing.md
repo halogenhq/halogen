@@ -18,13 +18,13 @@ Let two admins edit the same product description and see each other's carets. Th
 
 Run `laravel halogen:install --collaboration` and apply the migration. The generated `CollaborationDraft` model uses `#[halogen::collaboration_draft]` to implement draft storage.
 
-::include[../../../rust/examples/shop/src/docs/realtime/collaborative_editing.rs#realtime/collaborative-editing/1]{meta='title="src/models/collaboration_draft.rs"'}
+::include[../../../rust/examples/shop/docs/realtime/src/collaborative_editing.rs#realtime/collaborative-editing/1]{meta='title="src/models/collaboration_draft.rs"'}
 
 The panel, resource, record's primary key and field identify a document. `state` holds its bytes. `version` coordinates concurrent updates to those bytes independently of the product's version.
 
 Import `CollaborationDraft` from `crate::models`. Register it with `Panel::collaboration_drafts` on the broadcasting panel.
 
-::include[../../../rust/examples/shop/src/docs/realtime/collaborative_editing.rs#realtime/collaborative-editing/2]{meta='title="src/admin/mod.rs"'}
+::include[../../../rust/examples/shop/docs/realtime/src/collaborative_editing.rs#realtime/collaborative-editing/2]{meta='title="src/admin/mod.rs"'}
 
 The panel fails its boot check if a collaborative field has no draft store.
 
@@ -32,7 +32,7 @@ The panel fails its boot check if a collaborative field has no draft store.
 
 In `ProductResource::form`, enable `RichEditor::collaborative` on `Product::description`. `ProductStatus` supplies the status buttons. Selecting **Archived** disables the full-width editor. The table still searches by product name.
 
-::include[../../../rust/examples/shop/src/docs/realtime/collaborative_editing.rs#realtime/collaborative-editing/3]{meta='title="src/admin/resources/products.rs"'}
+::include[../../../rust/examples/shop/docs/realtime/src/collaborative_editing.rs#realtime/collaborative-editing/3]{meta='title="src/admin/resources/products.rs"'}
 
 Participants see one document with shared selections and carets. Disabling client events removes carets but leaves document synchronization running. Editors in repeater and builder items stay independent.
 
@@ -56,7 +56,7 @@ An upload belongs to the record, so a colleague can save an image you added. Aft
 
 `halogen:prune` removes drafts after 30 days of inactivity by default. To keep them for a week, import `laravel::time::ToSpan` and set `collaboration_draft_retention` after registering the store.
 
-::include[../../../rust/examples/shop/src/docs/realtime/collaborative_editing.rs#realtime/collaborative-editing/4]{meta='title="src/admin/mod.rs"'}
+::include[../../../rust/examples/shop/docs/realtime/src/collaborative_editing.rs#realtime/collaborative-editing/4]{meta='title="src/admin/mod.rs"'}
 
 A zero or negative span panics during panel construction. After pruning, the next editor starts with the saved description.
 

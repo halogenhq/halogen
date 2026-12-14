@@ -161,7 +161,7 @@ var errLazyManager = errors.New("its table can't load its records after its tab:
 // managedLazyProblem refuses a relation manager's table that loads its
 // records after its page, which the manager's tab does as it opens.
 func (r *Resource[M, U]) managedLazyProblem() error {
-	if deref(r.list.Schema.IsLazyLoaded) {
+	if deref(r.list.Schema.LazyLoaded) {
 		return errLazyManager
 	}
 
