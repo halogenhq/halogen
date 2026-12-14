@@ -12,6 +12,7 @@ import (
 	"time"
 
 	"halogenhq.dev/halogen"
+	"halogenhq.dev/halogen/form"
 	"halogenhq.dev/halogen/internal/bind"
 	"halogenhq.dev/halogen/schema"
 )
@@ -35,7 +36,7 @@ type StoreFixtures[R any, U any] struct {
 	search  *storeSearch
 	sort    string
 	outside *string
-	create  *halogen.FormData[R]
+	create  *form.FormData[R]
 	update  *storeUpdate[R]
 }
 
@@ -46,7 +47,7 @@ type storeSearch struct {
 
 type storeUpdate[R any] struct {
 	key  string
-	data *halogen.FormData[R]
+	data *form.FormData[R]
 }
 
 // NewStoreFixtures returns the store as user sees it, holding the records
@@ -89,7 +90,7 @@ func (f *StoreFixtures[R, U]) Outside(key string) *StoreFixtures[R, U] {
 }
 
 // Create sets the form's data that the store creates a record from.
-func (f *StoreFixtures[R, U]) Create(data *halogen.FormData[R]) *StoreFixtures[R, U] {
+func (f *StoreFixtures[R, U]) Create(data *form.FormData[R]) *StoreFixtures[R, U] {
 	f.create = data
 
 	return f
@@ -97,7 +98,7 @@ func (f *StoreFixtures[R, U]) Create(data *halogen.FormData[R]) *StoreFixtures[R
 
 // Update sets the form's data that the store writes over the record whose
 // key is key.
-func (f *StoreFixtures[R, U]) Update(key string, data *halogen.FormData[R]) *StoreFixtures[R, U] {
+func (f *StoreFixtures[R, U]) Update(key string, data *form.FormData[R]) *StoreFixtures[R, U] {
 	f.update = &storeUpdate[R]{key: key, data: data}
 
 	return f

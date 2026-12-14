@@ -14,6 +14,7 @@ import (
 	"go.laravel.com/routing"
 	"go.laravel.com/web"
 
+	"halogenhq.dev/halogen/action"
 	"halogenhq.dev/halogen/i18n"
 	"halogenhq.dev/halogen/internal/bind"
 	"halogenhq.dev/halogen/internal/files"
@@ -106,7 +107,7 @@ type RegisteredPage[U auth.Authenticatable] struct {
 	badge           func(ctx context.Context, user *U) (*schema.NavigationBadge, error)
 	width           schema.Width
 	in              *Cluster
-	actions         []ActionItem
+	actions         []action.Item
 	bound           []bind.ActionItem
 	handlers        []pageHandler[U]
 	problems        []error
@@ -247,7 +248,7 @@ func (c *RegisteredPage[U]) MaxContentWidth(width schema.Width) *RegisteredPage[
 // header, whatever draws the page's content, and runs them at
 // {panel}/{slug}/actions/{action} under the page's Authorize and the
 // action's own.
-func (c *RegisteredPage[U]) HeaderActions(items ...ActionItem) *RegisteredPage[U] {
+func (c *RegisteredPage[U]) HeaderActions(items ...action.Item) *RegisteredPage[U] {
 	c.actions = items
 
 	return c
@@ -343,7 +344,7 @@ func (c *RegisteredPage[U]) boot() []error {
 // schema page or a dashboard, for the user type user, and refuses an action
 // that isn't a page's or that the header holds twice, and key bindings that
 // clash.
-func bindHeaderActions(items []ActionItem, user reflect.Type) ([]bind.ActionItem, []error) {
+func bindHeaderActions(items []action.Item, user reflect.Type) ([]bind.ActionItem, []error) {
 	var bound []bind.ActionItem
 	var problems []error
 	target := bind.ActionTarget{User: user}

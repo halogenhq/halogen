@@ -5,6 +5,7 @@ import (
 	"context"
 
 	"halogenhq.dev/halogen"
+	"halogenhq.dev/halogen/form"
 
 	"shop/models"
 )
@@ -20,7 +21,7 @@ func InTheWarehouse(ctx context.Context, orders *halogen.Resource[models.Order, 
 
 // NewOrderFor links to the order form, with customer chosen.
 func NewOrderFor(ctx context.Context, orders *halogen.Resource[models.Order, models.User], customer *models.Customer) (string, error) {
-	return orders.CreateURL(ctx, func(data *halogen.FormData[models.Order]) {
+	return orders.CreateURL(ctx, func(data *form.FormData[models.Order]) {
 		data.Set(&data.Record().CustomerID, customer.ID)
 	})
 }

@@ -20,20 +20,11 @@ import (
 
 	"halogenhq.dev/halogen/internal/bind"
 	"halogenhq.dev/halogen/schema"
-)
-
-// WidgetPage is a resource's page that shows a header or footer widget.
-type WidgetPage string
-
-// The resource's pages that show widgets.
-const (
-	WidgetPageIndex WidgetPage = "index"
-	WidgetPageEdit  WidgetPage = "edit"
-	WidgetPageView  WidgetPage = "view"
+	"halogenhq.dev/halogen/widgets"
 )
 
 // pageNames are the pages' names in a problem.
-var pageNames = map[WidgetPage]string{WidgetPageIndex: "list", WidgetPageEdit: "edit page", WidgetPageView: "View page"}
+var pageNames = map[widgets.Page]string{widgets.PageIndex: "list", widgets.PageEdit: "edit page", widgets.PageView: "View page"}
 
 // WidgetItem is a widget as a page places it, such as a *widgets.Item.
 type WidgetItem interface {
@@ -76,7 +67,7 @@ func (r *Resource[M, U]) bootWidgets() []error {
 			if above.Type != below.Type {
 				continue
 			}
-			for _, page := range []WidgetPage{WidgetPageIndex, WidgetPageEdit, WidgetPageView} {
+			for _, page := range []widgets.Page{widgets.PageIndex, widgets.PageEdit, widgets.PageView} {
 				if showsOn(above, page) && showsOn(below, page) {
 					problems = append(problems, fmt.Errorf("it shows the %s widget in both its header and its footer on its %s: place each on other pages with On", above.Name, pageNames[page]))
 					break
@@ -116,8 +107,8 @@ func bindWidgets(items []WidgetItem, target bind.WidgetTarget, place string) ([]
 			continue
 		}
 		for _, page := range widget.Pages {
-			if _, ok := pageNames[WidgetPage(page)]; !ok {
-				problems = append(problems, fmt.Errorf("its %s %s shows on %q, which is no page of a resource: give On halogen.WidgetPageIndex, WidgetPageEdit or WidgetPageView", place, widget.Name, page))
+			if _, ok := pageNames[widgets.Page(page)]; !ok {
+				problems = append(problems, fmt.Errorf("its %s %s shows on %q, which is no page of a resource: give On widgets.PageIndex, PageEdit or PageView", place, widget.Name, page))
 			}
 		}
 		if other := slices.IndexFunc(bound, func(other bind.Widget) bool { return other.Name == widget.Name }); other >= 0 {
@@ -135,7 +126,7 @@ func bindWidgets(items []WidgetItem, target bind.WidgetTarget, place string) ([]
 }
 
 // showsOn reports whether widget shows on a resource's page.
-func showsOn(widget bind.Widget, page WidgetPage) bool {
+func showsOn(widget bind.Widget, page widgets.Page) bool {
 	return len(widget.Pages) == 0 || slices.Contains(widget.Pages, string(page))
 }
 
@@ -146,7 +137,7 @@ type placedWidgets interface {
 
 // widgets returns the header and footer widgets that the resource's page
 // shows the user, and the props of their data.
-func (pg *resourcePages[U]) widgets(r *web.Request, page WidgetPage, query *schema.TableQuery) ([]schema.Widget, []schema.Widget, inertia.Props, error) {
+func (pg *resourcePages[U]) widgets(r *web.Request, page widgets.Page, query *schema.TableQuery) ([]schema.Widget, []schema.Widget, inertia.Props, error) {
 	props := inertia.Props{}
 	resource, ok := pg.resource.(placedWidgets)
 	if !ok {
@@ -154,7 +145,7 @@ func (pg *resourcePages[U]) widgets(r *web.Request, page WidgetPage, query *sche
 	}
 	header, footer := resource.placedWidgets()
 	run := bind.WidgetRun{Page: string(page), TableQuery: query}
-	if page != WidgetPageIndex {
+	if page != widgets.PageIndex {
 		run.RecordKey = r.PathValue("record")
 	}
 	shown := func(widgets []bind.Widget) []bind.Widget {

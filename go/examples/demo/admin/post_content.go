@@ -11,7 +11,6 @@ import (
 	"go.laravel.com/model"
 	"go.laravel.com/view"
 
-	"halogenhq.dev/halogen"
 	"halogenhq.dev/halogen/form"
 	"halogenhq.dev/halogen/schema"
 
@@ -155,7 +154,7 @@ func contentEditor(p *models.Post) *form.RichEditor {
 
 // fillReadingTime gives a post without a reading time one from its words,
 // which the editor keeps or corrects.
-func fillReadingTime(_ context.Context, data *halogen.FormData[models.Post], post *models.Post) error {
+func fillReadingTime(_ context.Context, data *form.FormData[models.Post], post *models.Post) error {
 	if minutes, ok := data.Get(&data.Record().ReadingTime); ok && minutes == nil {
 		data.Set(&data.Record().ReadingTime, new(minutesToRead(post)))
 	}

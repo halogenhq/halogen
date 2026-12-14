@@ -12,6 +12,8 @@ import (
 	"go.laravel.com/model"
 	"go.laravel.com/validation"
 
+	"halogenhq.dev/halogen/action"
+	"halogenhq.dev/halogen/form"
 	"halogenhq.dev/halogen/internal/bind"
 	"halogenhq.dev/halogen/internal/names"
 	"halogenhq.dev/halogen/schema"
@@ -38,7 +40,7 @@ type RelationManager[O, R any, U auth.Authenticatable] struct {
 	eager    bool
 	badge    func(ctx context.Context, owner *O) (*schema.NavigationBadge, error)
 	visible  func(owner *O) bool
-	header   []ActionItem
+	header   []action.Item
 	// headerDeclared says that HeaderActions replaced the header's default.
 	headerDeclared bool
 
@@ -75,7 +77,7 @@ func newRelationManager[U auth.Authenticatable, O, R any](relation func(owner *O
 	return &RelationManager[O, R, U]{
 		relation: relation,
 		declared: NewResource[R, U]().ToolbarActions(),
-		header:   []ActionItem{createAction{}},
+		header:   []action.Item{createAction{}},
 		bound:    map[*Resource[R, U]]*Resource[R, U]{},
 	}
 }
@@ -173,7 +175,7 @@ func (m *RelationManager[O, R, U]) FormLockedFunc(locked func(ctx context.Contex
 
 // MutateBeforeFill changes the values that the manager's edit modal starts
 // from, as a resource's MutateBeforeFill does.
-func (m *RelationManager[O, R, U]) MutateBeforeFill(hook func(ctx context.Context, data *FormData[R], record *R) error) *RelationManager[O, R, U] {
+func (m *RelationManager[O, R, U]) MutateBeforeFill(hook func(ctx context.Context, data *form.FormData[R], record *R) error) *RelationManager[O, R, U] {
 	m.declared.MutateBeforeFill(hook)
 
 	return m
@@ -181,7 +183,7 @@ func (m *RelationManager[O, R, U]) MutateBeforeFill(hook func(ctx context.Contex
 
 // MutateBeforeCreate changes the values that the manager's create modal
 // writes, as a resource's MutateBeforeCreate does.
-func (m *RelationManager[O, R, U]) MutateBeforeCreate(hook func(ctx context.Context, data *FormData[R]) error) *RelationManager[O, R, U] {
+func (m *RelationManager[O, R, U]) MutateBeforeCreate(hook func(ctx context.Context, data *form.FormData[R]) error) *RelationManager[O, R, U] {
 	m.declared.MutateBeforeCreate(hook)
 
 	return m
@@ -189,7 +191,7 @@ func (m *RelationManager[O, R, U]) MutateBeforeCreate(hook func(ctx context.Cont
 
 // MutateBeforeSave changes the values that the manager's edit modal writes,
 // as a resource's MutateBeforeSave does.
-func (m *RelationManager[O, R, U]) MutateBeforeSave(hook func(ctx context.Context, data *FormData[R], record *R) error) *RelationManager[O, R, U] {
+func (m *RelationManager[O, R, U]) MutateBeforeSave(hook func(ctx context.Context, data *form.FormData[R], record *R) error) *RelationManager[O, R, U] {
 	m.declared.MutateBeforeSave(hook)
 
 	return m
@@ -266,7 +268,7 @@ func (m *RelationManager[O, R, U]) AfterDelete(hook func(ctx context.Context, re
 // action.NewCreateAction(): any of it, action.NewAttachAction() for a
 // belongs_to_many relation and action.NewAssociateAction() for a has_many
 // one.
-func (m *RelationManager[O, R, U]) HeaderActions(items ...ActionItem) *RelationManager[O, R, U] {
+func (m *RelationManager[O, R, U]) HeaderActions(items ...action.Item) *RelationManager[O, R, U] {
 	m.header, m.headerDeclared = items, true
 
 	return m
@@ -302,7 +304,7 @@ func (m *RelationManager[O, R, U]) Import[I ImportSchema](build func(p *R) I) *R
 // action.NewDissociateAction(), which unlink the record from the owner. An
 // action that changes the record needs the related policy's Update beside
 // its own Authorize.
-func (m *RelationManager[O, R, U]) RecordActions(items ...ActionItem) *RelationManager[O, R, U] {
+func (m *RelationManager[O, R, U]) RecordActions(items ...action.Item) *RelationManager[O, R, U] {
 	m.declared.RecordActions(items...)
 
 	return m
@@ -310,7 +312,7 @@ func (m *RelationManager[O, R, U]) RecordActions(items ...ActionItem) *RelationM
 
 // ToolbarActions sets the bulk actions of the manager's toolbar, by default
 // none.
-func (m *RelationManager[O, R, U]) ToolbarActions(items ...ActionItem) *RelationManager[O, R, U] {
+func (m *RelationManager[O, R, U]) ToolbarActions(items ...action.Item) *RelationManager[O, R, U] {
 	m.declared.ToolbarActions(items...)
 
 	return m
@@ -472,8 +474,8 @@ func (m *RelationManager[O, R, U]) resolveOnce() []error {
 // defaultTransfers returns the built-in Export and Import that the default
 // header shows after Create, for the export and the import that the
 // manager has.
-func (m *RelationManager[O, R, U]) defaultTransfers() []ActionItem {
-	var items []ActionItem
+func (m *RelationManager[O, R, U]) defaultTransfers() []action.Item {
+	var items []action.Item
 	if m.declared.exporter != nil {
 		items = append(items, builtinItem(bind.BuiltinExport))
 	}

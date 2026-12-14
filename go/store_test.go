@@ -61,7 +61,7 @@ func (c editableClippings) Find(_ context.Context, key string, _ *staffer) (*cli
 
 func (c editableClippings) Version(record *clipping) string { return c.versions[record.Name] }
 
-func (c editableClippings) Update(_ context.Context, key, version string, data *halogen.FormData[clipping], _ *staffer) (halogen.Stored[clipping], error) {
+func (c editableClippings) Update(_ context.Context, key, version string, data *form.FormData[clipping], _ *staffer) (halogen.Stored[clipping], error) {
 	for i, row := range c.rows {
 		if row.Name != key {
 			continue
@@ -292,7 +292,7 @@ func (s scans) Find(_ context.Context, key string, _ *staffer) (*scan, error) {
 	return nil, nil
 }
 
-func (s scans) Create(_ context.Context, data *halogen.FormData[scan], _ *staffer) (*scan, error) {
+func (s scans) Create(_ context.Context, data *form.FormData[scan], _ *staffer) (*scan, error) {
 	created := scan{}
 	created.Name, _ = data.Get(&data.Record().Name)
 	created.Path, _ = data.Get(&data.Record().Path)
@@ -301,7 +301,7 @@ func (s scans) Create(_ context.Context, data *halogen.FormData[scan], _ *staffe
 	return &created, nil
 }
 
-func (s scans) Update(ctx context.Context, key, _ string, data *halogen.FormData[scan], user *staffer) (halogen.Stored[scan], error) {
+func (s scans) Update(ctx context.Context, key, _ string, data *form.FormData[scan], user *staffer) (halogen.Stored[scan], error) {
 	found, err := s.Find(ctx, key, user)
 	if found != nil {
 		found.Path, _ = data.Get(&data.Record().Path)

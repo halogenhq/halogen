@@ -40,7 +40,7 @@ func (e testEmail) Handle(context.Context, *staffer, struct{}) (*action.Result, 
 
 func onceAMinute(d *action.Definition[struct{}, struct{}]) *action.Definition[struct{}, struct{}] {
 	return d.RateLimit(rate.PerMinute(1)).
-		RateLimitedNotificationFunc(func(wait time.Duration) *halogen.Notification {
+		RateLimitedNotificationFunc(func(wait time.Duration) action.Notification {
 			return halogen.NewNotification("One test email a minute").
 				Body(fmt.Sprintf("Send the next one in %d seconds.", int(math.Ceil(wait.Seconds())))).
 				Status(schema.StatusWarning)
@@ -75,7 +75,7 @@ func TestARateLimitedToastNeedsARateLimit(t *testing.T) {
 	count := 0
 	renderer := halogentest.NewFixtureRenderer()
 	unlimited := func(d *action.Definition[struct{}, struct{}]) *action.Definition[struct{}, struct{}] {
-		return d.RateLimitedNotificationFunc(func(time.Duration) *halogen.Notification { return halogen.NewNotification("Later") })
+		return d.RateLimitedNotificationFunc(func(time.Duration) action.Notification { return halogen.NewNotification("Later") })
 	}
 	panel := halogen.NewPanel("admin", func(context.Context, *staffer) error { return nil }).Renderer(renderer).CustomPages(
 		halogen.NewCustomPage(tallyPage{&count}).HeaderActions(action.NewPageAction(testEmail{new(int), unlimited})),

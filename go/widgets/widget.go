@@ -14,7 +14,6 @@ import (
 	"go.laravel.com/auth"
 	"go.laravel.com/model"
 
-	"halogenhq.dev/halogen"
 	"halogenhq.dev/halogen/internal/bind"
 	"halogenhq.dev/halogen/internal/names"
 	"halogenhq.dev/halogen/schema"
@@ -71,8 +70,8 @@ func (c *Context[U, F]) Filters() *F {
 
 // Page returns the resource's page that shows the widget, and false on a
 // dashboard.
-func (c *Context[U, F]) Page() (halogen.WidgetPage, bool) {
-	return halogen.WidgetPage(c.run.Page), c.run.Page != ""
+func (c *Context[U, F]) Page() (Page, bool) {
+	return Page(c.run.Page), c.run.Page != ""
 }
 
 // RecordKey returns the route key of the record whose edit or View page
@@ -141,7 +140,7 @@ type Item struct {
 
 // New returns w as a page places it, which its setters configure:
 //
-//	widgets.New(PostsPerWeek{}).On(halogen.WidgetPageIndex).ColumnSpanFull()
+//	widgets.New(PostsPerWeek{}).On(widgets.PageIndex).ColumnSpanFull()
 func New[U, F any, C Content](w Widget[U, F, C]) *Item {
 	var content C
 	t := reflect.TypeOf(w)
@@ -195,9 +194,19 @@ func New[U, F any, C Content](w Widget[U, F, C]) *Item {
 	return item
 }
 
+// Page is a resource's page that shows a header or footer widget.
+type Page string
+
+// The resource's pages that show widgets.
+const (
+	PageIndex Page = "index"
+	PageEdit  Page = "edit"
+	PageView  Page = "view"
+)
+
 // On shows a resource's header or footer widget on pages alone, every page
 // of the resource unless set. A dashboard shows each of its widgets.
-func (i *Item) On(pages ...halogen.WidgetPage) *Item {
+func (i *Item) On(pages ...Page) *Item {
 	for _, page := range pages {
 		i.bound.Pages = append(i.bound.Pages, string(page))
 	}

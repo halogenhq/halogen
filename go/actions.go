@@ -11,19 +11,12 @@ import (
 	"strings"
 	"sync"
 
+	"halogenhq.dev/halogen/action"
 	"halogenhq.dev/halogen/i18n"
 	"halogenhq.dev/halogen/internal/bind"
 	"halogenhq.dev/halogen/internal/names"
 	"halogenhq.dev/halogen/schema"
 )
-
-// ActionItem is an action of a resource's pages, or a group of them, such as
-// an *action.RecordAction, an *action.ActionGroup or the built-in
-// action.NewEditAction(), which the resource binds over its model when the
-// panel registers.
-type ActionItem interface {
-	BindAction(target bind.ActionTarget) (bind.ActionItem, error)
-}
 
 // actionPlace is where a resource's actions show.
 type actionPlace int
@@ -42,7 +35,7 @@ const (
 // resourceActions is a resource's actions in each place, as the host lists
 // them, and once the panel registers, bound over its model.
 type resourceActions struct {
-	declared [places][]ActionItem
+	declared [places][]action.Item
 	set      [places]bool
 	bound    [places][]bind.ActionItem
 	form     []bind.FormAction
@@ -52,42 +45,42 @@ type resourceActions struct {
 // default a menu of the built-in Edit and Delete:
 //
 //	resource.RecordActions(action.NewRecordAction(Publish{}), action.NewActionGroup(action.NewEditAction(), action.NewDeleteAction()))
-func (r *Resource[M, U]) RecordActions(items ...ActionItem) *Resource[M, U] {
+func (r *Resource[M, U]) RecordActions(items ...action.Item) *Resource[M, U] {
 	return r.placeActions(placeRecord, items)
 }
 
 // ToolbarActions sets the bulk actions of the list's toolbar, which run on
 // the selected records, by default the built-in bulk Delete.
-func (r *Resource[M, U]) ToolbarActions(items ...ActionItem) *Resource[M, U] {
+func (r *Resource[M, U]) ToolbarActions(items ...action.Item) *Resource[M, U] {
 	return r.placeActions(placeToolbar, items)
 }
 
 // EditHeaderActions sets the actions in the header of a record's edit page,
 // by default the built-in View and Delete.
-func (r *Resource[M, U]) EditHeaderActions(items ...ActionItem) *Resource[M, U] {
+func (r *Resource[M, U]) EditHeaderActions(items ...action.Item) *Resource[M, U] {
 	return r.placeActions(placeEditHeader, items)
 }
 
 // ViewHeaderActions sets the actions in the header of a record's View page,
 // by default the built-in Edit.
-func (r *Resource[M, U]) ViewHeaderActions(items ...ActionItem) *Resource[M, U] {
+func (r *Resource[M, U]) ViewHeaderActions(items ...action.Item) *Resource[M, U] {
 	return r.placeActions(placeViewHeader, items)
 }
 
 // IndexHeaderActions sets the actions in the header of the resource's list,
 // which run on no record, such as an action.NewResourceAction. It shows none
 // by default.
-func (r *Resource[M, U]) IndexHeaderActions(items ...ActionItem) *Resource[M, U] {
+func (r *Resource[M, U]) IndexHeaderActions(items ...action.Item) *Resource[M, U] {
 	return r.placeActions(placeIndexHeader, items)
 }
 
 // CreateHeaderActions sets the actions in the header of the resource's
 // create page, which run on no record. It shows none by default.
-func (r *Resource[M, U]) CreateHeaderActions(items ...ActionItem) *Resource[M, U] {
+func (r *Resource[M, U]) CreateHeaderActions(items ...action.Item) *Resource[M, U] {
 	return r.placeActions(placeCreateHeader, items)
 }
 
-func (r *Resource[M, U]) placeActions(place actionPlace, items []ActionItem) *Resource[M, U] {
+func (r *Resource[M, U]) placeActions(place actionPlace, items []action.Item) *Resource[M, U] {
 	r.actions.declared[place], r.actions.set[place] = items, true
 
 	return r

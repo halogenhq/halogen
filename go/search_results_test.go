@@ -114,7 +114,7 @@ func (s *tours) Find(_ context.Context, key string, _ *staffer) (*tour, error) {
 	return nil, nil
 }
 
-func (s *tours) Update(ctx context.Context, key, _ string, data *halogen.FormData[tour], user *staffer) (halogen.Stored[tour], error) {
+func (s *tours) Update(ctx context.Context, key, _ string, data *form.FormData[tour], user *staffer) (halogen.Stored[tour], error) {
 	found, err := s.Find(ctx, key, user)
 	if found == nil || err != nil {
 		return halogen.Stored[tour]{}, err

@@ -11,7 +11,7 @@ import (
 	"go.laravel.com/storage"
 	"go.laravel.com/web"
 
-	"halogenhq.dev/halogen"
+	"halogenhq.dev/halogen/form"
 	"halogenhq.dev/halogen/halogentest"
 
 	"demo/models"
@@ -54,8 +54,8 @@ func editor(t *testing.T, ctx context.Context) *models.User {
 }
 
 // renamed returns the form's data that renames an image to name.
-func renamed(name string) *halogen.FormData[stores.MediaFile] {
-	data := halogen.NewFormData(&stores.MediaFile{})
+func renamed(name string) *form.FormData[stores.MediaFile] {
+	data := form.NewFormData(&stores.MediaFile{})
 	data.Set(&data.Record().Name, name)
 
 	return data

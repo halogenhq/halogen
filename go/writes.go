@@ -22,6 +22,7 @@ import (
 	"go.laravel.com/validation"
 	"go.laravel.com/web"
 
+	"halogenhq.dev/halogen/form"
 	"halogenhq.dev/halogen/internal/bind"
 	"halogenhq.dev/halogen/internal/validate"
 	"halogenhq.dev/halogen/schema"
@@ -84,14 +85,14 @@ func (r *Resource[M, U]) store(req *web.Request) (_ any, err error) {
 		return nil, err
 	}
 	if r.mutateBeforeCreate != nil {
-		data := r.formData(&written, schema.OperationCreate)
+		data, values := r.formData(&written, schema.OperationCreate)
 		if err := r.mutateBeforeCreate(req, data); err != nil {
 			return nil, err
 		}
-		if data.err != nil {
-			return nil, fmt.Errorf("halogen: the %s resource's MutateBeforeCreate: %w", r.labels.Slug, data.err)
+		if values.Err != nil {
+			return nil, fmt.Errorf("halogen: the %s resource's MutateBeforeCreate: %w", r.labels.Slug, values.Err)
 		}
-		written.inputs = data.written
+		written.inputs = values.Written
 	}
 	if r.beforeCreate != nil {
 		if err := r.beforeCreate(req); err != nil {
@@ -281,14 +282,14 @@ func (r *Resource[M, U]) update(req *web.Request, record *M) (err error) {
 	}
 	defer func() { err = stored.settle(req, err) }()
 	if r.mutateBeforeSave != nil {
-		data := r.formData(&written, schema.OperationEdit)
+		data, values := r.formData(&written, schema.OperationEdit)
 		if err := r.mutateBeforeSave(req, data, record); err != nil {
 			return err
 		}
-		if data.err != nil {
-			return fmt.Errorf("halogen: the %s resource's MutateBeforeSave: %w", r.labels.Slug, data.err)
+		if values.Err != nil {
+			return fmt.Errorf("halogen: the %s resource's MutateBeforeSave: %w", r.labels.Slug, values.Err)
 		}
-		written.inputs = data.written
+		written.inputs = values.Written
 	}
 	if r.beforeSave != nil {
 		if err := r.beforeSave(req, record); err != nil {
@@ -409,13 +410,16 @@ func (r *Resource[M, U]) Delete(ctx context.Context, record any) error {
 
 // formData returns written's values as the hooks that change them take
 // them, which write each column that they set of the form's fields, but a
-// belongs-to-many relationship's, whose links are the request's.
-func (r *Resource[M, U]) formData(written *written, operation schema.Operation) *FormData[M] {
-	return newFormData(written.scratch.Interface().(*M), written.inputs, func(column string) (bind.Input, bool) {
+// belongs-to-many relationship's, whose links are the request's, and what
+// they hold once a hook has changed them.
+func (r *Resource[M, U]) formData(written *written, operation schema.Operation) (*form.FormData[M], *bind.FormValues) {
+	values := &bind.FormValues{Written: written.inputs, Field: func(column string) (bind.Input, bool) {
 		input, ok := r.input(column, operation)
 
 		return input, ok && input.Link == nil
-	})
+	}}
+
+	return form.FormDataOf(written.scratch.Interface().(*M), values), values
 }
 
 // written is a form's input that passed its rules: the scratch record that

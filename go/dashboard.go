@@ -19,6 +19,7 @@ import (
 	"go.laravel.com/routing"
 	"go.laravel.com/web"
 
+	"halogenhq.dev/halogen/action"
 	"halogenhq.dev/halogen/i18n"
 	"halogenhq.dev/halogen/internal/bind"
 	"halogenhq.dev/halogen/internal/files"
@@ -52,7 +53,7 @@ type Dashboard[U auth.Authenticatable, F any] struct {
 	visible                      func(ctx context.Context) error
 	filters                      func(probe *bind.Probe, f *F) (bind.Form, error)
 	widgets                      []WidgetItem
-	actions                      []ActionItem
+	actions                      []action.Item
 	without                      []string
 
 	booted       bool
@@ -180,7 +181,7 @@ func (d *Dashboard[U, F]) Widgets(widgets ...WidgetItem) *Dashboard[U, F] {
 
 // HeaderActions sets the actions in the dashboard's header, page actions
 // that run on no record.
-func (d *Dashboard[U, F]) HeaderActions(items ...ActionItem) *Dashboard[U, F] {
+func (d *Dashboard[U, F]) HeaderActions(items ...action.Item) *Dashboard[U, F] {
 	d.actions = items
 
 	return d

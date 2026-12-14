@@ -210,7 +210,7 @@ func clicking(listed map[string]any, click ...any) map[string]any {
 }
 
 // onRows sets the row actions of a case, and no toolbar actions.
-func onRows(items ...halogen.ActionItem) func(r *halogen.Resource[post, staff]) *halogen.Resource[post, staff] {
+func onRows(items ...action.Item) func(r *halogen.Resource[post, staff]) *halogen.Resource[post, staff] {
 	return func(r *halogen.Resource[post, staff]) *halogen.Resource[post, staff] {
 		return r.RecordActions(items...).ToolbarActions()
 	}
@@ -302,7 +302,7 @@ func actionPresentation(t testing.TB) []any {
 }
 
 func toolbarActions(t testing.TB) []any {
-	onToolbar := func(items ...halogen.ActionItem) func(r *halogen.Resource[post, staff]) *halogen.Resource[post, staff] {
+	onToolbar := func(items ...action.Item) func(r *halogen.Resource[post, staff]) *halogen.Resource[post, staff] {
 		return func(r *halogen.Resource[post, staff]) *halogen.Resource[post, staff] {
 			return r.RecordActions().ToolbarActions(items...)
 		}
@@ -425,7 +425,7 @@ func layoutOptionsWithActions(t testing.TB) []any {
 
 // managerCase is a case of a relation manager's actions: the posts' table
 // with a title column, the header's actions and the rows' actions.
-func managerCase(t testing.TB, name string, header []halogen.ActionItem, rows []halogen.ActionItem, expect ...any) map[string]any {
+func managerCase(t testing.TB, name string, header []action.Item, rows []action.Item, expect ...any) map[string]any {
 	t.Helper()
 	listed := actionsCase(t, name, func(r *halogen.Resource[post, staff]) *halogen.Resource[post, staff] {
 		return r.RecordActions(rows...).ToolbarActions()
@@ -459,15 +459,15 @@ func managerCase(t testing.TB, name string, header []halogen.ActionItem, rows []
 func relationManagerActions(t testing.TB) []any {
 	return []any{
 		managerCase(t, "a many-to-many manager's create, attach, edit and detach",
-			[]halogen.ActionItem{action.NewCreateAction(), action.NewAttachAction()},
-			[]halogen.ActionItem{action.NewEditAction(), action.NewDetachAction()},
+			[]action.Item{action.NewCreateAction(), action.NewAttachAction()},
+			[]action.Item{action.NewEditAction(), action.NewDetachAction()},
 			map[string]any{"role": "button", "name": map[string]any{"message": "resources.actions.new", "replace": map[string]any{"label": "post"}}},
 			roleNamed("button", "actions.attach"),
 			roleNamed("button", "actions.edit"), openRowActions,
 		),
 		managerCase(t, "a one-to-many manager's associate, delete and dissociate",
-			[]halogen.ActionItem{action.NewAssociateAction()},
-			[]halogen.ActionItem{action.NewDeleteAction(), action.NewDissociateAction()},
+			[]action.Item{action.NewAssociateAction()},
+			[]action.Item{action.NewDeleteAction(), action.NewDissociateAction()},
 			roleNamed("button", "actions.associate"), openRowActions,
 		),
 	}

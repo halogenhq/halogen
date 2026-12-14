@@ -10,6 +10,7 @@ import (
 
 	"go.laravel.com/web"
 
+	"halogenhq.dev/halogen/form"
 	"halogenhq.dev/halogen/internal/bind"
 	"halogenhq.dev/halogen/schema"
 )
@@ -66,16 +67,16 @@ func (r *Resource[M, U]) replicate(req *web.Request, action *bind.Action, record
 		}
 	}
 	copyValue := reflect.ValueOf(&copied).Elem()
-	if mutate, ok := action.Mutate.(func(*FormData[M], *M)); ok {
-		data := newFormData(&copied, inputs, func(column string) (bind.Input, bool) {
+	if mutate, ok := action.Mutate.(func(*form.FormData[M], *M)); ok {
+		values := &bind.FormValues{Written: inputs, Field: func(column string) (bind.Input, bool) {
 			input, ok := r.input(column, schema.OperationCreate)
 			return input, ok && input.Link == nil
-		})
-		mutate(data, source)
-		if data.err != nil {
-			return nil, data.err
+		}}
+		mutate(form.FormDataOf(&copied, values), source)
+		if values.Err != nil {
+			return nil, values.Err
 		}
-		inputs = data.written
+		inputs = values.Written
 	}
 	values := map[string]jsontext.Value{}
 	for _, input := range inputs {

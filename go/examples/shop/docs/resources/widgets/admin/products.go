@@ -55,7 +55,7 @@ func Products() *halogen.Resource[models.Product, models.User] {
 			Delete:  policies.DeleteProduct,
 		}).
 		RecordTitleAttribute(func(p *models.Product) *string { return &p.Name }).
-		HeaderWidgets(widgets.New(StockLevels{}).On(halogen.WidgetPageIndex)).
+		HeaderWidgets(widgets.New(StockLevels{}).On(widgets.PageIndex)).
 		Form(func(p *models.Product) *form.Form {
 			return form.New(form.NewTextInput(&p.Name).Required().MaxLength(255))
 		}).

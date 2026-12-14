@@ -3,7 +3,6 @@ package action
 import (
 	"fmt"
 
-	"halogenhq.dev/halogen"
 	"halogenhq.dev/halogen/internal/bind"
 )
 
@@ -18,10 +17,15 @@ import (
 // Only a record action shows a record's content. The modal shows it at
 // once, so it has no lazy section, and it reads the record alone, so it has
 // no relationship entry.
-func (d *Definition[M, I]) Content[C halogen.InfolistSchema](build func(p *M) C) *Definition[M, I] {
+func (d *Definition[M, I]) Content[C infolist](build func(p *M) C) *Definition[M, I] {
 	d.content = func(probe *bind.Probe, p *M) (bind.Infolist, error) { return build(p).BindInfolist(probe) }
 
 	return d
+}
+
+// infolist is the entries of a modal's content, which entries.New builds.
+type infolist interface {
+	BindInfolist(probe *bind.Probe) (bind.Infolist, error)
 }
 
 // bindContent binds the modal's content over a probe of the model into

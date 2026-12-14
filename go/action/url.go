@@ -45,7 +45,7 @@ func NewURLAction[M any](label string) *URLAction[M] {
 // resource's create page with the record filled in:
 //
 //	URLFunc(func(ctx context.Context, post *models.Post) (string, error) {
-//		return comments.CreateURL(ctx, func(data *halogen.FormData[models.Comment]) {
+//		return comments.CreateURL(ctx, func(data *form.FormData[models.Comment]) {
 //			data.Set(&data.Record().PostID, post.ID)
 //		})
 //	})

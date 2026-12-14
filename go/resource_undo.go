@@ -114,12 +114,12 @@ func (pg *resourcePages[U]) respondWithUndo(r *web.Request, a *bind.Action, resu
 		} else if result.Notification != nil {
 			toast = &Notification{toast: *result.Notification}
 		}
-		result.Send = func(context.Context) error {
+		return pg.panel.respondSending(r, result, func(context.Context) error {
 			if result.Undo != nil {
 				return pg.offerReversal(r, toast, key, result.Undo)
 			}
 			return pg.offerUndo(r, toast, []string{key}, false, false)
-		}
+		})
 	}
 	return pg.panel.respond(r, result)
 }

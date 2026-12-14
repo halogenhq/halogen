@@ -76,11 +76,11 @@ func Posts() *halogen.Resource[models.Post, models.User] {
 		GloballySearchableAttributes(func(p *models.Post) []any { return []any{&p.Title, &p.Excerpt} }).ModifyGlobalSearchQueryFunc(searchPosts).GlobalSearchResultDetailsFunc(searchPostDetails).
 		RecordTitleAttribute(func(p *models.Post) *string { return &p.Title }).
 		MutateBeforeFill(fillReadingTime).
-		MutateBeforeCreate(func(_ context.Context, data *halogen.FormData[models.Post]) error {
+		MutateBeforeCreate(func(_ context.Context, data *form.FormData[models.Post]) error {
 			publishNow(data)
 			return nil
 		}).
-		MutateBeforeSave(func(_ context.Context, data *halogen.FormData[models.Post], _ *models.Post) error {
+		MutateBeforeSave(func(_ context.Context, data *form.FormData[models.Post], _ *models.Post) error {
 			publishNow(data)
 			return nil
 		}).
@@ -425,7 +425,7 @@ func savedPost(ctx context.Context, posts *halogen.Resource[models.Post, models.
 
 // publishNow dates a post that a write publishes without a date to now, so
 // that it goes out at once.
-func publishNow(data *halogen.FormData[models.Post]) {
+func publishNow(data *form.FormData[models.Post]) {
 	post := data.Record()
 	published, _ := data.Get(&post.Published)
 	at, dated := data.Get(&post.PublishedAt)

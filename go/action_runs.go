@@ -780,6 +780,12 @@ func (pg *resourcePages[U]) actionFailed(r *web.Request, err error) *web.Respons
 // web, mail or the phone, data that doesn't encode and a file, which only
 // a download action's link answers with, fail the run with a 500.
 func (p *Panel[U]) respond(r *web.Request, result *bind.Result) *web.Response {
+	return p.respondSending(r, result, nil)
+}
+
+// respondSending responds with result as respond does, with send, when set,
+// sending the run's own toast in place of the panel's.
+func (p *Panel[U]) respondSending(r *web.Request, result *bind.Result, send func(ctx context.Context) error) *web.Response {
 	if result == nil {
 		return web.Back()
 	}
@@ -796,8 +802,12 @@ func (p *Panel[U]) respond(r *web.Request, result *bind.Result) *web.Response {
 		if err := toast.Send(r); err != nil {
 			return web.Fail(err)
 		}
-	} else if result.Send != nil {
-		if err := result.Send(r); err != nil {
+	} else if send != nil {
+		if err := send(r); err != nil {
+			return web.Fail(err)
+		}
+	} else if result.Notification != nil {
+		if err := (&Notification{toast: *result.Notification}).Send(r); err != nil {
 			return web.Fail(err)
 		}
 	}
@@ -860,7 +870,7 @@ func (pg *resourcePages[U]) throttle(r *web.Request, limit *bind.RateLimit, scop
 	_, err := rate.Attempt(r, "halogen.action:"+panelOf(r)+"|"+scope+"|"+auth.ID(r), limit.Limit)
 	if tooMany, ok := errors.AsType[*rate.TooManyAttemptsError](err); ok {
 		if limit.Notification != nil {
-			if sent := limit.Notification(r, tooMany.RetryAfter); sent != nil {
+			if sent := (&Notification{toast: limit.Notification(tooMany.RetryAfter)}).Send(r); sent != nil {
 				return sent
 			}
 			return err

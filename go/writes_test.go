@@ -16,6 +16,7 @@ import (
 	"go.laravel.com/validation/rule"
 	"go.laravel.com/web"
 
+	"halogenhq.dev/halogen/form"
 	"halogenhq.dev/halogen/internal/bind"
 	"halogenhq.dev/halogen/internal/validate"
 	"halogenhq.dev/halogen/schema"
@@ -407,7 +408,7 @@ func TestAHookWritesWhatItSetsOfTheFormsFieldsAlone(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	data := resource.formData(&written, schema.OperationEdit)
+	data, values := resource.formData(&written, schema.OperationEdit)
 	record := data.Record()
 	if title, ok := data.Get(&record.Title); !ok || title != "TypeScript 6" {
 		t.Errorf("the hook reads the title as %q (%v), not the request's", title, ok)
@@ -420,17 +421,17 @@ func TestAHookWritesWhatItSetsOfTheFormsFieldsAlone(t *testing.T) {
 	if got := columns(written); !slices.Equal(got, []string{"title"}) {
 		t.Errorf("the hook changes the write's own fields to %v", got)
 	}
-	written.inputs = data.written
+	written.inputs = values.Written
 	if got := columns(written); !slices.Equal(got, []string{"title", "note"}) {
 		t.Errorf("the save writes %v, not the title and the note that the hook set", got)
 	}
-	if data.err != nil {
-		t.Fatal(data.err)
+	if values.Err != nil {
+		t.Fatal(values.Err)
 	}
 
 	outside := ""
 	data.Set(&outside, "Keep it short")
-	if data.err == nil {
+	if values.Err == nil {
 		t.Error("a hook that sets a string outside the record fails nothing")
 	}
 }
@@ -638,9 +639,9 @@ func TestACreatePagesURLFillsTheFieldsThatACreateWritesWithValuesOfTheirTypes(t 
 	field := func(name string) schema.Component {
 		return schema.Component{Component: "TextInput", Props: map[string]jsontext.Value{"name": jsontext.Value(`"` + name + `"`)}}
 	}
-	form := schema.Form{Components: []schema.Component{field("title"), field("published"), field("published_at"), field("note")}}
+	create := schema.Form{Components: []schema.Component{field("title"), field("published"), field("published_at"), field("note")}}
 
-	filled, err := resource.fillForm(t.Context(), form, fillOf(map[string][]string{
+	filled, err := resource.fillForm(t.Context(), create, fillOf(map[string][]string{
 		"fill[title]":        {"12"},
 		"fill[published]":    {"maybe"},
 		"fill[published_at]": {"2026-12-01T09:00:00Z"},
@@ -661,7 +662,7 @@ func TestACreatePagesURLFillsTheFieldsThatACreateWritesWithValuesOfTheirTypes(t 
 		t.Errorf("the create page starts with %v, not %v", defaults, want)
 	}
 
-	query, err := resource.fillQuery([]func(data *FormData[story]){func(data *FormData[story]) {
+	query, err := resource.fillQuery([]func(data *form.FormData[story]){func(data *form.FormData[story]) {
 		data.Set(&data.Record().Title, "Go 1.27")
 		data.Set(&data.Record().Published, true)
 		data.Set(&data.Record().Note, "Not on a create")

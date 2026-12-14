@@ -182,7 +182,7 @@ func nextMonth() *action.ReplicateAction {
 		Label("Duplicate as next month's meetup").
 		ModalDescription("The copy starts a month later, without this meetup's slides and agenda.").
 		ExcludedAttributes(func(m *models.Meetup) []any { return []any{&m.Slides, &m.SlideNames} }).
-		MutateRecordDataFunc(func(data *halogen.FormData[models.Meetup], meetup *models.Meetup) {
+		MutateRecordDataFunc(func(data *form.FormData[models.Meetup], meetup *models.Meetup) {
 			copied := data.Record()
 			data.Set(&copied.StartsAt, meetup.StartsAt.AddDate(0, 1, 0))
 			data.Set(&copied.EndsAt, later(meetup.EndsAt))

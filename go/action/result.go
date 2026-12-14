@@ -9,7 +9,6 @@ import (
 
 	"go.laravel.com/web"
 
-	"halogenhq.dev/halogen"
 	"halogenhq.dev/halogen/internal/bind"
 	"halogenhq.dev/halogen/schema"
 )
@@ -18,7 +17,7 @@ import (
 // to, back to the page it ran from unless Redirect sets one, or the file it
 // downloads.
 type Result struct {
-	notification *halogen.Notification
+	notification *schema.Notification
 	redirect     string
 	leads        bind.Leads
 	download     *web.Response
@@ -31,19 +30,27 @@ type Result struct {
 // Success returns a run's result whose toast is a success titled title, as
 // in Success("Published.").
 func Success(title string) *Result {
-	return &Result{notification: halogen.NewNotification(title).Status(schema.StatusSuccess)}
+	return &Result{notification: &schema.Notification{Title: title, Status: schema.StatusSuccess}}
 }
 
 // Danger returns a run's result whose toast is a danger titled title, for a
 // run that did nothing that the user asked for.
 func Danger(title string) *Result {
-	return &Result{notification: halogen.NewNotification(title).Status(schema.StatusDanger)}
+	return &Result{notification: &schema.Notification{Title: title, Status: schema.StatusDanger}}
+}
+
+// Notification is a run's toast, such as a *halogen.Notification.
+type Notification interface {
+	// Toast returns the toast as the page receives it.
+	Toast() schema.Notification
 }
 
 // Notify returns a run's result whose toast is notification, with the
 // status, body and duration it sets.
-func Notify(notification *halogen.Notification) *Result {
-	return &Result{notification: notification}
+func Notify(notification Notification) *Result {
+	toast := notification.Toast()
+
+	return &Result{notification: &toast}
 }
 
 // None returns a run's result with no toast of its own: the panel then shows
@@ -170,14 +177,7 @@ func (r *Result) bound() *bind.Result {
 	if r == nil {
 		return &bind.Result{}
 	}
-	result := &bind.Result{Undo: r.undo, Redirect: r.redirect, Leads: r.leads, Download: r.download, Partial: r.partial, Data: r.data, DataErr: r.dataErr}
-	if r.notification != nil {
-		toast := r.notification.Toast()
-		result.Notification = &toast
-		result.Send = r.notification.Send
-	}
-
-	return result
+	return &bind.Result{Notification: r.notification, Undo: r.undo, Redirect: r.redirect, Leads: r.leads, Download: r.download, Partial: r.partial, Data: r.data, DataErr: r.dataErr}
 }
 
 // Skip skips one record of a bulk action's run for reason, which the toast

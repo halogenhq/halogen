@@ -365,7 +365,7 @@ func TestAFillHookChangesTheEditPageAndNotTheRecord(t *testing.T) {
 		Form(func(e *entry) *form.Form { return form.New(form.NewTextInput(&e.Title)) }).
 		Table(func(e *entry) *table.Table { return table.New(table.NewTextColumn(&e.Title)) }).
 		RecordTitleAttribute(func(e *entry) *string { return &e.Title }).
-		MutateBeforeFill(func(_ context.Context, data *halogen.FormData[entry], record *entry) error {
+		MutateBeforeFill(func(_ context.Context, data *form.FormData[entry], record *entry) error {
 			filled := data.Record()
 			data.Set(&filled.Title, strings.ToUpper(record.Title))
 			return nil

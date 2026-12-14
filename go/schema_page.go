@@ -19,6 +19,7 @@ import (
 	"go.laravel.com/routing"
 	"go.laravel.com/web"
 
+	"halogenhq.dev/halogen/action"
 	"halogenhq.dev/halogen/i18n"
 	"halogenhq.dev/halogen/internal/bind"
 	"halogenhq.dev/halogen/internal/files"
@@ -62,7 +63,7 @@ type Page[D any, U auth.Authenticatable] struct {
 	versions        *pageVersions
 	subheadingFunc  func(user *U, data *D) string
 	submitLabelFunc func(user *U, data *D) string
-	headerActions   []ActionItem
+	headerActions   []action.Item
 	widgets         [2][]WidgetItem
 	discussions     bool
 	moderators      func() auth.Ability[U]

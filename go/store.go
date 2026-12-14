@@ -12,6 +12,7 @@ import (
 	"go.laravel.com/event"
 	"go.laravel.com/web"
 
+	"halogenhq.dev/halogen/form"
 	"halogenhq.dev/halogen/internal/bind"
 	"halogenhq.dev/halogen/schema"
 )
@@ -46,7 +47,7 @@ type StoreFinder[R, U any] interface {
 type StoreCreator[R, U any] interface {
 	// Create creates a record from the form's validated data, and returns
 	// it.
-	Create(ctx context.Context, data *FormData[R], user *U) (*R, error)
+	Create(ctx context.Context, data *form.FormData[R], user *U) (*R, error)
 }
 
 // StoreUpdater is a record store that writes the form's data over a record,
@@ -56,7 +57,7 @@ type StoreUpdater[R, U any] interface {
 	// key, unless its version is no longer version, the one that the edit
 	// page was given: then it writes nothing and returns the current record
 	// as Stale.
-	Update(ctx context.Context, key, version string, data *FormData[R], user *U) (Stored[R], error)
+	Update(ctx context.Context, key, version string, data *form.FormData[R], user *U) (Stored[R], error)
 }
 
 // StoreDeleter is a record store that deletes a record, which the delete
@@ -265,13 +266,13 @@ func (r *Resource[M, U]) createStored(req *web.Request) (_ any, err error) {
 	if err := r.fillOnCreate(req, &written); err != nil {
 		return nil, err
 	}
-	data := r.formData(&written, schema.OperationCreate)
+	data, values := r.formData(&written, schema.OperationCreate)
 	if r.mutateBeforeCreate != nil {
 		if err := r.mutateBeforeCreate(req, data); err != nil {
 			return nil, err
 		}
-		if data.err != nil {
-			return nil, fmt.Errorf("halogen: the %s resource's MutateBeforeCreate: %w", r.labels.Slug, data.err)
+		if values.Err != nil {
+			return nil, fmt.Errorf("halogen: the %s resource's MutateBeforeCreate: %w", r.labels.Slug, values.Err)
 		}
 	}
 	if r.beforeCreate != nil {
@@ -340,13 +341,13 @@ func (r *Resource[M, U]) updateStored(req *web.Request, stored *M) (err error) {
 		return err
 	}
 	defer func() { err = uploads.settle(req, err) }()
-	data := r.formData(&written, schema.OperationEdit)
+	data, values := r.formData(&written, schema.OperationEdit)
 	if r.mutateBeforeSave != nil {
 		if err := r.mutateBeforeSave(req, data, stored); err != nil {
 			return err
 		}
-		if data.err != nil {
-			return fmt.Errorf("halogen: the %s resource's MutateBeforeSave: %w", r.labels.Slug, data.err)
+		if values.Err != nil {
+			return fmt.Errorf("halogen: the %s resource's MutateBeforeSave: %w", r.labels.Slug, values.Err)
 		}
 	}
 	if r.beforeSave != nil {

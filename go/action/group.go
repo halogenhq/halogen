@@ -4,10 +4,17 @@ import (
 	"errors"
 	"fmt"
 
-	"halogenhq.dev/halogen"
 	"halogenhq.dev/halogen/internal/bind"
 	"halogenhq.dev/halogen/schema"
 )
+
+// Item is an action of a resource's pages, or a group of them, such as an
+// *action.RecordAction, an *action.ActionGroup or the built-in
+// action.NewEditAction(), which the resource binds over its model when the
+// panel registers.
+type Item interface {
+	BindAction(target bind.ActionTarget) (bind.ActionItem, error)
+}
 
 // ActionGroup is a group of actions behind one trigger, a menu unless
 // ButtonGroup shows them side by side. A group inside a group is a labelled
@@ -15,7 +22,7 @@ import (
 type ActionGroup struct {
 	trigger[*ActionGroup]
 
-	items             []halogen.ActionItem
+	items             []Item
 	dropdownPlacement schema.DropdownPlacement
 	dropdownWidth     schema.Width
 	maxHeight         int64
@@ -25,7 +32,7 @@ type ActionGroup struct {
 // NewActionGroup returns a group of items, actions or groups:
 //
 //	action.NewActionGroup(action.NewEditAction(), action.NewDeleteAction())
-func NewActionGroup(items ...halogen.ActionItem) *ActionGroup {
+func NewActionGroup(items ...Item) *ActionGroup {
 	g := &ActionGroup{items: items}
 	g.self = g
 

@@ -20,6 +20,7 @@ import (
 	"go.laravel.com/web"
 
 	"halogenhq.dev/halogen"
+	"halogenhq.dev/halogen/form"
 
 	"demo/models"
 )
@@ -140,7 +141,7 @@ func (MediaStore) Find(ctx context.Context, key string, _ *models.User) (*MediaF
 // since the disk's Move replaces a file at its destination: two editors who
 // give two images one name rename the first, and the second learns that the
 // name is taken.
-func (s MediaStore) Update(ctx context.Context, key, version string, data *halogen.FormData[MediaFile], _ *models.User) (stored halogen.Stored[MediaFile], err error) {
+func (s MediaStore) Update(ctx context.Context, key, version string, data *form.FormData[MediaFile], _ *models.User) (stored halogen.Stored[MediaFile], err error) {
 	err = locked(ctx, func(ctx context.Context) error {
 		stored, err = s.rename(ctx, key, version, data)
 		return err
@@ -151,7 +152,7 @@ func (s MediaStore) Update(ctx context.Context, key, version string, data *halog
 
 // rename renames the image named key as Update says, with the library
 // locked.
-func (s MediaStore) rename(ctx context.Context, key, version string, data *halogen.FormData[MediaFile]) (halogen.Stored[MediaFile], error) {
+func (s MediaStore) rename(ctx context.Context, key, version string, data *form.FormData[MediaFile]) (halogen.Stored[MediaFile], error) {
 	disk := storage.Use(mediaDisk)
 	current, err := image(ctx, disk, key)
 	if err != nil {

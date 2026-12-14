@@ -10,6 +10,7 @@ import (
 	"testing"
 
 	"halogenhq.dev/halogen"
+	"halogenhq.dev/halogen/form"
 	"halogenhq.dev/halogen/halogentest"
 )
 
@@ -88,7 +89,7 @@ func (s *notes) Version(record *note) string {
 	return strconv.Itoa(s.versions[record.Key])
 }
 
-func (s *notes) Update(_ context.Context, key, version string, data *halogen.FormData[note], _ *reader) (halogen.Stored[note], error) {
+func (s *notes) Update(_ context.Context, key, version string, data *form.FormData[note], _ *reader) (halogen.Stored[note], error) {
 	row := s.rows[key]
 	if version != "" && version != s.Version(&row) {
 		return halogen.Stored[note]{Record: &row, Stale: true}, nil
@@ -109,7 +110,7 @@ func (s *notes) Delete(_ context.Context, key string, _ *reader) error {
 }
 
 func TestAStoreThatKeepsTheContractConforms(t *testing.T) {
-	data := halogen.NewFormData(&note{})
+	data := form.NewFormData(&note{})
 	data.Set(&data.Record().Text, "rewritten")
 	fixtures := halogentest.NewStoreFixtures(&reader{ID: 1}, func(n *note) *string { return &n.Key }, "alpha.txt", "beta.md", "gamma.txt", "delta.md").
 		Search(".md", "beta.md", "delta.md").

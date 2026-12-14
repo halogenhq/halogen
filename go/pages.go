@@ -23,6 +23,7 @@ import (
 
 	"halogenhq.dev/halogen/internal/bind"
 	"halogenhq.dev/halogen/schema"
+	"halogenhq.dev/halogen/widgets"
 )
 
 // The Inertia pages of a resource, by the names that the contract's pages
@@ -79,7 +80,7 @@ func (pg *resourcePages[U]) index(r *web.Request) *web.Response {
 	if err != nil {
 		return web.Fail(err)
 	}
-	headerWidgets, footerWidgets, widgetProps, err := pg.widgets(r, WidgetPageIndex, &query)
+	headerWidgets, footerWidgets, widgetProps, err := pg.widgets(r, widgets.PageIndex, &query)
 	if err != nil {
 		return web.Fail(err)
 	}
@@ -598,7 +599,7 @@ func (pg *resourcePages[U]) show(r *web.Request) *web.Response {
 	lazy["optionLabels"] = inertia.Lazy(func(context.Context) (schema.OptionLabels, error) { return pg.optionLabels(r, record) })
 	lazy["fileUrls"] = inertia.Lazy(func(ctx context.Context) (schema.FileURLs, error) { return pg.fileURLs(ctx, attributes, true) })
 	lazy["actionModal"] = pg.actionModal(r, recordView)
-	headerWidgets, footerWidgets, widgetProps, err := pg.widgets(r, WidgetPageView, nil)
+	headerWidgets, footerWidgets, widgetProps, err := pg.widgets(r, widgets.PageView, nil)
 	if err != nil {
 		return web.Fail(err)
 	}
@@ -686,7 +687,7 @@ func (pg *resourcePages[U]) edit(r *web.Request) *web.Response {
 		return pg.fileURLs(ctx, attributes, viewer)
 	})
 	lazy["actionModal"] = pg.actionModal(r, recordEdit)
-	headerWidgets, footerWidgets, widgetProps, err := pg.widgets(r, WidgetPageEdit, nil)
+	headerWidgets, footerWidgets, widgetProps, err := pg.widgets(r, widgets.PageEdit, nil)
 	if err != nil {
 		return web.Fail(err)
 	}

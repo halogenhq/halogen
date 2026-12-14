@@ -24,8 +24,8 @@ func (pinClipping) Definition(d *action.Definition[struct{}, struct{}]) *action.
 	return d.Name("pin").Icon("pin")
 }
 
-func (p pinClipping) Handle(_ context.Context, _ *staffer, resource halogen.ResourceIdentity, key string, _ struct{}) (*action.Result, error) {
-	*p.ran = append(*p.ran, "pin "+resource.Labels().Slug+"/"+key)
+func (p pinClipping) Handle(_ context.Context, _ *staffer, resource, key string, _ struct{}) (*action.Result, error) {
+	*p.ran = append(*p.ran, "pin "+resource+"/"+key)
 	return action.Success("Pinned."), nil
 }
 
@@ -35,8 +35,8 @@ func (syncClippings) Definition(d *action.Definition[struct{}, struct{}]) *actio
 	return d.Name("sync")
 }
 
-func (s syncClippings) Handle(_ context.Context, _ *staffer, resource halogen.ResourceIdentity, _ struct{}) (*action.Result, error) {
-	*s.ran = append(*s.ran, "sync "+resource.Labels().Slug)
+func (s syncClippings) Handle(_ context.Context, _ *staffer, resource string, _ struct{}) (*action.Result, error) {
+	*s.ran = append(*s.ran, "sync "+resource)
 	return nil, nil
 }
 
@@ -46,7 +46,7 @@ func (archiveClipping) Definition(d *action.Definition[struct{}, struct{}]) *act
 	return d.Name("archive")
 }
 
-func (a archiveClipping) Handle(_ context.Context, _ *staffer, _ halogen.ResourceIdentity, key string, _ struct{}) error {
+func (a archiveClipping) Handle(_ context.Context, _ *staffer, _, key string, _ struct{}) error {
 	*a.ran = append(*a.ran, "archive "+key)
 	return nil
 }

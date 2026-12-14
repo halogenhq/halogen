@@ -4,7 +4,7 @@ import (
 	"strings"
 	"testing"
 
-	"halogenhq.dev/halogen"
+	"halogenhq.dev/halogen/form"
 	"halogenhq.dev/halogen/internal/bind"
 )
 
@@ -13,7 +13,7 @@ func TestReplicateLeavesItsExcludedColumnsOutOfTheCopy(t *testing.T) {
 	target := bind.ActionTarget{Probe: probe, Model: probe.Type()}
 	bound, err := NewReplicateAction().Label("Duplicate").
 		ExcludedAttributes(func(c *comment) []any { return []any{&c.Pinned} }).
-		MutateRecordDataFunc(func(data *halogen.FormData[comment], c *comment) { data.Set(&data.Record().Status, "draft") }).
+		MutateRecordDataFunc(func(data *form.FormData[comment], c *comment) { data.Set(&data.Record().Status, "draft") }).
 		BindAction(target)
 	if err != nil {
 		t.Fatal(err)
@@ -26,7 +26,7 @@ func TestReplicateLeavesItsExcludedColumnsOutOfTheCopy(t *testing.T) {
 		t.Errorf("the copy leaves out %v and mutates with %v", action.Excluded, action.Mutate)
 	}
 
-	_, err = NewReplicateAction().MutateRecordDataFunc(func(*halogen.FormData[note], *note) {}).BindAction(target)
+	_, err = NewReplicateAction().MutateRecordDataFunc(func(*form.FormData[note], *note) {}).BindAction(target)
 	if err == nil || !strings.Contains(err.Error(), "its MutateRecordDataFunc is of type") {
 		t.Errorf("a mutation of another model binds with %v", err)
 	}
