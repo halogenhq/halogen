@@ -273,10 +273,9 @@ export const records = (table: Locator) =>
         .getByRole('row')
         .filter({ has: table.page().getByRole('cell').nth(1) });
 
-// Every header of the head but a group's heading. A grouped head puts the columns outside a group in its first row,
-// across both rows, and a group's columns in the second, so this order isn't the cells'; `columnIndex` gives that.
-export const columnHeaders = (table: Locator) =>
-    table.getByRole('rowgroup').first().locator('th:not([scope="colgroup"])');
+// Every header of the head, a group's heading among them. A grouped head puts the columns outside a group in its first
+// row, across both rows, and a group's columns in the second, so this order isn't the cells'; `columnIndex` gives that.
+export const columnHeaders = (table: Locator) => table.getByRole('rowgroup').first().getByRole('columnheader');
 
 // The place of the column headed `label` among a row's cells, or -1, from the head's slots as the table lays them out:
 // each header fills the slots it spans, and the last row's slots hold the columns in order.
