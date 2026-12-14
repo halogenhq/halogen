@@ -4,7 +4,6 @@
     "description": "The channels that the panel broadcasts on, the names its events arrive under, and their payloads.",
     "$defs": {
         "BroadcastChannel": {
-            "title": "BroadcastChannel",
             "description": "The channels that the panel broadcasts on, by pattern. `{panel}` is the panel's path without its slashes, `root` for `/`, after its domain and `;` when it has one, and under a tenant followed by `.{tenant}`; `{resource}` is the resource's slug, a cluster's `/` written `;`; `{key}` is a record's primary key, and a record whose key holds a dot has no channel of its own. The private channels take the `private-` prefix, which the names here leave out.",
             "anyOf": [
                 {
@@ -35,7 +34,6 @@
             ]
         },
         "BroadcastEvent": {
-            "title": "BroadcastEvent",
             "description": "The names that the panel's broadcasts arrive under, each with its payload: `RecordsChanged` a `RecordsChanged`, `DiscussionChanged` a `DiscussionChanged`, `halogen.notification` a `Notification`, `halogen.queued-run` a `QueuedRunProgress`, `halogen.collaboration` a `CollaborationUpdated`, and the client events that browsers send each other, `client-focus` a `FieldFocus` and `client-awareness` a `CaretAwareness`. A presence channel's member info is a `PresenceMember`. A host's own event, which a list, a widget or the navigation's badges follow on a channel of the host's (`live_on_channel`), arrives under the host's name for it with a payload that the contract doesn't describe: it reaches the renderer through the page's live props alone, and a list counts each one as one change, since it names no record.",
             "enum": [
                 "RecordsChanged",
@@ -48,7 +46,6 @@
             ]
         },
         "CaretAwareness": {
-            "title": "CaretAwareness",
             "description": "The carets of a collaborative field's editors, which each browser sends the others on the field's channel.",
             "type": "object",
             "properties": {
@@ -64,7 +61,6 @@
             "additionalProperties": false
         },
         "CollaborationAccepted": {
-            "title": "CollaborationAccepted",
             "description": "Whether the draft took an update. One that it didn't take, an initial update of a document that\nhas a draft, or an update of a document whose draft is gone, tells the browser to sync again.",
             "properties": {
                 "accepted": {
@@ -79,7 +75,6 @@
             "additionalProperties": false
         },
         "CollaborationSync": {
-            "title": "CollaborationSync",
             "description": "A collaborative document's draft, which `GET {record}/fields/{name}/collaboration` answers:\nwith `?state_vector=`, a Yjs state vector in base64, what the draft holds beyond it, or else the\nwhole draft.",
             "properties": {
                 "update": {
@@ -97,8 +92,7 @@
             "additionalProperties": false
         },
         "CollaborationUpdate": {
-            "title": "CollaborationUpdate",
-            "description": "An update of a collaborative document that a browser sends: `POST\n{record}/fields/{name}/collaboration`, which [`CollaborationAccepted`] answers.",
+            "description": "An update of a collaborative document that a browser sends: `POST\n{record}/fields/{name}/collaboration`, which `CollaborationAccepted` answers.",
             "properties": {
                 "initial": {
                     "description": "Whether the update is the document's first content, from the field's saved value, which\nstarts its draft unless another browser started it first.",
@@ -116,8 +110,7 @@
             "additionalProperties": false
         },
         "CollaborationUpdated": {
-            "title": "CollaborationUpdated",
-            "description": "What the others' browsers hear of an update that a browser sent, as the message\n`halogen.collaboration` on the document's channel: the update itself while it is small, or\n`null` for one too big for a broadcast, which each browser then fetches as [`CollaborationSync`]\nby its state vector.",
+            "description": "What the others' browsers hear of an update that a browser sent, as the message\n`halogen.collaboration` on the document's channel: the update itself while it is small, or\n`null` for one too big for a broadcast, which each browser then fetches as `CollaborationSync`\nby its state vector.",
             "properties": {
                 "update": {
                     "description": "The update, in Yjs's first encoding and base64.",
@@ -134,7 +127,6 @@
             "additionalProperties": false
         },
         "DiscussionChanged": {
-            "title": "DiscussionChanged",
             "description": "The event `DiscussionChanged`: a message of a discussion was posted, edited or deleted, on the channel of the discussion's record or resource. Each page that shows the discussion reloads it.",
             "type": "object",
             "properties": {
@@ -149,17 +141,12 @@
             "additionalProperties": false
         },
         "DiscussionPosted": {
-            "title": "DiscussionPosted",
             "additionalProperties": false,
             "description": "What a post or an edit answers: the message as its author sees it, and the users whom it\nmentioned and who weren't notified, since they may not read the discussion, or don't exist, by the\nIDs that the request sent.",
             "properties": {
                 "message": {
-                    "description": "The message.",
-                    "allOf": [
-                        {
-                            "$ref": "./pages.schema.json#/$defs/DiscussionMessage"
-                        }
-                    ]
+                    "$ref": "./pages.schema.json#/$defs/DiscussionMessage",
+                    "description": "The message."
                 },
                 "unnotified": {
                     "type": "array",
@@ -176,7 +163,6 @@
             "type": "object"
         },
         "FieldFocus": {
-            "title": "FieldFocus",
             "additionalProperties": false,
             "description": "What a form tells the others on its record's presence channel as the user moves between its\nfields: the path of the field they are in, or none once they leave it, and never its value.",
             "properties": {
@@ -194,7 +180,6 @@
             "type": "object"
         },
         "PresenceMember": {
-            "title": "PresenceMember",
             "additionalProperties": false,
             "description": "A user on a record's presence channel, as the others who have the record open see them: what the\npanel shows of them, never their email address.",
             "properties": {
@@ -206,12 +191,8 @@
                     ]
                 },
                 "id": {
-                    "description": "The ID that the session stores.",
-                    "allOf": [
-                        {
-                            "$ref": "./records.schema.json#/$defs/RecordKey"
-                        }
-                    ]
+                    "$ref": "./records.schema.json#/$defs/RecordKey",
+                    "description": "The ID that the session stores."
                 },
                 "name": {
                     "description": "The user's name.",
@@ -226,7 +207,6 @@
             "type": "object"
         },
         "QueuedRunProgress": {
-            "title": "QueuedRunProgress",
             "description": "The event `halogen.queued-run` on the user's channel: a queued run of theirs moved on, and the pages reload its progress.",
             "type": "object",
             "properties": {
@@ -241,7 +221,6 @@
             "additionalProperties": false
         },
         "RecordsChanged": {
-            "title": "RecordsChanged",
             "description": "The event `RecordsChanged` of a write of a resource's record, on the resource's channel and the record's: the IDs of the record and of the user who wrote it alone, which each browser reloads under its user's policy.",
             "type": "object",
             "properties": {

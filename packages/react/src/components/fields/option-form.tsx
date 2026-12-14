@@ -2,7 +2,7 @@ import { shownFields, type OptionForm, type SelectOption } from '@halogenhq/core
 import { http } from '@inertiajs/react';
 import { useEffect, useState } from 'react';
 import { controlSurface } from '@/components/fields/control-state';
-import { FormRenderer } from '@/components/form-renderer';
+import { FormRenderer } from '@/components/form/form-renderer';
 import { SubmitButton } from '@/components/submit-button';
 import { Button } from '@/components/ui/button';
 import { ResponsiveDialog, ResponsiveDialogContent } from '@/components/patterns/responsive-dialog';

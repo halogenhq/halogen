@@ -4,6 +4,7 @@ use super::{FieldBase, is_false};
 
 /// A color input. The wire carries the color as CSS text in the picker's `format`: hex by default,
 /// such as `#f59e0b`.
+#[serde_with::skip_serializing_none]
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct ColorPicker {
@@ -15,7 +16,6 @@ pub struct ColorPicker {
     #[serde(default, skip_serializing_if = "is_false")]
     pub nullable: bool,
     /// How the color is written. It defaults to hex.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub format: Option<ColorFormat>,
     /// Whether the color may be transparent, which a slider then sets.
     #[serde(default, skip_serializing_if = "is_false")]

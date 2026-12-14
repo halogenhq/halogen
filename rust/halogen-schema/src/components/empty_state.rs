@@ -5,16 +5,15 @@ use crate::Icon;
 
 /// A placeholder among a form's or an infolist's components for something that has nothing to show
 /// yet, with an icon, a heading and a description. It writes nothing.
+#[serde_with::skip_serializing_none]
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct EmptyState {
     /// What has nothing to show, as in "No sponsors yet".
     pub heading: String,
     /// The text under the heading, such as what to do next.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub description: Option<String>,
     /// The icon above the heading.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub icon: Option<Icon>,
     /// How many of its parent's grid columns the placeholder spans. It defaults to all of them.
     #[serde(default, skip_serializing_if = "Responsive::is_empty")]

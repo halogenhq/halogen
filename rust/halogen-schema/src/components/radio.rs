@@ -5,6 +5,7 @@ use serde::{Deserialize, Serialize};
 use super::{FieldBase, GridDirection, Responsive, SelectOption, is_false};
 
 /// A choice of one option among radio buttons, all shown at once.
+#[serde_with::skip_serializing_none]
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Radio {
@@ -32,7 +33,6 @@ pub struct Radio {
     #[serde(default, skip_serializing_if = "Responsive::is_empty")]
     pub columns: Responsive<u8>,
     /// The order the options fill the columns in. It defaults to across, row by row.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub grid_direction: Option<GridDirection>,
     /// The values of the options that show but can't be chosen, which the server refuses too.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]

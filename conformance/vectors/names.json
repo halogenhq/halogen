@@ -1,5 +1,5 @@
 {
-    "description": "The contract's naming rule (contract/README.md, \"Wire IDs\"), case by case. Each of `cases` is a declared name, the ID and the title that a type with that name derives (an action's ID, a widget's name, a page's or a cluster's slug and title), and the slug and labels of a resource whose model has that name. Each of `labels` is a label and the key that it derives, the same for a tab's key, a wizard step's key, a lazy section's key, a relation group's name and the name of a URL, client or notification action. Every language passes every case.",
+    "description": "Apply the Wire IDs rule in contract/README.md. Each item in `cases` gives a declared name, its ID and title, and the slug and labels of a resource with that model name. Each item in `labels` gives a label and the key it produces.",
     "cases": [
         { "name": "Post", "id": "post", "title": "Post", "slug": "posts", "modelLabel": "post", "pluralModelLabel": "posts", "navigationLabel": "Posts" },
         { "name": "BlogPost", "id": "blog-post", "title": "Blog Post", "slug": "blog-posts", "modelLabel": "blog post", "pluralModelLabel": "blog posts", "navigationLabel": "Blog Posts" },

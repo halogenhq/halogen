@@ -38,17 +38,18 @@ pub enum ActivityOriginKind {
 }
 
 /// Where an entry comes from, when it isn't the panel's own pages.
+#[serde_with::skip_serializing_none]
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct ActivityOrigin {
     /// What the client is.
     pub kind: ActivityOriginKind,
     /// The client's name, such as `Claude`, for an MCP or an API client.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub client: Option<String>,
 }
 
 /// A field that an entry changed, as the viewer may see it now.
+#[serde_with::skip_serializing_none]
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct ActivityChange {
@@ -64,11 +65,11 @@ pub struct ActivityChange {
     #[serde(default, skip_serializing_if = "crate::components::is_false")]
     pub masked: bool,
     /// The form's field, which formats both values as the record's View page would.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub component: Option<Component>,
 }
 
 /// An entry of the activity log, as a viewer sees it.
+#[serde_with::skip_serializing_none]
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct ActivityEntry {
@@ -82,26 +83,19 @@ pub struct ActivityEntry {
     /// What happened, in the panel's words: "Created", or an action's label.
     pub label: String,
     /// The user who wrote, ran or did it, when the account still exists.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub actor: Option<PanelUser>,
     /// Where the entry comes from, when it isn't the panel's own pages: a client that acted as the
     /// actor.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub origin: Option<ActivityOrigin>,
     /// The slug of the record's resource, when the entry has one.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub resource: Option<String>,
     /// What one record of the resource is called, such as "post".
-    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub resource_label: Option<String>,
     /// The record's key, when the entry has a record.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub record_key: Option<String>,
     /// The record's View page, when the record still exists and the viewer may view it.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub record_url: Option<String>,
     /// How many records the bulk run of the entry wrote, which share its batch.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub batch_size: Option<u64>,
     /// The fields that the write changed and the viewer may see now, in the form's order.
     #[serde(default)]

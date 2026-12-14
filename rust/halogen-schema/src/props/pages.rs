@@ -12,6 +12,7 @@ use crate::{
 
 /// The props of a dashboard's page, `Halogen/Dashboard`: the panel's home page without a dashboard
 /// sends the shared ones alone.
+#[serde_with::skip_serializing_none]
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct DashboardProps {
@@ -20,7 +21,6 @@ pub struct DashboardProps {
     pub shared: SharedProps,
     /// What each action in the page's header is for the user, by name: the header hides an action
     /// without a state, and shows a disabled one with its tooltip.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub action_states: Option<BTreeMap<String, RecordActionState>>,
     /// The dashboard, with the widgets and header actions that the user may see.
     #[serde(
@@ -59,7 +59,6 @@ pub struct DashboardProps {
     pub sub_navigation: Vec<SubNavigationItem>,
     /// The badges of the cluster's sub-navigation, by item URL, which the page loads after it shows:
     /// none when no member of the cluster has a badge.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub sub_navigation_badges: Option<BTreeMap<String, NavigationBadge>>,
     /// The data of each widget, under its prop; a prop of any other name is refused.
     #[serde(flatten)]
@@ -90,6 +89,7 @@ pub struct PageError {
 }
 
 /// The props of a schema page, `Halogen/Pages/Show`.
+#[serde_with::skip_serializing_none]
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct PagesShowProps {
@@ -101,7 +101,6 @@ pub struct PagesShowProps {
     pub page: Page,
     /// What each action in the page's header is for the user, by name: the header hides an action
     /// without a state, and shows a disabled one with its tooltip.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub action_states: Option<BTreeMap<String, RecordActionState>>,
     /// The data that the page's `mount` gives its form, with only the form's fields and its entries'
     /// states, or none when it mounts nothing.
@@ -170,7 +169,6 @@ pub struct PagesShowProps {
     /// The badges of the sub-navigation, by item URL, which the page loads after it shows: a record
     /// page's are those of the resources nested under its record, and a cluster's page's those of the
     /// cluster's members. None when no item has a badge.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub sub_navigation_badges: Option<BTreeMap<String, NavigationBadge>>,
     /// The page's discussion, when it has one.
     #[serde(

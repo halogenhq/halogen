@@ -7,6 +7,7 @@ use crate::Component;
 /// is a JSON array of objects, each the values of an item's fields by name, and an item's errors
 /// are keyed by its path, such as `members.0.name`. The items show as cards, one under another or
 /// in its `grid`, as the rows of its `table`, or, `simple`, as their one field each.
+#[serde_with::skip_serializing_none]
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Repeater {
@@ -16,16 +17,12 @@ pub struct Repeater {
     /// The columns that each item lays its children out in.
     pub columns: Responsive<u8>,
     /// The fewest items the list takes, which a form without a value starts with.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub min_items: Option<u32>,
     /// How many items a form without a value starts with, when more than `min_items`.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub default_items: Option<u32>,
     /// The most items the list takes, past which it can't add one.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub max_items: Option<u32>,
     /// The field of each item whose value labels the item.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub item_label: Option<String>,
     /// Whether each item's heading starts with its position in the list.
     #[serde(default, skip_serializing_if = "is_false")]
@@ -34,10 +31,8 @@ pub struct Repeater {
     #[serde(default = "allowed", skip_serializing_if = "is_allowed")]
     pub truncate_item_label: bool,
     /// The label of the button that adds an item. The renderer's default is the catalog's.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub add_action_label: Option<String>,
     /// Where the button that adds an item sits under the list: at its start unless set.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub add_action_alignment: Option<Alignment>,
     /// Whether a button between two items adds one there.
     #[serde(default, skip_serializing_if = "is_false")]
@@ -70,7 +65,6 @@ pub struct Repeater {
     #[serde(default, skip_serializing_if = "is_false")]
     pub compact: bool,
     /// The columns that the cards of the items are laid out in, one under another when unset.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub grid: Option<Responsive<u8>>,
     /// The columns of the table whose rows are the items, each heading the cell of the component
     /// of `children` in the same place. Empty for cards.
@@ -87,6 +81,7 @@ pub struct Repeater {
 }
 
 /// A column of a [`Repeater`]'s `table`, which heads the cells of one of its components.
+#[serde_with::skip_serializing_none]
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct RepeaterColumn {
@@ -102,10 +97,8 @@ pub struct RepeaterColumn {
     #[serde(default, skip_serializing_if = "is_false")]
     pub wrap_header: bool,
     /// How the header and its cells align.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub alignment: Option<Alignment>,
     /// The column's width, as a CSS length.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub width: Option<String>,
 }
 

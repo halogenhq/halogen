@@ -1,6 +1,6 @@
 import { translator, type AuthRegisterProps, type SharedProps } from '@halogenhq/core';
 import { Link, router } from '@inertiajs/react';
-import { FormRenderer } from '@/components/form-renderer';
+import { FormRenderer } from '@/components/form/form-renderer';
 import { AUTH_LINK } from '@/components/auth-link';
 import { SubmitButton } from '@/components/submit-button';
 import { FieldGroup } from '@/components/ui/field';

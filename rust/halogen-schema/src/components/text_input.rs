@@ -6,6 +6,7 @@ use crate::Icon;
 
 /// A single-line input of text or a number. A number input's value is a JSON number, or `null` for
 /// an empty input.
+#[serde_with::skip_serializing_none]
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct TextInput {
@@ -13,28 +14,24 @@ pub struct TextInput {
     #[serde(flatten)]
     pub field: FieldBase,
     /// The input's `type`. It defaults to `text`.
-    #[serde(rename = "type", default, skip_serializing_if = "Option::is_none")]
+    #[serde(rename = "type")]
     pub input_type: Option<TextInputType>,
     /// Whether a button shows and hides a password as typed.
     #[serde(default, skip_serializing_if = "is_false")]
     pub revealable: bool,
     /// What the browser may fill the input with, an `autocomplete` token such as `username` or
     /// `current-password`. A password defaults to `new-password`.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub autocomplete: Option<Autocomplete>,
     /// How a phone's keyboard capitalizes what is typed.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub autocapitalize: Option<Autocapitalize>,
     /// Values that the browser suggests as the user types, from which they may still differ.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub datalist: Vec<String>,
     /// The mask that the input shows its value through, which the value itself doesn't hold.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub mask: Option<Mask>,
     /// The ISO 4217 code of the currency of a money input, as in `"VND"`. The input reads and
     /// groups the amount in the page's formatting locale, with the currency's decimal places, shows
     /// the currency's symbol where the locale writes it, and keeps a JSON number.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub currency: Option<String>,
     /// Whether a button beside the input copies its value to the clipboard.
     #[serde(default, skip_serializing_if = "is_false")]
@@ -43,38 +40,27 @@ pub struct TextInput {
     #[serde(default, skip_serializing_if = "is_false")]
     pub nullable: bool,
     /// The most characters the value may have.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub max_length: Option<usize>,
     /// The fewest characters the value may have.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub min_length: Option<usize>,
     /// A regex that the whole value must match, as the input's `pattern` checks it.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub pattern: Option<String>,
     /// The keyboard that the browser shows. A number input whose mode is `numeric` steps by 1.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub input_mode: Option<InputMode>,
     /// The smallest number a number input takes.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub min_value: Option<Number>,
     /// The largest number a number input takes.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub max_value: Option<Number>,
     /// The interval a number input's arrows step by. Without it, an integer steps by 1 and a decimal
     /// takes any value.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub step: Option<Number>,
     /// Text shown before the input, such as a URL's start.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub prefix: Option<String>,
     /// Text shown after the input, such as a unit.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub suffix: Option<String>,
     /// An icon shown before the input, after the prefix.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub prefix_icon: Option<Icon>,
     /// An icon shown after the input, before the suffix.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub suffix_icon: Option<Icon>,
 }
 

@@ -3,14 +3,13 @@ use serde::{Deserialize, Serialize};
 /// The results of one place that a global search looked in: the records of a resource, under its
 /// navigation label, or the results of a global search provider, under its label. A group names the
 /// one or the other.
+#[serde_with::skip_serializing_none]
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct GlobalSearchResultGroup {
     /// The resource's slug, for the records of a resource.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub resource: Option<String>,
     /// The provider's ID, for the results of a global search provider of the host or a plugin.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub provider: Option<String>,
     /// The resource's navigation label, as its sidebar item names it, as "Blog Posts", or the
     /// provider's label.

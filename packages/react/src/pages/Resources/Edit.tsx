@@ -12,7 +12,7 @@ import { HeaderActions } from '@/components/actions/header-actions';
 import { DiscussionButton } from '@/components/discussions/discussion-button';
 import { RelationManagers } from '@/components/relation-managers/relation-managers';
 import { RenderHook } from '@/components/render-hook';
-import { formWidth, ResourceForm } from '@/components/resource-form';
+import { formWidth, ResourceForm } from '@/components/form/resource-form';
 import { SubNavigation } from '@/components/sub-navigation';
 import { Widgets } from '@/components/widgets/widget';
 import { cn } from '@/lib/cn';

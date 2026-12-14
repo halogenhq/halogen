@@ -2,7 +2,7 @@ import { type Form } from '@halogenhq/core';
 import { formFilterRecord, formFilterValue } from '@halogenhq/core/filters';
 import { useEffect, useRef, useState, type RefObject } from 'react';
 import type { FilterProps } from '@/components/filters/filter-select';
-import { FormRenderer } from '@/components/form-renderer';
+import { FormRenderer } from '@/components/form/form-renderer';
 import { useFormStore } from '@/lib/form-store';
 
 /**

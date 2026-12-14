@@ -4,13 +4,13 @@ use super::{ColumnSpan, Responsive, Visibility};
 use crate::Color;
 
 /// A line of text among a form's components, which writes nothing.
+#[serde_with::skip_serializing_none]
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Text {
     /// The words.
     pub content: String,
     /// The text's color. It defaults to the muted text's.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub color: Option<Color>,
     /// How many of its parent's grid columns the text spans. It defaults to all of them.
     #[serde(default, skip_serializing_if = "Responsive::is_empty")]

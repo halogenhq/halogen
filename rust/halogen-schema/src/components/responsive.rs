@@ -79,44 +79,39 @@ impl ContainerSize {
 /// A value that follows the width of the component's container: `Responsive::new(1).at(ContainerSize::Md,
 /// 2)` holds 1 in a container narrower than 28rem and 2 from there up. Each value holds from its size up,
 /// until a wider size sets another, and the value of [`new`](Self::new) holds below the first size.
+#[serde_with::skip_serializing_none]
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(bound(deserialize = "T: Deserialize<'de>"))]
 pub struct Responsive<T> {
     /// The value below the first size that sets one, and at every size when none does.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
     default: Option<T>,
     /// The value from `xs` (20rem) up.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
     xs: Option<T>,
     /// The value from `sm` (24rem) up.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
     sm: Option<T>,
     /// The value from `md` (28rem) up.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
     md: Option<T>,
     /// The value from `lg` (32rem) up.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
     lg: Option<T>,
     /// The value from `xl` (36rem) up.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
     xl: Option<T>,
     /// The value from `2xl` (42rem) up.
-    #[serde(default, rename = "2xl", skip_serializing_if = "Option::is_none")]
+    #[serde(rename = "2xl")]
     xl2: Option<T>,
     /// The value from `3xl` (48rem) up.
-    #[serde(default, rename = "3xl", skip_serializing_if = "Option::is_none")]
+    #[serde(rename = "3xl")]
     xl3: Option<T>,
     /// The value from `4xl` (56rem) up.
-    #[serde(default, rename = "4xl", skip_serializing_if = "Option::is_none")]
+    #[serde(rename = "4xl")]
     xl4: Option<T>,
     /// The value from `5xl` (64rem) up.
-    #[serde(default, rename = "5xl", skip_serializing_if = "Option::is_none")]
+    #[serde(rename = "5xl")]
     xl5: Option<T>,
     /// The value from `6xl` (72rem) up.
-    #[serde(default, rename = "6xl", skip_serializing_if = "Option::is_none")]
+    #[serde(rename = "6xl")]
     xl6: Option<T>,
     /// The value from `7xl` (80rem) up.
-    #[serde(default, rename = "7xl", skip_serializing_if = "Option::is_none")]
+    #[serde(rename = "7xl")]
     xl7: Option<T>,
 }
 

@@ -61,6 +61,7 @@ pub struct OauthAuthorizeProps {
 }
 
 /// The client that asks for a user's consent, from its metadata document or its registration.
+#[serde_with::skip_serializing_none]
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct OauthClientInfo {
@@ -72,10 +73,8 @@ pub struct OauthClientInfo {
     #[serde(default)]
     pub host: String,
     /// The client's logo, when its metadata names one.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub logo_uri: Option<String>,
     /// The client's home page, when its metadata names one.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub client_uri: Option<String>,
 }
 

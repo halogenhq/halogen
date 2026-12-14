@@ -11,6 +11,7 @@ use crate::{
 /// An action a user can run, on a record, on the selected records or on a page. `name` is its wire
 /// ID, which the server derives from the action's type, such as `publish-selected` for
 /// `PublishSelected`.
+#[serde_with::skip_serializing_none]
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Action {
@@ -19,33 +20,25 @@ pub struct Action {
     /// The trigger's text, and the modal's heading unless `modalHeading` sets another.
     pub label: String,
     /// The trigger's icon.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub icon: Option<Icon>,
     /// The trigger's color.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub color: Option<Color>,
     /// How the trigger shows, when not as its place shows actions: a link in a table's rows, a
     /// button in a page's header, an item in a group's menu.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub view: Option<ActionView>,
     /// The trigger's tooltip. An icon button shows its label there unless this sets another.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub tooltip: Option<String>,
     /// Whether a button shows its color as an outline on the card, rather than filled.
     #[serde(default, skip_serializing_if = "is_false")]
     pub outlined: bool,
     /// The trigger's size, which defaults to `sm`.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub size: Option<ActionSize>,
     /// Where the trigger's icon sits beside its label, which defaults to before it.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub icon_position: Option<IconPosition>,
     /// The size of its container from which the trigger shows its label: below it, it is an icon
     /// button.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub labeled_from: Option<ContainerSize>,
     /// The badge on the trigger's corner, such as a count.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub badge: Option<NavigationBadge>,
     /// Whether the action asks the user to confirm before it runs.
     pub requires_confirmation: bool,
@@ -54,10 +47,8 @@ pub struct Action {
     #[serde(default, skip_serializing_if = "is_false")]
     pub requires_password_confirmation: bool,
     /// The components of the modal that collects the action's input before it runs.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub schema: Option<Vec<Component>>,
     /// The page the action opens instead of running on the server.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub url: Option<String>,
     /// Whether the action's URL opens in a new tab.
     #[serde(default, skip_serializing_if = "is_false")]
@@ -70,36 +61,28 @@ pub struct Action {
     pub should_mark_as_unread: bool,
     /// The endpoint that a notification's action posts to, which runs a record action there under its
     /// authorization and rate limit, instead of opening a URL.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub run_url: Option<String>,
     /// Whether a notification's action closes the toast once the user picks it.
     #[serde(default, skip_serializing_if = "is_false")]
     pub should_close: bool,
     /// The modal's heading, which defaults to the action's label, followed by the record's title for a
     /// record action, as `Publish “Hello”`.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub modal_heading: Option<String>,
     /// The text under the heading, which has none unless set.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub modal_description: Option<String>,
     /// The label of the button that runs the action, which defaults to the action's label.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub modal_submit_action_label: Option<String>,
     /// The icon beside the heading. A danger action's defaults to a warning sign, and any other has
     /// none unless set.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub modal_icon: Option<Icon>,
     /// How wide the modal is at most, set on every action that opens one: unless the action sets
     /// another, `md` for a confirmation or a slide-over and `2xl` for a modal with fields, content or
     /// footer actions (see [`Action::default_modal_width`]).
-    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub modal_width: Option<Width>,
     /// The color of the icon beside the heading, which defaults to the action's own.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub modal_icon_color: Option<Color>,
     /// How the modal aligns its heading, description and content: at the start, or for a modal of
     /// `sm` width or less, in its center.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub modal_alignment: Option<Alignment>,
     /// Whether the modal's heading stays in view while its content scrolls, as a slide-over's does.
     #[serde(default, skip_serializing_if = "is_false")]
@@ -114,11 +97,9 @@ pub struct Action {
     #[serde(default, skip_serializing_if = "is_false")]
     pub slide_over: bool,
     /// The side of the page that a slide-over enters from, which defaults to its end.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub slide_over_position: Option<SlideOverPosition>,
     /// The entries that the modal shows of the record, above its fields, with their states in the
     /// record's [`ActionModal`].
-    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub modal_content: Option<Infolist>,
     /// Whether the modal opens with what the page loads for its record, as the `actionModal` prop: the
     /// input it starts from, its heading and description, or its content's entries.
@@ -141,7 +122,6 @@ pub struct Action {
     pub deselect_records_after_completion: bool,
     /// The field of a record action's input that receives the route keys of the table's selected
     /// records when the action runs on a row, as "Copy category to selected" reads them.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub selected_records_field: Option<String>,
     /// Whether the action runs on the queue rather than during the request: its run answers at once,
     /// and the shared `queuedRuns` prop reports its progress until a notification sums it up.
@@ -164,7 +144,6 @@ pub struct Action {
     /// answers: what the action writes, the same on every record, for a bulk action's selected rows
     /// and a record action's row alike. A record action whose state has its own `optimistic` shows
     /// that instead. A refused run puts the rows back.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub optimistic: Option<Map<String, Value>>,
 }
 
@@ -199,28 +178,24 @@ pub enum SlideOverPosition {
 
 /// What an action's modal shows of one record, which the page loads as its `actionModal` prop when
 /// the modal opens, under the run's authorization.
+#[serde_with::skip_serializing_none]
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct ActionModal {
     /// The input that the modal's fields start from, by field, in place of their defaults.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub fill: Option<Map<String, Value>>,
     /// The labels of the related records that the fill's relationship selects choose, by field.
     #[serde(default, skip_serializing_if = "Map::is_empty")]
     pub option_labels: Map<String, Value>,
     /// The heading, in place of the action's `modalHeading`.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub heading: Option<String>,
     /// The description, in place of the action's `modalDescription`.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub description: Option<String>,
     /// The states of the entries of the action's `modalContent`.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub content: Option<EntryStates>,
     /// What each of the action's `extraFooterActions` is on the record for the user, by name: the
     /// modal hides a footer action without a state, shows a disabled one with its tooltip, and toasts a
     /// denied one's `authorizationNotification` when it is chosen.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub footer_actions: Option<BTreeMap<String, RecordActionState>>,
 }
 
@@ -378,51 +353,40 @@ pub enum DropdownPlacement {
 /// actions a button, unless `view` sets another. A group in the group is a section of the menu, set
 /// apart from the others by a divider. With `buttonGroup`, the actions show as one row of joined
 /// buttons instead of a menu.
+#[serde_with::skip_serializing_none]
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct ActionGroup {
     /// The actions in the menu, and its sections, in order.
     pub group: Vec<ActionItem>,
     /// The trigger's label, which defaults to "Open actions", or for bulk actions "Bulk actions".
-    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub label: Option<String>,
     /// The trigger's icon, which defaults to an ellipsis on an icon button.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub icon: Option<Icon>,
     /// The trigger's color.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub color: Option<Color>,
     /// How the trigger shows, when not as an icon button, or for bulk actions a button.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub view: Option<ActionView>,
     /// The trigger's tooltip.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub tooltip: Option<String>,
     /// Whether a button trigger shows its color as an outline on the card, rather than filled.
     #[serde(default, skip_serializing_if = "is_false")]
     pub outlined: bool,
     /// The trigger's size, which defaults to `sm`.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub size: Option<ActionSize>,
     /// Where the trigger's icon sits beside its label, which defaults to before it.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub icon_position: Option<IconPosition>,
     /// The size of its container from which the trigger shows its label: below it, it is an icon
     /// button.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub labeled_from: Option<ContainerSize>,
     /// The badge on the trigger's corner, such as a count.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub badge: Option<NavigationBadge>,
     /// Where the menu opens beside its trigger, which defaults to below it, up to its end.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub dropdown_placement: Option<DropdownPlacement>,
     /// How wide the menu is, which defaults to its longest label.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub dropdown_width: Option<Width>,
     /// How tall the menu grows, in pixels, before it scrolls, which defaults to the room that the
     /// page leaves it.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub max_height: Option<u32>,
     /// Whether the actions show as one row of joined buttons, rather than in a menu.
     #[serde(default, skip_serializing_if = "is_false")]
@@ -465,6 +429,7 @@ impl ActionItem {
 
 /// What an action is on one record, which the page receives per record beside the schema. A record
 /// that hides an action has no state for it.
+#[serde_with::skip_serializing_none]
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct RecordActionState {
@@ -472,35 +437,26 @@ pub struct RecordActionState {
     #[serde(default, skip_serializing_if = "is_false")]
     pub disabled: bool,
     /// Why the action is disabled, such as the policy's denial.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub tooltip: Option<String>,
     /// The page that a URL action opens for the record.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub url: Option<String>,
     /// The trigger's label on the record, in place of the action's.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub label: Option<String>,
     /// The trigger's icon on the record, in place of the action's.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub icon: Option<Icon>,
     /// The trigger's color on the record, in place of the action's.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub color: Option<Color>,
     /// The badge on the trigger's corner on the record, in place of the action's.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub badge: Option<NavigationBadge>,
     /// The policy's denial, which the trigger shows as a danger toast instead of running the
     /// action, for an action that the user may not run on the record.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub authorization_notification: Option<String>,
     /// The record's version as the page or the row shows it, which the run of an action that
     /// requires one sends back as `?version=`: an integer, or text.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub version: Option<Value>,
     /// The values that the record's row shows at once, by column name, as the action runs, until the
     /// server answers: what the action writes, for an optimistic action. A refused run puts the row
     /// back.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub optimistic: Option<Map<String, Value>>,
 }
 
@@ -514,18 +470,17 @@ pub struct BulkOutcome {
 }
 
 /// How a bulk action's run went on one selected record.
+#[serde_with::skip_serializing_none]
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct RecordOutcome {
     /// The record's route key, as the selection sent it.
     pub key: String,
     /// The record's title, when the run found the record.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub title: Option<String>,
     /// What the run did with the record.
     pub outcome: Outcome,
     /// Why the run rejected the record, failed on it or didn't attempt it, when it says.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub reason: Option<String>,
 }
 

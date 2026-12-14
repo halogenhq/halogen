@@ -4,7 +4,7 @@ import { router } from '@inertiajs/react';
 import { checkPattern } from '@ui-sdk/core/testing';
 import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { FormRenderer } from '@/components/form-renderer';
+import { FormRenderer } from '@/components/form/form-renderer';
 import { WizardActions } from '@/components/layouts/wizard';
 import { useFormStore } from '@/lib/form-store';
 import { toast } from '@/lib/toast';

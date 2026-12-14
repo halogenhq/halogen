@@ -5,6 +5,7 @@ use super::{ColumnBase, Relationship, SelectOption, is_false};
 /// A column whose cell is a select that writes the record's column, through the column-update
 /// endpoint, as an option is chosen: one of `options`, or with `relationship`, one of a related
 /// model's records.
+#[serde_with::skip_serializing_none]
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct SelectColumn {
@@ -17,7 +18,6 @@ pub struct SelectColumn {
     /// The related model whose records the cell chooses from, in place of `options`: the
     /// column-options endpoint serves them a page at a time as the user searches, and each row's
     /// cell state labels the record that its value keys.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub relationship: Option<Relationship>,
     /// The values of the options that are shown but can't be chosen.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
@@ -29,7 +29,6 @@ pub struct SelectColumn {
     #[serde(default, skip_serializing_if = "is_false")]
     pub nullable: bool,
     /// The text shown while nothing is chosen, in place of the catalog's.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub placeholder: Option<String>,
     /// Whether the user can't go back to no choice once one is made, even on a nullable column.
     #[serde(default, skip_serializing_if = "is_false")]

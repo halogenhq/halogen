@@ -4,7 +4,6 @@
     "description": "The pages that every renderer provides, by their Inertia component, with their props, the keyed props `widget:{name}` and `relationManager:{relation}`, and a host's custom page.",
     "$defs": {
         "AccessTokenItem": {
-            "title": "AccessTokenItem",
             "additionalProperties": false,
             "description": "A personal access token as the account page lists it, without its plain text or its hash.",
             "properties": {
@@ -17,12 +16,8 @@
                     "type": "string"
                 },
                 "grant": {
-                    "description": "What the token lets a client do.",
-                    "allOf": [
-                        {
-                            "$ref": "#/$defs/AiGrantSummary"
-                        }
-                    ]
+                    "$ref": "#/$defs/AiGrantSummary",
+                    "description": "What the token lets a client do."
                 },
                 "id": {
                     "description": "The token's ID, which Revoke names.",
@@ -52,17 +47,12 @@
             "type": "object"
         },
         "ActivityChange": {
-            "title": "ActivityChange",
             "additionalProperties": false,
             "description": "A field that an entry changed, as the viewer may see it now.",
             "properties": {
                 "component": {
-                    "description": "The form's field, which formats both values as the record's View page would.",
-                    "allOf": [
-                        {
-                            "$ref": "./schema.schema.json#/$defs/Component"
-                        }
-                    ]
+                    "$ref": "./schema.schema.json#/$defs/Component",
+                    "description": "The form's field, which formats both values as the record's View page would."
                 },
                 "field": {
                     "description": "The field's name.",
@@ -94,17 +84,12 @@
             "type": "object"
         },
         "ActivityEntry": {
-            "title": "ActivityEntry",
             "additionalProperties": false,
             "description": "An entry of the activity log, as a viewer sees it.",
             "properties": {
                 "actor": {
-                    "description": "The user who wrote, ran or did it, when the account still exists.",
-                    "allOf": [
-                        {
-                            "$ref": "./shared.schema.json#/$defs/PanelUser"
-                        }
-                    ]
+                    "$ref": "./shared.schema.json#/$defs/PanelUser",
+                    "description": "The user who wrote, ran or did it, when the account still exists."
                 },
                 "batchSize": {
                     "description": "How many records the bulk run of the entry wrote, which share its batch.",
@@ -132,24 +117,16 @@
                     "type": "string"
                 },
                 "kind": {
-                    "description": "What the entry records.",
-                    "allOf": [
-                        {
-                            "$ref": "#/$defs/ActivityKind"
-                        }
-                    ]
+                    "$ref": "#/$defs/ActivityKind",
+                    "description": "What the entry records."
                 },
                 "label": {
                     "description": "What happened, in the panel's words: \"Created\", or an action's label.",
                     "type": "string"
                 },
                 "origin": {
-                    "description": "Where the entry comes from, when it isn't the panel's own pages: a client that acted as the\nactor.",
-                    "allOf": [
-                        {
-                            "$ref": "#/$defs/ActivityOrigin"
-                        }
-                    ]
+                    "$ref": "#/$defs/ActivityOrigin",
+                    "description": "Where the entry comes from, when it isn't the panel's own pages: a client that acted as the\nactor."
                 },
                 "recordKey": {
                     "description": "The record's key, when the entry has a record.",
@@ -179,7 +156,6 @@
             "type": "object"
         },
         "ActivityIndexProps": {
-            "title": "ActivityIndexProps",
             "description": "The props of the panel's activity log, `Halogen/Activity/Index`: its entries in a table, newest\nfirst, which filters them by actor, resource, event and date, searches them by record key, and\nexpands each to its changes.",
             "type": "object",
             "allOf": [
@@ -190,44 +166,24 @@
                     "type": "object",
                     "properties": {
                         "can": {
-                            "description": "What the user may do to each entry, which is nothing.",
-                            "allOf": [
-                                {
-                                    "$ref": "./records.schema.json#/$defs/RecordAbilities"
-                                }
-                            ]
+                            "$ref": "./records.schema.json#/$defs/RecordAbilities",
+                            "description": "What the user may do to each entry, which is nothing."
                         },
                         "query": {
-                            "description": "The table's search, sort, filters and page.",
-                            "allOf": [
-                                {
-                                    "$ref": "./query.schema.json#/$defs/TableQuery"
-                                }
-                            ]
+                            "$ref": "./query.schema.json#/$defs/TableQuery",
+                            "description": "The table's search, sort, filters and page."
                         },
                         "recordUrls": {
-                            "description": "Where each entry's row leads: its record's View page, or nowhere.",
-                            "allOf": [
-                                {
-                                    "$ref": "./records.schema.json#/$defs/RecordUrls"
-                                }
-                            ]
+                            "$ref": "./records.schema.json#/$defs/RecordUrls",
+                            "description": "Where each entry's row leads: its record's View page, or nowhere."
                         },
                         "records": {
-                            "description": "The page of entries that the query asks for, each an `ActivityEntry` under `entry` beside the\ncolumns' values.",
-                            "allOf": [
-                                {
-                                    "$ref": "./paginator.schema.json#/$defs/Records"
-                                }
-                            ]
+                            "$ref": "./paginator.schema.json#/$defs/Records",
+                            "description": "The page of entries that the query asks for, each an `ActivityEntry` under `entry` beside the\ncolumns' values."
                         },
                         "resource": {
-                            "description": "The log's table, as a resource whose slug is the page's path segment, `activity`.",
-                            "allOf": [
-                                {
-                                    "$ref": "./schema.schema.json#/$defs/Resource"
-                                }
-                            ]
+                            "$ref": "./schema.schema.json#/$defs/Resource",
+                            "description": "The log's table, as a resource whose slug is the page's path segment, `activity`."
                         }
                     },
                     "required": [
@@ -242,7 +198,6 @@
             "unevaluatedProperties": false
         },
         "ActivityKind": {
-            "title": "ActivityKind",
             "description": "What an entry of the activity log records.",
             "oneOf": [
                 {
@@ -272,7 +227,6 @@
             ]
         },
         "ActivityOrigin": {
-            "title": "ActivityOrigin",
             "additionalProperties": false,
             "description": "Where an entry of the activity log comes from, when it isn't the panel's own pages.",
             "properties": {
@@ -281,12 +235,8 @@
                     "type": "string"
                 },
                 "kind": {
-                    "description": "What the client is.",
-                    "allOf": [
-                        {
-                            "$ref": "#/$defs/ActivityOriginKind"
-                        }
-                    ]
+                    "$ref": "#/$defs/ActivityOriginKind",
+                    "description": "What the client is."
                 }
             },
             "required": [
@@ -295,7 +245,6 @@
             "type": "object"
         },
         "ActivityOriginKind": {
-            "title": "ActivityOriginKind",
             "description": "What acted as the actor of an entry of the activity log.",
             "oneOf": [
                 {
@@ -313,7 +262,6 @@
             ]
         },
         "ActivityPage": {
-            "title": "ActivityPage",
             "additionalProperties": false,
             "description": "A page of a record's timeline, newest first: an infinite scroll prop, whose cursors travel apart\nfrom it.",
             "properties": {
@@ -331,7 +279,6 @@
             "type": "object"
         },
         "AiAccessState": {
-            "title": "AiAccessState",
             "additionalProperties": false,
             "description": "A user's AI access as one page shows it: their tokens and connected clients, with New token on\ntheir own profile, and Revoke wherever the page shows it.",
             "properties": {
@@ -355,12 +302,8 @@
                     "type": "string"
                 },
                 "newToken": {
-                    "description": "What New token offers: none where the page shows another user's access, or the panel keeps\nno personal access tokens.",
-                    "allOf": [
-                        {
-                            "$ref": "#/$defs/NewAccessTokenOptions"
-                        }
-                    ]
+                    "$ref": "#/$defs/NewAccessTokenOptions",
+                    "description": "What New token offers: none where the page shows another user's access, or the panel keeps\nno personal access tokens."
                 },
                 "tokens": {
                     "description": "The user's tokens that aren't revoked, newest first, the expired ones included.",
@@ -383,7 +326,6 @@
             "type": "object"
         },
         "AiClientItem": {
-            "title": "AiClientItem",
             "additionalProperties": false,
             "description": "An AI client that the user connected through OAuth, or that their organization's identity\nprovider granted access.",
             "properties": {
@@ -392,12 +334,8 @@
                     "type": "string"
                 },
                 "grant": {
-                    "description": "What the client may do.",
-                    "allOf": [
-                        {
-                            "$ref": "#/$defs/AiGrantSummary"
-                        }
-                    ]
+                    "$ref": "#/$defs/AiGrantSummary",
+                    "description": "What the client may do."
                 },
                 "host": {
                     "description": "The host that the client's metadata names, such as `claude.ai`.",
@@ -433,7 +371,6 @@
             "type": "object"
         },
         "AiGrantSummary": {
-            "title": "AiGrantSummary",
             "additionalProperties": false,
             "description": "What a credential's grant lets a client do, as a list shows it: its scopes, and the resources\nthey cover.",
             "properties": {
@@ -458,7 +395,6 @@
             "type": "object"
         },
         "AiResourceOption": {
-            "title": "AiResourceOption",
             "additionalProperties": false,
             "description": "A resource that a token may be narrowed to.",
             "properties": {
@@ -478,7 +414,6 @@
             "type": "object"
         },
         "AiScope": {
-            "title": "AiScope",
             "description": "What an AI client may do with a resource's records, as an OAuth scope names it: `read` to\ndescribe, list, read and search, `write` to create and update, `delete`, and `actions` to run the\nresource's actions. A scope narrowed to one resource adds its slug, as `read:posts`.",
             "oneOf": [
                 {
@@ -500,7 +435,6 @@
             ]
         },
         "AppAuthenticationSecret": {
-            "title": "AppAuthenticationSecret",
             "additionalProperties": false,
             "description": "A new secret for the user's authenticator app, which `GET {panel}/multi-factor-authentication/app/create`\nanswers, and which the set-up shows as a QR code of its URL until a code confirms it.",
             "properties": {
@@ -520,7 +454,6 @@
             "type": "object"
         },
         "AppAuthenticationState": {
-            "title": "AppAuthenticationState",
             "additionalProperties": false,
             "description": "The user's app authentication.",
             "properties": {
@@ -558,7 +491,6 @@
             "type": "object"
         },
         "AuthConfirmPasswordProps": {
-            "title": "AuthConfirmPasswordProps",
             "description": "The props of the confirm page, `Halogen/Auth/ConfirmPassword`, which an action that requires a\npassword confirmation leads to: it asks for the user's password, or for their second factor when\nthey turned one on.",
             "type": "object",
             "allOf": [
@@ -612,7 +544,6 @@
             "unevaluatedProperties": false
         },
         "AuthEmailVerificationPromptProps": {
-            "title": "AuthEmailVerificationPromptProps",
             "description": "The props of the prompt to verify the user's email address, `Halogen/Auth/EmailVerificationPrompt`.",
             "type": "object",
             "allOf": [
@@ -635,7 +566,6 @@
             "unevaluatedProperties": false
         },
         "AuthLoginProps": {
-            "title": "AuthLoginProps",
             "description": "The props of the login page, `Halogen/Auth/Login`.",
             "type": "object",
             "allOf": [
@@ -646,12 +576,8 @@
                     "type": "object",
                     "properties": {
                         "form": {
-                            "description": "The login form: the panel's login page's, its login, password and \"Remember me\" unless the page\nsets others.",
-                            "allOf": [
-                                {
-                                    "$ref": "./schema.schema.json#/$defs/Form"
-                                }
-                            ]
+                            "$ref": "./schema.schema.json#/$defs/Form",
+                            "description": "The login form: the panel's login page's, its login, password and \"Remember me\" unless the page\nsets others."
                         },
                         "registrationUrl": {
                             "description": "The sign-up page, when the panel has a registration.",
@@ -688,7 +614,6 @@
             "unevaluatedProperties": false
         },
         "AuthMultiFactorChallengeProps": {
-            "title": "AuthMultiFactorChallengeProps",
             "description": "The props of the second step of a login, `Halogen/Auth/MultiFactorChallenge`, which asks for a\ncode or a passkey once the password passed, or of a session logged in elsewhere that hasn't met\nthe challenge yet.",
             "type": "object",
             "allOf": [
@@ -750,7 +675,6 @@
             "unevaluatedProperties": false
         },
         "AuthRegisterProps": {
-            "title": "AuthRegisterProps",
             "description": "The props of the sign-up page, `Halogen/Auth/Register`.",
             "type": "object",
             "allOf": [
@@ -761,12 +685,8 @@
                     "type": "object",
                     "properties": {
                         "form": {
-                            "description": "The sign-up form: the name, the login, the password and its confirmation, unless the page sets\nothers.",
-                            "allOf": [
-                                {
-                                    "$ref": "./schema.schema.json#/$defs/Form"
-                                }
-                            ]
+                            "$ref": "./schema.schema.json#/$defs/Form",
+                            "description": "The sign-up form: the name, the login, the password and its confirmation, unless the page sets\nothers."
                         },
                         "loginUrl": {
                             "description": "Where those who have an account log in, which the page links to: the panel's login page, or the\npanel's own path, where the application's login page takes a guest.",
@@ -787,7 +707,6 @@
             "unevaluatedProperties": false
         },
         "AuthRequestPasswordResetProps": {
-            "title": "AuthRequestPasswordResetProps",
             "description": "The props of the page that asks for the login of the account whose password to reset,\n`Halogen/Auth/RequestPasswordReset`.",
             "type": "object",
             "allOf": [
@@ -798,12 +717,8 @@
                     "type": "object",
                     "properties": {
                         "form": {
-                            "description": "The form, which asks for the login unless the page sets other fields.",
-                            "allOf": [
-                                {
-                                    "$ref": "./schema.schema.json#/$defs/Form"
-                                }
-                            ]
+                            "$ref": "./schema.schema.json#/$defs/Form",
+                            "description": "The form, which asks for the login unless the page sets other fields."
                         },
                         "loginUrl": {
                             "description": "The login page, which the page links back to.",
@@ -824,7 +739,6 @@
             "unevaluatedProperties": false
         },
         "AuthResetPasswordProps": {
-            "title": "AuthResetPasswordProps",
             "description": "The props of the page that sets a new password, `Halogen/Auth/ResetPassword`.",
             "type": "object",
             "allOf": [
@@ -835,12 +749,8 @@
                     "type": "object",
                     "properties": {
                         "form": {
-                            "description": "The form: the login, read-only, the new password and its confirmation, unless the page sets\nother fields.",
-                            "allOf": [
-                                {
-                                    "$ref": "./schema.schema.json#/$defs/Form"
-                                }
-                            ]
+                            "$ref": "./schema.schema.json#/$defs/Form",
+                            "description": "The form: the login, read-only, the new password and its confirmation, unless the page sets\nother fields."
                         },
                         "isExpired": {
                             "description": "Whether the link no longer works: it was used, replaced or is over an hour old.",
@@ -876,7 +786,6 @@
             "unevaluatedProperties": false
         },
         "AuthSetUpRequiredMultiFactorAuthenticationProps": {
-            "title": "AuthSetUpRequiredMultiFactorAuthenticationProps",
             "description": "The props of the page that a user whom the panel requires multi-factor authentication of sees\nuntil they turn a provider on, `Halogen/Auth/SetUpRequiredMultiFactorAuthentication`.",
             "type": "object",
             "allOf": [
@@ -894,12 +803,8 @@
                             ]
                         },
                         "multiFactorAuthentication": {
-                            "description": "Each provider's state for the user, with its buttons, as the profile shows them.",
-                            "allOf": [
-                                {
-                                    "$ref": "#/$defs/MultiFactorAuthenticationState"
-                                }
-                            ]
+                            "$ref": "#/$defs/MultiFactorAuthenticationState",
+                            "description": "Each provider's state for the user, with its buttons, as the profile shows them."
                         }
                     },
                     "required": [
@@ -910,7 +815,6 @@
             "unevaluatedProperties": false
         },
         "ConsentResource": {
-            "title": "ConsentResource",
             "additionalProperties": false,
             "description": "A resource that the consent page offers to narrow the scopes to.",
             "properties": {
@@ -930,7 +834,6 @@
             "type": "object"
         },
         "ConsentScope": {
-            "title": "ConsentScope",
             "additionalProperties": false,
             "description": "A scope that a client asks for, as the consent page lists it.",
             "properties": {
@@ -943,12 +846,8 @@
                     "type": "string"
                 },
                 "scope": {
-                    "description": "The scope.",
-                    "allOf": [
-                        {
-                            "$ref": "#/$defs/AiScope"
-                        }
-                    ]
+                    "$ref": "#/$defs/AiScope",
+                    "description": "The scope."
                 }
             },
             "required": [
@@ -959,7 +858,6 @@
             "type": "object"
         },
         "CreatedAccessToken": {
-            "title": "CreatedAccessToken",
             "additionalProperties": false,
             "description": "The answer to New token, which alone holds the token's plain text: the response is\n`Cache-Control: no-store`, and the modal shows it once.",
             "properties": {
@@ -972,12 +870,8 @@
                     "type": "string"
                 },
                 "token": {
-                    "description": "The token as the list shows it.",
-                    "allOf": [
-                        {
-                            "$ref": "#/$defs/AccessTokenItem"
-                        }
-                    ]
+                    "$ref": "#/$defs/AccessTokenItem",
+                    "description": "The token as the list shows it."
                 }
             },
             "required": [
@@ -988,7 +882,6 @@
             "type": "object"
         },
         "DashboardProps": {
-            "title": "DashboardProps",
             "description": "The props of a dashboard's page, `Halogen/Dashboard`: the panel's home page without a dashboard\nsends the shared ones alone.",
             "type": "object",
             "allOf": [
@@ -1075,7 +968,6 @@
             "unevaluatedProperties": false
         },
         "Discussion": {
-            "title": "Discussion",
             "additionalProperties": false,
             "description": "What a record's View and edit pages, and a page with a discussion, tell its Discussion button: where\nthe discussion answers, and the newest message, which a new message changes. In a panel that\nbroadcasts, the prop is live on the context's channel, which carries the IDs of the messages alone.",
             "properties": {
@@ -1103,17 +995,12 @@
             "type": "object"
         },
         "DiscussionMessage": {
-            "title": "DiscussionMessage",
             "additionalProperties": false,
             "description": "A message of a discussion, as a reader sees it.",
             "properties": {
                 "author": {
-                    "description": "Who wrote it: none once their account is gone.",
-                    "allOf": [
-                        {
-                            "$ref": "#/$defs/DiscussionUser"
-                        }
-                    ]
+                    "$ref": "#/$defs/DiscussionUser",
+                    "description": "Who wrote it: none once their account is gone."
                 },
                 "body": {
                     "description": "The Markdown as written, which only a reader who may edit the message receives, for its editor.",
@@ -1164,7 +1051,6 @@
             "type": "object"
         },
         "DiscussionThread": {
-            "title": "DiscussionThread",
             "additionalProperties": false,
             "description": "A page of a discussion, which `GET {context}/discussion` answers: its messages, oldest first, up to\nthe newest, or up to the message before which the request asked.",
             "properties": {
@@ -1197,7 +1083,6 @@
             "type": "object"
         },
         "DiscussionUser": {
-            "title": "DiscussionUser",
             "additionalProperties": false,
             "description": "A user as a discussion shows them, its messages' authors and the people that the mention picker\noffers: what the panel shows of them, never their email address.",
             "properties": {
@@ -1206,12 +1091,8 @@
                     "type": "string"
                 },
                 "id": {
-                    "description": "The ID that the session stores.",
-                    "allOf": [
-                        {
-                            "$ref": "./records.schema.json#/$defs/RecordKey"
-                        }
-                    ]
+                    "$ref": "./records.schema.json#/$defs/RecordKey",
+                    "description": "The ID that the session stores."
                 },
                 "name": {
                     "description": "The user's name.",
@@ -1225,7 +1106,6 @@
             "type": "object"
         },
         "EmailAuthenticationState": {
-            "title": "EmailAuthenticationState",
             "additionalProperties": false,
             "description": "The user's email authentication.",
             "properties": {
@@ -1247,7 +1127,6 @@
             "type": "object"
         },
         "ErrorProps": {
-            "title": "ErrorProps",
             "description": "The props of the page of a visit that failed, `Halogen/Error`.",
             "type": "object",
             "allOf": [
@@ -1258,12 +1137,8 @@
                     "type": "object",
                     "properties": {
                         "error": {
-                            "description": "The failure.",
-                            "allOf": [
-                                {
-                                    "$ref": "#/$defs/PageError"
-                                }
-                            ]
+                            "$ref": "#/$defs/PageError",
+                            "description": "The failure."
                         }
                     },
                     "required": [
@@ -1274,7 +1149,6 @@
             "unevaluatedProperties": false
         },
         "GlobalSearchResult": {
-            "title": "GlobalSearchResult",
             "description": "A record that a global search found: what the resource chose to show of it, and never the record\nitself.",
             "properties": {
                 "actions": {
@@ -1308,7 +1182,6 @@
             "additionalProperties": false
         },
         "GlobalSearchResultAction": {
-            "title": "GlobalSearchResultAction",
             "description": "A link beside a global search result, from a URL action of the resource.",
             "properties": {
                 "label": {
@@ -1337,7 +1210,6 @@
             "additionalProperties": false
         },
         "GlobalSearchResultDetail": {
-            "title": "GlobalSearchResultDetail",
             "description": "A line under a global search result's title.",
             "properties": {
                 "label": {
@@ -1357,7 +1229,6 @@
             "additionalProperties": false
         },
         "GlobalSearchResultGroup": {
-            "title": "GlobalSearchResultGroup",
             "description": "The results of one place that a global search looked in: the records of a resource, under its\nnavigation label, or the results of a global search provider, under its label. A group names the\none or the other.",
             "properties": {
                 "label": {
@@ -1388,7 +1259,6 @@
             "additionalProperties": false
         },
         "HostPageProps": {
-            "title": "HostPageProps",
             "description": "The props of a host's custom page, which keeps the component name it registers: the shared props, its title, its content's width, the header actions that the user may see, the breadcrumbs and sub-navigation of the cluster that it joins, and its own `props`, which its `Props` serializes: an extension point.",
             "type": "object",
             "allOf": [
@@ -1463,7 +1333,6 @@
             "unevaluatedProperties": false
         },
         "InertiaPage": {
-            "title": "InertiaPage",
             "description": "The Inertia page object of a page of the panel, by its component: a page that every renderer provides, with its props, or a host's custom page. Inertia's own keys beside `component` and `props`, such as `url` and `version`, are Inertia's protocol, which the contract leaves open. A partial reload's props hold the props it asked for, each as the page's props describe it.",
             "oneOf": [
                 {
@@ -1776,25 +1645,16 @@
             ]
         },
         "MultiFactorAuthenticationState": {
-            "title": "MultiFactorAuthenticationState",
             "additionalProperties": false,
             "description": "The user's multi-factor authentication, by provider, which the profile's section and the set-up\npage show and change. A provider that the panel doesn't offer is left out.",
             "properties": {
                 "app": {
-                    "description": "Codes from an authenticator app.",
-                    "allOf": [
-                        {
-                            "$ref": "#/$defs/AppAuthenticationState"
-                        }
-                    ]
+                    "$ref": "#/$defs/AppAuthenticationState",
+                    "description": "Codes from an authenticator app."
                 },
                 "email": {
-                    "description": "Codes by email.",
-                    "allOf": [
-                        {
-                            "$ref": "#/$defs/EmailAuthenticationState"
-                        }
-                    ]
+                    "$ref": "#/$defs/EmailAuthenticationState",
+                    "description": "Codes by email."
                 },
                 "isRequired": {
                     "description": "Whether the panel requires the user to keep a provider on.",
@@ -1821,7 +1681,6 @@
             "type": "object"
         },
         "MultiFactorAuthenticationProviderState": {
-            "title": "MultiFactorAuthenticationProviderState",
             "additionalProperties": false,
             "description": "A provider of the host's or a plugin's own, such as codes by text message, as the user has it.",
             "properties": {
@@ -1853,7 +1712,6 @@
             "type": "object"
         },
         "MultiFactorChallengeInput": {
-            "title": "MultiFactorChallengeInput",
             "description": "What the user answers a provider's challenge with.",
             "oneOf": [
                 {
@@ -1892,7 +1750,6 @@
             ]
         },
         "MultiFactorChallengeProvider": {
-            "title": "MultiFactorChallengeProvider",
             "additionalProperties": false,
             "description": "A provider of a multi-factor challenge, as the page offers it.",
             "properties": {
@@ -1901,12 +1758,8 @@
                     "type": "string"
                 },
                 "input": {
-                    "description": "What the user answers it with.",
-                    "allOf": [
-                        {
-                            "$ref": "#/$defs/MultiFactorChallengeInput"
-                        }
-                    ]
+                    "$ref": "#/$defs/MultiFactorChallengeInput",
+                    "description": "What the user answers it with."
                 },
                 "label": {
                     "description": "What the choice between providers calls it, such as \"Authenticator app\".",
@@ -1921,7 +1774,6 @@
             "type": "object"
         },
         "NewAccessTokenOptions": {
-            "title": "NewAccessTokenOptions",
             "additionalProperties": false,
             "description": "What New token offers the user: the scopes and resources that they reach, and the lifetimes that\nthe panel allows.",
             "properties": {
@@ -1969,7 +1821,6 @@
             "type": "object"
         },
         "OauthAuthorizeProps": {
-            "title": "OauthAuthorizeProps",
             "description": "The props of the consent page, `Halogen/OAuth/Authorize`, where a logged-in user lets an MCP\nclient act as them: it names the client and where it sends the user back, lists the scopes it\nasks for, which the user may untick, and the resources that the user may narrow them to, before\nAllow or Deny.",
             "type": "object",
             "allOf": [
@@ -1980,12 +1831,8 @@
                     "type": "object",
                     "properties": {
                         "client": {
-                            "description": "The client that asks.",
-                            "allOf": [
-                                {
-                                    "$ref": "#/$defs/OauthClientInfo"
-                                }
-                            ]
+                            "$ref": "#/$defs/OauthClientInfo",
+                            "description": "The client that asks."
                         },
                         "isStepUp": {
                             "description": "Whether the user let the client in before, so that the page asks only for what the client\nadds: a step-up.",
@@ -2040,7 +1887,6 @@
             "unevaluatedProperties": false
         },
         "OauthClientInfo": {
-            "title": "OauthClientInfo",
             "additionalProperties": false,
             "description": "The client that asks for a user's consent, from its metadata document or its registration.",
             "properties": {
@@ -2068,7 +1914,6 @@
             "type": "object"
         },
         "PageError": {
-            "title": "PageError",
             "additionalProperties": false,
             "description": "Why a visit failed, as the error page tells it.",
             "properties": {
@@ -2090,7 +1935,6 @@
             "type": "object"
         },
         "PagesShowProps": {
-            "title": "PagesShowProps",
             "description": "The props of a schema page, `Halogen/Pages/Show`.",
             "type": "object",
             "allOf": [
@@ -2144,12 +1988,8 @@
                             "type": "object"
                         },
                         "fileUrls": {
-                            "description": "The URLs of the files that the mounted data's file fields hold.",
-                            "allOf": [
-                                {
-                                    "$ref": "./records.schema.json#/$defs/FileUrls"
-                                }
-                            ]
+                            "$ref": "./records.schema.json#/$defs/FileUrls",
+                            "description": "The URLs of the files that the mounted data's file fields hold."
                         },
                         "footerWidgets": {
                             "description": "The widgets below the page's content that the user may see.",
@@ -2199,12 +2039,8 @@
                             "description": "The labels of the records that the form's relationship selects hold, by field."
                         },
                         "page": {
-                            "description": "The page, with its form as the user may see it and the header actions they may run.",
-                            "allOf": [
-                                {
-                                    "$ref": "./schema.schema.json#/$defs/Page"
-                                }
-                            ]
+                            "$ref": "./schema.schema.json#/$defs/Page",
+                            "description": "The page, with its form as the user may see it and the header actions they may run."
                         },
                         "record": {
                             "anyOf": [
@@ -2260,7 +2096,6 @@
             "unevaluatedProperties": false
         },
         "RegisteredPasskey": {
-            "title": "RegisteredPasskey",
             "additionalProperties": false,
             "description": "A passkey that the user registered.",
             "properties": {
@@ -2289,24 +2124,18 @@
             "type": "object"
         },
         "RelationManagerProp": {
-            "title": "RelationManagerProp",
             "description": "The name of the prop that holds a relation manager's table, `relationManager:{relation}`, such\nas `relationManager:posts`. Each manager's table is a prop of its own, so that a partial reload\nof one replaces it whole.",
             "type": "string",
             "pattern": "^relationManager:.+$",
             "tsType": "`relationManager:${string}`"
         },
         "RelationManagerTab": {
-            "title": "RelationManagerTab",
             "additionalProperties": false,
             "description": "A relation manager's tab under a record's edit and View pages, which their `relationManagers`\nprop lists.",
             "properties": {
                 "icon": {
-                    "description": "The icon before the tab's text.",
-                    "allOf": [
-                        {
-                            "$ref": "./icons.schema.json#/$defs/Icon"
-                        }
-                    ]
+                    "$ref": "./icons.schema.json#/$defs/Icon",
+                    "description": "The icon before the tab's text."
                 },
                 "label": {
                     "description": "The tab's text.",
@@ -2331,25 +2160,16 @@
             "type": "object"
         },
         "RelationManagerTable": {
-            "title": "RelationManagerTable",
             "additionalProperties": false,
             "description": "A relation manager's table, the page's prop `relationManager:{relation}`: the manager's\nschema, with the header actions that the user may run, and a page of the owner's related\nrecords, with what the user may do to each.",
             "properties": {
                 "bulkActions": {
-                    "description": "The toolbar actions that each record of the page allows, which make it selectable.",
-                    "allOf": [
-                        {
-                            "$ref": "./records.schema.json#/$defs/BulkActionNames"
-                        }
-                    ]
+                    "$ref": "./records.schema.json#/$defs/BulkActionNames",
+                    "description": "The toolbar actions that each record of the page allows, which make it selectable."
                 },
                 "can": {
-                    "description": "What the user may do to each record of the page.",
-                    "allOf": [
-                        {
-                            "$ref": "./records.schema.json#/$defs/RecordAbilities"
-                        }
-                    ]
+                    "$ref": "./records.schema.json#/$defs/RecordAbilities",
+                    "description": "What the user may do to each record of the page."
                 },
                 "groups": {
                     "description": "The groups of the page's records, in order, when the query groups them.",
@@ -2359,60 +2179,32 @@
                     "type": "array"
                 },
                 "optionLabels": {
-                    "description": "The labels of the records that the create modal's relationship selects start with.",
-                    "allOf": [
-                        {
-                            "$ref": "./schema.schema.json#/$defs/OptionLabels"
-                        }
-                    ]
+                    "$ref": "./schema.schema.json#/$defs/OptionLabels",
+                    "description": "The labels of the records that the create modal's relationship selects start with."
                 },
                 "query": {
-                    "description": "The table's search, sort, group, filters, tab and page.",
-                    "allOf": [
-                        {
-                            "$ref": "./query.schema.json#/$defs/TableQuery"
-                        }
-                    ]
+                    "$ref": "./query.schema.json#/$defs/TableQuery",
+                    "description": "The table's search, sort, group, filters, tab and page."
                 },
                 "recordActions": {
-                    "description": "What each record action is on each record of the page.",
-                    "allOf": [
-                        {
-                            "$ref": "./schema.schema.json#/$defs/RecordActionStates"
-                        }
-                    ]
+                    "$ref": "./schema.schema.json#/$defs/RecordActionStates",
+                    "description": "What each record action is on each record of the page."
                 },
                 "recordVersions": {
-                    "description": "The version of each record that a toolbar action requiring versions may select.",
-                    "allOf": [
-                        {
-                            "$ref": "./records.schema.json#/$defs/RecordVersions"
-                        }
-                    ]
+                    "$ref": "./records.schema.json#/$defs/RecordVersions",
+                    "description": "The version of each record that a toolbar action requiring versions may select."
                 },
                 "records": {
-                    "description": "The page of related records that the manager's query asks for.",
-                    "allOf": [
-                        {
-                            "$ref": "./paginator.schema.json#/$defs/Records"
-                        }
-                    ]
+                    "$ref": "./paginator.schema.json#/$defs/Records",
+                    "description": "The page of related records that the manager's query asks for."
                 },
                 "resource": {
-                    "description": "The manager's schema, as the user may see it.",
-                    "allOf": [
-                        {
-                            "$ref": "./schema.schema.json#/$defs/Resource"
-                        }
-                    ]
+                    "$ref": "./schema.schema.json#/$defs/Resource",
+                    "description": "The manager's schema, as the user may see it."
                 },
                 "summaries": {
-                    "description": "The summaries of the columns that summarize their values, when any does.",
-                    "allOf": [
-                        {
-                            "$ref": "./records.schema.json#/$defs/TableSummaries"
-                        }
-                    ]
+                    "$ref": "./records.schema.json#/$defs/TableSummaries",
+                    "description": "The summaries of the columns that summarize their values, when any does."
                 }
             },
             "required": [
@@ -2427,7 +2219,6 @@
             "type": "object"
         },
         "RelationManagerTables": {
-            "title": "RelationManagerTables",
             "description": "The tables of a record's relation managers, each under its prop, `relationManager:{relation}`, which loads with the page when the manager is eager or its tab is open, and otherwise when its tab shows.",
             "type": "object",
             "patternProperties": {
@@ -2438,7 +2229,6 @@
             "additionalProperties": false
         },
         "ResourcesCreateProps": {
-            "title": "ResourcesCreateProps",
             "description": "The props of a resource's create page, `Halogen/Resources/Create`.",
             "type": "object",
             "allOf": [
@@ -2470,28 +2260,16 @@
                             "type": "array"
                         },
                         "heading": {
-                            "description": "What the page shows above its content in place of its title, heading, subheading and last\nbreadcrumb, as the resource sets them.",
-                            "allOf": [
-                                {
-                                    "$ref": "./schema.schema.json#/$defs/PageHeading"
-                                }
-                            ]
+                            "$ref": "./schema.schema.json#/$defs/PageHeading",
+                            "description": "What the page shows above its content in place of its title, heading, subheading and last\nbreadcrumb, as the resource sets them."
                         },
                         "optionLabels": {
-                            "description": "The labels of the records that the form's relationship selects start with for the user.",
-                            "allOf": [
-                                {
-                                    "$ref": "./schema.schema.json#/$defs/OptionLabels"
-                                }
-                            ]
+                            "$ref": "./schema.schema.json#/$defs/OptionLabels",
+                            "description": "The labels of the records that the form's relationship selects start with for the user."
                         },
                         "resource": {
-                            "description": "The resource, as the user may see it. A once prop: a visit from a page that has the same schema leaves it out.",
-                            "allOf": [
-                                {
-                                    "$ref": "./schema.schema.json#/$defs/Resource"
-                                }
-                            ]
+                            "$ref": "./schema.schema.json#/$defs/Resource",
+                            "description": "The resource, as the user may see it. A once prop: a visit from a page that has the same schema leaves it out."
                         },
                         "subNavigation": {
                             "description": "The sub-navigation of the cluster that the resource joins.",
@@ -2519,7 +2297,6 @@
             "unevaluatedProperties": false
         },
         "ResourcesEditProps": {
-            "title": "ResourcesEditProps",
             "description": "The props of a record's edit page, `Halogen/Resources/Edit`.",
             "type": "object",
             "allOf": [
@@ -2570,12 +2347,8 @@
                             "type": "object"
                         },
                         "fileUrls": {
-                            "description": "The URLs of the files that the record's file fields hold.",
-                            "allOf": [
-                                {
-                                    "$ref": "./records.schema.json#/$defs/FileUrls"
-                                }
-                            ]
+                            "$ref": "./records.schema.json#/$defs/FileUrls",
+                            "description": "The URLs of the files that the record's file fields hold."
                         },
                         "footerWidgets": {
                             "description": "The widgets below the form that the user may see.",
@@ -2606,20 +2379,12 @@
                             "type": "array"
                         },
                         "heading": {
-                            "description": "What the page shows above its content in place of its title, heading, subheading and last\nbreadcrumb, as the resource sets them.",
-                            "allOf": [
-                                {
-                                    "$ref": "./schema.schema.json#/$defs/PageHeading"
-                                }
-                            ]
+                            "$ref": "./schema.schema.json#/$defs/PageHeading",
+                            "description": "What the page shows above its content in place of its title, heading, subheading and last\nbreadcrumb, as the resource sets them."
                         },
                         "optionLabels": {
-                            "description": "The labels of the records that the record's relationship fields have chosen.",
-                            "allOf": [
-                                {
-                                    "$ref": "./schema.schema.json#/$defs/OptionLabels"
-                                }
-                            ]
+                            "$ref": "./schema.schema.json#/$defs/OptionLabels",
+                            "description": "The labels of the records that the record's relationship fields have chosen."
                         },
                         "presence": {
                             "description": "The name of the record's presence channel without its `presence-` prefix, in a panel that\nbroadcasts: the form shows who else has the record open, and the field each of them is in.",
@@ -2629,12 +2394,8 @@
                             ]
                         },
                         "record": {
-                            "description": "The record, without the fields that the user may not see.",
-                            "allOf": [
-                                {
-                                    "$ref": "./records.schema.json#/$defs/ResourceRecord"
-                                }
-                            ]
+                            "$ref": "./records.schema.json#/$defs/ResourceRecord",
+                            "description": "The record, without the fields that the user may not see."
                         },
                         "relationManagerBadges": {
                             "additionalProperties": {
@@ -2658,12 +2419,8 @@
                             "type": "boolean"
                         },
                         "resource": {
-                            "description": "The resource, as the user may see it. A once prop: a visit from a page that has the same schema leaves it out.",
-                            "allOf": [
-                                {
-                                    "$ref": "./schema.schema.json#/$defs/Resource"
-                                }
-                            ]
+                            "$ref": "./schema.schema.json#/$defs/Resource",
+                            "description": "The resource, as the user may see it. A once prop: a visit from a page that has the same schema leaves it out."
                         },
                         "subNavigation": {
                             "description": "The record's sub-navigation, the pages of the record that the user may open, or else the\nsub-navigation of the cluster that the resource joins.",
@@ -2704,7 +2461,6 @@
             "unevaluatedProperties": false
         },
         "ResourcesIndexProps": {
-            "title": "ResourcesIndexProps",
             "description": "The props of a resource's list, `Halogen/Resources/Index`.",
             "type": "object",
             "allOf": [
@@ -2744,12 +2500,8 @@
                             "description": "The bulk actions that each record of the page allows."
                         },
                         "can": {
-                            "description": "What the user may do to each record of the page, absent where `records` is.",
-                            "allOf": [
-                                {
-                                    "$ref": "./records.schema.json#/$defs/RecordAbilities"
-                                }
-                            ]
+                            "$ref": "./records.schema.json#/$defs/RecordAbilities",
+                            "description": "What the user may do to each record of the page, absent where `records` is."
                         },
                         "canCreate": {
                             "description": "Whether the user may create a record.",
@@ -2818,12 +2570,8 @@
                             "type": "array"
                         },
                         "heading": {
-                            "description": "What the page shows above its content in place of its title, heading, subheading and last\nbreadcrumb, as the resource sets them.",
-                            "allOf": [
-                                {
-                                    "$ref": "./schema.schema.json#/$defs/PageHeading"
-                                }
-                            ]
+                            "$ref": "./schema.schema.json#/$defs/PageHeading",
+                            "description": "What the page shows above its content in place of its title, heading, subheading and last\nbreadcrumb, as the resource sets them."
                         },
                         "lazyStates": {
                             "additionalProperties": {
@@ -2836,12 +2584,8 @@
                             ]
                         },
                         "query": {
-                            "description": "The table's search, sort, group, filters, tab and page, absent where `records` is.",
-                            "allOf": [
-                                {
-                                    "$ref": "./query.schema.json#/$defs/TableQuery"
-                                }
-                            ]
+                            "$ref": "./query.schema.json#/$defs/TableQuery",
+                            "description": "The table's search, sort, group, filters, tab and page, absent where `records` is."
                         },
                         "recordActions": {
                             "anyOf": [
@@ -2888,20 +2632,12 @@
                             "description": "The version of each record that a bulk action requiring versions may select."
                         },
                         "records": {
-                            "description": "The page of records that the query asks for, absent from the first response of a list whose\ntable is lazily loaded, which asks for it right after it paints. On a list that scrolls\ninfinitely, a partial reload whose query string's `row` names a record's route key holds that\nrecord's row alone, which the browser matches to the row it holds by the route key, as a cell's\nwrite asks for it.",
-                            "allOf": [
-                                {
-                                    "$ref": "./paginator.schema.json#/$defs/Records"
-                                }
-                            ]
+                            "$ref": "./paginator.schema.json#/$defs/Records",
+                            "description": "The page of records that the query asks for, absent from the first response of a list whose\ntable is lazily loaded, which asks for it right after it paints. On a list that scrolls\ninfinitely, a partial reload whose query string's `row` names a record's route key holds that\nrecord's row alone, which the browser matches to the row it holds by the route key, as a cell's\nwrite asks for it."
                         },
                         "resource": {
-                            "description": "The resource, as the user may see it. A once prop: a visit from a page that has the same schema leaves it out.",
-                            "allOf": [
-                                {
-                                    "$ref": "./schema.schema.json#/$defs/Resource"
-                                }
-                            ]
+                            "$ref": "./schema.schema.json#/$defs/Resource",
+                            "description": "The resource, as the user may see it. A once prop: a visit from a page that has the same schema leaves it out."
                         },
                         "savedViews": {
                             "anyOf": [
@@ -2975,7 +2711,6 @@
             "unevaluatedProperties": false
         },
         "ResourcesRelatedProps": {
-            "title": "ResourcesRelatedProps",
             "description": "The props of a record's page of its related records, `Halogen/Resources/Related`: one relation\nmanager of the record, alone on a page of its own, whose rows' and header's actions run as the\nmanager's do in a tab.",
             "type": "object",
             "allOf": [
@@ -3004,28 +2739,16 @@
                             "type": "array"
                         },
                         "record": {
-                            "description": "The owner record's route key and title.",
-                            "allOf": [
-                                {
-                                    "$ref": "./records.schema.json#/$defs/ResourceRecord"
-                                }
-                            ]
+                            "$ref": "./records.schema.json#/$defs/ResourceRecord",
+                            "description": "The owner record's route key and title."
                         },
                         "relation": {
-                            "description": "The manager, whose table the prop `relationManager:{name}` holds.",
-                            "allOf": [
-                                {
-                                    "$ref": "#/$defs/RelationManagerTab"
-                                }
-                            ]
+                            "$ref": "#/$defs/RelationManagerTab",
+                            "description": "The manager, whose table the prop `relationManager:{name}` holds."
                         },
                         "resource": {
-                            "description": "The owner record's resource, as the user may see it. A once prop: a visit from a page that has the same schema leaves it out.",
-                            "allOf": [
-                                {
-                                    "$ref": "./schema.schema.json#/$defs/Resource"
-                                }
-                            ]
+                            "$ref": "./schema.schema.json#/$defs/Resource",
+                            "description": "The owner record's resource, as the user may see it. A once prop: a visit from a page that has the same schema leaves it out."
                         },
                         "subNavigation": {
                             "description": "The owner record's sub-navigation: the pages of the record that the user may open.",
@@ -3063,7 +2786,6 @@
             "unevaluatedProperties": false
         },
         "ResourcesViewProps": {
-            "title": "ResourcesViewProps",
             "description": "The props of a record's View page, `Halogen/Resources/View`: the record's\ninfolist with its lazy sections' entries, or else its form read-only with the labels and URLs\nthat the form shows.",
             "type": "object",
             "allOf": [
@@ -3179,12 +2901,8 @@
                             "type": "array"
                         },
                         "heading": {
-                            "description": "What the page shows above its content in place of its title, heading, subheading and last\nbreadcrumb, as the resource sets them.",
-                            "allOf": [
-                                {
-                                    "$ref": "./schema.schema.json#/$defs/PageHeading"
-                                }
-                            ]
+                            "$ref": "./schema.schema.json#/$defs/PageHeading",
+                            "description": "What the page shows above its content in place of its title, heading, subheading and last\nbreadcrumb, as the resource sets them."
                         },
                         "lazyEntries": {
                             "additionalProperties": {
@@ -3208,12 +2926,8 @@
                             "description": "The labels of the records that the form's relationship fields have chosen, which only the\nform needs."
                         },
                         "record": {
-                            "description": "The record, with the states of the entries that the page shows outside lazy sections.",
-                            "allOf": [
-                                {
-                                    "$ref": "./records.schema.json#/$defs/ResourceRecord"
-                                }
-                            ]
+                            "$ref": "./records.schema.json#/$defs/ResourceRecord",
+                            "description": "The record, with the states of the entries that the page shows outside lazy sections."
                         },
                         "relationManagerBadges": {
                             "additionalProperties": {
@@ -3237,12 +2951,8 @@
                             "type": "boolean"
                         },
                         "resource": {
-                            "description": "The resource, as the user may see it. A once prop: a visit from a page that has the same schema leaves it out.",
-                            "allOf": [
-                                {
-                                    "$ref": "./schema.schema.json#/$defs/Resource"
-                                }
-                            ]
+                            "$ref": "./schema.schema.json#/$defs/Resource",
+                            "description": "The resource, as the user may see it. A once prop: a visit from a page that has the same schema leaves it out."
                         },
                         "subNavigation": {
                             "description": "The record's sub-navigation, the pages of the record that the user may open, or else the\nsub-navigation of the cluster that the resource joins.",
@@ -3280,17 +2990,12 @@
             "unevaluatedProperties": false
         },
         "SocialLoginProvider": {
-            "title": "SocialLoginProvider",
             "additionalProperties": false,
             "description": "A provider that the login page offers a button for, as in \"Continue with GitHub\".",
             "properties": {
                 "icon": {
-                    "description": "The button's icon.",
-                    "allOf": [
-                        {
-                            "$ref": "./icons.schema.json#/$defs/Icon"
-                        }
-                    ]
+                    "$ref": "./icons.schema.json#/$defs/Icon",
+                    "description": "The button's icon."
                 },
                 "label": {
                     "description": "The provider's name on its button, such as `GitHub`.",
@@ -3313,7 +3018,6 @@
             "type": "object"
         },
         "WidgetData": {
-            "title": "WidgetData",
             "description": "The data of a page's widgets, each under its prop, `widget:{name}`, which loads apart from the page. Each widget's data is its kind's own.",
             "type": "object",
             "patternProperties": {
@@ -3322,7 +3026,6 @@
             "additionalProperties": false
         },
         "WidgetProp": {
-            "title": "WidgetProp",
             "description": "The name of the prop that holds a widget's data, `widget:{name}`, such as\n`widget:posts-overview`. Each widget's data is a prop of its own, which loads apart from the page.",
             "type": "string",
             "pattern": "^widget:.+$",

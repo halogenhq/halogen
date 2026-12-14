@@ -13,7 +13,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import translations from '@halogenhq/core/lang/en.json';
 import { useActionRunner } from '@/components/actions/action-runner';
 import { HeaderActions, headerSlots, ResourceHeaderActions } from '@/components/actions/header-actions';
-import { DataTableBulkBar } from '@/components/data-table-bulk-bar';
+import { DataTableBulkBar } from '@/components/table/data-table-bulk-bar';
 
 const sync: Action = {
     name: 'sync-partner-feed',

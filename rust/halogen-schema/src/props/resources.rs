@@ -14,6 +14,7 @@ use crate::{
 };
 
 /// The props of a resource's list, `Halogen/Resources/Index`.
+#[serde_with::skip_serializing_none]
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct ResourcesIndexProps {
@@ -175,7 +176,6 @@ pub struct ResourcesIndexProps {
     /// The badges of the sub-navigation, by item URL, which the page loads after it shows: a nested
     /// resource's parent record's are those of the resources nested under that record, and the cluster's
     /// those of its members. None when no item has a badge.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub sub_navigation_badges: Option<BTreeMap<String, NavigationBadge>>,
     /// The data of each widget, under its prop; a prop of any other name is refused.
     #[serde(flatten)]
@@ -183,6 +183,7 @@ pub struct ResourcesIndexProps {
 }
 
 /// The props of a resource's create page, `Halogen/Resources/Create`.
+#[serde_with::skip_serializing_none]
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct ResourcesCreateProps {
@@ -213,11 +214,11 @@ pub struct ResourcesCreateProps {
     pub sub_navigation: Vec<SubNavigationItem>,
     /// The badges of the cluster's sub-navigation, by item URL, which the page loads after it shows:
     /// none when no member of the cluster has a badge.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub sub_navigation_badges: Option<BTreeMap<String, NavigationBadge>>,
 }
 
 /// The props of a record's edit page, `Halogen/Resources/Edit`.
+#[serde_with::skip_serializing_none]
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct ResourcesEditProps {
@@ -289,7 +290,6 @@ pub struct ResourcesEditProps {
     /// The badges of the sub-navigation, by item URL, which the page loads after it shows: the record's
     /// are those of the resources nested under it, and the cluster's those of its members. None when no
     /// item has a badge.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub sub_navigation_badges: Option<BTreeMap<String, NavigationBadge>>,
     /// The name of the record's presence channel without its `presence-` prefix, in a panel that
     /// broadcasts: the form shows who else has the record open, and the field each of them is in.
@@ -314,6 +314,7 @@ pub struct ResourcesEditProps {
 /// The props of a record's View page, `Halogen/Resources/View`: the record's
 /// infolist with its lazy sections' entries, or else its form read-only with the labels and URLs
 /// that the form shows.
+#[serde_with::skip_serializing_none]
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct ResourcesViewProps {
@@ -398,7 +399,6 @@ pub struct ResourcesViewProps {
     /// The badges of the sub-navigation, by item URL, which the page loads after it shows: the record's
     /// are those of the resources nested under it, and the cluster's those of its members. None when no
     /// item has a badge.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub sub_navigation_badges: Option<BTreeMap<String, NavigationBadge>>,
     /// Whether the page shows the record's timeline of the panel's activity log, which the user may
     /// see: the resource's policy's `view_activity`, or else its `view`, allows them.
@@ -469,6 +469,7 @@ pub struct ActivityIndexProps {
 /// The props of a record's page of its related records, `Halogen/Resources/Related`: one relation
 /// manager of the record, alone on a page of its own, whose rows' and header's actions run as the
 /// manager's do in a tab.
+#[serde_with::skip_serializing_none]
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct ResourcesRelatedProps {
@@ -495,7 +496,6 @@ pub struct ResourcesRelatedProps {
     pub sub_navigation: Vec<SubNavigationItem>,
     /// The badges of the owner record's sub-navigation, by item URL, which the page loads after it
     /// shows: those of the resources nested under the record. None when none of them has a badge.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub sub_navigation_badges: Option<BTreeMap<String, NavigationBadge>>,
     /// What the modal of the manager's row action that the URL names shows, which the page asks for
     /// when the modal opens.
@@ -562,6 +562,7 @@ pub struct RelationManagerTables(pub BTreeMap<RelationManagerProp, RelationManag
 
 /// A relation manager's tab under a record's edit and View pages, which their `relationManagers`
 /// prop lists.
+#[serde_with::skip_serializing_none]
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct RelationManagerTab {
@@ -570,7 +571,6 @@ pub struct RelationManagerTab {
     /// The tab's text.
     pub label: String,
     /// The icon before the tab's text.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub icon: Option<Icon>,
     /// A group's managers, one under the other in its tab.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
@@ -580,6 +580,7 @@ pub struct RelationManagerTab {
 /// A relation manager's table, the page's prop `relationManager:{relation}`: the manager's
 /// schema, with the header actions that the user may run, and a page of the owner's related
 /// records, with what the user may do to each.
+#[serde_with::skip_serializing_none]
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct RelationManagerTable {
@@ -596,13 +597,10 @@ pub struct RelationManagerTable {
     /// The toolbar actions that each record of the page allows, which make it selectable.
     pub bulk_actions: BulkActionNames,
     /// The version of each record that a toolbar action requiring versions may select.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub record_versions: Option<RecordVersions>,
     /// The groups of the page's records, in order, when the query groups them.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub groups: Option<Vec<RecordGroup>>,
     /// The summaries of the columns that summarize their values, when any does.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub summaries: Option<TableSummaries>,
     /// The table's search, sort, group, filters, tab and page.
     pub query: TableQuery,
@@ -735,12 +733,12 @@ pub type ColumnSummaries = BTreeMap<String, BTreeMap<String, Value>>;
 
 /// The summaries of a list's columns: over the records of the page, when they aren't all the
 /// matching records, and over all the records that the query matches.
+#[serde_with::skip_serializing_none]
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct TableSummaries {
     /// The summaries of the page's records, which a list with one page, or one that scrolls on
     /// without pages, has none of.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub page: Option<ColumnSummaries>,
     /// The summaries of all the records that the list's search, filters and tab match.
     pub all: ColumnSummaries,
@@ -817,11 +815,11 @@ pub enum OptionLabel {
 /// the records that its relationship selects start with, or the record that it edits, without the
 /// fields that the user may not see, with the labels and the files that its fields hold, and the
 /// form of a locked record, which the modal shows read-only.
+#[serde_with::skip_serializing_none]
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct RecordModal {
     /// The record that the modal edits, or none for a create.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub record: Option<ResourceRecord>,
     /// The labels of the records that the form's relationship fields hold.
     #[serde(default)]
@@ -830,7 +828,6 @@ pub struct RecordModal {
     #[serde(default)]
     pub file_urls: FileUrls,
     /// The form of a record that the resource's `form_locked` locks, every field read-only.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub locked_form: Option<Form>,
 }
 

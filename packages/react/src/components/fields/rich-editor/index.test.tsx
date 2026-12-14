@@ -1,0 +1,284 @@
+// @vitest-environment jsdom
+import type { RichEditor } from '@halogenhq/core';
+import type { Editor } from '@tiptap/react';
+import { http } from '@inertiajs/react';
+import { act, cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { RichEditorField, toContent } from '@/components/fields/rich-editor';
+import { base, controlled } from '@/test/fields';
+
+afterEach(cleanup);
+
+describe('RichEditorField', () => {
+    const body = {
+        ...base,
+        name: 'body',
+        label: 'Body',
+        nullable: true,
+        toolbarButtons: [['bold', 'link'], ['horizontalRule', 'attachFiles'], ['undo']] as RichEditor['toolbarButtons'],
+        fileAttachmentsAcceptedFileTypes: ['image/png'],
+        fileAttachmentsMaxSize: 1,
+    } satisfies RichEditor;
+
+    it('shows the HTML, writes what the toolbar changes, and takes a value from elsewhere', async () => {
+        const { onChange, set } = controlled('<p>Hello</p>', (props) => (
+            <RichEditorField component={body} {...props} />
+        ));
+        const editor = await screen.findByRole('textbox', { name: 'Body' });
+        expect(editor.innerHTML).toContain('<p>Hello</p>');
+        expect(screen.getByRole('toolbar', { name: 'Formatting of Body' })).toBeTruthy();
+        expect(screen.getByRole('button', { name: 'Bold' }).getAttribute('aria-pressed')).toBe('false');
+        fireEvent.click(screen.getByRole('button', { name: 'Horizontal rule' }));
+        await waitFor(() => expect(onChange).toHaveBeenLastCalledWith(expect.stringContaining('<hr>')));
+        set('<p>Reset</p>');
+        await waitFor(() => expect(editor.innerHTML).toContain('<p>Reset</p>'));
+        set(null);
+        await waitFor(() => expect(editor.textContent).toBe(''));
+    });
+
+    it('looks and reads as read-only and as disabled, without a toolbar, as the other controls do', async () => {
+        const look = async (component: RichEditor, disabled = false) => {
+            controlled('<p>Hello</p>', (props) => <RichEditorField component={component} {...props} />, { disabled });
+            const editor = await screen.findByRole('textbox', { name: 'Body' });
+            const state = {
+                frame: editor.closest('.rounded-lg')!.className,
+                disabled: editor.getAttribute('aria-disabled'),
+                readOnly: editor.getAttribute('aria-readonly'),
+                editable: editor.getAttribute('contenteditable'),
+                toolbar: screen.queryByRole('toolbar') !== null,
+                minHeight: editor.style.minHeight,
+            };
+            cleanup();
+            return state;
+        };
+        const readOnly = await look({ ...body, readOnly: true });
+        expect(readOnly).toMatchObject({ disabled: null, readOnly: 'true', editable: 'false', toolbar: false });
+        expect(readOnly.frame).toContain('border-dashed');
+        const disabled = await look(body, true);
+        expect(disabled).toMatchObject({ disabled: 'true', readOnly: null, editable: 'false', toolbar: false });
+        // Its body has the field's surface, as the other disabled controls do, rather than an inset slab.
+        expect(disabled.frame).toContain('bg-transparent!');
+        expect(disabled.frame).not.toContain('bg-inset');
+        expect(disabled.frame).not.toContain('opacity-50');
+        // A locked editor is as tall as its text, with no room kept for writing.
+        expect([readOnly.minHeight, disabled.minHeight]).toEqual(['', '']);
+        expect((await look(body)).minHeight).toBe('10rem');
+    });
+
+    it('attaches an uploaded image with its token, and keeps one too large from uploading', async () => {
+        const request = vi.fn().mockResolvedValue({ status: 200, data: '{"token":"tok"}', headers: {} });
+        vi.spyOn(http, 'getClient').mockReturnValue({ request } as unknown as ReturnType<typeof http.getClient>);
+        URL.createObjectURL = vi.fn(() => 'blob:preview');
+        const end = vi.fn();
+        const { onChange } = controlled(null, (props) => (
+            <RichEditorField component={body} target={{ resource: 'posts' }} trackUpload={() => end} {...props} />
+        ));
+        await screen.findByRole('textbox', { name: 'Body' });
+        const input = document.querySelector<HTMLInputElement>('input[type=file]')!;
+        expect(input.accept).toBe('image/png');
+        const large = new File(['x'.repeat(2048)], 'large.png', { type: 'image/png' });
+        fireEvent.change(input, { target: { files: [large] } });
+        expect((await screen.findByRole('alert')).textContent).toBe('The file is larger than 1 KB.');
+        expect(request).not.toHaveBeenCalled();
+        fireEvent.change(input, { target: { files: [new File(['png'], 'a.png', { type: 'image/png' })] } });
+        await waitFor(() => expect(onChange).toHaveBeenLastCalledWith(expect.stringContaining('data-id="tok"')));
+        const sent = request.mock.calls[0][0] as { data: FormData };
+        expect([sent.data.get('resource'), sent.data.get('field')]).toEqual(['posts', 'body']);
+        expect(end).toHaveBeenCalledTimes(1);
+    });
+
+    const article = {
+        ...body,
+        toolbarButtons: [
+            ['bold', { label: 'Heading', tools: ['h2', 'h3'], textualButtons: true }],
+            ['textColor', 'table', 'details'],
+            ['undo'],
+        ],
+        textColors: [{ name: 'red', label: 'Red', color: '#dc2626', darkColor: '#f87171' }],
+    } satisfies RichEditor;
+
+    async function choose(trigger: string, item: string, role = 'menuitem') {
+        await act(async () => fireEvent.click(screen.getByRole('button', { name: trigger })));
+        const option = await screen.findByRole(role, { name: item });
+        await act(async () => fireEvent.click(option));
+    }
+
+    it('runs the tools of a dropdown and colors the text from its menu', async () => {
+        const { onChange } = controlled('<p>Hello</p>', (props) => <RichEditorField component={article} {...props} />);
+        const editor = await screen.findByRole('textbox', { name: 'Body' });
+        expect(screen.queryByRole('button', { name: 'Heading 2' })).toBeNull();
+        await choose('Heading', 'Heading 2', 'menuitemcheckbox');
+        await waitFor(() => expect(onChange).toHaveBeenLastCalledWith(expect.stringContaining('<h2>Hello</h2>')));
+
+        act(() => {
+            editor.focus();
+            document.getSelection()?.selectAllChildren(editor.querySelector('h2')!);
+            document.dispatchEvent(new Event('selectionchange'));
+        });
+        await choose('Text color', 'Red', 'menuitemradio');
+        await waitFor(() =>
+            expect(onChange).toHaveBeenLastCalledWith(
+                expect.stringMatching(
+                    /^<h2><span data-color="red" style="color: light-dark\(.+\);?">Hello<\/span><\/h2>/,
+                ),
+            ),
+        );
+    });
+
+    it('inserts a table and a collapsible section, whose toggle is named', async () => {
+        const { onChange } = controlled(null, (props) => <RichEditorField component={article} {...props} />);
+        await screen.findByRole('textbox', { name: 'Body' });
+        fireEvent.click(screen.getByRole('button', { name: 'Table' }));
+        await waitFor(() => expect(onChange).toHaveBeenLastCalledWith(expect.stringContaining('<table')));
+        expect(screen.getByRole('button', { name: 'Table' }).getAttribute('aria-disabled')).toBe('true');
+        fireEvent.click(screen.getByRole('button', { name: 'Collapsible section' }));
+        await waitFor(() => expect(onChange).toHaveBeenLastCalledWith(expect.stringContaining('<details>')));
+        const toggle = await screen.findByRole('button', { name: 'Expand the section' });
+        expect(toggle.getAttribute('aria-expanded')).toBe('false');
+    });
+
+    it("moves the groups that don't fit the toolbar's width into its overflow menu", async () => {
+        const width = vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function (
+            this: HTMLElement,
+        ) {
+            return { width: this.dataset.group ? 100 : 32 } as DOMRect;
+        });
+        const room = vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockReturnValue(250);
+        controlled('<p>Hello</p>', (props) => <RichEditorField component={article} {...props} />);
+        await screen.findByRole('textbox', { name: 'Body' });
+        await waitFor(() => expect(screen.queryByRole('button', { name: 'Undo' })).toBeNull());
+        expect(screen.getByRole('button', { name: 'Table' })).toBeTruthy();
+        await act(async () => fireEvent.click(screen.getByRole('button', { name: 'More formatting' })));
+        const undo = await screen.findByRole('menuitem', { name: 'Undo' });
+        expect(undo.getAttribute('aria-disabled')).toBe('true');
+        width.mockRestore();
+        room.mockRestore();
+    });
+
+    const letter = {
+        ...body,
+        toolbarButtons: [['bold'], ['customBlocks', 'mergeTags']],
+        customBlocks: [{ id: 'quote', label: 'Quote' }],
+        mentions: true,
+        mergeTags: [{ name: 'first_name', label: 'First name' }],
+    } satisfies RichEditor;
+
+    it('inserts a merge tag from its menu, by its name', async () => {
+        const { onChange } = controlled('<p>Hi</p>', (props) => (
+            <RichEditorField component={letter} resourceUrl="/admin/issues" {...props} />
+        ));
+        await screen.findByRole('textbox', { name: 'Body' });
+        await choose('Insert a merge tag', 'First name');
+        await waitFor(() =>
+            expect(onChange).toHaveBeenLastCalledWith(
+                expect.stringContaining('<span data-type="mergeTag" data-id="first_name">{{ First name }}</span>'),
+            ),
+        );
+    });
+
+    it('shows a custom block as the server previews it, and inserts one through its form', async () => {
+        const posted: string[] = [];
+        const request = vi.fn(async ({ method, url }: { method: string; url: string }) => {
+            if (method === 'get') {
+                const form = { components: [], columns: null };
+                return { status: 200, data: JSON.stringify({ heading: 'Quote', form }), headers: {} };
+            }
+            posted.push(url);
+            return { status: 200, data: '{"config":{"source":"Ada"},"preview":"<aside>Ada</aside>"}', headers: {} };
+        });
+        vi.spyOn(http, 'getClient').mockReturnValue({ request } as unknown as ReturnType<typeof http.getClient>);
+        const stored =
+            '<div data-type="customBlock" data-id="quote" data-config="{&quot;source&quot;:&quot;Ada&quot;}"></div>';
+        const { onChange } = controlled(stored, (props) => (
+            <RichEditorField component={letter} resourceUrl="/admin/posts" {...props} />
+        ));
+        expect((await screen.findByText('Ada')).tagName).toBe('ASIDE');
+        expect(screen.getByRole('button', { name: 'Edit the Quote' })).toBeTruthy();
+        await choose('Insert a block', 'Quote');
+        const dialog = await screen.findByRole('dialog', { name: 'Quote' });
+        await act(async () => fireEvent.click(await within(dialog).findByRole('button', { name: 'Apply' })));
+        await waitFor(() =>
+            expect(onChange).toHaveBeenLastCalledWith(
+                expect.stringMatching(
+                    /(<div data-type="customBlock" data-id="quote" data-config="\{&quot;source&quot;:&quot;Ada&quot;\}"><\/div>.*){2}/,
+                ),
+            ),
+        );
+        // The stored block is previewed as it is, and the inserted one through its form's rules.
+        expect(posted).toEqual([
+            '/admin/posts/fields/body/blocks/quote/preview',
+            '/admin/posts/fields/body/blocks/quote',
+        ]);
+    });
+
+    /** Types `text` into the rich editor at its caret, as a person's typing reaches TipTap: as one transaction. */
+    function typeInEditor(editor: HTMLElement, text: string) {
+        act(() => {
+            editor.focus();
+            (editor as HTMLElement & { editor: Editor }).editor.commands.insertContent(text);
+        });
+    }
+
+    it('mentions a record that the server finds, chosen with Enter, in one paragraph', async () => {
+        const request = vi.fn(async () => ({ status: 200, data: '[{"value":"7","label":"Ann"}]', headers: {} }));
+        vi.spyOn(http, 'getClient').mockReturnValue({ request } as unknown as ReturnType<typeof http.getClient>);
+        const { onChange } = controlled('<p>Hi</p>', (props) => (
+            <RichEditorField component={letter} resourceUrl="/admin/posts" {...props} />
+        ));
+        const editor = await screen.findByRole('textbox', { name: 'Body' });
+        act(() => (editor as HTMLElement & { editor: Editor }).editor.commands.focus('end'));
+        typeInEditor(editor, ' @an');
+        const option = await screen.findByRole('option', { name: 'Ann' });
+        expect(screen.getByRole('listbox', { name: 'Suggestions' })).toBeTruthy();
+        expect(option.closest('[popover]')).toBeTruthy();
+        expect(request).toHaveBeenCalledWith(expect.objectContaining({ url: '/admin/posts/fields/body/mentions' }));
+        await act(async () => fireEvent.keyDown(editor, { key: 'Enter' }));
+        await waitFor(() =>
+            expect(onChange).toHaveBeenLastCalledWith(
+                expect.stringMatching(
+                    /^<p>Hi <span data-type="mention" data-id="7" data-label="Ann"[^>]*>@Ann<\/span> <\/p>$/,
+                ),
+            ),
+        );
+    });
+
+    it('closes the suggestions on Escape and keeps what was typed', async () => {
+        const { onChange } = controlled('<p></p>', (props) => (
+            <RichEditorField component={letter} resourceUrl="/admin/issues" {...props} />
+        ));
+        const editor = await screen.findByRole('textbox', { name: 'Body' });
+        typeInEditor(editor, '{{fi');
+        expect(await screen.findByRole('option', { name: 'First name' })).toBeTruthy();
+        await act(async () => fireEvent.keyDown(editor, { key: 'Escape' }));
+        await waitFor(() => expect(screen.queryByRole('option', { name: 'First name' })).toBeNull());
+        expect(onChange).toHaveBeenLastCalledWith('<p>{{fi</p>');
+    });
+
+    it('inserts a merge tag typed after {{, matched by its name', async () => {
+        const { onChange } = controlled('<p></p>', (props) => (
+            <RichEditorField component={letter} resourceUrl="/admin/issues" {...props} />
+        ));
+        const editor = await screen.findByRole('textbox', { name: 'Body' });
+        typeInEditor(editor, '{{first_');
+        await act(async () => fireEvent.click(await screen.findByRole('option', { name: 'First name' })));
+        await waitFor(() =>
+            expect(onChange).toHaveBeenLastCalledWith(
+                expect.stringContaining('<span data-type="mergeTag" data-id="first_name">{{ First name }}</span>'),
+            ),
+        );
+    });
+
+    it('shows attached images from their URLs', () => {
+        const urls = { 'attachments/a.png': 'https://cdn.test/a.png' };
+        expect(toContent('<p><img data-id="attachments/a.png"></p>', urls)).toBe(
+            '<p><img data-id="attachments/a.png" src="https://cdn.test/a.png"></p>',
+        );
+        expect(toContent('<p>Plain</p>', urls)).toBe('<p>Plain</p>');
+        expect(toContent(null, urls)).toBe('');
+        const document = { type: 'doc', content: [{ type: 'image', attrs: { id: 'attachments/a.png' } }] };
+        expect(toContent(document, urls)).toEqual({
+            type: 'doc',
+            content: [{ type: 'image', attrs: { id: 'attachments/a.png', src: 'https://cdn.test/a.png' } }],
+        });
+    });
+});

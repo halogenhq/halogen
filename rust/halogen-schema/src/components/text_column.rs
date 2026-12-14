@@ -6,6 +6,7 @@ use crate::{Color, Icon};
 
 /// A column that shows its value as text, or as a badge, a number in the viewer's locale and a
 /// timestamp as a date. A list shows its items, separated by commas or one per line.
+#[serde_with::skip_serializing_none]
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct TextColumn {
@@ -13,7 +14,6 @@ pub struct TextColumn {
     #[serde(flatten)]
     pub column: ColumnBase,
     /// How many characters show before the text is cut, with the whole text on hover.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub limit: Option<u32>,
     /// Whether a button copies the value to the clipboard.
     #[serde(default, skip_serializing_if = "is_false")]
@@ -22,80 +22,61 @@ pub struct TextColumn {
     #[serde(default, skip_serializing_if = "is_false")]
     pub badge: bool,
     /// The color of the values that `colors` doesn't name. A badge without one is gray.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub color: Option<Color>,
     /// The colors of the cells by their value, which win over `color`.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub colors: Vec<ValueColor>,
     /// Shows a timestamp or a date in the viewer's locale and time zone.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub format: Option<DateFormat>,
     /// Shows a number in the viewer's locale, or an amount of money in a currency.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub numeric: Option<NumberFormat>,
     /// Text before the value, such as a currency sign.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub prefix: Option<String>,
     /// Text after the value, such as a unit.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub suffix: Option<String>,
     /// The text shown for each value, in place of the value.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub labels: Vec<ValueLabel>,
     /// The text shown, muted, for a missing value.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub placeholder: Option<String>,
     /// The value shown for a missing value, formatted as any other, which may be `null`.
-    #[serde(default, skip_serializing_if = "Option::is_none", deserialize_with = "present")]
+    #[serde(default, deserialize_with = "present")]
     pub default: Option<Value>,
     /// The record's attribute shown, smaller, below the value.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub description: Option<String>,
     /// An icon before the value.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub icon: Option<Icon>,
     /// Whether long text wraps onto more lines, rather than staying on one.
     #[serde(default, skip_serializing_if = "is_false")]
     pub wrap: bool,
     /// How many lines wrapped text shows before it is cut.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub line_clamp: Option<u8>,
     /// Whether a list shows one item per line, rather than separated by commas.
     #[serde(default, skip_serializing_if = "is_false")]
     pub list: bool,
     /// How many items of a list show, followed by how many more there are.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub limit_list: Option<u32>,
     /// Text shown on hover or focus of a cell.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub tooltip: Option<String>,
     /// Whether the value is HTML that the server rendered from Markdown or sanitized, which the cell
     /// shows as rich content.
     #[serde(default, skip_serializing_if = "is_false")]
     pub html: bool,
     /// How many words show before the text is cut, with the whole text on hover.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub words: Option<u32>,
     /// The size of the text. It defaults to small, the table's own.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub size: Option<TextSize>,
     /// The weight of the text. It defaults to normal.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub weight: Option<FontWeight>,
     /// The font of the text. It defaults to the panel's sans-serif.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub font_family: Option<FontFamily>,
     /// How long the date of a `format` is written, medium without one, as in "Mar 4, 2026".
-    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub date_style: Option<DateStyle>,
     /// How long the time of a `format` is written, short without one, as in "2:30 PM".
-    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub time_style: Option<DateStyle>,
     /// The moment shown on hover or focus of a timestamp, in this format.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub date_tooltip: Option<DateFormat>,
     /// The IANA time zone that a timestamp shows in, rather than the panel's.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub timezone: Option<String>,
     /// Whether a list shows one item per line, each after a bullet.
     #[serde(default, skip_serializing_if = "is_false")]
@@ -104,10 +85,8 @@ pub struct TextColumn {
     #[serde(default, skip_serializing_if = "is_false")]
     pub expandable_limited_list: bool,
     /// The text that splits a text value into the items of a list, as in `","`.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub separator: Option<String>,
     /// The name of the record action that a click on the cell runs, when the record offers it.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub action: Option<String>,
     /// Whether a click on the cell does nothing, rather than what a click on its row does.
     #[serde(default, skip_serializing_if = "is_false")]
@@ -128,17 +107,16 @@ builtin_column!(TextColumn);
 
 /// A summary of a [`TextColumn`]'s values, whose value the list page's `summaries` carry under its
 /// `kind`, for the page, for all the matching records and for each group.
+#[serde_with::skip_serializing_none]
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Summarizer {
     /// What the summary computes, which also names its value.
     pub kind: SummaryKind,
     /// What the summary's value is headed by, rather than the kind's own word.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub label: Option<String>,
     /// The BCP 47 locale that writes the summary's value, as in `"vi-VN"`, rather than the column's
     /// or the panel's.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub locale: Option<String>,
 }
 
@@ -257,21 +235,18 @@ pub enum DateFormat {
 }
 
 /// How a [`TextColumn`] shows a number, with the browser's `Intl.NumberFormat`.
+#[serde_with::skip_serializing_none]
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct NumberFormat {
     /// How many digits follow the decimal separator. It defaults to the locale's, or to the
     /// currency's for money.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub decimal_places: Option<u8>,
     /// The ISO 4217 code of the currency of an amount of money, as in `"EUR"`.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub currency: Option<String>,
     /// What the value is divided by before it shows, as `100` for an amount stored in cents.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub divide_by: Option<u32>,
     /// The BCP 47 locale that writes the number, as in `"vi-VN"`, rather than the panel's.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub locale: Option<String>,
     /// Whether the number shows in its short form, as in "1.2K" or "₫12M".
     #[serde(default, skip_serializing_if = "is_false")]

@@ -7,7 +7,7 @@ import {
 } from '@halogenhq/core';
 import { withHeading } from '@halogenhq/core/heading';
 import { ResourceHeaderActions } from '@/components/actions/header-actions';
-import { ResourceForm } from '@/components/resource-form';
+import { ResourceForm } from '@/components/form/resource-form';
 import { SubNavigation } from '@/components/sub-navigation';
 import type { LayoutProps } from '@/types';
 

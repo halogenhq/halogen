@@ -9,6 +9,7 @@ pub const RECORD_COLOR: &str = "$color";
 
 /// A part of a table's columns layout, which lays each record out as a card of its columns rather
 /// than as a row of cells: a column, or a layout of parts, as Filament's `Split`, `Stack` and `Panel`.
+#[serde_with::skip_serializing_none]
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(tag = "type", rename_all = "camelCase")]
 pub enum ColumnLayout {
@@ -22,7 +23,6 @@ pub enum ColumnLayout {
         /// The parts, in order.
         components: Vec<ColumnLayout>,
         /// The size of their container from which the parts sit side by side. Without one, they always do.
-        #[serde(default, skip_serializing_if = "Option::is_none")]
         from: Option<ContainerSize>,
     },
     /// Its parts one above the other.
@@ -30,7 +30,6 @@ pub enum ColumnLayout {
         /// The parts, in order.
         components: Vec<ColumnLayout>,
         /// How the parts align across the stack. It defaults to the start.
-        #[serde(default, skip_serializing_if = "Option::is_none")]
         alignment: Option<Alignment>,
     },
     /// Its parts on a surface of their own, below the record's other parts, which the user may
@@ -48,6 +47,7 @@ pub enum ColumnLayout {
 }
 
 /// A heading over some of a table's columns, which shows above their own headers.
+#[serde_with::skip_serializing_none]
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct ColumnGroup {
@@ -56,7 +56,6 @@ pub struct ColumnGroup {
     /// The names of the columns under the heading, in order.
     pub columns: Vec<String>,
     /// How the heading aligns over its columns. It defaults to the center.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub alignment: Option<Alignment>,
     /// Whether the heading wraps onto more lines rather than widen its columns.
     #[serde(default, skip_serializing_if = "is_false")]

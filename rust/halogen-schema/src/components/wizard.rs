@@ -7,6 +7,7 @@ use crate::{Component, Icon, Operation};
 /// one opens, over the Precognition protocol on the form's own route, and the form submits on the
 /// last step. The page keeps the open step's `key` in the `step` query string. On the View page,
 /// and wherever the form is disabled, every step can be opened.
+#[serde_with::skip_serializing_none]
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Wizard {
@@ -15,13 +16,10 @@ pub struct Wizard {
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub skippable_on: Vec<Operation>,
     /// The `key` of the step that opens when the URL names none. It defaults to the first.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub start_step: Option<String>,
     /// The text of the button that submits the form on the last step, rather than the page's own.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub submit_label: Option<String>,
     /// The icon of a step that the user has completed. It defaults to a check.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub completed_icon: Option<Icon>,
     /// How many of its parent's grid columns the wizard spans. It defaults to all of them.
     #[serde(default, skip_serializing_if = "Responsive::is_empty")]
@@ -43,6 +41,7 @@ builtin!(Wizard);
 
 /// One step of a [`Wizard`], whose components are laid out in its own `columns`, or else like the
 /// form's. A step that its expressions hide is skipped.
+#[serde_with::skip_serializing_none]
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Step {
@@ -51,10 +50,8 @@ pub struct Step {
     /// The step's name.
     pub label: String,
     /// The text under the step's name.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub description: Option<String>,
     /// The icon of the step.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub icon: Option<Icon>,
     /// The columns that the step lays its components out in. Without them, it lays them out in its
     /// form's.

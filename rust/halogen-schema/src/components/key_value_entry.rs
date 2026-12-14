@@ -3,6 +3,7 @@ use serde::{Deserialize, Serialize};
 use super::EntryBase;
 
 /// An entry that shows a JSON object of text as a table, one row per key.
+#[serde_with::skip_serializing_none]
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct KeyValueEntry {
@@ -10,10 +11,8 @@ pub struct KeyValueEntry {
     #[serde(flatten)]
     pub entry: EntryBase,
     /// The heading of the keys' column. The renderer's default is the catalog's.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub key_label: Option<String>,
     /// The heading of the values' column. The renderer's default is the catalog's.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub value_label: Option<String>,
 }
 

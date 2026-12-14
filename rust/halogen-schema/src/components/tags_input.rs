@@ -5,6 +5,7 @@ use crate::Color;
 
 /// An input that collects tags, each typed and added on its own. The wire carries them as a list of
 /// strings, which a text column stores joined by the `separator`.
+#[serde_with::skip_serializing_none]
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct TagsInput {
@@ -13,28 +14,22 @@ pub struct TagsInput {
     pub field: FieldBase,
     /// The text that joins the tags in a text column. Typing or pasting it also adds the tags typed
     /// so far. A list column has none.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub separator: Option<String>,
     /// Tags that the input offers as the user types. The user may still add others.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub suggestions: Vec<String>,
     /// Text shown before each tag in its chip, which the value doesn't hold.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub tag_prefix: Option<String>,
     /// Text shown after each tag in its chip, which the value doesn't hold.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub tag_suffix: Option<String>,
     /// The keys that add the tag typed so far, besides Enter.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub split_keys: Vec<SplitKey>,
     /// The color of the tags' chips. It defaults to the neutral one.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub color: Option<Color>,
     /// The fewest tags that may be added, when any is.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub min_items: Option<u32>,
     /// The most tags that may be added. The renderer stops taking more once they are.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub max_items: Option<u32>,
     /// Whether the user may reorder the tags, by dragging their chips or with the keyboard.
     #[serde(default, skip_serializing_if = "is_false")]

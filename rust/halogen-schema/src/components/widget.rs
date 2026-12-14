@@ -7,6 +7,7 @@ use crate::{ActionItem, Color, Form, Icon, Resource, Version};
 
 /// A dashboard of the panel: its widgets, and the form of the filters that they read, which the
 /// query string carries as `filters[name]`.
+#[serde_with::skip_serializing_none]
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Dashboard {
@@ -20,7 +21,6 @@ pub struct Dashboard {
     /// The columns that the widgets lay out in. Each spans one unless it sets its `columnSpan`.
     pub columns: Responsive<u8>,
     /// The form of the dashboard's filters, when it has any.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub filters: Option<Form>,
     /// Whether the browser remembers the filters that the user applied last, which a visit without
     /// filters in its query string returns to.
@@ -39,6 +39,7 @@ pub struct Dashboard {
 /// A widget of the dashboard, or of the header or footer of a resource's page. Its data is the
 /// page prop `widget:{name}`, which loads right after the page, in a group of its own, unless the
 /// widget is eager.
+#[serde_with::skip_serializing_none]
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Widget {
@@ -48,16 +49,13 @@ pub struct Widget {
     /// name that the host's asset module registers a custom widget under.
     pub component: String,
     /// The widget's heading.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub heading: Option<String>,
     /// The text under the heading.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub description: Option<String>,
     /// How many of the page's widget columns it spans, one unless set.
     #[serde(default, skip_serializing_if = "Responsive::is_empty")]
     pub column_span: Responsive<ColumnSpan>,
     /// How often its data reloads, in milliseconds.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub polling_interval: Option<u64>,
     /// Whether its data comes with the page rather than right after it.
     #[serde(default, skip_serializing_if = "is_false")]
@@ -67,28 +65,24 @@ pub struct Widget {
     #[serde(default, skip_serializing_if = "is_false")]
     pub when_visible: bool,
     /// The size of the dashboard's grid from which the widget shows, so that a narrower one leaves it out.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub visible_from: Option<ContainerSize>,
     /// The height in pixels of the placeholder that holds the widget's place while its data loads,
     /// rather than the one its component takes.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub placeholder_height: Option<u32>,
 }
 
 /// What a widget shows when it has nothing to show: a heading, with a description, an icon and a
 /// link to where its data comes from.
+#[serde_with::skip_serializing_none]
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
 pub struct WidgetEmptyState {
     /// What has nothing to show, as in "No meetups held yet".
     pub heading: String,
     /// The text under the heading, such as what to do next.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub description: Option<String>,
     /// The icon above the heading.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub icon: Option<Icon>,
     /// The link under the description.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub action: Option<WidgetLink>,
 }
 
@@ -122,17 +116,18 @@ pub struct TableWidgetData {
 }
 
 /// The data of a `StatsOverviewWidget`.
+#[serde_with::skip_serializing_none]
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct StatsOverview {
     /// The stats, in order.
     pub stats: Vec<Stat>,
     /// What shows in their place when there are none.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub empty_state: Option<WidgetEmptyState>,
 }
 
 /// One labelled figure of a stats overview.
+#[serde_with::skip_serializing_none]
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Stat {
@@ -142,34 +137,25 @@ pub struct Stat {
     /// which the renderer formats in the page's locale; any other text shows as it is.
     pub value: Value,
     /// How the renderer formats a number, such as an amount of money in a currency.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub numeric: Option<NumberFormat>,
     /// The icon beside the label.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub icon: Option<Icon>,
     /// The page that the stat leads to, such as the list of the records it counts.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub url: Option<String>,
     /// The text under the value.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub description: Option<String>,
     /// The icon beside the description.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub description_icon: Option<Icon>,
     /// The color of the description and of the sparkline, unless they set their own.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub color: Option<Color>,
     /// The color of the description and its icon.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub description_color: Option<Color>,
     /// The color of the sparkline.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub chart_color: Option<Color>,
     /// The points of a sparkline under the figure.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub chart: Vec<f64>,
     /// How the value compares with the one of the period before it.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub comparison: Option<StatComparison>,
 }
 
@@ -251,6 +237,7 @@ impl Curve {
 /// The data of a `ChartWidget`: a value of each dataset per label, or for a scatter or bubble
 /// chart, each dataset's points. A pie, doughnut or polar area chart shows its first dataset, a
 /// slice per label.
+#[serde_with::skip_serializing_none]
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Chart {
@@ -264,7 +251,6 @@ pub struct Chart {
     /// When the labels are the starts of buckets of time, the span of each bucket. The labels are
     /// then ISO 8601 dates, as `2026-12-03`, or for a minute or an hour, times in UTC, as
     /// `2026-12-03T10:00:00Z`, which the renderer writes in the page's locale and time zone.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub interval: Option<Interval>,
     /// Whether the last label's bucket is still in progress, as today's is, which the renderer
     /// marks.
@@ -277,14 +263,11 @@ pub struct Chart {
     #[serde(default, skip_serializing_if = "is_false")]
     pub horizontal: bool,
     /// How the value axis writes its numbers.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub y_axis: Option<NumberFormat>,
     /// The BCP 47 locale that writes the buckets' dates and the values, as in `"vi-VN"`, rather
     /// than the page's formatting locale. The value axis's own `locale` comes first.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub locale: Option<String>,
     /// The tallest the drawing grows, in pixels.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub max_height: Option<u32>,
     /// Whether the viewer may collapse the chart's drawing.
     #[serde(default, skip_serializing_if = "is_false")]
@@ -293,14 +276,13 @@ pub struct Chart {
     #[serde(default, skip_serializing_if = "Curve::is_linear")]
     pub curve: Curve,
     /// The chart's filter, whose options the viewer picks from to reload the chart.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub filter: Option<ChartFilter>,
     /// What shows in the drawing's place when there are no values.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub empty_state: Option<WidgetEmptyState>,
 }
 
 /// A series of a chart, with a value per label, or with points.
+#[serde_with::skip_serializing_none]
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
 pub struct ChartDataset {
     /// The series' name, in the legend and the table of values.
@@ -312,11 +294,11 @@ pub struct ChartDataset {
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub points: Vec<ChartPoint>,
     /// Its color, or the next of the theme's chart colors.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub color: Option<Color>,
 }
 
 /// A point of a scatter or bubble chart.
+#[serde_with::skip_serializing_none]
 #[derive(Debug, Clone, Copy, Default, PartialEq, Serialize, Deserialize)]
 pub struct ChartPoint {
     /// Its value along the horizontal axis.
@@ -324,7 +306,6 @@ pub struct ChartPoint {
     /// Its value along the vertical axis.
     pub y: f64,
     /// A bubble's size, relative to the other bubbles'.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub r: Option<f64>,
 }
 

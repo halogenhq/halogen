@@ -15,8 +15,7 @@ categories.workspace = true
 pluralizer = "0.6.0"
 serde.workspace = true
 serde_json.workspace = true
-# Keeps a prop's absence apart from its null (`Option<Option<T>>`), as the contract does.
-serde_with = { version = "3.25.0", default-features = false }
+serde_with = { version = "3.25.0", default-features = false, features = ["macros"] }
 
 [dev-dependencies]
 jsonschema.workspace = true

@@ -6,11 +6,11 @@ use crate::Component;
 /// Lays out its components in a row once its container is `from` wide, and under one another below it.
 /// In the row, a component whose `grow` is `false` keeps the fixed width of an aside, and the others
 /// share the room that is left, as a main column and a sidebar do.
+#[serde_with::skip_serializing_none]
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Flex {
     /// The size of its container from which the components sit in a row. Without it, they always do.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub from: Option<ContainerSize>,
     /// How many of its parent's grid columns the row spans. It defaults to all of them.
     #[serde(default, skip_serializing_if = "Responsive::is_empty")]

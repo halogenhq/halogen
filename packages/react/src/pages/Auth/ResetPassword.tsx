@@ -1,6 +1,6 @@
 import { colorClass, translator, type AuthResetPasswordProps, type SharedProps } from '@halogenhq/core';
 import { Link, usePage } from '@inertiajs/react';
-import { FormRenderer } from '@/components/form-renderer';
+import { FormRenderer } from '@/components/form/form-renderer';
 import { RenderHook } from '@/components/render-hook';
 import { SubmitButton } from '@/components/submit-button';
 import { Button } from '@/components/ui/button';

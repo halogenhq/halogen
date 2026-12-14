@@ -5,6 +5,7 @@ use super::{EntryBase, is_false};
 /// An entry that shows the image at its value's URL, or the images of a list of URLs, as an
 /// [`ImageColumn`](super::ImageColumn) does. Each image has `alt` as its text alternative, or is
 /// `decorative` and has none.
+#[serde_with::skip_serializing_none]
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct ImageEntry {
@@ -12,7 +13,6 @@ pub struct ImageEntry {
     #[serde(flatten)]
     pub entry: EntryBase,
     /// The text alternative of each image.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub alt: Option<String>,
     /// Whether the images are decorative, with an empty `alt`, so assistive technology skips them.
     #[serde(default, skip_serializing_if = "is_false")]
@@ -21,28 +21,22 @@ pub struct ImageEntry {
     #[serde(default, skip_serializing_if = "is_false")]
     pub circular: bool,
     /// The height of each image, in CSS pixels. It defaults to 128.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub size: Option<u16>,
     /// The URL of the image shown for a missing value.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub default_url: Option<String>,
     /// Whether the images of a list overlap.
     #[serde(default, skip_serializing_if = "is_false")]
     pub stacked: bool,
     /// How many images of a list show, followed by how many more there are.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub limit: Option<u32>,
     /// The width of each image, in CSS pixels. It follows the image's own proportions by default.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub image_width: Option<u16>,
     /// Whether the images are cropped to squares.
     #[serde(default, skip_serializing_if = "is_false")]
     pub square: bool,
     /// The width of the ring that sets stacked images apart, in CSS pixels.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub ring: Option<u8>,
     /// How far each stacked image overlaps the one before it, in CSS pixels.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub overlap: Option<u8>,
     /// Whether the images of a list wrap onto more lines, rather than staying on one.
     #[serde(default, skip_serializing_if = "is_false")]

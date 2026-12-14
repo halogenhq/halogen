@@ -4,7 +4,6 @@
     "description": "The icons: lucide's release that the panel draws, a custom icon's name, and the places where the panel shows icons of its own.",
     "$defs": {
         "Icon": {
-            "title": "Icon",
             "description": "A lucide icon, by its kebab-case name, or one that the host's asset module registers, as `custom:<name>` with a kebab-case name.",
             "anyOf": [
                 {
@@ -18,7 +17,6 @@
             ]
         },
         "IconAlias": {
-            "title": "IconAlias",
             "description": "A place where the panel shows an icon of its own, which a panel's `icons` replaces, named as\nFilament's icon aliases are.",
             "oneOf": [
                 {
@@ -108,7 +106,6 @@
             ]
         },
         "LucideIcon": {
-            "title": "LucideIcon",
             "description": "A lucide icon of the release `LucideVersion`, by its kebab-case name: a key of that release's `lucide-static` package's `icon-nodes.json`.",
             "enum": [
                 "a-arrow-down",
@@ -2283,7 +2280,6 @@
             ]
         },
         "LucideVersion": {
-            "title": "LucideVersion",
             "description": "The lucide release whose icons `LucideIcon` lists. Every lucide package has the same releases, and each renderer pins its framework's at this one.",
             "const": "1.85.0"
         }

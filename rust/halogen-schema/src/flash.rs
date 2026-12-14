@@ -4,6 +4,7 @@ use serde_json::{Map, Value};
 use crate::Notification;
 
 /// The flash data a page receives after a redirect, by key.
+#[serde_with::skip_serializing_none]
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Flash {
@@ -12,22 +13,17 @@ pub struct Flash {
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub toasts: Vec<Notification>,
     /// The save that another save overtook, which the form merges.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub conflict: Option<Conflict>,
     /// The URL that an action's run opens in a new tab, while the page stays.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub open_url: Option<String>,
     /// How a bulk action's run went on each selected record, beside its toast, for what reads a
     /// run's outcome rather than its words, such as the test kit's `assert_outcome`.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub bulk_outcome: Option<crate::BulkOutcome>,
     /// The option of the related record that a select's option form created or edited, which the
     /// select chooses or relabels.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub option: Option<crate::SelectOption>,
     /// The recovery codes that setting app authentication up, or replacing the codes, just made,
     /// which the page shows this once.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub recovery_codes: Option<Vec<String>>,
 }
 

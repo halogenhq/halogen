@@ -42,6 +42,7 @@ pub struct AuthLoginProps {
 }
 
 /// A provider that the login page offers a button for, as in "Continue with GitHub".
+#[serde_with::skip_serializing_none]
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct SocialLoginProvider {
@@ -50,7 +51,6 @@ pub struct SocialLoginProvider {
     /// The provider's name on its button, such as `GitHub`.
     pub label: String,
     /// The button's icon.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub icon: Option<Icon>,
     /// Where the button leads: the panel's redirect to the provider.
     pub url: String,
@@ -138,6 +138,7 @@ pub struct AuthEmailVerificationPromptProps {
 /// The props of the second step of a login, `Halogen/Auth/MultiFactorChallenge`, which asks for a
 /// code or a passkey once the password passed, or of a session logged in elsewhere that hasn't met
 /// the challenge yet.
+#[serde_with::skip_serializing_none]
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct AuthMultiFactorChallengeProps {
@@ -163,7 +164,7 @@ pub struct AuthMultiFactorChallengeProps {
     pub resend_url: Option<Option<String>>,
     /// The options of the passkey ceremony, which the browser passes to `navigator.credentials.get`,
     /// when the provider is a passkey.
-    #[serde(default, skip_serializing_if = "Option::is_none", deserialize_with = "present")]
+    #[serde(default, deserialize_with = "present")]
     pub passkey_options: Option<serde_json::Value>,
     /// Whether the user may answer with one of their recovery codes instead.
     #[serde(default)]
@@ -180,6 +181,7 @@ pub struct AuthMultiFactorChallengeProps {
 /// The props of the confirm page, `Halogen/Auth/ConfirmPassword`, which an action that requires a
 /// password confirmation leads to: it asks for the user's password, or for their second factor when
 /// they turned one on.
+#[serde_with::skip_serializing_none]
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct AuthConfirmPasswordProps {
@@ -210,7 +212,7 @@ pub struct AuthConfirmPasswordProps {
     pub resend_url: Option<Option<String>>,
     /// The options of the passkey ceremony, which the browser passes to `navigator.credentials.get`,
     /// when the provider is a passkey.
-    #[serde(default, skip_serializing_if = "Option::is_none", deserialize_with = "present")]
+    #[serde(default, deserialize_with = "present")]
     pub passkey_options: Option<serde_json::Value>,
     /// The page that the user returns to without confirming: the one the action ran from.
     #[serde(default)]
@@ -265,17 +267,15 @@ pub struct AuthSetUpRequiredMultiFactorAuthenticationProps {
 
 /// The user's multi-factor authentication, by provider, which the profile's section and the set-up
 /// page show and change. A provider that the panel doesn't offer is left out.
+#[serde_with::skip_serializing_none]
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct MultiFactorAuthenticationState {
     /// Codes from an authenticator app.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub app: Option<AppAuthenticationState>,
     /// Codes by email.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub email: Option<EmailAuthenticationState>,
     /// The user's passkeys.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub passkeys: Option<Vec<RegisteredPasskey>>,
     /// The host's and the plugins' own providers, in the panel's order, each with the actions that
     /// manage it for the user.
@@ -340,6 +340,7 @@ pub struct AppAuthenticationSecret {
 }
 
 /// A passkey that the user registered.
+#[serde_with::skip_serializing_none]
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct RegisteredPasskey {
@@ -350,6 +351,5 @@ pub struct RegisteredPasskey {
     /// When the user registered it, as an RFC 3339 instant.
     pub created_at: String,
     /// When it last passed a challenge.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub last_used_at: Option<String>,
 }

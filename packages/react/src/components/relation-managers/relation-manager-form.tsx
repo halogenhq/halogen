@@ -14,9 +14,9 @@ import {
     type ResourceRecord,
 } from '@halogenhq/core';
 import { useEffect, useState, type ReactNode } from 'react';
-import { ConflictDialog } from '@/components/conflict-dialog';
+import { ConflictDialog } from '@/components/form/conflict-dialog';
 import { controlSurface } from '@/components/fields/control-state';
-import { FormRenderer } from '@/components/form-renderer';
+import { FormRenderer } from '@/components/form/form-renderer';
 import { SubmitButton } from '@/components/submit-button';
 import { Button } from '@/components/ui/button';
 import { DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';

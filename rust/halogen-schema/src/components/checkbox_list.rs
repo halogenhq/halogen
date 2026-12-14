@@ -6,6 +6,7 @@ use super::{FieldBase, Relationship, Responsive, SelectOption, is_false};
 
 /// A choice of several options shown as checkboxes, or of several records of a related model. The
 /// wire carries the chosen options' values as a list.
+#[serde_with::skip_serializing_none]
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct CheckboxList {
@@ -20,7 +21,6 @@ pub struct CheckboxList {
     #[serde(default, skip_serializing_if = "Responsive::is_empty")]
     pub columns: Responsive<u8>,
     /// The order the options fill the columns in. It defaults to across, row by row.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub grid_direction: Option<GridDirection>,
     /// Whether the list offers to check or uncheck every option at once.
     #[serde(default, skip_serializing_if = "is_false")]
@@ -35,13 +35,10 @@ pub struct CheckboxList {
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub disabled_options: Vec<String>,
     /// The fewest options that may be checked, when any is.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub min_items: Option<u32>,
     /// The most options that may be checked. The renderer stops offering more once they are.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub max_items: Option<u32>,
     /// The relationship whose related records are the options, when the field edits one.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub relationship: Option<Relationship>,
 }
 

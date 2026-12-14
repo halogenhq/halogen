@@ -6,6 +6,7 @@ use super::{FieldBase, is_false};
 /// the Markdown as written, which the preview sanitizes when it renders it. An image that the user
 /// attaches uploads as a file upload's does, and goes in as `![name](token)` until the save stores
 /// the file and puts its public URL in the token's place.
+#[serde_with::skip_serializing_none]
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct MarkdownEditor {
@@ -16,10 +17,8 @@ pub struct MarkdownEditor {
     #[serde(default, skip_serializing_if = "is_false")]
     pub nullable: bool,
     /// The most characters the value may have.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub max_length: Option<usize>,
     /// The fewest characters the value may have.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub min_length: Option<usize>,
     /// The toolbar's buttons, in groups.
     pub toolbar_buttons: Vec<Vec<MarkdownEditorTool>>,
@@ -27,13 +26,10 @@ pub struct MarkdownEditor {
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub file_attachments_accepted_file_types: Vec<String>,
     /// The largest image the user may attach, in kilobytes of 1,024 bytes.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub file_attachments_max_size: Option<u32>,
     /// The editor's least height, a CSS length, `10rem` unless set.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub min_height: Option<String>,
     /// The editor's greatest height, a CSS length, past which its text scrolls.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub max_height: Option<String>,
 }
 
