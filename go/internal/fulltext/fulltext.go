@@ -83,6 +83,23 @@ func Score(d db.Dialect, columns []string, language string) string {
 	return "ts_rank(" + strings.Join(texts, " || ") + ", websearch_to_tsquery(" + configuration + ", ?))"
 }
 
+// The language binds as text, which only PostgreSQL turns into a configuration.
+const vectorQuery = "websearch_to_tsquery(cast(cast(? as text) as regconfig), ?)"
+
+// VectorMatch returns the SQL of the condition that a row of the model table
+// table matches a search in its search_vector column, a stored tsvector of
+// PostgreSQL, whose two values are the text search configuration and the
+// text that [Postgres] returns.
+func VectorMatch(d db.Dialect, table string) string {
+	return d.Quote(table+".search_vector") + " @@ " + vectorQuery
+}
+
+// VectorScore returns the SQL of the score that such a row has, with the
+// values of [VectorMatch].
+func VectorScore(d db.Dialect, table string) string {
+	return "ts_rank(" + d.Quote(table+".search_vector") + ", " + vectorQuery + ")"
+}
+
 // FTS5 returns the search's terms as an FTS5 query in columns of the FTS5
 // table alone, which are named after the model's: each a quoted phrase, all
 // of which a record must hold in those columns, so that a column of the

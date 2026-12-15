@@ -290,14 +290,19 @@ pub(super) fn relations(
                 ));
                 search_keys.push(key.clone());
                 // Joined under the column's name, so that a relation to the model's own table, or
-                // two relations to one table, don't clash.
+                // two relations to one table, don't clash, and without the related record's other
+                // columns, which a raw condition on the list could otherwise name.
                 joins.push(quote_spanned!(span=>
                     if name == #key {
                         let related = <#model as ::laravel::model::Model>::META;
                         let foreign = foreign_key(#relation_name).map_or("", |field| field.name);
+                        let values = ::laravel::db::table(related.table).select((
+                            ::laravel::db::col(related.key.name()).alias("halogen_related_key"),
+                            ::laravel::model::Column::name(&#model::#column),
+                        ));
                         return builder.left_join(
-                            ::std::format!("{} as {}", related.table, #key),
-                            ::laravel::db::col(::std::format!("{}.{}", #key, related.key.name())).eq(column(foreign)),
+                            ::laravel::db::sub(values, #key),
+                            ::laravel::db::col(::std::format!("{}.halogen_related_key", #key)).eq(column(foreign)),
                         );
                     }
                 ));

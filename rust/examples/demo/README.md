@@ -557,7 +557,7 @@ Where the magazine uses each feature of Halogen, and why it belongs there. A cha
 | A search box of its own on a column | Support looks a reader up by the address that a bounce names, or by a name. | `searchable_individually`; `tests/audience/subscribers.rs` | `SearchableIndividually`; `tests/audience/search_test.go` | [Search a table](../../../docs/rust/tables/search.md) |
 | A phrase searched whole | Moderators paste in a spam phrase word for word. | `without_split_search_terms()`; `tests/comments/queue.rs` | `WithoutSplitSearchTerms` in `admin/comments.go` | [Search a table](../../../docs/rust/tables/search.md) |
 | Case and accents folded | "pho" finds "Phở", and "huong tran" finds Trần Hương. SQLite folds ASCII case alone in Rust. | `database/migrations`, the `unaccent` extension; `tests/posts/table.rs` | `tests/audience/subscribers_test.go` | [Search a table](../../../docs/rust/tables/search.md) |
-| A full-text search, the most relevant first | An article among years of posts by its words, "releases" finding "Release notes". | `search_mode(SearchMode::FullText)`, `search_language`; `tests/posts/table.rs` | `SearchMode(table.SearchModeFullText)`, `SearchLanguage` in `admin/posts.go` | [Keep large tables fast](../../../docs/rust/tables/large-tables.md) |
+| A full-text search, the most relevant first | An article among years of posts by its words, "releases" finding "Release notes". | `search_mode(SearchMode::FullText)`, `search_language`, `search_vector`; `tests/posts/table.rs` | `SearchMode(schema.SearchModeFullText)`, `SearchLanguage`, `SearchVector` in `admin/posts.go` | [Keep large tables fast](../../../docs/rust/tables/large-tables.md) |
 | A trigram search | Support finds a reader among a million by part of an address. | `search_mode(SearchMode::Trigram)`; `tests/audience/subscribers.rs` | `SearchMode(table.SearchModeTrigram)`; `tests/audience/search_test.go` | [Keep large tables fast](../../../docs/rust/tables/large-tables.md) |
 | A search and a sort that keep case and accents | Two old links that differ by case stay two. The Redirects plugin. | `without_search_folding`, `sort_collation(Collation::Binary)`; `tests/posts/redirects.rs` | `WithoutSearchFolding`, `SortCollation(table.CollationBinary)`; `tests/panel/plugins_test.go` | [Search a table](../../../docs/rust/tables/search.md) |
 
@@ -645,7 +645,7 @@ The migrations of both editions write the same indexes, in `database/migrations`
 | `users`: `name`, `email_verified_at`; `notifications`: `user_id, created_at, id` and `user_id, read_at` | The staff list, and the bell's pages and count |
 | The activity log: `panel, resource, record_key, created_at`, `user_id, created_at` and `batch` | A record's timeline, a colleague's trail and a bulk run's entries |
 | `redirects`: `to_path`, `post_id`, `created_at` | The address that a link leads to, a post's old links, and the Redirects list |
-| The full-text index of the posts' title, slug, excerpt and text, `posts_fts` on SQLite | The posts' search |
+| The full-text index of the posts' title, slug, excerpt and text: `posts.search_vector` on PostgreSQL, `posts_fts` on SQLite | The posts' search |
 | The trigram indexes of the subscribers' address and names, on PostgreSQL | The audience desk's searches |
 
 ### Entries (View pages)

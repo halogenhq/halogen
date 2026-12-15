@@ -28,7 +28,7 @@ pub use crate::resource::finders::{
 };
 pub use crate::resource::list::{ListOrder, cursor_page, numbered_page, simple_page};
 pub use crate::resource::pages::replicated;
-pub use crate::resource::query::{found, full_text_match, full_text_search};
+pub use crate::resource::query::{Relevance, found, full_text_match, ranked, relevance};
 pub use crate::resource::trash::{DeletedAt, trashed_scope, untrashed};
 pub use crate::resource::writes::{SaveTransactions, database_transactions};
 pub use crate::resource::{
@@ -43,9 +43,7 @@ pub use crate::table::columns::image_column::resolve_image_urls;
 pub use crate::table::columns::select_column::label_related_cells;
 pub use crate::table::filters::select_filter::option_text;
 pub use crate::table::reorder::check_reorder_keys;
-pub use crate::table::search::{
-    engine_searched, engine_text_fields, fts_table, fts5_query, mysql_full_text_query, postgres_full_text_query,
-};
+pub use crate::table::search::{engine_searched, engine_text_fields};
 pub use crate::tenancy::ownership::{ModelOwner, owner_of, register_owner, tenant_problems};
 pub use crate::trace::Trace;
 

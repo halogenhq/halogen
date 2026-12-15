@@ -1,6 +1,7 @@
 package bind
 
 import (
+	"cmp"
 	"context"
 	"encoding/json/jsontext"
 	"encoding/json/v2"
@@ -273,6 +274,10 @@ type Searched struct {
 	// Language is PostgreSQL's text search configuration of a full-text
 	// search, or "" for english.
 	Language string
+	// Vector is whether a full-text search on PostgreSQL reads the table's
+	// search_vector column, a stored tsvector, in place of an index of
+	// FullText.
+	Vector bool
 	// FullText are those of Columns that a full-text search finds its words
 	// in: the text columns that the search folds, which the model's
 	// full-text index covers.
@@ -518,6 +523,12 @@ func indexMatch(d db.Dialect, searched Searched, words []string) (match, bool) {
 			args:   []any{fulltext.FTS5(searched.FullText, words)},
 		}, true
 	}
+	if d == db.Postgres && searched.Vector {
+		return match{
+			clause: fulltext.VectorMatch(d, searched.Table),
+			args:   []any{cmp.Or(searched.Language, "english"), fulltext.Postgres(words)},
+		}, true
+	}
 	search := db.FullText{Language: searched.Language, Terms: fulltext.Postgres(words), Mode: db.WebSearch}
 	if d != db.Postgres {
 		search.Terms, search.Mode = fulltext.MySQL(words), db.Boolean
@@ -570,9 +581,12 @@ func (s Searched) relevance(d db.Dialect, search string) ([]orderTerm, *db.Query
 			Distinct()
 	}
 
-	return terms, found.where(db.Table(s.Table).
-		Select(s.Table+"."+s.Key+" as "+rankedKey).
-		SelectRaw(fulltext.Score(d, found.fullText.Columns, s.Language)+" as "+rankedScore, found.fullText.Terms))
+	scores := found.where(db.Table(s.Table).Select(s.Table + "." + s.Key + " as " + rankedKey))
+	if found.fullText == nil {
+		return terms, scores.SelectRaw(fulltext.VectorScore(d, s.Table)+" as "+rankedScore, found.args...)
+	}
+
+	return terms, scores.SelectRaw(fulltext.Score(d, found.fullText.Columns, s.Language)+" as "+rankedScore, found.fullText.Terms)
 }
 
 func engineSearch[M any](ctx context.Context, b *model.Builder[M], searched Searched, text string) (*model.Builder[M], bool, error) {

@@ -343,7 +343,7 @@ impl Indexes {
             )));
         }
         Ok(Some(Self {
-            full_text: one("posts", "to_tsvector")?,
+            full_text: one("posts", "(search_vector)")?,
             trigrams,
         }))
     }

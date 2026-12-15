@@ -309,6 +309,7 @@ pub struct Table<M> {
     pub(crate) search_mode: SearchMode,
     search_engine: Option<Arc<dyn Any + Send + Sync>>,
     search_language: Option<&'static str>,
+    search_vector: bool,
     search_placeholder: Option<Label>,
     search_debounce: Option<Duration>,
     search_on_blur: bool,
@@ -364,6 +365,7 @@ impl<M> std::fmt::Debug for Table<M> {
             .field("split_search_terms", &self.split_search_terms)
             .field("search_callback", &self.search_callback)
             .field("search_language", &self.search_language)
+            .field("search_vector", &self.search_vector)
             .field("search_on_blur", &self.search_on_blur)
             .field("default_tab", &self.default_tab)
             .field("default_group", &self.default_group)
@@ -477,6 +479,7 @@ impl<M: 'static> Table<M> {
             search_mode: SearchMode::Contains,
             search_engine: None,
             search_language: None,
+            search_vector: false,
             search_placeholder: None,
             search_debounce: None,
             search_on_blur: false,
@@ -542,6 +545,7 @@ impl<M> Clone for Table<M> {
             search_mode: self.search_mode,
             search_engine: self.search_engine.clone(),
             search_language: self.search_language,
+            search_vector: self.search_vector,
             search_placeholder: self.search_placeholder.clone(),
             search_debounce: self.search_debounce,
             search_on_blur: self.search_on_blur,

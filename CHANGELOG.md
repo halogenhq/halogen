@@ -9,6 +9,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - `@halogenhq/core` exports `keepSame`, which keeps the identity of the values that a response brings unchanged.
 - A renderer's bundle can hold a Brotli copy beside a file, such as `app.js.br`, which a browser that accepts Brotli gets. The React renderer ships one for each script and stylesheet from 1 KiB.
 - The first page prefetches the code of the panel's other pages.
+- `Table::search_vector` in Rust and `Table.SearchVector` in Go match and rank a full-text search on PostgreSQL by a stored `tsvector` column that the application's migration adds.
 - `{renderer}` in the path of an HTTP case is the ID of the renderer that drew the case's last page.
 
 ### Changed

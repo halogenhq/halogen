@@ -33,7 +33,9 @@ Install `unaccent` in each database where lists search text with accent folding.
 
 ::include[../../../go/examples/shop/database/migrations/migrations.go#reference/databases/1]{meta='title="database/migrations/migrations.go"'}
 
-For trigram search, install `pg_trgm` and define the immutable wrapper `immutable_unaccent(text)`. Index the same expression the query uses, `immutable_unaccent(column)`, with a GIN index and `gin_trgm_ops`. For full-text search, match the index's text search configuration to `Table.SearchLanguage`, which defaults to `english`. The Forge's [search migration](https://github.com/halogenhq/halogen/blob/main/go/examples/demo/database/migrations/search.go) shows both setups.
+For trigram search, install `pg_trgm` and define the immutable wrapper `immutable_unaccent(text)`. Index the same expression the query uses, `immutable_unaccent(column)`, with a GIN index and `gin_trgm_ops`. For full-text search, match the index's text search configuration to `Table.SearchLanguage`, which defaults to `english`.
+
+A full-text index finds the words, but ranking a record parses its text again. `Table.SearchVector` reads the parsed words from the table's `search_vector` column, a stored generated `tsvector` over the columns that the list searches, with a GIN index. Leave the column out of the model. The Forge's [search migration](https://github.com/halogenhq/halogen/blob/main/go/examples/demo/database/migrations/search.go) sets up the trigram indexes and the vector.
 
 ### MySQL and MariaDB
 

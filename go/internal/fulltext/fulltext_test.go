@@ -50,3 +50,13 @@ func TestAScoreReadsTheColumnsOfTheIndex(t *testing.T) {
 		}
 	}
 }
+
+func TestAStoredVectorMatchesAndScoresWithoutParsingTheText(t *testing.T) {
+	const query = `websearch_to_tsquery(cast(cast(? as text) as regconfig), ?)`
+	if got, want := VectorMatch(db.Postgres, "posts"), `"posts"."search_vector" @@ `+query; got != want {
+		t.Errorf("the match is %s, not %s", got, want)
+	}
+	if got, want := VectorScore(db.Postgres, "posts"), `ts_rank("posts"."search_vector", `+query+`)`; got != want {
+		t.Errorf("the score is %s, not %s", got, want)
+	}
+}

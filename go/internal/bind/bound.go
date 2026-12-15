@@ -241,6 +241,9 @@ type Table struct {
 	// SearchLanguage is PostgreSQL's text search configuration of a
 	// full-text search, or "" for english.
 	SearchLanguage string
+	// SearchVector is whether a full-text search on PostgreSQL reads the
+	// table's search_vector column.
+	SearchVector bool
 	// FullText are the searchable text columns that the search folds, which
 	// the model's full-text index covers, as a user who sees every column
 	// searches them.
@@ -347,7 +350,7 @@ type LiveEvent struct {
 // index only over all the columns that it covers, and a match in the
 // withheld column would tell its value.
 func (t *Table) Searched() Searched {
-	searched := Searched{Whole: t.WholeSearch, Columns: t.Searchable, Exact: t.Exact, Related: t.SearchRelated, Mode: t.SearchMode, Language: t.SearchLanguage, Table: TableOf(t.Model)}
+	searched := Searched{Whole: t.WholeSearch, Columns: t.Searchable, Exact: t.Exact, Related: t.SearchRelated, Mode: t.SearchMode, Language: t.SearchLanguage, Vector: t.SearchVector, Table: TableOf(t.Model)}
 	searched.Key, _ = KeyColumn(t.Model)
 	if t.SearchMode == schema.SearchModeFullText {
 		if slices.ContainsFunc(t.FullText, func(column string) bool { return !slices.Contains(t.Searchable, column) }) {

@@ -140,6 +140,7 @@ type Table struct {
 	infiniteScroll bool
 	wholeSearch    bool
 	searchOnBlur   bool
+	searchVector   bool
 	searchQuery    *bind.Narrowing
 	recordColor    func(record any) schema.Color
 	colorModel     reflect.Type

@@ -281,8 +281,10 @@ pub(super) fn global_search(
             };
             let indexed = ::halogen::macro_support::full_text_match(table, &index, &terms)?;
             let builder = builder.filter(::halogen::macro_support::found::<ResourceModel>(indexed, elsewhere));
-            ::core::result::Result::Ok(match relevance_in(table, &index, search)? {
-                ::core::option::Option::Some(relevance) => ranked(builder, &relevance, relevance.direction),
+            ::core::result::Result::Ok(match ::halogen::macro_support::relevance(table, &index, search)? {
+                ::core::option::Option::Some(relevance) => {
+                    ::halogen::macro_support::ranked(builder, &relevance, relevance.direction)
+                }
                 ::core::option::Option::None => builder,
             })
         }

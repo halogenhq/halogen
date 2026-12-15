@@ -78,6 +78,18 @@ func (t *Table) SearchLanguage(language string) *Table {
 	return t
 }
 
+// SearchVector matches and ranks a full-text search on PostgreSQL by the
+// table's search_vector column, a stored tsvector of the searched text,
+// rather than by a full-text index of the columns, whose text PostgreSQL
+// parses again for each record that it ranks. The application's migration
+// adds the column, generated in the search's language over the columns that
+// the list searches, with a GIN index. The model has no field for it.
+func (t *Table) SearchVector() *Table {
+	t.searchVector = true
+
+	return t
+}
+
 // SearchOnBlur searches only as the search input loses the focus or the
 // user presses Enter, rather than as the user types, for a search that
 // costs the database much.
@@ -151,6 +163,8 @@ func (s *RelatedSearch) bind(probe *bind.Probe) (bind.RelatedColumn, error) {
 func (t *Table) searchProblem() error {
 	contains := t.searchMode == "" || t.searchMode == schema.SearchModeContains
 	switch {
+	case t.searchVector && t.searchMode != schema.SearchModeFullText:
+		return errors.New("the table reads its search vector in a full-text search alone: add SearchMode(schema.SearchModeFullText), or remove SearchVector()")
 	case t.searchQuery != nil && !contains:
 		return fmt.Errorf("the table searches through its SearchFunc, which leaves its search mode unused: remove SearchFunc or SearchMode(schema.SearchMode%s)", searchModeName(t.searchMode))
 	case t.searchQuery != nil && t.clientSide:
@@ -190,7 +204,7 @@ func (t *Table) searching(table *bind.Table) {
 	if t.searchMode != schema.SearchModeContains && t.searchMode != "" {
 		table.SearchMode, table.Schema.SearchMode = t.searchMode, t.searchMode
 	}
-	table.SearchLanguage = t.searchLanguage
+	table.SearchLanguage, table.SearchVector = t.searchLanguage, t.searchVector
 	if t.searchMode != schema.SearchModeFullText {
 		return
 	}

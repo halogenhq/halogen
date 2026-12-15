@@ -190,6 +190,20 @@ impl<M: 'static> Table<M> {
         self
     }
 
+    /// Matches and ranks a [`SearchMode::FullText`] search on Postgres by the table's `search_vector`
+    /// column, a stored `tsvector` of the searched text, rather than by a full-text index of the
+    /// columns, whose text Postgres parses again for each record that it ranks. The application's
+    /// migration adds the column, generated in the search's language over the columns that the list
+    /// searches, with a GIN index. The model has no field for it.
+    pub fn search_vector(mut self) -> Self {
+        self.search_vector = true;
+        self
+    }
+
+    pub(crate) fn has_search_vector(&self) -> bool {
+        self.search_vector
+    }
+
     /// The Postgres text search configuration of a full-text search, if not `english`.
     pub fn full_text_language(&self) -> Option<&'static str> {
         self.search_language
@@ -245,6 +259,12 @@ impl<M: 'static> Table<M> {
             return vec![format!(
                 "{owner} searches a search engine that it doesn't name: replace `search_mode(SearchMode::Engine)` \
                  with `search_engine(Post::search)`, the query of the model's `#[model(searchable)]`"
+            )];
+        }
+        if self.search_vector && mode != SearchMode::FullText {
+            return vec![format!(
+                "{owner} reads its search vector in a full-text search alone: add `search_mode(SearchMode::FullText)`, \
+                 or remove `search_vector()`"
             )];
         }
         if self.search_callback.is_some() && !mode.is_contains() {
@@ -307,20 +327,20 @@ pub(crate) fn quote_identifier(column: &str, mark: char) -> String {
 }
 
 /// The FTS5 table that holds the full-text index of the model table `table` on SQLite.
-pub fn fts_table(table: &str) -> String {
+pub(crate) fn fts_table(table: &str) -> String {
     format!("{table}_fts")
 }
 
 /// The search's `terms` as a Postgres `websearch_to_tsquery` reads them: each a quoted phrase, all of
 /// which a record must hold. The configuration leaves out its stop words.
-pub fn postgres_full_text_query(terms: &[String]) -> String {
+pub(crate) fn postgres_full_text_query(terms: &[String]) -> String {
     quoted_terms(terms)
 }
 
 /// The search's `terms` as MySQL's and MariaDB's boolean mode reads them: each a quoted phrase,
 /// required with `+` unless InnoDB's index can't hold it, as a stop word or a word shorter than its
 /// default `innodb_ft_min_token_size`, which a record then need not hold.
-pub fn mysql_full_text_query(terms: &[String]) -> String {
+pub(crate) fn mysql_full_text_query(terms: &[String]) -> String {
     let mut query = String::new();
     for term in terms {
         let term = unquoted(term);
@@ -346,7 +366,7 @@ pub fn mysql_full_text_query(terms: &[String]) -> String {
 /// the model's: each a quoted phrase, all of which a record must hold in those columns. A column of
 /// the index that the user may not search, such as one withheld from them, matches nothing. Empty
 /// without a column or a term.
-pub fn fts5_query(columns: &[&str], terms: &[String]) -> String {
+pub(crate) fn fts5_query(columns: &[&str], terms: &[String]) -> String {
     let phrases = quoted_terms(terms);
     if columns.is_empty() || phrases.is_empty() {
         return String::new();
@@ -498,6 +518,24 @@ mod tests {
         assert_eq!(table.full_text_language(), Some("english_unaccent"));
         assert!(table.orders_by_relevance(Some("rust")));
         assert!(!table.orders_by_relevance(Some("  ")) && !table.orders_by_relevance(None));
+    }
+
+    #[test]
+    fn a_search_vector_needs_a_full_text_search() {
+        let table = || Table::<Post>::new().search_vector();
+        assert!(
+            table()
+                .search_mode(SearchMode::FullText)
+                .search_problems("Posts")
+                .is_empty()
+        );
+        assert_eq!(
+            table().search_problems("Posts"),
+            [
+                "Posts reads its search vector in a full-text search alone: add `search_mode(SearchMode::FullText)`, \
+                 or remove `search_vector()`"
+            ]
+        );
     }
 
     #[test]

@@ -369,7 +369,7 @@ pub(super) fn sorting(
                 builder = match &level.by {
                     By::Column => order(builder, &level.name, level.direction, level.ordering, &sort.trash),
                     By::Query(callback) => callback.apply(builder, level.direction),
-                    By::Relevance(relevance) => ranked(builder, relevance, level.direction),
+                    By::Relevance(relevance) => ::halogen::macro_support::ranked(builder, relevance, level.direction),
                     By::Labels(values) => {
                         // The records of the first label first, each label's a run of its own.
                         let values: ::std::vec::Vec<&Value> = match level.direction {
@@ -437,7 +437,7 @@ pub(super) fn sorting(
             /// group's labels.
             Labels(::std::vec::Vec<Value>),
             /// How relevant each record is to a full-text search, as `relevance` gives it.
-            Relevance(Relevance),
+            Relevance(::halogen::macro_support::Relevance),
         }
 
         impl Sort {

@@ -465,6 +465,9 @@ func TestATableSearchesAndSortsThroughItsOwnFunctionsAndTintsItsRows(t *testing.
 			return table.New(table.NewTextColumn(&s.Title)).SearchMode(schema.SearchModeTrigram).
 				SearchFunc(func(query *model.Builder[story], _ *writer, _ string) *model.Builder[story] { return query })
 		},
+		"reads its search vector in a full-text search alone": func(s *story) *table.Table {
+			return table.New(table.NewTextColumn(&s.Title).Searchable()).SearchMode(schema.SearchModeTrigram).SearchVector()
+		},
 		"the table pages by cursor, which can't sort by soonest": func(s *story) *table.Table {
 			return table.New(table.NewTextColumn(&s.Title)).CursorPaginate().DefaultSortBy(table.NewNamedSort("soonest", table.SortDirectionAsc).
 				QueryFunc(func(query *model.Builder[story], _ table.SortDirection) *model.Builder[story] { return query }))
