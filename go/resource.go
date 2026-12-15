@@ -1372,7 +1372,7 @@ func (r *Resource[M, U]) Query(req *web.Request) schema.TableQuery {
 // then the ID's, in the direction of the sort's last level, so that a page
 // holds the same records each time, each with its route key and what the
 // table's columns show, and the chips that say what its filters keep.
-func (r *Resource[M, U]) Index(req *web.Request, query schema.TableQuery) (Listing, error) {
+func (r *Resource[M, U]) Index(req *web.Request, query schema.TableQuery) (recordList, error) {
 	if r.records != nil {
 		return r.storedListing(req, query)
 	}
@@ -1382,61 +1382,56 @@ func (r *Resource[M, U]) Index(req *web.Request, query schema.TableQuery) (Listi
 
 // index returns the page of scoped's records that query asks for, as Index
 // does, or with a limit the first limit of them, as a page without a pager.
-func (r *Resource[M, U]) index(req *web.Request, scoped *model.Builder[M], query schema.TableQuery, limit int) (Listing, error) {
+func (r *Resource[M, U]) index(req *web.Request, scoped *model.Builder[M], query schema.TableQuery, limit int) (recordList, error) {
 	list, withheld, err := r.list.For(req)
 	if err != nil {
-		return Listing{}, err
+		return recordList{}, err
 	}
 	query.Sort = slices.DeleteFunc(slices.Clone(query.Sort), func(level schema.SortLevel) bool { return slices.Contains(withheld, level.Name) })
 	filtered := r.aggregateQueries(req, list.Aggregates)
 	builder, capped, err := bind.List(req, scoped, list, rowQuery(req, list, query), r.keyColumn, filtered)
 	if err != nil {
-		return Listing{}, err
+		return recordList{}, err
 	}
 	columns := slices.DeleteFunc(slices.Clone(r.indexColumns), func(column string) bool { return slices.Contains(withheld, column) })
 	indicators, err := r.filterIndicators(req, list, query)
 	if err != nil {
-		return Listing{}, err
+		return recordList{}, err
 	}
 	page := req.Page(int(*query.PerPage))
+	var paginator json.Marshaler
+	var items []M
+	var scroll pagination.ScrollMetadata
 	switch {
 	case limit > 0:
 		page.Number, page.Size = 1, limit
-		paginator, err := builder.SimplePaginate(req, page)
+		simple, err := builder.SimplePaginate(req, page)
 		if err != nil {
-			return Listing{}, err
+			return recordList{}, err
 		}
-		records := &schema.SimplePaginator{}
-		rows, err := r.listed(req, filtered, list, columns, paginator, paginator.Items(), records, &records.Data)
-
-		return Listing{Records: schema.Records{Simple: records}, Rows: rows, FilterIndicators: indicators, SearchCapped: capped}, err
+		paginator, items = simple, simple.Items()
 	case r.list.Cursor:
-		paginator, err := r.cursorPage(req, builder, page, query)
+		cursor, err := r.cursorPage(req, builder, page, query)
 		if err != nil {
-			return Listing{}, err
+			return recordList{}, err
 		}
-		records := &schema.CursorPaginator{}
-		rows, err := r.listed(req, filtered, list, columns, paginator.WithQueryString(), paginator.Items(), records, &records.Data)
-
-		return Listing{Records: schema.Records{Cursor: records}, scroll: paginator.ScrollMetadata(), Rows: rows, FilterIndicators: indicators, SearchCapped: capped}, err
+		paginator, items, scroll = cursor.WithQueryString(), cursor.Items(), cursor.ScrollMetadata()
 	case r.list.Simple:
-		paginator, err := builder.SimplePaginate(req, page)
+		simple, err := builder.SimplePaginate(req, page)
 		if err != nil {
-			return Listing{}, err
+			return recordList{}, err
 		}
-		records := &schema.SimplePaginator{}
-		rows, err := r.listed(req, filtered, list, columns, paginator.WithQueryString(), paginator.Items(), records, &records.Data)
-
-		return Listing{Records: schema.Records{Simple: records}, Rows: rows, FilterIndicators: indicators, SearchCapped: capped}, err
+		paginator, items = simple.WithQueryString(), simple.Items()
+	default:
+		counted, err := r.paginate(req, builder, page)
+		if err != nil {
+			return recordList{}, err
+		}
+		paginator, items = counted.WithQueryString(), counted.Items()
 	}
-	paginator, err := r.paginate(req, builder, page)
-	if err != nil {
-		return Listing{}, err
-	}
-	records := &schema.Paginator{}
-	rows, err := r.listed(req, filtered, list, columns, paginator.WithQueryString(), paginator.Items(), records, &records.Data)
+	records, rows, err := r.listed(req, filtered, list, columns, paginator, items)
 
-	return Listing{Records: schema.Records{Paginator: records}, Rows: rows, FilterIndicators: indicators, SearchCapped: capped}, err
+	return recordList{Records: records, scroll: scroll, Rows: rows, FilterIndicators: indicators, SearchCapped: capped}, err
 }
 
 // paginate reads page of builder's records with their total. A table with a
@@ -1532,28 +1527,24 @@ func (r *Resource[M, U]) matching(ctx context.Context, query schema.TableQuery) 
 	return bind.Narrow(ctx, builder, list, query)
 }
 
-// listed writes paginator, a page of items, into records, as the list's
-// records prop sends it, with each of its data, the page's records, as the
-// browser receives it, its route key and the table's columns alone, and
-// returns the items as the list's rows.
-func (r *Resource[M, U]) listed(ctx context.Context, filtered map[string]*db.Query, list *bind.Table, columns []string, paginator any, items []M, records any, data *[]schema.ResourceRecord) ([]any, error) {
+// listed returns paginator, a page of items, as the list's records prop
+// sends it, each of its records with its route key and the table's columns
+// alone, and the items as the list's rows.
+func (r *Resource[M, U]) listed(ctx context.Context, filtered map[string]*db.Query, list *bind.Table, columns []string, paginator json.Marshaler, items []M) (schema.Records, []any, error) {
 	if err := r.loadAggregates(ctx, items, list.Aggregates, filtered); err != nil {
-		return nil, err
+		return schema.Records{}, nil, err
 	}
-	encoded, err := json.Marshal(paginator)
+	records, data, err := bind.PageRecords(paginator)
 	if err != nil {
-		return nil, err
+		return schema.Records{}, nil, err
 	}
-	if err := json.Unmarshal(encoded, records); err != nil {
-		return nil, err
-	}
-	for i, record := range *data {
+	for i, record := range data {
 		if err := toWire(record); err != nil {
-			return nil, err
+			return schema.Records{}, nil, err
 		}
-		(*data)[i] = list.Row(&items[i], record, r.rowColumns(record, columns))
-		if err := r.addTitle((*data)[i], &items[i]); err != nil {
-			return nil, err
+		data[i] = list.Row(&items[i], record, r.rowColumns(record, columns))
+		if err := r.addTitle(data[i], &items[i]); err != nil {
+			return schema.Records{}, nil, err
 		}
 	}
 	rows := make([]any, len(items))
@@ -1561,7 +1552,7 @@ func (r *Resource[M, U]) listed(ctx context.Context, filtered map[string]*db.Que
 		rows[i] = &items[i]
 	}
 
-	return rows, nil
+	return records, rows, nil
 }
 
 // project returns the attributes of record that columns name, those that it

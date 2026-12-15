@@ -299,17 +299,20 @@ func (c storeCheck[R, U]) list(search string, sort []schema.SortLevel) []R {
 		if read.Total != nil {
 			totals = append(totals, *read.Total)
 		}
-		for i := range read.Rows {
-			key := c.key(&read.Rows[i])
+		// A store without a total returns the row after the page, which
+		// tells that another page follows.
+		shown := read.Rows[:min(len(read.Rows), storePerPage)]
+		for i := range shown {
+			key := c.key(&shown[i])
 			if seen[key] {
 				c.t.Fatalf("the store %s lists %s on page %d again, sorted by %v", c.name, key, page, sort)
 			}
 			seen[key] = true
-			records = append(records, read.Rows[i])
+			records = append(records, shown[i])
 		}
-		more := len(read.Rows) == storePerPage
+		more := len(read.Rows) > storePerPage
 		if read.Total != nil {
-			more = more && len(records) < *read.Total
+			more = len(shown) == storePerPage && len(records) < *read.Total
 		}
 		if !more {
 			break

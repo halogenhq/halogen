@@ -76,7 +76,7 @@ type ResourceReads interface {
 	Query(r *web.Request) schema.TableQuery
 	// Index returns the page of records that query asks for, which r's URL
 	// carries, and the records themselves.
-	Index(r *web.Request, query schema.TableQuery) (Listing, error)
+	Index(r *web.Request, query schema.TableQuery) (recordList, error)
 	// Find returns the record whose route key is key, or an error that
 	// answers 404 when the scope holds none.
 	Find(ctx context.Context, key string) (any, error)
@@ -89,11 +89,11 @@ type ResourceReads interface {
 	Attributes(ctx context.Context, record any) (schema.ResourceRecord, error)
 }
 
-// Listing is a page of a resource's records: as the list's records prop
+// recordList is a page of a resource's records: as the list's records prop
 // sends them, each with its route key and its table's columns, and as the
 // resource reads them, with the chips that say what its filters keep and
 // whether a search engine found more records than the list reads.
-type Listing struct {
+type recordList struct {
 	scroll           pagination.ScrollMetadata
 	Records          schema.Records
 	Rows             []any

@@ -4,7 +4,6 @@ import (
 	"context"
 	"encoding/json/v2"
 	"errors"
-	"fmt"
 	"maps"
 	"slices"
 	"strings"
@@ -14,6 +13,7 @@ import (
 	"go.laravel.com/db"
 	"go.laravel.com/inertia"
 	"go.laravel.com/model"
+	"go.laravel.com/pagination"
 	"go.laravel.com/web"
 
 	"halogenhq.dev/halogen"
@@ -151,7 +151,7 @@ func (l *Log[U]) Index(r *web.Request, p halogen.ActivityPanel[U]) *web.Response
 	title := p.Message(r, "activity.title", nil)
 	resource := schema.Resource{Slug: "activity", NavigationLabel: title, PluralModelLabel: title, ModelLabel: p.Message(r, "activity.entry", nil), RecordRouteKeyName: "id", Table: list.Schema}
 	return inertia.RenderPage(pages.ActivityIndex{
-		Resource: resource, Records: schema.Records{Simple: &records}, RecordURLs: links, Can: schema.RecordAbilities{}, Query: query,
+		Resource: resource, Records: records, RecordURLs: links, Can: schema.RecordAbilities{}, Query: query,
 	})
 }
 
@@ -176,27 +176,28 @@ func (page *listing[U]) reach(ctx context.Context, chunk []Entry) (map[string]ma
 	return result, nil
 }
 
-// Apply the offset only after policy checks. A hidden record must not
-// shorten a page or contribute to a count.
-func (page *listing[U]) records(ctx context.Context, l *Log[U], q *db.Query, number, size int64) (schema.SimplePaginator, schema.RecordURLs, error) {
-	records := schema.SimplePaginator{CurrentPage: number, PerPage: size}
+// records returns the page of entries that number and size ask for, linked
+// to the pages around it with the request's search and filters. Apply the
+// offset only after policy checks: a hidden record must not shorten a page
+// or tell that another follows.
+func (page *listing[U]) records(r *web.Request, l *Log[U], q *db.Query, number, size int64) (schema.Records, schema.RecordURLs, error) {
+	var rows []schema.ResourceRecord
 	links := schema.RecordURLs{}
-	offset := (number - 1) * size
-	skip := offset
-	current := tenant(ctx)
+	skip := (number - 1) * size
+	current := tenant(r)
 	const chunkSize = 100
-	for {
-		chunk, err := q.Limit(chunkSize).Get[Entry](ctx)
+	for full := false; !full; {
+		chunk, err := q.Limit(chunkSize).Get[Entry](r)
 		if err != nil {
-			return records, nil, err
+			return schema.Records{}, nil, err
 		}
-		reach, err := page.reach(ctx, chunk)
+		reach, err := page.reach(r, chunk)
 		if err != nil {
-			return records, nil, err
+			return schema.Records{}, nil, err
 		}
-		sizes, err := l.batchSizes(ctx, page.panel.Path, chunk)
+		sizes, err := l.batchSizes(r, page.panel.Path, chunk)
 		if err != nil {
-			return records, nil, err
+			return schema.Records{}, nil, err
 		}
 		for _, stored := range chunk {
 			var pr *projection
@@ -219,9 +220,16 @@ func (page *listing[U]) records(ctx context.Context, l *Log[U], q *db.Query, num
 				skip--
 				continue
 			}
-			entry, err := entryFor(ctx, page.panel, stored, pr, page.actors, sizes)
+			if int64(len(rows)) == size {
+				// A visible entry after the page's: NewSimple reads that
+				// another page follows from the row past the page.
+				rows = append(rows, nil)
+				full = true
+				break
+			}
+			entry, err := entryFor(r, page.panel, stored, pr, page.actors, sizes)
 			if err != nil {
-				return records, nil, err
+				return schema.Records{}, nil, err
 			}
 			entry.RecordURL = link
 			item := row{ID: entry.ID, CreatedAt: stored.CreatedAt.UTC(), Event: entry.Event, Resource: entry.Resource, ResourceLabel: entry.ResourceLabel, RecordKey: entry.RecordKey, Label: entry.Label, Entry: entry}
@@ -230,34 +238,27 @@ func (page *listing[U]) records(ctx context.Context, l *Log[U], q *db.Query, num
 				item.UserID = stored.UserID
 			}
 			if entry.BatchSize != nil {
-				item.Label = strings.ReplaceAll(page.panel.Choice(ctx, "activity.batch", int(*entry.BatchSize)), ":label", entry.Label)
+				item.Label = strings.ReplaceAll(page.panel.Choice(r, "activity.batch", int(*entry.BatchSize)), ":label", entry.Label)
 			}
 			data, err := json.Marshal(item)
 			if err != nil {
-				return records, nil, err
+				return schema.Records{}, nil, err
 			}
 			var row schema.ResourceRecord
 			if err := json.Unmarshal(data, &row); err != nil {
-				return records, nil, err
+				return schema.Records{}, nil, err
 			}
-			records.Data = append(records.Data, row)
+			rows = append(rows, row)
 			links[entry.ID] = link
-			if int64(len(records.Data)) >= size {
-				records.NextPageURL = new(fmt.Sprintf("?page=%d", number+1))
-				break
-			}
 		}
-		if len(chunk) < chunkSize || records.NextPageURL != nil {
+		if len(chunk) < chunkSize {
 			break
 		}
 		q = q.WhereLt("id", chunk[len(chunk)-1].ID)
 	}
-	if len(records.Data) > 0 {
-		records.From = new(offset + 1)
-		records.To = new(offset + int64(len(records.Data)))
-	}
-	if number > 1 {
-		records.PrevPageURL = new(fmt.Sprintf("?page=%d", number-1))
-	}
-	return records, links, nil
+	at := r.Page(int(size))
+	at.Number = int(number)
+	records, _, err := bind.PageRecords(pagination.NewSimple(rows, at).WithQueryString())
+
+	return records, links, err
 }

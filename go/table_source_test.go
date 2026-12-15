@@ -2,6 +2,7 @@ package halogen_test
 
 import (
 	"context"
+	"net/url"
 	"reflect"
 	"strings"
 	"testing"
@@ -32,7 +33,8 @@ func (c *carrier) Capabilities() halogen.SourceCapabilities { return c.capabilit
 func (c *carrier) Records(_ context.Context, query halogen.SourceQuery, u *staffer) (halogen.SourcePage[parcel], error) {
 	c.asked = query
 	c.user = int(u.ID)
-	return halogen.SourcePage[parcel]{Rows: []parcel{{Code: "A"}, {Code: "B"}}}, nil
+	rows := []parcel{{Code: "A"}, {Code: "B"}, {Code: "C"}, {Code: "D"}}
+	return halogen.SourcePage[parcel]{Rows: rows[:min(len(rows), query.Limit())]}, nil
 }
 
 func parcelKey(p *parcel) *string { return &p.Code }
@@ -92,9 +94,48 @@ func TestAPageGivesItsSourceTheVisibleQueryAndTheUser(t *testing.T) {
 	browser := client.Client.NewBrowser().WithContext(func(ctx context.Context) context.Context { return auth.WithUser(ctx, &staffer{ID: 7}) })
 	page := browser.Get("/admin/parcels?page=9&table[page]=2&table[per_page]=8&table[sort]=-delay,delay,other&table[search]=%20express%20&table[filter][delivered]=1&table[filter][unknown]=x").AssertOK()
 	halogentest.ReadFormPage(t, page)
-	page.AssertProp("table.records.next_page_url", "?table[page]=3").AssertProp("table.records.prev_page_url", "?table[page]=1").AssertProp("table.resource.recordRouteKeyName", "code")
+	page.AssertProp("table.resource.recordRouteKeyName", "code")
 	want := []schema.SortLevel{{Name: "delay", Descending: true}, {Name: "code"}}
-	if c.user != 7 || c.asked.Offset() != 2 || c.asked.Search != "express" || !reflect.DeepEqual(c.asked.Sort, want) || len(c.asked.Filters) != 1 || c.asked.Filters["delivered"].Value != "1" {
+	if c.user != 7 || c.asked.Offset() != 2 || c.asked.Limit() != 3 || c.asked.Search != "express" || !reflect.DeepEqual(c.asked.Sort, want) || len(c.asked.Filters) != 1 || c.asked.Filters["delivered"].Value != "1" {
 		t.Fatalf("user %d, query %+v", c.user, c.asked)
+	}
+	if rows := page.Prop[[]any]("table.records.data"); len(rows) != 2 {
+		t.Errorf("the page shows %d rows of the source's three, not the two of a page", len(rows))
+	}
+	// The pages around keep the list's search, sort and filters, as a
+	// model's simple page does.
+	query := url.Values{
+		"page": {"9"}, "table[per_page]": {"8"}, "table[sort]": {"-delay,delay,other"}, "table[search]": {" express "},
+		"table[filter][delivered]": {"1"}, "table[filter][unknown]": {"x"},
+	}
+	for prop, number := range map[string]string{"table.records.next_page_url": "3", "table.records.prev_page_url": "1"} {
+		link, err := url.Parse(page.Prop[string](prop))
+		if err != nil {
+			t.Fatal(err)
+		}
+		query.Set("table[page]", number)
+		if link.Path != "/admin/parcels" || !reflect.DeepEqual(link.Query(), query) {
+			t.Errorf("%s is %s, not page %s of the list as it is", prop, link, number)
+		}
+	}
+}
+
+func TestASourceWithoutATotalHasNoNextPageAfterItsLastRow(t *testing.T) {
+	c := &carrier{capabilities: halogen.SourceCapabilities{Sortable: []string{"code"}}}
+	source := halogen.NewSourceTable(c, parcelKey, func(p *parcel) *table.Table {
+		return table.New(table.NewTextColumn(&p.Code)).Paginated(5)
+	})
+	access := func() auth.Ability[staffer] { return func(context.Context, *staffer) error { return nil } }
+	renderer := halogentest.NewFixtureRenderer()
+	panel := halogen.NewPanel("admin", access()).Renderer(renderer).Pages(halogen.NewPage[struct{}, staffer]("Parcels", access).Table(source))
+	client := laraveltest.New(t, laravel.Options{Packages: []laravel.Package{panel, renderer}})
+	browser := client.Client.NewBrowser().WithContext(func(ctx context.Context) context.Context { return auth.WithUser(ctx, &staffer{ID: 7}) })
+	page := browser.Get("/admin/parcels").AssertOK()
+	halogentest.ReadFormPage(t, page)
+	if next := page.Prop[*string]("table.records.next_page_url"); next != nil {
+		t.Errorf("the source's four rows, fewer than the page's five, link a next page: %s", *next)
+	}
+	if rows := page.Prop[[]any]("table.records.data"); len(rows) != 4 {
+		t.Errorf("the page shows %d rows, not the source's four", len(rows))
 	}
 }

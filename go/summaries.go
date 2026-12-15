@@ -23,14 +23,14 @@ import (
 
 // summarizing is a resource whose list summarizes its columns' values.
 type summarizing interface {
-	summaries(r *web.Request, query schema.TableQuery, listing Listing) (*schema.TableSummaries, error)
+	summaries(r *web.Request, query schema.TableQuery, listing recordList) (*schema.TableSummaries, error)
 }
 
 // summaries returns the summaries of the columns that the user sees and
 // that summarize their values, over all the records that query's search,
 // filters and tab match, and over listing's records when they're one page
 // of several, or nil when no such column summarizes its values.
-func (r *Resource[M, U]) summaries(req *web.Request, query schema.TableQuery, listing Listing) (*schema.TableSummaries, error) {
+func (r *Resource[M, U]) summaries(req *web.Request, query schema.TableQuery, listing recordList) (*schema.TableSummaries, error) {
 	list, _, err := r.list.For(req)
 	if err != nil || len(list.Summaries) == 0 {
 		return nil, err

@@ -197,7 +197,7 @@ func withNulls(page *pages.ResourcesIndex) {
 // props that send them: the page of records, and what the user may do with
 // each, by its route key.
 type indexRows struct {
-	listing       Listing
+	listing       recordList
 	can           schema.RecordAbilities
 	recordURLs    schema.RecordURLs
 	recordActions schema.RecordActionStates
@@ -208,7 +208,7 @@ type indexRows struct {
 // halogen.query span, with what the user may do with each, and the URLs of
 // the images that the user may see.
 func (pg *resourcePages[U]) rows(r *web.Request, trace trace, query schema.TableQuery) (indexRows, error) {
-	listing, err := trace.query(r, func(r *web.Request) (Listing, error) { return pg.resource.Index(r, query) })
+	listing, err := trace.query(r, func(r *web.Request) (recordList, error) { return pg.resource.Index(r, query) })
 	if err != nil {
 		return indexRows{}, err
 	}

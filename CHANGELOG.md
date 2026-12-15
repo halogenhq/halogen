@@ -4,6 +4,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+### Fixed
+
+- Go: a simple page of a table source or of the Activity page links its next and previous pages with the list's search, sort and filters.
+
 ## [0.3.0] - 2026-12-15
 
 [Upgrade to 0.3](docs/rust/upgrade/0-3.md).

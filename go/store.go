@@ -453,6 +453,6 @@ func (r *Resource[M, U]) storedVersion(record *M) (schema.RecordVersion, bool) {
 }
 
 // storedListing returns the page of the store's records that query asks for.
-func (r *Resource[M, U]) storedListing(req *web.Request, query schema.TableQuery) (Listing, error) {
+func (r *Resource[M, U]) storedListing(req *web.Request, query schema.TableQuery) (recordList, error) {
 	return r.records.table.read(req, query, "page")
 }

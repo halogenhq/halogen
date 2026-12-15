@@ -20,7 +20,7 @@ import (
 // narrowedIndex is a resource whose list reads a narrowed query and a
 // first page of a size of its own, as a table widget reads it.
 type narrowedIndex interface {
-	indexNarrowed(req *web.Request, query schema.TableQuery, narrow func(query any) any, limit int) (Listing, error)
+	indexNarrowed(req *web.Request, query schema.TableQuery, narrow func(query any) any, limit int) (recordList, error)
 }
 
 // tableData returns the table of the records of model's resource in the
@@ -73,7 +73,7 @@ func (p *Panel[U]) tableData(r *web.Request, model reflect.Type, defaults bind.T
 			limit = int(*query.PerPage)
 		}
 	}
-	var listing Listing
+	var listing recordList
 	switch narrowed, ok := resource.(narrowedIndex); {
 	case ok:
 		listing, err = narrowed.indexNarrowed(r, query, defaults.Narrow, limit)
@@ -169,12 +169,12 @@ func unaskedFilters(filters map[string]schema.FilterValue, rawQuery string) map[
 // does, among those that narrow keeps, a func over a *model.Builder[M], or
 // every one for nil. With a limit, it returns the first limit records
 // alone, as a page without a pager.
-func (r *Resource[M, U]) indexNarrowed(req *web.Request, query schema.TableQuery, narrow func(query any) any, limit int) (Listing, error) {
+func (r *Resource[M, U]) indexNarrowed(req *web.Request, query schema.TableQuery, narrow func(query any) any, limit int) (recordList, error) {
 	scoped := r.scoped(req)
 	if narrow != nil {
 		narrowed, ok := narrow(scoped).(*model.Builder[M])
 		if !ok {
-			return Listing{}, fmt.Errorf("halogen: the %s resource's table was narrowed to another model's query", r.labels.Slug)
+			return recordList{}, fmt.Errorf("halogen: the %s resource's table was narrowed to another model's query", r.labels.Slug)
 		}
 		scoped = narrowed
 	}
