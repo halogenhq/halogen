@@ -57,7 +57,8 @@ async fn a_cover_uploads_then_saves_on_the_disk(app: Application) -> laravel::Re
         .create::<PostResource>()
         .acting_as_past_challenge(&author)
         .await
-        .assert_halogen();
+        .assert_halogen()
+        .resource::<PostResource>();
     let field = page.form_field(Post::cover);
     assert_eq!(field["component"], "FileUpload");
     assert_eq!(field["image"], true);
@@ -439,7 +440,8 @@ async fn the_content_has_no_h1_and_keeps_its_images_private(app: Application) ->
         .create::<PostResource>()
         .acting_as_past_challenge(&author)
         .await
-        .assert_halogen();
+        .assert_halogen()
+        .resource::<PostResource>();
     let content = page.form_field(Post::content);
     assert_eq!(content["component"], "RichEditor");
     let tools = content["toolbarButtons"].to_string();
