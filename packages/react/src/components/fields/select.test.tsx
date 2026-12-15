@@ -486,6 +486,39 @@ describe('SelectField with options from another field', () => {
         expect(onChange).not.toHaveBeenCalled();
     });
 
+    it("loads a new parent's options once its changes pause, and only the last parent's", async () => {
+        const { parents, setParent } = dependent(1);
+        await waitFor(() => expect(parents()).toEqual(['1']));
+        setParent(2);
+        expect(parents(), 'the change waits for the pause').toEqual(['1']);
+        setParent(1);
+        setParent(2);
+        await waitFor(() => expect(parents()).toEqual(['1', '2']));
+        await waitFor(() => expect(screen.getByRole('combobox').textContent).not.toContain('Paris'));
+    });
+
+    it("offers none of the last parent's options once a new parent's fail to load", async () => {
+        const request = vi.fn(async ({ params }: { params: { parent: string } }) => {
+            if (params.parent === '2') throw new Error('offline');
+            return { data: JSON.stringify(cities[params.parent]) };
+        });
+        vi.spyOn(http, 'getClient').mockReturnValue({ request } as unknown as ReturnType<typeof http.getClient>);
+        let set: (parent: FormDataConvertible) => void = () => {};
+        function City(props: Contract) {
+            const [parent, setParent] = useState<FormDataConvertible>(1);
+            set = setParent;
+            return <SelectField component={component} optionsUrl={url} parentValue={parent} {...props} />;
+        }
+        const { onChange } = controlled('10', (props) => <City {...props} />);
+        const trigger = screen.getByRole('combobox');
+        await waitFor(() => expect(trigger.textContent).toContain('Paris'));
+        act(() => set(2));
+        expect(await screen.findByRole('alert')).toBeTruthy();
+        fireEvent.click(trigger);
+        expect(screen.queryByRole('option', { name: 'Paris' })).toBeNull();
+        expect(onChange).not.toHaveBeenCalled();
+    });
+
     it('loads the options of several parents for all their values, and none while one has no value', async () => {
         const rooms = { ...base, name: 'room', nullable: true, optionsFrom: ['city_id', 'floor'] };
         const request = vi.fn(async ({ params }: { params: { parent: string[] } }) => ({

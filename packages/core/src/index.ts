@@ -118,7 +118,7 @@ export {
     mostUrgentBadge,
 } from './navigation';
 export { proseClass } from './prose';
-export { recordKey, recordUrl, breadcrumbItems, recordTitle, CELL_STATES, cellState } from './record';
+export { recordKey, recordUrl, breadcrumbItems, recordTitle, cellState } from './record';
 export { formDraftKey, restoreDraft, rememberDraft } from './remember';
 export { foldSearch } from './search-fold';
 export { watchSlowVisits } from './slow-visits';
@@ -159,4 +159,7 @@ export {
     withRecordsPatch,
     withRecordOrder,
     failed,
+    requestJson,
+    errorMessage,
+    fieldErrors,
 } from './writes';

@@ -281,7 +281,7 @@ describe('DataTableBulkBar', () => {
         narrowed?: TableQuery;
         allowed?: BulkActionNames;
     }) {
-        const runner = useActionRunner('posts', '/admin/posts');
+        const runner = useActionRunner({ slug: 'posts', resourceUrl: '/admin/posts' });
         return (
             <DataTableBulkBar
                 table={{

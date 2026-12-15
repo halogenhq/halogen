@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { CELL_STATES, type ImageColumn, type ResourceRecord, type TextColumn } from '@halogenhq/core';
+import { type ImageColumn, type ResourceRecord, type TextColumn } from '@halogenhq/core';
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import translations from '@halogenhq/core/lang/en.json';
 import { http, usePage } from '@inertiajs/react';
@@ -78,7 +78,7 @@ describe('TextColumnCell', () => {
 
     it('takes the tooltip, color, icon and description that the row carries for the cell', async () => {
         const record = {
-            [CELL_STATES]: {
+            $cells: {
                 value: { tooltip: 'ada@example.com', color: 'danger', icon: 'pin', description: 'Two left' },
             },
         };
@@ -245,7 +245,7 @@ describe('IconColumnCell', () => {
     });
 
     it('takes the icon, color and tooltip that the row carries for the cell', async () => {
-        const record = { [CELL_STATES]: { value: { icon: 'eye', color: 'warning', tooltip: 'Half full' } } };
+        const record = { $cells: { value: { icon: 'eye', color: 'warning', tooltip: 'Half full' } } };
         render(<IconColumnCell column={icons} value="students" record={record} />);
         const icon = await screen.findByRole('img', { name: 'students' });
         expect([...icon.classList]).toEqual(expect.arrayContaining(['lucide-eye', 'text-warning-text']));
@@ -372,7 +372,7 @@ describe('SelectColumnCell', () => {
             <SelectColumnCell
                 column={column}
                 value={value}
-                record={{ [CELL_STATES]: { value: { label } } }}
+                record={{ $cells: { value: { label } } }}
                 write={write}
                 optionsUrl="/admin/posts/columns/value/options"
             />

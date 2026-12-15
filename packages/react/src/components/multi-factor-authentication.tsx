@@ -10,9 +10,9 @@ import {
     type OneTimeCodeInput,
     type RegisteredPasskey,
 } from '@halogenhq/core';
-import { Form, http, router, usePage } from '@inertiajs/react';
+import { Form, router, usePage } from '@inertiajs/react';
 import { CopyIcon, KeyRoundIcon, LoaderCircleIcon, MailIcon, ShieldCheckIcon, SmartphoneIcon } from 'lucide-react';
-import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
+import { useId, useRef, useState, type ReactNode } from 'react';
 import { useActionRunner } from '@/components/actions/action-runner';
 import { OneTimeCodeInputField } from '@/components/fields/one-time-code-input';
 import { Icon } from '@/components/icon';
@@ -36,6 +36,7 @@ import { DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/di
 import { Field, FieldError, FieldGroup, FieldLabel, FieldSet } from '@/components/ui/field';
 import { Input } from '@/components/ui/input';
 import { copyText } from '@/lib/clipboard';
+import { getJson, useJson } from '@/lib/http';
 import { useTranslator } from '@/lib/i18n';
 import { createPasskey, isPasskeySupported } from '@/lib/passkeys';
 import { qrCode } from '@/lib/qr-code';
@@ -131,7 +132,7 @@ function Factor(props: {
  */
 function HostedProvider({ base, provider }: { base: string; provider: MultiFactorAuthenticationProviderState }) {
     const url = `${base}/${encodeURIComponent(provider.id)}`;
-    const runner = useActionRunner(provider.id, url);
+    const runner = useActionRunner({ slug: provider.id, resourceUrl: url });
     const triggers = useRef<Record<string, HTMLButtonElement | null>>({});
     return (
         <Factor icon={<ShieldCheckIcon className="size-4" />} title={provider.label} isEnabled={provider.isEnabled}>
@@ -242,25 +243,8 @@ function AppAuthentication({ base, app }: { base: string; app: AppAuthentication
  */
 function AppSetUp({ base, length, onDone }: { base: string; length: number; onDone: () => void }) {
     const t = useTranslator();
-    const [secret, setSecret] = useState<AppAuthenticationSecret | null>(null);
-    const [failed, setFailed] = useState(false);
-
-    useEffect(() => {
-        const controller = new AbortController();
-        // Inertia's client, which sends the XSRF token and runs the app's request handlers.
-        http.getClient()
-            .request({
-                method: 'get',
-                url: `${base}/app/create`,
-                headers: { Accept: 'application/json' },
-                signal: controller.signal,
-            })
-            .then((response) => setSecret(JSON.parse(response.data) as AppAuthenticationSecret))
-            .catch(() => {
-                if (!controller.signal.aborted) setFailed(true);
-            });
-        return () => controller.abort();
-    }, [base]);
+    const { data: secret, error } = useJson<AppAuthenticationSecret>(`${base}/app/create`, { background: false });
+    const failed = error !== undefined;
 
     return (
         <>
@@ -471,12 +455,10 @@ function AddPasskey({ base, onDone }: { base: string; onDone: () => void }) {
     const add = async () => {
         setPending(true);
         try {
-            const response = await http.getClient().request({
-                method: 'get',
-                url: `${base}/passkeys/create`,
-                headers: { Accept: 'application/json' },
+            const options = await getJson<Parameters<typeof createPasskey>[0]>(`${base}/passkeys/create`, {
+                background: false,
             });
-            const credential = await createPasskey(JSON.parse(response.data) as Parameters<typeof createPasskey>[0]);
+            const credential = await createPasskey(options);
             if (!credential) {
                 void toast({ status: 'danger', title: t('auth.multi_factor.passkey.failed') });
                 setPending(false);

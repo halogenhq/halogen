@@ -64,7 +64,7 @@ describe('previewBlock', () => {
             expect.objectContaining({
                 method: 'post',
                 url: '/admin/posts/fields/content/blocks/meetup-card',
-                data: '{"meetup_id":"3"}',
+                data: { meetup_id: '3' },
             }),
         );
     });
@@ -94,7 +94,7 @@ describe('previewBlock', () => {
             expect.objectContaining({
                 method: 'post',
                 url: '/admin/posts/fields/content/blocks/quote/preview',
-                data: '{"source":"A"}',
+                data: { source: 'A' },
             }),
         );
     });

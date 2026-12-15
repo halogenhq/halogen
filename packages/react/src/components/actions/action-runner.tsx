@@ -6,6 +6,7 @@ import {
     resourceCacheTag,
     type Action,
     type ActionItem,
+    type BulkSelection,
     type Translator,
 } from '@halogenhq/core';
 import type { FormDataConvertible, OptimisticCallback } from '@inertiajs/core';
@@ -24,18 +25,15 @@ const ViewModal = lazy(() =>
     import('@/components/actions/view-modal').then((module) => ({ default: module.ViewModal })),
 );
 
-/**
- * The records a bulk action runs on: the selected ones, with their rows' versions for an action that requires them, or
- * every one that the list's search and filters match but those deselected since, `except`.
- */
-export type Selection =
-    | { keys: string[]; versions?: Record<string, number | string> }
-    | { all: true; except: string[] };
+/** Who owns the actions whose modals' file fields upload: a resource, by its slug, or a schema page, by its path. */
+export type UploadOwner = { resource: string } | { page: string };
 
 /** How a run goes beyond its action and endpoint. */
 export type RunOptions = {
     /** The records of a bulk action, which the run posts beside the modal's input. */
-    selection?: Selection;
+    selection?: BulkSelection;
+    /** The route key of the record that a record action runs on, whose modal reads it and uploads for it. */
+    key?: string;
     /** The modal's heading, description and submit label where the page words them, such as for a built-in delete. */
     heading?: string;
     description?: string;
@@ -52,11 +50,6 @@ export type RunOptions = {
     onSuccess?: () => void;
     /** The page props that the page the run comes back to reloads, such as a relation manager's table alone. */
     only?: string[];
-    /**
-     * The URL of the resource's list, whose `actionModal` prop gives the modal its record, on a page that serves none,
-     * such as a dashboard with a table widget. Without it, the page serves the modal.
-     */
-    modalFrom?: string;
     /**
      * Whether the modal shows only once the page has authorized the action on its record, as it does for a deep link:
      * a refusal shows as a toast, and no modal.
@@ -91,11 +84,25 @@ type Opened = {
     options: RunOptions;
 };
 
+type RunnerOptions = {
+    /** The resource, or the page, whose actions run, which a run invalidates the cached pages of. */
+    slug: string;
+    /**
+     * The resource's URL, or a relation manager's, under which the modals read their records (`action-modal`) and their
+     * relationship selects search.
+     */
+    resourceUrl: string;
+    /** The record actions that the page's address may name. */
+    deepLinks?: ActionItem[];
+    /** Who owns the actions, for whom their modals' file fields upload; without it they upload nothing. */
+    uploads?: UploadOwner;
+    /** What each run takes where its own options set nothing, such as a table widget's, whose runs reload its prop. */
+    defaults?: RunOptions;
+};
+
 /**
- * The runner of the actions of the resource `slug`, whose relationship selects search under `resourceUrl`. A run
- * invalidates the resource's cached pages, and the server's toast tells how it went. The file fields of a modal upload
- * for the action when `uploads` names who owns it, the resource `slug` or the schema page `slug` at `resourceUrl`.
- * Each run takes `defaults` where its own options set nothing, such as a table widget's, whose runs reload its prop.
+ * The runner of the actions of the resource or the page `slug`. A run invalidates its cached pages, and the server's
+ * toast tells how it went.
  *
  * A page whose address names one of its record actions `deepLinks` and a record, as `?action=publish&record=12` does,
  * opens that action's modal on the record once the page has authorized it, as a link in a notification asks. An action
@@ -105,13 +112,7 @@ type Opened = {
  * trigger's cell or take the trigger away. The focus then goes to the first control of the trigger's row, or of the
  * row that took the place of a deleted one, or else to the table's caption.
  */
-export function useActionRunner(
-    slug: string,
-    resourceUrl: string,
-    deepLinks?: ActionItem[],
-    uploads?: 'resource' | 'page',
-    defaults?: RunOptions,
-): ActionRunner {
+export function useActionRunner({ slug, resourceUrl, deepLinks, uploads, defaults }: RunnerOptions): ActionRunner {
     const t = useTranslator();
     const [opened, setOpened] = useState<Opened | null>(null);
     const [open, setOpen] = useState(false);
@@ -128,7 +129,7 @@ export function useActionRunner(
         const action = actionsOf(deepLinks).find((action) => action.name === name);
         if (!action || action.inModal || !opensModal(action)) return;
         const endpoint = `${resourceUrl}/${encodeURIComponent(key)}/actions/${encodeURIComponent(action.name)}`;
-        setOpened({ action, url: endpoint, trigger: null, scope: null, index: -1, options: { authorize: true } });
+        setOpened({ action, url: endpoint, trigger: null, scope: null, index: -1, options: { authorize: true, key } });
         setOpen(true);
     }, []);
 
@@ -162,11 +163,12 @@ export function useActionRunner(
     const modal = opened && (
         <Suspense>
             {opened.action.inModal ? (
-                <ViewModal {...shared(opened)} />
+                <ViewModal {...shared(opened)} resourceUrl={resourceUrl} recordKey={opened.options.key ?? ''} />
             ) : (
                 <ActionModal
                     action={opened.action}
-                    resourceUrl={opened.options.optionsUrl ?? resourceUrl}
+                    name={opened.action.name}
+                    resourceUrl={resourceUrl}
                     slug={slug}
                     uploads={uploads}
                     options={opened.options}
@@ -243,8 +245,8 @@ export function runUrl(url: string, version: number | string | undefined) {
     return `${url}${url.includes('?') ? '&' : '?'}${new URLSearchParams({ version: String(version) })}`;
 }
 
-/** The JSON that a run posts: a record action's input, or a bulk action's selection with its input. */
-export function body<T>(selection: Selection | undefined, input: T) {
+/** The JSON that a run posts: a record action's input, or a bulk action's selection with its input (`BulkActionRun`). */
+export function body<T>(selection: BulkSelection | undefined, input: T) {
     return selection ? { ...selection, input } : input;
 }
 

@@ -19,7 +19,8 @@ export function PageHeaderActions({
 }) {
     const page = usePage();
     const url = new URL(page.url, window.location.href).pathname;
-    const runner = useActionRunner(url.slice(page.props.panel.path.length + 1), url, undefined, 'page');
+    const slug = url.slice(page.props.panel.path.length + 1);
+    const runner = useActionRunner({ slug, resourceUrl: url, uploads: { page: slug } });
     const actions = actionsOf(items);
     const endpoint = (action: Action) => `${url}/actions/${encodeURIComponent(action.name)}`;
     const run = (action: Action, trigger: HTMLElement | null) => {

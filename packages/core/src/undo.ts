@@ -1,6 +1,5 @@
-import { http } from '@inertiajs/core';
 import type { Notification } from './contract.gen';
-import { afterWrites } from './writes';
+import { requestJson } from './writes';
 
 /** The name of the action under the toast of an undoable run that undoes it (`ActionDefinition::undoable`). */
 export const UNDO_ACTION = 'undo';
@@ -16,10 +15,5 @@ export function undoUrl(notification: Pick<Notification, 'actions'>): string | u
  * on its own when the request fails.
  */
 export async function forgetUndo(url: string): Promise<void> {
-    await afterWrites();
-    // Inertia's client, which sends the XSRF token and runs the app's request handlers.
-    await http
-        .getClient()
-        .request({ method: 'delete', url, headers: { Accept: 'application/json' } })
-        .catch(() => undefined);
+    await requestJson<undefined>({ method: 'delete', url }, { background: true }).catch(() => undefined);
 }

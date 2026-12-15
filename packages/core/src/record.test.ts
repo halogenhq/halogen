@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { describe, expect, it } from 'vitest';
-import { RECORD_TITLE, breadcrumbItems, recordTitle, rowTarget } from './record';
+import { breadcrumbItems, cellState, recordTitle, rowTarget } from './record';
 import type { Resource } from './contract.gen';
 
 describe('breadcrumbItems', () => {
@@ -28,13 +28,22 @@ describe('recordTitle', () => {
     const resource = { recordRouteKeyName: 'id', recordTitleAttribute: 'title' } as Resource;
 
     it('prefers the title that the resource gives the record', () => {
-        const record = { id: 7, title: 'Hello', [RECORD_TITLE]: 'Comment by Lan on Hello' };
+        const record = { id: 7, title: 'Hello', $title: 'Comment by Lan on Hello' };
         expect(recordTitle(resource, record)).toBe('Comment by Lan on Hello');
     });
 
     it('falls back to the title attribute, then the route key', () => {
         expect(recordTitle(resource, { id: 7, title: 'Hello' })).toBe('Hello');
         expect(recordTitle({ ...resource, recordTitleAttribute: undefined }, { id: 7 })).toBe('7');
+    });
+});
+
+describe('cellState', () => {
+    it("reads a row's cell under `$cells`, and none for a cell that the columns' closures left alone", () => {
+        const record = { id: 7, $cells: { status: { tooltip: 'Waits for review' } } };
+        expect(cellState(record, 'status')).toEqual({ tooltip: 'Waits for review' });
+        expect(cellState(record, 'title')).toBeUndefined();
+        expect(cellState({ id: 8 }, 'status')).toBeUndefined();
     });
 });
 

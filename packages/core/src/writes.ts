@@ -1,5 +1,6 @@
-import { http, HttpResponseError, router, type HttpClient, type Page } from '@inertiajs/core';
-import type { Flash, ResourceRecord } from './contract.gen';
+import { http, HttpResponseError, router, type HttpClient, type HttpRequestConfig, type Page } from '@inertiajs/core';
+import type { ErrorResponse, Flash, ResourceRecord, ValidationErrorResponse } from './contract.gen';
+import { isObject } from './json';
 
 // laravel-rust saves the whole session at the end of each request. The panel's session lock runs one request of a
 // session at a time, so that none writes back a session that another changed meanwhile, but a flashed toast or errors
@@ -128,6 +129,56 @@ export function afterRequests(): Promise<void> {
             if (take()) unsubscribe();
         });
     });
+}
+
+/**
+ * Sends `config` through Inertia's client, which sends the XSRF token and runs the app's request handlers, asking for
+ * JSON, and reads the answer's JSON, or `undefined` for an empty answer. Inertia's client sends a plain object as JSON
+ * and a `FormData` as it is. A `background` request, such as a lazy read or an upload, starts once no write visit is in
+ * flight, which it would race for the session, unless its `signal` aborted meanwhile. A failed request rejects as
+ * Inertia's client does, with an `HttpResponseError` whose body `errorMessage` and `fieldErrors` read.
+ */
+export async function requestJson<T>(config: HttpRequestConfig, { background = false } = {}): Promise<T> {
+    if (background) {
+        await afterWrites();
+        config.signal?.throwIfAborted();
+    }
+    const response = await http.getClient().request({
+        ...config,
+        headers: { Accept: 'application/json', ...config.headers },
+    });
+    return (response.data === '' ? undefined : JSON.parse(response.data)) as T;
+}
+
+// The JSON body of an error answer: a failed request's text, or the body that Precognition parsed already.
+function errorBody(failure: unknown): unknown {
+    const data = failure instanceof HttpResponseError ? failure.response.data : failure;
+    if (typeof data !== 'string') return data instanceof Error ? undefined : data;
+    try {
+        return JSON.parse(data) as unknown;
+    } catch {
+        return undefined;
+    }
+}
+
+/** The `message` of an error answer's `ErrorResponse` or `ValidationErrorResponse`, such as a policy's refusal. */
+export function errorMessage(failure: unknown): string | undefined {
+    const body = errorBody(failure);
+    if (!isObject(body)) return undefined;
+    const { message } = body as Partial<ErrorResponse>;
+    return typeof message === 'string' && message !== '' ? message : undefined;
+}
+
+/** The first message of each field of a `422`'s `ValidationErrorResponse`, by the field's path. */
+export function fieldErrors(failure: unknown): Record<string, string> | undefined {
+    if (!(failure instanceof HttpResponseError) || failure.response.status !== 422) return undefined;
+    const body = errorBody(failure);
+    const errors = isObject(body) ? (body as Partial<ValidationErrorResponse>).errors : undefined;
+    if (!isObject(errors)) return undefined;
+    const first = Object.entries(errors).flatMap(([field, messages]) =>
+        Array.isArray(messages) && typeof messages[0] === 'string' ? [[field, messages[0]] as const] : [],
+    );
+    return first.length > 0 ? Object.fromEntries(first) : undefined;
 }
 
 // A cell that writes its value, or an optimistic action, shows the record before the server saved it.

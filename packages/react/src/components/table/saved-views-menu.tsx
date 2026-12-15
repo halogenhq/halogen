@@ -1,5 +1,12 @@
-import { isBlankText, colorClass, type SavedView, type SavedViews, type TableLayout } from '@halogenhq/core';
-import { activeView, savedViewsUrl, viewGroups, viewQuery, viewUrl, type SavedViewBody } from '@halogenhq/core/table';
+import {
+    isBlankText,
+    colorClass,
+    type SavedView,
+    type SavedViewWrite,
+    type SavedViews,
+    type TableLayout,
+} from '@halogenhq/core';
+import { activeView, savedViewsUrl, viewGroups, viewQuery, viewUrl } from '@halogenhq/core/table';
 import { router, usePage } from '@inertiajs/react';
 import { LoaderCircleIcon } from 'lucide-react';
 import { useEffect, useId, useState, type FormEvent } from 'react';
@@ -80,7 +87,7 @@ export function SavedViewsMenu({ views, base, layout, onApply, onLayout }: Props
         if (view.state.layout) onLayout(view.state.layout);
     };
 
-    const change = (view: SavedView, body: SavedViewBody) => write('patch', savedViewsUrl(base, view.id), body);
+    const change = (view: SavedView, body: SavedViewWrite) => write('patch', savedViewsUrl(base, view.id), body);
 
     const groups = [
         { name: 'mine', label: t('table.views.mine'), views: mine },
@@ -218,7 +225,7 @@ type NameDialogProps = {
     naming: Naming;
     canShare: boolean;
     onClose: () => void;
-    onSubmit: (body: SavedViewBody) => Promise<Record<string, string> | undefined>;
+    onSubmit: (body: SavedViewWrite) => Promise<Record<string, string> | undefined>;
 };
 
 function NameDialog({ naming, canShare, onClose, onSubmit }: NameDialogProps) {
@@ -330,7 +337,7 @@ function NameDialog({ naming, canShare, onClose, onSubmit }: NameDialogProps) {
 }
 
 // A partial reload also keeps the server from opening the list with the user's default view.
-function write(method: 'post' | 'patch' | 'delete', url: string, data: SavedViewBody) {
+function write(method: 'post' | 'patch' | 'delete', url: string, data: SavedViewWrite) {
     return new Promise<Record<string, string> | undefined>((resolve) => {
         let failed: Record<string, string> | undefined;
         router.visit(url, {

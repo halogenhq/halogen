@@ -1,4 +1,4 @@
-import { afterWrites, type Filter, type FilterValue, type Translator } from '@halogenhq/core';
+import type { Filter, FilterValue, Translator } from '@halogenhq/core';
 import {
     isBuiltinFilter,
     searchesServer,
@@ -7,8 +7,8 @@ import {
     toList,
     type FilterOption,
 } from '@halogenhq/core/filters';
-import { http } from '@inertiajs/react';
 import { useEffect, useState } from 'react';
+import { getJson } from '@/lib/http';
 import { useTranslator } from '@/lib/i18n';
 
 /** Labels by filter name, then by value. */
@@ -35,19 +35,11 @@ export function useFilterLabels(filters: Filter[], values: Record<string, Filter
     useEffect(() => {
         const controller = new AbortController();
         for (const [name, keys] of Object.entries(missing)) {
-            // Inertia's client, which sends the XSRF token and runs the app's request handlers.
-            afterWrites()
-                .then(() =>
-                    http.getClient().request({
-                        method: 'get',
-                        url: `${optionsUrl}/filters/${encodeURIComponent(name)}/options`,
-                        params: { values: keys },
-                        headers: { Accept: 'application/json' },
-                        signal: controller.signal,
-                    }),
-                )
-                .then((response) => {
-                    const options = JSON.parse(response.data) as FilterOption[];
+            getJson<FilterOption[]>(`${optionsUrl}/filters/${encodeURIComponent(name)}/options`, {
+                params: { values: keys },
+                signal: controller.signal,
+            })
+                .then((options) => {
                     setFetched((known) => ({
                         ...known,
                         [name]: { ...known[name], ...Object.fromEntries(options.map(toEntry)) },

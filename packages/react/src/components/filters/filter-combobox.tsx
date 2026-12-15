@@ -1,4 +1,3 @@
-import { afterWrites } from '@halogenhq/core';
 import {
     chosenSummary,
     EMPTY_OPTION,
@@ -9,7 +8,6 @@ import {
     type FilterOf,
     type FilterOption,
 } from '@halogenhq/core/filters';
-import { http } from '@inertiajs/react';
 import { useAsyncOptions } from '@ui-sdk/react/async-options';
 import { ComboboxList as ListPrimitive, type ComboboxQueryChangeReason } from '@ui-sdk/react/combobox';
 import { useId, useLayoutEffect, useRef, useState, type RefObject } from 'react';
@@ -28,6 +26,7 @@ import {
 import { useIsBelow } from '@/hooks/use-breakpoint';
 import { useListAnnouncement } from '@/hooks/use-list-announcement';
 import { cn } from '@/lib/cn';
+import { getJson } from '@/lib/http';
 import { useTranslator } from '@/lib/i18n';
 
 const DEBOUNCE_MS = 200;
@@ -53,18 +52,7 @@ export function FilterCombobox({
     const sheet = useIsBelow('sm');
     const url = `${optionsUrl}/filters/${encodeURIComponent(filter.name)}/options`;
     const found = useAsyncOptions<FilterOption>(
-        async (search, { signal }) => {
-            await afterWrites();
-            // Inertia's client, which sends the XSRF token and runs the app's request handlers.
-            const response = await http.getClient().request({
-                method: 'get',
-                url,
-                params: search === '' ? {} : { search },
-                headers: { Accept: 'application/json' },
-                signal,
-            });
-            return JSON.parse(response.data) as FilterOption[];
-        },
+        (search, { signal }) => getJson<FilterOption[]>(url, { params: search === '' ? {} : { search }, signal }),
         // A preloaded filter's first options are the page's, which the server needn't find again.
         { debounce: DEBOUNCE_MS, minLength: preloaded ? 1 : 0 },
     );

@@ -3,7 +3,7 @@
 // stored draft and relays it on the document's channel, and the carets travel between the browsers as client events on
 // that channel (`roadmap/research/collaborative-text-transport-2026-12-08.md`). Only the editors import it, so it is an
 // entry of its own, with Yjs, which the panel's shell leaves out.
-import { http, HttpResponseError } from '@inertiajs/core';
+import { HttpResponseError } from '@inertiajs/core';
 import { Awareness, applyAwarenessUpdate, encodeAwarenessUpdate, removeAwarenessStates } from 'y-protocols/awareness';
 import * as Y from 'yjs';
 import type {
@@ -13,7 +13,7 @@ import type {
     CollaborationUpdated,
 } from './contract.gen';
 import { CARET_AWARENESS, COLLABORATION_UPDATED } from './realtime';
-import { afterWrites } from './writes';
+import { requestJson } from './writes';
 
 /** The event of each successful subscription to the channel: the first, and each again after the socket reconnects. */
 export const SUBSCRIBED = 'pusher:subscription_succeeded';
@@ -54,23 +54,16 @@ export type CollaborationTransport = {
     send(update: Uint8Array, initial: boolean): Promise<boolean>;
 };
 
-/** The sync route at `url` as a transport, through Inertia's client, which sends the XSRF token and the socket's ID. */
+/**
+ * The sync route at `url` as a transport, through Inertia's client, which sends the XSRF token and the socket's ID. Each
+ * request waits for a save in flight rather than race it for the session.
+ */
 export function httpTransport(url: string): CollaborationTransport {
-    const request = async <T>(method: 'get' | 'post', data?: CollaborationUpdate, stateVector?: Uint8Array) => {
-        // A background request, which waits for a save in flight rather than race it for the session.
-        await afterWrites();
-        const response = await http.getClient().request({
-            method,
-            url,
-            params: stateVector ? { state_vector: toBase64(stateVector) } : undefined,
-            data: data === undefined ? undefined : JSON.stringify(data),
-            headers: {
-                Accept: 'application/json',
-                ...(data === undefined ? {} : { 'content-type': 'application/json' }),
-            },
-        });
-        return JSON.parse(response.data) as T;
-    };
+    const request = <T>(method: 'get' | 'post', data?: CollaborationUpdate, stateVector?: Uint8Array) =>
+        requestJson<T>(
+            { method, url, params: stateVector ? { state_vector: toBase64(stateVector) } : undefined, data },
+            { background: true },
+        );
     return {
         fetch: async (stateVector) => {
             const { update } = await request<CollaborationSync>('get', undefined, stateVector);

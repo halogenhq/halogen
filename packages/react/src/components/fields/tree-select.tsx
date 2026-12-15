@@ -1,8 +1,7 @@
-import { afterWrites, errorId, type FieldProps, type SelectOption, type TreeSelect } from '@halogenhq/core';
-import { http } from '@inertiajs/react';
+import { errorId, type FieldProps, type SelectOption, type TreeSelect } from '@halogenhq/core';
 import { Tree, TreeGroup, TreeItem, TreeItemIndicator, TreeItemLabel, type TreeItemData } from '@ui-sdk/react/tree';
 import { ChevronDownIcon, ChevronRightIcon } from 'lucide-react';
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useMemo, useRef, useState } from 'react';
 import { controlState } from '@/components/fields/control-state';
 import { FieldHeading, FieldHelperText } from '@/components/fields/field-label';
 import { toKey } from '@/components/fields/select';
@@ -11,6 +10,7 @@ import { Button } from '@/components/ui/button';
 import { Field, FieldDescription, FieldError } from '@/components/ui/field';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { cn } from '@/lib/cn';
+import { useJson } from '@/lib/http';
 import { useTranslator } from '@/lib/i18n';
 
 /**
@@ -190,32 +190,7 @@ function ancestors(options: SelectOption[], value: string | null): string[] {
  * `afterWrites`).
  */
 function useTreeOptions(url: string, params: Record<string, string>) {
-    const [state, setState] = useState<{ items: SelectOption[]; loading: boolean; failed: boolean }>({
-        items: [],
-        loading: true,
-        failed: false,
-    });
-    const query = JSON.stringify(params);
-    useEffect(() => {
-        const controller = new AbortController();
-        afterWrites()
-            // Inertia's client, which sends the XSRF token and runs the app's request handlers.
-            .then(() =>
-                http.getClient().request({
-                    method: 'get',
-                    url,
-                    params: JSON.parse(query) as Record<string, string>,
-                    headers: { Accept: 'application/json' },
-                    signal: controller.signal,
-                }),
-            )
-            .then((response) => {
-                const items: unknown = JSON.parse(response.data);
-                if (!Array.isArray(items)) throw new TypeError('The options are not a list.');
-                setState({ items: items as SelectOption[], loading: false, failed: false });
-            })
-            .catch(() => !controller.signal.aborted && setState({ items: [], loading: false, failed: true }));
-        return () => controller.abort();
-    }, [url, query]);
-    return state;
+    const { data, error, loading } = useJson<unknown>(url, { params });
+    const items = Array.isArray(data) ? (data as SelectOption[]) : [];
+    return { items, loading, failed: error !== undefined || (!loading && !Array.isArray(data)) };
 }

@@ -7,9 +7,10 @@ import {
     type MarkdownEditor,
     type MarkdownEditorTool,
     type MessageKey,
+    type UploadTarget,
 } from '@halogenhq/core';
 import { markdownImage, withImageSources } from '@halogenhq/core/rich-content';
-import { uploadError, uploadFile, type UploadTarget } from '@halogenhq/core/upload';
+import { uploadError, uploadFile } from '@halogenhq/core/upload';
 import { usePage } from '@inertiajs/react';
 import { matchesShortcut } from '@ui-sdk/core';
 import {

@@ -1,65 +1,32 @@
-import type { EntryStates, Infolist, ResourcesIndexProps } from '@halogenhq/core';
-import type { Page } from '@inertiajs/core';
-import { http, usePage } from '@inertiajs/react';
+import type { EntryStates, Infolist } from '@halogenhq/core';
 import { ChevronRightIcon } from 'lucide-react';
-import { useEffect, useState } from 'react';
 import { disclosureToggle } from '@/components/fields/control-state';
 import { Button } from '@/components/ui/button';
 import { InfolistRenderer } from '@/components/infolist-renderer';
 import { Skeleton } from '@/components/ui/skeleton';
 import { cn } from '@/lib/cn';
+import { useJson } from '@/lib/http';
 import { useTranslator } from '@/lib/i18n';
 
 type ExpansionProps = {
     id: string;
     infolist: Infolist;
+    // The list's resource, whose `expansion` endpoint answers the row's entries.
     url: string;
-    // The list's `expand` names the record by it.
     recordKey: string;
     title: string;
 };
 
-// The entries' states load as the list's optional `expansion` prop, through a partial request that leaves the page as
-// it is.
+// The entries' states load from the resource's `expansion` endpoint as the row expands, which leaves the page as it is.
 export function RowExpansion({ id, infolist, url, recordKey, title }: ExpansionProps) {
     const t = useTranslator();
-    const { version } = usePage();
-    const [states, setStates] = useState<EntryStates | null>(null);
-    const [failed, setFailed] = useState(false);
-
-    useEffect(() => {
-        setStates(null);
-        setFailed(false);
-        const controller = new AbortController();
-        // Inertia's client, which sends the XSRF token and runs the app's request handlers.
-        http.getClient()
-            .request({
-                method: 'get',
-                url: `${url}?${new URLSearchParams({ expand: recordKey })}`,
-                headers: {
-                    'X-Inertia': 'true',
-                    ...(version ? { 'X-Inertia-Version': version } : {}),
-                    'X-Inertia-Partial-Component': 'Halogen/Resources/Index',
-                    'X-Inertia-Partial-Data': 'expansion',
-                },
-                signal: controller.signal,
-            })
-            .then((response) => {
-                const { expansion } = (JSON.parse(response.data) as Page<ResourcesIndexProps>).props;
-                if (expansion) setStates(expansion);
-                else setFailed(true);
-            })
-            .catch(() => {
-                if (!controller.signal.aborted) setFailed(true);
-            });
-        return () => controller.abort();
-    }, [url, recordKey]);
+    const { data: states, error } = useJson<EntryStates>(`${url}/expansion`, { params: { record: recordKey } });
 
     return (
         <div id={id} className="px-3 py-4 whitespace-normal">
             {states ? (
                 <InfolistRenderer infolist={infolist} record={states.values} entryUrls={states.urls} />
-            ) : failed ? (
+            ) : error !== undefined ? (
                 <p role="alert" className="text-sm text-muted-foreground">
                     {t('table.expand.failed')}
                 </p>

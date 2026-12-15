@@ -9,10 +9,11 @@ import {
     type RichEditor,
     type RichEditorBlock,
     type TextColor,
+    type UploadTarget,
 } from '@halogenhq/core';
 import { registeredEditorExtensions } from '@halogenhq/core/registry';
 import { editorUrl } from '@halogenhq/core/rich-content';
-import { uploadError, uploadFile, type UploadTarget } from '@halogenhq/core/upload';
+import { uploadError, uploadFile } from '@halogenhq/core/upload';
 import type { FormDataConvertible } from '@inertiajs/core';
 import { usePage } from '@inertiajs/react';
 import type { AnyExtension } from '@tiptap/core';
