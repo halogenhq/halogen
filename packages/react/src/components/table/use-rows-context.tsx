@@ -12,14 +12,15 @@ import {
 } from '@halogenhq/core';
 import { ROW_PROPS } from '@halogenhq/core/table';
 import type { Row } from '@tanstack/react-table';
-import { useLayoutEffect, useMemo, useRef } from 'react';
-import { actionsOf } from '@/components/actions/action-group-menu';
+import { useLayoutEffect, useMemo, useRef, type ReactNode } from 'react';
+import { actionsOf, menusOf } from '@/components/actions/action-group-menu';
 import type { ActionRunner } from '@/components/actions/action-runner';
 import {
     actionUrl,
     isShown,
     recordActionRun,
     RowActions,
+    RowMenuItems,
     rowSlots,
     type SelectedRecords,
 } from '@/components/actions/record-actions';
@@ -140,6 +141,7 @@ export function useRowsContext({
     // View only show inline where no row opens its record, as in a table without a record URL.
     const rowsOpenRecords = records.data.some((record) => rules.rowTarget(record) !== null);
     const slots = useMemo(() => rowSlots(rowItems, rowsOpenRecords), [rowItems, rowsOpenRecords]);
+    const menus = useMemo(() => [slots.primary, slots.menu].flatMap((item) => (item ? menusOf(item) : [])), [slots]);
     const fills = (item: ActionItem | undefined) =>
         !!item && records.data.some((record) => isShown(item, recordActions[rules.key(record)] ?? NO_STATES));
     const hasPrimary = fills(slots.primary);
@@ -165,6 +167,8 @@ export function useRowsContext({
         });
         const toggleRow = (key: string) => latest.current.selection.toggleRow(key);
         const readsSelection = tableActions.some((action) => action.selectedRecordsField);
+        const withSelected = (shown: (selected?: SelectedRecords) => ReactNode) =>
+            readsSelection ? <WithSelected>{shown}</WithSelected> : shown();
         const recordClick = resource.table.recordClick ?? 'page';
         return {
             selection: selectedRows,
@@ -208,7 +212,7 @@ export function useRowsContext({
             },
             expandToggle,
             actions: (row, inline) => {
-                const shown = (selected?: SelectedRecords) => (
+                const actions = withSelected((selected) => (
                     <RowActions
                         items={rowItems}
                         {...runOf(row, selected)}
@@ -217,8 +221,7 @@ export function useRowsContext({
                         reserved={{ primary: hasPrimary, menu: hasMenu }}
                         inline={inline}
                     />
-                );
-                const actions = readsSelection ? <WithSelected>{shown}</WithSelected> : shown();
+                ));
                 if (!hasRowHooks) return actions;
                 return (
                     <div className="flex items-center justify-end gap-3">
@@ -228,6 +231,11 @@ export function useRowsContext({
                     </div>
                 );
             },
+            menus,
+            menuItems: (row, group, trigger) =>
+                withSelected((selected) => (
+                    <RowMenuItems items={rowItems} {...runOf(row, selected)} group={group} trigger={trigger} />
+                )),
             expands,
             expansion: expansionOf,
             tint: (record, index) => {
@@ -261,6 +269,7 @@ export function useRowsContext({
         toggleExpanded,
         rowItems,
         slots,
+        menus,
         hasPrimary,
         hasMenu,
         hasRowHooks,

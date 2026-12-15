@@ -10,6 +10,7 @@ import type {
 } from '@halogenhq/core';
 import { router } from '@inertiajs/react';
 import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
+import { settle } from '@ui-sdk/core/testing';
 import type { ComponentProps } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import translations from '@halogenhq/core/lang/en.json';
@@ -329,19 +330,27 @@ describe("the rows' popups", () => {
     const descriptionOf = (trigger: HTMLElement) =>
         document.getElementById(trigger.getAttribute('aria-describedby') ?? '')?.textContent;
 
-    // Each row's Status cell has the column's tooltip, and its action the text that its state gives.
-    async function renderRows(stateOf: (text: string) => RecordActionState) {
-        const table = {
-            columns: [column('title', 'Title'), { ...column('status', 'Status'), tooltip: 'Where it stands' }],
-            recordActions: [{ ...archive, icon: 'archive' }],
-        } as unknown as Partial<Resource['table']>;
-        const states = texts.map((text, index) => [posts[index].id, { archive: stateOf(text) }]);
-        render(on(reload(pageWith(table), { recordActions: Object.fromEntries(states) })));
+    async function renderRows(table: Partial<Resource['table']>, states: Record<string, RecordActionState>[]) {
+        const pageOf = (states: Record<string, RecordActionState>[]) =>
+            reload(pageWith(table), {
+                recordActions: Object.fromEntries(states.map((state, at) => [posts[at].id, state])),
+            });
+        const { rerender } = render(on(pageOf(states)));
         await act(() => vi.dynamicImportSettled());
+        return (states: Record<string, RecordActionState>[]) => rerender(on(pageOf(states)));
     }
 
+    // Each row's Status cell has the column's tooltip, and its action the text that its state gives.
+    const withTips = {
+        columns: [column('title', 'Title'), { ...column('status', 'Status'), tooltip: 'Where it stands' }],
+        recordActions: [{ ...archive, icon: 'archive' }],
+    } as unknown as Partial<Resource['table']>;
+
     it('are one tooltip, which a pointer that crosses the rows moves, mounting nothing in them', async () => {
-        await renderRows((tooltip) => ({ tooltip }));
+        await renderRows(
+            withTips,
+            texts.map((tooltip) => ({ archive: { tooltip } })),
+        );
         const tooltip = screen.getByRole('tooltip', { hidden: true });
         const mounts = new MutationObserver(() => {});
         mounts.observe(screen.getByRole('table'), { childList: true, subtree: true });
@@ -362,11 +371,51 @@ describe("the rows' popups", () => {
     });
 
     it('are one popover for the reasons of the disabled actions, which a tap opens', async () => {
-        await renderRows((tooltip) => ({ disabled: true, tooltip }));
+        await renderRows(
+            withTips,
+            texts.map((tooltip) => ({ archive: { disabled: true, tooltip } })),
+        );
         for (const [index, row] of rows().entries()) {
             fireEvent.click(buttons(row)[1]);
             expect(await screen.findByText(texts[index], { selector: '[role=dialog]' })).toBeTruthy();
             expect(screen.getAllByRole('dialog')).toHaveLength(1);
         }
+    });
+
+    const feature: Action = { name: 'feature', label: 'Feature', requiresConfirmation: false };
+    const withMenu = { recordActions: [archive, feature] };
+    const menuOf = (row: HTMLElement) => within(row).getByRole('button', { name: translations['table.actions.open'] });
+    const press = (element: HTMLElement) => act(async () => void fireEvent.click(element));
+
+    it('are one menu, which shows and runs the actions of the row that opens it, and hands it the focus back', async () => {
+        const post = vi.spyOn(router, 'post').mockImplementation(() => {});
+        await renderRows(withMenu, [
+            { feature: {} },
+            { feature: { label: 'Unfeature' } },
+            { archive: {}, feature: {} },
+        ]);
+        for (const [index, label] of ['Feature', 'Unfeature', 'Feature'].entries()) {
+            const trigger = menuOf(rows()[index]);
+            await press(trigger);
+            expect(rows().map((row) => menuOf(row).getAttribute('aria-expanded'))).toEqual(
+                rows().map((_, at) => String(at === index)),
+            );
+            expect(within(screen.getByRole('menu')).getByRole('menuitem').textContent).toBe(label);
+            await press(screen.getByRole('menuitem'));
+            await act(settle);
+            expect(post).toHaveBeenLastCalledWith(
+                `/admin/posts/${posts[index].id}/actions/feature`,
+                {},
+                expect.anything(),
+            );
+            expect(document.activeElement).toBe(trigger);
+        }
+    });
+
+    it('follow a row that a poll changes while its menu is open', async () => {
+        const answer = await renderRows(withMenu, [{ feature: {} }, { feature: {} }]);
+        await press(menuOf(rows()[0]));
+        answer([{ archive: {}, feature: { label: 'Unfeature' } }, { feature: {} }]);
+        expect(screen.getByRole('menuitem').textContent).toBe('Unfeature');
     });
 });

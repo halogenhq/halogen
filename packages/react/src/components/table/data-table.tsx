@@ -1,4 +1,5 @@
 import type {
+    ActionGroup,
     ActionItem,
     BulkActionNames,
     FilterIndicator,
@@ -20,11 +21,12 @@ import { besideFrom, sidebarSide } from '@halogenhq/core/filters';
 import { router } from '@inertiajs/react';
 import { memo, use, useState, type ReactNode } from 'react';
 import { Suspense } from '@/components/suspense';
-import { actionsOf } from '@/components/actions/action-group-menu';
+import { actionsOf, SharedMenus, type MenuTarget } from '@/components/actions/action-group-menu';
 import { useActionRunner, type ActionRunner } from '@/components/actions/action-runner';
 import { ViewModal } from '@/components/actions/view-modal';
 import { RecordsContext } from '@/components/columns/text-column';
 import { SharedTips } from '@/components/patterns/tip';
+import { RowsContext } from '@/components/table/data-table-cells';
 import { DataTableGrid, SKELETON_ROWS } from '@/components/table/data-table-grid';
 import { DataTablePagination } from '@/components/table/data-table-pagination';
 import { DataTableScroll } from '@/components/table/data-table-scroll';
@@ -293,6 +295,11 @@ function ListTable({
         onPreview: (key) => setPreview({ key, open: true }),
     });
 
+    const menuItems = (group: ActionGroup, { row: key, trigger }: MenuTarget) => {
+        const row = shownRows.find((row) => row.id === key);
+        return row && rowsContext.menuItems(stateOf(row), group, trigger);
+    };
+
     const narrowed = !!query.search || Object.keys(query.searchColumns).length > 0 || Object.keys(filters).length > 0;
     // The filters open behind a button, unless the table lays them out beside the list, which they then are once the
     // list's region is wide enough for both, from `besideFrom`'s container size.
@@ -331,9 +338,46 @@ function ListTable({
             />
         </Suspense>
     );
+    const rowsBody = cards ? (
+        <ListCards
+            resource={resource}
+            table={table}
+            stateOf={stateOf}
+            runs={runs}
+            isEmpty={rows.length === 0}
+            selectable={selectable}
+            loading={loading}
+            columns={shownColumns}
+            linkColumn={linkColumns[0]}
+            isCollapsed={isCollapsed}
+            groupProps={groupProps}
+            empty={empty}
+        />
+    ) : (
+        <DataTableGrid
+            table={table}
+            resource={resource}
+            layout={layout}
+            schemaColumns={schemaColumns}
+            runs={runs}
+            multiSort={
+                sorting.length > 1 && shownColumns.some((column) => column.name === sorting[0].id && column.sortable)
+            }
+            loading={loading}
+            frame={elements.frame}
+            head={elements.head}
+            tableRef={elements.tableRef}
+            stateOf={stateOf}
+            rowIndexes={rowIndexes}
+            groupProps={groupProps}
+            isCollapsed={isCollapsed}
+            empty={empty}
+            summaries={summaries}
+            reordering={reordering ? { base } : undefined}
+        />
+    );
     // The scroll comes with the table's own code: a lazy one would mount the rows again as it loaded, taking the focus.
-    const scrolled = (content: ReactNode) =>
-        infinite ? <DataTableScroll props={RECORD_PROPS}>{content}</DataTableScroll> : content;
+    const content = infinite ? <DataTableScroll props={RECORD_PROPS}>{rowsBody}</DataTableScroll> : rowsBody;
 
     const listBody = (
         <>
@@ -386,51 +430,13 @@ function ListTable({
             )}
 
             <RecordsContext value={records}>
-                <SharedTips>
-                    {scrolled(
-                        cards ? (
-                            <ListCards
-                                resource={resource}
-                                table={table}
-                                rows={rowsContext}
-                                stateOf={stateOf}
-                                runs={runs}
-                                isEmpty={rows.length === 0}
-                                selectable={selectable}
-                                loading={loading}
-                                columns={shownColumns}
-                                linkColumn={linkColumns[0]}
-                                isCollapsed={isCollapsed}
-                                groupProps={groupProps}
-                                empty={empty}
-                            />
-                        ) : (
-                            <DataTableGrid
-                                table={table}
-                                resource={resource}
-                                layout={layout}
-                                schemaColumns={schemaColumns}
-                                runs={runs}
-                                multiSort={
-                                    sorting.length > 1 &&
-                                    shownColumns.some((column) => column.name === sorting[0].id && column.sortable)
-                                }
-                                loading={loading}
-                                frame={elements.frame}
-                                head={elements.head}
-                                tableRef={elements.tableRef}
-                                rows={rowsContext}
-                                stateOf={stateOf}
-                                rowIndexes={rowIndexes}
-                                groupProps={groupProps}
-                                isCollapsed={isCollapsed}
-                                empty={empty}
-                                summaries={summaries}
-                                reordering={reordering ? { base } : undefined}
-                            />
-                        ),
-                    )}
-                </SharedTips>
+                <RowsContext value={rowsContext}>
+                    <SharedTips>
+                        <SharedMenus groups={rowsContext.menus} items={menuItems}>
+                            {content}
+                        </SharedMenus>
+                    </SharedTips>
+                </RowsContext>
             </RecordsContext>
 
             {searchCapped && (
