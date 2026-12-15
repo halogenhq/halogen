@@ -82,10 +82,6 @@ export function DataTableReorder({ resource, base, rows, cells, instructions, cl
     const t = useTranslator();
     const byKey = new Map(rows.map((row) => [row.id, row]));
     const keyName = resource.recordRouteKeyName;
-    const title = (key: string) => {
-        const row = byKey.get(key);
-        return row ? recordTitle(resource, row.original) : key;
-    };
     // One write at a time, so two quick drops can't land out of order.
     const reorder = (keys: string[]) =>
         void afterVisits().then(() =>
@@ -105,12 +101,7 @@ export function DataTableReorder({ resource, base, rows, cells, instructions, cl
             ),
         );
     return (
-        <SortableList
-            keys={rows.map((row) => row.id)}
-            onReorder={reorder}
-            labelOf={title}
-            render={<TableBody className={className} />}
-        >
+        <SortableList keys={rows.map((row) => row.id)} onReorder={reorder} render={<TableBody className={className} />}>
             {(order) =>
                 order.map((key) => {
                     const row = byKey.get(key);
@@ -129,7 +120,11 @@ export function DataTableReorder({ resource, base, rows, cells, instructions, cl
                             }
                         >
                             <TableCell data-halogen-table-cell="" className="w-10 pe-0">
-                                <SortableHandle value={key} label={title(key)} instructions={instructions} />
+                                <SortableHandle
+                                    value={key}
+                                    label={recordTitle(resource, row.original)}
+                                    instructions={instructions}
+                                />
                             </TableCell>
                             {cells(row)}
                         </SortableItem>

@@ -157,7 +157,6 @@ export function TagsInputField(props: FieldProps<TagsInput>) {
                                 <SortableList
                                     keys={chosen}
                                     onReorder={onChange}
-                                    labelOf={(tag) => tag}
                                     orientation="grid"
                                     className="contents"
                                 >

@@ -13,8 +13,6 @@ type ListProps = Omit<PartProps<'div', { order: string[] }>, 'children' | 'onCha
     keys: string[];
     // Runs once a move drops.
     onReorder: (keys: string[]) => void;
-    // What screen readers call the item.
-    labelOf: (key: string) => string;
     orientation?: SortableOptions['orientation'];
     // `order` is the one that a move shows while an item is up.
     children: (order: string[]) => ReactNode;
@@ -22,7 +20,7 @@ type ListProps = Omit<PartProps<'div', { order: string[] }>, 'children' | 'onCha
 
 // Core's `sortable` primitive, whose keys `SortableInstructions` describe to screen readers. `render` draws the list as
 // another element, such as a table's body.
-export function SortableList({ keys, onReorder, labelOf, orientation, children, ...props }: ListProps) {
+export function SortableList({ keys, onReorder, orientation, children, ...props }: ListProps) {
     const t = useTranslator();
     return (
         <parts.Root
@@ -30,7 +28,6 @@ export function SortableList({ keys, onReorder, labelOf, orientation, children, 
             value={keys}
             onValueChange={onReorder}
             orientation={orientation}
-            label={labelOf}
             message={sortableMessage(t)}
         >
             {({ order }: { order: string[] }) => children(order)}
@@ -82,6 +79,7 @@ export function SortableHandle({
     return (
         <parts.Handle
             value={value}
+            label={label}
             aria-label={t('forms.fields.sortable.handle', { label })}
             aria-describedby={instructions}
             title={t('forms.fields.sortable.handle', { label })}
