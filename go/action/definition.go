@@ -28,7 +28,7 @@ import (
 // the model M. An action's Definition method sets it:
 //
 //	func (Publish) Definition(d *action.Definition[models.Post, PublishInput]) *action.Definition[models.Post, PublishInput] {
-//		return d.Icon("send").Color(halogen.ColorSuccess).RequiresConfirmation()
+//		return d.Icon(schema.IconSend).Color(schema.ColorSuccess).RequiresConfirmation()
 //	}
 type Definition[M, I any] struct {
 	trigger[*Definition[M, I]]

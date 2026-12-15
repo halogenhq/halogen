@@ -92,7 +92,7 @@ func (c *IconColumn) FalseColor(color schema.Color) *IconColumn {
 	return c
 }
 
-// Icons shows an icon by value, as table.ValueIcon("draft", "pencil") gives
+// Icons shows an icon by value, as table.ValueIcon("draft", schema.IconPencil) gives
 // it. A later icon of a value replaces the earlier one.
 func (c *IconColumn) Icons(icons ...schema.ValueIcon) *IconColumn {
 	c.icons = bind.AddIcons(c.icons, icons)

@@ -22,7 +22,7 @@ import (
 // actions of navigation.NewActionMenuItem, which run for the user at
 // {panel}/{tenant}/tenant-menu/actions/{name}, under the tenant:
 //
-//	panel.TenantMenuItems(navigation.NewMenuItem[models.User]("Style guide").URL("/style-guide").Icon("book-open"))
+//	panel.TenantMenuItems(navigation.NewMenuItem[models.User]("Style guide").URL("/style-guide").Icon(schema.IconBookOpen))
 //
 // The panel fails to boot when a link has no URL, or two actions share a
 // name.

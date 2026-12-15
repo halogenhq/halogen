@@ -76,7 +76,7 @@ func (e *editable[C]) bindEditable(probe *bind.Probe, column string, editable bi
 // ToggleColumn is a switch in each row that writes the record's boolean
 // column as it is flipped:
 //
-//	table.NewToggleColumn(&p.Featured).OnIcon("pin").OffIcon("pin-off")
+//	table.NewToggleColumn(&p.Featured).OnIcon(schema.IconPin).OffIcon(schema.IconPinOff)
 type ToggleColumn struct {
 	column[*ToggleColumn]
 	editable[*ToggleColumn]

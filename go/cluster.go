@@ -22,7 +22,7 @@ import (
 // Each member's page shows the cluster's members in a sub-navigation and
 // starts its breadcrumbs with the cluster's:
 //
-//	website := halogen.NewCluster("Website").NavigationIcon("globe")
+//	website := halogen.NewCluster("Website").NavigationIcon(schema.IconGlobe)
 //	halogen.NewPage[Settings, models.User]("Settings", policies.ViewSettings).Cluster(website)
 //
 // A member's path is the cluster's slug, then its own, as website/settings.

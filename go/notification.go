@@ -25,7 +25,7 @@ import (
 //	halogen.NewNotification("Saved.").Status(schema.StatusSuccess).Send(r)
 //
 //	halogen.NewNotification("Export ready").
-//		Icon("download").
+//		Icon(schema.IconDownload).
 //		Actions(halogen.NewNotificationAction("Download").URL(export.URL)).
 //		SendToDatabase(ctx, user)
 //

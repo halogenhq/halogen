@@ -128,7 +128,7 @@ type pageHandler[U any] struct {
 // panel's CustomPages registers, with its setters for the panel's sidebar
 // and the page's header:
 //
-//	halogen.NewCustomPage(CalendarPage{}).NavigationIcon("calendar").NavigationGroup("Events")
+//	halogen.NewCustomPage(CalendarPage{}).NavigationIcon(schema.IconCalendar).NavigationGroup("Events")
 func NewCustomPage[U auth.Authenticatable, P, Q any](page CustomPageDefinition[U, P, Q]) *CustomPage[U] {
 	c := &CustomPage[U]{
 		component:    page.Component(),

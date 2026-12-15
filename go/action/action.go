@@ -1,23 +1,7 @@
 // Package action declares the actions of a Halogen resource's pages: typed
 // operations with their authorization, input, handler and result. An action
 // is a Go type whose methods declare it, which a resource lists with the
-// constructor of its kind:
-//
-//	type Publish struct{}
-//
-//	func (Publish) Definition(d *action.Definition[models.Post, struct{}]) *action.Definition[models.Post, struct{}] {
-//		return d.Icon("send").RequiresConfirmation()
-//	}
-//
-//	func (Publish) Authorize(ctx context.Context, user *models.User, post *models.Post) error {
-//		return policies.PublishPost(post)(ctx, user)
-//	}
-//
-//	func (Publish) Handle(ctx context.Context, post *models.Post, user *models.User, _ struct{}) (*action.Result, error) {
-//		return action.Success("Published."), model.Update(ctx, post, db.Values{"published": true})
-//	}
-//
-//	resource.RecordActions(action.NewRecordAction(Publish{}), action.NewEditAction(), action.NewDeleteAction())
+// constructor of its kind, such as [NewRecordAction] beside [NewEditAction].
 //
 // An action's ID comes from its type's name by the contract's naming rule,
 // Publish's "publish", unless its definition names one.
@@ -65,7 +49,7 @@ type RecordAction[M, U, I any] struct {
 // Its trigger and modal setters change how the action shows in this place
 // over what its definition sets:
 //
-//	action.NewRecordAction(Feature{}).Badge().Color(halogen.ColorInfo)
+//	action.NewRecordAction(Feature{}).Badge().Color(schema.ColorInfo)
 func NewRecordAction[M, U, I any](action Record[M, U, I]) *RecordAction[M, U, I] {
 	a := &RecordAction[M, U, I]{action: action}
 	a.trigger.self, a.modal.self = a, a

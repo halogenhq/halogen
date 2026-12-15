@@ -3,9 +3,6 @@
 // own items, such as a link to another site or a resource's item with
 // settings of its own, the navigation that a panel builds for each user,
 // and the user menu's links and actions.
-//
-//	panel.NavigationGroups(navigation.NewGroup("Newsroom").Icon("newspaper").Collapsible()).
-//		NavigationItems(navigation.NewItem[models.User]("Analytics").URL("https://analytics.example").Group("Administration"))
 package navigation
 
 import (

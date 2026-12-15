@@ -87,7 +87,7 @@ func (d *Definition[M, I]) BadgeFunc(badge func(record *M) *schema.NavigationBad
 //		if err != nil || pending == 0 {
 //			return nil, err
 //		}
-//		return &schema.NavigationBadge{Label: strconv.Itoa(pending), Color: halogen.ColorWarning}, nil
+//		return &schema.NavigationBadge{Label: strconv.Itoa(pending), Color: schema.ColorWarning}, nil
 //	})
 //
 // Only an action on no record, a resource's or a page's, reads one: a
