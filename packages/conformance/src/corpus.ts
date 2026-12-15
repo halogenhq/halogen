@@ -1,11 +1,12 @@
-import { LUCIDE_VERSION, VERSION } from '@halogenhq/core';
+import { LUCIDE_VERSION, VERSION, type RecordView } from '@halogenhq/core';
+import { http, type HttpClient } from '@inertiajs/core';
 import { fireEvent, waitFor } from '@testing-library/dom';
-import { describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import type { CorpusCase } from './case.gen';
 import { find, stage } from './harness';
 import { hookProblems, missingHooks } from './hooks';
 import { layoutProblems } from './layout';
-import type { Mount } from './scene';
+import { isScene, type Mount } from './scene';
 
 type Corpus = { description: string; cases: CorpusCase[] };
 
@@ -44,6 +45,11 @@ export type CorpusOptions = {
 export function runCorpus({ mount, lucide }: CorpusOptions): void {
     const versions = [...new Set(corpora.map(({ version }) => version))];
     const page = stage(mount);
+    let client: HttpClient;
+    beforeEach(() => {
+        client = http.getClient();
+    });
+    afterEach(() => http.setClient(client));
 
     it('holds a corpus of the current schema version', () => {
         expect(versions).toContain(`v${VERSION}`);
@@ -59,6 +65,7 @@ export function runCorpus({ mount, lucide }: CorpusOptions): void {
                 '%s',
                 async (_, testCase) => {
                     expect(layoutProblems(testCase)).toEqual([]);
+                    http.setClient(serverOf(testCase));
                     await page.show(testCase);
                     for (const click of [testCase.click ?? []].flat()) {
                         const [trigger] = await find(click);
@@ -73,4 +80,18 @@ export function runCorpus({ mount, lucide }: CorpusOptions): void {
             );
         });
     }
+}
+
+// The server behind a case's page: it answers the View modal of the list's first record, and nothing to another request.
+function serverOf(testCase: CorpusCase): HttpClient {
+    return {
+        async request({ url }) {
+            let data = '{}';
+            if (isScene(testCase, 'list') && url.endsWith('/record-view')) {
+                const view: RecordView = { resource: testCase.resource, record: testCase.records[0], entryUrls: {} };
+                data = JSON.stringify(view);
+            }
+            return { status: 200, data, headers: {} };
+        },
+    };
 }
