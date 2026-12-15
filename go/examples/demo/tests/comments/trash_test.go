@@ -71,7 +71,7 @@ func TestBulkRestoreAndErasureReportWrites(t *testing.T) {
 	ctx := client.Context()
 	admin := tests.As(t, client, models.RoleAdmin)
 	events := eventtest.New(client)
-	keys := []string{"1", "2"}
+	keys := []any{"1", "2"}
 	run := func(action string) {
 		halogentest.CallBulkAction(admin.From(queue).WithoutRedirects(), queue, action, keys, nil).AssertFound()
 	}

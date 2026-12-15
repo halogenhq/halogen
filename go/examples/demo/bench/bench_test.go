@@ -278,9 +278,9 @@ func BenchmarkThePanel(b *testing.B) {
 					if err != nil {
 						b.Fatal(err)
 					}
-					routeKeys := make([]string, len(keys))
+					routeKeys := make([]any, len(keys))
 					for i, key := range keys {
-						routeKeys[i] = strconv.FormatInt(key, 10)
+						routeKeys[i] = key
 					}
 
 					return func() *webtest.Response {

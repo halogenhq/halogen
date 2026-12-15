@@ -17,7 +17,7 @@ func TestReorderingTheMenuKeepsTheCategoryTree(t *testing.T) {
 	admin := client.Create(factories.User)
 	staff := client.Create(factories.User.State(factories.Staff))
 	const list = "/admin/categories"
-	keys := []string{"2", "1", "3", "4", "7", "8", "5", "6"}
+	keys := []any{"2", "1", "3", "4", "7", "8", "5", "6"}
 	halogentest.Reorder(client.ActingAs(&staff).Client.WithoutRedirects(), list, keys...).AssertForbidden()
 	halogentest.Reorder(client.ActingAs(&admin).Client.From(list).WithoutRedirects(), list, keys...).AssertFound()
 	page := client.ActingAs(&admin).Get(list).AssertOK()

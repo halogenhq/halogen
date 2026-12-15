@@ -28,7 +28,7 @@ func TestTheRankingCountsDownAndTheMenuFollowsIt(t *testing.T) {
 	admin := client.Create(factories.User)
 	staff := client.Create(factories.User.State(factories.Staff))
 	const list = "/admin/categories"
-	order := []string{"8", "7", "6", "5", "4", "3", "2", "1"}
+	order := []any{"8", "7", "6", "5", "4", "3", "2", "1"}
 	halogentest.Reorder(client.ActingAs(&staff).Client.WithoutRedirects(), list, order...).AssertForbidden()
 	halogentest.Reorder(client.ActingAs(&admin).Client.From(list).WithoutRedirects(), list, order...).AssertFound()
 	menu, err := http.Menu(client.Context())

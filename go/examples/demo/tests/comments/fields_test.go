@@ -106,13 +106,17 @@ func TestTheHooksAroundAReorderSeeTheSectionsInTheirNewOrder(t *testing.T) {
 	client := fixture(t, sections)
 	editor := tests.As(t, client, models.RoleEditor).WithoutRedirects()
 	order := []string{"releases", "news", "industry", "tutorials", "databases", "web", "opinion"}
+	keys := make([]any, len(order))
+	for i, slug := range order {
+		keys[i] = slug
+	}
 
-	halogentest.Reorder(editor.From("/fixture/categories"), "/fixture/categories", order...).AssertFound()
+	halogentest.Reorder(editor.From("/fixture/categories"), "/fixture/categories", keys...).AssertFound()
 	if !slices.Equal(before, order) || !slices.Equal(after, order) {
 		t.Errorf("the hooks saw %v before and %v after, not %v", before, after, order)
 	}
 
-	led := append([]string{"opinion"}, order[:6]...)
+	led := append([]any{"opinion"}, keys[:6]...)
 	halogentest.Reorder(editor.From("/fixture/categories"), "/fixture/categories", led...).AssertServerError()
 	first, err := model.Query[models.Category]().WhereEq("publication_id", 1).OrderBy("position").First(client.Context())
 	if err != nil {
