@@ -8288,7 +8288,7 @@ export type QueryFilter = FilterBase & {
 export type QueryBuilder = FilterBase & QueryBuilderProps;
 /**
  * A filter of the records whose date or instant column falls in a range of days,
- * `filter[name]=from..until`, either end of which may be open, or with `hasTime`, of minutes.
+ * `filter[name]=from..until`, either end of which may be open, or with `time`, of minutes.
  *
  * This interface was referenced by `HalogenContractV1Schema`'s JSON-Schema
  * via the `definition` "DateFilter".
@@ -8297,7 +8297,7 @@ export type DateFilter = FilterBase & {
     /**
      * Whether either end takes a time of day, to the minute, beside its day.
      */
-    hasTime?: boolean;
+    time?: boolean;
 };
 /**
  * The place a column takes on a record's card, which shows the few values that tell records apart,

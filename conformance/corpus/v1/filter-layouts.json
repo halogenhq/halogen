@@ -42,7 +42,7 @@
                             "component": "DateFilter",
                             "name": "published_at",
                             "label": "Published at",
-                            "hasTime": true
+                            "time": true
                         }
                     ],
                     "recordActions": [],
@@ -161,7 +161,7 @@
                             "component": "DateFilter",
                             "name": "published_at",
                             "label": "Published at",
-                            "hasTime": true
+                            "time": true
                         }
                     ],
                     "recordActions": [],

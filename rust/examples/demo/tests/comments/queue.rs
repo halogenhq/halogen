@@ -496,7 +496,7 @@ async fn the_received_filter_narrows_to_the_minute_of_the_moderators_zone(app: A
             .acting_as_staff(&moderator)
             .await
             .assert_halogen()
-            .equals("resource.table.filters.1.hasTime", true)
+            .equals("resource.table.filters.1.time", true)
             .assert_count_table_records(count);
     }
     Ok(())

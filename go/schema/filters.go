@@ -173,12 +173,12 @@ type QueryBuilder struct {
 }
 
 // DateFilter is a filter of the records whose date or instant column falls in a range of days,
-// `filter[name]=from..until`, either end of which may be open, or with HasTime, of minutes.
+// `filter[name]=from..until`, either end of which may be open, or with Time, of minutes.
 type DateFilter struct {
 	FilterBase
 
-	// HasTime is whether either end takes a time of day, to the minute, beside its day.
-	HasTime *bool `json:"hasTime,omitzero"`
+	// Time is whether either end takes a time of day, to the minute, beside its day.
+	Time *bool `json:"time,omitzero"`
 }
 
 // BuiltinFilter is a filter that Halogen ships, with typed props, which the renderer tells apart

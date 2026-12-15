@@ -41,6 +41,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - `Stat::of(query)`, `Trend::of(query, date)` and `Partition::of(query, column)` end in the aggregate: `.count()`, `.sum(..)`, `.avg(..)`, `.min(..)` or `.max(..)`; Go's `widgets.NewStatAggregate(query)`, `NewTrend(query, date)` and `NewPartition(query, relation)` end in `Count`, `Sum`, `Avg`, `Min` or `Max`.
 - `@halogenhq/core`'s `Filter` is a discriminated union, and `@halogenhq/core/filters`' `isBuiltinFilter` takes a filter.
 - A select filter's default is always text on the wire.
+- A `DateFilter` that takes times says so with `time`, its setter's name, where it said `hasTime`.
 - Go: `table.NewFormQueryFilter[I]` and `table.NewCustomFilter[I]` take a `QueryFunc` over their typed input.
 - Go: `halogenhq.dev/halogen/auth` is `halogenhq.dev/halogen/accounts`, and the panel's account setters are `Panel`'s own.
 - Go: `halogen.NewPanel` and `Panel.ActivityLogPage` take the ability's function, `func() auth.Ability[U]`, as `halogen.NewPanel("admin", policies.ViewPanel)`.

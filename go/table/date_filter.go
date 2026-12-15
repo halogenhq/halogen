@@ -85,7 +85,7 @@ func (f *DateFilter) bind(probe *bind.Probe) (schema.Filter, bind.Filter, error)
 	}
 	shown := schema.DateFilter{FilterBase: f.base(field.Column, cmpLabel(f.label, field))}
 	if f.time {
-		shown.HasTime = new(true)
+		shown.Time = new(true)
 	}
 	filter, err := schema.FilterOf(schema.BuiltinFilter{DateFilter: &shown})
 	withTime := f.time
