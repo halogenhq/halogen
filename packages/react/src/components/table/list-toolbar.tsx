@@ -12,7 +12,6 @@ import {
     type TableQuery,
 } from '@halogenhq/core';
 import { LIST_SEARCH, RECORD_PROPS, searchDebounce, searchPlaceholder } from '@halogenhq/core/table';
-import { usePage } from '@inertiajs/react';
 import { SearchIcon } from 'lucide-react';
 import { useEffect, useEffectEvent, useState, type ComponentProps, type KeyboardEvent } from 'react';
 import { fieldSurface } from '@/components/fields/control-state';
@@ -30,6 +29,7 @@ import type { BulkSelection } from '@/hooks/use-bulk-selection';
 import { cn } from '@/lib/cn';
 import { useTranslator } from '@/lib/i18n';
 import { lazyExport } from '@/lib/lazy';
+import { useAuth, usePanel } from '@/lib/panel-context';
 
 // The toolbar's actions and the selection bar load apart from the list's own code, as the list shows.
 const DataTableBulkBar = lazyExport(() => import('@/components/table/data-table-bulk-bar'), 'DataTableBulkBar');
@@ -111,7 +111,8 @@ export function ListToolbar({
     searched,
     onSearch,
 }: Props) {
-    const { panel, auth } = usePage().props;
+    const panel = usePanel();
+    const auth = useAuth();
     const t = useTranslator();
     const [drafts, setDrafts] = useState(searched);
     const [from, setFrom] = useState(searched);

@@ -9,7 +9,6 @@ import type {
 } from '@halogenhq/core';
 import { filterParams } from '@halogenhq/core/filters';
 import { isOfferedOnPage, recordsTotal, selectionCount } from '@halogenhq/core/table';
-import { usePage } from '@inertiajs/react';
 import { Fragment, useEffect, useRef } from 'react';
 import { ActionGroupMenu, actionsOf } from '@/components/actions/action-group-menu';
 import type { ActionRunner, RunOptions } from '@/components/actions/action-runner';
@@ -22,6 +21,7 @@ import { DropdownMenuGroup, DropdownMenuLabel } from '@/components/ui/dropdown-m
 import type { BulkSelection } from '@/hooks/use-bulk-selection';
 import { useTranslator } from '@/lib/i18n';
 import { optimisticRows } from '@/lib/optimistic-rows';
+import { usePanel } from '@/lib/panel-context';
 import { toast } from '@/lib/toast';
 
 // The parts of a TanStack table with `rowSelectionFeature` that the bar needs.
@@ -72,7 +72,7 @@ export function DataTableBulkBar({
     onDeselected,
 }: Props) {
     const t = useTranslator();
-    const plural = new Intl.PluralRules(usePage().props.panel.locale);
+    const plural = new Intl.PluralRules(usePanel().locale);
     const resourceActions = useResourceActions(resource, runner, base);
     const { allMatching, selectAll, except, clear } = selection;
     const selected = table.getSelectedRowIds();

@@ -10,7 +10,7 @@ import {
     isPanelUrl,
     pathOf,
 } from '@halogenhq/core';
-import { Link, usePage } from '@inertiajs/react';
+import { Link } from '@inertiajs/react';
 import { LoaderCircleIcon } from 'lucide-react';
 import { createContext, use, useId, type ReactNode } from 'react';
 import { ActionIcon, actionLabel, builtinName } from '@/components/actions/builtin-actions';
@@ -20,6 +20,7 @@ import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
 import { cn } from '@/lib/cn';
 import { useTranslator } from '@/lib/i18n';
+import { usePanel } from '@/lib/panel-context';
 
 type TriggerProps = {
     action: Action;
@@ -154,7 +155,7 @@ export function ActionTrigger({
     inline,
     hint,
 }: TriggerProps) {
-    const { panel } = usePage().props;
+    const panel = usePanel();
     const t = useTranslator();
     const container = use(PopupContainer) ?? undefined;
     const shown = onRecord(schema, state);
@@ -265,7 +266,7 @@ type MenuItemProps = Omit<TriggerProps, 'view' | 'onRun'> & {
 };
 
 export function ActionMenuItem({ action: schema, state, running, onRun, bulk }: MenuItemProps) {
-    const { panel } = usePage().props;
+    const panel = usePanel();
     const t = useTranslator();
     const action = onRecord(schema, state);
     const content = (

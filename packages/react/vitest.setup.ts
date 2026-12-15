@@ -26,6 +26,30 @@ vi.mock('@inertiajs/react', async (original) => ({
     })),
 }));
 
+// A test that renders a component alone has no `PanelProvider` above it, so its hooks read the page that the test gives.
+// `vi.unmock('@/lib/panel-context')` takes the hooks as they are, for a test that counts renders.
+vi.mock(import('@/lib/panel-context'), async (original) => {
+    const context = await original();
+    const { use } = await import('react');
+    const { usePage } = await import('@inertiajs/react');
+    return {
+        ...context,
+        usePanel: () => {
+            const { panel } = usePage().props;
+            return use(context.PanelContext) ?? panel;
+        },
+        useAuth: () => {
+            const { auth } = usePage().props;
+            return use(context.AuthContext) ?? auth;
+        },
+        useLocale: () => {
+            const { panel, translations } = usePage().props;
+            const locale = context.useLocaleOf(panel, translations);
+            return use(context.LocaleContext) ?? locale;
+        },
+    };
+});
+
 // jsdom has no top layer, animations, layout, scrolling or media queries. These are the stubs of UI SDK's testing guide
 // (`@ui-sdk/core`'s `skills/ui-sdk/references/testing.md`) that the renderer's popups and focus need, assigned rather
 // than defaulted, since jsdom has some of them without the parts that matter. A media query's list answers the

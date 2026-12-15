@@ -17,7 +17,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - `Table::search_engine(Post::search)` searches a `#[model(searchable)]` model's search engine, behind the `search` feature.
 - `halogen::store` exports every store trait: `DatabaseNotificationStore`, `ActivityLogStore`, `DiscussionStore`, `CollaborationDraftStore`, `SavedViewStore`, `AccessTokenStore`, `OauthStore` and `EnterpriseIdentityStore`, beside `RecordStore`.
 - The contract's request bodies `BulkActionRun`, `BulkSelection`, `SavedViewWrite` and `DiscussionMessageWrite`, `UploadTarget` and `RecordView`, with their Rust and Go types.
-- `@halogenhq/core` exports `requestJson`, `errorMessage` and `fieldErrors`.
+- `@halogenhq/core` exports `requestJson`, `errorMessage`, `fieldErrors` and `keepSame`.
 - `@halogenhq/react` exports `FilterButton`, `FilterChips`, `ActionButtonProps` and `SectionProps`.
 - `@halogenhq/core`'s `rich-content` utility styles a rich editor's HTML and rendered Markdown, and `.color-{name}` binds a built-in color's `--tone` variables.
 - `halogen::testing::FieldPath` names a field in a repeater's items (`FieldPath::item`), a builder's blocks (`FieldPath::block`) or a relationship select (`FieldPath::relationship`), and `EntryName` a relationship's or a computed entry (`EntryName::relationship`, `EntryName::computed`).

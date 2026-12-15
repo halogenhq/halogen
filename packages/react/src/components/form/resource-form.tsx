@@ -41,6 +41,7 @@ import { useLiveRecord } from '@/hooks/use-live-record';
 import { useUnsavedChanges } from '@/hooks/use-unsaved-changes';
 import { cn } from '@/lib/cn';
 import { useTranslator } from '@/lib/i18n';
+import { usePanel } from '@/lib/panel-context';
 
 type Props = {
     resource: Resource;
@@ -78,7 +79,7 @@ function DraftedForm({
     onDiscard,
 }: Props & { onDiscard: () => void }) {
     const page = usePage();
-    const { panel } = page.props;
+    const panel = usePanel();
     const t = useTranslator();
     const base = `${panel.path}/${resource.slug}`;
     const invalidateCacheTags = resourceCacheTag(resource.slug);

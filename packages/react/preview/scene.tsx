@@ -48,6 +48,7 @@ import { Widgets } from '@/components/widgets/widget';
 import { useFormStore } from '@/hooks/use-form-store';
 import AppLayout from '@/layouts/app-layout';
 import { useTranslator } from '@/lib/i18n';
+import { PanelProvider } from '@/lib/panel-context';
 import { toast } from '@/lib/toast';
 import DashboardPage from '@/pages/Dashboard';
 import Create from '@/pages/Resources/Create';
@@ -120,6 +121,14 @@ function shownAction(view?: ActionView) {
 }
 
 export function SceneView({ scene }: { scene: Scene }) {
+    return (
+        <PanelProvider>
+            <SceneContent scene={scene} />
+        </PanelProvider>
+    );
+}
+
+function SceneContent({ scene }: { scene: Scene }) {
     if (isScene(scene, 'notification')) return <Toasts scene={scene} />;
     if (isScene(scene, 'menu')) return <Menu scene={scene} />;
     if (isScene(scene, 'action')) return <ActionPage scene={scene} />;

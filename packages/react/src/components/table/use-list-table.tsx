@@ -17,7 +17,6 @@ import {
     shownRecords,
     sortParam,
 } from '@halogenhq/core/table';
-import { usePage } from '@inertiajs/react';
 import { createColumnHelper, functionalUpdate, useTable, type SortingState } from '@tanstack/react-table';
 import { useDeferredValue, useMemo, useState, type Dispatch, type SetStateAction } from 'react';
 import {
@@ -34,6 +33,7 @@ import {
 import type { RowRules } from '@/components/table/use-row-target';
 import type { BulkSelection } from '@/hooks/use-bulk-selection';
 import { useTranslator } from '@/lib/i18n';
+import { usePanel } from '@/lib/panel-context';
 import { listFeatures, type ClientTable, type ListFeatures } from '@/lib/table-features';
 
 const helper = createColumnHelper<ListFeatures, ResourceRecord>();
@@ -83,7 +83,7 @@ export function useListTable({
     sortBy,
 }: Options) {
     const t = useTranslator();
-    const { panel } = usePage().props;
+    const panel = usePanel();
     const { key, isSelectable, selectable } = rules;
     // The column definitions change with the schema alone: what a cell needs from the records of a visit, their links
     // and actions, it reads from `RowsContext`, so a visit renders the new rows without rebuilding the columns.

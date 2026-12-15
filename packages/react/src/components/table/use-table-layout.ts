@@ -1,8 +1,8 @@
 import { orderedColumns, readLayout, userStorageKey, writeJson, type Resource } from '@halogenhq/core';
-import { usePage } from '@inertiajs/react';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { ACTIONS, EXPAND, rowLinkColumns, SELECT } from '@/components/table/data-table-cells';
 import { usePinnedOffsets, useScrollEdges, useStickyHeader } from '@/hooks/use-table-scrolling';
+import { useAuth, usePanel } from '@/lib/panel-context';
 
 type Options = {
     resource: Resource;
@@ -17,7 +17,8 @@ type Options = {
 // own, with its density; the columns it shows, which one holds each row's link and which stay in view as the others
 // scroll sideways; and the table's elements that the scrolling measures.
 export function useTableLayout({ resource, base, namespace, narrow, expands }: Options) {
-    const { panel, auth } = usePage().props;
+    const panel = usePanel();
+    const auth = useAuth();
     const layoutKey = userStorageKey('layout', { auth, panel }, `${base}${namespace ? `:${namespace}` : ''}`);
     const [layout, setLayout] = useState(() =>
         readLayout(layoutKey, resource.table.columns, resource.table.density ?? undefined),

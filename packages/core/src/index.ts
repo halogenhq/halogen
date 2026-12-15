@@ -45,7 +45,7 @@ export { isPanelUrl, isSafeUrl, pathOf } from './url';
 export { openDatabaseNotifications } from './toast';
 
 // What a renderer runs.
-export { isObject, sameJson } from './json';
+export { isObject, keepSame, sameJson } from './json';
 export {
     isBuiltin,
     isBuiltinColumn,

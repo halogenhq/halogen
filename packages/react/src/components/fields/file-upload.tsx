@@ -2,7 +2,6 @@ import { errorId, type FieldProps, type FileUpload, type UploadTarget } from '@h
 import { createUploadQueue, storedFileName, uploadError, uploadFile } from '@halogenhq/core/upload';
 import { isWritableImage, prepareImage } from '@halogenhq/core/image';
 import type { FormDataConvertible } from '@inertiajs/core';
-import { usePage } from '@inertiajs/react';
 import type { ImageCrop } from '@ui-sdk/react/image-cropper';
 import { ArrowDownIcon, ArrowUpIcon, UserIcon, XIcon } from 'lucide-react';
 import { useId, useLayoutEffect, useRef, useState } from 'react';
@@ -17,6 +16,7 @@ import { Field, FieldError } from '@/components/ui/field';
 import { cn } from '@/lib/cn';
 import { useTranslator } from '@/lib/i18n';
 import { lazyExport } from '@/lib/lazy';
+import { usePanel } from '@/lib/panel-context';
 
 // The image editor brings UI SDK's cropper, so it loads the first time a field opens it.
 const ImageEditor = lazyExport(() => import('@/components/fields/image-editor'), 'ImageEditor');
@@ -62,7 +62,7 @@ export function FileUploadField(props: Props) {
     const { target, path, urls, names, trackUpload } = props;
     const { name, readOnly, multiple, reorderable, image, avatar, acceptedFileTypes, minSize, maxSize, maxFiles } =
         component;
-    const { panel } = usePage().props;
+    const panel = usePanel();
     const t = useTranslator();
     const [queue] = useState(() => createUploadQueue(component.maxParallelUploads ?? Infinity));
     const [pending, setPending] = useState<Pending[]>([]);
