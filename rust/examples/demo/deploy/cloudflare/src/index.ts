@@ -105,8 +105,6 @@ export class Forge extends DurableObject<Env> {
 					TRUSTED_PROXIES: "*",
 					DEMO_LOGIN_EMAIL: "test@example.com",
 					DEMO_LOGIN_PASSWORD: "password",
-					DEMO_NOTICE:
-						"Everyone signs in with this account, so others see your changes. To start over, choose “Reset the demo” in the user menu.",
 				},
 			});
 		}

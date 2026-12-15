@@ -1055,8 +1055,8 @@ test.describe("the panel's details hold (P72)", () => {
             else await expect(hints, 'but not on a phone').toBeHidden();
             await page.keyboard.press('Escape');
 
-            // Audit 15: the login's title and lead start at the card's start, the lead is plain text, no callout
-            // shows, and a required mark is the colour that the panel's are.
+            // Audit 15: the login's title starts at the card's start, no callout shows, and a required mark is the
+            // colour that the panel's are.
             await page.goto('/admin/forge/posts/create');
             const mark = (label: Locator) =>
                 label.evaluate((text) => getComputedStyle(text.parentElement!.querySelector('[aria-hidden="true"]')!).color);
@@ -1071,15 +1071,10 @@ test.describe("the panel's details hold (P72)", () => {
             if (variant.density === 'compact') await compactDensity(login);
             await login.goto('/admin/login');
             const card = login.locator('[data-halogen-auth-card]');
-            const [title, lead, field] = [
-                card.getByRole('heading', { level: 1 }),
-                card.getByText(/./).nth(1),
-                card.getByLabel('Email address'),
-            ];
+            const [title, field] = [card.getByRole('heading', { level: 1 }), card.getByLabel('Email address')];
             const starts = await Promise.all([title, field].map(async (part) => Math.round((await part.boundingBox())!.x)));
             expect(new Set(starts).size, "the title starts where the form does").toBe(1);
             expect(await style(title, 'text-align'), 'the title is set at the start').toMatch(/start|left/);
-            expect(await style(lead, 'background-color'), 'the lead has no fill').toMatch(/rgba\(0, 0, 0, 0\)|transparent/);
             await expect(card.getByRole('note').or(card.getByRole('alert')), 'and no callout shows').toHaveCount(0);
             expect(await mark(card.getByText('Email address', { exact: true })), "the required mark is the panel's").toBe(
                 panelMark,
