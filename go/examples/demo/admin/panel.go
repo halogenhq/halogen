@@ -8,7 +8,6 @@ package admin
 
 import (
 	"net/http"
-	"os"
 	"time"
 
 	"go.laravel.com/middleware"
@@ -17,7 +16,6 @@ import (
 
 	"halogenhq.dev/halogen"
 	"halogenhq.dev/halogen/accounts"
-	"halogenhq.dev/halogen/form"
 	"halogenhq.dev/halogen/react"
 	"halogenhq.dev/halogen/schema"
 	halogenwidgets "halogenhq.dev/halogen/widgets"
@@ -39,8 +37,7 @@ import (
 // from it. Every write commits whole, with its hooks and its events, or not
 // at all. Posts are scheduled to the minute, so its pickers leave out the
 // seconds. The publication's settings are a page of the Administration
-// desk, and each staff member's profile leads the user menu. The login page
-// tells whoever lands on it that the panel is the staff's. Staff reset a
+// desk, and each staff member's profile leads the user menu. Staff reset a
 // forgotten password from the login page, by a link mailed to them, and
 // confirm their address before they enter. The Calendar shows the month's
 // posts and meetups at the Events desk. The publication menu leads the admins
@@ -88,7 +85,6 @@ func Panel() *halogen.Panel[models.User] {
 		PasswordReset().
 		EmailVerification().
 		EmailChangeVerification().Impersonation().SocialLogin(accounts.NewProvider("github")).
-		Login(StaffLogin()).
 		FormDefaults(halogen.NewFormDefaults().WithoutSeconds()).
 		UserNameFunc(func(u *models.User) string { return u.Name + " (" + u.Role.Label() + ")" }).
 		UserAvatarFunc(avatar).
@@ -220,22 +216,4 @@ func locale(r *web.Request, user *models.User) (string, error) {
 	}
 
 	return languages[0].String(), nil
-}
-
-// StaffLogin is the panel's login page: the login form under a notice that
-// the panel is for the magazine's staff, which reminds a new colleague that
-// their invitation sets their password. A public deployment of the demo
-// sets DEMO_NOTICE, which tells its visitors what sharing it means, such as
-// when its data resets, in a line as plain as the staff's.
-func StaffLogin() *halogen.AccountPage[struct{}] {
-	notice := os.Getenv("DEMO_NOTICE")
-
-	return halogen.NewAccountPage[struct{}]().Form(func(*struct{}) *form.Form {
-		var components []form.Component
-		if notice != "" {
-			components = append(components, form.NewText(notice))
-		}
-
-		return form.New(append(components, form.NewText("For The Forge's staff: new colleagues set their password from the link in their invitation."))...)
-	})
 }

@@ -67,8 +67,6 @@ Sign in at `/admin/login` with `password`. Admins and editors also need a code: 
 
 GitHub sign-in needs `GITHUB_CLIENT_ID`, `GITHUB_CLIENT_SECRET` and `GITHUB_REDIRECT_URI`, with `/admin/auth/github/callback` as the callback path. GitHub must verify an existing staff address, and the panel still checks access and the second factor. To invite staff, an admin opens **Settings → Tools → Invite staff** and confirms their identity; each colleague then asks the password reset page for a personal link.
 
-A public deployment sets `DEMO_NOTICE`, which the staff login shows its visitors above the staff's own notice.
-
 ## Serving the app
 
 Run the commands in `go/examples/demo`. The link at `public/build` serves the Rust edition's theme and asset module, which CI builds; to build them yourself, run `npm --prefix rust/examples/demo run build:theme` and `npm --prefix rust/examples/demo run build:halogen` at the repository's root. The renderer's bundle and the `en` catalog are CI's copies in `go/react/dist` and `go/lang`.
@@ -142,7 +140,6 @@ Paths are relative to this application, and case names refer to `conformance/htt
 | Feature | Place | Why there |
 |---|---|---|
 | Staff login, logout and throttling | `admin/panel.go`, `policies.ViewPanel`; the cases `authentication/login`, `logout`, `throttle` and `csrf-token-mismatch` | Everyone on staff works in the same newsroom. |
-| The host's login form with a line of text above its fields (`Login`, `halogen.NewAccountPage`, `Form`, `form.NewText`), and a line before it that a deployment's environment adds | `StaffLogin` in `admin/panel.go`; `tests/panel/account_test.go` | A plain note tells colleagues how to set their password from an invitation, and a public deployment's `DEMO_NOTICE` tells its visitors, as plainly, what sharing it means. |
 | The React renderer (`react.New()`) among the application's packages and as each panel's renderer, served at `/vendor/halogen-react/` with the first page's chunks preloaded | `bootstrap/app.go`, `admin/panel.go`, `write/panel.go` | The newsroom's own components, the map picker, the next meetup and the Calendar, are React components. |
 | An asset module that lists the components and pages it registers (`AssetModules`, `NewAssetModule`, `Components`, `Pages`), at its content hash, and the boot's refusal of a component that a page renders and no module lists | `/build/halogen-extensions/extensions.js`, versioned by the Vite manifest beside it, which the Calendar needs in both panels; `tests/panel/theme_test.go` | The Calendar is the magazine's own page, and a page whose component no module registers fails the boot rather than a visit. |
 | A theme in place of the renderer's stylesheet (`Theme`) | `/build/halogen/theme.css`; `tests/panel/theme_test.go` | The Calendar and the map picker need utilities that no Halogen component uses. |
@@ -540,4 +537,4 @@ These features have no honest place in the magazine, and fixtures cover them ins
 - **The hooks around a reorder, a count entry over another resource's scope, a list's own search and sort functions, a relationship filter's query, a record store's isolation and the generators' outputs:** fixtures of `tests/comments/fields_test.go`, `tests/tenancy/store_isolation_test.go` and `tests/console`.
 - **Settings:** sending each invitee a personal reset link straight from the action (LG4).
 
-The magazine uses the standard login checks, session locking and navigation. The module's tests cover custom authentication, custom colors, lazy computed columns, record-dependent rules, a page action's uploads, a relation manager's imports, a page's discussion in two panels, a record store's uploads and `AutoRefresh`; `tests/posts/projection_test.go` covers the opt-outs of projection and history encryption.
+The magazine uses the standard login page and checks, session locking and navigation. The module's tests cover a login page with a notice and a field of the host's own, custom authentication, custom colors, lazy computed columns, record-dependent rules, a page action's uploads, a relation manager's imports, a page's discussion in two panels, a record store's uploads and `AutoRefresh`; `tests/posts/projection_test.go` covers the opt-outs of projection and history encryption.

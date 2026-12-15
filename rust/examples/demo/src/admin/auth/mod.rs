@@ -1,33 +1,23 @@
-//! The panel's login page, which tells whoever lands on it that the panel is the staff's.
+//! The panel's login page, which a public deployment of the demo fills in with the account that its visitors share.
 
 use halogen::auth::{Login, LoginFields};
 use halogen::form::Form;
-use halogen::form::prime::Text;
 
 use crate::models::User;
 
-/// The panel's login page: the login form under a notice that the panel is for the magazine's staff,
-/// which reminds a new colleague that their invitation sets their password.
+/// The panel's login page, whose visitors on a public deployment of the demo only press "Log in".
 pub struct StaffLogin;
 
 impl Login for StaffLogin {
     type User = User;
     type Data = ();
 
-    fn form(mut form: Form<()>, mut fields: LoginFields<()>) -> Form<()> {
-        // A public deployment of the demo hands its visitors an account, so they only press "Log in", and tells
-        // them what sharing it means, such as how to start it over, in a line as plain as the staff's.
+    fn form(form: Form<()>, mut fields: LoginFields<()>) -> Form<()> {
         if let Some((email, password)) = shared_account() {
             fields.login = fields.login.default(email);
             fields.password = fields.password.default(password);
         }
-        if let Ok(notice) = std::env::var("DEMO_NOTICE") {
-            form = form.components((Text::new(notice),));
-        }
-        form.components((Text::new(
-            "For The Forge's staff: new colleagues set their password from the link in their invitation.",
-        ),))
-            .components(fields)
+        form.components(fields)
     }
 }
 
