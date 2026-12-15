@@ -29,8 +29,9 @@ Each renderer has its own, named after its ID:
 - `--project='*-chromium'` picks by pattern, and the setup runs with whatever you pick.
 - Outside CI the image runs in Docker, and the projects that need it connect to it.
 - A scenario about one renderer's internals carries its tag, `@react`. Everything else holds for every renderer.
+- `trace.spec.ts` has a config and a run of its own ([the trace](#the-trace)).
 
-In CI, the `e2e` label runs both Forges on PostgreSQL in Chromium, the visuals included. `full.yml` adds MySQL, MariaDB, SQLite and WebKit, with the visuals, the reflow and the accessibility scenarios on the first engine alone. The Go Forge's legs report without failing the run until T70.44. A failed shard uploads its traces, and `playwright-report` merges every shard.
+In CI, the `e2e` label runs both Forges on PostgreSQL in Chromium, the visuals and the trace included. `full.yml` adds MySQL, MariaDB, SQLite and WebKit, with the visuals, the reflow and the accessibility scenarios on the first engine alone. The Go Forge's legs report without failing the run until T70.44. A failed shard uploads its traces, and `playwright-report` merges every shard.
 
 ## Write a scenario
 
@@ -44,9 +45,22 @@ Import `test`, `expect` and the helpers from `support.ts`.
 - **Contexts.** `browser.newContext()` closes with its test.
 - **Engines and browsers** share their expectations. Branch on `browserName` only where a browser takes other steps, and accept only a collation that an engine defines.
 
-## Budgets
+## The trace
 
-`posts-table.spec.ts` measures the gzipped JavaScript of a first load in an empty cache: the posts list's under 450 KB and the login's under 264.5 KB. The limits in the file are the ones that hold. The chunks' own limits are in `packages/react/package.json` (`halogen-frontend`).
+`npm run trace --workspace halogen-browser` runs `trace.config.ts`: `trace.spec.ts` alone, on a fresh seed, against the Forge that `HALOGEN_BACKEND` names. It opens the dashboard, the posts list and a post's form, each in an empty browser and again in a new tab, then types, selects rows and reloads the navigation's badges. It needs no Docker.
+
+| Number | How it is read | What it does |
+|---|---|---|
+| Rounds until usable, and in all | `trace.ts` holds every request through the DevTools protocol's `Fetch` domain, and lets go at once all that the page has made | Fails over its budget |
+| Requests, kB | Resource Timing's `transferSize`, which is 0 for a file from the cache | Fails over its budget |
+| First paint, usable, last response, long tasks, layout shift | Paint Timing, Resource Timing, Long Tasks and Layout Instability, on a processor slowed four times | Reports |
+| A letter, a row, a badge response | Event Timing to the next paint, and the protocol's `TaskDuration` for the main thread | Reports |
+
+- **The budgets** are in `trace-budgets.ts`, by page and load. Work that lowers a count lowers its budget in the same change. Milliseconds have none, since they follow the machine.
+- **The results** are a table in the job's summary, or on the terminal, and `test-results/trace-<backend>.json`, which CI uploads as `trace-rust` and `trace-go`. Compare two commits by their runs of `trace.yml` or of the `e2e` label.
+- **The cache.** Playwright turns the browser's cache off for a context with a route, as `support.ts`'s fixtures add for the map's tiles. The trace takes Playwright's own `test`, and so holds that a repeat load fetches none of the bundle.
+- **React's commits** aren't here, since `<Profiler>` is off in the production build that the panel ships. `packages/react/src/commits.test.tsx` counts them, and the `frontend` job prints them as notices.
+- **The JavaScript of each page** has its budget in `packages/react/.size-limit.js` (`halogen-frontend`).
 
 ## Screenshots
 

@@ -47,6 +47,7 @@ import (
 func Panel() *halogen.Panel[models.User] {
 	posts := Posts().NavigationIcon(schema.IconNewspaper).NavigationGroup(deskNewsroom).NavigationSort(1).
 		HeaderWidgets(halogenwidgets.New(widgets.PostsPerWeek{}).On(halogenwidgets.PageIndex))
+	comments := Comments()
 	meetups := Meetups().NavigationIcon(schema.IconCalendarDays).NavigationGroup(deskEvents).NavigationSort(1)
 	agenda := AgendaItems(meetups)
 	// A meetup's pages: its details, its logistics, and its programme, whose
@@ -142,8 +143,8 @@ func Panel() *halogen.Panel[models.User] {
 		SavedViews(SavedViews).
 		ActivityLog(Activity).ActivityLogPage(viewActivity).ActivityLogRetention(365 * 24 * time.Hour).
 		Broadcasting().
-		Resources(newsroom(posts, meetups, agenda)...).
-		Dashboards(dashboards(meetups)...).
+		Resources(newsroom(posts, comments, meetups, agenda)...).
+		Dashboards(dashboards(comments, meetups)...).
 		Pages(SettingsPage()).
 		Profile(ProfilePage()).
 		MultiFactorAuthentication(accounts.NewMultiFactorAuthentication[models.User]().
@@ -175,10 +176,10 @@ func avatar(u *models.User) *string {
 }
 
 // In the sidebar's order.
-func newsroom(posts *halogen.Resource[models.Post, models.User], meetups *halogen.Resource[models.Meetup, models.User], agenda *halogen.Resource[models.AgendaItem, models.User]) []halogen.PanelResource[models.User] {
+func newsroom(posts *halogen.Resource[models.Post, models.User], comments *halogen.Resource[models.Comment, models.User], meetups *halogen.Resource[models.Meetup, models.User], agenda *halogen.Resource[models.AgendaItem, models.User]) []halogen.PanelResource[models.User] {
 	return []halogen.PanelResource[models.User]{
 		posts,
-		Comments(),
+		comments,
 		Media(),
 		archivedPosts(posts),
 		Categories().NavigationIcon(schema.IconFolder).NavigationGroup(deskNewsroom).NavigationSort(3).NavigationParentItem(posts),

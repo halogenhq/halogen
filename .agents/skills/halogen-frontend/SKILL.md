@@ -197,9 +197,14 @@ Inertia's live props run over the Pusher protocol, which Reverb speaks (D28, D33
 
 ### Budgets
 
-`packages/react/package.json` holds the `size-limit` entries: the shell's, 136.9 kB, and the list page's with its table, 37.8 kB, both gzipped. `conformance/browser/posts-table.spec.ts` holds the first load of the posts list and of the login. Those files are right when a number here isn't.
+| What | Where its limit is | Who measures it |
+|---|---|---|
+| The JavaScript that a page loads before it shows, for the entry, the login, the dashboard, a list, Create, Edit and View | `packages/react/.size-limit.js`, in kB of Brotli at level 11 | `npm run size --workspace @halogenhq/react` on a build, in the `frontend` job |
+| The round trips, requests and bytes of a page of The Forge, cold and repeated | `conformance/browser/trace-budgets.ts` | The trace (`testing-halogen`) |
+| React's commits for a letter, a selection and a badge response | `packages/react/src/commits.test.tsx` | `npm test`, whose counts the `frontend` job prints as notices |
 
-`npm run size --workspace @halogenhq/react` measures a build. A raised limit comes with its measurement and its reason in the commit. A new chunk on the first load joins the globs.
+- A page's size counts the static closure of the entry, the page and its layout in the bundle's Vite manifest, each shared file once. It names no chunk, so a split or a renamed file needs no change there. A page joins with its component.
+- A limit goes down with the work that lowers its number. A raised one comes with its measurement and its reason in the commit.
 
 ## The copies
 
