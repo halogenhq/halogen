@@ -59,7 +59,6 @@ use crate::{Icon, schema};
 pub struct Builder<M, E> {
     field: Field,
     blocks: Vec<BlockForm>,
-    schemas: Vec<schema::BuilderBlock>,
     max_items_for_processing: Option<usize>,
     min_items: Option<u32>,
     max_items: Option<u32>,
@@ -124,7 +123,6 @@ impl<M, E: Blocks> Builder<M, E> {
         Self {
             field,
             blocks: Vec::new(),
-            schemas: Vec::new(),
             max_items_for_processing: Some(MAX_ITEMS_FOR_PROCESSING),
             min_items: None,
             max_items: None,
@@ -173,20 +171,10 @@ impl<M, E: Blocks> Builder<M, E> {
         );
         let form = build(Form::new().columns(1));
         check_item_form(&form, &format!("`{name}` builder's `{}` blocks", block.name), false);
-        let schema = form.to_schema();
-        let label = block.custom_label.unwrap_or_else(|| block.label.into());
-        self.schemas.push(schema::BuilderBlock {
-            name: block.name.into(),
-            label: String::new(),
-            icon: block.icon,
-            group: None,
-            max_items: block.max_items,
-            columns: schema.columns,
-            children: schema.components,
-        });
         self.blocks.push(BlockForm {
             name: block.name,
-            label,
+            label: block.custom_label.unwrap_or_else(|| block.label.into()),
+            icon: block.icon,
             group: block.group,
             max_items: block.max_items,
             form: Arc::new(form),
@@ -361,16 +349,7 @@ impl<M, E> Builder<M, E> {
     fn to_builtin(&self) -> schema::Builder {
         schema::Builder {
             field: self.field.base(),
-            blocks: self
-                .schemas
-                .iter()
-                .zip(&self.blocks)
-                .map(|(schema, block)| schema::BuilderBlock {
-                    label: block.label.text(),
-                    group: block.group.as_ref().map(Label::text),
-                    ..schema.clone()
-                })
-                .collect(),
+            blocks: self.blocks.iter().map(BlockForm::to_schema).collect(),
             min_items: self.min_items,
             max_items: self.max_items,
             add_action_label: self.add_action_label.as_ref().map(Label::text),
@@ -510,15 +489,32 @@ impl<E: Blocks> BlockList for Option<Json<Vec<E>>> {
     const NULLABLE: bool = true;
 }
 
-/// A builder's type of block: its type, its label, how many blocks of it the list takes at most,
-/// and the form that its blocks' `data` fills.
+/// A builder's type of block: its type, what the picker shows of it, how many blocks of it the list
+/// takes at most, and the form that its blocks' `data` fills.
 #[derive(Clone)]
 struct BlockForm {
     name: &'static str,
     label: Label,
+    icon: Option<Icon>,
     group: Option<Label>,
     max_items: Option<u32>,
     form: Arc<dyn AnyForm>,
+}
+
+impl BlockForm {
+    /// The block as the picker offers it and its items show it, in the request's locale.
+    fn to_schema(&self) -> schema::BuilderBlock {
+        let form = self.form.schema_for(&FieldAccess::default());
+        schema::BuilderBlock {
+            name: self.name.into(),
+            label: self.label.text(),
+            icon: self.icon,
+            group: self.group.as_ref().map(Label::text),
+            max_items: self.max_items,
+            columns: form.columns,
+            children: form.components,
+        }
+    }
 }
 
 /// The forms of a builder's types of block, by the type each block names.
@@ -876,6 +872,35 @@ mod tests {
         let schema = serde_json::to_value(FormComponent::<Post>::to_schema(&builder)).unwrap();
         assert_eq!(schema["blocks"][0]["label"], json!("Calendar"));
         assert_eq!(schema["blocks"][0]["group"], json!("Calendar"));
+    }
+
+    fn application() -> laravel::Application {
+        laravel::Application::configure()
+            .for_testing(env!("CARGO_MANIFEST_DIR"))
+            .create()
+    }
+
+    #[laravel::test(app = application)]
+    fn a_blocks_fields_resolve_in_the_requests_locale(_app: laravel::Application) {
+        use crate::i18n::TestCatalog;
+
+        let builder = Builder::<Post, ContentBlock>::new(Content).block(
+            ContentBlock::HEADING.label(TestCatalog::Calendar).icon(Icon::Calendar),
+            |block| {
+                block.components((TextInput::new(Heading::CONTENT)
+                    .label(TestCatalog::Calendar)
+                    .placeholder(TestCatalog::Calendar),))
+            },
+        );
+        let shown = || {
+            let schema = serde_json::to_value(FormComponent::<Post>::to_schema(&builder)).unwrap();
+            let block = &schema["blocks"][0];
+            let field = &block["children"][0];
+            [&block["label"], &field["label"], &field["placeholder"]].map(|text| text.as_str().unwrap().to_owned())
+        };
+        assert_eq!(shown(), ["Calendar"; 3]);
+        crate::i18n::set_locale("vi");
+        assert_eq!(shown(), ["Lịch"; 3]);
     }
 
     #[test]
