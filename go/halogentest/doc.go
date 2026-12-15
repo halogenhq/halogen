@@ -25,16 +25,16 @@
 //
 // # Builder parity
 //
-// Each case of conformance/parity/cases.json names a declaration, which every language builds with
-// its own builders, and a frozen corpus file whose cases the declaration must build exactly. Go's
-// declarations live in go/halogentest/parity as a [Declarations] map, by declaration ID, of the
-// function that builds the file's cases:
+// Each file of the schema corpus that Go builds has a declaration, which builds the builder's part
+// of each of its cases with Go's builders: the form, infolist, resource, dashboard and widget data
+// that the case holds, as [Parts]. Go's declarations live in go/halogentest/parity as a
+// [Declarations] map, by the file's path under conformance/corpus:
 //
 //	var declarations = halogentest.Declarations{
-//		"forms/text-input": func(t testing.TB) []any { ... },
+//		"v1/text-input.json": func(t testing.TB) []halogentest.Parts { ... },
 //	}
 //
-//	func TestEveryCaseIsBuiltOrKnownMissing(t *testing.T) {
+//	func TestEveryFileOfTheCorpusIsBuiltOrKnownMissing(t *testing.T) {
 //		halogentest.ReadParity(t, "../../../conformance").AssertCoverage(t, declarations)
 //	}
 //
@@ -42,10 +42,11 @@
 //		halogentest.ReadParity(t, "../../../conformance").AssertBuilds(t, declarations)
 //	}
 //
-// [Parity.AssertCoverage] fails on a case that Go neither builds nor lists in known-missing.json
-// with the phase that will build it. [Parity.AssertBuilds] compares what each declaration builds
-// with its frozen file, with the values of the case's "go" override in place, and validates each
-// part of each case it builds, as [CorpusParts] lists them, against the contract.
+// [Parity.AssertCoverage] fails on a file that Go neither builds nor lists in
+// conformance/parity/known-missing.json with the phase that will build it. [Parity.AssertBuilds]
+// compares the builder's part of each case that a declaration builds with its frozen file, with
+// Go's accepted differences of conformance/parity/accepted.json in place, and validates each part
+// against the contract, as [CorpusParts] lists them.
 //
 // # Lists
 //

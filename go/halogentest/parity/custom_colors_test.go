@@ -10,27 +10,21 @@ import (
 )
 
 func init() {
-	maps.Copy(declarations, halogentest.Declarations{"tables/custom-colors": customColors})
+	maps.Copy(declarations, halogentest.Declarations{"v1/custom-colors.json": customColors})
 }
 
-func customColors(t testing.TB) []any {
+func customColors(t testing.TB) []halogentest.Parts {
 	teal := schema.CustomColor("teal")
 
-	return []any{
-		listCase(t, "text, a badge and an icon in a color that the panel registers",
-			func(p *post) *table.Table {
-				return table.New(
-					table.NewTextColumn(&p.Title).Color(teal),
-					table.NewTextColumn(&p.Status).
-						Badge().
-						Colors(table.ValueColor("draft", schema.ColorGray), table.ValueColor("published", teal)),
-					table.NewIconColumn(&p.Featured).TrueIcon("star").TrueColor(teal),
-				)
-			},
-			posts,
-			map[string]any{"role": "columnheader", "name": "Status"},
-			map[string]any{"role": "columnheader", "name": "Featured"},
-			map[string]any{"text": "Rust in production"},
-		),
+	return []halogentest.Parts{
+		{Resource: new(listOf(t, func(p *post) *table.Table {
+			return table.New(
+				table.NewTextColumn(&p.Title).Color(teal),
+				table.NewTextColumn(&p.Status).
+					Badge().
+					Colors(table.ValueColor("draft", schema.ColorGray), table.ValueColor("published", teal)),
+				table.NewIconColumn(&p.Featured).TrueIcon("star").TrueColor(teal),
+			)
+		}))},
 	}
 }

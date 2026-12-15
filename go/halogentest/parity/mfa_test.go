@@ -8,22 +8,21 @@ import (
 
 	"halogenhq.dev/halogen/form"
 	"halogenhq.dev/halogen/internal/bind"
-	"halogenhq.dev/halogen/schema"
 )
 
 func init() {
-	declarations["forms/one-time-code-input"] = oneTimeCodeInput
+	declarations["v1/one-time-code-input.json"] = oneTimeCodeInput
 }
 
-func oneTimeCodeInput(t testing.TB) []any {
-	return []any{formCase("a six-digit code that submits once full, and a four-digit one", schema.OperationCreate,
-		formOf(t, func(p *post) *form.Form {
+func oneTimeCodeInput(t testing.TB) []halogentest.Parts {
+	return []halogentest.Parts{
+		{Form: new(formOf(t, func(p *post) *form.Form {
 			return form.New(
 				form.NewOneTimeCodeInput(&p.Slug).Required().SubmitOnCompletion(),
 				form.NewOneTimeCodeInput(&p.Keywords).Length(4),
 			)
-		}), none, role("textbox", "Slug"), role("textbox", "Keywords"),
-	)}
+		}))},
+	}
 }
 
 func TestOneTimeCodeInputValidatesDigitsAndPreservesLeadingZeros(t *testing.T) {

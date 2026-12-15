@@ -11,11 +11,11 @@ import (
 
 func init() {
 	maps.Copy(declarations, halogentest.Declarations{
-		"forms/rich-editor-collaborative": richEditorCollaborative,
+		"v1/rich-editor-collaborative.json": richEditorCollaborative,
 	})
 }
 
-func richEditorCollaborative(t testing.TB) []any {
+func richEditorCollaborative(t testing.TB) []halogentest.Parts {
 	collaborative := formOf(t, func(r *review) *form.Form {
 		return form.New(form.NewRichEditor(&r.Content).
 			ToolbarButtons(
@@ -25,8 +25,7 @@ func richEditorCollaborative(t testing.TB) []any {
 			Collaborative())
 	})
 
-	return []any{
-		formCase("a collaborative editor", schema.OperationEdit, collaborative, map[string]any{"content": "<p>Begin with the smallest change.</p>"},
-			role("textbox", "Content"), roleNamed("button", "forms.fields.editor.bold")),
+	return []halogentest.Parts{
+		{Form: new(collaborative)},
 	}
 }
