@@ -119,6 +119,7 @@ func (p *Panel[U]) stack() web.Stack {
 	stack = append(stack,
 		auth.Session[U]{Username: p.loginField},
 		web.MiddlewareFunc(panelsession.Loaded),
+		panelsession.Ended{Opens: p.accounts.IsGuestRead},
 		web.MiddlewareFunc(p.localize),
 		inertia.Middleware{
 			RootView:       p.viewNamespace() + "::app",
