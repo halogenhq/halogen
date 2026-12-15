@@ -63,13 +63,13 @@
 | T73.33 | **Halogen crate tests on one fixture.** See the notes. | `rust/halogen/tests/**` but `docs.rs` and `parity/`, the assertions it moves into `rust/examples/demo/tests/**` | done |
 | T73.34 | **The renderer's components grouped by feature.** See the notes. | `packages/react/src/components/**` (moves), the imports in `pages/`, `layouts/`, `hooks/`, `lib/` and `preview/`, the controls' tests | done |
 | T73.35 | **Core helpers once (breaking).** See the notes. | `packages/core/src/{expr.ts,table-layout.ts,user-storage.ts,mask.ts,number-input.ts,format.ts,registry.ts,components.ts}`, the call sites of the renamed draft keys | done |
-| T73.36 | **Rust generators: every template a stub.** See the notes. | `rust/halogen/src/console/**`, the crate's stubs, the installer tests and `tests/fixtures/skeleton` of `rust/examples/demo` | blocked: written in Q6 without a compiler under the rule of 2026-12-14, so CI on its pull request is its first build and test |
-| T73.37 | **Frontend lints on oxlint's plugins.** See the notes. | the oxlint configs and a shared base, `packages/core/scripts/lint-strings.mjs`, the check scripts and size-limit of `packages/{core,react,conformance}/package.json`, `knip.jsonc`, `rust/examples/demo/{package.json,benches/**}` | blocked: written in Q6 without a compiler under the rule of 2026-12-14, so CI on its pull request is its first build and test; two literal checks have a blind spot (see Open after Q6) |
-| T73.38 | **Frontend source sweep (breaking).** See the notes. | `packages/{core,react,conformance}/src/**`, `packages/react/preview/**`, core's README and reference page | blocked: written in Q6 without a compiler under the rule of 2026-12-14, so CI on its pull request is its first build and test |
-| T73.39 | **Rust sweep and dependency hygiene.** See the notes. | `rust/halogen/src/**` but `console/**`, `rust/halogen-macros/src/**`, `rust/halogen-schema/src/**`, every `Cargo.toml`, `rust/deny.toml`, the crates' READMEs | blocked: written in Q6 without a compiler under the rule of 2026-12-14, so CI on its pull request is its first build and test |
-| T73.40 | **Go sweep.** See the notes. | `go/**`, `go/examples/**` | blocked: written in Q6 without a compiler under the rule of 2026-12-14, so CI on its pull request is its first build and test |
-| T73.41 | **AGENTS.md, skills and both editions share one coverage map.** See the notes. | `AGENTS.md`, `.agents/skills/**`, `rust/halogen/resources/agents/**`, `rust/examples/demo/README.md`, `go/examples/demo/README.md` | blocked: the docs' checks of CI on its pull request are its first |
-| T73.42 | **Upgrade guide and changelog.** See the notes. | `docs/rust/upgrade/**`, `CHANGELOG.md` | blocked: ten expected compiler errors of `upgrade/v0_4` wait for CI's toolchain (see Open after Q6) |
+| T73.36 | **Rust generators: every template a stub.** See the notes. | `rust/halogen/src/console/**`, the crate's stubs, the installer tests and `tests/fixtures/skeleton` of `rust/examples/demo` | done |
+| T73.37 | **Frontend lints on oxlint's plugins.** See the notes. | the oxlint configs and a shared base, `packages/core/scripts/lint-strings.mjs`, the check scripts and size-limit of `packages/{core,react,conformance}/package.json`, `knip.jsonc`, `rust/examples/demo/{package.json,benches/**}` | done |
+| T73.38 | **Frontend source sweep (breaking).** See the notes. | `packages/{core,react,conformance}/src/**`, `packages/react/preview/**`, core's README and reference page | done |
+| T73.39 | **Rust sweep and dependency hygiene.** See the notes. | `rust/halogen/src/**` but `console/**`, `rust/halogen-macros/src/**`, `rust/halogen-schema/src/**`, every `Cargo.toml`, `rust/deny.toml`, the crates' READMEs | done |
+| T73.40 | **Go sweep.** See the notes. | `go/**`, `go/examples/**` | done |
+| T73.41 | **AGENTS.md, skills and both editions share one coverage map.** See the notes. | `AGENTS.md`, `.agents/skills/**`, `rust/halogen/resources/agents/**`, `rust/examples/demo/README.md`, `go/examples/demo/README.md` | done |
+| T73.42 | **Upgrade guide and changelog.** See the notes. | `docs/rust/upgrade/**`, `CHANGELOG.md` | done |
 
 **Paths.** The task table names the files before Q1. Follow each move in later waves. The notes name the modules and files each task creates.
 
@@ -322,7 +322,7 @@
 **T73.36 notes**
 - **Change:** every generator template moves into stubs loaded with `laravel::embed!`, so `halogen:stubs` publishes all of them (`console/install/tables.rs:67,655`, `console/make_plugin.rs`). Insertion points are found from syn spans instead of brace counting (`console/edit.rs`). `console/stub.rs` and `console/stubs.rs` merge. The generator-output tests move from The Forge to console tests over a temp dir in `rust/halogen`, and `rust/examples/demo/tests/fixtures/skeleton` goes, CI's skeleton job covering installation into a real application. Prune builds its ULIDs with `laravel::str::Ulid::from_parts(millis, random)` instead of `ulid` 3.0.0 (`console/prune.rs:297-302`). It runs after every API change, so the templates are final, and T73.39 skips `console/**`, which this task sweeps.
 - **Done when:** the console has no `format!` template and counts no braces. `halogen:stubs` lists every template. The skeleton copy is gone.
-- **Open after Q6.** `halogen:stubs` keeps the names of its 119 templates in a list, which a test compares with the directory, since an `Embedded` lists no files (U70).
+- **Outcome.** `halogen:stubs` keeps the names of its 119 templates in a list, which a test compares with the directory, since an `Embedded` lists no files (U70).
 
 **T73.37 notes**
 - **Change:** `i18next/no-literal-string` through oxlint's `jsPlugins` replaces `packages/core/scripts/lint-strings.mjs` (107 lines), so a renderer or plugin installs the catalog lint the standard way. `values:check` becomes a Tailwind lint rule (eslint-plugin-better-tailwindcss `no-restricted-classes`) or goes. `tree:check` and T58.8's retired-library patterns in `bundle:check` and `.oxlintrc.json` go, keeping the `data-selected` check and the `data-agent` check while D53 holds. `bundle:check` fails on a missing `dist`. The renderer's oxlint sets `plugins` to eslint, typescript, unicorn, oxc, react and jsx-a11y, with `rules-of-hooks` and `exhaustive-deps` denied, on one shared base config for the four oxlint configs. knip covers the demo workspace, the redirects plugin and the browser suite with their entries, and `benches/collaborative-text` and its six devDependencies go. Give size-limit entries plain names.
@@ -358,7 +358,7 @@
 **T73.42 notes**
 - **Change:** the Rust edition's upgrade page for the release that ships P73 (`docs/rust/upgrade/`), written whole from the upgrade lines each task's pull request records: each breaking change, what a host changes and why, with the npm packages' changes. `CHANGELOG.md` gets the release's section. Go needs no upgrade page: the module is untagged until Go parity (D8).
 - **Done when:** every breaking change of T73.1 to T73.41 has its line, with a before and after sample that compiles in Shop.
-- **Open after Q6.** The ten cases of `rust/examples/shop/tests/compile_fail/upgrade/v0_4/` have no `.stderr` yet, so `compile_fail` and the docs test fail. In `rust/`, `TRYBUILD=overwrite cargo test -p halogen-shop --test compile_fail` writes them on the pinned toolchain, and the errors that `docs/rust/upgrade/0-4.md` quotes are then read against them.
+- **Outcome.** The ten cases of `rust/examples/shop/tests/compile_fail/upgrade/v0_4/` hold the errors that CI's toolchain printed, and the guide quotes them (#254).
 
 **Decisions** in [the decision log](../decisions.md)
 - **D69** makes Rust samples Shop files with named regions, as Go's are (T73.2, amends D63).
