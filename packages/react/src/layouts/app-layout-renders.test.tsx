@@ -46,6 +46,7 @@ const page = {
             brandName: 'The Forge',
             loginField: 'email',
             sidebar: {},
+            userMenu: { position: 'sidebar' },
             hasNavigationBadges: true,
             navigation: [
                 { label: 'Newsroom', items: [item('Posts', [item('Categories')]), item('Comments'), item('Tags')] },

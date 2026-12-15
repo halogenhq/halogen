@@ -26,11 +26,11 @@ function budget(name, limit, keys = []) {
 const page = (name, limit, component) => budget(name, limit, [`src/pages/${component}.tsx`]);
 
 export default [
-    budget('Entry', '120 kB'),
-    page('Login', '228 kB', 'Auth/Login'),
-    page('Dashboard', '265 kB', 'Dashboard'),
-    page('List', '315 kB', 'Resources/Index'),
-    page('Create', '292 kB', 'Resources/Create'),
-    page('Edit', '292 kB', 'Resources/Edit'),
-    page('View', '292 kB', 'Resources/View'),
+    budget('Entry', '118 kB'),
+    page('Login', '221 kB', 'Auth/Login'),
+    page('Dashboard', '259 kB', 'Dashboard'),
+    page('List', '305 kB', 'Resources/Index'),
+    page('Create', '288 kB', 'Resources/Create'),
+    page('Edit', '288 kB', 'Resources/Edit'),
+    page('View', '288 kB', 'Resources/View'),
 ];

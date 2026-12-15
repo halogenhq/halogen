@@ -17,9 +17,7 @@ import { pages } from '@/lib/pages';
 import type { CustomPage } from '@/lib/registry';
 import type { PageLayout } from '@/types';
 
-type HostPage = ComponentType<CustomPageProps<never>> & {
-    layout: (props: CustomPageProps<never> & SharedProps) => PageLayout;
-};
+type HostPage = ComponentType<never> & { layout: (props: never) => PageLayout };
 
 // A stable wrapper keeps a host page mounted across visits.
 const hostPages = new Map<string, HostPage>();

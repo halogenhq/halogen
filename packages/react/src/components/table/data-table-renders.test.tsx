@@ -169,7 +169,7 @@ describe("a list's renders", () => {
         vi.useFakeTimers();
         render(on(pageWith()));
         // The lazy parts of the toolbar settle first.
-        await act(async () => {});
+        await act(() => vi.dynamicImportSettled());
         expect(takeCommits()).toEqual(expect.arrayContaining(['cell 1 title', 'cell 3 status', 'row 2']));
         const search = screen.getByRole<HTMLInputElement>('textbox', { name: translations['table.search'] });
         for (const typed of ['r', 'ru', 'rust']) fireEvent.input(search, { target: { value: typed } });
@@ -185,7 +185,7 @@ describe("a list's renders", () => {
     it("are none as the navigation's badges arrive", async () => {
         const page = pageWith();
         const { rerender } = render(on(page));
-        await act(async () => {});
+        await act(() => vi.dynamicImportSettled());
         takeCommits();
         rerender(on(reload(page, { navigationBadges: { '/admin/comments': { label: '3' } } })));
         expect(takeCommits()).toEqual([]);
@@ -205,7 +205,7 @@ describe("a list's renders", () => {
     it('are the rows whose record or actions a poll changes', async () => {
         const page = pageWith();
         const { rerender } = render(on(page));
-        await act(async () => {});
+        await act(() => vi.dynamicImportSettled());
         takeCommits();
         rerender(on(reload(page, recordProps())));
         expect(takeCommits()).toEqual(['list']);
@@ -233,7 +233,7 @@ describe("a list's renders", () => {
         });
         const data = posts.map((post) => ({ ...post, created_at: '2026-03-04T11:55:00Z' }));
         const { rerender } = render(on(reload(page, recordProps(data))));
-        await act(async () => {});
+        await act(() => vi.dynamicImportSettled());
         expect(screen.getAllByText('5 minutes ago')).toHaveLength(3);
         takeCommits();
         vi.setSystemTime('2026-03-04T12:01:00Z');

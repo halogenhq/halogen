@@ -244,17 +244,17 @@ The local page visits use the same query counts at both scales. The payloads var
 
 ### Initial JavaScript per page
 
-The bundle from CI run `48934892953` uses the same frontend as `f3be9245e`. Each row counts the files imported by one page entry. Different pages share files, so adding the rows would count common imports more than once.
+The bundle of `2dc91ff34`. Each row counts the files that one page and its layout import, with the entry's. Pages share most of them, so adding the rows would count those more than once. Both backends send the Brotli copies that the build writes.
 
-| Page | Files | Size | gzip |
+| Page | Files | Size | Brotli |
 |---|--:|--:|--:|
-| `Resources/Index` | 95 | 1,009.0 kB | 356.1 kB |
-| `Resources/Create` | 84 | 896.2 kB | 317.6 kB |
-| `Resources/Edit` | 126 | 1,146.3 kB | 409.7 kB |
-| `Resources/View` | 134 | 1,174.5 kB | 421.2 kB |
-| `Dashboard` | 106 | 1,091.1 kB | 385.2 kB |
-| `Pages/Show` | 128 | 1,179.3 kB | 421.4 kB |
-| `Auth/Login` | 43 | 742.3 kB | 255.9 kB |
+| `Resources/Index` | 10 | 1,082.6 kB | 301.7 kB |
+| `Resources/Create` | 10 | 1,022.9 kB | 284.8 kB |
+| `Resources/Edit` | 10 | 1,023.8 kB | 284.7 kB |
+| `Resources/View` | 10 | 1,024.0 kB | 284.8 kB |
+| `Dashboard` | 9 | 923.2 kB | 256.2 kB |
+| `Pages/Show` | 13 | 1,065.0 kB | 298.4 kB |
+| `Auth/Login` | 8 | 776.1 kB | 218.7 kB |
 
 ### What the numbers show
 

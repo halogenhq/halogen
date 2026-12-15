@@ -31,9 +31,9 @@ for (const name of Object.keys(pages) as PageName[]) {
         const [held, free] = [await asAdmin(browser), await asAdmin(browser)];
         const loads: PageLoad[] = [];
         for (const load of ['cold', 'repeat'] as const) {
-            const counted = await held.newPage();
-            const turns = await rounds(counted, path, ready(counted), load);
-            await counted.close();
+            const turned = await held.newPage();
+            const counted = await rounds(turned, path, ready(turned), load);
+            await turned.close();
             const timed = await free.newPage();
             const { counts, ...report } = await open(timed, path, ready(timed));
             await timed.close();
@@ -41,9 +41,10 @@ for (const name of Object.keys(pages) as PageName[]) {
             loads.push({
                 page: name,
                 load,
-                counts: { ...turns, ...counts },
+                counts: { ...counted.counts, ...counts },
                 budget: { ...budget, kB: kB[backend.name] },
                 ...report,
+                rounds: counted.turns,
             });
         }
         await Promise.all([held.close(), free.close()]);
