@@ -371,17 +371,11 @@ describe('CalloutView', () => {
 });
 
 describe('TableOfContents', () => {
-    const sections = ['Story', 'Publishing'].map((heading) => ({
-        component: 'Section',
-        heading,
-        children: [text(heading.toLowerCase(), `${heading} note`)],
-    })) as Component[];
-
     afterEach(() => {
         vi.unstubAllGlobals();
     });
 
-    it('marks the section in view as the current location as the page scrolls (U6)', async () => {
+    async function contentsOf(headings: string[]) {
         let report: (entries: Partial<IntersectionObserverEntry>[]) => void = () => {};
         vi.stubGlobal(
             'IntersectionObserver',
@@ -393,24 +387,43 @@ describe('TableOfContents', () => {
                 disconnect() {}
             },
         );
+        const sections = headings.map((heading, index) => ({
+            component: 'Section',
+            heading,
+            children: [text(`note_${index}`, `${heading} note`)],
+        })) as Component[];
         function Page() {
             const store = useFormStore({ components: sections, operation: 'create' });
             return <FormRenderer store={store} resourceUrl="/admin/posts" tableOfContents fillsPage />;
         }
         render(<Page />);
         const contents = within(await screen.findByRole('navigation', { name: 'Contents' }));
-        expect(contents.getByRole('link', { name: 'Story' }).getAttribute('aria-current')).toBe('location');
-        expect(contents.getByRole('link', { name: 'Publishing' }).getAttribute('aria-current')).toBeNull();
+        return {
+            current: (name: string | RegExp) => contents.getByRole('link', { name }).getAttribute('aria-current'),
+            scroll: (from: string, to: string) =>
+                act(() =>
+                    report([
+                        { target: document.getElementById(from)!, isIntersecting: false },
+                        { target: document.getElementById(to)!, isIntersecting: true },
+                    ]),
+                ),
+        };
+    }
 
-        const story = document.getElementById('section-story')!;
-        const publishing = document.getElementById('section-publishing')!;
-        act(() =>
-            report([
-                { target: story, isIntersecting: false },
-                { target: publishing, isIntersecting: true },
-            ]),
-        );
-        expect(contents.getByRole('link', { name: 'Publishing' }).getAttribute('aria-current')).toBe('location');
-        expect(contents.getByRole('link', { name: 'Story' }).getAttribute('aria-current')).toBeNull();
+    it('marks the section in view as the current location as the page scrolls (U6)', async () => {
+        const { current, scroll } = await contentsOf(['Story', 'Publishing']);
+        expect(current('Story')).toBe('location');
+        expect(current('Publishing')).toBeNull();
+
+        scroll('section-story', 'section-publishing');
+        expect(current('Publishing')).toBe('location');
+        expect(current('Story')).toBeNull();
+    });
+
+    it('marks a section whose heading breaks over two lines', async () => {
+        const { current, scroll } = await contentsOf(['Story', 'Billing\naddress']);
+        scroll('section-story', 'section-billing-address');
+        expect(current(/Billing\s+address/)).toBe('location');
+        expect(current('Story')).toBeNull();
     });
 });
