@@ -10,13 +10,13 @@ import {
     type Repeater,
     type RepeaterColumn,
 } from '@halogenhq/core';
+import { choiceLayout, gridColumns } from '@halogenhq/core/grid';
 import type { FormDataConvertible } from '@inertiajs/core';
 import { ChevronDownIcon } from 'lucide-react';
-import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useId, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import { flushSync } from 'react-dom';
 import { disclosureToggle } from '@/components/fields/control-state';
 import { FieldHeading, FieldHelperText, RequiredMark } from '@/components/fields/field-label';
-import { choiceLayout, gridColumns } from '@/components/fields/grid';
 import {
     AddBetween,
     AddButton,
@@ -185,7 +185,7 @@ export function RepeaterField(props: Props) {
                 labelOf={headingOf}
                 orientation={grid ? 'grid' : 'vertical'}
                 className={layout.className}
-                style={'style' in layout ? layout.style : undefined}
+                style={'style' in layout ? (layout.style as CSSProperties) : undefined}
             >
                 {(index, key, handle, sortable) => {
                     const { heading, store: itemStore, invalid, siblings, path } = item(index);

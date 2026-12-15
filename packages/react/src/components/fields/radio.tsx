@@ -1,7 +1,8 @@
 import { descriptionId, errorId, type FieldProps, type Radio } from '@halogenhq/core';
+import { gridColumns } from '@halogenhq/core/grid';
 import { fieldSurface } from '@/components/fields/control-state';
 import { FieldHeading, FieldHelperText } from '@/components/fields/field-label';
-import { ChoiceGrid, gridColumns } from '@/components/fields/grid';
+import { ChoiceGrid } from '@/components/fields/grid';
 import { toKey } from '@/components/fields/select';
 import { Field, FieldContent, FieldDescription, FieldError, FieldLabel, FieldSet } from '@/components/ui/field';
 import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group';

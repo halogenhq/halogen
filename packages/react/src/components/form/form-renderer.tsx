@@ -26,11 +26,12 @@ import {
     type Tab,
 } from '@halogenhq/core';
 import { pageCards } from '@halogenhq/core/page-cards';
+import { gridColumns, gridItem, type PerSize } from '@halogenhq/core/grid';
 import { router } from '@inertiajs/react';
-import { useEffect, useRef } from 'react';
+import { type CSSProperties, useEffect, useRef } from 'react';
 import { Suspense } from '@/components/suspense';
 import { ActionsRow, FormActionsProvider } from '@/components/fields/form-actions';
-import * as grid from '@/components/fields/grid';
+import { GridLayout } from '@/components/fields/grid';
 import * as section from '@/components/fields/section';
 import { chunks, entryChunk, lazyExport, preload } from '@/components/form/form-chunks';
 import {
@@ -127,7 +128,7 @@ export function FormRenderer({
         resourceUrl,
         optionLabels,
         entryUrls,
-        columns: grid.gridColumns(columns),
+        columns: gridColumns(columns),
         recordKey,
         files,
         renderItems,
@@ -143,13 +144,13 @@ export function FormRenderer({
             <Items components={store.components} columns={context.columns} fallback="full" context={context} wraps />
         </div>
     ) : (
-        <grid.GridLayout ref={root} columns={context.columns} data-halogen-form="">
+        <GridLayout ref={root} columns={context.columns} data-halogen-form="">
             {fillsPage ? (
                 <Cards components={store.components} context={context} />
             ) : (
                 <Items components={store.components} columns={context.columns} fallback="full" context={context} />
             )}
-        </grid.GridLayout>
+        </GridLayout>
     );
     return (
         <FormActionsProvider value={store}>
@@ -166,11 +167,11 @@ export function FormRenderer({
 }
 
 /** The components of a repeater's item or a builder's block, in a grid of their own columns, one column each. */
-function renderItems(components: Component[], columns: grid.PerSize<number>, context: FormContext) {
+function renderItems(components: Component[], columns: PerSize<number>, context: FormContext) {
     return (
-        <grid.GridLayout columns={columns}>
+        <GridLayout columns={columns}>
             <Items components={components} columns={columns} fallback={1} context={context} />
-        </grid.GridLayout>
+        </GridLayout>
     );
 }
 
@@ -185,7 +186,7 @@ function Items({
     wraps = false,
 }: {
     components: Component[];
-    columns: grid.PerSize<number>;
+    columns: PerSize<number>;
     fallback: ColumnSpan;
     context: FormContext;
     flex?: Flex;
@@ -197,7 +198,7 @@ function Items({
             ? { className: 'min-w-column max-w-full', style: undefined }
             : row
               ? { className: flex.flexItem(row, component as { grow?: boolean | null }), style: undefined }
-              : grid.gridItem(columns, isBuiltin(component) ? placement(component) : component, fallback);
+              : gridItem(columns, isBuiltin(component) ? placement(component) : component, fallback);
     return shownComponents(components, operation).map((component, index) => {
         if (isCustomField(component)) {
             const state = states.get(component.name) ?? settled;
@@ -209,7 +210,7 @@ function Items({
                     data-halogen-field={component.component}
                     data-halogen-state={context.store.errors[component.name] ? 'invalid' : 'valid'}
                     className={cn('min-w-0', inlineLabel(component, context), span.className)}
-                    style={span.style}
+                    style={span.style as CSSProperties}
                 >
                     <HostField
                         component={inGroup(onPage(component, operation, state.required), context)}
@@ -222,7 +223,11 @@ function Items({
         if (isCustomEntry(component)) {
             const span = place(component);
             return (
-                <div key={`entry-${component.name}`} className={cn('min-w-0', span.className)} style={span.style}>
+                <div
+                    key={`entry-${component.name}`}
+                    className={cn('min-w-0', span.className)}
+                    style={span.style as CSSProperties}
+                >
                     <Suspense fallback={<Skeleton className="h-control" />}>
                         <EntryView
                             component={component}
@@ -238,14 +243,14 @@ function Items({
             const span = place(component);
             // Each component it holds is a slot of its own, in a grid of one column.
             const slots = shownComponents(component.children, operation).map((child) =>
-                renderItems([child], grid.gridColumns({}), context),
+                renderItems([child], gridColumns({}), context),
             );
             return (
                 <div
                     key={`layout-${index}`}
                     hidden={isHidden(component, context.store)}
                     className={cn('min-w-0', span.className)}
-                    style={span.style}
+                    style={span.style as CSSProperties}
                 >
                     <CustomLayoutView component={component} slots={slots} />
                 </div>
@@ -267,7 +272,7 @@ function Items({
                     key={`layout-${index}`}
                     hidden={isHidden(component, context.store)}
                     className={cn('min-w-0', span.className)}
-                    style={span.style}
+                    style={span.style as CSSProperties}
                 >
                     <Layout
                         component={component}
@@ -286,7 +291,7 @@ function Items({
                     key={`content-${index}`}
                     hidden={isHiddenByConditions(component, context.store.submitted)}
                     className={cn('min-w-0', span.className)}
-                    style={span.style}
+                    style={span.style as CSSProperties}
                 >
                     <Content component={component} />
                 </div>
@@ -294,7 +299,11 @@ function Items({
         }
         if (isEntry(component)) {
             return (
-                <div key={`entry-${component.name}`} className={cn('min-w-0', span.className)} style={span.style}>
+                <div
+                    key={`entry-${component.name}`}
+                    className={cn('min-w-0', span.className)}
+                    style={span.style as CSSProperties}
+                >
                     <Suspense fallback={<Skeleton className="h-control" />}>
                         <EntryView
                             component={component}
@@ -316,7 +325,7 @@ function Items({
                 data-halogen-field={component.component}
                 data-halogen-state={context.store.errors[component.name] ? 'invalid' : 'valid'}
                 className={cn('min-w-0', inlineLabel(component, context), span.className)}
-                style={span.style}
+                style={span.style as CSSProperties}
             >
                 <BuiltinField
                     component={inGroup(onPage(component, operation, state.required), context)}
@@ -351,14 +360,14 @@ function Cards({ components, context }: { components: Component[]; context: Form
             >
                 <div data-halogen-card="" className="section-card">
                     <div className="section-body">
-                        <grid.GridLayout columns={context.columns}>
+                        <GridLayout columns={context.columns}>
                             <Items
                                 components={card.components}
                                 columns={context.columns}
                                 fallback="full"
                                 context={{ ...context, nested: true }}
                             />
-                        </grid.GridLayout>
+                        </GridLayout>
                     </div>
                 </div>
             </div>
@@ -379,24 +388,24 @@ function Layout({ component, context }: { component: LayoutComponent; context: F
         context: FormContext,
         className?: string,
     ) => {
-        const columns = own && Object.keys(own).length > 0 ? grid.gridColumns(own) : context.columns;
+        const columns = own && Object.keys(own).length > 0 ? gridColumns(own) : context.columns;
         return (
-            <grid.GridLayout columns={columns} className={className}>
+            <GridLayout columns={columns} className={className}>
                 <Items
                     components={children}
                     columns={columns}
                     fallback={columns === context.columns ? 'full' : 1}
                     context={context}
                 />
-            </grid.GridLayout>
+            </GridLayout>
         );
     };
     const ownColumns = (children: Component[], columns: ResponsiveCount | undefined, inner = context) => {
-        const all = grid.gridColumns(columns ?? {});
+        const all = gridColumns(columns ?? {});
         return (
-            <grid.GridLayout columns={all}>
+            <GridLayout columns={all}>
                 <Items components={children} columns={all} fallback={1} context={inner} />
-            </grid.GridLayout>
+            </GridLayout>
         );
     };
     const invalidFields = (children: Component[]) =>

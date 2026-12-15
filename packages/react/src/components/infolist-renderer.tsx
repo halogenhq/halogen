@@ -16,10 +16,11 @@ import {
     type ResourceRecord,
 } from '@halogenhq/core';
 import { pageCards } from '@halogenhq/core/page-cards';
+import { gridColumns, gridItem, type PerSize } from '@halogenhq/core/grid';
 import { WhenVisible } from '@inertiajs/react';
-import type { ReactNode } from 'react';
+import type { CSSProperties, ReactNode } from 'react';
 import { EntryView, type RenderSuffixAction } from '@/components/entries/entry';
-import * as grid from '@/components/fields/grid';
+import { GridLayout } from '@/components/fields/grid';
 import { UnknownComponent } from '@/components/host-component';
 import { SectionLayout } from '@/components/fields/section';
 import { CustomLayoutView } from '@/components/layouts/custom-layout';
@@ -55,7 +56,7 @@ type Context = {
     values: Record<string, unknown>;
     urls: Record<string, string>;
     lazyEntries: Record<string, EntryStates>;
-    columns: grid.PerSize<number>;
+    columns: PerSize<number>;
     renderSuffixAction?: RenderSuffixAction;
     renderHeaderAction?: RenderSuffixAction;
     /** Whether the components are inside a card, where a section is drawn flat rather than as a card of its own. */
@@ -78,18 +79,18 @@ export function InfolistRenderer({
     renderHeaderAction,
     fillsPage,
 }: Props) {
-    const columns = grid.gridColumns(infolist.columns);
+    const columns = gridColumns(infolist.columns);
     const context = { values: record, urls: entryUrls, lazyEntries, columns, renderSuffixAction, renderHeaderAction };
     if (!fillsPage) {
         return (
-            <grid.GridLayout columns={columns}>
+            <GridLayout columns={columns}>
                 <Items components={infolist.components} columns={columns} fallback="full" context={context} />
-            </grid.GridLayout>
+            </GridLayout>
         );
     }
     // The page's cards (core's `pageCards`): each run of entries between the sections sits in a card of its own.
     return (
-        <grid.GridLayout columns={columns}>
+        <GridLayout columns={columns}>
             {pageCards(infolist.components, 'view').map((card, index) =>
                 card.framed ? (
                     <Items
@@ -103,20 +104,20 @@ export function InfolistRenderer({
                     <div key={index} className="col-span-full min-w-0">
                         <div data-halogen-card="" className="section-card">
                             <div className="section-body">
-                                <grid.GridLayout columns={columns}>
+                                <GridLayout columns={columns}>
                                     <Items
                                         components={card.components}
                                         columns={columns}
                                         fallback="full"
                                         context={{ ...context, nested: true }}
                                     />
-                                </grid.GridLayout>
+                                </GridLayout>
                             </div>
                         </div>
                     </div>
                 ),
             )}
-        </grid.GridLayout>
+        </GridLayout>
     );
 }
 
@@ -131,15 +132,19 @@ function Items({
     context,
 }: {
     components: Component[];
-    columns: grid.PerSize<number>;
+    columns: PerSize<number>;
     fallback: ColumnSpan;
     context: Context;
 }) {
     return shownComponents(components, 'view').map((component, index) => {
         if (isCustomEntry(component)) {
-            const span = grid.gridItem(columns, component, fallback);
+            const span = gridItem(columns, component, fallback);
             return (
-                <div key={`entry-${component.name}`} className={cn('min-w-0', span.className)} style={span.style}>
+                <div
+                    key={`entry-${component.name}`}
+                    className={cn('min-w-0', span.className)}
+                    style={span.style as CSSProperties}
+                >
                     <EntryView
                         component={component}
                         value={context.values[component.name]}
@@ -149,16 +154,20 @@ function Items({
             );
         }
         if (isCustomLayout(component)) {
-            const span = grid.gridItem(columns, component, fallback);
-            const one = grid.gridColumns({});
+            const span = gridItem(columns, component, fallback);
+            const one = gridColumns({});
             // Each component it holds is a slot of its own, in a grid of one column.
             const slots = shownComponents(component.children, 'view').map((child, slot) => (
-                <grid.GridLayout key={slot} columns={one}>
+                <GridLayout key={slot} columns={one}>
                     <Items components={[child]} columns={one} fallback="full" context={context} />
-                </grid.GridLayout>
+                </GridLayout>
             ));
             return (
-                <div key={`layout-${index}`} className={cn('min-w-0', span.className)} style={span.style}>
+                <div
+                    key={`layout-${index}`}
+                    className={cn('min-w-0', span.className)}
+                    style={span.style as CSSProperties}
+                >
                     <CustomLayoutView component={component} slots={slots} />
                 </div>
             );
@@ -170,17 +179,25 @@ function Items({
                 </div>
             );
         }
-        const span = grid.gridItem(columns, placement(component), fallback);
+        const span = gridItem(columns, placement(component), fallback);
         if (isLayout(component)) {
             return (
-                <div key={`layout-${index}`} className={cn('min-w-0', span.className)} style={span.style}>
+                <div
+                    key={`layout-${index}`}
+                    className={cn('min-w-0', span.className)}
+                    style={span.style as CSSProperties}
+                >
                     <Layout component={component} context={context} />
                 </div>
             );
         }
         if (isEntry(component)) {
             return (
-                <div key={`entry-${component.name}`} className={cn('min-w-0', span.className)} style={span.style}>
+                <div
+                    key={`entry-${component.name}`}
+                    className={cn('min-w-0', span.className)}
+                    style={span.style as CSSProperties}
+                >
                     <EntryView
                         component={component}
                         value={context.values[component.name]}
@@ -188,7 +205,7 @@ function Items({
                         renderSuffixAction={context.renderSuffixAction}
                         nested={context.nested}
                         renderSchema={(children, columns, states) => (
-                            <grid.GridLayout columns={columns}>
+                            <GridLayout columns={columns}>
                                 <Items
                                     components={children}
                                     columns={columns}
@@ -200,7 +217,7 @@ function Items({
                                         renderSuffixAction: undefined,
                                     }}
                                 />
-                            </grid.GridLayout>
+                            </GridLayout>
                         )}
                     />
                 </div>
@@ -216,14 +233,14 @@ function Items({
  */
 function Layout({ component, context }: { component: LayoutComponent; context: Context }) {
     const infolistColumns = (children: Component[], context: Context) => (
-        <grid.GridLayout columns={context.columns}>
+        <GridLayout columns={context.columns}>
             <Items components={children} columns={context.columns} fallback="full" context={context} />
-        </grid.GridLayout>
+        </GridLayout>
     );
-    const ownColumns = (children: Component[], columns: grid.PerSize<number>) => (
-        <grid.GridLayout columns={columns}>
+    const ownColumns = (children: Component[], columns: PerSize<number>) => (
+        <GridLayout columns={columns}>
             <Items components={children} columns={columns} fallback={1} context={context} />
-        </grid.GridLayout>
+        </GridLayout>
     );
     switch (component.component) {
         case 'Section':
@@ -245,24 +262,24 @@ function Layout({ component, context }: { component: LayoutComponent; context: C
             );
         case 'Grid':
         case 'Group':
-            return ownColumns(component.children, grid.gridColumns(component.columns ?? {}));
+            return ownColumns(component.children, gridColumns(component.columns ?? {}));
         case 'Flex':
             return (
                 <FlexLayout component={component}>
                     {component.children.map((child, index) => (
                         <div key={index} className={flexItem(component, child as { grow?: boolean | null })}>
-                            {ownColumns([child], grid.gridColumns({}))}
+                            {ownColumns([child], gridColumns({}))}
                         </div>
                     ))}
                 </FlexLayout>
             );
         // An infolist holds no fields, so fused ones show only what else the group holds.
         case 'FusedGroup':
-            return ownColumns(component.children, grid.gridColumns(component.columns ?? {}));
+            return ownColumns(component.children, gridColumns(component.columns ?? {}));
         case 'Fieldset':
             return (
                 <FieldsetLayout component={component}>
-                    {ownColumns(component.children, grid.gridColumns(component.columns))}
+                    {ownColumns(component.children, gridColumns(component.columns))}
                 </FieldsetLayout>
             );
         case 'Tabs':

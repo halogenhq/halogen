@@ -73,6 +73,16 @@
             "types": "./dist/date-filter.d.ts",
             "import": "./dist/date-filter.js"
         },
+        "./date-time": {
+            "@halogenhq/source": "./src/date-time.ts",
+            "types": "./dist/date-time.d.ts",
+            "import": "./dist/date-time.js"
+        },
+        "./grid": {
+            "@halogenhq/source": "./src/grid.ts",
+            "types": "./dist/grid.d.ts",
+            "import": "./dist/grid.js"
+        },
         "./query-builder": {
             "@halogenhq/source": "./src/query-builder.ts",
             "types": "./dist/query-builder.d.ts",

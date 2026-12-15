@@ -1,5 +1,16 @@
 import { errorId, type DateTimePicker, type FieldProps, type TimePicker } from '@halogenhq/core';
 import {
+    MIDNIGHT,
+    nativeText,
+    partsOf,
+    steppedTimes,
+    toWire,
+    wireOf,
+    withSeconds,
+    zoneNote,
+    type Parts,
+} from '@halogenhq/core/date-time';
+import {
     createDatePickerController,
     DatePicker,
     DatePickerContent,
@@ -12,11 +23,10 @@ import { useMemo, useState, type ChangeEvent, type CSSProperties } from 'react';
 import { controlState, groupControlState } from '@/components/fields/control-state';
 import { FieldHeading, FieldHelperText } from '@/components/fields/field-label';
 import { Icon } from '@/components/icon';
-import { Button } from '@/components/ui/button';
 import { CalendarMonths } from '@/components/patterns/calendar-months';
 import { Field, FieldError } from '@/components/ui/field';
 import { Input } from '@/components/ui/input';
-import { InputGroup, InputGroupAddon, InputGroupInput } from '@/components/ui/input-group';
+import { InputGroup, InputGroupAddon, InputGroupButton, InputGroupInput } from '@/components/ui/input-group';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { cn } from '@/lib/cn';
 import { useFormattingLocale, useTimeZone } from '@/lib/format';
@@ -81,11 +91,6 @@ function DesignedDateTimePicker(props: FieldProps<DateTimePicker>) {
     );
 }
 
-/** What a picker shows: the date, `YYYY-MM-DD`, and the time, `HH:MM:SS`, either of which may be empty. */
-export type Parts = { date: string | null; time: string | null };
-
-const MIDNIGHT = '00:00:00';
-
 /** The zone that a picker shows its instants in: its own `timezone`, or else the panel's. */
 export function usePickerZone(component: DateTimePicker) {
     const panelZone = useTimeZone();
@@ -124,44 +129,6 @@ export function usePickerParts(
     return [parts, change] as const;
 }
 
-/**
- * The offset of the zone that an instant's picker shows `parts` in, written in `locale`, or `null` for a date or a wall
- * time.
- */
-export function zoneNote(component: DateTimePicker, parts: Parts, zone: string, locale: string) {
-    return component.withoutTime || component.withoutTimezone ? null : timeZone(wallOf(parts), zone, locale);
-}
-
-/** What a picker shows of the value `wire`, which it writes as `component` says, in `zone`. */
-function partsOf(wire: string, component: DateTimePicker, zone: string): Parts {
-    const wall = component.withoutTime
-        ? date(wire)
-        : component.withoutTimezone
-          ? wallTimeText(wire, 19)
-          : local(wire, zone, 19);
-    if (wall === '') return { date: null, time: null };
-    return { date: wall.slice(0, 10), time: component.withoutTime ? null : wall.slice(11, 19) };
-}
-
-/**
- * The value that a picker writes for `parts`: `null` without a date, and a date's time at midnight until one is picked.
- */
-function wireOf({ date, time }: Parts, component: DateTimePicker, zone: string) {
-    if (date === null) return null;
-    if (component.withoutTime) return date;
-    const wall = `${date}T${seconds(time ?? MIDNIGHT)}`;
-    return component.withoutTimezone ? wall : new Date(instant(wall, zone)).toISOString();
-}
-
-/** `HH:MM:SS` of a time that may lack its seconds. */
-function seconds(time: string) {
-    return time.length === 5 ? `${time}:00` : time.slice(0, 8);
-}
-
-function wallOf({ date, time }: Parts) {
-    return date === null ? '' : `${date}T${seconds(time ?? MIDNIGHT)}`;
-}
-
 type CalendarPickerProps = {
     component: DateTimePicker;
     id: string;
@@ -194,35 +161,36 @@ function CalendarPicker(props: CalendarPickerProps) {
             disabled={disabled}
             readOnly={component.readOnly ?? undefined}
         >
-            <div className={DATE_BOX} style={inputWidth(component)}>
-                {prefixIcon && <Icon name={prefixIcon} aria-hidden="true" className={cn(AFFIX, 'start-2.5')} />}
+            <InputGroup
+                className={cn(
+                    'h-control max-w-(--input-width)',
+                    controlState({ readOnly: component.readOnly, disabled }),
+                )}
+                style={inputWidth(component)}
+            >
                 <DatePickerInput
                     id={id}
                     required={component.required}
                     onBlur={onBlur}
                     aria-invalid={invalid}
                     aria-describedby={describedBy}
-                    className={cn(
-                        INPUT,
-                        prefixIcon && 'ps-8',
-                        suffixIcon ? 'pe-14' : 'pe-9',
-                        controlState({ readOnly: component.readOnly, disabled }),
-                    )}
+                    render={<InputGroupInput className={groupControlState({ disabled })} />}
                 />
-                {suffixIcon && <Icon name={suffixIcon} aria-hidden="true" className={cn(AFFIX, 'end-8')} />}
-                <DatePickerTrigger
-                    aria-label={t('forms.fields.date.choose', { label })}
-                    render={
-                        <Button
-                            variant="ghost"
-                            size="icon-xs"
-                            className="absolute end-1.5 top-1/2 -translate-y-1/2 text-muted-foreground"
-                        />
-                    }
-                >
-                    <CalendarIcon aria-hidden="true" />
-                </DatePickerTrigger>
-            </div>
+                {prefixIcon && (
+                    <InputGroupAddon align="inline-start">
+                        <Icon name={prefixIcon} aria-hidden="true" />
+                    </InputGroupAddon>
+                )}
+                <InputGroupAddon align="inline-end">
+                    {suffixIcon && <Icon name={suffixIcon} aria-hidden="true" />}
+                    <DatePickerTrigger
+                        aria-label={t('forms.fields.date.choose', { label })}
+                        render={<InputGroupButton size="icon-xs" variant="ghost" />}
+                    >
+                        <CalendarIcon aria-hidden="true" />
+                    </DatePickerTrigger>
+                </InputGroupAddon>
+            </InputGroup>
             <DatePickerContent className={POPUP}>
                 <CalendarMonths />
             </DatePickerContent>
@@ -242,32 +210,12 @@ export function calendarProps(component: DateTimePicker, zone: string) {
     };
 }
 
-// The registry's `Input` box with its focus and invalid rings, so that it lines up with the text inputs and selects of its
-// row.
-export const INPUT =
-    'h-control w-full min-w-0 rounded-lg border border-input bg-transparent px-2.5 py-1 text-sm transition-(--control-transition) duration-(--duration-fast) outline-none placeholder:text-muted-foreground pointer-coarse:text-base hover:border-border-strong focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 aria-invalid:border-destructive aria-invalid:ring-3 aria-invalid:ring-destructive/20 dark:aria-invalid:border-destructive/50 dark:aria-invalid:ring-destructive/40 data-disabled:pointer-events-none data-disabled:cursor-not-allowed data-disabled:border-border data-disabled:text-muted-foreground';
-
-// Each segment takes the focus in turn, so the box draws the input's ring while one of them has it. A segment is an
-// input, as wide as its `size` unless it sizes to its text: from a 24 px target that holds two tabular digits, the day
-// period, such as PM or CH, takes what it needs. It starts at a stepped time's width, so the two line up in a column.
-export const TIME_BOX = cn(
-    INPUT,
-    'inline-flex w-fit min-w-field-time shrink-0 items-center tabular-nums focus-within:border-ring focus-within:ring-3 focus-within:ring-ring/50',
-    '[&_[data-slot=time-input-segment]]:min-h-6 [&_[data-slot=time-input-segment]:not([data-type=literal])]:field-sizing-content [&_[data-slot=time-input-segment]:not([data-type=literal])]:min-w-6 [&_[data-slot=time-input-segment]]:rounded-sm [&_[data-slot=time-input-segment]]:px-0.5 [&_[data-slot=time-input-segment]]:text-center [&_[data-slot=time-input-segment]]:outline-none [&_[data-slot=time-input-segment]:focus]:bg-accent [&_[data-slot=time-input-segment]:focus]:text-accent-foreground [&_[data-slot=time-input-segment][data-empty]]:text-muted-foreground',
-);
-
-// The box around a date's input and its trigger: as wide as its container lets it, up to the field's `inputWidth`.
-export const DATE_BOX = 'relative w-full max-w-(--input-width)';
-
-/** The custom property that `DATE_BOX` reads, from the schema's width of the date's input. */
+// The date's input is as wide as its container lets it, up to the field's `inputWidth`.
 export function inputWidth(component: DateTimePicker) {
     return { '--input-width': component.inputWidth } as CSSProperties;
 }
 
-/** A prefix or suffix icon inside the date's input, as an input group's add-on draws it. */
-const AFFIX = 'pointer-events-none absolute top-1/2 size-4 -translate-y-1/2 text-muted-foreground';
-
-/** The calendar's popup, as the registry's popover draws it, or a sheet on a small touch screen. */
+// The calendar's popup, which a small touch screen shows as a sheet.
 export const POPUP =
     'rounded-xl border border-border bg-popover text-sm text-popover-foreground shadow-md outline-hidden data-[presentation=sheet]:rounded-b-none';
 
@@ -297,7 +245,7 @@ export function TimeControl(props: TimeControlProps) {
 
     if ((hoursStep || minutesStep) && !secondsStep) {
         const times = steppedTimes(hoursStep ?? 1, minutesStep ?? 1, bounds.min, bounds.max);
-        const current = value === null ? null : seconds(value);
+        const current = value === null ? null : withSeconds(value);
         const clock = new Intl.DateTimeFormat(locale, { hour: '2-digit', minute: '2-digit', timeZone: 'UTC' });
         const items = (current === null || times.includes(current) ? times : [current, ...times].sort()).map(
             (time) => ({ value: time, label: clock.format(Date.parse(`1970-01-01T${time}Z`)) }),
@@ -355,21 +303,15 @@ export function TimeControl(props: TimeControlProps) {
             onBlur={onBlur}
             aria-invalid={invalid}
             aria-describedby={describedBy}
-            className={cn(TIME_BOX, controlState({ readOnly, disabled }))}
+            render={<InputGroup />}
+            // Its minimum is important over the group's `min-w-0`, which the registry's merge keeps beside a name it
+            // doesn't know.
+            className={cn(
+                'h-control w-fit min-w-field-time! shrink-0 time-segments',
+                controlState({ readOnly, disabled }),
+            )}
         />
     );
-}
-
-/** The times, `HH:MM:00`, whose hour and minute are multiples of their steps, within `min` and `max`. */
-function steppedTimes(hoursStep: number, minutesStep: number, min?: string | null, max?: string | null) {
-    const times: string[] = [];
-    for (let hour = 0; hour < 24; hour += hoursStep) {
-        for (let minute = 0; minute < 60; minute += minutesStep) {
-            const time = `${String(hour).padStart(2, '0')}:${String(minute).padStart(2, '0')}:00`;
-            if ((!min || time >= min) && (!max || time <= max)) times.push(time);
-        }
-    }
-    return times;
 }
 
 /** The zone's offset beside the picker, such as `GMT+7`, named by the zone in its title. */
@@ -389,12 +331,16 @@ function NativeDateTimePicker(props: FieldProps<DateTimePicker>) {
     const zone = usePickerZone(component);
     const length = component.withoutSeconds ? 16 : 19;
     const wire = typeof value === 'string' ? value : '';
-    const show = (text: string) =>
-        withoutTime ? date(text) : zoneless ? wallTimeText(text, length) : local(text, zone, length);
+    const show = (text: string) => nativeText(text, component, zone, length);
     const bound = (day: string, time: string) => (withoutTime ? day : `${day}T${time}`.slice(0, length));
     const [input, setInput] = useState(() => show(wire));
     const [shown, setShown] = useState(wire);
-    const offset = zoneless ? null : timeZone(input, zone, useFormattingLocale());
+    const offset = zoneNote(
+        component,
+        { date: input.slice(0, 10) || null, time: input.slice(11) || null },
+        zone,
+        useFormattingLocale(),
+    );
     const zoneId = offset ? `${id}-time-zone` : undefined;
 
     // A value that the input didn't write, such as a reset one, replaces what it shows.
@@ -460,74 +406,4 @@ function NativeDateTimePicker(props: FieldProps<DateTimePicker>) {
             <FieldError id={errorId(id)}>{error}</FieldError>
         </Field>
     );
-}
-
-/**
- * The wire value of what the input shows: a date or a wall time itself when `zoneless`, or else the wall time in `zone`
- * as an instant in UTC.
- */
-function toWire(input: string, zoneless: boolean, zone: string) {
-    if (input === '' || zoneless) return input;
-    const at = instant(input, zone);
-    return Number.isNaN(at) ? input : new Date(at).toISOString();
-}
-
-/** `2026-12-02` for a date, or for an instant, its date in UTC, where a date without a time is stored. */
-function date(value: string) {
-    return /^\d{4}-\d{2}-\d{2}/.test(value) ? value.slice(0, 10) : '';
-}
-
-/** `2026-12-02T17:00` for a wall time, cut to `length` characters, or `''` for text that isn't one. */
-function wallTimeText(value: string, length: number) {
-    return /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}/.test(value) ? value.slice(0, length).padEnd(length, ':00') : '';
-}
-
-/** `2026-12-02T17:00:00` for an instant that is 17:00 in `zone`, cut to `length` characters, or `''` for no instant. */
-function local(value: string, zone: string, length: number) {
-    const at = Date.parse(value);
-    return value === '' || Number.isNaN(at) ? '' : wallTime(at, zone).slice(0, length);
-}
-
-/** The wall time in `zone` of the instant `at`, as `YYYY-MM-DDTHH:mm:ss`. */
-function wallTime(at: number, zone: string) {
-    const format = new Intl.DateTimeFormat('en-US', {
-        timeZone: zone,
-        hourCycle: 'h23',
-        year: 'numeric',
-        month: '2-digit',
-        day: '2-digit',
-        hour: '2-digit',
-        minute: '2-digit',
-        second: '2-digit',
-    });
-    const parts = Object.fromEntries(format.formatToParts(at).map((part) => [part.type, part.value]));
-    return `${parts.year.padStart(4, '0')}-${parts.month}-${parts.day}T${parts.hour}:${parts.minute}:${parts.second}`;
-}
-
-/** How far `zone`'s wall clock is ahead of UTC at the instant `at`, in milliseconds. */
-function zoneOffset(at: number, zone: string) {
-    const second = Math.floor(at / 1000) * 1000;
-    return Date.parse(`${wallTime(second, zone)}Z`) - second;
-}
-
-/**
- * The instant whose wall time in `zone` is `wall`, such as `2026-12-02T17:00`. The offset is taken again at the
- * instant first found, so that a wall time across a daylight saving change lands on the zone's offset there.
- */
-function instant(wall: string, zone: string) {
-    const asUtc = Date.parse(`${wall}Z`);
-    if (Number.isNaN(asUtc)) return Number.NaN;
-    return asUtc - zoneOffset(asUtc - zoneOffset(asUtc, zone), zone);
-}
-
-/**
- * The time zone `zone`, such as `Asia/Ho_Chi_Minh`, and its offset at the wall time `input` in it, or now, as `locale`
- * writes it, such as `GMT+7`.
- */
-function timeZone(input: string, zone: string, locale: string) {
-    const parsed = input === '' ? Number.NaN : instant(input, zone);
-    const format = new Intl.DateTimeFormat(locale, { timeZone: zone, timeZoneName: 'shortOffset' });
-    const parts = format.formatToParts(Number.isNaN(parsed) ? Date.now() : parsed);
-    const offset = parts.find((part) => part.type === 'timeZoneName')?.value;
-    return { name: zone, offset: offset ?? zone };
 }

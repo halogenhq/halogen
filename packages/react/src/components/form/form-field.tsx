@@ -23,11 +23,11 @@ import {
     type OptionLabels,
 } from '@halogenhq/core';
 import type { UploadTarget } from '@halogenhq/core/upload';
+import { gridColumns, type PerSize } from '@halogenhq/core/grid';
 import type { ReactNode } from 'react';
 import { Suspense } from '@/components/suspense';
 import * as checkbox from '@/components/fields/checkbox';
 import { FieldHeading, FieldHelperText, hasHelperText, hasHint } from '@/components/fields/field-label';
-import * as grid from '@/components/fields/grid';
 import * as textInput from '@/components/fields/text-input';
 import * as textarea from '@/components/fields/textarea';
 import * as toggle from '@/components/fields/toggle';
@@ -35,7 +35,6 @@ import { chunks, lazyExport, valueChunk } from '@/components/form/form-chunks';
 import { HostComponent } from '@/components/host-component';
 import { Field, FieldError, FieldLegend, FieldSet } from '@/components/ui/field';
 import { useLiveField } from '@/hooks/use-live-field';
-import { cn } from '@/lib/cn';
 import { useTranslator } from '@/lib/i18n';
 
 /**
@@ -53,7 +52,7 @@ export type FormContext = {
     optionLabels: OptionLabels;
     /** The URLs that the record's entries link to, by name. */
     entryUrls: Record<string, string>;
-    columns: grid.PerSize<number>;
+    columns: PerSize<number>;
     /** The route key of the record being edited, which a relationship select that ignores it leaves out. */
     recordKey?: string;
     files?: FormFiles;
@@ -74,7 +73,7 @@ export type FormContext = {
     /** Whether the fields are fused into one control, where each one's label is for screen readers alone. */
     fused?: boolean;
     /** The components of a repeater's item or a builder's block, in a grid of their own `columns`, one column each. */
-    renderItems: (components: Component[], columns: grid.PerSize<number>, context: FormContext) => ReactNode;
+    renderItems: (components: Component[], columns: PerSize<number>, context: FormContext) => ReactNode;
 };
 
 export const settled: FieldState = { hidden: false, required: false, disabled: false };
@@ -298,7 +297,7 @@ function Control({ component, state, context }: BuiltinFieldProps) {
             );
         case 'Repeater': {
             // A table's cell holds one of the item's components, across the whole cell.
-            const columns = grid.gridColumns(component.table?.length ? {} : component.columns);
+            const columns = gridColumns(component.table?.length ? {} : component.columns);
             return (
                 <RepeaterField
                     component={component}
@@ -325,7 +324,7 @@ function Control({ component, state, context }: BuiltinFieldProps) {
                     {...props}
                     store={store}
                     renderBlock={(block, item, idPrefix, siblings) =>
-                        context.renderItems(block.children, grid.gridColumns(block.columns), {
+                        context.renderItems(block.children, gridColumns(block.columns), {
                             ...context,
                             store: item,
                             idPrefix,
@@ -403,26 +402,9 @@ function controlProps(
     };
 }
 
-/**
- * Once its grid is `sm` wide, the classes that put a field's label beside its control when the field or a layout
- * around it asks to: the field's heading takes the first of three columns, and its control, helper text and error the
- * other two, under one another. A heading that holds more than its label, such as a hint or hint actions, spans the
- * three columns as a subgrid instead, its label in the first and the rest in the others, above the control, so that
- * nothing of it covers the control. A field drawn in a row, such as a toggle beside its label, keeps its own layout in
- * the control's two columns, in line with the other fields' controls. A popup that renders in place keeps out of the
- * grid. The control's rule leaves the heading out, as the two rules weigh the same and the later would move it.
- */
+// Core's `inline-label` puts the label beside the control once the field's grid is `sm` wide.
 export function inlineLabel(component: FormField, context: FormContext) {
-    if (!component.inlineLabel && !context.inlineLabel) return undefined;
-    return cn(
-        '@sm:[&>[role=group]:not([data-orientation=horizontal])]:grid @sm:[&>[role=group]:not([data-orientation=horizontal])]:grid-cols-3 @sm:[&>[role=group]:not([data-orientation=horizontal])]:items-start @sm:[&>[role=group]:not([data-orientation=horizontal])]:gap-x-4',
-        '@sm:[&>[role=group]:not([data-orientation=horizontal])>:not([popover],:first-child)]:col-span-2 @sm:[&>[role=group]:not([data-orientation=horizontal])>:not([popover],:first-child)]:col-start-2',
-        '@sm:[&>[role=group]:not([data-orientation=horizontal])>:first-child]:col-span-1 @sm:[&>[role=group]:not([data-orientation=horizontal])>:first-child]:col-start-1 @sm:[&>[role=group]:not([data-orientation=horizontal])>:first-child]:row-start-1 @sm:[&>[role=group]:not([data-orientation=horizontal])>:first-child]:pt-2',
-        '@sm:[&>[role=group]:not([data-orientation=horizontal])>:first-child:has(>:nth-child(2))]:col-span-3 @sm:[&>[role=group]:not([data-orientation=horizontal])>:first-child:has(>:nth-child(2))]:grid @sm:[&>[role=group]:not([data-orientation=horizontal])>:first-child:has(>:nth-child(2))]:grid-cols-subgrid @sm:[&>[role=group]:not([data-orientation=horizontal])>:first-child:has(>:nth-child(2))]:pt-0',
-        '@sm:[&>[role=group]:not([data-orientation=horizontal])>:first-child:has(>:nth-child(2))>:last-child]:col-end-4',
-        '@sm:[&:has(>[role=group][data-orientation=horizontal])]:grid @sm:[&:has(>[role=group][data-orientation=horizontal])]:grid-cols-3 @sm:[&:has(>[role=group][data-orientation=horizontal])]:gap-x-4',
-        '@sm:[&>[role=group][data-orientation=horizontal]]:col-span-2 @sm:[&>[role=group][data-orientation=horizontal]]:col-start-2',
-    );
+    return component.inlineLabel || context.inlineLabel ? 'inline-label' : undefined;
 }
 
 /** The field as `operation`'s page shows it: `required` there when `requiredOn` names the page or `requiredWhen` holds. */
