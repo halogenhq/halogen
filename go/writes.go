@@ -346,10 +346,6 @@ func (r *Resource[M, U]) saveForm(req *web.Request, record *M) (err error) {
 	return event.Dispatch(req, RecordUpdated{Panel: panelOf(req), Resource: r.labels.Slug, Key: key, Actor: auth.ID(req), Changes: changes})
 }
 
-// precognitive marks the resource's writes as ones that stop once a
-// precognitive request's input is valid.
-func (r *Resource[M, U]) precognitive() {}
-
 // replacedWriteKey is the context's key of the write that an action of the
 // request's puts in place of the model's: the built-in Edit's SaveFunc or
 // Delete's DeleteFunc.

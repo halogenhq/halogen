@@ -40,7 +40,9 @@ func TestTheFiltersBoot(t *testing.T) {
 			return table.New(table.NewTextColumn(&o.Number)).Filters(selectfilter.LabelledCustomerFilter(o))
 		}),
 	} {
-		halogentest.AssertResourceBoots(t, r)
+		t.Run(name, func(t *testing.T) {
+			halogentest.AssertResourceBoots(t, r)
+		})
 	}
 }
 
