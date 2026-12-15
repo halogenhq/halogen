@@ -132,14 +132,10 @@ func (b RendererBundle) Check() error {
 	return errors.Join(problems...)
 }
 
-// vendorNamespace returns the namespace that the application serves the
-// bundle under.
 func (b RendererBundle) vendorNamespace() string {
 	return "halogen-" + b.ID
 }
 
-// typeName returns the name of value's type without its package or a
-// pointer, such as FixtureRenderer, which the boot's problems name it by.
 func typeName(value any) string {
 	kind := reflect.TypeOf(value)
 	for kind != nil && kind.Kind() == reflect.Pointer {
@@ -152,7 +148,6 @@ func typeName(value any) string {
 	return kind.Name()
 }
 
-// rendererProblems returns what keeps the panel's renderer from serving it.
 func (p *Panel[U]) rendererProblems() []error {
 	err := p.rendererBundle.Check()
 	if err == nil {
@@ -166,7 +161,6 @@ func (p *Panel[U]) rendererProblems() []error {
 	return problems
 }
 
-// unjoin returns the errors that errors.Join joined into err, or err alone.
 func unjoin(err error) []error {
 	if joined, ok := err.(joinedError); ok {
 		return joined.Unwrap()
@@ -175,7 +169,7 @@ func unjoin(err error) []error {
 	return []error{err}
 }
 
-// joinedError is an error that errors.Join joined of others.
+// What errors.Join returns implements it.
 type joinedError interface {
 	Unwrap() []error
 }

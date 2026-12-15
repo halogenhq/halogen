@@ -9,9 +9,6 @@ import (
 	"go.laravel.com/urls"
 )
 
-// panelURL returns the URL of the route verb, with params, of the resource
-// or the custom page at slug in the panel of the request on ctx, under its
-// tenant.
 func panelURL(ctx context.Context, slug, verb string, params ...any) (string, error) {
 	panel, ok := ctx.Value(panelKey{}).(requestPanel)
 	if !ok {
@@ -21,10 +18,6 @@ func panelURL(ctx context.Context, slug, verb string, params ...any) (string, er
 	return urls.Route(ctx, panel.routeName(slug, verb), routeParams(ctx, params...)...)
 }
 
-// routeOf returns the name of resource's routes, its slug or a nested
-// resource's under its parent's, and the parameters that its routes take
-// before their own: a nested resource's parent record's, which a request
-// binds or Under names.
 func routeOf(resource anyResource) (string, []any, error) {
 	name, key, ok, err := resource.nestedRoute()
 	if err != nil {
@@ -37,20 +30,13 @@ func routeOf(resource anyResource) (string, []any, error) {
 	return resource.Labels().Slug, nil, nil
 }
 
-// pageURL returns the URL of resource's page verb, index, create, show or
-// edit, of the record whose route key is key for show and edit, in the
-// panel of the request on ctx, under its tenant. A simple resource's create
-// and edit open its list's modal, at ?create=1 and ?edit={key}.
 func pageURL(ctx context.Context, resource anyResource, verb, key string) (string, error) {
 	return resourcePageURL(func(slug, verb string, params ...any) (string, error) {
 		return panelURL(ctx, slug, verb, params...)
 	}, resource, verb, key)
 }
 
-// resourcePageURL returns pageURL's URL of resource through route, which
-// builds the URL of a route of a panel. The resource boots first, so one
-// that a function builds afresh takes its cluster's and its parent's place
-// in the URL as the one that the panel lists does.
+// The resource boots first, so one that a function builds afresh takes its cluster's and its parent's place in the URL.
 func resourcePageURL(route func(slug, verb string, params ...any) (string, error), resource anyResource, verb, key string) (string, error) {
 	if err := resource.boot(); err != nil {
 		return "", err
@@ -78,8 +64,6 @@ func resourcePageURL(route func(slug, verb string, params ...any) (string, error
 	return route(name, verb, params...)
 }
 
-// recordAuthorizer is what a record action of M for U has, whose type names
-// it.
 type recordAuthorizer[M, U any] interface {
 	Authorize(ctx context.Context, user *U, record *M) error
 }

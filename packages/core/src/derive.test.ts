@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
-import { derive, derivedFrom, slug } from './derive';
+import { derive, derivedFrom, initials, slug } from './derive';
 
 describe('slug', () => {
-    // The cases of laravel-rust's `slugs_keep_letters_and_digits_in_separated_words` with the `-` separator.
+    // The cases that the server's slugs are tested on, with the `-` separator.
     it.each([
         ['user@host', 'user-at-host'],
         ['سلام دنیا', 'سلام-دنیا'],
@@ -51,5 +51,16 @@ describe('derive', () => {
         expect(derive(using, null, { first_name: 'Ada', last_name: null })).toBe('Ada  {team}');
         expect(derivedFrom({ field: 'first_name', using })).toEqual(['first_name', 'last_name']);
         expect(derivedFrom({ field: 'title', using: 'slug' })).toEqual(['title']);
+    });
+});
+
+describe('initials', () => {
+    it.each([
+        ['Ann Lee', 'AL'],
+        ['ann', 'A'],
+        ['  Nguyễn  Thị\u3000Minh Khai ', 'NT'],
+        ['', ''],
+    ])('reads %j as %j', (name, expected) => {
+        expect(initials(name)).toBe(expected);
     });
 });

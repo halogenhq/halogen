@@ -15,7 +15,6 @@ import (
 	"halogenhq.dev/halogen/table"
 )
 
-// readOnlyFor lets the staff of ids see the clippings' table read-only.
 func readOnlyFor(ids ...int64) func() auth.Ability[staffer] {
 	return func() auth.Ability[staffer] {
 		return func(_ context.Context, user *staffer) error {
@@ -68,8 +67,6 @@ func TestAnEmptyListOffersOnlyItsListsHeaderActions(t *testing.T) {
 	}
 }
 
-// syncFeed is a record-less action that an empty list of clippings
-// offers, which fetches them from the newsroom's feed.
 type syncFeed struct{}
 
 func (syncFeed) Definition(d *action.Definition[struct{}, struct{}]) *action.Definition[struct{}, struct{}] {

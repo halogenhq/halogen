@@ -8,8 +8,7 @@ import (
 	"strconv"
 )
 
-// maxSafeInteger is the largest integer that JavaScript holds exactly, 2^53 - 1: the contract writes
-// no number past it.
+// 2^53 - 1, past which the contract writes no number.
 const maxSafeInteger = 1<<53 - 1
 
 // VersionNumber is the number of the schema's version that this module writes and reads, which
@@ -88,7 +87,6 @@ func StringVersion(s string) RecordVersion {
 	return RecordVersion{intOrString{text: s, isString: true}}
 }
 
-// intOrString is an integer or a string, kept as its text, with whether the JSON quotes it.
 type intOrString struct {
 	text     string
 	isString bool
@@ -242,7 +240,6 @@ func (d *NotificationDuration) UnmarshalJSONFrom(dec *jsontext.Decoder) error {
 	return nil
 }
 
-// readIntOrWord reads an integer, or a string as its word.
 func readIntOrWord(dec *jsontext.Decoder) (int64, string, error) {
 	token, err := dec.ReadToken()
 	if err != nil {
@@ -420,5 +417,4 @@ func (v *FilterValue) UnmarshalJSONFrom(dec *jsontext.Decoder) error {
 	return nil
 }
 
-// errEmptyUnion is the error of a union that holds none of its branches.
 var errEmptyUnion = errors.New("schema: the union holds none of its branches")

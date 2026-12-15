@@ -1,5 +1,3 @@
-//! The Inertia pages that a renderer provides, by the names that the server renders them under.
-
 use std::fmt;
 
 use serde::{Deserialize, Serialize};

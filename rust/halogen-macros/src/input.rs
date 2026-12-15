@@ -3,8 +3,6 @@ use quote::quote;
 use serde_derive_internals::ast::Data;
 use syn::{DeriveInput, Fields, Type};
 
-/// `#[derive(halogen::Input)]`: a typed key per field, which the fields of an action's modal or of a
-/// repeater's items take as their column, the decoding of their values, and their JSON Schema.
 pub(crate) fn expand(item: TokenStream) -> syn::Result<TokenStream> {
     let input: DeriveInput = syn::parse2(item)?;
     let ident = &input.ident;
@@ -206,7 +204,6 @@ pub(crate) fn expand(item: TokenStream) -> syn::Result<TokenStream> {
     })
 }
 
-/// Whether `ty` is an `Option`, which serde leaves `None` when the input leaves it out.
 fn is_option(ty: &Type) -> bool {
     match ty {
         Type::Path(path) => path

@@ -33,16 +33,12 @@ pub struct SelectFilter<M, V = (), R = ()> {
     placeholder: Option<Label>,
     empty_option_label: Option<Label>,
     decode: fn(&str) -> Option<Value>,
-    /// The JSON Schema of a value of the column, or of a related record's key.
     value_json_schema: fn() -> Schema,
-    /// The options' values, in order.
     options: Vec<String>,
-    /// The related records that a relationship filter offers, and how it labels them.
     relationship: Option<RecordOptions>,
     types: Types<M, V, R>,
 }
 
-/// The filter's model, its column's value and its related model, none of which it holds.
 type Types<M, V, R> = PhantomData<fn() -> (M, V, R)>;
 
 impl<M, V, R> std::fmt::Debug for SelectFilter<M, V, R> {
@@ -277,7 +273,6 @@ pub fn option_text(value: &Value) -> Option<String> {
     }
 }
 
-/// The query-string value as the JSON of the column's type, or `None` when it isn't one.
 pub(crate) fn decode<T>(value: &str) -> Option<Value>
 where
     T: FormValue,
@@ -312,9 +307,10 @@ impl<M: 'static, V: 'static, R: 'static> TableFilter<M> for SelectFilter<M, V, R
         let column = self.filter.column()?;
         let is_relationship = self.relationship.is_some();
         if self.schema.empty_option && value.as_str() == Some(EMPTY_OPTION) {
-            return Some(match is_relationship {
-                true => Constraint::Unrelated(column),
-                false => Constraint::IsNull(column),
+            return Some(if is_relationship {
+                Constraint::Unrelated(column)
+            } else {
+                Constraint::IsNull(column)
             });
         }
         let decode = |value: &String| {
@@ -364,10 +360,7 @@ impl<M: 'static, V: 'static, R: 'static> TableFilter<M> for SelectFilter<M, V, R
                 one_of(choices)
             }
         };
-        match self.schema.multiple {
-            true => array_of(value),
-            false => value,
-        }
+        if self.schema.multiple { array_of(value) } else { value }
     }
 }
 

@@ -335,12 +335,11 @@ func TestADefaultFuncIsAValueOfItsColumnAndTheOnlyDefault(t *testing.T) {
 	}
 }
 
-// credit is an item of a lineup's list of credits.
 type credit struct {
 	Name string `json:"name"`
 }
 
-// lineup is a record of lists that start empty unless a default fills them.
+// Its lists start empty unless a default fills them.
 type lineup struct {
 	ID      int64             `json:"id"`
 	Credits db.JSON[[]credit] `json:"credits"`

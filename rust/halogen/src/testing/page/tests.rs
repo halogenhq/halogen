@@ -1,5 +1,3 @@
-//! The tests of the page assertions.
-
 use serde_json::json;
 
 use super::form::{field_paths, find_field, number_value};
@@ -8,7 +6,6 @@ use crate::action::InputField;
 use crate::schema::{Color, Status};
 use crate::testing::EntryName;
 
-/// The model of the pages under test, whose fields are the keys of its own input.
 struct Post;
 
 impl Post {
@@ -34,7 +31,6 @@ impl Post {
     }
 }
 
-/// Every relation of a post relates its author, as `#[belongs_to]` gives a model's.
 impl<R> crate::HasRelation<R> for Post {
     type Related = Author;
 }
@@ -45,7 +41,6 @@ impl Author {
     const NAME: InputField<Self, String> = InputField::new("name");
 }
 
-/// The resource of the pages under test.
 struct Posts;
 
 impl ModelResource for Posts {
@@ -69,7 +64,6 @@ impl ModelResource for Posts {
     }
 }
 
-/// `page` typed by [`Posts`], as `resource::<Posts>()` types it.
 fn posts(page: AssertableHalogenPage) -> AssertableHalogenPage<Posts> {
     AssertableHalogenPage {
         page: page.page,
@@ -251,8 +245,6 @@ fn values_start_as_the_browsers_form_store_gives_them() {
     .assert_form_field_visible(Post::RANK);
 }
 
-/// A meetup's form: a repeater of speakers and a builder of sections, with a speaker's fields that
-/// the other fields of their item hide and disable.
 fn meetup_form() -> Value {
     json!([
         { "component": "TextInput", "name": "title" },
@@ -429,7 +421,6 @@ fn a_hidden_field_must_be_in_the_form() {
         .assert_form_field_hidden(Post::FEATURED);
 }
 
-/// The cases that every resolver of the expressions shares (`FieldStates::resolve` and `resolveFields`).
 #[test]
 fn expressions_settle_as_the_shared_cases_do() {
     #[derive(serde::Deserialize)]
@@ -572,7 +563,6 @@ fn a_failure_tells_the_status_message_component_and_url_first_without_the_shared
     }
 }
 
-/// The page, read as its props type, without the contract's checks that its partial props would fail.
 fn read(component: &str, props: Value) -> AssertableHalogenPage {
     let body = json!({ "component": component, "props": props, "url": "/admin", "version": "1" });
     let page = AssertableHalogenPage::unchecked(AssertablePage::from_body(&body.to_string()), StatusCode::OK);
@@ -786,8 +776,6 @@ fn the_submitted_values_are_what_the_edit_form_sends_with_the_records_version() 
     );
 }
 
-/// The page that a full visit, or a partial reload when `is_partial`, gives, read with the
-/// contract's checks.
 #[cfg(feature = "contract-checks")]
 fn visit(component: &str, props: Value, is_partial: bool) -> AssertableHalogenPage {
     let body = json!({ "component": component, "props": props, "url": "/admin", "version": "1" });

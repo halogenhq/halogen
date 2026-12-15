@@ -63,7 +63,7 @@ func (f *CustomFilter[I]) Props(props any) *CustomFilter[I] {
 // Label sets the filter's label in place of the one its name gives: words,
 // or a catalog's label, which reads in the request's locale.
 func (f *CustomFilter[I]) Label[T i18n.Words](label T) *CustomFilter[I] {
-	f.label, f.labelKey = wordsOf(label)
+	f.label, f.labelKey = i18n.WordsOf(label)
 
 	return f
 }
@@ -99,8 +99,6 @@ func (f *CustomFilter[I]) IndicatorsFunc(indicators func(input *I) []*Indicator)
 	return f
 }
 
-// decode returns the input I that value's fields decode to, and false for a
-// value without fields, or with fields that don't decode as I.
 func (f *CustomFilter[I]) decode(value schema.FilterValue) (*I, bool) {
 	if value.Fields == nil {
 		return nil, false

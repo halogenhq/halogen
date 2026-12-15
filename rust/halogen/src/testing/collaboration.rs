@@ -174,7 +174,6 @@ impl AssertsCollaboration for BroadcastFake {
     }
 }
 
-/// The broadcasts of the writes of the `slug` record `key`.
 fn written(fake: &BroadcastFake, slug: &str, key: &str) -> Vec<Broadcasted> {
     fake.broadcasted::<RecordsChanged>()
         .into_iter()
@@ -182,12 +181,10 @@ fn written(fake: &BroadcastFake, slug: &str, key: &str) -> Vec<Broadcasted> {
         .collect()
 }
 
-/// The record's key as its channels write it.
 fn key_of(key: impl Serialize) -> String {
     key_text(&serde_json::to_value(key).expect("the key serializes to JSON"))
 }
 
-/// The updates relayed on the channel of the document of `field` of the record, in any panel.
 fn relayed(fake: &BroadcastFake, slug: &str, key: &str, field: &str) -> Vec<Broadcasted> {
     let suffix = format!(".{}.{key}.{field}", segment(slug));
     fake.broadcast_named(UPDATED)

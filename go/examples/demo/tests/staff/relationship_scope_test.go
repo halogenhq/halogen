@@ -22,14 +22,12 @@ import (
 	"demo/tests"
 )
 
-// fileUnderInput is the section that fileUnder files a post under.
 type fileUnderInput struct {
 	CategoryID int64            `json:"category_id"`
 	Category   *models.Category `json:"category,omitzero" model:"belongs_to"`
 }
 
-// fileUnder files a post under the section that its modal's relationship
-// select chooses, among those that the post form's category select offers.
+// The modal's relationship select offers the sections that the post form's category select does.
 type fileUnder struct{}
 
 func (fileUnder) Definition(d *action.Definition[models.Post, fileUnderInput]) *action.Definition[models.Post, fileUnderInput] {
@@ -46,8 +44,7 @@ func (fileUnder) Handle(ctx context.Context, post *models.Post, _ *models.User, 
 	return action.Success("Filed."), model.Update(ctx, post, db.Values{"category_id": input.CategoryID})
 }
 
-// filing is a panel whose posts' record action files a post under a section
-// from its modal, beside the categories, which each title owns.
+// Its posts' record action files a post from its modal, beside the categories, which each title owns.
 func filing(modal action.Item, categories bool) *halogen.Panel[models.User] {
 	resources := []halogen.PanelResource[models.User]{halogen.NewResource[models.Post, models.User]().
 		TenantOwnershipRelationship(func(p *models.Post) *int64 { return &p.PublicationID }).
@@ -138,8 +135,7 @@ func TestAModalsRelationshipSelectNeedsTheFormsSelectAndTheRelatedResource(t *te
 	}
 }
 
-// byName files a post under a section chosen by its slug, which no select
-// of the post form shows.
+// The modal chooses a section by its slug, which no select of the post form shows.
 type byName struct{ fileUnder }
 
 func (byName) Definition(d *action.Definition[models.Post, fileUnderInput]) *action.Definition[models.Post, fileUnderInput] {
@@ -148,7 +144,6 @@ func (byName) Definition(d *action.Definition[models.Post, fileUnderInput]) *act
 	})
 }
 
-// postWithID returns the post whose key is id, as stored.
 func postWithID(t *testing.T, ctx context.Context, id int64) models.Post {
 	t.Helper()
 	post, err := model.Find[models.Post](ctx, id)

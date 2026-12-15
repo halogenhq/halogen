@@ -1,13 +1,8 @@
-//! The breadcrumbs of the pages under a record.
-
-use crate::Resource;
-use crate::http::PanelUser;
 use crate::panel::AnyPanel;
 use crate::resource::{ErasedRecord, key_segment};
 use crate::schema;
+use crate::{PanelUser, Resource};
 
-/// The breadcrumbs of the page titled `page` of `record`, whose route key is `key`, under
-/// `resource`'s: its cluster's, when it joins one, its list, the record, then the page.
 pub(crate) fn record_breadcrumbs<U: PanelUser>(
     panel: &AnyPanel<U>,
     resource: &dyn Resource<U>,

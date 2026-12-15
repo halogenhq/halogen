@@ -21,7 +21,7 @@ import {
     type Rule,
 } from '@halogenhq/core/query-builder';
 import { XIcon } from 'lucide-react';
-import { useRef, useState } from 'react';
+import { useState } from 'react';
 import { CheckboxMark, CHECKBOX_ITEM, type FilterProps } from '@/components/filters/filter-select';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -30,7 +30,7 @@ import { useTranslator } from '@/lib/i18n';
 import { controlSurface, fieldSurface } from '@/components/fields/control-state';
 import { cn } from '@/lib/cn';
 
-/** Each operator's words, and its inverse's, which a relationship's "is filled" says as "has any" and "has none". */
+// Each operator's words, and its inverse's, which a relationship's "is filled" says as "has any" and "has none".
 const OPERATORS: Record<string, MessageKey> = {
     contains: 'table.filters.query_builder.contains',
     'contains.inverse': 'table.filters.query_builder.contains_inverse',
@@ -67,13 +67,10 @@ const RELATIONSHIP_OPERATORS: Record<string, MessageKey> = {
     'is_filled.inverse': 'table.filters.query_builder.has_inverse',
 };
 
-/** The input of each kind of value that a rule types. */
 const INPUT_TYPES = { text: 'text', number: 'number', date: 'date', month: 'month', year: 'number' } as const;
 
-/**
- * The key of each rule, Or block and group that the builder shows, which an edit carries from what it replaces, so that
- * a control keeps its place and its focus as the items before it come and go.
- */
+// An edit carries the key from the item that it replaces, so that a control keeps its place and its focus as the items
+// before it come and go.
 const keys = new WeakMap<object, string>();
 let lastKey = 0;
 
@@ -86,7 +83,7 @@ function keyOf(item: object) {
     return key;
 }
 
-/** `next`, under the key of `previous`, which it replaces. */
+// Takes over the key of `previous`.
 function replacing<T extends object>(previous: object, next: T): T {
     keys.set(next, keyOf(previous));
     return next;
@@ -94,16 +91,12 @@ function replacing<T extends object>(previous: object, next: T): T {
 
 type Context = {
     builder: QueryBuilderProps;
-    /** The whole tree, whose rules `maxRules` counts. */
+    // `maxRules` counts the rules of the whole tree.
     root: Group;
 };
 
-/**
- * A query builder: rules on its constraints, all of which must hold, and an Or block of groups of rules of which any
- * must, nested up to its `maxDepth` and counted up to its `maxRules`. Each group adds its rules and its one Or block,
- * and each block adds and removes its groups. The filter's value holds the rules that say enough to filter, while the
- * builder keeps the others as the user writes them.
- */
+// The filter's value holds the rules that say enough to filter, while the builder keeps the others as the user writes
+// them.
 export function QueryBuilderFilter({
     filter: builder,
     value,
@@ -113,17 +106,20 @@ export function QueryBuilderFilter({
     const t = useTranslator();
     const [group, setGroup] = useState(() => readGroup(value));
     // What the builder last sent, so that the value coming back from the list keeps the rules still being written.
-    const sent = useRef(value);
+    const [sent, setSent] = useState(value);
     const [seen, setSeen] = useState(value);
     if (!sameJson(value, seen)) {
         setSeen(value);
-        if (!sameJson(value, sent.current)) setGroup(readGroup(value));
+        if (!sameJson(value, sent)) {
+            setSent(value);
+            setGroup(readGroup(value));
+        }
     }
     const update = (next: Group) => {
         setGroup(next);
         const written = writeGroup(completeRules(next, builder.constraints));
-        if (sameJson(written, sent.current)) return;
-        sent.current = written;
+        if (sameJson(written, sent)) return;
+        setSent(written);
         onChange(written);
     };
 
@@ -211,10 +207,7 @@ function GroupEditor({ group, depth, context, onChange }: GroupProps) {
 
 type OrProps = { groups: OrGroups; depth: number; context: Context; onChange: (groups: OrGroups | null) => void };
 
-/**
- * Groups of rules of which any must hold, each a group of its own one level deeper, which a new group joins with a rule
- * to fill in.
- */
+// Any of the groups must hold, each one level deeper. A new one starts with a rule to fill in.
 function OrEditor({ groups, depth, context, onChange }: OrProps) {
     const t = useTranslator();
     const first = context.builder.constraints[0];
@@ -275,7 +268,6 @@ function OrEditor({ groups, depth, context, onChange }: OrProps) {
 
 type RuleProps = { rule: Rule; constraints: QueryConstraint[]; onChange: (rule: Rule | null) => void };
 
-/** A rule: its constraint, its operator, and the value that the operator reads. */
 function RuleEditor({ rule, constraints, onChange }: RuleProps) {
     const t = useTranslator();
     const constraint = constraints.find((candidate) => candidate.name === rule.constraint);
@@ -371,7 +363,6 @@ function RuleEditor({ rule, constraints, onChange }: RuleProps) {
     );
 }
 
-/** The options that a select constraint's rule keeps, any of which a record's value may be. */
 function OptionsValue({
     options,
     value,

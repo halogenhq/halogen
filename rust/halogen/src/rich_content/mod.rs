@@ -83,7 +83,6 @@ pub trait CustomBlock: Input + Sync {
     }
 }
 
-/// A custom block whatever its type, as an editor's and a renderer's rules hold it.
 pub(crate) trait BlockType: Send + Sync {
     fn id(&self) -> &'static str;
 
@@ -91,22 +90,15 @@ pub(crate) trait BlockType: Send + Sync {
 
     fn icon(&self) -> Option<Icon>;
 
-    /// `config` as the block writes it, or `None` when it doesn't decode into the block.
     fn config(&self, config: &Value) -> Option<Value>;
 
-    /// The block's form, as its modal shows it.
     fn form(&self) -> BoxFuture<'_, schema::Form>;
 
-    /// Validates `values`, the form's, with the form's rules, and answers the config and the
-    /// preview of the block that they make. Invalid values are a `422`.
     fn preview(&self, values: Map<String, Value>) -> BoxFuture<'_, schema::RichEditorBlockPreview>;
 
-    /// The preview of the block whose config is `config`, as stored content holds it: decoded as a
-    /// save keeps it, without the form's rules, which check a block as the user inserts it. A config
-    /// that doesn't decode into the block is a `422`.
+    // Without the form's rules, which check a block as the user inserts it.
     fn stored_preview<'a>(&'a self, config: &'a Value) -> BoxFuture<'a, schema::RichEditorBlockPreview>;
 
-    /// The HTML of the block whose config is `config`, which the content holds as checked.
     fn render<'a>(&'a self, config: &'a Value) -> BoxFuture<'a, Html>;
 }
 
@@ -257,7 +249,6 @@ impl<R: HasQuery> Mentions<R> {
     }
 }
 
-/// What an editor's mentions search: the model, whose resource in the panel serves them, and how.
 #[derive(Debug)]
 pub(crate) struct MentionSearch {
     pub(crate) model: TypeId,
@@ -437,7 +428,6 @@ impl<'a> RichContentRenderer<'a> {
         self.attach_images(html).await.map(Html::raw)
     }
 
-    /// `html` with each custom block replaced by its HTML and each merge tag by its value.
     async fn replace_nodes(&self, html: &str) -> laravel::Result<String> {
         let mut rendered = String::with_capacity(html.len());
         // The element that is being skipped, as a block's or a merge tag's own content, and how deep.
@@ -490,8 +480,6 @@ impl<'a> RichContentRenderer<'a> {
         Ok(rendered)
     }
 
-    /// `html` with each image that holds a path but no URL, as a private disk's, given a URL of the
-    /// attachments' disk.
     async fn attach_images(&self, html: String) -> laravel::Result<String> {
         let mut paths = Vec::new();
         rewrite_images(&html, |attributes| {

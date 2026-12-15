@@ -97,7 +97,7 @@ func ShippingThisMonth() *widgets.Stat {
 
 // Customers is the shop's customers.
 func Customers() *widgets.Stat {
-	return widgets.NewStat("Customers", 60).Icon("users")
+	return widgets.NewStat("Customers", 60).Icon(schema.IconUsers)
 }
 
 //#endregion widgets/stats/10

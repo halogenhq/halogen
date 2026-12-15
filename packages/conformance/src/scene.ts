@@ -23,12 +23,8 @@ export type {
 } from './case.gen';
 export { isScene, sceneKind, type SceneKind, type ScenesByKind } from './scene-kind';
 
-/** Unmounts what a mount rendered. */
 export type Unmount = () => void | Promise<void>;
 
-/**
- * The renderer's binding of the suites: it renders `scene` into `container`, which is in the document, with the
- * renderer's own components, as the panel's pages render them, and resolves once it has rendered, to the function that
- * unmounts it.
- */
+// Renders `scene` into `container`, which is in the document, with the renderer's own components, and resolves once it
+// has rendered, to the function that unmounts it.
 export type Mount = (scene: Scene, container: HTMLElement) => Unmount | Promise<Unmount>;

@@ -57,7 +57,6 @@ func TestASavesStagesEachTakeASpanThatNamesTheResourceAndTheSave(t *testing.T) {
 	}
 }
 
-// spanNames returns the names of spans.
 func spanNames(spans []sdktrace.ReadOnlySpan) []string {
 	var named []string
 	for _, span := range spans {

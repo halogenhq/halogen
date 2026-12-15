@@ -4,11 +4,11 @@ use std::path::Path;
 use laravel::console::{Console, command};
 use laravel::str::Str;
 
+use super::make_relation_manager;
 use super::model::{self, Crate, Found, Kind, Model, PROSE, Table};
-use super::project::{Flags, Note, Project, report};
-use super::stub::{self, MANAGED, Relation, RelationManager, Resource};
-use super::stubs::render;
-use super::{edit, make_relation_manager};
+use super::project::{Flags, Note, PANEL, Project, report};
+use super::stub::Uses;
+use super::stub::resource::{MANAGED, Relation, RelationManager, Resource, policy, view_method};
 use crate::http::routes::PANEL_SEGMENTS;
 
 /// Create a Halogen resource for a model, or with `--all`, for every model that has none. With
@@ -252,12 +252,13 @@ pub(crate) fn make(base: &Path, model: &str, options: &Options) -> Result<Vec<No
     }
 
     let mut notes = Vec::new();
-    let (relations, managers) = match generate {
-        true => (
+    let (relations, managers) = if generate {
+        (
             project.relations(&krate, parsed, &mut notes)?,
             project.managed_relations(&krate, parsed, force, &mut notes),
-        ),
-        false => (Vec::new(), Vec::new()),
+        )
+    } else {
+        (Vec::new(), Vec::new())
     };
     let policy_module = project.policy(&krate, &found, view, &mut notes)?;
 
@@ -276,7 +277,7 @@ pub(crate) fn make(base: &Path, model: &str, options: &Options) -> Result<Vec<No
         simple,
         managers: &manager_names,
     }
-    .render(&project.stub("resource.rs.stub"));
+    .render(&project);
     project.write(&resource_file, &code)?;
     notes.push(Note::Done(format!("Created {resource_file}.")));
     if generate {
@@ -284,7 +285,9 @@ pub(crate) fn make(base: &Path, model: &str, options: &Options) -> Result<Vec<No
             notes.push(Note::Warn(format!("No form field for `{field}`: {why}.")));
         }
     }
-    project.register(&module, &resource, &mut notes)?;
+    project.export("src/admin/resources/mod.rs", &module, &[&resource], &mut notes)?;
+    let call = format!(".resource::<resources::{resource}>()");
+    project.add_to_panel(PANEL, "resources", "resource", &resource, &call, &mut notes)?;
     let flags = Flags {
         generate: true,
         force,
@@ -376,37 +379,19 @@ impl Project<'_> {
     /// of the crate's `User` makes, and says which factories it still needs.
     fn test(&self, krate: &Crate, found: &Found, file: &str, notes: &mut Vec<Note>) -> Result<(), String> {
         let model = &found.model.name;
-        let user_module = krate.find("User").map_or("crate::models", |user| user.module.as_str());
-        let mut uses: BTreeMap<String, BTreeSet<&str>> = BTreeMap::new();
-        uses.entry(found.module.replacen("crate::", "app::", 1))
-            .or_default()
-            .insert(model);
-        uses.entry(user_module.replacen("crate::", "app::", 1))
-            .or_default()
-            .insert("User");
         let resource = format!("{model}Resource");
-        uses.entry("app::admin::resources".to_owned())
-            .or_default()
-            .insert(&resource);
-        uses.entry("halogen::testing".to_owned())
-            .or_default()
-            .extend(["assert_resource_smoke", "assert_schema_snapshot"]);
-        let mut lines: Vec<String> = uses
-            .iter()
-            .map(|(module, items)| {
-                let items: Vec<&str> = items.iter().copied().collect();
-                match items.as_slice() {
-                    [one] => format!("use {module}::{one};"),
-                    many => format!("use {module}::{{{}}};", many.join(", ")),
-                }
-            })
-            .collect();
-        lines.push("use laravel::testing::prelude::*;".to_owned());
         let records = model.plural().snake();
-        let code = render(
-            &self.stub("resource.test.rs.stub"),
+        let mut uses = Uses::default();
+        uses.add("app::admin::resources", &resource);
+        uses.add(&found.module.replacen("crate::", "app::", 1), model);
+        uses.add(&krate.user_module().replacen("crate::", "app::", 1), "User");
+        uses.add("halogen::testing", "assert_resource_smoke");
+        uses.add("halogen::testing", "assert_schema_snapshot");
+        uses.add("laravel::testing::prelude", "*");
+        let code = self.render(
+            "resource.test.rs.stub",
             &[
-                ("uses", &lines.join("\n")),
+                ("uses", &uses.lines()),
                 ("resource", &resource),
                 ("model", model),
                 ("user", "User"),
@@ -419,13 +404,7 @@ impl Project<'_> {
         notes.push(Note::Done(format!(
             "Created {file}, whose first run writes the schema's snapshot for you to review and commit."
         )));
-        for factory in ["User", model.as_str()].into_iter().collect::<BTreeSet<_>>() {
-            if krate.find(&format!("{factory}Factory")).is_none() {
-                notes.push(Note::Warn(format!(
-                    "{file} creates its {factory} records with `{factory}::factory()`: give {factory} a factory before you run it."
-                )));
-            }
-        }
+        self.check_factories(krate, file, BTreeSet::from(["User", model]), notes);
         Ok(())
     }
 
@@ -434,73 +413,37 @@ impl Project<'_> {
     /// a resource can't exist without a policy, and warns that it does.
     fn policy(&self, krate: &Crate, found: &Found, view: bool, notes: &mut Vec<Note>) -> Result<String, String> {
         let model = &found.model.name;
-        let policy = format!("{model}Policy");
-        if let Some(declared) = krate.find(&policy) {
+        let name = format!("{model}Policy");
+        if let Some(declared) = krate.find(&name) {
             if view && !self.read(&declared.file).unwrap_or_default().contains("fn view(") {
                 notes.push(Note::Snippet(
-                    format!("Add `view` to `{policy}`, which authorizes the View page"),
-                    stub::view_method(model),
+                    format!("Add `view` to `{name}`, which authorizes the View page"),
+                    view_method(self, model),
                 ));
             }
             return Ok(declared.module.clone());
         }
 
         let snake = model.snake();
-        let file = format!("src/policies/{snake}.rs");
-        let user_module = krate.find("User").map_or("crate::models", |user| user.module.as_str());
-        let code = stub::policy(&self.stub("policy.rs.stub"), model, &found.module, user_module, view);
-        let policies = "crate::policies".to_owned();
-        let Ok(mod_source) = self.read("src/policies/mod.rs") else {
+        let (file, policies) = (format!("src/policies/{snake}.rs"), "src/policies/mod.rs");
+        let code = policy(self, model, &found.module, krate.user_module(), view);
+        if !self.exists(policies) {
             notes.push(Note::Snippet(
-                format!("Create {file} and export `{policy}` from `crate::policies`"),
+                format!("Create {file} and export `{name}` from `crate::policies`"),
                 code,
             ));
-            return Ok(policies);
-        };
-        if self.exists(&file) {
-            notes.push(Note::Snippet(format!("Add `{policy}` to {file}"), code));
-            return Ok(policies);
-        }
-        self.write(&file, &code)?;
-        self.write("src/policies/mod.rs", &edit::add_module(&mod_source, &snake, &policy))?;
-        notes.push(Note::Warn(format!(
-            "Created {file}, which lets every panel user view, create, edit and delete every {}: narrow it to \
-             your rules before you deploy.",
-            model.snake().replace('_', " ")
-        )));
-        Ok(policies)
-    }
-
-    /// Exports the resource from `src/admin/resources/mod.rs` and adds it to the panel.
-    fn register(&self, module: &str, resource: &str, notes: &mut Vec<Note>) -> Result<(), String> {
-        let resources = "src/admin/resources/mod.rs";
-        let source = self.read(resources).unwrap_or_default();
-        self.write(resources, &edit::add_module(&source, module, resource))?;
-
-        let panel = "src/admin/mod.rs";
-        let call = format!(".resource::<resources::{resource}>()");
-        let Ok(source) = self.read(panel) else {
+        } else if self.exists(&file) {
+            notes.push(Note::Snippet(format!("Add `{name}` to {file}"), code));
+        } else {
+            self.write(&file, &code)?;
+            self.export(policies, &snake, &[&name], notes)?;
             notes.push(Note::Warn(format!(
-                "There's no {panel}: run `halogen:install` to create the panel."
+                "Created {file}, which lets every panel user view, create, edit and delete every {}: narrow it to \
+                 your rules before you deploy.",
+                snake.replace('_', " ")
             )));
-            notes.push(Note::Snippet("Then add the resource to the panel".to_owned(), call));
-            return Ok(());
-        };
-        let with_module = edit::add_public_module(&source, "resources");
-        match edit::add_resource(&with_module, resource) {
-            Some(edited) if edited == source => {}
-            Some(edited) => {
-                self.write(panel, &edited)?;
-                notes.push(Note::Done(format!("Added {resource} to the panel in {panel}.")));
-            }
-            None => {
-                if with_module != source {
-                    self.write(panel, &with_module)?;
-                }
-                notes.push(Note::Snippet(format!("Add the resource to the panel in {panel}"), call));
-            }
         }
-        Ok(())
+        Ok("crate::policies".to_owned())
     }
 }
 
@@ -538,61 +481,33 @@ fn skipped(model: &Model) -> Vec<(&str, String)> {
 
 #[cfg(test)]
 mod tests {
-    use std::fs;
-    use std::path::PathBuf;
-
     use super::*;
+    use crate::console::scratch::Scratch;
 
-    /// A scratch project with the demo's layout.
-    struct Scratch(PathBuf);
-
-    impl Scratch {
-        fn new(name: &str) -> Self {
-            let dir = std::env::temp_dir().join(format!("halogen-make-resource-{name}-{}", std::process::id()));
-            let _ = fs::remove_dir_all(&dir);
-            let scratch = Self(dir);
-            // The modules that lead to the models, which the generators find them through.
-            scratch.write("src/lib.rs", "pub mod admin;\npub mod models;\npub mod policies;\n");
-            scratch.write(
+    /// The demo's layout, whose panel has the users' resource.
+    fn blog() -> Scratch {
+        Scratch::new(&[
+            ("src/lib.rs", "pub mod admin;\npub mod models;\npub mod policies;\n"),
+            (
                 "src/models/mod.rs",
                 "mod post;\nmod tag;\nmod user;\n\npub use post::Post;\npub use tag::Tag;\npub use user::User;\n",
-            );
-            scratch.write(
+            ),
+            (
                 "src/models/user.rs",
                 "#[model]\npub struct User {\n    pub id: i64,\n    pub name: String,\n}\n",
-            );
-            scratch.write(
+            ),
+            (
                 "src/admin/mod.rs",
-                "pub mod resources;\n\nuse halogen::Panel;\n\npub fn panel() -> Panel<User> {\n    Panel::new(AdminPolicy::view_panel)\n        .resource::<resources::UserResource>()\n}\n",
-            );
-            scratch.write(
+                "pub mod resources;\n\nuse halogen::Panel;\n\npub fn panel() -> Panel<User> {\n    \
+                 Panel::new(AdminPolicy::view_panel)\n        .resource::<resources::UserResource>()\n}\n",
+            ),
+            (
                 "src/admin/resources/mod.rs",
                 "mod users;\n\npub use users::UserResource;\n",
-            );
-            scratch.write("src/policies/mod.rs", "mod admin;\n\npub use admin::AdminPolicy;\n");
-            scratch.write("src/policies/admin.rs", "pub struct AdminPolicy;\n");
-            scratch
-        }
-
-        fn write(&self, file: &str, contents: &str) {
-            let path = self.0.join(file);
-            fs::create_dir_all(path.parent().unwrap()).unwrap();
-            fs::write(path, contents).unwrap();
-        }
-
-        fn read(&self, file: &str) -> String {
-            fs::read_to_string(self.0.join(file)).unwrap()
-        }
-
-        fn exists(&self, file: &str) -> bool {
-            self.0.join(file).exists()
-        }
-    }
-
-    impl Drop for Scratch {
-        fn drop(&mut self) {
-            let _ = fs::remove_dir_all(&self.0);
-        }
+            ),
+            ("src/policies/mod.rs", "mod admin;\n\npub use admin::AdminPolicy;\n"),
+            ("src/policies/admin.rs", "pub struct AdminPolicy;\n"),
+        ])
     }
 
     const GENERATE: Options = Options {
@@ -619,7 +534,7 @@ mod tests {
 
     #[test]
     fn generates_and_registers_a_resource() {
-        let project = Scratch::new("generate");
+        let project = blog();
         project.write("src/models/tag.rs", TAG);
 
         let notes = make(&project.0, "Tag", &GENERATE).unwrap();
@@ -680,7 +595,7 @@ mod tests {
 
     #[test]
     fn never_overwrites_without_force() {
-        let project = Scratch::new("force");
+        let project = blog();
         project.write(
             "src/models/tag.rs",
             "#[model]\npub struct Tag {\n    pub id: i64,\n}\n\npub struct TagPolicy;\n",
@@ -708,15 +623,37 @@ mod tests {
     }
 
     #[test]
+    fn a_project_without_a_panel_gets_the_command_that_creates_it() {
+        let project = blog();
+        project.write("src/models/tag.rs", TAG);
+        std::fs::remove_file(project.0.join(PANEL)).unwrap();
+
+        let notes = make(&project.0, "Tag", &Options::default()).unwrap();
+        assert!(
+            notes.contains(&Note::Warn(
+                "There's no src/admin/mod.rs: run `halogen:install` to create the panel.".to_owned()
+            )),
+            "{notes:?}"
+        );
+        assert!(
+            notes.contains(&Note::Snippet(
+                "Then declare the module in src/admin/mod.rs and add the resource to the panel".to_owned(),
+                "pub mod resources;\n\n.resource::<resources::TagResource>()".to_owned()
+            )),
+            "{notes:?}"
+        );
+    }
+
+    #[test]
     fn a_missing_model_is_an_error() {
-        let project = Scratch::new("missing");
+        let project = blog();
         let error = make(&project.0, "Tag", &GENERATE).unwrap_err();
         assert!(error.starts_with("There's no `#[model] struct Tag`"), "{error}");
     }
 
     #[test]
     fn a_simple_resource_edits_its_records_in_modals() {
-        let project = Scratch::new("simple");
+        let project = blog();
         project.write("src/models/tag.rs", TAG);
         let options = Options {
             simple: true,
@@ -731,7 +668,7 @@ mod tests {
 
     #[test]
     fn a_view_page_and_title_of_its_own() {
-        let project = Scratch::new("view");
+        let project = blog();
         project.write("src/models/tag.rs", TAG);
         let options = Options {
             record_title_attribute: Some("user_id"),
@@ -776,7 +713,7 @@ mod tests {
 
     #[test]
     fn a_model_outside_the_module_tree_is_read_from_its_path() {
-        let project = Scratch::new("path");
+        let project = blog();
         project.write("src/domain/tag.rs", TAG);
         let error = make(&project.0, "Tag", &Options::default()).unwrap_err();
         assert!(error.contains("Pass its file with --path"), "{error}");
@@ -797,7 +734,7 @@ mod tests {
 
     #[test]
     fn the_table_sizes_and_checks_the_fields_and_the_json_columns_are_named() {
-        let project = Scratch::new("tables");
+        let project = blog();
         project.write(
             "src/models/tag.rs",
             "#[derive(Clone, Copy, Serialize, Deserialize)]\npub enum Shade {\n    Light,\n    Dark,\n}\n\n#[model(table = \
@@ -844,7 +781,7 @@ mod tests {
 
     #[test]
     fn all_scaffolds_each_model_without_a_resource_from_its_enums_and_relations() {
-        let project = Scratch::new("all");
+        let project = blog();
         project.write(
             "src/models/mod.rs",
             "mod database_notification;\nmod post;\nmod tag;\nmod user;\n\npub use \

@@ -26,7 +26,7 @@ func ProductsTable(p *models.Product) *table.Table {
 		table.NewTextColumn(&p.Name).Searchable(),
 		table.NewTextInputColumn(&p.Stock).Suffix("units").Width("8rem"),
 		table.NewSelectColumn(&p.Status).EnumOptions(models.ProductStatuses...),
-		table.NewToggleColumn(&p.Featured).OnIcon("star").OnColor(schema.ColorWarning),
+		table.NewToggleColumn(&p.Featured).OnIcon(schema.IconStar).OnColor(schema.ColorWarning),
 	)
 }
 

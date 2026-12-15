@@ -14,9 +14,6 @@ import (
 	"halogenhq.dev/halogen/schema"
 )
 
-// actionBatchPrefix starts the name of each queued action's batch:
-// halogen.action.{resource}.{action}, or
-// halogen.action.{resource}.{relation}.{action} for a relation manager's.
 const actionBatchPrefix = "halogen.action."
 
 // AssertActionQueued fails the test unless fake recorded the batch of a run
@@ -101,8 +98,6 @@ func QueuedRelationManagerRun(t testing.TB, fake *queuetest.Fake, slug, relation
 	return queuedActionBatch(t, fake, actionBatchPrefix+slug+"."+relation+".", slug+"'s "+relation+" relation manager")
 }
 
-// queuedActionBatch returns the last batch of fake whose name is prefix and
-// an action's name.
 func queuedActionBatch(t testing.TB, fake *queuetest.Fake, prefix, of string) queue.Batched {
 	t.Helper()
 	for _, batch := range slices.Backward(fake.Batches()) {
@@ -116,8 +111,6 @@ func queuedActionBatch(t testing.TB, fake *queuetest.Fake, prefix, of string) qu
 	return queue.Batched{}
 }
 
-// actionBatches returns the name of each queued action's batch that fake
-// recorded.
 func actionBatches(fake *queuetest.Fake) []string {
 	var names []string
 	for _, batch := range fake.Batches() {
@@ -204,7 +197,6 @@ func RunImportWorkflow(t testing.TB, client interface{ Context() context.Context
 	return nil
 }
 
-// importRun is the workflow of an import.
 type importRun interface {
 	Resource() string
 	Tokens() []string

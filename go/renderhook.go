@@ -114,8 +114,6 @@ func (p *Panel[U]) RenderHooks(hooks ...*RenderHook[U]) *Panel[U] {
 	return p
 }
 
-// renderHookProblems returns what keeps the panel's render hooks from
-// rendering.
 func (p *Panel[U]) renderHookProblems() []error {
 	places, err := renderHookPlaces()
 	if err != nil {
@@ -141,9 +139,6 @@ func (p *Panel[U]) renderHookProblems() []error {
 	return problems
 }
 
-// visibleHooks returns the components of the panel's render hooks that
-// render for the user on ctx, or for a guest when member is false, with the
-// slugs of the resources each renders on.
 func (p *Panel[U]) visibleHooks(ctx context.Context, member bool) ([]schema.RenderHookComponent, error) {
 	var shown []schema.RenderHookComponent
 	for _, hook := range p.renderHooks {
@@ -163,9 +158,7 @@ func (p *Panel[U]) visibleHooks(ctx context.Context, member bool) ([]schema.Rend
 	return shown, nil
 }
 
-// hookPage returns the page at path under the panel's base for the hooks'
-// PropsFunc: a resource's by the path's first segment, and none for a schema
-// or custom page, whose slug is no resource's.
+// The slug of a schema page or a custom page names no resource.
 func (p *Panel[U]) hookPage(path, base string) HookPage {
 	slug, _, _ := strings.Cut(strings.TrimPrefix(strings.TrimPrefix(path, base), "/"), "/")
 	if p.resourceBySlug(slug) == nil {
@@ -175,8 +168,6 @@ func (p *Panel[U]) hookPage(path, base string) HookPage {
 	return HookPage{Resource: slug}
 }
 
-// renderHookProps returns the props of the hooks with a PropsFunc that the
-// user on ctx sees on page, by their keys.
 func (p *Panel[U]) renderHookProps(ctx context.Context, page HookPage) (map[string]jsontext.Value, error) {
 	props := map[string]jsontext.Value{}
 	user := auth.User[U](ctx)
@@ -206,9 +197,7 @@ func (p *Panel[U]) renderHookProps(ctx context.Context, page HookPage) (map[stri
 	return props, nil
 }
 
-// enterRecord makes the page of record, a record of resource that the
-// policy let the user see, the page that the hooks' props are computed for,
-// in place of the page of no record that the panel shares.
+// The panel shares the page of no record, before the record is read and authorized.
 func (p *Panel[U]) enterRecord(r *web.Request, resource anyResource, record any) error {
 	if !p.hasLazyHookProps() {
 		return nil
@@ -225,9 +214,7 @@ func (p *Panel[U]) enterRecord(r *web.Request, resource anyResource, record any)
 	return nil
 }
 
-// renderHookPlaces returns the places of the layout that the contract's
-// RenderHook names, which an untyped string passed as a schema.RenderHook
-// may miss.
+// An untyped string passes as a schema.RenderHook, so the boot checks it against these.
 var renderHookPlaces = sync.OnceValues(func() ([]schema.RenderHook, error) {
 	shared, err := fs.ReadFile(schema.Contract(), "shared.schema.json")
 	if err != nil {
@@ -253,14 +240,10 @@ var renderHookPlaces = sync.OnceValues(func() ([]schema.RenderHook, error) {
 	return places, nil
 })
 
-// hasLazyHookProps reports whether any of the panel's render hooks computes
-// its props on each visit.
 func (p *Panel[U]) hasLazyHookProps() bool {
 	return slices.ContainsFunc(p.renderHooks, func(hook *RenderHook[U]) bool { return hook.props != nil })
 }
 
-// hookSlugs returns the slugs of the panel's resources that hook renders
-// on, and false when it names resources none of which the panel registers.
 func (p *Panel[U]) hookSlugs(hook *RenderHook[U]) ([]string, bool) {
 	if len(hook.resources) == 0 {
 		return nil, true
@@ -275,8 +258,6 @@ func (p *Panel[U]) hookSlugs(hook *RenderHook[U]) ([]string, bool) {
 	return slugs, len(slugs) > 0
 }
 
-// isShown reports whether the hook renders for the user on ctx, a member of
-// the panel, or a guest.
 func (h *RenderHook[U]) isShown(ctx context.Context, member bool) (bool, error) {
 	if !member {
 		return h.visible == nil && h.props == nil && showsToGuests(h.item.Hook), nil
@@ -293,8 +274,6 @@ func (h *RenderHook[U]) isShown(ctx context.Context, member bool) (bool, error) 
 	return err == nil, err
 }
 
-// showsToGuests reports whether the pages that guests see render hook: the
-// document's, and the guest pages' forms'.
 func showsToGuests(hook schema.RenderHook) bool {
 	switch hook {
 	case schema.RenderHookHeadEnd, schema.RenderHookBodyEnd,

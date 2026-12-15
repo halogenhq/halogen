@@ -215,7 +215,6 @@ impl<U: Authenticatable + Clone> FakeMultiFactorAuthenticationProvider<U> {
     }
 }
 
-/// The ID of `user` as the fake compares it.
 fn user_key<U: Authenticatable>(user: &U) -> String {
     id_key(&user.auth_id())
 }

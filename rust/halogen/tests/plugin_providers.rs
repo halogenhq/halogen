@@ -96,9 +96,10 @@ impl UserMenuAction<User> for SetUpSms {
     }
 
     async fn authorize(user: &User) -> laravel::Result<Access> {
-        Ok(match is_enrolled(user) {
-            false => Access::allow(),
-            true => Access::deny("Codes by text message are on."),
+        Ok(if is_enrolled(user) {
+            Access::deny("Codes by text message are on.")
+        } else {
+            Access::allow()
         })
     }
 
@@ -125,9 +126,10 @@ impl UserMenuAction<User> for DisableSms {
     }
 
     async fn authorize(user: &User) -> laravel::Result<Access> {
-        Ok(match is_enrolled(user) {
-            true => Access::allow(),
-            false => Access::deny("Codes by text message are off."),
+        Ok(if is_enrolled(user) {
+            Access::allow()
+        } else {
+            Access::deny("Codes by text message are off.")
         })
     }
 

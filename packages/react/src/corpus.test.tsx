@@ -14,7 +14,7 @@ import { scenePage, SceneView, type ScenePage } from '../preview/scene';
  * without a server.
  */
 
-/** The page that the scene renders on, which the components read through `usePage`. */
+// The components read the scene's page through `usePage`.
 const page: ScenePage = { url: '/admin', props: {} };
 
 vi.mock('@inertiajs/react', async (original) => ({

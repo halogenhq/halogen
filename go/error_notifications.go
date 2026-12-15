@@ -13,16 +13,11 @@ import (
 	"halogenhq.dev/halogen/schema"
 )
 
-// errorNotifications is how the panel tells of a failed request: a toast
-// that keeps the page, as Filament's error notifications do, rather than an
-// error page or Inertia's error dialog. It is on unless disabled, with the
-// panel's own wording of a status in statuses.
 type errorNotifications struct {
 	disabled bool
 	statuses map[int]wording
 }
 
-// wording is the title and the body that the panel gives a status's toast.
 type wording struct {
 	title, body i18n.Label
 }
@@ -64,10 +59,6 @@ func (p *Panel[U]) WithoutErrorNotifications() *Panel[U] {
 	return p
 }
 
-// shareErrorNotifications gives panel, the shared prop, the panel's wording
-// of each status in the request's locale, which the renderer uses for the
-// requests that fail outside a page, and whether it has no error
-// notifications.
 func (p *Panel[U]) shareErrorNotifications(ctx context.Context, panel *schema.Panel) {
 	if len(p.errorNotifications.statuses) > 0 {
 		panel.ErrorNotifications = make(map[string]schema.ErrorNotification, len(p.errorNotifications.statuses))
@@ -80,13 +71,7 @@ func (p *Panel[U]) shareErrorNotifications(ctx context.Context, panel *schema.Pa
 	}
 }
 
-// failure answers a request that failed, other than with invalid input, by
-// going back with a danger toast, so that the page and its form stay: a
-// missing record and a server's error, which it reports, in the panel's
-// wording of their status or else Halogen's, and any other failure, such as
-// a policy's denial or a hook's conflict, in its own message for the user.
-// Under APP_DEBUG, a server error's toast tells its message. A panel
-// WithoutErrorNotifications answers the failure as the framework does.
+// A server's error is reported, and its toast tells its message only under APP_DEBUG.
 func (p *Panel[U]) failure(r *web.Request, err error) *web.Response {
 	if p.errorNotifications.disabled {
 		return web.Fail(err)
@@ -115,8 +100,6 @@ func (p *Panel[U]) failure(r *web.Request, err error) *web.Response {
 	return web.Back()
 }
 
-// toast returns the toast of a request that failed with status: the
-// panel's wording of the status, or else title.
 func (n errorNotifications) toast(ctx context.Context, status int, title string) *Notification {
 	worded, ok := n.statuses[status]
 	if !ok {

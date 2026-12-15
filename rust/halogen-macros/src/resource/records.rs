@@ -1,6 +1,3 @@
-//! The writes of a record: what the user may do to it, what a save returns, and the create, update
-//! and delete through the resource's hooks, the action's replaced write or the model.
-
 use proc_macro2::TokenStream;
 use quote::quote;
 
@@ -9,22 +6,17 @@ use super::lifecycle::{AfterSave, Lifecycle};
 use super::saving::Saving;
 use super::version::Version;
 
-/// What a record's writes read: the resource's hooks, redirects and notifications.
 pub(super) struct RecordWrites<'a> {
     pub(super) user: &'a syn::Path,
     pub(super) lifecycle: &'a Lifecycle,
     pub(super) after_save: &'a AfterSave,
     pub(super) saving: &'a Saving,
     pub(super) version: &'a Version,
-    /// Whether the policy lets the user view the record, in `abilities`.
     pub(super) can_view: &'a TokenStream,
-    /// The write that deletes the record without the action's replaced write.
     pub(super) delete_record_write: &'a TokenStream,
     pub(super) record_title_attribute: &'a TokenStream,
 }
 
-/// The write that deletes a record without the action's replaced write: the resource's `delete_record`, or
-/// else `model_delete`, the model's, which a relation manager makes the related resource's.
 pub(super) fn delete_record_write(
     declaration: &Declaration,
     lifecycle: &Lifecycle,
@@ -52,7 +44,6 @@ pub(super) fn delete_record_write(
     }
 }
 
-/// The writes of a record: what a save returns, and the create, update and delete through the resource's hooks.
 pub(super) fn record_writes(parts: RecordWrites) -> TokenStream {
     let RecordWrites {
         user,
@@ -117,9 +108,10 @@ pub(super) fn record_writes(parts: RecordWrites) -> TokenStream {
         ) -> ::laravel::Result<::halogen::macro_support::SavedRecord> {
             let attributes = to_json(record)?;
             let title: ::core::option::Option<::std::string::String> = #record_title_attribute;
-            let (redirect, notification) = match created {
-                true => (#create_page_redirect, #created_notification),
-                false => (#edit_page_redirect, #saved_notification),
+            let (redirect, notification) = if created {
+                (#create_page_redirect, #created_notification)
+            } else {
+                (#edit_page_redirect, #saved_notification)
             };
             ::core::result::Result::Ok(::halogen::macro_support::SavedRecord {
                 key: route_key(&attributes)?,

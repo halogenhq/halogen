@@ -89,7 +89,6 @@ pub struct SavedViewChanges {
     pub is_default: Option<bool>,
 }
 
-/// The store that `Panel::saved_views` chose, typed by the panel's user but not by its model.
 pub(crate) trait UserSavedViews<U>: Send + Sync {
     fn views<'a>(&self, user: &'a U, panel: &'a str, resource: &'a str) -> BoxFuture<'a, Vec<SavedView>>;
 
@@ -146,7 +145,6 @@ impl<S: SavedViewStore<U> + laravel::model::Model, U: Sync + 'static> UserSavedV
     }
 }
 
-/// The store of the model `S`, for a panel of the users `U`.
 pub(crate) fn of<S: SavedViewStore<U> + laravel::model::Model, U: Sync + 'static>() -> Arc<dyn UserSavedViews<U>> {
     Arc::new(Store::<S, U>(PhantomData))
 }

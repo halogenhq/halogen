@@ -112,8 +112,6 @@ func TestTheAuthorReadsAndMarksTheirNotificationInTheDrawer(t *testing.T) {
 	}
 }
 
-// unpublishedPostOfAnother returns The Forge's first draft whose writer
-// isn't the staff member who first took role.
 func unpublishedPostOfAnother(t *testing.T, ctx context.Context, role models.Role) models.Post {
 	t.Helper()
 	post, err := model.Query[models.Post]().

@@ -15,12 +15,9 @@ import { useTranslator } from '@/lib/i18n';
 
 const parts = createParts(stepper, { root: 'ol', step: 'button' });
 
-/**
- * The buttons of the form that holds a wizard: its `submit` buttons, which the wizard shows on its last step in place
- * of "Next", labelled as the wizard's `submitLabel` says when it says, and its `cancel` button, which it shows on every
- * step. A form that isn't the page's, such as an action's modal, sets `local`: its wizard keeps the open step to itself
- * rather than in the URL.
- */
+// The wizard shows the form's `submit` buttons on its last step, in place of "Next", and its `cancel` button on every
+// step. A form that isn't the page's, such as an action's modal, sets `local`: its wizard keeps the open step to itself
+// rather than in the URL.
 export const WizardActions = createContext<{
     submit: (label?: string) => ReactNode;
     cancel: ReactNode;
@@ -29,17 +26,16 @@ export const WizardActions = createContext<{
 
 type Props = {
     component: Wizard;
-    /** The page's operation: a wizard on the View page shows its steps under one another. */
+    // On the View page, a wizard shows its steps under one another.
     operation: Operation;
-    /** The steps that show, each with the names of its fields and how many of them have an error. */
+    // `fields` names the step's fields, and `errors` counts those with one.
     steps: { step: Step; fields: string[]; errors: number }[];
-    /** Renders a step's components. */
     renderStep: (step: Step) => ReactNode;
-    /** Validates the fields named `only` on the server, then calls `onValid`. Without it, "Next" doesn't wait. */
+    // Validates the fields on the server, then calls `onValid`. Without it, "Next" doesn't wait.
     validate?: (only: string[], onValid: () => void) => void;
-    /** Whether `validate` waits for the server. */
+    // `validate` waits for the server.
     validating: boolean;
-    /** Whether the form's save waits for the server. */
+    // The form's save waits for the server.
     processing: boolean;
 };
 
@@ -210,7 +206,7 @@ function SteppedWizard({ component, operation, steps, renderStep, validate, vali
     );
 }
 
-/** A step's icon or number in its circle, or once the user has passed it without errors, the completed icon. */
+// A step that the user passed without errors shows the completed icon.
 function StepMark({
     icon,
     position,

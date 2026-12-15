@@ -1,17 +1,9 @@
-//! The places that a table's columns take on a record's card, which shows the record where the
-//! table's container is too narrow for its rows.
-
 use serde_json::Value;
 
 use crate::schema::{CardRole, Column};
 
-/// How many columns the card shows at its foot unless the table places them.
 const DEFAULT_META: usize = 2;
 
-/// Gives `columns` their default places on the card, unless one of them takes a place itself: the
-/// column `title`, or else the first text column that isn't a badge, as the card's title; the first
-/// badge column as its badge; and the two columns that show at first after the title, other than
-/// images, as its meta. The others stay off the card, and the record's page shows them.
 pub(crate) fn default_places(columns: &mut [Column], title: Option<&str>) {
     if columns.iter().any(|column| column.card.is_some()) {
         return;

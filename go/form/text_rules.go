@@ -9,29 +9,23 @@ import (
 	"go.laravel.com/validation/rule"
 )
 
-// The patterns that the browser checks a value against for the text rules
-// that have one, each over the whole value, as the server's rule reads it.
+// Each matches the whole value, as the server's rule reads it.
 const (
 	alphaPattern     = `^[\p{L}\p{M}]+$`
 	alphaNumPattern  = `^[\p{L}\p{M}\p{N}]+$`
 	alphaDashPattern = `^[\p{L}\p{M}\p{N}_\-]+$`
-	// uuidPattern is a hyphenated UUID, which rule.UUID requires.
+	// rule.UUID takes a hyphenated UUID alone.
 	uuidPattern     = `^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$`
 	hexColorPattern = `^#(?:[0-9a-fA-F]{3,4}|[0-9a-fA-F]{6}|[0-9a-fA-F]{8})$`
 )
 
-// textRules is what a text field checks of its text, its length and its
-// format, each rule with the pattern that the browser checks when it has
-// one, which TextInput, Textarea and MarkdownEditor share. A field type
-// embeds it over itself, F, which each setter returns.
 type textRules[F any] struct {
 	self      F
 	maxLength int
 	minLength int
 	patterns  []string
 	checks    []validation.Rule
-	// textOnly names the setters whose rules read text, which a number's
-	// column can't take.
+	// The setters whose rules read text, which a number's column can't take.
 	textOnly []string
 	invalid  []error
 }
@@ -215,8 +209,6 @@ func (r *textRules[F]) NotOneOf(values ...string) F {
 	return r.self
 }
 
-// add adds check, the rule of setter, with the browser's pattern of it, if
-// any.
 func (r *textRules[F]) add(setter string, check validation.Rule, pattern string) {
 	r.checks = append(r.checks, check)
 	if pattern != "" {
@@ -225,8 +217,6 @@ func (r *textRules[F]) add(setter string, check validation.Rule, pattern string)
 	r.textOnly = append(r.textOnly, setter)
 }
 
-// compiles reports whether pattern compiles, and keeps the problem when it
-// doesn't.
 func (r *textRules[F]) compiles(pattern string) bool {
 	if _, err := regexp.Compile(pattern); err != nil {
 		r.invalid = append(r.invalid, fmt.Errorf("the pattern %q doesn't compile: %w", pattern, err))
@@ -236,7 +226,6 @@ func (r *textRules[F]) compiles(pattern string) bool {
 	return true
 }
 
-// lengthRules returns the rules of the field's length.
 func (r *textRules[F]) lengthRules() []validation.Rule {
 	var own []validation.Rule
 	if r.minLength > 0 {
@@ -249,9 +238,6 @@ func (r *textRules[F]) lengthRules() []validation.Rule {
 	return own
 }
 
-// pattern returns the browser's pattern of the field's rules: theirs when
-// one has one, or else one that matches a value that matches all of theirs,
-// or nil.
 func (r *textRules[F]) pattern() *string {
 	switch len(r.patterns) {
 	case 0:
@@ -268,8 +254,6 @@ func (r *textRules[F]) pattern() *string {
 	return new(all.String())
 }
 
-// lengths returns the bounds of the field's length that the schema carries,
-// nil for none.
 func (r *textRules[F]) lengths() (minimum, maximum *int64) {
 	if r.minLength > 0 {
 		minimum = new(int64(r.minLength))

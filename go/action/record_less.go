@@ -108,16 +108,12 @@ func (a *PageAction[U, I]) BindAction(target bind.ActionTarget) (bind.ActionItem
 	return bind.ActionItem{Action: bound}, nil
 }
 
-// recordLess is what Resource and Page share.
 type recordLess[U, I any] interface {
 	Authorize(ctx context.Context, user *U) error
 	Handle(ctx context.Context, user *U, input I) (*Result, error)
 }
 
-// bindRecordLess binds an action that runs on no record, whose definition
-// define sets, and returns the inputs of its modal. The record that the
-// panel passes is nil, and the definition's VisibleFunc and DisabledFunc read
-// a struct{}.
+// The record that the panel passes is nil, and VisibleFunc and DisabledFunc read a struct{}.
 func bindRecordLess[U, I any](target bind.ActionTarget, action recordLess[U, I], define func(*Definition[struct{}, I]) *Definition[struct{}, I]) (*bind.Action, []bind.Input, error) {
 	name := nameOf(action)
 	if err := checkTarget[struct{}, U](bind.ActionTarget{User: target.User}, name); err != nil {

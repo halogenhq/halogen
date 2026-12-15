@@ -1,10 +1,5 @@
-//! The logged-in user's saved views of a resource's list, which its Views menu saves, renames,
-//! updates, shares and deletes. Each view's state goes through the table's whitelist as it is saved
-//! and each time it is applied, so a view that names a column, a filter or a sort that the table no
-//! longer has applies without it. Each change is filtered by the user's key, so another user's view,
-//! shared or not, is a `404`. A panel with tenants keeps each tenant's views apart, since a view
-//! names the tenant's own records, such as a category of its own. A nested resource's views are its
-//! list's under every parent record, kept by its declared path (see [`view_slug`]).
+// Each change is filtered by the user's key, so another user's view, shared or not, is a `404`. Tenants keep theirs
+// apart, since a view may name a tenant's own records.
 
 use std::sync::Arc;
 
@@ -13,8 +8,6 @@ use laravel::prelude::*;
 use laravel::validation::{InvalidInput, Sometimes};
 use serde_json::Value;
 
-use crate::PanelId;
-use crate::http::PanelUser;
 use crate::panel::AnyPanel;
 use crate::resource::TableQuery;
 use crate::resource::pages::applied;
@@ -25,27 +18,21 @@ use crate::schema::{self, Status};
 use crate::table::saved_view::{view_layout, view_query};
 use crate::tenancy::Segments;
 use crate::{Notification, Panel, Resource};
+use crate::{PanelId, PanelUser};
 
-/// The header of a partial reload, which Inertia sends with the page's component, as a list's
-/// own visits do when they change its query.
 const PARTIAL_COMPONENT: &str = "x-inertia-partial-component";
 
 #[laravel::input]
 #[validate(authenticated)]
 #[serde(rename_all = "camelCase")]
 pub(crate) struct StoreSavedView {
-    /// The view's name.
     #[validate(required, max_length(255))]
     name: String,
-    /// The list's query string, without its `?`, which is shorter than any browser's longest URL.
     #[validate(max_length(8000))]
     query: Option<String>,
-    /// The layout of the list's columns, or none to leave the viewer's as it is.
     layout: Option<Value>,
-    /// Whether the team sees the view.
     #[serde(default)]
     shared: bool,
-    /// Whether a visit to the list without a query applies the view.
     #[serde(default)]
     is_default: bool,
 }
@@ -54,21 +41,15 @@ pub(crate) struct StoreSavedView {
 #[validate(authenticated)]
 #[serde(rename_all = "camelCase")]
 pub(crate) struct UpdateSavedView {
-    /// The view's new name.
     #[validate(required, max_length(255))]
     name: Sometimes<String>,
-    /// The list's query string that the view keeps from now on, with the `layout` beside it.
     #[validate(max_length(8000))]
     query: Sometimes<Option<String>>,
     layout: Sometimes<Option<Value>>,
-    /// Whether the team sees the view.
     shared: Sometimes<bool>,
-    /// Whether a visit to the list without a query applies the view.
     is_default: Sometimes<bool>,
 }
 
-/// Saves the list's state as one of the user's views: `POST {panel}/{resource}/saved-views` with
-/// `{ name, query, layout, shared, isDefault }`. Sharing it takes the policy's `share_views`.
 pub(crate) async fn store<U: PanelUser, I: PanelId>(
     panel: Inject<Panel<U, I>>,
     Authenticated(user): Authenticated<U>,
@@ -91,9 +72,6 @@ pub(crate) async fn store<U: PanelUser, I: PanelId>(
     Ok(Redirect::back())
 }
 
-/// Renames one of the user's views, saves the list's state into it, shares it or stops, or marks it
-/// as their default or not: `PATCH {panel}/{resource}/saved-views/{id}` with what changes of
-/// `{ name, query, layout, shared, isDefault }`.
 pub(crate) async fn update<U: PanelUser, I: PanelId>(
     panel: Inject<Panel<U, I>>,
     Authenticated(user): Authenticated<U>,
@@ -125,7 +103,6 @@ pub(crate) async fn update<U: PanelUser, I: PanelId>(
     Ok(Redirect::back())
 }
 
-/// Deletes one of the user's views: `DELETE {panel}/{resource}/saved-views/{id}`.
 pub(crate) async fn destroy<U: PanelUser, I: PanelId>(
     panel: Inject<Panel<U, I>>,
     Authenticated(user): Authenticated<U>,
@@ -137,9 +114,6 @@ pub(crate) async fn destroy<U: PanelUser, I: PanelId>(
     Ok(Redirect::back())
 }
 
-/// The list's `savedViews` prop: the views that the user may apply, each through the table's
-/// whitelist, and whether they may share theirs. Null for a panel without saved views and a table
-/// without them.
 pub(crate) fn prop<U: PanelUser>(
     panel: &AnyPanel<U>,
     user: &U,
@@ -166,10 +140,7 @@ pub(crate) fn prop<U: PanelUser>(
     })
 }
 
-/// Where a visit to the list goes instead, to apply the user's default view: a full visit without a
-/// query, as from the sidebar or a bookmark, while the user has a default view of the list whose
-/// query is left once the table's whitelist has read it. The list's own visits are partial reloads,
-/// so a list whose query the user clears stays cleared. The list stays under the request's tenant.
+// The list's own visits are partial reloads, so a list whose query the user clears stays cleared.
 pub(crate) async fn default_view<U: PanelUser>(
     panel: &AnyPanel<U>,
     user: &U,
@@ -199,9 +170,6 @@ pub(crate) async fn default_view<U: PanelUser>(
         .then(|| Redirect::to(format!("{}/{}?{query}", panel.base_path(), resource.identity().slug()))))
 }
 
-/// The lists whose views the store keeps together: the panel's, by its path, and in a panel with
-/// tenants the request's tenant's, by the tenant's key after the path, as `/admin/1`, which stays
-/// when the tenant's slug changes.
 fn scope<U: PanelUser>(panel: &AnyPanel<U>) -> String {
     match crate::tenancy::current_key().filter(|_| panel.tenancy.is_enabled()) {
         Some(key) => format!("{}/{key}", panel.path),
@@ -209,9 +177,7 @@ fn scope<U: PanelUser>(panel: &AnyPanel<U>) -> String {
     }
 }
 
-/// The slug that the store keeps the views of the list of the resource at `slug` by, its whole slug:
-/// a nested resource's declared path, as `meetups/agenda-items` for `meetups/12/agenda-items`, so
-/// that a view of a meetup's agenda applies to every meetup's.
+// The declared path, such as `meetups/agenda-items`, so that a view of a meetup's agenda applies to every meetup's.
 fn view_slug(slug: &str) -> String {
     match crate::page::parse_record_page_path(slug) {
         Some((parent, _, nested)) => format!("{parent}/{nested}"),
@@ -219,9 +185,6 @@ fn view_slug(slug: &str) -> String {
     }
 }
 
-/// The panel's store and the resource's list as the user may see it, after the policy's
-/// `view_any`. A `404` for a panel without saved views, a resource it doesn't have and a table
-/// without saved views.
 async fn list<'a, U: PanelUser>(
     panel: &'a AnyPanel<U>,
     user: &U,
@@ -243,8 +206,6 @@ async fn list<'a, U: PanelUser>(
     Ok((store, resource, table))
 }
 
-/// The state that `query` and `layout` give, through `table`'s whitelist. A layout that isn't a
-/// table's is invalid input.
 fn whitelisted<U: PanelUser>(
     panel: &AnyPanel<U>,
     query: String,
@@ -261,7 +222,6 @@ fn whitelisted<U: PanelUser>(
     Ok(applied_state(TableState { query, layout }, table))
 }
 
-/// `view` with its state through `table`'s whitelist.
 fn applied_view(view: SavedView, table: &schema::Table) -> SavedView {
     SavedView {
         state: applied_state(view.state, table),
@@ -269,8 +229,6 @@ fn applied_view(view: SavedView, table: &schema::Table) -> SavedView {
     }
 }
 
-/// `state` as `table` takes it today: its query as the list reads it, without the page, and its
-/// layout without the columns that the table no longer has.
 fn applied_state(state: TableState, table: &schema::Table) -> TableState {
     let query = applied(TableQuery::parse(&state.query), table);
     TableState {
@@ -279,7 +237,6 @@ fn applied_state(state: TableState, table: &schema::Table) -> TableState {
     }
 }
 
-/// Shows the toast of the message `key`.
 fn notify<U: PanelUser>(panel: &AnyPanel<U>, key: &str) -> laravel::Result<()> {
     Notification::new(panel.trans(key, &[])).status(Status::Success).send()
 }

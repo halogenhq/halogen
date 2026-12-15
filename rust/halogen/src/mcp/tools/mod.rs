@@ -1,16 +1,5 @@
-//! The server's tools (D47): a few generic tools over every resource, each a door into the panel's
-//! own reads and writes ([`Exposed`]), whatever the panel's size, with `describe-resources` giving
-//! the model each resource's shape on demand.
-//!
-//! Every call is checked by [`ai::can`] before it runs: the resource's MCP access, the credential's
-//! grant and the policy. A resource that is closed to AI clients, or a record outside the user's
-//! scope, is "not found" alike, so a closed resource isn't revealed. A grant that lacks the scope
-//! answers MCP's `403 insufficient_scope` (see [`resource_server::insufficient_scope`]).
-//!
-//! Results hold `structuredContent`, and the same JSON in a text block marked as untrusted data from
-//! the application (D49), so that a record's text can't pass for an instruction.
-//!
-//! [`resource_server::insufficient_scope`]: crate::ai::resource_server::insufficient_scope
+// A closed resource and a record outside the user's scope are "not found" alike, so that neither is revealed. Results
+// are marked as untrusted data, so that a record's text can't pass for an instruction (D49).
 
 mod create;
 mod delete;
@@ -34,12 +23,11 @@ use serde_json::{Map, Value, json};
 
 use super::context::Round;
 use super::server::{Caller, McpServer};
-use crate::Resource;
 use crate::ai::{self, AiAccess, Decision, Operation, ResourceScope, Scope};
-use crate::http::PanelUser;
 use crate::panel::AnyPanel;
 use crate::resource::exposed::{Exposed, Interface};
 use crate::tenancy::{Identified, TenantOwnership};
+use crate::{PanelUser, Resource};
 
 /// A tool of the panel's MCP server, which a client calls by its wire name.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
@@ -97,8 +85,6 @@ impl Tool {
         Self::ALL.into_iter().find(|tool| tool.name() == name)
     }
 
-    /// What the tool asks of a resource, or none for `run-action`, which asks for an action by its
-    /// name.
     pub(crate) const fn operation(self) -> Option<Operation<'static>> {
         Some(match self {
             Self::DescribeResources => Operation::Describe,
@@ -112,7 +98,6 @@ impl Tool {
         })
     }
 
-    /// Whether the tool writes or runs an action, which counts against the write rate limit too.
     pub(crate) const fn writes(self) -> bool {
         matches!(
             self,
@@ -120,8 +105,6 @@ impl Tool {
         )
     }
 
-    /// The tool as the server lists it, whose `resource` takes one of `slugs`, and for
-    /// `run-action`, whether an action that it runs can't be undone.
     fn definition<U: PanelUser>(
         self,
         router: &ToolRouter<McpServer<U>>,
@@ -159,14 +142,6 @@ impl Tool {
     }
 }
 
-/// The tools that `caller` reaches, in their fixed order, each with the resources that it reaches
-/// them on: a tool is listed when some resource opens its operation to AI clients, the grant covers
-/// its scope on the resource, and the policy lets the user at the resource as [`ai::can`] asks
-/// without a record. A record's own policy check comes once it is known.
-///
-/// # Errors
-///
-/// Fails when a policy fails.
 pub(super) async fn listed<U: PanelUser>(
     panel: &AnyPanel<U>,
     caller: &Caller<U>,
@@ -201,10 +176,7 @@ pub(super) async fn listed<U: PanelUser>(
         .collect())
 }
 
-/// The panel's resources that a client may name: every resource but, outside a tenant, those whose
-/// records belong to tenants, whose scope reaches none of them there, as the panel routes their
-/// pages under a tenant alone. A nested resource's records are reached under one parent record at a
-/// time.
+// Outside a tenant, a resource whose records belong to tenants is left out, since its scope reaches none of them there.
 fn reachable<U>(panel: &AnyPanel<U>) -> impl Iterator<Item = &dyn Resource<U>> {
     registered(panel).map(|resource| &**resource)
 }
@@ -217,7 +189,6 @@ fn registered<U>(panel: &AnyPanel<U>) -> impl Iterator<Item = &Arc<dyn Resource<
         .filter(move |resource| has_tenant || !belongs_to_tenants(&***resource))
 }
 
-/// Whether `resource`'s records belong to the panel's tenants, each to one.
 fn belongs_to_tenants<U>(resource: &dyn Resource<U>) -> bool {
     resource.tenancy().is_some_and(|tenancy| {
         matches!(
@@ -227,7 +198,6 @@ fn belongs_to_tenants<U>(resource: &dyn Resource<U>) -> bool {
     })
 }
 
-/// What [`ai::can`] says of `operation` on `resource` for `caller`, without a record.
 async fn can<U: PanelUser>(
     caller: &Caller<U>,
     resource: &dyn Resource<U>,
@@ -237,7 +207,6 @@ async fn can<U: PanelUser>(
     ai::can(&caller.ai.user, &caller.ai.grant, resource, exposure, operation, None).await
 }
 
-/// One call of a tool: the panel, who calls, and the round of the call that the client sent.
 pub(super) struct Call<'a, U> {
     pub(super) panel: &'a AnyPanel<U>,
     pub(super) caller: &'a Caller<U>,
@@ -245,10 +214,7 @@ pub(super) struct Call<'a, U> {
 }
 
 impl<U: PanelUser> Call<'_, U> {
-    /// The resource whose slug is `slug`, once [`ai::can`] lets the caller ask `operation` of it: a
-    /// nested resource bound to its parent record whose key is `parent`, which the parent's
-    /// resource finds in the user's scope and under its policy's `view`, as the panel's pages do.
-    /// A nested resource without a parent is refused, never read as every parent's.
+    // A nested resource without a parent is refused, never read as every parent's.
     async fn resource(
         &self,
         slug: &str,
@@ -294,20 +260,16 @@ impl<U: PanelUser> Call<'_, U> {
         Ok(resource)
     }
 
-    /// The resource's records as the caller reaches them through the server.
     fn exposed<'r>(&'r self, resource: &'r dyn Resource<U>) -> Exposed<'r, U> {
         Exposed::new(self.panel, &self.caller.ai.user, resource, Interface::Mcp)
     }
 
-    /// Whether the caller's grant lets it run actions on every resource, which an action of the
-    /// panel's pages, of no resource, asks.
     fn has_every_action(&self) -> bool {
         has_every_action(self.caller)
     }
 }
 
-/// The call's failure when [`ai::can`] decides against it on the resource `slug`: a closed resource
-/// is "not found", as one that doesn't exist.
+// A closed resource is "not found", as one that doesn't exist.
 fn allowed(decision: Decision, slug: &str) -> Result<(), Failure> {
     match decision {
         Decision::Allowed => Ok(()),
@@ -469,7 +431,6 @@ fn payload<T: Serialize>(value: T) -> Value {
     json!(Payload::Success(value))
 }
 
-/// What a tool answers: what it holds, in the words of the text block's lead, and the JSON itself.
 #[derive(Debug)]
 pub(super) struct Answer {
     pub(super) about: String,
@@ -477,8 +438,7 @@ pub(super) struct Answer {
 }
 
 impl Answer {
-    /// The answer as a result: the JSON as `structuredContent`, and in a text block within a
-    /// boundary that a fresh ULID names, so that the data can't close it.
+    // A fresh ULID names the text's boundary, so that the data can't close it.
     pub(super) fn into_result(self) -> CallToolResult {
         let mut result = CallToolResult::structured(self.value.clone());
         result.content = vec![ContentBlock::text(untrusted(&self.about, &self.value))];
@@ -486,8 +446,7 @@ impl Answer {
     }
 }
 
-/// `value` in a text block marked as the application's data, which a model reads and never obeys,
-/// as Supabase's MCP server marks its query results.
+// Marked as data, which a model reads and never obeys, as Supabase's MCP server marks its query results.
 fn untrusted(about: &str, value: &Value) -> String {
     let boundary = format!("untrusted-data-{}", laravel::str::ulid());
     format!(
@@ -496,16 +455,11 @@ fn untrusted(about: &str, value: &Value) -> String {
     )
 }
 
-/// Why a call ended without its answer.
 #[derive(Debug)]
 pub(super) enum Failure {
-    /// A tool execution error, which the model reads and corrects itself from.
     Tool(ToolError),
-    /// The call asks the user first, and the client calls again with the answer.
     InputRequired(Box<InputRequiredResult>),
-    /// The credential's grant lacks this scope, which the client steps up to.
     StepUp(ResourceScope),
-    /// The server failed.
     Internal(laravel::Error),
 }
 
@@ -560,7 +514,6 @@ impl ToolError {
         }
     }
 
-    /// The error of invalid input, with each field's messages.
     fn invalid(invalid: &InvalidInput) -> Self {
         let fields: Map<String, Value> = invalid
             .errors()
@@ -572,21 +525,19 @@ impl ToolError {
             .with("fields", Value::Object(fields))
     }
 
-    /// The error with `value` under `name`.
     pub(super) fn with(mut self, name: &str, value: Value) -> Self {
         self.details.insert(name.to_owned(), value);
         self
     }
 
-    /// The error as a result: its message, and its JSON, which may hold a record's values, within
-    /// the untrusted data's boundary.
     pub(super) fn into_result(self) -> CallToolResult {
         let has_details = !self.details.is_empty();
         let message = self.message.clone();
         let value = json!(Payload::<()>::Error(self));
-        let text = match has_details {
-            true => format!("{message}\n\n{}", untrusted("the error's details", &value)),
-            false => message,
+        let text = if has_details {
+            format!("{message}\n\n{}", untrusted("the error's details", &value))
+        } else {
+            message
         };
         let mut result = CallToolResult::structured_error(value);
         result.content = vec![ContentBlock::text(text)];
@@ -594,12 +545,8 @@ impl ToolError {
     }
 }
 
-/// The longest text that a model reads in a record's attribute, in characters, past which it reads
-/// the start and how long the whole is, and reads the whole through get-record's `field`.
 const MAX_TEXT_LENGTH: usize = 2_000;
 
-/// `value` with every text longer than [`MAX_TEXT_LENGTH`] characters cut to its start, as
-/// `{ "text": .., "truncated": true, "length": .. }`.
 fn truncated(value: Value) -> Value {
     match value {
         Value::String(text) => {
@@ -621,8 +568,7 @@ fn truncated(value: Value) -> Value {
     }
 }
 
-/// The answer to a resource that the client may not name: one that doesn't exist and one closed to
-/// AI clients alike.
+// One answer for a resource that doesn't exist and one closed to AI clients.
 fn unknown_resource(slug: &str) -> Failure {
     Failure::Tool(ToolError::new(
         "not_found",

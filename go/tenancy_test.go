@@ -95,12 +95,10 @@ func remarks() *halogen.Resource[remark, editor] {
 		Table(func(r *remark) *table.Table { return table.New(table.NewTextColumn(&r.Body)) })
 }
 
-// magazines returns a panel whose tenants are magazines, with a renderer.
 func magazines() *halogen.Panel[editor] {
 	return halogen.NewPanel("admin", editors).Renderer(halogentest.NewFixtureRenderer()).Tenant[magazine]()
 }
 
-// refuses asserts that an application with panel fails to start, saying each of want.
 func refuses(t *testing.T, panel *halogen.Panel[editor], want ...string) {
 	t.Helper()
 	_, err := laravel.New(laravel.Options{Packages: []laravel.Package{panel}})
@@ -153,7 +151,6 @@ func TestASlugAttributeIsAColumnOfTheTenants(t *testing.T) {
 		"its tenant slug attribute is a column of article, and its tenants are magazine")
 }
 
-// subscriptions bills the magazines, of which none is subscribed.
 type subscriptions struct{}
 
 func (subscriptions) Billing(*web.Request, *magazine) *web.Response {
@@ -162,7 +159,7 @@ func (subscriptions) Billing(*web.Request, *magazine) *web.Response {
 
 func (subscriptions) IsSubscribed(context.Context, *magazine) (bool, error) { return false, nil }
 
-// gatheringBills bills another model than the panel's tenants.
+// It bills another model than the panel's tenants.
 type gatheringBills struct{}
 
 func (gatheringBills) Billing(*web.Request, *gathering) *web.Response { return web.NoContent() }
@@ -250,7 +247,6 @@ func TestARecordOwnedThroughAParentNeedsTheParentsOwner(t *testing.T) {
 	refuses(t, magazines().Resources(throughMany), "it's owned through remarks, a has_many relationship")
 }
 
-// newMagazine is the form that registers a magazine, with its logo.
 type newMagazine struct {
 	Name string  `json:"name"`
 	Logo *string `json:"logo"`

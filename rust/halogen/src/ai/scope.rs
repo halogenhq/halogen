@@ -126,7 +126,6 @@ impl FromStr for ResourceScope {
     }
 }
 
-/// Whether `text` is a non-empty run of RFC 6749's scope-token characters.
 fn is_scope_token(text: &str) -> bool {
     !text.is_empty()
         && text
@@ -229,9 +228,10 @@ impl Grant {
     /// nothing yet, and the scope narrowed to the resource when the grant names its resources.
     pub fn needed(&self, scope: Scope, resource: &str) -> ResourceScope {
         let is_narrowed = !self.scopes.is_empty() && self.scopes.iter().all(|granted| granted.resource.is_some());
-        match is_narrowed {
-            true => ResourceScope::on(scope, resource),
-            false => ResourceScope::every(scope),
+        if is_narrowed {
+            ResourceScope::on(scope, resource)
+        } else {
+            ResourceScope::every(scope)
         }
     }
 

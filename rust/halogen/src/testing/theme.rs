@@ -11,7 +11,6 @@ use crate::schema::Density;
 use crate::theme::{Preset, Sheet};
 use crate::{Renderer, Theme};
 
-/// The contrast rules of `@halogenhq/core`'s `css/contrast.json`, which core's token test checks too.
 const CONTRAST: &str = include_str!("../../resources/contrast.json");
 
 /// Asserts that the theme `T` keeps the design system's rules on the renderer `R`'s stylesheet, the one the panel
@@ -45,7 +44,6 @@ pub fn assert_theme_conforms<T: Theme, R: Renderer>() {
     );
 }
 
-/// What keeps `preset` from conforming over `base`, the renderer's stylesheets.
 fn problems(preset: &Preset, base: &[Sheet]) -> Vec<String> {
     let (sheets, mut problems) = preset.stylesheets(&ContentSecurityPolicy::default());
     let defined: HashSet<&str> = base
@@ -69,7 +67,6 @@ fn problems(preset: &Preset, base: &[Sheet]) -> Vec<String> {
     problems
 }
 
-/// The contrast rules that the tokens of `sheets`, then `colors`, break, each with the densities it breaks in.
 fn contrast_problems(sheets: &[&Sheet], colors: &Colors) -> Vec<String> {
     let contrast: Contrast = serde_json::from_str(CONTRAST).expect("the contrast rules parse");
     let mut broken: Vec<(String, Vec<&str>)> = Vec::new();
@@ -105,9 +102,6 @@ fn contrast_problems(sheets: &[&Sheet], colors: &Colors) -> Vec<String> {
         .collect()
 }
 
-/// The custom properties of the panel's layout in `mode` and `density`, as the browser computes them: the rules of
-/// `sheets` and then `colors` on the root element, resolved there, and then the density's rules on the layout,
-/// which carries `data-halogen-density`.
 fn tokens(sheets: &[&Sheet], colors: &Colors, mode: Mode, density: Density) -> HashMap<String, String> {
     let rules = || sheets.iter().flat_map(|sheet| &sheet.rules);
     let on_root = |selector: &str| matches!(selector, ":root" | ":host") || (mode == Mode::Dark && selector == ".dark");
@@ -138,8 +132,6 @@ fn tokens(sheets: &[&Sheet], colors: &Colors, mode: Mode, density: Density) -> H
     layout
 }
 
-/// `value` with each `var()` replaced by the token's value, or its fallback when `tokens` lacks it, or `None` when
-/// neither resolves, as a cycle doesn't.
 fn substitute(tokens: &HashMap<String, String>, value: &str, depth: usize) -> Option<String> {
     let Some(start) = value.find("var(") else {
         return Some(value.to_owned());
@@ -179,11 +171,9 @@ fn density_name(density: Density) -> &'static str {
     }
 }
 
-/// The custom properties of the layout, by name.
 struct Tokens(HashMap<String, String>);
 
 impl Tokens {
-    /// The token's color, in sRGB channels from 0 to 1 and its alpha.
     fn color(&self, token: &str) -> Result<[f64; 4], String> {
         let name = format!("--{token}");
         let value = self.0.get(&name).ok_or_else(|| format!("`{name}` isn't defined"))?;
@@ -192,8 +182,6 @@ impl Tokens {
         Ok([color.r, color.g, color.b, color.a].map(f64::from))
     }
 
-    /// The WCAG 2.x contrast of `foreground` drawn at `opacity` over `background`, blended in sRGB as the browser
-    /// composites it. A translucent background is drawn over the page's `--background`.
     fn contrast(&self, foreground: &str, background: &str, opacity: f64) -> Result<f64, String> {
         let mut below = self.color(background)?;
         if below[3] < 1.0 {
@@ -206,20 +194,16 @@ impl Tokens {
     }
 }
 
-/// `color` at `alpha` over `below`, opaque.
 fn over(color: [f64; 4], alpha: f64, below: [f64; 4]) -> [f64; 4] {
     let mix = |index: usize| color[index] * alpha + below[index] * (1.0 - alpha);
     [mix(0), mix(1), mix(2), 1.0]
 }
 
-/// `contrast.json`.
 #[derive(Deserialize)]
 struct Contrast {
     rules: Vec<ContrastRule>,
 }
 
-/// A rule of `contrast.json`: each pair's first token, drawn at `opacity` over the second, reaches `ratio` against
-/// it, in `modes`, or in both without.
 #[derive(Deserialize)]
 struct ContrastRule {
     ratio: f64,

@@ -1,13 +1,10 @@
-//! `update-record`: some fields of a record, saved alone through the resource's own update, once
-//! the record is still at the version that the model read (D24).
-
 use schemars::JsonSchema;
 use serde::Deserialize;
 use serde_json::{Map, Value};
 
 use super::{Answer, Call, Failure, Key, ToolError, truncated};
+use crate::PanelUser;
 use crate::ai::Operation;
-use crate::http::PanelUser;
 use crate::resource::exposed::Updated;
 
 #[derive(Deserialize, JsonSchema)]

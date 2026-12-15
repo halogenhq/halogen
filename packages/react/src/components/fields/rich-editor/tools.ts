@@ -54,11 +54,8 @@ import {
 } from 'lucide-react';
 import { isIn } from './extensions';
 
-/**
- * A tool of the toolbar: what it shows, what it does, whether it is on where the cursor is, and whether it can run
- * there. The link, the attachments, the text color, the custom blocks and the merge tags open a control of their own,
- * so they have no `run`.
- */
+// The link, the attachments, the text color, the custom blocks and the merge tags open a control of their own, so they
+// have no `run`.
 export type Tool = {
     icon: LucideIcon;
     label: MessageKey;
@@ -307,18 +304,17 @@ function align(alignment: 'start' | 'center' | 'end' | 'justify', icon: LucideIc
     };
 }
 
-/** A tool that runs only inside a node, such as a table's. */
+// Runs only inside a node, such as a table's.
 function inside(can: (editor: Editor) => boolean, icon: LucideIcon, label: MessageKey, run: (editor: Editor) => void) {
     return { icon, label, run, can };
 }
 
-/** The tool's state where the cursor is: whether it is on, and whether it can run. */
 export function toolState(editor: Editor, tool: RichEditorTool) {
     const { isActive, can } = TOOLS[tool];
     return { active: isActive?.(editor) ?? false, available: can?.(editor) ?? true };
 }
 
-/** The label of a floating toolbar's node. */
+// By the name of a floating toolbar's node.
 export const NODE_LABELS: Record<string, MessageKey> = {
     paragraph: 'forms.fields.editor.paragraph',
     heading: 'forms.fields.editor.heading',

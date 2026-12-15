@@ -1,5 +1,3 @@
-//! The actions in a page's header, schema or custom, which run on no record.
-
 use std::any::type_name;
 use std::collections::BTreeMap;
 use std::future::Future;
@@ -152,7 +150,6 @@ impl<P: PanelPage> PageActions<P> {
         self
     }
 
-    /// The actions that show in `panel` too, or every action without one.
     fn actions_in(&self, panel: Option<PanelKey>) -> Vec<&RecordLessAction<P::User>> {
         self.entries
             .iter()
@@ -161,7 +158,6 @@ impl<P: PanelPage> PageActions<P> {
             .collect()
     }
 
-    /// The entries that the panel serving the request shows, or every entry outside a panel's request.
     fn shown(&self) -> Vec<&Entry<P>> {
         self.entries
             .iter()
@@ -170,23 +166,16 @@ impl<P: PanelPage> PageActions<P> {
             .collect()
     }
 
-    /// The actions as the schema has them, with every field of their modals.
     pub(crate) fn to_schema(&self) -> Vec<schema::ActionItem> {
         self.shown().into_iter().map(Entry::to_schema).collect()
     }
 
-    /// The header as `user` sees it: the actions that the page shows them, with their modals as they
-    /// may see them, and the groups that keep one of them at least, and what each action is for them,
-    /// disabled with its tooltip or denied with its notification, by name.
     pub(crate) async fn header_for(&self, user: &P::User) -> laravel::Result<PageHeader> {
         let mut states = BTreeMap::new();
         let actions = items_for(self.shown(), user, &mut states).await?;
         Ok(PageHeader { actions, states })
     }
 
-    /// Runs the action named `name` for `user` with the modal's `input` on the page at `path`, once it
-    /// checks that the page offers it to `user`: an unknown action is a `404`, and one that is hidden,
-    /// disabled or denied a `403`. A run over the action's rate limit is a `429`.
     pub(crate) async fn run(
         &self,
         user: &P::User,
@@ -202,14 +191,10 @@ impl<P: PanelPage> PageActions<P> {
             .await
     }
 
-    /// The rules of the file field at `path` of the modal of the action named `name`, for which
-    /// `user` uploads a file, once it checks that the page offers the action to them, as a run does.
     pub(crate) async fn upload_rules(&self, user: &P::User, name: &str, path: &str) -> laravel::Result<FileRules> {
         self.find(name)?.upload_rules(user, path).await
     }
 
-    /// The action named `name` as a client outside the panel's pages runs it, with the JSON Schema
-    /// of the input that `user` gives it. An unknown action is a `404`.
     pub(crate) async fn exposed(&self, user: &P::User, name: &str) -> laravel::Result<ExposedAction> {
         let action = self.find(name)?;
         let input = action.input_json_schema(user).await?.map(schemars::Schema::to_value);
@@ -351,7 +336,6 @@ impl<P: PanelPage> Default for PageActionGroup<P> {
     }
 }
 
-/// An action of a page's header, or a menu of them.
 enum Entry<P: PanelPage> {
     Action(Box<RecordLessAction<P::User>>),
     Group(Box<PageActionGroup<P>>),
@@ -375,8 +359,6 @@ impl<P: PanelPage> Entry<P> {
     }
 }
 
-/// The items of `entries` that `user` sees: the actions the page shows them, whose `states` it adds
-/// by name, and the groups that keep one of them at least.
 fn items_for<'a, P: PanelPage>(
     entries: Vec<&'a Entry<P>>,
     user: &'a P::User,
@@ -413,11 +395,6 @@ fn assert_new<U: Send + Sync + 'static>(actions: Vec<&RecordLessAction<U>>, acti
     );
 }
 
-/// The page action `A`, typed for its page.
-///
-/// # Panics
-///
-/// As [`PageActions::add`] does.
 #[track_caller]
 fn typed<A: PageAction<P>, P: PanelPage>(
     configure: impl FnOnce(ActionDefinition<(), A::Input>) -> ActionDefinition<(), A::Input>,

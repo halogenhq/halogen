@@ -1,7 +1,3 @@
-//! What a page's form shares, a schema page's and a record page's: what its fields need that a page
-//! hasn't, its `unique` rules, what it shows of the mounted data, and the files that its save keeps
-//! until the save's transaction ends.
-
 use std::any::Any;
 use std::collections::BTreeMap;
 
@@ -11,10 +7,7 @@ use serde_json::{Map, Value};
 use crate::action::Input;
 use crate::form::{FieldAccess, Form, Operation, StoredFiles, file_urls, item_form_fields};
 
-/// What keeps the fields of `form`, a page's, from showing, each naming the page `name`: a `unique`
-/// rule without the column that `unique_in` names, since a page's data has no table, a relationship
-/// select whose related model is unknown, so that no resource can serve its options, and one that
-/// opens an option form, which only a resource's form serves.
+// A page's data has no table, and only a resource's form serves option forms.
 pub(super) fn field_problems<M: 'static>(name: &str, form: &Form<M>) -> Vec<String> {
     let fields = form
         .fields()
@@ -38,10 +31,7 @@ pub(super) fn field_problems<M: 'static>(name: &str, form: &Form<M>) -> Vec<Stri
         .collect()
 }
 
-/// The `unique` rules of `form`'s fields, which their `unique_in` name, ignoring `record`, the
-/// record that the form edits, when it is a record of the column's model. A form without a table of
-/// its own, a page's, an action modal's or an auth page's, refuses a `unique` field without
-/// `unique_in` before it validates.
+// A form without a table of its own refuses a `unique` field without `unique_in` before it validates.
 pub(crate) fn unique_in<'a, M: 'static>(
     form: &'a Form<M>,
     record: Option<&'a (dyn Any + Send + Sync)>,
@@ -54,9 +44,6 @@ pub(crate) fn unique_in<'a, M: 'static>(
     }
 }
 
-/// What a page's form shows of `data`, its mounted data: the form's fields other than passwords,
-/// with the states of its entries and without the fields hidden from the user, then the URLs of the
-/// files that its file fields hold and the URLs of its entries.
 pub(crate) async fn mounted_record<D: Input>(
     form: &Form<D>,
     operation: Operation,
@@ -81,9 +68,6 @@ pub(crate) async fn mounted_record<D: Input>(
     Ok((record, urls, entries.urls))
 }
 
-/// Settles the files that a save kept in `stored` once its transaction has ended: commits them,
-/// which deletes the uploads and the files the record no longer holds, when it `committed`, or else
-/// deletes the copies it stored, as a rollback or a failed `COMMIT` left no row that holds them.
 pub(crate) async fn settle(stored: Option<StoredFiles>, committed: bool) -> laravel::Result<()> {
     let Some(files) = stored else {
         return Ok(());
@@ -95,8 +79,7 @@ pub(crate) async fn settle(stored: Option<StoredFiles>, committed: bool) -> lara
     Ok(())
 }
 
-/// Whether a save whose transaction ended with `outcome` wrote its rows: it succeeded, or it
-/// committed and the work that waited for the commit failed.
+// It may have committed while the work that waited for the commit failed.
 pub(crate) fn has_committed<T>(outcome: &laravel::Result<T>) -> bool {
     match outcome {
         Ok(_) => true,
@@ -104,12 +87,10 @@ pub(crate) fn has_committed<T>(outcome: &laravel::Result<T>) -> bool {
     }
 }
 
-/// The message of `access`'s denial, which the page shows above its read-only form.
 pub(crate) fn denial(access: Access) -> Option<String> {
     access.authorize().err().map(|error| error.to_string())
 }
 
-/// A page's data as a JSON object, which a struct that derives `halogen::Input` always is.
 pub(crate) fn object(value: Value) -> laravel::Result<Map<String, Value>> {
     match value {
         Value::Object(object) => Ok(object),

@@ -1,11 +1,7 @@
 import { useEffect, useRef, type RefObject } from 'react';
 
-/**
- * When a request that checks the form ends with errors, such as a save's 422 or the server's check of a wizard's step,
- * moves the focus to the first invalid control in `container`, in the order the page shows them, so that the user
- * lands on the error and hears it described. `pending` is whether the request waits, and `failed` whether the form
- * holds errors.
- */
+// Moves the focus to the first invalid control, in the order that the page shows them, once a request that checks the
+// form ends with errors, so that the user lands on the error and hears it described.
 export function useFocusFirstError(container: RefObject<HTMLElement | null>, pending: boolean, failed: boolean) {
     const submitting = useRef(false);
 
@@ -23,5 +19,5 @@ export function useFocusFirstError(container: RefObject<HTMLElement | null>, pen
             control.focus();
             if (document.activeElement === control) return;
         }
-    }, [pending, failed]);
+    }, [container, pending, failed]);
 }

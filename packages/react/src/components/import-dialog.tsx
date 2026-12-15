@@ -23,29 +23,23 @@ import { useTranslator } from '@/lib/i18n';
 import { controlSurface, fieldSurface } from '@/components/fields/control-state';
 import { cn } from '@/lib/cn';
 
-/** The files that the import reads: CSV files and Excel workbooks. */
+// CSV files and Excel workbooks.
 const ACCEPT = '.csv,.txt,text/csv,.xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
 
 type Props = {
     importer: Importer;
-    /** The endpoint that starts the import, under which its example file is. */
+    // The import's example file is under it too.
     url: string;
-    /** The resource's slug, whose cached pages an import invalidates. */
+    // An import invalidates the resource's cached pages.
     slug: string;
-    /** The resource's plural label, which the heading names. */
+    // Plural, for the heading.
     label: string;
     open: boolean;
     onOpenChange: (open: boolean) => void;
 };
 
-/**
- * The dialog of a list's import: the file, a CSV file or an Excel workbook, dropped, pasted or picked on UI SDK's File
- * Input, then for each of the import's columns, the file's column that it reads. Before a file is chosen, it lists the
- * columns that the import reads, with those it requires and their examples. The dialog reads a CSV file's header row
- * and guesses each column's header by its label, name or guesses; a workbook's headers are the server's to read, which
- * matches them by the same rules. The server reads the file again and checks it before any row is written, then writes
- * the rows over a queue batch, shows its progress among the user's runs and notifies the user once it's done.
- */
+// The dialog reads a CSV file's header row, and the server a workbook's, by the same rules. The server reads the file
+// again and checks it before any row is written, then writes the rows over a queue batch.
 export function ImportDialog({ importer, url, slug, label, open, onOpenChange }: Props) {
     const t = useTranslator();
     const locale = useFormattingLocale();

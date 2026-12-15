@@ -17,6 +17,7 @@ import (
 	"halogenhq.dev/halogen/databasenotifications"
 	"halogenhq.dev/halogen/discussions"
 	"halogenhq.dev/halogen/internal/discussion"
+	"halogenhq.dev/halogen/internal/optional"
 	"halogenhq.dev/halogen/schema"
 )
 
@@ -84,13 +85,9 @@ const (
 	DiscussionReasonReply DiscussionReason = "reply"
 )
 
-// panelDiscussions is the panel's discussions: their store, and which of
-// their notifications go by email too.
 type panelDiscussions[U auth.Authenticatable] struct {
-	store  DiscussionStore[U]
-	mailed []DiscussionReason
-	// mailProblem is why the panel can't mail its discussions'
-	// notifications, which DiscussionMail found.
+	store       DiscussionStore[U]
+	mailed      []DiscussionReason
 	mailProblem error
 }
 
@@ -110,7 +107,7 @@ type panelDiscussions[U auth.Authenticatable] struct {
 // record through, and the queue checks again as it delivers it that they
 // may still read it.
 func (p *Panel[U]) Discussions(store DiscussionStore[U]) *Panel[U] {
-	p.discussions.store = optional(store)
+	p.discussions.store = storeOrNone(store)
 
 	return p
 }
@@ -129,14 +126,10 @@ func (p *Panel[U]) DiscussionMail(reasons ...DiscussionReason) *Panel[U] {
 	return p
 }
 
-// isMailed reports whether the panel mails the notifications of reason.
 func (d *panelDiscussions[U]) isMailed(reason DiscussionReason) bool {
 	return slices.Contains(d.mailed, reason)
 }
 
-// discussionProblems returns what keeps the panel's discussions from
-// working: a store without database notifications, mail without a store, a
-// resource with discussions in a panel without them, or a nested one.
 func (p *Panel[U]) discussionProblems(booted map[anyResource]bool) []error {
 	var problems []error
 	if p.discussions.store != nil && p.notifications.store == nil {
@@ -168,9 +161,7 @@ func (p *Panel[U]) discussionProblems(booted map[anyResource]bool) []error {
 	return problems
 }
 
-// registerDiscussions refuses a store that the application doesn't list,
-// whose channel would deliver nothing, and registers the job that mails the
-// discussions' notifications.
+// A store that the application doesn't list has no channel, and would deliver nothing.
 func (p *Panel[U]) registerDiscussions(app *laravel.Registrar) error {
 	if p.discussions.store == nil {
 		return nil
@@ -183,8 +174,6 @@ func (p *Panel[U]) registerDiscussions(app *laravel.Registrar) error {
 	return nil
 }
 
-// discussionFindings returns what halogen:doctor finds of the panel's
-// discussions and drafts: a table that the database lacks.
 func (p *Panel[U]) discussionFindings(ctx context.Context) []string {
 	var findings []string
 	if store := p.discussions.store; store != nil {
@@ -197,8 +186,6 @@ func (p *Panel[U]) discussionFindings(ctx context.Context) []string {
 	return findings
 }
 
-// tableFinding returns the doctor's finding of the table of rows, which
-// use says what keeps, when hasTable doesn't find it.
 func tableFinding(ctx context.Context, hasTable func(context.Context) (bool, error), rows, use string) []string {
 	exists, err := hasTable(ctx)
 	if err != nil {
@@ -211,12 +198,8 @@ func tableFinding(ctx context.Context, hasTable func(context.Context) (bool, err
 	return nil
 }
 
-// pruneChunk is how many records' keys one query of the prune checks.
 const pruneChunk = 500
 
-// pruneDiscussions deletes the messages of the records that no longer
-// exist, which each resource with discussions finds among the contexts that
-// have messages.
 func (p *Panel[U]) pruneDiscussions(ctx context.Context) error {
 	store := p.discussions.store
 	if store == nil {
@@ -268,14 +251,7 @@ func init() {
 	discussion.Deliver = deliverDiscussion
 }
 
-// deliverDiscussion delivers d to the user whose key is user, as the
-// queue's worker does, through the panel that d names in the application of
-// ctx: once the user still exists, may open the panel, belongs to the
-// delivery's tenant and may read the discussion, it stores the notification
-// in their database notifications, its action leading to the page they
-// reach the discussion through, and in a panel that mails the
-// notification's reason, dispatches its SendDiscussionEmail. A delivery to a
-// user who has lost access since is dropped.
+// The worker checks the user again, and drops a delivery to one who lost access since.
 func deliverDiscussion(ctx context.Context, user string, d discussion.Delivery) error {
 	found, err := registeredPanel(ctx, d.Panel)
 	if err != nil {
@@ -289,8 +265,6 @@ func deliverDiscussion(ctx context.Context, user string, d discussion.Delivery) 
 	return p.deliverDiscussion(ctx, user, d)
 }
 
-// discussionDeliverer is a panel, of any user type, that delivers its
-// discussions' notifications.
 type discussionDeliverer interface {
 	deliverDiscussion(ctx context.Context, user string, d discussion.Delivery) error
 }
@@ -311,10 +285,6 @@ func (p *Panel[U]) deliverDiscussion(ctx context.Context, user string, d discuss
 	return err
 }
 
-// reached returns the user whose key is key, and d's notification as they
-// receive it now, with its actions leading to the page they reach the
-// discussion through, when they still exist, may open the panel, belong to
-// the delivery's tenant and may read the discussion; no user otherwise.
 func (p *Panel[U]) reached(ctx context.Context, key string, d discussion.Delivery) (*U, schema.Notification, error) {
 	if p.discussions.store == nil || p.notifications.store == nil {
 		return nil, schema.Notification{}, fmt.Errorf("halogen: the %s panel has no discussions to deliver: add Discussions and DatabaseNotifications to the panel", p.id)
@@ -328,7 +298,7 @@ func (p *Panel[U]) reached(ctx context.Context, key string, d discussion.Deliver
 	if err != nil {
 		return nil, schema.Notification{}, err
 	}
-	reached, err := p.reach(req, recipient, d.ContextType, d.ContextKey, deref(d.Tenant))
+	reached, err := p.reach(req, recipient, d.ContextType, d.ContextKey, optional.Value(d.Tenant))
 	if err != nil || reached == nil {
 		return nil, schema.Notification{}, err
 	}
@@ -407,8 +377,6 @@ func (e DiscussionEmail) Build() mail.Message {
 	return mail.Message{Subject: e.Title, View: e.view, Data: e}
 }
 
-// discussionEmail returns the email of toast, whose first action leads to
-// the discussion, in the views of the panel whose namespace is namespace.
 func discussionEmail(namespace string, toast schema.Notification) DiscussionEmail {
 	email := DiscussionEmail{Title: toast.Title, view: namespace + "::mail.discussion"}
 	if toast.Body != nil {

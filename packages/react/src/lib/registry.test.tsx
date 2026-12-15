@@ -2,6 +2,7 @@
 import type { Component, CustomFieldProps, FormStore, ResourceRecord } from '@halogenhq/core';
 import { registerHalogenComponent, registerHalogenIcon } from '@halogenhq/core/registry';
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { useLayoutEffect } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { FormRenderer } from '@/components/form/form-renderer';
 import { HostComponent } from '@/components/host-component';
@@ -41,13 +42,16 @@ const picker = {
 } as Component;
 
 function renderForm(schema: Component[], record?: ResourceRecord) {
-    const store: { current?: FormStore } = {};
+    const latest: { current?: FormStore } = {};
     function Form() {
-        store.current = useFormStore({ components: schema, operation: record ? 'edit' : 'create', record });
-        return <FormRenderer store={store.current} resourceUrl="/admin/meetups" />;
+        const store = useFormStore({ components: schema, operation: record ? 'edit' : 'create', record });
+        useLayoutEffect(() => {
+            latest.current = store;
+        });
+        return <FormRenderer store={store} resourceUrl="/admin/meetups" />;
     }
     render(<Form />);
-    return store as { current: FormStore };
+    return latest as { current: FormStore };
 }
 
 describe('the host registry', () => {

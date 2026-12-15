@@ -14,8 +14,6 @@ type note struct {
 	Body string `json:"body"`
 }
 
-// clean is a form action whose definition sets what a form action can't
-// have.
 type clean struct {
 	define func(d *Definition[note, struct{}]) *Definition[note, struct{}]
 }

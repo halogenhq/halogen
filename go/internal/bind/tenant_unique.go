@@ -5,8 +5,6 @@ import (
 	"reflect"
 )
 
-// tenantUniqueKey is the context key of the panel's tenant scopes of a
-// unique rule over a model's column.
 type tenantUniqueKey struct{}
 
 // WithTenantUnique returns ctx in a request of a panel whose scope gives,

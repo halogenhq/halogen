@@ -25,7 +25,7 @@ import (
 //	halogen.NewNotification("Saved.").Status(schema.StatusSuccess).Send(r)
 //
 //	halogen.NewNotification("Export ready").
-//		Icon("download").
+//		Icon(schema.IconDownload).
 //		Actions(halogen.NewNotificationAction("Download").URL(export.URL)).
 //		SendToDatabase(ctx, user)
 //
@@ -34,8 +34,7 @@ import (
 // the queue instead.
 type Notification struct {
 	toast schema.Notification
-	// bodyKey and actionKeys are the catalog's labels of the body and of
-	// each action's label and tooltip, which a request reads in its locale.
+	// The catalog's labels of the body and of each action's label and tooltip, which a request reads in its locale.
 	bodyKey    *i18n.Label
 	actionKeys [][2]*i18n.Label
 }
@@ -50,7 +49,7 @@ func NewNotification(title string) *Notification {
 // catalog's label, which reads in the locale of the request that sends the
 // notification.
 func (n *Notification) Body[T i18n.Words](body T) *Notification {
-	words, key := wordsOf(body)
+	words, key := i18n.WordsOf(body)
 	n.toast.Body, n.toast.BodyHTML, n.bodyKey = &words, nil, key
 
 	return n
@@ -62,8 +61,7 @@ func (n *Notification) Body[T i18n.Words](body T) *Notification {
 // schemes that a rich editor's content keeps, so a body built from what users
 // wrote can't run script in the panel.
 func (n *Notification) MarkdownBody(source string) *Notification {
-	html := markdown.Document(source)
-	n.toast.BodyHTML, n.toast.Body, n.bodyKey = &html, nil, nil
+	n.toast.BodyHTML, n.toast.Body, n.bodyKey = new(markdown.Document(source)), nil, nil
 
 	return n
 }
@@ -144,8 +142,6 @@ func (n *Notification) Send(ctx context.Context) error {
 	return nil
 }
 
-// send adds the toast to the request's toasts, which ctx carries on a
-// panel's routes, as the panel's own toasts, whose URLs are its own, do.
 func (n *Notification) send(ctx context.Context) {
 	collected, ok := ctx.Value(toastsKey{}).(*toasts)
 	if !ok {
@@ -156,8 +152,6 @@ func (n *Notification) send(ctx context.Context) {
 	collected.list = append(collected.list, n.localized(ctx))
 }
 
-// localized returns the toast with the words that a catalog gives in the
-// locale of ctx.
 func (n *Notification) localized(ctx context.Context) schema.Notification {
 	toast := n.toast
 	if n.bodyKey != nil {
@@ -205,10 +199,8 @@ func (n *Notification) Broadcast(ctx context.Context, user auth.Authenticatable)
 	return broadcast.Send(ctx, userChannel(user.AuthIdentifier()), notificationEvent, n.localized(ctx))
 }
 
-// notificationEvent is the name that a broadcast notification arrives under.
 const notificationEvent = "halogen.notification"
 
-// userChannel is the private channel of the user whose key is key.
 func userChannel(key string) broadcast.Channel {
 	return broadcast.Private("halogen-user." + key)
 }
@@ -219,9 +211,7 @@ func (n *Notification) Messages(any) (notification.Messages, error) {
 	return notification.Messages{Channels: []any{databasenotifications.Message(n.toast)}}, nil
 }
 
-// checkNotification fails when one of toast's actions opens a URL that a
-// notification may not open, such as javascript:alert(1), which could run
-// script in the panel, or posts its run anywhere but over HTTP.
+// A URL such as javascript:alert(1) would run script in the panel.
 func checkNotification(toast schema.Notification) error {
 	for _, action := range toast.Actions {
 		if action.URL != nil && !safeurl.IsSafe(*action.URL) {
@@ -254,7 +244,7 @@ func NewNotificationAction(label string) *NotificationAction {
 // Label sets the action's label in place of the one that named it, which
 // keeps its name: words, or a catalog's label.
 func (a *NotificationAction) Label[T i18n.Words](label T) *NotificationAction {
-	a.action.Label, a.labelKey = wordsOf(label)
+	a.action.Label, a.labelKey = i18n.WordsOf(label)
 
 	return a
 }
@@ -348,7 +338,7 @@ func (a *NotificationAction) IconButton() *NotificationAction {
 // Tooltip sets the text that shows as the pointer rests on the action:
 // words, or a catalog's label.
 func (a *NotificationAction) Tooltip[T i18n.Words](tooltip T) *NotificationAction {
-	words, key := wordsOf(tooltip)
+	words, key := i18n.WordsOf(tooltip)
 	a.action.Tooltip, a.tooltipKey = &words, key
 
 	return a

@@ -1,9 +1,5 @@
-//! The listeners that write a panel's activity log.
-//!
-//! A panel registers its own, rather than `#[listener(at_dispatch)]` functions that discovery would
-//! register once for every panel, since each writes to its own panel's store and leaves out its own
-//! resources: `listen_at_dispatch` takes the same listener as the attribute does (laravel-rust's
-//! events guide, "Listeners that run at dispatch").
+// Registered by each panel, since `#[listener(at_dispatch)]` would register once for every panel and each writes to its
+// own panel's store.
 
 use std::collections::BTreeSet;
 use std::sync::Arc;
@@ -21,9 +17,6 @@ use crate::events::{
 };
 use crate::panel::AnyPanel;
 
-/// What a listener needs of its panel: the panel's path, which its events carry, its name, which the
-/// context of the request or the job that dispatched them holds, its store, and the resources that
-/// `without_activity_log` leaves out, by slug.
 struct Log<U> {
     path: String,
     name: String,
@@ -32,9 +25,7 @@ struct Log<U> {
 }
 
 impl<U> Log<U> {
-    /// Whether the panel's log records an event of the panel at `panel`, about `resource` if any:
-    /// one that the panel itself dispatched, rather than another panel at the same path on another
-    /// host, and of a resource that the log doesn't leave out.
+    // Another panel may answer at the same path on another host.
     fn records(&self, panel: &str, resource: Option<&str>) -> bool {
         panel == self.path
             && crate::panel::current_name().is_some_and(|current| current == self.name)
@@ -42,7 +33,6 @@ impl<U> Log<U> {
     }
 }
 
-/// Registers the listeners of `panel` that write to `store`, but for the resources in `without`.
 pub(crate) fn listen<U: 'static>(
     app: &mut Registrar,
     panel: &AnyPanel<U>,
@@ -133,7 +123,6 @@ pub(crate) fn listen<U: 'static>(
     }
 }
 
-/// A detail of a security event, as a change from nothing to `value`.
 fn detail(field: &str, value: Value) -> FieldChange {
     FieldChange {
         field: field.to_owned(),
@@ -142,8 +131,6 @@ fn detail(field: &str, value: Value) -> FieldChange {
     }
 }
 
-/// The batch of the bulk run under way, which the request, or the queued run's job, keeps for each
-/// of its entries: a new one for the run's first.
 fn batch() -> Option<String> {
     Context::current()?;
     if let Some(batch) = context::get_hidden::<String>(BATCH) {

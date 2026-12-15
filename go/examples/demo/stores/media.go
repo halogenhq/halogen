@@ -25,13 +25,8 @@ import (
 	"demo/models"
 )
 
-// The Media library's images are the pictures that writers attach to their
-// articles in the post's rich editor, which keeps them in the private local
-// disk's posts/ folder, as it keeps a post's licensed cover beside them in
-// covers/. No table lists them: the folder is the library, which editors
-// browse by name, size and date, and whose images they rename and delete
-// through the disk, as when they clear out the pictures of an article that
-// never ran.
+// The pictures that writers attach to their articles in the post's rich editor, which keeps them in the private local
+// disk's posts/ folder. No table lists them: the folder is the library.
 const (
 	// mediaDisk is the private disk that the rich editor stores the
 	// articles' images on, which the editor and the post's preview show
@@ -150,8 +145,6 @@ func (s MediaStore) Update(ctx context.Context, key, version string, data *form.
 	return stored, err
 }
 
-// rename renames the image named key as Update says, with the library
-// locked.
 func (s MediaStore) rename(ctx context.Context, key, version string, data *form.FormData[MediaFile]) (halogen.Stored[MediaFile], error) {
 	disk := storage.Use(mediaDisk)
 	current, err := image(ctx, disk, key)
@@ -218,19 +211,15 @@ func (MediaStore) Delete(ctx context.Context, key string, _ *models.User) error 
 	})
 }
 
-// libraryLock is how long a rename or a delete holds the library at most,
-// and how long another waits for it.
+// A change holds the library this long at most, and another waits for it as long.
 const libraryLock = 30 * time.Second
 
-// locked runs change with the library locked on the application's cache,
-// which a database or Redis store shares between servers, and answers a 423
-// when another change holds it past libraryLock.
+// On the application's cache, which a database or Redis store shares between servers; a 423 past libraryLock.
 func locked(ctx context.Context, change func(ctx context.Context) error) error {
 	return cache.Lock("forge.media-library", libraryLock).BlockRun(ctx, libraryLock, change)
 }
 
-// image returns the image named name in the folder, or nil when name isn't
-// an image's name or names none.
+// Nil when name isn't an image's name or names none.
 func image(ctx context.Context, disk *storage.Disk, name string) (*MediaFile, error) {
 	if !isImageName(name) {
 		return nil, nil
@@ -251,21 +240,16 @@ func image(ctx context.Context, disk *storage.Disk, name string) (*MediaFile, er
 	return &MediaFile{Name: name, Size: meta.Size, ModifiedAt: modified}, nil
 }
 
-// mediaPath returns the path on the disk of the image named name.
 func mediaPath(name string) string {
 	return mediaFolder + "/" + name
 }
 
-// reference returns how an article's content holds the image named name:
-// its path, in the data-id of its <img>.
+// The data-id of the content's <img>.
 func reference(name string) string {
 	return `data-id="` + mediaPath(name) + `"`
 }
 
-// referring returns the posts whose content shows the image named name,
-// locked until the transaction on ctx ends when lock is set. LIKE takes _
-// and % as wildcards, so the posts that it finds are checked for the exact
-// reference.
+// LIKE takes _ and % as wildcards, so the posts that it finds are checked for the exact reference.
 func referring(ctx context.Context, name string, lock bool) ([]models.Post, error) {
 	query := model.Query[models.Post]().WhereLike("content", "%"+reference(name)+"%", true)
 	if lock {
@@ -278,9 +262,7 @@ func referring(ctx context.Context, name string, lock bool) ([]models.Post, erro
 	}), err
 }
 
-// follow points the articles that show the image named from at its new
-// name, to, all together or none. The transaction locks them first, so a
-// save of one of them waits for the rename and then finds its version
+// The transaction locks the articles first, so a save of one of them waits for the rename and then finds its version
 // stale, rather than one of the two writes overwriting the other.
 func follow(ctx context.Context, from, to string) error {
 	return db.Transaction(ctx, func(ctx context.Context) error {
@@ -298,9 +280,7 @@ func follow(ctx context.Context, from, to string) error {
 	})
 }
 
-// isImageName reports whether name names an image directly in the folder:
-// a file name with an image's extension, which leaves the folder through no
-// / and hides behind no leading dot.
+// A name that leaves the folder through no / and hides behind no leading dot.
 func isImageName(name string) bool {
 	if strings.HasPrefix(name, ".") || strings.ContainsAny(name, "/\\") || strings.ContainsFunc(name, unicode.IsControl) {
 		return false
@@ -313,8 +293,7 @@ func isImageName(name string) bool {
 	return false
 }
 
-// extension returns name's extension, lowercased, or "" for a name with no
-// stem before it.
+// "" for a name with no stem before it.
 func extension(name string) string {
 	ext := path.Ext(name)
 	if ext == "" || ext == name {
@@ -324,7 +303,6 @@ func extension(name string) string {
 	return strings.ToLower(strings.TrimPrefix(ext, "."))
 }
 
-// invalidName returns the failure of a rename to message, on the name field.
 func invalidName(message string) error {
 	return &web.InputError{Fields: validation.Errors{{Field: "name", Messages: []string{message}}}}
 }

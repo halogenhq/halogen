@@ -1,7 +1,3 @@
-//! The `tracing` spans of a resource request's stages, which the code that
-//! [`#[halogen::resource]`](crate::resource) generates opens around its policy checks, its
-//! validation, its writes and its queries.
-
 use std::future::IntoFuture;
 
 use tracing::Instrument;

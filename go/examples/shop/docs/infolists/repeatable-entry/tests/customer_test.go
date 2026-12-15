@@ -19,12 +19,11 @@ import (
 func TestACustomerShowsTheirAddresses(t *testing.T) {
 	client := tests.New(t)
 	admin := client.Create(factories.User)
-	postalCode := "78701"
 	home := models.Address{
 		Label:      "Home",
 		Street:     "1100 Congress Ave",
 		City:       "Austin",
-		PostalCode: &postalCode,
+		PostalCode: new("78701"),
 		Country:    "United States",
 		Primary:    true,
 	}

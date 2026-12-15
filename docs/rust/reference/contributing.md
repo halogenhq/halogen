@@ -10,11 +10,11 @@ prerequisites:
   - concepts/schema-and-renderers
 ---
 
-Prepare your Rust change with its tests, a use in The Forge and documentation built around Shop. Start with the repository's `AGENTS.md`, the skill for the area and the [shared contribution guide](../../shared/contributing.md).
+A Rust change lands with its tests, its place in The Forge and its documentation, whose samples compile in Shop. Read the repository's `AGENTS.md`, the skill for the area and the [shared contribution guide](../../shared/contributing.md) before you edit.
 
 ## Find the code you need
 
-Run Cargo in `rust/` and npm at the repository root. Start at the contract for a change that crosses the server and browser.
+Cargo runs in `rust/` and npm at the repository root. A change that crosses the server and the browser starts at the contract.
 
 | Path | What to look for |
 |---|---|
@@ -27,18 +27,18 @@ Run Cargo in `rust/` and npm at the repository root. Start at the contract for a
 | `conformance/browser` | Playwright scenarios, accessibility and screenshots |
 | `rust/halogen` | Builders, HTTP handlers, middleware, commands, test kit and `Renderer` trait |
 | `rust/halogen-schema` | Rust types for schemas and page props |
-| `rust/halogen-macros` | Resource and component macros |
-| `rust/halogen-react` | Renderer type, generator stubs and embedded bundle |
-| `rust/examples/demo` | The Forge, its feature tests, HTTP case runner and benchmarks |
+| `rust/halogen-macros` | Resource, page and component macros |
+| `rust/halogen-react` | The renderer's type, with CI's copies of the bundle in `dist/` and of the generator stubs in `stubs/` |
+| `rust/examples/demo` | The Forge, its feature tests, HTTP case runner and benchmarks, and the coverage map of both editions |
 | `rust/examples/shop` | Tutorial app, documentation checks, smoke case runner and the docs crates in `docs/` |
 | `packages/core` | Shared types, logic, registry, styles, custom elements and English catalog |
-| `packages/react` | Renderer pages, layouts, hooks and components |
+| `packages/react` | Renderer pages, layouts, hooks, components and generator stubs |
 | `packages/conformance` | Renderer checks for the corpus and element fixtures |
 | `docs`, `roadmap` | User guides, phase specifications and design decisions |
 
 ## Run the Rust checks
 
-Start at the repository root with a dedicated database and a user who can create test databases. Install Cargo Machete once. The workspace includes applications that supply database drivers. A standalone documentation build needs an explicit driver feature.
+Use a dedicated database and a user who can create test databases. Install Cargo Machete once. The workspace includes applications that supply database drivers, while a documentation build of the crates alone names a driver feature.
 
 ```shell
 cargo install cargo-machete --locked
@@ -55,11 +55,11 @@ RUSTDOCFLAGS='-D warnings' cargo doc --no-deps -p halogen -p halogen-schema \
 
 The contract suite validates and round-trips the corpus and presence cases. Parity builds the cases of every corpus file with the real builders and compares the builders' parts with the frozen file. The Forge answers the HTTP cases and Shop runs the smoke cases, each case as a test of its own, so `cargo test -p halogen-demo --test conformance -- lists/` runs the cases under `lists/`.
 
-`rust/rust-toolchain.toml` pins the toolchain that rustup installs for these commands. Review compiler diagnostics on it with the committed lock file, which holds Laravel for Rust's minimum release. Each pull request also checks the published crates on the minimum compiler, and a nightly run tests Laravel for Rust's latest compatible release and development branch.
+`rust/rust-toolchain.toml` pins the toolchain that rustup installs for these commands. The compiler's diagnostics in the rejected samples come from it and from the committed lock file, which holds Laravel for Rust's minimum release. A pull request runs on both. A nightly run checks the minimum compiler that the published crates promise, every database engine, and Laravel for Rust's latest compatible release and development branch.
 
 ## Run the frontend checks
 
-Return to the repository root and use the pinned Node toolchain. Build before running checks that inspect the bundle.
+Run these at the repository root with the Node version that `package.json` asks for. The bundle's checks read a build, so `npm run copies` comes first.
 
 ```shell
 npm ci
@@ -73,27 +73,27 @@ The checks cover framework independence, unused code, generated types, formattin
 
 ## Leave the build output to CI
 
-Test with local copies of the bundle, catalog and The Forge's assets when their sources change. `npm run copies` builds the workspaces and writes them, and CI builds and commits them after merge.
+A published crate carries only its own directory, so the backends hold copies of what they embed. `npm run copies` builds the workspaces and writes these copies, which lets you test a change to their sources. CI builds and commits them after the merge.
 
 | Source | Local copy |
 |---|---|
 | `packages/react/dist/panel` | The bundle in `rust/halogen-react/dist` and `go/react/dist` |
+| `packages/react/stubs` | The generator stubs in `rust/halogen-react/stubs` and `go/react/stubs` |
 | `packages/core/lang/en.json` | The catalog in `rust/halogen/resources/lang/en.json` and `go/lang/en.json` |
-| `rust/halogen-react/stubs` | The generators' stubs in `go/react/stubs` |
 | The Forge's `resources/lang/halogen` | The Go Forge's catalogs |
 | The Forge's theme and components | Its stylesheet and asset module in `rust/examples/demo/public/build` |
 
-Check the paths for unrelated edits, then put the committed copies back before you commit.
+Edit a stub in `packages/react/stubs`, never in a crate. Check the copies' paths for unrelated edits, then put the committed ones back before you commit.
 
 ```shell
 npm run copies:restore
 ```
 
-For a contract change, include matching copies in `rust/halogen-schema/contract/v1` and `go/schema/contract/v1` in the same change. `npm run copies:check` compares both with `contract/v1`, as CI does.
+A contract change is the exception: it includes matching copies in `rust/halogen-schema/contract/v1` and `go/schema/contract/v1`. `npm run copies:check` compares both with `contract/v1`, as CI does.
 
 ## Review generated files
 
-Keep generated types and reviewed role snapshots with their sources. If a test writes a changed file and fails, inspect the diff before rerunning it.
+Generated types and role snapshots go in the same commit as their sources. If a test writes a changed file and fails, inspect the diff before you run it again.
 
 | Generator or test | Review |
 |---|---|
@@ -102,19 +102,28 @@ Keep generated types and reviewed role snapshots with their sources. If a test w
 | `assert_schema_snapshot` | Role-specific JSON in the application's `tests/snapshots` |
 | The `update snapshots` label on the pull request | Screenshot baselines for an intended visual change, which CI retakes and commits to the branch |
 
-The corpus, the HTTP cases and the preview scenes are expected data, which no test writes. Preserve released corpus files and checksums: a new behaviour adds a corpus file of its own, with its checksum and its Rust declaration in `rust/halogen/tests/parity/declarations.rs` under the file's name, and Rust's entry leaves `conformance/parity/known-missing.json` in the same change. A difference that Rust keeps on purpose is an entry of `conformance/parity/accepted.json`, with the replaced values and a note. Derive expected values from the contract and the documented rules.
+The corpus, the HTTP cases and the preview scenes are expected data, which no test writes. Derive their values from the contract and the documented rules, and leave released corpus files and checksums as they are.
+
+A new behaviour adds a corpus file with its checksum, and a Rust declaration in `rust/halogen/tests/parity/declarations.rs` under the file's name. Rust's entry leaves `conformance/parity/known-missing.json` in the same change. A difference that Rust keeps on purpose is an entry of `conformance/parity/accepted.json`, with the replaced values and a note.
 
 ## Exercise the feature in The Forge
 
-Choose a place where the magazine needs the feature. Describe that use in the demo's coverage map. For behaviour shared by both editions, write an HTTP case acting as a seeded `Role`, with the environment it needs in its `env` and the records it needs in The Forge's seed. Put Rust-specific feature tests beside the domain behaviour and unit tests beside pure logic. Supply a test-kit assertion for each asynchronous effect using the framework fake.
+Choose a place where the magazine needs the feature, and describe that use in the [coverage map](https://github.com/halogenhq/halogen/blob/main/rust/examples/demo/README.md#coverage-map).
 
-Use a database dedicated to your checkout. Start browser servers on a free port from 8001 upward and stop only processes you started.
+| What you check | Where its test goes |
+|---|---|
+| Behaviour that both editions share | An HTTP case that acts as a seeded `Role`, with its environment in `env` and its records in The Forge's seed |
+| Behaviour that only Rust shows | A feature test in The Forge, in the area of its domain |
+| Pure logic | Unit tests beside it |
+| An asynchronous effect | An assertion of the test kit over the framework's fake |
+
+Use a database dedicated to your checkout. Start browser servers on a free port from 8001 upward, and stop only the processes you started.
 
 ## Write the docs
 
-Read `.agents/skills/writing-halogen-docs/SKILL.md`, its `outline.md` and `shop.md`. Rewrite each affected page as a whole. Keep the section anchors aligned across editions. Put common protocol and browser details in `docs/shared`.
+Read `.agents/skills/writing-halogen-docs/SKILL.md`, its `outline.md` and `shop.md`. Rewrite each affected page as a whole, with the same section anchors in both editions. Common protocol and browser details go in `docs/shared`.
 
-Write a Rust sample in the Shop file that owns it. Paths in this table start at `rust/examples/shop/`.
+A Rust sample is a region of the Shop file that owns it. Paths in this table start at `rust/examples/shop/`.
 
 | Kind of sample | Where it lives |
 |---|---|
@@ -123,13 +132,16 @@ Write a Rust sample in the Shop file that owns it. Paths in this table start at 
 | A test or a variant with discovered items such as listeners, commands, jobs and seeders | `#[laravel::test]` functions in `docs/<group>/tests/samples/<page>.rs`, which run against seeded Shop |
 | Code Rust rejects | A trybuild case in `tests/compile_fail/<section>/<page>/<name>.rs` beside its `.stderr` |
 | An API awaiting implementation | Frozen in `samples/roadmap/<section>/<page>.rs` with the phase in the page's `roadmap` |
-| The historic 0.2 upgrade guide | Frozen in `samples/upgrade/0-2.rs` |
+| The newest upgrade guide's code | Trybuild cases in `tests/compile_fail/upgrade/` for the code before, and the docs crate `docs/upgrade` for the code after |
+| An older upgrade guide's code | Frozen in `samples/upgrade/<guide>.rs`, such as `0-3.rs` |
 
-Put `//#region <id>` and `//#endregion <id>` on separate lines around exactly what the reader writes. Use the edition-relative page path without `.md` for `<page>`. Keep existing numbered IDs in `::include[<file>#<page>/<n>]`. Give each additional sample a descriptive `<page>/<kebab-name>` ID, such as `forms/text-input/customer-email`.
+Put `//#region <id>` and `//#endregion <id>` on separate lines around exactly what the reader writes. An ID is the page's path in its edition without `.md`, then a descriptive name, such as `forms/text-input/customer-email`. Existing numbered IDs, `<page>/<n>`, stay as they are.
 
-Put the include on its own line between blank lines. Resolve the file relative to the page. The site dedents the region. Use `meta` for the reader's file title and any preview description. For a trybuild case, add `lang="rust,compile_fail"` and quote the diagnostic in a following `text` block. Keep Rust and Go code in the Shops.
+A page shows the region with `::include[<file>#<id>]`, on a line of its own between blank lines, with the file's path relative to the page. `meta` gives the reader's file title and any preview description. For a trybuild case, add `lang="rust,compile_fail"` and quote the diagnostic in a `text` block right after it. Pages hold no Rust or Go code of their own.
 
-A sample with a `preview` has a frozen scene in `conformance/previews/<region>.json`: the parts that both editions compare, such as the form, the table, the infolist, the record actions, a resource page's props, a widget's data or a toast, beside the records and options that only the renderer and the site read. The previews' crate builds each previewed sample's parts, or requests its resource page from seeded Shop as an admin, and compares them with the scene. A sample whose parts differ from its scene fails, and its parts are written under the crate's `CARGO_TARGET_TMPDIR` for review, so you change the scene by hand.
+A sample with a `preview` has a frozen scene in `conformance/previews/<region>.json`. The scene holds the parts that both editions compare, such as the form, the table, the infolist, the record actions, a resource page's props, a widget's data or a toast. Beside them are the records and options that only the renderer and the site read.
+
+The previews' crate builds each previewed sample's parts, or requests its resource page from seeded Shop as an admin, and compares them with the scene. When they differ, the test fails and writes the sample's parts under the crate's `CARGO_TARGET_TMPDIR`. Review them, then change the scene by hand.
 
 Run the Cargo commands in `rust/` and lychee at the repository root.
 
@@ -144,7 +156,7 @@ lychee --config lychee.toml --offline 'docs/**/*.md' README.md
 - `docs_pages` checks pages, sidebars, the outline, front matter, both Shops' includes and regions, frozen samples, preview scenes, links, anchors and rejected words.
 - Each docs crate, such as `halogen-shop-docs-forms`, compiles its group's variants and runs its test samples against seeded Shop.
 - `halogen-shop-docs-previews` compares each previewed sample with its frozen scene, one target per section, and each scene is a test of its own.
-- `compile_fail` runs the rejected programs and compares their diagnostics with the adjacent `.stderr` files. The override above rewrites expectations. Review them and rerun without the override.
+- `compile_fail` runs the rejected programs and compares their diagnostics with the adjacent `.stderr` files. The override above rewrites those files, so review them and run the test again without it.
 - CI's `docs` job checks links offline, and the nightly run checks web links too.
 
 ## Follow the conventions
@@ -155,7 +167,7 @@ Format Rust at 120 columns. Shop uses 90 columns in `rust/examples/shop/rustfmt.
 
 ## Open the pull request
 
-Submit a focused change with the checks it needs. CI runs the checks of the areas the change touches, and its `ci` check reports them all; the pull request merges once it passes. The `e2e` label runs the browser suite against both Forges, and the `update snapshots` label retakes the screenshot baselines for an intended visual change.
+Submit a focused change with the checks it needs. CI runs the checks of the areas the change touches, and its `ci` check reports them all. The pull request merges once that check passes. The `e2e` label runs the browser suite against both Forges, and the `update snapshots` label retakes the screenshot baselines for an intended visual change.
 
 ## Release workflow
 

@@ -1,14 +1,10 @@
-//! CSV as RFC 4180 writes it, with each cell kept from running as a spreadsheet formula (D12).
+// RFC 4180, with each cell kept from running as a spreadsheet formula (D12).
 
 use std::borrow::Cow;
 
-/// The byte order mark that starts the file, without which Excel reads UTF-8 as its own code page
-/// and garbles any text outside ASCII, such as Vietnamese.
+// Without it, Excel reads UTF-8 as its own code page and garbles any text outside ASCII.
 pub(crate) const BOM: &str = "\u{feff}";
 
-/// One line of the file: `cells`, separated by commas and ended by CRLF. Each cell is the text it
-/// holds once [`protect`] has kept it from running as a formula, unless `protected` says its column
-/// opted out.
 pub(crate) fn line<'a>(cells: impl IntoIterator<Item = (Cow<'a, str>, bool)>) -> String {
     let mut line = String::new();
     for (index, (cell, protected)) in cells.into_iter().enumerate() {
@@ -22,7 +18,6 @@ pub(crate) fn line<'a>(cells: impl IntoIterator<Item = (Cow<'a, str>, bool)>) ->
     line
 }
 
-/// Writes `cell`, quoted when it holds a comma, a quote or a line break, with its quotes doubled.
 fn quote(cell: &str, line: &mut String) {
     if !cell.contains([',', '"', '\r', '\n']) {
         line.push_str(cell);
@@ -33,9 +28,8 @@ fn quote(cell: &str, line: &mut String) {
     line.push('"');
 }
 
-/// `cell` with a single quote before it when a spreadsheet would read it as a formula: when it starts
-/// with `=`, `+`, `-`, `@`, a tab or a carriage return. A number with a sign, such as `-5`, is kept
-/// as it is, since a spreadsheet reads it as a number.
+// A spreadsheet runs a cell that starts with `=`, `+`, `-`, `@`, a tab or a carriage return as a formula, but reads a
+// signed number, such as `-5`, as a number.
 pub(crate) fn protect(cell: Cow<'_, str>) -> Cow<'_, str> {
     match cell.as_bytes().first() {
         Some(b'+' | b'-') if is_number(&cell) => cell,
@@ -44,8 +38,7 @@ pub(crate) fn protect(cell: Cow<'_, str>) -> Cow<'_, str> {
     }
 }
 
-/// Whether `text` is a decimal number, such as `-5`, `+4.2` or `1e3`. Rust's own parsers also take
-/// `inf` and `NaN`, which a spreadsheet reads as a name, so a formula.
+// Rust's own parsers also take `inf` and `NaN`, which a spreadsheet reads as a name, so a formula.
 fn is_number(text: &str) -> bool {
     let unsigned = text.strip_prefix(['+', '-']).unwrap_or(text);
     let (mantissa, exponent) = match unsigned.split_once(['e', 'E']) {

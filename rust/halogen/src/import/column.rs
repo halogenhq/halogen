@@ -27,10 +27,8 @@ impl<M> std::fmt::Debug for ImportColumn<M> {
     }
 }
 
-/// A column's rewrite of a cell's text, from [`ImportColumn::cast_with`].
 type BoxCast = Arc<dyn Fn(&str) -> Option<String> + Send + Sync>;
 
-/// An import column without its model's type.
 #[derive(Clone)]
 pub(super) struct Column {
     pub(super) name: &'static str,
@@ -44,9 +42,7 @@ pub(super) struct Column {
     pub(super) guesses: Vec<String>,
     pub(super) is_sensitive: bool,
     pub(super) example: Option<String>,
-    /// The related model's column that a relationship column looks the record up by.
     pub(super) related: Option<&'static str>,
-    /// The title of the related record that a relationship column takes when its cell matches none.
     pub(super) fallback: Option<String>,
 }
 
@@ -172,8 +168,6 @@ impl<M> ImportColumn<M> {
 }
 
 impl Column {
-    /// The value that the form's field receives for `cell`, a cell of the file, or the text to look a
-    /// related record up by for a relationship column.
     pub(super) fn value(&self, cell: &str) -> Value {
         let cast = self.cast.as_ref().map(|cast| cast(cell.trim()).unwrap_or_default());
         let cell = cast.as_deref().unwrap_or(cell).trim();
@@ -183,21 +177,20 @@ impl Column {
         if self.related.is_some() {
             return Value::String(cell.to_owned());
         }
-        let value = match self.is_list {
-            true => Value::Array(
+        let value = if self.is_list {
+            Value::Array(
                 cell.split(self.separator)
                     .map(str::trim)
                     .filter(|item| !item.is_empty())
                     .map(|item| Value::String(item.to_owned()))
                     .collect(),
-            ),
-            false => Value::String(cell.to_owned()),
+            )
+        } else {
+            Value::String(cell.to_owned())
         };
         (self.decode)(value)
     }
 
-    /// The headers that the dialog maps to the column unless the user chooses another: its name and
-    /// those of [`ImportColumn::guess`].
     pub(super) fn guesses(&self) -> impl Iterator<Item = &str> {
         std::iter::once(self.name).chain(self.guesses.iter().map(String::as_str))
     }

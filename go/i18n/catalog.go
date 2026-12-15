@@ -149,7 +149,7 @@ func (c *Catalog[K]) Label(key K) Label {
 // locale, which a Catalog's Label gives.
 type Label struct {
 	key string
-	// catalog is the label's *Catalog[K], or nil for words.
+	// The label's *Catalog[K], or nil for words.
 	catalog any
 	message func(ctx context.Context) string
 }
@@ -190,4 +190,15 @@ func LabelOf[T Words](words T) Label {
 	}
 
 	return Label{key: any(words).(string)}
+}
+
+// WordsOf returns words as they read at boot, in en for a catalog's label,
+// with that label, which a request reads in its own locale, or nil for plain
+// words.
+func WordsOf[T Words](words T) (string, *Label) {
+	if label, ok := any(words).(Label); ok {
+		return label.Message(context.Background()), &label
+	}
+
+	return any(words).(string), nil
 }

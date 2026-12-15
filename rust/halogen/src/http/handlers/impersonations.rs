@@ -1,8 +1,3 @@
-//! The panel's impersonation, which [`Panel::impersonation`] adds: the signed link that
-//! [`ImpersonateAction`](crate::action::ImpersonateAction)'s run leads to, which logs its user in in
-//! place of the impersonator, and the banner's "Stop impersonating", which logs the impersonator back
-//! in.
-
 use laravel::auth::{Access, Auth};
 use laravel::http::middleware::ValidateSignature;
 use laravel::prelude::*;
@@ -16,36 +11,27 @@ use crate::http::handlers::dashboard;
 use crate::http::throttle;
 use crate::{Notification, Panel, Status};
 
-/// Impersonations that one user may start.
 const START_LIMIT: Limit = Limit::per_minute(6);
 
-/// The route that starts an impersonation, which the panel's logged-in routes add.
 pub(crate) fn start_routes<U: HasImpersonation, I: PanelId>(route: &mut Router) {
     route
         .get("/impersonation/{user}", store::<U, I>)
         .middleware(ValidateSignature);
 }
 
-/// The route that stops one, which an impersonated user who hasn't verified their address or passed a
-/// second factor still reaches.
+// An impersonated user who hasn't verified their address or passed a second factor still reaches it.
 pub(crate) fn stop_routes<U: HasImpersonation, I: PanelId>(route: &mut Router) {
     route.delete("/impersonation", destroy::<U, I>);
 }
 
-/// How long the link that an impersonation's run leads to works: the run itself sends the browser there.
+// The run itself sends the browser there.
 const LINK_SECONDS: i64 = 60;
 
-/// The signed link that starts impersonating the user `user` in the panel `I`, which the run of an
-/// [`ImpersonateAction`](crate::action::ImpersonateAction) leads to.
 pub(crate) fn link<U: HasImpersonation, I: PanelId>(user: String) -> laravel::Result<String> {
     laravel::url::temporary_signed_route(store::<U, I>, LINK_SECONDS.seconds(), user)
 }
 
-/// Acts as the user `user` names, `GET {panel}/impersonation/{user}`, which the action's signed link of
-/// a minute opens for the user who ran it, throttled by the address and the impersonator. The checks of
-/// the action run again: the impersonator may impersonate, isn't impersonating already, and the user
-/// may be impersonated and opens the panel. The session keeps the impersonator's key, the guard logs
-/// the user in, and [`ImpersonationStarted`] is dispatched; the panel's home follows.
+// The checks of the action run again here.
 pub(crate) async fn store<U: HasImpersonation, I: PanelId>(
     panel: Inject<Panel<U, I>>,
     auth: Auth<U>,
@@ -89,9 +75,6 @@ pub(crate) async fn store<U: HasImpersonation, I: PanelId>(
     Ok(Redirect::to(laravel::url::route(dashboard::show::<U, I>, ())?))
 }
 
-/// Stops acting as another user, `DELETE {panel}/impersonation`: the impersonator is logged back in,
-/// the session forgets their key, and [`ImpersonationStopped`] is dispatched. A session that
-/// impersonates nobody, or whose impersonator is gone, is a `404`.
 pub(crate) async fn destroy<U: HasImpersonation, I: PanelId>(
     panel: Inject<Panel<U, I>>,
     auth: Auth<U>,

@@ -38,17 +38,12 @@ export function readDigits(text: string): number | string | null {
     return unsafe || String(number) !== digits ? digits : number;
 }
 
-/**
- * A number in `panelLocale`, the page's formatting locale (`panel.formattingLocale`), or in the format's own `locale`, with `decimalPlaces` digits after the
- * separator, or an amount of money in `currency`, as in "€1,234.50", after it is divided by `divideBy`, as an amount in
- * cents is by 100. A `compact` number shows in its short form, as in "1.2K". A decimal column's value may arrive as a
- * string. Null when the value isn't a number. Every number of the panel goes through it, so that a form, a card, a
- * column and a widget write it alike, whatever the viewer's browser.
- */
+// `locale` is the page's formatting locale (`panel.formattingLocale`), or the format's own, so that a form, a card, a
+// column and a widget write a number alike, whatever the viewer's browser. A decimal column's value may arrive as a
+// string. Null when the value isn't a number.
 export function formatNumber(
     value: unknown,
-    { decimalPlaces, currency, divideBy, locale, compact }: NumberFormat,
-    panelLocale: string,
+    { decimalPlaces, currency, divideBy, locale, compact }: NumberFormat & { locale: string },
 ): string | null {
     const text = typeof value === 'string' ? trim(value) : '';
     const number = typeof value === 'number' ? value : text ? plainNumber(text) : NaN;
@@ -58,7 +53,7 @@ export function formatNumber(
     // division by a power of ten, which only moves its decimal point.
     const exact = text ? (divideBy ? divided(text, divideBy) : text) : null;
     const amount = exact ?? (divideBy ? number / divideBy : number);
-    return new Intl.NumberFormat(locale ?? panelLocale, {
+    return new Intl.NumberFormat(locale, {
         ...(currency ? { style: 'currency', currency } : {}),
         ...(compact ? { notation: 'compact' } : {}),
         minimumFractionDigits: digits,
@@ -66,7 +61,7 @@ export function formatNumber(
     }).format(amount as number | Intl.StringNumericLiteral);
 }
 
-/** The decimal `text` divided by `divisor` as text, when the divisor is a power of ten, or null. */
+// The decimal `text` divided by `divisor`, when the divisor is a power of ten, or null.
 function divided(text: string, divisor: number): string | null {
     const places = Math.log10(divisor);
     const match = decimalParts(text);
@@ -82,15 +77,13 @@ export function shifted(text: string, places: number): string {
     return digits.slice(0, -places) + '.' + digits.slice(-places);
 }
 
-/** A moment as text in a date format, its machine-readable form for `<time dateTime>`, and its full form. */
+// `machine` is for `<time dateTime>`, and `full` for its title.
 export type FormattedDate = { text: string; machine: string; full: string };
 
-/**
- * Where and how a date shows: in the BCP 47 `locale`, or else the browser's; in the IANA `timeZone`, or else the
- * browser's; its date and its time at the lengths of `dateStyle`, medium unless told otherwise, and `timeStyle`, short
- * unless told otherwise; and how long ago from `now`.
- */
+// The locale and the time zone default to the browser's: pass `panel.formattingLocale` and `panel.timezone` to write a
+// moment as the panel's columns do.
 export type DateOptions = {
+    format: DateFormat;
     locale?: string;
     timeZone?: string;
     now?: number;
@@ -98,22 +91,17 @@ export type DateOptions = {
     timeStyle?: DateStyle;
 };
 
-/**
- * A timestamp, a calendar date such as `2026-03-04`, or a wall time such as `2026-03-04T09:30:00`, in `format`, in
- * `locale`. Pass the page's formatting locale, `panel.formattingLocale`, and its time zone, `panel.timezone`, the
- * panel's, a column's own or the user's, so that a host's component shows a moment as the panel's columns do. Null when
- * the text isn't one.
- */
+// `value` is a timestamp, a calendar date such as `2026-03-04` or a wall time such as `2026-03-04T09:30:00`. Null when it
+// is none of them.
 export function formatDate(
-    format: DateFormat,
-    text: string,
-    { locale, timeZone, now = Date.now(), dateStyle = 'medium', timeStyle = 'short' }: DateOptions = {},
+    value: string,
+    { format, locale, timeZone, now = Date.now(), dateStyle = 'medium', timeStyle = 'short' }: DateOptions,
 ): FormattedDate | null {
     // A calendar date and a wall time have no time zone: they show the day and the time they name, which they hold as
     // UTC and show in UTC, whatever the browser's zone and the panel's.
-    const calendar = /^\d{4}-\d{2}-\d{2}$/.test(text);
-    const wall = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(:\d{2}(\.\d+)?)?$/.test(text);
-    const date = new Date(wall ? `${text}Z` : text);
+    const calendar = /^\d{4}-\d{2}-\d{2}$/.test(value);
+    const wall = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(:\d{2}(\.\d+)?)?$/.test(value);
+    const date = new Date(wall ? `${value}Z` : value);
     if (Number.isNaN(date.getTime())) return null;
     const zone = { timeZone: calendar || wall ? 'UTC' : timeZone };
     const styles = {
@@ -125,15 +113,12 @@ export function formatDate(
         ...(calendar ? { dateStyle: 'medium' } : { dateStyle: 'medium', timeStyle: 'short' }),
         ...zone,
     });
-    const machine = calendar || wall ? text : date.toISOString();
+    const machine = calendar || wall ? value : date.toISOString();
     if (format === 'since') return { text: since(wall ? inZone(date, timeZone) : date, now, locale), machine, full };
     return { text: date.toLocaleString(locale, { ...styles[format], ...zone }), machine, full };
 }
 
-/**
- * The moment when the clocks of `timeZone`, or else the browser's, show the wall time that `wall` holds as UTC: how
- * long ago a wall time was is how long ago it was there.
- */
+// The moment when the clocks of `timeZone`, or else the browser's, show the wall time that `wall` holds as UTC.
 function inZone(wall: Date, timeZone?: string): Date {
     const name = new Intl.DateTimeFormat('en-US', { timeZone, timeZoneName: 'longOffset' })
         .formatToParts(wall)
@@ -143,17 +128,14 @@ function inZone(wall: Date, timeZone?: string): Date {
     return new Date(wall.getTime() - offset * 60_000);
 }
 
-/** "3 days ago" or "in 2 hours", in the largest unit that fits, in `locale`. */
+// In the largest unit that fits, such as "3 days ago" or "in 2 hours".
 function since(date: Date, now: number, locale?: string) {
     const seconds = Math.round((date.getTime() - now) / 1000);
     const [unit, size] = units.find(([, size]) => Math.abs(seconds) >= size) ?? units[units.length - 1];
     return new Intl.RelativeTimeFormat(locale, { numeric: 'auto' }).format(Math.round(seconds / size), unit);
 }
 
-/**
- * The first `count` words of `text`, followed by an ellipsis when it has more, and whether it was cut. Words are what
- * the viewer's locale segments, so text without spaces between its words cuts too.
- */
+// Words are what the viewer's locale segments, so text without spaces between its words cuts too.
 export function limitWords(text: string, count: number): { text: string; cut: boolean } {
     const segments = new Intl.Segmenter(undefined, { granularity: 'word' }).segment(text);
     let words = 0;
@@ -165,7 +147,6 @@ export function limitWords(text: string, count: number): { text: string; cut: bo
     return { text, cut: false };
 }
 
-/** The items of `text`, split at each `separator`, without the spaces around them, and without empty items. */
 export function splitList(text: string, separator: string): string[] {
     return text
         .split(separator)

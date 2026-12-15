@@ -1,6 +1,3 @@
-//! The kinds of file that an export writes: the built-in [`Csv`] and [`Xlsx`], and a host's or a
-//! plugin's own, which implements [`ExportFormat`].
-
 use std::borrow::Cow;
 use std::sync::Arc;
 
@@ -15,7 +12,6 @@ use super::csv;
 use super::xlsx;
 use crate::i18n::Label;
 
-/// How many bytes of CSV lines a [`Csv`] file sends at once.
 const CSV_CHUNK_BYTES: usize = 64 * 1024;
 
 /// A kind of file that an export writes, as Filament's `ExportFormat` contract: the built-in [`Csv`]

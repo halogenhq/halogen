@@ -16,10 +16,8 @@ import (
 	"halogenhq.dev/halogen/schema"
 )
 
-// hostComponent is the component of a host's page in the tests.
 const hostComponent = "Reports/Show"
 
-// rendered is every page that the panel renders.
 var rendered = []inertia.Page{
 	pages.ActivityIndex{},
 	pages.AuthConfirmPassword{},
@@ -41,8 +39,6 @@ var rendered = []inertia.Page{
 	pages.ResourcesView{},
 }
 
-// contract is what the tests read of the contract's pages: each page's props by their definition's
-// name, and InertiaPage's branches, which name each page's component and its props.
 type contract struct {
 	Defs map[string]struct {
 		AllOf []struct {
@@ -114,8 +110,6 @@ func TestALazyPropIsLeftOutWhenNil(t *testing.T) {
 	}
 }
 
-// propNames returns the names of the props that a page of type t sends, in order: its exported
-// fields, by their json names.
 func propNames(t reflect.Type) []string {
 	var names []string
 	for field := range t.Fields() {

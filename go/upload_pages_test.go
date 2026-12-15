@@ -26,7 +26,6 @@ type poster struct {
 	Path string `json:"path"`
 }
 
-// pinPoster keeps the path of the poster that it pins.
 type pinPoster struct{ pinned *[]string }
 
 func (pinPoster) Definition(d *action.Definition[struct{}, poster]) *action.Definition[struct{}, poster] {

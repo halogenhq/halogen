@@ -1,6 +1,3 @@
-//! The text that a field shows around its input: its hint, its helper text and its slots, as a
-//! label or as Markdown that the server renders and sanitizes.
-
 use pulldown_cmark::{Options, Parser, html};
 
 use super::fields::rich_editor::sanitize_html;
@@ -46,7 +43,6 @@ impl Text {
         Self(Content::Html(sanitize_html(rendered)))
     }
 
-    /// The words in the request's locale, when the text is a label.
     pub(crate) fn plain_text(&self) -> Option<String> {
         match &self.0 {
             Content::Words(label) => Some(label.text()),
@@ -54,7 +50,6 @@ impl Text {
         }
     }
 
-    /// The sanitized HTML, when the text is Markdown.
     pub(crate) fn html(&self) -> Option<String> {
         match &self.0 {
             Content::Words(_) => None,
@@ -154,7 +149,6 @@ impl Slot {
         matches!(self.0, Part::CharacterCount)
     }
 
-    /// The slot as the request's page shows it, its text in the request's locale.
     pub(crate) fn to_schema(&self) -> FieldSlot {
         match &self.0 {
             Part::Text { text, icon, color } => FieldSlot::Text {

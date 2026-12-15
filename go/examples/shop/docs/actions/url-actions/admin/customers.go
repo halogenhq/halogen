@@ -9,6 +9,7 @@ import (
 	"halogenhq.dev/halogen"
 	"halogenhq.dev/halogen/action"
 	"halogenhq.dev/halogen/form"
+	"halogenhq.dev/halogen/schema"
 
 	"shop/models"
 )
@@ -16,7 +17,7 @@ import (
 // Email writes to the customer.
 func Email() *action.URLAction[models.Customer] {
 	return action.NewURLAction[models.Customer]("Email").
-		Icon("mail").
+		Icon(schema.IconMail).
 		URLFunc(func(_ context.Context, customer *models.Customer) (string, error) {
 			return "mailto:" + customer.Email, nil
 		})
@@ -26,7 +27,7 @@ func Email() *action.URLAction[models.Customer] {
 // resource, shipping to the customer's country.
 func NewOrder(orders *halogen.Resource[models.Order, models.User]) *action.URLAction[models.Customer] {
 	return action.NewURLAction[models.Customer]("New order").
-		Icon("shopping-cart").
+		Icon(schema.IconShoppingCart).
 		URLFunc(func(ctx context.Context, customer *models.Customer) (string, error) {
 			return orders.CreateURL(ctx, func(data *form.FormData[models.Order]) {
 				data.Set(&data.Record().CustomerID, customer.ID)

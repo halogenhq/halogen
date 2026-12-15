@@ -4,16 +4,11 @@ import { usePage } from '@inertiajs/react';
 import { useAsyncOptions } from '@ui-sdk/react/async-options';
 import { getJson } from '@/lib/http';
 
-/** Where a search stands: none asked, loading, found, or refused by the server's throttle or by a failure. */
+// The server's throttle refuses a search as `throttled`.
 export type GlobalSearchState = 'idle' | 'loading' | 'found' | 'throttled' | 'failed';
 
-/**
- * The panel's global search, which the command palette runs as the user types: UI SDK's async options wait for the
- * panel's debounce, cancel the request that a newer search replaces, and keep the last groups while the next loads.
- * Each search asks `GET {panel}/global-search` as JSON, so the page's URL, history and props stay as they are, at once
- * rather than after a save in flight, as the user waits for it. An empty search asks nothing, and a panel without a
- * global search (`panel.globalSearch`) never searches.
- */
+// Each search asks `GET {panel}/global-search` as JSON, so the page's URL, history and props stay as they are, at once
+// rather than after a save in flight, as the user waits for it.
 export function useGlobalSearch() {
     const { panel } = usePage().props;
     const options = panel.globalSearch;
@@ -46,7 +41,7 @@ export function useGlobalSearch() {
         count: groups.reduce((count, group) => count + group.results.length, 0),
         state,
         status: searching ? search.status : ('idle' as const),
-        /** Searches for `query`, trimmed as the server trims it; a composition in progress waits for its end. */
+        // The server trims the query too. A composition in progress waits for its end.
         setQuery: (query: string, details?: { composing?: boolean }) => {
             if (isEnabled) search.setQuery(trim(query), details);
         },

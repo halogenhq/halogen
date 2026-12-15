@@ -17,7 +17,6 @@ import (
 	"demo/tests"
 )
 
-// staffNamed returns the seeded staff member named name.
 func staffNamed(t *testing.T, ctx context.Context, name string) models.User {
 	t.Helper()
 	user, err := model.Query[models.User]().WhereEq("name", name).First(ctx)
@@ -28,7 +27,6 @@ func staffNamed(t *testing.T, ctx context.Context, name string) models.User {
 	return user
 }
 
-// postOf returns a post of The Forge's that user writes.
 func postOf(t *testing.T, ctx context.Context, user models.User) models.Post {
 	t.Helper()
 	post, err := model.Query[models.Post]().WhereEq("user_id", user.ID).WhereEq("publication_id", 1).OrderBy("id").First(ctx)

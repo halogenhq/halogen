@@ -22,8 +22,7 @@ import (
 	"demo/tests"
 )
 
-// draft creates a draft of writer's at The Forge, which reviewer reviews
-// unless it's nil.
+// reviewer may be nil.
 func draft(t *testing.T, ctx context.Context, writer *models.User, reviewer *models.User, title string) models.Post {
 	t.Helper()
 	post := models.Post{PublicationID: tests.Forge(t, ctx).ID, UserID: writer.ID, Title: title, Stage: models.StageDraft}
@@ -37,7 +36,6 @@ func draft(t *testing.T, ctx context.Context, writer *models.User, reviewer *mod
 	return post
 }
 
-// reviewerOf returns the reviewer of the post whose key is id.
 func reviewerOf(t *testing.T, ctx context.Context, id int64) *int64 {
 	t.Helper()
 	post, err := model.Query[models.Post]().WhereEq("id", id).First(ctx)
@@ -48,7 +46,6 @@ func reviewerOf(t *testing.T, ctx context.Context, id int64) *int64 {
 	return post.ReviewerID
 }
 
-// staffURL returns the page of the staff member user.
 func staffURL(user *models.User) string {
 	return fmt.Sprintf("/admin/forge/staff/%d", user.ID)
 }

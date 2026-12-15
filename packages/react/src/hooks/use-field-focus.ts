@@ -10,36 +10,32 @@ import {
     type PresenceMember,
 } from '@halogenhq/core';
 import type { PresenceChannel } from 'pusher-js';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useEffectEvent, useRef, useState } from 'react';
 import { connectRealtime } from '@/lib/realtime';
 
-/** How long a focus shows without word from its user, who tells it again while they stay in the field. */
+// How long a focus shows without word from its user, who tells it again while they stay in the field.
 const FOCUS_TIMEOUT = 30_000;
 const FOCUS_REFRESH = 20_000;
 
-/** The Pusher protocol's code for a client event that the server refuses, as one whose app allows none. */
+// The Pusher protocol's code for a client event that the server refuses, as one whose app allows none.
 const CLIENT_EVENT_REFUSED = 4301;
 
 export type Presence = {
-    /** The others who have the record open, in the order they came. */
+    // In the order they came.
     members: PresenceMember[];
-    /** The user on the channel whose key is `id`, if they are there. */
+    // `id` is the user's key.
     member: (id: unknown) => PresenceMember | undefined;
-    /** The others in the field whose path is `path`. */
+    // The others in the field.
     focusedOn: (path: string) => PresenceMember[];
-    /** Tells the others that the user entered the field `name`, or left the field they were in with `null`. */
+    // `null` leaves the field that the user was in.
     focus: (name: string | null) => void;
 };
 
 type Member = { id: string; info: PresenceMember };
 
-/**
- * Joins the presence channel `channel` of the record that a form edits, in a panel that `broadcasting` connects, and
- * leaves it with the page. The others see the user's avatar on the field they are in until they leave it or the page,
- * or for `FOCUS_TIMEOUT` without word. A field among `fields` that some of the others may not see tells nothing (see
- * `fieldFocus`). Where the server allows no client events, the first refusal turns the focus off, and the members
- * still show.
- */
+// Joins the record's presence channel, and leaves it with the page. A field among `fields` that some of the others may
+// not see tells nothing (see `fieldFocus`). Where the server allows no client events, the first refusal turns the focus
+// off, and the members still show.
 export function useFieldFocus(
     broadcasting: Broadcasting | null | undefined,
     channel: string | null | undefined,
@@ -53,8 +49,11 @@ export function useFieldFocus(
     const sent = useRef<string | null>(null);
     const expiries = useRef(new Map<string, ReturnType<typeof setTimeout>>());
 
+    // Each visit brings the settings anew, which leave the channel joined while they name the same server.
+    const server = broadcasting?.key;
+    const connect = useEffectEvent(() => connectRealtime(broadcasting!));
     useEffect(() => {
-        if (!broadcasting || !channel) return;
+        if (!server || !channel) return;
         let left = false;
         const name = `presence-${channel}`;
         const unfocus = (id: string) =>
@@ -66,7 +65,7 @@ export function useFieldFocus(
             });
         const timers = expiries.current;
         let cleanup = () => {};
-        void connectRealtime(broadcasting).then((client) => {
+        void connect().then((client) => {
             if (left) return;
             const presence = client.subscribe(name) as PresenceChannel;
             subscription.current = presence;
@@ -124,7 +123,7 @@ export function useFieldFocus(
             setMembers([]);
             setFocused(new Map());
         };
-    }, [broadcasting?.key, channel]);
+    }, [server, channel]);
 
     const tell = (payload: FieldFocus) => {
         if (!allowed.current || !subscription.current?.subscribed) return;
@@ -156,15 +155,12 @@ export function useFieldFocus(
     };
 }
 
-/** A field's box: its `Field`, or the `FieldSet` of a group of controls, such as a radio's. */
+// A field, or the group of controls of one such as a radio's.
 const FIELD = '[data-slot="field"], [data-slot="field-set"]';
 
-/**
- * The field among `names`, a form's own fields, that holds `target`, an element of the form `root`: the nearest field
- * around it whose heading names one of them by its control's id (`data-field-control`), so that a field of a
- * repeater's item tells the repeater's own name. A heading precedes its field's control, so the first heading in a
- * field's box is its own.
- */
+// The nearest field around `target` whose heading names one of `names` by its control's id (`data-field-control`), so
+// that a field of a repeater's item tells the repeater's own name. A heading precedes its field's control, so the first
+// heading in a field's box is its own.
 export function fieldOf(target: Element, root: Element, names: ReadonlySet<string>): string | null {
     for (
         let node = target.closest(FIELD);

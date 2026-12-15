@@ -1,5 +1,3 @@
-//! The rules of a resource's `fn rules`, typed by the columns they check.
-
 use std::marker::PhantomData;
 
 use laravel::validation;
@@ -105,8 +103,6 @@ impl<V> From<validation::Rule> for Rule<V> {
     }
 }
 
-/// The text of each value, as the input's scalar is compared with: text as it is, and numbers and
-/// booleans as they print.
 fn texts<V: Serialize>(values: impl IntoIterator<Item = impl Into<V>>) -> Vec<String> {
     values
         .into_iter()

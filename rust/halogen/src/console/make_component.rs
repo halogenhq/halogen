@@ -4,10 +4,11 @@ use laravel::console::{Console, command};
 use laravel::prelude::Inject;
 use laravel::str::Str;
 use serde_json::{Map, Value};
+use syn::spanned::Spanned;
+use syn::{Expr, ExprArray, ExprLit, ExprMethodCall, Lit};
 
 use super::edit;
-use super::project::{Flags, Note, Project, report};
-use super::stubs::render;
+use super::project::{Edit, Flags, Note, PANEL, Project, report};
 use crate::renderer::PanelRenderer;
 
 /// The host's asset module of the panel's renderer, which registers its components and pages, and
@@ -26,7 +27,6 @@ const BUILT: &str = "/build/halogen-extensions/extensions.js";
 pub(super) const ELEMENTS: &str = "public/halogen/elements.js";
 const ELEMENTS_URL: &str = "/halogen/elements.js";
 
-const PANEL: &str = "src/admin/mod.rs";
 const PACKAGE: &str = "package.json";
 
 /// Create a field, column or entry whose component is the host's own, written for the panel's
@@ -64,9 +64,10 @@ pub(super) async fn make_component(
         (.., true) => Kind::Hook,
         _ => Kind::Field,
     };
-    let target = match element {
-        true => Module::Elements,
-        false => Module::Extensions(&renderer),
+    let target = if element {
+        Module::Elements
+    } else {
+        Module::Extensions(&renderer)
     };
     report(
         console,
@@ -189,18 +190,9 @@ impl Module<'_> {
                     "Install the renderer's package and the build's, then build the module".into(),
                     format!("npm install --save-dev {packages}\nnpm run build:halogen"),
                 ));
-                Ok(
-                    "// Registers the host's components and pages with the panel, which loads it through \
-                    `Panel::asset_module`.\n"
-                        .to_owned(),
-                )
+                Ok(project.render("extensions.ts.stub", &[]))
             }
-            Self::Elements => Ok(
-                "// Registers the host's components and pages written as custom elements, which every renderer \
-                hosts. A plain ES\n// module that imports no framework and needs no build, which the panel \
-                loads through `Panel::asset_module`.\n"
-                    .to_owned(),
-            ),
+            Self::Elements => Ok(project.render("elements.js.stub", &[])),
         }
     }
 
@@ -219,34 +211,38 @@ impl Module<'_> {
         };
         let name = registration.name;
         let listing = registration.listing();
-        let load = format!(r#".asset_module(halogen::AssetModule::new::<{target}>("{url}"){listing})"#);
         let (trait_module, trait_name) = registration.trait_path.rsplit_once("::").unwrap_or(("", ""));
-        let source = project.read(panel).unwrap_or_default();
-        let (edited, done, snippet) = match source.contains(&format!("\"{url}\"")) {
-            true => (
-                list_in_manifest(&source, url, registration),
+        let loaded = project
+            .read(panel)
+            .is_ok_and(|source| source.contains(&format!("\"{url}\"")));
+        let (done, snippet, code) = if loaded {
+            (
                 format!("Listed {name} in the manifest of the module that the panel in {panel} loads."),
-                (
-                    format!("List {name} in the manifest of the module at {url} in {panel}"),
-                    listing,
-                ),
-            ),
-            false => (
-                edit::add_to_panel(&source, &load),
+                format!("List {name} in the manifest of the module at {url} in {panel}"),
+                listing,
+            )
+        } else {
+            (
                 format!("Loaded the module in the panel in {panel}, with {name} in its manifest."),
-                (format!("Load the module in the panel in {panel}"), load.clone()),
-            ),
+                format!("Load the module in the panel in {panel}"),
+                format!(r#".asset_module(halogen::AssetModule::new::<{target}>("{url}"){listing})"#),
+            )
         };
+        let edited = project.edit(panel, |source| {
+            let edited = if loaded {
+                list_in_manifest(source, url, registration)?
+            } else {
+                edit::add_to_panel(source, &code)?
+            };
+            if edited == source {
+                return Some(edited);
+            }
+            edit::add_uses(&edited, trait_module, &[trait_name])
+        })?;
         match edited {
-            Some(edited) if edited == source => {}
-            Some(edited) => {
-                project.write(panel, &edit::add_uses(&edited, trait_module, &[trait_name]))?;
-                notes.push(Note::Done(done));
-            }
-            None => {
-                let (title, code) = snippet;
-                notes.push(Note::Snippet(format!("{title}, with `{trait_name}` in scope"), code));
-            }
+            Edit::Written => notes.push(Note::Done(done)),
+            Edit::Unchanged => {}
+            Edit::Unplaced => notes.push(Note::Snippet(format!("{snippet}, with `{trait_name}` in scope"), code)),
         }
         Ok(())
     }
@@ -268,7 +264,7 @@ pub(crate) struct Registration<'a> {
 impl Registration<'_> {
     /// The manifest's call that lists it, such as `.components([components::MapPicker::COMPONENT])`.
     fn listing(&self) -> String {
-        format!("{}([{}::COMPONENT])", self.listed.method(), self.rust_type)
+        format!(".{}([{}::COMPONENT])", self.listed.method(), self.rust_type)
     }
 }
 
@@ -291,64 +287,61 @@ impl Listed {
     /// The method of `AssetModule` that lists it.
     fn method(self) -> &'static str {
         match self {
-            Self::Component => ".components",
-            Self::Page => ".pages",
+            Self::Component => "components",
+            Self::Page => "pages",
         }
     }
 }
 
-/// `source` with `registration`'s component or page in the manifest of the `.asset_module(..)` call
-/// that loads `url`: added to its list of that kind, or in a list of its own at the end of the call.
-/// The source as it is when the manifest lists it already, and none when there is no such call, or
-/// when its manifest isn't a list that the file spells out.
+/// `source` with `registration`'s component or page in the manifest of the panel's `.asset_module(..)`
+/// that loads `url`: at the end of its list of that kind, or in a list of its own. The source as it is
+/// when the manifest lists it already, and none when that list isn't one that the file spells out.
 fn list_in_manifest(source: &str, url: &str, registration: &Registration) -> Option<String> {
-    let at = source.find(&format!("\"{url}\""))?;
-    let start = source[..at].rfind(".asset_module(")?;
-    let open = start + ".asset_module".len();
-    let close = edit::closing_delimiter(source, open)?;
-    if close < at {
-        return None;
-    }
-    let call = &source[open + 1..close];
-    let named = |word: &str| {
-        call.match_indices(word).any(|(i, _)| {
-            let before = call[..i].chars().next_back();
-            let after = call[i + word.len()..].chars().next();
-            before.is_none_or(|c| !(c.is_alphanumeric() || c == '_'))
-                && after.is_none_or(|c| !(c.is_alphanumeric() || c == '_'))
-        })
-    };
+    let file = edit::parse(source)?;
+    let (_, calls) = edit::panel(&file)?;
+    let (module, manifest) = calls
+        .iter()
+        .filter(|call| call.method == "asset_module")
+        .filter_map(|call| call.args.first())
+        .map(|module| (module, edit::chain(module)))
+        .find_map(|(module, (new, manifest))| match new {
+            Expr::Call(new) if new.args.iter().any(|argument| is_text(argument, url)) => Some((module, manifest)),
+            _ => None,
+        })?;
+
     let name = registration.rust_type.rsplit("::").next().unwrap_or_default();
-    if named(&format!("{name}::COMPONENT")) || call.contains(&format!("\"{}\"", registration.name)) {
+    let is_listed =
+        |element: &Expr| edit::is_path(element, &[name, "COMPONENT"]) || is_text(element, registration.name);
+    if manifest
+        .iter()
+        .filter_map(|call| list(call))
+        .any(|list| list.elems.iter().any(is_listed))
+    {
         return Some(source.to_owned());
     }
-    let entry = format!("{}::COMPONENT", registration.rust_type);
-    let method = format!("{}(", registration.listed.method());
-    match call.find(&method) {
-        Some(found) => {
-            let list = open + 1 + found + method.len();
-            if source.as_bytes().get(list) != Some(&b'[') {
-                return None;
-            }
-            let end = edit::closing_delimiter(source, list)?;
-            let items = source[list + 1..end].trim_end().trim_end_matches(',');
-            let separator = if items.trim().is_empty() { "" } else { ", " };
-            Some(format!(
-                "{}{items}{separator}{entry}{}",
-                &source[..=list],
-                &source[end..]
-            ))
-        }
-        None => {
-            let argument = call.trim_end().trim_end_matches(',');
-            Some(format!(
-                "{}{argument}{}{}",
-                &source[..=open],
-                registration.listing(),
-                &source[close..]
-            ))
-        }
+    let component = format!("{}::COMPONENT", registration.rust_type);
+    let Some(call) = manifest.iter().find(|call| call.method == registration.listed.method()) else {
+        let end = edit::range(module.span()).end;
+        return Some(edit::insert(source, end, &registration.listing()));
+    };
+    let list = list(call)?;
+    Some(match list.elems.last() {
+        Some(last) => edit::insert(source, edit::range(last.span()).end, &format!(", {component}")),
+        None => edit::insert(source, edit::range(list.bracket_token.span.open()).end, &component),
+    })
+}
+
+/// The array that `call` takes, when the file spells it out.
+fn list(call: &ExprMethodCall) -> Option<&ExprArray> {
+    match call.args.first()? {
+        Expr::Array(list) => Some(list),
+        _ => None,
     }
+}
+
+/// Whether `expr` is the string literal `text`.
+fn is_text(expr: &Expr, text: &str) -> bool {
+    matches!(expr, Expr::Lit(ExprLit { lit: Lit::Str(literal), .. }) if literal.value() == text)
 }
 
 /// Adds the scripts that build the renderer's module once and on each change, `build:halogen` and
@@ -438,8 +431,9 @@ pub(super) fn vite_config(project: &Project, renderer: &PanelRenderer, build: &M
         .map(|(specifier, _)| format!("'{specifier}'"))
         .collect::<Vec<_>>()
         .join(", ");
-    render(
-        &project.renderer_stub(renderer, "extensions.vite.config"),
+    project.render_for(
+        renderer,
+        "extensions.vite.config",
         &[
             ("external", &external),
             ("entry", build.entry),
@@ -489,35 +483,27 @@ pub(crate) fn make(base: &Path, module: &Module, name: &str, kind: Kind, force: 
         ("types", &types),
         ("title", &title),
     ];
-    let mut notes = Vec::new();
     let (rust_stub, schema_stub) = match kind {
         Kind::Widget => ("component.widget.rs.stub", "component.schema.json.stub"),
         Kind::Hook => ("component.hook.rs.stub", "component.schema.json.stub"),
         _ => ("component.rs.stub", "component.value.schema.json.stub"),
     };
-    project.write(&file, &render(&project.stub(rust_stub), &values))?;
-    notes.push(Note::Done(format!("Created {file}.")));
-    project.write(&schema, &render(&project.stub(schema_stub), &values))?;
+    project.write(&file, &project.render(rust_stub, &values))?;
+    let mut notes = vec![Note::Done(format!("Created {file}."))];
+    project.write(&schema, &project.render(schema_stub, &values))?;
     notes.push(Note::Done(format!("Created {schema}.")));
-    let components = "src/admin/components/mod.rs";
-    let source = project.read(components).unwrap_or_default();
-    let exported = match kind {
-        Kind::Widget => studly.clone(),
-        _ => format!("{{{studly}, {props}}}"),
+    let exported: &[&str] = match kind {
+        Kind::Widget => &[&studly],
+        _ => &[&studly, &props],
     };
-    project.write(components, &edit::add_module(&source, &snake, &exported))?;
-    if let Ok(source) = project.read("src/admin/mod.rs") {
-        let declared = edit::add_public_module(&source, "components");
-        if declared != source {
-            project.write("src/admin/mod.rs", &declared)?;
-        }
-    }
+    project.export("src/admin/components/mod.rs", &snake, exported, &mut notes)?;
+    project.declare(PANEL, "components", &mut notes)?;
 
-    let template = match module {
-        Module::Extensions(renderer) => project.renderer_stub(renderer, &format!("component.{contract}")),
-        Module::Elements => project.stub(&format!("element.{contract}.js.stub")),
+    let code = match module {
+        Module::Extensions(renderer) => project.render_for(renderer, &format!("component.{contract}"), &values),
+        Module::Elements => project.render(&format!("element.{contract}.js.stub"), &values),
     };
-    project.write(&component, &render(&template, &values))?;
+    project.write(&component, &code)?;
     notes.push(Note::Done(format!("Created {component}.")));
     let registration = Registration {
         name: &studly,
@@ -537,12 +523,13 @@ pub(crate) fn make(base: &Path, module: &Module, name: &str, kind: Kind, force: 
         Kind::Hook => format!("as `panel.render_hook::<{studly}>(RenderHook::BodyEnd, {props} {{}})`"),
         _ => format!("as `{studly}::new(Model::column, {props} {{}})`, with `{trait_name}` in scope"),
     };
-    let described = match kind.has_value() {
-        true => format!(
+    let described = if kind.has_value() {
+        format!(
             "Set `type Value` in {file} to the type of the column it binds to, without its `Option`, and describe \
              `{props}` and, under `$defs`, `{studly}Value`"
-        ),
-        false => format!("Describe `{props}`"),
+        )
+    } else {
+        format!("Describe `{props}`")
     };
     notes.push(Note::Warn(format!(
         "{described} in resources/js/halogen/{kebab}.schema.json, from which `npx json2ts -i \
@@ -619,43 +606,18 @@ pub(super) fn without_layout(source: &str) -> String {
 
 #[cfg(test)]
 mod tests {
-    use std::fs;
-    use std::path::PathBuf;
-
     use super::*;
+    use crate::console::scratch::Scratch;
     use crate::renderer::fixture::Fixture;
 
-    struct Scratch(PathBuf);
-
-    impl Scratch {
-        fn new(name: &str) -> Self {
-            let dir = std::env::temp_dir().join(format!("halogen-make-component-{name}-{}", std::process::id()));
-            let _ = fs::remove_dir_all(&dir);
-            let scratch = Self(dir);
-            scratch.write("src/admin/mod.rs", "pub mod resources;\n\nuse halogen::Panel;\n");
-            scratch
-        }
-
-        fn write(&self, file: &str, contents: &str) {
-            let path = self.0.join(file);
-            fs::create_dir_all(path.parent().unwrap()).unwrap();
-            fs::write(path, contents).unwrap();
-        }
-
-        fn read(&self, file: &str) -> String {
-            fs::read_to_string(self.0.join(file)).unwrap()
-        }
-    }
-
-    impl Drop for Scratch {
-        fn drop(&mut self) {
-            let _ = fs::remove_dir_all(&self.0);
-        }
+    /// A project whose panel's file has no panel to add a module to.
+    fn empty() -> Scratch {
+        Scratch::new(&[(PANEL, "pub mod resources;\n\nuse halogen::Panel;\n")])
     }
 
     #[test]
     fn a_field_has_typed_props_a_control_and_a_registration() {
-        let project = Scratch::new("field");
+        let project = empty();
 
         let renderer = PanelRenderer::of::<Fixture>();
         let module = Module::Extensions(&renderer);
@@ -683,7 +645,9 @@ mod tests {
         let control = project.read("resources/js/halogen/components/map-picker.js");
         assert_eq!(
             control,
-            render(renderer.stub("component.field").unwrap().1, &[("name", "MapPicker")])
+            project
+                .project()
+                .render_for(&renderer, "component.field", &[("name", "MapPicker")])
         );
         // A loader, which imports nothing of a framework.
         assert_eq!(
@@ -732,7 +696,7 @@ mod tests {
 
     #[test]
     fn a_new_module_is_built_by_the_projects_scripts_and_loaded_in_its_panel() {
-        let project = Scratch::new("pipeline");
+        let project = empty();
         project.write(
             PANEL,
             "pub fn panel() -> Panel<User> {\n    Panel::new(AdminPolicy::view_panel)\n        \
@@ -782,7 +746,7 @@ mod tests {
         )));
 
         // A panel that loads the module already keeps its one call, whose manifest gains the next component.
-        fs::remove_file(project.0.join(EXTENSIONS)).unwrap();
+        std::fs::remove_file(project.0.join(EXTENSIONS)).unwrap();
         let notes = make(&project.0, &Module::Extensions(&renderer), "Rating", Kind::Entry, false).unwrap();
         let panel = project.read(PANEL);
         assert_eq!(panel.matches(".asset_module(").count(), 1, "{panel}");
@@ -803,7 +767,7 @@ mod tests {
 
     #[test]
     fn a_hand_written_manifest_gains_each_generated_component_once() {
-        let project = Scratch::new("manifest");
+        let project = empty();
         // The Forge's module, as its panel lists it.
         project.write(
             PANEL,
@@ -845,7 +809,7 @@ mod tests {
 
     #[test]
     fn a_manifest_that_isnt_spelt_out_gets_a_note() {
-        let project = Scratch::new("manifest-constant");
+        let project = empty();
         let source = "pub mod components;\n\npub fn panel() -> Panel<User> {\n    Panel::new(AdminPolicy::view_panel)\n        \
              .asset_module(AssetModule::new::<halogen::CustomElements>(\"/halogen/elements.js\").components(ELEMENTS))\n}\n";
         project.write(PANEL, source);
@@ -864,7 +828,7 @@ mod tests {
 
     #[test]
     fn a_component_keeps_the_props_schema_of_a_page_of_its_name() {
-        let project = Scratch::new("schema-collision");
+        let project = empty();
         project.write(
             "resources/js/halogen/reports.schema.json",
             r#"{ "title": "ReportsProps" }"#,
@@ -874,7 +838,7 @@ mod tests {
             make(&project.0, &Module::Elements, "Reports", Kind::Field, false).unwrap_err(),
             "resources/js/halogen/reports.schema.json already exists. Pass --force to overwrite it."
         );
-        assert!(!project.0.join("src/admin/components/reports.rs").exists());
+        assert!(!project.exists("src/admin/components/reports.rs"));
         assert_eq!(
             project.read("resources/js/halogen/reports.schema.json"),
             r#"{ "title": "ReportsProps" }"#
@@ -893,7 +857,7 @@ mod tests {
 
     #[test]
     fn columns_and_entries_implement_their_traits() {
-        let project = Scratch::new("kinds");
+        let project = empty();
         let renderer = PanelRenderer::of::<Fixture>();
         let module = Module::Extensions(&renderer);
 
@@ -928,7 +892,7 @@ mod tests {
 
     #[test]
     fn an_element_is_a_framework_free_module_that_every_renderer_hosts() {
-        let project = Scratch::new("element");
+        let project = empty();
 
         let notes = make(&project.0, &Module::Elements, "MapPicker", Kind::Field, false).unwrap();
 
@@ -961,7 +925,7 @@ mod tests {
             ),
             "{elements}"
         );
-        assert!(!project.0.join(EXTENSIONS).exists());
+        assert!(!project.exists(EXTENSIONS));
         assert!(notes.contains(&Note::Snippet(
             format!("Load the module in the panel in {PANEL}, with `CustomField` in scope"),
             r#".asset_module(halogen::AssetModule::new::<halogen::CustomElements>("/halogen/elements.js").components([components::MapPicker::COMPONENT]))"#.into()

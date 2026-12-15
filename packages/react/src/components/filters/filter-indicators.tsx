@@ -9,17 +9,14 @@ type Props = {
     filters: Filter[];
     values: Record<string, FilterValue>;
     labels: FilterLabels;
-    /** The chips that the server gives a custom filter's input, by filter name, as its `indicators` say. */
+    // The chips that the server gives a custom filter's input, by filter name.
     indicators?: Record<string, FilterIndicator[]>;
     onChange: (name: string, value: FilterValue | undefined) => void;
     onReset: () => void;
 };
 
-/**
- * A chip for each filter that filters the table, which removes it, and a Reset that removes them all. A custom filter
- * shows the chips that its `indicators` give instead: one that names a field of its form clears that field alone, and
- * one that isn't removable has no button.
- */
+// A custom filter's indicator that names a field of its form clears that field alone, and one that isn't removable has
+// no button.
 export function FilterIndicators({ filters, values, labels, indicators = {}, onChange, onReset }: Props) {
     const t = useTranslator();
     const active = filters.filter((filter) => values[filter.name] !== undefined);

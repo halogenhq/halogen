@@ -134,7 +134,6 @@ impl<C: ?Sized> Wizard<C> {
         self
     }
 
-    /// The schema, with `steps` being the steps as the user sees them, by their position.
     fn with_children(&self, steps: Vec<(usize, schema::Step)>) -> schema::Component {
         let start = self.start_on_step.and_then(|position| {
             steps
@@ -303,18 +302,14 @@ impl<M: 'static> Step<dyn FormComponent<M>> {
         self
     }
 
-    /// The step's `after_validation`, when it has one.
     pub(crate) fn after_validation_hook(&self) -> Option<&StateHook> {
         self.after_validation.as_ref()
     }
 
-    /// The step's label, which names it in a boot problem.
     pub(crate) fn label(&self) -> &str {
         &self.label
     }
 
-    /// Whether `only`, the fields that a Precognition request validates, are exactly the step's
-    /// fields that the page shows the user whom `reach` is for, as "Next" names them.
     pub(crate) fn is_validated_by(&self, reach: &Reach<'_>, only: &[String]) -> bool {
         let shown: BTreeSet<&str> = children_fields(&self.components)
             .into_iter()
@@ -324,8 +319,6 @@ impl<M: 'static> Step<dyn FormComponent<M>> {
         !shown.is_empty() && shown == only.iter().map(String::as_str).collect()
     }
 
-    /// The step as one user may see it, by their `access`. `None` when it hides the step or every
-    /// component of it, so that no empty step is shown.
     fn to_schema_for(&self, access: &FieldAccess) -> Option<schema::Step> {
         if self.shown.is_denied(access) {
             return None;

@@ -155,8 +155,6 @@ impl<C: ?Sized> Default for Group<C> {
 }
 
 impl<M: 'static> Group<dyn FormComponent<M>> {
-    /// The group's components as one user may see them, or `None` when the user may see neither the
-    /// group nor any of them.
     pub(super) fn children_schema(&self, access: &FieldAccess) -> Option<Vec<schema::Component>> {
         if self.shown.is_denied(access) {
             return None;

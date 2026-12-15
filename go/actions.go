@@ -19,10 +19,8 @@ import (
 	"halogenhq.dev/halogen/schema"
 )
 
-// actionPlace is where a resource's actions show.
 type actionPlace int
 
-// The places of a resource's actions.
 const (
 	placeRecord actionPlace = iota
 	placeToolbar
@@ -33,8 +31,6 @@ const (
 	places
 )
 
-// resourceActions is a resource's actions in each place, as the host lists
-// them, and once the panel registers, bound over its model.
 type resourceActions struct {
 	declared [places][]action.Item
 	set      [places]bool
@@ -87,11 +83,6 @@ func (r *Resource[M, U]) placeActions(place actionPlace, items []action.Item) *R
 	return r
 }
 
-// bootActions binds the resource's actions over its model's probe, and the
-// actions of its form, which form holds: a place that the host doesn't set
-// shows its defaults. Each action shows where it can run: a record action
-// where there is a record, a bulk action in the toolbar, and an action that
-// runs on no record in a header or the toolbar.
 func (r *Resource[M, U]) bootActions(probe *bind.Probe, form bind.Form) []error {
 	target := bind.ActionTarget{Probe: probe, Model: reflect.TypeFor[M](), User: reflect.TypeFor[U]()}
 	defaults := defaultActions()
@@ -180,17 +171,10 @@ func (r *Resource[M, U]) bootActions(probe *bind.Probe, form bind.Form) []error 
 	return problems
 }
 
-// editsInModal reports whether the rows' Edit edits a record in a modal, as
-// a simple resource's list and a relation manager's rows do.
 func (r *Resource[M, U]) editsInModal() bool {
 	return r.isSimple() || r.managed
 }
 
-// keyBindingProblems returns what is wrong with the key bindings of the
-// resource's pages: those of the list's record and header actions that
-// clash, those of its toolbar's bulk actions, which no shortcut runs since
-// they run on a selection, and those of each other page's header actions
-// that clash, the create and edit pages' taking their form's save.
 func (r *Resource[M, U]) keyBindingProblems() []error {
 	schemas := func(places ...actionPlace) []schema.Action {
 		var found []schema.Action
@@ -222,7 +206,6 @@ func (r *Resource[M, U]) keyBindingProblems() []error {
 	return problems
 }
 
-// flatActions returns the actions of items, those of their groups included.
 func flatActions(items []schema.ActionItem) []schema.Action {
 	var actions []schema.Action
 	for _, item := range items {
@@ -237,17 +220,11 @@ func flatActions(items []schema.ActionItem) []schema.Action {
 	return actions
 }
 
-// panelKeyBindings are the panel's own shortcuts, which no action may take,
-// with what each does.
 var panelKeyBindings = map[string]string{"mod+k": "opens the command palette", "?": "opens the keyboard shortcuts sheet"}
 
-// formSave is the shortcut of the create and edit pages' save.
 var formSave = map[string]string{"mod+s": "saves the form"}
 
-// keyBindingClashes returns what is wrong with the key bindings of the
-// actions of one page: two actions that share one, one that the panel or
-// the page takes, and Enter without mod or alt, which would also press the
-// focused button.
+// Enter without mod or alt clashes too, since it also presses the focused button.
 func keyBindingClashes(page string, actions []schema.Action, taken map[string]string) []error {
 	var problems []error
 	bound := map[string]string{}
@@ -276,8 +253,6 @@ func keyBindingClashes(page string, actions []schema.Action, taken map[string]st
 	return problems
 }
 
-// uploadProblem says why action's modal can't upload files, or "" when it
-// can: a bulk run takes no uploads, only a record or header action's does.
 func uploadProblem(action *bind.Action) string {
 	if action.Kind == bind.ActionBulk && slices.ContainsFunc(action.Inputs, upload.TakesUploads) {
 		return "whose modal uploads files: a bulk action takes no uploads, only a record or header action does"
@@ -286,10 +261,7 @@ func uploadProblem(action *bind.Action) string {
 	return ""
 }
 
-// managedProblems refuses what a relation manager's resource can't run: an
-// action whose modal uploads files, since the upload route takes files only
-// for a resource's own actions, and a form action that the server runs,
-// since only a resource's own create and edit forms run them.
+// The upload route takes files only for a resource's own actions, and only a resource's own forms run form actions.
 func (r *Resource[M, U]) managedProblems() error {
 	var problems []error
 	for place := range places {
@@ -312,7 +284,6 @@ func (r *Resource[M, U]) managedProblems() error {
 	return errors.Join(problems...)
 }
 
-// placeProblem says why place can't show action, or "" when it can.
 func placeProblem(place actionPlace, action *bind.Action) string {
 	recordLess := place == placeIndexHeader || place == placeCreateHeader
 	switch action.Kind {
@@ -344,10 +315,6 @@ func placeProblem(place actionPlace, action *bind.Action) string {
 	return ""
 }
 
-// defaultActions returns the actions that each place shows unless its
-// resource sets its own: a menu of Edit and Delete on each row, the bulk
-// Delete in the toolbar, View and Delete in the edit page's header and Edit
-// in the View page's.
 func defaultActions() [places][]bind.ActionItem {
 	return [places][]bind.ActionItem{
 		placeRecord: {{Group: &bind.ActionGroup{Items: []bind.ActionItem{
@@ -363,8 +330,6 @@ func defaultActions() [places][]bind.ActionItem {
 	}
 }
 
-// declareActions sets the table's actions on declared, as actionSchema
-// shows them for the request on ctx.
 func (r *Resource[M, U]) declareActions(ctx context.Context, declared *schema.Resource) error {
 	var err error
 	if declared.Table.RecordActions, err = actionSchema(ctx, r.actions.bound[placeRecord]); err != nil {
@@ -377,25 +342,19 @@ func (r *Resource[M, U]) declareActions(ctx context.Context, declared *schema.Re
 	return r.declareAdditions(ctx, declared)
 }
 
-// boundActions returns the resource's actions in place.
 func (r *Resource[M, U]) boundActions(place actionPlace) []bind.ActionItem {
 	return r.actions.bound[place]
 }
 
-// boundFormActions returns the actions of the resource's form.
 func (r *Resource[M, U]) boundFormActions() []bind.FormAction {
 	return r.actions.form
 }
 
-// actionLists is a resource with actions, as the panel's pages read them.
 type actionLists interface {
 	boundActions(place actionPlace) []bind.ActionItem
 	boundFormActions() []bind.FormAction
 }
 
-// actionSchema returns items as a page shows them for the request on ctx:
-// each built-in's label in ctx's locale, and each modal's form as its
-// adjustments change it for the request.
 func actionSchema(ctx context.Context, items []bind.ActionItem) ([]schema.ActionItem, error) {
 	shown := make([]schema.ActionItem, 0, len(items))
 	for _, item := range items {
@@ -420,9 +379,6 @@ func actionSchema(ctx context.Context, items []bind.ActionItem) ([]schema.Action
 	return shown, nil
 }
 
-// shownAction returns the schema of action, and of its footer actions, for
-// the request on ctx: a built-in's label in its locale, and its modal's
-// components as they are for its user.
 func shownAction(ctx context.Context, action *bind.Action) (schema.Action, error) {
 	shown := action.Schema
 	switch {
@@ -468,9 +424,6 @@ func shownAction(ctx context.Context, action *bind.Action) (schema.Action, error
 	return shown, nil
 }
 
-// translate returns the message of key in ctx's locale, by the panel's
-// catalogs on a panel's request, or else in en, with each :name placeholder
-// replaced by its value in replace.
 func translate(ctx context.Context, key string, replace map[string]string) string {
 	if panel, ok := ctx.Value(panelKey{}).(requestPanel); ok {
 		return panel.trans(ctx, key, replace)
@@ -483,11 +436,9 @@ func translate(ctx context.Context, key string, replace map[string]string) strin
 	return i18n.Replace(translator.Message(i18n.English, key), replace)
 }
 
-// english is the translator of Halogen's en catalog alone.
 var english = sync.OnceValues(i18n.NewTranslator)
 
-// findAction returns the action named name in items, through their groups,
-// or a footer action under its parent's name, as publish.schedule-post.
+// A footer action is found under its parent's name, as publish.schedule-post.
 func findAction(items []bind.ActionItem, name string) (*bind.Action, bool) {
 	name, footer, isFooter := strings.Cut(name, ".")
 	for _, action := range bind.Actions(items) {
@@ -508,9 +459,7 @@ func findAction(items []bind.ActionItem, name string) (*bind.Action, bool) {
 	return nil, false
 }
 
-// clicking returns columns with the one named column running the record
-// action named action on a click, which the column took from the action's
-// type name before the resource read the action's own.
+// The column took its action from the type's name before the resource read the name that the action sets.
 func clicking(columns []schema.Column, column, action string) []schema.Column {
 	columns = slices.Clone(columns)
 	for i, shown := range columns {
@@ -526,7 +475,6 @@ func clicking(columns []schema.Column, column, action string) []schema.Column {
 	return columns
 }
 
-// findActionOf returns the action of the type t among items.
 func findActionOf(items []bind.ActionItem, t reflect.Type) (*bind.Action, bool) {
 	for _, action := range bind.Actions(items) {
 		if action.Type == t {

@@ -17,7 +17,6 @@ import (
 	"demo/models"
 )
 
-// title returns the seeded title whose slug is slug.
 func title(t *testing.T, ctx context.Context, slug string) *models.Publication {
 	t.Helper()
 	publication, err := model.Query[models.Publication]().WhereEq("slug", slug).First(ctx)
@@ -28,7 +27,6 @@ func title(t *testing.T, ctx context.Context, slug string) *models.Publication {
 	return &publication
 }
 
-// create creates record, failing the test when it can't.
 func create[M any](t *testing.T, ctx context.Context, record *M) *M {
 	t.Helper()
 	if err := model.Create(ctx, record); err != nil {

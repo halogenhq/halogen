@@ -1,11 +1,3 @@
-//! A resource's capabilities: one trait per concern, which `#[halogen::resource]`,
-//! `#[halogen::relation_manager]` and a [`StoreResource`](crate::store::StoreResource) implement, and
-//! [`Resource`], which hands the panel one erased object per capability that the resource has.
-//!
-//! A handler asks for the capability it uses alone. A resource registers the optional ones only
-//! when it has them: its writes, an export, an import, the global search, tenancy, the activity log
-//! and discussions. The routes and the boot checks follow what a resource registers.
-
 use std::any::{Any, TypeId};
 use std::collections::BTreeMap;
 use std::ops::Range;

@@ -1,18 +1,8 @@
-//! What a resource's own pages show beside its records: the widgets, the record's sub-navigation and
-//! title, the pages' headings, and the modals, uploads and runs of the actions in the pages' headers
-//! and the list's rows. A relation manager's tab has no pages of its own, so it opens its rows'
-//! modals alone.
-
 use proc_macro2::TokenStream;
 use quote::quote;
 
 use super::Declaration;
 
-/// `own_title`, the title that the resource's `record_title` gives a record, which none gives
-/// without one, and `record_states`, what a list's row carries beside the record's attributes: the
-/// values of the table's computed columns, and the record's own title under `RECORD_TITLE`. A
-/// relation manager's records take theirs from the related model's resource, and its trait has no
-/// `record_title`.
 pub(super) fn record_titles(declaration: &Declaration) -> syn::Result<TokenStream> {
     let own_title = match declaration
         .function("record_title")
@@ -49,11 +39,7 @@ pub(super) fn record_titles(declaration: &Declaration) -> syn::Result<TokenStrea
     })
 }
 
-/// The `page_heading` and `has_record_headings` of a resource with a `page_heading` or a
-/// `record_heading` hook, which take the page and the user, and the registration's configuration, or
-/// `()` without one. `page_heading` words the list and the create page alone, so the edit and View
-/// pages keep their default heading and load no record for it; `record_heading` words each page,
-/// the edit and View pages with their record.
+// `page_heading` words the list and the create page alone, so the edit and View pages load no record for it.
 fn page_heading(declaration: &Declaration) -> syn::Result<TokenStream> {
     if declaration.manager.is_some() {
         return Ok(TokenStream::new());
@@ -118,7 +104,6 @@ fn page_heading(declaration: &Declaration) -> syn::Result<TokenStream> {
     }
 }
 
-/// The `Resource` methods of the pages' parts, with `title_column` the column of the record's title.
 pub(super) fn page_methods(declaration: &Declaration, title_column: &TokenStream) -> syn::Result<TokenStream> {
     let user = declaration.user;
     let page_heading = page_heading(declaration)?;

@@ -41,7 +41,7 @@ const broadcasting = (authEndpoint: string): Broadcasting => ({
     authEndpoint,
 });
 
-/** A visit that starts, or that finishes on a page with `only` of its props, as the router tells the page. */
+// As the router tells the page. `only` names the props that the visit reloads.
 function visit(event: 'start' | 'finish', method: string, only: string[] = [], path = '/posts') {
     const detail = {
         visit: { method, url: new URL(path, window.location.origin), only, completed: event === 'finish' },
@@ -49,7 +49,7 @@ function visit(event: 'start' | 'finish', method: string, only: string[] = [], p
     document.dispatchEvent(new CustomEvent(`inertia:${event}`, { detail }));
 }
 
-/** An event on one of the page's channels that feeds `props`; whether Inertia goes on to reload them itself. */
+// The event's channel feeds `props`. Answers whether Inertia goes on to reload them itself.
 function broadcast(props: string[]) {
     const detail = {
         props,

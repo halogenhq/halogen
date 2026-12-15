@@ -33,7 +33,7 @@ const segment: FilterOf<'QueryBuilder'> = {
     ],
 };
 
-/** Renders the builder over a value in React state, as the filters form holds it, recording what it sends. */
+// Holds the value in state, as the filters form does, and records what the builder sends.
 function builder(initial?: FilterValue) {
     const onChange = vi.fn<(value: FilterValue | undefined) => void>();
     function Form() {

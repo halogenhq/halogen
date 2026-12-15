@@ -4,23 +4,19 @@
 import { isBlankText, trim } from './whitespace';
 import type { ImportColumn, Importer } from './contract.gen';
 
-/** How much of a file the import's dialog reads for its header row. */
+// How much of a file the dialog reads for its header row.
 export const IMPORT_HEADER_BYTES = 64 * 1024;
 
-/** The separators of a CSV file's cells, as the server tells them apart. */
+// The separators that the server tells apart.
 const SEPARATORS = [',', ';', '\t', '|'];
 
-/** Whether `name` is an Excel workbook's, whose headers the server alone reads. */
+// The server alone reads a workbook's headers.
 export function isWorkbook(name: string): boolean {
     return name.toLowerCase().endsWith('.xlsx');
 }
 
-/**
- * The cells of a CSV file's header row, as the server reads them from the start of the file: the text is UTF-8 or
- * UTF-16 by its byte order mark, UTF-8 when it reads as UTF-8, and Windows-1252 otherwise; the header is the row after
- * the importer's `headerOffset` rows that aren't blank; and the cells are separated by the comma, semicolon, tab or bar
- * that the header holds most outside quotes. A file without a header that holds text has none.
- */
+// As the server reads them: UTF-8 or UTF-16 by the byte order mark, UTF-8 when the text reads as UTF-8, and
+// Windows-1252 otherwise. The header is the row after the importer's `headerOffset` rows that aren't blank.
 export function importHeaders(bytes: Uint8Array, importer: Pick<Importer, 'headerOffset'>): string[] {
     const rows = lines(decode(bytes)).filter((line) => !isBlankText(line));
     const line = rows[importer.headerOffset ?? 0];
@@ -31,20 +27,14 @@ export function importHeaders(bytes: Uint8Array, importer: Pick<Importer, 'heade
     return cells.some((cell) => !isBlankText(cell)) ? cells : [];
 }
 
-/**
- * The header of `headers` that `column` reads unless the user picks another: the one that is its label, its name or one
- * of its guesses, ignoring case, or none.
- */
+// The column's label, its name or one of its guesses, ignoring case.
 export function guessHeader(column: ImportColumn, headers: string[]): string | undefined {
     const names = [column.label, column.name, ...(column.guesses ?? [])].map((name) => trim(name).toLowerCase());
     return headers.find((header) => names.includes(trim(header).toLowerCase()));
 }
 
-/**
- * The request's `mapping`: the header that the user picks for a column, `''` for one that they leave out, and the
- * dialog's guess for the others. A column with neither stays out of it, so that the server, which reads every kind of
- * file, finds its header by the same rules.
- */
+// `''` stands for a column that the user leaves out. One with neither a pick nor a guess stays out of the mapping, so
+// that the server, which reads every kind of file, finds its header by the same rules.
 export function importMapping(
     importer: Importer,
     headers: string[],
@@ -79,7 +69,7 @@ function decode(bytes: Uint8Array): string {
     }
 }
 
-/** The lines of `text`, a quoted cell's line breaks kept in its line. */
+// A quoted cell keeps its line breaks in its line.
 function lines(text: string): string[] {
     const found: string[] = [];
     let line = '';
@@ -99,7 +89,7 @@ function lines(text: string): string[] {
     return found;
 }
 
-/** The separator that `line` holds most outside quotes, the first of them on a tie, or a comma. */
+// The one that the line holds most outside quotes, the first of them on a tie, or a comma.
 function separator(line: string): string {
     const counts = SEPARATORS.map(() => 0);
     let quoted = false;
@@ -114,7 +104,7 @@ function separator(line: string): string {
     return most === 0 ? ',' : SEPARATORS[counts.indexOf(most)];
 }
 
-/** The cells of `line`, as RFC 4180 quotes them. */
+// As RFC 4180 quotes the cells.
 function split(line: string, separator: string): string[] {
     const cells: string[] = [];
     let cell = '';

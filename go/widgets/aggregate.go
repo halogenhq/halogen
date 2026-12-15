@@ -39,7 +39,6 @@ type Moment interface {
 	time.Time | date.Date | *time.Time | *date.Date
 }
 
-// function is what an aggregate computes over the rows of a query.
 type function int
 
 const (
@@ -50,8 +49,6 @@ const (
 	functionMax
 )
 
-// kind is the kind of number that an aggregate's column holds, which says
-// how its value is read and sent.
 type kind int
 
 const (
@@ -60,11 +57,7 @@ const (
 	kindDecimal
 )
 
-// aggregate is a count of a query's rows, or the sum, the average, the
-// smallest or the largest value of one of its model's columns, which a
-// stat's, a trend's or a partition's terminal call computes. A column is a
-// pointer to a field of the probe that its function receives, so that
-// adding up a column of text fails to compile.
+// A column is a pointer to a field of the probe, so that adding up a column of text fails to compile.
 type aggregate struct {
 	function function
 	column   string
@@ -73,15 +66,11 @@ type aggregate struct {
 	problem  error
 }
 
-// countOf returns the number of M's rows, whose stat is labelled with the
-// model's name in the plural, as its resource's navigation item is: "Blog
-// Posts" for BlogPost.
+// The label is the one that the model's resource has in the navigation, "Blog Posts" for BlogPost.
 func countOf[M any]() aggregate {
 	return aggregate{function: functionCount, label: names.LabelsOf(reflect.TypeFor[M]().Name()).Navigation, kind: kindInteger}
 }
 
-// over returns the aggregate function of column over a query's rows, whose
-// stat is labelled with the column's label.
 func over[M any, V Summable](function function, column func(m *M) *V) aggregate {
 	a := aggregate{function: function, kind: kindOf(reflect.TypeFor[V]())}
 	field, err := fieldOf(column)
@@ -93,7 +82,6 @@ func over[M any, V Summable](function function, column func(m *M) *V) aggregate 
 	return a
 }
 
-// kindOf returns the kind of number that a column of type t holds.
 func kindOf(t reflect.Type) kind {
 	for t.Kind() == reflect.Pointer {
 		t = t.Elem()
@@ -108,14 +96,12 @@ func kindOf(t reflect.Type) kind {
 	return kindInteger
 }
 
-// columnOf returns the column of M that field points into.
 func columnOf[M, V any](field func(m *M) *V) (string, error) {
 	resolved, err := fieldOf(field)
 
 	return resolved.Column, err
 }
 
-// fieldOf returns the field of M that field points into.
 func fieldOf[M, V any](field func(m *M) *V) (bind.Field, error) {
 	probe, m := bind.NewProbe[M]()
 
@@ -134,7 +120,6 @@ type StatAggregate[M any] struct {
 	problem error
 }
 
-// comparison is a stat's comparison with the window before its own.
 type comparison struct {
 	date string
 	days int
@@ -205,8 +190,6 @@ func (s *StatAggregate[M]) Max[V Summable](ctx context.Context, column func(m *M
 	return s.stat(ctx, over(functionMax, column))
 }
 
-// stat returns a's value over the query's rows as the stat, compared with
-// the window before its own when ComparePrevious sets one.
 func (s *StatAggregate[M]) stat(ctx context.Context, a aggregate) (*Stat, error) {
 	label := cmp.Or(s.label.Message(ctx), a.label)
 	if problem := cmp.Or(s.problem, a.problem); problem != nil {
@@ -238,14 +221,10 @@ func (s *StatAggregate[M]) stat(ctx context.Context, a aggregate) (*Stat, error)
 	return stat, nil
 }
 
-// within returns the stat's query of the rows whose date is at from or
-// later, and before to.
 func (s *StatAggregate[M]) within(from, to time.Time) *model.Builder[M] {
 	return s.query.WhereGe(s.compare.date, from).WhereLt(s.compare.date, to)
 }
 
-// valueOf returns a's value over query's rows, as JSON, and as a float to
-// compare, nil when there is none.
 func valueOf[M any](ctx context.Context, a aggregate, query *model.Builder[M]) (jsontext.Value, *float64, error) {
 	switch {
 	case a.function == functionCount:
@@ -303,23 +282,16 @@ func valueOf[M any](ctx context.Context, a aggregate, query *model.Builder[M]) (
 	return wire(value.String()), &float, nil
 }
 
-// isExactAverage reports whether the aggregate averages a numeric.Decimal
-// column, which it divides itself from the column's sum and count: a
-// database's average of a decimal is a float on SQLite, which holds about
-// 15 significant digits of an amount.
+// A database's average of a decimal is a float on SQLite, which holds about 15 significant digits of an amount.
 func (a aggregate) isExactAverage() bool {
 	return a.function == functionAvg && a.kind == kindDecimal
 }
 
-// averageRow is the sum and the count of a column's values, which one
-// query reads.
 type averageRow struct {
 	Total *numeric.Decimal `db:"total"`
 	Count int64            `db:"counted"`
 }
 
-// exactAverage returns the average of a's column over query's rows, nil
-// without a value.
 func exactAverage[M any](ctx context.Context, a aggregate, query *model.Builder[M]) (*numeric.Decimal, error) {
 	column := db.From(ctx).Dialect().Quote(a.column)
 	rows, err := db.TableSub(query.Select(a.column), "halogen_rows").
@@ -332,9 +304,7 @@ func exactAverage[M any](ctx context.Context, a aggregate, query *model.Builder[
 	return decimalAverage(rows[0].Total, rows[0].Count), nil
 }
 
-// decimalAverage returns sum divided by count, rounded half to even to
-// sum's scale, which is the column's on PostgreSQL and MySQL and the stored
-// values' on SQLite, or nil without a value.
+// sum's scale is the column's on PostgreSQL and MySQL, and the stored values' on SQLite.
 func decimalAverage(sum *numeric.Decimal, count int64) *numeric.Decimal {
 	if sum == nil || count == 0 {
 		return nil
@@ -479,8 +449,6 @@ func (t *Trend[M]) Max[V Summable](ctx context.Context, column func(m *M) *V) ([
 	return t.get(ctx, over(functionMax, column))
 }
 
-// get computes a per bucket of the trend: a value for each of its buckets,
-// in order.
 func (t *Trend[M]) get(ctx context.Context, a aggregate) ([]TrendValue, error) {
 	if problem := cmp.Or(t.problem, a.problem); problem != nil {
 		return nil, fmt.Errorf("a trend: %w", problem)
@@ -504,26 +472,19 @@ func (t *Trend[M]) get(ctx context.Context, a aggregate) ([]TrendValue, error) {
 	return t.fill(a, from, to, now, rows), nil
 }
 
-// bucketRow is a bucket that the database read: its key, the aggregate
-// over its rows, or their sum for an exact average, and how many of them
-// have a value.
 type bucketRow struct {
 	Bucket string           `db:"bucket"`
 	Value  *numeric.Decimal `db:"aggregate"`
 	Count  int64            `db:"counted"`
 }
 
-// bucket is a bucket's rows, read by its first moment: their aggregate, or
-// their sum for an exact average, and how many of them have a value.
 type bucket struct {
 	start time.Time
 	value numeric.Decimal
 	count int64
 }
 
-// buckets reads a per bucket of grain over the rows dated from from up to,
-// and without, to, which a range of the date column bounds so that an index
-// finds them.
+// A range of the date column bounds the rows, so that an index finds them.
 func (t *Trend[M]) buckets(ctx context.Context, a aggregate, grain schema.Interval, from, to time.Time) ([]bucket, error) {
 	columns := []string{t.date}
 	if a.column != "" && a.column != t.date {
@@ -559,8 +520,6 @@ func (t *Trend[M]) buckets(ctx context.Context, a aggregate, grain schema.Interv
 	return buckets, nil
 }
 
-// sql returns the SQL of the aggregate over value, a column's SQL: for an
-// exact average, the sum, which it divides itself.
 func (a aggregate) sql(value string) string {
 	switch {
 	case a.function == functionCount:
@@ -572,7 +531,6 @@ func (a aggregate) sql(value string) string {
 	return [...]string{"", "sum", "avg", "min", "max"}[a.function] + "(" + value + ")"
 }
 
-// start returns the first moment of the bucket that holds at.
 func (t *Trend[M]) start(at time.Time) time.Time {
 	year, month, day := at.Date()
 	switch t.interval {
@@ -592,8 +550,6 @@ func (t *Trend[M]) start(at time.Time) time.Time {
 	return time.Date(year, month, day, 0, 0, 0, 0, time.UTC)
 }
 
-// next returns the first moment of the bucket after the one that starts at
-// start.
 func (t *Trend[M]) next(start time.Time) time.Time {
 	switch t.interval {
 	case schema.IntervalMinute:
@@ -611,8 +567,7 @@ func (t *Trend[M]) next(start time.Time) time.Time {
 	return start.AddDate(0, 0, 1)
 }
 
-// bounds returns the first moment of the trend's first bucket, and the
-// moment after its last, which no row of the trend reaches.
+// No row of the trend reaches the second moment.
 func (t *Trend[M]) bounds(now time.Time) (time.Time, time.Time) {
 	if t.from != nil {
 		from := time.Date(t.from.Year, t.from.Month, t.from.Day, 0, 0, 0, 0, time.UTC)
@@ -628,8 +583,6 @@ func (t *Trend[M]) bounds(now time.Time) (time.Time, time.Time) {
 	return first, t.next(current)
 }
 
-// fill returns a value for each bucket from from until to: a over its rows,
-// 0 for a bucket without any, and the bucket that holds now marked partial.
 func (t *Trend[M]) fill(a aggregate, from, to, now time.Time, rows []bucket) []TrendValue {
 	var values []TrendValue
 	for start := from; start.Before(to); start = t.next(start) {
@@ -650,9 +603,7 @@ func (t *Trend[M]) fill(a aggregate, from, to, now time.Time, rows []bucket) []T
 	return values
 }
 
-// combine returns the aggregate of a bucket from its rows, which are its
-// own, or for a week, its days': an exact average divides their sums' total
-// by their counts' total.
+// An exact average divides its days' sums by their counts, rather than averaging their averages.
 func combine(function function, exact bool, rows []bucket) float64 {
 	if len(rows) == 0 {
 		return 0
@@ -705,9 +656,6 @@ type PartitionValue struct {
 	Aggregate float64
 }
 
-// partitionRow is a group that the database read: its label, the
-// aggregate over its rows, or their sum for an exact average, and how many
-// of them have a value.
 type partitionRow struct {
 	Label *string          `db:"label"`
 	Value *numeric.Decimal `db:"aggregate"`
@@ -784,7 +732,6 @@ func (p *Partition[M, R]) Max[V Summable](ctx context.Context, column func(m *M)
 	return p.get(ctx, over(functionMax, column))
 }
 
-// get computes a per group of the partition.
 func (p *Partition[M, R]) get(ctx context.Context, a aggregate) ([]PartitionValue, error) {
 	if problem := cmp.Or(p.problem, a.problem); problem != nil {
 		return nil, fmt.Errorf("a partition: %w", problem)

@@ -77,7 +77,6 @@ func TestAPanelRefusesPluginsThatCollideOrWereBuiltForAnotherSchema(t *testing.T
 	}
 }
 
-// reports is a custom page of the fixtures, whose slug collides.
 type reports struct{ slug string }
 
 func (reports) Component() string                      { return "Reports" }

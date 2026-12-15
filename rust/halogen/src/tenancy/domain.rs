@@ -1,17 +1,8 @@
-//! Tenant domains, as Filament's `tenantDomain`: a panel whose tenants each answer on a host of
-//! their own, such as `forge.example.com`, rather than under `{panel}/{tenant}`.
-//!
-//! The tenant's routes form a domain group, `route.domain("{tenant}.example.com")`
-//! (laravel-rust's routing guide, "Domain routing"), at the panel's path, where the host's
-//! `{tenant}` label is the tenant's route key: laravel-rust's domain parameters capture a single
-//! label and name no binding field, so the tenant is found by its model's route key, which
-//! `#[model(route_key = "slug")]` sets.
+// laravel-rust's domain parameters capture one label and name no binding field, so the tenant is found by its model's
+// route key.
 
-/// The parameter that a tenant domain holds once, as one label of its host.
 const PARAMETER: &str = "{tenant}";
 
-/// What keeps `domain` from being a tenant domain: anything but host labels and one `{tenant}`
-/// label, such as a scheme, a port, a path or another parameter.
 pub(crate) fn problem(domain: &str) -> Option<String> {
     let labels: Vec<&str> = domain.split('.').collect();
     let parameters = labels.iter().filter(|label| **label == PARAMETER).count();
@@ -23,14 +14,10 @@ pub(crate) fn problem(domain: &str) -> Option<String> {
     })
 }
 
-/// The host of the tenant whose route key is `segment` on the tenant `domain`, or none when the
-/// segment can't be one label of a host.
 pub(crate) fn host(domain: &str, segment: &str) -> Option<String> {
     is_label(segment).then(|| domain.replace(PARAMETER, &segment.to_ascii_lowercase()))
 }
 
-/// The absolute URL of `path` on the tenant's `host`, with the scheme and the port of `root`, the
-/// panel's own URL, and the panel's `panel_path`.
 pub(crate) fn url(root: &str, host: &str, panel_path: &str, path: &str) -> String {
     let (scheme, rest) = root.split_once("://").unwrap_or(("http", root));
     let authority = rest.split('/').next().unwrap_or_default();
@@ -41,7 +28,7 @@ pub(crate) fn url(root: &str, host: &str, panel_path: &str, path: &str) -> Strin
     format!("{scheme}://{host}{port}{}{path}", panel_path.trim_end_matches('/'))
 }
 
-/// Whether `label` is one label of a host, as laravel-rust's domain routing reads one.
+// As laravel-rust's domain routing reads one.
 fn is_label(label: &str) -> bool {
     !label.is_empty()
         && label

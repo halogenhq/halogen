@@ -1,13 +1,9 @@
-//! The actions that delete for good the records in the trash of a resource that
-//! [soft-deletes](SoftDeletes) its records.
-
 use laravel::auth::Access;
 
 use super::{Action, ActionDefinition, ActionName, ActionResult, BulkAction};
-use crate::http::PanelUser;
 use crate::resource::{RecordAbility, SoftDeletes};
 use crate::schema::BuiltinActionName;
-use crate::{Color, Icon};
+use crate::{Color, Icon, PanelUser};
 
 /// Deletes a record in the trash from the database, after the user confirms, for the users whom the
 /// policy's `force_delete` allows, then goes to the list. It shows on the records in the trash alone,

@@ -1,6 +1,3 @@
-//! Panels as types: each panel of an application has an ID type, which names it in the container, in
-//! its handlers and in the URLs into it.
-
 use std::any::{TypeId, type_name};
 
 /// The type that names a panel, as Filament's `id('write')` does with a string: its container
@@ -30,12 +27,10 @@ impl PanelId for Admin {
     const ID: &'static str = "admin";
 }
 
-/// A panel's ID type as a value, which a context compares with [`is`](Self::is).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub(crate) struct PanelKey {
     type_id: TypeId,
     pub(crate) id: &'static str,
-    /// The ID type's path, which names the panel in the request's context.
     pub(crate) name: &'static str,
 }
 
@@ -48,7 +43,6 @@ impl PanelKey {
         }
     }
 
-    /// Whether the key is the panel `P`'s.
     pub(crate) fn is<P: PanelId>(&self) -> bool {
         self.type_id == TypeId::of::<P>()
     }

@@ -42,7 +42,6 @@ func (d *Doctor[U]) Flags(flags *flag.FlagSet) {
 	flags.BoolVar(&d.json, "json", false, "Print the report as JSON on the standard output, rather than for a person")
 }
 
-// panelReport is a panel's report, under the panel's ID.
 type panelReport struct {
 	ID string `json:"id"`
 	doctor.Report
@@ -87,8 +86,6 @@ func (d *Doctor[U]) Run(ctx context.Context, c *console.Console) error {
 	return nil
 }
 
-// printReports prints each panel's report for a person: its problems, its
-// plugins, and each resource's abilities and problems.
 func printReports(c *console.Console, reports []panelReport) {
 	for _, report := range reports {
 		if len(reports) == 1 {
@@ -120,9 +117,6 @@ func printReports(c *console.Console, reports []panelReport) {
 	}
 }
 
-// pluginRow returns a plugin's row of the doctor's table: its ID and type,
-// its version, its schema version, each asset module with its renderer, and
-// its settings.
 func pluginRow(plugin doctor.Plugin) []string {
 	version, modules := "-", "-"
 	if plugin.Version != nil {
@@ -143,7 +137,6 @@ func pluginRow(plugin doctor.Plugin) []string {
 	return []string{plugin.ID + " (" + plugin.Name + ")", version, strconv.Itoa(plugin.Schema), modules, plugin.Settings}
 }
 
-// findings prints each of a report's problems, or that it has none.
 func findings(c *console.Console, found []string) {
 	if len(found) == 0 {
 		c.Line("No problems found.")

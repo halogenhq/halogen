@@ -129,7 +129,7 @@ export function movedPaths<T>(entries: Record<string, T>, list: string, from: nu
     );
 }
 
-// A Precognition `204` has no body, so what a wizard step's `after_validation` changed comes percent-encoded in
+// A Precognition `204` has no body, so what a wizard step's validation hook changed comes percent-encoded in
 // `Halogen-Form-State`.
 export function stepPatch(headers: Record<string, string>): FormStatePatch | undefined {
     const header = headers['halogen-form-state'];

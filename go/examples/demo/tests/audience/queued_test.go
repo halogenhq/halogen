@@ -29,8 +29,7 @@ import (
 
 const subscribersList = "/admin/forge/subscribers"
 
-// closedList adds count subscribed readers of a partner's closed list to
-// The Forge, reader0@closed-list.example on, and returns their route keys.
+// reader0@closed-list.example on.
 func closedList(t *testing.T, ctx context.Context, count int) []any {
 	t.Helper()
 	forge, err := model.Query[models.Publication]().WhereEq("slug", "forge").First(ctx)
@@ -54,8 +53,6 @@ func closedList(t *testing.T, ctx context.Context, count int) []any {
 	return keys
 }
 
-// unsubscribed returns how many readers of the closed list no longer get
-// the newsletter.
 func unsubscribed(t *testing.T, ctx context.Context) int {
 	t.Helper()
 	count, err := model.Query[models.Subscriber]().

@@ -1,7 +1,7 @@
 import type { Translator } from '@halogenhq/core';
 import { ROW_KEYS } from '@halogenhq/core/rows';
 import { shortcuts, useShortcutHint } from '@ui-sdk/react/shortcuts';
-import { useId, useMemo } from 'react';
+import { useId, useState } from 'react';
 import { DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { ResponsiveDialog, ResponsiveDialogContent } from '@/components/patterns/responsive-dialog';
 import { Field, FieldContent, FieldDescription, FieldLabel } from '@/components/ui/field';
@@ -17,10 +17,8 @@ import {
 import { useHasRowNavigation } from '@/hooks/use-row-navigation';
 import { useTranslator } from '@/lib/i18n';
 
-/**
- * One binding's keys as UI SDK writes them for the platform, `⇧⌘P` on a Mac and `Ctrl+Shift+P` elsewhere, with the
- * names that `aria-keyshortcuts` gives them for a screen reader.
- */
+// As UI SDK writes the keys for the platform, `⇧⌘P` on a Mac and `Ctrl+Shift+P` elsewhere, with the names that
+// `aria-keyshortcuts` gives them for a screen reader.
 function Shortcut({ binding }: { binding: string }) {
     const hint = useShortcutHint(binding);
     return (
@@ -31,7 +29,6 @@ function Shortcut({ binding }: { binding: string }) {
     );
 }
 
-/** The keys of a shortcut, each of its bindings apart. */
 function Shortcuts({ keys }: { keys: string }) {
     return (
         <span className="flex flex-wrap justify-end gap-2">
@@ -42,10 +39,9 @@ function Shortcuts({ keys }: { keys: string }) {
     );
 }
 
-/** A shortcut as the sheet lists it: what it does, its keys, and the row it runs on, if any. */
+// `row` is the one that the shortcut runs on.
 type Listed = Pick<RegisteredKeyBinding, 'id' | 'label' | 'keys'> & { row?: Element | null };
 
-/** A section of the sheet: its heading and its shortcuts, each beside its keys. */
 function ShortcutList({ heading, bindings }: { heading: string; bindings: Listed[] }) {
     const t = useTranslator();
     const id = useId();
@@ -76,7 +72,6 @@ function ShortcutList({ heading, bindings }: { heading: string; bindings: Listed
     );
 }
 
-/** The keys that move along a table's rows, open a row's record and select the row. */
 function rowKeys(t: Translator): Listed[] {
     return [
         { id: 'previous', label: t('shortcuts.row.previous'), keys: ROW_KEYS.previous },
@@ -86,12 +81,21 @@ function rowKeys(t: Translator): Listed[] {
     ];
 }
 
-/**
- * The sheet that `?` opens: the shortcuts that can run as it opens, which UI SDK's `shortcuts.list()` names, the
- * panel's apart from the page's and those of the focused table row marked so, the keys that move along a table's rows
- * when the page shows one, and the switch that turns single-key shortcuts off (WCAG 2.1.4). The rows' keys run only
- * while a row has the focus, so the switch leaves them on.
- */
+// The bindings that UI SDK would run at this moment, with the keys that the single-key setting leaves them.
+function runnable(bindings: RegisteredKeyBinding[]): RegisteredKeyBinding[] {
+    const running = shortcuts.list();
+    return bindings.flatMap((binding) => {
+        const keys = availableKeys(binding.keys);
+        const runs = running.some(
+            (shortcut) =>
+                shortcut.description === binding.label && shortcut.keys === keys && !!shortcut.scope === !!binding.row,
+        );
+        return runs ? [{ ...binding, keys }] : [];
+    });
+}
+
+// The rows' keys run only while a row has the focus, so the switch that turns single-key shortcuts off (WCAG 2.1.4)
+// leaves them on.
 export function ShortcutSheet({ open, onOpenChange }: { open: boolean; onOpenChange: (open: boolean) => void }) {
     const t = useTranslator();
     const bindings = useRegisteredKeyBindings();
@@ -100,20 +104,12 @@ export function ShortcutSheet({ open, onOpenChange }: { open: boolean; onOpenCha
     const hasRows = useHasRowNavigation();
     // The shortcuts as the sheet opens, before its own layer pauses the page's, which turning single keys off in it
     // leaves listed.
-    const listed = useMemo(() => {
-        if (!open) return [];
-        const runnable = shortcuts.list();
-        return bindings.flatMap((binding) => {
-            const keys = availableKeys(binding.keys);
-            const runs = runnable.some(
-                (shortcut) =>
-                    shortcut.description === binding.label &&
-                    shortcut.keys === keys &&
-                    !!shortcut.scope === !!binding.row,
-            );
-            return runs ? [{ ...binding, keys }] : [];
-        });
-    }, [open]);
+    const [listed, setListed] = useState<RegisteredKeyBinding[]>([]);
+    const [wasOpen, setWasOpen] = useState(false);
+    if (open !== wasOpen) {
+        setWasOpen(open);
+        if (open) setListed(runnable(bindings));
+    }
     const page = pageKeyBindings(listed);
     return (
         <ResponsiveDialog open={open} onOpenChange={onOpenChange}>

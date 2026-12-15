@@ -31,7 +31,7 @@ type book struct {
 	Title   string `json:"title"`
 }
 
-// pin's shelf is never empty, so a pin can't leave its shelf.
+// A pin can't leave its shelf.
 type pin struct {
 	ID      int64 `json:"id"`
 	ShelfID int64 `json:"shelf_id"`
@@ -104,8 +104,7 @@ func TestAResourceRefusesAManagerAddedTwice(t *testing.T) {
 	}
 }
 
-// photo is the input of a modal that uploads a file, which only a resource's
-// own record and header actions take.
+// Only a resource's own record and header actions take an upload.
 type photo struct {
 	Path string `json:"path"`
 }
@@ -150,8 +149,7 @@ func TestAPanelRefusesUploadsInAManagersModal(t *testing.T) {
 	}
 }
 
-// receipt is a record action that downloads a book's receipt, which only
-// the resource's own rows run.
+// Only the resource's own rows run a download.
 type receipt struct{}
 
 func (receipt) Definition(d *action.Definition[book, struct{}]) *action.Definition[book, struct{}] {
@@ -205,8 +203,7 @@ func TestAPanelRefusesAManagersExportOrImportThatItHasNot(t *testing.T) {
 	}
 }
 
-// retitle is a form action of a book's form, which only a resource's own
-// create and edit forms run.
+// Only a resource's own create and edit forms run it.
 type retitle struct{}
 
 func (retitle) Definition(d *action.Definition[book, struct{}]) *action.Definition[book, struct{}] {
@@ -219,7 +216,6 @@ func (retitle) Handle(context.Context, *form.State, *book, *user) (*action.Resul
 	return action.None(), nil
 }
 
-// guess is a form action of the photograph modal's input.
 type guess struct{}
 
 func (guess) Definition(d *action.Definition[photo, struct{}]) *action.Definition[photo, struct{}] {
@@ -232,8 +228,7 @@ func (guess) Handle(context.Context, *form.State, *photo, *user) (*action.Result
 	return action.None(), nil
 }
 
-// caption is a record action whose modal shows a form action, which no
-// route runs.
+// No route runs the form action in its modal.
 type caption struct{}
 
 func (caption) Definition(d *action.Definition[book, photo]) *action.Definition[book, photo] {

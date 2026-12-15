@@ -14,9 +14,7 @@ import (
 	"halogenhq.dev/halogen/schema"
 )
 
-// stateHooks are a field's hooks over its state: as the record's value
-// becomes the state that the pages show, and as the submitted state becomes
-// the value that the form writes.
+// hydrate runs as the record's value becomes the form's state, and dehydrate as the state becomes what the form writes.
 type stateHooks struct {
 	format    []func(state any) any
 	dehydrate []func(state any) any
@@ -24,8 +22,6 @@ type stateHooks struct {
 	mutate    []typedHook
 }
 
-// typedHook is a hook over a value of the field's column, of type takes,
-// which setter adds.
 type typedHook struct {
 	takes   reflect.Type
 	setter  string
@@ -98,9 +94,7 @@ func (f *field[F]) MutateDehydratedStateFunc[V any](hook func(value V) V) F {
 	return f.self
 }
 
-// finish adds what the field does beyond its type's own binding to input,
-// its bound field: its state hooks around the type's own, and to component,
-// within outer's form, the props that each request gives it.
+// The field's state hooks run around its type's own.
 func (f *field[F]) finish(component *schema.Component, input *bind.Input, outer visibility) error {
 	problems := f.hook(input)
 	input.LabelKey = f.labelKey
@@ -119,7 +113,6 @@ func (f *field[F]) finish(component *schema.Component, input *bind.Input, outer 
 	return errors.Join(problems...)
 }
 
-// hook composes the field's state hooks with those of its type on input.
 func (f *field[F]) hook(input *bind.Input) []error {
 	var problems []error
 	column := input.Field
@@ -219,7 +212,6 @@ func (f *field[F]) hook(input *bind.Input) []error {
 	return problems
 }
 
-// hydrate returns stored after each of hooks.
 func hydrate(hooks []typedHook, stored jsontext.Value) (jsontext.Value, error) {
 	for _, hook := range hooks {
 		var err error
@@ -231,10 +223,6 @@ func hydrate(hooks []typedHook, stored jsontext.Value) (jsontext.Value, error) {
 	return stored, nil
 }
 
-// requestProps returns the props that the field takes for each request: its
-// texts from a catalog in the request's locale, and the panel's
-// FormDefaults where the field sets none of its own. It is nil for a field
-// that takes none.
 func (f *field[F]) requestProps() func(ctx context.Context) (map[string]any, error) {
 	texts := map[string]i18n.Label{}
 	labels := map[string]*i18n.Label{

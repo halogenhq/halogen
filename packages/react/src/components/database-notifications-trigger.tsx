@@ -15,11 +15,9 @@ import { SidebarMenu, SidebarMenuBadge, SidebarMenuButton, SidebarMenuItem } fro
 import { useUnreadDatabaseNotificationsCount } from '@/hooks/use-database-notifications';
 import { useTranslator } from '@/lib/i18n';
 
-/**
- * The bell of a panel that keeps the users' notifications, with the unread count, in the header or in the sidebar's
- * footer as the panel places it: each place renders it, and the one it isn't in renders nothing. A count of `null`
- * says that the store failed, which the server reported, and hides the bell until a later page counts again.
- */
+// The header and the sidebar's footer both render it, and the one that the panel doesn't place it in renders nothing. A
+// count of `null` says that the store failed, which the server reported, and hides the bell until a later page counts
+// again.
 export function DatabaseNotificationsTrigger({ placement }: { placement: DatabaseNotificationsPosition }) {
     const { panel, unreadDatabaseNotificationsCount } = usePage().props;
     const settings = panel.databaseNotifications;
@@ -27,10 +25,7 @@ export function DatabaseNotificationsTrigger({ placement }: { placement: Databas
     return (settings.position ?? 'topbar') === placement ? <Bell settings={settings} placement={placement} /> : null;
 }
 
-/**
- * The bell, which opens the drawer, Filament's slide-over, as `openDatabaseNotifications()` from a host's component
- * does too.
- */
+// `openDatabaseNotifications()` from a host's component opens the drawer too.
 function Bell({ settings, placement }: { settings: Settings; placement: DatabaseNotificationsPosition }) {
     const t = useTranslator();
     const count = useUnreadDatabaseNotificationsCount(settings.pollingInterval);

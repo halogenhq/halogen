@@ -16,6 +16,7 @@ import (
 	"go.laravel.com/web"
 
 	"halogenhq.dev/halogen"
+	"halogenhq.dev/halogen/schema"
 
 	"shop/models"
 	"shop/policies"
@@ -116,7 +117,7 @@ func (ShipScanned) Handle(ctx context.Context, user *models.User, input ScanInpu
 // ScanToShipPage registers the station under Sales.
 func ScanToShipPage() *halogen.CustomPage[models.User] {
 	return halogen.NewCustomPage(ScanToShip{}).
-		NavigationIcon("scan-barcode").
+		NavigationIcon(schema.IconScanBarcode).
 		NavigationGroup("Sales").
 		Handler(ShipScanned{})
 }

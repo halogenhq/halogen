@@ -14,7 +14,7 @@ function field(
     return { ...base, ...props, name, component } as FieldComponent;
 }
 
-/** The history entry's remembered state, which `router.remember` writes and `router.restore` reads. */
+// Stands in for the history entry that `router.remember` writes and `router.restore` reads.
 function rememberInMemory() {
     const state = new Map<string, unknown>();
     vi.spyOn(router, 'remember').mockImplementation((data, key = 'default') => void state.set(key, data));

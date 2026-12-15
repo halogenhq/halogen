@@ -1,7 +1,6 @@
 use proc_macro2::TokenStream;
 use quote::{ToTokens, quote};
 
-/// The model's columns in SQL, and the conditions that a table's filters and constraints put on them.
 pub(super) fn conditions(
     related_conditions: impl Iterator<Item = impl ToTokens>,
     unrelated_conditions: impl Iterator<Item = impl ToTokens>,

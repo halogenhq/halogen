@@ -19,8 +19,6 @@ func (r *Resource[M, U]) WithoutProjection() *Resource[M, U] {
 	return r
 }
 
-// whole returns attributes, record's on its edit or View page, with each of
-// record's other columns for a resource WithoutProjection.
 func (r *Resource[M, U]) whole(record *M, attributes schema.ResourceRecord) (schema.ResourceRecord, error) {
 	if !r.wholeRecords {
 		return attributes, nil
@@ -38,8 +36,6 @@ func (r *Resource[M, U]) whole(record *M, attributes schema.ResourceRecord) (sch
 	return attributes, nil
 }
 
-// rowColumns returns the columns of record that its row of the list holds:
-// columns, or every one for a resource WithoutProjection.
 func (r *Resource[M, U]) rowColumns(record schema.ResourceRecord, columns []string) []string {
 	if r.wholeRecords {
 		return slices.Sorted(maps.Keys(record))

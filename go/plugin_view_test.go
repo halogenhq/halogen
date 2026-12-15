@@ -20,15 +20,13 @@ import (
 	"halogenhq.dev/halogen/schema"
 )
 
-// library is a plugin of these tests that two panels add with values of their
-// own, which installs a migration and its configuration once.
+// Two panels add it with values of their own, and it installs its migration and its configuration once.
 type library struct {
 	limit    int
 	installs *int
 	booted   *halogen.PanelInfo
 }
 
-// libraryConfig is the library's configuration of the deployment's.
 type libraryConfig struct{ status int }
 
 func (*library) ID() string  { return "library" }
@@ -97,8 +95,7 @@ func TestAPluginInstallsOnceWithEachPanelsOwnValue(t *testing.T) {
 	}
 }
 
-// failingInstall is a plugin of these tests whose deployment's settings
-// don't hold.
+// Its deployment's settings don't hold.
 type failingInstall struct{}
 
 func (failingInstall) ID() string                      { return "failing" }
@@ -129,7 +126,7 @@ func TestAPanelKnowsItsPlugins(t *testing.T) {
 	}
 }
 
-// house is a plugin of these tests that sets settings of one value.
+// It sets settings of one value.
 type house struct{ id string }
 
 func (h house) ID() string { return h.id }

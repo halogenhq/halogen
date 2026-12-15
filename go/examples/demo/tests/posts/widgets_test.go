@@ -17,8 +17,6 @@ import (
 	"demo/tests"
 )
 
-// published returns the posts that a chart counts, across its weeks and
-// sections.
 func published(chart schema.Chart) float64 {
 	var sum float64
 	for _, dataset := range chart.Datasets {
@@ -30,7 +28,7 @@ func published(chart schema.Chart) float64 {
 	return sum
 }
 
-// publishNow publishes a new post of writer, filed in no section.
+// It is filed in no section.
 func publishNow(t *testing.T, ctx context.Context, writer *models.User, title string) {
 	t.Helper()
 	post := models.Post{

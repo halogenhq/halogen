@@ -10,7 +10,6 @@ import (
 	svelte "shop/docs/extending/renderer-integration/svelte"
 )
 
-// recorder keeps the failure that a conformance assertion reports.
 type recorder struct {
 	testing.TB
 	failure string

@@ -142,8 +142,6 @@ type moderation string
 
 const moderationConfirm moderation = "moderation.confirm"
 
-// confirmed is a record action whose modal and tooltip read a catalog's
-// label in the request's locale.
 type confirmed struct{ runs }
 
 func (confirmed) Definition(d *Definition[comment, struct{}]) *Definition[comment, struct{}] {

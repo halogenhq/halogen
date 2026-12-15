@@ -18,7 +18,7 @@ import (
 	"shop/tests"
 )
 
-// cases is the directory of the HTTP cases, read where it lives.
+// Read where they live.
 var cases = filepath.Join("..", "..", "..", "..", "..", "conformance", "http")
 
 func TestShopPassesItsSmokeCases(t *testing.T) {

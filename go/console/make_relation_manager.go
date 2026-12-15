@@ -74,8 +74,6 @@ func (m *MakeRelationManager) Run(ctx context.Context, c *console.Console) error
 	return nil
 }
 
-// writeRelationManager writes the relation manager of owner's relation in
-// the panel's package dir and returns its constructor's name.
 func writeRelationManager(c *console.Console, base, module, dir string, models map[string]modelStruct, owner, relation string) (string, error) {
 	data, err := relationManagerData(models, owner, relation)
 	if err != nil {
@@ -104,8 +102,6 @@ func writeRelationManager(c *console.Console, base, module, dir string, models m
 	return function, nil
 }
 
-// relationManagerData returns what the stub writes of the manager of
-// owner's relation, a field of the models package's struct.
 func relationManagerData(models map[string]modelStruct, owner, relation string) (map[string]any, error) {
 	model, ok := models[owner]
 	if !ok {

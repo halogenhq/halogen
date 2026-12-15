@@ -129,7 +129,7 @@ func TestACloneIsAResourceOfItsOwnThatMayCreateNothing(t *testing.T) {
 	editor.PostJSON("/admin/archived-posts", map[string]any{"title": "Shelved"}).AssertNotFound()
 }
 
-// postNote is a post's note, whose resource nests under the posts'.
+// Its resource nests under the posts'.
 type postNote struct {
 	ID     int64  `json:"id"`
 	Body   string `json:"body"`
@@ -138,8 +138,7 @@ type postNote struct {
 	Post *post `json:"post,omitzero" model:"belongs_to"`
 }
 
-// crossLinks is a page of the newsroom that links into the portal, and to a
-// post's notes from outside the post's pages.
+// It links to a post's notes from outside the post's pages.
 type crossLinks struct {
 	posts *halogen.Resource[post, staffer]
 	notes *halogen.Resource[postNote, staffer]

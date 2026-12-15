@@ -20,7 +20,7 @@ const FAILED_LOAD = /^HttpNetworkError: Network error|Importing a module script 
  * test leaves while it still loads, and reports each as the page's error, which Chromium doesn't; a failed load that
  * follows a cancelled one on its page within a second is that, and not the panel's.
  */
-export class BrowserErrors {
+class BrowserErrors {
     readonly messages: string[] = [];
     private readonly allowed: RegExp[] = [];
     private readonly watched = new WeakSet<BrowserContext>();

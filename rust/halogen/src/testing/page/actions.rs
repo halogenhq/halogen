@@ -1,6 +1,3 @@
-//! The assertions on a page's actions: the records' abilities, and the record, bulk, header and
-//! page actions with their states, labels, colors and URLs.
-
 use std::fmt::Display;
 
 use serde_json::Value;
@@ -120,16 +117,19 @@ impl<R> AssertableHalogenPage<R> {
     #[track_caller]
     pub fn assert_bulk_action_visible<A: ActionName>(&self) -> &Self {
         let (listed, allowed) = self.bulk_action::<A>();
-        self.check(listed && allowed, || match listed {
-            true => format!(
-                "expected a record of the page to allow the bulk action `{}`, but none does",
-                A::NAME
-            ),
-            false => format!(
-                "expected the table's toolbar to hold the bulk action `{}`, but it holds {:?}",
-                A::NAME,
-                action_names(self.expect("resource.table.toolbarActions"))
-            ),
+        self.check(listed && allowed, || {
+            if listed {
+                format!(
+                    "expected a record of the page to allow the bulk action `{}`, but none does",
+                    A::NAME
+                )
+            } else {
+                format!(
+                    "expected the table's toolbar to hold the bulk action `{}`, but it holds {:?}",
+                    A::NAME,
+                    action_names(self.expect("resource.table.toolbarActions"))
+                )
+            }
         })
     }
 
@@ -255,7 +255,6 @@ impl<R> AssertableHalogenPage<R> {
     }
 }
 
-/// The actions of a list of action items, those of their groups included.
 pub(super) fn flatten_actions<'a>(items: &'a Value, actions: &mut Vec<&'a Value>) {
     for item in items.as_array().into_iter().flatten() {
         match item.get("group") {
@@ -265,7 +264,6 @@ pub(super) fn flatten_actions<'a>(items: &'a Value, actions: &mut Vec<&'a Value>
     }
 }
 
-/// The names of the actions of a list of action items, those of their groups included.
 pub(super) fn action_names(items: &Value) -> Vec<&str> {
     let mut actions = Vec::new();
     flatten_actions(items, &mut actions);

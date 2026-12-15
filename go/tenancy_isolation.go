@@ -6,8 +6,6 @@ import (
 	"halogenhq.dev/halogen/internal/testhook"
 )
 
-// isolationTargets returns what reaches resource's records in the panel, as
-// halogentest.AssertTenantIsolation reads it.
 func (p *Panel[U]) isolationTargets(resource anyResource) testhook.IsolationTargets {
 	var targets testhook.IsolationTargets
 	model := resource.modelType()
@@ -32,8 +30,6 @@ func (p *Panel[U]) isolationTargets(resource anyResource) testhook.IsolationTarg
 	return targets
 }
 
-// relationshipsTo returns the resource's relationship fields and filters
-// that choose records of model, by name.
 func (r *Resource[M, U]) relationshipsTo(model reflect.Type) (fields, filters []string) {
 	for path, input := range optionFields(r.inputs, "") {
 		if input.Related == model {
@@ -49,8 +45,6 @@ func (r *Resource[M, U]) relationshipsTo(model reflect.Type) (fields, filters []
 	return fields, filters
 }
 
-// firstUpload returns the column of the first file field of the
-// resource's form, or "".
 func (r *Resource[M, U]) firstUpload() string {
 	for _, input := range r.inputs {
 		if input.Upload != nil {

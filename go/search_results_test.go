@@ -16,8 +16,6 @@ import (
 	"halogenhq.dev/halogen/table"
 )
 
-// zones are the time zones that a clipping's note chooses among as the
-// user types.
 var zones = []schema.SelectOption{form.Option("Asia/Ho_Chi_Minh", "Ho Chi Minh City"), form.Option("Europe/Berlin", "Berlin")}
 
 func TestASearchResultsSelectFindsLabelsAndChecksItsChoices(t *testing.T) {
@@ -74,8 +72,6 @@ func TestASearchResultsSelectFindsLabelsAndChecksItsChoices(t *testing.T) {
 	editor.From("/admin/clippings/hue.png/edit").PatchJSON("/admin/clippings/hue.png", map[string]any{"note": "Moon/Base"}).AssertOK().AssertPropMissing("errors.note")
 }
 
-// tour is a record whose days list their stops, each in a time zone that a
-// select finds as the user types.
 type tour struct {
 	Name string             `json:"name"`
 	Days db.JSON[[]tourDay] `json:"days"`
@@ -91,7 +87,6 @@ type tourStop struct {
 	Timezone string `json:"timezone"`
 }
 
-// tours finds and saves its tours.
 type tours struct{ rows []tour }
 
 func (tours) Capabilities() halogen.SourceCapabilities {
@@ -99,9 +94,7 @@ func (tours) Capabilities() halogen.SourceCapabilities {
 }
 
 func (s *tours) Records(context.Context, halogen.SourceQuery, *staffer) (halogen.SourcePage[tour], error) {
-	total := len(s.rows)
-
-	return halogen.SourcePage[tour]{Rows: s.rows, Total: &total}, nil
+	return halogen.SourcePage[tour]{Rows: s.rows, Total: new(len(s.rows))}, nil
 }
 
 func (s *tours) Find(_ context.Context, key string, _ *staffer) (*tour, error) {

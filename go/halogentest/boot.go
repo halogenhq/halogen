@@ -60,8 +60,6 @@ func ResourceSchema[U auth.Authenticatable](t testing.TB, ctx context.Context, r
 	return declared
 }
 
-// hooked returns what the test kit reads of resource, a value that
-// halogen.NewResource or halogen.NewStoreResource returned.
 func hooked(t testing.TB, resource any) testhook.Resource {
 	t.Helper()
 	hook, ok := testhook.ResourceOf(resource)

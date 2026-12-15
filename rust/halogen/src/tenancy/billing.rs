@@ -1,8 +1,3 @@
-//! Billing hooks (D44): the host's [`BillingProvider`] answers a tenant's billing page and whether
-//! the tenant is subscribed, and the panel owns the rest, the billing route, the tenant menu's item
-//! and [`RequireTenantSubscription`](crate::http::middleware::RequireTenantSubscription), so that
-//! every provider redirects, exempts and handles Inertia alike. Halogen bundles no payment client.
-
 use std::any::TypeId;
 use std::future::Future;
 use std::marker::PhantomData;
@@ -13,9 +8,8 @@ use laravel::inertia;
 use laravel::prelude::*;
 
 use super::Tenant;
-use crate::http::PanelUser;
 use crate::resource::BoxFuture;
-use crate::{Panel, PanelId};
+use crate::{Panel, PanelId, PanelUser};
 
 /// The tenants' billing, which [`Panel::tenant_billing_provider`](crate::Panel::tenant_billing_provider)
 /// adds to a panel with tenants of the type `T`: the page that `{panel}/{tenant}/billing` answers,
@@ -49,12 +43,8 @@ pub trait BillingProvider<T: Tenant>: Send + Sync + 'static {
     fn is_subscribed(&self, tenant: &T) -> impl Future<Output = laravel::Result<bool>> + Send;
 }
 
-/// The path segment of the billing route under a tenant unless
-/// [`tenant_billing_route_slug`](crate::Panel::tenant_billing_route_slug) sets another.
 pub(crate) const ROUTE_SLUG: &str = "billing";
 
-/// A panel's billing provider, its tenant type erased: it reads the tenant that
-/// [`IdentifyTenant`](crate::http::middleware::IdentifyTenant) kept in the request's extensions.
 #[derive(Clone)]
 pub(crate) struct TenantBilling(Arc<dyn AnyBilling>);
 
@@ -63,17 +53,14 @@ impl TenantBilling {
         Self(Arc::new(Provided(provider, PhantomData::<fn() -> T>)))
     }
 
-    /// The provider's tenants' model, by its type and its name.
     pub(crate) fn model(&self) -> (TypeId, &'static str) {
         self.0.model()
     }
 
-    /// Whether the request's tenant is subscribed.
     pub(crate) fn is_subscribed<'a>(&'a self, request: &'a Request) -> BoxFuture<'a, bool> {
         self.0.is_subscribed(request)
     }
 
-    /// The request's tenant's billing page.
     fn billing<'a>(&'a self, request: &'a Request) -> BoxFuture<'a, Response> {
         self.0.billing(request)
     }
@@ -88,7 +75,6 @@ trait AnyBilling: Send + Sync {
 struct Provided<T, B>(B, PhantomData<fn() -> T>);
 
 impl<T: Tenant, B: BillingProvider<T>> Provided<T, B> {
-    /// The tenant that the request's route named, or a `404` on a route without one.
     fn tenant(request: &Request) -> laravel::Result<&T> {
         request.extension::<T>().ok_or_else(|| laravel::abort(404))
     }
@@ -108,9 +94,7 @@ impl<T: Tenant, B: BillingProvider<T>> AnyBilling for Provided<T, B> {
     }
 }
 
-/// The tenant's billing page, `GET {panel}/{tenant}/billing`: the provider's response, and for an
-/// Inertia visit that it redirects, the same place through a full page load (`inertia::location`),
-/// since a provider's portal is no page of the panel.
+// A provider's portal is no page of the panel, so an Inertia visit gets a full page load.
 pub(crate) async fn show<U: PanelUser, I: PanelId>(
     panel: Inject<Panel<U, I>>,
     Authenticated(_user): Authenticated<U>,

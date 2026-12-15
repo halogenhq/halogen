@@ -10,8 +10,6 @@ import (
 	"halogenhq.dev/halogen/table"
 )
 
-// storyFiled is a host's event that a reporter's story arrived from the
-// website, which a list of stories follows.
 type storyFiled struct{}
 
 func (storyFiled) BroadcastOn() []broadcast.Channel { return nil }

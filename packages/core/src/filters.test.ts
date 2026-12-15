@@ -40,7 +40,6 @@ const stage: FilterOf<'SelectFilter'> = {
     options: { pitch: 'Pitch', ready: 'Ready' },
 };
 
-/** Every table filter of the schema corpus, as the builders emit them. */
 function corpusFilters(): Filter[] {
     const corpus = new URL('../../../conformance/corpus/v1/', import.meta.url);
     return readdirSync(corpus)

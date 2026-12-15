@@ -5,8 +5,8 @@ use serde::Serialize;
 use serde_json::{Map, Value};
 
 use super::{DisabledFn, editable, editable_cell_state};
+use crate::PanelUser;
 use crate::form::{FormValue, OPTIONS_LIMIT};
-use crate::http::PanelUser;
 use crate::i18n::Label;
 use crate::model_column::{HasKey, KeyOf, ModelColumn, Searchable};
 use crate::options::{EnumColumn, enum_options};

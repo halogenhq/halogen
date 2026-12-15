@@ -1,13 +1,10 @@
-//! `search-records`: the panel's global search (P12) across the resources that the client reaches,
-//! with each record's resource and key, which get-record reads.
-
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value};
 
 use super::{Answer, Call, Failure, can, reachable};
+use crate::PanelUser;
 use crate::ai::Operation;
-use crate::http::PanelUser;
 use crate::resource::exposed::{self, Interface};
 
 #[derive(Deserialize, JsonSchema)]

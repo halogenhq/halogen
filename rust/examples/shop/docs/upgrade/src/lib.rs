@@ -5,6 +5,6 @@
 
 // The samples are the reader's app code, which names the shop's modules from its crate
 // root.
-use app::models;
+use app::{admin, models, policies};
 
-pub mod v0_3;
+pub mod v0_4;

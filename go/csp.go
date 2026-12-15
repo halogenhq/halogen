@@ -46,30 +46,18 @@ const (
 	DirectiveFrameAncestors Directive = "frame-ancestors"
 )
 
-// contentSecurityPolicy is the Content-Security-Policy header that the panel
-// sends with each response, with the sources that the host and its plugins
-// added. Its scripts and style elements run only with the request's nonce,
-// which the root view puts on its tags.
 type contentSecurityPolicy struct {
-	// sources are the host's sources by their directive's name.
-	sources  map[string][]string
-	problems []error
-	// reports is where the browsers send the reports of what the policy
-	// refused: a URL, reportsPanel for the panel's own route, or none.
+	sources    map[string][]string
+	problems   []error
 	reports    string
 	reportOnly bool
 }
 
-// reportsPanel is the reports' destination that
-// ContentSecurityPolicyReportToPanel sets, which no URL is.
+// No URL is reportsPanel, which sends the reports to the panel's own route.
 const reportsPanel = " panel"
 
-// cspReportsPath is the path under the panel that the reports go to with
-// ContentSecurityPolicyReportToPanel.
 const cspReportsPath = "/csp-reports"
 
-// add allows sources in directive beside the panel's own, and records a
-// problem for each source that the panel's strict policy refuses.
 func (c *contentSecurityPolicy) add(directive Directive, sources ...string) {
 	if !csp.IsDirective(string(directive)) {
 		c.problems = append(c.problems, fmt.Errorf("%q isn't a directive that takes the host's sources: use a Directive constant, such as DirectiveImgSrc", directive))
@@ -87,7 +75,6 @@ func (c *contentSecurityPolicy) add(directive Directive, sources ...string) {
 	}
 }
 
-// clone returns a copy of the policy that add changes apart.
 func (c *contentSecurityPolicy) clone() *contentSecurityPolicy {
 	copied := &contentSecurityPolicy{problems: slices.Clone(c.problems), sources: map[string][]string{}, reports: c.reports, reportOnly: c.reportOnly}
 	for directive, sources := range c.sources {
@@ -172,9 +159,7 @@ func (p *Panel[U]) ContentSecurityPolicyReportOnly() *Panel[U] {
 	return p
 }
 
-// sendContentSecurityPolicy gives each request a nonce, which the root view
-// puts on its tags, and appends the panel's policy with it to the response,
-// so that a page that forbids more keeps its own policy too.
+// The policy is appended, so that a page that forbids more keeps its own too.
 func (p *Panel[U]) sendContentSecurityPolicy(r *web.Request, next web.Next) *web.Response {
 	nonce := rand.Text()
 	res := next(r.WithContext(vite.WithCSPNonce(r.Context(), nonce)))

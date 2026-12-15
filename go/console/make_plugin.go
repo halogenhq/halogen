@@ -21,12 +21,9 @@ import (
 	"halogenhq.dev/halogen/schema"
 )
 
-// halogenModule is the module path of Halogen's Go edition, which a plugin
-// module requires.
 const halogenModule = "halogenhq.dev/halogen"
 
-// elementCasesPackages are the packages that a plugin's element cases run
-// on, as @halogenhq/conformance's plugin entry documents them.
+// As @halogenhq/conformance's plugin entry documents them.
 const elementCasesPackages = "@halogenhq/conformance @halogenhq/core @inertiajs/core vitest @testing-library/dom axe-core jsdom"
 
 // MakePlugin is make:halogen-plugin, which writes a plugin with its asset
@@ -66,7 +63,6 @@ func (m *MakePlugin) Flags(flags *flag.FlagSet) {
 	flags.BoolVar(&m.element, "element", false, "Write the plugin's asset module as custom elements, which every renderer hosts, with a render hook's notice")
 }
 
-// plugin is the plugin's names, from the name that the command takes.
 type plugin struct {
 	name, snake, kebab, title string
 }
@@ -100,9 +96,6 @@ func (m *MakePlugin) Run(ctx context.Context, c *console.Console) error {
 	return m.makeInApplication(c, base, p, renderer)
 }
 
-// makeInApplication writes the plugin in <dir>/plugins/<name>.go, with its
-// asset module in <name>/dist beside it and the test that a panel with it
-// boots.
 func (m *MakePlugin) makeInApplication(c *console.Console, base string, p plugin, renderer halogen.Renderer) error {
 	if !token.IsIdentifier(m.dir) || token.IsKeyword(m.dir) {
 		return console.Usagef("--dir %q isn't a Go package name, such as admin", m.dir)
@@ -160,11 +153,6 @@ func (m *MakePlugin) makeInApplication(c *console.Console, base string, p plugin
 	return nil
 }
 
-// writeBundle writes the plugin's asset module at bundle, which the panel
-// serves under namespace and which registers nothing yet for renderer, or
-// with --element, registers the render hook's notice, the custom element at
-// notice whose props the schema at props describes, which the element's
-// types import by types.
 func (m *MakePlugin) writeBundle(c *console.Console, base string, p plugin, namespace, bundle, notice, props, types string, renderer halogen.Renderer) error {
 	header := fmt.Sprintf("// The %s plugin's asset module, which the plugin embeds with the files it imports, and which the panel serves\n// at `/vendor/%s/`.", p.title, namespace)
 	if !m.element {
@@ -200,11 +188,6 @@ func (m *MakePlugin) writeBundle(c *console.Console, base string, p plugin, name
 	return nil
 }
 
-// makeModule writes the plugin as a repository of its own in packages/:
-// the Go module in go/, which embeds the asset module in go/dist and is
-// released by its go/vX.Y.Z tags, its tests, the frontend that builds the
-// asset module in ui/, its README, changelog and licence, and its CI and
-// release workflows.
 func (m *MakePlugin) makeModule(ctx context.Context, c *console.Console, base string, p plugin, renderer halogen.Renderer) error {
 	if m.repository == "" {
 		return console.Usagef("--module needs --repository, the URL of the plugin's repository, such as https://github.com/acme/acme-halogen-%s: the module path is its go/ directory", p.kebab)
@@ -380,10 +363,6 @@ func (m *MakePlugin) makeModule(ctx context.Context, c *console.Console, base st
 	return nil
 }
 
-// repositoryPath returns the import path of the repository at link, such
-// as github.com/acme/acme-halogen-redirects for
-// https://github.com/acme/acme-halogen-redirects.git, whose go/ directory a
-// plugin's or a theme's module path names.
 func repositoryPath(link string) (string, error) {
 	parsed, err := url.Parse(link)
 	if err != nil || parsed.Scheme != "" && parsed.Host == "" {
@@ -397,10 +376,7 @@ func repositoryPath(link string) (string, error) {
 	return strings.TrimSuffix(strings.Trim(at, "/"), ".git"), nil
 }
 
-// halogenVersion returns the version of halogenhq.dev/halogen that the
-// running application was built with and its major and minor version, or
-// no version and x.y when the build doesn't record one, as for a module
-// that a replace directive or a workspace points at a directory.
+// A module that a replace directive or a workspace points at a directory records no version.
 func halogenVersion() (version, minor string) {
 	info, ok := debug.ReadBuildInfo()
 	if !ok {

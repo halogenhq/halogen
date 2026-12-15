@@ -15,7 +15,6 @@ import (
 	"halogenhq.dev/halogen/table"
 )
 
-// order is a fixture of a model whose records a table widget lists.
 type order struct {
 	ID       int64     `json:"id"`
 	Number   string    `json:"number"`
@@ -23,11 +22,8 @@ type order struct {
 	PlacedAt time.Time `json:"placed_at"`
 }
 
-// status is a fixture of a filter's value of a string type.
 type status string
 
-// tableDefaults returns what widget hands the panel's table, or the error
-// that its data fails with.
 func tableDefaults(widget *TableWidget[order]) (bind.TableDefaults, error) {
 	var defaults bind.TableDefaults
 	_, err := widget.data(context.Background(), bind.WidgetRun{Table: func(_ context.Context, model reflect.Type, d bind.TableDefaults) (any, error) {

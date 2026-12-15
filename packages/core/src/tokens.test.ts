@@ -44,7 +44,7 @@ function rem(value: string): number {
 
 type Mode = 'light' | 'dark';
 
-// halogen::testing::assert_theme_conforms checks a theme's tokens by the same rules.
+// Each backend's test kit checks a theme's tokens by the same rules.
 interface ContrastRule {
     description: string;
     ratio: number;

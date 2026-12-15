@@ -1,11 +1,5 @@
-//! Layout components, which arrange the components they hold, and content components, which show
-//! something among them. Neither writes a column itself: a layout's fields are validated and written
-//! as the form's.
-//!
-//! Every layout shows and hides the same way: on its pages and by its expressions, which the
-//! components it holds take on as well, so that a field it hides submits nothing, and to the users
-//! that its `visible_for` allows, so that a page leaves it out for anyone else and the server neither
-//! validates nor writes its fields.
+// The components that a layout holds take on its visibility, so that a field it hides submits nothing and the server
+// neither validates nor writes it.
 
 pub(super) mod ai_access;
 pub(super) mod callout;
@@ -33,8 +27,7 @@ use crate::form::field::FieldAbility;
 use crate::form::{Field, FieldAccess, FormComponent, Restriction};
 use crate::schema::{self, Expr, Operation, Visibility};
 
-/// The schemas of a layout's components as one user may see them, by their `access`. `None` when
-/// it hides every one of them, so that the layout isn't shown empty.
+// `None` rather than an empty layout.
 fn children_schema<M: 'static>(
     components: &[Box<dyn FormComponent<M>>],
     access: &FieldAccess,
@@ -72,16 +65,12 @@ fn children_steps<M: 'static>(components: &[Box<dyn FormComponent<M>>]) -> Vec<&
     components.iter().flat_map(|component| component.steps()).collect()
 }
 
-/// Hides each of `components` wherever `layout` hides the layout that holds them.
 fn hide_children<C: LayoutChild + ?Sized>(components: &mut [Box<C>], layout: &Visibility) {
     for component in components {
         component.hide_with(layout);
     }
 }
 
-/// Adds `layout`, the visibility of a layout, to that of a component it holds, given as its
-/// `hidden_on`, `visible_when` and `hidden_when`: the component is hidden on the layout's pages too,
-/// and while the layout's expressions hide it.
 pub(crate) fn hide_within(
     hidden_on: &mut Vec<Operation>,
     visible_when: &mut Option<Expr>,
@@ -130,9 +119,7 @@ impl<M: 'static> LayoutChild for dyn FormComponent<M> {
     }
 }
 
-/// A layout's `visible_with` closure over the record, which an infolist checks on the record it
-/// shows. Like [`FieldAbility`], it equals itself alone, so that a page tells apart the layouts that
-/// it hides.
+// Equal to itself alone, as `FieldAbility` is.
 #[derive(Clone)]
 pub(crate) struct RecordCheck(Arc<RecordCheckFn>);
 
@@ -143,7 +130,6 @@ impl RecordCheck {
         Self(Arc::new(move |record| record.downcast_ref::<M>().is_some_and(&check)))
     }
 
-    /// Whether the closure shows the layout on `record`.
     pub(crate) fn allows(&self, record: &dyn Any) -> bool {
         (self.0)(record)
     }
@@ -161,8 +147,6 @@ impl std::fmt::Debug for RecordCheck {
     }
 }
 
-/// Where a layout is shown: its pages and expressions, the users that its `visible_for` allows, and
-/// in an infolist, the records that its `visible_with` shows it on.
 #[derive(Debug, Clone, Default)]
 pub(crate) struct Shown {
     pub(crate) visibility: Visibility,
@@ -171,7 +155,6 @@ pub(crate) struct Shown {
 }
 
 impl Shown {
-    /// Adds `layout`, the visibility of a layout around this one, or one of its own modifiers.
     fn add(&mut self, layout: &Visibility) {
         let visibility = &mut self.visibility;
         hide_within(
@@ -182,37 +165,28 @@ impl Shown {
         );
     }
 
-    /// Whether `access`, a user's, leaves the layout out, because its `visible_for` denies them.
     fn is_denied(&self, access: &FieldAccess) -> bool {
         self.visible_for
             .as_ref()
             .is_some_and(|ability| access.is_denied(ability))
     }
 
-    /// The layout's `visible_for`, with the fields that it hides from a user it denies.
     fn restriction<'a>(&'a self, fields: Vec<&'a Field>) -> Option<Restriction<'a>> {
         self.visible_for.as_ref().map(|ability| Restriction { ability, fields })
     }
 }
 
-/// A layout whose components show and hide with it.
 trait Layout {
-    /// Where the layout is shown.
     fn shown(&mut self) -> &mut Shown;
 
-    /// Hides the layout's components wherever `layout` hides it.
     fn hide_children(&mut self, layout: &Visibility);
 
-    /// Hides the layout, and the components it holds, wherever `layout` does.
     fn hide(&mut self, layout: &Visibility) {
         self.shown().add(layout);
         self.hide_children(layout);
     }
 }
 
-/// Gives a layout `$ty<C>` that implements [`Layout`] the modifiers that show and hide it:
-/// `hidden_on` and `visible_for` in a form and an infolist, `visible_when` and `hidden_when` in a
-/// form, and with `infolist`, `visible_with` in an infolist.
 macro_rules! visibility {
     ($ty:ident, $what:literal, infolist) => {
         $crate::form::layouts::visibility!($ty, $what);
@@ -290,10 +264,6 @@ macro_rules! visibility {
 
 use visibility;
 
-/// Gives a content component `$ty<M>`, which writes nothing and has `column_span`, `column_start`
-/// and `visibility` members and a `to_builtin` method, its modifiers and its [`FormComponent`]
-/// implementation. With `actions`, its `content_actions` method gives the form actions it shows,
-/// and its `hide_actions` method leaves them out wherever it hides.
 macro_rules! content {
     ($ty:ident, $what:literal) => {
         $crate::form::layouts::content!($ty, $what, {
@@ -403,14 +373,10 @@ macro_rules! content {
 
 use content;
 
-/// The schemas of an infolist layout's components.
 fn infolist_schema<M: 'static>(components: &[Box<dyn InfolistComponent<M>>]) -> Vec<schema::Component> {
     components.iter().map(|component| component.to_schema()).collect()
 }
 
-/// The schemas of an infolist layout's components as one user may see them on one record, by their
-/// `access`. `None` when it hides the layout, which `shown` places, or every one of its components,
-/// so that the layout isn't shown empty.
 fn infolist_schema_for<M: 'static>(
     shown: &Shown,
     components: &[Box<dyn InfolistComponent<M>>],
@@ -426,8 +392,6 @@ fn infolist_schema_for<M: 'static>(
     (!children.is_empty() || components.is_empty()).then_some(children)
 }
 
-/// An infolist layout that `shown` places, with a section's heading and header actions, followed by
-/// the layouts of its components.
 fn infolist_layouts<'a, M: 'static>(
     shown: &'a Shown,
     components: &'a [Box<dyn InfolistComponent<M>>],
@@ -439,14 +403,12 @@ fn infolist_layouts<'a, M: 'static>(
         .collect()
 }
 
-/// Gives the relationship entries of an infolist layout's components their relations.
 fn bind_children<M: 'static>(components: &mut [Box<dyn InfolistComponent<M>>], relations: &[EntryRelation<M>]) {
     for component in components {
         component.bind_relations(relations);
     }
 }
 
-/// The entries of an infolist layout's components.
 fn infolist_entries<M: 'static>(components: &[Box<dyn InfolistComponent<M>>]) -> Vec<InfolistEntry<'_, M>> {
     components.iter().flat_map(|component| component.entries()).collect()
 }

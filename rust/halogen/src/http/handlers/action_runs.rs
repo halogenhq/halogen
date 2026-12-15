@@ -6,21 +6,17 @@ use laravel::{cache, url};
 use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value};
 
-use crate::PanelId;
 use crate::action::{QueuedRun, undo};
 use crate::export::owner;
-use crate::http::PanelUser;
 use crate::http::precognition::{self, Precognition};
 use crate::panel::AnyPanel;
 use crate::schema::{BuiltinActionName, Status};
 use crate::tenancy::Segments;
 use crate::{Notification, Panel, Resource};
+use crate::{PanelId, PanelUser};
 
-/// How long the link to a download action's file works, once.
 const DOWNLOAD_LIFETIME_MINUTES: i64 = 5;
 
-/// A download action's run that a user checked and hasn't downloaded yet, which its one-time link
-/// names.
 #[derive(Serialize, Deserialize)]
 struct PendingDownload {
     owner: String,
@@ -31,36 +27,7 @@ struct PendingDownload {
     version: Option<String>,
 }
 
-/// Runs a record action, `POST {panel}/{resource}/{key}/actions/{action}`, with the modal's input as
-/// the JSON body, then shows the action's toast and goes where it leads, or back. A redirect to the
-/// list that the request came from, such as after a delete from one of its rows, keeps the list's
-/// search, filters and page. The action's name may be a footer action's, after its parent's, as
-/// `publish.schedule-post`.
-///
-/// An action that [requires the version](crate::ActionDefinition::requires_version) reads the
-/// record's version as the page or the row showed it from the query string's `version`, and a
-/// record that changed since is a `409`, which shows as a danger toast, before the action runs.
-///
-/// A request for an action that the record doesn't offer the user is a `403`: the page never sends
-/// one. So is one for a row's action of a table that is read-only for the user, unless the record's
-/// View or edit page offers it too. An error of the action's own `handle`, such as `laravel::abort_with(409, "..")`, shows its
-/// message as a danger toast on the page instead. An unknown action or record stays a `404`, and
-/// invalid input a `422` with the fields' errors, as is a modal's relationship select that chooses a
-/// record outside the related resource's scope. A run over the action's rate limit is a `429` with
-/// the toast that tells when to try again.
-///
-/// A Precognition request (D29), from a wizard's "Next" or before a footer action opens, is
-/// authorized as the run is, validates the input, and runs nothing: it answers `204` when the input
-/// is valid, and as the run would otherwise.
-///
-/// A [queued](crate::ActionDefinition::queued) action runs nothing here either, once the run is
-/// authorized and its input valid: its job runs it, and the answer goes back at once with a toast
-/// that says so.
-///
-/// A download action (see [`ActionDefinition::downloads`](crate::ActionDefinition::downloads)) runs
-/// nothing here either, once its input is valid: the answer sends the browser to a signed link,
-/// which works once, within five minutes, for the user who ran it, where [`downloads::show`] runs
-/// the action and streams its file while the page stays.
+// A Precognition request (D29) is authorized as the run is, validates the input and runs nothing.
 pub(crate) async fn store<U: PanelUser, I: PanelId>(
     panel: Inject<Panel<U, I>>,
     Authenticated(user): Authenticated<U>,
@@ -71,9 +38,6 @@ pub(crate) async fn store<U: PanelUser, I: PanelId>(
     run(&panel, &user, resource, key, action, request).await
 }
 
-/// Runs the record action `action` of `resource` on the record whose route key is `key`, as
-/// [`store`] describes it. A nested resource's links, to a download or an undo, name it by its whole
-/// slug under its parent record.
 async fn run<U: PanelUser, I: PanelId>(
     panel: &Panel<U, I>,
     user: &U,
@@ -155,16 +119,12 @@ async fn run<U: PanelUser, I: PanelId>(
     }
 }
 
-/// The record's version that a run of a record action sends in its query string's `version`, as
-/// the page or the row showed it.
 pub(super) fn sent_version(request: &Request) -> Option<String> {
     form_urlencoded::parse(request.uri().query().unwrap_or_default().as_bytes())
         .find(|(name, _)| name == "version")
         .map(|(_, version)| version.into_owned())
 }
 
-/// The query string of a record action's modal: the action's name and, for a footer action, its
-/// parent's input as JSON.
 #[laravel::query]
 pub(crate) struct ModalQuery {
     action: Option<String>,
@@ -172,8 +132,6 @@ pub(crate) struct ModalQuery {
 }
 
 impl ModalQuery {
-    /// The action's name, a `404` without one, and the parent's input, a `400` when it isn't a JSON
-    /// object.
     pub(super) fn into_parts(self) -> laravel::Result<(String, Option<Map<String, Value>>)> {
         let action = self.action.ok_or_else(|| laravel::abort(404))?;
         let input = self
@@ -185,14 +143,6 @@ impl ModalQuery {
     }
 }
 
-/// What the modal of a record action shows of its record, `GET
-/// {panel}/{resource}/{key}/action-modal?action={name}`, as a
-/// [`schema::ActionModal`](crate::schema::ActionModal) in JSON (see
-/// [`ResourceActions::action_modal`](crate::ResourceActions::action_modal)), which the modal reads as it
-/// opens, under the run's authorization: a refusal is a `403` with its message, and an unknown action
-/// or record a `404`. A footer action's modal, as `publish.schedule-post`, reads its parent's input
-/// from `input`, as JSON, which the parent's rules validate: invalid input is a `422` with its fields'
-/// errors. The answer is never cached.
 pub(crate) async fn modal<U: PanelUser, I: PanelId>(
     panel: Inject<Panel<U, I>>,
     Authenticated(user): Authenticated<U>,
@@ -209,20 +159,18 @@ pub(crate) async fn modal<U: PanelUser, I: PanelId>(
     Ok(super::uncached(modal))
 }
 
-/// The label in the panel's words of the built-in action named `name` that undoes a run from its
-/// toast, which the renderer can't word there as it words the action's own trigger.
+// The renderer can't word it there as it words the action's own trigger.
 fn builtin_label<U: PanelUser>(panel: &AnyPanel<U>, name: &str) -> Option<String> {
     (name == BuiltinActionName::Restore.as_str()).then(|| panel.trans("actions.restore", &[]))
 }
 
-/// The cache key of the download action's run that the link `token` names.
 fn download_key(token: &str) -> String {
     format!("halogen.actions.download:{token}")
 }
 
 pub(crate) mod downloads {
-    use crate::PanelId;
     use crate::tenancy::Segments;
+    use crate::{PanelId, PanelUser};
     use laravel::cache;
     use laravel::prelude::*;
 
@@ -230,14 +178,8 @@ pub(crate) mod downloads {
     use crate::Panel;
     use crate::action::start_download;
     use crate::export::owner;
-    use crate::http::PanelUser;
 
-    /// Runs a download action that [`store`](super::store) checked, and streams its file: `GET
-    /// {panel}/{resource}/action-downloads/{token}`, behind `ValidateSignature`. The link works once,
-    /// for the user who ran the action: a second visit, another user's or one through another
-    /// resource's URL is a `404`. The record is read again, and the action authorized, throttled and
-    /// run as [`store`](super::store) runs one, before the first byte. An action that answers without
-    /// a file is a `500`.
+    // The record is read again, and the action authorized, before the first byte.
     pub(crate) async fn show<U: PanelUser, I: PanelId>(
         panel: Inject<Panel<U, I>>,
         Authenticated(user): Authenticated<U>,
@@ -273,17 +215,13 @@ pub(crate) mod downloads {
     }
 }
 
-/// The user's runs of queued actions (see [`crate::action::QueuedRun`]).
 pub(crate) mod queued {
     use crate::tenancy::Segments;
     use laravel::prelude::*;
 
-    use crate::http::PanelUser;
+    use crate::PanelUser;
 
-    /// Cancels one of the user's queued runs, `DELETE {panel}/queued-runs/{id}`, whose batch is `id`:
-    /// its jobs that haven't started are skipped, and its notification counts their records as not
-    /// attempted. Then goes back, where the run's progress shows it cancelled. A `404` for a batch
-    /// that isn't one of the user's runs that go on, which keeps another user's run out of reach.
+    // Another user's batch is a `404`.
     pub(crate) async fn destroy<U: PanelUser>(
         Authenticated(user): Authenticated<U>,
         Params(Segments(id)): Params<Segments<String>>,

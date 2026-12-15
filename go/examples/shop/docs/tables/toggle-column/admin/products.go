@@ -43,9 +43,9 @@ func Products() *halogen.Resource[models.Product, models.User] {
 // Featured marks products on the home page with a star.
 func Featured(p *models.Product) *table.ToggleColumn {
 	return table.NewToggleColumn(&p.Featured).
-		OnIcon("star").
+		OnIcon(schema.IconStar).
 		OnColor(schema.ColorWarning).
-		OffIcon("eye-off")
+		OffIcon(schema.IconEyeOff)
 }
 
 //#endregion tables/toggle-column/4

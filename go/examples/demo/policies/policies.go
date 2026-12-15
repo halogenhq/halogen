@@ -51,12 +51,10 @@ func UpdateSettings() auth.Ability[models.User] {
 	return editors("Only editors change the settings.")
 }
 
-// allow lets in every staff member whom the panel lets in.
 func allow(context.Context, *models.User) error {
 	return nil
 }
 
-// editors allows admins and editors, and denies the rest with message.
 func editors(message string) auth.Ability[models.User] {
 	return func(_ context.Context, user *models.User) error {
 		if user.Role.CanEdit() {

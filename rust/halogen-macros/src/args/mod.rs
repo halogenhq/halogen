@@ -1,8 +1,3 @@
-//! The macros' arguments, read by darling into typed structs: a misspelt argument is darling's
-//! "Unknown field" with its did-you-mean, a repeated one its "Duplicate field". The groups that
-//! several macros share, labels, the navigation item and tenancy, are structs that each macro
-//! flattens into its own, each ending its chain in the next group or in `()`.
-
 mod resource;
 mod store;
 
@@ -15,8 +10,6 @@ use syn::{Expr, ExprLit, Lit, LitInt, Path, Type};
 pub(crate) use self::resource::{Args, GlobalColumn, title_column};
 pub(crate) use self::store::StoreArgs;
 
-/// The arguments of `#[halogen::resource(..)]`: over a model, or over a record store when one of them
-/// is `store = ..`.
 pub(crate) enum Declared {
     Model(Box<Args>),
     Store(Box<StoreArgs>),
@@ -28,14 +21,14 @@ impl Declared {
         let names_store = items
             .iter()
             .any(|item| matches!(item, NestedMeta::Meta(meta) if meta.path().is_ident("store")));
-        match names_store {
-            true => StoreArgs::from_items(&items).map(|args| Self::Store(Box::new(args))),
-            false => Args::from_items(&items).map(|args| Self::Model(Box::new(args))),
+        if names_store {
+            StoreArgs::from_items(&items).map(|args| Self::Store(Box::new(args)))
+        } else {
+            Args::from_items(&items).map(|args| Self::Model(Box::new(args)))
         }
     }
 }
 
-/// The labels of a resource: words or a catalog's key each.
 #[derive(FromMeta)]
 pub(crate) struct Labels<R> {
     pub model_label: Option<PreservedStrExpr>,
@@ -45,41 +38,28 @@ pub(crate) struct Labels<R> {
     pub rest: R,
 }
 
-/// The item of a resource or a page in the panel's navigation.
 #[derive(FromMeta)]
 pub(crate) struct Navigation<R> {
-    /// An `Icon`, such as `Icon::Users`.
     pub navigation_icon: Option<PreservedStrExpr>,
-    /// An `Icon` in place of the item's icon while one of its pages is open.
     pub navigation_active_icon: Option<PreservedStrExpr>,
-    /// A value of the host's type of groups, such as `Desk::Newsroom`.
     pub navigation_group: Option<PreservedStrExpr>,
-    /// The item's place in its group, an `i32`.
     pub navigation_sort: Option<LitInt>,
-    /// The resource or the page whose item the item nests under, such as `PostResource`.
     // `BoardResource<U>` isn't an expression, which darling's `Option` passes on to no `Type`, so `map` wraps one.
     #[darling(map = Some)]
     pub navigation_parent_item: Option<Type>,
-    /// Whether the sidebar has the item.
     pub navigation: Option<bool>,
     #[darling(flatten)]
     pub rest: R,
 }
 
-/// Whose a resource's records are in a panel with tenants.
 #[derive(FromMeta)]
 pub(crate) struct Tenancy {
-    /// The tenants' model, `Publication` in `tenant = Publication`.
     pub tenant: Option<Path>,
-    /// What holds a record's tenant, such as `Post::publication_id`.
     pub tenant_ownership_relationship: Option<PreservedStrExpr>,
-    /// Every tenant shares the records.
     pub without_tenant_scope: Flag,
-    /// Whether the pages need the tenant's subscription, against the panel's when `false`.
     pub requires_tenant_subscription: Option<bool>,
 }
 
-/// The `user = User` of a store derive's attribute, `crate::models::User` without it.
 #[derive(FromMeta)]
 pub(crate) struct UserArg {
     pub user: Option<Path>,
@@ -93,8 +73,6 @@ impl UserArg {
     }
 }
 
-/// A navigation item's arguments, checked: icons and groups are values rather than strings, and the
-/// sort fits an `i32`.
 pub(crate) struct NavigationItem {
     pub icon: Option<Expr>,
     pub active_icon: Option<Expr>,
@@ -105,7 +83,6 @@ pub(crate) struct NavigationItem {
 }
 
 impl<R> Navigation<R> {
-    /// The checked item, and the arguments that the chain holds after it.
     pub(crate) fn split(self) -> syn::Result<(NavigationItem, R)> {
         if let Some(sort) = &self.navigation_sort {
             sort.base10_parse::<i32>()?;
@@ -131,18 +108,15 @@ impl<R> Navigation<R> {
     }
 }
 
-/// Reads `items` into `T`, with darling's errors as one compile error.
 pub(crate) fn read<T: FromMeta>(items: &[NestedMeta]) -> syn::Result<T> {
     T::from_list(items).map_err(syn::Error::from)
 }
 
-/// Reads the arguments `tokens` of an attribute macro into `T`.
 pub(crate) fn parse<T: FromMeta>(tokens: TokenStream) -> syn::Result<T> {
     read(&NestedMeta::parse_meta_list(tokens)?)
 }
 
-/// The icon argument `name`, such as `navigation_icon`, an `Icon` rather than its name, so that a
-/// misspelt icon doesn't compile.
+// An expression, so that a misspelt icon doesn't compile.
 pub(crate) fn icon(name: &str, icon: Expr) -> syn::Result<Expr> {
     if let Expr::Lit(ExprLit { lit: Lit::Str(_), .. }) = icon {
         return Err(syn::Error::new_spanned(
@@ -153,8 +127,6 @@ pub(crate) fn icon(name: &str, icon: Expr) -> syn::Result<Expr> {
     Ok(icon)
 }
 
-/// The `navigation_group` argument, a value of the host's type of groups rather than its label, so
-/// that a misspelt group doesn't compile.
 pub(crate) fn navigation_group(group: Expr) -> syn::Result<Expr> {
     if let Expr::Lit(ExprLit { lit: Lit::Str(_), .. }) = group {
         return Err(syn::Error::new_spanned(
@@ -165,10 +137,6 @@ pub(crate) fn navigation_group(group: Expr) -> syn::Result<Expr> {
     Ok(group)
 }
 
-/// Checks `navigation_parent_item` and `navigation_active_icon`, which shape the item of a resource or
-/// a page in the panel's navigation: a declaration without an item, for the reason `hidden` says,
-/// takes neither, and neither does a member of `cluster`, whose sub-navigation neither nests nor
-/// changes its icons.
 pub(crate) fn navigation_structure(
     parent: Option<&Type>,
     active_icon: Option<&Expr>,
@@ -200,8 +168,7 @@ pub(crate) fn navigation_structure(
     Ok(())
 }
 
-/// Checks that a model label given as a catalog's key comes with its plural, and a plural given as one with the
-/// navigation label, when `navigation` follows from it: Halogen derives neither from a translation.
+// Halogen derives neither label from a translation.
 pub(crate) fn check_labels(
     model: &Option<Expr>,
     plural: &Option<Expr>,
@@ -226,12 +193,10 @@ pub(crate) fn check_labels(
     Ok(())
 }
 
-/// Whether `label` is a catalog's key, such as `Portal::Draft`, rather than a string.
 fn is_catalog_key(label: &Expr) -> bool {
     !matches!(label, Expr::Lit(ExprLit { lit: Lit::Str(_), .. }))
 }
 
-/// The expression of an optional label argument.
 pub(crate) fn expr(value: Option<PreservedStrExpr>) -> Option<Expr> {
     value.map(|value| value.0)
 }

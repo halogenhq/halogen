@@ -1,31 +1,27 @@
 import { recordKey, type Action, type RecordModal as Modal, type Resource } from '@halogenhq/core';
 import { RECORD_MODAL, recordModalUrl } from '@halogenhq/core/record-modal';
 import { router, usePage } from '@inertiajs/react';
-import { lazy } from 'react';
 import { Suspense } from '@/components/suspense';
+import { lazyExport } from '@/lib/lazy';
 
-/** The relation managers' modal form, which loads once the list opens the modal. */
-const RelationManagerForm = lazy(() =>
-    import('@/components/relation-managers/relation-manager-form').then((module) => ({
-        default: module.RelationManagerForm,
-    })),
+// Loads once the list opens the modal.
+const RelationManagerForm = lazyExport(
+    () => import('@/components/relation-managers/relation-manager-form'),
+    'RelationManagerForm',
 );
 
 type Props = {
     resource: Resource;
-    /** What the modal starts from, the list's `recordModal` prop. */
+    // The list's `recordModal` prop.
     modal: Modal;
-    /** The resource's Create or Edit action, whose slide-over and width the modal takes. */
+    // The resource's Create or Edit action, whose slide-over and width the modal takes.
     action?: Action;
-    /** The props of the list that a save reloads alone. */
+    // The list's props that a save reloads alone.
     only: string[];
 };
 
-/**
- * A simple resource's create or edit modal on its list, the relation managers' modal form under the resource's own
- * URL, which the list's URL opens (`recordModalUrl`): a save reloads the list's records alone. It closes on the
- * client, dropping the modal from the list's URL and its prop.
- */
+// The relation managers' modal form under the resource's own URL, which the list's URL opens (`recordModalUrl`). It
+// closes on the client, dropping the modal from the list's URL and its prop.
 export function RecordModal({ resource, modal, action, only }: Props) {
     const { props, url } = usePage();
     return (

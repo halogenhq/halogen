@@ -10,12 +10,11 @@ import {
 import { Icon } from '@/components/icon';
 import { cn } from '@/lib/cn';
 
-/** The color of a prime's text or icon (core's colour map): the muted text's unless it sets one. */
+// The muted text's unless the prime sets one.
 function textColor(color: Color | null | undefined): string {
     return color ? colorClass(color, 'text') : 'text-muted-foreground';
 }
 
-/** A placeholder for something that has nothing to show yet: its icon, heading and description, centered. */
 export function EmptyStateView({ component }: { component: EmptyState }) {
     return (
         <div className="flex flex-col items-center gap-2 rounded-lg border border-dashed px-4 py-8 text-center">
@@ -30,12 +29,11 @@ export function EmptyStateView({ component }: { component: EmptyState }) {
     );
 }
 
-/** A line of text, in the muted text's color unless it sets one. */
 export function TextView({ component }: { component: TextPrime }) {
     return <p className={cn('text-sm', textColor(component.color))}>{component.content}</p>;
 }
 
-/** An icon, which screen readers name by its label, and pass over without one. */
+// Screen readers name it by its label, and pass over one without.
 export function IconView({ component }: { component: IconPrime }) {
     const color = textColor(component.color);
     const icon = <Icon name={component.icon} aria-hidden="true" className={cn('size-5', color)} />;
@@ -47,7 +45,7 @@ export function IconView({ component }: { component: IconPrime }) {
     );
 }
 
-/** An image at its size, or filling its column, which screen readers pass over when it is decorative. */
+// Screen readers pass over a decorative one.
 export function ImageView({ component }: { component: ImagePrime }) {
     return (
         <img
@@ -65,7 +63,6 @@ export function ImageView({ component }: { component: ImagePrime }) {
     );
 }
 
-/** A bulleted list of lines. */
 export function UnorderedListView({ component }: { component: UnorderedList }) {
     return (
         <ul className="list-disc ps-5 text-sm marker:text-muted-foreground">

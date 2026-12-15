@@ -14,8 +14,7 @@ import (
 	"shop/models"
 )
 
-// buyers are the customers, oldest first: a name and the country their
-// orders ship to.
+// Oldest first.
 var buyers = []struct {
 	name    string
 	country string
@@ -94,17 +93,13 @@ const (
 	minutesPerDay = 24 * 60
 )
 
-// line is a line of an order the seed places: a product and how many of it.
 type line struct {
 	product  models.Product
 	quantity int32
 }
 
-// sales seeds the customers and their orders. Both grow over time, more of
-// them each week than the week before, so the dashboard's figures rise
-// against the month before. An order's status follows its age: the last two
-// days' are pending, the two before processing, the rest of the week's
-// shipped and older ones delivered, with one in seventeen cancelled.
+// Orders grow each week, so the dashboard's figures rise against the month before. A status follows its order's age,
+// with one in seventeen cancelled.
 func sales(ctx context.Context) error {
 	now := date.Now(ctx)
 	ago := func(minutes int64) time.Time { return now.Add(-time.Duration(minutes) * time.Minute) }
@@ -193,9 +188,7 @@ func sales(ctx context.Context) error {
 	return model.InsertMany(ctx, items)
 }
 
-// minutesAgo returns how many minutes before the seed the index-th of count
-// records falls, spread over span days, in order, with more of them in each
-// day than in the one before.
+// In order, with more of count in each day than in the one before.
 func minutesAgo(index, count int, span float64) int64 {
 	share := (float64(index) + 0.5) / float64(count)
 
@@ -217,7 +210,6 @@ func statusOf(index int, days int64) models.OrderStatus {
 	}
 }
 
-// orderLines returns one to three of the products, each once or twice.
 func orderLines(index int, products []models.Product) []line {
 	count := 1
 	if index%3 == 0 {
@@ -238,8 +230,7 @@ func orderLines(index int, products []models.Product) []line {
 	return lines
 }
 
-// email returns the customer's address, from their name, as
-// mia.mitchell@example.com.
+// As mia.mitchell@example.com.
 func email(name string) string {
 	return strings.ReplaceAll(slug(name), "-", ".") + "@example.com"
 }

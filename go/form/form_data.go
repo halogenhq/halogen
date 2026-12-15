@@ -91,7 +91,6 @@ func (d *FormData[M]) Set[V any](field *V, value V) {
 	}
 }
 
-// has reports whether the values hold a field of column.
 func (d *FormData[M]) has(column string) bool {
 	return slices.ContainsFunc(d.values.Written, func(input bind.Input) bool { return input.Field.Column == column })
 }

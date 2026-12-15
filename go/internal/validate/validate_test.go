@@ -38,9 +38,7 @@ func denied() auth.Ability[editor] {
 	return func(context.Context, *editor) error { return auth.Deny("No.") }
 }
 
-// pitches returns the inputs of a modal over pitch: the fee hidden from
-// the editor, the desk read-only to them, and the reviewer shown once the
-// pitch is reviewed, which then requires one.
+// The fee is hidden from the editor and the desk read-only to them, and a reviewed pitch requires its reviewer.
 func pitches(t *testing.T) []bind.Input {
 	t.Helper()
 	probe, p := bind.NewProbe[pitch]()
@@ -60,7 +58,6 @@ func pitches(t *testing.T) []bind.Input {
 	return bound.Inputs
 }
 
-// run returns a run of a modal whose body is body, by the editor.
 func run(body string) *web.Request {
 	request := httptest.NewRequest("POST", "/admin/posts/1/actions/pitch", strings.NewReader(body))
 	request.Header.Set("Content-Type", "application/json")
@@ -117,8 +114,7 @@ type handover struct {
 	Writer   *writer `json:"writer,omitzero" model:"belongs_to"`
 }
 
-// reachable is the rule of a select whose user reaches the record whose key
-// is its text alone.
+// The user reaches the record whose key is its text alone.
 type reachable string
 
 func (k reachable) Validate(_ context.Context, field validation.Field) error {

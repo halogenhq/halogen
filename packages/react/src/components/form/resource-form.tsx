@@ -21,7 +21,7 @@ import {
     type ResourceRecord,
 } from '@halogenhq/core';
 import { Link, usePage } from '@inertiajs/react';
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useEffectEvent, useMemo, useRef, useState } from 'react';
 import { ConflictDialog } from '@/components/form/conflict-dialog';
 import { controlSurface } from '@/components/fields/control-state';
 import { FormActionsBar, type AutosaveStatus } from '@/components/form/form-actions-bar';
@@ -46,42 +46,21 @@ type Props = {
     record?: ResourceRecord;
     optionLabels?: OptionLabels;
     fileUrls?: FileUrls;
-    /** The URLs that the record's entries link to, by name. */
+    // By the entry's name.
     entryUrls?: Record<string, string>;
-    /** What each of the form's actions that run on the server is for the user, by name. */
+    // What each action that runs on the server is for the user, by name.
     formActions?: Record<string, RecordActionState>;
 };
 
-/** The name of the submit button that creates the record and returns to a blank create form. */
+// The submit button that creates the record and returns to a blank create form.
 const ANOTHER = 'another';
 
-/**
- * The create form, or with a `record`, the edit form, which submits the form store's values as JSON, once its file
- * fields have uploaded their files. An edit that another save overtook asks which values to keep where both changed a
- * field, in a dialog that opens in the top layer from inside the form and holds no form of its own. A form with a wizard
- * shows its buttons in the wizard, and its submit buttons on the last step only. Any other keeps them in the sticky
- * action bar at the bottom of the window, unless its resource opts out, and ⌘S or Ctrl+S saves it. A locked form, whose
- * record the server refuses to save, shows no save button, binds no shortcut, never autosaves and validates nothing, so
- * that its wizard moves between steps freely.
- *
- * The edit form of a resource that autosaves saves on its own once the user has stopped changing it for the resource's
- * delay, as one save of every change since the last, version-guarded as a save is and quiet unless it fails: the bar
- * says whether it is saving, saved or not saved, and a save that another overtook opens the conflict dialog. A failed
- * autosave waits for the user's next change before it tries again. A collaborative field's edits, the user's and the
- * others', start no autosave: its shared draft keeps them, and only a save publishes them.
- *
- * The form remembers its unsaved values, its secrets aside, in the page's entry in the browser's history
- * (`rememberDraft`), so that coming back to the page through the history restores them, under a bar that offers to
- * discard them. A save forgets them unless it fails, and so does a change of the record's version. A save that the
- * network fails keeps the form, says that nothing was saved with a Retry button, and goes again once when the browser
- * is back online, which the record's version keeps from overwriting a later save.
- *
- * On an edit page whose `presence` channel the panel gives, as a panel that broadcasts does, the form is live (D55): it
- * shows the others who have the record open, at its top and on the field each of them is in, and tells them the field
- * its user is in, never its value. A save that another user makes reloads the record alone, whose changes go into the
- * fields the user left alone; a field that both changed keeps the user's value, with who saved theirs, and a banner
- * offers the choice of the values to keep. A banner also tells the user that another deleted the record.
- */
+// A locked form, whose record the server refuses to save, shows no save button, binds no shortcut, never autosaves and
+// validates nothing, so that its wizard moves between steps freely. A failed autosave waits for the user's next change
+// before it tries again. A collaborative field's edits start no autosave: its shared draft keeps them, and only a save
+// publishes them. A save that the network fails goes again once when the browser is back online, which the record's
+// version keeps from overwriting a later save. A live form tells the others the field that its user is in, never its
+// value, and another user's save reloads the record alone, whose changes go into the fields that the user left alone.
 export function ResourceForm(props: Props) {
     // Discarding a draft starts the form over, from the record's values.
     const [restarts, setRestarts] = useState(0);
@@ -152,7 +131,7 @@ function DraftedForm({
     const [offline, setOffline] = useState(false);
     const form = useRef<HTMLFormElement>(null);
     // The button that sent the last save, which a retry presses again.
-    const submitter = useRef<HTMLElement | null>(null);
+    const [submitter, setSubmitter] = useState<HTMLElement | null>(null);
     const save = useRef<HTMLButtonElement>(null);
     const wizard = hasWizard(resource.form.components);
     const [autosave, setAutosave] = useState<AutosaveStatus | null>(null);
@@ -165,13 +144,8 @@ function DraftedForm({
     useEffect(() => {
         if (!unsaved && !restoreDraft(key, record?.version)) return;
         rememberDraft(key, store.fields, unsaved ? store.values : null, record?.version);
-    }, [unsaved, store.values, page]);
+    }, [unsaved, store.fields, store.values, key, record?.version, page]);
 
-    // The store as it is when the autosave's delay ends, rather than when the change that started it was made.
-    const latest = useRef(store);
-    useEffect(() => {
-        latest.current = store;
-    });
     const delay = record && !locked ? (resource.autosave ?? undefined) : undefined;
     // The fields whose value is a shared document's, as a collaborative editor's is in a live form of a panel that
     // broadcasts, and the changes of the others, which each start the autosave's delay again.
@@ -197,17 +171,19 @@ function DraftedForm({
         if ([...names].some((name) => !shared.has(name) && before[name] !== store.values[name])) {
             setChanges((count) => count + 1);
         }
-    }, [store.values]);
+    }, [store.values, shared]);
+    // Reads the store as it is when the delay ends, rather than when the change that started it was made.
+    const saveOnItsOwn = useEffectEvent(() => {
+        if (!store.autosave || !store.isDirty || store.processing || store.uploading) return;
+        if (store.conflicts.length > 0) return;
+        setAutosave('saving');
+        store.autosave((saved) => setAutosave(saved ? 'saved' : 'failed'));
+    });
     // Only a change on the page starts the delay: neither the form as it opens, a draft that it restored among them,
     // nor a shared document's edits, which would otherwise reach the record once the delay since the form opened ends.
     useEffect(() => {
         if (delay === undefined || changes === 0) return;
-        const timer = setTimeout(() => {
-            const now = latest.current;
-            if (!now.autosave || !now.isDirty || now.processing || now.uploading || now.conflicts.length > 0) return;
-            setAutosave('saving');
-            now.autosave((saved) => setAutosave(saved ? 'saved' : 'failed'));
-        }, delay);
+        const timer = setTimeout(() => saveOnItsOwn(), delay);
         return () => clearTimeout(timer);
     }, [delay, changes]);
 
@@ -225,16 +201,18 @@ function DraftedForm({
               ],
     );
 
-    const retry = () => form.current?.requestSubmit(submitter.current);
+    const retry = () => form.current?.requestSubmit(submitter);
+    const onOnline = useEffectEvent(retry);
     useEffect(() => {
         if (!offline) return;
-        window.addEventListener('online', retry, { once: true });
-        return () => window.removeEventListener('online', retry);
+        const again = () => onOnline();
+        window.addEventListener('online', again, { once: true });
+        return () => window.removeEventListener('online', again);
     }, [offline]);
 
     // A save that the user sent, rather than the autosave, shows on the button that sent it.
     const sending = store.processing && autosave !== 'saving';
-    const another = sending && submitter.current?.getAttribute('name') === ANOTHER;
+    const another = sending && submitter?.getAttribute('name') === ANOTHER;
     // A wizard may name the save button itself.
     const submit = (label?: string) =>
         !locked && (
@@ -261,13 +239,16 @@ function DraftedForm({
     );
 
     return (
+        // The handlers follow the focus inside the form, and take no key or click.
+        // oxlint-disable-next-line jsx-a11y/no-noninteractive-element-interactions
         <form
             ref={form}
             noValidate
             onSubmit={(event) => {
                 event.preventDefault();
                 if (locked) return;
-                submitter.current = (event.nativeEvent as SubmitEvent).submitter;
+                const button = (event.nativeEvent as SubmitEvent).submitter;
+                setSubmitter(button);
                 setOffline(false);
                 setAutosave(null);
                 // The form keeps its values, unsaved, rather than Inertia's rejecting the visit.
@@ -280,7 +261,7 @@ function DraftedForm({
                         invalidateCacheTags,
                         onNetworkError,
                     });
-                } else if (submitter.current?.getAttribute('name') === ANOTHER) {
+                } else if (button?.getAttribute('name') === ANOTHER) {
                     // The server returns to this page, whose form then starts over blank unless the save failed.
                     store.submit('post', `${base}?_another=1`, {
                         invalidateCacheTags,
@@ -403,16 +384,13 @@ function DraftedForm({
     );
 }
 
-/**
- * The width of a page's form: the page's content width, which it shares with the relation managers under it, or the
- * narrower `maxWidth` that the form sets. The form draws no card around its components: its sections are the cards,
- * and the components that no section holds share one.
- */
+// The page's content width, which the form shares with the relation managers under it, or the narrower `maxWidth` that
+// the form sets.
 export function formWidth(form: Form) {
     return cn('w-full min-w-0', form.maxWidth && MAX_WIDTHS[form.maxWidth]);
 }
 
-/** Whether a wizard is among `components`, inside layouts or not, which then shows the form's buttons. */
+// The wizard shows the form's buttons, inside layouts or not.
 export function hasWizard(components: Component[]): boolean {
     return components.some(
         (component) =>

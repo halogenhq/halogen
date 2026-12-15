@@ -17,12 +17,10 @@ import (
 	"halogenhq.dev/halogen/schema"
 )
 
-// storePerPage is how many records each page of AssertStoreConforms's lists
-// holds, few enough that the fixtures' records span several pages.
+// Few enough that the fixtures' records span several pages.
 const storePerPage = 2
 
-// storeMaxPages is how many pages AssertStoreConforms reads at most, which
-// a store whose pages never end reaches.
+// A store whose pages never end reaches it.
 const storeMaxPages = 1000
 
 // StoreFixtures is what AssertStoreConforms runs a record store through, as
@@ -104,8 +102,6 @@ func (f *StoreFixtures[R, U]) Update(key string, data *form.FormData[R]) *StoreF
 	return f
 }
 
-// column returns the column of the field of R that field points to, which
-// a test misnames only by a mistake in the program.
 func column[R, V any](field func(p *R) *V) string {
 	probe, p := bind.NewProbe[R]()
 	resolved, err := probe.Resolve(field(p))
@@ -274,7 +270,6 @@ func AssertStoreConforms[R any, U any](t testing.TB, ctx context.Context, store 
 	}
 }
 
-// storeCheck is the store under test, its fixtures and the test.
 type storeCheck[R, U any] struct {
 	t        testing.TB
 	ctx      context.Context
@@ -283,9 +278,6 @@ type storeCheck[R, U any] struct {
 	name     string
 }
 
-// list returns every record that the store lists for search and sort, page
-// by page, checking that the pages repeat none of them and that each page's
-// total counts them all.
 func (c storeCheck[R, U]) list(search string, sort []schema.SortLevel) []R {
 	c.t.Helper()
 	var records []R
@@ -330,8 +322,6 @@ func (c storeCheck[R, U]) list(search string, sort []schema.SortLevel) []R {
 	return records
 }
 
-// finds checks that the store finds expected under key, or nothing when
-// expected is nil, after it did what after says.
 func (c storeCheck[R, U]) finds(finder halogen.StoreFinder[R, U], key string, expected *R, after string) {
 	c.t.Helper()
 	found, err := finder.Find(c.ctx, key, c.fixtures.user)
@@ -347,8 +337,6 @@ func (c storeCheck[R, U]) finds(finder halogen.StoreFinder[R, U], key string, ex
 	}
 }
 
-// lists checks that the store's list holds key, or doesn't, after it did
-// what after says.
 func (c storeCheck[R, U]) lists(key string, held bool, after string) {
 	c.t.Helper()
 	if slices.Contains(c.keys(c.list("", []schema.SortLevel{{Name: c.fixtures.key}})), key) == held {
@@ -360,7 +348,6 @@ func (c storeCheck[R, U]) lists(key string, held bool, after string) {
 	c.t.Fatalf("the store %s lists %s, but %s", c.name, key, after)
 }
 
-// key returns record's key as text.
 func (c storeCheck[R, U]) key(record *R) string {
 	c.t.Helper()
 	value, ok := c.attributes(record)[c.fixtures.key]
@@ -375,7 +362,6 @@ func (c storeCheck[R, U]) key(record *R) string {
 	return string(value)
 }
 
-// keys returns the keys of records, in their order.
 func (c storeCheck[R, U]) keys(records []R) []string {
 	keys := make([]string, len(records))
 	for i := range records {
@@ -385,8 +371,6 @@ func (c storeCheck[R, U]) keys(records []R) []string {
 	return keys
 }
 
-// attributes returns record's JSON members, as the resource's pages read
-// them.
 func (c storeCheck[R, U]) attributes(record *R) map[string]jsontext.Value {
 	c.t.Helper()
 	var members map[string]jsontext.Value
@@ -397,7 +381,6 @@ func (c storeCheck[R, U]) attributes(record *R) map[string]jsontext.Value {
 	return members
 }
 
-// json returns record as JSON, its members sorted.
 func (c storeCheck[R, U]) json(record *R) string {
 	c.t.Helper()
 	encoded, err := json.Marshal(record, json.Deterministic(true))
@@ -408,10 +391,7 @@ func (c storeCheck[R, U]) json(record *R) string {
 	return string(encoded)
 }
 
-// assertSorted checks that sorted, the records listed by field one way and
-// then by their key, hold the records whose keys byKey lists in the store's
-// order of keys: ordered by the field, and by that order of keys where the
-// field's values tie, of which the fixtures must have one.
+// The fixtures must hold a tie of the field's values, which the store's order of keys breaks.
 func (c storeCheck[R, U]) assertSorted(field string, descending bool, sorted []R, byKey []string) {
 	c.t.Helper()
 	direction := "ascending"
@@ -446,9 +426,7 @@ func (c storeCheck[R, U]) assertSorted(field string, descending bool, sorted []R
 	}
 }
 
-// compareValues returns the order of two JSON values of a field when it
-// doesn't depend on a collation: numbers by their value, and moments by
-// their RFC 3339 text. Other text is left to the store.
+// Text that isn't a moment may follow a collation, which is left to the store.
 func compareValues(first, second jsontext.Value) (int, bool) {
 	var a, b float64
 	if json.Unmarshal(first, &a) == nil && json.Unmarshal(second, &b) == nil {
@@ -462,7 +440,6 @@ func compareValues(first, second jsontext.Value) (int, bool) {
 	return 0, false
 }
 
-// assertSameKeys fails t unless keys are expected's, in any order.
 func assertSameKeys(t testing.TB, name, did string, keys, expected []string) {
 	t.Helper()
 	got, want := slices.Sorted(slices.Values(keys)), slices.Sorted(slices.Values(expected))

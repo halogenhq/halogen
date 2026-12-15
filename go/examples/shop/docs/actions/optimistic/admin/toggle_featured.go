@@ -8,6 +8,7 @@ import (
 	"go.laravel.com/model"
 
 	"halogenhq.dev/halogen/action"
+	"halogenhq.dev/halogen/schema"
 
 	"shop/models"
 	"shop/policies"
@@ -18,7 +19,7 @@ import (
 type ToggleFeatured struct{}
 
 func (ToggleFeatured) Definition(d *action.Definition[models.Product, struct{}]) *action.Definition[models.Product, struct{}] {
-	return d.Icon("star").OptimisticFunc(func(product *models.Product) *action.RowPatch {
+	return d.Icon(schema.IconStar).OptimisticFunc(func(product *models.Product) *action.RowPatch {
 		return action.NewRowPatch().Set(&product.Featured, !product.Featured)
 	})
 }

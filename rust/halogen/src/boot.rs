@@ -1,27 +1,13 @@
-//! The checks a panel passes before it serves a request. As the panel's builder adds each resource,
-//! page, dashboard and item, it notes what is wrong with it rather than panicking, and the panel's
-//! boot then fails once, with a report of every problem: slugs that two resources or pages share or
-//! that the panel's own routes take, empty labels, relationships whose related model has no
-//! resource, actions of one page that share a key binding, and what each resource's `new` found,
-//! such as a field it can't save or a cursor sort by a nullable column. Each component that the
-//! panel renders, in its custom fields, columns, entries, widgets, pages and render hooks, must be
-//! listed by an asset module that the panel loads. A [`Plugin`](crate::Plugin)'s problems name the
-//! plugin, and so do those of its ID, of its schema version, which its asset modules' bundles must
-//! have been built for, and of the components it renders that its own modules don't list. With the
-//! application's final configuration, the boot also checks the disks of the panel's files, which
-//! must be configured and private, and the files of its asset modules, which must be in the public
-//! directory. The panel's [`Renderer`](crate::Renderer) must be chosen, built for this schema
-//! version, and its bundle must hold every file of the contract and every shared module's entry.
-//! [`assert_panel_boots`](crate::testing::assert_panel_boots) runs the same checks in a test.
+// The builder notes a problem rather than panicking, so that the boot reports every one at once.
 
 use std::borrow::Cow;
 use std::fmt;
 
-use laravel::auth::Authenticatable;
 use laravel::config::Config;
 use serde::Serialize;
 use serde_json::{Map, Value};
 
+use crate::PanelUser;
 use crate::cluster::ClusterInfo;
 use crate::custom::{CustomPage, RegisteredPage};
 use crate::dashboard::{Dashboard, RegisteredDashboard};
@@ -34,49 +20,28 @@ use crate::resource::Resource;
 use crate::schema::{self, ActionItem, names};
 use crate::widgets::WidgetConfiguration;
 
-/// What the panel's builder found as it added each resource, page, dashboard and item.
 #[derive(Debug, Clone, Default)]
 pub(crate) struct BootChecks {
-    /// The type that takes each slug, as `("PostResource", "posts")`, in the order they were added.
     slugs: Vec<(String, String)>,
-    /// The problems of what was added, each naming what it is in.
     pub(crate) problems: Vec<String>,
-    /// The plugins, as `("redirects", "Redirects")`, in the order they registered.
     plugins: Vec<(&'static str, &'static str)>,
-    /// The plugin whose `register` is adding to the panel, if any.
     plugin: Option<PluginScope>,
-    /// The components and page components that the host renders, as `(owner, name, is_page)`.
     pub(crate) renders: Vec<(String, String, bool)>,
-    /// The props that the panel gives the components of its asset modules, the host's and its
-    /// plugins', as `(owner, component, props)`: those of its custom fields, columns and entries, and
-    /// of its render hooks whose props are set once.
     props: Vec<(String, String, Value)>,
-    /// The settings of one value that the builder set, each with the plugin that set it first, or
-    /// `None` for the host.
     settings: Vec<(&'static str, Option<&'static str>)>,
-    /// The registered colors that the schemas name, as `(owner, "custom:teal")`, which the panel's
-    /// colors or its theme presets' must register.
     pub(crate) colors: Vec<(String, String)>,
-    /// The channels of the host's events that the resources' lists follow, as `(owner, channel)`.
     pub(crate) live_channels: Vec<(String, &'static str)>,
 }
 
-/// What the plugin that is registering has added so far.
 #[derive(Debug, Clone)]
 struct PluginScope {
     id: &'static str,
-    /// The schema version that the plugin says its bundles were built for.
     schema: u32,
-    /// The number of problems before the plugin registered, from which on they are the plugin's.
     problems: usize,
-    /// The components and page components that it renders, as `(owner, name, is_page)`.
     renders: Vec<(String, String, bool)>,
-    /// Its asset modules.
     modules: Vec<PluginModule>,
 }
 
-/// An asset module of a plugin, as its boot checks it: its name, its target, what it lists, and the
-/// schema version that its bundle was built for.
 #[derive(Debug, Clone)]
 struct PluginModule {
     name: String,
@@ -87,8 +52,6 @@ struct PluginModule {
 }
 
 impl BootChecks {
-    /// Notes the resource that the type `name` builds: its slug, what its `new` found, and its empty
-    /// labels and action modals' relationship selects that its form has none like.
     pub(crate) fn resource<U: 'static>(&mut self, name: &str, resource: &dyn Resource<U>) {
         self.slugs
             .push((self.owner(name), resource.identity().slug().to_owned()));
@@ -137,12 +100,10 @@ impl BootChecks {
         }
     }
 
-    /// Notes the cluster that a resource or a page brings along: its slug.
     pub(crate) fn cluster(&mut self, cluster: &ClusterInfo) {
         self.slugs.push((self.owner(cluster.name()), cluster.slug.to_owned()));
     }
 
-    /// Notes the schema page `P`: its slug, its empty labels, and what its form needs that a page hasn't.
     pub(crate) fn page<P: Page>(&mut self, page: &Registered<P>) {
         let name = short_name::<P>();
         self.slugs.push((self.owner(name), AnyPage::slug(page).to_owned()));
@@ -164,8 +125,6 @@ impl BootChecks {
         self.problems.extend(page.problems(name));
     }
 
-    /// Notes the custom page `P`: its slug, its title, its component's name and its header actions'
-    /// labels and key bindings.
     pub(crate) fn custom_page<P: CustomPage>(&mut self, page: &RegisteredPage<P>) {
         let name = short_name::<P>();
         self.slugs.push((self.owner(name), AnyPage::slug(page).to_owned()));
@@ -192,17 +151,14 @@ impl BootChecks {
         }
     }
 
-    /// Notes the dashboard `D`: its slug, or for the home dashboard, the paths that its options and
-    /// header actions take at the panel's root, its custom widgets, its filters' and header actions'
-    /// empty labels, their key bindings, and what its filters need that a dashboard hasn't.
     pub(crate) fn dashboard<D: Dashboard>(&mut self, dashboard: &RegisteredDashboard<D>) {
         let name = short_name::<D>();
         let owner = self.owner(name);
-        match RegisteredDashboard::<D>::is_home() {
-            true => self
-                .slugs
-                .extend(["", "actions", "fields"].map(|slug| (owner.clone(), slug.to_owned()))),
-            false => self.slugs.push((owner, AnyPage::slug(dashboard).to_owned())),
+        if RegisteredDashboard::<D>::is_home() {
+            self.slugs
+                .extend(["", "actions", "fields"].map(|slug| (owner.clone(), slug.to_owned())));
+        } else {
+            self.slugs.push((owner, AnyPage::slug(dashboard).to_owned()));
         }
         self.custom_widgets(name, dashboard.widgets());
         let schema = dashboard.schema();
@@ -220,8 +176,6 @@ impl BootChecks {
         self.problems.extend(dashboard.problems(name));
     }
 
-    /// Notes the widget that the panel adds to its home dashboard: the component of a custom widget,
-    /// and a placement on a resource's page, which a dashboard has none of.
     pub(crate) fn panel_widget<U>(&mut self, widget: &WidgetConfiguration<U>) {
         if let Some(component) = widget.custom_component() {
             let owner = match self.plugin {
@@ -239,14 +193,11 @@ impl BootChecks {
         }
     }
 
-    /// Notes a problem of the panel's own configuration.
     pub(crate) fn problem(&mut self, problem: String) {
         self.problems.push(problem);
     }
 
-    /// Notes that the builder sets `setting`, a setting of one value such as `density`, which a plugin
-    /// may set only when neither the host nor another plugin did: plugins register after the host's
-    /// builder, so the plugin's value would replace the host's.
+    // Plugins register after the host's builder, so a plugin's value would replace the host's.
     pub(crate) fn sets(&mut self, setting: &'static str) {
         let plugin = self.plugin.as_ref().map(|plugin| plugin.id);
         let Some((_, first)) = self.settings.iter().find(|(other, _)| *other == setting) else {
@@ -269,8 +220,6 @@ impl BootChecks {
         self.problems.push(problem);
     }
 
-    /// Notes that `owner`, such as a render hook, renders the asset module's component `component`,
-    /// with `props` when they are set once.
     pub(crate) fn component(&mut self, owner: String, component: &str, props: Option<&Value>) {
         if let Some(props) = props {
             self.props
@@ -279,8 +228,6 @@ impl BootChecks {
         self.renders(owner, component.to_owned(), false);
     }
 
-    /// Notes that `owner` renders the asset module's component, or page component, `component`: the
-    /// plugin's, when a plugin adds it, or else the host's.
     fn renders(&mut self, owner: String, component: String, is_page: bool) {
         match &mut self.plugin {
             Some(plugin) => plugin.renders.push((owner, component, is_page)),
@@ -288,8 +235,6 @@ impl BootChecks {
         }
     }
 
-    /// Notes the asset module `module`'s target and what it lists, when a plugin adds it, and marks
-    /// it as the plugin's.
     pub(crate) fn asset_module(&mut self, module: &mut AssetModule) {
         if let Some(plugin) = &mut self.plugin {
             module.plugin = Some(plugin.id);
@@ -303,15 +248,12 @@ impl BootChecks {
         }
     }
 
-    /// Starts the registration of the plugin `name`, whose ID is `id`, built for the schema version
-    /// `schema`: what is added until [`end_plugin`](Self::end_plugin) is the plugin's. False, with
-    /// the problem, when another plugin has the ID or the plugin was built for another version, so
-    /// that it doesn't register.
     pub(crate) fn start_plugin(&mut self, id: &'static str, name: &'static str, schema: u32) -> bool {
         if let Some((_, other)) = self.plugins.iter().find(|(other, _)| *other == id) {
-            self.problems.push(match *other == name {
-                true => format!("the `{id}` plugin ({name}) is added twice: add it once"),
-                false => format!("the plugins {other} and {name} share the ID `{id}`: give each its own"),
+            self.problems.push(if *other == name {
+                format!("the `{id}` plugin ({name}) is added twice: add it once")
+            } else {
+                format!("the plugins {other} and {name} share the ID `{id}`: give each its own")
             });
             return false;
         }
@@ -335,12 +277,6 @@ impl BootChecks {
         true
     }
 
-    /// Ends the registration of the plugin that [`start_plugin`](Self::start_plugin) started, in a
-    /// panel that `renderer` draws: its problems name it, with those of its asset modules whose
-    /// bundles weren't built for the schema version that the plugin says, and of the components it
-    /// renders that none of the asset modules it loads lists: its modules for that renderer, or else
-    /// its custom-element modules. Without a renderer, which is a problem of its own, every module
-    /// counts.
     pub(crate) fn end_plugin(&mut self, renderer: Option<&PanelRenderer>) {
         let Some(plugin) = self.plugin.take() else {
             return;
@@ -375,9 +311,12 @@ impl BootChecks {
             })
             .collect();
         for (owner, component, is_page) in plugin.renders {
-            let listed = loaded.iter().any(|module| match is_page {
-                true => module.pages.contains(&component.as_str()),
-                false => module.components.contains(&component.as_str()),
+            let listed = loaded.iter().any(|module| {
+                if is_page {
+                    module.pages.contains(&component.as_str())
+                } else {
+                    module.components.contains(&component.as_str())
+                }
             });
             if listed {
                 continue;
@@ -409,7 +348,6 @@ impl BootChecks {
         }
     }
 
-    /// `name`, with the plugin that adds it, if any.
     fn owner(&self, name: &str) -> String {
         match &self.plugin {
             Some(plugin) => format!("{name} of the `{}` plugin", plugin.id),
@@ -417,8 +355,6 @@ impl BootChecks {
         }
     }
 
-    /// Notes the custom fields, columns and entries of `schema`, which `name` adds, with their props,
-    /// and the registered colors that it names.
     fn custom_components(&mut self, name: &str, schema: &impl Serialize) {
         let schema = serde_json::to_value(schema).unwrap_or_default();
         self.custom_colors(name, &schema);
@@ -434,7 +370,6 @@ impl BootChecks {
         }
     }
 
-    /// Notes the registered colors that `schema`, which `name` adds, names.
     pub(crate) fn custom_colors(&mut self, name: &str, schema: &Value) {
         let mut found = Vec::new();
         custom_colors(schema, &mut found);
@@ -446,7 +381,6 @@ impl BootChecks {
         }
     }
 
-    /// The props that the panel gives the component `component` of an asset module, by their owner.
     #[cfg_attr(not(feature = "contract-checks"), allow(dead_code))]
     pub(crate) fn props_of<'a>(&'a self, component: &'a str) -> impl Iterator<Item = (&'a str, &'a Value)> {
         self.props
@@ -455,7 +389,6 @@ impl BootChecks {
             .map(|(owner, _, props)| (owner.as_str(), props))
     }
 
-    /// Notes the components of the custom widgets of `widgets`, which `name` shows.
     fn custom_widgets<U, F>(&mut self, name: &str, widgets: &[WidgetConfiguration<U, F>]) {
         for widget in widgets {
             if let Some(component) = widget.custom_component() {
@@ -477,11 +410,6 @@ impl BootChecks {
         }
     }
 
-    /// The slugs that the panel's own paths take, with `own`, its login pages' and its Activity
-    /// page's, those that two resources or pages share, and those of a segment that isn't in kebab case,
-    /// as the contract's naming rule makes every wire ID. The macros refuse a declared slug at compile
-    /// time; this catches those that only the running panel knows: a custom page's or a dashboard's
-    /// `SLUG`, a page's slug in `page_with`, and a store-backed resource's from its row type.
     pub(crate) fn slug_problems(&self, own: &[&str]) -> Vec<String> {
         let mut problems = Vec::new();
         for (index, (owner, slug)) in self.slugs.iter().enumerate() {
@@ -516,7 +444,6 @@ impl BootChecks {
     }
 }
 
-/// Every problem that keeps a panel from booting, which its boot reports at once.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) struct BootError {
     path: Cow<'static, str>,
@@ -533,15 +460,11 @@ impl fmt::Display for BootError {
     }
 }
 
-impl<U: Authenticatable + Serialize> panel::AnyPanel<U> {
-    /// Checks that the panel can boot, without the application's final configuration (see
-    /// [`check_with`](Self::check_with)).
+impl<U: PanelUser> panel::AnyPanel<U> {
     pub(crate) fn check(&self) -> Result<(), BootError> {
         self.check_with(None)
     }
 
-    /// Checks that the panel can boot: what its builder noted, then each concern's problems, those
-    /// that read the files and disks of the application's final `config` among them.
     pub(crate) fn check_with(&self, config: Option<&Config>) -> Result<(), BootError> {
         let problems = [
             self.checks.problems.clone(),
@@ -571,16 +494,12 @@ impl<U: Authenticatable + Serialize> panel::AnyPanel<U> {
     }
 }
 
-/// The name of the type `T` without its path or its generic arguments, such as `PostResource`, and
-/// `RedirectResource` for a plugin's `RedirectResource<User>`.
 pub(crate) fn short_name<T: ?Sized>() -> &'static str {
     let name = std::any::type_name::<T>();
     let path = name.split('<').next().unwrap_or(name);
     path.rsplit("::").next().unwrap_or_default()
 }
 
-/// Adds the components of the host's custom fields, columns and entries in `value` to `found`, each
-/// with its props.
 fn host_components(value: &Value, found: &mut Vec<(String, Value)>) {
     match value {
         Value::Object(object) => {
@@ -602,9 +521,6 @@ fn host_components(value: &Value, found: &mut Vec<(String, Value)>) {
     }
 }
 
-/// Adds the registered colors that `value` names to `found`, as `custom:teal`: the values of its
-/// `color` keys and the keys that end in `Color`, such as `trueColor`, where a schema holds a color,
-/// and none of an icon's, which shares the prefix.
 fn custom_colors(value: &Value, found: &mut Vec<String>) {
     match value {
         Value::Object(object) => {
@@ -628,7 +544,6 @@ fn custom_colors(value: &Value, found: &mut Vec<String>) {
     }
 }
 
-/// `A`, `A and B`, or `A, B and C`.
 pub(crate) fn and_list(items: &[&str]) -> String {
     match items {
         [] => String::new(),
@@ -637,7 +552,6 @@ pub(crate) fn and_list(items: &[&str]) -> String {
     }
 }
 
-/// What has an empty label in a resource's schema, such as "the form's `title` (TextInput)".
 fn unlabeled(schema: &schema::Resource) -> Vec<String> {
     let mut unlabeled = Vec::new();
     if is_blank(&schema.navigation_label) {
@@ -659,7 +573,6 @@ fn unlabeled(schema: &schema::Resource) -> Vec<String> {
     unlabeled
 }
 
-/// Adds the actions of `items` with an empty label to `unlabeled`, and the fields of their modals.
 fn unlabeled_actions(items: &[ActionItem], unlabeled: &mut Vec<String>) {
     let actions = items.iter().flat_map(ActionItem::actions);
     for action in actions {
@@ -678,8 +591,7 @@ fn unlabeled_actions(items: &[ActionItem], unlabeled: &mut Vec<String>) {
     }
 }
 
-/// Adds a form component to `unlabeled` when it is a field or entry with an empty label, and its
-/// children when it is a layout. A `Hidden` field shows nothing, so it needs no label.
+// A `Hidden` field shows nothing, so it needs no label.
 fn unlabeled_fields(component: &str, props: &Map<String, Value>, owner: &str, unlabeled: &mut Vec<String>) {
     if let (Some(Value::String(name)), Some(Value::String(label))) = (props.get("name"), props.get("label"))
         && component != "Hidden"

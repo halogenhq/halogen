@@ -29,7 +29,7 @@ func Customers() *halogen.Resource[models.Customer, models.User] {
 			Update:  policies.UpdateCustomer,
 			Delete:  policies.DeleteCustomer,
 		}).
-		NavigationIcon("users").
+		NavigationIcon(schema.IconUsers).
 		NavigationGroup(sales).
 		NavigationSort(2).
 		RecordTitleAttribute(func(c *models.Customer) *string { return &c.Name }).
@@ -63,10 +63,10 @@ func Customers() *halogen.Resource[models.Customer, models.User] {
 					Weight(schema.FontWeightSemibold).
 					ColumnSpanFull(),
 				entries.NewTextEntry(&c.Email).
-					Icon("mail").
+					Icon(schema.IconMail).
 					URLFunc(func(c *models.Customer) string { return "mailto:" + c.Email }).
 					Copyable(),
-				entries.NewTextEntry(&c.Phone).Icon("phone").Placeholder("No phone"),
+				entries.NewTextEntry(&c.Phone).Icon(schema.IconPhone).Placeholder("No phone"),
 				entries.NewTextEntry(&c.Country),
 				entries.NewTextEntry(&c.CreatedAt).Label("Customer since").Date(),
 				entries.NewRelationshipRepeatableEntry(&c.Orders).
@@ -127,8 +127,6 @@ func Customers() *halogen.Resource[models.Customer, models.User] {
 		})
 }
 
-// hasOrders keeps the customers who placed an order, or for no, those who
-// never did.
 func hasOrders(query *model.Builder[models.Customer], _ *models.User, value bool) *model.Builder[models.Customer] {
 	if value {
 		return query.Has("orders")

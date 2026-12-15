@@ -433,7 +433,6 @@ func (b *BuiltinColumn) UnmarshalJSONFrom(dec *jsontext.Decoder) error {
 	}
 }
 
-// encodeTagged writes props, a built-in's object, after its "component", name.
 func encodeTagged(enc *jsontext.Encoder, name string, props any) error {
 	data, err := json.Marshal(props)
 	if err != nil {
@@ -453,7 +452,6 @@ func encodeTagged(enc *jsontext.Encoder, name string, props any) error {
 	return enc.WriteValue(object)
 }
 
-// decodeTagged reads value, a built-in with its "component", into props, which has no such field.
 func decodeTagged(value jsontext.Value, props any) error {
 	return json.Unmarshal(value, props)
 }
@@ -559,7 +557,6 @@ func (r *Records) UnmarshalJSONFrom(dec *jsontext.Decoder) error {
 	}
 }
 
-// readTagged reads an object, and the string at its key tag.
 func readTagged(dec *jsontext.Decoder, tag string) (string, jsontext.Value, error) {
 	value, err := dec.ReadValue()
 	if err != nil {

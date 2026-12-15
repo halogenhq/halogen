@@ -22,11 +22,8 @@ import type { LayoutProps } from '@/types';
 
 type Props = OauthAuthorizeProps;
 
-/**
- * The consent page, where a logged-in user lets an MCP client act as them: it names the client, its host and where it
- * sends the user back, and lists the scopes it asks for, which the user may untick, on every resource they can open or
- * on the ones they pick. Allow and Deny both post the answer, and the server sends the browser back to the client.
- */
+// A logged-in user lets an MCP client act as them. Allow and Deny both post the answer, and the server sends the
+// browser back to the client.
 export default function Authorize({ url, request, client, redirectUri, scopes, resources, selectedResources }: Props) {
     const t = useTranslator();
     const id = useId();
@@ -146,7 +143,6 @@ export default function Authorize({ url, request, client, redirectUri, scopes, r
     );
 }
 
-/** The labels of the two ways to scope the grant: every resource the user can open, or the ones they pick. */
 const RESOURCE_CHOICES: Record<'all' | 'chosen', MessageKey> = {
     all: 'oauth.consent.all_resources',
     chosen: 'oauth.consent.chosen_resources',

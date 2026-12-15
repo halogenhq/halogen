@@ -65,7 +65,6 @@ func (m *MessageInput) MentionKey(key any) *MessageInput {
 	return m
 }
 
-// json returns the message as the composer sends it.
 func (m *MessageInput) json() map[string]any {
 	return map[string]any{"body": m.body, "parentId": m.parentID, "mentions": m.mentions}
 }
@@ -144,8 +143,6 @@ func ReadMentionCandidates(t testing.TB, response *webtest.Response) []schema.Di
 	return users
 }
 
-// readDefinition reads the JSON that response answers into into, once the
-// contract's definition passes it.
 func readDefinition(t testing.TB, response *webtest.Response, definition string, into any) {
 	t.Helper()
 	if err := Validate(definition, []byte(response.Body)); err != nil {

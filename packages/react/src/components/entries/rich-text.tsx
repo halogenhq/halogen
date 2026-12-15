@@ -2,11 +2,8 @@ import DOMPurify from 'dompurify';
 import { marked } from 'marked';
 import { useMemo, type ReactNode } from 'react';
 
-/**
- * Hands `children` the HTML of `source`: Markdown that marked renders, or HTML as a rich editor wrote it, sanitized
- * with DOMPurify in either case, since a field's value comes from the database as it was written, as the Markdown
- * editor's preview sanitizes it. The View page loads it in a chunk of its own on first use.
- */
+// A field's value comes from the database as it was written, so DOMPurify sanitizes a rich editor's HTML as well as the
+// HTML that marked renders. A chunk of its own.
 export function RichText({
     source,
     markdown,

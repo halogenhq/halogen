@@ -1,7 +1,3 @@
-//! What a rich editor's save keeps of its content: the HTML and the JSON documents sanitized to the
-//! tags, nodes, marks and attributes that the editor's tools and plugins allow, and the attachments
-//! they hold.
-
 use std::collections::{HashMap, HashSet};
 use std::sync::{Arc, LazyLock, Mutex, PoisonError};
 
@@ -14,18 +10,17 @@ use super::{
 };
 use crate::url::SCHEMES;
 
-/// The content a save writes for `value`: sanitized, or for an empty editor, `null`, or an empty
-/// string for a text column that doesn't take `null`. A JSON value that isn't a document is reset to
-/// an empty one, as Filament resets it, and a non-text HTML value is left for the write to reject.
 pub(super) fn sanitize(format: ContentFormat, rules: &Rules, nullable: bool, value: Value) -> Value {
     match (format, value) {
         (_, Value::Null) => Value::Null,
         (ContentFormat::Html, Value::String(html)) => {
             let html = settle_nodes(&html_builder(rules).clean(&html).to_string(), rules);
-            match is_blank_html(&html) {
-                true if nullable => Value::Null,
-                true => Value::String(String::new()),
-                false => Value::String(html),
+            if !is_blank_html(&html) {
+                Value::String(html)
+            } else if nullable {
+                Value::Null
+            } else {
+                Value::String(String::new())
             }
         }
         (ContentFormat::Html | ContentFormat::Markdown, value) => value,
@@ -40,8 +35,6 @@ pub(super) fn sanitize(format: ContentFormat, rules: &Rules, nullable: bool, val
     }
 }
 
-/// The paths and tokens that the attached images of the content `value` hold in their `data-id`, or
-/// in the JSON document, in the `id` of their image nodes.
 pub(super) fn attachment_ids(format: ContentFormat, rules: &Rules, value: &Value) -> Vec<String> {
     match (format, value) {
         (ContentFormat::Html, Value::String(html)) => {
@@ -73,10 +66,7 @@ pub(super) fn attachment_ids(format: ContentFormat, rules: &Rules, value: &Value
     }
 }
 
-/// Puts in each attached image of the content `value` the path that `resolve` gives its `data-id`,
-/// with its URL in `src`, or without a `src` for a private image, whose URL expires. An image whose
-/// `data-id` `resolve` doesn't know loses it, so the content holds no file that the save didn't
-/// approve.
+// An image whose `data-id` `resolve` doesn't know loses it, so the content holds no file that the save didn't approve.
 pub(super) fn attach(
     format: ContentFormat,
     rules: &Rules,
@@ -130,21 +120,10 @@ pub(super) fn attach(
 pub(super) static DEFAULT_RULES: LazyLock<Rules> = LazyLock::new(Rules::default);
 static HTML: LazyLock<Builder<'static>> = LazyLock::new(|| html_builder(&DEFAULT_RULES));
 
-/// `html` with only what the editor's allow-list keeps, as a field's Markdown hint and helper text and a
-/// notification's Markdown body reach the browser.
 pub(crate) fn sanitize_html(html: &str) -> String {
     settle_nodes(&HTML.clean(html).to_string(), &DEFAULT_RULES)
 }
 
-/// The allow-list of the editor's HTML: its elements, their attributes, the styles of `STYLES`, and
-/// links and images whose URLs are relative or have one of the panel's schemes (`crate::url`) or the
-/// editor's link protocols. A `<div>` keeps only the `lead` class and the `data-type`s of
-/// `DIV_TYPES`, a grid at most 12 columns, and a `<span>` only the `data-color` of the editor's text
-/// colors. A `<script>` or a `<style>` is dropped with its content, and links open without access to
-/// the page. A plugin's elements keep the attributes it names. A `<div>` and a `<span>` keep the
-/// `data-type`s of the custom blocks, mentions and merge tags only where the rules declare them, and
-/// every `<div>` and `<span>` keeps their `data-id`, `data-config` and `data-label`, which
-/// [`settle_nodes`] then checks.
 pub(crate) fn html_builder(rules: &Rules) -> Builder<'_> {
     static GRID_COLUMNS: LazyLock<Vec<String>> =
         LazyLock::new(|| (1..=MAX_GRID_COLUMNS).map(|columns| columns.to_string()).collect());
@@ -224,10 +203,8 @@ pub(crate) fn html_builder(rules: &Rules) -> Builder<'_> {
     builder
 }
 
-/// A tag of HTML that ammonia serialized, from its `<` to its `>`, or the text between two tags.
-///
-/// Ammonia's serializer escapes `<` and `>` in text and in attribute values, so every `<` starts a
-/// tag that the next `>` ends, and it quotes every attribute value with `"`, which it escapes.
+// Ammonia's serializer escapes `<` and `>` in text and in attribute values, so every `<` starts a tag that the next `>`
+// ends, and it quotes every attribute value with `"`, which it escapes.
 pub(crate) enum Piece<'a> {
     Text(&'a str),
     Tag(&'a str),
@@ -253,14 +230,12 @@ pub(crate) fn pieces(mut html: &str) -> impl Iterator<Item = Piece<'_>> {
     })
 }
 
-/// Whether the tag is an opening tag of the element `name`.
 pub(crate) fn is_tag(tag: &str, name: &str) -> bool {
     tag.strip_prefix('<')
         .and_then(|tag| tag.strip_prefix(name))
         .is_some_and(|rest| rest.starts_with([' ', '>']))
 }
 
-/// Whether HTML that ammonia serialized shows nothing: no text but spaces, no image and no rule.
 fn is_blank_html(html: &str) -> bool {
     pieces(html).all(|piece| match piece {
         Piece::Text(text) => text.replace("&nbsp;", " ").trim().is_empty(),
@@ -268,13 +243,10 @@ fn is_blank_html(html: &str) -> bool {
     })
 }
 
-/// Rewrites the attributes of each `<img>` of HTML that ammonia serialized with `rewrite`.
 pub(crate) fn rewrite_images(html: &str, rewrite: impl FnMut(&mut Vec<(String, String)>)) -> String {
     rewrite_tags(html, &["img"], rewrite)
 }
 
-/// Rewrites the attributes of each opening tag of the elements `names` of HTML that ammonia
-/// serialized with `rewrite`.
 fn rewrite_tags(html: &str, names: &[&str], mut rewrite: impl FnMut(&mut Vec<(String, String)>)) -> String {
     let mut rewritten = String::with_capacity(html.len());
     for piece in pieces(html) {
@@ -292,7 +264,6 @@ fn rewrite_tags(html: &str, names: &[&str], mut rewrite: impl FnMut(&mut Vec<(St
     rewritten
 }
 
-/// An opening tag of the element `name` with `attributes`, escaped as ammonia escapes them.
 pub(crate) fn opening_tag(name: &str, attributes: &[(String, String)]) -> String {
     let mut tag = format!("<{name}");
     for (name, value) in attributes {
@@ -302,18 +273,13 @@ pub(crate) fn opening_tag(name: &str, attributes: &[(String, String)]) -> String
     tag
 }
 
-/// The `data-type` of an opening tag that ammonia serialized.
 pub(crate) fn node_type(tag: &str) -> Option<&str> {
     let (_, rest) = tag.split_once(" data-type=\"")?;
     rest.split_once('"').map(|(kind, _)| kind)
 }
 
-/// Checks the custom blocks, mentions and merge tags of HTML that ammonia serialized with `rules`.
-/// A block stays when its type is declared and its config decodes into it, with the config as the
-/// block writes it, and is dropped otherwise, with whatever it holds: a block holds nothing, and a
-/// `<div>` with a config but no type is a block whose type ammonia didn't keep. A mention or a merge
-/// tag that the editor doesn't declare becomes plain text, and no other element keeps a node's
-/// attributes, unless a plugin's element takes them.
+// A block whose type isn't declared, or whose config doesn't decode into it, is dropped with whatever it holds. A
+// `<div>` with a config but no type is one whose type ammonia didn't keep.
 pub(crate) fn settle_nodes(html: &str, rules: &Rules) -> String {
     let mut settled = String::with_capacity(html.len());
     // How deep the reader is in a dropped block.
@@ -339,15 +305,15 @@ pub(crate) fn settle_nodes(html: &str, rules: &Rules) -> String {
             settled.push_str(tag);
             continue;
         };
-        match settle_node(name, &mut attributes, rules) {
-            true => settled.push_str(&opening_tag(name, &attributes)),
-            false => dropped = 1,
+        if settle_node(name, &mut attributes, rules) {
+            settled.push_str(&opening_tag(name, &attributes));
+        } else {
+            dropped = 1;
         }
     }
     settled
 }
 
-/// Settles the node attributes of a `<div>` or `<span>`, and answers whether the element stays.
 fn settle_node(name: &str, attributes: &mut Vec<(String, String)>, rules: &Rules) -> bool {
     let take = |attributes: &mut Vec<(String, String)>, key: &str| {
         let position = attributes.iter().position(|(attribute, _)| attribute == key)?;
@@ -397,7 +363,6 @@ fn settle_node(name: &str, attributes: &mut Vec<(String, String)>, rules: &Rules
     true
 }
 
-/// The element and the attributes of an opening tag that ammonia serialized, unescaped.
 pub(crate) fn tag_attributes(tag: &str) -> Option<(&str, Vec<(String, String)>)> {
     let tag = tag.strip_prefix('<')?.strip_suffix('>')?;
     let end = tag.find(' ').unwrap_or(tag.len());
@@ -430,9 +395,6 @@ pub(crate) fn escape(value: &str) -> String {
         .replace('\u{a0}', "&nbsp;")
 }
 
-/// The document that the allow-list keeps of `value`: its nodes, marks and attributes that the
-/// editor and its plugins write, with links and images whose URLs are safe, and no node deeper than
-/// [`MAX_DEPTH`]. A value that isn't a document is an empty one.
 fn sanitize_document(value: &Value, rules: &Rules) -> Value {
     match value.get("type") {
         Some(Value::String(kind)) if kind == "doc" => sanitize_node(value, 0, rules),
@@ -598,16 +560,15 @@ fn sanitize_mark(mark: &Value, rules: &Rules) -> Option<Value> {
         kind => {
             let allowed = Rules::plugin_attributes(&rules.marks, kind)?;
             let attrs = plugin_attrs(attrs, allowed);
-            Some(match attrs.is_empty() {
-                true => json!({ "type": kind }),
-                false => json!({ "type": kind, "attrs": attrs }),
+            Some(if attrs.is_empty() {
+                json!({ "type": kind })
+            } else {
+                json!({ "type": kind, "attrs": attrs })
             })
         }
     }
 }
 
-/// The attributes of a plugin's node or mark that it names, whose values are strings, numbers or
-/// booleans.
 fn plugin_attrs(attrs: Option<&Value>, allowed: &[&str]) -> Map<String, Value> {
     allowed
         .iter()
@@ -619,7 +580,6 @@ fn plugin_attrs(attrs: Option<&Value>, allowed: &[&str]) -> Map<String, Value> {
         .collect()
 }
 
-/// Whether a document shows nothing: no text but spaces, no image and no rule.
 fn is_blank_node(node: &Value) -> bool {
     match node.get("type").and_then(Value::as_str) {
         Some("text") => node["text"].as_str().is_none_or(|text| text.trim().is_empty()),
@@ -631,7 +591,6 @@ fn is_blank_node(node: &Value) -> bool {
     }
 }
 
-/// Calls `visit` with the attributes of each image node of a document, down to [`MAX_DEPTH`].
 fn visit_images(node: &Value, depth: usize, visit: &mut impl FnMut(&Map<String, Value>)) {
     if depth > MAX_DEPTH {
         return;

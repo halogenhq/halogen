@@ -19,12 +19,7 @@ pub(crate) mod current_password;
 mod email_authentication;
 pub(crate) mod email_change;
 pub(crate) mod impersonation;
-mod mfa {
-    pub(super) mod provider;
-
-    #[cfg(feature = "passkeys")]
-    pub(super) mod passkey;
-}
+mod mfa;
 pub(crate) mod multi_factor_authentication;
 mod pages;
 pub(crate) mod registration;
@@ -54,7 +49,6 @@ pub use self::social::HasSocialLogin;
 pub use halogen_macros::HasPasskeys;
 pub use halogen_macros::{HasAppAuthentication, HasAppAuthenticationRecovery, HasEmailAuthentication};
 
-/// The user's key as a signed link names it: its JSON, such as `42`.
 pub(crate) fn user_param<U: laravel::auth::Authenticatable>(user: &U) -> laravel::Result<String> {
     Ok(serde_json::to_string(&user.auth_id())?)
 }

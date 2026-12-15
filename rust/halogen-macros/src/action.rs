@@ -4,15 +4,12 @@ use proc_macro2::{Span, TokenStream};
 use quote::quote;
 use syn::{DeriveInput, Ident, LitStr};
 
-/// The arguments of `#[action(..)]`.
 #[derive(FromDeriveInput)]
 #[darling(attributes(action))]
 struct ActionArgs {
     id: Option<LitStr>,
 }
 
-/// `#[derive(halogen::Action)]`: the action's ID, its type's name in the contract's kebab case unless
-/// `#[action(id = "..")]` declares it.
 pub(crate) fn expand(item: TokenStream) -> syn::Result<TokenStream> {
     let input: DeriveInput = syn::parse2(item)?;
     let ident = &input.ident;
@@ -26,8 +23,6 @@ pub(crate) fn expand(item: TokenStream) -> syn::Result<TokenStream> {
     })
 }
 
-/// The wire ID of the type that `input` derives a name for: `declared`, its `#[attribute(key = "..")]`,
-/// or else its name in kebab case, each refused at compile time when it isn't kebab case.
 pub(crate) fn declared_id(
     input: &DeriveInput,
     declared: Option<LitStr>,
@@ -44,19 +39,18 @@ pub(crate) fn declared_id(
     }
 }
 
-/// `name`'s ID in the contract's kebab case, or a compile error at `ident` that asks to declare one
-/// with `#[attribute(key = "..")]` when the name has letters outside ASCII.
 pub(crate) fn derived_id(ident: &Ident, attribute: &str, key: &str, name: &str) -> syn::Result<LitStr> {
     let id = names::kebab(name);
-    match names::is_kebab(&id) {
-        true => Ok(LitStr::new(&id, Span::call_site())),
-        false => Err(syn::Error::new_spanned(
+    if names::is_kebab(&id) {
+        Ok(LitStr::new(&id, Span::call_site()))
+    } else {
+        Err(syn::Error::new_spanned(
             ident,
             format!(
                 "`{name}` gives the ID `{id}`, which isn't in kebab case: declare one with \
                  `#[{attribute}({key} = \"..\")]`"
             ),
-        )),
+        ))
     }
 }
 

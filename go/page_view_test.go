@@ -19,7 +19,6 @@ import (
 	"halogenhq.dev/halogen/table"
 )
 
-// shelve is archive under a name of its own.
 type shelve struct{ archive }
 
 func (shelve) Definition(d *action.Definition[entry, struct{}]) *action.Definition[entry, struct{}] {
@@ -46,8 +45,6 @@ func TestAnEntryShowsTheActionOfItsTypeWhateverItsName(t *testing.T) {
 	}
 }
 
-// bookmark is a record action that a clipping's View page offers in a
-// section's header, to the clippings that VisibleFunc keeps.
 type bookmark struct{}
 
 func (bookmark) Definition(d *action.Definition[clipping, struct{}]) *action.Definition[clipping, struct{}] {

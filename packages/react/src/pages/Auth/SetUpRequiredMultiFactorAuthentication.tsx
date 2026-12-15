@@ -14,10 +14,7 @@ import type { LayoutProps } from '@/types';
 
 type Props = AuthSetUpRequiredMultiFactorAuthenticationProps;
 
-/**
- * What a user whom the panel requires a second factor of sees until they turn one on: the profile's multi-factor
- * section alone, then the way on to the page they asked for, or a way out.
- */
+// A user whom the panel requires a second factor of sees this until they turn one on.
 export default function SetUpRequiredMultiFactorAuthentication({ multiFactorAuthentication, continueUrl }: Props) {
     const { panel } = usePage().props;
     const t = useTranslator();

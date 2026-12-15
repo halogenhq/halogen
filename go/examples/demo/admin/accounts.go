@@ -60,12 +60,12 @@ type RoleChange struct {
 
 // Definition opens the modal on the colleague's current role.
 func (ChangeRole) Definition(d *action.Definition[models.User, RoleChange]) *action.Definition[models.User, RoleChange] {
-	return d.Icon("shield-user").Schema(func(p *RoleChange) []form.Component {
+	return d.Icon(schema.IconShieldUser).Schema(func(p *RoleChange) []form.Component {
 		return []form.Component{form.NewSelect(&p.Role).EnumOptions(roles...).Required()}
 	}).
 		FillFunc(func(_ context.Context, member *models.User) (RoleChange, error) { return RoleChange{member.Role}, nil }).
 		ModalHeading("Change their role").ModalDescription("Their role decides what they can open and change in the panel.").
-		ModalSubmitActionLabel("Change role").ModalIcon("shield-user").ModalWidth(schema.WidthMD).RequiresPasswordConfirmation()
+		ModalSubmitActionLabel("Change role").ModalIcon(schema.IconShieldUser).ModalWidth(schema.WidthMD).RequiresPasswordConfirmation()
 }
 
 // Authorize keeps admins from changing their own role.
@@ -96,7 +96,7 @@ type invitations struct {
 
 // Definition collects the staff who join this title together.
 func (InviteStaff) Definition(d *action.Definition[struct{}, invitations]) *action.Definition[struct{}, invitations] {
-	return d.Label("Invite staff").Icon("user-plus").SlideOver().ModalSubmitActionLabel("Send invitations").
+	return d.Label("Invite staff").Icon(schema.IconUserPlus).SlideOver().ModalSubmitActionLabel("Send invitations").
 		Schema(func(p *invitations) []form.Component {
 			return []form.Component{form.NewRepeater(&p.Staff).Schema(func(i *invitee) []form.Component {
 				return []form.Component{

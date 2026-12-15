@@ -65,7 +65,7 @@ describe('fieldState', () => {
 });
 
 describe('resolveFields', () => {
-    /** The values with the excluded fields left out, as a form that doesn't submit them. */
+    // As a form that doesn't submit the excluded fields.
     const without = (values: FormValues) => (excluded: ReadonlySet<string>) =>
         Object.fromEntries(Object.entries(values).filter(([name]) => !excluded.has(name)));
 

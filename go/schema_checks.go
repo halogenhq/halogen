@@ -16,16 +16,11 @@ import (
 	"halogenhq.dev/halogen/schema"
 )
 
-// declaredSchema is a schema that the panel draws, with what declares it.
 type declaredSchema struct {
 	owner string
 	value any
 }
 
-// declaredSchemas returns the schemas that the panel declares at boot: the
-// panel's own, each resource's that booted, each of their relation
-// managers' that booted with them, each page's and each dashboard's.
-// schemaDeclarer is a page or a dashboard that declares its schema at boot.
 type schemaDeclarer interface {
 	declaredSchema() any
 }
@@ -66,8 +61,6 @@ func (p *Panel[U]) declaredSchemas(booted map[anyResource]bool) []declaredSchema
 	return declared
 }
 
-// dashboardName names dashboard in a problem: the home dashboard, or the
-// dashboard at its path.
 func dashboardName(dashboard interface {
 	isHome() bool
 	path() string
@@ -79,26 +72,18 @@ func dashboardName(dashboard interface {
 	return fmt.Sprintf("dashboard at %q", dashboard.path())
 }
 
-// declaredSchema returns the resource's schema as its builders declare it.
 func (r *Resource[M, U]) declaredSchema() any {
 	return r.declared
 }
 
-// declaredSchema returns the page's schema as its builders declare it.
 func (pg *Page[D, U]) declaredSchema() any {
 	return pg.declared
 }
 
-// declaredSchema returns the dashboard's filters' form, which it declares
-// at boot.
 func (d *Dashboard[U, F]) declaredSchema() any {
 	return d.form.Schema
 }
 
-// schemaProblems returns the colors and icons that the panel's schemas name
-// and that it can't draw: a color whose name isn't in kebab case or that
-// its colors don't register, and an icon that is neither one of Lucide's
-// that the contract lists nor a custom icon with a kebab-case name.
 func (p *Panel[U]) schemaProblems(booted map[anyResource]bool) []error {
 	var registered []string
 	if p.look.colors != nil {
@@ -152,10 +137,6 @@ func (p *Panel[U]) schemaProblems(booted map[anyResource]bool) []error {
 	return problems
 }
 
-// walkLooks adds to colors the colors that value, a decoded schema, names
-// under a color property, color or one that ends in Color, or in a list or
-// a map under colors, and to icons the icons that it names under one of
-// iconProps.
 func walkLooks(value any, iconProps, colors, icons map[string]bool) {
 	switch value := value.(type) {
 	case map[string]any:
@@ -182,8 +163,6 @@ func walkLooks(value any, iconProps, colors, icons map[string]bool) {
 	}
 }
 
-// addTexts adds to found the text of value, a text, or the texts of a list
-// or a map of them, and reports whether value held only text.
 func addTexts(value any, found map[string]bool) bool {
 	switch value := value.(type) {
 	case string:
@@ -206,8 +185,6 @@ func addTexts(value any, found map[string]bool) bool {
 	return false
 }
 
-// lucideIcons returns the names of the Lucide icons that the contract lists,
-// read once from its icons file, in order.
 var lucideIcons = sync.OnceValues(func() ([]string, error) {
 	file, err := fs.ReadFile(schema.Contract(), "icons.schema.json")
 	if err != nil {
@@ -228,9 +205,6 @@ var lucideIcons = sync.OnceValues(func() ([]string, error) {
 	return icons.Defs.LucideIcon.Enum, nil
 })
 
-// iconProperties returns the properties of the contract's schemas that hold
-// an icon, or a list or a map of icons, read once from its files: those
-// whose schema refers to the Icon of icons.schema.json.
 var iconProperties = sync.OnceValues(func() (map[string]bool, error) {
 	files, err := fs.Glob(schema.Contract(), "*.schema.json")
 	if err != nil {
@@ -252,8 +226,6 @@ var iconProperties = sync.OnceValues(func() (map[string]bool, error) {
 	return found, nil
 })
 
-// addIconProperties adds to found each property under value, a decoded
-// schema, whose own schema holds an icon.
 func addIconProperties(value any, found map[string]bool) {
 	switch value := value.(type) {
 	case map[string]any:
@@ -274,8 +246,6 @@ func addIconProperties(value any, found map[string]bool) {
 	}
 }
 
-// holdsIcon reports whether node refers to the contract's Icon, itself, as
-// the items or the values that it holds, or among its alternatives.
 func holdsIcon(node any) bool {
 	object, ok := node.(map[string]any)
 	if !ok {
@@ -296,16 +266,13 @@ func holdsIcon(node any) bool {
 	return false
 }
 
-// labeledParts is what holds actions and relationship selects that the
-// panel checks at boot: a resource's, a page's or a dashboard's.
+// What holds actions and relationship selects that the panel checks at boot.
 type labeledParts struct {
 	owner   string
 	actions []bind.ActionItem
 	inputs  []bind.Input
 }
 
-// partsOf returns the actions and form fields of the panel's resources that
-// booted, their relation managers, its pages, custom pages and dashboards.
 func (p *Panel[U]) partsOf(booted map[anyResource]bool) []labeledParts {
 	var parts []labeledParts
 	add := func(owner string, resource anyResource) {
@@ -351,27 +318,20 @@ func (p *Panel[U]) partsOf(booted map[anyResource]bool) []labeledParts {
 	return parts
 }
 
-// pageParts is a page or a dashboard with header actions and a form.
 type pageParts interface {
 	boundHeaderActions() []bind.ActionItem
 	formInputs() []bind.Input
 }
 
-// formInputs returns the fields of the page's form.
 func (pg *Page[D, U]) formInputs() []bind.Input { return pg.inputs }
 
-// boundHeaderActions returns the page's header actions.
 func (pg *Page[D, U]) boundHeaderActions() []bind.ActionItem { return pg.boundHeader }
 
-// formInputs returns the fields of the dashboard's filters.
 func (d *Dashboard[U, F]) formInputs() []bind.Input { return d.form.Inputs }
 
-// boundHeaderActions returns the dashboard's header actions.
 func (d *Dashboard[U, F]) boundHeaderActions() []bind.ActionItem { return d.boundActions }
 
-// partProblems returns the actions with an empty label, and the fields of
-// their modals, and the relationship selects over a model that the panel
-// has no resource of, whose scope and policy would bound what they offer.
+// A select's records are bounded by the scope and the policy of their model's resource, so the panel needs one.
 func (p *Panel[U]) partProblems(booted map[anyResource]bool) []error {
 	var problems []error
 	for _, part := range p.partsOf(booted) {
@@ -397,8 +357,6 @@ func (p *Panel[U]) partProblems(booted map[anyResource]bool) []error {
 	return problems
 }
 
-// unrelatedSelects returns the relationship selects of inputs, and of their
-// repeaters' and builders' items, whose related model has no resource.
 func unrelatedSelects(inputs []bind.Input, hasResource func(reflect.Type) bool) []bind.Input {
 	var found []bind.Input
 	for _, input := range inputs {
@@ -415,9 +373,7 @@ func unrelatedSelects(inputs []bind.Input, hasResource func(reflect.Type) bool) 
 	return found
 }
 
-// unlabeledFields returns component, a field with an empty label, and the
-// fields under it with one, each named with owner. A Hidden field shows
-// nothing, so it needs no label.
+// A Hidden field shows nothing, so it needs no label.
 func unlabeledFields(component schema.Component, owner string) []string {
 	encoded, err := json.Marshal(component)
 	if err != nil {

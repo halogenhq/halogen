@@ -1,6 +1,3 @@
-//! The assertions on what a write or an action left on the page: its toasts, its outcome, and the
-//! actions of its toasts, such as undo.
-
 use std::fmt::Display;
 
 use serde_json::Value;
@@ -175,7 +172,6 @@ impl<R> AssertableHalogenPage<R> {
 }
 
 impl<R> AssertableHalogenPage<R> {
-    /// The notifications that the page shows as toasts, in the order they were sent.
     fn toasts(&self) -> Vec<Value> {
         match self.page.page().flash.get("toasts") {
             Some(Value::Array(toasts)) => toasts.clone(),

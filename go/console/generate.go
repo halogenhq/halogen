@@ -20,18 +20,12 @@ import (
 	"go.laravel.com/str"
 )
 
-// generated is what --generate writes into a resource: its form's fields
-// and its table's columns, as Go expressions over the probe p, and the
-// columns that it leaves out.
 type generated struct {
-	fields  []string
-	columns []string
-	skipped []skippedColumn
-	// relations are the model's has_many and belongs_to_many relations,
-	// each of which a relation manager lists.
+	fields    []string
+	columns   []string
+	skipped   []skippedColumn
 	relations []string
-	// schema is whether a field names a value of the schema package, as a
-	// password's RequiredOn(schema.OperationCreate) does.
+	// A password's RequiredOn(schema.OperationCreate) names one.
 	schema bool
 }
 
@@ -40,37 +34,26 @@ type skippedColumn struct {
 	goType string
 }
 
-// modelField is a field of a model's struct, as its source declares it.
 type modelField struct {
-	name   string
-	column string
-	goType string
-	// relation is a relationship's kind, from its model tag, and foreignKey
-	// a belongs_to's column.
+	name       string
+	column     string
+	goType     string
 	relation   string
 	foreignKey string
-	// hasDefault is a column tagged db:",default", which the database fills
-	// when an insert leaves it out.
+	// The database fills the column when an insert leaves it out.
 	hasDefault bool
 }
 
-// modelStruct is a model's struct, as its source declares it.
 type modelStruct struct {
 	table  string
 	fields []modelField
 }
 
-// length reads a column type's length, as varchar(255) or character
-// varying(255) declare it.
 var length = regexp.MustCompile(`(?i)char[a-z ]*\((\d+)\)`)
 
-// unwritten are the columns that the database or the framework writes,
-// which a form leaves out.
+// The database or the framework writes them, so a form leaves them out.
 var unwritten = map[string]bool{"created_at": true, "updated_at": true, "deleted_at": true, "remember_token": true, "email_verified_at": true}
 
-// generate returns the fields and columns of the model named name, which
-// the models directory dir declares, over its table's columns in the
-// database on ctx.
 func generate(ctx context.Context, dir, name string) (generated, error) {
 	models, err := readModels(dir)
 	if err != nil {
@@ -180,9 +163,6 @@ func generate(ctx context.Context, dir, name string) (generated, error) {
 	return out, nil
 }
 
-// textField returns the input and the column of a text column: a textarea
-// for long text, which the table leaves out, and otherwise a text input
-// bounded by the column's length.
 func textField(p, column string, info db.ColumnInfo) (input, tableColumn string) {
 	kind := strings.ToLower(info.Type)
 	if strings.Contains(kind, "text") && !strings.Contains(kind, "char") {
@@ -204,7 +184,6 @@ func textField(p, column string, info db.ColumnInfo) (input, tableColumn string)
 	return input, fmt.Sprintf("table.NewTextColumn(%s).Searchable().Sortable()", p)
 }
 
-// isNumber reports whether a field of the Go type name holds a number.
 func isNumber(name string) bool {
 	switch name {
 	case "int", "int8", "int16", "int32", "int64", "uint", "uint8", "uint16", "uint32", "uint64", "float32", "float64", "numeric.Decimal":
@@ -214,8 +193,6 @@ func isNumber(name string) bool {
 	return false
 }
 
-// titleColumn returns the column that shows a related model's records, its
-// name or else its title, or nothing when it has neither.
 func titleColumn(model modelStruct) string {
 	for _, title := range []string{"name", "title"} {
 		for _, field := range model.fields {
@@ -228,10 +205,7 @@ func titleColumn(model modelStruct) string {
 	return ""
 }
 
-// readModels parses the models package in dir and returns its structs by
-// name, with each struct's table: the string that its TableName method
-// returns, or else its name in snake case and plural, as Laravel for Go
-// names a model's table.
+// A table is the TableName method's, or else the struct's name in snake case and plural, as Laravel for Go names it.
 func readModels(dir string) (map[string]modelStruct, error) {
 	entries, err := os.ReadDir(dir)
 	if err != nil {
@@ -276,9 +250,7 @@ func readModels(dir string) (map[string]modelStruct, error) {
 	return models, nil
 }
 
-// readFields returns a struct's exported, named fields with their columns
-// as Laravel for Go maps them: a db tag's name, or the field's name in snake
-// case. A field tagged db:"-" isn't a column.
+// A column is the db tag's name, or else the field's in snake case, as Laravel for Go maps them.
 func readFields(fields *ast.StructType) []modelField {
 	var out []modelField
 	for _, field := range fields.Fields.List {
@@ -324,8 +296,6 @@ func readFields(fields *ast.StructType) []modelField {
 	return out
 }
 
-// tableName returns the model and the table of a TableName method that
-// returns a string literal.
 func tableName(decl *ast.FuncDecl) (model, table string, ok bool) {
 	if decl.Name.Name != "TableName" || decl.Recv == nil || len(decl.Recv.List) != 1 || decl.Body == nil || len(decl.Body.List) != 1 {
 		return "", "", false

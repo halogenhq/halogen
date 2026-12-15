@@ -1,24 +1,13 @@
-//! The functions that run a bulk action on the selected records, which a resource and a relation
-//! manager share.
-
 use proc_macro2::TokenStream;
 use quote::quote;
 
 use super::Context;
 
-/// What a bulk run reports of each record that it ran on, beside its `record` and what it was
-/// `before`: `version`, the record's version that its undo compares, and `changes`, what the run
-/// changed, as the write events carry it. A resource reads both by its own rules, and a relation
-/// manager by its related resource's, under whose slug its undo puts the records back.
 pub(crate) struct RunReport {
     pub(crate) version: TokenStream,
     pub(crate) changes: TokenStream,
 }
 
-/// The functions that run a bulk action on the selected records, which a resource and a relation
-/// manager share: beside the action's own `authorize`, `allows` is whether the user may run it on
-/// `record`, and `write` runs it on the locked `record`. `title` is the name of the column that titles
-/// a record, as an `Option<&str>`.
 pub(crate) fn bulk_items(
     context: &Context,
     allows: TokenStream,
@@ -104,9 +93,6 @@ pub(crate) fn bulk_items(
     }
 }
 
-/// The body of `run_bulk_action`, which a resource and a relation manager share: each runs its
-/// `toolbar_actions` on the records of its scope, with `bulk_items`' functions. The outcome holds each
-/// selected key once: a key that finds no record in the scope stays rejected.
 pub(crate) fn bulk_run(database_transactions: &TokenStream, user: &syn::Path, allows: &TokenStream) -> TokenStream {
     quote! {
         let bulk_action = self.toolbar_actions.find(action)?;

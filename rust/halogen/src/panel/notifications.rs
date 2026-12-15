@@ -1,15 +1,11 @@
-//! How the panel tells its users what happened: the toasts' place, the toasts of failed requests,
-//! and the users' database notifications behind the bell.
-
 use std::sync::Arc;
 use std::time::Duration;
 
-use laravel::auth::Authenticatable;
 use laravel::http::StatusCode;
 use laravel::time::ZonedDateTimeArithmetic;
-use serde::Serialize;
 
 use super::{AnyPanel, Panel};
+use crate::PanelUser;
 use crate::database_notifications::store::{self, UserNotifications};
 use crate::errors::ErrorNotifications;
 use crate::i18n::Label;
@@ -18,17 +14,13 @@ use crate::resource::Resource;
 use crate::schema::{DatabaseNotificationsPosition, NotificationsPosition};
 use crate::store::DatabaseNotificationStore;
 
-/// How often the bell reloads the unread count, as Filament's `DatabaseNotifications::$pollingInterval`.
 const DATABASE_POLLING_INTERVAL: Duration = Duration::from_secs(30);
 
 pub(crate) struct Notifications<U> {
-    /// Where the toasts show.
     pub(crate) position: NotificationsPosition,
     pub(crate) errors: ErrorNotifications,
-    /// The store of the users' notifications.
     pub(crate) database: Option<Arc<dyn UserNotifications<U>>>,
     pub(crate) database_polling_interval: Option<Duration>,
-    /// Where the bell sits.
     pub(crate) database_position: DatabaseNotificationsPosition,
 }
 
@@ -56,7 +48,7 @@ impl<U> Clone for Notifications<U> {
     }
 }
 
-impl<U: Authenticatable + Serialize, I: PanelId> Panel<U, I> {
+impl<U: PanelUser, I: PanelId> Panel<U, I> {
     /// Where the toasts show: the top or bottom edge of the page, at its start, center or end, which
     /// follow the writing direction. They show at the bottom end unless set.
     pub fn notifications_position(mut self, position: NotificationsPosition) -> Self {
@@ -155,8 +147,6 @@ impl<U: Authenticatable + Serialize, I: PanelId> Panel<U, I> {
     }
 }
 
-/// What tells its user how it went in a database notification in a panel that keeps none: an
-/// import, a queued export and a queued action, of a resource or of its relation managers.
 pub(crate) fn problems<U: 'static>(panel: &AnyPanel<U>) -> Vec<String> {
     let mut problems = Vec::new();
     for resource in &panel.resources {
@@ -210,8 +200,6 @@ pub(crate) fn problems<U: 'static>(panel: &AnyPanel<U>) -> Vec<String> {
     problems
 }
 
-/// The names of the [queued](crate::ActionDefinition::queued) actions of `resource`'s rows, toolbar
-/// and pages' headers.
 fn queued_actions<U: 'static>(resource: &dyn Resource<U>) -> Vec<String> {
     let table = resource.schema().declared().table;
     let headers = resource.schema().page_headers();

@@ -1,17 +1,12 @@
-//! The panel as the application's service provider: what it registers and boots, with the route
-//! of its renderer's bundle that the application's panels share, and [`HalogenServiceProvider`],
-//! which registers Halogen's commands without a panel.
-
 use std::marker::PhantomData;
 use std::sync::{Arc, Mutex, PoisonError, Weak};
 
-use laravel::auth::Authenticatable;
 use laravel::container::{Container, Registrar};
 use laravel::foundation::ServiceProvider;
-use serde::Serialize;
 
 use super::Panel;
 use super::mounted::Panels;
+use crate::PanelUser;
 use crate::api::problem::{self, ApiPaths};
 use crate::auth::current_password::CurrentPasswordCheck;
 use crate::csp::{ContentSecurityPolicy, Directive};
@@ -19,7 +14,7 @@ use crate::panel_id::PanelId;
 use crate::plugin::{PluginInstalls, Source};
 use crate::renderer::{PanelRenderer, Renderer};
 
-impl<U: Authenticatable + Serialize, I: PanelId> ServiceProvider for Panel<U, I> {
+impl<U: PanelUser, I: PanelId> ServiceProvider for Panel<U, I> {
     /// Loads Halogen's config sections, such as enterprise-managed authorization's, from the
     /// environment, and the sections of the plugins that no panel before this one added
     /// ([`Plugin::config`](crate::Plugin::config)).
@@ -161,21 +156,14 @@ impl<R: Renderer> ServiceProvider for HalogenServiceProvider<R> {
     }
 }
 
-/// The renderers whose bundle's route each application has, by the address of its configuration,
-/// with a token that its container keeps, so that the entry lives as long as the application: a
-/// configuration's address is the application's own only while its token lives.
+// A configuration's address is the application's own only while its token lives, so its container keeps the token.
 static BUNDLE_ROUTES: Mutex<Vec<Routed>> = Mutex::new(Vec::new());
 
-/// An application's entry in [`BUNDLE_ROUTES`]: its configuration's address, its token and the IDs
-/// of the renderers whose bundle it routes.
 type Routed = (usize, Weak<BundleRoutes>, Vec<&'static str>);
 
-/// The token of an application's entry in [`BUNDLE_ROUTES`], which its container keeps.
 struct BundleRoutes;
 
-/// Whether the panel that `app` registers adds the route of the bundle of the renderer `id`: the
-/// application's first panel with that renderer does, and the others share its route, since the
-/// application refuses a route registered twice.
+// The application refuses a route registered twice.
 fn routes_bundle(app: &mut Registrar, id: &'static str) -> bool {
     let address = std::ptr::from_ref(app.config()) as usize;
     let mut applications = BUNDLE_ROUTES.lock().unwrap_or_else(PoisonError::into_inner);

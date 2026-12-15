@@ -2,7 +2,7 @@ import type { SelectOption, SelectOptionPaginator } from '@halogenhq/core';
 import { useAsyncOptions } from '@ui-sdk/react/async-options';
 import { ComboboxCreate } from '@ui-sdk/react/combobox';
 import { PencilIcon, PlusIcon } from 'lucide-react';
-import { lazy, useState } from 'react';
+import { useState } from 'react';
 import { Suspense } from '@/components/suspense';
 import type { ListProps, SingleProps } from '@/components/fields/select';
 import { Chips, labelOf, Options, SearchInput } from '@/components/fields/select-parts';
@@ -11,10 +11,9 @@ import { InputGroupButton } from '@/components/ui/input-group';
 import { useListAnnouncement } from '@/hooks/use-list-announcement';
 import { getJson } from '@/lib/http';
 import { useTranslator } from '@/lib/i18n';
+import { lazyExport } from '@/lib/lazy';
 
-const OptionFormDialog = lazy(() =>
-    import('@/components/fields/option-form').then((module) => ({ default: module.OptionFormDialog })),
-);
+const OptionFormDialog = lazyExport(() => import('@/components/fields/option-form'), 'OptionFormDialog');
 
 export type Related = {
     url: string;
@@ -87,7 +86,7 @@ export function RelationshipSingle({
     );
 }
 
-// The chips of the records that a `belongs_to_many` select links, over a combobox that searches them on the server.
+// The chips of the records that a many-to-many select links, over a combobox that searches them on the server.
 export function RelationshipMultiple({
     choice,
     value,
@@ -153,14 +152,10 @@ export function RelationshipMultiple({
     );
 }
 
-/**
- * The options of a relationship's combobox, through UI SDK's async options: `initial` until it first opens, or with
- * `preload` until it shows, which loads the first records from its options endpoint, a field's or a select column's,
- * and then the records that the typed search finds, each once no save is in flight (see `afterWrites`). The server
- * filters them, so the combobox keeps every one it gets. The endpoint sends them a page at a time with their total,
- * and the next page loads as the list reaches its last option; a page's own form, whose endpoint sends one list, loads
- * no more.
- */
+// The server filters the records, so the combobox keeps every one it gets. Its first load waits until it opens, or with
+// `preload` until it shows, and each load waits for a save in flight (see `afterWrites`). The endpoint sends a page at
+// a time with the total, and the next page loads as the list reaches its last option; a page's own form, whose endpoint
+// sends one list, loads no more.
 export function useRelatedSearch(
     { url, preload, params, debounce }: Pick<Related, 'url' | 'preload' | 'params' | 'debounce'>,
     initial: SelectOption[],

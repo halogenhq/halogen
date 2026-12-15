@@ -20,7 +20,7 @@ const rows: Record<From, string> = {
     '7xl': '@7xl:flex-row @7xl:items-start',
 };
 
-/** The room that a growing component takes in the row. */
+// The room that a growing component takes in the row.
 const growers: Record<From, string> = {
     default: 'min-w-0 flex-1',
     xs: 'min-w-0 @xs:flex-1',
@@ -36,7 +36,7 @@ const growers: Record<From, string> = {
     '7xl': 'min-w-0 @7xl:flex-1',
 };
 
-/** The aside's width in the row: the theme's `--aside-width`. */
+// The theme's `--aside-width` in the row.
 const asides: Record<From, string> = {
     default: 'w-aside shrink-0',
     xs: '@xs:w-aside @xs:shrink-0',
@@ -52,10 +52,8 @@ const asides: Record<From, string> = {
     '7xl': '@7xl:w-aside @7xl:shrink-0',
 };
 
-/**
- * The row of a `Flex`: its components under one another, and in a row once its own container is as wide as its `from`
- * size, or always without one, so that a main column and an aside sit side by side only where the region holds both.
- */
+// A row once its own container is as wide as its `from` size, or always without one, so that a main column and an aside
+// sit side by side only where the region holds both.
 export function FlexLayout({ component, className, ...props }: ComponentProps<'div'> & { component: Flex }) {
     return (
         <div data-slot="flex-container" className="@container">
@@ -68,10 +66,7 @@ export function FlexLayout({ component, className, ...props }: ComponentProps<'d
     );
 }
 
-/**
- * The class of a component in the row of `flex`: one whose `grow` is `false` keeps the aside's width there, and the
- * others share the room that is left.
- */
+// A component whose `grow` is `false` keeps the aside's width, and the others share the room that is left.
 export function flexItem(flex: Flex, component: { grow?: boolean | null }) {
     return component.grow === false ? asides[flex.from ?? 'default'] : growers[flex.from ?? 'default'];
 }

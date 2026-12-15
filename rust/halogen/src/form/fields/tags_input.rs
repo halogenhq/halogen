@@ -236,8 +236,6 @@ impl<M> TagsInput<M> {
 field!(TagsInput);
 trimmed!(TagsInput);
 
-/// The tags in `text`, split at `separator`, without the whitespace around each and without empty
-/// ones.
 fn tags<'a>(text: &'a str, separator: &'a str) -> impl Iterator<Item = &'a str> {
     text.split(separator).map(str::trim).filter(|tag| !tag.is_empty())
 }

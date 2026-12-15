@@ -30,8 +30,6 @@ func init() {
 	})
 }
 
-// runs is what every action of the cases does: it allows everyone and
-// changes nothing.
 type runs struct{}
 
 func (runs) Authorize(context.Context, *staff, *post) error { return nil }
@@ -116,7 +114,6 @@ func (HandOver) Handle(context.Context, *post, *staff, handOverInput) (*action.R
 	return action.None(), nil
 }
 
-// runsEach is what every bulk action of the cases does on each record.
 type runsEach struct{}
 
 func (runsEach) Authorize(context.Context, *staff, *post) error { return nil }
@@ -149,8 +146,6 @@ func (DraftSelected) Definition(d *action.Definition[post, struct{}]) *action.De
 	})
 }
 
-// runsOnForm is what every form action of the cases does: it allows
-// everyone and changes nothing.
 type runsOnForm struct{}
 
 func (runsOnForm) Authorize(context.Context, *staff, *post) error { return nil }
@@ -177,15 +172,12 @@ func (ShortenTitle) Definition(d *action.Definition[post, struct{}]) *action.Def
 	return d.Label("Shorten").Link()
 }
 
-// actionsOf returns the posts' resource with a title column, whose row
-// actions and toolbar actions place sets.
 func actionsOf(t testing.TB, place func(r *halogen.Resource[post, staff]) *halogen.Resource[post, staff]) schema.Resource {
 	t.Helper()
 
 	return placedOf(t, func(p *post) *table.Table { return table.New(table.NewTextColumn(&p.Title)) }, place)
 }
 
-// onRows sets the row actions of a case, and no toolbar actions.
 func onRows(items ...action.Item) func(r *halogen.Resource[post, staff]) *halogen.Resource[post, staff] {
 	return func(r *halogen.Resource[post, staff]) *halogen.Resource[post, staff] {
 		return r.RecordActions(items...).ToolbarActions()
@@ -277,8 +269,7 @@ func sectionActions(t testing.TB) []halogentest.Parts {
 	}
 }
 
-// layoutOptionsWithActions builds every case of forms/layout-options: those
-// of layoutOptions, and the two whose section and callout show form actions.
+// Those of layoutOptions, and the two whose section and callout show form actions.
 func layoutOptionsWithActions(t testing.TB) []halogentest.Parts {
 	others := layoutOptions(t)
 	flex := halogentest.Parts{Form: new(formOf(t, func(p *post) *form.Form {
@@ -322,8 +313,6 @@ func layoutOptionsWithActions(t testing.TB) []halogentest.Parts {
 	return append([]halogentest.Parts{flex, others[0], content}, others[1:]...)
 }
 
-// managerOf returns the posts' resource as a relation manager's table
-// shows it: a title column, the header's actions and the rows' actions.
 func managerOf(t testing.TB, header []action.Item, rows []action.Item) schema.Resource {
 	t.Helper()
 	shown := actionsOf(t, func(r *halogen.Resource[post, staff]) *halogen.Resource[post, staff] {

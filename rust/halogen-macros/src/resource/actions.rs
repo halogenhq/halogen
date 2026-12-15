@@ -1,7 +1,3 @@
-//! The lists of actions that a resource shows in its rows, its toolbar and its pages' headers, and
-//! a relation manager in its rows, its toolbar and its header, with the checks of where each action
-//! shows at boot.
-
 use proc_macro2::TokenStream;
 use quote::{format_ident, quote};
 
@@ -9,11 +5,6 @@ use super::Declaration;
 use super::export::Exchange;
 use crate::relation_manager::Uses;
 
-/// The constructor's code that builds the action lists, from the resource's hooks or else the
-/// defaults. Without its own lists, a resource shows Edit and Delete in each row's menu, offers
-/// Delete on the selected records, View and Delete in the edit page's header, which a simple
-/// resource hasn't, Edit in the View page's, and its import and export in the list's. A relation
-/// manager shows Edit and Delete in each row, nothing to select, and Create in its header.
 pub(super) fn action_lists(declaration: &Declaration, exchange: &Exchange) -> syn::Result<TokenStream> {
     match declaration.manager {
         None => resource_lists(declaration, exchange),
@@ -21,8 +12,6 @@ pub(super) fn action_lists(declaration: &Declaration, exchange: &Exchange) -> sy
     }
 }
 
-/// The list that the hook `name` returns, built on a new `kind` of the module `module`, or else
-/// `default`.
 fn list(
     declaration: &Declaration,
     name: &str,
@@ -78,9 +67,10 @@ fn resource_lists(declaration: &Declaration, exchange: &Exchange) -> syn::Result
     let place = |configured: bool, method: TokenStream, name: TokenStream| {
         configured.then(|| {
             quote! {
-                let actions = match toolbar_actions.has_builtin(::halogen::schema::BuiltinActionName::#name) {
-                    true => actions,
-                    false => actions.#method(),
+                let actions = if toolbar_actions.has_builtin(::halogen::schema::BuiltinActionName::#name) {
+                    actions
+                } else {
+                    actions.#method()
                 };
             }
         })
@@ -110,13 +100,14 @@ fn resource_lists(declaration: &Declaration, exchange: &Exchange) -> syn::Result
         "edit_header_actions",
         "Actions",
         "action",
-        match declaration.args.simple {
-            true => quote!(::halogen::action::Actions::new()),
-            false => quote!(
+        if declaration.args.simple {
+            quote!(::halogen::action::Actions::new())
+        } else {
+            quote!(
                 ::halogen::action::Actions::new()
                     .add::<::halogen::action::ViewAction>()
                     .add::<::halogen::action::DeleteAction>()
-            ),
+            )
         },
     )?;
     let view_header_actions = lists(

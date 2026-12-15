@@ -14,10 +14,10 @@ import { cn } from '@/lib/cn';
 import { useTranslator } from '@/lib/i18n';
 import { toast } from '@/lib/toast';
 
-/** The query string parameters of the list that an export leaves out, as it holds every matching record. */
+// An export holds every matching record, whatever the page.
 const PAGING = ['page', 'per_page', 'cursor', 'total'];
 
-/** The names of the built-in kinds of file, as the dialog offers them; the server names any other. */
+// The server names any other kind of file.
 const FORMATS: Record<string, string> = {
     csv: 'CSV',
     xlsx: 'Excel (XLSX)',
@@ -25,27 +25,21 @@ const FORMATS: Record<string, string> = {
 
 type Props = {
     exporter: Exporter;
-    /** The endpoint that starts the export. */
     url: string;
-    /** The resource's plural label, which the heading names. */
+    // Plural, for the heading.
     label: string;
-    /** The route keys of the selected records, which the file holds alone, or none for every matching record. */
+    // The selected records, or none for every matching record.
     keys?: string[];
-    /** The route keys of the matching records that the file leaves out, those deselected after selecting every one. */
+    // Those deselected after selecting every matching record.
     except?: string[];
-    /** How many records the selection holds, or none for the list's own total. */
+    // The selection's, or none for the list's own total.
     count?: number;
     open: boolean;
     onOpenChange: (open: boolean) => void;
 };
 
-/**
- * The dialog of a list's export: the columns that the file holds, checked as the table shows them, the kind of file,
- * when the export offers more than one, and how many records the file holds. The export downloads the records that the
- * list's search, filters, tab and sort select, or the selected ones. A file that streams downloads at once, through
- * the one-time link that the server answers with; a queued one sends a notification once it is written, which the
- * server's toast says.
- */
+// A file that streams downloads at once, through the one-time link that the server answers with. A queued one sends a
+// notification once it is written, which the server's toast says.
 export function ExportDialog({ exporter, url, label, keys, except, count, open, onOpenChange }: Props) {
     const t = useTranslator();
     const id = useId();

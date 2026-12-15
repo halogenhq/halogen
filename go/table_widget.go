@@ -17,21 +17,10 @@ import (
 	"halogenhq.dev/halogen/schema"
 )
 
-// narrowedIndex is a resource whose list reads a narrowed query and a
-// first page of a size of its own, as a table widget reads it.
 type narrowedIndex interface {
 	indexNarrowed(req *web.Request, query schema.TableQuery, narrow func(query any) any, limit int) (recordList, error)
 }
 
-// tableData returns the table of the records of model's resource in the
-// panel that r's query string asks for, from defaults where it asks for
-// nothing: the resource's schema with the columns that defaults keep and no
-// toolbar or header actions, its record actions only when defaults offer
-// them, a page of its records with what the user may do to each, and the
-// query that read them. r is the request with the table's own query
-// string, as namespaced gives it. A model without a resource in the panel
-// is a 404, and a resource that doesn't let the user list its records a
-// 403.
 func (p *Panel[U]) tableData(r *web.Request, model reflect.Type, defaults bind.TableDefaults) (schema.TableWidgetData, error) {
 	resource, ok := p.resourceOf(model)
 	if !ok {
@@ -120,9 +109,7 @@ func (p *Panel[U]) tableData(r *web.Request, model reflect.Type, defaults bind.T
 	return data, nil
 }
 
-// checkPerPage fails unless options, the page sizes of the table of the
-// resource slug, offer perPage, a table widget's own, which the table would
-// otherwise replace with its default size, unnoticed.
+// The table would replace a size that it doesn't offer with its default, unnoticed.
 func checkPerPage(perPage int, options []int64, slug string) error {
 	if slices.Contains(options, int64(perPage)) {
 		return nil
@@ -131,7 +118,6 @@ func checkPerPage(perPage int, options []int64, slug string) error {
 	return fmt.Errorf("halogen: TableWidget.PerPage(%d) isn't a page size of the %s table, which offers %v: offer it with the table's Paginated, or choose one of those", perPage, slug, options)
 }
 
-// keepColumns returns the columns that names name, in names' order.
 func keepColumns(columns []schema.Column, names []string) []schema.Column {
 	kept := []schema.Column{}
 	for _, name := range names {
@@ -147,8 +133,6 @@ func keepColumns(columns []schema.Column, names []string) []schema.Column {
 	return kept
 }
 
-// withTab returns r with tab=name in its query string, as a click on the
-// table's tab sends it, whose list opens that tab if the table has it.
 func withTab(r *web.Request, name string) *web.Request {
 	inner := r.Clone(r.Context())
 	inner.URL.RawQuery = strings.TrimPrefix(inner.URL.RawQuery+"&tab="+url.QueryEscape(name), "&")
@@ -156,8 +140,6 @@ func withTab(r *web.Request, name string) *web.Request {
 	return r.WithHTTP(inner)
 }
 
-// unaskedFilters returns filters, unless rawQuery, a table's own query
-// string, sets any of the table's filters.
 func unaskedFilters(filters map[string]schema.FilterValue, rawQuery string) map[string]schema.FilterValue {
 	for pair := range strings.SplitSeq(rawQuery, "&") {
 		escaped, _, _ := strings.Cut(pair, "=")
@@ -169,10 +151,6 @@ func unaskedFilters(filters map[string]schema.FilterValue, rawQuery string) map[
 	return filters
 }
 
-// indexNarrowed returns the page of records that query asks for, as Index
-// does, among those that narrow keeps, a func over a *model.Builder[M], or
-// every one for nil. With a limit, it returns the first limit records
-// alone, as a page without a pager.
 func (r *Resource[M, U]) indexNarrowed(req *web.Request, query schema.TableQuery, narrow func(query any) any, limit int) (recordList, error) {
 	scoped := r.scoped(req)
 	if narrow != nil {

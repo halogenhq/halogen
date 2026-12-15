@@ -18,7 +18,7 @@ import type {
 import { GROUP, groupParam, listsTableOrder, RECORD_PROPS } from '@halogenhq/core/table';
 import { besideFrom, sidebarSide } from '@halogenhq/core/filters';
 import { router, usePage } from '@inertiajs/react';
-import { lazy, use, useMemo, useState, type ReactNode } from 'react';
+import { use, useMemo, useState, type ReactNode } from 'react';
 import { Suspense } from '@/components/suspense';
 import { actionsOf } from '@/components/actions/action-group-menu';
 import { useActionRunner, type ActionRunner } from '@/components/actions/action-runner';
@@ -41,31 +41,16 @@ import { useBulkSelection } from '@/hooks/use-bulk-selection';
 import { useFilterLabels } from '@/hooks/use-filter-labels';
 import { useListQuery } from '@/hooks/use-list-query';
 import { useTranslator } from '@/lib/i18n';
+import { lazyExport } from '@/lib/lazy';
 import type { ClientTable } from '@/lib/table-features';
 
 // A list's filters beside it, above, below or in a sidebar, load with the first list that has them.
-const FiltersPanel = lazy(() =>
-    import('@/components/filters/table-filters').then((module) => ({
-        default: module.FiltersPanel,
-    })),
-);
+const FiltersPanel = lazyExport(() => import('@/components/filters/table-filters'), 'FiltersPanel');
 // The modal of a table whose rows preview their record, which loads as a row first opens it.
-const ViewModal = lazy(() =>
-    import('@/components/actions/view-modal').then((module) => ({
-        default: module.ViewModal,
-    })),
-);
+const ViewModal = lazyExport(() => import('@/components/actions/view-modal'), 'ViewModal');
 // The empty state and the filters' chips show only on some visits, so the list's first load leaves their code out.
-const DataTableEmpty = lazy(() =>
-    import('@/components/table/data-table-empty').then((module) => ({
-        default: module.DataTableEmpty,
-    })),
-);
-const FilterIndicators = lazy(() =>
-    import('@/components/filters/filter-indicators').then((module) => ({
-        default: module.FilterIndicators,
-    })),
-);
+const DataTableEmpty = lazyExport(() => import('@/components/table/data-table-empty'), 'DataTableEmpty');
+const FilterIndicators = lazyExport(() => import('@/components/filters/filter-indicators'), 'FilterIndicators');
 
 // A table that another page embeds keeps its state in the page's query string under `namespace`, as `posts[page]`,
 // and reloads the page's prop `prop` alone.
@@ -140,9 +125,12 @@ export function DataTable(props: Props) {
 
 let clientTable: Promise<ClientTable> | undefined;
 
+function loadClientTable() {
+    return (clientTable ??= import('@/lib/client-table-features').then((module) => module.clientTable));
+}
+
 function ClientDataTable(props: Props) {
-    clientTable ??= import('@/lib/client-table-features').then((module) => module.clientTable);
-    return <ListTable {...props} client={use(clientTable)} />;
+    return <ListTable {...props} client={use(loadClientTable())} />;
 }
 
 export function DataTableLoading({ resource }: { resource: Resource }) {

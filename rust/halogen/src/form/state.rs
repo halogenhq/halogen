@@ -1,6 +1,3 @@
-//! Server-side reactivity: a live field's `after_state_updated`, which reads and changes its form's
-//! state as the browser holds it, and answers with what it changed (FRM-01).
-
 use std::any::{Any, type_name};
 use std::fmt;
 use std::marker::PhantomData;
@@ -121,7 +118,6 @@ impl<M> FormState<M> {
         self.patch.fields.entry(name.to_owned()).or_default()
     }
 
-    /// The same state, of the model `N`, to hand it across an erased hook.
     pub(crate) fn of<N>(self) -> FormState<N> {
         FormState {
             operation: self.operation,
@@ -165,13 +161,10 @@ where
 
 type HookFn = dyn for<'s> Fn(&'s mut FormState<()>, &'s (dyn Any + Send + Sync)) -> BoxFuture<'s, ()> + Send + Sync;
 
-/// A field's `after_state_updated` or a wizard step's `after_validation`, with the form's model and
-/// the user's type erased: a user of another type than the one it takes is a server error.
 #[derive(Clone)]
 pub(crate) struct StateHook(Arc<HookFn>);
 
 impl StateHook {
-    /// `hook`, which `owner` names in its error, such as "the `title` field's `after_state_updated`".
     pub(crate) fn new<M, U, F>(owner: String, hook: F) -> Self
     where
         M: 'static,
@@ -199,7 +192,6 @@ impl StateHook {
 }
 
 impl StateHook {
-    /// Runs the hook on `state` for `user`.
     pub(crate) async fn run(&self, state: &mut FormState<()>, user: &(dyn Any + Send + Sync)) -> laravel::Result<()> {
         (self.0)(state, user).await
     }
@@ -211,9 +203,6 @@ impl fmt::Debug for StateHook {
     }
 }
 
-/// What one user may read and change of a form's state on one page: the fields that its page shows
-/// them, and of those, the ones that they may change there. A live field's hook and a form action
-/// read the state and answer through it.
 pub(crate) struct Reach<'a> {
     fields: &'a [&'a Field],
     access: &'a FieldAccess,
@@ -221,7 +210,6 @@ pub(crate) struct Reach<'a> {
 }
 
 impl<'a> Reach<'a> {
-    /// What the user whose `access` it is reaches of `fields` on `operation`'s page.
     pub(crate) fn new(fields: &'a [&'a Field], access: &'a FieldAccess, operation: Operation) -> Self {
         Self {
             fields,
@@ -230,12 +218,10 @@ impl<'a> Reach<'a> {
         }
     }
 
-    /// The page the form is on.
     pub(crate) fn operation(&self) -> Operation {
         self.operation
     }
 
-    /// Whether the page shows the user the field `name`.
     pub(crate) fn is_shown(&self, name: &str) -> bool {
         !self.access.is_hidden(name)
             && self
@@ -244,7 +230,6 @@ impl<'a> Reach<'a> {
                 .any(|field| field.name() == name && !field.is_hidden_on(self.operation))
     }
 
-    /// Whether the user may change the field `name` on the page.
     pub(crate) fn is_writable(&self, name: &str) -> bool {
         !self.access.is_locked(name)
             && self
@@ -253,15 +238,11 @@ impl<'a> Reach<'a> {
                 .any(|field| field.name() == name && field.is_writable_on(self.operation))
     }
 
-    /// The state that `input`, the form's state as the browser sent it, gives the user: the values of
-    /// the fields that the page shows them.
     pub(crate) fn state(&self, input: Map<String, Value>) -> FormState<()> {
         let values = input.into_iter().filter(|(name, _)| self.is_shown(name)).collect();
         FormState::new(self.operation, values)
     }
 
-    /// What the page receives of what `state` changed: the values set in the fields that the user may
-    /// change, and the changes of how it shows those that it shows them.
     pub(crate) fn patch(&self, state: FormState<()>) -> FormStatePatch {
         let mut patch = state.patch;
         patch.state.retain(|name, _| self.is_writable(name));
@@ -270,21 +251,6 @@ impl<'a> Reach<'a> {
     }
 }
 
-/// What the `after_state_updated` of the field `field`, one of `fields`, makes of `input`, the
-/// state of their form on `operation`'s page as the browser sent it when the field changed, for
-/// `user`, who may do what `access` says with the fields: the values that it set among the fields
-/// that the user may change there, and what it changed of how the page shows those that they may see.
-/// The hook reads only the values of the fields that the user may see there.
-///
-/// `field` is a field's name, or the path of a field of an item of a list, as `speakers.1.name` or a
-/// builder's block's `sections.2.data.post_id`, whose hook reads and sets the item's own fields, by
-/// what the user may do with them, and whose patch is keyed by their paths.
-///
-/// # Errors
-///
-/// A `404` when the page doesn't show the field, or the item that holds it, or it has no
-/// `after_state_updated`, a `403` when the user may not change it, or the list that holds it, and
-/// the hook's own errors.
 pub(crate) async fn update_state(
     fields: &[&Field],
     access: &FieldAccess,
@@ -296,8 +262,6 @@ pub(crate) async fn update_state(
     update_in(fields, access, operation, field, input, user, false).await
 }
 
-/// [`update_state`] within a form whose fields the user may not change at all when `locked`, as the
-/// items of a list that they may not change.
 fn update_in<'a>(
     fields: &'a [&'a Field],
     access: &'a FieldAccess,
@@ -347,8 +311,6 @@ fn update_in<'a>(
     })
 }
 
-/// `patch`, the patch of an item's fields, keyed by their paths in the form, under `path`, the path
-/// of the item's values, as `sections.2.data`.
 fn within(path: &str, patch: FormStatePatch) -> FormStatePatch {
     FormStatePatch {
         state: patch
@@ -364,13 +326,6 @@ fn within(path: &str, patch: FormStatePatch) -> FormStatePatch {
     }
 }
 
-/// Runs the `after_state_hydrated` and `format_state` hooks of each extra input of `fields` on its
-/// value in `record`, which the resource's `mutate_before_fill` sets after the record's own
-/// columns were hydrated.
-///
-/// # Errors
-///
-/// A `500` when a hook can't read its field's value.
 pub(crate) fn hydrate_extra_inputs(fields: &[&Field], record: &mut Value) -> laravel::Result<()> {
     let Value::Object(values) = record else {
         return Ok(());
@@ -383,8 +338,6 @@ pub(crate) fn hydrate_extra_inputs(fields: &[&Field], record: &mut Value) -> lar
     Ok(())
 }
 
-/// The paths of the live fields among `fields`, a form's, and of those of its lists' items, as
-/// `title` or `sections.story.post_id`: the fields with an `after_state_updated`.
 pub(crate) fn live_fields<'a>(fields: impl IntoIterator<Item = &'a Field>) -> Vec<String> {
     let fields: Vec<&Field> = fields.into_iter().collect();
     fields
@@ -396,9 +349,7 @@ pub(crate) fn live_fields<'a>(fields: impl IntoIterator<Item = &'a Field>) -> Ve
         .collect()
 }
 
-/// Why nothing would run the `after_state_updated` of the fields of `form`, `owner`'s, such as
-/// "the record page `seo`'s form", or of its lists' items: only a resource's forms, a schema page's
-/// and a relation manager's send their state. `None` when no field of the form has one.
+// Only the forms of a resource, a schema page and a relation manager send their state.
 pub(crate) fn live_fields_problem<M: 'static>(form: &Form<M>, owner: &str) -> Option<String> {
     let names: Vec<String> = live_fields(form.fields())
         .into_iter()
@@ -413,10 +364,7 @@ pub(crate) fn live_fields_problem<M: 'static>(form: &Form<M>, owner: &str) -> Op
     })
 }
 
-/// Why nothing would run the `after_validation` of the steps of `form`'s wizard, `owner`'s: only the
-/// forms of a resource, a relation manager, a schema page with a submit and an action's modal run
-/// it, on the Precognition request of their save, submit or run. `None` when no step of the form
-/// has one.
+// Only the forms of a resource, a relation manager, a schema page with a submit and an action's modal run it.
 pub(crate) fn after_validation_problem<M: 'static>(form: &Form<M>, owner: &str) -> Option<String> {
     let steps: Vec<String> = form
         .steps()
@@ -584,7 +532,6 @@ mod tests {
         assert!(live_fields_problem(&Form::<Post>::new().components((TextInput::new(Post::TITLE),)), "x").is_none());
     }
 
-    /// A speaker of a talk, as `#[derive(halogen::Input)]` would make it an item.
     #[derive(Debug, Serialize, Deserialize)]
     struct Speaker {
         name: String,
@@ -614,7 +561,6 @@ mod tests {
         }
     }
 
-    /// `Post::speakers`, a JSON list of speakers.
     struct Speakers;
 
     impl ModelColumn<Post> for Speakers {

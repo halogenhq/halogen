@@ -9,21 +9,18 @@ import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
 import { useTranslator } from '@/lib/i18n';
 
-/** A custom block to insert, or one of the content's to edit, at `pos`, with its config. */
+// At `pos` when it edits one of the content's.
 export type BlockEdit = { block: RichEditorBlock; config?: Record<string, unknown>; pos?: number };
 
 type Options = {
-    /** The editor's own routes, under which the server previews its blocks. */
+    // The server previews the blocks under it.
     url: string;
     blocks: RichEditorBlock[];
-    /** Opens the block's modal. */
     edit: (edit: BlockEdit) => void;
 };
 
-/**
- * A custom block: a `<div data-type="customBlock" data-id data-config>`, as the server's sanitizer keeps it, which the
- * editor shows as the server previews it, in a frame that names it and edits or removes it.
- */
+// A `<div data-type="customBlock" data-id data-config>`, as the server's sanitizer keeps it, which the editor shows as
+// the server previews it.
 export const CustomBlock = Node.create<Options>({
     name: 'customBlock',
     group: 'block',
@@ -60,20 +57,21 @@ function BlockView({ node, extension, getPos, deleteNode, editor }: ReactNodeVie
     const { url, blocks, edit } = extension.options as Options;
     const id = node.attrs.id as string;
     const config = node.attrs.config as Record<string, unknown>;
+    const stored = JSON.stringify(config);
     const block = blocks.find((candidate) => candidate.id === id) ?? { id, label: id };
     const [preview, setPreview] = useState<{ html?: string; failed?: boolean }>({});
 
     useEffect(() => {
         let current = true;
         setPreview({});
-        storedBlockPreview(url, id, config).then(
+        storedBlockPreview(url, id, JSON.parse(stored) as Record<string, unknown>).then(
             (html) => current && setPreview({ html }),
             () => current && setPreview({ failed: true }),
         );
         return () => {
             current = false;
         };
-    }, [url, id, JSON.stringify(config)]);
+    }, [url, id, stored]);
 
     return (
         <NodeViewWrapper

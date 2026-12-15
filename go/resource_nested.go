@@ -18,23 +18,17 @@ import (
 	"halogenhq.dev/halogen/schema"
 )
 
-// nesting is where a nested resource's records live: under a record of its
-// parent resource, whose key their belongs-to relationship holds. Bound to
-// a request, it holds the parent record that the URL names.
 type nesting[M any, U auth.Authenticatable] struct {
 	parent       resourceFor[U]
 	relationship func(probe *bind.Probe, p *M) (bind.Relation, error)
-	// title returns a parent record's title, and owner the value of its
-	// column that the relationship's foreign key holds.
+	// title is a parent record's, and owner the value that the relationship's foreign key holds.
 	title func(record any) (string, error)
 	owner func(record any, column string) (any, error)
 	// What Boot resolves.
 	foreignKey string
 	ownerKey   string
 	field      []int
-	// What a request binds: the parent record, its route key, and the
-	// resource's own slug, under the record's path in a bound one's. Under
-	// names the route key alone, or why it can't, unnamed.
+	// What a request binds, or Under, which names the parent's route key alone, or why it can't, unnamed.
 	key     string
 	record  any
 	slug    string
@@ -66,8 +60,6 @@ func (r *Resource[M, U]) ParentResource[P any](parent *Resource[P, U], relations
 	return r
 }
 
-// parent returns the resource that the resource nests under with
-// ParentResource, or nil.
 func (r *Resource[M, U]) parent() resourceFor[U] {
 	if r.nested == nil {
 		return nil
@@ -76,13 +68,10 @@ func (r *Resource[M, U]) parent() resourceFor[U] {
 	return r.nested.parent
 }
 
-// isNested reports whether the resource nests under another's records.
 func (r *Resource[M, U]) isNested() bool {
 	return r.parent() != nil
 }
 
-// parentLabels returns the labels of the resource that the resource nests
-// under, and false for none.
 func (r *Resource[M, U]) parentLabels() (Labels, bool) {
 	if parent := r.parent(); parent != nil {
 		return parent.Labels(), true
@@ -91,8 +80,6 @@ func (r *Resource[M, U]) parentLabels() (Labels, bool) {
 	return Labels{}, false
 }
 
-// nestedProblems resolves the relationship that a nested resource's records
-// belong to their parent's through.
 func (r *Resource[M, U]) nestedProblems(probe *bind.Probe, p *M) []error {
 	if r.parentBadge != nil && (r.nested == nil || r.parentType != r.nested.parent.modelType()) {
 		return []error{fmt.Errorf("ParentNavigationBadgeFunc needs the model of its ParentResource")}
@@ -123,9 +110,6 @@ func (r *Resource[M, U]) nestedProblems(probe *bind.Probe, p *M) []error {
 	return nil
 }
 
-// nestedProblems returns what keeps the panel's nested resource from
-// working: a parent that the panel doesn't register, a parent that nests
-// itself, and a slug that a record's own path takes.
 func (p *Panel[U]) nestedProblems(resource resourceFor[U], owner string) []error {
 	var problems []error
 	parent, slug := resource.parent(), resource.Labels().Slug
@@ -147,11 +131,6 @@ func (p *Panel[U]) nestedProblems(resource resourceFor[U], owner string) []error
 	return problems
 }
 
-// nestUnder returns the resource bound to its parent record whose route
-// key is key, which the request on ctx names under base: its records are
-// that record's, and its slug and breadcrumbs are under that record's
-// page. A record outside the parent's scope is a 404, and one that the
-// parent's policy doesn't let the user view a 403.
 func (r *Resource[M, U]) nestUnder(ctx context.Context, base, key string) (resourceFor[U], error) {
 	parent := r.nested.parent
 	record, err := parent.find(ctx, key)
@@ -195,10 +174,6 @@ func (r *Resource[M, U]) nestUnder(ctx context.Context, base, key string) (resou
 	return &bound, nil
 }
 
-// nestedRoute returns the name of the nested resource's routes under its
-// parent's, and the parent record's route key, which a bound resource's
-// URLs name, or false for a resource that nests under none, and why Under
-// couldn't name the parent record.
 func (r *Resource[M, U]) nestedRoute() (string, string, bool, error) {
 	if r.nested == nil {
 		return "", "", false, nil
@@ -239,13 +214,10 @@ func (r *Resource[M, U]) Under[P any](parent *P) *Resource[M, U] {
 	return &bound
 }
 
-// isParent reports whether model is the model of the records that the
-// resource nests under.
 func (n *nesting[M, U]) isParent(model reflect.Type) bool {
 	return n.parent != nil && n.parent.modelType() == model
 }
 
-// columnValue returns the value of record's field of column.
 func columnValue(record any, column string) (any, error) {
 	value := reflect.ValueOf(record)
 	for value.Kind() == reflect.Pointer {
@@ -260,11 +232,7 @@ func columnValue(record any, column string) (any, error) {
 	return nil, fmt.Errorf("halogen: %s has no column %s", value.Type(), column)
 }
 
-// nestedRoutes registers the routes of each resource nested under parent,
-// under {parent}/{parent}/{slug}, named as the parent's routes, then the
-// nested resource's slug: halogen.<panel>.meetups.agenda-items.index. Its
-// create and its records' View pages answer through the parent's
-// record's routes, whose shape they share.
+// The create and the View pages answer through the parent's record's routes, whose shape they share.
 func (p *Panel[U]) nestedRoutes(route *routing.Router, parent resourceFor[U]) {
 	for _, child := range p.nestedUnder(parent) {
 		slug := child.Labels().Slug
@@ -275,7 +243,6 @@ func (p *Panel[U]) nestedRoutes(route *routing.Router, parent resourceFor[U]) {
 	}
 }
 
-// nestedUnder returns the panel's resources nested under parent.
 func (p *Panel[U]) nestedUnder(parent resourceFor[U]) []resourceFor[U] {
 	var children []resourceFor[U]
 	for _, resource := range p.resources {
@@ -287,8 +254,6 @@ func (p *Panel[U]) nestedUnder(parent resourceFor[U]) []resourceFor[U] {
 	return children
 }
 
-// nestedPages returns what answers a nested resource's routes: its pages,
-// bound to the parent record that the route's parent names.
 func (p *Panel[U]) nestedPages(child resourceFor[U]) func(r *web.Request) (*resourcePages[U], error) {
 	return func(r *web.Request) (*resourcePages[U], error) {
 		bound, err := child.nestUnder(r, p.base(r), r.PathValue("parent"))
@@ -300,7 +265,6 @@ func (p *Panel[U]) nestedPages(child resourceFor[U]) func(r *web.Request) (*reso
 	}
 }
 
-// nestedChild returns the resource nested under parent at slug, or nil.
 func (p *Panel[U]) nestedChild(parent resourceFor[U], slug string) resourceFor[U] {
 	for _, child := range p.nestedUnder(parent) {
 		if child.Labels().Slug == slug {
@@ -311,9 +275,6 @@ func (p *Panel[U]) nestedChild(parent resourceFor[U], slug string) resourceFor[U
 	return nil
 }
 
-// parentRecord returns a bound nested resource's parent resource, the
-// parent record, its route key and the resource's own slug, whose list
-// shows the parent record's sub-navigation, or a nil resource.
 func (r *Resource[M, U]) parentRecord() (resourceFor[U], any, string, string) {
 	if r.nested == nil || r.nested.key == "" {
 		return nil, nil, "", ""

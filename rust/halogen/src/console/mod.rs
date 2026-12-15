@@ -39,10 +39,10 @@ mod openapi;
 #[cfg(feature = "generators")]
 mod project;
 mod prune;
+#[cfg(all(test, feature = "generators"))]
+mod scratch;
 #[cfg(feature = "generators")]
 mod stub;
-#[cfg(feature = "generators")]
-mod stubs;
 mod up;
 
 pub(crate) use doctor::PanelDoctor;

@@ -4,6 +4,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+[Upgrade to 0.4](https://halogenhq.dev/rust/docs/0.x/upgrade/0-4).
+
 ### Added
 
 - Go's `schema` package has a `schema.Icon` constant for each Lucide icon of the contract, such as `schema.IconEye`, which `go generate` writes from `icons.schema.json`.
@@ -25,12 +27,15 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - `TestPanel::dashboard_options` fetches a dashboard filter's options, and `AssertsPrecognition::assert_precognition_link_invalid` asserts a refused link of a relation manager.
 - `halogen`'s `testing` feature: `halogen::testing::FakeIdentityProvider` signs ID-JAGs and serves its JWK set, and with `passkeys`, `FakeAuthenticator` answers the panel's passkey ceremonies at `APP_URL`'s relying party.
 - `@halogenhq/core/date-time` and `@halogenhq/core/grid` hold the date, time and grid logic of the field controls, and core's `fields.css` has the `inline-label`, `editor-content` and `time-segments` utilities.
+- `@halogenhq/core` exports `isPanelUrl`, `pathOf` and `initials`, and `@halogenhq/core/multi-factor-authentication` holds `isPasskeySupported`, `createPasskey`, `getPasskey` and `qrCode`.
+- Go: `i18n.WordsOf` returns a builder's words as they read at boot, with the catalog's label that a request reads.
 
 ### Changed
 
 - Resource, relation manager, store and page hooks are trait methods of `ResourceHooks`, `RelationManagerHooks`, `StoreHooks`, `Page` and `RecordPage`, so a misspelt hook or a wrong signature fails to compile.
 - Each hook has one signature: a hook that does I/O is an `async fn`, the create and save hooks take the form's extra input before the user, and `query` takes the user as an `Option` and the resource's configuration.
 - `#[halogen::page]` goes on an `impl halogen::Page` or `impl halogen::RecordPage` block.
+- A schema page's `mount` returns its starting values in an `Option`, and its `table` an `Option<PageTable>`.
 - A resource's `record_heading` words its edit and View pages with their record, where `page_heading` words the list and the create page alone.
 - Custom pages run their handlers and actions in the panel's transaction.
 - The MCP server and the HTTP API count calls through one limiter, keyed by an OAuth client rather than its token.
@@ -94,6 +99,15 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - `assert_activity_logged` and `assert_activity_not_logged` are `TestPanel`'s own methods.
 - `halogen::testing::prelude` holds the kit's traits and `FormData`; `TestPanel`, the other types and the `assert_*` functions are imported from `halogen::testing`, `Outcome` from `halogen::action` and `SortDirection` from `halogen::table`.
 - The date and time fields and the date filter compose the registry's `InputGroup`, with the date picker's input as an `InputGroupInput`.
+- `halogen:stubs` publishes every template of `halogen:install` and the generators, Halogen's 119 and the renderer's: the panel, the access rule, the `make:halogen-user` command, the models and migrations of the storage options, and the parts of a resource and of a plugin crate.
+- A copy of `plugin.test.rs.stub` names the renderer's type with `{{ renderer_name }}`, and `{{ renderer }}` is its path.
+- `make:halogen-relation-manager` adds the manager to the `relation_managers` method that the resource has.
+- A generator without a panel to add to names the command that creates it, and prints the module and the call to add.
+- `@halogenhq/core`'s formatters take the value, then one options object: `formatNumber(value, { locale, ...format })`, `formatDate(value, { format, locale, timeZone })`, `formatBucket(label, { interval, locale, timeZone })` and `comparisonChange(comparison, { locale })`.
+- `halogen::PanelUser` bounds the panel's and the test kit's generic methods, and every `Authenticatable + Serialize` type implements it.
+- A record's version token, the asset version and the once keys are SHA-256 hashes, the same from one Rust release to the next.
+- Go: CSV files are written and read with `encoding/csv`. An export quotes a cell that starts with white space, an import reads a `\r\n` inside a quoted cell as `\n`, and text after a closing quote makes the file unreadable.
+- Go: `make:halogen-cluster` names its icon by its constant, `schema.IconLayoutGrid`.
 
 ### Removed
 
@@ -129,9 +143,14 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - A modal's scrolling fields, a filter panel of a fixed height and a table's title show the whole focus ring of their controls.
 - A numeric or end-aligned column shows its value, its description and its list's items on the same side, and a short description keeps to one line.
 - A bulk run that sends `keys` beside `all`, or `except` without it, is refused: a `400` in the panel and a `422` on `selection` in the HTTP API.
+- A `DateTimePicker` on an instant column refuses a value that isn't a date and time with its offset, under the field's label.
 - A repeater's and a builder's fields read their labels in the request's locale, as does the error over a type of block's `max_items`.
 - A relation manager that takes `AttachAction`, `DetachAction` or their kin from another function is a boot problem rather than an action that writes nothing.
 - Go: a simple page of a table source or of the Activity page links its next and previous pages with the list's search, sort and filters.
+- The generators edit a file whose strings or comments hold braces, parentheses or declarations, and a panel whose calls span lines or carry a comment.
+- A cached widget's key no longer depends on the toolchain that built the application.
+- The dates of access tokens, connected AI clients and passkeys follow the panel's formatting locale, not the browser's.
+- The table of contents marks a section whose heading holds a line break.
 
 ## [0.3.0] - 2026-12-15
 

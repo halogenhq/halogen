@@ -24,7 +24,7 @@ func Categories() *halogen.Resource[models.Category, models.User] {
 			Delete:  policies.DeleteCategory,
 			Reorder: policies.ReorderCategories,
 		}).
-		NavigationIcon("folder-tree").
+		NavigationIcon(schema.IconFolderTree).
 		NavigationGroup(catalog).
 		NavigationSort(2).
 		RecordTitleAttribute(func(c *models.Category) *string { return &c.Name }).

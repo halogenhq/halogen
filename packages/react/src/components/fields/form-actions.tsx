@@ -1,14 +1,12 @@
 import type { FormAction, FormStore } from '@halogenhq/core';
-import { createContext, lazy, useContext } from 'react';
+import { createContext, useContext } from 'react';
 import { Suspense } from '@/components/suspense';
 import { InputGroupAddon } from '@/components/ui/input-group';
 import { Skeleton } from '@/components/ui/skeleton';
 import { cn } from '@/lib/cn';
+import { lazyExport } from '@/lib/lazy';
 
-/**
- * The store of the form whose fields render, which their actions run on. A repeater's and a builder's items show no
- * action, so their fields read the form's own store.
- */
+// A repeater's and a builder's items show no action, so their fields read the form's own store.
 const FormStoreContext = createContext<FormStore | null>(null);
 
 export const FormActionsProvider = FormStoreContext.Provider;
@@ -19,11 +17,8 @@ export function useIsViewPage() {
 
 // The triggers, with the action's menu, tooltip and confirmation, load with the first form action that shows, so that a
 // form without actions, such as the login form, loads none of them.
-const FormActionTrigger = lazy(() =>
-    import('@/components/fields/form-action-trigger').then((module) => ({ default: module.FormActionTrigger })),
-);
+const FormActionTrigger = lazyExport(() => import('@/components/fields/form-action-trigger'), 'FormActionTrigger');
 
-/** The actions of `actions` that the page shows, as triggers in `place`, or nothing when it shows none. */
 function useShown(actions: FormAction[] | null | undefined) {
     const store = useContext(FormStoreContext);
     if (!store || !actions?.length) return { store, shown: [] };
@@ -34,7 +29,6 @@ function useShown(actions: FormAction[] | null | undefined) {
     return { store, shown };
 }
 
-/** A field's hint actions, at the end of its label's row. */
 export function HintActions({ actions }: { actions?: FormAction[] | null }) {
     const { store, shown } = useShown(actions);
     if (!store || shown.length === 0) return null;
@@ -49,7 +43,6 @@ export function HintActions({ actions }: { actions?: FormAction[] | null }) {
     );
 }
 
-/** A text input's prefix or suffix actions, inside its box, before or after its input as `align` says. */
 export function AffixActions({
     actions,
     align,
@@ -70,13 +63,13 @@ export function AffixActions({
     );
 }
 
-/** Whether a text input shows any of `actions` inside its box, which then has one. */
+// The input then has a box.
 export function useHasAffixActions(...actions: (FormAction[] | null | undefined)[]) {
     const store = useContext(FormStoreContext);
     return !!store && actions.some((list) => list?.some((action) => store.actionState(action)));
 }
 
-/** A row of form actions, such as one among the form's components or in a section's header, which writes nothing. */
+// An action among the form's components or in a section's header writes nothing.
 export function ActionsRow({ actions, className }: { actions: FormAction[]; className?: string }) {
     const { store, shown } = useShown(actions);
     if (!store || shown.length === 0) return null;

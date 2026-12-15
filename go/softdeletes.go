@@ -73,10 +73,8 @@ func (r *Resource[M, U]) bootTrash(probe *bind.Probe, p *M) []error {
 	return problems
 }
 
-// hasSoftDeletes reports whether a delete moves a record to the trash.
 func (r *Resource[M, U]) hasSoftDeletes() bool { return r.trash.field != nil }
 
-// isTrashed reports whether the record has a deletion timestamp.
 func (r *Resource[M, U]) isTrashed(record any) bool {
 	return r.hasSoftDeletes() && !reflect.ValueOf(record.(*M)).Elem().FieldByIndex(r.trash.index).IsNil()
 }
@@ -114,7 +112,6 @@ func (r *Resource[M, U]) deleteRecord(ctx context.Context, record *M) error {
 	return model.Update(ctx, record, db.Values{r.trash.column: date.Now(ctx).UTC().Truncate(db.From(ctx).TimePrecision())})
 }
 
-// authorizeRestore checks the record's trash state and its recovery policy.
 func (r *Resource[M, U]) authorizeRestore(ctx context.Context, record any) error {
 	if !r.isTrashed(record) {
 		return auth.Allow(false)
@@ -122,7 +119,6 @@ func (r *Resource[M, U]) authorizeRestore(ctx context.Context, record any) error
 	return auth.Authorize(ctx, granted(ctx, r.ability("restore", true), r.policy.Restore(record.(*M))))
 }
 
-// authorizeForceDelete checks the record's trash state and its erasure policy.
 func (r *Resource[M, U]) authorizeForceDelete(ctx context.Context, record any) error {
 	if !r.isTrashed(record) {
 		return auth.Allow(false)
@@ -130,7 +126,6 @@ func (r *Resource[M, U]) authorizeForceDelete(ctx context.Context, record any) e
 	return auth.Authorize(ctx, granted(ctx, r.ability("force_delete", true), r.policy.ForceDelete(record.(*M))))
 }
 
-// restore clears the deletion timestamp and reports the update.
 func (r *Resource[M, U]) restore(ctx context.Context, record any) error {
 	if err := r.authorizeRestore(ctx, record); err != nil {
 		return err
@@ -145,7 +140,6 @@ func (r *Resource[M, U]) restore(ctx context.Context, record any) error {
 	return event.Dispatch(ctx, RecordUpdated{Panel: panelOf(ctx), Resource: r.labels.Slug, Key: key, Actor: auth.ID(ctx)})
 }
 
-// forceDelete permanently deletes a trashed record.
 func (r *Resource[M, U]) forceDelete(ctx context.Context, record any) error {
 	if err := r.authorizeForceDelete(ctx, record); err != nil {
 		return err

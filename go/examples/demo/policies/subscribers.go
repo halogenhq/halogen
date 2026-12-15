@@ -28,7 +28,7 @@ func ViewSubscriber(*models.Subscriber) auth.Ability[models.User] {
 	}
 }
 
-// manages allows whoever moderates, since readers' addresses are private.
+// Readers' addresses are private.
 func manages(_ context.Context, user *models.User) error {
 	if user.Role.CanModerate() {
 		return nil

@@ -17,22 +17,15 @@ import (
 	"halogenhq.dev/halogen/schema"
 )
 
-// updateState runs the AfterStateUpdated of the form's field under field.
+// updateState takes a list item's field by its path, as speakers.1.name, or sections.2.data.title for a block's.
 func (r *Resource[M, U]) updateState(ctx context.Context, operation schema.Operation, field string, state map[string]jsontext.Value) (schema.FormStatePatch, error) {
 	return updateState(ctx, r.inputs, operation, field, state)
 }
 
-// updateState runs the AfterStateUpdated of the field under field of a
-// form of inputs, as UpdateState does. A field of a list's items is at its
-// path, as speakers.1.name, or sections.2.data.title for a block's, and runs
-// over its item's values, with what it changes under the item's path.
 func updateState(ctx context.Context, inputs []bind.Input, operation schema.Operation, field string, state map[string]jsontext.Value) (schema.FormStatePatch, error) {
 	return updateIn(ctx, inputs, operation, field, state, false)
 }
 
-// updateIn is updateState within a form whose fields the user may not
-// change at all when locked, as the items of a list that they may not
-// change.
 func updateIn(ctx context.Context, inputs []bind.Input, operation schema.Operation, field string, state map[string]jsontext.Value, locked bool) (schema.FormStatePatch, error) {
 	access, err := bind.ResolveAccess(ctx, inputs)
 	if err != nil {
@@ -79,17 +72,12 @@ func updateIn(ctx context.Context, inputs []bind.Input, operation schema.Operati
 	return patch, nil
 }
 
-// stateItem is an item of a list whose field changed: the inputs of its
-// kind, its values, and its path in the form's state.
 type stateItem struct {
 	inputs []bind.Input
 	values map[string]jsontext.Value
 	path   string
 }
 
-// itemAt returns the item of the list named list, whose state is raw, that
-// path, as 1.name or 2.data.title, leads into, with the name of its field
-// that path names, and false when none is there.
 func itemAt(items *bind.Items, list string, raw jsontext.Value, path string) (stateItem, string, bool) {
 	index, rest, ok := strings.Cut(path, ".")
 	position, err := strconv.Atoi(index)
@@ -127,8 +115,6 @@ func itemAt(items *bind.Items, list string, raw jsontext.Value, path string) (st
 	return item, rest, true
 }
 
-// within returns patch, of an item's fields, keyed by their paths in the
-// form, under path, the path of the item's values.
 func within(path string, patch schema.FormStatePatch) schema.FormStatePatch {
 	moved := schema.FormStatePatch{}
 	for name, value := range patch.State {
@@ -147,33 +133,24 @@ func within(path string, patch schema.FormStatePatch) schema.FormStatePatch {
 	return moved
 }
 
-// reach is what one user may read and change of a form's state on one
-// page: the fields that the page shows them, and of those, the ones that
-// they may change there.
 type reach struct {
 	inputs    []bind.Input
 	access    bind.Access
 	operation schema.Operation
 }
 
-// isShown reports whether the page shows the user the field of column.
 func (r reach) isShown(column string) bool {
 	return !r.access.IsHidden(column) && slices.ContainsFunc(r.inputs, func(input bind.Input) bool {
 		return input.Field.Column == column && !slices.Contains(input.HiddenOn, r.operation)
 	})
 }
 
-// isWritable reports whether the user may change the field of column on
-// the page.
 func (r reach) isWritable(column string) bool {
 	return !r.access.IsLocked(column) && slices.ContainsFunc(r.inputs, func(input bind.Input) bool {
 		return input.Field.Column == column && input.Writes(r.operation)
 	})
 }
 
-// formStateUpdate is a live field's change: the save of the page that the
-// form is on, the record's route key on the edit page, the field that
-// changed, and the form's state, by field, as the browser holds it.
 type formStateUpdate struct {
 	Action string         `json:"action"`
 	Key    string         `json:"key"`
@@ -181,14 +158,7 @@ type formStateUpdate struct {
 	State  map[string]any `json:"state"`
 }
 
-// formState answers POST {resource}/form-state, a live field's change, with
-// what its AfterStateUpdated changed in the form, a FormStatePatch. It
-// writes nothing, and is authorized as the page's save is: the policy's
-// Create, or its Update of the record whose route key is key, within the
-// resource's scope, and the fields' VisibleFor and EditableFor. A key
-// outside the scope, or none on the edit page, is a 404. The route shares
-// Precognition's throttle: a form's live changes and its live validation
-// count against one budget a user.
+// It shares Precognition's throttle, so a form's live changes and live validation have one budget a user.
 func (pg *resourcePages[U]) formState(r *web.Request) *web.Response {
 	var update formStateUpdate
 	if err := r.ValidateInto(&update,

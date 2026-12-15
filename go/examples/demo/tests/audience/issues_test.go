@@ -26,11 +26,8 @@ import (
 	"demo/tests"
 )
 
-// contested is a panel of a race: its issues' form locks once an issue is
-// sent, and the lock's check on the issue as the save first read it sends
-// the issue, as a send that races the save would, since a test runs on one
-// connection. The save reads the issue again, locked, inside its
-// transaction, and checks the lock again there.
+// A race: the lock's check on the issue as the save first read it sends the issue, since a test runs on one connection.
+// The save reads the issue again, locked, inside its transaction, and checks the lock again there.
 func contested() *halogen.Panel[models.User] {
 	everyone := func(context.Context, *models.User) error { return nil }
 	all := func() auth.Ability[models.User] { return everyone }

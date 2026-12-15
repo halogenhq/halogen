@@ -66,7 +66,6 @@ func (m *MakePage) Flags(flags *flag.FlagSet) {
 	flags.StringVar(&m.dir, "dir", panelDir, "The panel's package directory, and the ID of the panel whose renderer a custom page's component is written for")
 }
 
-// kind returns the page's kind, or "" when the flags name more than one.
 func (m *MakePage) kind() string {
 	kinds := map[string]bool{
 		"form": m.form, "read-only": m.readOnly, "custom": m.custom, "profile": m.profile,
@@ -175,9 +174,6 @@ func (m *MakePage) Run(ctx context.Context, c *console.Console) error {
 	return nil
 }
 
-// makeCustom writes a custom page, the props' schema of its component, and
-// the component from the renderer's stub or the custom element's,
-// registered in the application's asset module.
 func (m *MakePage) makeCustom(c *console.Console, base, file string, data map[string]any) error {
 	var renderer halogen.Renderer
 	if !m.element {
@@ -230,8 +226,6 @@ func (m *MakePage) makeCustom(c *console.Console, base, file string, data map[st
 	return nil
 }
 
-// modelKey returns the Go type of the key of models' model, int64 when it
-// can't be read.
 func modelKey(models map[string]modelStruct, model string) string {
 	for _, field := range models[model].fields {
 		if field.column == "id" && field.goType != "" {
@@ -242,9 +236,6 @@ func modelKey(models map[string]modelStruct, model string) string {
 	return "int64"
 }
 
-// missing returns an error that names the first of paths, relative to base,
-// that is there already, which a generator never overwrites. An empty path
-// is none.
 func missing(base string, paths ...string) error {
 	for _, path := range paths {
 		if path == "" {
@@ -258,8 +249,6 @@ func missing(base string, paths ...string) error {
 	return nil
 }
 
-// write renders the stub name with data into the new file at path, relative
-// to base, which a generator never overwrites.
 func write(base, path, name string, data any) error {
 	source, err := render(base, name, data)
 	if err != nil {

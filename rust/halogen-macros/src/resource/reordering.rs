@@ -1,7 +1,3 @@
-//! The order that the user puts a reorderable table's records in: the policy's `reorder`, which
-//! decides who may, and the write of each record's position, between the resource's
-//! `before_reorder` and `after_reorder`.
-
 use proc_macro2::TokenStream;
 use quote::{format_ident, quote, quote_spanned};
 use syn::Ident;
@@ -11,16 +7,11 @@ use super::Declaration;
 use super::columns::named_columns;
 use super::mode::policy_name;
 
-/// The reordering's code: none for a table that isn't reorderable.
 pub(super) struct Reordering {
-    /// The items of the expansion's `const` block.
     pub(super) items: TokenStream,
-    /// The methods of the `impl Resource`.
     pub(super) methods: TokenStream,
 }
 
-/// The column that `table()` keeps its records' order in, as `position` in
-/// `.reorderable(Category::position)`.
 pub(super) fn reorder_column(declaration: &Declaration) -> Option<Ident> {
     let table = declaration.function("table")?;
     named_columns(declaration.model, table, "reorderable")

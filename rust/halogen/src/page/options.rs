@@ -1,5 +1,3 @@
-//! How one panel shows a page that several register: [`PageOptions`].
-
 use std::sync::Arc;
 
 use super::Navigation;
@@ -8,7 +6,6 @@ use crate::i18n::Label;
 use crate::navigation::Badge;
 use crate::resource::BoxFuture;
 
-/// The badge of a page's sidebar item for a user, which [`PageOptions::navigation_badge_with`] sets.
 type BoxBadge<U> = Arc<dyn for<'a> Fn(&'a U) -> BoxFuture<'a, Option<Badge>> + Send + Sync>;
 
 /// How one panel shows a page that several register, which [`Panel::page_with`] and
@@ -26,12 +23,9 @@ type BoxBadge<U> = Arc<dyn for<'a> Fn(&'a U) -> BoxFuture<'a, Option<Badge>> + S
 /// [`Panel::custom_page_with`]: crate::Panel::custom_page_with
 pub struct PageOptions<U> {
     slug: Option<String>,
-    /// The cluster in place of the page's.
     cluster: Option<ClusterInfo>,
-    /// The title in place of the page's.
     pub(super) title: Option<Label>,
     label: Option<Label>,
-    /// The group in place of the page's, `Some(None)` for none.
     group: Option<Option<Label>>,
     sort: Option<i32>,
     badge: Option<BoxBadge<U>>,
@@ -124,21 +118,17 @@ impl<U> PageOptions<U> {
         self
     }
 
-    /// The page's path under the panel: the options' slug or else `slug`, under the path of the
-    /// options' cluster, or else of `cluster`, the page's own.
     pub(crate) fn path(&self, slug: &str, cluster: Option<ClusterInfo>) -> String {
         let slug = self.slug.as_deref().unwrap_or(slug);
         self.cluster_or(cluster)
             .map_or_else(|| slug.to_owned(), |cluster| cluster.path(slug))
     }
 
-    /// The options' cluster, or else `cluster`, the page's own.
     pub(crate) fn cluster_or(&self, cluster: Option<ClusterInfo>) -> Option<ClusterInfo> {
         self.cluster.or(cluster)
     }
 
-    /// What keeps the page `name` from booting in this panel: a cluster and a navigation group both
-    /// set, since a member of a cluster shows in the cluster's sub-navigation.
+    // A member of a cluster shows in the cluster's sub-navigation, so a navigation group has no place.
     pub(crate) fn problem(&self, name: &str) -> Option<String> {
         let (Some(cluster), Some(Some(group))) = (self.cluster, &self.group) else {
             return None;
@@ -152,12 +142,10 @@ impl<U> PageOptions<U> {
         ))
     }
 
-    /// The options' title, or else the page's `title`.
     pub(crate) fn title_or(&self, title: fn() -> Label) -> Label {
         self.title.clone().unwrap_or_else(title)
     }
 
-    /// `navigation`, with the options' label, group and sort in place of the page's.
     pub(crate) fn navigation(&self, navigation: Navigation) -> Navigation {
         Navigation {
             label: self.label.clone().unwrap_or(navigation.label),
@@ -168,7 +156,6 @@ impl<U> PageOptions<U> {
         }
     }
 
-    /// The badge for `user` that the options set, if they set one.
     pub(crate) fn badge<'a>(&'a self, user: &'a U) -> Option<BoxFuture<'a, Option<Badge>>> {
         self.badge.as_ref().map(|badge| badge(user))
     }

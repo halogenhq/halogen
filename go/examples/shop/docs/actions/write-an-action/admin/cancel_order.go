@@ -23,7 +23,7 @@ type CancelOrder struct{}
 // Definition shows the action in red on the open orders, and asks the user
 // to confirm.
 func (CancelOrder) Definition(d *action.Definition[models.Order, struct{}]) *action.Definition[models.Order, struct{}] {
-	return d.Icon("circle-x").
+	return d.Icon(schema.IconCircleX).
 		Color(schema.ColorDanger).
 		RequiresConfirmation().
 		ModalDescription("The customer gets no parcel, and the order leaves the open tabs.").

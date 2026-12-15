@@ -1,6 +1,3 @@
-//! The props of the login pages, the multi-factor challenge, the multi-factor set-up and the confirm
-//! page.
-
 use serde::{Deserialize, Serialize};
 
 use super::SharedProps;

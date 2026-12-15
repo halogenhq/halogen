@@ -16,8 +16,7 @@ import (
 	"demo/tests"
 )
 
-// fillDrafts gives the first staff member of role as many unpublished
-// posts at The Forge as a writer keeps.
+// As many as a writer keeps.
 func fillDrafts(t *testing.T, client *laraveltest.Client, role models.Role) {
 	t.Helper()
 	ctx := client.Context()

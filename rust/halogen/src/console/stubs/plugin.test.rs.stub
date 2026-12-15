@@ -4,5 +4,5 @@
 
 #[test]
 fn {{ snake }}_conforms() {
-    assert_plugin_conforms::<{{ user }}, {{ plugin }}, {{ renderer }}>();
+    assert_plugin_conforms::<{{ user }}, {{ plugin }}, {{ renderer_name }}>();
 }

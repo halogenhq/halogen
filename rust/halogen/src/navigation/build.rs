@@ -1,6 +1,3 @@
-//! The navigation of a request: the visible entries of the resources, pages and items, grouped and
-//! nested under their parents, and the problems that fail the panel's boot.
-
 use std::any::TypeId;
 use std::hash::{BuildHasher, DefaultHasher, Hash, Hasher, RandomState};
 use std::sync::LazyLock;
@@ -9,27 +6,20 @@ use serde_json::Value;
 
 use super::items::{NavigationItem, NavigationParent, Registered, Target};
 use super::{NavigationBuilder, NavigationGroup};
-use crate::Resource;
 use crate::cluster::ClusterInfo;
-use crate::http::PanelUser;
 use crate::i18n::Label;
 use crate::page::AnyPage;
 use crate::panel::AnyPanel;
 use crate::resource::BoxAbility;
 use crate::schema::{self, Icon};
+use crate::{PanelUser, Resource};
 
-/// The path of the panel's Activity page under the panel, or under its tenant.
 pub(super) const ACTIVITY_PATH: &str = "/activity";
 
-/// What tells this run of the application from the others, so that a deploy, which may change
-/// which items a user sees, sends each user's sidebar and user menu again.
+// A deploy may change which items a user sees, so each run sends each user's sidebar and user menu again.
 static RUN: LazyLock<u64> = LazyLock::new(|| RandomState::new().hash_one("halogen.navigation"));
 
-/// The key under which the browser keeps the sidebar and the user menu of the user whose
-/// `attributes` these are, as `once` props, so that a visit from a page that has them computes
-/// neither. It changes with the user and any of their attributes, such as their role, with the
-/// tenant whose segment the URL names, whose pages the items lead to, with the locale, the panel's
-/// messages and the application's run, and the browser then asks for both again.
+// Changes with anything that decides the items, such as the user's role, so that the browser asks for both again.
 pub(crate) fn key<U>(panel: &AnyPanel<U>, attributes: &Value, tenant: Option<&str>, locale: &str) -> String {
     let mut hasher = DefaultHasher::new();
     (
@@ -44,8 +34,6 @@ pub(crate) fn key<U>(panel: &AnyPanel<U>, attributes: &Value, tenant: Option<&st
     format!("{:016x}", hasher.finish())
 }
 
-/// Whether `ability`, an item's visibility, allows `user`, or a guest when `user` is `None`: an item
-/// without one shows to everyone.
 pub(super) async fn is_visible<U: PanelUser>(
     ability: Option<&BoxAbility<U>>,
     user: Option<&U>,
@@ -56,22 +44,18 @@ pub(super) async fn is_visible<U: PanelUser>(
     })
 }
 
-/// An item of the navigation before it joins its group and its parent.
 pub(super) struct Entry {
     pub(super) group: Option<Label>,
-    /// The resource or the page whose item it is, which a child names as its parent.
     pub(super) target: Option<TypeId>,
     pub(super) parent: Option<TypeId>,
     pub(super) item: schema::NavigationItem,
 }
 
-/// A resource or a page that the panel registers.
 pub(super) enum Found<'a, U> {
     Resource(&'a dyn Resource<U>),
     Page(&'a dyn AnyPage<U>),
 }
 
-/// The resource or the page of the type `id`, when the panel registers it.
 pub(super) fn find<U: 'static>(panel: &AnyPanel<U>, id: TypeId) -> Option<Found<'_, U>> {
     if let Some(slug) = panel.resource_slugs.get(&id) {
         return panel
@@ -87,8 +71,6 @@ pub(super) fn find<U: 'static>(panel: &AnyPanel<U>, id: TypeId) -> Option<Found<
         .map(|page| Found::Page(&**page))
 }
 
-/// The panel's item that stands for the resource or the page of the type `id`, in place of the one
-/// that it adds itself.
 pub(super) fn own_item<U>(panel: &AnyPanel<U>, id: TypeId) -> Option<&NavigationItem<U>> {
     panel
         .navigation
@@ -97,7 +79,6 @@ pub(super) fn own_item<U>(panel: &AnyPanel<U>, id: TypeId) -> Option<&Navigation
         .find(|item| item.registered().is_some_and(|registered| registered.id == id))
 }
 
-/// The type of the resource `resource`.
 pub(super) fn resource_type<U>(panel: &AnyPanel<U>, resource: &dyn Resource<U>) -> Option<TypeId> {
     panel
         .resource_slugs
@@ -106,8 +87,6 @@ pub(super) fn resource_type<U>(panel: &AnyPanel<U>, resource: &dyn Resource<U>) 
         .map(|(id, _)| *id)
 }
 
-/// The item of `resource`, whose type is `id`, as `user` or a guest sees it: `None` when its policy's
-/// `view_any` hides it from them.
 async fn resource_entry<U: PanelUser>(
     panel: &AnyPanel<U>,
     user: Option<&U>,
@@ -137,10 +116,7 @@ async fn resource_entry<U: PanelUser>(
     }))
 }
 
-/// The item of `page` as `user` sees it: `None` when the page has no item, or its policy hides it
-/// from them, and for a guest, whom pages are closed to. The profile has none, since it leads the
-/// user menu instead, and neither have the tenant's profile and the page that registers a tenant,
-/// which the tenant menu links to.
+// The user menu and the tenant menu link to these pages instead.
 async fn page_entry<U: PanelUser>(
     panel: &AnyPanel<U>,
     user: Option<&U>,
@@ -177,7 +153,6 @@ async fn page_entry<U: PanelUser>(
     }))
 }
 
-/// Whether `user` may open `page`, and a cluster's own page when they may open one of its members.
 pub(super) async fn can_open<U: PanelUser>(
     panel: &AnyPanel<U>,
     user: &U,
@@ -191,9 +166,6 @@ pub(super) async fn can_open<U: PanelUser>(
     }
 }
 
-/// `item` as `user` or a guest sees it, over the item of the resource or the page that it stands
-/// for: `None` when its `visible`, or the policy of its resource or page, hides it from them, and
-/// for a guest when its URL is built for a user.
 async fn item_entry<U: PanelUser>(
     panel: &AnyPanel<U>,
     user: Option<&U>,
@@ -238,16 +210,6 @@ async fn item_entry<U: PanelUser>(
     }))
 }
 
-/// The navigation as `user` may see it, or a guest when `user` is `None`, empty in a panel
-/// `without_navigation`, and in a panel with tenants on a page outside any tenant, whose items would
-/// lead into none: the one that the panel's [`navigation_with`](Panel::navigation_with)
-/// builds for a user, or else, and for a guest, the panel's own,
-/// where the items of the resources and pages come in the panel's order, each in place of the item
-/// that the panel adds for it, then the panel's other items. The items without a group lead, in a
-/// group without a label, then the declared groups in their order, then any other group in the order
-/// its first item comes. In each group, the items with a sort come first, lowest first, then the
-/// others in that order, and each child follows under its parent. A group without an item the user
-/// may see is left out.
 pub(crate) async fn navigation<U: PanelUser>(
     panel: &AnyPanel<U>,
     user: Option<&U>,
@@ -299,10 +261,6 @@ pub(crate) async fn navigation<U: PanelUser>(
     Ok(group(&panel.navigation.groups, entries))
 }
 
-/// The resources whose records `user` may create, in the panel's order, each with the URL that
-/// creates one: its create page, or a simple resource's list with its create modal open. A nested
-/// resource, whose records are created under a parent record, and a resource without a create page
-/// have none, and outside a tenant, whose resources the panel has none of, there are none.
 pub(crate) async fn creatable_resources<U: PanelUser>(
     panel: &AnyPanel<U>,
     user: &U,
@@ -322,17 +280,16 @@ pub(crate) async fn creatable_resources<U: PanelUser>(
         let list = resource_url(panel, &**resource);
         creatable.push(schema::CreatableResource {
             model_label: resource.identity().labels().model_label.text(),
-            url: match simple {
-                true => format!("{list}?create=1"),
-                false => format!("{list}/create"),
+            url: if simple {
+                format!("{list}?create=1")
+            } else {
+                format!("{list}/create")
             },
         });
     }
     Ok(creatable)
 }
 
-/// Whether the panel has an Activity page that `user` may open, or a guest when `user` is `None`,
-/// whom it is closed to.
 pub(super) async fn can_open_activity<U: PanelUser>(panel: &AnyPanel<U>, user: Option<&U>) -> laravel::Result<bool> {
     let (Some(ability), Some(user)) = (
         panel.features.activity_log.as_ref().and_then(|log| log.page.as_ref()),
@@ -343,7 +300,6 @@ pub(super) async fn can_open_activity<U: PanelUser>(panel: &AnyPanel<U>, user: O
     Ok(ability.check(user).await?.allowed())
 }
 
-/// The item of the panel's Activity page, for the users whom its ability allows.
 async fn activity_entry<U: PanelUser>(panel: &AnyPanel<U>, user: Option<&U>) -> laravel::Result<Option<Entry>> {
     if !can_open_activity(panel, user).await? {
         return Ok(None);
@@ -363,9 +319,6 @@ async fn activity_entry<U: PanelUser>(panel: &AnyPanel<U>, user: Option<&U>) -> 
     }))
 }
 
-/// The groups of `entries`, headed in the request's locale: the group without a label, then the
-/// `declared` groups, then any other group in the order its first item comes, each matched by its
-/// label's key.
 pub(super) fn group(declared: &[NavigationGroup], mut entries: Vec<Entry>) -> Vec<schema::NavigationGroup> {
     entries.sort_by_key(|entry| (entry.item.sort.is_none(), entry.item.sort));
     let mut keys: Vec<Option<Label>> = vec![None];
@@ -398,7 +351,6 @@ pub(super) fn group(declared: &[NavigationGroup], mut entries: Vec<Entry>) -> Ve
     groups
 }
 
-/// Whether two items' groups are one: both without a group, or both with the same label's key.
 fn same_group(group: Option<&Label>, other: Option<&Label>) -> bool {
     match (group, other) {
         (None, None) => true,
@@ -407,8 +359,6 @@ fn same_group(group: Option<&Label>, other: Option<&Label>) -> bool {
     }
 }
 
-/// `entries` with each child moved under its parent's item, after the parent's other children: a
-/// child whose parent the user doesn't see in the child's group stays in its place.
 fn nest(entries: Vec<Entry>) -> Vec<Entry> {
     let parents: Vec<Option<usize>> = entries
         .iter()
@@ -434,12 +384,6 @@ fn nest(entries: Vec<Entry>) -> Vec<Entry> {
     nested.into_iter().flatten().collect()
 }
 
-/// What keeps the panel's navigation from showing as set: a shell whose parts leave each other no
-/// room, an item that names a resource, a page or a cluster that the panel doesn't register, or a
-/// member of a cluster, which shows in the cluster's sub-navigation, two items that name one, an
-/// Activity item of a panel without the page, or beside another (see [`Panel::navigation_item`]),
-/// a parent, which an item, a resource or a page names, that the item can't nest under (see
-/// [`parent_problem`]), and a cluster member's active icon, which its sub-navigation doesn't show.
 pub(crate) fn problems<U: 'static>(panel: &AnyPanel<U>) -> Vec<String> {
     let mut problems = panel.navigation.shell.problems();
     let items = &panel.navigation.items;
@@ -526,20 +470,14 @@ pub(crate) fn problems<U: 'static>(panel: &AnyPanel<U>) -> Vec<String> {
     problems
 }
 
-/// An item of the navigation that nests under a parent, as the boot checks it.
 struct Child {
-    /// What names the item in a problem: its resource's or page's type, or its label.
     name: String,
-    /// The type of the resource or the page that the item stands for, if any.
     id: Option<TypeId>,
     group: Option<Label>,
     parent: Registered,
-    /// The cluster that the item's resource or page joins, whose sub-navigation doesn't nest.
     cluster: Option<ClusterInfo>,
 }
 
-/// The items of the resources and pages that declare the parent they nest under, as
-/// `navigation_parent_item = PostResource` does, but those whose item in the panel names its own.
 fn declared_children<U: 'static>(panel: &AnyPanel<U>) -> Vec<Child> {
     let overrides = |id: Option<TypeId>| {
         id.and_then(|id| own_item(panel, id))
@@ -590,10 +528,7 @@ fn declared_children<U: 'static>(panel: &AnyPanel<U>) -> Vec<Child> {
     children
 }
 
-/// Why `child` can't nest under its parent, if it can't: the parent is the child itself, or isn't a
-/// resource or a page that the panel registers, either of them joins a cluster, whose sub-navigation
-/// doesn't nest, the parent is in another group than the child, or is itself under another, since the
-/// navigation nests one level.
+// The navigation nests one level.
 fn parent_problem<U: 'static>(panel: &AnyPanel<U>, child: &Child) -> Option<String> {
     let Child {
         name, parent, cluster, ..
@@ -640,8 +575,6 @@ fn parent_problem<U: 'static>(panel: &AnyPanel<U>, child: &Child) -> Option<Stri
     None
 }
 
-/// The parent that the item of the resource or the page of the type `id` nests under in the panel's
-/// own navigation: its panel item's, or else the one that it declares.
 fn parent_of<U: 'static>(panel: &AnyPanel<U>, id: TypeId) -> Option<Registered> {
     own_item(panel, id)
         .and_then(|item| item.parent)
@@ -654,7 +587,6 @@ fn parent_of<U: 'static>(panel: &AnyPanel<U>, id: TypeId) -> Option<Registered> 
         })
 }
 
-/// The cluster that a resource or a page joins, if any.
 fn member_cluster<U: 'static>(found: &Found<'_, U>) -> Option<ClusterInfo> {
     match found {
         Found::Resource(resource) => resource.identity().cluster(),
@@ -662,23 +594,21 @@ fn member_cluster<U: 'static>(found: &Found<'_, U>) -> Option<ClusterInfo> {
     }
 }
 
-/// What a navigation item that names `registered` says when the panel doesn't register it: a cluster
-/// that none of its resources and pages joins, or a resource or a page that it doesn't add.
 fn unregistered(registered: Registered) -> String {
-    match registered.is_cluster {
-        true => format!(
+    if registered.is_cluster {
+        format!(
             "a navigation item names the cluster `{}`, which none of the panel's resources and pages joins: add one \
              with `cluster = {}`",
             registered.name, registered.name
-        ),
-        false => format!(
+        )
+    } else {
+        format!(
             "a navigation item names `{}`, which the panel doesn't register: add it with `resource` or `page`",
             registered.name
-        ),
+        )
     }
 }
 
-/// The group of `item`, its own or else that of the resource or the page that it stands for.
 fn group_of<U: 'static>(panel: &AnyPanel<U>, item: Option<&NavigationItem<U>>) -> Option<Label> {
     let item = item?;
     item.group.clone().or_else(|| {
@@ -687,7 +617,6 @@ fn group_of<U: 'static>(panel: &AnyPanel<U>, item: Option<&NavigationItem<U>>) -
     })
 }
 
-/// The group that a resource or a page puts its own item in.
 fn found_group<U: 'static>(found: &Found<'_, U>) -> Option<Label> {
     match found {
         Found::Resource(resource) => resource.navigation().navigation_group(),

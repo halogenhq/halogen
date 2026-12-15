@@ -6,7 +6,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { FormRenderer } from '@/components/form/form-renderer';
 import { useFormStore } from '@/hooks/use-form-store';
 
-/** A request that the test answers when it chooses, in any order. */
+// A request that the test answers when it chooses, in any order.
 type Pending = {
     body: { action: string; field: string; state: Record<string, unknown> };
     answer: (patch: FormStatePatch) => void;
@@ -48,7 +48,7 @@ function components(venue: Record<string, unknown> = { live: {} }): Component[] 
     ] as Component[];
 }
 
-/** Renders a create form whose live fields send their state, and keeps the latest store in `store.current`. */
+// Keeps the latest store in `store.current`.
 function renderForm(schema = components()) {
     const store: { current?: FormStore } = {};
     function Form() {
@@ -276,7 +276,7 @@ describe('a live field', () => {
 });
 
 describe('a field with live validation', () => {
-    /** Renders a create form that saves to the staff's store, and returns the requests that it sends. */
+    // Returns the requests that the form sends.
     function renderStaffForm(email: Record<string, unknown>) {
         const sent: Request[] = [];
         vi.spyOn(globalThis, 'fetch').mockImplementation((input, init) => {

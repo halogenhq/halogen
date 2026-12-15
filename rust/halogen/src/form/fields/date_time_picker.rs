@@ -36,8 +36,6 @@ pub struct DateTimePicker<M, V> {
     without_time: bool,
     without_timezone: bool,
     seconds: Option<bool>,
-    /// The zone that the bounds read an instant's date in, which they share with the picker, as its
-    /// later modifiers set it too.
     zone: Arc<BoundZone>,
     min_date: Option<civil::Date>,
     max_date: Option<civil::Date>,
@@ -46,8 +44,6 @@ pub struct DateTimePicker<M, V> {
     native: bool,
     first_day_of_week: Option<Weekday>,
     disabled_dates: Vec<civil::Date>,
-    /// The steps of the time, which the steps' rule shares, as the picker's later modifiers set them
-    /// too.
     steps: Arc<Steps>,
     without_closing_on_date_selection: bool,
     default_focused_date: Option<civil::Date>,
@@ -364,8 +360,7 @@ impl<M, V> DateTimePicker<M, V> {
         self
     }
 
-    /// Adds the steps' rule once. It shares the steps with the picker, whose later modifiers set
-    /// them too, since an hours or minutes step without a seconds step asks for whole minutes.
+    // Shares the steps with the picker, whose later modifiers set them too.
     fn add_steps_rule(&mut self) {
         if Arc::strong_count(&self.steps) == 1 {
             let rule = OnSteps {
@@ -408,8 +403,7 @@ impl<M, V> DateTimePicker<M, V> {
 field!(DateTimePicker<V>);
 date_rules!(DateTimePicker<V> where V: DateTime);
 
-/// What a column with a time of day stores for the date `YYYY-MM-DD`: its midnight, in UTC when
-/// `zone` is `Z`. Any other value is left for the column to reject.
+// Any other value than a date is left for the column to reject.
 fn midnight(value: Value, zone: &str) -> Value {
     match value {
         Value::String(date) if is_date(&date) => Value::String(format!("{date}T00:00:00{zone}")),
@@ -429,9 +423,8 @@ pub enum Date {
     Now,
 }
 
-/// A value after or before today or now. laravel-rust's `after_today` reads today in UTC and has no
-/// rule for the current moment (U46), so the rule reads `laravel::now()` itself, in the zone that the
-/// picker shows. Input that is neither a date nor an instant is left for the column to reject.
+// laravel-rust's `after_today` reads today in UTC and has no rule for the current moment (U46). Input that is no date
+// is left for the column to reject.
 #[derive(Debug, Clone)]
 struct Relative {
     order: Order,
@@ -462,9 +455,6 @@ impl ValidationRule for Relative {
     }
 }
 
-/// How the picker's value `text` compares with `date` at the moment `now`, in `zone`: a date and an
-/// instant with today by their day, and with now by their moment, a date as its midnight, and a wall
-/// time as the time it is in `zone`. `None` for a value that is neither.
 fn compare(text: &str, now: Timestamp, zone: &TimeZone, date: Date) -> Option<Order> {
     let here = now.to_zoned_datetime(zone.clone());
     if is_date(text) {
@@ -489,10 +479,7 @@ fn compare(text: &str, now: Timestamp, zone: &TimeZone, date: Date) -> Option<Or
     })
 }
 
-/// The earliest or latest date a picker accepts, with the zone that an instant's date is read in.
-/// laravel-rust's `after_or_equal` and `before_or_equal` compare with
-/// another field, never with a literal date. Input that is neither a date nor an instant is left for
-/// the column to reject.
+// laravel-rust's `after_or_equal` and `before_or_equal` compare with another field, never with a literal date.
 #[derive(Debug, Clone)]
 struct Bound {
     limit: Limit,
@@ -500,7 +487,6 @@ struct Bound {
 }
 
 impl BoundZone {
-    /// The zone that the picker shows: its own, or else the request's.
     fn shown(&self) -> TimeZone {
         self.picker
             .get()
@@ -509,12 +495,9 @@ impl BoundZone {
     }
 }
 
-/// What a picker's bounds read an instant's date in.
 #[derive(Debug, Default)]
 pub(super) struct BoundZone {
-    /// The zone that [`DateTimePicker::timezone`] sets.
     picker: OnceLock<String>,
-    /// Whether the picker picks a date only, which it writes as midnight UTC.
     date_only: AtomicBool,
 }
 
@@ -534,8 +517,6 @@ impl Bound {
 }
 
 impl BoundZone {
-    /// The zone of an instant's date: UTC for a date only, which no zone shifts, or else the
-    /// picker's own, or else the request's.
     fn of_dates(&self) -> TimeZone {
         if self.date_only.load(Ordering::Relaxed) {
             return TimeZone::UTC;
@@ -544,8 +525,6 @@ impl BoundZone {
     }
 }
 
-/// The date of the picker's value `text` in `zone`: a date itself, an instant's date there, and a
-/// wall time's own date. `None` for a value that is none of them.
 fn date_of(text: &str, zone: impl FnOnce() -> TimeZone) -> Option<civil::Date> {
     if is_date(text) {
         return text.parse().ok();
@@ -576,8 +555,6 @@ impl ValidationRule for Bound {
     }
 }
 
-/// The dates that a picker's [`disabled_dates`](DateTimePicker::disabled_dates) rejects, each read
-/// as the bounds read a date.
 #[derive(Debug, Clone)]
 struct Unavailable {
     dates: Vec<civil::Date>,
@@ -599,7 +576,6 @@ impl ValidationRule for Unavailable {
     }
 }
 
-/// A unit of a time that a step applies to.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(super) enum Unit {
     Hours,
@@ -616,7 +592,6 @@ impl Unit {
         }
     }
 
-    /// The largest step of the unit, short of the whole of the next one.
     fn max_step(self) -> u8 {
         match self {
             Self::Hours => 23,
@@ -625,8 +600,6 @@ impl Unit {
     }
 }
 
-/// The steps of a time's hours, minutes and seconds, each `0` while it has none. The steps' rule
-/// shares them with the picker, whose later modifiers set them too.
 #[derive(Debug, Default)]
 pub(super) struct Steps {
     hours: AtomicU8,
@@ -643,16 +616,10 @@ impl Steps {
         }
     }
 
-    /// The step of `unit`, if it has one.
     pub(super) fn get(&self, unit: Unit) -> Option<u8> {
         Some(self.of(unit).load(Ordering::Relaxed)).filter(|step| *step > 0)
     }
 
-    /// Sets the step of `unit` of `field`'s picker.
-    ///
-    /// # Panics
-    ///
-    /// When `step` isn't from 1 to the unit's largest step, so that the panel fails to boot.
     #[track_caller]
     pub(super) fn set(&self, unit: Unit, field: &Field, step: u8) {
         let (name, max) = (unit.name(), unit.max_step());
@@ -664,8 +631,6 @@ impl Steps {
         self.of(unit).store(step, Ordering::Relaxed);
     }
 
-    /// Whether the picker shows the seconds, which `seconds` says unless a step of the hours or the
-    /// minutes asks for whole minutes, which a step of the seconds overrules.
     pub(super) fn shows_seconds(&self, seconds: bool) -> bool {
         match (self.get(Unit::Hours), self.get(Unit::Minutes), self.get(Unit::Seconds)) {
             (_, _, Some(_)) => true,
@@ -674,8 +639,6 @@ impl Steps {
         }
     }
 
-    /// The unit of `time` that is off its step, with the step, if one is: a stepped hour or minute
-    /// without a step of the seconds asks for whole minutes.
     fn off_step(&self, time: civil::Time) -> Option<(Unit, u8)> {
         let whole_minutes = self.get(Unit::Hours).or(self.get(Unit::Minutes)).is_some();
         let seconds = self.get(Unit::Seconds).or(whole_minutes.then_some(60));
@@ -693,13 +656,10 @@ impl Steps {
     }
 }
 
-/// The steps of a picker's time, as its `hours_step`, `minutes_step` and `seconds_step` set them.
-/// An instant's time is read in the zone that the picker shows, and a date only has none to check.
-/// Input that is no time is left for the column to reject.
+// An instant's time is read in the zone that the picker shows. Input that is no time is left for the column to reject.
 #[derive(Debug, Clone)]
 pub(super) struct OnSteps {
     pub(super) steps: Arc<Steps>,
-    /// The picker's zone, which a time of day has none of.
     pub(super) zone: Option<Arc<BoundZone>>,
 }
 
@@ -758,7 +718,6 @@ mod tests {
         input
     }
 
-    /// The errors of `input`, validated without waiting, as rules without the database don't.
     fn errors(form: &Form<Post>, value: Value) -> Vec<String> {
         let input = input(value);
         let rules = form.rules(Operation::Edit, |_| -> Rule { unreachable!("no field is unique") });
@@ -976,7 +935,6 @@ mod tests {
         }
     }
 
-    /// Outside a request, the panel's zone is UTC.
     #[test]
     fn instants_are_bounded_by_their_date_in_the_panels_zone() {
         let form = Form::<Post>::new().components((DateTimePicker::new(Post::PUBLISHED_AT)

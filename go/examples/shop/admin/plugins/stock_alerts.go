@@ -30,9 +30,7 @@ import (
 //go:embed all:stock_alerts/dist
 var stockAlertsDist embed.FS
 
-// stockAlertsBundle is the plugin's asset module and the files it imports,
-// which the panel serves at /vendor/stock-alerts/. fs.Sub fails only on a
-// path that isn't valid, which this one is.
+// fs.Sub fails only on a path that isn't valid, which this one is.
 var stockAlertsBundle, _ = fs.Sub(stockAlertsDist, "stock_alerts/dist")
 
 // Settings are what the deployment decides of the plugin, which its Install
@@ -119,9 +117,7 @@ type NoticeProps struct {
 	URL string `json:"url"`
 }
 
-// lowStock is GET /admin/stock-alerts/low-stock: the active products that
-// run low, fewest units first, as a CSV file, for an admin, and a 403 for
-// the rest of the team.
+// GET /admin/stock-alerts/low-stock, for an admin.
 func lowStock(r *web.Request) *web.Response {
 	if err := auth.Authorize(r, policies.CreateProduct()); err != nil {
 		return web.Fail(err)
@@ -141,8 +137,6 @@ func lowStock(r *web.Request) *web.Response {
 	}).WithHeader("Content-Type", "text/csv; charset=utf-8")
 }
 
-// lowOnStock returns the active products with fewer than threshold units
-// in stock.
 func lowOnStock(threshold int) *model.Builder[models.Product] {
 	return model.Query[models.Product]().
 		WhereEq("status", models.ProductStatusActive).

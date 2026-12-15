@@ -18,14 +18,18 @@ import (
 // status.
 type OrdersByStatus struct{}
 
+// Heading titles the chart on the dashboard.
 func (OrdersByStatus) Heading(*widgets.Context[models.User, struct{}]) string {
 	return "Orders by status"
 }
 
+// Description says which orders count.
 func (OrdersByStatus) Description() string {
 	return "Placed in the last 30 days."
 }
 
+// Content counts the orders of each status, so that one without orders still
+// has its label.
 func (OrdersByStatus) Content(ctx context.Context, c *widgets.Context[models.User, struct{}]) (*widgets.Chart, error) {
 	since := date.Now(ctx).Add(-30 * 24 * time.Hour)
 	labels := make([]string, len(models.OrderStatuses))

@@ -334,7 +334,6 @@ impl<M, V, Tip> ToggleButtons<M, V, Tip> {
         self
     }
 
-    /// The values that `disabled_options_with` disables.
     fn disabled_values(&self) -> Vec<String> {
         match &self.disabled {
             Some(disabled) => self.values().into_iter().filter(|value| disabled(value)).collect(),
@@ -342,8 +341,6 @@ impl<M, V, Tip> ToggleButtons<M, V, Tip> {
         }
     }
 
-    /// Allows only the options that may be chosen: those set, or `true` and `false`, but the
-    /// disabled ones.
     fn allow_options(&mut self) {
         let disabled = self.disabled_values();
         let values = self.values().into_iter().filter(|value| !disabled.contains(value));
@@ -351,7 +348,6 @@ impl<M, V, Tip> ToggleButtons<M, V, Tip> {
         self.field.rules_mut().one_of_options(allowed, self.multiple);
     }
 
-    /// The value of the option `value`, which a `what`, such as a color, is for.
     #[track_caller]
     fn option_value<O: Serialize>(&self, value: O, what: &str) -> String {
         let name = self.field.name();
@@ -363,7 +359,6 @@ impl<M, V, Tip> ToggleButtons<M, V, Tip> {
             .unwrap_or_else(|| panic!("a {what} of the `{name}` toggle buttons isn't for one of its options"))
     }
 
-    /// The options' values, which `boolean` toggle buttons without options have as `true` and `false`.
     fn values(&self) -> Vec<String> {
         if self.boolean && self.options.is_empty() {
             return vec![true.to_string(), false.to_string()];
@@ -396,8 +391,6 @@ field!(ToggleButtons<V, Tip>);
 
 type DisabledFn = dyn Fn(&str) -> bool + Send + Sync;
 
-/// `value` as the JSON that toggle buttons send for it, a list of them when `multiple`, or `None`
-/// when it isn't a value of the column `V`.
 fn option_value<V: FormValue>(value: impl Serialize, multiple: bool) -> Option<Value> {
     let sent = |value| choice(value).map(|(_, sent)| sent);
     match serde_json::to_value(value) {

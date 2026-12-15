@@ -5,11 +5,7 @@ import { Field, FieldError } from '@/components/ui/field';
 import { Textarea as TextareaControl } from '@/components/ui/textarea';
 import { cn } from '@/lib/cn';
 
-/**
- * A textarea that shows `rows` lines, and with `autosize`, grows with its text from there. With `cols` it is that many
- * characters wide rather than as wide as its column, and with `withoutGrammarly` it asks Grammarly's extension, by the
- * attributes that the extension reads, to leave it alone.
- */
+// `withoutGrammarly` asks Grammarly's extension, by the attributes that it reads, to leave the field alone.
 export function TextareaField(props: FieldProps<Textarea>) {
     const { component, value, onChange, onBlur, id, ariaDescribedBy, error, disabled } = props;
     const { name, required, placeholder, maxLength, minLength, autosize, readOnly, cols, withoutGrammarly } = component;

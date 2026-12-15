@@ -1,6 +1,3 @@
-//! Whether a resource's writes run in a database transaction, which the request's or the job's panel
-//! decides at write time, as Filament's pages ask the current panel.
-
 /// Whether the panel of the request or the job wraps its resources' writes in a database
 /// transaction, as [`Panel::database_transactions`](crate::Panel::database_transactions) sets it,
 /// unless `declared`, the resource's `database_transactions = ..`, overrides it. False where the

@@ -308,11 +308,8 @@ pub fn relation_manager(args: TokenStream, item: TokenStream) -> TokenStream {
         .into()
 }
 
-/// What a macro on an `impl` block expands to when it rejects the block: the error, beside the type
-/// that the block implements and the block's functions in an inherent `impl` of it, so that their
-/// imports resolve, their bodies are still checked, and the error is the only one, rather than one
-/// for each item that the trait's `impl` would miss. A block that names no plain type is the error
-/// alone.
+// The block's functions stay in an inherent `impl`, so that their bodies are still checked and the error is the only
+// one, not one for each item that the trait's `impl` would miss.
 fn rejected(error: syn::Error, item: proc_macro2::TokenStream) -> proc_macro2::TokenStream {
     let error = error.into_compile_error();
     let Ok(mut block) = syn::parse2::<syn::ItemImpl>(item) else {

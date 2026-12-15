@@ -3,7 +3,6 @@ use proc_macro2::TokenStream;
 use quote::quote;
 use syn::{DeriveInput, Fields, ItemStruct, Path, Type};
 
-/// The columns of the saved views' table, as `halogen:install --saved-views` writes its model.
 const COLUMNS: [&str; 10] = [
     "id",
     "user_id",
@@ -17,7 +16,6 @@ const COLUMNS: [&str; 10] = [
     "updated_at",
 ];
 
-/// The arguments of `#[saved_view(..)]`.
 #[derive(FromDeriveInput)]
 #[darling(attributes(saved_view), supports(struct_named))]
 struct Args {
@@ -25,7 +23,6 @@ struct Args {
     user: crate::args::UserArg,
 }
 
-/// `#[derive(halogen::SavedViewStore)]` with its `#[saved_view(user = User)]`, on the model of the saved views' table.
 pub(crate) fn expand(item: TokenStream) -> syn::Result<TokenStream> {
     let input: DeriveInput = syn::parse2(item.clone())?;
     let user = Args::from_derive_input(&input)?.user.user();
@@ -154,10 +151,6 @@ pub(crate) fn expand(item: TokenStream) -> syn::Result<TokenStream> {
     })
 }
 
-/// The items of a resource's expansion that ask its policy's optional `share_views` method, after
-/// `view_any`, whether a user may share their saved views of the list: denied without the method.
-/// A method of the policy's own comes first, and without one, the path names the constant of
-/// `ShareViewsDefault`, which stands for the denial.
 pub(crate) fn share_views_items(policy: &Path, user: &Path, view_any: &TokenStream) -> TokenStream {
     quote! {
         mod share_views_policy {
@@ -204,7 +197,6 @@ pub(crate) fn share_views_items(policy: &Path, user: &Path, view_any: &TokenStre
     }
 }
 
-/// `ResourceAuthorization::can_share_views`, which [`share_views_items`] answers.
 pub(crate) fn share_views_method(user: &Path) -> TokenStream {
     quote! {
         fn can_share_views<'a>(&'a self, user: &'a #user) -> ::halogen::macro_support::BoxFuture<'a, bool> {
@@ -213,7 +205,6 @@ pub(crate) fn share_views_method(user: &Path) -> TokenStream {
     }
 }
 
-/// The type of the model's `user_id`, after checking that it has every column of the table.
 fn user_key_type(model: &ItemStruct) -> syn::Result<&Type> {
     let Fields::Named(fields) = &model.fields else {
         return Err(syn::Error::new_spanned(

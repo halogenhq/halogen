@@ -24,18 +24,13 @@ import (
 	"halogenhq.dev/halogen/schema"
 )
 
-// defaultPageSizes are the page sizes that a table offers, the first being
-// the default.
+// The first is the default.
 var defaultPageSizes = []int{10, 25, 50, 100}
 
 const (
-	// maxSelectableRecords is how many records a selection holds at most.
 	maxSelectableRecords = 1000
-	// filtersFormColumns are the columns of the filters' form, as many of
-	// which show as its container fits.
-	filtersFormColumns = 4
-	// cardMeta is how many columns a record's card shows at its foot.
-	cardMeta = 2
+	filtersFormColumns   = 4
+	cardMeta             = 2
 )
 
 // SortDirection is the direction of a table's sort.
@@ -153,8 +148,6 @@ type Table struct {
 	emptyState     *schema.EmptyStateComponent
 }
 
-// paging is how a list pages its records: by number with the total, its
-// zero value, by number without counting the records, or by cursor.
 type paging int
 
 const (
@@ -164,12 +157,8 @@ const (
 
 // Column is a column of a table, such as a [TextColumn].
 type Column interface {
-	// bind resolves the column's field over probe.
 	bind(probe *bind.Probe) (bound, error)
-	// options returns what the column's setters set beside its schema.
 	options() columnOptions
-	// requestTexts returns the catalog's labels of the column's texts by
-	// their prop, which each request reads in its locale.
 	requestTexts() texts
 }
 
@@ -412,7 +401,7 @@ func (t *Table) SearchDebounce(delay time.Duration) *Table {
 // or a catalog's label, which reads in the request's locale.
 func (t *Table) SearchPlaceholder[T i18n.Words](placeholder T) *Table {
 	var key *i18n.Label
-	t.searchPlaceholder, key = wordsOf(placeholder)
+	t.searchPlaceholder, key = i18n.WordsOf(placeholder)
 	t.texts.set("searchPlaceholder", key)
 
 	return t
@@ -422,7 +411,7 @@ func (t *Table) SearchPlaceholder[T i18n.Words](placeholder T) *Table {
 // catalog's label.
 func (t *Table) EmptyStateHeading[T i18n.Words](heading T) *Table {
 	var key *i18n.Label
-	t.emptyHeading, key = wordsOf(heading)
+	t.emptyHeading, key = i18n.WordsOf(heading)
 	t.texts.set("emptyStateHeading", key)
 
 	return t
@@ -432,7 +421,7 @@ func (t *Table) EmptyStateHeading[T i18n.Words](heading T) *Table {
 // words, or a catalog's label.
 func (t *Table) EmptyStateDescription[T i18n.Words](description T) *Table {
 	var key *i18n.Label
-	t.emptyDescription, key = wordsOf(description)
+	t.emptyDescription, key = i18n.WordsOf(description)
 	t.texts.set("emptyStateDescription", key)
 
 	return t
@@ -560,7 +549,7 @@ func (t *Table) BindTable(probe *bind.Probe, title string) (bind.Table, error) {
 				table.Editable = map[string]bind.Editable{}
 			}
 			editable := *column.editable
-			editable.Label, editable.Message = column.base.Label, messageOf(column.label)
+			editable.Label, editable.Message = column.base.Label, bind.MessageOf(column.label)
 			table.Editable[column.base.Name] = editable
 		}
 		columns = append(columns, column)
@@ -719,7 +708,7 @@ func (t *Table) BindTable(probe *bind.Probe, title string) (bind.Table, error) {
 		}
 		table.Schema.Tabs = append(table.Schema.Tabs, tab)
 		table.Tabs = append(table.Tabs, bound)
-		adjust(&table, bind.TableAdjustment{Part: bind.TableTab, Index: len(table.Schema.Tabs) - 1, Label: messageOf(declared.labelKey)})
+		adjust(&table, bind.TableAdjustment{Part: bind.TableTab, Index: len(table.Schema.Tabs) - 1, Label: bind.MessageOf(declared.labelKey)})
 	}
 	if t.defaultTab != "" {
 		if !slices.ContainsFunc(table.Tabs, func(tab bind.Tab) bool { return tab.Name == t.defaultTab }) {
@@ -766,7 +755,7 @@ func (t *Table) BindTable(probe *bind.Probe, title string) (bind.Table, error) {
 			continue
 		}
 		table.Schema.Columns = append(table.Schema.Columns, column)
-		adjust(&table, bind.TableAdjustment{Part: bind.TableColumn, Index: len(table.Schema.Columns) - 1, Label: messageOf(label), Texts: own, Summaries: summaries})
+		adjust(&table, bind.TableAdjustment{Part: bind.TableColumn, Index: len(table.Schema.Columns) - 1, Label: bind.MessageOf(label), Texts: own, Summaries: summaries})
 	}
 	problems = append(problems, t.reorder.bind(probe, &table, t.defaultSort), settled(&table), t.searchProblem(), t.cursorProblem(&table))
 	t.searching(&table)
@@ -774,19 +763,14 @@ func (t *Table) BindTable(probe *bind.Probe, title string) (bind.Table, error) {
 	return table, errors.Join(problems...)
 }
 
-// adjust adds adjustment to the table's, unless it changes nothing.
 func adjust(table *bind.Table, adjustment bind.TableAdjustment) {
 	if adjustment.Label != nil || len(adjustment.Form) > 0 || len(adjustment.Texts) > 0 || len(adjustment.Constraints) > 0 || len(adjustment.Summaries) > 0 {
 		table.Adjustments = append(table.Adjustments, adjustment)
 	}
 }
 
-// texts are the catalog's labels of a column's, a filter's or the table's
-// own texts by their prop, which each request reads in its locale.
 type texts map[string]*i18n.Label
 
-// set records label as the text of prop, nil for words, the same in every
-// locale.
 func (t *texts) set(prop string, label *i18n.Label) {
 	if *t == nil {
 		*t = texts{}
@@ -794,8 +778,6 @@ func (t *texts) set(prop string, label *i18n.Label) {
 	(*t)[prop] = label
 }
 
-// messages returns the functions that read the labels in a request's
-// locale, by their prop, none for words.
 func (t texts) messages() map[string]func(ctx context.Context) string {
 	var messages map[string]func(ctx context.Context) string
 	for prop, label := range t {
@@ -811,28 +793,6 @@ func (t texts) messages() map[string]func(ctx context.Context) string {
 	return messages
 }
 
-// wordsOf returns words as the schema shows them at boot, its message in en
-// for a catalog's label, with the label that a request reads in its locale.
-func wordsOf[T i18n.Words](words T) (string, *i18n.Label) {
-	if label, ok := any(words).(i18n.Label); ok {
-		return label.Message(context.Background()), &label
-	}
-
-	return any(words).(string), nil
-}
-
-// messageOf returns the function that reads label in a request's locale, or
-// nil for no label.
-func messageOf(label *i18n.Label) func(ctx context.Context) string {
-	if label == nil {
-		return nil
-	}
-
-	return label.Message
-}
-
-// list records what column asks of the list in table: the columns that its
-// query string sorts and searches by, and what the list loads for it.
 func list(table *bind.Table, column bound) error {
 	name, shown := column.base.Name, column.source
 	if column.base.Sortable {
@@ -895,12 +855,7 @@ func list(table *bind.Table, column bound) error {
 	return nil
 }
 
-// placeOnCards gives columns their places on a record's card, which shows the
-// record where the table's container is too narrow for its rows, unless one
-// of them takes a place itself: the column title, or else the first text
-// column that isn't a badge, as the card's title; the first badge as its
-// badge; and the two columns that show at first after the title as its
-// meta. The others stay off the card.
+// A card shows the record where the table's container is too narrow for its rows.
 func placeOnCards(columns []bound, title string) {
 	if len(columns) == 0 || slices.ContainsFunc(columns, func(column bound) bool { return column.base.Card != "" }) {
 		return
@@ -930,7 +885,6 @@ func placeOnCards(columns []bound, title string) {
 	}
 }
 
-// cmpOr returns sizes, or fallback when sizes is empty.
 func cmpOr(sizes, fallback []int) []int {
 	if len(sizes) == 0 {
 		return fallback
@@ -939,7 +893,6 @@ func cmpOr(sizes, fallback []int) []int {
 	return sizes
 }
 
-// wideInts returns sizes as the schema's integers.
 func wideInts(sizes []int) []int64 {
 	wide := make([]int64, 0, len(sizes))
 	for _, size := range sizes {

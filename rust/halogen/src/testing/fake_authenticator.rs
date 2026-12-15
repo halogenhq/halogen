@@ -141,7 +141,6 @@ impl FakeAuthenticator {
     }
 }
 
-/// The relying party of the panel's passkeys: `APP_URL`'s origin, whose host is its ID.
 struct RelyingParty {
     id: String,
     origin: String,
@@ -161,7 +160,6 @@ impl RelyingParty {
         }
     }
 
-    /// The authenticator data's head: the relying party's ID hashed, the flags and the counter.
     fn authenticator_data(&self, flags: u8, counter: u32) -> Vec<u8> {
         [
             Sha256::digest(self.id.as_bytes()).as_slice(),
@@ -171,7 +169,6 @@ impl RelyingParty {
         .concat()
     }
 
-    /// The client data that the browser writes for a ceremony of `kind` over `options`' challenge.
     #[track_caller]
     fn client_data(&self, kind: &str, options: &Value) -> Vec<u8> {
         let challenge = &options["publicKey"]["challenge"];

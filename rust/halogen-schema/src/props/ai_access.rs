@@ -1,7 +1,3 @@
-//! A user's AI access, which the profile's `AiAccess` component shows to its user and a user's View
-//! page to an admin: the personal access tokens with which AI clients act as them, and the clients
-//! that they connected.
-
 use serde::{Deserialize, Serialize};
 
 /// A user's AI access as one page shows it: their tokens and connected clients, with New token on

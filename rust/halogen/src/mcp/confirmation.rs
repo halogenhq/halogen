@@ -1,11 +1,5 @@
-//! The user's confirmation of a client's call that can't be undone (D49): a delete, and an action
-//! that is destructive or that the panel asks the user about. Its first call answers MCP's
-//! `input_required` with a form elicitation, a message that names what changes and one boolean,
-//! and a `requestState` encrypted with the application's key, bound to the panel, the tenant, the
-//! user, the credential, the tool and a digest of its arguments, for five minutes. Only the retried
-//! call with the same arguments and the user's `accept` runs, once, and every check of the run runs
-//! again then. A client that takes no form gets a URL elicitation to the panel's own confirmation
-//! modal (P8's deep link), where the action runs; a client with neither is refused, with that reason.
+// A client that takes no form gets a URL elicitation to the panel's confirmation modal, and one that takes neither is
+// refused (D49).
 
 use laravel::cache;
 use laravel::time::ToSpan;
@@ -15,23 +9,18 @@ use rmcp::model::{
 };
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
-use sha2::{Digest, Sha256};
 
 use super::context::Elicitation;
 use super::tools::{Call, Failure, Tool, ToolError};
-use crate::http::PanelUser;
+use crate::PanelUser;
+use crate::hash::sha256_hex;
 
-/// How long the user has to answer, in seconds, and the retried call to come.
 const LIFETIME_SECONDS: i64 = 300;
 
-/// The key of the confirmation among the call's input requests and the client's answers.
 const REQUEST: &str = "confirm";
 
-/// The boolean of the form that the user ticks to confirm.
 const FIELD: &str = "confirm";
 
-/// What a confirmation's `requestState` holds, encrypted: the call that the user confirms, for whom,
-/// and until when.
 #[derive(Serialize, Deserialize)]
 struct State {
     id: String,
@@ -45,29 +34,17 @@ struct State {
     expires: i64,
 }
 
-/// The mode of the elicitation that the state answers.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 enum Mode {
     Form,
     Url,
 }
 
-/// What a confirmation asks the user: what will change, in the request's locale, and the panel's
-/// page whose modal confirms it, when the panel has one.
 pub(super) struct Ask {
     pub(super) message: String,
     pub(super) deep_link: Option<String>,
 }
 
-/// Whether the user accepted the call of `tool` that the client retries: `true`
-/// for an accepted state of the same call, `false` when the call holds none yet or the client sent
-/// no answer, which asks again.
-///
-/// # Errors
-///
-/// A tool error `cancelled` when the user declined or cancelled, `invalid_confirmation` for a state
-/// that is forged, expired, of another call or used before, and `confirm_in_panel` for the user's
-/// `accept` of a URL elicitation, which the panel's own modal runs.
 pub(super) async fn is_accepted<U: PanelUser>(call: &Call<'_, U>, tool: Tool) -> Result<bool, Failure> {
     let Some(sealed) = call.round.request_state.as_deref() else {
         return Ok(false);
@@ -94,18 +71,16 @@ pub(super) async fn is_accepted<U: PanelUser>(call: &Call<'_, U>, tool: Tool) ->
         .into()),
         (ElicitationAction::Accept, Mode::Form) if confirmed => {
             let key = format!("halogen.mcp.confirmation:{}", state.id);
-            match cache::add(&key, true, LIFETIME_SECONDS.seconds()).await? {
-                true => Ok(true),
-                false => Err(invalid()),
+            if cache::add(&key, true, LIFETIME_SECONDS.seconds()).await? {
+                Ok(true)
+            } else {
+                Err(invalid())
             }
         }
         _ => Err(ToolError::new("cancelled", "Cancelled by the user: nothing ran.").into()),
     }
 }
 
-/// The answer that asks the user to confirm the call of `tool`: a form elicitation
-/// for a client that takes forms, a URL elicitation to `ask`'s deep link for one that takes URLs
-/// alone, and otherwise a tool error that says why the call can't go on.
 pub(super) fn ask<U: PanelUser>(call: &Call<'_, U>, tool: Tool, ask: Ask) -> Failure {
     if !call.round.takes_input_requests() {
         return refused(
@@ -175,8 +150,6 @@ pub(super) fn ask<U: PanelUser>(call: &Call<'_, U>, tool: Tool, ask: Ask) -> Fai
 }
 
 impl State {
-    /// Whether the state confirms the call of `tool` by `call`'s caller, under the
-    /// request's panel and tenant, and is still valid.
     fn binds<U: PanelUser>(&self, call: &Call<'_, U>, tool: Tool) -> bool {
         self.panel == call.panel.path
             && self.tenant == crate::tenancy::current_key()
@@ -201,12 +174,11 @@ fn refused(message: &'static str) -> Failure {
     ToolError::new("confirmation_unavailable", message).into()
 }
 
-/// The SHA-256 of `arguments` as JSON with every object's keys in order, so that the same arguments
-/// in another order are the same call.
+// Keys in order, so that the same arguments in another order are the same call.
 fn digest(arguments: &JsonObject) -> String {
     let mut canonical = Value::Object(arguments.clone());
     canonical.sort_all_objects();
-    hex::encode(Sha256::digest(canonical.to_string().as_bytes()))
+    sha256_hex(canonical.to_string())
 }
 
 fn now() -> i64 {

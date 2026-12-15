@@ -1,4 +1,4 @@
-import { storageOwnerKey, type Translator } from '@halogenhq/core';
+import { storageOwnerKey, type Translator, isPanelUrl } from '@halogenhq/core';
 import { RECORD_MODAL_VISIT, recordModalUrl } from '@halogenhq/core/record-modal';
 import { router, usePage } from '@inertiajs/react';
 import { CommandInput, CommandStatus, type ListFilter } from '@ui-sdk/react/command';
@@ -17,7 +17,6 @@ import {
     ZapIcon,
 } from 'lucide-react';
 import { useMemo, useRef } from 'react';
-import { isPanelUrl } from '@/components/actions/action-trigger';
 import { GlobalSearchResults, RECORD_VALUE } from '@/components/global-search-results';
 import { AliasedIcon, Icon } from '@/components/icon';
 import {
@@ -76,7 +75,7 @@ function searchStatus(t: Translator, state: GlobalSearchState, count: number, ot
     }
 }
 
-const pathOf = (url: string) => new URL(url, 'http://localhost').pathname;
+const pathnameOf = (url: string) => new URL(url, 'http://localhost').pathname;
 
 // The sidebar's pages arrive without the user's forbidden resources, which the server already left out.
 export function CommandPalette({ open, onOpenChange, onShowShortcuts }: Props) {
@@ -103,7 +102,7 @@ export function CommandPalette({ open, onOpenChange, onShowShortcuts }: Props) {
         });
     // A simple resource's list opens its create modal over itself, keeping its query, rather than loading again.
     const create = (target: string) =>
-        pathOf(target) === pathOf(url) && new URL(target, 'http://localhost').searchParams.has('create')
+        pathnameOf(target) === pathnameOf(url) && new URL(target, 'http://localhost').searchParams.has('create')
             ? select(() => router.visit(recordModalUrl(url, null), RECORD_MODAL_VISIT))
             : visit(target);
     const creatable = panel.creatableResources ?? [];

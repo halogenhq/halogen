@@ -187,11 +187,11 @@ The browser supplies the input and receives the bounds. Halogen still validates 
 
 ### Leading icon [#prefix_icon]
 
-Use `PrefixIcon("calendar")` to mark a calendar field. The icon sits outside the editable value.
+Use `PrefixIcon(schema.IconCalendar)` to mark a calendar field. The icon sits outside the editable value.
 
 ### Trailing icon [#suffix_icon]
 
-Use `SuffixIcon("truck")` to distinguish shipping from placement. The picker reserves room for the trailing icon.
+Use `SuffixIcon(schema.IconTruck)` to distinguish shipping from placement. The picker reserves room for the trailing icon.
 
 ## Testing
 

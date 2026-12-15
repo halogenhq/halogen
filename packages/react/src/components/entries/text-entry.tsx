@@ -102,7 +102,8 @@ export function TextEntryContent({ component, value }: { component: TextEntry; v
     }
     const moment = component.dateTooltip && typeof items[0] === 'string' ? items[0] : undefined;
     const dateTooltip = moment
-        ? formatDate(component.dateTooltip!, moment, {
+        ? formatDate(moment, {
+              format: component.dateTooltip!,
               locale,
               timeZone: component.timezone ?? timeZone,
               dateStyle: component.dateStyle ?? undefined,

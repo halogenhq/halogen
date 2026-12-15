@@ -36,8 +36,6 @@ type Expression struct {
 	resolve func(probe *bind.Probe) (schema.Expr, error)
 }
 
-// expression returns an expression of op over the field, which build
-// completes with the field's column.
 func (r *FieldRef) expression(op schema.ExprOp, check func(t reflect.Type) error, build func(expr *schema.Expr) error) *Expression {
 	return &Expression{resolve: func(probe *bind.Probe) (schema.Expr, error) {
 		column, err := probe.Resolve(r.ptr)
@@ -229,8 +227,6 @@ func (e *Expression) Not() *Expression {
 	}}
 }
 
-// combine returns an expression of op over a and b, whose operands of op
-// join one flat list.
 func combine(op schema.ExprOp, a, b *Expression) *Expression {
 	return &Expression{resolve: func(probe *bind.Probe) (schema.Expr, error) {
 		var operands []schema.Expr
@@ -251,9 +247,6 @@ func combine(op schema.ExprOp, a, b *Expression) *Expression {
 	}}
 }
 
-// derivation is where a field takes its value from while the user hasn't
-// edited it: another field's value as a transform turns it, or a template of
-// several fields' values.
 type derivation struct {
 	fields     []any
 	transform  schema.DeriveTransform
@@ -261,7 +254,6 @@ type derivation struct {
 	isTemplate bool
 }
 
-// resolve returns the derivation over the probe's columns.
 func (d *derivation) resolve(probe *bind.Probe) (*schema.DeriveFrom, error) {
 	var columns []string
 	for _, ptr := range d.fields {

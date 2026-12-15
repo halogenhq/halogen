@@ -4,7 +4,7 @@
 
 Open-source admin panels for Laravel Rust and Laravel Go, declared in typed code and guarded by your policies.
 
-This package supplies the schema types, the form and table logic, the component registry, the design tokens and the translations. It has no UI framework dependency. Use it to build a renderer, a plugin or a custom component.
+This package holds the schema types, the form and table logic, the component registry, the design tokens and the English messages, with no UI framework dependency. Use it to write a custom component, a plugin or a renderer.
 
 ## Install
 
@@ -16,13 +16,16 @@ Keep it on the same Halogen release as your backend and renderer.
 
 ## Example
 
-Format a price in the panel's formatting locale:
+Write a price stored in cents:
 
 ```ts
 import { formatNumber } from '@halogenhq/core';
 
-const price = formatNumber(125050, { currency: 'USD', divideBy: 100 }, 'en-US');
+const price = formatNumber(125050, { locale: 'en-US', currency: 'USD', divideBy: 100 });
+// "$1,250.50"
 ```
+
+In a panel, pass the shared prop `panel.formattingLocale` as `locale`, so that the price reads as it does in the panel's columns.
 
 The [core reference](https://halogenhq.dev/docs/0.x/shared/javascript-core) lists the exports, and the [custom component guide](https://halogenhq.dev/docs/0.x/shared/custom-components) shows how a component joins the panel.
 

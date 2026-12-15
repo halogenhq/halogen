@@ -30,10 +30,9 @@ type Parts struct {
 	Data map[string]any `json:"data,omitzero"`
 }
 
-// builderParts are the members of a corpus case that a declaration builds.
 var builderParts = []string{"form", "infolist", "resource", "dashboard", "data"}
 
-// pageFilled are the members of a dashboard that the page that serves it fills in.
+// The page that serves a dashboard fills them in.
 var pageFilled = []string{"url", "widgets"}
 
 // Parity is builder parity's data: the files of the frozen corpus, and Go's entries of
@@ -45,8 +44,6 @@ type Parity struct {
 	accepted    []acceptedFile
 }
 
-// missing is a corpus file that a language doesn't build yet, named without its version
-// directory and .json, with the phase that will.
 type missing struct {
 	Language string `json:"language"`
 	File     string `json:"file"`
@@ -54,8 +51,6 @@ type missing struct {
 	Corpus   string `json:"-"`
 }
 
-// acceptedFile is a language's accepted difference from a corpus file, named as missing names
-// it, whose pointers reach into the file's cases.
 type acceptedFile struct {
 	Language string `json:"language"`
 	File     string `json:"file"`
@@ -63,8 +58,6 @@ type acceptedFile struct {
 	Corpus string `json:"-"`
 }
 
-// corpusPath is the path under conformance/corpus, as Declarations keys it, of the file that
-// known-missing.json and accepted.json name, in the schema version that the builders write.
 func corpusPath(file string) string {
 	return fmt.Sprintf("v%d/%s.json", schema.VersionNumber, file)
 }
@@ -204,8 +197,6 @@ func (p *Parity) AssertBuilds(t testing.TB, built Declarations) {
 	}
 }
 
-// cases returns the cases of the corpus file, each as JSON values by member, with Go's accepted
-// differences in place of the file's values.
 func (p *Parity) cases(file string) ([]map[string]any, error) {
 	data, err := os.ReadFile(filepath.Join(p.conformance, "corpus", filepath.FromSlash(file)))
 	if err != nil {
@@ -247,8 +238,6 @@ func (p *Parity) cases(file string) ([]map[string]any, error) {
 	return cases, nil
 }
 
-// compareCase returns why parts, the builder's part that a declaration built for the case at
-// index of file, isn't the case's, or "" when it is, and the contract describes each part.
 func compareCase(file string, index int, expected map[string]any, parts Parts) string {
 	at := fmt.Sprintf("%s, case %d (%v)", file, index, expected["name"])
 	encoded, err := json.Marshal(parts)

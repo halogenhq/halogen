@@ -6,6 +6,7 @@ package admin
 //#region panels/navigation/4
 import (
 	"halogenhq.dev/halogen"
+	"halogenhq.dev/halogen/schema"
 
 	"shop/models"
 )
@@ -16,8 +17,8 @@ func Categories(products *halogen.Resource[models.Product, models.User]) *haloge
 	return shopCategories().
 		NavigationGroup(catalog).
 		NavigationParentItem(products).
-		NavigationIcon("folder-tree").
-		NavigationActiveIcon("folder-open")
+		NavigationIcon(schema.IconFolderTree).
+		NavigationActiveIcon(schema.IconFolderOpen)
 }
 
 //#endregion panels/navigation/4

@@ -1,12 +1,5 @@
-//! App authentication: time-based codes (TOTP, RFC 6238) from an authenticator app, with recovery
-//! codes for a lost device.
-//!
-//! The secret is 160 bits (RFC 4226 §4), from [`Secret::generate`], and stays encrypted in the
-//! user's row. A code is SHA-1, 6 digits and 30 seconds, as every authenticator app reads an
-//! `otpauth://` URL, checked one period either side of [`laravel::now`]. A code passes once: its
-//! step goes into the user's row through a conditional update, which accepts only a step later than
-//! the last one accepted, so that the same code, or an older one, fails afterwards, also on another
-//! server and from a request that runs at the same time.
+// A code passes once (RFC 6238): a conditional update takes only a step later than the last one, also on another server
+// and from a request at the same time.
 
 use std::borrow::Cow;
 use std::marker::PhantomData;
@@ -18,14 +11,11 @@ use totp_rs::{Algorithm, Builder, Secret, Totp};
 use crate::auth::{Challenge, ChallengeInput, MultiFactorAuthenticationProvider, Prepared};
 use crate::resource::BoxFuture;
 
-/// The digits of a code, which every authenticator app shows.
 const DIGITS: u8 = 6;
 
-/// The seconds that a code lasts.
 const PERIOD: u64 = 30;
 
-/// The periods either side of the current one whose codes still pass, for a clock that drifts or a
-/// code typed as it turned. There is no opt-out (D12).
+// For a clock that drifts or a code typed as it turned.
 const SKEW: u16 = 1;
 
 /// A user whose authenticator app makes the codes of a panel's [`AppAuthentication`], as Filament's
@@ -124,9 +114,7 @@ pub async fn remaining_recovery_codes(codes: Option<&[String]>, code: &str) -> O
     None
 }
 
-/// The recovery codes' functions of a user type that has them, which
-/// [`recoverable`](AppAuthentication::recoverable) keeps, as a panel's app authentication doesn't
-/// require them of its user type.
+// A panel's app authentication doesn't require them of its user type.
 struct Recovery<U> {
     codes: for<'a> fn(&'a U) -> Option<&'a [String]>,
     save: for<'a> fn(&'a mut U, Option<Vec<String>>) -> BoxFuture<'a, ()>,
@@ -357,14 +345,12 @@ impl<U: HasAppAuthentication> MultiFactorAuthenticationProvider<U> for AppAuthen
     }
 }
 
-/// The step at which `code` matches `secret` at `time`, or the step before or after it.
 fn matching_step_at(secret: &str, code: &str, time: laravel::time::Timestamp) -> laravel::Result<Option<i64>> {
     let time = u64::try_from(time.as_second()).unwrap_or_default();
     let step = totp(secret, None)?.check(code.trim(), time);
     Ok(step.and_then(|step| i64::try_from(step).ok()))
 }
 
-/// The TOTP of `secret`, a base32 string, with the issuer and the account of its URL.
 fn totp(secret: &str, names: Option<(&str, &str)>) -> laravel::Result<Totp> {
     let secret = Secret::try_from_base32(secret).map_err(|error| laravel::Error::msg(error.to_string()))?;
     let builder = Builder::new()
@@ -386,7 +372,7 @@ mod tests {
 
     use super::*;
 
-    /// RFC 6238's SHA-1 seed, `12345678901234567890`, in base32.
+    // RFC 6238's SHA-1 seed, `12345678901234567890`, in base32.
     const RFC_SECRET: &str = "GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ";
 
     #[test]
@@ -440,7 +426,6 @@ mod tests {
         assert_ne!(codes[0], codes[1]);
     }
 
-    /// A user type for the pure parts, which never reach the database.
     #[derive(Clone)]
     struct Never;
 

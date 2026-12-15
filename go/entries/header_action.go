@@ -9,8 +9,6 @@ import (
 	"halogenhq.dev/halogen/internal/bind"
 )
 
-// headerAction is a record action that an infolist's section shows in its
-// header: the resource's action of type named, or a URL action of its own.
 type headerAction struct {
 	named reflect.Type
 	url   interface {

@@ -30,18 +30,6 @@ type TextOrMarkdown interface {
 	string | MarkdownText
 }
 
-// wordsOf returns words as the schema shows them at boot, its message in en
-// for a catalog's label, with the label that a request reads in its locale.
-func wordsOf[T i18n.Words](words T) (string, *i18n.Label) {
-	if label, ok := any(words).(i18n.Label); ok {
-		return label.Message(context.Background()), &label
-	}
-
-	return any(words).(string), nil
-}
-
-// labelledTextOf returns text as words or as HTML, the other one empty, with
-// the label that a request reads in its locale for a catalog's.
 func labelledTextOf[T interface{ TextOrMarkdown | i18n.Label }](text T) (words, html string, label *i18n.Label) {
 	switch text := any(text).(type) {
 	case MarkdownText:
@@ -59,8 +47,7 @@ func labelledTextOf[T interface{ TextOrMarkdown | i18n.Label }](text T) (words, 
 // input, or the count of the characters that the field holds.
 type Slot struct {
 	slot schema.FieldSlot
-	// textKey is the catalog's label of a text slot's text, which each
-	// request reads in its locale.
+	// The catalog's label of the text, which each request reads in its locale.
 	textKey *i18n.Label
 }
 
@@ -107,8 +94,6 @@ func (s *Slot) Color(color schema.Color) *Slot {
 	return s
 }
 
-// presentation is what a field shows around its input beside its label,
-// hint and helper text.
 type presentation struct {
 	afterLabel     []Slot
 	belowContent   []Slot
@@ -153,7 +138,6 @@ func (f *field[F]) WithoutLiveValidation() F {
 	return f.self
 }
 
-// apply writes the presentation into the field's base schema.
 func (p presentation) apply(base *schema.FieldBase) {
 	base.AfterLabel = slotsOf(p.afterLabel)
 	base.BelowContent = slotsOf(p.belowContent)
@@ -162,7 +146,6 @@ func (p presentation) apply(base *schema.FieldBase) {
 	}
 }
 
-// slotsOf returns slots as the schema holds them at boot.
 func slotsOf(slots []Slot) []schema.FieldSlot {
 	var shown []schema.FieldSlot
 	for _, slot := range slots {
@@ -172,8 +155,6 @@ func slotsOf(slots []Slot) []schema.FieldSlot {
 	return shown
 }
 
-// requestSlots returns the slots, by their prop, whose texts a catalog
-// gives, read in the request's locale, or nil when none is a catalog's.
 func (p presentation) requestSlots() func(ctx context.Context) map[string]any {
 	translated := map[string][]Slot{}
 	for prop, slots := range map[string][]Slot{"afterLabel": p.afterLabel, "belowContent": p.belowContent} {
@@ -201,12 +182,8 @@ func (p presentation) requestSlots() func(ctx context.Context) map[string]any {
 	}
 }
 
-// textKeys are the catalog's labels of a component's own texts, by their
-// prop, which each request reads in its locale.
 type textKeys map[string]*i18n.Label
 
-// set records label as the text of prop, nil for words, the same in every
-// locale.
 func (t *textKeys) set(prop string, label *i18n.Label) {
 	if *t == nil {
 		*t = textKeys{}
@@ -214,13 +191,10 @@ func (t *textKeys) set(prop string, label *i18n.Label) {
 	(*t)[prop] = label
 }
 
-// requestTexts returns the labels, which a field's requestProps reads.
 func (t textKeys) requestTexts() map[string]*i18n.Label {
 	return t
 }
 
-// props returns the props that read the labels in the request's locale, as
-// a layout's adjustment takes them, or nil when no catalog gives one.
 func (t textKeys) props() func(ctx context.Context) (map[string]any, error) {
 	labels := map[string]i18n.Label{}
 	for prop, label := range t {
@@ -241,8 +215,6 @@ func (t textKeys) props() func(ctx context.Context) (map[string]any, error) {
 	}
 }
 
-// markTexts gives component, within outer's form, the props that read the
-// labels of texts in the request's locale, when a catalog gives one.
 func markTexts(component *schema.Component, outer visibility, texts textKeys) {
 	if props := texts.props(); props != nil && outer.adjusting != nil {
 		outer.adjusting.mark(component, bind.Adjustment{Props: props})

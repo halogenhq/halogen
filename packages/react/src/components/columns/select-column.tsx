@@ -19,15 +19,9 @@ import { useListAnnouncement } from '@/hooks/use-list-announcement';
 import { cn } from '@/lib/cn';
 import { useTranslator } from '@/lib/i18n';
 
-/** What a cleared choice reads as, unless the column has a placeholder of its own. */
+// What a cleared choice reads as, unless the column has a placeholder of its own.
 const DASH = '—';
 
-/**
- * A select named by the column's header, which writes the record's column as an option is chosen. A disabled option
- * shows but can't be chosen, a nullable column offers to clear the choice unless it is `withoutSelectablePlaceholder`,
- * and `searchableOptions` filters the options as the user types. A relationship's options are related records, which
- * `optionsUrl` serves as the user searches.
- */
 export function SelectColumnCell({
     column,
     value,
@@ -121,11 +115,8 @@ function OptionsCell({ column, value, write }: ColumnCellProps<SelectColumn>) {
     );
 }
 
-/**
- * A select of a related model's records, which loads them from `optionsUrl` as it opens and searches them on the server
- * as the user types. The chosen record shows by the label that its row carries, and a record the user chooses by its
- * option's label.
- */
+// Loads the options as it opens, and searches them on the server. The chosen record shows by the label that its row
+// carries.
 function RelationshipCell({
     column,
     value,

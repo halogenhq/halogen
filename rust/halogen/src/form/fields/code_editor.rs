@@ -21,7 +21,6 @@ use crate::schema::{self, Language};
 pub struct CodeEditor<M> {
     field: Field,
     language: Option<Language>,
-    /// Whether the column holds JSON, which requires JSON text whatever the language.
     json: bool,
     model: PhantomData<fn() -> M>,
 }
@@ -46,9 +45,10 @@ impl<M> CodeEditor<M> {
     {
         let json = <C::Value as Code>::JSON;
         let mut field = Field::of(&column, <C::Value as Code>::NULLABLE);
-        field.set_json_schema(match json {
-            true => || json_schema::schema(json!({ "type": "string", "contentMediaType": "application/json" })),
-            false => <String as FormValue>::json_schema,
+        field.set_json_schema(if json {
+            || json_schema::schema(json!({ "type": "string", "contentMediaType": "application/json" }))
+        } else {
+            <String as FormValue>::json_schema
         });
         if json {
             field.rules_mut().add(RuleKind::Json, Rule::json());
@@ -97,7 +97,6 @@ impl<M> CodeEditor<M> {
 
 field!(CodeEditor);
 
-/// The JSON that the validated text holds.
 fn parse(value: Value) -> Value {
     match value {
         Value::String(text) => serde_json::from_str(&text).unwrap_or(Value::String(text)),
@@ -117,7 +116,6 @@ mod tests {
     use crate::form::{Form, FormComponent, Operation};
     use crate::model_column::fixtures::Post;
 
-    /// The errors of `value` for the `name` field of `form`, validated without waiting.
     fn errors(form: &Form<Post>, name: &str, value: Value) -> Vec<String> {
         let input = serde_json::Map::from_iter([(name.to_owned(), value)]);
         let rules = form.rules(Operation::Edit, |_| -> Rule { unreachable!("no field is unique") });

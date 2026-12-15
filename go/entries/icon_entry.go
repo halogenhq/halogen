@@ -116,7 +116,7 @@ func (e *IconEntry) BindEntry(probe *bind.Probe, place bind.EntryPlace) (schema.
 		return schema.Component{}, nil, err
 	}
 	problems := []error{err}
-	if e.icon.Boolean != nil && b.field != nil && valueOf(b.field).Kind() != reflect.Bool {
+	if e.icon.Boolean != nil && b.field != nil && bind.ValueType(b.field).Kind() != reflect.Bool {
 		problems = append(problems, fmt.Errorf("the %s entry, whose type is %s, shows yes or no, which only a bool column holds", b.entry.Name, b.field))
 	}
 	icon := e.icon

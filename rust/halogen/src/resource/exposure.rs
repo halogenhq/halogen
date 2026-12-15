@@ -1,6 +1,4 @@
-//! What a resource opens to the panel's clients outside its pages: AI clients through its MCP
-//! server, and scripts through its HTTP API. Each is declared on its own, so opening a record to one
-//! never opens it to the other (S-PR-03).
+// Each interface is declared on its own, so opening a record to one never opens it to the other.
 
 use std::fmt;
 
@@ -37,7 +35,6 @@ pub struct Exposure {
 }
 
 impl Exposure {
-    /// Nothing open.
     pub(crate) const fn none() -> Self {
         Self {
             reads: false,
@@ -54,7 +51,6 @@ impl Exposure {
         }
     }
 
-    /// The records' reads alone.
     pub(crate) const fn read() -> Self {
         let mut exposure = Self::none();
         exposure.reads = true;
@@ -196,8 +192,6 @@ impl AiAccess for Exposure {
     }
 }
 
-/// A host type that answers for a record in place of the pages' projection: how it serializes a
-/// record of the model, and its JSON Schema.
 #[derive(Clone, Copy)]
 pub(crate) struct Representation {
     serialize: fn(&ErasedRecord<'_>) -> laravel::Result<Value>,
@@ -205,7 +199,6 @@ pub(crate) struct Representation {
 }
 
 impl Representation {
-    /// The representation `T`, built from a record of `M`.
     pub(crate) fn of<M, T>() -> Self
     where
         M: Send + Sync + 'static,
@@ -229,8 +222,6 @@ where
     Ok(serde_json::to_value(T::from(record.downcast_ref::<M>()?))?)
 }
 
-/// A host's input type that a write takes in place of the form's: how it maps to the form's values,
-/// and its JSON Schema.
 #[derive(Clone, Copy)]
 pub(crate) struct InputMapping {
     decode: fn(Values) -> laravel::Result<Values>,
@@ -238,7 +229,6 @@ pub(crate) struct InputMapping {
 }
 
 impl InputMapping {
-    /// The input `I`, which turns into the form's state of `M`.
     pub(crate) fn of<M, I>() -> Self
     where
         I: Input + Into<FormData<M>>,
@@ -262,7 +252,6 @@ mod tests {
         fee: i64,
     }
 
-    /// What a script reads of a note: its title, never its fee.
     #[derive(Serialize)]
     struct NoteSummary {
         title: String,
@@ -290,7 +279,6 @@ mod tests {
         }
     }
 
-    /// A script's note, which it titles alone.
     #[derive(Serialize, Deserialize)]
     struct NewNote {
         heading: String,

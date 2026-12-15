@@ -1,6 +1,3 @@
-//! A custom page's typed `POST` handlers: [`PageHandler`], the page's [`PageHandlers`], and the
-//! route that runs them.
-
 use std::any::TypeId;
 use std::future::Future;
 
@@ -106,8 +103,6 @@ pub trait PageHandler<P: CustomPage>: Send + Sync + 'static {
     }
 }
 
-/// Runs a handler for the user, with its input in the request, in the page's transaction when the
-/// panel has them, and answers its output as JSON.
 pub(super) type Run<U> = for<'a> fn(&'a U, &'a Request, bool) -> BoxFuture<'a, Response>;
 
 /// The typed `POST` handlers of the custom page `P`, which its
@@ -158,12 +153,10 @@ impl<P: CustomPage> PageHandlers<P> {
         self
     }
 
-    /// Whether the page has no handlers, for which the panel routes none.
     pub(super) fn is_empty(&self) -> bool {
         self.handlers.is_empty()
     }
 
-    /// The handler named `name`.
     pub(super) fn find(&self, name: &str) -> Option<Run<P::User>> {
         self.handlers
             .iter()
@@ -178,8 +171,6 @@ impl<P: CustomPage> Default for PageHandlers<P> {
     }
 }
 
-/// Runs the handler `H` of the page `P` for `user` under the handler's `authorize`, with the input of
-/// `request`'s JSON body that its rules validated, in the page's transaction when `transactions`.
 fn run<'a, P: CustomPage, H: PageHandler<P>>(
     user: &'a P::User,
     request: &'a Request,
@@ -193,9 +184,6 @@ fn run<'a, P: CustomPage, H: PageHandler<P>>(
     })
 }
 
-/// A typed handler of a custom page in the panel `I`, `POST {panel}/{slug}/{handler}`, under the page's
-/// policy and the handler's `authorize`, with the JSON body that the input's rules validated, in the
-/// page's transaction (see [`PageHandler`]). A name that the page has no handler of is a `404`.
 pub(crate) async fn handle<P: CustomPage, I: PanelId>(
     panel: Inject<Panel<P::User, I>>,
     Authenticated(user): Authenticated<P::User>,

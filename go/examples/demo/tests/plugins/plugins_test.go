@@ -27,8 +27,7 @@ import (
 	"demo/tests"
 )
 
-// pins is a fixture plugin that keeps the records that staff pin in a
-// table of its own, which it installs, and shows on every resource's list.
+// It installs a table of its own, and shows on every resource's list.
 type pins struct{ installs *[]*laravel.Registrar }
 
 func (pins) ID() string  { return "pins" }
@@ -62,7 +61,6 @@ func (p pins) Install(app *laravel.Registrar) error {
 	return nil
 }
 
-// pinned returns "yes" for each of keys that the resource slug has pinned.
 func pinned(ctx context.Context, slug string, keys []string, _ *models.User) (map[string]any, error) {
 	held, err := db.Table("pins").Where("resource", "=", slug).WhereIn("record_key", keys).Pluck[string](ctx, "record_key")
 	values := map[string]any{}
@@ -72,20 +70,16 @@ func pinned(ctx context.Context, slug string, keys []string, _ *models.User) (ma
 	return values, err
 }
 
-// pin pins a record of any resource, for whom its policy lets update it.
 type pin struct{}
 
 func (pin) Definition(d *action.Definition[struct{}, struct{}]) *action.Definition[struct{}, struct{}] {
-	return d.Icon("pin")
+	return d.Icon(haloschema.IconPin)
 }
 
 func (pin) Handle(ctx context.Context, _ *models.User, resource, key string, _ struct{}) (*action.Result, error) {
 	return action.Success("Pinned."), db.Table("pins").Insert(ctx, db.Values{"resource": resource, "record_key": key})
 }
 
-// forge returns a client of The Forge whose admin panel and portal add the
-// pins plugin and whatever configure adds to the admin panel, with the
-// Registrars that the plugin installed in.
 func forge(t *testing.T, configure func(panel *halogen.Panel[models.User])) (*laraveltest.Client, *[]*laravel.Registrar) {
 	installs := new([]*laravel.Registrar)
 	options := bootstrap.Options()
@@ -156,7 +150,6 @@ func TestAPluginsSecondFactorChallengesAfterThePassword(t *testing.T) {
 		AssertProp("multiFactorAuthentication.providers.0.isEnabled", true)
 }
 
-// pinsSchemas are the schemas of the pins plugin's components' props.
 var pinsSchemas = fstest.MapFS{
 	"pins-banner.schema.json": {Data: []byte(`{"type":"object","properties":{"text":{"type":"string"}},"required":["text"],"additionalProperties":false}`)},
 	"pins-notice.schema.json": {Data: []byte(`{"type":"object","properties":{"resource":{"type":"string"}},"required":["resource"],"additionalProperties":false}`)},

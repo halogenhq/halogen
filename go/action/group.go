@@ -5,6 +5,7 @@ import (
 	"fmt"
 
 	"halogenhq.dev/halogen/internal/bind"
+	"halogenhq.dev/halogen/internal/optional"
 	"halogenhq.dev/halogen/schema"
 )
 
@@ -75,13 +76,13 @@ func (g *ActionGroup) BindAction(target bind.ActionTarget) (bind.ActionItem, err
 	g.apply(&action, "")
 	group := &bind.ActionGroup{Schema: schema.ActionGroup{
 		Badge:             action.Badge,
-		ButtonGroup:       flagOn(g.buttonGroup),
+		ButtonGroup:       optional.Of(g.buttonGroup),
 		Color:             action.Color,
 		DropdownPlacement: g.dropdownPlacement,
 		DropdownWidth:     g.dropdownWidth,
 		Icon:              action.Icon,
 		IconPosition:      action.IconPosition,
-		Label:             textOrNil(action.Label),
+		Label:             optional.Of(action.Label),
 		LabeledFrom:       action.LabeledFrom,
 		Outlined:          action.Outlined,
 		Size:              action.Size,

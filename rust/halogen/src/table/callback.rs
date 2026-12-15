@@ -1,7 +1,3 @@
-//! The closures that a table's filters, tabs, search and sorts query the records with, as their
-//! `query_with` gives them: typed by the model's query and the panel's user, which the list applies
-//! once it knows both, and which the panel checks against its own user type at boot.
-
 use std::any::{Any, TypeId, type_name};
 use std::fmt;
 use std::sync::Arc;
@@ -10,25 +6,17 @@ use laravel::db::Direction;
 
 use super::FilterValue;
 
-/// What a query closure is given beside the query and the user: the filter's value, a ternary
-/// filter's choice, or the search.
 #[derive(Debug, Clone, PartialEq)]
 pub(crate) enum Argument {
-    /// Nothing, as a tab's closure takes.
     None,
-    /// The filter's value in the query string.
     Value(FilterValue),
-    /// A ternary filter's choice: yes, no, or either while it is blank.
     Choice(Option<bool>),
-    /// The search.
     Search(String),
 }
 
 type Run =
     dyn Fn(Box<dyn Any + Send>, &(dyn Any + Send + Sync), &Argument) -> Option<Box<dyn Any + Send>> + Send + Sync;
 
-/// A query closure with its query's and its user's types erased, and the user's type kept, which the
-/// panel checks at boot.
 #[derive(Clone)]
 pub(crate) struct QueryClosure {
     user: TypeId,
@@ -47,7 +35,6 @@ impl fmt::Debug for QueryClosure {
 }
 
 impl QueryClosure {
-    /// The closure `run` over a query `Q` and a user `U`.
     pub(crate) fn new<Q, U>(run: impl Fn(Q, &U, &Argument) -> Q + Send + Sync + 'static) -> Self
     where
         Q: Send + 'static,
@@ -66,7 +53,6 @@ impl QueryClosure {
         }
     }
 
-    /// The closure with `argument` bound, which `owner`, the filter, tab or search, applies.
     pub(crate) fn bind(&self, owner: &'static str, argument: Argument) -> QueryCallback {
         QueryCallback {
             owner,
@@ -75,8 +61,6 @@ impl QueryClosure {
         }
     }
 
-    /// Why the closure can't run for the panel's user `U`: it takes a user of another type. `what`
-    /// names the closure, as in "PostResource's `mine` filter's `query_with`".
     pub(crate) fn user_problem<U: 'static>(&self, what: &str) -> Option<String> {
         (self.user != TypeId::of::<U>()).then(|| {
             format!(

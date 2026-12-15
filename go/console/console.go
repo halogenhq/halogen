@@ -50,9 +50,7 @@ import (
 //go:embed stubs
 var stubs embed.FS
 
-// panelDir is the panel's package, where halogen:install writes the panel
-// and the make:halogen-* commands what they make, relative to the
-// application's base path, unless their --dir flag says otherwise.
+// Relative to the application's base path.
 const panelDir = "admin"
 
 // Commands returns Halogen's commands for an application whose users are
@@ -89,8 +87,6 @@ func Commands[U auth.Authenticatable](panels ...*halogen.Panel[U]) []laravel.Com
 	}
 }
 
-// modulePath returns the module path that base's go.mod declares, which the
-// generated files import the application's packages under.
 func modulePath(base string) (string, error) {
 	data, err := os.ReadFile(filepath.Join(base, "go.mod"))
 	if err != nil {
@@ -106,12 +102,8 @@ func modulePath(base string) (string, error) {
 	return "", errors.New("the application's go.mod declares no module")
 }
 
-// stubsDir is where halogen:stubs copies the generators' templates, under
-// the application's base path, which the generators prefer to their own.
 const stubsDir = "stubs/halogen"
 
-// render renders the stub name with data: the application's copy under
-// base, or else Halogen's own. A Go stub renders as gofmt formats it.
 func render(base, name string, data any) ([]byte, error) {
 	text, err := os.ReadFile(filepath.Join(base, stubsDir, name))
 	if errors.Is(err, fs.ErrNotExist) {
@@ -139,9 +131,6 @@ func render(base, name string, data any) ([]byte, error) {
 	return source, nil
 }
 
-// create writes data to a new file at path, with its directory. Its error
-// matches [fs.ErrExist] when there's a file at path already, which a
-// generator never overwrites.
 func create(path string, data []byte) error {
 	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
 		return err
@@ -155,7 +144,6 @@ func create(path string, data []byte) error {
 	return errors.Join(err, file.Close())
 }
 
-// exists reports whether err says that a file is there already.
 func exists(err error) bool {
 	return errors.Is(err, fs.ErrExist)
 }

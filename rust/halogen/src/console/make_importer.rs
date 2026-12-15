@@ -5,10 +5,11 @@ use laravel::console::{Console, command};
 use syn::visit::{self, Visit};
 use syn::{Block, Expr, ExprCall, ImplItem, Item};
 
+use super::edit;
 use super::make_exporter::Target;
 use super::model::Kind;
 use super::project::{Flags, Note, report};
-use super::stub::{self, ImportedColumn, MANAGED};
+use super::stub::resource::{ImportedColumn, MANAGED, import_method};
 
 /// Let a model's resource import records from a CSV file, written through its form over a queue
 /// batch.
@@ -21,15 +22,16 @@ pub(super) async fn make_importer(
     console: &mut Console,
 ) -> u8 {
     let base = laravel::config().app.base_path.clone();
-    let made = match flags.generate {
-        true => Err(
+    let made = if flags.generate {
+        Err(
             "An import writes each row through the resource's form, so its columns are the form's: \
-                     `make:halogen-importer` takes no --generate."
+             `make:halogen-importer` takes no --generate."
                 .to_owned(),
-        ),
-        false => flags
+        )
+    } else {
+        flags
             .model_required(name.as_deref())
-            .and_then(|model| make(&base, &model, &flags)),
+            .and_then(|model| make(&base, &model, &flags))
     };
     report(console, made)
 }
@@ -62,8 +64,8 @@ pub(crate) fn make(base: &Path, model: &str, flags: &Flags) -> Result<Vec<Note>,
             target.resource
         ));
     }
-    let method = stub::import_method(name, &columns);
-    target.add(base, &method, &[("halogen::import", &["ImportAction", "ImportColumn"])])
+    let method = import_method(&target.project, name, &columns);
+    target.put(&method, &[("halogen::import", &["ImportAction", "ImportColumn"])])
 }
 
 /// The columns of `model` that the form of the resource in `source`, a file of Rust, writes, in the
@@ -76,7 +78,7 @@ pub(crate) fn make(base: &Path, model: &str, flags: &Flags) -> Result<Vec<Note>,
 /// publishing()` that returns a section of fields. An entry shows a value and a hidden field keeps
 /// one, so neither writes a column for an import.
 fn written(source: &str, model: &str) -> Vec<(String, Option<String>)> {
-    let Ok(file) = syn::parse_file(source) else {
+    let Some(file) = edit::parse(source) else {
         return Vec::new();
     };
     let mut functions = HashMap::new();
@@ -166,11 +168,11 @@ fn path_of(expr: &Expr) -> Option<Vec<String>> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::console::make_exporter::tests::Scratch;
+    use crate::console::make_exporter::tests::blog;
 
     #[test]
     fn imports_the_columns_that_the_form_writes() {
-        let project = Scratch::new("make-importer");
+        let project = blog();
 
         let notes = make(&project.0, "Post", &Flags::with(false, false)).unwrap();
         assert_eq!(
@@ -220,7 +222,7 @@ mod tests {
 
     #[test]
     fn a_form_that_writes_no_column_is_an_error() {
-        let project = Scratch::new("make-importer-empty");
+        let project = blog();
         project.write(
             "src/admin/resources/posts.rs",
             "impl halogen::ResourceHooks for PostResource {\n    fn form(form: Form<Post>) -> Form<Post> {\n        form\n    }\n}\n",

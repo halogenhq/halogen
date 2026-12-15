@@ -3,7 +3,6 @@ use proc_macro2::TokenStream;
 use quote::quote;
 use syn::{DeriveInput, Fields, ItemStruct, Path, Type};
 
-/// The columns of the personal access tokens' table, as `halogen:install --ai` writes its model.
 const COLUMNS: [&str; 9] = [
     "id",
     "user_id",
@@ -16,7 +15,6 @@ const COLUMNS: [&str; 9] = [
     "created_at",
 ];
 
-/// The arguments of `#[access_token(..)]`.
 #[derive(FromDeriveInput)]
 #[darling(attributes(access_token), supports(struct_named))]
 struct Args {
@@ -24,7 +22,6 @@ struct Args {
     user: crate::args::UserArg,
 }
 
-/// `#[derive(halogen::AccessTokenStore)]` with its `#[access_token(user = User)]`, on the model of the personal access tokens' table.
 pub(crate) fn expand(item: TokenStream) -> syn::Result<TokenStream> {
     let input: DeriveInput = syn::parse2(item.clone())?;
     let user = Args::from_derive_input(&input)?.user.user();
@@ -127,10 +124,6 @@ pub(crate) fn expand(item: TokenStream) -> syn::Result<TokenStream> {
     })
 }
 
-/// The items of a resource's expansion that ask its policy's optional `revoke_ai_access` method
-/// whether a user may see and revoke another user's AI access: denied without the method. A method
-/// of the policy's own comes first, and without one, the path names the constant of
-/// `RevokeAiAccessDefault`, which stands for the denial, as `share_views` is picked.
 pub(crate) fn revoke_ai_access_items(policy: &Path, user: &Path) -> TokenStream {
     quote! {
         mod revoke_ai_access_policy {
@@ -191,7 +184,6 @@ pub(crate) fn revoke_ai_access_items(policy: &Path, user: &Path) -> TokenStream 
     }
 }
 
-/// `ResourceAuthorization::revoke_ai_access`, which [`revoke_ai_access_items`] answers.
 pub(crate) fn revoke_ai_access_method(user: &Path) -> TokenStream {
     quote! {
         fn revoke_ai_access<'a>(
@@ -206,7 +198,6 @@ pub(crate) fn revoke_ai_access_method(user: &Path) -> TokenStream {
     }
 }
 
-/// The type of the model's `user_id`, after checking that it has every column of the table.
 fn user_key_type(model: &ItemStruct) -> syn::Result<&Type> {
     let Fields::Named(fields) = &model.fields else {
         return Err(syn::Error::new_spanned(

@@ -30,14 +30,13 @@ type ChangeAuthorInput struct {
 // author finds it in their notifications, and handing a post to the writer
 // who already has it is refused.
 type ChangeAuthor struct {
-	// posts is the posts resource, whose edit page the new author's
-	// notification opens.
+	// The new author's notification opens its edit page.
 	posts *halogen.Resource[models.Post, models.User]
 }
 
 // Definition asks for the new author, starting from the current one.
 func (ChangeAuthor) Definition(d *action.Definition[models.Post, ChangeAuthorInput]) *action.Definition[models.Post, ChangeAuthorInput] {
-	return d.Icon("user-pen").
+	return d.Icon(schema.IconUserPen).
 		Schema(func(in *ChangeAuthorInput) []form.Component {
 			return []form.Component{form.NewSelect(&in.UserID).Relationship(&in.User, "name").Label("New author").Required()}
 		}).
@@ -47,7 +46,7 @@ func (ChangeAuthor) Definition(d *action.Definition[models.Post, ChangeAuthorInp
 		ModalHeading("Hand the post over").
 		ModalDescription("The new author can edit, publish and delete it.").
 		ModalSubmitActionLabel("Change author").
-		ModalIcon("user-pen").
+		ModalIcon(schema.IconUserPen).
 		ModalWidth(schema.WidthMD).
 		RateLimit(rate.PerMinute(5))
 }
@@ -75,7 +74,7 @@ func (c ChangeAuthor) Handle(ctx context.Context, post *models.Post, user *model
 		if err != nil {
 			return nil, err
 		}
-		if err := yours.Icon("user-pen").SendToDatabase(ctx, author); err != nil {
+		if err := yours.Icon(schema.IconUserPen).SendToDatabase(ctx, author); err != nil {
 			return nil, err
 		}
 	}

@@ -15,30 +15,24 @@ import { fieldSurface } from '@/components/fields/control-state';
 import { cn } from '@/lib/cn';
 
 type Props = {
-    /** The list's table, whose default sort, groups and columns the view offers. */
     table: Table;
-    /** The columns that the viewer shows, of which the sortable ones sort the list. */
+    // The columns that the viewer shows, of which the sortable ones sort the list.
     columns: Column[];
-    /** The levels that the list is sorted by, in turn. */
+    // In turn.
     sort: SortLevel[];
-    /** Sorts by `sort`, as the query string writes it (`-name` descending), or by default. */
+    // As the query string writes it (`-name` descending), or the default sort without one.
     onSort: (sort: string | undefined) => void;
-    /** The group that the list's records are grouped by, if any, and its direction. */
     group: SortLevel | null;
     onGroup: (group: SortLevel | null) => void;
-    /** The viewer's layout, which the column manager changes, when the table has a column to show or hide. */
+    // When the table has a column to show or hide.
     columnManager?: Pick<ComponentProps<typeof ColumnManager>, 'layout' | 'measure' | 'title' | 'onApply'>;
-    /** The saved views' menu, when the panel keeps saved views. */
+    // When the panel keeps saved views.
     savedViews?: ComponentProps<typeof SavedViewsMenu>;
-    /** The filters of a narrow list, which shows them here rather than behind a button of their own. */
+    // A narrow list shows its filters here rather than behind a button of their own.
     filters?: FiltersProps & { onApplied: () => void };
 };
 
-/**
- * What the list's View button opens, in a popover or a phone's bottom sheet: on a narrow list its filters, then the
- * sort and the group, each a select under its visible label that shows the list's own, the column manager and the
- * saved views.
- */
+// In a popover, or in a bottom sheet on a phone.
 export function DataTableView(props: Props) {
     const t = useTranslator();
     const { table } = props;
@@ -67,7 +61,6 @@ export function DataTableView(props: Props) {
     );
 }
 
-/** The list's filters, headed "Filters" with a Reset once one applies, over a line that parts them from the rest. */
 function ViewFilters({ onApplied, ...props }: FiltersProps & { onApplied: () => void }) {
     const t = useTranslator();
     const heading = useId();
@@ -89,7 +82,6 @@ function ViewFilters({ onApplied, ...props }: FiltersProps & { onApplied: () => 
     );
 }
 
-/** A select under its visible label. */
 function LabelledSelect({
     label,
     items,
@@ -121,10 +113,7 @@ function LabelledSelect({
     );
 }
 
-/**
- * The list's sort, the same for rows and cards: the default order, or a sortable column either way. A sort of several
- * levels that the headers made shows as a choice of its own.
- */
+// A sort of several levels that the headers made shows as a choice of its own.
 function SortSelect({ table, columns, sort, onSort }: Props) {
     const t = useTranslator();
     const { choices, value } = sortChoices(columns, sort, defaultLevels(table), t);
@@ -138,7 +127,6 @@ function SortSelect({ table, columns, sort, onSort }: Props) {
     );
 }
 
-/** The list's group: none, or each of the table's groups, ascending or descending. */
 function GroupSelect({ table, group, onGroup }: Props) {
     const t = useTranslator();
     const levels = (table.groups ?? []).flatMap((spec) =>

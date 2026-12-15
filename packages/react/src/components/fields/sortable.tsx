@@ -9,26 +9,19 @@ import { useTranslator } from '@/lib/i18n';
 const parts = createParts(sortable, { root: 'div', item: 'div', handle: 'button' });
 
 type ListProps = Omit<PartProps<'div', { order: string[] }>, 'children' | 'onChange'> & {
-    /** The keys of the items, in order. */
+    // The keys of the items, in order.
     keys: string[];
-    /** Takes the order that a move leaves, once it drops. */
+    // Runs once a move drops.
     onReorder: (keys: string[]) => void;
-    /** What screen readers call the item of `key`. */
+    // What screen readers call the item.
     labelOf: (key: string) => string;
     orientation?: SortableOptions['orientation'];
-    /** Draws the items in `order`, the order that a move shows while an item is up. */
+    // `order` is the one that a move shows while an item is up.
     children: (order: string[]) => ReactNode;
 };
 
-/**
- * A list whose items the user reorders, on core's `sortable` primitive, whose parts `createParts` renders, and UI SDK's
- * `createReorder`: a pointer drags
- * an item by its handle, and on the handle, Space or Enter picks the item up, the arrow keys, Home and End move it, and
- * Space or Enter drops it, while Escape puts it back. Screen readers hear each step from the panel's catalog, and the
- * handles point to `SortableInstructions`, which describe the keys. `children` draws the items in the order that the
- * move shows, each a `SortableItem` with a `SortableHandle`, and the list's owner takes the new order once, on the
- * drop. `render` draws the list as another element, such as a table's body.
- */
+// Core's `sortable` primitive, whose keys `SortableInstructions` describe to screen readers. `render` draws the list as
+// another element, such as a table's body.
 export function SortableList({ keys, onReorder, labelOf, orientation, children, ...props }: ListProps) {
     const t = useTranslator();
     return (
@@ -45,7 +38,7 @@ export function SortableList({ keys, onReorder, labelOf, orientation, children, 
     );
 }
 
-/** The keys that move an item, which every handle of a list points to by `id`, for screen readers alone. */
+// Every handle of a list points to them by `id`, for screen readers alone.
 export function SortableInstructions({ id }: { id: string }) {
     const t = useTranslator();
     return (
@@ -55,10 +48,7 @@ export function SortableInstructions({ id }: { id: string }) {
     );
 }
 
-/**
- * An item of a `SortableList`, which follows the pointer while it is dragged, and stands out while it is up. `render`
- * draws it as another element, such as a table's row.
- */
+// `render` draws the item as another element, such as a table's row.
 export function SortableItem({ value, className, ...props }: { value: string } & PartProps<'div'>) {
     return (
         <parts.Item
@@ -72,7 +62,7 @@ export function SortableItem({ value, className, ...props }: { value: string } &
     );
 }
 
-/** The handle of the item `value`, a button named after the item's `label`, which the press and the keys move. */
+// Named after the item's `label`.
 export function SortableHandle({
     value,
     label,
@@ -82,9 +72,9 @@ export function SortableHandle({
 }: {
     value: string;
     label: string;
-    /** The id of the list's instructions, which describe the keys. */
+    // The id of the list's `SortableInstructions`.
     instructions: string;
-    /** The button's size: `icon-xs` inside a chip. */
+    // `icon-xs` fits inside a chip.
     size?: 'icon-xs' | 'icon-sm';
     className?: string;
 }) {

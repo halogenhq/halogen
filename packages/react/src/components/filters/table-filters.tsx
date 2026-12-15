@@ -21,7 +21,7 @@ import {
 } from '@halogenhq/core/filters';
 import { gridColumns } from '@halogenhq/core/grid';
 import { ChevronDownIcon, FilterIcon } from 'lucide-react';
-import { lazy, useEffect, useId, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
 import { Suspense } from '@/components/suspense';
 import { controlSurface, disclosureToggle, outlineDisclosureToggle } from '@/components/fields/control-state';
 import { GridLayout } from '@/components/fields/grid';
@@ -38,21 +38,14 @@ import { Skeleton } from '@/components/ui/skeleton';
 import type { FilterLabels } from '@/hooks/use-filter-labels';
 import { cn } from '@/lib/cn';
 import { useTranslator } from '@/lib/i18n';
+import { lazyExport } from '@/lib/lazy';
 
 // The controls that only some lists draw load with the first list that has one: the date filter's calendar, the
 // query builder, a custom filter's form and the "Add filter" menu.
-const DateFilter = lazy(() =>
-    import('@/components/filters/date-filter').then((module) => ({ default: module.DateFilter })),
-);
-const QueryBuilderFilter = lazy(() =>
-    import('@/components/filters/query-builder').then((module) => ({ default: module.QueryBuilderFilter })),
-);
-const FormFilter = lazy(() =>
-    import('@/components/filters/form-filter').then((module) => ({ default: module.FormFilter })),
-);
-const AddFilterMenu = lazy(() =>
-    import('@/components/filters/add-filter-menu').then((module) => ({ default: module.AddFilterMenu })),
-);
+const DateFilter = lazyExport(() => import('@/components/filters/date-filter'), 'DateFilter');
+const QueryBuilderFilter = lazyExport(() => import('@/components/filters/query-builder'), 'QueryBuilderFilter');
+const FormFilter = lazyExport(() => import('@/components/filters/form-filter'), 'FormFilter');
+const AddFilterMenu = lazyExport(() => import('@/components/filters/add-filter-menu'), 'AddFilterMenu');
 
 export type FiltersProps = {
     table: Pick<

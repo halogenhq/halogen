@@ -16,27 +16,22 @@ import (
 	"halogenhq.dev/halogen/form"
 	"halogenhq.dev/halogen/i18n"
 	"halogenhq.dev/halogen/internal/bind"
+	"halogenhq.dev/halogen/internal/optional"
 	"halogenhq.dev/halogen/schema"
 )
 
-// emptyChoice is the value of a select filter's choice that keeps the
-// records without a value.
+// The choice of the records without a value.
 const emptyChoice = "__empty"
 
 // Filter is a filter of a table, which ?filter[name]= sets, such as a
 // [TernaryFilter].
 type Filter interface {
-	// bind resolves the filter's column over probe and returns its schema and
-	// what it keeps the list to.
 	bind(probe *bind.Probe) (schema.Filter, bind.Filter, error)
-	// adjustment returns what the bound filter changes for each request.
 	adjustment() bind.TableAdjustment
-	// key returns the key that Name sets, or "" for the default.
+	// "" for the default.
 	key() string
 }
 
-// filter is what every filter shares: its column, its label, from a
-// catalog or not, and whether it always shows.
 type filter struct {
 	ptr      any
 	name     string
@@ -48,14 +43,10 @@ type filter struct {
 
 func (f *filter) key() string { return f.name }
 
-// adjustment returns the filter's label from a catalog, which reads in each
-// request's locale.
 func (f *filter) adjustment() bind.TableAdjustment {
-	return bind.TableAdjustment{Part: bind.TableFilter, Label: messageOf(f.labelKey), Texts: f.texts.messages()}
+	return bind.TableAdjustment{Part: bind.TableFilter, Label: bind.MessageOf(f.labelKey), Texts: f.texts.messages()}
 }
 
-// columnOf returns column when the filter keeps a column of its own, or ""
-// for one that keeps a relationship or a query.
 func columnOf(own bool, column string) string {
 	if !own {
 		return ""
@@ -64,8 +55,6 @@ func columnOf(own bool, column string) string {
 	return column
 }
 
-// base returns the props of the filter named name, labelled label, that
-// every built-in filter has.
 func (f *filter) base(name, label string) schema.FilterBase {
 	base := schema.FilterBase{Name: name, Label: label}
 	if f.alwaysOn {
@@ -75,19 +64,12 @@ func (f *filter) base(name, label string) schema.FilterBase {
 	return base
 }
 
-// defaultOf returns the filter value of a filter's default, or nil for a
-// filter without one.
 func defaultOf(value string) *schema.FilterValue {
 	if value == "" {
 		return nil
 	}
 
 	return &schema.FilterValue{Value: value}
-}
-
-// isSet reports whether a schema's flag is on.
-func isSet(flag *bool) bool {
-	return flag != nil && *flag
 }
 
 // TernaryFilter keeps the records whose bool column is true or false, or
@@ -154,7 +136,7 @@ func (f *TernaryFilter) AlwaysVisible() *TernaryFilter {
 // Label sets the filter's label in place of the one its column's name
 // gives: words, or a catalog's label, which reads in the request's locale.
 func (f *TernaryFilter) Label[T i18n.Words](label T) *TernaryFilter {
-	f.label, f.labelKey = wordsOf(label)
+	f.label, f.labelKey = i18n.WordsOf(label)
 
 	return f
 }
@@ -162,7 +144,7 @@ func (f *TernaryFilter) Label[T i18n.Words](label T) *TernaryFilter {
 // Placeholder sets the label of the choice that keeps every record: words,
 // or a catalog's label, which reads in the request's locale.
 func (f *TernaryFilter) Placeholder[T i18n.Words](placeholder T) *TernaryFilter {
-	words, key := wordsOf(placeholder)
+	words, key := i18n.WordsOf(placeholder)
 	f.shown.Placeholder = &words
 	f.texts.set("placeholder", key)
 
@@ -172,7 +154,7 @@ func (f *TernaryFilter) Placeholder[T i18n.Words](placeholder T) *TernaryFilter 
 // TrueLabel sets the label of the choice that keeps the true records:
 // words, or a catalog's label.
 func (f *TernaryFilter) TrueLabel[T i18n.Words](label T) *TernaryFilter {
-	words, key := wordsOf(label)
+	words, key := i18n.WordsOf(label)
 	f.shown.TrueLabel = &words
 	f.texts.set("trueLabel", key)
 
@@ -182,7 +164,7 @@ func (f *TernaryFilter) TrueLabel[T i18n.Words](label T) *TernaryFilter {
 // FalseLabel sets the label of the choice that keeps the false records:
 // words, or a catalog's label.
 func (f *TernaryFilter) FalseLabel[T i18n.Words](label T) *TernaryFilter {
-	words, key := wordsOf(label)
+	words, key := i18n.WordsOf(label)
 	f.shown.FalseLabel = &words
 	f.texts.set("falseLabel", key)
 
@@ -205,7 +187,6 @@ func ternary(value bool) string {
 	return "0"
 }
 
-// schema returns the filter's schema, named name and labelled label.
 func (f *TernaryFilter) schema(name, label string) (schema.Filter, error) {
 	shown := f.shown
 	shown.FilterBase = f.base(name, label)
@@ -213,8 +194,6 @@ func (f *TernaryFilter) schema(name, label string) (schema.Filter, error) {
 	return schema.FilterOf(schema.BuiltinFilter{TernaryFilter: &shown})
 }
 
-// choice returns the choice that a ternary filter's value makes, and false
-// for one that keeps every record.
 func choice(value schema.FilterValue) (keep, ok bool) {
 	switch value.Value {
 	case "1", "true":
@@ -268,7 +247,6 @@ func (f *TernaryFilter) bind(probe *bind.Probe) (schema.Filter, bind.Filter, err
 	return filter, bound, err
 }
 
-// bindQuery binds a ternary filter of a query of its own.
 func (f *TernaryFilter) bindQuery() (schema.Filter, bind.Filter, error) {
 	label := cmp.Or(f.label, bind.Field{Column: f.name}.Label())
 	filter, err := f.schema(f.name, label)
@@ -302,28 +280,19 @@ type SelectFilter struct {
 
 	shown        schema.SelectFilter
 	relationship func(probe *bind.Probe) (relationshipFilter, error)
-	// narrow and narrowed are QueryFunc's function and the records it
-	// narrows a query of.
-	narrow   func(ctx context.Context, query any) any
-	narrowed reflect.Type
-	// hasUser reports whether the request on ctx has a user of QueryFunc's
-	// type, whom its function narrows the related records for.
-	hasUser func(ctx context.Context) bool
-	// optionLabel and labelled are OptionLabelFunc's function and the
-	// records it labels.
+	narrow       func(ctx context.Context, query any) any
+	narrowed     reflect.Type
+	// Reports whether the request on ctx has a user of QueryFunc's type, whom its function narrows the related records for.
+	hasUser     func(ctx context.Context) bool
 	optionLabel func(record any) string
 	labelled    reflect.Type
 }
 
-// relationshipFilter is a select filter's belongs-to relationship: the
-// foreign key it keeps, and the related records it offers.
 type relationshipFilter struct {
 	name, foreignKey, title string
 	related                 reflect.Type
 	records                 bind.Records
-	// offered, for a filter whose QueryFunc narrows the related records,
-	// returns the subquery of their keys for the request on ctx, none for a
-	// guest.
+	// Set with QueryFunc: the subquery of the related records' keys for the request on ctx, none for a guest.
 	offered func(ctx context.Context) *db.Query
 }
 
@@ -436,7 +405,7 @@ func (f *SelectFilter) AlwaysVisible() *SelectFilter {
 // Label sets the filter's label in place of the one its column's name
 // gives: words, or a catalog's label, which reads in the request's locale.
 func (f *SelectFilter) Label[T i18n.Words](label T) *SelectFilter {
-	f.label, f.labelKey = wordsOf(label)
+	f.label, f.labelKey = i18n.WordsOf(label)
 
 	return f
 }
@@ -464,7 +433,7 @@ func (f *SelectFilter) Options(options ...schema.SelectOption) *SelectFilter {
 // Placeholder sets the text of the filter's select while it keeps every
 // record.
 func (f *SelectFilter) Placeholder[T i18n.Words](placeholder T) *SelectFilter {
-	words, key := wordsOf(placeholder)
+	words, key := i18n.WordsOf(placeholder)
 	f.shown.Placeholder = &words
 	f.texts.set("placeholder", key)
 
@@ -506,7 +475,7 @@ func (f *SelectFilter) EmptyOption() *SelectFilter {
 // EmptyOptionLabel sets the label of the choice that EmptyOption adds:
 // words, or a catalog's label.
 func (f *SelectFilter) EmptyOptionLabel[T i18n.Words](label T) *SelectFilter {
-	words, key := wordsOf(label)
+	words, key := i18n.WordsOf(label)
 	f.shown.EmptyOptionLabel = &words
 	f.texts.set("emptyOptionLabel", key)
 
@@ -536,8 +505,8 @@ func (f *SelectFilter) Default(value any) *SelectFilter {
 func (f *SelectFilter) bind(probe *bind.Probe) (schema.Filter, bind.Filter, error) {
 	var problems []error
 	shown := f.shown
-	emptyOption := isSet(shown.EmptyOption)
-	if isSet(shown.Multiple) && emptyOption {
+	emptyOption := optional.Value(shown.EmptyOption)
+	if optional.Value(shown.Multiple) && emptyOption {
 		problems = append(problems, errors.New("a multiple select filter can't have an empty option"))
 	}
 	var name, label, column string
@@ -585,7 +554,7 @@ func (f *SelectFilter) bind(probe *bind.Probe) (schema.Filter, bind.Filter, erro
 		Name:     name,
 		Column:   columnOf(f.relationship == nil, column),
 		Default:  shown.Default,
-		Preloads: f.relationship != nil && (!isSet(shown.Searchable) || isSet(shown.Preload)),
+		Preloads: f.relationship != nil && (!optional.Value(shown.Searchable) || optional.Value(shown.Preload)),
 		Constrain: func(_ context.Context, value schema.FilterValue) ([]bind.Constraint, error) {
 			if emptyOption && value.Value == emptyChoice {
 				return []bind.Constraint{{Column: column, Op: bind.ConstraintNull}}, nil
@@ -623,8 +592,6 @@ func (f *SelectFilter) bind(probe *bind.Probe) (schema.Filter, bind.Filter, erro
 	return filter, bound, errors.Join(problems...)
 }
 
-// decode returns text as a value of a column of type t, or text itself for
-// a relationship's key, and whether it is one.
 func decode(text string, t reflect.Type) (any, bool) {
 	if t == nil {
 		return text, true

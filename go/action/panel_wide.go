@@ -248,8 +248,7 @@ func (a *PanelBulkAction[U, I]) BindAction(target bind.ActionTarget) (bind.Actio
 	return bind.ActionItem{Action: bound}, nil
 }
 
-// panelTarget returns the resource that a panel adds an action of every
-// resource to.
+// What a panel gives an action of every resource in place of one resource.
 func panelTarget(target bind.ActionTarget) (*bind.PanelResource, error) {
 	if target.Resource == nil {
 		return nil, fmt.Errorf("a panel-wide action runs on every resource of a panel: add it with the panel's ResourcesFunc, not to one resource")
@@ -258,10 +257,7 @@ func panelTarget(target bind.ActionTarget) (*bind.PanelResource, error) {
 	return target.Resource, nil
 }
 
-// bindPanelWide binds the definition of a panel-wide action of kind, such
-// as record, which runs on any model: what reads one record's model, and a
-// badge read for each request, are refused, and its VisibleFunc and
-// DisabledFunc receive &struct{}{}.
+// It runs on any model, so nothing may read one model's record, and VisibleFunc and DisabledFunc receive &struct{}{}.
 func bindPanelWide[U, I any](target bind.ActionTarget, action any, define func(*Definition[struct{}, I]) *Definition[struct{}, I], kind string) (*bind.Action, error) {
 	name := nameOf(action)
 	if err := checkTarget[struct{}, U](bind.ActionTarget{User: target.User}, name); err != nil {

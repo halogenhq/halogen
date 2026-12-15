@@ -1,6 +1,3 @@
-//! A file field's uploads: what an upload is for, the request that sends the file and the token
-//! that it answers.
-
 use serde::{Deserialize, Serialize};
 
 /// What an upload is for, which its token binds to.

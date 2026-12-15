@@ -20,7 +20,6 @@ import (
 // which the website feeds. Without Reverb, the dashboard's queue table and
 // the queue poll.
 
-// reverb is The Forge as it runs with Reverb.
 var reverb = laraveltest.Env(map[string]string{
 	"BROADCAST_CONNECTION": "reverb",
 	"REVERB_APP_ID":        "forge",
@@ -31,8 +30,6 @@ var reverb = laraveltest.Env(map[string]string{
 	"REVERB_SCHEME":        "https",
 })
 
-// assertFollows asserts that the prop prop of page reloads on the channel
-// channel for the event event.
 func assertFollows(t *testing.T, page *webtest.Response, prop, channel, event string) {
 	t.Helper()
 	live, ok := halogentest.LiveProps(t, page)[prop]
@@ -46,8 +43,6 @@ func assertFollows(t *testing.T, page *webtest.Response, prop, channel, event st
 	}
 }
 
-// assertFollowsComments asserts that the prop prop of page reloads as the
-// panel moderates comments and as the website saves one.
 func assertFollowsComments(t *testing.T, page *webtest.Response, prop string) {
 	t.Helper()
 	assertFollows(t, page, prop, "halogen.admin.forge.comments", "RecordsChanged")

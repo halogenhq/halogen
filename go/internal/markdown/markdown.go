@@ -23,7 +23,7 @@ var renderer = goldmark.New(
 	goldmark.WithRendererOptions(html.WithUnsafe()),
 )
 
-// documents renders a notification's body, which may hold GitHub's tables.
+// A notification's body may hold GitHub's tables.
 var documents = goldmark.New(
 	goldmark.WithExtensions(extension.Strikethrough, extension.Table),
 	goldmark.WithRendererOptions(html.WithUnsafe()),

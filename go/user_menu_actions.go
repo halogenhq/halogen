@@ -14,9 +14,7 @@ import (
 	"halogenhq.dev/halogen/schema"
 )
 
-// bindMenu checks the user menu's items and binds their actions, refusing
-// an item without a label or a URL, an action that the menu can't run and
-// two actions of one name, whose runs one endpoint would take.
+// One endpoint takes the runs, so no two actions may share a name.
 func (s *panelShell[U]) bindMenu() []error {
 	var problems []error
 	s.menuActions = map[*navigation.MenuItem[U]]*bind.Action{}
@@ -47,17 +45,10 @@ func (s *panelShell[U]) bindMenu() []error {
 	return problems
 }
 
-// menuItem returns item, resolved for the user of r, and false when it is
-// hidden from them, as resolveMenuItem resolves it with its action.
 func (s *panelShell[U]) menuItem(r *web.Request, item *navigation.MenuItem[U]) (schema.MenuItem, bool, error) {
 	return resolveMenuItem(r, item, s.menuActions[item])
 }
 
-// resolveMenuItem returns item of a user or tenant menu, resolved for the
-// user on ctx, and false when it is hidden from them: an action's item takes
-// action's label, its icon and color unless the item sets its own, and its
-// action as the user sees it, and is hidden when the action is, or when its
-// Authorize denies them.
 func resolveMenuItem[U any](ctx context.Context, item *navigation.MenuItem[U], action *bind.Action) (schema.MenuItem, bool, error) {
 	shown, ok, err := item.Resolve(ctx)
 	if err != nil || !ok || item.Action() == nil {
@@ -85,7 +76,6 @@ func resolveMenuItem[U any](ctx context.Context, item *navigation.MenuItem[U], a
 	return shown, true, nil
 }
 
-// menuAction returns the user menu's action named name.
 func (s *panelShell[U]) menuAction(name string) (*bind.Action, bool) {
 	for _, action := range s.menuActions {
 		if action.Schema.Name == name {
@@ -96,15 +86,10 @@ func (s *panelShell[U]) menuAction(name string) (*bind.Action, bool) {
 	return nil, false
 }
 
-// userMenuRoute registers the endpoint that runs the user menu's actions,
-// POST user-menu/actions/{action}, under route.
 func (p *Panel[U]) userMenuRoute(route *routing.Router) *routing.Route {
 	return route.Post("/user-menu/actions/{action}", p.runUserMenuAction).Middleware(web.MiddlewareFunc(handlePrecognitiveRequests))
 }
 
-// runUserMenuAction runs an action of the user menu, POST
-// {panel}/user-menu/actions/{action}, as runMenuAction runs it. An action
-// that the menu doesn't have is a 404.
 func (p *Panel[U]) runUserMenuAction(r *web.Request) *web.Response {
 	action, ok := p.shell.menuAction(r.PathValue("action"))
 	if !ok {
@@ -114,15 +99,6 @@ func (p *Panel[U]) runUserMenuAction(r *web.Request) *web.Response {
 	return p.runMenuAction(r, action, "user-menu|"+action.Schema.Name)
 }
 
-// runMenuAction runs action, of the user menu or the tenant menu, for the
-// logged-in user with the modal's input as the body, under the action's
-// Authorize, in a transaction when the panel runs its writes in one, then
-// shows its toast and goes where it leads, or back. A precognitive run
-// validates the modal's input and runs nothing. An action that the menu
-// hides, disables or denies the user is a 403, invalid input a 422 and a
-// run over the action's rate limit, counted under throttle, a 429; any
-// other error of the action's own that the user caused shows as a danger
-// toast.
 func (p *Panel[U]) runMenuAction(r *web.Request, action *bind.Action, throttle string) *web.Response {
 	pages := &resourcePages[U]{panel: p}
 	if err := pages.offers(r, action, nil); err != nil {

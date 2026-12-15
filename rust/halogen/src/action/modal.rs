@@ -6,11 +6,8 @@ use crate::i18n::Label;
 use crate::schema::{self, Alignment, SlideOverPosition};
 use crate::{Color, Icon, Width};
 
-/// A closure that words the modal for a record, such as its heading.
 type TextFn<M> = dyn Fn(&M) -> String + Send + Sync;
 
-/// The modal that an action opens before it runs, when it asks for confirmation, has fields or
-/// shows content, as every record shows it.
 #[derive(Default)]
 pub(super) struct Modal {
     pub(super) heading: Option<Label>,
@@ -28,12 +25,10 @@ pub(super) struct Modal {
 }
 
 impl Modal {
-    /// The width that the definition sets, before the schema's default for what the modal shows.
     pub(super) fn width(&self) -> Option<Width> {
         self.width
     }
 
-    /// Sets the modal's keys of the action's schema.
     pub(super) fn apply(&self, action: &mut schema::Action) {
         action.modal_heading = self.heading.as_ref().map(Label::text);
         action.modal_description = self.description.as_ref().map(Label::text);
@@ -50,7 +45,6 @@ impl Modal {
     }
 }
 
-/// What the modal shows of the record it opens for, which the page loads when it opens.
 pub(super) struct RecordModal<M> {
     heading: Option<Box<TextFn<M>>>,
     description: Option<Box<TextFn<M>>>,
@@ -58,19 +52,14 @@ pub(super) struct RecordModal<M> {
 }
 
 impl<M: 'static> RecordModal<M> {
-    /// Whether the modal shows anything of the record.
     pub(super) fn is_set(&self) -> bool {
         self.heading.is_some() || self.description.is_some() || self.content.is_some()
     }
 
-    /// The schema of the content's entries.
     pub(super) fn content_schema(&self) -> Option<schema::Infolist> {
         self.content.as_ref().map(Infolist::to_schema)
     }
 
-    /// The heading, description and content's entries that the modal shows `user` of `record`, whose
-    /// `attributes` are the record as its model serializes it. An entry that its `visible_for` or
-    /// `visible` hides sends no value.
     pub(super) async fn apply<U: Send + Sync + 'static>(
         &self,
         modal: &mut schema::ActionModal,

@@ -2,6 +2,10 @@ package imports
 
 import (
 	"bytes"
+	"encoding/csv"
+	"errors"
+	"io"
+	"slices"
 	"strings"
 	"unicode"
 	"unicode/utf8"
@@ -13,97 +17,88 @@ import (
 	"halogenhq.dev/halogen/internal/bind"
 )
 
-// separators are the separators that a file's cells may have, in the order
-// that breaks a tie.
+// The order breaks a tie.
 var separators = []rune{',', ';', '\t', '|'}
 
-// readCSV returns the rows of a CSV file without its blank rows: in UTF-8,
-// or UTF-16 after its byte order mark, or Windows-1252 when it isn't UTF-8;
-// its cells separated by the separator that its header, past headerOffset
-// rows, holds the most of; a quoted cell holding separators, line breaks
-// and its quotes doubled.
+// A file is UTF-8, UTF-16 after its byte order mark, or else Windows-1252.
 func readCSV(data []byte, headerOffset int, limits caps) ([][]string, error) {
 	text, err := decode(data)
 	if err != nil {
 		return nil, &bind.ImportRefusal{Reason: "unreadable"}
 	}
 	separator := separatorOf(text, headerOffset)
+	if err := check(text, separator, limits.columns); err != nil {
+		return nil, err
+	}
+	reader := csv.NewReader(strings.NewReader(text))
+	reader.Comma, reader.LazyQuotes = separator, true
+	reader.FieldsPerRecord = -1
 	var rows [][]string
-	var row []string
-	var cell strings.Builder
-	quoted := false
-	end := func() error {
-		row = append(row, cell.String())
-		cell.Reset()
-		if strings.TrimSpace(strings.Join(row, "")) != "" {
-			if len(rows) >= limits.rows {
-				return &bind.ImportRefusal{Reason: "too_many_rows"}
-			}
-			rows = append(rows, row)
-		}
-		row = nil
-
-		return nil
-	}
-	add := func(char rune) error {
-		cell.WriteRune(char)
-		if cell.Len() > limits.cellBytes {
-			return &bind.ImportRefusal{Reason: "cell_too_long", Row: len(rows) + 1}
-		}
-
-		return nil
-	}
-	chars := []rune(text)
-	for i := 0; i < len(chars); i++ {
-		char := chars[i]
-		next := rune(0)
-		if i+1 < len(chars) {
-			next = chars[i+1]
-		}
-		var err error
-		switch {
-		case char == '"' && quoted && next == '"':
-			err = add('"')
-			i++
-		case char == '"' && quoted:
-			quoted = false
-		case char == '"' && cell.Len() == 0:
-			quoted = true
-		case char == separator && !quoted:
-			row = append(row, cell.String())
-			cell.Reset()
-			if len(row)+1 > limits.columns {
-				err = &bind.ImportRefusal{Reason: "too_many_columns"}
-			}
-		case char == '\r' && !quoted && next == '\n':
-		case char == '\n' && !quoted:
-			err = end()
-		default:
-			err = add(char)
+	for {
+		row, err := reader.Read()
+		if errors.Is(err, io.EOF) {
+			return rows, nil
 		}
 		if err != nil {
 			return nil, err
 		}
-	}
-	if quoted {
-		return nil, &bind.ImportRefusal{Reason: "unreadable"}
-	}
-	if cell.Len() > 0 || len(row) > 0 {
-		if err := end(); err != nil {
-			return nil, err
+		switch {
+		case slices.ContainsFunc(row, func(cell string) bool { return len(cell) > limits.cellBytes }):
+			return nil, &bind.ImportRefusal{Reason: "cell_too_long", Row: len(rows) + 1}
+		case strings.TrimSpace(strings.Join(row, "")) == "":
+			continue
+		case len(rows) >= limits.rows:
+			return nil, &bind.ImportRefusal{Reason: "too_many_rows"}
 		}
+		rows = append(rows, row)
 	}
-
-	return rows, nil
 }
 
-// decode returns data as text: after a byte order mark in its encoding, as
-// UTF-8 when it is, and else as Windows-1252.
+// csv.Reader needs lazy quotes for a quote within a cell, as in 5" pipe, with
+// which it also takes a quoted cell that text follows or that nothing closes.
+// And it builds every cell of a row before a cap can refuse the row.
+func check(text string, separator rune, columns int) error {
+	cells, starts, quoted := 1, true, false
+	for i := 0; i < len(text); i++ {
+		char := text[i]
+		switch {
+		case quoted && char == '"' && strings.HasPrefix(text[i+1:], `"`):
+			i++
+		case quoted && char == '"':
+			quoted = false
+			if !endsCell(text[i+1:], separator) {
+				return &bind.ImportRefusal{Reason: "unreadable"}
+			}
+		case quoted:
+		case char == '"' && starts:
+			quoted, starts = true, false
+		case rune(char) == separator:
+			if cells++; cells > columns {
+				return &bind.ImportRefusal{Reason: "too_many_columns"}
+			}
+			starts = true
+		case char == '\n':
+			cells, starts = 1, true
+		default:
+			starts = false
+		}
+	}
+	if quoted {
+		return &bind.ImportRefusal{Reason: "unreadable"}
+	}
+
+	return nil
+}
+
+func endsCell(rest string, separator rune) bool {
+	return rest == "" || rest == "\r" || rest[0] == '\n' || rune(rest[0]) == separator || strings.HasPrefix(rest, "\r\n")
+}
+
 func decode(data []byte) (string, error) {
 	var decoder *encoding.Decoder
 	switch {
 	case bytes.HasPrefix(data, []byte{0xEF, 0xBB, 0xBF}):
-		return string(data[3:]), nil
+		return strings.ToValidUTF8(string(data[3:]), string(utf8.RuneError)), nil
 	case bytes.HasPrefix(data, []byte{0xFF, 0xFE}):
 		decoder = utf16.UTF16(utf16.LittleEndian, utf16.ExpectBOM).NewDecoder()
 	case bytes.HasPrefix(data, []byte{0xFE, 0xFF}):
@@ -118,9 +113,6 @@ func decode(data []byte) (string, error) {
 	return string(decoded), err
 }
 
-// separatorOf returns the separator that the header, the line past
-// headerOffset lines that aren't blank, holds the most of outside quotes,
-// or a comma when it holds none.
 func separatorOf(text string, headerOffset int) rune {
 	counts := make([]int, len(separators))
 	line, blank, quoted := 0, true, false

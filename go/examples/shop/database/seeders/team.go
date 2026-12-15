@@ -11,8 +11,7 @@ import (
 	"shop/models"
 )
 
-// members is the shop's team: an admin and one of the staff, who both log in
-// with the password "password".
+// Both log in with the password "password".
 var members = []struct {
 	name  string
 	email string

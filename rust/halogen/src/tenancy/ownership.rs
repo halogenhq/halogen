@@ -1,15 +1,5 @@
-//! Whose a resource's records are in a panel with tenants, which `#[halogen::resource]` declares:
-//! the tenant's own, through a column that holds its key (`tenant_ownership_relationship =
-//! Post::publication_id`), a parent record that a tenant owns (`= Comment::post`) or a join table to
-//! the tenants (`= Venue::publications`); or every tenant's, with `without_tenant_scope`.
-//!
-//! The resource's generated code puts the tenant's condition on each of its queries, before its
-//! `query` hook, and writes the tenant into what it creates. The panel's boot checks that every
-//! resource of a panel with tenants declared its ownership, and that what it declared holds there.
-//!
-//! laravel-rust has no global scopes, so a record owned through its parent reads its parent's
-//! condition from the owners that the tenant-owned resources register for their models as they are
-//! built, by model: [`register_owner`] and [`owner_of`].
+// laravel-rust has no global scopes, so a record owned through its parent reads its parent's condition from the owners
+// registered by model.
 
 use std::any::{Any, TypeId, type_name};
 use std::collections::HashMap;
@@ -79,7 +69,6 @@ pub enum Ownership {
 }
 
 impl Ownership {
-    /// How the problems name it: `the column `publication_id``, `the relation `post``.
     fn describe(self) -> String {
         match self {
             Self::Column(column) => format!("the column `{column}`"),
@@ -115,10 +104,8 @@ impl<M, C, B> Clone for ModelOwner<M, C, B> {
 
 impl<M, C, B> Copy for ModelOwner<M, C, B> {}
 
-/// A model's owner, as its first tenant-owned resource registered it.
 struct Registered {
     resource: &'static str,
-    /// The tenants' type, as `type_name` names it, which the request's tenant is compared with.
     tenant: &'static str,
     by: Ownership,
     owner: Box<dyn Any + Send + Sync>,
@@ -264,17 +251,12 @@ pub fn tenant_problems<M: 'static>(
     problems
 }
 
-/// A resource of a panel, as the panel's ownership checks see it.
 pub(crate) struct PanelResource<'a> {
     pub(crate) slug: &'a str,
     pub(crate) model: TypeId,
     pub(crate) ownership: TenantOwnership,
 }
 
-/// The problems of the ownership of a panel's resources: in a panel with tenants, a resource that
-/// declared none; a tenant-owned resource in a panel without tenants or with tenants of another
-/// type; and a resource owned through a parent whose model no tenant-owned resource of the panel
-/// holds.
 pub(crate) fn panel_problems<U>(panel: &AnyPanel<U>) -> Vec<String> {
     let resources: Vec<PanelResource<'_>> = panel
         .resources
@@ -341,8 +323,7 @@ fn problems(tenants: Option<(TypeId, &'static str)>, resources: &[PanelResource<
     problems
 }
 
-/// The key of the request's tenant and its type, which a cached widget's key holds, so that two
-/// tenants never share its data.
+// A cached widget's key holds it, so that two tenants never share its data.
 pub(crate) fn cache_scope() -> Option<(String, Value)> {
     let current = crate::tenancy::current()?;
     let key = laravel::context::get_hidden::<Value>(super::KEY)?;

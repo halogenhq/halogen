@@ -12,8 +12,6 @@ import (
 	"halogenhq.dev/halogen/halogentest"
 )
 
-// guestClient returns a client of an application with a panel that the
-// fixture renderer draws, for a guest, who reads its login page alone.
 func guestClient(t *testing.T) *laraveltest.Client {
 	t.Helper()
 	renderer := halogentest.NewFixtureRenderer()

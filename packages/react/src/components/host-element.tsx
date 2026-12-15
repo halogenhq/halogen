@@ -4,24 +4,20 @@ import { createElement, use, type ReactNode } from 'react';
 import { UnknownComponent } from '@/components/host-component';
 
 type Props = {
-    /** The name that the host's asset module registers the element under (`registerHalogenElement`). */
+    // The name that the host's asset module registers the element under.
     name: string;
-    /** The component's props, as a renderer's component of its kind gets them. */
+    // As a renderer's component of its kind gets them.
     props: object;
-    /** Takes a page element's `halogen-layout`, which a page's host passes to the panel's layout. */
+    // A page element's `halogen-layout`, which the page's host passes to the panel's layout.
     onLayout?: (detail: HalogenLayoutDetail) => void;
-    /** A layout element's children, in its light DOM, each under its slot. */
+    // A layout element's children, in its light DOM, each under its slot.
     children?: ReactNode;
 };
 
-/**
- * The host's custom element registered as `name`, which suspends until its module defines it, or a notice when the
- * module fails or defines no such tag. React 19 sets the props as the element's properties before it connects, and in
- * place on each render: a field's `id` as `controlId` and a page's `title` as `pageTitle`, since the element has
- * properties of those names already, and a field's `ariaDescribedBy` as `describedBy`, which React's ARIA check would
- * otherwise reject as a misspelt attribute. A field's `onChange` takes `halogen-change`'s value, and its `onBlur` the native
- * `focusout`, which React's `onBlur` listens to.
- */
+// Suspends until the element's module defines it. React sets the props as the element's properties before it connects:
+// a field's `id` as `controlId` and a page's `title` as `pageTitle`, since the element has properties of those names
+// already, and a field's `ariaDescribedBy` as `describedBy`, which React's ARIA check would otherwise reject as a
+// misspelt attribute. A field's `onBlur` takes the native `focusout`.
 export function HostElement({ name, props, onLayout, children }: Props) {
     // An element the platform has already, such as a render hook's that the page waited for, renders without suspending.
     // A page's still suspends once: it announces its layout as it connects, which the layout takes only once mounted.

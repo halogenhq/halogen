@@ -2,8 +2,6 @@ use proc_macro2::TokenStream;
 use quote::quote;
 use syn::{Fields, ItemStruct, Type};
 
-/// The columns of the collaborative drafts' table, as `halogen:install --collaboration` writes its
-/// model.
 const COLUMNS: [&str; 9] = [
     "id",
     "panel",
@@ -16,7 +14,6 @@ const COLUMNS: [&str; 9] = [
     "updated_at",
 ];
 
-/// `#[derive(halogen::CollaborationDraftStore)]` on the model of the collaborative drafts' table.
 pub(crate) fn expand(item: TokenStream) -> syn::Result<TokenStream> {
     let model: ItemStruct = syn::parse2(item)?;
     let updated_at = updated_at_type(&model)?;
@@ -90,7 +87,6 @@ pub(crate) fn expand(item: TokenStream) -> syn::Result<TokenStream> {
     })
 }
 
-/// The type of the model's `updated_at`, after checking that it has every column of the table.
 fn updated_at_type(model: &ItemStruct) -> syn::Result<&Type> {
     let Fields::Named(fields) = &model.fields else {
         return Err(syn::Error::new_spanned(

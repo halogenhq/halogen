@@ -11,7 +11,6 @@ import (
 	"halogenhq.dev/halogen/schema"
 )
 
-// fieldStateCase is a case of conformance/vectors/field-state-cases.json.
 type fieldStateCase struct {
 	Name   string `json:"name"`
 	Fields []struct {

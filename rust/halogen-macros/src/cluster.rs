@@ -1,6 +1,3 @@
-//! `#[derive(halogen::Cluster)]` on a unit struct, with its `#[cluster(..)]`: implements
-//! `halogen::Cluster` with the slug and title derived from the type's name unless given.
-
 use darling::FromDeriveInput;
 use darling::util::PreservedStrExpr;
 use halogen_schema::names;
@@ -15,7 +12,6 @@ use crate::args::Navigation;
 const USAGE: &str = "`#[derive(halogen::Cluster)]` goes on a unit struct, as in \
                      `#[derive(halogen::Cluster)] pub struct WebsiteCluster;`";
 
-/// The arguments of `#[cluster(..)]`, as darling reads them.
 #[derive(FromDeriveInput)]
 #[darling(attributes(cluster))]
 struct ClusterArgs {
@@ -27,23 +23,17 @@ struct ClusterArgs {
     navigation: Navigation<()>,
 }
 
-/// The arguments of `#[cluster(..)]`.
 struct Args {
     slug: Option<LitStr>,
-    /// Words or a catalog's key, as `navigation_label` and `breadcrumb`.
     title: Option<Expr>,
     navigation_label: Option<Expr>,
     breadcrumb: Option<Expr>,
-    /// An `Icon`, such as `Icon::Globe`.
     navigation_icon: Option<Expr>,
-    /// A value of the host's type of groups, such as `Desk::Administration`.
     navigation_group: Option<Expr>,
     navigation_sort: Option<LitInt>,
 }
 
 impl Args {
-    /// The arguments of `input`'s `#[cluster(..)]`: a cluster's item takes an icon, a group and a sort,
-    /// but no parent, active icon or switch, which would be new behaviour of the navigation.
     fn parse(input: &DeriveInput) -> syn::Result<Self> {
         let ClusterArgs {
             slug,
@@ -83,9 +73,6 @@ impl Args {
     }
 }
 
-/// Expands `#[derive(halogen::Cluster)]` on a unit struct: implements `halogen::Cluster` for it,
-/// with its slug and title derived from the type's name without `Cluster` unless its
-/// `#[cluster(..)]` gives them.
 pub(crate) fn expand(item: TokenStream) -> syn::Result<TokenStream> {
     let input: DeriveInput = syn::parse2(item)?;
     let unit = matches!(&input.data, Data::Struct(data) if matches!(data.fields, Fields::Unit));

@@ -520,7 +520,7 @@ async fn message(
     created_at: Timestamp,
 ) -> laravel::Result<DiscussionMessage> {
     create!(DiscussionMessage {
-        id: ulid_at(created_at)?,
+        id: ulid_at(created_at),
         user_id: Some(author.id),
         panel: "/admin",
         context_type: "posts",

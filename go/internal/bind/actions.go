@@ -116,33 +116,33 @@ func NewBuiltinAction(builtin Builtin, kind ActionKind) *Action {
 	}
 	switch builtin {
 	case BuiltinEdit:
-		action.Schema.Icon = "pencil"
+		action.Schema.Icon = schema.IconPencil
 	case BuiltinView:
-		action.Schema.Icon = "eye"
+		action.Schema.Icon = schema.IconEye
 	case BuiltinRestore:
-		action.Schema.Icon = "rotate-ccw"
+		action.Schema.Icon = schema.IconRotateCcw
 	case BuiltinDelete, BuiltinForceDelete:
 		if builtin == BuiltinForceDelete {
 			action.LabelKey = "actions.force_delete"
 		}
-		action.Schema.Icon, action.Schema.Color = "trash", schema.ColorDanger
+		action.Schema.Icon, action.Schema.Color = schema.IconTrash, schema.ColorDanger
 		action.Schema.RequiresConfirmation, action.Schema.ModalWidth = true, schema.WidthMD
 	case BuiltinDetach, BuiltinDissociate:
-		action.Schema.Icon, action.Schema.Color = "link-off", schema.ColorDanger
+		action.Schema.Icon, action.Schema.Color = schema.IconLinkOff, schema.ColorDanger
 		action.Schema.RequiresConfirmation, action.Schema.ModalWidth = true, schema.WidthMD
 	case BuiltinCreate:
-		action.Schema.Icon = "plus"
+		action.Schema.Icon = schema.IconPlus
 	case BuiltinReplicate:
 		// The naming rule's label, as an action of the host's has, which
 		// the catalog has no key for.
 		action.LabelKey, action.Schema.Label = "", "Replicate"
-		action.Schema.Icon, action.Schema.RequiresConfirmation = "copy", true
+		action.Schema.Icon, action.Schema.RequiresConfirmation = schema.IconCopy, true
 	case BuiltinAttach, BuiltinAssociate:
-		action.Schema.Icon = "link"
+		action.Schema.Icon = schema.IconLink
 	case BuiltinExport, BuiltinImport:
 		action.LabelKey = "table." + string(builtin)
 		if kind == ActionBulk {
-			action.Schema.Icon = "download"
+			action.Schema.Icon = schema.IconDownload
 		} else {
 			action.Schema.ResourceAction = new(true)
 		}

@@ -103,8 +103,6 @@ func (p *InfolistPage) AssertInfolistEntryState(name string, expected any) *Info
 	return p
 }
 
-// components returns the components that hold the page's entries: the View page's infolist, or
-// else the page's form.
 func (p *InfolistPage) components() []any {
 	p.form.t.Helper()
 	if components, ok := dig(p.form.props, "resource", "infolist", "components").([]any); ok && p.form.page.Component == "Halogen/Resources/View" {
@@ -114,15 +112,12 @@ func (p *InfolistPage) components() []any {
 	return p.form.components()
 }
 
-// record returns the page's record.
 func (p *InfolistPage) record() map[string]any {
 	record, _ := p.form.props["record"].(map[string]any)
 
 	return record
 }
 
-// isShown reports whether the page shows the entry name among components: the entry and every
-// layout around it are shown on the page's operation.
 func (p *InfolistPage) isShown(components []any, name string) bool {
 	operation := p.operation()
 	for _, item := range components {
@@ -142,7 +137,6 @@ func (p *InfolistPage) isShown(components []any, name string) bool {
 	return false
 }
 
-// operation returns the operation of the page.
 func (p *InfolistPage) operation() schema.Operation {
 	switch p.form.page.Component {
 	case "Halogen/Resources/View":
@@ -154,15 +148,12 @@ func (p *InfolistPage) operation() schema.Operation {
 	return schema.OperationCreate
 }
 
-// isEntry reports whether component is an entry, which shows a value and writes nothing.
 func isEntry(component map[string]any) bool {
 	name, _ := component["component"].(string)
 
 	return strings.HasSuffix(name, "Entry")
 }
 
-// findEntry returns the entry name among components, or among a layout's children, with the key
-// of the innermost lazy section around it, starting from lazy.
 func findEntry(components []any, name, lazy string) (map[string]any, string, bool) {
 	for _, item := range components {
 		component, _ := item.(map[string]any)
@@ -182,7 +173,6 @@ func findEntry(components []any, name, lazy string) (map[string]any, string, boo
 	return nil, "", false
 }
 
-// entryNames adds the names of the entries among components to names.
 func entryNames(components []any, names *[]string) {
 	for _, item := range components {
 		component, _ := item.(map[string]any)

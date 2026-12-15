@@ -202,7 +202,6 @@ func (p *FormPage) AssertHasFormErrors(columns ...string) *FormPage {
 	return p
 }
 
-// components returns the form's components, as the page's resource carries them.
 func (p *FormPage) components() []any {
 	p.t.Helper()
 	components, ok := dig(p.props, "resource", "form", "components").([]any)
@@ -213,14 +212,12 @@ func (p *FormPage) components() []any {
 	return components
 }
 
-// formErrors returns the fields that the page's errors prop has an error on, in order.
 func (p *FormPage) formErrors() []string {
 	errors, _ := p.props["errors"].(map[string]any)
 
 	return slices.Sorted(maps.Keys(errors))
 }
 
-// state returns the form as the page starts it.
 func (p *FormPage) state() *formState {
 	p.t.Helper()
 	var operation schema.Operation
@@ -257,19 +254,15 @@ func (p *FormPage) fatal(format string, args ...any) {
 	p.t.Fatalf("the page %s at %s: %s", p.page.Component, p.url, fmt.Sprintf(format, args...))
 }
 
-// formComponent is a component of a form, with the expressions that hide and disable it.
 type formComponent struct {
 	props                                 map[string]any
 	name, kind                            string
 	visibleWhen, hiddenWhen, disabledWhen *schema.Expr
-	// children are a layout's components, or those of each of a repeater's items.
-	children []*formComponent
-	// blocks are the components of a builder's blocks, by their names.
-	blocks map[string][]*formComponent
+	children                              []*formComponent
+	blocks                                map[string][]*formComponent
 }
 
-// nested returns the components inside a layout or an entry. A repeater's children are its items'
-// own.
+// A repeater's children are its items' own.
 func (c *formComponent) nested() []*formComponent {
 	if c.kind == "Repeater" {
 		return nil
@@ -278,7 +271,6 @@ func (c *formComponent) nested() []*formComponent {
 	return c.children
 }
 
-// formComponents reads components, a form's or a layout's children.
 func formComponents(components []any) ([]*formComponent, error) {
 	var read []*formComponent
 	for _, item := range components {
@@ -322,8 +314,6 @@ func formComponents(components []any) ([]*formComponent, error) {
 	return read, nil
 }
 
-// expressions reports whether the component's expressions hide it, and whether they disable it,
-// over values.
 func (c *formComponent) expressions(values map[string]any) (hidden, disabled bool) {
 	hidden = c.visibleWhen != nil && !c.visibleWhen.Evaluate(values) || c.hiddenWhen != nil && c.hiddenWhen.Evaluate(values)
 	disabled = c.disabledWhen != nil && c.disabledWhen.Evaluate(values)
@@ -331,20 +321,16 @@ func (c *formComponent) expressions(values map[string]any) (hidden, disabled boo
 	return hidden, disabled
 }
 
-// isDisabledOn reports whether Disabled or DisabledOn disables the component on operation's page.
 func (c *formComponent) isDisabledOn(operation schema.Operation) bool {
 	return c.props["disabled"] == true || includes(c.props["disabledOn"], operation)
 }
 
-// includes reports whether operations, a hiddenOn or disabledOn prop, includes operation.
 func includes(operations any, operation schema.Operation) bool {
 	list, _ := operations.([]any)
 
 	return slices.Contains(list, any(string(operation)))
 }
 
-// shownComponents adds the components that operation's page shows to shown, inside the layouts
-// that it shows or not, or those that every page shows when operation is empty.
 func shownComponents(components []*formComponent, operation schema.Operation, shown *[]*formComponent) {
 	for _, component := range components {
 		if includes(component.props["hiddenOn"], operation) {
@@ -355,8 +341,6 @@ func shownComponents(components []*formComponent, operation schema.Operation, sh
 	}
 }
 
-// shownFields returns the fields among the [shownComponents]: those with a name, other than layouts
-// and entries, which submit nothing.
 func shownFields(components []*formComponent, operation schema.Operation) []*formComponent {
 	var shown []*formComponent
 	shownComponents(components, operation, &shown)
@@ -367,27 +351,19 @@ func shownFields(components []*formComponent, operation schema.Operation) []*for
 	})
 }
 
-// formState is a form as its page starts it: the components that it shows on the page's
-// operation, and the values that its fields submit once their expressions settle, as the browser
-// resolves them (packages/core/src/expr.ts).
 type formState struct {
 	operation  schema.Operation
 	components []*formComponent
-	// values are what the form starts with, whether it submits them or not.
+	// What the form starts with, whether it submits them or not.
 	values map[string]any
-	// fields are the fields that the page shows, inside layouts or not, whose values the form
-	// submits.
 	fields []*formComponent
-	// disabled are the shown fields that Disabled or DisabledOn disable on the page.
-	disabled map[string]bool
-	// submitted is what the form submits once the fields' expressions settle.
+	// The shown fields that Disabled or DisabledOn disable on the page.
+	disabled  map[string]bool
 	submitted map[string]any
-	// unsettled are the fields whose expressions never settle, which the browser disables.
+	// The fields whose expressions never settle, which the browser disables.
 	unsettled map[string]bool
 }
 
-// newFormState returns the form of components as operation's page starts it, with record's
-// values, or the fields' defaults without a record.
 func newFormState(components []any, operation schema.Operation, record map[string]any) (*formState, error) {
 	read, err := formComponents(components)
 	if err != nil {
@@ -397,7 +373,6 @@ func newFormState(components []any, operation schema.Operation, record map[strin
 	return startForm(read, operation, record), nil
 }
 
-// startForm returns the form of components, a page's or a list's item's, as [newFormState] does.
 func startForm(components []*formComponent, operation schema.Operation, record map[string]any) *formState {
 	fields := shownFields(components, operation)
 	state := &formState{operation: operation, components: components, values: initialValues(fields, record), fields: fields, disabled: map[string]bool{}}
@@ -411,10 +386,7 @@ func startForm(components []*formComponent, operation schema.Operation, record m
 	return state
 }
 
-// settle evaluates the fields' expressions until no field's state changes: a hidden or disabled
-// field submits nothing, nor does a read-only one, which can change the others' expressions.
-// When a round per field, and one more, leave some field's state still changing, those fields
-// are unsettled.
+// A round per field and one more settle any form, so fields that still change then never do.
 func (f *formState) settle() {
 	readOnly := map[string]bool{}
 	for _, field := range f.fields {
@@ -456,7 +428,6 @@ func (f *formState) settle() {
 	f.unsettled = changed
 }
 
-// isHidden reports whether the page hides the component at path.
 func (f *formState) isHidden(path string) bool {
 	name, path, inItems := strings.Cut(path, ".")
 	var shown []*formComponent
@@ -471,7 +442,6 @@ func (f *formState) isHidden(path string) bool {
 	return true
 }
 
-// isDisabled reports whether the page shows the field at path disabled.
 func (f *formState) isDisabled(path string) bool {
 	name, path, inItems := strings.Cut(path, ".")
 	if f.unsettled[name] {
@@ -486,9 +456,7 @@ func (f *formState) isDisabled(path string) bool {
 	return component.isDisabledOn(f.operation) || disabled || inItems && f.isEveryItem(component, path, (*formState).isDisabled)
 }
 
-// isEveryItem reports whether holds of the field at path under list in each item of the list that
-// has it, or in the one that the user would add when none does. An item is a form of its own: its
-// fields' expressions read its values.
+// An item is a form of its own, whose fields' expressions read its values.
 func (f *formState) isEveryItem(list *formComponent, path string, holds func(*formState, string) bool) bool {
 	children, block := list.children, ""
 	if list.kind == "Builder" {
@@ -517,7 +485,6 @@ func (f *formState) isEveryItem(list *formComponent, path string, holds func(*fo
 	return found || holds(startForm(children, f.operation, nil), path)
 }
 
-// findComponent returns the component name among components, inside a layout or not.
 func findComponent(components []*formComponent, name string) *formComponent {
 	for _, component := range components {
 		if component.name == name {
@@ -531,8 +498,7 @@ func findComponent(components []*formComponent, name string) *formComponent {
 	return nil
 }
 
-// initialValues returns the values that fields start with, record's or, without one, their defaults,
-// as the browser's form store gives them (initialValues in packages/core/src/form-values.ts).
+// As initialValues does in packages/core/src/form-values.ts.
 func initialValues(fields []*formComponent, record map[string]any) map[string]any {
 	values := map[string]any{}
 	for _, field := range fields {
@@ -552,8 +518,6 @@ func initialValues(fields []*formComponent, record map[string]any) map[string]an
 	return values
 }
 
-// startValue returns the value that field starts with on a form without a record: its default, or as
-// many blank items as a repeater's DefaultItems or MinItems asks for.
 func startValue(field *formComponent) (any, bool) {
 	value, present := field.props["default"]
 	switch {
@@ -575,8 +539,6 @@ func startValue(field *formComponent) (any, bool) {
 	return initialValue(field, value, present)
 }
 
-// initialItem returns item, the values of one item of a list whose form is children, as the list
-// starts with it.
 func initialItem(item any, children []*formComponent) any {
 	values, ok := item.(map[string]any)
 	if !ok {
@@ -588,7 +550,6 @@ func initialItem(item any, children []*formComponent) any {
 	return started
 }
 
-// initialBlock returns item, a block of the list builder, as the list starts with it.
 func initialBlock(item any, builder *formComponent) any {
 	block, _ := item.(map[string]any)
 	name, _ := block["type"].(string)
@@ -606,11 +567,7 @@ func initialBlock(item any, builder *formComponent) any {
 	return started
 }
 
-// initialValue returns the value that component starts with, as the browser's form store gives it
-// (initialValue in packages/core/src/form-values.ts), from value, its record's or its default,
-// when present: a switch is a boolean, a number input a number, a list a list, whose items start as
-// their own fields do, a text a string, and no value nil. A Hidden field without a value has none,
-// as it submits nothing.
+// As initialValue does in packages/core/src/form-values.ts.
 func initialValue(component *formComponent, value any, present bool) (any, bool) {
 	field := component.props
 	text := func() string {
@@ -700,8 +657,7 @@ func initialValue(component *formComponent, value any, present bool) (any, bool)
 	return value, true
 }
 
-// textValue returns a text's value: nil for an empty text of a nullable column, so that clearing
-// it stores no value.
+// Clearing a nullable column's text stores no value.
 func textValue(field map[string]any, text string) any {
 	if field["nullable"] == true && text == "" {
 		return nil
@@ -710,8 +666,6 @@ func textValue(field map[string]any, text string) any {
 	return text
 }
 
-// sliderValue returns a slider's value: its number, or its range's two ends, which start at its
-// bounds unless the column is nullable.
 func sliderValue(field map[string]any, value any) any {
 	number := func(value any) (float64, bool) {
 		if text, ok := value.(string); ok {
@@ -740,7 +694,6 @@ func sliderValue(field map[string]any, value any) any {
 	return start
 }
 
-// numberValue returns a number input's value from its text: a number, or nil when it is empty.
 // Text that isn't a number, or an integer that a double can't hold exactly, stays as typed.
 func numberValue(text string) any {
 	const maxSafeInteger = 1<<53 - 1
@@ -756,9 +709,6 @@ func numberValue(text string) any {
 	return number
 }
 
-// findField returns the field at path among components, inside a layout or not: a field's name, an
-// item's field's under its repeater, as speakers.headshot, or a block's under its builder, as
-// sections.sponsor.logo.
 func findField(components []any, path string) map[string]any {
 	name, path, inItems := strings.Cut(path, ".")
 	field := namedField(components, name)
@@ -783,7 +733,6 @@ func findField(components []any, path string) map[string]any {
 	return nil
 }
 
-// namedField returns the field name among components, or among a layout's children.
 func namedField(components []any, name string) map[string]any {
 	for _, item := range components {
 		component, _ := item.(map[string]any)
@@ -802,8 +751,6 @@ func namedField(components []any, name string) map[string]any {
 	return nil
 }
 
-// fieldPaths adds the paths of the fields among components, under prefix, to paths, as findField
-// takes them.
 func fieldPaths(components []any, prefix string, paths *[]string) {
 	for _, item := range components {
 		component, _ := item.(map[string]any)
@@ -830,8 +777,7 @@ func fieldPaths(components []any, prefix string, paths *[]string) {
 // browser's forms do, and check what they read against the contract.
 type Resource struct {
 	url string
-	// page and version are the URL and the asset version of the page whose form sends the
-	// requests, or "".
+	// The page whose form sends the requests, and its asset version, or "".
 	page, version string
 }
 
@@ -888,7 +834,6 @@ func (r Resource) FormState(state map[string]any) *FormState {
 	return &FormState{url: r.url + "/form-state", state: maps.Clone(state)}
 }
 
-// send sends input as JSON with method to target, and checks the response against the contract.
 func (r Resource) send(t testing.TB, browser *webtest.Client, method, target string, input map[string]any) *webtest.Response {
 	t.Helper()
 	body, err := json.Marshal(input)
@@ -913,8 +858,6 @@ func (r Resource) send(t testing.TB, browser *webtest.Client, method, target str
 	return response
 }
 
-// checkResponse fails t when response, a page or the JSON answer to a write, isn't what the
-// contract describes.
 func checkResponse(t testing.TB, response *webtest.Response) {
 	t.Helper()
 	var problems []string
@@ -1127,7 +1070,6 @@ func (r *FormActionResponse) AssertRedirect(to string) *FormActionResponse {
 	return r
 }
 
-// assertSet fails t unless patch, which body holds, sets the field name to value.
 func assertSet(t testing.TB, patch schema.FormStatePatch, body, name string, value any) {
 	t.Helper()
 	want, err := json.Marshal(value, json.Deterministic(true))
@@ -1146,7 +1088,6 @@ func assertSet(t testing.TB, patch schema.FormStatePatch, body, name string, val
 	}
 }
 
-// assertNotSet fails t when patch, which body holds, changes the field name.
 func assertNotSet(t testing.TB, patch schema.FormStatePatch, body, name string) {
 	t.Helper()
 	if _, set := patch.State[name]; set {

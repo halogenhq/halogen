@@ -9,7 +9,7 @@ import {
 import { activeView, savedViewsUrl, viewGroups, viewQuery, viewUrl } from '@halogenhq/core/table';
 import { router, usePage } from '@inertiajs/react';
 import { LoaderCircleIcon } from 'lucide-react';
-import { useEffect, useId, useState, type FormEvent } from 'react';
+import { useEffect, useEffectEvent, useId, useState, type FormEvent } from 'react';
 import {
     AlertDialog,
     AlertDialogAction,
@@ -59,10 +59,11 @@ type Naming = { kind: 'save' } | { kind: 'copy'; view: SavedView } | { kind: 're
 // Lays the table out as the user's default view does when a visit without a query opens the list with it.
 export function SavedViewLayout({ views, onLayout }: Pick<Props, 'views' | 'onLayout'>) {
     const { url } = usePage();
-    useEffect(() => {
+    const layOut = useEffectEvent(() => {
         const active = activeView(views.views, url);
         if (active?.isDefault && active.isOwn && active.state.layout) onLayout(active.state.layout);
-    }, []);
+    });
+    useEffect(() => layOut(), []);
     return null;
 }
 

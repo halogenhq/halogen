@@ -34,7 +34,7 @@ function Bindings() {
     );
 }
 
-/** The sheet, opened once the bindings have registered, as `?` opens it on a page. */
+// Once the bindings have registered, as `?` opens the sheet on a page.
 function openSheet() {
     const { rerender } = render(
         <>

@@ -19,9 +19,7 @@ func (d *Definition[M, I]) Queued() *Definition[M, I] {
 	return d
 }
 
-// bindQueued marks action as one that runs on the queue, or returns why it
-// can't: a run that ends after the request can't answer it with a file, or
-// show its outcome on the row at once.
+// A run that ends after the request can't answer it with a file, or show its outcome on the row at once.
 func (d *Definition[M, I]) bindQueued(action *bind.Action) error {
 	if !d.queued {
 		return nil

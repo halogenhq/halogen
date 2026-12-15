@@ -1,5 +1,26 @@
-# golangci-lint's standard linters, govet among them, so CI runs no separate `go vet`. The examples' modules read this
-# file from their parent directory.
+# The examples' modules read this file from their parent directory. govet is among the standard linters.
 version: "2"
 linters:
   default: standard
+  enable:
+    - errorlint
+    - revive
+  settings:
+    revive:
+      rules:
+        # A name keeps its concept's word beside the package's, as form.FormData and action.ActionGroup do.
+        - name: exported
+          arguments: [disable-stuttering-check]
+  exclusions:
+    rules:
+      # The docs print their samples as a reader writes them, without a comment on each method of an action or a widget.
+      - path: examples/shop/docs/
+        linters: [revive]
+formatters:
+  enable:
+    - gofmt
+    - goimports
+# 0 lists every finding, where the defaults stop at 50 a linter and 3 of a kind.
+issues:
+  max-issues-per-linter: 0
+  max-same-issues: 0

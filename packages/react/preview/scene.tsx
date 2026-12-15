@@ -24,7 +24,7 @@ import {
     type Scene,
 } from '@halogenhq/conformance/scene';
 import { usePage } from '@inertiajs/react';
-import { useEffect, useRef, useState, type ComponentType } from 'react';
+import { useEffect, useEffectEvent, useRef, useState, type ComponentType } from 'react';
 import { Loading, Suspense } from '@/components/suspense';
 import translations from '@halogenhq/core/lang/en.json';
 import { withLazyStates } from '@halogenhq/core/table';
@@ -62,16 +62,11 @@ import type { LayoutProps } from '@/types';
  * frame, which draws the scene that a docs page's sample emits.
  */
 
-/** The Inertia page that a scene renders on, whose props the components read through `usePage`. */
+// The components read its props through `usePage`.
 export type ScenePage = { url: string; props: Record<string, unknown> };
 
-/**
- * The page of the panel at `/admin`, in `en`, with Halogen's `en` catalog, and what `scene` adds to its props: a
- * dashboard's widget data, a list's saved views and a relation manager's records, a form's AI access, the render
- * hooks' components, the custom page's URL, a resource page's own props, a dashboard's page at its URL with no filter
- * applied, or the logged-in user with their menu, or their tenant with its menu. An action's modal, a resource's whole
- * page and a dashboard's page show without the panel's navigation and top bar, which the scene doesn't hold.
- */
+// The panel at `/admin`, in `en`, with what `scene` adds to its props. An action's modal, a resource's whole page and a
+// dashboard's page show without the panel's navigation and top bar, which the scene doesn't hold.
 export function scenePage(scene: Scene): ScenePage {
     const panel = {
         path: '/admin',
@@ -124,7 +119,6 @@ function shownAction(view?: ActionView) {
         );
 }
 
-/** Draws `scene` on the page that `scenePage` gives it. */
 export function SceneView({ scene }: { scene: Scene }) {
     if (isScene(scene, 'notification')) return <Toasts scene={scene} />;
     if (isScene(scene, 'menu')) return <Menu scene={scene} />;
@@ -149,7 +143,6 @@ export function SceneView({ scene }: { scene: Scene }) {
     return <CustomPage scene={scene} />;
 }
 
-/** The logged-in user with their menu, which holds a group of links, or their tenant with its menu, of one item. */
 function menuProps(scene: MenuScene, panel: Record<string, unknown>): Record<string, unknown> {
     const user = { id: 1, name: 'Ada Lovelace', email: 'ada@example.com', avatarUrl: null };
     if (scene.menu === 'user') {
@@ -165,7 +158,7 @@ function menuProps(scene: MenuScene, panel: Record<string, unknown>): Record<str
     return { auth: { user }, panel: { ...panel, tenant: { name: 'The Forge', url: '/admin/forge', menu } } };
 }
 
-/** The user menu or the tenant menu, where the top bar places it. */
+// Where the top bar places it.
 function Menu({ scene }: { scene: MenuScene }) {
     return (
         <SidebarProvider>
@@ -203,10 +196,7 @@ function FormPage({ scene }: { scene: FormScene }) {
     );
 }
 
-/**
- * What a list page over the scene's records holds, each of which allows everything: every ability, every record action
- * and every bulk action, and the user may run each of the toolbar's actions that run on no record.
- */
+// Every ability and every action is allowed.
 function listProps({ resource, records, props }: ListScene) {
     const key = (record: ResourceRecord) => String(record[resource.recordRouteKeyName]);
     const each = <T,>(value: (record: ResourceRecord) => T) =>
@@ -257,7 +247,7 @@ function listProps({ resource, records, props }: ListScene) {
     return { can, recordActions, bulkActions, toolbarStates, query, paginator, manager };
 }
 
-/** The list page of the scene's resource, or a relation manager's table when it has header actions. */
+// A relation manager's table when the scene has header actions.
 function ListPage({ scene }: { scene: ListScene }) {
     const { resource, props } = scene;
     const { can, recordActions, bulkActions, toolbarStates, query, paginator } = listProps(scene);
@@ -288,10 +278,7 @@ function ListPage({ scene }: { scene: ListScene }) {
     );
 }
 
-/**
- * A custom element's page in the panel's layout, under the header actions from its props, each of which the user may
- * run, which takes its title from the element's `halogen-layout`.
- */
+// The page takes its title from the element's `halogen-layout`.
 function CustomPage({ scene: { page: custom } }: { scene: CustomPageScene }) {
     const { title, maxContentWidth, headerActions, props } = custom.props;
     const states = Object.fromEntries(actionsOf(headerActions).map((action) => [action.name, {}]));
@@ -313,11 +300,8 @@ function CustomPage({ scene: { page: custom } }: { scene: CustomPageScene }) {
     );
 }
 
-/**
- * The header of the scene's record page, or of its resource's list, with its actions, just after a click on the
- * trigger of `open`: its modal opens as the trigger's click opens it. The page grows to hold the modal, which the
- * document's height wouldn't count, as a dialog sits over the page rather than in its flow.
- */
+// Clicks the trigger of `open`, as its modal opens. The page grows to hold the modal, which the document's height
+// wouldn't count, as a dialog sits over the page rather than in its flow.
 function ActionPage({ scene: { actions, open, resource, record } }: { scene: ActionScene }) {
     const t = useTranslator();
     const base = `/admin/${resource.slug}`;
@@ -344,10 +328,11 @@ function ActionPage({ scene: { actions, open, resource, record } }: { scene: Act
         ).run;
     const run = recordRun ?? resourceActions.run;
     const [height, setHeight] = useState(0);
-    useEffect(() => {
+    const openModal = useEffectEvent(() => {
         const action = actionsOf(actions).find((action) => action.name === open);
         if (action) run(action, null);
-    }, []);
+    });
+    useEffect(() => openModal(), []);
     useEffect(() => {
         const observer = new MutationObserver(() => {
             const modal = document.querySelector<HTMLElement>('[role="dialog"], [role="alertdialog"]');
@@ -371,16 +356,12 @@ function ActionPage({ scene: { actions, open, resource, record } }: { scene: Act
     );
 }
 
-/** The pages of a resource, by the page a `ResourcePageScene` shows. */
 const RESOURCE_PAGES = { index: Index, create: Create, edit: Edit, view: View } as unknown as Record<
     ResourcePageScene['resourcePage'],
     ComponentType<Record<string, unknown>> & { layout: (props: never) => LayoutProps }
 >;
 
-/**
- * The props of a resource page over the scene's records, each of which allows everything, as the list's do (see
- * `listProps`): no widgets, relation managers or sub-navigation, which the scene doesn't hold.
- */
+// Every ability and every action is allowed, as on the list (see `listProps`).
 function resourcePageProps(scene: ResourcePageScene): Record<string, unknown> {
     const { resource, headerActions, props } = scene;
     const actionStates = Object.fromEntries(actionsOf(headerActions).map((action) => [action.name, {}]));
@@ -413,7 +394,6 @@ function resourcePageProps(scene: ResourcePageScene): Record<string, unknown> {
     }
 }
 
-/** A resource's whole page in the panel's layout, which takes its header from the page's own `layout`. */
 function ResourcePage({ scene }: { scene: ResourcePageScene }) {
     const props = usePage().props as unknown as Record<string, unknown>;
     const Page = RESOURCE_PAGES[scene.resourcePage];
@@ -424,7 +404,6 @@ function ResourcePage({ scene }: { scene: ResourcePageScene }) {
     );
 }
 
-/** A dashboard's page in the panel's layout, which takes its title and header from the page's own `layout`. */
 function DashboardView() {
     const props = usePage().props as unknown as Parameters<typeof DashboardPage.layout>[0];
     return (
@@ -434,28 +413,23 @@ function DashboardView() {
     );
 }
 
-/** The gap between a toast and the edge of the window, `bottom-4` and `top-4` in the toaster's region. */
+// `bottom-4` and `top-4` in the toaster's region.
 const TOAST_INSET = 16;
 
-/**
- * The scene's toasts, as the page shows those that its flash carries, where the panel places them, over a box as tall
- * as their stack: the toaster's region is fixed to the window, which is the frame, as tall as what it draws. A preview
- * shows a toast at rest, so each stays until the reader closes it. The scene counts as loading until `toast()` has added
- * every toast, which waits for the code that draws its icon and actions.
- *
- * The box takes a toast's height at rest from its content's own height, rather than from its box, which grows to that
- * height as it enters, and follows it whenever it changes size, such as when the frame's width or a font that loads
- * wraps the toasts' text anew: a `ResizeObserver` watches the parts of each toast's content, which keep their own size
- * where the content fills the toast's box, from the moment the toaster adds them.
- */
+// Over a box as tall as the toasts' stack, since the toaster's region is fixed to the window, which is the frame, as
+// tall as what it draws. The scene counts as loading until `toast()` has added every toast, which waits for the code
+// that draws its icon and actions. The box takes a toast's height from its content, which keeps its size while the
+// toast's box grows as it enters, and a `ResizeObserver` follows it when the frame's width or a font that loads wraps
+// the text anew.
 function Toasts({ scene: { toasts } }: { scene: NotificationScene }) {
     const box = useRef<HTMLDivElement>(null);
     const [height, setHeight] = useState(0);
     const [added, setAdded] = useState(false);
+    const addToasts = useEffectEvent(() =>
+        Promise.all(toasts.map((notification) => toast({ ...notification, duration: 'persistent' }))),
+    );
     useEffect(() => {
-        void Promise.all(toasts.map((notification) => toast({ ...notification, duration: 'persistent' }))).then(() =>
-            setAdded(true),
-        );
+        void addToasts().then(() => setAdded(true));
         return () => toaster.dismiss();
     }, []);
     useEffect(() => {

@@ -46,31 +46,18 @@ import { useListAnnouncement } from '@/hooks/use-list-announcement';
 import { cn } from '@/lib/cn';
 import { useTranslator } from '@/lib/i18n';
 
-/** A block of the list: its type's name, and the values of that type's fields. */
+// `type` is the block type's name, and `data` the values of its fields.
 type Block = { type?: FormDataConvertible; data?: FormDataConvertible };
 
 type Props = FieldProps<Builder> & {
-    /** The form's store, which each block's store narrows to the block's `data`. */
+    // Each block's store narrows it to the block's `data`.
     store: FormStore;
-    /**
-     * Renders the components of a block of the type `block` over its store, their controls' ids starting with
-     * `idPrefix`, beside `siblings`, the `data` of the list's other blocks of that type.
-     */
+    // `siblings` holds the `data` of the list's other blocks of the type.
     renderBlock: (block: BuilderBlock, store: FormStore, idPrefix: string, siblings: Item[]) => ReactNode;
 };
 
-/**
- * A card per block of the list, each laying out the components of its type over the block's `data`, with the
- * repeater's handle and buttons that move, clone, delete and collapse it, and a picker of the types of block to add,
- * or a button when there is one type, under the list at `addActionAlignment`, and with `addBetween`, between each two
- * blocks, where it adds the block picked. The picker shows each type's icon, under its group's heading, in the
- * builder's `blockPickerColumns` and up to its `blockPickerWidth`, filters them as the user types when `searchable`,
- * and no longer offers a type once the list holds its `maxItems`. A block's heading is its type's label and, unless
- * `withoutBlockNumbers` is set, its position, after its type's icon with `blockIcons`, on one line unless
- * `withoutBlockLabelTruncation` is set. With `blockPreviews`, a block shows its values as a View page would until the user
- * edits it. A block's fields evaluate their conditions over its `data`, and show the server's errors under their
- * path, such as `content.1.data.title`. A block of a type that the builder doesn't declare shows no fields.
- */
+// A block's fields evaluate their conditions over its `data`, and show the server's errors under their path, such as
+// `content.1.data.title`. A block of a type that the builder doesn't declare shows no fields.
 export function BuilderField(props: Props) {
     const { component, value, onChange, id, error, disabled, store, renderBlock } = props;
     const { label, maxItems, addActionLabel, blocks } = component;
@@ -92,7 +79,7 @@ export function BuilderField(props: Props) {
         setKeys(nextKeys);
         onChange(next as FormDataConvertible);
     });
-    /** Adds a block of the type `block` at `index`, whose form shows at once. */
+    // The block's form shows at once.
     const add = (index: number) => (block: BuilderBlock) => {
         const data = initialValues(shownFields(block.children, store.operation));
         const key = edit.insert(index, { type: block.name, data });
@@ -104,7 +91,7 @@ export function BuilderField(props: Props) {
         component.withoutBlockNumbers
             ? nameOf(items[index])
             : t('forms.fields.builder.item', { label: nameOf(items[index]), position: index + 1 });
-    /** What adds a block at `index`: `trigger` showing `face`, which adds the one type, or opens the picker. */
+    // Adds the builder's only type, or opens the picker.
     const adder = (index: number, trigger: ReactElement<{ onClick?: () => void }>, face: ReactNode) =>
         blocks.length === 1 ? (
             cloneElement(trigger, { onClick: () => add(index)(blocks[0]) }, face)
@@ -265,18 +252,13 @@ export function BuilderField(props: Props) {
 
 type PickerProps = {
     component: Builder;
-    /** The button that opens the picker, and what it shows. */
     trigger: ReactElement;
     face: ReactNode;
-    /** Whether the list takes another block of the type. */
     offered: (block: BuilderBlock) => boolean;
     onPick: (block: BuilderBlock) => void;
 };
 
-/**
- * The types of block to add, by group, those of no group first: a menu, or with `searchable`, a popover whose search
- * field filters them by label. A type that the list holds its `maxItems` of shows, but can't be picked.
- */
+// A type that the list holds its `maxItems` of shows, but can't be picked.
 function BlockPicker({ component, trigger, face, offered, onPick }: PickerProps) {
     const t = useTranslator();
     const announcement = useListAnnouncement();
@@ -363,7 +345,7 @@ function BlockPicker({ component, trigger, face, offered, onPick }: PickerProps)
     );
 }
 
-/** The types of block by their group's heading, in the order the groups first come, those of no group first. */
+// In the order that the groups first come, the types of no group first.
 export function blockGroups(blocks: BuilderBlock[]): { heading?: string; blocks: BuilderBlock[] }[] {
     const groups: { heading?: string; blocks: BuilderBlock[] }[] = [{ blocks: [] }];
     for (const block of blocks) {

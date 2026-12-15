@@ -1,7 +1,7 @@
 import type { Translator } from '@halogenhq/core';
 import { toast } from '@/lib/toast';
 
-/** Copies `text` to the clipboard, and says whether it did. */
+// Answers whether it copied the text.
 export async function copyText(text: string, t: Translator) {
     try {
         await navigator.clipboard.writeText(text);

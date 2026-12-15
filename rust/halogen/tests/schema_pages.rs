@@ -223,9 +223,10 @@ impl Page for Greetings {
     }
 
     async fn authorize_submit(user: &User) -> laravel::Result<Access> {
-        Ok(match user.id == USER.id {
-            true => Access::allow(),
-            false => Access::deny("Only the page's owner greets."),
+        Ok(if user.id == USER.id {
+            Access::allow()
+        } else {
+            Access::deny("Only the page's owner greets.")
         })
     }
 }

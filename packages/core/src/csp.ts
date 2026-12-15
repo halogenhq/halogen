@@ -1,10 +1,5 @@
-/**
- * The nonce of the panel's Content Security Policy, which a `<style>` element that a component adds needs: the
- * document's policy is the first page's, so its nonce holds for every visit. The page's
- * `<meta property="csp-nonce">` carries it, and the browser hides it from the attribute, so it reads the property.
- * UI SDK reads the same tag for its own style elements; Inertia's progress bar, the chart and the rich editor take the
- * nonce from here.
- */
+// The document's policy is the first page's, so its nonce holds for every visit. The browser hides the nonce from the
+// tag's attribute, so this reads the property.
 export const cspNonce: string | undefined =
     (typeof document === 'undefined'
         ? undefined

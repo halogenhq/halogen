@@ -3,24 +3,18 @@ import type { ReactNode } from 'react';
 import { StickyActionBar } from '@/components/patterns/sticky-action-bar';
 import { useTranslator } from '@/lib/i18n';
 
-/** Where the edit page's own save is: running, done, or failed, which leaves the form's changes unsaved. */
+// A failed save leaves the form's changes unsaved.
 export type AutosaveStatus = 'saving' | 'saved' | 'failed';
 
 type Props = {
-    /** Whether the bar stays at the bottom of the window while the form runs past it. */
+    // Stays at the bottom of the window while the form runs past it.
     sticky: boolean;
-    /** Whether the form has changes that no save has written. */
     isDirty: boolean;
     autosave?: AutosaveStatus | null;
-    /** The form's buttons. */
     children: ReactNode;
 };
 
-/**
- * The buttons of a resource's create or edit form, beside a status that says whether the form has unsaved changes and
- * where its autosave is, which a screen reader hears as it changes. A `sticky` bar is the sticky action bar, which stays
- * at the bottom of the window so that a long form saves from anywhere in it, and under which the toasts rise.
- */
+// A screen reader hears the status as it changes. The toasts rise above a `sticky` bar.
 export function FormActionsBar({ sticky, isDirty, autosave, children }: Props) {
     const t = useTranslator();
     const status =

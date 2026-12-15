@@ -51,11 +51,9 @@ func BrokenLinks(ctx context.Context, links PostLinks) ([]Redirect, error) {
 	return broken, nil
 }
 
-// brokenLinksRoute is the name of the download's route under the panel's.
 const brokenLinksRoute = "redirects.broken-links"
 
-// brokenLinksNotice returns the notice's props, which each visit of an
-// editor computes.
+// Each visit of an editor computes it.
 func (p *Plugin[U]) brokenLinksNotice(ctx context.Context) (BrokenLinksNoticeProps, error) {
 	broken, err := BrokenLinks(ctx, p.links)
 	if err != nil {
@@ -66,10 +64,7 @@ func (p *Plugin[U]) brokenLinksNotice(ctx context.Context) (BrokenLinksNoticePro
 	return BrokenLinksNoticeProps{Count: len(broken), URL: url}, err
 }
 
-// downloadBrokenLinks answers GET {panel}/redirects/broken-links with the
-// redirects that lead nowhere, as a CSV file of their old link and where it
-// leads, for a user who keeps the links, and a 403 for anyone else the
-// panel lets in.
+// GET {panel}/redirects/broken-links.
 func (p *Plugin[U]) downloadBrokenLinks(r *web.Request) *web.Response {
 	if err := auth.Authorize(r, Create[U]()); err != nil {
 		return web.Fail(err)

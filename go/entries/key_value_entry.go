@@ -31,7 +31,7 @@ func NewKeyValueEntry[V any](field *V) *KeyValueEntry {
 // KeyLabel sets the heading of the keys' column: words, or a catalog's
 // label, which reads in the request's locale.
 func (e *KeyValueEntry) KeyLabel[T i18n.Words](label T) *KeyValueEntry {
-	words, key := wordsOf(label)
+	words, key := i18n.WordsOf(label)
 	e.pairs.KeyLabel = &words
 	e.setText("keyLabel", key)
 
@@ -41,7 +41,7 @@ func (e *KeyValueEntry) KeyLabel[T i18n.Words](label T) *KeyValueEntry {
 // ValueLabel sets the heading of the values' column: words, or a catalog's
 // label.
 func (e *KeyValueEntry) ValueLabel[T i18n.Words](label T) *KeyValueEntry {
-	words, key := wordsOf(label)
+	words, key := i18n.WordsOf(label)
 	e.pairs.ValueLabel = &words
 	e.setText("valueLabel", key)
 
@@ -55,7 +55,7 @@ func (e *KeyValueEntry) BindEntry(probe *bind.Probe, place bind.EntryPlace) (sch
 		return schema.Component{}, nil, err
 	}
 	problems := []error{err}
-	if b.field != nil && valueOf(b.field) != reflect.TypeFor[map[string]string]() {
+	if b.field != nil && bind.ValueType(b.field) != reflect.TypeFor[map[string]string]() {
 		problems = append(problems, fmt.Errorf("the %s entry shows pairs of text, which its column, of type %s, doesn't hold: use a db.JSON[map[string]string]", b.entry.Name, b.field))
 	}
 	pairs := e.pairs

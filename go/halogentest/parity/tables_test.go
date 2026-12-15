@@ -29,7 +29,6 @@ func init() {
 	})
 }
 
-// listOf returns the posts' resource with the table that build declares.
 func listOf(t testing.TB, build func(p *post) *table.Table) schema.Resource {
 	t.Helper()
 	probe, p := bind.NewProbe[post]()

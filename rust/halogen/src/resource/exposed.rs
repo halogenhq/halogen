@@ -1,9 +1,5 @@
-//! A resource's records as a client outside the panel's pages reads and writes them, through the
-//! panel's own paths (D47): the entry points that the MCP server's tools and the HTTP API both
-//! call, so that neither has a second implementation of the policies, the projection, the
-//! validation, the transactions, the hooks or the write events. Each takes the interface, whose
-//! [`Exposure`] narrows what the resource opens, and the user, whose policies and scope narrow it
-//! further (D49).
+// The entry points of both the MCP server and the HTTP API, so that neither has a second implementation of the
+// policies, the projection or the hooks (D47).
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::time::{Duration, Instant};
@@ -21,39 +17,30 @@ use crate::action::{
 };
 use crate::form::input::save_alone;
 use crate::form::{Form, Operation};
-use crate::http::PanelUser;
 use crate::http::precognition;
 use crate::panel::AnyPanel;
 use crate::resource::pages::{self, Run};
 use crate::schema::RECORD_TITLE;
 use crate::table::{FilterValue, PaginationMode, Table};
-use crate::{ModelResource, Resource, ResourcePage};
+use crate::{ModelResource, PanelUser, Resource, ResourcePage};
 
 /// The most records that one page of a client's list holds, whatever the table's page sizes.
 pub const MAX_PER_PAGE: u64 = 50;
 
-/// How long a list's cursor carries on the list it continues.
 const CURSOR_LIFETIME_SECONDS: i64 = 3_600;
 
-/// How long a search across the resources may take, and how many resources search at once, as the
-/// panel's global search allows them.
 const SEARCH_BUDGET: Duration = Duration::from_secs(2);
 const SEARCH_CONCURRENCY: usize = 4;
 
-/// The longest search that a resource matches, as the panel's global search cuts it.
 const MAX_SEARCH_LENGTH: usize = 1_000;
 
-/// An interface of the panel for clients outside its pages, each with what a resource opens to it.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum Interface {
-    /// AI clients, through the panel's MCP server, as the resource's `fn mcp` opens it.
     Mcp,
-    /// Scripts, through the panel's HTTP API, as the resource's `fn api` opens it.
     Api,
 }
 
 impl Interface {
-    /// What `resource` opens to the interface.
     pub(crate) fn exposure<U>(self, resource: &dyn Resource<U>) -> &Exposure {
         match self {
             Self::Mcp => resource.schema().mcp_access(),
@@ -61,8 +48,7 @@ impl Interface {
         }
     }
 
-    /// Whether an enumerated value reaches the interface's clients with its label, as a model reads
-    /// it best, rather than as the value alone, which a script compares.
+    // A model reads a label best, where a script compares the value alone.
     const fn labels_values(self) -> bool {
         matches!(self, Self::Mcp)
     }
@@ -266,8 +252,6 @@ pub async fn exposed_schema<R: ModelResource>(
     })
 }
 
-/// A write's JSON Schema without the fields that `excluded` names, which `requires` gains when the
-/// write requires them.
 fn write_schema(mut schema: Value, excluded: &[&'static str], requires: &mut Vec<&'static str>) -> Value {
     if let Some(properties) = schema.get_mut("properties").and_then(Value::as_object_mut) {
         properties.retain(|name, _| !excluded.contains(&name.as_str()));
@@ -284,7 +268,6 @@ fn write_schema(mut schema: Value, excluded: &[&'static str], requires: &mut Vec
     schema
 }
 
-/// An update's JSON Schema, which takes any of the fields alone, as a section's save does.
 fn without_required(mut schema: Value) -> Value {
     if let Some(object) = schema.as_object_mut() {
         object.remove("required");
@@ -292,7 +275,6 @@ fn without_required(mut schema: Value) -> Value {
     schema
 }
 
-/// The actions and bulk actions that `exposure` opens, as the resource runs them for `user`.
 async fn exposed_actions<R: ModelResource>(
     actions: &ExposedActions<'_, R>,
     user: &R::User,
@@ -339,7 +321,6 @@ async fn exposed_actions<R: ModelResource>(
     Ok(exposed)
 }
 
-/// One resource of the panel, as `user` reaches it through `interface`.
 pub(crate) struct Exposed<'a, U> {
     panel: &'a AnyPanel<U>,
     user: &'a U,
@@ -347,66 +328,44 @@ pub(crate) struct Exposed<'a, U> {
     interface: Interface,
 }
 
-/// What a client asks of a list: its named read, a tab of the list, its search, filters, sort,
-/// group and page size, and whether it reads the columns' summaries, or the cursor of a list that it
-/// reads on.
 #[derive(Debug, Clone, Default)]
 pub(crate) struct ListRequest {
     pub(crate) read: Option<String>,
     pub(crate) search: Option<String>,
     pub(crate) filters: Map<String, Value>,
-    /// The levels of the sort, as `-published_at,title`.
     pub(crate) sort: Option<String>,
-    /// The group that keeps the records together, as `stage`, or `-stage` from the highest value down.
     pub(crate) group: Option<String>,
     pub(crate) summaries: bool,
     pub(crate) per_page: Option<u64>,
     pub(crate) cursor: Option<String>,
 }
 
-/// A page of a list as the framework's paginator answers it, with the groups and the summaries of
-/// its records beside it.
 #[derive(Debug, Clone, PartialEq)]
 pub(crate) struct ExposedRecords {
-    /// The paginator, whose `data` holds the records, each as the table projects it without the
-    /// fields that the interface keeps out, or as the interface's representation answers for it.
     pub(crate) page: Value,
     pub(crate) groups: Option<Vec<crate::schema::props::RecordGroup>>,
     pub(crate) summaries: Option<crate::schema::props::TableSummaries>,
 }
 
-/// A page of a client's list.
 #[derive(Debug, Clone, PartialEq)]
 pub(crate) struct ExposedPage {
-    /// The records, each with its key, its title and its attributes as the table projects them.
     pub(crate) rows: Vec<Value>,
-    /// How many records match, by the table's count (D42): none for a table that pages without one.
     pub(crate) count: Option<u64>,
-    /// Whether the table counts up to a limit, `count`, and more records match than it.
     pub(crate) is_count_capped: bool,
-    /// The cursor of the next page, if there is one.
     pub(crate) next: Option<String>,
-    /// The page's groups, in order, when the query groups the records, with their summaries.
     pub(crate) groups: Option<Value>,
-    /// The columns' summaries, of the page and of every record that the query matches, when the
-    /// client asks for them.
     pub(crate) summaries: Option<Value>,
 }
 
-/// A record as a client reads it.
 #[derive(Debug, Clone, PartialEq)]
 pub(crate) struct ExposedRecord {
     pub(crate) key: String,
     pub(crate) title: Option<String>,
-    /// The record as the View page projects it.
     pub(crate) attributes: Map<String, Value>,
-    /// The version token that an update sends back (D24), or none for a resource that checks none.
     pub(crate) version: Option<Value>,
-    /// The related records that the client may read in turn.
     pub(crate) related: Vec<RelatedRecord>,
 }
 
-/// A related record that an [`ExposedRecord`] links to by one of its fields.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) struct RelatedRecord {
     pub(crate) field: &'static str,
@@ -414,7 +373,6 @@ pub(crate) struct RelatedRecord {
     pub(crate) key: String,
 }
 
-/// What an update did.
 #[derive(Debug, Clone, PartialEq)]
 #[expect(
     clippy::large_enum_variant,
@@ -422,35 +380,25 @@ pub(crate) struct RelatedRecord {
 )]
 pub(crate) enum Updated {
     Saved(SavedRecord),
-    /// It wrote nothing, since another save changed the record after the version that it sent: the
-    /// record's current values of the fields that the user may see, and its current version.
-    Stale {
-        values: Map<String, Value>,
-        version: Value,
-    },
+    Stale { values: Map<String, Value>, version: Value },
 }
 
-/// What a client's run of an action runs on.
 #[derive(Debug, Clone, PartialEq)]
 pub(crate) enum RunOn {
-    /// One record, with its version as the client read it, for an action that requires it.
-    Record { key: String, version: Option<String> },
-    /// The resource as a whole, on no record.
+    Record {
+        key: String,
+        version: Option<String>,
+    },
     Resource,
-    /// The records of a selection, with the versions that the client read of them, by route key.
     Records {
         selection: ClientSelection,
         versions: BTreeMap<String, String>,
     },
 }
 
-/// The records that a client selects for a bulk action.
 #[derive(Debug, Clone, PartialEq)]
 pub(crate) enum ClientSelection {
-    /// The records with these route keys.
     Keys(Vec<String>),
-    /// Every record that the list's tab `read`, the search and the filters match, as the list's
-    /// "select all" does, but those with the route keys in `except`.
     All {
         read: Option<String>,
         search: Option<String>,
@@ -459,15 +407,10 @@ pub(crate) enum ClientSelection {
     },
 }
 
-/// What a client's run of an action did.
 #[derive(Debug)]
 pub(crate) enum Ran {
-    /// A record action or an action of the resource ran, with its result.
     Result(ActionResult),
-    /// A bulk action ran, with its outcome on each record of the selection.
     Outcome(BulkOutcome),
-    /// A queued action's run was queued: the batch that runs it, its label, and how many records
-    /// it runs on.
     Queued {
         batch: BatchId,
         label: String,
@@ -475,15 +418,12 @@ pub(crate) enum Ran {
     },
 }
 
-/// The records that a search across the resources finds in one resource.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) struct FoundRecords {
     pub(crate) resource: String,
     pub(crate) records: Vec<FoundRecord>,
 }
 
-/// What a list's cursor holds, encrypted with the application's key: the list's query on its next
-/// page, for the user and the resource that it was made for, until it expires.
 #[derive(Serialize, Deserialize)]
 struct Cursor {
     panel: String,
@@ -512,24 +452,10 @@ impl<'a, U: PanelUser> Exposed<'a, U> {
         self.interface.exposure(self.resource)
     }
 
-    /// The resource's schema for the user.
-    ///
-    /// # Errors
-    ///
-    /// A `404` for a resource that no client reads, as a relation manager.
     pub(crate) async fn schema(&self) -> laravel::Result<ExposedSchema> {
         self.resource.schema().exposed_schema(self.user, self.exposure()).await
     }
 
-    /// A page of the records that the request's search, filters and sort find, in the resource's
-    /// scope and under its policy's `view_any`, each projected as the table's row (D11) without the
-    /// fields that the interface keeps out, counted as the table counts (D42).
-    ///
-    /// # Errors
-    ///
-    /// A `422` for a filter, a sort or a page size that the list doesn't offer the user, or a search
-    /// of a list that doesn't search, a `410` for a cursor that isn't this list's or has expired, and
-    /// a `403` when the policy doesn't let the user list the records.
     pub(crate) async fn list(&self, request: ListRequest) -> laravel::Result<ExposedPage> {
         let schema = self.schema().await?;
         let summaries = request.summaries;
@@ -552,10 +478,7 @@ impl<'a, U: PanelUser> Exposed<'a, U> {
         };
         let excluded = self.exposure().excluded_fields();
         let narrowing = Narrowing::of_client(self.interface, excluded.to_vec(), MAX_PER_PAGE);
-        let narrowing = match summaries {
-            true => narrowing.summarizing(),
-            false => narrowing,
-        };
+        let narrowing = if summaries { narrowing.summarizing() } else { narrowing };
         let index = self
             .resource
             .reads()
@@ -596,9 +519,10 @@ impl<'a, U: PanelUser> Exposed<'a, U> {
             .map(|query| self.cursor(query))
             .transpose()?;
         let groups = index.groups.map(serde_json::to_value).transpose()?;
-        let summaries = match summaries {
-            true => index.summaries.map(serde_json::to_value).transpose()?,
-            false => None,
+        let summaries = if summaries {
+            index.summaries.map(serde_json::to_value).transpose()?
+        } else {
+            None
         };
         Ok(ExposedPage {
             rows,
@@ -610,16 +534,6 @@ impl<'a, U: PanelUser> Exposed<'a, U> {
         })
     }
 
-    /// The page `page`, or the paginator's own `cursor` in `request`, of the records that `request`
-    /// asks for, as the framework's paginator answers it: in the resource's scope and under its
-    /// policy's `view_any`, at most [`MAX_PER_PAGE`] records, each projected as the table's row (D11)
-    /// without the fields that the interface keeps out, or as the interface's representation answers
-    /// for it, with its groups and, when asked, the summaries of the columns that the user may see.
-    ///
-    /// # Errors
-    ///
-    /// A `422` for a part of `request` that the list doesn't offer the user (see [`client_query`]),
-    /// and a `403` when the policy doesn't let the user list the records.
     pub(crate) async fn page(&self, request: ListRequest, page: Option<u64>) -> laravel::Result<ExposedRecords> {
         let schema = self.schema().await?;
         let (summaries, cursor) = (request.summaries, request.cursor.clone());
@@ -628,10 +542,7 @@ impl<'a, U: PanelUser> Exposed<'a, U> {
         (query.page, query.cursor) = (page, cursor);
         let excluded = self.exposure().excluded_fields();
         let narrowing = Narrowing::of_client(self.interface, excluded.to_vec(), MAX_PER_PAGE);
-        let narrowing = match summaries {
-            true => narrowing.summarizing(),
-            false => narrowing,
-        };
+        let narrowing = if summaries { narrowing.summarizing() } else { narrowing };
         let index = self.resource.reads().index(Some(self.user), query, narrowing).await?;
         let withheld = match self.exposure().representation {
             Some(_) => self.withheld().await?,
@@ -663,8 +574,6 @@ impl<'a, U: PanelUser> Exposed<'a, U> {
         })
     }
 
-    /// The representation of the record whose route key is `key`, which the interface declares, or
-    /// none when the user may not view the record.
     async fn represented(&self, key: &str) -> laravel::Result<Option<Value>> {
         let owner = match self
             .resource
@@ -679,13 +588,7 @@ impl<'a, U: PanelUser> Exposed<'a, U> {
         self.exposure().represent(&owner).transpose()
     }
 
-    /// What the interface's representation leaves out for the user: the attributes of the form's
-    /// fields, the table's columns and the infolist's entries that `visible_for` hides from them on
-    /// every page, since the host's type serializes the record whole.
-    ///
-    /// # Errors
-    ///
-    /// Fails when a field's, a column's or an entry's visibility can't be checked.
+    // The host's type serializes the record whole, so its hidden attributes are taken out by name.
     async fn withheld(&self) -> laravel::Result<BTreeSet<String>> {
         let schema = self.resource.schema();
         let declared = schema.declared();
@@ -701,7 +604,6 @@ impl<'a, U: PanelUser> Exposed<'a, U> {
         Ok(withheld)
     }
 
-    /// The query of the page after `records`, the paginator of `query`'s page, if one follows.
     fn next_query(&self, records: &Value, mut query: TableQuery) -> Option<TableQuery> {
         if let Some(cursor) = records.get("next_cursor").and_then(Value::as_str) {
             query.cursor = Some(cursor.to_owned());
@@ -723,7 +625,6 @@ impl<'a, U: PanelUser> Exposed<'a, U> {
         })
     }
 
-    /// The query that `cursor` continues: one of this list's, for this user, that hasn't expired.
     fn read_cursor(&self, cursor: &str) -> laravel::Result<TableQuery> {
         let user = serde_json::to_value(self.user.auth_id())?;
         laravel::crypt::decrypt::<Cursor>(cursor)
@@ -743,13 +644,6 @@ impl<'a, U: PanelUser> Exposed<'a, U> {
             })
     }
 
-    /// The record whose route key is `key`, as its View page projects it (P33), in the resource's
-    /// scope and under its policy's `view`, with its version token and the related records that the
-    /// user may read through the interface.
-    ///
-    /// # Errors
-    ///
-    /// A `404` for a key outside the user's scope and a `403` when the policy denies it.
     pub(crate) async fn read(&self, key: &str) -> laravel::Result<ExposedRecord> {
         let owner = self
             .resource
@@ -799,9 +693,6 @@ impl<'a, U: PanelUser> Exposed<'a, U> {
         })
     }
 
-    /// The records that `record` relates through its form's relationship selects, which the user
-    /// may read through the interface: of a resource that opens its reads to it and whose policy
-    /// lets the user list them, within that resource's scope.
     async fn related(&self, record: &crate::ErasedRecord<'_>) -> laravel::Result<Vec<RelatedRecord>> {
         let excluded = self.exposure().excluded_fields();
         let resources = self.panel.related_resources(self.resource);
@@ -830,15 +721,6 @@ impl<'a, U: PanelUser> Exposed<'a, U> {
         Ok(related)
     }
 
-    /// Creates a record from `values` through the resource's own create (T55.4): its policy's
-    /// `create`, its form's validation, hooks and transaction, and its write events with the
-    /// request's origin.
-    ///
-    /// # Errors
-    ///
-    /// A `422` for a value of a field that a create doesn't take or invalid input, and for a
-    /// resource whose create requires what a client can't fill, a `403` when the policy denies it,
-    /// and a `404` for a resource that doesn't write.
     pub(crate) async fn create(&self, values: Map<String, Value>) -> laravel::Result<SavedRecord> {
         let schema = self.schema().await?;
         if !schema.create_requires.is_empty() {
@@ -857,12 +739,6 @@ impl<'a, U: PanelUser> Exposed<'a, U> {
         self.writes()?.store(self.user, values, &related).await
     }
 
-    /// Updates the fields of `values` alone on the record whose route key is `key`, through the
-    /// resource's own update, when its version is still `version` (D24).
-    ///
-    /// # Errors
-    ///
-    /// As [`create`](Self::create), and a `404` for a key outside the user's scope.
     pub(crate) async fn update(
         &self,
         key: &str,
@@ -893,16 +769,7 @@ impl<'a, U: PanelUser> Exposed<'a, U> {
         }
     }
 
-    /// Deletes the record whose route key is `key` as the panel's `DeleteAction` does: in the
-    /// resource's scope, locked, under its policy's `delete`, into the trash when the resource
-    /// soft-deletes, with its hooks, events and log. With `version`, the locked record must still be
-    /// at it, as the client read it.
-    ///
-    /// # Errors
-    ///
-    /// A `404` for a key outside the user's scope, a `403` when the policy denies it or the table is
-    /// read-only for the user and no record page offers the delete, and a `409` for a record that a
-    /// save changed since `version`.
+    // The locked record must still be at `version`, as the client read it.
     pub(crate) async fn delete(&self, key: &str, version: Option<&str>) -> laravel::Result<()> {
         pages::refuse_read_only(self.resource, self.user, DeleteAction::NAME, Run::Record).await?;
         let related = self.panel.related_resources(self.resource);
@@ -913,24 +780,10 @@ impl<'a, U: PanelUser> Exposed<'a, U> {
         Ok(())
     }
 
-    /// Checks a [`delete`](Self::delete) of the record whose route key is `key` as the delete checks
-    /// it, and deletes nothing.
-    ///
-    /// # Errors
-    ///
-    /// As [`delete`](Self::delete) fails.
     pub(crate) async fn check_delete(&self, key: &str) -> laravel::Result<()> {
         precognition::check(self.delete(key, None)).await
     }
 
-    /// The action named `name` that the interface opens and that runs on what `run` names: a record
-    /// action on one key, a bulk action on a selection, and an action of the resource on none. A
-    /// name that both a record action and a bulk action carry, as `delete`, is the bulk action's
-    /// for a selection.
-    ///
-    /// # Errors
-    ///
-    /// A `404` for an action that the interface doesn't open, or doesn't open on what `run` names.
     pub(crate) async fn action(&self, name: &str, run: &RunOn) -> laravel::Result<ExposedAction> {
         let target = match run {
             RunOn::Record { .. } => ActionTarget::Record,
@@ -945,16 +798,6 @@ impl<'a, U: PanelUser> Exposed<'a, U> {
             .ok_or_else(|| laravel::abort(404))
     }
 
-    /// The route keys of the records that `run` runs `action` on, as the run resolves them: the
-    /// record's key, none for an action of the resource, or a selection's, without repeats, or of
-    /// every record that its search and filters match in the user's scope but those it excepts, up
-    /// to the table's `max_selectable_records`, or [`MAX_QUEUED_RECORDS`] for a queued action.
-    ///
-    /// # Errors
-    ///
-    /// A `422` for a selection of more records than that, for one of every record of an action that
-    /// requires their versions, which a client reads one record at a time, and for a search or a
-    /// filter that the list doesn't offer.
     pub(crate) async fn keys(&self, action: &ExposedAction, run: &RunOn) -> laravel::Result<Vec<String>> {
         let selection = match run {
             RunOn::Record { key, .. } => return Ok(vec![key.clone()]),
@@ -987,9 +830,10 @@ impl<'a, U: PanelUser> Exposed<'a, U> {
                 (Selection::All { except: except.clone() }, query)
             }
         };
-        let max = match action.is_queued {
-            true => MAX_QUEUED_RECORDS,
-            false => self.resource.schema().declared().table.max_selectable_records,
+        let max = if action.is_queued {
+            MAX_QUEUED_RECORDS
+        } else {
+            self.resource.schema().declared().table.max_selectable_records
         };
         selection
             .resolve_up_to(self.resource, self.user, query, max)
@@ -1001,12 +845,6 @@ impl<'a, U: PanelUser> Exposed<'a, U> {
             })
     }
 
-    /// The titles of the records whose route keys are `keys`, up to `limit` of them, each found in
-    /// the user's scope and under the policy's `view`, as a confirmation names them.
-    ///
-    /// # Errors
-    ///
-    /// A `404` for a key outside the user's scope, and a `403` when the policy denies one.
     pub(crate) async fn titles(&self, keys: &[String], limit: usize) -> laravel::Result<Vec<String>> {
         let mut titles = Vec::new();
         for key in keys.iter().take(limit) {
@@ -1020,13 +858,7 @@ impl<'a, U: PanelUser> Exposed<'a, U> {
         Ok(titles)
     }
 
-    /// Checks a run of `action` on `keys` with `input` as the run checks it, its policy, its
-    /// records' versions and its input's rules, and runs nothing, so that a client never asks the
-    /// user to confirm a run that would fail.
-    ///
-    /// # Errors
-    ///
-    /// As [`run_action`](Self::run_action) fails.
+    // A client never asks the user to confirm a run that would fail.
     pub(crate) async fn check_action(
         &self,
         action: &ExposedAction,
@@ -1059,18 +891,6 @@ impl<'a, U: PanelUser> Exposed<'a, U> {
         .await
     }
 
-    /// Runs `action` on `keys`, which [`keys`](Self::keys) resolved for `run`, with `input`, through
-    /// the resource's own runs (see [`ResourceActions`](crate::ResourceActions)): its policy and
-    /// `authorize` per record, its rate limit, its input's rules, its transaction, its events and its
-    /// log. A queued action's run is checked and queued, and runs on the queue.
-    ///
-    /// # Errors
-    ///
-    /// A `404` for a key outside the user's scope, a `403` for a run that the policy or the action
-    /// denies, or of a table that is read-only for the user, a `409` for a record whose version is
-    /// stale, a `422` for invalid input, a `423` for an action that asks for the user's password, a
-    /// `406` for an action that answers with a file or opens a page, and a `429` over the action's
-    /// rate limit.
     pub(crate) async fn run_action(
         &self,
         action: &ExposedAction,
@@ -1132,9 +952,7 @@ impl<'a, U: PanelUser> Exposed<'a, U> {
         }
     }
 
-    /// Refuses with a `403` a run of `action` when the table is read-only for the user and no page
-    /// besides it offers the action, as the panel's own runs do, and with a `423` one that asks for
-    /// the user's password, which a client can't give.
+    // A client can't give the password that the action asks for.
     async fn refuse_read_only(&self, action: &ExposedAction) -> laravel::Result<()> {
         if action.requires_password_confirmation {
             return Err(laravel::abort_with(
@@ -1150,9 +968,7 @@ impl<'a, U: PanelUser> Exposed<'a, U> {
         pages::refuse_read_only(self.resource, self.user, &action.name, run).await
     }
 
-    /// Refuses with a `409` a bulk run of records whose `versions`, as a client read them, a save
-    /// changed since: a client's run of the selection checks them all before it runs, where the
-    /// panel's skips each such record.
+    // A client's run of the selection checks every version before it runs, where the panel's skips each such record.
     async fn stale_versions(&self, keys: &[String], versions: &BTreeMap<String, String>) -> laravel::Result<()> {
         for key in keys {
             let Some(sent) = versions.get(key) else {
@@ -1178,8 +994,6 @@ impl<'a, U: PanelUser> Exposed<'a, U> {
         self.resource.writes().ok_or_else(|| laravel::abort(404))
     }
 
-    /// `values` as the form's input, once each names a field of `schema`, a write's JSON Schema, or
-    /// mapped from the interface's own input when the resource declares one.
     fn input(&self, values: Map<String, Value>, schema: &Value) -> laravel::Result<Map<String, Value>> {
         if let Some(values) = self.exposure().form_values(values.clone()) {
             return values;
@@ -1191,21 +1005,14 @@ impl<'a, U: PanelUser> Exposed<'a, U> {
                 invalid.add(name.clone(), format!("`{name}` isn't a field that this write takes."));
             }
         }
-        match invalid.is_empty() {
-            true => Ok(values),
-            false => Err(invalid.into()),
+        if invalid.is_empty() {
+            Ok(values)
+        } else {
+            Err(invalid.into())
         }
     }
 }
 
-/// The records that `search` finds across `resources` for `user`, each through `interface`, by
-/// resource in their order: P12's global search of each that opts into it, without the columns
-/// that the interface keeps out. The search is trimmed and cut to 1,000 characters, the resources
-/// search four at a time within two seconds, and one that runs over is left out and logged.
-///
-/// # Errors
-///
-/// Fails when a resource's search fails.
 pub(crate) async fn search<U: PanelUser>(
     user: &U,
     resources: &[&dyn Resource<U>],
@@ -1250,11 +1057,7 @@ pub(crate) async fn search<U: PanelUser>(
         .collect())
 }
 
-/// The table's query that `request` asks for, once each part is one that `schema`'s list offers,
-/// as `table` declares it: a tab by its name, a filter by its name, a sort by a sortable column, a
-/// group by its name, a search of a list that searches, and a page size up to [`MAX_PER_PAGE`].
-/// Unlike the panel's list, which drops what it doesn't offer, a client hears what it asked for
-/// wrong.
+// Unlike the panel's list, which drops what it doesn't offer, a client hears what it asked for wrong.
 fn client_query(
     schema: &ExposedSchema,
     table: &crate::schema::Table,
@@ -1263,11 +1066,10 @@ fn client_query(
     let mut invalid = InvalidInput::new();
     let mut query = TableQuery::default();
     if let Some(read) = request.read {
-        match table.tabs.iter().any(|tab| tab.name == read) {
-            true => query.tab = Some(read),
-            false => {
-                invalid.add("read", format!("`{read}` isn't a tab of these records' list."));
-            }
+        if table.tabs.iter().any(|tab| tab.name == read) {
+            query.tab = Some(read);
+        } else {
+            invalid.add("read", format!("`{read}` isn't a tab of these records' list."));
         }
     }
     if let Some(group) = request.group {
@@ -1280,11 +1082,10 @@ fn client_query(
         }
     }
     if let Some(search) = request.search.filter(|search| !search.trim().is_empty()) {
-        match schema.is_searchable {
-            true => query.search = Some(search),
-            false => {
-                invalid.add("search", "These records can't be searched.");
-            }
+        if schema.is_searchable {
+            query.search = Some(search);
+        } else {
+            invalid.add("search", "These records can't be searched.");
         }
     }
     let offered = schema.filters.get("properties").and_then(Value::as_object);
@@ -1310,14 +1111,13 @@ fn client_query(
         query.sort = levels;
     }
     query.per_page = Some(page_size(schema, request.per_page));
-    match invalid.is_empty() {
-        true => Ok(query),
-        false => Err(invalid.into()),
+    if invalid.is_empty() {
+        Ok(query)
+    } else {
+        Err(invalid.into())
     }
 }
 
-/// The page size for a client that asks for `requested`: the largest that the list offers up to
-/// both it and [`MAX_PER_PAGE`], or else the smallest that it offers.
 fn page_size(schema: &ExposedSchema, requested: Option<u64>) -> u64 {
     let wanted = requested.unwrap_or(schema.default_page_size).clamp(1, MAX_PER_PAGE);
     schema
@@ -1330,7 +1130,6 @@ fn page_size(schema: &ExposedSchema, requested: Option<u64>) -> u64 {
         .unwrap_or(wanted)
 }
 
-/// The labels of the values of the table's columns that name them, by column and then by value.
 fn column_labels(table: &crate::schema::Table) -> Map<String, Value> {
     table
         .columns
@@ -1342,9 +1141,6 @@ fn column_labels(table: &crate::schema::Table) -> Map<String, Value> {
         .collect()
 }
 
-/// The labels of the values of the View page's entries that name them, by entry and then by value,
-/// as [`column_labels`] reads a table's: an entry's own, never those of the entries that a
-/// repeatable entry nests.
 fn entry_labels(infolist: &crate::schema::Infolist) -> laravel::Result<Map<String, Value>> {
     fn collect(value: &Value, labels: &mut Map<String, Value>) {
         match value {
@@ -1365,8 +1161,6 @@ fn entry_labels(infolist: &crate::schema::Infolist) -> laravel::Result<Map<Strin
     Ok(labels)
 }
 
-/// The labels of the values of the fields whose JSON Schemas list their options, by field and then
-/// by value, for a View page that shows the form.
 fn field_labels(fields: &[ExposedField]) -> Map<String, Value> {
     fields
         .iter()
@@ -1381,7 +1175,6 @@ fn field_labels(fields: &[ExposedField]) -> Map<String, Value> {
         .collect()
 }
 
-/// Each `{ value, label }` of a column's or an entry's `labels`, as a label by its value's text.
 fn value_labels(entries: &[Value]) -> Map<String, Value> {
     entries
         .iter()
@@ -1389,8 +1182,6 @@ fn value_labels(entries: &[Value]) -> Map<String, Value> {
         .collect()
 }
 
-/// A row's or a record's attributes as a client reads them: without those that the interface keeps
-/// out, and an enumerated value with its label.
 fn shaped(attributes: Map<String, Value>, excluded: &[&str], labels: &Map<String, Value>) -> Map<String, Value> {
     attributes
         .into_iter()
@@ -1409,8 +1200,6 @@ fn shaped(attributes: Map<String, Value>, excluded: &[&str], labels: &Map<String
         .collect()
 }
 
-/// The names of the fields, columns and entries in a schema's JSON: each named component's own, never
-/// those of the components that a list or a repeatable entry nests.
 fn names(schema: &Value) -> BTreeSet<String> {
     fn collect(value: &Value, names: &mut BTreeSet<String>) {
         match value {
@@ -1429,8 +1218,6 @@ fn names(schema: &Value) -> BTreeSet<String> {
     names
 }
 
-/// A representation's attributes without those that `withheld` names, or none for one that isn't an
-/// object.
 fn without(represented: Value, withheld: &BTreeSet<String>) -> Map<String, Value> {
     match represented {
         Value::Object(mut attributes) => {
@@ -1441,25 +1228,23 @@ fn without(represented: Value, withheld: &BTreeSet<String>) -> Map<String, Value
     }
 }
 
-/// Whether an attribute, a column or a relation's column as `author.name`, is one that `excluded`
-/// keeps out.
 fn is_excluded(name: &str, excluded: &[&str]) -> bool {
     let column = name.split_once('.').map_or(name, |(column, _)| column);
     excluded.contains(&name) || excluded.contains(&column)
 }
 
-/// `result`, refused with a `406` when it is a download's, whose file only a page's link takes.
+// Only a page's link takes a download's file.
 fn refuse_download(result: ActionResult) -> laravel::Result<ActionResult> {
-    match result.is_pending_download() {
-        true => Err(laravel::abort_with(
+    if result.is_pending_download() {
+        Err(laravel::abort_with(
             406,
             "This action answers with a file, which only the panel's pages download: run it there.",
-        )),
-        false => Ok(result),
+        ))
+    } else {
+        Ok(result)
     }
 }
 
-/// A key or a value as text: a string as it is, and a number or a boolean as it prints.
 fn text(value: &Value) -> Option<String> {
     match value {
         Value::String(text) => Some(text.clone()),

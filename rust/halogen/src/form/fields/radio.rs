@@ -241,7 +241,6 @@ impl<M, V> Radio<M, V> {
         self
     }
 
-    /// The values that `disabled_options_with` disables.
     fn disabled_values(&self) -> Vec<String> {
         match &self.disabled {
             Some(disabled) => self.values().into_iter().filter(|value| disabled(value)).collect(),
@@ -249,8 +248,6 @@ impl<M, V> Radio<M, V> {
         }
     }
 
-    /// Allows only the options that may be chosen: those set, or `true` and `false`, but the
-    /// disabled ones.
     fn allow_options(&mut self) {
         let disabled = self.disabled_values();
         let values = self.values().into_iter().filter(|value| !disabled.contains(value));
@@ -258,7 +255,6 @@ impl<M, V> Radio<M, V> {
         self.field.rules_mut().one_of_options(allowed, false);
     }
 
-    /// The options' values, which a `boolean` radio without options has as `true` and `false`.
     fn values(&self) -> Vec<String> {
         if self.boolean && self.options.is_empty() {
             return vec![true.to_string(), false.to_string()];
@@ -285,8 +281,6 @@ field!(Radio<V>);
 
 type DisabledFn = dyn Fn(&str) -> bool + Send + Sync;
 
-/// An option's value as its text, and as the browser sends it: a string or a number as that text,
-/// and a boolean as itself.
 pub(super) fn choice(value: Value) -> Option<(String, Value)> {
     match value {
         Value::Bool(boolean) => Some((boolean.to_string(), Value::Bool(boolean))),

@@ -160,8 +160,7 @@ func (pr *projection) changes(changes []halogen.FieldChange) []schema.ActivityCh
 	return shown
 }
 
-// One aggregate for the whole page counts only the records whose actions
-// committed, including the members outside this timeline or filter.
+// One aggregate for the whole page, over the records whose actions committed, shown here or not.
 func (l *Log[U]) batchSizes(ctx context.Context, panel string, rows []Entry) (map[string]int64, error) {
 	var ids []string
 	for _, row := range rows {

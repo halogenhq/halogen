@@ -22,7 +22,7 @@ import (
 	"shop/tests"
 )
 
-// completeOrders adds what Shop's orders need beside the example's resources.
+// Shop's orders need them beside the example's resources.
 func completeOrders(panel *halogen.Panel[models.User]) *halogen.Panel[models.User] {
 	return panel.DatabaseNotifications(shop.Notifications).Resources(shop.OrderItems(), shop.Products(), shop.Categories(), shop.Tags())
 }

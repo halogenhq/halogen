@@ -58,8 +58,6 @@ func ReadDraft(t testing.TB, response *webtest.Response) []byte {
 	return state
 }
 
-// documentPath is the sync route of the document of field of the record
-// whose page is at record.
 func documentPath(record, field string) string {
 	return record + "/fields/" + field + "/collaboration"
 }
@@ -105,8 +103,6 @@ func AssertAttachmentsSettled(t testing.TB, fake *broadcasttest.Fake, slug strin
 	}
 }
 
-// relayed returns the updates relayed on the channel of the document of
-// field of the record, in any panel.
 func relayed(fake *broadcasttest.Fake, slug string, key any, field string) []broadcasttest.Broadcast {
 	suffix := "." + strings.ReplaceAll(slug, "/", ";") + "." + keyString(key) + "." + field
 	var found []broadcasttest.Broadcast
@@ -121,7 +117,6 @@ func relayed(fake *broadcasttest.Fake, slug string, key any, field string) []bro
 	return found
 }
 
-// written returns the broadcasts of the writes of the slug record key.
 func written(fake *broadcasttest.Fake, slug string, key any) []broadcasttest.Broadcast {
 	var found []broadcasttest.Broadcast
 	for _, sent := range fake.Named("RecordsChanged") {
@@ -134,8 +129,7 @@ func written(fake *broadcasttest.Fake, slug string, key any) []broadcasttest.Bro
 	return found
 }
 
-// keyString returns a record's key as its channels write it, a number's
-// digits whatever JSON read it as.
+// A number's digits, whatever JSON read it as.
 func keyString(key any) string {
 	if number, ok := key.(float64); ok {
 		return strconv.FormatFloat(number, 'f', -1, 64)
@@ -144,7 +138,6 @@ func keyString(key any) string {
 	return fmt.Sprint(key)
 }
 
-// channelsOf returns the channels of broadcasts, for a failure's message.
 func channelsOf(broadcasts []broadcasttest.Broadcast) string {
 	var channels []string
 	for _, sent := range broadcasts {

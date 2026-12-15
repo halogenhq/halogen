@@ -1,14 +1,9 @@
 use laravel::http::{Middleware, Next};
 use laravel::prelude::*;
 
-use crate::http::PanelUser;
 use crate::i18n;
-use crate::{Admin, Panel, PanelId};
+use crate::{Admin, Panel, PanelId, PanelUser};
 
-/// Resolves the request's locale, in which the handlers' messages, the shared catalog and
-/// `<html lang dir>` are written, its formatting locale, in which numbers and dates are written, and
-/// its time zone, in which the panel shows and reads dates, and keeps them in the request's context,
-/// with the panel's name, where the jobs that the request dispatches find them too.
 pub(crate) struct SetLocale<U, P: PanelId = Admin>(pub Panel<U, P>);
 
 impl<U: PanelUser, P: PanelId> Middleware for SetLocale<U, P> {

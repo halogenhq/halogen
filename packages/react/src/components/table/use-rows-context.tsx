@@ -81,13 +81,10 @@ export function useRowsContext({
     onPreview,
 }: Options): RowsContextValue {
     const t = useTranslator();
-    const latest = useRef({ run: runner.run, toggle: selection.toggle, onPreview });
+    const latest = useRef({ run: runner.run, toggle: selection.toggle, onPreview, versions: recordVersions });
     useLayoutEffect(() => {
-        latest.current = { run: runner.run, toggle: selection.toggle, onPreview };
+        latest.current = { run: runner.run, toggle: selection.toggle, onPreview, versions: recordVersions };
     });
-    // The rows' versions as the latest visit sent them, which a write that waited for another sends.
-    const versions = useRef(recordVersions);
-    versions.current = recordVersions;
     // The rows' own runner keeps its identity while the action that spins stays.
     const rowRunner = useMemo<ActionRunner>(
         () => ({ run: (...args) => latest.current.run(...args), running: runner.running, modal: null }),
@@ -103,7 +100,7 @@ export function useRowsContext({
         [resource.table.recordActions],
     );
     // The rows' actions take the same slots on every row, which a slot keeps that any row of the page fills. Edit and
-    // View only show inline where no row opens its record, as in a table `without_record_url`.
+    // View only show inline where no row opens its record, as in a table without a record URL.
     const rowsOpenRecords = useMemo(
         () => records.data.some((record) => rules.rowTarget(record) !== null),
         [records, rules],
@@ -168,7 +165,8 @@ export function useRowsContext({
                     slug: resource.slug,
                     keyName: resource.recordRouteKeyName,
                     key: rowKey,
-                    version: () => versions.current[rowKey],
+                    // A write that waited for another sends the version that the latest visit brought.
+                    version: () => latest.current.versions[rowKey],
                     // A reload of every page that the list joined would lose its scroll, so the write reloads its row.
                     only: infinite ? ROW_PROPS : undefined,
                 };

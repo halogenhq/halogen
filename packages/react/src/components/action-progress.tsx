@@ -1,35 +1,31 @@
 import type { QueuedRun } from '@halogenhq/core';
 import { router, usePage, usePoll } from '@inertiajs/react';
 import { announce } from '@ui-sdk/core';
-import { useEffect, useRef } from 'react';
+import { useEffect, useEffectEvent, useRef } from 'react';
 import { ProgressBar } from '@/components/patterns/progress-bar';
 import { Button } from '@/components/ui/button';
 import { useTranslator } from '@/lib/i18n';
 import { useIsWriting } from '@/lib/writes';
 
-/** How often the runs reload in a panel that doesn't broadcast, in milliseconds. */
+// How often the runs reload in a panel that doesn't broadcast, in milliseconds.
 const POLLING_INTERVAL = 3000;
 
 const PROP = 'queuedRuns';
 
-/**
- * The user's runs of queued actions, each with its progress on UI SDK's Progress and a button that cancels it, under
- * the top bar of every page until a run's notification sums it up; screen readers hear a run end or stop. In a panel
- * that broadcasts, the prop is live and each chunk's job refreshes it; otherwise the runs reload alone while one of
- * them goes on, never while a write is in flight.
- */
+// The runs stay until a run's notification sums them up. In a panel that broadcasts, the prop is live and each chunk's
+// job refreshes it; otherwise the runs reload alone while one of them goes on, never while a write is in flight.
 export function ActionProgress() {
     const t = useTranslator();
     const { panel, queuedRuns } = usePage().props;
     const runs = queuedRuns ?? [];
     const going = runs.some((run) => !run.isFinished && !run.isCancelled);
     const polls = going && !panel.broadcasting;
-    const poll = usePoll(POLLING_INTERVAL, { only: [PROP] }, { autoStart: polls });
+    const { start, stop } = usePoll(POLLING_INTERVAL, { only: [PROP] }, { autoStart: polls });
     const writing = useIsWriting();
     useEffect(() => {
-        if (polls && !writing) poll.start();
-        else poll.stop();
-    }, [polls, writing]);
+        if (polls && !writing) start();
+        else stop();
+    }, [polls, writing, start, stop]);
 
     if (!runs.length) return null;
     return (
@@ -56,8 +52,9 @@ function Run({ run }: { run: QueuedRun }) {
     const title = t('actions.queued.records', { label: run.label, count: run.records });
     // A run that ends or stops while the page shows it says so; one that had ended before says nothing.
     const went = useRef(going);
+    const announceState = useEffectEvent(() => announce(`${title}: ${state}`));
     useEffect(() => {
-        if (went.current && !going) announce(`${title}: ${state}`);
+        if (went.current && !going) announceState();
         went.current = going;
     }, [going]);
 

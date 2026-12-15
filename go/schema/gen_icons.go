@@ -49,8 +49,7 @@ func main() {
 	}
 }
 
-// identifier names an icon by its kebab-case words, as Rust's constants do: "arrow-down-0-1" is
-// IconArrowDown01.
+// As Rust's constants are named: "arrow-down-0-1" is IconArrowDown01.
 func identifier(name string) string {
 	var id strings.Builder
 	id.WriteString("Icon")

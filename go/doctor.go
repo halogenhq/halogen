@@ -23,8 +23,7 @@ import (
 	"halogenhq.dev/halogen/internal/files"
 )
 
-// readinessThrottle bounds the readiness route, each request of which
-// inspects every resource's table and counts its rows.
+// Each request inspects every resource's table and counts its rows.
 var readinessThrottle = middleware.ThrottlePerMinute(6).WithBucket("halogen.ready")
 
 // ID returns the panel's ID, such as admin.
@@ -43,8 +42,7 @@ func (p *Panel[U]) ReadinessRoute() *Panel[U] {
 	return p
 }
 
-// readinessRoute registers the readiness route, outside the panel's stack:
-// a probe has no session, and learns only whether the checks pass.
+// A probe has no session, so the route is outside the panel's stack, and answers only whether the checks pass.
 func (p *Panel[U]) readinessRoute(route *routing.Router) {
 	if !p.readiness {
 		return
@@ -52,7 +50,6 @@ func (p *Panel[U]) readinessRoute(route *routing.Router) {
 	route.Get(p.path+"/ready", p.ready).Name("halogen." + p.id + ".ready").Middleware(readinessThrottle)
 }
 
-// ready answers the readiness route.
 func (p *Panel[U]) ready(r *web.Request) *web.Response {
 	report, err := p.Checkup(r.Context())
 	if err != nil {
@@ -90,8 +87,6 @@ func (p *Panel[U]) Checkup(ctx context.Context) (doctor.Report, error) {
 	return report, nil
 }
 
-// doctorFindings returns the panel's defaults that are unsafe outside
-// development, local and testing, missing notification or saved view tables and an unwritable files disk.
 func (p *Panel[U]) doctorFindings(ctx context.Context) ([]string, error) {
 	cfg := config.From(ctx)
 	findings := []string{}
@@ -127,15 +122,10 @@ func (p *Panel[U]) doctorFindings(ctx context.Context) ([]string, error) {
 	return findings, nil
 }
 
-// schemaVersioned is a plugin that names the schema version that its
-// bundle was built for.
 type schemaVersioned interface {
 	Schema() int
 }
 
-// pluginReports returns the panel's plugins, in the order they installed,
-// each with the asset modules that it added and the version of its module
-// that the binary records.
 func (p *Panel[U]) pluginReports() []doctor.Plugin {
 	modules := builtModules()
 	plugins := []doctor.Plugin{}
@@ -164,8 +154,6 @@ func (p *Panel[U]) pluginReports() []doctor.Plugin {
 	return plugins
 }
 
-// builtModules returns the modules that the running binary was built from,
-// its main module's first, which Go records in every binary.
 func builtModules() []*debug.Module {
 	info, ok := debug.ReadBuildInfo()
 	if !ok {
@@ -175,8 +163,7 @@ func builtModules() []*debug.Module {
 	return append([]*debug.Module{&info.Main}, info.Deps...)
 }
 
-// moduleVersion returns the version of the module of modules whose path is
-// the longest prefix of value's type's package, or nil when none is.
+// The longest prefix of the type's package wins, since a module may hold another.
 func moduleVersion(modules []*debug.Module, value any) *string {
 	kind := reflect.TypeOf(value)
 	for kind != nil && kind.Kind() == reflect.Pointer {
@@ -209,12 +196,7 @@ func moduleVersion(modules []*debug.Module, value any) *string {
 	return new(found.Version)
 }
 
-// importFindings returns the tables that the panel's imports need and the
-// database lacks: imported_rows, which each import records its written
-// rows in, on the default connection, where the imports write, and the
-// workflow tables that run the imports, when the workflow store is the
-// database, as Laravel for Go chooses it: WORKFLOW_STORE=database, or no
-// store outside the tests.
+// Laravel for Go keeps workflows in the database with WORKFLOW_STORE=database, or with no store outside the tests.
 func (p *Panel[U]) importFindings(ctx context.Context) []string {
 	var imports []string
 	for _, resource := range p.resources {
@@ -257,8 +239,6 @@ func (p *Panel[U]) importFindings(ctx context.Context) []string {
 	return findings
 }
 
-// doctorImports returns the resource's imports, its own and its relation
-// managers', each as halogen:doctor names it.
 func (r *Resource[M, U]) doctorImports() []string {
 	var imports []string
 	slug := r.Labels().Slug
@@ -274,12 +254,10 @@ func (r *Resource[M, U]) doctorImports() []string {
 	return imports
 }
 
-// importsRecords reports whether the manager imports its related records.
 func (m *RelationManager[O, R, U]) importsRecords() bool {
 	return m.declared.importer != nil
 }
 
-// probeFilesDisk writes a file where uploads wait on disk, then deletes it.
 func probeFilesDisk(ctx context.Context, disk files.Storage) error {
 	path := files.TemporaryDirectory + "/doctor-probe"
 	if err := disk.Use(ctx).Put(ctx, path, nil); err != nil {
@@ -289,11 +267,9 @@ func probeFilesDisk(ctx context.Context, disk files.Storage) error {
 	return disk.Use(ctx).Delete(ctx, path)
 }
 
-// scannerType is database/sql's Scanner, which a field implements to read
-// the database's value itself, NULL included.
+// A field that implements it reads the database's value itself, NULL included.
 var scannerType = reflect.TypeFor[sql.Scanner]()
 
-// inspect reports the resource's table problems and policy functions.
 func (r *Resource[M, U]) inspect(ctx context.Context) ([]string, []doctor.Policy, error) {
 	if r.records != nil {
 		return nil, r.policyFunctions(), nil
@@ -345,9 +321,6 @@ func (r *Resource[M, U]) inspect(ctx context.Context) ([]string, []doctor.Policy
 	return inspection.Findings(), r.policyFunctions(), nil
 }
 
-// policyFunctions returns the function that decides each of the resource's
-// abilities, by its package and name, such as policies.ViewAnyPosts. View
-// falls back to Update.
 func (r *Resource[M, U]) policyFunctions() []doctor.Policy {
 	view := any(r.policy.View)
 	if r.policy.View == nil {

@@ -1,4 +1,5 @@
 import { translator, type AuthMultiFactorChallengeProps, type MessageKey, type SharedProps } from '@halogenhq/core';
+import { getPasskey, isPasskeySupported } from '@halogenhq/core/multi-factor-authentication';
 import { Form, Link, router, usePage } from '@inertiajs/react';
 import { useState } from 'react';
 import { controlSurface } from '@/components/fields/control-state';
@@ -9,25 +10,20 @@ import { Button } from '@/components/ui/button';
 import { FieldError, FieldGroup, FieldSeparator } from '@/components/ui/field';
 import { cn } from '@/lib/cn';
 import { useTranslator } from '@/lib/i18n';
-import { getPasskey, isPasskeySupported } from '@/lib/passkeys';
 import { toast } from '@/lib/toast';
 import type { LayoutProps } from '@/types';
 
 type Props = AuthMultiFactorChallengeProps;
 
-/** What the page asks of each built-in provider; a host's provider gets the general wording. */
+// Of each built-in provider. A host's provider gets the general wording.
 const DESCRIPTIONS: Record<string, MessageKey> = {
     app: 'auth.multi_factor.challenge.app',
     email: 'auth.multi_factor.challenge.email',
     passkey: 'auth.multi_factor.challenge.passkey',
 };
 
-/**
- * The second step of a login, or of a session that logged in elsewhere: the code of the provider that the user picked,
- * which submits once its last digit is in, or the passkey, whose answer the form sends as its code. A user with
- * recovery codes may enter one of those instead, and a user with several providers may switch between them; a
- * provider that mails its codes offers a new one. The way out leads back to the login, or logs the session out.
- */
+// The second step of a login, or of a session that logged in elsewhere. The way out leads back to the login, or logs
+// the session out.
 export default function MultiFactorChallenge(props: Props) {
     const { providers, provider: current, url, resendUrl, passkeyOptions, hasRecovery, isLoggedIn, loginUrl } = props;
     const { panel } = usePage().props;
@@ -111,10 +107,7 @@ export default function MultiFactorChallenge(props: Props) {
     );
 }
 
-/**
- * A passkey's challenge: the button that asks the browser for one of the user's passkeys with the page's options, and
- * sends what it answers as the challenge's code.
- */
+// Sends the passkey's answer as the challenge's code.
 function PasskeyChallenge({ url, provider, options }: { url: string; provider: string; options: unknown }) {
     const t = useTranslator();
     const [pending, setPending] = useState(false);

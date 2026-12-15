@@ -147,7 +147,7 @@ const TODAY = 'bg-primary-subtle font-medium text-primary-text';
 // Days of the months around it are dimmed. Each day's number keeps its chip's inset outside the cell's padding, so it
 // lines up with its weekday's name, today's chip filled or not.
 function Day({ day, isToday, move }: { day: CalendarDay; isToday: boolean; move: Move }) {
-    const date = formatDate('date', day.date, { locale: useFormattingLocale() });
+    const date = formatDate(day.date, { format: 'date', locale: useFormattingLocale() });
     const [over, setOver] = useState(false);
     const isTarget = move?.dragged != null;
     return (
@@ -197,7 +197,7 @@ function Day({ day, isToday, move }: { day: CalendarDay; isToday: boolean; move:
 
 function Agenda({ day, isToday }: { day: CalendarDay; isToday: boolean }) {
     const locale = useFormattingLocale();
-    const date = formatDate('date', day.date, { locale });
+    const date = formatDate(day.date, { format: 'date', locale });
     return (
         <li className="flex flex-col gap-2 py-3 first:pt-0 last:pb-0" aria-current={isToday ? 'date' : undefined}>
             <time dateTime={day.date} title={date?.full} className={`text-label ${isToday ? 'text-primary-text' : ''}`}>
@@ -216,7 +216,7 @@ function Agenda({ day, isToday }: { day: CalendarDay; isToday: boolean }) {
 
 /** An event: what it is, when, and its title, which links to the record when the user may open it. */
 function Event({ event }: { event: CalendarEvent }) {
-    const time = formatDate('time', event.at, { locale: useFormattingLocale(), timeZone: useTimeZone() });
+    const time = formatDate(event.at, { format: 'time', locale: useFormattingLocale(), timeZone: useTimeZone() });
     const content = (
         <>
             <StatusBadge color={event.kind === 'meetup' ? 'info' : 'gray'} className="me-1">

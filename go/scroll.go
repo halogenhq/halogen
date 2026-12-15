@@ -10,12 +10,13 @@ import (
 	"go.laravel.com/web"
 
 	"halogenhq.dev/halogen/internal/bind"
+	"halogenhq.dev/halogen/internal/optional"
 	"halogenhq.dev/halogen/internal/pages"
 	"halogenhq.dev/halogen/schema"
 )
 
 func reloadKey(r *web.Request, list *bind.Table) string {
-	if !deref(list.Schema.InfiniteScroll) || r.Header.Get("X-Inertia-Partial-Data") == "" {
+	if !optional.Value(list.Schema.InfiniteScroll) || r.Header.Get("X-Inertia-Partial-Data") == "" {
 		return ""
 	}
 	values := r.URL.Query()["row"]
@@ -53,7 +54,7 @@ func (r *Resource[M, U]) cursorPage(req *web.Request, builder *model.Builder[M],
 		}
 		return pagination.NewCursor(items, page, pagination.Cursor{}, pagination.Cursor{}), nil
 	}
-	page.Cursor, _ = pagination.ParseCursor(deref(query.Cursor))
+	page.Cursor, _ = pagination.ParseCursor(optional.Value(query.Cursor))
 	return builder.CursorPaginate(req, page)
 }
 
@@ -67,8 +68,6 @@ func (p scrollPage) ScrollMetadata() pagination.ScrollMetadata {
 	return p.metadata
 }
 
-// rowProps returns the props of the list's page that hold or follow its
-// rows, those that it has.
 func rowProps(page *pages.ResourcesIndex) []*inertia.Prop {
 	var props []*inertia.Prop
 	for _, prop := range []*inertia.Prop{page.Can, page.RecordURLs, page.RecordActions, page.BulkActions, page.RecordVersions, page.Groups} {
@@ -81,7 +80,7 @@ func rowProps(page *pages.ResourcesIndex) []*inertia.Prop {
 }
 
 func scrollProps(resource schema.Resource, rows func() (indexRows, error), page *pages.ResourcesIndex) {
-	if !deref(resource.Table.InfiniteScroll) {
+	if !optional.Value(resource.Table.InfiniteScroll) {
 		return
 	}
 	page.Records = inertia.Scroll(func(context.Context) (any, error) {

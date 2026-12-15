@@ -1,5 +1,3 @@
-//! The conditions that a table's filters and constraints put on a resource's model's columns.
-
 use std::fmt;
 
 use laravel::db::{self, Condition, Expr};

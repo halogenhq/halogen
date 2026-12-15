@@ -16,9 +16,7 @@ import (
 	"demo/tests"
 )
 
-// reviews reports whether n tells its reader that they review post, with
-// a link to its edit page and one that opens Publish on it in the list, each
-// marking the notification read.
+// One link opens the edit page and one Publish on the post in the list, and each marks the notification read.
 func reviews(n schema.Notification, post models.Post) bool {
 	if n.Title != "You review a post" || len(n.Actions) != 2 {
 		return false

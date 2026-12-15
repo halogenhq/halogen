@@ -7,8 +7,6 @@ import (
 	"halogenhq.dev/halogen/internal/bind"
 )
 
-// reorder is the column that keeps a reorderable table's order, and the
-// direction its positions run in.
 type reorder struct {
 	field     any
 	direction SortDirection
@@ -45,9 +43,6 @@ type Position interface {
 	~int | ~int8 | ~int16 | ~int32 | ~int64 | ~uint | ~uint8 | ~uint16 | ~uint32 | ~uint64
 }
 
-// bind resolves the order's column over probe into table, and returns what
-// the table asks that it can't have: a default sort that isn't the
-// positions' alone.
 func (o reorder) bind(probe *bind.Probe, table *bind.Table, defaultSort []*Sort) error {
 	if o.field == nil {
 		if o.direction != 0 {

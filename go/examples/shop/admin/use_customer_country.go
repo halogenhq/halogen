@@ -11,6 +11,7 @@ import (
 
 	"halogenhq.dev/halogen/action"
 	"halogenhq.dev/halogen/form"
+	"halogenhq.dev/halogen/schema"
 
 	"shop/models"
 	"shop/policies"
@@ -24,7 +25,7 @@ type UseCustomerCountry struct{}
 // Definition shows the action as an icon beside the field.
 func (UseCustomerCountry) Definition(d *action.Definition[models.Order, struct{}]) *action.Definition[models.Order, struct{}] {
 	return d.Label("Use the customer's country").
-		Icon("map-pin").
+		Icon(schema.IconMapPin).
 		IconButton()
 }
 

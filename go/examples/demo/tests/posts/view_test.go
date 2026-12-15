@@ -25,8 +25,7 @@ import (
 	"demo/tests"
 )
 
-// entries returns the entries and layouts of a View page's infolist, in its
-// order, with each layout's own entries after it.
+// Each layout's own entries come after it.
 func entries(t *testing.T, page *webtest.Response) []map[string]any {
 	t.Helper()
 	var found []map[string]any
@@ -45,7 +44,6 @@ func entries(t *testing.T, page *webtest.Response) []map[string]any {
 	return found
 }
 
-// entry returns the entry of a View page's infolist named name, or nil.
 func entry(t *testing.T, page *webtest.Response, name string) map[string]any {
 	t.Helper()
 	for _, component := range entries(t, page) {
@@ -57,8 +55,6 @@ func entry(t *testing.T, page *webtest.Response, name string) map[string]any {
 	return nil
 }
 
-// section returns the section of a View page's infolist headed heading, or
-// nil.
 func section(t *testing.T, page *webtest.Response, heading string) map[string]any {
 	t.Helper()
 	for _, component := range entries(t, page) {
@@ -70,7 +66,6 @@ func section(t *testing.T, page *webtest.Response, heading string) map[string]an
 	return nil
 }
 
-// forgePost returns the first of The Forge's posts that narrow keeps.
 func forgePost(t *testing.T, ctx context.Context, narrow func(*model.Builder[models.Post]) *model.Builder[models.Post]) models.Post {
 	t.Helper()
 	forge, err := model.Query[models.Publication]().WhereEq("slug", "forge").First(ctx)
@@ -188,8 +183,7 @@ func TestPublishAndTheOriginalFollowTheirEntriesAsThePostOffersThem(t *testing.T
 	}
 }
 
-// writtenBy returns the first staff member whose role is role, and the
-// first of The Forge's posts that they wrote that has tags and comments.
+// The post has tags and comments.
 func writtenBy(t *testing.T, ctx context.Context, role models.Role) (models.User, models.Post) {
 	t.Helper()
 	writer, err := model.Query[models.User]().WhereEq("role", role).OrderBy("id").First(ctx)
@@ -261,9 +255,7 @@ func TestAnAuthorSeesTheirOwnNameOnTheirPost(t *testing.T) {
 		AssertProp("record.user__name", writer.Name)
 }
 
-// eager is a hostile configuration: a panel whose posts' query loads each
-// post's author itself, which the author's entries must still keep from a
-// user whom the staff list's policy turns away.
+// A hostile configuration: the posts' query loads each author itself, whom the staff list's policy may hide.
 func eager() *halogen.Panel[models.User] {
 	posts := halogen.NewResource[models.Post, models.User]().
 		Slug("eager-posts").

@@ -12,35 +12,23 @@ import (
 	"halogenhq.dev/halogen/internal/bind"
 )
 
-// ownedBy is what holds the tenant of a tenant-owned record.
 type ownedBy int
 
 const (
-	// ownedByColumn is a column of the tenant's key, such as publication_id.
 	ownedByColumn ownedBy = iota + 1
-	// ownedByParent is a belongs-to relationship, such as post, to a record
-	// that a tenant owns.
+	// A belongs-to relationship, such as post, to a record that a tenant owns.
 	ownedByParent
-	// ownedByPivot is a belongs-to-many relationship to the tenants, such
-	// as publications, whose join table links the record to each tenant
-	// that shares it.
+	// A belongs-to-many relationship to the tenants, whose join table links the record to each that shares it.
 	ownedByPivot
 )
 
-// tenantOwner is how a resource's records belong to the tenants, which
-// TenantOwnershipRelationship declares and Boot resolves.
 type tenantOwner struct {
-	by ownedBy
-	// field is the column of ownedByColumn.
-	field bind.Field
-	// relation is the relationship of ownedByParent and ownedByPivot.
+	by       ownedBy
+	field    bind.Field
 	relation bind.Relation
-	// key is the type of the tenant's key that the column holds, or the
-	// relationship's field's type.
-	key reflect.Type
+	key      reflect.Type
 }
 
-// describe names what holds the tenant in a problem.
 func (o tenantOwner) describe() string {
 	switch o.by {
 	case ownedByParent:
@@ -52,8 +40,6 @@ func (o tenantOwner) describe() string {
 	return "the column " + o.field.Column
 }
 
-// owning returns the names that write or filter what holds the tenant: the
-// column, or the relationship.
 func (o tenantOwner) owning() string {
 	if o.by == ownedByColumn {
 		return o.field.Column
@@ -108,8 +94,6 @@ func (r *Resource[M, U]) TenantOwnershipRelationship[K any](field func(p *M) *K)
 	return r
 }
 
-// isRelationField reports whether a field of type t is a relationship's: a
-// pointer to a struct, or a list of structs.
 func isRelationField(t reflect.Type) bool {
 	return (t.Kind() == reflect.Pointer || t.Kind() == reflect.Slice) && t.Elem().Kind() == reflect.Struct
 }
@@ -141,17 +125,12 @@ func (r *Resource[M, U]) WithoutTenantSubscription() *Resource[M, U] {
 
 func (r *Resource[M, U]) tenantSubscription() *bool { return r.subscription }
 
-// hasTenantOwnership reports whether the resource declares what holds its
-// records' tenant, shares its records across tenants, or keeps them in a
-// store, which scopes them itself.
+// A store scopes its records to the tenant itself.
 func (r *Resource[M, U]) hasTenantOwnership() bool {
 	return r.records != nil || r.owner != nil || r.shared
 }
 
-// bootOwnership resolves what holds the resource's records' tenant over
-// the probe p, and returns its problems: two declarations, and a unique
-// field of a resource owned through a parent, whose table holds no tenant
-// to keep the check within.
+// A unique field of a resource owned through a parent has no tenant in its table to keep the check within.
 func (r *Resource[M, U]) bootOwnership(probe *bind.Probe, p *M) []error {
 	r.ownedBy, r.ownerField = nil, nil
 	if r.owner == nil {
@@ -180,9 +159,6 @@ func (r *Resource[M, U]) bootOwnership(probe *bind.Probe, p *M) []error {
 	return problems
 }
 
-// tenantScope returns builder narrowed to the records of the tenant whose
-// key is key: by the column that holds it, by the records of the parent
-// that the tenant owns, or by the join table's link to the tenant.
 func (r *Resource[M, U]) tenantScope(builder *model.Builder[M], key any) *model.Builder[M] {
 	owner := r.ownedBy
 	switch {
@@ -205,15 +181,10 @@ func (r *Resource[M, U]) tenantScope(builder *model.Builder[M], key any) *model.
 	return builder.Where(owner.field.Column, "=", key)
 }
 
-// ownedKeys returns the query of column, of the records that the tenant
-// whose key is key owns, which a resource owned through this one's records
-// keeps its own to.
 func (r *Resource[M, U]) ownedKeys(key any, column string) *db.Query {
 	return r.tenantScope(model.Query[M](), key).Select(column)
 }
 
-// ownership returns what holds the tenant of the resource's records, once
-// it booted, and false when it declares none.
 func (r *Resource[M, U]) ownership() (tenantOwner, bool) {
 	if r.ownedBy == nil {
 		return tenantOwner{}, false
@@ -222,16 +193,11 @@ func (r *Resource[M, U]) ownership() (tenantOwner, bool) {
 	return *r.ownedBy, true
 }
 
-// ownThrough keeps the resource's records, owned through their parent, to
-// the parent records that parent keys, the panel's resource of the parent's
-// model.
 func (r *Resource[M, U]) ownThrough(parent ownedResource) {
 	column := r.ownedBy.relation.OwnerKey
 	r.parentKeys = func(key any) *db.Query { return parent.ownedKeys(key, column) }
 }
 
-// attachTenant links record, which a create wrote, to the request's tenant
-// when a join table holds its tenants.
 func (r *Resource[M, U]) attachTenant(ctx context.Context, record *M) error {
 	current, ok := tenantOf(ctx)
 	if !ok || r.ownedBy == nil || r.ownedBy.by != ownedByPivot {
@@ -241,9 +207,6 @@ func (r *Resource[M, U]) attachTenant(ctx context.Context, record *M) error {
 	return model.Attach(ctx, record, r.ownedBy.relation.Name, current.Key)
 }
 
-// relatedModels returns the models whose records the resource's form's
-// relationship fields choose, which their options and option forms read
-// and write.
 func (r *Resource[M, U]) relatedModels() []reflect.Type {
 	var related []reflect.Type
 	for _, input := range optionFields(r.inputs, "") {
@@ -255,10 +218,7 @@ func (r *Resource[M, U]) relatedModels() []reflect.Type {
 	return related
 }
 
-// ownershipFieldProblems returns the fields, columns and filters of the
-// resource that write or filter what holds its records' tenant, of the
-// model tenants, which the panel writes from the request's tenant and never
-// lets a user choose.
+// The panel writes the tenant from the request, so no user may choose it.
 func (r *Resource[M, U]) ownershipFieldProblems(tenants reflect.Type) []error {
 	owner := r.ownedBy
 	if owner == nil || owner.by == ownedByParent {
@@ -292,8 +252,6 @@ func (r *Resource[M, U]) ownershipFieldProblems(tenants reflect.Type) []error {
 	return problems
 }
 
-// ownedResource is a resource whose records belong to the tenants, as the
-// panel's ownership checks see it.
 type ownedResource interface {
 	anyResource
 	modelType() reflect.Type
@@ -303,11 +261,6 @@ type ownedResource interface {
 	ownershipFieldProblems(tenants reflect.Type) []error
 }
 
-// ownershipProblems returns the problems of resource's ownership in the
-// panel, which owner names: in a panel with tenants, a resource that says
-// nothing of them, a key of another type than the tenants', and what writes
-// or filters the tenant; in a panel without tenants, a resource that
-// tenants own.
 func (p *Panel[U]) ownershipProblems(resource anyResource, owner string) []error {
 	if p.tenancy == nil {
 		if owned, ok := resource.(ownedResource); ok {
@@ -347,11 +300,6 @@ func (p *Panel[U]) ownershipProblems(resource anyResource, owner string) []error
 	return problems
 }
 
-// wireParentOwners keeps the records of each resource owned through a
-// parent to the parents that the request's tenant owns, through the panel's
-// resource of the parent's model, and refuses a parent whose model no
-// tenant-owned resource of the panel holds, or a chain of parents that
-// comes back to itself.
 func (p *Panel[U]) wireParentOwners(booted map[anyResource]bool) []error {
 	if p.tenancy == nil {
 		return nil
@@ -406,10 +354,6 @@ func (p *Panel[U]) wireParentOwners(booted map[anyResource]bool) []error {
 	return problems
 }
 
-// tenantUnique returns the narrowing of a unique rule over a column of the
-// model model to the tenant of ctx's request, which a field's UniqueIn
-// takes, as the panel's resource that keeps model's records owns them, or
-// nil outside a tenant and for a model that no tenant owns.
 func (p *Panel[U]) tenantUnique(ctx context.Context, model reflect.Type) any {
 	if _, ok := tenantOf(ctx); !ok {
 		return nil
@@ -421,9 +365,6 @@ func (p *Panel[U]) tenantUnique(ctx context.Context, model reflect.Type) any {
 	return resource.uniqueTenantScope(ctx)
 }
 
-// uniqueTenantScope returns the narrowing of the model's query to the
-// records of ctx's tenant, a func(*model.Builder[M]) *model.Builder[M], or
-// nil for a resource whose records no tenant owns.
 func (r *Resource[M, U]) uniqueTenantScope(ctx context.Context) any {
 	tenant, ok := tenantOf(ctx)
 	if !ok || r.ownedBy == nil {

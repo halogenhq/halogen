@@ -7,6 +7,7 @@ import (
 
 	"halogenhq.dev/halogen/i18n"
 	"halogenhq.dev/halogen/internal/bind"
+	"halogenhq.dev/halogen/internal/optional"
 	"halogenhq.dev/halogen/schema"
 )
 
@@ -33,7 +34,7 @@ type Callout struct {
 //	form.NewCallout("Saving publishes the post").Status(schema.StatusWarning).VisibleWhen(form.Field(&p.Published).IsTrue())
 func NewCallout[T i18n.Words](heading T) *Callout {
 	c := &Callout{}
-	c.heading, c.headingKey = wordsOf(heading)
+	c.heading, c.headingKey = i18n.WordsOf(heading)
 	c.self = c
 
 	return c
@@ -41,7 +42,7 @@ func NewCallout[T i18n.Words](heading T) *Callout {
 
 // Description sets the text below the heading: words, or a catalog's label.
 func (c *Callout) Description[T i18n.Words](description T) *Callout {
-	c.description, c.descriptionKey = wordsOf(description)
+	c.description, c.descriptionKey = i18n.WordsOf(description)
 
 	return c
 }
@@ -101,7 +102,7 @@ func (c *Callout) bindWithin(probe *bind.Probe, outer visibility) (schema.Compon
 		ColumnOrder:    c.columnOrder,
 		ColumnSpan:     c.columnSpan,
 		ColumnStart:    c.columnStart,
-		Description:    textOrNil(c.description),
+		Description:    optional.Of(c.description),
 		Heading:        c.heading,
 		Icon:           c.icon,
 		Status:         c.status,
@@ -141,7 +142,7 @@ type EmptyState struct {
 // nothing to show: words, or a catalog's label, which reads in the request's
 // locale.
 func NewEmptyState[T i18n.Words](heading T) *EmptyState {
-	words, key := wordsOf(heading)
+	words, key := i18n.WordsOf(heading)
 	e := &EmptyState{heading: words}
 	e.self = e
 	e.texts.set("heading", key)
@@ -153,7 +154,7 @@ func NewEmptyState[T i18n.Words](heading T) *EmptyState {
 // words, or a catalog's label.
 func (e *EmptyState) Description[T i18n.Words](description T) *EmptyState {
 	var key *i18n.Label
-	e.description, key = wordsOf(description)
+	e.description, key = i18n.WordsOf(description)
 	e.texts.set("description", key)
 
 	return e
@@ -173,7 +174,7 @@ func (e *EmptyState) bindWithin(probe *bind.Probe, outer visibility) (schema.Com
 		ColumnOrder: e.columnOrder,
 		ColumnSpan:  e.columnSpan,
 		ColumnStart: e.columnStart,
-		Description: textOrNil(e.description),
+		Description: optional.Of(e.description),
 		Heading:     e.heading,
 		Icon:        e.icon,
 	}}, nil, err)
@@ -249,7 +250,7 @@ func (i *Icon) Color(color schema.Color) *Icon {
 // tooltip: words, or a catalog's label.
 func (i *Icon) Label[T i18n.Words](label T) *Icon {
 	var key *i18n.Label
-	i.label, key = wordsOf(label)
+	i.label, key = i18n.WordsOf(label)
 	i.texts.set("label", key)
 
 	return i
@@ -264,7 +265,7 @@ func (i *Icon) bindWithin(probe *bind.Probe, outer visibility) (schema.Component
 		ColumnSpan:  i.columnSpan,
 		ColumnStart: i.columnStart,
 		Icon:        i.icon,
-		Label:       textOrNil(i.label),
+		Label:       optional.Of(i.label),
 	}}, nil, err)
 	markTexts(&component, outer, i.texts)
 
@@ -318,7 +319,7 @@ func (i *Image) bindWithin(probe *bind.Probe, outer visibility) (schema.Componen
 	problems := []error{err}
 	image := &schema.ImagePrime{
 		Visibility:  shown.schema(),
-		Alt:         textOrNil(i.alt),
+		Alt:         optional.Of(i.alt),
 		ColumnOrder: i.columnOrder,
 		ColumnSpan:  i.columnSpan,
 		ColumnStart: i.columnStart,

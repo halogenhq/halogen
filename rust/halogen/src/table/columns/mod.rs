@@ -1,5 +1,3 @@
-//! Table columns, one module per column type.
-
 pub(super) mod checkbox_column;
 pub(super) mod color_column;
 pub(super) mod icon_column;
@@ -12,12 +10,9 @@ pub(super) mod toggle_column;
 use crate::form::Field;
 use crate::schema::{self, CellState, Color, Icon, Operation};
 
-/// The columns whose cells write the record.
 const EDITABLE: [&str; 4] = ["ToggleColumn", "CheckboxColumn", "SelectColumn", "TextInputColumn"];
 
-/// What the editable columns of the resource `name`'s table need that its form hasn't: a column's
-/// cell writes the record through the form's field of its name, which the edit page must write, and
-/// a relationship select column's through a relationship select, which checks the chosen record.
+// A cell writes the record through the form's field of its column's name.
 pub(crate) fn editable_problems(name: &str, table: &schema::Table, fields: &[&Field]) -> Vec<String> {
     table
         .columns
@@ -46,11 +41,8 @@ pub(crate) fn editable_problems(name: &str, table: &schema::Table, fields: &[&Fi
         .collect()
 }
 
-/// The closure of an editable column's `disabled_with`, which says for which records its cell is
-/// read-only.
 pub(crate) type DisabledFn<M> = Box<dyn Fn(&M) -> bool + Send + Sync>;
 
-/// The state of an editable column's cell of `record`: disabled when `disabled` holds for it.
 pub(crate) fn editable_cell_state<M>(disabled: Option<&DisabledFn<M>>, record: &M) -> Option<CellState> {
     disabled.filter(|disabled| disabled(record)).map(|_| CellState {
         disabled: true,
@@ -58,9 +50,8 @@ pub(crate) fn editable_cell_state<M>(disabled: Option<&DisabledFn<M>>, record: &
     })
 }
 
-/// Gives an editable column type the setters every editable column has. The type must be
-/// `$ty<M, V>`, with a `disabled: Option<DisabledFn<M>>` member and a `builtin` member whose
-/// schema has `without_optimistic`.
+// The type must be `$ty<M, V>`, with a `disabled: Option<DisabledFn<M>>` member and a `builtin` member whose schema has
+// `without_optimistic`.
 macro_rules! editable {
     ($ty:ident) => {
         impl<M, V> $ty<M, V> {
@@ -84,16 +75,12 @@ macro_rules! editable {
 
 pub(super) use editable;
 
-/// The key of the request's context that names the editable column whose cell the request writes.
 const WRITTEN_CELL: &str = "halogen.written_cell";
 
-/// Has the current request's update refuse its write when the cell of the column `name` is
-/// read-only for the record that it reaches, through the column's `disabled_with`.
 pub(crate) fn write_cell(name: &str) {
     laravel::context::add_hidden(WRITTEN_CELL, name);
 }
 
-/// The column whose cell the current request writes, if [`write_cell`] names one.
 fn written_cell() -> Option<String> {
     laravel::context::Context::current()?;
     laravel::context::get_hidden(WRITTEN_CELL)
@@ -110,8 +97,6 @@ pub fn check_written_cell<M: 'static>(table: &super::Table<M>, record: &M) -> la
 
 type CellFn<M, T> = Box<dyn Fn(&M) -> Option<T> + Send + Sync>;
 
-/// The closures that give each record's cell a tooltip, a color, an icon, a description or a URL of
-/// its own, such as `TextColumn::tooltip_with`. The list evaluates them on the server, into each row.
 pub(crate) struct CellStates<M> {
     pub(crate) tooltip: Option<CellFn<M, String>>,
     pub(crate) color: Option<CellFn<M, Color>>,
@@ -133,7 +118,6 @@ impl<M> Default for CellStates<M> {
 }
 
 impl<M> CellStates<M> {
-    /// What the closures give the cell of `record`, or `None` when they give it nothing.
     pub(crate) fn of(&self, record: &M) -> Option<CellState> {
         let state = CellState {
             tooltip: self.tooltip.as_ref().and_then(|cell| cell(record)),

@@ -22,7 +22,7 @@ type SearchListing struct {
 }
 
 func postPages() *halogen.SubNavigation[models.Post, models.User] {
-	preview := halogen.NewRecordPage[SearchListing, models.Post, models.User]("SEO preview").NavigationIcon("search").
+	preview := halogen.NewRecordPage[SearchListing, models.Post, models.User]("SEO preview").NavigationIcon(schema.IconSearch).
 		Form(func(s *SearchListing) *form.Form {
 			return form.New(
 				form.NewTextInput(&s.Title).MaxLength(60),
@@ -51,7 +51,7 @@ func postHeading(key newsroomKey) func(context.Context, halogen.RecordLessPage, 
 }
 
 func archivedPosts(posts *halogen.Resource[models.Post, models.User]) *halogen.Resource[models.Post, models.User] {
-	return posts.Clone().Slug("archived-posts").PluralModelLabel("archived posts").NavigationLabel("Archived posts").NavigationIcon("archive").WithoutCreatePage().PageHeadingFunc(postHeading("posts.archived_subheading")).
+	return posts.Clone().Slug("archived-posts").PluralModelLabel("archived posts").NavigationLabel("Archived posts").NavigationIcon(schema.IconArchive).WithoutCreatePage().PageHeadingFunc(postHeading("posts.archived_subheading")).
 		QueryFunc(func(q *model.Builder[models.Post], u *models.User) *model.Builder[models.Post] {
 			if u.Role.IsWriter() {
 				q = q.WhereEq("user_id", u.ID)

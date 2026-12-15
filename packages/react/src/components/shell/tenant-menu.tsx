@@ -1,4 +1,11 @@
-import { afterWrites, colorClass, type MenuItem, type PanelTenant, type TenantMenu as Menu } from '@halogenhq/core';
+import {
+    afterWrites,
+    colorClass,
+    type MenuItem,
+    type PanelTenant,
+    type TenantMenu as Menu,
+    initials,
+} from '@halogenhq/core';
 import { filterTenants, isOtherOrigin, isTenantSearchable } from '@halogenhq/core/tenant-menu';
 import { Link, router, usePage } from '@inertiajs/react';
 import { ChevronsUpDownIcon, CreditCardIcon, PlusIcon, SettingsIcon, type LucideIcon } from 'lucide-react';
@@ -13,7 +20,6 @@ import { Popover, PopoverContent, PopoverTitle, PopoverTrigger } from '@/compone
 import { Separator } from '@/components/ui/separator';
 import { SidebarMenu, SidebarMenuButton, SidebarMenuItem } from '@/components/ui/sidebar';
 import { Skeleton } from '@/components/ui/skeleton';
-import { useInitials } from '@/hooks/use-initials';
 import { useShellSidebar } from '@/hooks/use-shell-sidebar';
 import { cn } from '@/lib/cn';
 import { useTranslator } from '@/lib/i18n';
@@ -269,7 +275,6 @@ function TenantAvatar({
     className: string;
     fallbackClassName?: string;
 }) {
-    const initials = useInitials();
     return (
         <Avatar aria-hidden="true" className={cn('rounded-lg after:rounded-lg', className)}>
             {avatarUrl && <AvatarImage src={avatarUrl} alt="" className="rounded-lg" />}

@@ -34,7 +34,6 @@ func panel() *halogen.Panel[models.User] {
 	return halogen.NewPanel("admin", policies.ViewPanel).Renderer(react.New())
 }
 
-// failure returns the problem that panel's Check reports.
 func failure(t *testing.T, panel *halogen.Panel[models.User]) string {
 	t.Helper()
 	err := panel.Check()
@@ -46,8 +45,6 @@ func failure(t *testing.T, panel *halogen.Panel[models.User]) string {
 	return err.Error()
 }
 
-// start returns what the application's start fails with once it lists
-// panel.
 func start(t *testing.T, panel *halogen.Panel[models.User]) string {
 	t.Helper()
 	t.Setenv("APP_ENV", "testing")
@@ -149,7 +146,7 @@ func TestASuiteInstallsThePluginsItLists(t *testing.T) {
 	}
 }
 
-// suite lists its part, as a suite of plugins does.
+// A suite lists other plugins.
 type suite struct{ part *part }
 
 func (suite) ID() string { return "suite" }
@@ -160,7 +157,6 @@ func (s suite) Register(panel *halogen.Panel[models.User]) {
 	panel.Plugins(s.part)
 }
 
-// part counts its installs.
 type part struct{ installed *int }
 
 func (*part) ID() string { return "part" }
@@ -175,7 +171,6 @@ func (p *part) Install(*laravel.Registrar) error {
 	return nil
 }
 
-// midnight is a theme plugin that sets the panel's colors.
 type midnight struct{}
 
 func (midnight) ID() string { return "midnight-theme" }
@@ -186,8 +181,6 @@ func (midnight) Register(panel *halogen.Panel[models.User]) {
 	panel.Colors(halogen.NewColors().Primary("#1e1b4b"))
 }
 
-// catalogTags adds the catalog's tags, which say nothing of the stores
-// that own them.
 type catalogTags struct{}
 
 func (catalogTags) ID() string { return "catalog-tags" }

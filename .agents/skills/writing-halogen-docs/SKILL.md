@@ -1,37 +1,46 @@
 ---
 name: writing-halogen-docs
-description: Write and review whole Halogen pages in docs/rust, docs/go and docs/shared. Use for navigation, front matter, matching headings across editions, Shop sample regions, live previews, compiler diagnostics, upgrade guides and the checks that keep the pages, outline and both Shops in sync.
+description: Write and review whole Halogen pages in docs/rust, docs/go and docs/shared. Use for navigation, front matter, matching headings across editions, Shop sample regions, live previews and their frozen scenes, compiler diagnostics, upgrade guides and the checks that keep the pages, the outline and both Shops in sync.
 ---
 
 # Write Halogen documentation
 
-Find the page and its neighbours in [the outline](outline.md), and take the names, records and files the reader works with from [Shop](shop.md). Read the whole page, its counterpart in the other edition, the declarations and the tests that establish the behaviour. Check every default, limit, error and policy denial against the source.
+Every pass writes the whole page from a blank file. A review's findings, a change to the code and a merge conflict are folded in before writing, so the page reads as one account of how the feature works. History belongs to git, the changelog and the upgrade guides. The same rule holds for this skill, its references and the other files that `AGENTS.md` lists.
 
-Every pass writes the whole page from a blank file. Review findings, changes to the code and merge resolutions are folded in before writing, and the result reads as one account of how the feature works. History belongs to git, the changelog and the upgrade guides. The same rule holds for this skill, its references and the other files that `AGENTS.md` lists.
+Before writing:
 
-Read the framework's guides for the version the app resolves: in `rust/`, `node ../.agents/skills/writing-laravel-rust-apps/scripts/docs-path.mjs` prints their path, and in `go/`, `go list -m -f '{{.Dir}}' go.laravel.com` prints the module whose `docs/` holds them. `AGENTS.md` names the other primary sources. `testing-halogen` covers the test suites and `halogen-frontend` the preview frame.
+1. Find the page and its neighbours in [the outline](outline.md).
+2. Read the whole page, its counterpart in the other edition, and the declarations and tests that establish the behaviour. Check every default, limit, error and policy denial against the source.
+3. Take the names, records and files that the reader works with from [Shop](shop.md).
+4. Read the framework's guides for the version the app resolves. In `rust/`, `node .agents/skills/writing-laravel-rust-apps/scripts/docs-path.mjs` prints their directory, and in `go/`, `.agents/skills/writing-laravel-go-apps/scripts/docs-path.sh` does.
+
+`AGENTS.md` names the other primary sources, `testing-halogen` covers the suites and `halogen-frontend` the preview frame.
 
 ## The three sets
 
 | Source | What belongs there | Site path |
 |---|---|---|
 | `docs/rust/<section>/<page>.md` | Declarations, tasks, tests and deployment in Laravel for Rust | `/rust/docs/<version>/<section>/<page>` |
-| `docs/go/<section>/<page>.md` | The same subjects in Laravel for Go, as each page can be verified | `/go/docs/<version>/<section>/<page>` |
-| `docs/shared/<page>.md` | Contract, browser, client protocols and project policies common to both editions | `/docs/<version>/shared/<page>` |
+| `docs/go/<section>/<page>.md` | The same subjects in Laravel for Go, for the pages that Go can verify | `/go/docs/<version>/<section>/<page>` |
+| `docs/shared/<page>.md` | The contract, the browser, client protocols and project policies | `/docs/<version>/shared/<page>` |
 
 A subject goes in Shared only when both editions would write every sentence of it the same way. A custom component splits at its boundary: each edition declares its typed props and registers it, Shared draws it, and the two halves link each other.
 
-The Rust edition describes the full design in the present tense. For work still to be built, read the owning spec in `roadmap/phases/` and the decisions in `roadmap/decisions.md`, and settle uncertain signatures and behaviour before writing. Availability stays out of the prose: unfinished work is recorded in `roadmap`, and only the samples that need it are frozen.
+The Rust edition describes the full design in the present tense. For work still to be built, read the owning spec in `roadmap/phases/` and the decisions in `roadmap/decisions.md`, and settle uncertain signatures before writing. The prose never mentions availability: `roadmap` in the front matter records unfinished work, and only the samples that need it are frozen.
 
-D60 puts AI access, OAuth and enterprise access (P54), the MCP server (P55), the assistant (P56), dev-time MCP (P57) and the HTTP API (P59) in v1 for both editions. Rust covers each with its phase. P70 brings Go the development tools in G11, access and the two server interfaces in G12, and the assistant in G13. Until Go has a feature, its headings stay on that feature's pages, and pages that both editions need, such as policies, profile and testing, link it in prose. Each edition may add its own detail under a shared heading.
+D60 puts AI access and OAuth (P54), the MCP server (P55), the assistant (P56), dev-time MCP (P57) and the HTTP API (P59) in v1 for both editions. P70 brings them to Go: dev-time MCP in G11, access and the two server interfaces in G12, the assistant in G13. Until Go has a feature, its headings stay on that feature's own pages, and a page that both editions need, such as policies, profile or testing, links the feature in prose.
 
 ## Files and navigation
 
-Every folder has a `meta.json` with a title. Its `pages` lists each page slug and child folder of that folder once, with `index` for the landing page and separators such as `---Guides---` for groups, and without extensions, links, extracts or rest items. The Rust root sets the bands and the order of sections, and each section's file the order and groups of its pages. Shared has a list of its own and shows in both sidebars.
+Every folder has a `meta.json` with a `title` and `pages`. `pages` lists each page slug and child folder once, with `index` for the landing page and separators such as `---Guides---` for groups. It holds no extension, path, link, extract or rest item. The Rust root sets the bands and the order of the sections, and each section's file the order and groups of its pages. Shared has its own list and shows in both sidebars.
 
-[outline.md](outline.md) keeps that order. It has a `## Band`, then a `` ### Title · `folder` `` with the folder's exact title, a paragraph on its scope and one `Page | Go | Purpose` table, which lists each page once with its slug in backticks in the first cell and its edition mark in the second. The page's front matter supplies its title and type.
+[outline.md](outline.md) holds the same structure, and the docs test reads it:
 
-A move, split or addition covers the whole set of pages it affects in one change: their links, sidebars, the outline, Go's coverage and the samples. Check the demo's coverage map too.
+- `## <Band>`, as the Rust root's separators name it.
+- `` ### <Title> · `<folder>` `` with the folder's exact title, then a paragraph on its scope.
+- One `Page | Go | Purpose` table with each page once, its slug in backticks in the first cell and its Go mark in the second: blank, `†` or `Rust only`.
+
+A move, split or addition changes everything that it touches together: links, sidebars, the outline, `docs/go/known-missing.json`, samples in both Shops, scenes and the demo's coverage map.
 
 ### Front matter
 
@@ -50,55 +59,81 @@ filament: TextInput
 ---
 ```
 
-The site writes the H1 from `title`, which for a component is its API name without backticks. Quote a YAML title that begins with `#` or `@` or holds a colon followed by a space. `description` is one sentence of at most 25 words that stands alone, for search and for agents. `type` is `tutorial`, `how-to`, `explanation` or `reference`.
+| Key | Value |
+|---|---|
+| `title` | The site's H1, which for a component is its API name without backticks. Quote one that begins with `#` or `@` or holds a colon followed by a space. |
+| `description` | One sentence of at most 25 words that stands alone, for search and for agents |
+| `type` | `tutorial`, `how-to`, `explanation` or `reference` |
+| `related` | Three to five pages, the most useful first |
+| `prerequisites` | The explanations that the page needs, rarely more than two |
+| `filament` | The Filament 6 equivalent, where one exists |
+| `roadmap` | The phases that the page waits for, as `[P59]`, at least one of them unfinished in the Phases table of `roadmap/README.md` |
 
-`related` lists three to five pages, the most useful first, and `prerequisites` the explanations the page needs, rarely more than two. Paths leave out `.md`, and a section is named by its index. The test resolves `shared/glossary` in Shared and `forms/validation` against Rust's complete list, even on a Go page. `filament` gives the Filament 6 equivalent where one exists.
+The test refuses any other key. Paths in `related` and `prerequisites` leave out `.md` and resolve against the Rust edition's complete list, even on a Go page: `forms/validation`, `forms` for a section's index, `shared/glossary` for Shared.
 
-The only other key is `roadmap`, a list such as `roadmap: [P59]` of phases from the Phases table in `roadmap/README.md`, at least one of them unfinished. When a phase lands, check the implementation, move its samples into compiled files, rewrite the page and remove the phase. The key is left out when its list is empty, on Go pages and on historic upgrade guides.
+When a phase lands, check the implementation, move its samples into compiled files, rewrite the page and remove the phase. `roadmap` is left out when it would be empty, on Go pages and on historic upgrade guides.
 
 ## Headings and links
 
-H2 and H3 headings name their section in words, such as “Maximum length”, and the editions' option tables carry `TextInput::max_length` and `MaxLength`. A how-to's headings are tasks, an explanation's noun phrases and a tutorial's visible outcomes. Both editions keep their H2 and H3 anchors in the same order, while H4s may differ.
+H2 and H3 headings name their section in words, such as “Maximum length”, and each edition's option table carries its own spelling, `max_length` or `MaxLength`. A how-to's headings are tasks, an explanation's are noun phrases and a tutorial's are visible outcomes. Both editions keep the same H2 and H3 anchors in the same order, while H4s may differ.
 
-An automatic anchor lowercases the text, keeps letters, numbers, underscores and hyphens, drops other punctuation and turns spaces into hyphens, and a repeat takes `-1`, `-2` and so on. `## Export some columns [#export-only-some-columns]` keeps a deep link through a change of wording, and lets a Go heading keep a Rust anchor.
+An automatic anchor lowercases the text, keeps letters, numbers, underscores and hyphens, drops other punctuation and turns spaces into hyphens. A repeat takes `-1`, `-2` and so on. `## Export some columns [#export-only-some-columns]` keeps a deep link through a change of wording, and lets a Go heading keep a Rust anchor.
 
-Link the first mention of a concept or API by its name. Inside `docs/`, links are relative Markdown, such as `../forms/validation.md#text-rules`, `#maximum-length` or `../../shared/glossary.md`, which the site resolves. An edition links its own written pages and Shared, and Shared links the Rust path, such as `../rust/extending/custom-components.md`, which the site turns into the reader's edition.
+Link the first mention of a concept or an API by its name. What a link looks like depends on where it is read:
 
-Text that readers meet outside the docs links the site's pages. The repository's README, the crates' and packages' READMEs, `SECURITY.md`, `.github/CONTRIBUTING.md` and `CHANGELOG.md` show on GitHub, crates.io, npm and in a GitHub release's notes, where a page's directives show raw and a relative link breaks. Link the version the reader runs: `https://halogenhq.dev/rust/docs/0.x/<section>/<page>` and `https://halogenhq.dev/docs/0.x/shared/<page>` for the latest release, and `main` for the Go edition while its module is untagged and for the contributing guide, which describes the development branch. The demo's and Shop's READMEs serve contributors in the checkout, and link the pages' files relatively, as the coverage map's rows must.
+| From | Write |
+|---|---|
+| A page to its own edition or to Shared | A relative path, such as `../forms/validation.md#text-rules`, `#maximum-length` or `../../shared/glossary.md`. Go links only its written pages. |
+| Shared to an edition | The Rust path, such as `../rust/extending/custom-components.md`, which the site turns into the reader's edition |
+| A page to a repository file | `https://github.com/halogenhq/halogen/blob/main/<file>#<anchor>` |
+| A page to an API item or the framework | docs.rs, pkg.go.dev, or `https://laravel.com/<edition>/docs/0.x/<page>` |
+| The repository's, crates' and npm packages' READMEs, `SECURITY.md`, `CHANGELOG.md` | The site's URL, since GitHub, crates.io and npm show a page's directives raw and break its relative links. Use `https://halogenhq.dev/rust/docs/0.x/<section>/<page>` and `https://halogenhq.dev/docs/0.x/shared/<page>` for the latest release. |
+| Any of those to the Go edition, and `.github/CONTRIBUTING.md` | The site's URL at `main`, while the Go module is untagged and since contributors work on that branch |
+| The demo's and Shop's READMEs | A relative path to the page's file, as the coverage map's rows must |
 
-A repository file is linked as `https://github.com/halogenhq/halogen/blob/main/<file>#<anchor>`. API items link to docs.rs and pkg.go.dev, and the framework's pages for readers to `https://laravel.com/<edition>/docs/0.x/<page>`. Verify each destination and its fragment. Comparisons link Filament 6.
+Verify each destination and its fragment. A comparison links Filament 6.
 
-A page ends with **See also**: three to five links labelled by type, for the reader's next task, the explanation behind it, the lookup that applies and the test guide, leaving out links already on the first screen. A tutorial chapter ends with **Next**.
+A page ends with **See also**: three to five links labelled by type, for the reader's next task, the explanation behind it, the lookup that applies and the test guide. Leave out a link that the first screen already has. A tutorial chapter ends with **Next** instead.
 
 ## Include samples from Shop
 
-D69 gives a sample one ID across its source, its page, its preview and its Go counterpart: the page's path within its edition without `.md`, a slash and a descriptive kebab-case name, such as `forms/text-input/customer-email`, in lowercase ASCII letters and digits joined by single hyphens.
+A page holds no `rust` or `go` fence. Each sample is a region of a file that its edition's Shop compiles or tests (D69), and one ID names it in the source, on the page, in its preview and in the other edition: the page's path without `.md`, a slash and a descriptive kebab-case name, such as `forms/text-input/customer-email`.
 
-Every existing `<page>/<n>` ID stays. Its number records the sample's original position among **all** the fences of its page, commands and output included, and it never changes when content moves within the page. A sample that changes pages moves its page prefix in both Shops, the includes and the scene references together.
+Existing `<page>/<n>` IDs stay. Their number recorded the sample's place among the fences of its page, and it stays as it is when the page's content moves. A sample that changes pages takes the new page's prefix in both Shops, the includes, the scene's file and the scene maps together.
 
-`//#region <id>` and `//#endregion <id>` sit on lines of their own around exactly what the reader writes, with a list element's trailing comma inside. A region may show a whole file, a function or a chain. Setup that only the example uses stays outside it, but a test region holds every name its test uses, as the [test samples](#rust-sample-homes) do.
+`//#region <id>` and `//#endregion <id>` stand on lines of their own around exactly what the reader writes, with a list element's trailing comma inside. A region may show a whole file, a function or a chain. Setup that only the example needs stays outside, but a test's region holds every name the test uses. A region that no page includes fails the docs test, so its markers go with its last include.
 
-Each Fumadocs directive is one line, in a paragraph of its own between blank lines.
+Each include is one line in a paragraph of its own:
 
 ```md
 ::include[../../../rust/examples/shop/docs/forms-fields/src/text_input.rs#forms/text-input/1]{meta='title="src/admin/resources/customers.rs" preview="Ethan Carter’s form shows his name, email, phone and country."'}
 
-::include[../../../rust/examples/shop/docs/forms-fields/src/text_input.rs#forms/text-input/3]{meta='title="src/admin/resources/customers.rs"'}
-
 ::include[../../../go/examples/shop/docs/forms/text-input/admin/customers.go#forms/text-input/3]{meta='title="admin/customers.go"'}
 ```
 
-The last `#` separates the file's path, relative to the page, from the region's ID. The site strips the markers, dedents the region and takes its language from the extension unless `lang` overrides it, which Rust does for rejected samples alone. An include takes `lang` and `meta` only, each at most once. Inside the single-quoted `meta`, `title` names the file in the reader's app and `preview` gives the alt text, each value quoted once with double quotes. Write `’` for an apostrophe, and keep double quotes out of the values.
+- The last `#` separates the file's path, relative to the page, from the region's ID. The site strips the markers, dedents the region and takes the language from the extension.
+- An include takes `meta` and, for a rejected Rust sample alone, `lang`.
+- Inside the single-quoted `meta`, `title` names the file in the reader's app and `preview` gives the scene's alt text, each in double quotes. Write `’` for an apostrophe, and keep double quotes out of the values.
 
-No page holds a `rust` or `go` fence. Every other fence names its language. Commands, configuration, frontend code and output stay in the page where they belong, checked with their own tools, and output is only ever what you observed.
+Every other fence names its language. Commands, configuration, frontend code and output stay in the page, checked with their own tools, and output is only ever what you observed.
 
 ### Rust sample homes
 
-The paths below start at `rust/examples/shop/`. Rust module names are snake_case, such as `users_and_access` and `text_input`, while IDs and frozen paths keep their slugs.
+Paths here start at `rust/examples/shop/`. Module names are snake_case, such as `text_input`, while IDs and frozen paths keep their slugs.
 
-The samples of the reader's app compile in the docs crates under `docs/`, since one crate of every sample outgrows a hosted runner. Each docs section has a crate, and forms, tables and resources have three, split along their sidebar groups. A crate expands at most about 20 `#[halogen::resource]` invocations, and a section that outgrows it splits along its groups the same way. A crate is the workspace member `halogen-shop-docs-<group>`, whose library takes the group's name, such as `forms_fields`, and which depends on Shop's library as `app`.
+| Sample | File | What checks it |
+|---|---|---|
+| Shop's own code, or a definition that another page imports | Its real model, migration, resource, widget or module, `src/testing.rs`, or a test target such as `tests/panel_boots.rs` | The app and its tests. See [the modules that pages share](shop.md#modules-that-pages-share). |
+| A variant of the reader's app | `docs/<group>/src/<page>.rs`, a `pub mod <descriptive_name>` in it | The docs crate compiles it as its library. Declare the page in `src/lib.rs`. |
+| A test, or a variant with an item that Laravel for Rust discovers | `docs/<group>/tests/samples/<page>.rs` | The crate's `samples` target. Declare the page in `tests/samples/main.rs`. |
+| A plugin crate's test on `halogen::testing::plugin_app` | `tests/plugin_crate.rs` | A target that names nothing of `app`, whose authentication pages the plugin's application would refuse |
+| Code the compiler rejects | `tests/compile_fail/<section>/<page>/<name>.rs` beside its `.stderr` | trybuild, which builds each file as a binary, so the rejected code sits outside `#[test]` |
+| An API that waits for its phase | `samples/roadmap/<section>/<page>.rs` | Nothing compiles it. The page's `roadmap` names the phase. |
+| A historic upgrade guide's, before and after alike | `samples/upgrade/<guide>.rs` | Nothing compiles it. It stays as the releases wrote it. |
 
-| Docs crate | Its section's pages |
+Each docs group is a crate of its own, `halogen-shop-docs-<group>`, because one crate of every sample outgrows a hosted runner. A crate, and a preview target, expands about 20 `#[halogen::resource]` invocations at most, and a section that outgrows that splits along its sidebar's groups, as three do:
+
+| Docs crate | Its pages |
 |---|---|
 | `docs/forms` | The index, form state, the guides and the reference pages |
 | `docs/forms-fields` | The fields from text input to hidden |
@@ -109,27 +144,17 @@ The samples of the reader's app compile in the docs crates under `docs/`, since 
 | `docs/resources` | The index, creating a resource, the definition, the list, create, edit and view pages, authorization and scoping |
 | `docs/resources-structure` | Labels and URLs, simple and nested resources, relation managers, record pages, linking and widgets |
 | `docs/resources-data` | Global search, lifecycle hooks, replacing writes, stale saves, soft deletes, exports, imports, record stores and the activity log |
-| `docs/<section>` | All of another section's pages, as `docs/users-and-access` holds `docs/rust/users-and-access`'s |
+| `docs/<section>` | All of another section's pages, as `docs/users-and-access` |
 
-| Sample | File | How it runs |
-|---|---|---|
-| Shop's own code or a definition another page imports | Its real model, migration, resource, widget, module, `src/testing.rs` or a test target of its own, such as `tests/panel_boots.rs` or `tests/mark_as_shipped.rs` | The app or its test owns the declaration. See [Shop's modules](shop.md#modules-that-pages-share). |
-| A plugin crate's test on `halogen::testing::plugin_app` | `tests/plugin_crate.rs` | The target names nothing of `app`, whose authentication pages the plugin's application would refuse. |
-| A variant of the reader's app | `docs/<group>/src/<page>.rs` | Declare the page with `pub mod <page>` in the crate's `src/lib.rs`. Each variant is a `pub mod <descriptive_name>` in the library. |
-| A test or a variant with an item Laravel for Rust discovers | `docs/<group>/tests/samples/<page>.rs` | Declare the page with `mod <page>` in the crate's `tests/samples/main.rs`. The crate's `samples` target compiles these declarations and runs the tests. |
-| A compiler rejection | `tests/compile_fail/<section>/<page>/<name>.rs` and its sibling `.stderr` | `tests/compile_fail.rs` runs trybuild, which builds each file as a binary, so the rejected code sits outside `#[test]`. |
-| An API awaiting its phase | `samples/roadmap/<section>/<page>.rs` | Frozen under the page's `roadmap`. |
-| A historic upgrade | `samples/upgrade/<guide>.rs` | Frozen as the releases wrote it. |
+**Names in a sample.** A library takes its group's name, such as `forms_fields`, and depends on Shop's library as `app`. A library's sample says `crate::models`, `crate::admin` and the like, which its `src/lib.rs` imports from `app`, as the reader's app has them. A test says `app::` and imports its page's variant by the library's name, as `forms_fields::select::usage::CustomerResource`. A declaration in a `samples` target that the reader writes in their own app keeps `crate::`, which the target's `main.rs` imports. Each root imports only what its samples name, and allows dead code, since the reader's private items stay private.
 
-The reader's private items stay private, and the `#![allow(dead_code)]` of each docs library and `samples` target covers examples nothing uses. A library says `crate::models`, `crate::admin`, `crate::policies` and the like, which its `src/lib.rs` imports from `app` at its root, as the reader's app has them. A test says `app::` and imports its page's variant from the crate's library by the group's name, as `forms_fields::select::usage::CustomerResource`, while a declaration in a `samples` target that the reader writes in their own app keeps `crate::models`, `crate::admin`, `crate::events` and `crate::stores`, which the target's `main.rs` imports at its root. Each root imports only the modules its crate's samples name.
+**Discovered items stay out of the running app.** `#[listener]`, `#[singleton]`, `#[bind]`, `#[command]`, `#[job]`, `#[schedule::tasks]`, `#[seeder]`, `#[config::section]`, `#[laravel::auth::page]`, events, notifications, workflows and features go in a `samples` target, unless the definition is Shop's own.
 
-A path in a region is the reader's app's, and a docs crate links Shop's file at that path: `docs/extending` and `docs/plugins` embed the Stock Alerts bundle from `src/admin/plugins/stock_alerts/dist`, and `docs/testing` reads the stepper's schema from `resources/js/halogen`. Setup outside a region names Shop's files from the crate, as `../../themes/soft`. The plugin samples that load `database/migrations` load `docs/plugins`'s own, which both modules include, so each takes `#[allow(clippy::duplicate_mod)]`. When a preview has to call a private builder, a helper outside the region exposes it. Shop's `rustfmt.toml` sets 90 columns for Shop and its docs crates. Run rustfmt and clippy over the compiled samples, and look at the markers again after formatting.
+**Tests run on the seeded shop.** `#[laravel::test]` takes its app from Shop's `src/testing.rs`. Test the real resource, and start an Edit submission from what its Edit page submits, as `docs/forms-rich-fields/tests/samples/key_value.rs` does with `submitted()`. When the page's declaration differs from Shop's, `#[laravel::test(app = with_status_column)]` names a function in the region that returns `app::testing::create_with(panel)`, with a doc comment that tells the reader when to leave `app = ..` out. The seed fills every list, so a test that counts rows searches for its own records. A pure assertion uses `#[test]`.
 
-Discovered variants stay in a `samples` target, out of the running app: `#[listener]`, `#[singleton]`, `#[bind]`, `#[command]`, `#[job]`, `#[schedule::tasks]`, `#[seeder]`, `#[config::section]`, `#[laravel::auth::page]`, events, notifications, workflows and features. A definition that belongs to Shop itself stays in its real module.
+**Files that a sample reads.** A path in a region is the reader's app's, and the docs crate links Shop's file there, as `docs/extending/src/admin/plugins/stock_alerts/dist` links the plugin's bundle. A fixture of the sample's own goes under its crate's `tests/fixtures/`. Setup outside a region names Shop's files from the crate, as `../../themes/soft`. When a preview has to call a private builder, a helper outside the region exposes it.
 
-Application tests use `#[laravel::test]`, whose app comes from Shop's `src/testing.rs`, which calls `refresh_database()` and `seed_once(crate::seeders::database)`. Test the real resource, and start an Edit submission from what its Edit page submits, as `docs/forms-rich-fields/tests/samples/key_value.rs` does with `submitted()`. When the page's declaration differs from Shop's, the test names a function that serves a panel registering it, `#[laravel::test(app = with_status_column)]`, which returns `app::testing::create_with(panel)`, the seeded shop serving that panel. The region opens on the module's imports and holds that function, with a doc comment telling the reader that a test of their own app's panel leaves out `app = ..`, so the reader sees every name the test uses. The seed fills every list, so a test that counts rows searches for the records it created. A pure assertion uses `#[test]`.
-
-The libraries build no tests, so a region that holds a test is a file of a crate's `tests/`. A sample that embeds files, such as a renderer crate's bundle, embeds a fixture under its crate's `tests/fixtures/`, as `docs/extending/tests/samples/renderer_integration.rs` embeds `tests/fixtures/svelte/dist`.
+Shop and its docs crates format at 90 columns (`rustfmt.toml`). Look at the markers again after formatting.
 
 ### Compiler errors and upgrades
 
@@ -137,68 +162,93 @@ The libraries build no tests, so a region that holds a test is a file of a crate
 ::include[../../../rust/examples/shop/tests/compile_fail/forms/text_input/usage_2.rs#forms/text-input/2]{lang="rust,compile_fail" meta='title="src/admin/resources/customers.rs"'}
 ```
 
-The site labels such a sample “Doesn't compile”. The compiler's error follows the include right away, in a `text` block, and the docs test compares its lines that begin with `error` with the case's `.stderr`. Write the expected diagnostics with `TRYBUILD=overwrite cargo test -p halogen-shop --test compile_fail` on the toolchain that `rust/rust-toolchain.toml` pins, with the committed lock file, check that the diff shows the intended failure, and run again without the override. CI compares them on that toolchain alone.
+The site labels such a sample “Doesn't compile”. The compiler's error follows it right away in a `text` block, whose lines that begin with `error` the docs test looks up in the case's `.stderr`. `TRYBUILD=overwrite cargo test -p halogen-shop --test compile_fail` writes the expected diagnostics, on the toolchain that `rust/rust-toolchain.toml` pins and with the committed lock file. Check that the diff shows the intended failure, then run it again without the override.
 
-Upgrade guides are ordered by minor version, newest first after the index. For `upgrade/0-3`, the code before is in `tests/compile_fail/upgrade/v0_3/`, the code after compiles in `docs/upgrade/src/v0_3.rs`, the import's test is `docs/upgrade/tests/samples/v0_3.rs` and the origin migration is in `database/migrations/`. When the next guide takes its place, the outgoing guide's samples freeze together. The historic `upgrade/0-2` includes only `samples/upgrade/0-2.rs` and names its releases in its opening. Nothing under `samples/` compiles. Both guides are Rust only, and a release with a Go migration gets a Go guide.
+Upgrade guides are ordered by minor version, newest first after the index. The newest one is checked against the code, and the docs test holds every older one to a single frozen file. All of them are Rust only, and a release with a Go migration gets a Go guide.
+
+| Guide | Code before | Code after |
+|---|---|---|
+| The newest, `upgrade/0-4` | Rejected cases in `tests/compile_fail/upgrade/v0_4/` | `docs/upgrade/src/v0_4.rs`, and `docs/upgrade/tests/samples/v0_4.rs` for a test |
+| `upgrade/0-3` and `upgrade/0-2` | `samples/upgrade/0-3.rs` and `0-2.rs` | The same file |
+
+The guide of the next release freezes the one before it, in one change:
+
+1. Copy every region of the outgoing guide into `samples/upgrade/<guide>.rs`, as the release's tag has it, and point its includes there.
+2. Delete its rejected cases and its modules in `docs/upgrade`. A region in Shop's own code, such as a migration's, loses its markers.
+3. Mark the guide historic in the outline, and add the next one to the outline, `meta.json` and the upgrade index.
 
 ## Show a visible result
 
-A Rust include takes `preview` only when the option shows at rest, as a required mark, a counter, an affix or a badge does. Saving, authorization, trimming, a hovered tooltip and a timeout need other evidence, and interaction states paired light and dark screenshots. The site draws each scene by its region ID under the code.
+An include takes `preview` when the option shows at rest, as a required mark, a counter, an affix or a badge does. Saving, authorization, trimming, a hovered tooltip and a timeout need other evidence, and an interaction needs a light and a dark screenshot. Only a Rust include of a sample in a library, Shop's or a docs crate's, qualifies, on a page of forms, layouts, tables, infolists, actions, widgets, resources or notifications.
 
-The alt text is one sentence that ends with a period. It describes the visible labels and values, with only the colours, icons and states you checked. A toast stays on screen at the default bottom end for inspection. Verify that a field is empty before describing its placeholder, and check narrow layouts before promising a sidebar, vertical tabs or another option that depends on width.
+The alt text is one sentence that ends with a period. It describes the labels and values in view, with only the colours, icons and states that you checked. Verify that a field is empty before describing its placeholder, and check the narrow layout before promising a sidebar, vertical tabs or another option that depends on width.
 
-### Match the include to its builder
+### The frozen scene
 
-The crate `docs/previews` writes the scenes. Its test target `tests/<section>.rs` covers a section's pages, and the infolists' text entry and the tables' text column and text formatting have targets of their own, so that no target expands more than about 20 resources. A target's `scenes()` has one entry per previewed region of its pages, which calls the builder the region shows from its docs crate's library: for `forms/text-input/1`, `tests/forms.rs` calls `form_scene(forms_fields::text_input::usage::form(Form::new()))`. Only library samples, in these sections, qualify.
+`conformance/previews/<region>.json` is what the site draws under the code and what both editions' samples are compared with. Neither edition writes it: you do. Its shape is a scene of `conformance/corpus/case.schema.json`, with `options` beside it for what a select's search finds, by field.
 
-| Section | Builder | What the reader sees |
-|---|---|---|
-| `forms`, `layouts` | `form_scene` | Edit with the first record's formatted states, or empty Create for an input with no records |
-| `tables` | `list_scene` | The resource's list, empty when the table specifies an empty heading, description or icon |
-| `infolists` | `infolist_scene` | View with the first record |
-| `actions` | `action_scene` | The first action open, using the last record for a record action and no record for a resource action |
-| `widgets` | `widget_scene` | Stats overview, single stat, array of stats or chart, including a `laravel::Result` around supported content |
-| `notifications` | `notification_scene` | A toast built without sending it |
-| `resources` | `resource_page_scene` | An explicit Index, Create, Edit or View with header actions. Edit takes the last record, View the first. |
+| Section | Builder in `docs/previews` | The sample's part | What the author writes around it |
+|---|---|---|---|
+| `forms`, `layouts` | `form_scene` | `form` | `operation`, `record`, `options` and `props.optionLabels`. Edit over a record, or Create with an empty one for a field's default. |
+| `tables` | `list_scene` | `resource.table` | The rest of `resource`, `records`, and in `props` the `query`, `groups` and `tabCounts` |
+| `infolists` | `infolist_scene` | `infolist` | `record`, whose repeatable items are `{ "values": …, "urls": {} }` |
+| `actions` | `action_scene` | `actions` | `open`, the action that shows its modal, `resource`, and `record` for a record action |
+| `widgets` | `widget_scene` | `data.preview` | `widgets`, which places the one widget |
+| `notifications` | `notification_scene` | `toasts` | Nothing |
+| `resources` | `resource_page_scene`, or `resource_page_scene_beside` for a resource that relates to another | `resource` and `headerActions` | `resourcePage` (`index`, `edit` or `view`), `record` or `records`, `options` and `props` |
 
-A free table or infolist builder goes through `preview!`, in `tests/preview/mod.rs`, with the model, Shop's policy and the builder, whose resource resolves relationship names. Each use expands a resource and counts toward its target's 20. Widget content is prepared without a database query.
+The test compares the sample's part alone, so what the author writes around it is yours to get right:
 
-### Records and list state
+- Use Shop's people and products, in the state the sample needs. A neighbour's scene over the same model is the best start.
+- A select shows the label that `optionLabels` gives its field path, such as `customer_id` or `items.product_id`.
+- A list's `records` stand in the order that its default sort gives, after its default filters, with the `query`, `groups` and `tabCounts` the server would send.
+- The fields that an expression reads must be in the form. A closure over the record doesn't run, since a record is JSON.
 
-`Sample`, in `tests/common/mod.rs` beside the builders, supplies the JSON records, the selected labels and the loaded options, and grows by the data a sample needs. Relationship labels are keyed by field path, such as `items.product_id` and `page.product.product_id`, and a tree or relationship select needs each selected label and the options it loads. `entry_states` wraps repeatable items as `{ "values": …, "urls": {} }`. The record check walks layouts down to named components and checks the first row of a populated list, so nested values are yours to check.
+### Map the region to its builder
 
-`list_state` applies default filters, grouping and sort levels, breaks ties by ID and supplies the query props, date groups and tab counts. Its `keeps` and `in_tab` agree with the server's predicates. `chosen_query` shows a sort or grouping the user picked. Read the JSON before describing an order, a badge or an empty list.
+The crate `docs/previews` has a test target per section, with more for the infolists' text entry and the tables' text column and text formatting. A target's `scenes()` pairs each region that its pages preview with the builder that the region shows:
 
-Serialized records can't run closures over the record, an Edit form can't show a Create default, and the fields an expression reads must be in the form. The frame has no live server: `packages/react/preview/client.ts` answers local select searches and the record modal's `actionModal` reload, for which it finds the action and returns its `footerActions` keyed by their `extraFooterActions` names. The renderer's test checks the labelled buttons of the dialog, **Restock and activate** beside **Add to stock** in `actions/modals/6` among them.
+```rust
+(
+    "forms/text-input/1",
+    form_scene(forms_fields::text_input::usage::form(Form::new())),
+),
+```
 
-### Check the scene
+A free table or infolist function goes through `preview!(table: Order, OrderPolicy, <function>)`, in `tests/preview/mod.rs`, which puts it in a resource, since only a resource names its relationships. `widget_scene` takes a stats overview, a stat, an array of stats or a chart, or a `laravel::Result` of one, and runs no database query. `resource_page_scene` asks Shop's seeded app for the scene's page, as an admin, in a panel with that resource.
 
-Run `cargo test -p halogen-shop-docs-previews` in `rust/`, or add `--test <target>` for one section. A target's mapped IDs equal the IDs that its pages include with `preview`. It writes missing or changed `previews/<region>.json` files, removes its pages' obsolete ones and fails on drift or a missing record key. Review the changes, rerun, and commit the scenes with their pages.
+`cargo test -p halogen-shop-docs-previews --test <target>` runs each region as a test of that name, and one that fails when the mapped regions, the previewed regions and the frozen scenes differ. A difference names its JSON pointer and leaves the sample's part under `CARGO_TARGET_TMPDIR`, in `previews/<region>.json`. Decide from the contract whether the sample or the scene is wrong, and never copy the output over a scene unread.
 
-Run `npm test --workspace @halogenhq/react -- previews` at the repository's root. `packages/react/src/previews.test.tsx` draws each scene through `scenePage` and `SceneView`, waits for its text and fails on unknown components and console errors. Check the look on its own, in both themes, at the poster widths of 286, 433 and 661 px, allowing for the frame's and the card's padding. Wait until code, fonts and animations settle, and use the height the frame reports.
+### Check the drawing
+
+`npm test --workspace @halogenhq/react -- previews`, at the repository's root, draws each scene as the site's preview frame does, and fails on an unknown component or a console error. The frame, in `packages/react/preview/`, has no server: its `client.ts` answers a select's search from `options` and an action modal's `GET …/action-modal` with the footer actions that the scene's action declares.
+
+Judge the look yourself, in both themes, at the widths the site draws its posters: 286, 433 and 661 px. Wait until code, fonts and animations settle, and use the height that the frame reports.
 
 ## Write a Go page
 
-A Go page starts from its Rust page's slug, title, type and ordered H2 and H3 anchors, and writes Go's own description, prose, tables and samples. A `†` in the outline marks a procedure that differs, where the page follows the framework's own steps for installation, package registration, testing or deployment. `reference/optional-features` describes each edition's mechanism. Where Go checks a declaration at boot, quote the error that `laravel.New` returns, with the problems `Register` joins through `errors.Join`.
+A Go page starts from its Rust page's slug, title, type and ordered H2 and H3 anchors, and has its own description, prose, tables and samples. The outline's `†` marks a procedure that differs, where the page follows Laravel for Go's own steps for installation, package registration, testing or deployment. Where Go checks a declaration at boot, quote the error that `laravel.New` returns, with the problems that the panel's `Register` joins.
 
-A Go page waits until every one of its sections holds in Go, including the setters, Shop's models and the `halogentest` helpers. Each counterpart not yet written has one entry in `docs/go/known-missing.json`, with its `page`, an unfinished `phase` and, where useful, a `reason` that names the missing capability and its task. A `Rust only` page has neither a counterpart nor an entry. Publishing a Go page removes its entry. Go's sidebar copies Rust's order and groups, keeping only written pages and sections and dropping empty separators, with the root titled `Go` and Rust's section titles.
+A page waits until every one of its sections holds in Go, setters, Shop's models and `halogentest` helpers included. Each page not yet written has one entry in `docs/go/known-missing.json`, with its `page`, an unfinished `phase` and, when it waits on something that Go lacks, a `reason` that names it and its task. Publishing the page removes the entry. A `Rust only` page has neither. Go's sidebar is Rust's order and groups with only the written pages, its root titled `Go`.
 
-In `go/examples/shop/`, mark the real file, or put a variant in `docs/<section>/<page>/<dir>/` under the reader's package name, with a package comment that names the page. Variants go in separate directories, setup in a neighbouring `shop.go` outside the region, and the imports the reader needs inside it. Test samples are `_test.go` files that run on the seeded app from `tests.New(t)`. A test that no page includes goes in the page's file of `tests/samples`, not in a package of its own.
+Paths here start at `go/examples/shop/`.
 
-Every Go region takes an ID that its Rust page includes, and a page may include a subset. A Go include reuses the Rust scene by its ID, with no `preview` of its own, and each previewed Go sample is registered in `tests/scenes`, whose test compares the Go builder's JSON with the matching part of the Rust scene.
-
-| Sample | Compared value |
+| Sample | File |
 |---|---|
-| Form or layout, table, infolist | `form`, `resource.table`, `infolist` respectively |
-| Record action or modal input | `actions` or `form.components` |
-| Resource page | `resource` and `headerActions` |
-| Widget or notification | `data.preview` or `toasts` |
+| Shop's own code | The real file, as `admin/panel.go` |
+| A variant | `docs/<section>/<page>/<dir>/`, under the reader's package name, with a package comment that names the page |
+| A test that the page shows | A `_test.go` file beside the variant, on the seeded app from `tests.New(t)` |
+| A test that no page shows | The page's file in `tests/samples` |
+
+Two variants of one name go in separate directories. Setup goes in a neighbouring file outside the region, such as `shop.go`, and the imports that the reader needs inside it.
+
+A Go region's ID is one that its Rust page includes, and a page may include a subset. A Go include has no `preview`: the site draws the Rust sample's scene by the shared ID. `tests/scenes` holds the Go sample to the same part of that scene, through a map for each kind: `scenes` for forms, layouts, tables, infolists and record actions, `inputScenes` for a modal's fields, `pageScenes`, `widgetScenes` and `toastScenes`. Its test fails on a region that has a frozen scene and no entry.
 
 ## Write a shared page
 
-A shared page is plain Markdown, with no includes and no live previews. It shows JSON, TypeScript, TSX, JavaScript, CSS, shell commands that don't depend on a server, protocol exchanges and `text` output, while backend types and toolchains stay on the edition pages.
+A shared page is plain Markdown, with no include and no live preview. It shows JSON, TypeScript, TSX, JavaScript, CSS, shell commands that need no server, protocol exchanges and `text` output. Backend types and toolchains stay on the edition pages.
 
-For behaviour on the wire, check `contract/v1`, the contract's README, both backends' types and `packages/core/src/contract.gen.ts`, and cover absence against `null`, names, bounds and extension points. JavaScript is checked against the packages' public entries, a component's props come from the contract or the component's `.schema.json`, and a protocol shows real requests and responses. A contract change rewrites the pages it affects.
+For behaviour on the wire, check `contract/v1`, `contract/README.md`, both backends' types and `packages/core/src/contract.gen.ts`, and cover absence against `null`, names, bounds and extension points. JavaScript is checked against the packages' public entries, a component's props come from the contract or its `.schema.json`, and a protocol shows real requests and responses. A contract change rewrites the pages it affects.
 
 ## Page templates
 
@@ -210,7 +260,7 @@ For behaviour on the wire, check `contract/v1`, the contract's README, both back
 
 A chapter shows its result in Shop with a screenshot and links the chapter before it under **Before you start**. It has three to six steps named for their outcomes, each with a short instruction, a titled file or a complete function, and evidence: a screenshot, observed output or a passing test. It ends with three to five outcomes under **What you built**, then **Next**.
 
-The tutorial starts from a fresh application and tests only what its chapters build, and its result matches the finished store in `getting-started/example-apps`. The docs use the store's own products, customers and orders throughout, and The Forge's magazine stays the demo's.
+The tutorial starts from a fresh application, tests only what its chapters build, and arrives at the store in `getting-started/example-apps`. The docs use that store's products, customers and orders throughout, and leave the magazine to The Forge.
 
 ### How-to
 
@@ -222,7 +272,7 @@ An explanation says why its subject matters and develops three to six ideas. Und
 
 ### Component reference
 
-The page defines the component in one sentence. **Usage** shows the smallest titled example in its context and previews its visible effect. Then it states **Binds to** and **Compiles only on**, with the bounds and a collapsed diagnostic, or **Checked at boot** with Go's error. **Options** indexes every option of the component.
+The page defines the component in one sentence. **Usage** shows the smallest titled example in its context and previews its visible effect. Then it states **Binds to** and **Compiles only on**, with the bounds and a collapsed diagnostic, or **Checked at boot** with Go's error. **Options** indexes every option of the component:
 
 | Option | Method | Takes | Does |
 |---|---|---|---|
@@ -234,7 +284,7 @@ Each option's name links to its H3 under a subject H2, which gives the visible r
 
 A lookup opens with one sentence and a table. A longer entry grows into a synopsis, its flags and observed output. Each diagnostic gets a searchable heading, its verbatim message, its cause in one sentence and the fix in code.
 
-An upgrade guide estimates the time for Shop and names what makes it longer. It links its changes under **High impact**, **Medium impact** and **Low impact**, each with **Likelihood of impact**, **You're affected if**, **How you'll notice** with the exact diagnostic, and **What to do** with samples before and after.
+An upgrade guide estimates the time for Shop and names what makes it longer. Near its start it lists the changes that compile and behave differently, since no diagnostic finds them. It links its changes under **High impact**, **Medium impact** and **Low impact**, each with **Likelihood of impact**, **You're affected if**, **How you'll notice** with the exact diagnostic, and **What to do** with samples before and after.
 
 ### Callouts
 
@@ -256,9 +306,9 @@ A page has at most two notes, and at most one of them is about a Filament habit 
 
 ## Code and voice
 
-Write to the developer in the second person, with active verbs, the present tense and contractions. Keep what you write apart from what the panel's user sees. Name the actor, the units, the limits and the denial. One sentence holds one idea and one paragraph one subject. Read the first screen aloud.
+Write to the developer in the second person, with active verbs, the present tense and contractions. Keep what the developer writes apart from what the panel's user sees. Name the actor, the units, the limits and the denial. One sentence holds one idea and one paragraph one subject. Read the first screen aloud.
 
-Samples use typed columns, action types and explicit callback arguments. Rust propagates errors with `?`, keeps `unwrap` and `expect` for tests and awaits only async calls. Go passes pointers to probe fields, returns errors, puts `ctx context.Context` first in a callback that does I/O and is formatted with `gofmt`. Comments explain only reasons that aren't obvious. Shiki emphasis is rare. Tabs hold alternatives, each block labelled for Markdown readers. Commands have no shell prompt and no title, and their output is a block of its own.
+Samples use typed columns, action types and explicit callback arguments. Rust propagates errors with `?`, keeps `unwrap` and `expect` for tests and awaits only async calls. Go passes pointers to probe fields, returns errors and puts `ctx context.Context` first in a callback that does I/O. A comment explains only a reason that isn't obvious. Shiki emphasis is rare. Tabs hold alternatives, each block labelled for Markdown readers. Commands have no shell prompt and no title, and their output is a block of its own.
 
 ### Words and habits to avoid
 
@@ -266,7 +316,7 @@ Cut judgements of effort, sales claims, throat-clearing and repeated summaries, 
 
 ### Words the docs test rejects
 
-Keep this heading and the following text block intact, one entry per line. `docs_pages.rs` checks whole words and phrases in prose, titles, descriptions and preview alt text. It ignores case and treats curly and straight apostrophes alike. Code, HTML, link targets and other metadata stay outside the check.
+Keep this heading and the block under it, one entry per line, since `docs_pages.rs` reads them. It looks for whole words and phrases in prose, titles, descriptions and alt text, ignores case and treats curly and straight apostrophes alike. Code, HTML, link targets and the other front matter are outside the check.
 
 ```text
 simply
@@ -335,40 +385,40 @@ Sentences average fewer than 20 words, paragraphs hold at most five sentences an
 
 ## Check the pages
 
-Cargo runs in `rust/`. Start with `cargo test -p halogen-shop --test docs_pages`, which reads the pages with pulldown-cmark and their front matter with serde-saphyr, without a database. It checks these together:
+`cargo test -p halogen-shop --test docs_pages`, in `rust/`, reads the pages as CommonMark, without a database:
 
-- Each folder lists its pages and subfolders. The outline matches Rust's bands, section order, folder titles and page sets, Shared's pages included, with unique table rows in sidebar order.
-- Each page has a body and valid front matter with only the keys above, whose related pages and prerequisites resolve. Go matches Rust's slugs, titles, types, filtered sidebars and ordered H2 and H3 anchors, and the missing list and the Rust-only marks account for every gap.
-- No set has an inline Rust or Go fence, and Shared has no includes. A Rust include names a region under its page in the Shop file it names, its page includes every Rust region, and no region under a library's `src/` holds a test. Go includes resolve in Go Shop, and every Go region has a Rust sample's ID.
-- Frozen samples fit their page's kind and phase. Rejected cases have their diagnostics, and quoted errors match. Each preview has nonempty alt text, an eligible source and a scene. The rejected words apply to every set.
-- Relative links and Markdown anchors resolve in the docs and in the READMEs of the repository, `rust/halogen`, `rust/halogen-react`, the demo and both Shops, and a crate's relative links stay inside the crate. Repository `blob/main` links resolve in the checkout, Markdown fragments included. The Forge's coverage map links each placed feature to its page.
+- **Navigation.** Each folder lists its pages and subfolders. The outline matches Rust's bands, sections, titles and pages, and Shared's.
+- **Front matter.** Each page has a body, a title and a description, only the keys above, and related pages and prerequisites that exist.
+- **Editions.** Go has Rust's titles, types, filtered sidebars and ordered H2 and H3 anchors. The missing list and the `Rust only` marks account for every gap.
+- **Samples.** No page has a `rust` or `go` fence, and Shared has no include. A Rust include names a region under its page's ID in a file of Shop, its page includes every Rust region, and a region in a library holds no test. Every Go region has an ID that a Rust page includes.
+- **Frozen and rejected samples.** A frozen sample sits in its page's file and waits for a phase that isn't done, or belongs to a historic upgrade guide, which includes nothing else. A rejected case has its `.stderr`, and a quoted error is in it.
+- **Previews.** Each has alt text, a library sample on a page of a previewed section and a scene file.
+- **Words.** No page of any set uses a rejected one.
+- **Links.** Relative links, Markdown anchors and `blob/main` links resolve in the docs and in the READMEs of the repository, `rust/halogen`, `rust/halogen-react`, the Rust Forge and both Shops, and a crate's relative links stay inside the crate. Each placed row of The Forge's coverage map links its page.
 
-Then run the targets that hold the samples you changed.
+Then check the samples that you changed. [Verification](shop.md#verification) lists Shop's own checks.
 
-| Command | Coverage |
+| Command | Covers |
 |---|---|
 | `cargo test -p halogen-shop-docs-<group>` | A docs crate's test samples and discovered declarations |
-| `cargo test -p halogen-shop --test compile_fail` | Rejected programs and diagnostics |
-| `cargo test -p halogen-shop-docs-previews` | Named scenes, followed by the renderer check above |
-| `cargo test -p halogen-shop --doc` | The repository and `rust/halogen` README fences included by `src/lib.rs` |
+| `cargo test -p halogen-shop --test compile_fail` | Rejected programs and their diagnostics |
+| `cargo test -p halogen-shop-docs-previews` | The Rust samples against their frozen scenes |
+| `cargo test -p halogen-shop --doc` | The fences of the repository's and the `halogen` crate's READMEs |
+| `go vet ./...` and `go test ./...` in `go/examples/shop/` | Go's samples, with their scenes |
 
-CI builds the docs crates one at a time, since together they outgrow a hosted runner.
-
-[Verification](shop.md#verification) lists Shop's full checks. In `go/examples/shop/`, run `go vet ./...` and `go test ./...`, which include the scene comparisons.
-
-The `docs` job of `.github/workflows/ci.yml` runs lychee with `lychee.toml` over the docs and the READMEs offline, mapping this repository's `blob/main` and `tree/main` URLs to the checkout, and runs `docs_pages`; it runs for a pull request that changes the docs, a README, `lychee.toml` or either Shop. The nightly full matrix checks the web's links as well, the site's pages among them, leaving out loopback, Halogen's published API documentation and npm's website, which refuses automated clients. Anchors are the docs test's, since lychee can't read the site's `[#id]` syntax.
+CI's `docs` job runs `docs_pages`, and lychee with `lychee.toml` over the docs, the READMEs, the changelog and the community files, offline, with this repository's GitHub URLs mapped to the checkout. A pull request runs it when it changes one of those or either Shop. A change to `outline.md` or this skill alone doesn't start it, so run the test yourself. `full.yml` checks the web's links nightly. Anchors are the docs test's, since lychee can't read the site's `[#id]` syntax. The Rust job builds the docs crates one at a time, the previews last.
 
 ## Site and agent contract
 
-The site reads the latest release tag as `0.x` and the development branch as `main`. Readers choose an edition at `/docs`, and an index takes its section's URL, such as `/rust/docs/0.x/forms`. External links use edition URLs, since the site redirects no unversioned section path.
+The site reads the latest release's tag as `0.x` and the development branch as `main`. Readers choose an edition at `/docs`, and an index takes its section's URL, such as `/rust/docs/0.x/forms`.
 
-The switcher keeps the version, section, page and anchor, and when the other edition lacks the page it offers the section and the pages it has. Search covers the chosen edition and Shared. Sources stay plain Markdown without JSX, with directives for callouts, cards and includes. The light or dark poster holds the preview's resting height until the frame settles, and served Markdown carries both appearances in a `<picture>`.
+The version menu and the edition menu keep the page and its anchor. When the other edition lacks the page, the menu offers that edition's section instead. Search covers the chosen edition and Shared. Sources stay plain Markdown without JSX, with directives for callouts, cards and includes. A light or dark poster holds a preview's height until its frame settles, and the served Markdown carries both in a `<picture>`.
 
 | URL | Contents |
 |---|---|
-| `/llms.txt` | Edition and version choices, the Filament map and pointers to API documentation |
-| `/llms.mdx/<edition>/docs/<version>/llms.txt` | One edition and version with Shared, descriptions and Markdown URLs |
-| `/llms.mdx/<edition>/docs/<version>/llms-full.txt` | Those pages together with preview image links |
-| `/llms.mdx<page URL>.md` | One processed page with title, description, canonical URL and absolute Markdown links |
+| `/llms.txt` | The editions and versions, the Filament map and the API documentation |
+| `/llms.mdx/<edition>/docs/<version>/llms.txt` | One edition and version with Shared: descriptions and Markdown URLs |
+| `/llms.mdx/<edition>/docs/<version>/llms-full.txt` | Those pages in one file, with their previews' images |
+| `/llms.mdx<page URL>.md` | One page with absolute Markdown links |
 
-Editions and versions stay apart, and the site leaves out `roadmap`. Exact spellings, searchable errors and complete imports serve readers and agents alike. The guide teaches combinations, policy behaviour and remedies, while full signatures, generics, bounds, feature gates, panics and errors belong to the API documentation, which the guide's summaries link.
+Editions and versions stay apart, and the site leaves out `roadmap`. Exact spellings, searchable errors and complete imports serve readers and agents alike. The guide teaches combinations, policy behaviour and remedies, while full signatures, bounds, feature gates and panics belong to the API documentation, which the guide links.

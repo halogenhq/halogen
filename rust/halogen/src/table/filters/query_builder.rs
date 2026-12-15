@@ -1,6 +1,3 @@
-//! The query builder: a filter of rules on the table's columns, which the user combines with "and"
-//! and "or" blocks, as Filament's `QueryBuilder` does.
-
 use std::marker::PhantomData;
 use std::sync::Arc;
 
@@ -24,8 +21,6 @@ pub const MAX_RULES: u32 = 100;
 /// and each "or" block's groups one deeper.
 pub const MAX_DEPTH: u32 = 5;
 
-/// The suffix of an operator's name that keeps the records the operator doesn't, as in
-/// `contains.inverse`.
 const INVERSE: &str = ".inverse";
 
 /// A filter of rules that the user builds from the table's constraints, joined by "and", with "or"
@@ -144,8 +139,6 @@ impl<M: 'static> QueryBuilder<M> {
         }
     }
 
-    /// The rules of a group at `depth`, all of which must hold, counting each constraint's rule
-    /// in `rules`. `None` rejects the tree.
     fn group(&self, value: &FilterValue, depth: u32, rules: &mut u32) -> Option<Vec<Constraint>> {
         if depth > self.max_depth {
             return None;
@@ -180,16 +173,12 @@ impl<M: 'static> QueryBuilder<M> {
                 .copied()
                 .find(|offered| offered.as_str() == operator)?;
             let applied = constraint.constraint(operator, fields.get("value"))?;
-            constraints.push(match inverse {
-                false => applied,
-                true => inverted(applied),
-            });
+            constraints.push(if inverse { inverted(applied) } else { applied });
         }
         Some(constraints)
     }
 }
 
-/// The values of `value`'s fields, by their positions, which must all be whole numbers.
 fn positions(value: &FilterValue) -> Option<Vec<&FilterValue>> {
     let mut entries = value
         .fields()?
@@ -200,8 +189,6 @@ fn positions(value: &FilterValue) -> Option<Vec<&FilterValue>> {
     Some(entries.into_iter().map(|(_, value)| value).collect())
 }
 
-/// The constraint that keeps the records `constraint` doesn't: a column with a value inverts to one
-/// without, a boolean's `true` to `false`, and anything else is negated.
 fn inverted(constraint: Constraint) -> Constraint {
     match constraint {
         Constraint::IsNotNull(column) => Constraint::IsNull(column),
@@ -289,7 +276,6 @@ pub trait BuilderConstraint<M>: Send + Sync + 'static {
     fn constraint(&self, operator: QueryOperator, value: Option<&FilterValue>) -> Option<Constraint>;
 }
 
-/// What every constraint shares: the column or relation it constrains, its label and operators.
 struct Base {
     column: &'static str,
     label: Option<Label>,
@@ -320,7 +306,6 @@ impl Base {
         }
     }
 
-    /// Restricts the operators to `operators`, in their order.
     #[track_caller]
     fn restrict(&mut self, constraint: &str, operators: impl IntoIterator<Item = QueryOperator>) {
         let offered = std::mem::take(&mut self.operators);
@@ -349,8 +334,7 @@ impl Base {
     }
 }
 
-/// Gives a constraint type the modifiers every constraint has, and its `BuilderConstraint`'s name
-/// and operators. The type must be `$ty<M>` with a `base: Base` member.
+// The type must be `$ty<M>` with a `base: Base` member.
 macro_rules! constraint {
     ($ty:ident, $operator:ty) => {
         impl<M> $ty<M> {
@@ -377,7 +361,6 @@ macro_rules! constraint {
     };
 }
 
-/// Defines a constraint's operators as a typed enum, which converts into the schema's.
 macro_rules! operators {
     ($(#[$doc:meta])* $name:ident { $($(#[$variant_doc:meta])* $variant:ident),* $(,)? }) => {
         $(#[$doc])*
@@ -445,7 +428,6 @@ operators!(
     }
 );
 
-/// A rule's text: its value, trimmed, unless empty or longer than a search.
 fn text(value: Option<&FilterValue>) -> Option<String> {
     let text = value?.as_str()?.trim();
     (!text.is_empty() && text.chars().count() <= MAX_SEARCH_LENGTH).then(|| text.to_owned())
@@ -551,7 +533,6 @@ impl<M> NumberConstraint<M> {
 
 constraint!(NumberConstraint, NumberOperator);
 
-/// A rule's number, whole when it has no fraction.
 fn number(value: Option<&FilterValue>) -> Option<Value> {
     let number: f64 = value?
         .as_str()?
@@ -628,7 +609,6 @@ impl<M> DateConstraint<M> {
         }
     }
 
-    /// The constraint that the column lies within the days from `from` to `until`.
     fn days(&self, from: Date, until: Date) -> Option<Constraint> {
         Some(Constraint::Between(
             self.base.column,
@@ -640,7 +620,6 @@ impl<M> DateConstraint<M> {
 
 constraint!(DateConstraint, DateOperator);
 
-/// A rule's day, `YYYY-MM-DD`.
 fn day(value: Option<&FilterValue>) -> Option<Date> {
     value?.as_str()?.trim().parse().ok()
 }
@@ -980,7 +959,6 @@ mod tests {
         ))
     }
 
-    /// The builder's value that `query`, a query string of `filter[builder][..]` keys, sets.
     fn rules(query: &str) -> FilterValue {
         let mut filters = BTreeMap::new();
         for (key, value) in form_urlencoded::parse(query.as_bytes()) {

@@ -1,6 +1,3 @@
-//! Schema pages: the [`Page`] trait, which `#[halogen::page]` implements, and the registered page
-//! that the panel routes to.
-
 use std::any::{Any, TypeId};
 use std::future::Future;
 
@@ -230,13 +227,9 @@ pub trait Page: PanelPage {
     }
 }
 
-/// The page `P` with its form, its header actions and its widgets.
 pub(crate) struct Registered<P: Page> {
-    /// The page's path under the panel.
     path: String,
-    /// How the panel shows it.
     options: PageOptions<P::User>,
-    /// Adds its routes, as the panel's handlers that it was registered with.
     routes: fn(&Self, &mut Router),
     form: Form<P::Data>,
     actions: PageActions<P>,
@@ -245,8 +238,6 @@ pub(crate) struct Registered<P: Page> {
 }
 
 impl<P: Page> Registered<P> {
-    /// The page's heading for `user`, with the data that `mount` gave: the panel's title for it, or
-    /// else the page's heading.
     pub(crate) fn heading(&self, user: &P::User, data: Option<&P::Data>) -> String {
         self.options
             .title
@@ -254,7 +245,6 @@ impl<P: Page> Registered<P> {
             .map_or_else(|| P::heading(user, data), Label::text)
     }
 
-    /// Builds the page's form for the panel `I`, which shows it as `options` say.
     pub(crate) fn new<I: PanelId>(options: PageOptions<P::User>) -> Self {
         Self {
             path: options.path(P::SLUG, P::CLUSTER),
@@ -267,15 +257,10 @@ impl<P: Page> Registered<P> {
         }
     }
 
-    /// Adds the page's routes, to the handlers of the panel `I`.
     fn add_routes<I: PanelId>(&self, route: &mut Router) {
         crate::http::routes::schema_page_routes::<P, I>(route, &format!("/{}", self.path));
     }
 
-    /// What keeps the page from booting, each naming the page `name`: its fields' conditions read one
-    /// another in a cycle, a field needs what a page hasn't (see [`field_problems`]), a widget in both
-    /// its header and its footer, or placed on a resource's page, or a table that its source can't
-    /// fill.
     pub(crate) fn problems(&self, name: &str) -> Vec<String> {
         let mut problems = Vec::new();
         for widget in &self.header_widgets {
@@ -330,7 +315,6 @@ impl<P: Page> Registered<P> {
         &self.actions
     }
 
-    /// The page's schema, with every field of its form.
     pub(crate) fn schema(&self) -> schema::Page {
         schema::Page {
             v: Version,
@@ -354,8 +338,6 @@ impl<P: Page> Registered<P> {
         &self.footer_widgets
     }
 
-    /// The operation of the page's form: a page that `submits` for the user edits the data that `mount`
-    /// gave, or creates it from its fields' defaults, and one that doesn't shows it read-only.
     pub(crate) fn operation(mounted: bool, submits: bool) -> Operation {
         match (P::HAS_SUBMIT && submits, mounted) {
             (false, _) => Operation::View,
@@ -364,13 +346,6 @@ impl<P: Page> Registered<P> {
         }
     }
 
-    /// Validates `user`'s `input` against the form, as a resource's save does, with the `unique` rules
-    /// of the columns that its fields' `unique_in` name, checks that each relationship select chooses
-    /// one of the records that it offers `user` in `panel`, stores the uploads that its file fields
-    /// submit, and decodes it into the page's data, with the files that settle once the submit's
-    /// transaction ends. `mounted` is the data that the form started from, whose values the fields that the
-    /// user may not change keep, whose choices its relationship selects may keep, and whose paths its
-    /// file fields may keep. A Precognition request stops once its fields are valid.
     pub(crate) async fn validate(
         &self,
         panel: &AnyPanel<P::User>,

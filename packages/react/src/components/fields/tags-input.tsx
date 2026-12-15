@@ -31,7 +31,7 @@ import { useListAnnouncement } from '@/hooks/use-list-announcement';
 import { cn } from '@/lib/cn';
 import { useTranslator } from '@/lib/i18n';
 
-/** Why the list closes when the person moves on from the input, which keeps the text they typed. */
+// The list closes as the person moves on from the input, which keeps the text they typed.
 const LEAVING = new Set<ComboboxQueryChangeReason>(['focus-out', 'outside-press', 'window-blur']);
 
 export function TagsInputField(props: FieldProps<TagsInput>) {
@@ -47,7 +47,7 @@ export function TagsInputField(props: FieldProps<TagsInput>) {
     const sortable = editable && !!component.reorderable;
     const instructions = useId();
 
-    /** Adds the tags in `typed`, split at the separator, and keeps `rest` in the input. */
+    // Splits `typed` at the separator, and keeps `rest` in the input.
     const add = (typed: string, rest = '') => {
         const added = (separator ? typed.split(separator) : [typed])
             .map(trim)

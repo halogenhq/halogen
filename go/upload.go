@@ -26,11 +26,9 @@ import (
 	"halogenhq.dev/halogen/schema"
 )
 
-// uploadLimit is how many files a user may upload a minute in a panel.
+// A minute, for one user in one panel.
 var uploadLimit = rate.PerMinute(60)
 
-// quotaLock is how long the check of a user's pending uploads holds its
-// lock, and waits for it.
 const quotaLock = 30 * time.Second
 
 // FilesDisk keeps the panel's files on the disk named disk, rather than the
@@ -60,10 +58,6 @@ func (p *Panel[U]) AllowPublicFilesDisk() *Panel[U] {
 	return p
 }
 
-// filesDiskProblems returns the problems of the disks that keep the panel's
-// files, its own and those that its resources' exports and imports name:
-// one that filesystems doesn't configure, and one that is public while the
-// panel doesn't AllowPublicFilesDisk.
 func (p *Panel[U]) filesDiskProblems(filesystems config.Filesystems) []error {
 	disks := [][2]string{{"the panel's files disk", cmp.Or(p.filesDisk, filesystems.Default)}}
 	for _, resource := range p.resources {
@@ -82,8 +76,6 @@ func (p *Panel[U]) filesDiskProblems(filesystems config.Filesystems) []error {
 	return problems
 }
 
-// transferDisks returns the disks that the resource's export and import,
-// and its relation managers', name, each after what names it.
 func (r *Resource[M, U]) transferDisks() [][2]string {
 	var disks [][2]string
 	if r.export != nil && r.export.Disk != "" {
@@ -99,10 +91,7 @@ func (r *Resource[M, U]) transferDisks() [][2]string {
 	return disks
 }
 
-// isPublicDisk reports whether anyone may download the files of the disk
-// named name: a local disk that is public, a Laravel Cloud bucket with a
-// public URL, or a read-through disk over either. An S3 bucket's policy
-// decides for its own, out of the panel's sight.
+// An S3 bucket's policy decides for its own, out of the panel's sight.
 func isPublicDisk(filesystems config.Filesystems, name string, depth int) bool {
 	// A read-through disk that reads through itself, however far, would
 	// never end.
@@ -131,13 +120,10 @@ func (p *Panel[U]) MaxPendingUploadBytes(bytes int64) *Panel[U] {
 	return p
 }
 
-// files returns where the panel's uploads wait.
 func (p *Panel[U]) files() files.Storage {
 	return files.Storage{Disk: p.filesDisk}
 }
 
-// uploadRequest is the body of POST {panel}/uploads, as the contract's
-// UploadRequest describes it, with the file.
 type uploadRequest struct {
 	Resource string `json:"resource"`
 	// Page is the page's path under the panel, empty for the home dashboard.
@@ -148,33 +134,13 @@ type uploadRequest struct {
 	File   *web.Upload                   `json:"file"`
 }
 
-// resourceUploads is a resource with file fields.
 type resourceUploads interface {
-	// uploadField returns the file field at path that the user on ctx may
-	// write on operation's page, or a 404 when path names none, and a 403
-	// when the user may not write it.
 	uploadField(ctx context.Context, path string, operation schema.Operation) (bind.Input, error)
-	// fileURLs returns the URLs of the files that attributes, a record as
-	// the user sees it, holds in its file fields and in those of its lists'
-	// items: a private file's only when canView.
+	// A private file has a URL only when canView.
 	fileURLs(ctx context.Context, attributes schema.ResourceRecord, canView bool) (schema.FileURLs, error)
 }
 
-// upload answers POST {panel}/uploads with the token of the file that the
-// request uploads for a field, {"token"}: of a resource's form, on a create,
-// which the user must be allowed, or with record, on an edit of a record in
-// their reach, which they must be allowed to update; or with action, of the
-// modal of one of the resource's actions, which the record offers the user,
-// or without record, one that runs on no record and that they may run, as
-// its run asks. The field is a file field or an editor, of the form or of a
-// list's items, as speakers.headshot or sections.sponsor.logo, and the user
-// must be allowed to change it. The file passes the field's rules, labelled
-// with the field's label, and waits on the panel's files disk for a day,
-// for a save of the form, or a run of the action, in this session. A user
-// uploads 60 files a minute, and with MaxPendingUploadBytes, keeps no more
-// bytes waiting. A schema page's form, with the page's slug in place of a
-// resource's, takes uploads for a user who may open and submit it; a page's
-// header action takes none, and is a 404.
+// A file waits a day for a save in this session, checked by the field's rules, and only where the user may change it.
 func (p *Panel[U]) upload(r *web.Request) *web.Response {
 	owner := files.Owner(auth.ID(r))
 	if _, err := rate.Attempt(r, "halogen.uploads:"+owner, uploadLimit); err != nil {
@@ -226,10 +192,6 @@ func (p *Panel[U]) upload(r *web.Request) *web.Response {
 	return web.JSON(map[string]string{"token": token})
 }
 
-// uploadTarget returns the file field that sent names, of a resource's form
-// or action's modal, of a schema page's form, or of the modal of a schema
-// page's, a custom page's or a dashboard's header action, and where its
-// uploads go.
 func (p *Panel[U]) uploadTarget(r *web.Request, sent uploadRequest) (bind.Input, files.Target, error) {
 	notFound := web.Errorf(http.StatusNotFound, "Not Found")
 	if sent.Field == "" {
@@ -277,12 +239,7 @@ func (p *Panel[U]) uploadTarget(r *web.Request, sent uploadRequest) (bind.Input,
 	return field, files.ResourceTarget(slug), err
 }
 
-// uploadRoute lets the uploads route take the largest file that a file
-// field of the panel's resources, of their actions' modals, of its pages'
-// forms or of its pages' header actions' modals allows, with a mebibyte for
-// the request's other fields, when that is more than Laravel for Go's 16 MiB
-// for a request with files (web/kernel.go), which a field without a MaxSize
-// keeps.
+// A mebibyte more than the largest MaxSize, for the request's other fields, when that is over the framework's limit.
 func (p *Panel[U]) uploadRoute(route *routing.Route) {
 	var largest int64
 	owners := make([]any, 0, len(p.resources)+len(p.pages)+len(p.customPages)+len(p.dashboards))
@@ -310,16 +267,13 @@ func (p *Panel[U]) uploadRoute(route *routing.Route) {
 	}
 }
 
-// uploadOwner is a resource or a page whose forms upload files.
 type uploadOwner interface {
 	uploadInputs() []bind.Input
 }
 
-// frameworkUploads is Laravel for Go's limit of a request with files.
+// web/kernel.go's limit of a request with files, 16 MiB, which a field without a MaxSize keeps.
 const frameworkUploads = 16 << 20
 
-// largestUpload returns the largest MaxSize, in kilobytes, of input and of
-// its items' file fields.
 func largestUpload(input bind.Input) int64 {
 	var largest int64
 	if input.Upload != nil {
@@ -350,10 +304,6 @@ func (r *Resource[M, U]) uploadInputs() []bind.Input {
 	return inputs
 }
 
-// formUploadField returns the file field at sent's field of resource's
-// form: a create's, which the user must be allowed, or with sent's record,
-// an edit's of that record, in the user's reach, which they must be allowed
-// to update.
 func formUploadField(r *web.Request, resource anyResource, sent uploadRequest) (bind.Input, error) {
 	uploads, ok := resource.(resourceUploads)
 	if !ok {
@@ -376,12 +326,6 @@ func formUploadField(r *web.Request, resource anyResource, sent uploadRequest) (
 	return uploads.uploadField(r, sent.Field, operation)
 }
 
-// actionUploadField returns the file field at sent's field of the modal of
-// resource's action that sent names: with sent's record, an action that the
-// record, in the user's reach, offers them, or else one that runs on no
-// record and that they may run, as its run asks. The modal's fields upload
-// as a create's form does. An action that the resource offers nowhere, or
-// whose modal has no file field at the path, is a 404.
 func (p *Panel[U]) actionUploadField(r *web.Request, resource resourceFor[U], sent uploadRequest) (bind.Input, error) {
 	pg := &resourcePages[U]{panel: p, resource: resource}
 	var action *bind.Action
@@ -410,7 +354,6 @@ func (p *Panel[U]) actionUploadField(r *web.Request, resource resourceFor[U], se
 	return upload.FieldAt(r, action.Inputs, sent.Field, schema.OperationCreate)
 }
 
-// resourceBySlug returns the panel's resource whose slug is slug, or nil.
 func (p *Panel[U]) resourceBySlug(slug string) resourceFor[U] {
 	for _, resource := range p.resources {
 		if resource.Labels().Slug == slug {
@@ -429,8 +372,6 @@ func (r *Resource[M, U]) fileURLs(ctx context.Context, attributes schema.Resourc
 	return upload.FileURLs(ctx, r.inputs, attributes, canView)
 }
 
-// fileURLs returns the URLs of the files that record's file fields hold, as
-// the user sees its attributes, for a resource with file fields.
 func (pg *resourcePages[U]) fileURLs(ctx context.Context, attributes schema.ResourceRecord, canView bool) (schema.FileURLs, error) {
 	uploads, ok := pg.resource.(resourceUploads)
 	if !ok {
@@ -440,10 +381,6 @@ func (pg *resourcePages[U]) fileURLs(ctx context.Context, attributes schema.Reso
 	return uploads.fileURLs(ctx, attributes, canView)
 }
 
-// storeFiles stores the uploads that the request's file fields and editors
-// submit, and those of its lists' items, and puts the stored paths in
-// written's values in place of their tokens (see upload.StoreForm). record is the
-// stored record on an edit, whose files may stay.
 func (r *Resource[M, U]) storeFiles(req *web.Request, written *written, record *M) (*upload.Stored, error) {
 	var stored schema.ResourceRecord
 	if record != nil {
@@ -466,20 +403,13 @@ func (r *Resource[M, U]) storeFiles(req *web.Request, written *written, record *
 	return settled, err
 }
 
-// storeModalFiles stores the uploads that the modal of action, one of the
-// resource's, submits in input, the run's validated input, and returns the
-// input with the stored paths in place of their tokens, and the files, which
-// the run settles: committed once it succeeds, and deleted when it fails.
+// The run settles the files: committed once it succeeds, and deleted when it fails.
 func (pg *resourcePages[U]) storeModalFiles(r *web.Request, action *bind.Action, input any) (any, *upload.Stored, error) {
 	return storeActionFiles(r, files.ResourceActionTarget(pg.resource.Labels().Slug, action.Schema.Name), action, input)
 }
 
-// resourceImages is a resource whose table has image columns that read
-// their images from a disk.
 type resourceImages interface {
-	// imageURLs puts the URLs of the images in place of their paths in the
-	// page's records: a private image's signed URL only for a record whose
-	// abilities in can, by its route key, hold view, and none for any other.
+	// A private image has a signed URL only for a record whose abilities in can, by its route key, hold view.
 	imageURLs(ctx context.Context, records *schema.Records, can schema.RecordAbilities) error
 }
 
@@ -530,8 +460,6 @@ func (r *Resource[M, U]) imageURLs(ctx context.Context, records *schema.Records,
 	return nil
 }
 
-// imageURLs puts the URLs of the images of the table's image columns in
-// place of their paths in records, for a resource that has any.
 func (pg *resourcePages[U]) imageURLs(ctx context.Context, records *schema.Records, can schema.RecordAbilities) error {
 	images, ok := pg.resource.(resourceImages)
 	if !ok {

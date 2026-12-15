@@ -1,9 +1,8 @@
-import { formatDate, type DiscussionMessage as Message, type DiscussionUser } from '@halogenhq/core';
+import { formatDate, type DiscussionMessage as Message, type DiscussionUser, initials } from '@halogenhq/core';
 import DOMPurify from 'dompurify';
 import { useMemo, useState, type ReactNode } from 'react';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { Button } from '@/components/ui/button';
-import { useInitials } from '@/hooks/use-initials';
 import { useFormattingLocale, useTimeZone } from '@/lib/format';
 import { useTranslator } from '@/lib/i18n';
 
@@ -28,7 +27,8 @@ export function DiscussionMessage({
     children?: ReactNode;
 }) {
     const t = useTranslator();
-    const date = formatDate('since', message.createdAt, {
+    const date = formatDate(message.createdAt, {
+        format: 'since',
         locale: useFormattingLocale(),
         timeZone: useTimeZone(),
     });
@@ -102,7 +102,6 @@ export function DiscussionMessage({
 }
 
 function AuthorAvatar({ author }: { author?: DiscussionUser | null }) {
-    const initials = useInitials();
     return (
         <Avatar className="size-8 shrink-0 rounded-lg">
             {author?.avatarUrl && <AvatarImage src={author.avatarUrl} alt="" className="rounded-lg" />}

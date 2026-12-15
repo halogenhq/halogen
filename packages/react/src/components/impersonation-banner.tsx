@@ -7,10 +7,7 @@ import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/cn';
 import { useTranslator } from '@/lib/i18n';
 
-/**
- * What every page says while another user acts as the logged-in one, as the shared `auth.impersonation` tells: "You're
- * acting as Ann", with "Stop impersonating", which logs the impersonator back in.
- */
+// Every page shows it while another user acts as the logged-in one, as the shared `auth.impersonation` tells.
 export function ImpersonationBanner() {
     const { auth } = usePage().props;
     const t = useTranslator();

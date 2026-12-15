@@ -12,8 +12,6 @@ import (
 	"demo/tests"
 )
 
-// reverb is The Forge as it runs with Reverb, whose browsers hear the
-// panel's writes.
 var reverb = laraveltest.Env(map[string]string{
 	"BROADCAST_CONNECTION": "reverb",
 	"REVERB_APP_ID":        "forge",

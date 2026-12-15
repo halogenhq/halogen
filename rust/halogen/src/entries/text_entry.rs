@@ -46,12 +46,9 @@ pub struct TextEntry<M, V, S = Stored> {
     builtin: schema::TextEntry,
     prefix: Option<Label>,
     suffix: Option<Label>,
-    /// A relationship entry's relation, and the related model's column that it shows.
     relation: Option<(TypeId, &'static str)>,
-    /// An aggregate entry's relation, and what it computes of the related records.
     aggregate: Option<(TypeId, RelationValue)>,
     rendering: Option<Rendering>,
-    /// The disk of the images that the HTML holds by their paths.
     attachments: Option<FileStorage>,
     value: PhantomData<fn() -> (V, S)>,
 }
@@ -62,7 +59,6 @@ impl<M, V, S> std::fmt::Debug for TextEntry<M, V, S> {
     }
 }
 
-/// How the server renders an entry's text before the page receives it.
 #[derive(Debug, Clone, Copy)]
 enum Rendering {
     Markdown,
@@ -180,7 +176,6 @@ impl<M, V, S> TextEntry<M, V, S> {
         }
     }
 
-    /// An entry of `value` of the relation `R`, named once the infolist binds it.
     fn of_aggregate<R: 'static>(value: RelationValue) -> Self {
         Self {
             aggregate: Some((TypeId::of::<R>(), value)),
@@ -188,7 +183,6 @@ impl<M, V, S> TextEntry<M, V, S> {
         }
     }
 
-    /// `value` as JSON, which keys the colors and labels.
     #[track_caller]
     fn json(&self, value: impl Serialize) -> Value {
         serde_json::to_value(value).unwrap_or_else(|error| {

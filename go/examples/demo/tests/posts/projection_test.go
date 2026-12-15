@@ -18,9 +18,7 @@ import (
 	"demo/tests"
 )
 
-// whole is a panel whose posts opt out of the projection, which sends the
-// pages whole records: the fee that only admins may see goes to every
-// editor's browser with the rest of the post.
+// Its posts opt out of the projection, so the fee that only admins may see goes to every editor's browser.
 func whole() *halogen.Panel[models.User] {
 	return halogen.NewPanel("whole", policies.ViewPanel).
 		Renderer(react.New()).

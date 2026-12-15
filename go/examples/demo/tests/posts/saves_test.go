@@ -193,10 +193,8 @@ func onDesk(t *testing.T) *laraveltest.Client {
 	}))
 }
 
-// desk is a panel of saves that race and fail: it runs no transaction of its
-// own, and its posts check a save's version by the post's updated_at, as a
-// resource without a version column does, write their headline and tags
-// alone, and refuse the headline Refused once they wrote it.
+// Its saves race and fail: it runs no transaction of its own, and its posts check a save's version by updated_at, write
+// their headline and tags alone, and refuse the headline Refused once they wrote it.
 func desk() *halogen.Panel[models.User] {
 	refuse := func(_ context.Context, post *models.Post) error {
 		if post.Title == "Refused" {
@@ -234,7 +232,6 @@ func desk() *halogen.Panel[models.User] {
 			admin.Tags())
 }
 
-// linkedPosts returns how many posts the tag of key tags.
 func linkedPosts(t *testing.T, ctx context.Context, key string) int {
 	t.Helper()
 	id, err := strconv.ParseInt(key, 10, 64)
@@ -249,8 +246,6 @@ func linkedPosts(t *testing.T, ctx context.Context, key string) int {
 	return count
 }
 
-// sameKeys reports whether value, a change's JSON, is the list of keys, in
-// their order.
 func sameKeys(t *testing.T, value []byte, keys ...string) bool {
 	t.Helper()
 	var got []string

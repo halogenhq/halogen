@@ -92,7 +92,7 @@ func (c *IconColumn) FalseColor(color schema.Color) *IconColumn {
 	return c
 }
 
-// Icons shows an icon by value, as table.ValueIcon("draft", "pencil") gives
+// Icons shows an icon by value, as table.ValueIcon("draft", schema.IconPencil) gives
 // it. A later icon of a value replaces the earlier one.
 func (c *IconColumn) Icons(icons ...schema.ValueIcon) *IconColumn {
 	c.icons = bind.AddIcons(c.icons, icons)
@@ -229,11 +229,11 @@ func (c *IconColumn) bind(probe *bind.Probe) (bound, error) {
 			*value = new(true)
 		}
 	}
-	if c.sortable && isList(field.Type) {
+	if c.sortable && bind.IsList(field.Type) {
 		problems = append(problems, fmt.Errorf("the %s column holds a list, which the table can't sort by: leave Sortable off", field.Column))
 	}
 	if c.wrap {
-		if !isList(field.Type) {
+		if !bind.IsList(field.Type) {
 			problems = append(problems, fmt.Errorf("the %s column holds one value, whose icon Wrap can't wrap", field.Column))
 		}
 		icon.Wrap = new(true)

@@ -46,14 +46,13 @@ pub use workflow::{BATCH_CHUNKS, DurableImport, IMPORTED_ROWS_TABLE, ImportedRow
 
 use crate::export::{self, file_path, owner, work_directory};
 use crate::form::{Form, FormValue, disk};
-use crate::http::PanelUser;
 use crate::i18n::Label;
 use crate::panel::AnyPanel;
 use crate::relation_manager::{Managed, reach};
 use crate::resource::ResourceAbility;
 use crate::schema::{self, Status};
 use crate::workplace::Workplace;
-use crate::{ModelColumn, Notification, NotificationAction, Resource};
+use crate::{ModelColumn, Notification, NotificationAction, PanelUser, Resource};
 
 /// The most rows a file may hold, unless [`ImportAction::max_rows`] sets another.
 pub const MAX_ROWS: u64 = 10_000;
@@ -73,25 +72,18 @@ pub const MAX_COLUMNS: usize = 200;
 /// The most bytes a cell of a file may hold: 32 KiB.
 pub const MAX_CELL_BYTES: usize = 32 << 10;
 
-/// Why the panel refused a file before it wrote any of its rows.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum Refused {
-    /// The file is neither CSV nor a workbook, or was cut short.
     Unreadable,
     TooLarge,
-    /// The workbook's files unpack to more than [`MAX_UNPACKED_RATIO`] times the import's
-    /// `max_bytes`.
     #[cfg(feature = "xlsx")]
     TooLargeUnpacked,
-    /// The file has no row after its header.
     Empty,
     TooManyRows,
     TooManyColumns,
-    /// A cell of the row at this position, counted from 1, holds more than [`MAX_CELL_BYTES`].
     CellTooLong(usize),
 }
 
-/// The caps that a file's parse stops at, before it reads the rest.
 #[derive(Debug, Clone, Copy)]
 pub(crate) struct Caps {
     pub(crate) rows: usize,
@@ -100,14 +92,12 @@ pub(crate) struct Caps {
 }
 
 impl Caps {
-    /// No caps, for a file that the panel wrote itself.
     pub(crate) const NONE: Self = Self {
         rows: usize::MAX,
         columns: usize::MAX,
         cell_bytes: usize::MAX,
     };
 
-    /// Whether a row may follow the `read` rows before it.
     pub(crate) fn check_row(self, read: usize) -> Result<(), Refused> {
         if read >= self.rows {
             Err(Refused::TooManyRows)
@@ -116,7 +106,6 @@ impl Caps {
         }
     }
 
-    /// Whether a row may hold `count` cells.
     pub(crate) fn check_columns(self, count: usize) -> Result<(), Refused> {
         if count > self.columns {
             Err(Refused::TooManyColumns)
@@ -125,7 +114,6 @@ impl Caps {
         }
     }
 
-    /// Whether `cell`, of the row after the `read` rows before it, may hold its bytes.
     pub(crate) fn check_cell(self, cell: &str, read: usize) -> Result<(), Refused> {
         if cell.len() > self.cell_bytes {
             Err(Refused::CellTooLong(read + 1))
@@ -433,9 +421,8 @@ impl Importer {
         self.max_bytes
     }
 
-    /// The header and the rows below it of the file `bytes`, refused at the first of the import's caps
-    /// that it reaches. A workbook is a ZIP archive, whose first bytes no CSV file starts with, so the
-    /// file's bytes rather than its name tell them apart.
+    // A workbook is a ZIP archive, whose first bytes no CSV file starts with, so the file's bytes rather than its name
+    // tell them apart.
     pub(crate) fn read(&self, bytes: &[u8]) -> Result<(Vec<String>, Vec<Vec<String>>), Refused> {
         if bytes.len() as u64 > self.max_bytes {
             return Err(Refused::TooLarge);
@@ -461,8 +448,6 @@ impl Importer {
         Ok((headers, rows))
     }
 
-    /// The example CSV file that the import's dialog offers: a header of the columns' labels, from
-    /// `labels`, and a row of their examples, each cell kept from running as a formula.
     pub(crate) fn example_csv(&self, labels: &schema::Importer) -> String {
         let header = labels.columns.iter().map(|column| (column.label.as_str().into(), true));
         let examples = self
@@ -486,8 +471,6 @@ impl Importer {
         self.columns.iter().find(|column| column.name == name)
     }
 
-    /// The positions of the file's cells that `mapping` gives the import's
-    /// [`sensitive`](ImportColumn::sensitive) columns.
     fn sensitive_cells(&self, mapping: &[(String, usize)]) -> Vec<usize> {
         let is_sensitive = |name: &str| self.column(name).is_some_and(|column| column.is_sensitive);
         mapping
@@ -497,10 +480,6 @@ impl Importer {
             .collect()
     }
 
-    /// Which of `headers`, the file's header row, each column reads, by the column's name: the one
-    /// that `mapping` names, or for a column that it leaves out, the header that is the column's
-    /// label, its name or one of its [`guess`](ImportColumn::guess)es, ignoring case. A `null` in `mapping` leaves the column out. Fails with the message
-    /// keys and fields of the columns that the import requires and the file lacks.
     pub(crate) fn map(
         &self,
         headers: &[String],
@@ -545,22 +524,15 @@ pub struct QueuedImport {
     mapping: Vec<(String, usize)>,
     rows: u64,
     chunk_size: u64,
-    /// The disk that holds the rows and the failures, or the default disk.
     disk: Option<String>,
-    /// The panel and the tenant of the request that asked for the import, which its workflow and its
-    /// jobs enter.
     #[serde(default)]
     workplace: Workplace,
-    /// The relation manager whose records it writes, of a record of `resource`, for a manager's.
     #[serde(default)]
     manager: Option<Managed>,
-    /// The database connection whose [`IMPORTED_ROWS_TABLE`] records the rows it wrote, or the
-    /// default one: the connection of the model it writes.
     #[serde(default)]
     connection: Option<String>,
 }
 
-/// A row that the import didn't write, and why.
 #[derive(Debug, Serialize, Deserialize)]
 struct Failure {
     row: Vec<String>,
@@ -594,8 +566,6 @@ impl QueuedImport {
         .await
     }
 
-    /// The import of `rows` rows, before [`keep`](Self::keep) stores them, as [`store`](Self::store)
-    /// describes it.
     pub(crate) fn new<U: Authenticatable>(
         resource: &str,
         user: &U,
@@ -620,8 +590,6 @@ impl QueuedImport {
         }
     }
 
-    /// The import into the records of the relation manager `manager` of a record of its resource,
-    /// which records its rows on `connection`, or the default one.
     pub(crate) fn within(self, manager: Option<Managed>, connection: Option<&str>) -> Self {
         Self {
             manager,
@@ -630,7 +598,6 @@ impl QueuedImport {
         }
     }
 
-    /// Keeps `rows` on the import's disk, a file for each chunk of them.
     pub(crate) async fn keep(self, rows: Vec<Vec<String>>) -> laravel::Result<Self> {
         let disk = self.disk()?;
         let size = usize::try_from(self.chunk_size).unwrap_or(usize::MAX);
@@ -655,8 +622,6 @@ impl QueuedImport {
         }
     }
 
-    /// What the import's files are kept and reached under: the resource's slug, or a relation
-    /// manager's path under its owner record.
     fn place(&self) -> String {
         export::place(&self.resource, self.manager.as_ref())
     }
@@ -765,9 +730,7 @@ impl QueuedImport {
             .status(Status::Danger))
     }
 
-    /// The CSV file of the failed rows: the file's columns, then why each failed, every cell kept
-    /// from running as a formula, and the cells of `importer`'s [`sensitive`](ImportColumn::sensitive)
-    /// columns left blank.
+    // Every cell is kept from running as a formula, and the `sensitive` columns' are blank.
     fn failures_csv<U: PanelUser>(&self, panel: &AnyPanel<U>, importer: &Importer, failures: Vec<Failure>) -> String {
         let hidden = importer.sensitive_cells(&self.mapping);
         let error = panel.trans("imports.failures.error", &[]);
@@ -818,16 +781,12 @@ impl QueuedImport {
     }
 }
 
-/// How long the count of an import's rows that its jobs went through stays in the cache.
 const PROGRESS_LIFETIME: std::time::Duration = std::time::Duration::from_secs(24 * 60 * 60);
 
-/// The cache key of the count of the rows of the import `id` that its jobs went through.
 fn progress_key(id: &str) -> String {
     format!("halogen.import-progress.{id}")
 }
 
-/// How far the import `id` of `rows` rows has gone, from 0 to 100, as its jobs count the rows they
-/// went through, and the status of its workflow's run `run`: none once the run is gone.
 pub(crate) async fn progress(
     id: &str,
     run: RunId,
@@ -845,17 +804,12 @@ pub(crate) async fn progress(
     Ok(Some((u8::try_from(progress).unwrap_or(100), status)))
 }
 
-/// A row of an import's file: its cells, the file's headers, and which cell each of the import's
-/// columns reads, by the column's name.
 pub(crate) struct Row<'a> {
     pub(crate) headers: &'a [String],
     pub(crate) mapping: &'a [(String, usize)],
     pub(crate) cells: &'a [String],
 }
 
-/// Writes `row` as `user` through `resource`'s form, as a job of the import does: each column's
-/// cell decoded as its field writes it, and a relationship column's looked up among `user`'s
-/// records of the related resource. A row of a queued import is `imported`, which the write records.
 pub(crate) async fn write_row<U: PanelUser>(
     panel: &AnyPanel<U>,
     resource: &dyn Resource<U>,
@@ -913,14 +867,11 @@ pub(crate) async fn write_row<U: PanelUser>(
     Ok(())
 }
 
-/// The name of the file of the failed rows of the import `id`.
 pub(crate) fn failures_name(id: &str) -> String {
     format!("{id}-failures.csv")
 }
 
-/// Why a row wasn't written, as the failures' file says it: the messages of the fields that failed
-/// validation, a client error's message, or for a server error, which may hold what the user mustn't
-/// see, that the row failed.
+// A server error may hold what the user mustn't see, so it says only that the row failed.
 pub(crate) fn reason<U: PanelUser>(panel: &AnyPanel<U>, error: &laravel::Error) -> String {
     if let Some(invalid) = error.downcast_ref::<InvalidInput>() {
         let messages: Map<String, Value> = match serde_json::to_value(invalid) {

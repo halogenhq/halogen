@@ -1,6 +1,3 @@
-//! The pages of a resource's list, in the order that its table sorts by: numbered, with an exact
-//! count or one up to a limit (D42), simple, or by cursor.
-
 use laravel::db::{self, Builder};
 use laravel::model::Model;
 use laravel::pagination::{CursorPaginator, Paginator, SimplePaginator};
@@ -123,8 +120,6 @@ pub async fn cursor_page<M: Model>(
         .await
 }
 
-/// Page `page` of `total` records, or the last page when it lies past it, read from the end of a
-/// keyset order when it lies in its second half.
 async fn window<M: Model, O: ListOrder<M>>(
     matching: &Builder<M>,
     order: &O,
@@ -163,28 +158,21 @@ async fn window<M: Model, O: ListOrder<M>>(
     Ok(Paginator::new(items, total, per_page, page))
 }
 
-/// The last page of `counted` records of `ordered`, for a table that counts up to a limit whose
-/// page lies past them.
 async fn last_page<M: Model>(ordered: Builder<M>, counted: u64, per_page: u64) -> laravel::Result<Paginator<M>> {
     let last = last_page_of(counted, per_page);
     let items = ordered.offset((last - 1) * per_page).limit(per_page).get().await?;
     Ok(Paginator::new(items, counted, per_page, last))
 }
 
-/// The number of the last page of `total` records, the first when there are none.
 fn last_page_of(total: u64, per_page: u64) -> u64 {
     total.div_ceil(per_page).max(1)
 }
 
-/// Whether page `page` of `total` records, in a keyset order or not, reads from the end: when it
-/// lies in the second half of a keyset order, past the last page reading as the last.
 fn reads_from_end(is_keyset: bool, total: u64, page: u64, per_page: u64) -> bool {
     let page = page.min(last_page_of(total, per_page));
     is_keyset && reversed_window(total, (page - 1) * per_page, per_page).is_some()
 }
 
-/// Whether page `page`, which read `read` records, holds the records that `total` promises it: none
-/// but on an empty list's only page.
 fn holds_its_records(total: u64, page: u64, per_page: u64, read: u64) -> bool {
     let expected = total.saturating_sub((page - 1) * per_page).min(per_page);
     read == expected && (expected > 0 || total == 0)

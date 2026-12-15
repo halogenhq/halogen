@@ -204,13 +204,10 @@ func (r *Resource[M, U]) bootSearch(probe *bind.Probe, p *M) []error {
 	return problems
 }
 
-// globalSearchOrder returns the order of the group and whether the resource participates.
 func (r *Resource[M, U]) globalSearchOrder() (int, bool) {
 	return r.search.order, r.search.fields != nil
 }
 
-// searchGlobally finds the records whose pages the user may open, within the same
-// scope and column visibility as the list.
 func (r *Resource[M, U]) searchGlobally(ctx context.Context, text string) ([]GlobalSearchResult, error) {
 	if r.search.fields == nil || strings.TrimSpace(strings.ReplaceAll(text, `"`, "")) == "" {
 		return nil, nil
@@ -340,9 +337,8 @@ type searchPalette[U any] struct {
 	disabled     bool
 	withoutSplit bool
 	debounce     *time.Duration
-	// bindings is nil unless set.
-	bindings  []string
-	providers []GlobalSearchProvider[U]
+	bindings     []string
+	providers    []GlobalSearchProvider[U]
 }
 
 // WithoutGlobalSearch leaves the records out of the command palette.

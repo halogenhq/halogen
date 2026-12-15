@@ -207,8 +207,7 @@ func TestFiltersKeepTheRecordsOfTheirValue(t *testing.T) {
 	}
 }
 
-// desk is a fixture of a count column: a desk's stories, whose count it
-// holds where Laravel for Go loads it.
+// Laravel for Go loads the count of its stories into it.
 type desk struct {
 	ID           int64   `json:"id"`
 	Name         string  `json:"name"`
@@ -216,7 +215,6 @@ type desk struct {
 	StoriesCount *int64  `json:"stories_count,omitzero" model:"count"`
 }
 
-// bareDesk is a desk with no field for its stories' count.
 type bareDesk struct {
 	ID      int64   `json:"id"`
 	Stories []story `json:"stories,omitzero" model:"has_many"`
@@ -322,8 +320,7 @@ func TestAColumnShownToSomeUsersLeavesTheListOfTheOthers(t *testing.T) {
 	}
 }
 
-// member is a user of the panel, whom the fee's ability shows it to when
-// they are an admin.
+// The fee's ability shows it to an admin.
 type member struct {
 	ID    int64
 	Admin bool
@@ -416,7 +413,6 @@ func TestACellLinksOnlyToASafeURL(t *testing.T) {
 	}
 }
 
-// featureStory is an action that an empty list offers.
 type featureStory struct{}
 
 func TestATableSearchesAndSortsThroughItsOwnFunctionsAndTintsItsRows(t *testing.T) {

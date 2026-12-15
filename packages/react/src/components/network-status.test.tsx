@@ -31,7 +31,7 @@ function goOffline(offline: boolean) {
 
 const url = 'http://localhost:3000/admin/posts';
 
-/** A visit to `url` that the network fails, and whether its error event was cancelled. */
+// Answers whether the visit's error event was cancelled.
 function failedVisit(visit: Record<string, unknown>) {
     const detail = { visit: { url: new URL(url), only: [], except: [], prefetch: false, async: false, ...visit } };
     document.dispatchEvent(new CustomEvent('inertia:start', { detail }));

@@ -1,7 +1,3 @@
-//! The layouts of a table's columns: a columns layout, which lays each record out as a card of its
-//! columns with [`Split`], [`Stack`] and [`CollapsiblePanel`], and the [`ColumnGroup`]s whose headings show
-//! over some of a table's columns.
-
 use crate::custom::HostColumn;
 use crate::form::tuples;
 use crate::schema::{self, Alignment, ColumnLayout, ContainerSize};
@@ -37,7 +33,6 @@ pub(super) enum PartKind<M> {
     CollapsiblePanel(Vec<Part<M>>, Collapse),
 }
 
-/// Whether a [`CollapsiblePanel`] collapses, and how it starts.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 pub(super) struct Collapse {
     collapsible: bool,
@@ -45,8 +40,6 @@ pub(super) struct Collapse {
 }
 
 impl<M: 'static> Part<M> {
-    /// The part's layout, with each of its columns handed to `add`, which gives the column's name
-    /// in the table, or `None` for a column that the table leaves out.
     pub(super) fn into_layout(
         self,
         add: &mut impl FnMut(Box<dyn TableColumn<M>>) -> Option<String>,
@@ -73,8 +66,6 @@ impl<M: 'static> Part<M> {
     }
 }
 
-/// The `layout` with only the columns for which `shown` holds, and without the layouts that are
-/// left without a column.
 pub(super) fn shown_layout(layout: &[ColumnLayout], shown: &impl Fn(&str) -> bool) -> Vec<ColumnLayout> {
     layout
         .iter()
@@ -336,7 +327,6 @@ impl<M: 'static> ColumnGroup<M> {
         self
     }
 
-    /// The group's schema, over the columns named `columns`.
     pub(super) fn to_schema(&self, columns: Vec<String>) -> schema::ColumnGroup {
         schema::ColumnGroup {
             label: self.label.clone(),

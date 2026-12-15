@@ -9,12 +9,8 @@ import (
 	"halogenhq.dev/halogen/table"
 )
 
-// redirectResource is the website's old links and where each leads: those
-// that the plugin keeps as posts are renamed, and those that the editors
-// add, such as the old feed's. The newest come first, which puts the links
-// of the posts renamed last on top. A path tells case and accents apart, so
-// the links are searched and sorted as written. A kept link shows its post's
-// key, since a column can't read the title of another resource's record.
+// A path tells case and accents apart, so the links are searched and sorted as written. A kept link shows its post's key,
+// since a column can't read the title of another resource's record.
 func redirectResource[U User]() *halogen.Resource[Redirect, U] {
 	labels := make([]schema.ValueLabel, len(statuses))
 	for i, status := range statuses {
@@ -24,7 +20,7 @@ func redirectResource[U User]() *halogen.Resource[Redirect, U] {
 	return halogen.NewResource[Redirect, U]().
 		Policy(halogen.Policy[Redirect, U]{ViewAny: ViewAny[U], Create: Create[U], Update: Update[U], Delete: Delete[U]}).
 		WithoutTenantScope().
-		NavigationIcon("arrow-right-left").
+		NavigationIcon(schema.IconArrowRightLeft).
 		RecordTitleAttribute(func(r *Redirect) *string { return &r.FromPath }).
 		Form(func(r *Redirect) *form.Form {
 			return form.New(
@@ -33,7 +29,7 @@ func redirectResource[U User]() *halogen.Resource[Redirect, U] {
 				// slash.
 				form.NewTextInput(&r.FromPath).
 					Label("Old link").
-					PrefixIcon("link").
+					PrefixIcon(schema.IconLink).
 					Placeholder("/posts/an-old-headline").
 					Required().
 					MaxLength(512).

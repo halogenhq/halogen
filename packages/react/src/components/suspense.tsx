@@ -3,11 +3,8 @@ import { Suspense as ReactSuspense, useLayoutEffect, type SuspenseProps } from '
 let loading = 0;
 let loaded: (() => void)[] = [];
 
-/**
- * Counts as loading for as long as it is mounted: in a boundary's fallback, which shows until the boundary's code
- * loads, in an icon's placeholder, and beside anything else that waits for its code outside a boundary, such as the
- * docs preview's toasts until `toast()` has added them.
- */
+// Counts as loading while it is mounted: in a boundary's fallback, in an icon's placeholder, and beside anything else
+// that waits for its code outside a boundary, such as the docs preview's toasts until `toast()` has added them.
 export function Loading() {
     useLayoutEffect(() => {
         loading += 1;
@@ -19,10 +16,8 @@ export function Loading() {
     return null;
 }
 
-/**
- * React's `Suspense`, whose fallback counts as loading (`Loading`), so that the page knows when everything it draws has
- * loaded (`whenLoaded`). Every boundary of the renderer is one.
- */
+// Every boundary of the renderer is this one, whose fallback counts as loading, so that the page knows when everything
+// it draws has loaded (`whenLoaded`).
 export function Suspense({ fallback, ...props }: SuspenseProps) {
     return (
         <ReactSuspense
@@ -37,10 +32,7 @@ export function Suspense({ fallback, ...props }: SuspenseProps) {
     );
 }
 
-/**
- * A promise that resolves once nothing that the page draws is loading (no `Loading` is mounted), or `undefined` when
- * nothing is.
- */
+// Resolves once no `Loading` is mounted, or `undefined` when none is.
 export function whenLoaded(): Promise<void> | undefined {
     return loading === 0 ? undefined : new Promise((resolve) => loaded.push(resolve));
 }

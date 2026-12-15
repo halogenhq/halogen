@@ -464,7 +464,8 @@ Guide one minor release at a time, newest first. Rank changes by impact, give th
 | Page | Go | Purpose |
 |---|---|---|
 | `index` | † | Choose a release guide and plan verification. |
-| `0-3` | Rust only | Upgrade to 0.3. The newest guide checks before code with trybuild and compiles after code in Shop. |
+| `0-4` | Rust only | Upgrade to 0.4. The newest guide checks before code with trybuild and compiles after code in Shop. |
+| `0-3` | Rust only | Upgrade to 0.3. The historic guide preserves its release samples in `samples/upgrade/0-3.rs`. |
 | `0-2` | Rust only | Upgrade to 0.2. The historic guide preserves its release samples in `samples/upgrade/0-2.rs`. |
 
 ## Shared

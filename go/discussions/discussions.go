@@ -160,7 +160,6 @@ func (d *Discussions[U]) IsRegistered() bool {
 	return d.registered.Load()
 }
 
-// row is a message as the table keeps it.
 type row struct {
 	ID        string
 	ParentID  *string
@@ -172,12 +171,11 @@ type row struct {
 	DeletedAt *time.Time
 }
 
-// now is the time that a write stamps, to the connection's precision.
+// To the connection's precision.
 func now(ctx context.Context) time.Time {
 	return date.Now(ctx).UTC().Truncate(db.From(ctx).TimePrecision())
 }
 
-// in is the query of the messages of context.
 func (d *Discussions[U]) in(context ContextRef) *db.Query {
 	return db.Table(d.table).WhereEq("panel", context.Panel).WhereEq("context_type", context.ContextType).WhereEq("context_key", context.Key)
 }
@@ -356,7 +354,6 @@ func (d *Discussions[U]) HasTable(ctx context.Context) (bool, error) {
 	return db.From(ctx).Schema().HasTable(ctx, d.table)
 }
 
-// stored returns rows as the discussions read them, with their authors.
 func (d *Discussions[U]) stored(ctx context.Context, rows []row) ([]StoredMessage[U], error) {
 	var keys []string
 	for _, message := range rows {
@@ -393,8 +390,6 @@ func (d *Discussions[U]) stored(ctx context.Context, rows []row) ([]StoredMessag
 	return stored, nil
 }
 
-// userKeys returns the column of U's key, and keys read as values of its
-// type, without those that aren't one.
 func userKeys[U any](keys []string) (string, []any, error) {
 	t := reflect.TypeFor[U]()
 	column, err := bind.KeyColumn(t)
@@ -415,8 +410,6 @@ func userKeys[U any](keys []string) (string, []any, error) {
 	return column, parsed, nil
 }
 
-// userKey returns the key of the user whose auth identifier is identifier,
-// as a value of U's key type.
 func userKey[U any](identifier string) (any, error) {
 	field, err := model.KeyField(reflect.TypeFor[U]())
 	if err != nil {
@@ -430,7 +423,6 @@ func userKey[U any](identifier string) (any, error) {
 	return key, nil
 }
 
-// parseKey returns text read as a value of the key type t.
 func parseKey(t reflect.Type, text string) (any, bool) {
 	value := reflect.New(t)
 	if t.Kind() == reflect.String {
@@ -442,7 +434,6 @@ func parseKey(t reflect.Type, text string) (any, bool) {
 	return value.Elem().Interface(), true
 }
 
-// keyText returns a key that the database read as text.
 func keyText(key any) string {
 	if text, ok := key.([]byte); ok {
 		return string(text)

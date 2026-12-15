@@ -4,10 +4,7 @@ import { Fragment, type MouseEvent, type ReactNode } from 'react';
 import { toggleVariants } from '@/components/ui/toggle';
 import { cn } from '@/lib/cn';
 
-/**
- * An editor's toolbar: `groups` of tools, which `renderTool` renders, set apart by separators. UI SDK's toolbar makes it
- * one tab stop, the tool last focused, whose neighbours the arrow keys, Home and End reach.
- */
+// UI SDK's toolbar is one tab stop, the tool last focused.
 export function EditorToolbar<T extends string>({
     groups,
     label,
@@ -32,16 +29,14 @@ export function EditorToolbar<T extends string>({
     );
 }
 
-/** The classes of a tool's button, which shows dimmed while it is unavailable. */
+// Dimmed while the tool is unavailable.
 export const toolClassName = cn(toggleVariants({ size: 'sm' }), 'aria-disabled:opacity-50');
 
-/** Keeps the editor's selection, which a press on a tool would otherwise move the focus away from. */
+// A press on a tool would otherwise move the focus away from the editor's selection.
 const keepSelection = (event: MouseEvent) => event.preventDefault();
 
-/**
- * A tool of the toolbar: a toggle while it says whether its format is on, or else a button. One that is unavailable,
- * such as undo with nothing to undo, stays focusable, as a toolbar's items do.
- */
+// A toggle while it says whether its format is on, or else a button. One that is unavailable, such as undo with nothing
+// to undo, stays focusable, as a toolbar's items do.
 export function ToolButton({
     label,
     pressed,

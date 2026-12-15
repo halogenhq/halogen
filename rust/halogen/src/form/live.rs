@@ -1,23 +1,17 @@
-//! When a live field sends its form's state to the server, for its `after_state_updated` (see
-//! [`FormState`](super::FormState)).
-
 use std::time::Duration;
 
 use crate::schema::LiveField;
 
-/// A field that sends its form's state as its value changes, at once.
 pub(crate) const ON_CHANGE: LiveField = LiveField {
     on_blur: false,
     debounce: None,
 };
 
-/// A field that sends its form's state once the user leaves it.
 pub(crate) const ON_BLUR: LiveField = LiveField {
     on_blur: true,
     debounce: None,
 };
 
-/// A field that sends its form's state once its value has stopped changing for `delay`.
 pub(crate) fn debounced(delay: Duration) -> LiveField {
     LiveField {
         on_blur: false,
@@ -25,8 +19,6 @@ pub(crate) fn debounced(delay: Duration) -> LiveField {
     }
 }
 
-/// Gives a field type `live`, `live_on_blur`, `live_debounced` and `after_state_updated`, as
-/// [`field!`](super::field::field) gives it the modifiers every field has.
 macro_rules! modifiers {
     ($ty:ident $(<$($v:ident),+>)?) => {
         impl<M $($(, $v)+)?> $ty<M $($(, $v)+)?> {

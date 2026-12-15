@@ -1,8 +1,7 @@
-use laravel::auth::Authenticatable;
 use serde::Serialize;
 use serde_json::Value;
 
-use crate::{Panel, PanelId, Plugin, Renderer, any_user, schema};
+use crate::{Panel, PanelId, PanelUser, Plugin, Renderer, any_user, schema};
 
 /// Asserts that the plugin `P` conforms to the panel's contract in a panel [`Admin`](crate::Admin) of
 /// its own, without tenants, as [`assert_plugin_conforms_in`] checks it in the panel that a test
@@ -21,7 +20,7 @@ use crate::{Panel, PanelId, Plugin, Renderer, any_user, schema};
 #[track_caller]
 pub fn assert_plugin_conforms<U, P, R>()
 where
-    U: Authenticatable + Serialize,
+    U: PanelUser,
     P: Plugin<U> + Default,
     R: Renderer,
 {
@@ -59,7 +58,7 @@ pub fn assert_plugin_conforms_in<P, R, U, I>(panel: Panel<U, I>)
 where
     P: Plugin<U, I> + Default,
     R: Renderer,
-    U: Authenticatable + Serialize,
+    U: PanelUser,
     I: PanelId,
 {
     assert!(
@@ -88,7 +87,6 @@ where
     super::plugin_props::assert_plugin_props(P::ID, P::MANIFEST_DIR, &panel);
 }
 
-/// Asserts that `schema` serializes to JSON that deserializes as `T` and serializes back unchanged.
 #[track_caller]
 fn reads_back<T: Serialize + serde::de::DeserializeOwned>(plugin: &str, owner: &str, schema: &impl Serialize) {
     let json = serde_json::to_value(schema)
@@ -118,14 +116,12 @@ mod tests {
     use crate::testing::FixtureUser;
     use crate::{HasTenants, Page, PanelPage, Tenant};
 
-    /// The contributors' panel.
     struct Write;
 
     impl PanelId for Write {
         const ID: &'static str = "write";
     }
 
-    /// A publication, the portal's tenant.
     #[derive(Clone, Debug, Serialize)]
     struct Publication {
         id: i64,
@@ -171,10 +167,9 @@ mod tests {
         }
     }
 
-    /// A plugin's page, which it registers in any panel of any user.
     struct Masthead<U>(PhantomData<fn() -> U>);
 
-    impl<U: Authenticatable + Serialize> PanelPage for Masthead<U> {
+    impl<U: PanelUser> PanelPage for Masthead<U> {
         type User = U;
         const SLUG: &'static str = "masthead";
 
@@ -183,7 +178,7 @@ mod tests {
         }
     }
 
-    impl<U: Authenticatable + Serialize> Page for Masthead<U> {
+    impl<U: PanelUser> Page for Masthead<U> {
         type Data = ();
 
         async fn authorize(_user: &U) -> laravel::Result<Access> {
@@ -195,8 +190,6 @@ mod tests {
         }
     }
 
-    /// A plugin of any panel, generic over the host's page that it adds beside its own, as a plugin
-    /// generic over a host's resource is.
     struct Mastheads<H>(PhantomData<fn() -> H>);
 
     impl<H> Default for Mastheads<H> {
@@ -207,7 +200,7 @@ mod tests {
 
     impl<U, I, H> Plugin<U, I> for Mastheads<H>
     where
-        U: Authenticatable + Serialize,
+        U: PanelUser,
         I: PanelId,
         H: Page<User = U> + 'static,
     {
@@ -220,7 +213,6 @@ mod tests {
         }
     }
 
-    /// The host's page, which the plugin takes as its parameter.
     struct Colophon;
 
     impl PanelPage for Colophon {

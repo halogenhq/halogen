@@ -7,6 +7,8 @@ import {
     type ContainerSize,
     type NavigationBadge,
     type RecordActionState,
+    isPanelUrl,
+    pathOf,
 } from '@halogenhq/core';
 import { Link, usePage } from '@inertiajs/react';
 import { LoaderCircleIcon } from 'lucide-react';
@@ -302,24 +304,12 @@ export function ActionMenuItem({ action: schema, state, running, onRun, bulk }: 
     );
 }
 
-// A URL that could run script links nowhere, and one in a new tab gets no access to the panel's window.
+// A link in a new tab gets no access to the panel's window.
 function link(url: string, action: Action, panelPath: string) {
+    // oxlint-disable-next-line jsx-a11y/anchor-is-valid -- a URL that could run script links nowhere
     if (!isSafeUrl(url)) return <a />;
     if (action.openUrlInNewTab) return <a href={url} target="_blank" rel="noopener noreferrer" />;
     // A built-in action's page is the panel's, at the path of the URL that the application's own URL builds.
     if (builtinName(action)) return <Link href={pathOf(url)} />;
     return isPanelUrl(url, panelPath) ? <Link href={url} /> : <a href={url} />;
-}
-
-export function pathOf(url: string) {
-    const target = new URL(url, window.location.href);
-    return target.pathname + target.search;
-}
-
-export function isPanelUrl(url: string, panelPath: string) {
-    const target = new URL(url, window.location.href);
-    return (
-        target.origin === window.location.origin &&
-        (target.pathname === panelPath || target.pathname.startsWith(`${panelPath}/`))
-    );
 }

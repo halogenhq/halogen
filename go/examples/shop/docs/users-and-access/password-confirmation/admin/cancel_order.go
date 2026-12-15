@@ -20,7 +20,7 @@ type CancelOrder struct{}
 
 // Definition asks for consent and a recent identity check.
 func (CancelOrder) Definition(d *action.Definition[models.Order, struct{}]) *action.Definition[models.Order, struct{}] {
-	return d.Icon("circle-x").Color(schema.ColorDanger).
+	return d.Icon(schema.IconCircleX).Color(schema.ColorDanger).
 		RequiresConfirmation().ModalDescription("The order will be marked as cancelled.").
 		RequiresPasswordConfirmation()
 }

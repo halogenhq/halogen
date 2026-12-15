@@ -1,9 +1,9 @@
 // Package admin is The Forge's admin panel, where the magazine's staff run
 // its titles: the newsroom's posts, sections and tags, the meetups and their
 // venues, the newsletter's readers and issues, and the staff, as far as
-// Halogen's Go edition declares them. The coverage map in the module's README
-// names what the Rust edition's panel has that this one doesn't yet, with the
-// task that brings it.
+// Halogen's Go edition declares them. The coverage map of both editions, in
+// rust/examples/demo/README.md, names what this panel doesn't have yet, with
+// the task that brings it.
 package admin
 
 import (
@@ -45,9 +45,9 @@ import (
 // and editors talk it over in its review thread and write its article
 // together, and the editors plan each newsletter issue in its own thread.
 func Panel() *halogen.Panel[models.User] {
-	posts := Posts().NavigationIcon("newspaper").NavigationGroup(deskNewsroom).NavigationSort(1).
+	posts := Posts().NavigationIcon(schema.IconNewspaper).NavigationGroup(deskNewsroom).NavigationSort(1).
 		HeaderWidgets(halogenwidgets.New(widgets.PostsPerWeek{}).On(halogenwidgets.PageIndex))
-	meetups := Meetups().NavigationIcon("calendar-days").NavigationGroup(deskEvents).NavigationSort(1)
+	meetups := Meetups().NavigationIcon(schema.IconCalendarDays).NavigationGroup(deskEvents).NavigationSort(1)
 	agenda := AgendaItems(meetups)
 	// A meetup's pages: its details, its logistics, and its programme, whose
 	// slots are records of their own under the meetup.
@@ -74,7 +74,7 @@ func Panel() *halogen.Panel[models.User] {
 		Colors(halogen.NewColors().Primary("#1447e6")).
 		// The way home in the sidebar wears the anvil of the magazine's
 		// logo, in the line of the panel's other icons.
-		Icons(map[schema.IconAlias]schema.Icon{schema.IconAliasDashboardNavigationItem: "anvil"}).
+		Icons(map[schema.IconAlias]schema.Icon{schema.IconAliasDashboardNavigationItem: schema.IconAnvil}).
 		DatabaseTransactions().
 		// Browsers revalidate the panel's pages, and keep no copy of a
 		// staff member's.
@@ -166,46 +166,38 @@ func Panel() *halogen.Panel[models.User] {
 		Plugins(redirects.New[models.User](posts, postLinks{}).Cluster(Website))
 }
 
-// avatar returns the URL of a staff member's portrait on the public disk,
-// or none for their initials.
 func avatar(u *models.User) *string {
 	if u.Avatar == nil {
 		return nil
 	}
-	url := "/storage/" + *u.Avatar
 
-	return &url
+	return new("/storage/" + *u.Avatar)
 }
 
-// newsroom returns the panel's resources in the sidebar's order, each at its
-// desk: the posts first in the Newsroom, with the categories that file them
-// under their item, the tags, which editors reach through posts, the meetups, with
-// their agenda under each meetup, and their venues at Events, the subscribers and the newsletter's issues at Audience,
-// and the staff in Administration.
+// In the sidebar's order.
 func newsroom(posts *halogen.Resource[models.Post, models.User], meetups *halogen.Resource[models.Meetup, models.User], agenda *halogen.Resource[models.AgendaItem, models.User]) []halogen.PanelResource[models.User] {
 	return []halogen.PanelResource[models.User]{
 		posts,
 		Comments(),
 		Media(),
 		archivedPosts(posts),
-		Categories().NavigationIcon("folder").NavigationGroup(deskNewsroom).NavigationSort(3).NavigationParentItem(posts),
-		Tags().NavigationIcon("tags").WithoutNavigation(),
+		Categories().NavigationIcon(schema.IconFolder).NavigationGroup(deskNewsroom).NavigationSort(3).NavigationParentItem(posts),
+		Tags().NavigationIcon(schema.IconTags).WithoutNavigation(),
 		meetups,
 		agenda,
-		Venues().NavigationIcon("map-pin").NavigationGroup(deskEvents).NavigationSort(2).
+		Venues().NavigationIcon(schema.IconMapPin).NavigationGroup(deskEvents).NavigationSort(2).
 			FooterWidgets(halogenwidgets.New(widgets.VenueActivity{Meetups: meetups}).On(halogenwidgets.PageView)),
-		Subscribers().NavigationIcon("mail").NavigationGroup(deskAudience).NavigationSort(1).
+		Subscribers().NavigationIcon(schema.IconMail).NavigationGroup(deskAudience).NavigationSort(1).
 			HeaderWidgets(
 				halogenwidgets.New(widgets.AudienceGrowth{}),
 				halogenwidgets.New(widgets.SubscribersByStatus{Statuses: subscriberStatuses}),
 			),
-		Issues().NavigationIcon("send").NavigationGroup(deskAudience).NavigationSort(2),
-		Staff(posts).NavigationIcon("users").NavigationGroup(deskAdministration),
+		Issues().NavigationIcon(schema.IconSend).NavigationGroup(deskAudience).NavigationSort(2),
+		Staff(posts).NavigationIcon(schema.IconUsers).NavigationGroup(deskAdministration),
 	}
 }
 
-// locale returns the staff member's language, or else a guest's browser's
-// first, such as vi-VN, which Halogen matches to the vi messages.
+// Halogen matches a browser's vi-VN to the vi messages.
 func locale(r *web.Request, user *models.User) (string, error) {
 	if user != nil {
 		return user.Locale, nil

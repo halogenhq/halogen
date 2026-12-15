@@ -90,8 +90,6 @@ func TestAPostFilesUnderItsOwnTitlesSectionsAlone(t *testing.T) {
 	}
 }
 
-// reindexed saves a post of The Forge as its editor, with save, which
-// returns the post.
 func reindexed(t *testing.T, client *laraveltest.Client) (*models.Publication, *models.Post, func(title string)) {
 	t.Helper()
 	ctx := client.Context()

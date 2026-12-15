@@ -65,7 +65,6 @@ func (p *Panel[U]) abilityChecks() []abilityCheck[U] {
 // AccessAbility names the page's access check in the panel inventory.
 func (pg *Page[D, U]) AccessAbility(name string) *Page[D, U] { pg.abilityName = name; return pg }
 
-// checkedPage is a page whose access ability the panel inventory lists.
 type checkedPage[U auth.Authenticatable] interface {
 	pageCheck() abilityCheck[U]
 }
@@ -74,7 +73,6 @@ func (pg *Page[D, U]) pageCheck() abilityCheck[U] {
 	return abilityCheck[U]{PanelAbility{Subject: pg.path(), Page: true, PolicyAbility: pg.ability()}, pg.access()}
 }
 
-// ability returns the page's access ability, as the inventory names it.
 func (pg *Page[D, U]) ability() PolicyAbility {
 	name := pg.abilityName
 	if name == "" {
@@ -84,19 +82,15 @@ func (pg *Page[D, U]) ability() PolicyAbility {
 	return PolicyAbility{Name: name}
 }
 
-// ability returns the custom page's Authorize, as the inventory names it.
 func (c *CustomPage[U]) ability() PolicyAbility {
 	return PolicyAbility{Name: c.component + "Page::authorize"}
 }
 
-// ability returns the policy's ability name, such as update, as the
-// inventory names it, which takes a record when takesRecord.
 func (r *Resource[M, U]) ability(name string, takesRecord bool) PolicyAbility {
 	return PolicyAbility{Name: reflect.TypeFor[M]().Name() + "Policy::" + name, TakesRecord: takesRecord}
 }
 
-// resourceChecks lists the abilities that the resource's policy sets, as a
-// store's policy leaves out those that its pages and actions don't need.
+// A store's policy may leave out the abilities that its pages and actions don't need.
 func (r *Resource[M, U]) resourceChecks() []abilityCheck[U] {
 	var result []abilityCheck[U]
 	add := func(name string, check auth.Ability[U]) {

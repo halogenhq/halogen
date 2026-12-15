@@ -57,14 +57,14 @@ func (s Stage) Color() schema.Color {
 func (s Stage) Icon() schema.Icon {
 	switch s {
 	case StagePitch:
-		return "lightbulb"
+		return schema.IconLightbulb
 	case StageInReview:
-		return "scan-eye"
+		return schema.IconScanEye
 	case StageReady:
-		return "circle-check"
+		return schema.IconCircleCheck
 	}
 
-	return "pencil-line"
+	return schema.IconPencilLine
 }
 
 // Visibility is who may read a published post on the website, which the
@@ -200,9 +200,7 @@ func (p *Post) Updating(ctx context.Context, values db.Values) error {
 	return nil
 }
 
-// assignsReviewer refuses a staff member who isn't an editor a post's
-// reviewer, on the form or the Reviews manager alike. The seed acts as no
-// one.
+// The form and the Reviews manager write it alike. The seed acts as no one.
 func assignsReviewer(ctx context.Context) error {
 	if auth.ID(ctx) == "" {
 		return nil

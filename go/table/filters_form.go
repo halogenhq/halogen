@@ -13,7 +13,6 @@ import (
 	"halogenhq.dev/halogen/schema"
 )
 
-// filtersForm is how a table lays its filters out.
 type filtersForm struct {
 	columns   *schema.Responsive[int]
 	deferred  *bool
@@ -91,8 +90,6 @@ func (t *Table) FiltersFormSchema(parts ...FiltersFormPart) *Table {
 // [FiltersSection].
 type FiltersFormPart interface {
 	filtersFormPart() schema.FiltersFormComponent
-	// requestTexts returns the catalog's labels of the part's texts by their
-	// prop, which each request reads in its locale.
 	requestTexts() texts
 }
 
@@ -147,7 +144,7 @@ func NewFiltersSection(heading string) *FiltersSection {
 // which reads in the request's locale.
 func (s *FiltersSection) Description[T i18n.Words](description T) *FiltersSection {
 	var key *i18n.Label
-	s.description, key = wordsOf(description)
+	s.description, key = i18n.WordsOf(description)
 	s.texts.set("description", key)
 
 	return s
@@ -199,8 +196,6 @@ func (g *FiltersGrid) requestTexts() texts { return nil }
 
 func (s *FiltersSection) requestTexts() texts { return s.texts }
 
-// layOutFilters writes the filters form into table, whose filters are bound,
-// and returns what its parts name that the table lacks.
 func (f filtersForm) layOutFilters(bound *bind.Table) error {
 	table := &bound.Schema
 	layout := table.FiltersLayout
@@ -242,8 +237,6 @@ func (f filtersForm) layOutFilters(bound *bind.Table) error {
 	return errors.Join(problems...)
 }
 
-// widths are the popover's widths that fit a grid whose most columns show
-// from each container size.
 var widths = map[schema.ContainerSize]schema.Width{
 	schema.ContainerSizeXS: schema.WidthSM, schema.ContainerSizeSM: schema.WidthMD, schema.ContainerSizeMD: schema.WidthLG,
 	schema.ContainerSizeLG: schema.WidthXL, schema.ContainerSizeXL: schema.Width2XL, schema.ContainerSize2XL: schema.Width3XL,
@@ -251,15 +244,12 @@ var widths = map[schema.ContainerSize]schema.Width{
 	schema.ContainerSize6XL: schema.Width7XL, schema.ContainerSize7XL: schema.WidthFull,
 }
 
-// containerSizes are the container sizes from the narrowest.
 var containerSizes = []schema.ContainerSize{
 	schema.ContainerSizeXS, schema.ContainerSizeSM, schema.ContainerSizeMD, schema.ContainerSizeLG, schema.ContainerSizeXL,
 	schema.ContainerSize2XL, schema.ContainerSize3XL, schema.ContainerSize4XL, schema.ContainerSize5XL,
 	schema.ContainerSize6XL, schema.ContainerSize7XL,
 }
 
-// fittingWidth returns the popover's width that holds the most of columns:
-// the width of the narrowest container size that shows them.
 func fittingWidth(columns schema.Responsive[int]) schema.Width {
 	most, from := 1, schema.ContainerSize("")
 	if columns.Default != nil {
@@ -277,8 +267,6 @@ func fittingWidth(columns schema.Responsive[int]) schema.Width {
 	return widths[from]
 }
 
-// isCSSLength reports whether height is a positive number of px, rem, em,
-// vh, dvh or svh.
 func isCSSLength(height string) bool {
 	for _, unit := range []string{"px", "rem", "em", "dvh", "svh", "vh"} {
 		number, ok := strings.CutSuffix(height, unit)

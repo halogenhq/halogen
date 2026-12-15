@@ -1,5 +1,3 @@
-//! The model's columns that a resource's methods name, read from their bodies.
-
 use proc_macro2::TokenStream;
 use quote::{quote, quote_spanned};
 use syn::visit::{self, Visit};
@@ -9,7 +7,6 @@ use super::projection::column_name;
 use crate::args::{Args, GlobalColumn};
 use crate::columns::list_items;
 
-/// The name of the column that titles the records, `title`, as an `Option<&str>` expression.
 pub(crate) fn title_name(title: Option<&Ident>) -> TokenStream {
     match title {
         Some(title) => {
@@ -20,7 +17,6 @@ pub(crate) fn title_name(title: Option<&Ident>) -> TokenStream {
     }
 }
 
-/// The attribute that holds the records' titles, `title`, as an `Option<String>` expression.
 pub(super) fn record_title_attribute(title: Option<&Ident>) -> TokenStream {
     match title {
         Some(title) => {
@@ -31,13 +27,7 @@ pub(super) fn record_title_attribute(title: Option<&Ident>) -> TokenStream {
     }
 }
 
-/// The model's columns that `table()` names in the first argument of its calls of `method`: as `id`
-/// and `slug` in `.searchable((Post::id, Post::slug))`, which adds them to the search,
-/// `last_name` in `.sortable_by([Subscriber::last_name])`, or `published_at` in
-/// `.default_sort(Post::published_at, SortDirection::Desc)`. A column's own `searchable()` takes no
-/// argument, and neither the relation of a `relationship(..)` call, such as
-/// `Group::relationship(Post::category, Category::name)`, nor a pair of a relation and a related
-/// model's column in a list, such as `(Post::user, User::email)`, is a column.
+// The relation and the related column of a `relationship(..)` call or a pair aren't columns of the model.
 pub(super) fn named_columns(model: &syn::Path, table: &syn::ImplItemFn, method: &str) -> Vec<Ident> {
     struct Calls<'a> {
         model: &'a Ident,
@@ -96,8 +86,6 @@ pub(super) fn named_columns(model: &syn::Path, table: &syn::ImplItemFn, method: 
     calls.columns
 }
 
-/// The model's columns that `rules()` puts rules on, as `user_id` in
-/// `Rules::new().field(Post::user_id, [..])`.
 pub(super) fn ruled_columns(model: &syn::Path, rules: &syn::ImplItemFn) -> Vec<Ident> {
     struct Calls<'a> {
         model: &'a Ident,
@@ -128,9 +116,6 @@ pub(super) fn ruled_columns(model: &syn::Path, rules: &syn::ImplItemFn) -> Vec<I
     calls.columns
 }
 
-/// The model's columns that a search looks in: `table_columns`, those of the table, and those that
-/// `searchable` and `searchable_by` name, and the global search's model columns, which it looks in
-/// through `search_condition` too.
 pub(super) fn search_columns(args: &Args, table: &syn::ImplItemFn, table_columns: &[Ident]) -> Vec<Ident> {
     let global_columns = args.global_search.iter().flat_map(|global| &global.columns);
     let global_model_columns = global_columns.filter_map(|column| match column {
@@ -144,9 +129,6 @@ pub(super) fn search_columns(args: &Args, table: &syn::ImplItemFn, table_columns
     with_columns(table_columns, named)
 }
 
-/// The model's columns that a sort orders by: `table_columns`, and those that only `sortable_by`, a
-/// default sort and a group may name, whose NULL order and collation `is_nullable` and `is_text` tell
-/// too, as a cursor's boot check does.
 pub(super) fn sort_columns(model: &syn::Path, table: &syn::ImplItemFn, table_columns: &[Ident]) -> Vec<Ident> {
     let named = [
         "sortable_by",
@@ -160,7 +142,6 @@ pub(super) fn sort_columns(model: &syn::Path, table: &syn::ImplItemFn, table_col
     with_columns(table_columns, named)
 }
 
-/// `columns` with each of `more` that they don't hold.
 pub(super) fn with_columns(columns: &[Ident], more: impl Iterator<Item = Ident>) -> Vec<Ident> {
     let mut columns = columns.to_vec();
     for column in more {

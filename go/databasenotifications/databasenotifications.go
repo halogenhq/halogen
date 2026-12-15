@@ -106,8 +106,6 @@ func (m Message) Validate() error {
 	return nil
 }
 
-// route is where user receives the notifications: their key, which the
-// queue keeps as text and the table's user_id column takes.
 func route(user auth.Authenticatable) string {
 	return user.AuthIdentifier()
 }
@@ -125,12 +123,11 @@ func (n *Notifications) Store(ctx context.Context, user string, message Message)
 	})
 }
 
-// now is the time that a write stamps, to the connection's precision.
+// To the connection's precision.
 func (n *Notifications) now(ctx context.Context) time.Time {
 	return date.Now(ctx).UTC().Truncate(db.From(ctx).TimePrecision())
 }
 
-// mine is the query of user's notifications.
 func (n *Notifications) mine(user string) *db.Query {
 	return db.Table(n.table).WhereEq("user_id", user)
 }
@@ -146,7 +143,6 @@ func (n *Notifications) UnreadCount(ctx context.Context, user string) (int, erro
 	return n.mine(user).WhereNull("read_at").Count(ctx)
 }
 
-// row is a notification as the table keeps it.
 type row struct {
 	ID        string
 	Data      db.JSON[schema.Notification]
@@ -190,7 +186,6 @@ func (n *Notifications) MarkUnread(ctx context.Context, user, id string) (bool, 
 	return n.update(ctx, user, id, nil)
 }
 
-// update sets the read_at of user's notification id.
 func (n *Notifications) update(ctx context.Context, user, id string, readAt any) (bool, error) {
 	rows, err := n.mine(user).WhereEq("id", id).Update(ctx, db.Values{"read_at": readAt})
 

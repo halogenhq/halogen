@@ -11,21 +11,17 @@ import (
 	"halogenhq.dev/halogen/table"
 )
 
-// linkKeeper is what a plugin of these tests needs of the host's user, as a
-// plugin's own resource takes the host's user type as its parameter. A
-// method with a pointer receiver needs the form [U any, PU interface{ *U;
-// CanKeepLinks() bool }] instead, since U's method set leaves it out.
+// A method with a pointer receiver needs the form [U any, PU interface{ *U; CanKeepLinks() bool }] instead, since U's
+// method set leaves it out.
 type linkKeeper interface {
 	auth.Authenticatable
 	CanKeepLinks() bool
 }
 
-// keeper is the host's user, who keeps links.
 type keeper struct{ member }
 
 func (keeper) CanKeepLinks() bool { return true }
 
-// keptLinks is the plugin's resource, for any host's user that keeps links.
 func keptLinks[U linkKeeper]() *halogen.Resource[post, U] {
 	keeps := func() auth.Ability[U] {
 		return func(_ context.Context, user *U) error { return auth.Allow((*user).CanKeepLinks()) }

@@ -18,7 +18,7 @@ import type {
     WidgetsScene,
 } from './scene';
 
-/** The names that the server's custom components give the element fixtures, as their `COMPONENT`. */
+// The `COMPONENT`s of the server's custom components.
 const names = {
     field: 'ConformanceField',
     column: 'ConformanceColumn',
@@ -32,10 +32,7 @@ const names = {
 
 const record = { id: 1, headline: 'Rust in production', reading_time: 7 };
 
-/**
- * A form with a live field whose control is the field element, which sends the form's state once the user leaves it,
- * and a callout shown while the headline is the one the case types.
- */
+// The field is live, and the callout shows while the headline is the one that the case types.
 const field: FormScene = {
     operation: 'edit',
     record,
@@ -99,7 +96,7 @@ const resource: Resource = {
 
 const column: ListScene = { resource, records: [record] };
 
-/** A list whose filter above it is the filter element, which the query string's `filter[reading][min]=5` sets. */
+// The query string's `filter[reading][min]=5` sets the filter.
 const filter: ListScene = {
     resource: {
         ...resource,
@@ -122,7 +119,6 @@ const filter: ListScene = {
     props: { query: { filters: { reading: { min: '5' } } } },
 };
 
-/** A form whose layout element holds two fields, each in a slot of its own. */
 const layout: FormScene = {
     operation: 'edit',
     record,
@@ -166,12 +162,10 @@ const hook: RenderHookScene = {
     ],
 };
 
-/** The hook element in `hook`, which shows `text`. */
 function hooked(hook: RenderHook, text: string): RenderHookComponent {
     return { hook, component: names.hook, props: { text } };
 }
 
-/** A list of one record, with the hooks of its toolbar and of each row's actions. */
 const tableHooks: ListScene = {
     resource,
     records: [record],
@@ -185,14 +179,12 @@ const tableHooks: ListScene = {
     },
 };
 
-/** A list with no records, with the hook at the end of its empty state. */
 const emptyStateHook: ListScene = {
     resource,
     records: [],
     props: { renderHooks: [hooked('tableEmptyStateEnd', 'Import posts from a feed')] },
 };
 
-/** A resource's create page, whose form has a field, with the hooks at the form's start and end. */
 const formHooks: ResourcePageScene = {
     resourcePage: 'create',
     resource: {
@@ -206,7 +198,6 @@ const formHooks: ResourcePageScene = {
     props: { renderHooks: [hooked('formStart', 'Form start'), hooked('formEnd', 'Form end')] },
 };
 
-/** An action's modal, whose form has a field, with the hooks around its content. */
 const modalHooks: ActionScene = {
     actions: [
         {
@@ -228,7 +219,6 @@ const modalHooks: ActionScene = {
     },
 };
 
-/** A table widget of one record, with the hooks at its start and end. */
 const widgetHooks: WidgetsScene = {
     widgets: [{ name: 'latest-posts', component: 'TableWidget', heading: 'Latest posts', eager: true }],
     data: {
@@ -268,7 +258,6 @@ const widgetHooks: WidgetsScene = {
     props: { renderHooks: [hooked('tableWidgetStart', 'Widget start'), hooked('tableWidgetEnd', 'Widget end')] },
 };
 
-/** The user menu, with the hooks before and after its items. */
 const userMenuHooks: MenuScene = {
     menu: 'user',
     props: {
@@ -279,7 +268,6 @@ const userMenuHooks: MenuScene = {
     },
 };
 
-/** The tenant menu, with the hooks before its tenants and after its items. */
 const tenantMenuHooks: MenuScene = {
     menu: 'tenant',
     props: {
@@ -290,7 +278,6 @@ const tenantMenuHooks: MenuScene = {
     },
 };
 
-/** Whether `first` comes before `second` in the document. */
 function precedes(first: Node, second: Node): boolean {
     return (first.compareDocumentPosition(second) & Node.DOCUMENT_POSITION_FOLLOWING) !== 0;
 }
@@ -316,27 +303,18 @@ const page: CustomPageScene = {
     },
 };
 
-/** The path of a request's or a visit's `url`. */
 function path(url: Parameters<typeof router.post>[0]): string {
     return new URL(typeof url === 'object' && 'url' in url ? url.url : url, location.href).pathname;
 }
 
 export type ElementsOptions = {
-    /** The renderer's binding, which renders each case's scene. */
+    // Renders each case's scene.
     mount: Mount;
 };
 
-/**
- * Registers a Vitest test for each kind of custom element that the panel hosts, with the fixtures of
- * `@halogenhq/conformance/elements` registered as the server's custom components: a field's label names the element's
- * control, its value arrives as a property, `halogen-change` writes the form's value and `focusout` sends a live
- * field's state; a column's and an entry's value show; a widget's and a render hook's props arrive, and each render
- * hook of a table, a form, an action modal, a table widget and the user and tenant menus renders on its part; a custom
- * page's `halogen-layout` sets its title, and its header shows the actions from its props, whose modal opens and runs;
- * a filter's label names the element's control, its value arrives as a property and `halogen-change` filters the list;
- * and a layout places the fields it holds, which the panel renders in its slots.
- * Each test fails as `runCorpus`'s do, on a console error or an axe violation.
- */
+// Registers a Vitest test for each kind of custom element that the panel hosts, with the fixtures of
+// `@halogenhq/conformance/elements` as the server's custom components. Each test fails as `runCorpus`'s do, on a
+// console error or an axe violation.
 export function runElements({ mount }: ElementsOptions): void {
     for (const kind of Object.keys(names) as (keyof typeof names)[]) {
         registerHalogenElement(names[kind], tags[kind], () => import('../elements'));

@@ -12,17 +12,10 @@ import { cn } from '@/lib/cn';
 import { useJson } from '@/lib/http';
 import { useTranslator } from '@/lib/i18n';
 
-/** The props of a checkbox list beside the field contract: the resource's URL, under which a relationship's loads. */
+// A relationship's options load under the resource's URL.
 type Props = FieldProps<CheckboxList> & { optionsUrl: string };
 
-/**
- * A checkbox for each option under the field's label, laid out in the field's `columns`, filled across or, with the
- * `column` direction, down, whose value is the list of the checked options' values. A relationship's options are
- * the related records, which it loads once. A value that no option shows, such as a related record that the user
- * can't see, stays in the list. A `bulkToggleable` list offers to check or uncheck every option at once, a
- * `searchable` one shows only the options whose label holds what is typed, a disabled option shows but can't be
- * checked, and once `maxItems` are checked, the others can't be.
- */
+// A value that no option shows, such as a related record that the user can't see, stays in the list.
 export function CheckboxListField(props: Props) {
     const { component, value, onChange, onBlur, id, ariaDescribedBy, error, disabled } = props;
     const { name, bulkToggleable, relationship, searchable, maxItems } = component;
@@ -133,10 +126,7 @@ export function CheckboxListField(props: Props) {
 
 type RelatedOptions = { options: SelectOption[]; loaded: boolean; failed: boolean };
 
-/**
- * The related records that a relationship's list offers, from the field-options endpoint at `url`, once no save is in
- * flight, whose flashed errors the two requests would otherwise race for (see `afterWrites`).
- */
+// Waits for a save in flight, whose flashed errors the two requests would otherwise race for (see `afterWrites`).
 function useRelatedOptions(url: string | null): RelatedOptions | null {
     const { data, error, loading } = useJson<SelectOption[]>(url);
     return url === null ? null : { options: data ?? [], loaded: !loading, failed: error !== undefined };

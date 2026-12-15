@@ -32,7 +32,7 @@ func Products() *halogen.Resource[models.Product, models.User] {
 					MaxLength(255).
 					Autofocus().
 					Hint("Shown on the store").
-					HintIcon("store").
+					HintIcon(schema.IconStore).
 					HintColor(schema.ColorInfo),
 				form.NewTextInput(&p.SKU).
 					Label("SKU").
@@ -91,7 +91,7 @@ func PublicNameForm(p *models.Product) *form.Form {
 	return form.New(
 		form.NewTextInput(&p.Name).AfterLabel(
 			form.NewTextSlot("Public").
-				PrefixIcon("globe").
+				PrefixIcon(schema.IconGlobe).
 				Color(schema.ColorGray),
 		),
 	)

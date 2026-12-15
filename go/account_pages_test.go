@@ -16,14 +16,11 @@ import (
 	"halogenhq.dev/halogen/halogentest"
 )
 
-// captcha is what a guarded account page collects besides the panel's
-// fields.
 type captcha struct {
 	Captcha string `json:"captcha"`
 }
 
-// guarded returns an account page that shows a notice and refuses a request
-// whose captcha isn't "human", counting each check in checks.
+// The captcha passes when it is "human", and checks counts each check.
 func guarded(notice string, checks *int) *halogen.AccountPage[captcha] {
 	return halogen.NewAccountPage[captcha]().
 		Form(func(c *captcha) *form.Form {
@@ -40,8 +37,7 @@ func guarded(notice string, checks *int) *halogen.AccountPage[captcha] {
 		})
 }
 
-// formNames returns the name of each component of the page's form, in
-// order, or a callout's heading.
+// A callout is listed by its heading.
 func formNames(page *webtest.Response) string {
 	form := page.Prop[struct {
 		Components []struct {

@@ -57,8 +57,6 @@ func (m *MakeComponent) Flags(flags *flag.FlagSet) {
 	flags.StringVar(&m.dir, "dir", panelDir, "The panel's package directory, and the ID of the panel whose renderer the component is written for")
 }
 
-// kind returns the contract's name of the component's kind, or "" when the
-// flags name more than one.
 func (m *MakeComponent) kind() string {
 	kinds := map[string]bool{"column": m.column, "entry": m.entry, "widget": m.widget, "hook": m.hook}
 	chosen := "field"

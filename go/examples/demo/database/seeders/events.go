@@ -13,7 +13,6 @@ import (
 	"demo/models"
 )
 
-// place is a venue of the seed.
 type place struct {
 	name        string
 	address     string
@@ -24,7 +23,7 @@ type place struct {
 	capacity    int32
 	amenities   []models.Amenity
 	details     map[string]string
-	// photos are the paths of its photos on the public disk.
+	// On the public disk.
 	photos   []string
 	location models.Location
 }
@@ -66,8 +65,6 @@ var venues = []place{
 	},
 }
 
-// speaker is a guest speaker of the seed: their name, talk and minutes, and
-// the email of a keynote speaker and their GitHub user name.
 type speaker struct {
 	name    string
 	topic   string
@@ -76,8 +73,6 @@ type speaker struct {
 	github  string
 }
 
-// slot is a slot of a meetup's programme: its title, its start in Hanoi time
-// and its minutes.
 type slot struct {
 	title   string
 	hour    int
@@ -85,14 +80,13 @@ type slot struct {
 	minutes int32
 }
 
-// event is a meetup of the seed.
 type event struct {
 	title string
 	kind  models.MeetupKind
 	level models.Level
-	// venue is the venue's index in venues, or -1 for an online meetup.
+	// -1 for an online meetup.
 	venue int
-	// days are from the run's date: five meetups are past, three upcoming.
+	// From the run's date.
 	days          int
 	capacity      *int32
 	reservedSeats int32
@@ -106,8 +100,7 @@ type event struct {
 	agenda        []slot
 }
 
-// slides is the path of the first meetup's deck on the public disk, and the
-// name it had on its speaker's computer.
+// On the public disk, under the name that it had on its speaker's computer.
 const (
 	slides     = "slides/shipping-rust.pdf"
 	slidesName = "Shipping Rust - Rust in production.pdf"
@@ -227,13 +220,10 @@ var meetups = []event{
 	},
 }
 
-// hanoiOffset is how many hours Hanoi is ahead of UTC, all year.
+// All year: Vietnam keeps no summer time.
 const hanoiOffset = 7
 
-// events seeds the events desk: four venues, and eight meetups, five past and
-// three upcoming, one online and one paid, with their programmes and
-// speakers; then the newsroom's latest post invites its readers to the next
-// meetup with its card.
+// Five meetups are past and three upcoming, and the newsroom's latest post invites its readers to the next.
 func events(ctx context.Context) error {
 	if err := store(ctx, "public", slides); err != nil {
 		return err
@@ -286,8 +276,7 @@ func events(ctx context.Context) error {
 	return model.Update(ctx, &latest, db.Values{"content": content + card})
 }
 
-// createMeetup creates the index-th meetup and its programme, whose slots
-// are confirmed once it's past, and the first two of an upcoming one.
+// The slots are confirmed once the meetup is past, and the first two of an upcoming one.
 func createMeetup(ctx context.Context, index int, e event, venueIDs []int64) error {
 	hour, minute := 18, 30
 	if len(e.agenda) > 0 {
@@ -354,8 +343,7 @@ func createMeetup(ctx context.Context, index int, e event, venueIDs []int64) err
 	return nil
 }
 
-// description returns a paragraph as TipTap JSON, as the meetup form's rich
-// editor writes it.
+// TipTap's JSON, as the meetup form's rich editor writes it.
 func description(text string) map[string]any {
 	return map[string]any{
 		"type": "doc",

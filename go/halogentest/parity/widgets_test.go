@@ -19,8 +19,6 @@ func init() {
 	})
 }
 
-// window is a chart's filter in the corpus: the window of the trend that it
-// shows.
 type window string
 
 const (
@@ -32,7 +30,6 @@ func (w window) Label() string {
 	return map[window]string{windowQuarter: "Last 12 weeks", windowYear: "This year"}[w]
 }
 
-// week is the week of a trend that starts on Monday day of November 2026.
 func week(day int, aggregate float64, partial bool) widgets.TrendValue {
 	return widgets.TrendValue{Start: time.Date(2026, time.November, day, 0, 0, 0, 0, time.UTC), Interval: schema.IntervalWeek, Aggregate: aggregate, Partial: partial}
 }
@@ -79,21 +76,18 @@ func chartWidgets(t testing.TB) []halogentest.Parts {
 	}
 }
 
-// newsroomFilters is what a dashboard's widgets read: the section whose
-// posts they count, every section unless set.
+// Every section counts unless one is set.
 type newsroomFilters struct {
 	Section *string `json:"section"`
 }
 
-// section is the sections that a dashboard's filter offers.
 func section(f *newsroomFilters) *form.Form {
 	return form.New(form.NewSelect(&f.Section).
 		Label("Section").
 		Options(form.Option("news", "News"), form.Option("tutorials", "Tutorials")))
 }
 
-// dashboardOf returns dashboard's schema as its builders declare it, without
-// the URL and the widgets that its page fills in.
+// Without the URL and the widgets that the dashboard's page fills in.
 func dashboardOf(t testing.TB, dashboard *halogen.Dashboard[staff, newsroomFilters]) *schema.Dashboard {
 	t.Helper()
 	declared, err := dashboard.Declared(t.Context())

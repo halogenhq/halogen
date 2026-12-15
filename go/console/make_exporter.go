@@ -88,8 +88,6 @@ func (m *MakeExporter) Run(ctx context.Context, c *console.Console) error {
 	return nil
 }
 
-// exporterData returns what the stub writes of the export of model's
-// resource, with generate a column for each of the model's own columns.
 func exporterData(models map[string]modelStruct, model string, generate bool) (map[string]any, error) {
 	read, ok := models[model]
 	if !ok {

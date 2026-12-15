@@ -21,8 +21,7 @@ type heldQuery struct {
 	Hold bool `json:"hold"`
 }
 
-// heldPage is a page whose visit with ?hold=1 tells entered and waits for
-// release, as a slow save does.
+// A visit with ?hold=1 waits for release, as a slow save does.
 type heldPage struct{ entered, release chan struct{} }
 
 func (heldPage) Component() string                         { return "Held" }
@@ -38,8 +37,6 @@ func (p heldPage) Props(_ context.Context, _ *staffer, query heldQuery) (struct{
 	return struct{}{}, nil
 }
 
-// overlap returns the status of a visit of the session that holds a slow
-// visit, in a panel that configure sets.
 func overlap(t *testing.T, configure func(*halogen.Panel[staffer]) *halogen.Panel[staffer]) *webtest.Response {
 	t.Helper()
 	page := heldPage{make(chan struct{}), make(chan struct{})}

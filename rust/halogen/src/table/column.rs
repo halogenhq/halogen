@@ -21,7 +21,6 @@ pub struct Column {
     searchable: bool,
     searchable_individually: bool,
     globally_searched: bool,
-    /// The model columns that a search of this column looks in, when they aren't the column itself.
     search_columns: Vec<&'static str>,
     toggleable: bool,
     toggled_hidden_by_default: bool,
@@ -34,14 +33,11 @@ pub struct Column {
     grow: bool,
     card: Option<CardRole>,
     hidden: bool,
-    /// The `BoxAbility<U>` of `visible_for`. The table isn't generic over the user, so it is checked
-    /// against the user type that [`Table::visible_for`](super::Table::visible_for) is called with.
+    // The table isn't generic over the user, so it is checked against the user type that `Table::visible_for` is called
+    // with.
     visible_for: Option<Arc<dyn Any + Send + Sync>>,
-    /// The model columns that a sort by this column orders by, when they aren't the column itself.
     sort_columns: Vec<&'static str>,
-    /// The model column whose value shows below the column's own.
     description: Option<&'static str>,
-    /// Where the files whose paths the column holds are, which the list shows by their URLs.
     storage: Option<FileStorage>,
     nulls: Nulls,
     collation: Collation,
@@ -73,32 +69,23 @@ pub enum Collation {
     Binary,
 }
 
-/// Where a column's value comes from.
 #[derive(Debug, Clone, Copy)]
 enum Source {
-    /// The record's attribute of the column's name.
     Attribute,
-    /// What the column computes from the record.
     Computed,
-    /// A relation of the record. The column is named once the table knows the relation's name.
     Relation(RelationSource),
-    /// The join row, of the type whose `TypeId` it holds, that links the record to a relation
-    /// manager's owner.
     JoinRow(TypeId),
 }
 
 impl Column {
-    /// A column of the model column `name`.
     pub(crate) fn new(name: &'static str) -> Self {
         Self::of(name, Source::Attribute)
     }
 
-    /// A column named `name` of a value computed from the record.
     pub(crate) fn computed(name: &'static str) -> Self {
         Self::of(name, Source::Computed)
     }
 
-    /// A column of a relation, which [`name_relation`](Self::name_relation) names.
     pub(crate) fn relation(source: RelationSource) -> Self {
         let name = match source.value() {
             RelationValue::Column(name) | RelationValue::Sum(name) | RelationValue::Avg(name) => name,
@@ -108,7 +95,6 @@ impl Column {
         Self::of(name, Source::Relation(source))
     }
 
-    /// A column of `name` in the join row `J` that links each record to a relation manager's owner.
     pub(crate) fn join_row<J: 'static>(name: &'static str) -> Self {
         Self::of(name, Source::JoinRow(TypeId::of::<J>()))
     }
@@ -173,9 +159,10 @@ impl Column {
     /// The model columns that a search of the column looks in: the column itself, or those that a
     /// computed column is `searchable_by`.
     pub fn search_columns(&self) -> Vec<&'static str> {
-        match self.search_columns.is_empty() {
-            true => vec![self.name],
-            false => self.search_columns.clone(),
+        if self.search_columns.is_empty() {
+            vec![self.name]
+        } else {
+            self.search_columns.clone()
         }
     }
 
@@ -260,11 +247,6 @@ impl Column {
         }
     }
 
-    /// Whether `visible_for`, if any, allows `user` to see the column.
-    ///
-    /// # Panics
-    ///
-    /// When `visible_for` checks another user type than `U`, the panel's.
     pub(crate) async fn is_visible_for<U: Send + Sync + 'static>(&self, user: Option<&U>) -> laravel::Result<bool> {
         let Some(ability) = &self.visible_for else {
             return Ok(true);
@@ -279,20 +261,12 @@ impl Column {
         Ok(ability.check_viewer(user).await?.allowed())
     }
 
-    /// A value of this column as the record carries it, which a color or an icon is keyed by.
     #[track_caller]
     pub(crate) fn value(&self, value: impl Serialize) -> Value {
         serde_json::to_value(value)
             .unwrap_or_else(|error| panic!("a value of the `{}` column must serialize to JSON: {error}", self.name))
     }
 
-    /// Names a relation column as `keys` name its relation and value, such as `user__name`. Any other
-    /// column keeps its name.
-    ///
-    /// # Panics
-    ///
-    /// When `keys` don't name the relation, which `#[halogen::resource]` reads from its path, so
-    /// that the panel fails to boot.
     #[track_caller]
     pub(crate) fn name_relation(&mut self, keys: &[RelationKey]) {
         let Source::Relation(source) = self.source else {
@@ -359,7 +333,6 @@ impl Column {
         self.alignment = Some(alignment);
     }
 
-    /// The alignment the column has unless it sets one, such as the end for numbers.
     pub(crate) fn default_alignment(&mut self, alignment: Alignment) {
         self.alignment.get_or_insert(alignment);
     }
@@ -417,9 +390,8 @@ impl Column {
     }
 }
 
-/// Gives a column type the modifiers every column has. The type must be `$ty<M, $params..>`, with a
-/// `column: Column` member. Each type adds `sortable` itself, since a computed column sorts by other
-/// columns, and implements [`TableColumn`](super::TableColumn).
+// The type must be `$ty<M, $params..>`, with a `column: Column` member. Each type adds `sortable` itself, since a
+// computed column sorts by other columns.
 macro_rules! column {
     ($ty:ident<$($param:ident),*>) => {
         impl<M, $($param),*> $ty<M, $($param),*> {

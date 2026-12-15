@@ -1,7 +1,7 @@
 import { MAX_WIDTHS, navigationPlace, watchSlowVisits, type BreadcrumbItem } from '@halogenhq/core';
 import { Head, usePage } from '@inertiajs/react';
 import { prepareAnnouncements } from '@ui-sdk/core';
-import { lazy, useCallback, useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
+import { useCallback, useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import { Suspense } from '@/components/suspense';
 import { ActionProgress } from '@/components/action-progress';
 import { AppSidebar, SidebarToggle } from '@/components/shell/app-sidebar';
@@ -19,15 +19,12 @@ import { useRouteFocus } from '@/hooks/use-route-focus';
 import { useShellSidebar } from '@/hooks/use-shell-sidebar';
 import { cn } from '@/lib/cn';
 import { useTranslator } from '@/lib/i18n';
+import { lazyExport } from '@/lib/lazy';
 import type { LayoutProps } from '@/types';
 
 // Loaded when first opened, since a page shows neither until the user asks for it.
-const CommandPalette = lazy(() =>
-    import('@/components/shell/command-palette').then((module) => ({ default: module.CommandPalette })),
-);
-const ShortcutSheet = lazy(() =>
-    import('@/components/shell/shortcut-sheet').then((module) => ({ default: module.ShortcutSheet })),
-);
+const CommandPalette = lazyExport(() => import('@/components/shell/command-palette'), 'CommandPalette');
+const ShortcutSheet = lazyExport(() => import('@/components/shell/shortcut-sheet'), 'ShortcutSheet');
 
 // Field ids are column names, so the skip link's target is prefixed.
 const CONTENT_ID = 'halogen-content';
@@ -69,10 +66,10 @@ export default function AppLayout({
     useRouteFocus(heading, pageTitle, slowVisit);
     useRecentRecordTracking();
     // A panel that broadcasts connects once its first page has painted, and its live props refresh from then on.
+    const { broadcasting } = panel;
     useEffect(() => {
-        const { broadcasting } = panel;
         if (broadcasting) void import('@/lib/realtime').then(({ connectRealtime }) => connectRealtime(broadcasting));
-    }, [panel.broadcasting]);
+    }, [broadcasting]);
     // UI SDK's live regions, which `announce` and the toasts write to, exist before the first announcement, as some
     // screen readers need.
     useEffect(() => prepareAnnouncements(document), []);

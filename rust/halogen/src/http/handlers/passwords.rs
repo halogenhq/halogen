@@ -1,14 +1,10 @@
-//! The user's own password, which the profile's "Update password" form changes after checking the
-//! current one (see [`crate::auth::check_current_password`]).
-
 use laravel::auth::Auth;
 use laravel::hash::Password;
 use laravel::prelude::*;
 
-use crate::PanelId;
 use crate::auth::current_password::throttle_current_password;
-use crate::http::PanelUser;
 use crate::{Notification, Panel, Status};
+use crate::{PanelId, PanelUser};
 
 #[laravel::input]
 #[validate(authenticated)]
@@ -19,8 +15,6 @@ pub(crate) struct UpdatePassword {
     password: Password,
 }
 
-/// Changes the user's password, `PUT {panel}/password`, after checking their current one. This
-/// device stays signed in, and the user's other sessions end.
 pub(crate) async fn update<U: PanelUser, I: PanelId>(
     panel: Inject<Panel<U, I>>,
     auth: Auth<U>,

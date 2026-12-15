@@ -9,16 +9,12 @@ import (
 	"halogenhq.dev/halogen/schema"
 )
 
-// navigationPlacement is where a panel's sidebar shows a resource's item: in
-// the group labeled Group, under the item of Parent, or nowhere.
 type navigationPlacement struct {
 	Group   i18n.Label
 	Parent  anyResource
 	Without bool
 }
 
-// resourceNavigation is where a resource's item shows in the sidebar and
-// what it shows beside its label.
 type resourceNavigation struct {
 	icon   schema.Icon
 	active schema.Icon
@@ -86,8 +82,6 @@ func (r *Resource[M, U]) WithoutNavigation() *Resource[M, U] {
 	return r
 }
 
-// navigationItem returns the resource's item in the navigation of the panel
-// whose resources are under base, such as /admin, in the locale of ctx.
 func (r *Resource[M, U]) navigationItem(ctx context.Context, base string) schema.NavigationItem {
 	url := base + "/" + r.labels.Slug
 
@@ -101,18 +95,14 @@ func (r *Resource[M, U]) navigationItem(ctx context.Context, base string) schema
 	}
 }
 
-// navigationPlace returns where the sidebar shows the resource's item.
 func (r *Resource[M, U]) navigationPlace() navigationPlacement {
 	return navigationPlacement{Group: r.navigation.group, Parent: r.navigation.parent, Without: r.navigation.hidden}
 }
 
-// hasNavigationBadge reports whether the resource's item shows a badge.
 func (r *Resource[M, U]) hasNavigationBadge() bool {
 	return r.badge != nil
 }
 
-// navigationBadge returns the badge of the resource's item for the user on
-// ctx, or nil.
 func (r *Resource[M, U]) navigationBadge(ctx context.Context) (*schema.NavigationBadge, error) {
 	if r.badge == nil {
 		return nil, nil

@@ -46,20 +46,17 @@ import (
 	"demo/tests"
 )
 
-// bulkKeys is how many readers one bulk delete selects: a page of the
-// subscribers list, which selects the current page only.
+// A page of the subscribers list, which selects the current page only.
 const bulkKeys = 50
 
-// firstNames and lastNames are the names the seeded readers take, as the
-// community team's list holds them: Vietnamese and English, with and
-// without accents.
+// Vietnamese and English names, with and without accents, as the community team's list holds them.
 var (
 	firstNames = []string{"An", "Bảo", "Chi", "Dũng", "Hà", "Hải", "Linh", "Minh", "Ngọc", "Phương", "Quân", "Thảo", "Anna", "Ben", "Clara", "David"}
 	lastNames  = []string{"Nguyễn", "Trần", "Lê", "Phạm", "Hoàng", "Huỳnh", "Phan", "Vũ", "Võ", "Đặng", "Bùi", "Đỗ", "Smith", "Jones", "Brown", "Wilson"}
 	subjects   = []string{"Rust", "Go", "PostgreSQL", "Kubernetes", "WebAssembly", "TypeScript", "SQLite", "React"}
 )
 
-// splitMix64 is the seed's generator, so every run seeds the same rows.
+// Every run seeds the same rows.
 type splitMix64 uint64
 
 func (s *splitMix64) next() uint64 {
@@ -71,8 +68,7 @@ func (s *splitMix64) next() uint64 {
 	return z ^ (z >> 31)
 }
 
-// scales returns the numbers of readers and posts that the bench grows The
-// Forge to, from BENCH_ROWS.
+// From BENCH_ROWS.
 func scales(b *testing.B) []int {
 	text := os.Getenv("BENCH_ROWS")
 	if text == "" {
@@ -90,8 +86,6 @@ func scales(b *testing.B) []int {
 	return found
 }
 
-// forge returns The Forge's test client on its seed with n more readers and
-// n more posts, its publication, and the count of the queries that it runs.
 func forge(b *testing.B, n int) (*laraveltest.Client, models.Publication, *atomic.Int64) {
 	if url := os.Getenv("DATABASE_URL"); url != "" && !strings.HasPrefix(url, "sqlite") && !strings.Contains(url, "bench") {
 		b.Skip("the bench writes millions of rows, so it runs on SQLite or on a database whose name holds \"bench\"")
@@ -154,16 +148,13 @@ func forge(b *testing.B, n int) (*laraveltest.Client, models.Publication, *atomi
 	return client, forge, queries
 }
 
-// post returns the bench's index-th post: an article by one of the staff,
-// half of them published, most of them filed in a section, written up to
-// three years before now.
+// Half of them published and most filed in a section, up to three years back.
 func post(seed *splitMix64, publication int64, index int, writers, sections []int64, now time.Time) models.Post {
 	hash := seed.next()
 	subject := subjects[hash%uint64(len(subjects))]
 	title := fmt.Sprintf("What %s taught the desk, part %d", subject, index/200+1)
 	content := fmt.Sprintf("<p>%s.</p><h2>Where to start</h2><p>Begin with the smallest change that teaches you something about %s, measure it, and keep the notes.</p>", title, subject)
 	excerpt := fmt.Sprintf("How the team behind The Forge works with %s, and what it learned on the way.", subject)
-	reading := int32(4 + hash%15)
 	created := now.Add(-time.Duration(hash>>16%(3*365*24*3600)) * time.Second)
 	published := hash%2 == 0
 	stage := []models.Stage{models.StagePitch, models.StageDraft, models.StageInReview}[hash>>4%3]
@@ -189,21 +180,17 @@ func post(seed *splitMix64, publication int64, index int, writers, sections []in
 		Published:     published,
 		PublishedAt:   publishedAt,
 		Visibility:    models.VisibilityPublic,
-		ReadingTime:   &reading,
+		ReadingTime:   new(int32(4 + hash%15)),
 		CreatedAt:     created,
 		UpdatedAt:     created,
 	}
 }
 
-// measure runs visit, which returns a response, b.N times, and reports
-// each visit's latency at its median and 99th percentile, its queries and
-// its response's size, whole and gzipped.
 func measure(b *testing.B, queries *atomic.Int64, visit func() *webtest.Response) {
 	measureEach(b, queries, func(int) func() *webtest.Response { return visit })
 }
 
-// measureEach measures as measure does the visit that prepare returns for
-// each sample, out of the time and the queries of what prepare does.
+// What prepare does stays out of the time and the queries.
 func measureEach(b *testing.B, queries *atomic.Int64, prepare func(sample int) func() *webtest.Response) {
 	var took []time.Duration
 	var ran int64

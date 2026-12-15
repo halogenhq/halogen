@@ -2,8 +2,11 @@ package export
 
 import (
 	"bufio"
+	"bytes"
+	"encoding/csv"
 	"io"
 	"iter"
+	"slices"
 	"strings"
 )
 
@@ -31,18 +34,23 @@ func (CSV) IsStreamed() bool { return true }
 // Write writes the BOM, the headers' line and each row's.
 func (CSV) Write(w io.Writer, headers []string, protected []bool, rows iter.Seq2[[]Cell, error]) error {
 	buffered := bufio.NewWriterSize(w, 64<<10)
-	if _, err := buffered.WriteString(BOM + Line(headers, protected)); err != nil {
+	if _, err := buffered.WriteString(BOM); err != nil {
 		return err
 	}
+	lines := newLineWriter()
+	if _, err := buffered.Write(lines.line(slices.Clone(headers), protected)); err != nil {
+		return err
+	}
+	texts := make([]string, 0, len(headers))
 	for cells, err := range rows {
 		if err != nil {
 			return err
 		}
-		texts := make([]string, len(cells))
-		for i, cell := range cells {
-			texts[i] = cell.Text
+		texts = texts[:0]
+		for _, cell := range cells {
+			texts = append(texts, cell.Text)
 		}
-		if _, err := buffered.WriteString(Line(texts, protected)); err != nil {
+		if _, err := buffered.Write(lines.line(texts, protected)); err != nil {
 			return err
 		}
 	}
@@ -50,27 +58,40 @@ func (CSV) Write(w io.Writer, headers []string, protected []bool, rows iter.Seq2
 	return buffered.Flush()
 }
 
-// Line returns cells as a line of a CSV file, ended by CRLF: each cell that
-// protected says so kept from running as a formula, and quoted when it
-// holds a comma, a quote or a line break.
+// Line returns cells as a line of a CSV file, ended by CRLF, each cell that
+// protected says so kept from running as a formula.
 func Line(cells []string, protected []bool) string {
-	var line strings.Builder
-	for i, cell := range cells {
-		if i > 0 {
-			line.WriteByte(',')
-		}
-		if i < len(protected) && protected[i] {
-			cell = Protect(cell)
-		}
-		if !strings.ContainsAny(cell, ",\"\r\n") {
-			line.WriteString(cell)
-			continue
-		}
-		line.WriteString(`"` + strings.ReplaceAll(cell, `"`, `""`) + `"`)
-	}
-	line.WriteString("\r\n")
+	return string(newLineWriter().line(slices.Clone(cells), protected))
+}
 
-	return line.String()
+// It ends a line with CRLF itself, since csv.Writer's UseCRLF also rewrites the line breaks inside the cells.
+type lineWriter struct {
+	buffer bytes.Buffer
+	csv    *csv.Writer
+}
+
+func newLineWriter() *lineWriter {
+	l := &lineWriter{}
+	l.csv = csv.NewWriter(&l.buffer)
+
+	return l
+}
+
+// Each call overwrites the last line.
+func (l *lineWriter) line(cells []string, protected []bool) []byte {
+	for i := range cells {
+		if i < len(protected) && protected[i] {
+			cells[i] = Protect(cells[i])
+		}
+	}
+	l.buffer.Reset()
+	// A bytes.Buffer takes every write.
+	_ = l.csv.Write(cells)
+	l.csv.Flush()
+	l.buffer.Truncate(l.buffer.Len() - 1)
+	l.buffer.WriteString("\r\n")
+
+	return l.buffer.Bytes()
 }
 
 // Protect returns cell after a single quote when a spreadsheet would run it
@@ -93,8 +114,6 @@ func Protect(cell string) string {
 	return "'" + cell
 }
 
-// isNumber reports whether text is a decimal number, such as -5, +4.2 or
-// 1e3.
 func isNumber(text string) bool {
 	unsigned := strings.TrimLeft(text[:1], "+-") + text[1:]
 	mantissa, exponent, scientific := strings.Cut(unsigned, "e")

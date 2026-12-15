@@ -14,15 +14,9 @@ import (
 	"halogenhq.dev/halogen/schema"
 )
 
-// headerActionUploads is a page whose header actions' modals take uploads:
-// a schema page, a custom page or a dashboard.
 type headerActionUploads[U auth.Authenticatable] interface {
-	// uploadPath returns the page's path under the panel, which the
-	// renderer names the page of an upload by: "" for the home dashboard.
+	// "" for the home dashboard.
 	uploadPath() string
-	// actionUploadField returns the file field at path of the modal of the
-	// header action that name names, which the page and the action must let
-	// the user on r run, as the action's run asks.
 	actionUploadField(r *web.Request, p *Panel[U], name, path string) (bind.Input, error)
 }
 
@@ -60,9 +54,6 @@ func (d *Dashboard[U, F]) actionUploadField(r *web.Request, p *Panel[U], name, p
 
 func (d *Dashboard[U, F]) uploadInputs() []bind.Input { return modalInputs(d.boundActions) }
 
-// headerActionUploadField returns the file field at path of the modal of
-// the action of items that name names, which the user on r may run: a 404
-// when the page has no such action or its modal no such field.
 func headerActionUploadField[U auth.Authenticatable](r *web.Request, p *Panel[U], items []bind.ActionItem, name, path string) (bind.Input, error) {
 	action, ok := findAction(items, name)
 	if !ok {
@@ -75,7 +66,6 @@ func headerActionUploadField[U auth.Authenticatable](r *web.Request, p *Panel[U]
 	return upload.FieldAt(r, action.Inputs, path, schema.OperationCreate)
 }
 
-// modalInputs returns the fields of the modals of the actions of items.
 func modalInputs(items []bind.ActionItem) []bind.Input {
 	var inputs []bind.Input
 	for _, action := range bind.Actions(items) {
@@ -85,8 +75,6 @@ func modalInputs(items []bind.ActionItem) []bind.Input {
 	return inputs
 }
 
-// headerActionPage returns the schema page, the custom page or the
-// dashboard at path under the panel, or nil.
 func (p *Panel[U]) headerActionPage(path string) headerActionUploads[U] {
 	for _, page := range p.pages {
 		if page, ok := page.(headerActionUploads[U]); ok && page.uploadPath() == path {
@@ -107,10 +95,7 @@ func (p *Panel[U]) headerActionPage(path string) headerActionUploads[U] {
 	return nil
 }
 
-// storeActionFiles stores the uploads that the modal of action submits in
-// input, the run's validated input, for target, and returns the input with
-// the stored paths in place of their tokens, and the files, which the run
-// settles: committed once it succeeds, and deleted when it fails.
+// The run settles the files: committed once it succeeds, and deleted when it fails.
 func storeActionFiles(r *web.Request, target files.Target, action *bind.Action, input any) (any, *upload.Stored, error) {
 	if !slices.ContainsFunc(action.Inputs, upload.TakesUploads) {
 		return input, nil, nil
@@ -128,10 +113,7 @@ func storeActionFiles(r *web.Request, target files.Target, action *bind.Action, 
 	return value.Elem().Interface(), settled, nil
 }
 
-// ownUploadTarget returns uploadTarget's file field for an upload to the
-// panel's own path in a panel with tenants, which only the pages outside
-// any tenant post to: the page that registers a tenant. Every other target
-// lives under a tenant, and is a 404 here.
+// Only the page that registers a tenant posts outside one.
 func (p *Panel[U]) ownUploadTarget(r *web.Request, sent uploadRequest) (bind.Input, files.Target, error) {
 	notFound := web.Errorf(http.StatusNotFound, "Not Found")
 	registration := p.tenantOptions.registration

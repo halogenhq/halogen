@@ -92,14 +92,10 @@ func (m *MakeResource) Run(ctx context.Context, c *console.Console) error {
 	return nil
 }
 
-// isModel reports whether model is one of Laravel for Go's models, a struct
-// with an ID.
 func isModel(model modelStruct) bool {
 	return slices.ContainsFunc(model.fields, func(field modelField) bool { return field.name == "ID" })
 }
 
-// make writes the resource over modelName, with its tests and, with
-// --generate, its relation managers.
 func (m *MakeResource) make(ctx context.Context, c *console.Console, base, modelName string) error {
 	if !token.IsExported(modelName) || !token.IsIdentifier(modelName) {
 		return console.Usagef("%q isn't an exported Go type, such as Post", modelName)
@@ -189,9 +185,6 @@ func (m *MakeResource) make(ctx context.Context, c *console.Console, base, model
 	return nil
 }
 
-// recordTitle returns the function over the field of models' name whose
-// column is column, or else its name or title column, that labels its
-// records, such as func(p *models.Post) *string { return &p.Title }.
 func recordTitle(models map[string]modelStruct, name, column string) (string, bool) {
 	if column == "" {
 		column = titleColumn(models[name])
@@ -205,8 +198,6 @@ func recordTitle(models map[string]modelStruct, name, column string) (string, bo
 	return "", false
 }
 
-// declaresFunction reports whether a Go file of the package in dir declares
-// the function name, as a resource's constructor.
 func declaresFunction(dir, name string) bool {
 	files, _ := filepath.Glob(filepath.Join(dir, "*.go"))
 	for _, path := range files {
@@ -224,8 +215,6 @@ func declaresFunction(dir, name string) bool {
 	return false
 }
 
-// declares reports whether a Go file of the package in dir declares name at
-// its top level, as a factory's variable.
 func declares(dir, name string) bool {
 	files, _ := filepath.Glob(filepath.Join(dir, "*.go"))
 	for _, path := range files {

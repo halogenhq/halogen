@@ -4,6 +4,7 @@ package admin
 import (
 	"halogenhq.dev/halogen"
 	"halogenhq.dev/halogen/form"
+	"halogenhq.dev/halogen/schema"
 	"halogenhq.dev/halogen/table"
 
 	"shop/models"
@@ -15,7 +16,7 @@ import (
 func OrderItemsManager() *halogen.RelationManager[models.Order, models.OrderItem, models.User] {
 	return halogen.NewRelationManager[models.User](func(o *models.Order) *[]models.OrderItem { return &o.Items }).
 		Title("Items").
-		Icon("package").
+		Icon(schema.IconPackage).
 		Form(func(i *models.OrderItem) *form.Form {
 			return form.New(
 				form.NewSelect(&i.ProductID).

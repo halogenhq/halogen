@@ -1,7 +1,3 @@
-//! Validation declared on form fields: the `laravel::validation::Rule`s each field contributes for
-//! its column, the hints that let the browser check some of them first, and the check a form must
-//! pass when the panel boots.
-
 mod check;
 mod field_rules;
 mod modifiers;
@@ -149,8 +145,6 @@ pub enum RuleKind {
     Digits,
 }
 
-/// How messages name a field: its label, lowercased as Filament does, except for an acronym such
-/// as "ID".
 pub(crate) fn attribute(label: &str) -> String {
     let mut chars = label.chars();
     match (chars.next(), chars.next()) {

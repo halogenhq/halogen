@@ -70,7 +70,7 @@ func TestAPanelDrawsItsRegisteredColorsLucidesIconsAndCustomOnes(t *testing.T) {
 	}
 }
 
-// plaque is a pin that shows on a shelf, whose picker offers the shelves.
+// Its picker offers the shelves that it shows on.
 type plaque struct {
 	ID      int64  `json:"id"`
 	ShelfID int64  `json:"shelf_id"`
@@ -78,7 +78,6 @@ type plaque struct {
 	Label   string `json:"label"`
 }
 
-// blank is an action whose label and modal field are blank.
 type blank struct{}
 
 func (blank) Definition(d *action.Definition[book, photo]) *action.Definition[book, photo] {

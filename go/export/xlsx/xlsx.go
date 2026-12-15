@@ -18,7 +18,7 @@ import (
 	"halogenhq.dev/halogen/export"
 )
 
-// maxExactInteger is the largest integer that a cell's number holds exactly.
+// A cell's number is a double, which holds every integer up to it exactly.
 const maxExactInteger = 1 << 53
 
 // Workbook is an Excel workbook of one sheet, whose first row holds the
@@ -119,8 +119,6 @@ func write(w io.Writer, headers []string, rows iter.Seq2[[]export.Cell, error], 
 	return err
 }
 
-// value returns what a cell of the workbook holds of cell: its number when
-// Excel holds it exactly, and else its text, cut to what a cell holds.
 func value(cell export.Cell) any {
 	if cell.Text == "" {
 		return nil

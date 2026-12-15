@@ -11,10 +11,8 @@ use crate::resource::{BoxAbility, BoxFuture, ModelResource};
 use crate::schema::{self, names};
 use crate::url::is_safe_url;
 
-/// A closure that gives a record's URL, or none.
 pub(super) type UrlFn<M> = dyn Fn(&M) -> Option<String> + Send + Sync;
 
-/// A closure that gives the URL that an action on no record opens for a user.
 pub(super) type UserUrlFn<U> = dyn Fn(&U) -> laravel::Result<String> + Send + Sync;
 
 /// An action that opens a page for a record of the model `M`, such as the post on the blog, rather
@@ -102,13 +100,10 @@ impl<M> UrlAction<M> {
         self
     }
 
-    /// The action as a duplicate name's panic names it, by its label: `UrlAction::new("View on blog")`.
     pub(super) fn source(&self) -> String {
         source("UrlAction", &self.trigger)
     }
 
-    /// The trigger's words as the action gives them, which a record action words in each request's
-    /// locale.
     pub(super) fn words(&self) -> Words {
         self.trigger.words()
     }
@@ -117,14 +112,10 @@ impl<M> UrlAction<M> {
         url_schema(&self.name, &self.trigger, self.open_url_in_new_tab)
     }
 
-    /// Whether the action has a URL to open.
     pub(crate) fn has_url(&self) -> bool {
         self.url.is_some()
     }
 
-    /// The action as an entry shows it beside its value on `record`, with no state on a record that
-    /// hides it or gives it no URL that it may open. `None` for an action without a URL. Whether the
-    /// user may see it is [`is_visible_for`](Self::is_visible_for)'s.
     pub(crate) fn on_record(&self, record: &M) -> Option<schema::EntryAction> {
         let url = self.url.as_deref()?;
         let shown = self.visible.as_ref().is_none_or(|visible| visible(record));
@@ -139,11 +130,6 @@ impl<M> UrlAction<M> {
         })
     }
 
-    /// Whether `user` may see the action, by its [`visible_for`](Self::visible_for) ability.
-    ///
-    /// # Errors
-    ///
-    /// When the ability fails, and a `500` when it checks another user than `user`.
     pub(crate) async fn is_visible_for(&self, user: &(dyn Any + Send + Sync)) -> laravel::Result<bool> {
         match &self.ability {
             Some(ability) => ability.allows(&self.name, user).await,
@@ -152,11 +138,9 @@ impl<M> UrlAction<M> {
     }
 }
 
-/// An ability's check of a user, `None` for a user of another type than the ability's.
 type AnyUserCheck = dyn for<'a> Fn(&'a (dyn Any + Send + Sync)) -> Option<BoxFuture<'a, Access>> + Send + Sync;
 
-/// A [`visible_for`](UrlAction::visible_for) ability, with its user's type erased, since a URL action
-/// is typed by its model alone: the resource that shows the action checks the type once, at boot.
+// A URL action is typed by its model alone, so the ability's user type is erased and checked once, at boot.
 pub(super) struct UrlAbility {
     user: TypeId,
     user_type: &'static str,
@@ -179,11 +163,6 @@ impl UrlAbility {
         }
     }
 
-    /// Checks that the ability of the URL action `name` checks a `U`, the user of its resource.
-    ///
-    /// # Panics
-    ///
-    /// When the ability checks another user.
     pub(super) fn assert_user<U: 'static>(&self, name: &str) {
         assert!(
             self.user == TypeId::of::<U>(),
@@ -193,7 +172,6 @@ impl UrlAbility {
         );
     }
 
-    /// Whether the ability of the URL action `name` allows `user`: a `500` when it checks another user.
     pub(super) async fn allows(&self, name: &str, user: &(dyn Any + Send + Sync)) -> laravel::Result<bool> {
         let check = (self.check)(user).ok_or_else(|| {
             laravel::abort_with(
@@ -247,7 +225,6 @@ impl<R: ModelResource> std::fmt::Debug for ResourceUrlAction<R> {
     }
 }
 
-/// What a [`ResourceUrlAction`] is made of, as the action on no record that it becomes takes it.
 pub(super) struct ResourceUrlParts<U> {
     pub(super) schema: schema::Action,
     pub(super) words: Words,
@@ -311,7 +288,6 @@ impl<R: ModelResource> ResourceUrlAction<R> {
         self
     }
 
-    /// The action as a duplicate name's panic names it, by its label: `ResourceUrlAction::new("Pending")`.
     pub(super) fn source(&self) -> String {
         source("ResourceUrlAction", &self.trigger)
     }
@@ -329,13 +305,11 @@ impl<R: ModelResource> ResourceUrlAction<R> {
     }
 }
 
-/// A URL action as a duplicate name's panic names it, by the type `kind` and its label.
 fn source(kind: &str, trigger: &Trigger) -> String {
     let label = trigger.label.as_ref().map(Label::text).unwrap_or_default();
     format!("{kind}::new({label:?})")
 }
 
-/// The schema of the URL action `name`, with its trigger.
 fn url_schema(name: &str, trigger: &Trigger, open_url_in_new_tab: bool) -> schema::Action {
     let mut action = schema::Action {
         name: name.to_owned(),
@@ -347,7 +321,6 @@ fn url_schema(name: &str, trigger: &Trigger, open_url_in_new_tab: bool) -> schem
     action
 }
 
-/// The URL that `url_with` gives `record`, when it is one a URL action may open (`crate::url`).
 pub(super) fn safe_url<M>(url: &UrlFn<M>, record: &M) -> Option<String> {
     url(record).filter(|url| is_safe_url(url))
 }
@@ -370,9 +343,10 @@ mod tests {
     }
 
     fn moderates(reader: &Reader) -> Access {
-        match reader.moderates {
-            true => Access::allow(),
-            false => Access::deny("Only moderators add comments."),
+        if reader.moderates {
+            Access::allow()
+        } else {
+            Access::deny("Only moderators add comments.")
         }
     }
 

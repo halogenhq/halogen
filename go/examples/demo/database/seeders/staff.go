@@ -10,29 +10,21 @@ import (
 	"demo/models"
 )
 
-// staffMember is a staff member of the seed: one per role, who all log in
-// with the password "password", and an invitee who hasn't verified their
-// email yet. The admin and the editor, of whom the panel requires a second
-// factor, set their authenticator apps up with the fixed demo secrets below,
-// from which the browser suite's login computes their codes, and the admin
-// kept one recovery code.
+// All log in with the password "password". The panel requires a second factor of the admin and the editor, and the
+// browser suite's login computes their codes from the fixed demo secrets below.
 type staffMember struct {
 	name   string
 	email  string
 	role   models.Role
 	locale string
-	// timezone is the zone of a member who works away from the Hanoi
-	// newsroom.
+	// Set for a member who works away from the Hanoi newsroom.
 	timezone string
 	bio      string
-	// avatar is the path of their portrait on the public disk.
+	// On the public disk.
 	avatar   string
 	verified bool
-	// secret is the base32 secret of their authenticator app, when they set
-	// one up.
-	secret string
-	// recovery is the recovery code that they kept when they set their
-	// authenticator app up.
+	// In base32, when they set an authenticator app up.
+	secret   string
 	recovery string
 }
 
@@ -71,8 +63,6 @@ var staffMembers = []staffMember{
 	{name: "Hai Do", email: "invited@example.com", role: models.RoleAuthor, locale: "en"},
 }
 
-// staff seeds the magazine's staff, who joined a month apart from two years
-// ago.
 func staff(ctx context.Context) error {
 	password, err := hash.Make(ctx, "password")
 	if err != nil {
@@ -117,7 +107,6 @@ func staff(ctx context.Context) error {
 	return nil
 }
 
-// optional returns a pointer to value, or nil for "".
 func optional(value string) *string {
 	if value == "" {
 		return nil

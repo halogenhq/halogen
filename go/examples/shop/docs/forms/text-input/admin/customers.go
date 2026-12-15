@@ -60,7 +60,7 @@ func PhoneForm(c *models.Customer) *form.Form {
 
 // EmailIconForm shows an envelope before the customer's email address.
 func EmailIconForm(c *models.Customer) *form.Form {
-	return form.New(form.NewTextInput(&c.Email).Email().PrefixIcon("mail"))
+	return form.New(form.NewTextInput(&c.Email).Email().PrefixIcon(schema.IconMail))
 }
 
 //#endregion forms/text-input/19
@@ -69,7 +69,7 @@ func EmailIconForm(c *models.Customer) *form.Form {
 
 // CountryIconForm shows a globe after the customer's country.
 func CountryIconForm(c *models.Customer) *form.Form {
-	return form.New(form.NewTextInput(&c.Country).SuffixIcon("globe"))
+	return form.New(form.NewTextInput(&c.Country).SuffixIcon(schema.IconGlobe))
 }
 
 //#endregion forms/text-input/20

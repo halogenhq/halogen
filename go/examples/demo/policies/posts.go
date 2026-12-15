@@ -138,8 +138,6 @@ func ViewFee() auth.Ability[models.User] {
 	}
 }
 
-// writes reports whether user edits post: an editor any, and a writer their
-// own.
 func writes(user *models.User, post *models.Post) bool {
 	return user.Role.CanEdit() || (user.Role.IsWriter() && post.UserID == user.ID)
 }

@@ -43,9 +43,7 @@ func IsWeb(location string) bool {
 	return !ok || (scheme == "http" || scheme == "https") && IsSafe(location)
 }
 
-// clean returns location as the URL Standard's parser starts reading it:
-// with the C0 controls and spaces around it trimmed, and every tab and
-// newline removed.
+// The URL Standard's parser trims the C0 controls and spaces around a URL and removes every tab and newline.
 func clean(location string) string {
 	return strings.Map(func(r rune) rune {
 		if r == '\t' || r == '\n' || r == '\r' {

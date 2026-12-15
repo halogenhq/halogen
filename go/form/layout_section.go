@@ -8,6 +8,7 @@ import (
 	"halogenhq.dev/halogen/internal/bind"
 	"halogenhq.dev/halogen/internal/grid"
 	"halogenhq.dev/halogen/internal/names"
+	"halogenhq.dev/halogen/internal/optional"
 	"halogenhq.dev/halogen/schema"
 )
 
@@ -57,7 +58,7 @@ func (s *Section) Schema(components ...Component) *Section {
 // label, which reads in the request's locale.
 func (s *Section) Description[T i18n.Words](description T) *Section {
 	var key *i18n.Label
-	s.description, key = wordsOf(description)
+	s.description, key = i18n.WordsOf(description)
 	s.texts.set("description", key)
 
 	return s
@@ -223,23 +224,23 @@ func (s *Section) bindWithin(probe *bind.Probe, outer visibility) (schema.Compon
 
 	component, _, err := builtin(schema.BuiltinComponent{Section: &schema.Section{
 		Visibility:       shown.schema(),
-		Aside:            flagOn(s.aside),
+		Aside:            optional.Of(s.aside),
 		Children:         children,
-		Collapsed:        flagOn(s.collapsed),
-		Collapsible:      flagOn(s.collapsible),
+		Collapsed:        optional.Of(s.collapsed),
+		Collapsible:      optional.Of(s.collapsible),
 		ColumnOrder:      s.columnOrder,
 		ColumnSpan:       s.columnSpan,
 		ColumnStart:      s.columnStart,
 		Columns:          s.columns,
-		Compact:          flagOn(s.compact),
-		Description:      textOrNil(s.description),
+		Compact:          optional.Of(s.compact),
+		Description:      optional.Of(s.description),
 		Grow:             grows(s.withoutGrow),
 		Heading:          s.heading,
 		Icon:             s.icon,
-		InlineLabel:      flagOn(s.inlineLabel),
+		InlineLabel:      optional.Of(s.inlineLabel),
 		Lazy:             lazy,
-		PersistCollapsed: flagOn(s.persistCollapsed),
-		Secondary:        flagOn(s.secondary),
+		PersistCollapsed: optional.Of(s.persistCollapsed),
+		Secondary:        optional.Of(s.secondary),
 		HeaderActions:    headerActions,
 		FooterActions:    footerActions,
 	}}, inputs, append(problems, err, childErr)...)
@@ -260,8 +261,6 @@ type RecordHeaderAction interface {
 	BindHeaderAction(probe *bind.Probe) (bind.HeaderAction, error)
 }
 
-// bindFooter binds the section's footer actions: the built-in that saves the
-// section alone, or form actions.
 func (s *Section) bindFooter(probe *bind.Probe) ([]schema.SectionFooterAction, error) {
 	var footer []schema.SectionFooterAction
 	var problems []error
@@ -354,7 +353,7 @@ func (f *Fieldset) bindWithin(probe *bind.Probe, outer visibility) (schema.Compo
 		ColumnSpan:  f.columnSpan,
 		ColumnStart: f.columnStart,
 		Columns:     f.columns,
-		InlineLabel: flagOn(f.inlineLabel),
+		InlineLabel: optional.Of(f.inlineLabel),
 		Label:       f.label,
 	}
 	if f.withoutBorder {
@@ -364,8 +363,7 @@ func (f *Fieldset) bindWithin(probe *bind.Probe, outer visibility) (schema.Compo
 	return builtin(schema.BuiltinComponent{Fieldset: fieldset}, inputs, err, childErr)
 }
 
-// grows returns the grow prop of a component in a Flex row: false without
-// grow, and absent, as it grows by default, otherwise.
+// False without grow, and absent otherwise, as a component in a Flex row grows by default.
 func grows(withoutGrow bool) *bool {
 	if !withoutGrow {
 		return nil

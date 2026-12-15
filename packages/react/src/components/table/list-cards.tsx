@@ -1,29 +1,21 @@
 import type { Column, RecordGroup, Resource, ResourceRecord } from '@halogenhq/core';
 import { groupId, type GroupedRows } from '@halogenhq/core/table';
 import type { Row } from '@tanstack/react-table';
-import { Fragment, lazy, type ReactNode } from 'react';
+import { Fragment, type ReactNode } from 'react';
 import { Suspense } from '@/components/suspense';
 import { RowsContext, type RowsContextValue, type SelectableTable } from '@/components/table/data-table-cells';
 import { SKELETON_ROWS } from '@/components/table/data-table-grid';
 import { Skeleton } from '@/components/ui/skeleton';
 import { useTranslator } from '@/lib/i18n';
+import { lazyExport } from '@/lib/lazy';
 import type { ListFeatures } from '@/lib/table-features';
 
 // A list's cards, on a phone or for a columns layout, load as they first show.
-const DataTableCards = lazy(() =>
-    import('@/components/table/data-table-cards').then((module) => ({
-        default: module.DataTableCards,
-    })),
-);
-const SelectCardsPage = lazy(() =>
-    import('@/components/table/data-table-cards').then((module) => ({
-        default: module.SelectCardsPage,
-    })),
-);
-const DataTableGroupHeading = lazy(() =>
-    import('@/components/table/data-table-group-row').then((module) => ({
-        default: module.DataTableGroupHeading,
-    })),
+const DataTableCards = lazyExport(() => import('@/components/table/data-table-cards'), 'DataTableCards');
+const SelectCardsPage = lazyExport(() => import('@/components/table/data-table-cards'), 'SelectCardsPage');
+const DataTableGroupHeading = lazyExport(
+    () => import('@/components/table/data-table-group-row'),
+    'DataTableGroupHeading',
 );
 
 type Props = {

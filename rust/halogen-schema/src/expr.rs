@@ -177,8 +177,6 @@ fn equals(a: &Value, b: &Value) -> bool {
     }
 }
 
-/// How `a` compares with `b`: as numbers when both are, as dates and times when both are, and
-/// otherwise not at all.
 fn compare(a: &Value, b: &Value) -> Option<Ordering> {
     if let (Some(a), Some(b)) = (number(a), number(b)) {
         return a.partial_cmp(&b);
@@ -186,7 +184,6 @@ fn compare(a: &Value, b: &Value) -> Option<Ordering> {
     Some(date_time(a)?.cmp(&date_time(b)?))
 }
 
-/// A number, or text that writes one in plain decimal.
 fn number(value: &Value) -> Option<f64> {
     match value {
         Value::Number(number) => number.as_f64(),
@@ -195,9 +192,6 @@ fn number(value: &Value) -> Option<f64> {
     }
 }
 
-/// Text as `YYYY-MM-DD`, or `YYYY-MM-DDTHH:MM`, then `:SS` and then `.` and 1 to 9 digits
-/// optionally, then `Z` optionally, written as `YYYY-MM-DDTHH:MM:SS.fffffffff`, which orders as the
-/// dates and times do. A date alone is its midnight.
 fn date_time(value: &Value) -> Option<String> {
     let text = value.as_str()?;
     let shape = |part: &str| -> String {
@@ -227,7 +221,6 @@ fn date_time(value: &Value) -> Option<String> {
     (shape(date) == "0000-00-00").then(|| format!("{date}T{clock}.{fraction:0<9}"))
 }
 
-/// Whether `text` writes a number in plain decimal: `-?[0-9]+(\.[0-9]+)?`.
 fn is_decimal(text: &str) -> bool {
     let digits = |part: &str| !part.is_empty() && part.bytes().all(|byte| byte.is_ascii_digit());
     let unsigned = text.strip_prefix('-').unwrap_or(text);
@@ -237,7 +230,6 @@ fn is_decimal(text: &str) -> bool {
     }
 }
 
-/// `str::trim` strips Unicode's White_Space, which the TypeScript evaluator matches.
 fn is_filled(value: &Value) -> bool {
     match value {
         Value::Null => false,
@@ -271,7 +263,6 @@ mod tests {
         serde_json::from_str(include_str!("../../../conformance/vectors/expr-cases.json")).unwrap()
     }
 
-    /// The fixture that the Rust and the TypeScript evaluators share holds valid expressions.
     #[test]
     fn expression_fixture_holds_valid_expressions() {
         let fixture = fixture();

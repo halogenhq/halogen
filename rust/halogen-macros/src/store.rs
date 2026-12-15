@@ -1,10 +1,3 @@
-//! `#[halogen::resource(store = MediaStore, policy = MediaPolicy)]` on an `impl halogen::StoreHooks`:
-//! a resource over a record store rather than a model. The expansion declares the resource's struct,
-//! builds its `halogen::store::StoreDeclaration` from the hooks and the arguments, and implements
-//! `halogen::ModelResource` and `halogen::store::StoreResource` for it, whose `Model` is the store's
-//! record and whose checks are the policy's. `halogen` implements `halogen::Resource` for every
-//! `StoreResource`.
-
 use proc_macro2::TokenStream;
 use quote::{format_ident, quote, quote_spanned};
 use syn::spanned::Spanned;
@@ -112,9 +105,10 @@ pub(crate) fn expand(args: StoreArgs, block: ItemImpl) -> syn::Result<TokenStrea
     // Spanned at the policy, so that a policy that lacks a method is one error there.
     let policy_check = |method: &str, takes_record: bool| {
         let method = format_ident!("{method}", span = policy.span());
-        let check = match takes_record {
-            true => quote_spanned!(policy.span()=> check_record),
-            false => quote_spanned!(policy.span()=> check),
+        let check = if takes_record {
+            quote_spanned!(policy.span()=> check_record)
+        } else {
+            quote_spanned!(policy.span()=> check)
         };
         let record = takes_record.then(|| quote!(, record));
         quote_spanned!(policy.span()=> #check({
@@ -318,8 +312,6 @@ pub(crate) fn expand(args: StoreArgs, block: ItemImpl) -> syn::Result<TokenStrea
     })
 }
 
-/// The resource's names: derived from the record's type unless given, under its cluster's slug when
-/// it joins one.
 fn labels(args: &StoreArgs) -> TokenStream {
     let names = Names {
         model_label: &args.model_label,

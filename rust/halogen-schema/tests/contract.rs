@@ -66,9 +66,10 @@ fn round_trip<T: DeserializeOwned + Serialize>(value: &Value) -> Result<(), Stri
     let written = serde_json::to_value(read).unwrap();
     let mut differences = Vec::new();
     differ("", value, &written, &mut differences);
-    match differences.is_empty() {
-        true => Ok(()),
-        false => Err(format!("writes back otherwise: {}", differences.join(", "))),
+    if differences.is_empty() {
+        Ok(())
+    } else {
+        Err(format!("writes back otherwise: {}", differences.join(", ")))
     }
 }
 
@@ -82,9 +83,10 @@ fn prop_round_trip<T: DeserializeOwned + Serialize>(key: &str, value: &Value) ->
         Some(written) => differ("", value, written, &mut differences),
         None => differences.push("is dropped".to_owned()),
     }
-    match differences.is_empty() {
-        true => Ok(()),
-        false => Err(format!("writes back otherwise: {}", differences.join(", "))),
+    if differences.is_empty() {
+        Ok(())
+    } else {
+        Err(format!("writes back otherwise: {}", differences.join(", ")))
     }
 }
 

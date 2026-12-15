@@ -21,11 +21,10 @@ import (
 	"halogenhq.dev/halogen/schema"
 )
 
-// smokePassword is what a create's password fields take, longer than any panel's minimum.
+// Longer than any panel's minimum.
 const smokePassword = "smoke-Test-password-2026"
 
-// smokeDates is the range that a date filter applies in the smoke test, which holds any record's
-// dates.
+// It holds any record's dates.
 const smokeDates = "1970-01-01..2999-12-31"
 
 // AssertResourceSmoke asserts that resource works end to end in the panel whose ID is panel for
@@ -102,7 +101,6 @@ func AssertNestedResourceSmoke[M any, U auth.Authenticatable](t testing.TB, clie
 	s.run(browser, user, create, denied)
 }
 
-// newSmoke returns the smoke test of resource, booted.
 func newSmoke[M any, U auth.Authenticatable](t testing.TB, client *laraveltest.Client, resource *halogen.Resource[M, U]) *smoke[M, U] {
 	t.Helper()
 	hook := hooked(t, resource)
@@ -115,7 +113,6 @@ func newSmoke[M any, U auth.Authenticatable](t testing.TB, client *laraveltest.C
 	return &smoke[M, U]{t: t, client: client, hook: hook, slug: slug, shown: slug}
 }
 
-// run walks the resource as user, through browser, and then refuses it to each of denied.
 func (s *smoke[M, U]) run(browser *webtest.Client, user *U, create func(ctx context.Context) (*M, error), denied []*U) {
 	t := s.t
 	t.Helper()
@@ -152,34 +149,29 @@ func (s *smoke[M, U]) run(browser *webtest.Client, user *U, create func(ctx cont
 	}
 }
 
-// The pages of a resource that the smoke test visits.
 const (
 	pageIndex  = "Halogen/Resources/Index"
 	pageCreate = "Halogen/Resources/Create"
 	pageEdit   = "Halogen/Resources/Edit"
 )
 
-// smoke is the smoke test of a resource.
 type smoke[M any, U auth.Authenticatable] struct {
 	t      testing.TB
 	client *laraveltest.Client
-	// hook is what the test reads of the resource beyond its public API.
+	// What the test reads of the resource beyond its public API.
 	hook testhook.Resource
 	slug string
-	// shown is the slug that the resource's pages show, a nested resource's under its parent
-	// record's path, as meetups/6/agenda-items.
+	// The slug that the pages show, a nested resource's under its parent record's path, as meetups/6/agenda-items.
 	shown string
 	urls  resourceURLs
 }
 
-// browser returns a browser of its own that sends its requests as user.
 func (s *smoke[M, U]) browser(user *U) *webtest.Client {
 	return s.client.Client.NewBrowser().WithContext(func(ctx context.Context) context.Context {
 		return WithMultiFactorChallengePassed(ctx, user)
 	})
 }
 
-// create creates a record with create.
 func (s *smoke[M, U]) create(create func(ctx context.Context) (*M, error)) *M {
 	s.t.Helper()
 	record, err := create(s.client.Context())
@@ -190,8 +182,6 @@ func (s *smoke[M, U]) create(create func(ctx context.Context) (*M, error)) *M {
 	return record
 }
 
-// component returns the component of the page name, or of the list, whose modals create and edit
-// a simple resource's records.
 func (s *smoke[M, U]) component(name string) string {
 	if s.hook.IsSimple() {
 		return pageIndex
@@ -200,8 +190,6 @@ func (s *smoke[M, U]) component(name string) string {
 	return name
 }
 
-// denied returns the abilities that the resource's policy denies user, on record for those of a
-// record.
 func (s *smoke[M, U]) denied(user *U, record *M) []string {
 	s.t.Helper()
 	ctx := auth.WithUser(s.client.Context(), user)
@@ -225,7 +213,6 @@ func (s *smoke[M, U]) denied(user *U, record *M) []string {
 	return denied
 }
 
-// routeKey returns record's route key, as its URLs spell it.
 func (s *smoke[M, U]) routeKey(record *M) string {
 	s.t.Helper()
 	key, err := s.hook.RouteKey(record)
@@ -236,8 +223,6 @@ func (s *smoke[M, U]) routeKey(record *M) string {
 	return key
 }
 
-// listed is what the list's schema says of its table: the columns that it sorts by, its filters
-// and its tabs.
 type listed struct {
 	Table struct {
 		Columns []struct {
@@ -251,7 +236,6 @@ type listed struct {
 	} `json:"table"`
 }
 
-// listedFilter is a filter of the list, by its renderer's component.
 type listedFilter struct {
 	Component string         `json:"component"`
 	Name      string         `json:"name"`
@@ -259,7 +243,6 @@ type listedFilter struct {
 	Multiple  bool           `json:"multiple"`
 }
 
-// lists visits the list, sorted by each sortable column, with each filter applied and on each tab.
 func (s *smoke[M, U]) lists(browser *webtest.Client) {
 	s.t.Helper()
 	list := s.visit(browser, s.urls.index(), pageIndex, "the list")
@@ -285,7 +268,6 @@ func (s *smoke[M, U]) lists(browser *webtest.Client) {
 	}
 }
 
-// filterValues returns the query string's pairs that apply filter, by its kind.
 func (s *smoke[M, U]) filterValues(browser *webtest.Client, filter listedFilter) [][2]string {
 	s.t.Helper()
 	key := "filter[" + filter.Name + "]"
@@ -317,7 +299,6 @@ func (s *smoke[M, U]) filterValues(browser *webtest.Client, filter listedFilter)
 	}
 }
 
-// firstKey returns the first key of options, a JSON object, in its order.
 func firstKey(options jsontext.Value) (string, bool) {
 	decoder := jsontext.NewDecoder(bytes.NewReader(options))
 	if open, err := decoder.ReadToken(); err != nil || open.Kind() != '{' {
@@ -331,8 +312,6 @@ func firstKey(options jsontext.Value) (string, bool) {
 	return key.String(), true
 }
 
-// refuses refuses other each ability that the policy denies them on record, whose edit page
-// browser, the smoke test's user's, gives the input of the writes.
 func (s *smoke[M, U]) refuses(browser *webtest.Client, other *U, record *M) {
 	s.t.Helper()
 	abilities := s.denied(other, record)
@@ -368,8 +347,7 @@ func (s *smoke[M, U]) refuses(browser *webtest.Client, other *U, record *M) {
 	}
 }
 
-// refusedWrite asserts that response, to a write that denied is refused, answers 403 or 404, or
-// goes back to back, the page that it was sent from, which then shows the panel's danger toast.
+// A refused write goes back to the page that it was sent from, with the panel's danger toast.
 func (s *smoke[M, U]) refusedWrite(denied *webtest.Client, response *webtest.Response, step, back string) {
 	s.t.Helper()
 	if response.Status == http.StatusForbidden || response.Status == http.StatusNotFound {
@@ -391,8 +369,6 @@ func (s *smoke[M, U]) refusedWrite(denied *webtest.Client, response *webtest.Res
 	}
 }
 
-// visit visits path with browser, and asserts that it answers the page component of the resource,
-// whose props, flash and errors the contract describes.
 func (s *smoke[M, U]) visit(browser *webtest.Client, path, component, step string) *page {
 	s.t.Helper()
 	response := browser.Get(path)
@@ -418,7 +394,6 @@ func (s *smoke[M, U]) visit(browser *webtest.Client, path, component, step strin
 	return p
 }
 
-// saved asserts that response redirects to a path and query string that to accepts.
 func (s *smoke[M, U]) saved(response *webtest.Response, step string, to func(string) bool) {
 	s.t.Helper()
 	location := response.Header.Get("Location")
@@ -428,13 +403,11 @@ func (s *smoke[M, U]) saved(response *webtest.Response, step string, to func(str
 	s.fail(response, step)
 }
 
-// expect asserts that response answers status.
 func (s *smoke[M, U]) expect(response *webtest.Response, step string, status int) {
 	s.t.Helper()
 	s.expectFunc(response, step, func(got int) bool { return got == status })
 }
 
-// expectFunc asserts that response answers a status that expected accepts.
 func (s *smoke[M, U]) expectFunc(response *webtest.Response, step string, expected func(int) bool) {
 	s.t.Helper()
 	if !expected(response.Status) {
@@ -455,14 +428,11 @@ func (s *smoke[M, U]) fail(response *webtest.Response, step string) {
 	s.t.Fatalf("the %s smoke test failed at %s, which answered %d%s\n\n%s", s.slug, step, response.Status, location, body)
 }
 
-// smokeForm is a record page's form: its fields, inside layouts or not, and the record that it
-// starts from.
 type smokeForm struct {
 	fields []smokeField
 	record map[string]jsontext.Value
 }
 
-// smokeField is a field of a form, by its renderer's component.
 type smokeField struct {
 	Component string           `json:"component"`
 	Name      string           `json:"name"`
@@ -470,7 +440,6 @@ type smokeField struct {
 	Children  []jsontext.Value `json:"children"`
 }
 
-// form returns the form of p, an edit page, or a simple resource's list with its edit modal open.
 func (s *smoke[M, U]) form(p *page) smokeForm {
 	s.t.Helper()
 	var props struct {
@@ -500,7 +469,6 @@ func (s *smoke[M, U]) form(p *page) smokeForm {
 	return form
 }
 
-// fieldsOf returns the fields among components, inside layouts or not.
 func fieldsOf(components []jsontext.Value) []smokeField {
 	var fields []smokeField
 	for _, component := range components {
@@ -515,9 +483,7 @@ func fieldsOf(components []jsontext.Value) []smokeField {
 	return fields
 }
 
-// input returns what the form submits of its record: its fields' values with the record's
-// version, as the edit page saves them, or for create, as the create page submits them, with each
-// password field filled in and no upload, as a create has none of the record's files.
+// A password field is filled in, and no file is uploaded, as a create has none of the record's.
 func (f smokeForm) input(create bool) map[string]jsontext.Value {
 	input := map[string]jsontext.Value{}
 	for _, field := range f.fields {

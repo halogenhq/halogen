@@ -22,9 +22,7 @@ import (
 	"halogenhq.dev/halogen/schema"
 )
 
-// passwordResetLimit is how many reset links one address asks for, and how
-// many resets one address or one login tries, a minute, as Filament's
-// RequestPasswordReset and ResetPassword allow.
+// A minute, as Filament's RequestPasswordReset and ResetPassword allow.
 var passwordResetLimit = rate.PerMinute(2)
 
 // PasswordResetRequested is a guest's request for a password reset link
@@ -66,8 +64,6 @@ func (p *Panel[U]) PasswordReset() *Panel[U] {
 	return p
 }
 
-// passwordResetProblems returns what keeps the password reset from working:
-// a user type that isn't a mail.Recipient.
 func (p *Panel[U]) passwordResetProblems() []error {
 	if !p.passwordReset {
 		return nil
@@ -79,9 +75,6 @@ func (p *Panel[U]) passwordResetProblems() []error {
 	return nil
 }
 
-// passwordResetRoutes registers the guest routes of the password reset:
-// the page that asks for a link and its form's post, and the page that the
-// link opens and its form's post.
 func (p *Panel[U]) passwordResetRoutes(guest *routing.Router) {
 	if !p.passwordReset {
 		return
@@ -91,12 +84,7 @@ func (p *Panel[U]) passwordResetRoutes(guest *routing.Router) {
 	guest.Post("/"+p.resetPasswordSlug(), p.resetPassword).Name("password.update")
 }
 
-// passwordResetLinkRoute registers the page that the reset link opens,
-// GET {panel}/reset-password/{token}, under the name password.reset, by
-// which Laravel for Go's passwords link it. The router takes
-// /reset-password/{token} and a tenant's /{tenant}/posts as equally
-// specific, so a panel with tenants takes the token first, as
-// {panel}/{token}/reset-password.
+// The router takes /reset-password/{token} and /{tenant}/posts as equally specific, so with tenants the token leads.
 func (p *Panel[U]) passwordResetLinkRoute(route *routing.Router) {
 	if !p.passwordReset {
 		return
@@ -105,7 +93,6 @@ func (p *Panel[U]) passwordResetLinkRoute(route *routing.Router) {
 		Get(p.resetLinkPath(), p.showResetPassword).Name("password.reset")
 }
 
-// resetLinkPath is the path of the reset link's page under the panel.
 func (p *Panel[U]) resetLinkPath() string {
 	if p.tenancy != nil {
 		return "/{token}/" + p.resetPasswordSlug()
@@ -114,8 +101,6 @@ func (p *Panel[U]) resetLinkPath() string {
 	return "/" + p.resetPasswordSlug() + "/{token}"
 }
 
-// showRequestPasswordReset renders the form that asks for the login of the
-// account to reset, GET {panel}/forgot-password.
 func (p *Panel[U]) showRequestPasswordReset(r *web.Request) *web.Response {
 	login := p.loginInputSchema(r)
 	login.Autofocus = new(true)
@@ -127,14 +112,7 @@ func (p *Panel[U]) showRequestPasswordReset(r *web.Request) *web.Response {
 	})
 }
 
-// sendResetLink emails a link to the reset page to the user who logs in
-// with the login given, when the panel lets them in, POST
-// {panel}/forgot-password. An unknown login, a user whom the panel denies,
-// a second request within a minute of a link and an email that fails to
-// queue get the same answer as a link sent, and the failure is reported.
-// The answer, invalid input included, comes once the panel's timebox has
-// passed since the request came in. Over the address's limit, the login field
-// names the seconds to wait, at once.
+// An unknown login, a denied user and a failed email get the same answer, after the timebox, as a link that was sent.
 func (p *Panel[U]) sendResetLink(r *web.Request) *web.Response {
 	started := time.Now()
 	if _, err := rate.Attempt(r, "halogen.password_reset.request:"+r.IP(), passwordResetLimit); err != nil {
@@ -153,8 +131,6 @@ func (p *Panel[U]) sendResetLink(r *web.Request) *web.Response {
 	return web.Back()
 }
 
-// requestResetLink validates the request for a link and sends it, when the
-// login finds a user whom the panel lets in.
 func (p *Panel[U]) requestResetLink(r *web.Request) error {
 	login, err := p.validatedLogin(r)
 	if err != nil {
@@ -179,7 +155,6 @@ func (p *Panel[U]) requestResetLink(r *web.Request) error {
 	return nil
 }
 
-// validatedLogin returns the request's login, once it is a valid login.
 func (p *Panel[U]) validatedLogin(r *web.Request) (string, error) {
 	input := reflect.New(reflect.StructOf([]reflect.StructField{
 		{Name: "Login", Type: reflect.TypeFor[string](), Tag: reflect.StructTag(`json:"` + p.loginField + `"`)},
@@ -196,11 +171,7 @@ func (p *Panel[U]) validatedLogin(r *web.Request) (string, error) {
 	return *login, nil
 }
 
-// showResetPassword renders the form that sets a new password, GET
-// {panel}/reset-password/{token}, which the link in the email opens with
-// the login in its query string. A link that was used, replaced, sent for
-// another login or is older than 60 minutes, or whose user the panel
-// denies, shows as expired.
+// A link that was used, replaced or sent for another login, or whose user the panel denies, shows as expired.
 func (p *Panel[U]) showResetPassword(r *web.Request) *web.Response {
 	token := r.PathValue("token")
 	login := r.URL.Query().Get("email")
@@ -228,18 +199,12 @@ func (p *Panel[U]) showResetPassword(r *web.Request) *web.Response {
 	})
 }
 
-// newPassword is the form that sets a new password through a link.
 type newPassword struct {
 	Token    string `json:"token"`
 	Password string `json:"password"`
 }
 
-// resetPassword sets the new password, POST {panel}/reset-password, and
-// leads to the login page. The token works once, and the reset logs the
-// user out of their other sessions. A token that doesn't work, or whose
-// user the panel denies, is an error on the login field, and the password
-// stays. Over the limit of the address or of the login, the login field
-// names the seconds to wait.
+// The reset logs the user out of their other sessions.
 func (p *Panel[U]) resetPassword(r *web.Request) *web.Response {
 	body, err := r.Bind[map[string]any]()
 	if err != nil {
@@ -288,8 +253,6 @@ func (p *Panel[U]) resetPassword(r *web.Request) *web.Response {
 	return web.Redirect(p.loginURL(r))
 }
 
-// loginInputSchema returns the login field of the account pages: the
-// panel's login, as an email address when its users log in with one.
 func (p *Panel[U]) loginInputSchema(ctx context.Context) *schema.TextInput {
 	login := &schema.TextInput{
 		FieldBase:    schema.FieldBase{Name: p.loginField, Label: p.loginLabel(ctx), Required: true},
@@ -302,8 +265,6 @@ func (p *Panel[U]) loginInputSchema(ctx context.Context) *schema.TextInput {
 	return login
 }
 
-// newPasswordSchema returns a field of a new password, named name and
-// labelled by the message of key.
 func (p *Panel[U]) newPasswordSchema(ctx context.Context, name, key string) *schema.TextInput {
 	return &schema.TextInput{
 		FieldBase:    schema.FieldBase{Name: name, Label: p.trans(ctx, key, nil), Required: true},
@@ -313,7 +274,6 @@ func (p *Panel[U]) newPasswordSchema(ctx context.Context, name, key string) *sch
 	}
 }
 
-// authForm returns the one-column form of an account page with inputs.
 func authForm(inputs ...*schema.TextInput) schema.Form {
 	components := make([]schema.Component, len(inputs))
 	for i, input := range inputs {

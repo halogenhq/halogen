@@ -23,7 +23,6 @@ import (
 // The pages of these tests are fixtures: a tally that an editor counts up
 // by a handler and resets by a header action, and pages declared wrong.
 
-// staffer is a signed-in user of the tally's panel.
 type staffer struct {
 	ID    int64  `json:"id"`
 	Email string `json:"email"`
@@ -95,8 +94,6 @@ func (r resetTally) Handle(context.Context, *staffer, struct{}) (*action.Result,
 	return action.Success("Reset."), nil
 }
 
-// tallyClient returns a client of a panel with the tally, and a browser of
-// the user who.
 func tallyClient(t *testing.T, count *int) (*laraveltest.Client, func(who staffer) *webtest.Client) {
 	t.Helper()
 	renderer := halogentest.NewFixtureRenderer()
@@ -163,7 +160,6 @@ func TestACustomPagesHeaderActionRunsAtThePage(t *testing.T) {
 	as(staffer{ID: 1}).PostJSON("/admin/tally/actions/archive", map[string]any{}).AssertNotFound()
 }
 
-// misnamed is a page whose query string isn't a struct.
 type misnamed struct{}
 
 func (misnamed) Component() string                                 { return "Halogen/Tally" }

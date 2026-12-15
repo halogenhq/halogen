@@ -1,13 +1,11 @@
-use std::collections::{BTreeMap, BTreeSet};
 use std::path::Path;
 
 use laravel::console::{Console, command};
 use laravel::str::Str;
 
-use super::edit;
 use super::model::{self, Crate, Declared};
-use super::project::{Flags, Note, Project, report};
-use super::stubs::render;
+use super::project::{Flags, Note, PANEL, Project, report};
+use super::stub::Uses;
 
 /// Create an action of a resource's rows, of its table's selection, or of a page's header, with its
 /// test.
@@ -88,8 +86,7 @@ struct Names {
 pub(crate) fn make(base: &Path, name: &str, target: &Target, input: bool, flags: &Flags) -> Result<Vec<Note>, String> {
     if flags.generate {
         return Err(
-            "An action's modal asks for its input, not a model's columns: `make:halogen-action` takes \
-                    no --generate."
+            "An action's modal asks for its input, not a model's columns: `make:halogen-action` takes no --generate."
                 .to_owned(),
         );
     }
@@ -122,56 +119,47 @@ pub(crate) fn make(base: &Path, name: &str, target: &Target, input: bool, flags:
         None => format!("{}::authorize(user).await", owner.name),
     };
 
-    let input_type = match input {
-        true => format!("{action}Input"),
-        false => "()".to_owned(),
-    };
-    let subject = model.as_ref().map_or("()", |model| model.name.as_str());
-    let definition = match input {
-        true => format!("ActionDefinition<{subject}, {input_type}>"),
-        false => format!("ActionDefinition<{subject}>"),
-    };
-    let (input_struct, schema) = match input {
-        true => (
-            format!(
-                "#[derive(Input, Serialize, Deserialize)]\npub struct {input_type} {{\n    /// What the action's modal \
-                 asks for.\n    pub note: Option<String>,\n}}\n\n"
-            ),
-            format!(".schema((Textarea::new({input_type}::note),))"),
-        ),
-        false => (String::new(), String::new()),
-    };
-
-    let mut uses = BTreeMap::new();
+    let mut uses = Uses::default();
     for named in [Some(owner), model.as_ref(), policy.as_ref(), Some(user)]
         .into_iter()
         .flatten()
     {
-        add(&mut uses, &named.module, &named.name);
+        uses.add(&named.module, &named.name);
     }
-    let mut halogen = vec!["Action", "ActionDefinition"];
+    uses.add("halogen", "Action");
+    uses.add("halogen", "ActionDefinition");
+    uses.add("laravel::auth", "Access");
     match target {
-        Target::Record(_) => halogen.push("ActionResult"),
-        Target::Bulk(_) => halogen.push("BulkAction"),
+        Target::Record(_) => uses.add("halogen", "ActionResult"),
+        Target::Bulk(_) => uses.add("halogen", "BulkAction"),
         Target::Page(_) => {
-            halogen.push("ActionResult");
-            add(&mut uses, "halogen::action", "PageAction");
+            uses.add("halogen", "ActionResult");
+            uses.add("halogen::action", "PageAction");
         }
     }
-    if input {
-        halogen.push("Input");
-        add(&mut uses, "halogen::form", "Textarea");
-        add(&mut uses, "serde", "Deserialize");
-        add(&mut uses, "serde", "Serialize");
-    }
-    for item in halogen {
-        add(&mut uses, "halogen", item);
-    }
     match policy {
-        Some(_) => add(&mut uses, "laravel::auth", "Ability"),
-        None => add(&mut uses, "halogen::custom", "CustomPage"),
+        Some(_) => uses.add("laravel::auth", "Ability"),
+        None => uses.add("halogen::custom", "CustomPage"),
     }
-    add(&mut uses, "laravel::auth", "Access");
+
+    let subject = model.as_ref().map_or("()", |model| model.name.as_str());
+    let mut input_type = "()".to_owned();
+    let mut definition = format!("ActionDefinition<{subject}>");
+    let mut test_input = "()".to_owned();
+    let (mut input_struct, mut schema) = (String::new(), String::new());
+    let mut exported = vec![action.as_str()];
+    if input {
+        input_type = format!("{action}Input");
+        definition = format!("ActionDefinition<{subject}, {input_type}>");
+        test_input = format!("{input_type} {{ note: None }}");
+        input_struct = project.render("action.input.rs.stub", &[("input_type", &input_type)]) + "\n";
+        schema = format!(".schema((Textarea::new({input_type}::note),))");
+        exported.push(&input_type);
+        uses.add("halogen", "Input");
+        uses.add("halogen::form", "Textarea");
+        uses.add("serde", "Deserialize");
+        uses.add("serde", "Serialize");
+    }
 
     let record = model.as_ref().map(|model| model.name.snake()).unwrap_or_default();
     let words = record.replace('_', " ");
@@ -180,29 +168,18 @@ pub(crate) fn make(base: &Path, name: &str, target: &Target, input: bool, flags:
         Target::Page(_) => owner.name.as_str(),
         _ => "",
     };
-    let test_input = match input {
-        true => format!("{input_type} {{ note: None }}"),
-        false => "()".to_owned(),
-    };
-    let exported: Vec<&str> = std::iter::once(action.as_str())
-        .chain(input.then_some(input_type.as_str()))
-        .collect();
-    let mut test_uses = BTreeMap::new();
+    let mut test_uses = Uses::default();
     for named in [Some(owner), model.as_ref(), Some(user)].into_iter().flatten() {
-        add(
-            &mut test_uses,
-            &named.module.replacen("crate::", "app::", 1),
-            &named.name,
-        );
+        test_uses.add(&named.module.replacen("crate::", "app::", 1), &named.name);
     }
     for item in &exported {
-        add(&mut test_uses, "app::admin::actions", item);
+        test_uses.add("app::admin::actions", item);
     }
     if !matches!(target, Target::Bulk(_)) {
-        add(&mut test_uses, "halogen", "Status");
+        test_uses.add("halogen", "Status");
     }
-    add(&mut test_uses, "halogen::testing::prelude", "*");
-    add(&mut test_uses, "laravel::testing::prelude", "*");
+    test_uses.add("halogen::testing::prelude", "*");
+    test_uses.add("laravel::testing::prelude", "*");
 
     let values = [
         ("action", action.as_str()),
@@ -228,43 +205,17 @@ pub(crate) fn make(base: &Path, name: &str, target: &Target, input: bool, flags:
         Target::Bulk(_) => ("action.bulk.rs.stub", "action.bulk.test.rs.stub"),
         Target::Page(_) => ("action.page.rs.stub", "action.page.test.rs.stub"),
     };
-    let (uses, test_uses) = (uses_lines(&uses), uses_lines(&test_uses));
-    let code = render(&project.stub(stub), &[&values[..], &[("uses", &uses)]].concat());
+    let code = project.render(stub, &[&values[..], &[("uses", &uses.lines())]].concat());
     project.write(&file, &code)?;
     let mut notes = vec![Note::Done(format!("Created {file}."))];
+    project.export("src/admin/actions/mod.rs", &snake, &exported, &mut notes)?;
+    project.declare(PANEL, "actions", &mut notes)?;
 
-    let actions = "src/admin/actions/mod.rs";
-    let source = project.read(actions).unwrap_or_default();
-    let items = match exported.as_slice() {
-        [one] => (*one).to_owned(),
-        many => format!("{{{}}}", many.join(", ")),
-    };
-    project.write(actions, &edit::add_module(&source, &snake, &items))?;
-    let admin = "src/admin/mod.rs";
-    if let Ok(source) = project.read(admin) {
-        let declared = edit::add_public_module(&source, "actions");
-        if declared != source {
-            project.write(admin, &declared)?;
-        }
-    }
-
-    let test_code = render(
-        &project.stub(test_stub),
-        &[&values[..], &[("uses", &test_uses)]].concat(),
-    );
-    project.write(&test, &test_code)?;
+    let code = project.render(test_stub, &[&values[..], &[("uses", &test_uses.lines())]].concat());
+    project.write(&test, &code)?;
     notes.push(Note::Done(format!("Created {test}.")));
-    for factory in [Some(user), model.as_ref()]
-        .into_iter()
-        .flatten()
-        .map(|named| named.name.as_str())
-    {
-        if krate.find(&format!("{factory}Factory")).is_none() {
-            notes.push(Note::Warn(format!(
-                "{test} creates its {factory} records with `{factory}::factory()`: give {factory} a factory before you run it."
-            )));
-        }
-    }
+    let records = std::iter::once(user).chain(model).map(|named| named.name.as_str());
+    project.check_factories(&krate, &test, records.collect(), &mut notes);
 
     let (method, list) = match target {
         Target::Record(_) => ("record_actions", "Actions"),
@@ -365,94 +316,52 @@ fn user(krate: &Crate, declared: &Declared) -> Named {
     Named::new(krate, declared.argument("user").unwrap_or("User"), "crate::models")
 }
 
-fn add(uses: &mut BTreeMap<String, BTreeSet<String>>, module: &str, item: &str) {
-    uses.entry(module.to_owned()).or_default().insert(item.to_owned());
-}
-
-/// The `use` lines of `uses`: other crates' first, then the application's.
-fn uses_lines(uses: &BTreeMap<String, BTreeSet<String>>) -> String {
-    let line = |(module, items): (&String, &BTreeSet<String>)| {
-        let items: Vec<&str> = items.iter().map(String::as_str).collect();
-        match items.as_slice() {
-            [one] => format!("use {module}::{one};\n"),
-            many => format!("use {module}::{{{}}};\n", many.join(", ")),
-        }
-    };
-    let (own, others): (Vec<_>, Vec<_>) = uses.iter().partition(|(module, _)| module.starts_with("crate::"));
-    let others: String = others.into_iter().map(line).collect();
-    let own: String = own.into_iter().map(line).collect();
-    format!("{others}\n{own}").trim().to_owned()
-}
-
 #[cfg(test)]
 mod tests {
-    use std::fs;
-    use std::path::PathBuf;
-
     use super::*;
+    use crate::console::scratch::Scratch;
 
-    struct Scratch(PathBuf);
-
-    impl Scratch {
-        fn new(name: &str) -> Self {
-            let dir = std::env::temp_dir().join(format!("halogen-make-action-{name}-{}", std::process::id()));
-            let _ = fs::remove_dir_all(&dir);
-            let scratch = Self(dir);
-            scratch.write("rustfmt.toml", "max_width = 120\n");
-            scratch.write("src/lib.rs", "pub mod admin;\npub mod models;\npub mod policies;\n");
-            scratch.write("src/admin/mod.rs", "pub mod pages;\npub mod resources;\n");
-            scratch.write(
+    /// Posts with a resource and a policy, and a settings page.
+    fn blog() -> Scratch {
+        Scratch::new(&[
+            ("rustfmt.toml", "max_width = 120\n"),
+            ("src/lib.rs", "pub mod admin;\npub mod models;\npub mod policies;\n"),
+            ("src/admin/mod.rs", "pub mod pages;\npub mod resources;\n"),
+            (
                 "src/admin/resources/mod.rs",
                 "mod posts;\n\npub use posts::PostResource;\n",
-            );
-            scratch.write(
+            ),
+            (
                 "src/admin/resources/posts.rs",
                 "#[halogen::resource(model = Post, policy = PostPolicy)]\nimpl halogen::ResourceHooks for PostResource {}\n",
-            );
-            scratch.write(
+            ),
+            (
                 "src/admin/pages/mod.rs",
                 "mod settings;\n\npub use settings::SettingsPage;\n",
-            );
-            scratch.write(
+            ),
+            (
                 "src/admin/pages/settings.rs",
                 "#[halogen::page(policy = AdminPolicy::view_settings)]\nimpl halogen::Page for SettingsPage {}\n",
-            );
-            scratch.write(
+            ),
+            (
                 "src/models/mod.rs",
                 "mod post;\nmod user;\n\npub use post::Post;\npub use user::{User, UserFactory};\n",
-            );
-            scratch.write(
+            ),
+            (
                 "src/models/post.rs",
                 "#[model]\npub struct Post {\n    pub id: i64,\n    pub title: String,\n}\n",
-            );
-            scratch.write(
+            ),
+            (
                 "src/models/user.rs",
                 "#[model]\npub struct User {\n    pub id: i64,\n}\n\n#[factory(User)]\npub struct UserFactory;\n",
-            );
-            scratch.write(
+            ),
+            (
                 "src/policies/mod.rs",
                 "mod admin;\nmod post;\n\npub use admin::AdminPolicy;\npub use post::PostPolicy;\n",
-            );
-            scratch.write("src/policies/admin.rs", "pub struct AdminPolicy;\n");
-            scratch.write("src/policies/post.rs", "pub struct PostPolicy;\n");
-            scratch
-        }
-
-        fn write(&self, file: &str, contents: &str) {
-            let path = self.0.join(file);
-            fs::create_dir_all(path.parent().unwrap()).unwrap();
-            fs::write(path, contents).unwrap();
-        }
-
-        fn read(&self, file: &str) -> String {
-            fs::read_to_string(self.0.join(file)).unwrap()
-        }
-    }
-
-    impl Drop for Scratch {
-        fn drop(&mut self) {
-            let _ = fs::remove_dir_all(&self.0);
-        }
+            ),
+            ("src/policies/admin.rs", "pub struct AdminPolicy;\n"),
+            ("src/policies/post.rs", "pub struct PostPolicy;\n"),
+        ])
     }
 
     fn flags() -> Flags {
@@ -461,7 +370,7 @@ mod tests {
 
     #[test]
     fn a_record_action_is_authorized_by_the_resources_policy_and_tested() {
-        let project = Scratch::new("record");
+        let project = blog();
 
         let notes = make(
             &project.0,
@@ -531,7 +440,7 @@ mod tests {
 
     #[test]
     fn a_bulk_action_with_an_input_asks_for_it() {
-        let project = Scratch::new("bulk");
+        let project = blog();
 
         make(
             &project.0,
@@ -568,7 +477,7 @@ mod tests {
 
     #[test]
     fn a_page_action_is_authorized_by_the_pages_policy() {
-        let project = Scratch::new("page");
+        let project = blog();
 
         make(
             &project.0,
@@ -596,7 +505,7 @@ mod tests {
 
     #[test]
     fn a_custom_page_action_is_authorized_by_the_pages_own_authorize() {
-        let project = Scratch::new("custom-page");
+        let project = blog();
         project.write(
             "src/admin/pages/mod.rs",
             "mod calendar;\nmod settings;\n\npub use calendar::CalendarPage;\npub use settings::SettingsPage;\n",
@@ -650,7 +559,7 @@ mod tests {
 
     #[test]
     fn the_flags_are_checked() {
-        let project = Scratch::new("flags");
+        let project = blog();
         let record = Target::Record("PostResource".into());
 
         let error = make(&project.0, "Publish", &record, false, &Flags::with(true, false)).unwrap_err();

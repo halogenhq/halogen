@@ -94,7 +94,7 @@ impl ProvidesScrollMetadata for DatabaseNotificationPage {
     }
 }
 
-/// The store that [`Database`](super::Database) sends to, whose user type the channel doesn't know.
+// The channel doesn't know the user type.
 trait StoreNotification: Send + Sync {
     fn store(&self, user: NotifiableKey, notification: schema::Notification) -> BoxFuture<'static, ()>;
 }
@@ -107,10 +107,7 @@ impl<S: DatabaseNotificationStore<U> + laravel::model::Model, U: 'static> StoreN
     }
 }
 
-/// The store that `Panel::database_notifications` chose, typed by the panel's user but not by its
-/// model, for the panel's endpoints and props.
 pub(crate) trait UserNotifications<U>: Send + Sync {
-    /// Makes this the store that [`Database`](super::Database) sends to.
     fn register(&self, app: &mut Registrar);
 
     fn unread_count<'a>(&self, user: &'a U) -> BoxFuture<'a, u64>;
@@ -168,13 +165,11 @@ impl<S: DatabaseNotificationStore<U> + laravel::model::Model, U: Sync + 'static>
     }
 }
 
-/// The store of the model `S`, for a panel of the users `U`.
 pub(crate) fn of<S: DatabaseNotificationStore<U> + laravel::model::Model, U: Sync + 'static>()
 -> Arc<dyn UserNotifications<U>> {
     Arc::new(Store::<S, U>(PhantomData))
 }
 
-/// Stores `notification` through the registered store.
 pub(crate) async fn store(user: NotifiableKey, notification: schema::Notification) -> laravel::Result<()> {
     let store = laravel::resolve::<dyn StoreNotification>().await.map_err(|_| {
         laravel::Error::msg(

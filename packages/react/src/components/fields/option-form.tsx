@@ -102,7 +102,7 @@ function OptionFormBody({
         return kept.length > 0 ? Object.fromEntries(kept) : undefined;
     });
     const store = useFormStore({ components: form.form.components, operation, record, draft: filled });
-    useEffect(() => onBusy(store.processing), [store.processing]);
+    useEffect(() => onBusy(store.processing), [store.processing, onBusy]);
 
     return (
         <form

@@ -31,17 +31,17 @@ func Orders() *halogen.Resource[models.Order, models.User] {
 			return table.New(table.NewTextColumn(&o.Number)).Tabs(
 				table.NewTab("all"),
 				table.NewTab("pending").
-					Icon("clock").
+					Icon(schema.IconClock).
 					Filter(&o.Status, models.OrderStatusPending).
 					BadgeCount().
 					BadgeColor(schema.ColorWarning),
 				table.NewTab("processing").
-					Icon("package").
+					Icon(schema.IconPackage).
 					Filter(&o.Status, models.OrderStatusProcessing).
 					BadgeCount().
 					BadgeColor(schema.ColorInfo),
 				table.NewTab("shipped").
-					Icon("truck").
+					Icon(schema.IconTruck).
 					Filter(&o.Status, models.OrderStatusShipped),
 			)
 		})

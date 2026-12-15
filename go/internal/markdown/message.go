@@ -11,11 +11,9 @@ import (
 	"github.com/yuin/goldmark/util"
 )
 
-// rawHTML is the parsers of raw HTML, a block's and an inline's.
 var rawHTML = []reflect.Type{reflect.TypeOf(parser.NewHTMLBlockParser()), reflect.TypeOf(parser.NewRawHTMLParser())}
 
-// messages renders a discussion's message, whose raw HTML no parser reads,
-// so that it shows as the text it is.
+// No parser reads raw HTML, so that it shows as the text it is.
 var messages = goldmark.New(
 	goldmark.WithParser(parser.NewParser(
 		parser.WithBlockParsers(withoutRawHTML(parser.DefaultBlockParsers())...),
@@ -25,7 +23,6 @@ var messages = goldmark.New(
 	goldmark.WithExtensions(extension.Strikethrough, extension.Table, extension.TaskList),
 )
 
-// withoutRawHTML returns parsers without those of raw HTML.
 func withoutRawHTML(parsers []util.PrioritizedValue) []util.PrioritizedValue {
 	return slices.DeleteFunc(parsers, func(prioritized util.PrioritizedValue) bool {
 		return slices.Contains(rawHTML, reflect.TypeOf(prioritized.Value))

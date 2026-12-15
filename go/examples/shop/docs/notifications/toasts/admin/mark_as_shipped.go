@@ -11,6 +11,7 @@ import (
 	"go.laravel.com/model"
 
 	"halogenhq.dev/halogen/action"
+	"halogenhq.dev/halogen/schema"
 
 	"shop/models"
 	"shop/policies"
@@ -21,7 +22,7 @@ type MarkAsShipped struct{}
 
 // Definition shows the action with a truck.
 func (MarkAsShipped) Definition(d *action.Definition[models.Order, struct{}]) *action.Definition[models.Order, struct{}] {
-	return d.Icon("truck")
+	return d.Icon(schema.IconTruck)
 }
 
 // Authorize lets the team ship an open order.

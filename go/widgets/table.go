@@ -155,8 +155,6 @@ func (t *TableWidget[M]) Tab(name string) *TableWidget[M] {
 	return t
 }
 
-// filterValue returns value as a filter's value: a text, a list of texts,
-// or a schema.FilterValue as it is.
 func filterValue(value any) (schema.FilterValue, error) {
 	if filter, ok := value.(schema.FilterValue); ok {
 		return filter, nil
@@ -182,7 +180,6 @@ func (*TableWidget[M]) whenVisible() bool { return false }
 
 func (*TableWidget[M]) model() reflect.Type { return reflect.TypeFor[M]() }
 
-// columnSpan is the grid's every column, as a table needs the width.
 func (*TableWidget[M]) columnSpan() schema.Responsive[schema.ColumnSpan] {
 	return schema.Responsive[schema.ColumnSpan]{Default: new(schema.ColumnSpanFull)}
 }

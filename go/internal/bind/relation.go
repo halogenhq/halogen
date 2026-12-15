@@ -167,8 +167,6 @@ func (p *Probe) Aggregate(relation Relation, fn, column string) (Field, error) {
 	return Field{}, fmt.Errorf("%s has no field for the %s of its %s: add %s %s `json:\"%s,omitzero\" model:\"%s\"`", p.Model(), fn, relation.Name, fieldName(name), kind, name, tag)
 }
 
-// fieldName returns the Go field name of a column, AuthorSumID for
-// author_sum_id.
 func fieldName(column string) string {
 	var name strings.Builder
 	for word := range strings.SplitSeq(column, "_") {

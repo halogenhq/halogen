@@ -28,9 +28,7 @@ func EntryOf(entry EntryBinder) Entry {
 	return Entry{binder: entry}
 }
 
-// bindWithin binds the entry inside layouts whose visibility is outer. Only
-// the pages that they leave out hide it: their expressions run over a form's
-// state, which an entry doesn't write.
+// A form's expressions run over its state, which an entry doesn't write, so only its layouts' pages hide it.
 func (e Entry) bindWithin(probe *bind.Probe, outer visibility) (schema.Component, []bind.Input, error) {
 	component, props, err := e.binder.BindEntry(probe, bind.EntryPlace{
 		HiddenOn:   outer.hiddenOn,

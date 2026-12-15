@@ -181,8 +181,6 @@ impl AssertableGlobalSearch {
         self.groups.iter().find(|group| group.resource.as_deref() == Some(slug))
     }
 
-    /// The result of the record whose route key is `key`: the one that links to its View or edit
-    /// page.
     fn result<R: SearchedResource>(&self, key: &str) -> Option<&GlobalSearchResult> {
         let slug = slug::<R>();
         let pages = [
@@ -217,8 +215,6 @@ fn slug<R: SearchedResource>() -> String {
     R::default().identity().slug().to_owned()
 }
 
-/// The end of the URL of `page` of the resource at `slug`, after the panel's path: its list's
-/// segment and the record's, or a simple resource's list with its edit modal.
 fn page_path<R: SearchedResource>(slug: &str, page: &ResourcePage<'_, impl RouteParam + ?Sized>) -> String {
     match page {
         ResourcePage::Index => format!("/{slug}"),
@@ -234,7 +230,6 @@ fn page_path<R: SearchedResource>(slug: &str, page: &ResourcePage<'_, impl Route
     }
 }
 
-/// The path and query of `url`, without its scheme and host.
 fn path(url: &str) -> &str {
     match url.split_once("://") {
         Some((_, rest)) => rest.find('/').map_or("", |start| &rest[start..]),

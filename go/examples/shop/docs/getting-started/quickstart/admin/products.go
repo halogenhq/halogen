@@ -5,6 +5,7 @@ package admin
 import (
 	"halogenhq.dev/halogen"
 	"halogenhq.dev/halogen/form"
+	"halogenhq.dev/halogen/schema"
 	"halogenhq.dev/halogen/table"
 
 	"shop/docs/getting-started/quickstart/models"
@@ -23,7 +24,7 @@ func Products() *halogen.Resource[models.Product, models.User] {
 			Update:  policies.UpdateProduct,
 			Delete:  policies.DeleteProduct,
 		}).
-		NavigationIcon("package").
+		NavigationIcon(schema.IconPackage).
 		RecordTitleAttribute(func(p *models.Product) *string { return &p.Name }).
 		Form(func(p *models.Product) *form.Form {
 			return form.New(

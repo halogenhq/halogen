@@ -3,7 +3,6 @@ use proc_macro2::TokenStream;
 use quote::quote;
 use syn::{DeriveInput, Expr, ExprArray, ExprPath, Fields, GenericArgument, ItemStruct, Path, PathArguments, Type};
 
-/// The columns of the discussions' table, as `halogen:install --discussions` writes its model.
 const COLUMNS: [&str; 11] = [
     "id",
     "user_id",
@@ -23,8 +22,6 @@ const FIELDS: &str = "`id: Ulid`, `user_id: Option<..>` of the user's key type, 
                       `mentions: Json<Vec<serde_json::Value>>`, `edited_at: Option<Timestamp>`, \
                       `deleted_at: Option<Timestamp>` and `created_at: Timestamp`";
 
-/// The arguments of `#[discussion(..)]`: the panel's user, and the user's columns that the mention
-/// picker searches.
 #[derive(FromDeriveInput)]
 #[darling(attributes(discussion), supports(struct_named))]
 struct Args {
@@ -33,8 +30,6 @@ struct Args {
     user: crate::args::UserArg,
 }
 
-/// `#[derive(halogen::DiscussionStore)]` with its `#[discussion(user = User, search = [User::name])]`,
-/// on the model of the discussions' table.
 pub(crate) fn expand(item: TokenStream) -> syn::Result<TokenStream> {
     let input: DeriveInput = syn::parse2(item.clone())?;
     let args = Args::from_derive_input(&input)?;
@@ -213,9 +208,10 @@ pub(crate) fn expand(item: TokenStream) -> syn::Result<TokenStream> {
         ) -> ::laravel::Result<::std::vec::Vec<#store::StoredMessage<#user>>> {
             let keys: ::std::vec::Vec<#user_key> =
                 messages.iter().filter_map(|message| message.user_id.clone()).collect();
-            let users = match keys.is_empty() {
-                true => ::std::vec::Vec::new(),
-                false => #user::query().filter(#user_meta.key.is_in(keys)).get().await?,
+            let users = if keys.is_empty() {
+                ::std::vec::Vec::new()
+            } else {
+                #user::query().filter(#user_meta.key.is_in(keys)).get().await?
             };
             ::core::result::Result::Ok(
                 messages
@@ -241,9 +237,6 @@ pub(crate) fn expand(item: TokenStream) -> syn::Result<TokenStream> {
     })
 }
 
-/// The items of a resource's expansion that answer `ResourceDiscussions::discussion`: the policy's `discuss`,
-/// or the read access, `view` or else `update`, that stands for a missing one, and its
-/// `moderate_discussion`, or the denial that stands for a missing one.
 pub(crate) fn resource_items(policy: &Path, user: &Path) -> TokenStream {
     quote! {
         mod discussion_policy {
@@ -337,7 +330,6 @@ pub(crate) fn resource_items(policy: &Path, user: &Path) -> TokenStream {
     }
 }
 
-/// The methods of a resource's discussions capability, which its records' discussions read.
 pub(crate) fn resource_methods(user: &Path) -> TokenStream {
     quote! {
         fn discussion<'a>(
@@ -415,7 +407,6 @@ pub(crate) fn resource_methods(user: &Path) -> TokenStream {
     }
 }
 
-/// The user's columns of `search = [User::name, User::email]`, at least one.
 fn search_columns(search: ExprArray) -> syn::Result<Vec<ExprPath>> {
     if search.elems.is_empty() {
         return Err(syn::Error::new_spanned(
@@ -436,8 +427,6 @@ fn search_columns(search: ExprArray) -> syn::Result<Vec<ExprPath>> {
         .collect()
 }
 
-/// The user's key type, which `user_id: Option<..>` holds, after checking that the model has every
-/// column of the table.
 fn user_key(model: &ItemStruct) -> syn::Result<&Type> {
     let Fields::Named(fields) = &model.fields else {
         return Err(syn::Error::new_spanned(
@@ -469,7 +458,6 @@ fn user_key(model: &ItemStruct) -> syn::Result<&Type> {
     })
 }
 
-/// `T` of `Option<T>`.
 fn option_of(ty: &Type) -> Option<&Type> {
     let Type::Path(path) = ty else {
         return None;

@@ -121,27 +121,20 @@ func PluginOf[P any](ctx context.Context) (P, error) {
 	return none, fmt.Errorf("halogen: no panel of the application has a plugin of type %s", reflect.TypeFor[P]())
 }
 
-// pluginHolder is a panel of any user type, as PluginOf reads its plugins
-// outside a request.
 type pluginHolder interface {
 	panelID() string
 	pluginValues() []any
 }
 
-// panelOrder holds each application's panels in the order they registered,
-// by the application's configuration, for PluginOf outside a request.
+// PluginOf reads it outside a request.
 var panelOrder sync.Map
 
-// orderedPanels is an application's panels, in the order they registered.
 type orderedPanels struct {
 	mu     sync.Mutex
 	panels []pluginHolder
 }
 
-// rememberOrder records p as a panel of the application whose configuration
-// is app, after those that registered before it, until the application is
-// gone. Laravel may register the panel more than once, which keeps its
-// place.
+// An application leaves the map once it is gone, and registering a panel again keeps its place.
 func (p *Panel[U]) rememberOrder(app *config.Config) {
 	key := weak.Make(app)
 	stored, loaded := panelOrder.LoadOrStore(key, &orderedPanels{})
@@ -156,8 +149,6 @@ func (p *Panel[U]) rememberOrder(app *config.Config) {
 	}
 }
 
-// registeredPanels returns the panels of ctx's application, in the order
-// they registered.
 func registeredPanels(ctx context.Context) []pluginHolder {
 	stored, ok := panelOrder.Load(weak.Make(config.From(ctx)))
 	if !ok {
@@ -170,11 +161,7 @@ func registeredPanels(ctx context.Context) []pluginHolder {
 	return slices.Clone(order.panels)
 }
 
-// installedPlugins holds, for each Registrar, the IDs of the plugins that a
-// panel installed in it, so that a plugin that two panels add installs
-// once, with the value of the first. Laravel registers the packages again
-// with a fresh Registrar, as laravel.Migrations does, and each gets its
-// install.
+// Keyed by Registrar, since laravel.Migrations registers the packages again with a fresh one that needs its installs.
 var installedPlugins sync.Map
 
 type pluginInstall struct {
@@ -182,8 +169,6 @@ type pluginInstall struct {
 	id  string
 }
 
-// installPlugins runs the Install of each of the panel's plugins that no
-// panel installed in app before it.
 func (p *Panel[U]) installPlugins(app *laravel.Registrar) error {
 	for _, plugin := range p.checks.plugins {
 		installer, ok := plugin.value.(PluginInstaller)

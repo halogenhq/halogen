@@ -1,6 +1,3 @@
-//! A resource's item in the sidebar, which a relation manager has none of, and the options of its
-//! pages that `#[halogen::resource]` and a store's resource share.
-
 use proc_macro2::TokenStream;
 use quote::{quote, quote_spanned};
 use syn::spanned::Spanned;
@@ -9,8 +6,6 @@ use syn::{Expr, LitInt};
 use super::Declaration;
 use crate::args::Args;
 
-/// `is_simple` and `cluster`, for a resource that is simple or in a cluster, and the create page that
-/// a simple resource hasn't. A nested resource is neither, which `Args::parse` refuses.
 pub(super) fn simple_and_cluster(args: &Args) -> TokenStream {
     let is_simple = args.simple.then(|| {
         quote! {
@@ -49,16 +44,14 @@ pub(super) fn simple_and_cluster(args: &Args) -> TokenStream {
     quote!(#is_simple #cluster)
 }
 
-/// The `Resource` methods' bodies of the sidebar's item.
 pub(super) struct Navigation {
     pub(super) icon: TokenStream,
     pub(super) group: TokenStream,
     pub(super) sort: TokenStream,
-    /// The item that the resource's item nests under, a `NavigationParent`, or `None`.
     pub(super) parent: TokenStream,
     pub(super) active_icon: TokenStream,
     pub(super) should_register: bool,
-    /// The badge, which may count records, so it may be `async`; the sidebar loads it after the page.
+    // It may count records, so it may be `async` and the sidebar loads it after the page.
     pub(super) badge: TokenStream,
 }
 
@@ -122,7 +115,6 @@ impl Navigation {
     }
 }
 
-/// The sidebar item's `icon`, an `Icon`, or `None`.
 pub(crate) fn icon(icon: Option<&Expr>) -> TokenStream {
     match icon {
         Some(icon) => quote_spanned!(icon.span()=> ::core::option::Option::Some::<::halogen::Icon>(#icon)),
@@ -130,7 +122,6 @@ pub(crate) fn icon(icon: Option<&Expr>) -> TokenStream {
     }
 }
 
-/// The resource or the page whose item the item nests under, as a `NavigationParent`, or `None`.
 pub(crate) fn parent(parent: Option<&syn::Type>) -> TokenStream {
     match parent {
         Some(parent) => quote_spanned!(parent.span()=>
@@ -140,7 +131,6 @@ pub(crate) fn parent(parent: Option<&syn::Type>) -> TokenStream {
     }
 }
 
-/// The sidebar item's place among its group's, or `None`.
 pub(crate) fn sort(sort: Option<&LitInt>) -> TokenStream {
     match sort {
         Some(sort) => quote!(::core::option::Option::Some(#sort)),
@@ -148,7 +138,6 @@ pub(crate) fn sort(sort: Option<&LitInt>) -> TokenStream {
     }
 }
 
-/// The pages' `max_content_width`, a `Width`, or `None`.
 pub(crate) fn max_content_width(width: Option<&Expr>) -> TokenStream {
     match width {
         Some(width) => quote_spanned!(width.span()=> ::core::option::Option::Some::<::halogen::Width>(#width)),
@@ -156,7 +145,6 @@ pub(crate) fn max_content_width(width: Option<&Expr>) -> TokenStream {
     }
 }
 
-/// The delay after which the edit page saves by itself, or `None`.
 pub(crate) fn autosave(delay: Option<&Expr>) -> TokenStream {
     match delay {
         Some(delay) => {

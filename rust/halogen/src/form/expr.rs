@@ -1,7 +1,3 @@
-//! Expressions on a form's live values, for the `visible_when`, `hidden_when`, `required_when` and
-//! `disabled_when` modifiers of its fields. The browser evaluates them as the user edits the form,
-//! and the server evaluates them again on the submitted values.
-
 use std::collections::HashSet;
 use std::fmt;
 use std::marker::PhantomData;
@@ -302,7 +298,6 @@ impl<M> Expression<M> {
     }
 }
 
-/// Every one of `exprs` holds: the one expression, or an `And` of their operands.
 pub(crate) fn all_of(exprs: impl IntoIterator<Item = Expr>) -> Expr {
     let mut operands: Vec<Expr> = exprs
         .into_iter()
@@ -317,7 +312,6 @@ pub(crate) fn all_of(exprs: impl IntoIterator<Item = Expr>) -> Expr {
     }
 }
 
-/// At least one of `exprs` holds: the one expression, or an `Or` of their operands.
 pub(crate) fn any_of(exprs: impl IntoIterator<Item = Expr>) -> Expr {
     let mut operands: Vec<Expr> = exprs
         .into_iter()
@@ -358,20 +352,13 @@ impl<M> From<Expression<M>> for Expr {
     }
 }
 
-/// What a field's expressions make of it over the form's values.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 pub(crate) struct FieldState {
-    /// `visible_when` fails or `hidden_when` holds.
     pub(crate) hidden: bool,
-    /// `required_when` holds.
     pub(crate) required: bool,
-    /// `disabled_when` holds.
     pub(crate) disabled: bool,
 }
 
-/// What the expressions of a form's fields make of them over one submitted input: the fields that
-/// submit nothing, because they are locked or an expression hides or disables them, and those that
-/// `required_when` requires.
 #[derive(Debug, Clone, Default)]
 pub(crate) struct FieldStates {
     excluded: HashSet<&'static str>,
@@ -379,16 +366,8 @@ pub(crate) struct FieldStates {
 }
 
 impl FieldStates {
-    /// Evaluates the expressions of `fields`, those a page shows, over `values`. A field that is
-    /// `locked`, such as a disabled or read-only one, submits nothing, and so does one that a
-    /// expression hides, unless it is `dehydrated_when_hidden`, or disables, which can change the
-    /// other fields' expressions, so this repeats until no field's state changes, as the browser does
-    /// before it submits.
-    ///
-    /// Expressions that read one another in a cycle may never settle (see [`expression_cycle`]): when
-    /// a round per field, and one more, leave some field's state still changing, this fails with
-    /// the fields whose state the last round changed, in form order, rather than pick one of the
-    /// states they alternate between.
+    // A field's state can change the others' expressions, so this repeats until none changes. Expressions in a cycle
+    // may never settle, so a round per field, and one more, bounds it, as in the browser.
     pub(crate) fn resolve(
         fields: &[&Field],
         values: &Map<String, Value>,
@@ -442,22 +421,17 @@ impl FieldStates {
         Err(unsettled)
     }
 
-    /// Whether the field is locked, or an expression hides or disables it, so that it submits nothing:
-    /// it is neither validated nor written.
     pub(crate) fn is_excluded(&self, name: &str) -> bool {
         self.excluded.contains(name)
     }
 
-    /// Whether the field's `required_when` holds.
     pub(crate) fn is_required(&self, name: &str) -> bool {
         self.required.contains(name)
     }
 }
 
-/// A cycle among the expressions that hide or disable `fields`: each field's `visible_when`,
-/// `hidden_when` or `disabled_when` reads the next one's value, and the last one's reads the
-/// first's. Such expressions may never settle, since hiding or disabling a field changes the value
-/// that decides it. `required_when` can't take part: requiring a field doesn't change its value.
+// Hiding or disabling a field changes the value that decides it. `required_when` can't take part, since requiring a
+// field doesn't.
 pub(crate) fn expression_cycle(fields: &[&Field]) -> Option<Vec<&'static str>> {
     let mut reads: Vec<(&'static str, Vec<&'static str>)> = Vec::new();
     for field in fields {
@@ -477,7 +451,6 @@ pub(crate) fn expression_cycle(fields: &[&Field]) -> Option<Vec<&'static str>> {
         .find_map(|(name, _)| cycle_from(name, &reads, &mut done, &mut path))
 }
 
-/// The first cycle that the fields `name` reads, directly or not, lead back into, after `path`.
 fn cycle_from(
     name: &'static str,
     reads: &[(&'static str, Vec<&'static str>)],
@@ -500,7 +473,6 @@ fn cycle_from(
     None
 }
 
-/// Adds the names of the fields that `expr` reads to `names`.
 pub(crate) fn fields_read<'a>(expr: &'a Expr, names: &mut Vec<&'a str>) {
     match expr {
         Expr::IsTrue { field }
@@ -829,7 +801,6 @@ mod tests {
         unsettled: Option<Vec<String>>,
     }
 
-    /// The cases that the Rust and the TypeScript resolvers share.
     #[test]
     fn resolves_every_shared_case() {
         #[derive(serde::Deserialize)]

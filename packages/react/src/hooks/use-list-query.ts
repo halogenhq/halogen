@@ -23,7 +23,7 @@ import {
 } from '@halogenhq/core/table';
 import { router, usePage } from '@inertiajs/react';
 import { announce } from '@ui-sdk/core';
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useEffectEvent, useMemo, useRef, useState } from 'react';
 import { useTranslator } from '@/lib/i18n';
 import type { ClientTable } from '@/lib/table-features';
 
@@ -66,7 +66,8 @@ export function useListQuery({
 }: Options) {
     const { panel, auth } = usePage().props;
     const t = useTranslator();
-    const querySearches = useMemo(() => searchesOf(query), [query.search, query.searchColumns]);
+    const { search, searchColumns } = query;
+    const querySearches = useMemo(() => searchesOf({ search, searchColumns }), [search, searchColumns]);
     // The searches the list last searched with, and what the inputs start from, which changes only as something other
     // than the inputs moves the searches away from that, as a reset or the browser's history does.
     const committed = useRef(querySearches);
@@ -92,12 +93,13 @@ export function useListQuery({
     // A visit of the table's own, after a search, a filter, a tab, a page or a sort, announces the summary of the
     // records it brings, which a screen reader otherwise doesn't hear of (WCAG 2.2 SC 4.1.3).
     const announcing = useRef(false);
+    const announceSummary = useEffectEvent(() => {
+        announcing.current = false;
+        announce(paginationSummary(records, t, cappedTotal(records, resource.table.countLimit, searchCapped)));
+    });
     useEffect(() => {
         if (!announcing.current) return;
-        const timer = setTimeout(() => {
-            announcing.current = false;
-            announce(paginationSummary(records, t, cappedTotal(records, resource.table.countLimit, searchCapped)));
-        }, ANNOUNCE_DELAY);
+        const timer = setTimeout(() => announceSummary(), ANNOUNCE_DELAY);
         return () => clearTimeout(timer);
     }, [records]);
 
@@ -152,7 +154,7 @@ export function useListQuery({
     // and a table without query persistence forgets its query, as one that searches readers' emails must.
     const listKey = userStorageKey('list', { auth, panel }, base);
     const restored = useRef(false);
-    useEffect(() => {
+    const remember = useEffectEvent(() => {
         if (embedded) return;
         if (resource.table.withoutQueryPersistence) return removeStorage(listKey);
         const current = window.location.search.slice(1);
@@ -166,7 +168,8 @@ export function useListQuery({
             }
         }
         writeJson(listKey, withoutCarriedTotal(current), 'text');
-    }, [query]);
+    });
+    useEffect(() => remember(), [query]);
 
     return { loading, visit, visitOptions, sortBy, applyFilters, changeFilter, reset, searched, commitSearch };
 }

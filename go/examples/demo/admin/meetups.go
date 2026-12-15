@@ -18,8 +18,7 @@ import (
 	"demo/policies"
 )
 
-// meetupZone is the chapter's city: meetups run on Hanoi time, whatever the
-// organiser's own zone.
+// Meetups run on Hanoi time, whatever the organiser's own zone.
 const meetupZone = "Asia/Ho_Chi_Minh"
 
 // Meetups is the magazine's talks, workshops and socials, at a venue or
@@ -104,11 +103,7 @@ func Meetups() *halogen.Resource[models.Meetup, models.User] {
 		ToolbarActions(action.NewBulkAction(AddSpeakersToSelected{}), action.NewDeleteBulkAction())
 }
 
-// speakers is a meetup's guest speakers, who have no account; a keynote
-// speaker leaves an email. No two speakers share a GitHub account, and the
-// event page shows each one's headshot. The organisers drag the speakers into
-// the order they take the stage, which their numbers show, and copy a
-// keynote speaker's email to write to them about the night.
+// Guest speakers have no account. The organisers drag them into the order they take the stage.
 func speakers(m *models.Meetup) *form.Repeater {
 	return form.NewRepeater(&m.Speakers).
 		Schema(func(s *models.Speaker) []form.Component {
@@ -146,8 +141,6 @@ func speakers(m *models.Meetup) *form.Repeater {
 		ColumnSpanFull()
 }
 
-// fillCapacity fills the meetup's capacity with its venue's, once the
-// organiser chooses one.
 func fillCapacity(m *models.Meetup) func(ctx context.Context, state *form.State) error {
 	return func(ctx context.Context, state *form.State) error {
 		venue, ok := state.Get(&m.VenueID)
@@ -167,15 +160,13 @@ func fillCapacity(m *models.Meetup) func(ctx context.Context, state *form.State)
 	}
 }
 
-// nextMonth copies a meetup a month later, through the create form's
-// validation, hooks and events.
+// Through the create form's validation, hooks and events.
 func nextMonth() *action.ReplicateAction {
 	later := func(at *time.Time) *time.Time {
 		if at == nil {
 			return nil
 		}
-		next := at.AddDate(0, 1, 0)
-		return &next
+		return new(at.AddDate(0, 1, 0))
 	}
 
 	return action.NewReplicateAction().

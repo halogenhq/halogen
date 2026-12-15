@@ -8,9 +8,7 @@ import (
 	"demo/models"
 )
 
-// postLinks is the magazine's side of the Redirects plugin: the website
-// serves a post at the slug of its headline, as the post's model hooks
-// write it.
+// The website serves a post at the slug of its headline, as the post's model hooks write it.
 type postLinks struct{}
 
 func (postLinks) TitleField() string { return "title" }

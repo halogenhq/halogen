@@ -1,9 +1,3 @@
-//! The capabilities of a resource or a relation manager, which a nested resource emits again for the
-//! resource bound to its parent record: its identity and sidebar item, its form, the options it
-//! offers to other resources' relationships, its reads and its writes, each method in the impl of the
-//! trait of the capability that holds it, and the `impl Resource` that hands the panel one erased
-//! object per capability that the resource has.
-
 use proc_macro2::{Ident, Span, TokenStream};
 use quote::quote;
 use syn::{ImplItem, ItemImpl};
@@ -11,37 +5,26 @@ use syn::{ImplItem, ItemImpl};
 use super::mode::Mode;
 use super::navigation::Navigation;
 
-/// What every `impl Resource` of the expansion shares.
 pub(super) struct ResourceImpl<'a> {
     pub(super) user: &'a syn::Path,
     pub(super) mode: &'a Mode,
     pub(super) navigation: &'a Navigation,
-    /// `is_simple` and `cluster`, when the resource is simple or in a cluster.
     pub(super) simple_and_cluster: &'a TokenStream,
     pub(super) tenancy_methods: &'a TokenStream,
-    /// The model each relationship of the form and filter of the table relates, by its name.
     pub(super) relationship_types: &'a [TokenStream],
     pub(super) link_types: &'a [TokenStream],
     pub(super) child_types: &'a [TokenStream],
     pub(super) title_column: &'a TokenStream,
-    /// Fills the options of the table's relationship filters into the list's schema.
     pub(super) filter_relationship_options: &'a TokenStream,
-    /// The methods of the capabilities that the resource has: its export and import, saved views,
-    /// AI access, activity log, discussions, queued actions and global search.
     pub(super) capabilities: &'a TokenStream,
     pub(super) create_action_write: &'a TokenStream,
-    /// The methods of the parts of the resource's pages (see `page_methods`).
     pub(super) page_methods: &'a TokenStream,
 }
 
-/// A capability of a resource: the accessor of `halogen::Resource` that hands it out, the trait of
-/// `halogen` that it implements, and that trait's methods.
 struct Capability {
     accessor: &'static str,
     name: &'static str,
-    /// Whether the resource may lack it, so that its accessor answers an `Option`.
     is_optional: bool,
-    /// Whether the trait takes the panel's user.
     is_by_user: bool,
     methods: &'static [&'static str],
 }
@@ -65,7 +48,6 @@ impl Capability {
     }
 }
 
-/// A resource's capabilities, in the order of `halogen::Resource`'s accessors.
 const CAPABILITIES: [Capability; 13] = [
     Capability::of(
         "identity",
@@ -260,12 +242,8 @@ const CAPABILITIES: [Capability; 13] = [
     Capability::of("discussions", "ResourceDiscussions", &["discussion"]).optional(),
 ];
 
-/// The methods of `halogen::Resource` itself, beside its accessors.
 const RESOURCE_METHODS: [&str; 1] = ["nest"];
 
-/// The capabilities of `target`, a resource's type, with the methods that its kind alone has,
-/// `methods`, the slug of `slug` and the schema of `schema`: one impl of each capability's trait
-/// that holds its methods, and the `impl Resource` that hands out each of them.
 pub(super) fn resource_impl(
     parts: &ResourceImpl,
     target: &TokenStream,
@@ -303,9 +281,6 @@ pub(super) fn resource_impl(
     capability_impls(parts.user, target, items)
 }
 
-/// `items`, the methods of a resource's capabilities, each in the impl for `target` of the trait of
-/// the capability that holds it, and the `impl Resource` that hands out every capability that the
-/// resource has: an optional one when it has a method.
 fn capability_impls(user: &syn::Path, target: &TokenStream, items: TokenStream) -> TokenStream {
     let block: ItemImpl = syn::parse2(quote!(impl Capabilities { #items })).expect("a resource's methods parse");
     let mut held: Vec<Vec<ImplItem>> = CAPABILITIES.iter().map(|_| Vec::new()).collect();
@@ -339,17 +314,18 @@ fn capability_impls(user: &syn::Path, target: &TokenStream, items: TokenStream) 
                 #(#items)*
             }
         });
-        accessors.push(match capability.is_optional {
-            true => quote! {
+        accessors.push(if capability.is_optional {
+            quote! {
                 fn #accessor(&self) -> ::core::option::Option<&dyn ::halogen::#name #by_user> {
                     ::core::option::Option::Some(self)
                 }
-            },
-            false => quote! {
+            }
+        } else {
+            quote! {
                 fn #accessor(&self) -> &dyn ::halogen::#name #by_user {
                     self
                 }
-            },
+            }
         });
     }
     quote! {
@@ -362,7 +338,6 @@ fn capability_impls(user: &syn::Path, target: &TokenStream, items: TokenStream) 
     }
 }
 
-/// The sidebar's item.
 fn navigation_methods(parts: &ResourceImpl) -> TokenStream {
     let ResourceImpl {
         user,
@@ -419,7 +394,6 @@ fn navigation_methods(parts: &ResourceImpl) -> TokenStream {
     }
 }
 
-/// The form, the table's actions and the boot's inspections.
 fn form_methods(parts: &ResourceImpl) -> TokenStream {
     let ResourceImpl {
         user,
@@ -563,7 +537,6 @@ fn form_methods(parts: &ResourceImpl) -> TokenStream {
     }
 }
 
-/// The resource's records as the options of another resource's relationships.
 fn option_methods(parts: &ResourceImpl) -> TokenStream {
     let user = parts.user;
     quote! {
@@ -677,7 +650,6 @@ fn option_methods(parts: &ResourceImpl) -> TokenStream {
     }
 }
 
-/// The list, the records and the abilities that the reads check.
 fn read_methods(parts: &ResourceImpl) -> TokenStream {
     let ResourceImpl {
         user,
@@ -939,7 +911,6 @@ fn read_methods(parts: &ResourceImpl) -> TokenStream {
     }
 }
 
-/// The writes, the actions' runs and what a record's relation managers reach.
 fn write_methods(parts: &ResourceImpl) -> TokenStream {
     let ResourceImpl {
         user,
@@ -1110,7 +1081,6 @@ mod tests {
     use crate::resource::Context;
     use crate::resource::mode::resource_mode;
 
-    /// The `impl Resource` of a posts resource with no other declaration.
     fn post_resource_impl() -> String {
         let none = quote!();
         let value = quote!(::core::default::Default::default());

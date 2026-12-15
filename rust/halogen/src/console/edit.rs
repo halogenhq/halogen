@@ -1,492 +1,864 @@
-//! Small, line-based edits of the host's source files. Each one returns `None` when the file isn't
-//! laid out as expected, so that the command prints the line to add instead of guessing.
+//! Edits of the host's Rust files, at the places that syn finds in them. Each one returns the source as
+//! it is when it has the change already, and `None` when the file doesn't parse or isn't laid out as
+//! expected, so that the command prints the code to add instead of guessing. rustfmt, which formats
+//! every Rust file that a generator writes, orders what they insert and breaks its lines.
+
+use std::ops::Range;
+
+use proc_macro2::Span;
+use syn::spanned::Spanned;
+use syn::visit::{self, Visit};
+use syn::{
+    Block, Expr, ExprCall, ExprMethodCall, File, GenericArgument, Ident, ImplItem, ImplItemFn, Item, ItemImpl, ItemMod,
+    ItemUse, Pat, Path, Stmt, Type, UseTree, Visibility,
+};
+
+use super::model::reexports;
+use super::stub::use_path;
+
+/// The trait of a resource's builders.
+pub(super) const RESOURCE_HOOKS: &str = "ResourceHooks";
+
+/// The panel's calls that register what it shows, which another one follows.
+const REGISTRATIONS: [&str; 5] = ["resource", "page", "custom_page", "profile", "plugin"];
+
+/// `source` as a file of Rust. `syn::parse_file` would cut a byte order mark or a shebang off first, which
+/// shifts every span.
+pub(super) fn parse(source: &str) -> Option<File> {
+    syn::parse_str(source).ok()
+}
+
+/// The bytes of the parsed source that `span` covers.
+pub(super) fn range(span: Span) -> Range<usize> {
+    span.byte_range()
+}
+
+/// `source` with `text` at the byte `at`.
+pub(super) fn insert(source: &str, at: usize, text: &str) -> String {
+    format!("{}{text}{}", &source[..at], &source[at..])
+}
+
+/// `source` with `lines` below the code that ends at `at`, and below a comment on the rest of its line.
+fn insert_below(source: &str, at: usize, lines: &str) -> String {
+    let rest = source[at..].lines().next().unwrap_or_default();
+    let comment = if rest.trim_start().starts_with("//") {
+        rest.len()
+    } else {
+        0
+    };
+    insert(source, at + comment, &format!("\n{lines}"))
+}
+
+/// `source` with `line` and a blank line above the first item of `file`, or at the end of a file without one.
+fn insert_first(source: &str, file: &File, line: &str) -> String {
+    match file.items.first() {
+        Some(item) => insert(source, range(item.span()).start, &format!("{line}\n\n")),
+        None => {
+            let separator = if source.is_empty() || source.ends_with('\n') {
+                ""
+            } else {
+                "\n"
+            };
+            insert(source, source.len(), &format!("{separator}{line}\n"))
+        }
+    }
+}
 
 /// Whether `source` declares `struct name`.
 pub(super) fn declares_struct(source: &str, name: &str) -> bool {
-    struct_start(source, name).is_some()
-}
-
-/// Declares `mod module;` and exports `pub use module::item;`, each in order among the others,
-/// unless the file has them already.
-pub(super) fn add_module(source: &str, module: &str, item: &str) -> String {
-    let mut lines: Vec<String> = source.lines().map(str::to_owned).collect();
-    let declared = lines.iter().any(|line| module_name(line) == Some(module));
-    let exported = exports(&lines, module, item);
-    if declared && exported {
-        return source.to_owned();
-    }
-
-    if !declared {
-        let declaration = format!("mod {module};");
-        let modules: Vec<usize> = (0..lines.len()).filter(|&i| module_name(&lines[i]).is_some()).collect();
-        match modules
+    parse(source).is_some_and(|file| {
+        file.items
             .iter()
-            .find(|&&i| module_name(&lines[i]).is_some_and(|name| name > module))
-        {
-            Some(&at) => lines.insert(attached_start(&lines, at), declaration),
-            None => match modules.last() {
-                Some(&last) => lines.insert(last + 1, declaration),
-                None => {
-                    let at = preamble_end(&lines);
-                    lines.insert(at, declaration);
-                    if lines.get(at + 1).is_some_and(|line| !line.trim().is_empty()) {
-                        lines.insert(at + 1, String::new());
-                    }
-                }
-            },
-        }
-    }
-
-    if !exported {
-        let export = format!("pub use {module}::{item};");
-        let exports: Vec<usize> = (0..lines.len()).filter(|&i| lines[i].starts_with("pub use ")).collect();
-        match exports.iter().find(|&&i| lines[i] > export) {
-            Some(&at) => lines.insert(attached_start(&lines, at), export),
-            None => match exports.last() {
-                Some(&last) => {
-                    let end = (last..lines.len()).find(|&i| lines[i].contains(';')).unwrap_or(last);
-                    lines.insert(end + 1, export);
-                }
-                None => {
-                    let last_module = (0..lines.len())
-                        .rfind(|&i| module_name(&lines[i]).is_some())
-                        .unwrap_or(0);
-                    lines.insert(last_module + 1, String::new());
-                    lines.insert(last_module + 2, export);
-                    if lines.get(last_module + 3).is_some_and(|line| !line.trim().is_empty()) {
-                        lines.insert(last_module + 3, String::new());
-                    }
-                }
-            },
-        }
-    }
-    lines.join("\n") + "\n"
-}
-
-/// Whether a `pub use module::..;` statement, on one line or several, exports `item` or everything.
-fn exports(lines: &[String], module: &str, item: &str) -> bool {
-    let prefix = format!("pub use {module}::");
-    (0..lines.len())
-        .filter(|&i| lines[i].trim_start().starts_with(&prefix))
-        .any(|start| {
-            let end = (start..lines.len()).find(|&i| lines[i].contains(';')).unwrap_or(start);
-            let statement = lines[start..=end].join(" ");
-            let path = &statement[statement.find(&prefix).unwrap_or(0) + prefix.len()..];
-            path.contains('*')
-                || path
-                    .split(|c: char| !(c.is_alphanumeric() || c == '_'))
-                    .any(|word| word == item)
-        })
-}
-
-/// The first line of the item at `at`, above the attributes and doc comments attached to it.
-pub(super) fn attached_start(lines: &[String], at: usize) -> usize {
-    (0..at)
-        .rev()
-        .take_while(|&i| {
-            let line = lines[i].trim_start();
-            line.starts_with("#[") || line.starts_with("///")
-        })
-        .last()
-        .unwrap_or(at)
-}
-
-/// Adds `.resource::<resources::Resource>()` to the panel: after its last `.resource::<..>()`, or
-/// else after `Panel::new(..)`.
-pub(super) fn add_resource(source: &str, resource: &str) -> Option<String> {
-    if source.contains(&format!("resources::{resource}")) {
-        return Some(source.to_owned());
-    }
-    let lines: Vec<&str> = source.lines().collect();
-    let indent = |line: &str| line[..line.len() - line.trim_start().len()].to_owned();
-    let (at, indent) = lines
-        .iter()
-        .rposition(|line| line.trim_start().starts_with(".resource::<") && is_balanced(line))
-        .map(|i| (i, indent(lines[i])))
-        .or_else(|| {
-            lines
-                .iter()
-                .rposition(|line| line.contains("Panel::new(") && is_balanced(line))
-                .map(|i| (i, indent(lines[i]) + "    "))
-        })?;
-
-    let anchor = lines[at].trim_end();
-    let (anchor, semicolon) = match anchor.strip_suffix(';') {
-        Some(anchor) => (anchor, ";"),
-        None => (anchor, ""),
-    };
-    let mut out: Vec<String> = lines.iter().map(|line| (*line).to_owned()).collect();
-    out[at] = anchor.to_owned();
-    out.insert(
-        at + 1,
-        format!("{indent}.resource::<resources::{resource}>(){semicolon}"),
-    );
-    Some(out.join("\n") + "\n")
-}
-
-/// Adds `call` to the panel: after its last `.resource::<..>()`, `.page::<..>()`, `.custom_page::<..>()`,
-/// `.profile::<..>()` or `.plugin::<..>()`, or else after `Panel::new(..)` and the `.id::<..>()` that
-/// names another panel, whose handlers the call's pages then route with. The source as it is when the
-/// panel has the call already, and none when there is no panel to add it to.
-pub(super) fn add_to_panel(source: &str, call: &str) -> Option<String> {
-    if source.contains(call) {
-        return Some(source.to_owned());
-    }
-    let lines: Vec<&str> = source.lines().collect();
-    let indent = |line: &str| line[..line.len() - line.trim_start().len()].to_owned();
-    let is_registration = |line: &&str| {
-        let line = line.trim_start();
-        [
-            ".resource::<",
-            ".page::<",
-            ".custom_page::<",
-            ".profile::<",
-            ".plugin::<",
-        ]
-        .iter()
-        .any(|start| line.starts_with(start))
-            && line.trim_end().trim_end_matches(';').ends_with(')')
-    };
-    let (at, indent) = lines
-        .iter()
-        .rposition(is_registration)
-        .map(|i| (i, indent(lines[i])))
-        .or_else(|| {
-            let new = lines
-                .iter()
-                .rposition(|line| line.contains("Panel::new(") && line.trim_end().ends_with(')'))?;
-            let id = (new + 1..lines.len())
-                .take_while(|&i| lines[i].trim_start().starts_with('.'))
-                .find(|&i| lines[i].trim_start().starts_with(".id::<"));
-            Some((id.unwrap_or(new), indent(lines[new]) + "    "))
-        })?;
-    let anchor = lines[at].trim_end();
-    let (anchor, semicolon) = match anchor.strip_suffix(';') {
-        Some(anchor) => (anchor, ";"),
-        None => (anchor, ""),
-    };
-    let mut out: Vec<String> = lines.iter().map(|line| (*line).to_owned()).collect();
-    out[at] = anchor.to_owned();
-    out.insert(at + 1, format!("{indent}{call}{semicolon}"));
-    Some(out.join("\n") + "\n")
-}
-
-/// Declares `pub mod name;` unless the file declares it already.
-pub(super) fn add_public_module(source: &str, name: &str) -> String {
-    let mut lines: Vec<String> = source.lines().map(str::to_owned).collect();
-    if lines.iter().any(|line| module_name(line) == Some(name)) {
-        return source.to_owned();
-    }
-    let at = preamble_end(&lines);
-    lines.insert(at, format!("pub mod {name};"));
-    if lines
-        .get(at + 1)
-        .is_some_and(|line| !line.trim().is_empty() && module_name(line).is_none())
-    {
-        lines.insert(at + 1, String::new());
-    }
-    lines.join("\n") + "\n"
-}
-
-/// `name` in a `mod name;` or `pub mod name;` line.
-fn module_name(line: &str) -> Option<&str> {
-    let line = line.trim();
-    let line = line.strip_prefix("pub ").unwrap_or(line);
-    line.strip_prefix("mod ")?.strip_suffix(';').map(str::trim)
-}
-
-/// The line after a file's inner doc comments and attributes.
-fn preamble_end(lines: &[String]) -> usize {
-    let end = lines
-        .iter()
-        .position(|line| !(line.starts_with("//!") || line.starts_with("#![")))
-        .unwrap_or(lines.len());
-    if end > 0 && lines.get(end).is_some_and(|line| line.trim().is_empty()) {
-        end + 1
-    } else {
-        end
-    }
-}
-
-fn is_balanced(line: &str) -> bool {
-    line.matches('(').count() == line.matches(')').count()
-}
-
-/// The offset of the `struct` keyword that declares `name`.
-fn struct_start(source: &str, name: &str) -> Option<usize> {
-    let needle = format!("struct {name}");
-    source.match_indices(&needle).map(|(i, _)| i).find(|&i| {
-        let before = source[..i].chars().next_back();
-        let after = source[i + needle.len()..].chars().next();
-        before.is_none_or(char::is_whitespace) && after.is_none_or(|c| !(c.is_alphanumeric() || c == '_'))
+            .any(|item| matches!(item, Item::Struct(item) if item.ident == name))
     })
 }
 
-/// The body of the function `name` in `source`, between its braces.
-pub(super) fn function_body<'a>(source: &'a str, name: &str) -> Option<&'a str> {
-    let at = function_start(source, name)?;
-    let open = at + source[at..].find('{')?;
-    Some(&source[open + 1..closing_delimiter(source, open)?])
-}
-
-/// Removes the method `name` of `source`, with its doc comments and attributes. None when the file
-/// has no such method.
-pub(super) fn remove_method(source: &str, name: &str) -> Option<String> {
-    let at = function_start(source, name)?;
-    let open = at + source[at..].find('{')?;
-    let close = closing_delimiter(source, open)?;
-    let end = source[close..].find('\n').map_or(source.len(), |n| close + n + 1);
-    let mut start = source[..at].rfind('\n').map_or(0, |n| n + 1);
-    while start > 0 {
-        let previous = source[..start - 1].rfind('\n').map_or(0, |n| n + 1);
-        let line = source[previous..start - 1].trim_start();
-        if !(line.starts_with("///") || line.starts_with("#[")) {
-            break;
-        }
-        start = previous;
+/// Declares `mod module;`, or with `public`, `pub mod module;`, below the file's other declarations. One
+/// under an attribute, such as `#[cfg(doctest)] mod docs;` at the end of the file, isn't among them.
+pub(super) fn declare_module(source: &str, module: &str, public: bool) -> Option<String> {
+    let file = parse(source)?;
+    if modules(&file).any(|declared| declared.ident == module) {
+        return Some(source.to_owned());
     }
-    // The blank line before the method goes with it.
-    if source[..start].ends_with("\n\n") {
-        start -= 1;
-    }
-    Some(format!("{}{}", &source[..start], &source[end..]))
+    let declaration = if public {
+        format!("pub mod {module};")
+    } else {
+        format!("mod {module};")
+    };
+    Some(match modules(&file).filter(is_plain).last() {
+        Some(last) => insert_below(source, range(last.span()).end, &declaration),
+        None => insert_first(source, &file, &declaration),
+    })
 }
 
-/// Adds `method`, indented as an item of the `impl`, at the end of the `impl` of `resource`'s hooks.
-/// None when the file has no such `impl`.
-pub(super) fn add_method(source: &str, resource: &str, method: &str) -> Option<String> {
-    let start = source.find(&format!("ResourceHooks for {resource} {{"))?;
-    let open = start + source[start..].find('{')?;
-    let close = closing_delimiter(source, open)?;
-    let body = source[..close].trim_end_matches(['\n', ' ']);
-    let separator = if body.ends_with('{') { "\n" } else { "\n\n" };
-    Some(format!("{body}{separator}{method}{}", &source[close..]))
-}
-
-/// Imports the `items` of `module` that no `use` of `source` names yet, after its last
-/// `use {crate}::` line, where `crate` is `module`'s first segment, or else after its last `use`.
-pub(super) fn add_uses(source: &str, module: &str, items: &[&str]) -> String {
-    let mut lines: Vec<String> = source.lines().map(str::to_owned).collect();
-    let uses: Vec<String> = (0..lines.len())
-        .filter(|&i| lines[i].starts_with("use "))
-        .map(|start| {
-            let end = (start..lines.len()).find(|&i| lines[i].contains(';')).unwrap_or(start);
-            lines[start..=end].join(" ")
-        })
+/// Declares `mod module;` and exports `items` from it with `pub use`.
+pub(super) fn add_module(source: &str, module: &str, items: &[&str]) -> Option<String> {
+    let source = declare_module(source, module, false)?;
+    let file = parse(&source)?;
+    let exports: Vec<&ItemUse> = uses(&file)
+        .filter(|item| matches!(item.vis, Visibility::Public(_)))
         .collect();
     let missing: Vec<&str> = items
         .iter()
         .copied()
-        .filter(|item| {
-            !uses.iter().any(|statement| {
-                statement
-                    .split(|c: char| !(c.is_alphanumeric() || c == '_'))
-                    .any(|word| word == *item)
-            })
-        })
+        .filter(|item| !exports.iter().any(|export| reexports(&export.tree, module, item)))
         .collect();
-    let statement = match missing.as_slice() {
-        [] => return source.to_owned(),
-        [one] => format!("use {module}::{one};"),
-        many => format!("use {module}::{{{}}};", many.join(", ")),
-    };
-    let krate = module.split("::").next().unwrap_or(module);
-    let last = |prefix: &str| {
-        (0..lines.len())
-            .rfind(|&i| lines[i].starts_with(prefix))
-            .map(|start| (start..lines.len()).find(|&i| lines[i].contains(';')).unwrap_or(start))
-    };
-    match last(&format!("use {krate}::")).or_else(|| last("use ")) {
-        Some(at) => lines.insert(at + 1, statement),
+    if missing.is_empty() {
+        return Some(source);
+    }
+    let export = format!("pub use {};", use_path(module, missing));
+    Some(match exports.last() {
+        Some(last) => insert_below(&source, range(last.span()).end, &export),
         None => {
-            let at = preamble_end(&lines);
-            lines.insert(at, statement);
-            lines.insert(at + 1, String::new());
+            let last = modules(&file)
+                .filter(is_plain)
+                .last()
+                .or_else(|| modules(&file).last())?;
+            insert_below(&source, range(last.span()).end, &format!("\n{export}"))
         }
+    })
+}
+
+/// Imports the `items` of `module` that no `use` of the file names yet, below its last `use` of the same
+/// crate, or else below its last `use` or its modules.
+pub(super) fn add_uses(source: &str, module: &str, items: &[&str]) -> Option<String> {
+    let file = parse(source)?;
+    let missing: Vec<&str> = items
+        .iter()
+        .copied()
+        .filter(|item| !uses(&file).any(|statement| imports(&statement.tree, item)))
+        .collect();
+    if missing.is_empty() {
+        return Some(source.to_owned());
     }
-    lines.join("\n") + "\n"
+    let statement = format!("use {};", use_path(module, missing));
+    let krate = module.split("::").next().unwrap_or(module);
+    let sibling = uses(&file)
+        .filter(|item| matches!(&item.tree, UseTree::Path(path) if path.ident == krate))
+        .last();
+    Some(match (sibling, uses(&file).last()) {
+        (Some(last), _) => insert_below(source, range(last.span()).end, &statement),
+        (None, Some(last)) => insert_below(source, range(last.span()).end, &format!("\n{statement}")),
+        (None, None) => match modules(&file).filter(is_plain).last() {
+            Some(last) => insert_below(source, range(last.span()).end, &format!("\n{statement}")),
+            None => insert_first(source, &file, &statement),
+        },
+    })
 }
 
-/// The offset of `fn name(`, as a whole name.
-fn function_start(source: &str, name: &str) -> Option<usize> {
-    let needle = format!("fn {name}(");
-    source
-        .match_indices(&needle)
-        .map(|(i, _)| i)
-        .find(|&i| source[..i].chars().next_back().is_none_or(char::is_whitespace))
-}
-
-/// The offset of the brace, parenthesis or bracket that closes the one at `open`, past comments
-/// and string literals.
-pub(super) fn closing_delimiter(source: &str, open: usize) -> Option<usize> {
-    let bytes = source.as_bytes();
-    let (opening, closing) = match bytes.get(open)? {
-        b'{' => (b'{', b'}'),
-        b'(' => (b'(', b')'),
-        b'[' => (b'[', b']'),
-        _ => return None,
+/// Adds `call`, such as `.resource::<resources::PostResource>()`, to the panel: after its last call of that
+/// method, or else its last registration, or else its `.id::<..>()`, whose handlers the call's pages route
+/// with, or else `Panel::new(..)`. A panel has it already when any call of the file makes it, such as one in a
+/// branch or in a function that the panel goes through.
+pub(super) fn add_to_panel(source: &str, call: &str) -> Option<String> {
+    let file = parse(source)?;
+    let (panel, calls) = panel(&file)?;
+    let added = parse_call(call)?;
+    let mut registrations = Registrations {
+        call: &added,
+        found: false,
     };
-    let (mut depth, mut i) = (0usize, open);
-    while i < bytes.len() {
-        match bytes[i] {
-            b'/' if bytes.get(i + 1) == Some(&b'/') => {
-                i = source[i..].find('\n').map_or(bytes.len(), |n| i + n);
-            }
-            b'/' if bytes.get(i + 1) == Some(&b'*') => {
-                i = source[i + 2..].find("*/").map_or(bytes.len(), |n| i + n + 3);
-            }
-            b'"' => {
-                i += 1;
-                while i < bytes.len() && bytes[i] != b'"' {
-                    i += if bytes[i] == b'\\' { 2 } else { 1 };
-                }
-            }
-            byte if byte == opening => depth += 1,
-            byte if byte == closing => {
-                depth -= 1;
-                if depth == 0 {
-                    return Some(i);
-                }
-            }
-            _ => {}
-        }
-        i += 1;
+    registrations.visit_file(&file);
+    if registrations.found {
+        return Some(source.to_owned());
     }
-    None
+    let last = |methods: &[&str]| {
+        calls
+            .iter()
+            .find(|call| methods.iter().any(|method| call.method == *method))
+    };
+    let after = last(&[added.method.to_string().as_str()])
+        .or_else(|| last(&REGISTRATIONS))
+        .or_else(|| last(&["id"]))
+        .map_or(panel.paren_token, |call| call.paren_token);
+    Some(insert_below(
+        source,
+        range(after.span.close()).end,
+        &format!("        {call}"),
+    ))
+}
+
+/// Finds a call of the same method with the same type as `call`.
+struct Registrations<'a> {
+    call: &'a ExprMethodCall,
+    found: bool,
+}
+
+impl<'ast> Visit<'ast> for Registrations<'_> {
+    fn visit_expr_method_call(&mut self, call: &'ast ExprMethodCall) {
+        self.found |= is_same(call, self.call);
+        visit::visit_expr_method_call(self, call);
+    }
+}
+
+/// The first `Panel::new(..)` of `file` and the calls on it, the last one first: those of its own chain, and
+/// those of the statements after it in its block that go on from the variable that holds the panel. A call in a
+/// branch, which not every panel gets, isn't among them.
+pub(super) fn panel(file: &File) -> Option<(&ExprCall, Vec<&ExprMethodCall>)> {
+    let mut panels = Panels(None);
+    panels.visit_file(file);
+    panels.0
+}
+
+struct Panels<'a>(Option<(&'a ExprCall, Vec<&'a ExprMethodCall>)>);
+
+impl<'ast> Visit<'ast> for Panels<'ast> {
+    fn visit_expr(&mut self, expr: &'ast Expr) {
+        match chain(expr) {
+            (Expr::Call(call), calls) if is_path(&call.func, &["Panel", "new"]) => {
+                self.0.get_or_insert((call, calls));
+            }
+            _ => visit::visit_expr(self, expr),
+        }
+    }
+
+    fn visit_block(&mut self, block: &'ast Block) {
+        let mut holders: Vec<&Ident> = Vec::new();
+        for statement in &block.stmts {
+            if self.0.is_none() {
+                self.visit_stmt(statement);
+            }
+            let Some((new, calls)) = &mut self.0 else {
+                continue;
+            };
+            let (holder, value) = match statement {
+                Stmt::Local(local) => match &local.init {
+                    Some(init) => (variable(&local.pat), &*init.expr),
+                    None => continue,
+                },
+                Stmt::Expr(Expr::Assign(assign), _) => (None, &*assign.right),
+                Stmt::Expr(expr, _) => (None, expr),
+                _ => continue,
+            };
+            match chain(value) {
+                (Expr::Call(call), _) if std::ptr::eq(call, *new) => {}
+                (Expr::Path(root), mut later) if holders.iter().any(|holder| root.path.is_ident(*holder)) => {
+                    later.append(calls);
+                    *calls = later;
+                }
+                _ => continue,
+            }
+            holders.extend(holder);
+        }
+    }
+}
+
+/// The variable that `pat` binds, as `panel` in `let panel: Panel<User> = ..`.
+fn variable(pat: &Pat) -> Option<&Ident> {
+    match pat {
+        Pat::Ident(pat) => Some(&pat.ident),
+        Pat::Type(pat) => variable(&pat.pat),
+        _ => None,
+    }
+}
+
+/// Puts `code`, the method `name`, in the `impl` of `resource`'s hooks: in place of the one that it has,
+/// with its attributes and doc comments, or else at its end.
+pub(super) fn put_method(source: &str, resource: &str, name: &str, code: &str) -> Option<String> {
+    let file = parse(source)?;
+    let hooks = implementation(&file, RESOURCE_HOOKS, Some(resource))?;
+    if let Some(method) = method(hooks, name) {
+        let Range { start, end } = range(method.span());
+        return Some(format!("{}{}{}", &source[..start], code.trim(), &source[end..]));
+    }
+    let close = range(hooks.brace_token.span.close()).start;
+    let blank = if hooks.items.is_empty() { "" } else { "\n" };
+    Some(format!(
+        "{}\n{blank}{code}{}",
+        source[..close].trim_end(),
+        &source[close..]
+    ))
+}
+
+/// Adds `call`, such as `.add::<PostsOverview>()`, to the chain of calls on its argument that the method
+/// `name` returns, in the `impl` of `hooks` for `ty`, or for any type.
+pub(super) fn add_to_method(source: &str, hooks: &str, ty: Option<&str>, name: &str, call: &str) -> Option<String> {
+    let file = parse(source)?;
+    let method = method(implementation(&file, hooks, ty)?, name)?;
+    let [Stmt::Expr(builder, None)] = method.block.stmts.as_slice() else {
+        return None;
+    };
+    let (Expr::Path(_), calls) = chain(builder) else {
+        return None;
+    };
+    let added = parse_call(call)?;
+    if calls.iter().any(|call| is_same(call, &added)) {
+        return Some(source.to_owned());
+    }
+    Some(insert_below(
+        source,
+        range(builder.span()).end,
+        &format!("            {call}"),
+    ))
+}
+
+/// Adds `admin::panel()`, the panel of the module `module`, to the application's providers: in a
+/// `.with_providers(|providers| { .. })` of the builder that `fn configure` returns, or in one of its own at
+/// the builder's end. It imports the module.
+pub(super) fn add_provider(source: &str, module: &str) -> Option<String> {
+    let file = parse(source)?;
+    let configure = file.items.iter().find_map(|item| match item {
+        Item::Fn(function) if function.sig.ident == "configure" => Some(function),
+        _ => None,
+    })?;
+    let mut panels = Calls {
+        path: &[module, "panel"],
+        found: false,
+    };
+    panels.visit_block(&configure.block);
+    if panels.found {
+        return Some(source.to_owned());
+    }
+    let Some(Stmt::Expr(builder, None)) = configure.block.stmts.last() else {
+        return None;
+    };
+    let (Expr::Call(application), calls) = chain(builder) else {
+        return None;
+    };
+    if !is_path(&application.func, &["Application", "configure"]) {
+        return None;
+    }
+    let edited = match calls.iter().find_map(|call| providers(call)) {
+        Some((providers, body)) => insert(
+            source,
+            range(body.brace_token.span.close()).start,
+            &format!("    {providers}.add({module}::panel());\n        "),
+        ),
+        None => insert_below(
+            source,
+            range(builder.span()).end,
+            &format!(
+                "        .with_providers(|providers| {{\n            providers.add({module}::panel());\n        }})"
+            ),
+        ),
+    };
+    add_uses(&edited, "crate", &[module])
+}
+
+/// The argument and the body of a `.with_providers(|providers| { .. })`, which takes another statement.
+fn providers(call: &ExprMethodCall) -> Option<(&Ident, &Block)> {
+    let Some(Expr::Closure(closure)) = call.args.first() else {
+        return None;
+    };
+    let (Some(Pat::Ident(providers)), Expr::Block(body)) = (closure.inputs.first(), &*closure.body) else {
+        return None;
+    };
+    let ends = !matches!(body.block.stmts.last(), Some(Stmt::Expr(_, None)));
+    (call.method == "with_providers" && ends).then_some((&providers.ident, &body.block))
+}
+
+/// Finds a call of the function whose path ends with `path`.
+struct Calls<'a> {
+    path: &'a [&'a str],
+    found: bool,
+}
+
+impl<'ast> Visit<'ast> for Calls<'_> {
+    fn visit_expr_call(&mut self, call: &'ast ExprCall) {
+        self.found |= is_path(&call.func, self.path);
+        visit::visit_expr_call(self, call);
+    }
+}
+
+/// The `impl` of the trait `name` in `file`, for `ty`, or for any type.
+pub(super) fn implementation<'a>(file: &'a File, name: &str, ty: Option<&str>) -> Option<&'a ItemImpl> {
+    file.items.iter().find_map(|item| match item {
+        Item::Impl(item)
+            if item
+                .trait_
+                .as_ref()
+                .is_some_and(|(_, path, _)| ends_with(path, &[name]))
+                && ty.is_none_or(|ty| matches!(&*item.self_ty, Type::Path(path) if ends_with(&path.path, &[ty]))) =>
+        {
+            Some(item)
+        }
+        _ => None,
+    })
+}
+
+pub(super) fn method<'a>(item: &'a ItemImpl, name: &str) -> Option<&'a ImplItemFn> {
+    item.items.iter().find_map(|item| match item {
+        ImplItem::Fn(method) if method.sig.ident == name => Some(method),
+        _ => None,
+    })
+}
+
+/// What a chain of method calls starts from, and the calls, the last one first.
+pub(super) fn chain(mut expr: &Expr) -> (&Expr, Vec<&ExprMethodCall>) {
+    let mut calls = Vec::new();
+    while let Expr::MethodCall(call) = expr {
+        calls.push(call);
+        expr = &call.receiver;
+    }
+    (expr, calls)
+}
+
+/// Whether `expr` is a path that ends with `segments`, as `halogen::Panel::new` ends with `Panel::new`.
+pub(super) fn is_path(expr: &Expr, segments: &[&str]) -> bool {
+    matches!(expr, Expr::Path(expr) if ends_with(&expr.path, segments))
+}
+
+fn ends_with(path: &Path, segments: &[&str]) -> bool {
+    path.segments.len() >= segments.len()
+        && path
+            .segments
+            .iter()
+            .rev()
+            .zip(segments.iter().rev())
+            .all(|(segment, name)| segment.ident == *name)
+}
+
+/// `.method::<Type>(..)` as syn parses it.
+fn parse_call(call: &str) -> Option<ExprMethodCall> {
+    syn::parse_str(&format!("builder{call}")).ok()
+}
+
+/// Whether two calls are of one method with one type, which each may name by a path of its own.
+fn is_same(a: &ExprMethodCall, b: &ExprMethodCall) -> bool {
+    let (Some(a_type), Some(b_type)) = (type_argument(a), type_argument(b)) else {
+        return false;
+    };
+    let mut segments = a_type.segments.iter().rev().zip(b_type.segments.iter().rev());
+    a.method == b.method && segments.all(|(a, b)| a.ident == b.ident)
+}
+
+fn type_argument(call: &ExprMethodCall) -> Option<&Path> {
+    match call.turbofish.as_ref()?.args.first()? {
+        GenericArgument::Type(Type::Path(ty)) => Some(&ty.path),
+        _ => None,
+    }
+}
+
+fn modules(file: &File) -> impl Iterator<Item = &ItemMod> {
+    file.items.iter().filter_map(|item| match item {
+        Item::Mod(item) => Some(item),
+        _ => None,
+    })
+}
+
+/// Whether `item` is a `mod name;` without an attribute.
+fn is_plain(item: &&ItemMod) -> bool {
+    item.content.is_none() && item.attrs.is_empty()
+}
+
+fn uses(file: &File) -> impl Iterator<Item = &ItemUse> {
+    file.items.iter().filter_map(|item| match item {
+        Item::Use(item) => Some(item),
+        _ => None,
+    })
+}
+
+/// Whether `tree` brings `name` in scope.
+fn imports(tree: &UseTree, name: &str) -> bool {
+    match tree {
+        UseTree::Path(path) => imports(&path.tree, name) || (path.ident == name && imports(&path.tree, "self")),
+        UseTree::Name(item) => item.ident == name,
+        UseTree::Rename(item) => item.rename == name,
+        UseTree::Group(group) => group.items.iter().any(|tree| imports(tree, name)),
+        UseTree::Glob(_) => false,
+    }
 }
 
 #[cfg(test)]
 mod tests {
+    use super::super::project::rustfmt;
     use super::*;
 
-    const RESOURCE: &str = "use halogen::form::Form;\nuse halogen::table::Table;\n\nuse crate::models::Post;\n\nimpl halogen::ResourceHooks for PostResource {\n    fn form(form: Form<Post>) -> Form<Post> {\n        form\n    }\n\n    /// Exports.\n    fn export(action: ExportAction<Post>) -> ExportAction<Post> {\n        action\n    }\n}\n";
+    /// What a generator writes of an edited file.
+    fn formatted(source: Option<String>) -> String {
+        rustfmt(
+            &std::env::temp_dir(),
+            &source.expect("the edit has a place in the file"),
+        )
+    }
+
+    const RESOURCE: &str = "\
+use halogen::form::Form;
+
+use crate::models::Post;
+
+impl halogen::ResourceHooks for PostResource {
+    fn form(form: Form<Post>) -> Form<Post> {
+        form
+    }
+
+    /// Exports.
+    #[allow(unused)]
+    fn export(action: ExportAction<Post>) -> ExportAction<Post> {
+        action.name(\"}\") // not the end }
+    }
+}
+";
 
     #[test]
-    fn adds_and_removes_methods_of_an_impl() {
-        let without = remove_method(RESOURCE, "export").unwrap();
+    fn a_method_is_added_or_replaced_in_the_impl_of_its_resource() {
         assert_eq!(
-            without,
-            "use halogen::form::Form;\nuse halogen::table::Table;\n\nuse crate::models::Post;\n\nimpl halogen::ResourceHooks for PostResource {\n    fn form(form: Form<Post>) -> Form<Post> {\n        form\n    }\n}\n"
+            formatted(put_method(RESOURCE, "PostResource", "table", "    fn table() {}\n")),
+            RESOURCE.replace("end }\n    }\n", "end }\n    }\n\n    fn table() {}\n")
         );
-        assert!(remove_method(RESOURCE, "import").is_none());
+        let replaced = formatted(put_method(RESOURCE, "PostResource", "export", "    fn export() {}\n"));
+        assert!(
+            replaced.ends_with("        form\n    }\n\n    fn export() {}\n}\n"),
+            "{replaced}"
+        );
         assert_eq!(
-            add_method(&without, "PostResource", "    fn table() {}\n").unwrap(),
-            "use halogen::form::Form;\nuse halogen::table::Table;\n\nuse crate::models::Post;\n\nimpl halogen::ResourceHooks for PostResource {\n    fn form(form: Form<Post>) -> Form<Post> {\n        form\n    }\n\n    fn table() {}\n}\n"
+            formatted(put_method(
+                "impl ResourceHooks for crate::PostResource {}\n",
+                "PostResource",
+                "table",
+                "    fn table() {}\n"
+            )),
+            "impl ResourceHooks for crate::PostResource {\n    fn table() {}\n}\n"
         );
-        assert!(add_method(RESOURCE, "TagResource", "    fn table() {}\n").is_none());
-        assert_eq!(function_body(RESOURCE, "form").unwrap().trim(), "form");
+        assert_eq!(put_method(RESOURCE, "TagResource", "table", "fn table() {}"), None);
+        assert_eq!(put_method("impl Broken {", "Broken", "table", "fn table() {}"), None);
     }
 
     #[test]
-    fn imports_only_the_items_not_yet_imported() {
-        let source = add_uses(RESOURCE, "halogen::export", &["ExportAction", "ExportColumn"]);
+    fn a_call_is_added_to_the_builder_that_a_method_returns() {
+        let source = "\
+impl DashboardPage for AdminDashboard {
+    fn widgets(widgets: Widgets<User>) -> Widgets<User> {
+        widgets
+    }
+}
+";
+        let add = |source: &str, call: &str| add_to_method(source, "DashboardPage", None, "widgets", call);
+        let one = formatted(add(source, ".add::<PostsOverview>()"));
+        assert_eq!(
+            one,
+            source.replace("        widgets\n", "        widgets.add::<PostsOverview>()\n")
+        );
+        assert_eq!(add(&one, ".add::<crate::widgets::PostsOverview>()"), Some(one.clone()));
+        assert!(formatted(add(&one, ".add::<PostsChart>()")).contains(".add::<PostsChart>()"));
+
+        let computed = source.replace("        widgets\n", "        let all = widgets;\n        all\n");
+        assert_eq!(add(&computed, ".add::<PostsOverview>()"), None);
+        assert_eq!(add("fn widgets() {}\n", ".add::<PostsOverview>()"), None);
+    }
+
+    #[test]
+    fn only_the_items_that_no_use_names_are_imported() {
+        let source = formatted(add_uses(RESOURCE, "halogen::export", &["ExportAction", "ExportColumn"]));
         assert!(
-            source.starts_with("use halogen::form::Form;\nuse halogen::table::Table;\nuse halogen::export::{ExportAction, ExportColumn};\n\nuse crate::models::Post;\n"),
+            source.starts_with(
+                "use halogen::export::{ExportAction, ExportColumn};\nuse halogen::form::Form;\n\nuse \
+                 crate::models::Post;\n"
+            ),
             "{source}"
         );
-        assert_eq!(add_uses(&source, "halogen::export", &["ExportColumn"]), source);
-        assert_eq!(add_uses(&source, "crate::models", &["Post"]), source);
+        assert_eq!(
+            add_uses(&source, "halogen::export", &["ExportColumn"]),
+            Some(source.clone())
+        );
+        assert_eq!(add_uses(&source, "crate::models", &["Post"]), Some(source.clone()));
+        let source = formatted(add_uses(&source, "laravel::auth", &["Access"]));
         assert!(
-            add_uses(&source, "crate::models", &["Category"])
-                .contains("use crate::models::Post;\nuse crate::models::Category;\n")
+            source.contains("use crate::models::Post;\n\nuse laravel::auth::Access;\n"),
+            "{source}"
+        );
+        assert_eq!(
+            formatted(add_uses("mod inspire;\n\nfn main() {}\n", "crate", &["admin"])),
+            "mod inspire;\n\nuse crate::admin;\n\nfn main() {}\n"
         );
     }
 
     #[test]
-    fn finds_struct_declarations_by_whole_name() {
+    fn a_struct_is_found_by_its_whole_name() {
         assert!(declares_struct("pub struct TagPolicy;", "TagPolicy"));
         assert!(!declares_struct("pub struct TagPolicyExt;", "TagPolicy"));
-        assert!(!declares_struct("pub struct MyTagPolicy;", "TagPolicy"));
+        assert!(!declares_struct(
+            "// struct TagPolicy;\nstruct MyTagPolicy;",
+            "TagPolicy"
+        ));
     }
 
     #[test]
-    fn adds_modules_in_order() {
+    fn a_module_is_declared_and_exported_in_order() {
+        let add = |source: &str, module: &str, item: &str| formatted(add_module(source, module, &[item]));
         let source =
             "mod categories;\nmod users;\n\npub use categories::CategoryResource;\npub use users::UserResource;\n";
         assert_eq!(
-            add_module(source, "tags", "TagResource"),
-            "mod categories;\nmod tags;\nmod users;\n\npub use categories::CategoryResource;\npub use tags::TagResource;\npub use users::UserResource;\n"
+            add(source, "tags", "TagResource"),
+            "mod categories;\nmod tags;\nmod users;\n\npub use categories::CategoryResource;\npub use \
+             tags::TagResource;\npub use users::UserResource;\n"
         );
+        assert_eq!(add_module(source, "users", &["UserResource"]), Some(source.to_owned()));
         assert_eq!(
-            add_module(source, "zebras", "ZebraResource"),
-            "mod categories;\nmod users;\nmod zebras;\n\npub use categories::CategoryResource;\npub use users::UserResource;\npub use zebras::ZebraResource;\n"
-        );
-        assert_eq!(add_module(source, "users", "UserResource"), source);
-        assert_eq!(
-            add_module("", "tags", "TagResource"),
+            add("", "tags", "TagResource"),
             "mod tags;\n\npub use tags::TagResource;\n"
         );
-        let multiline = "mod post;\n\npub use post::{\n    Post, PostPolicy,\n};\n";
-        assert_eq!(
-            add_module(multiline, "tag", "TagPolicy"),
-            "mod post;\nmod tag;\n\npub use post::{\n    Post, PostPolicy,\n};\npub use tag::TagPolicy;\n"
-        );
+
+        let grouped = "mod post;\n\npub use post::{\n    // the model\n    Post,\n    PostPolicy,\n};\n";
+        let added = add(grouped, "tag", "TagPolicy");
+        assert!(added.starts_with("mod post;\nmod tag;\n\npub use post::{\n"), "{added}");
+        assert!(added.ends_with("};\npub use tag::TagPolicy;\n"), "{added}");
     }
 
     #[test]
-    fn exports_the_item_of_a_module_declared_already() {
+    fn an_item_is_exported_from_a_module_that_is_declared() {
+        let add = |source: &str| add_module(source, "admin", &["AdminPolicy"]);
         assert_eq!(
-            add_module(
-                "mod admin;\nmod post;\n\npub use post::PostPolicy;\n",
-                "admin",
-                "AdminPolicy"
-            ),
+            formatted(add("mod admin;\nmod post;\n\npub use post::PostPolicy;\n")),
             "mod admin;\nmod post;\n\npub use admin::AdminPolicy;\npub use post::PostPolicy;\n"
         );
         assert_eq!(
-            add_module("mod admin;\n", "admin", "AdminPolicy"),
-            "mod admin;\n\npub use admin::AdminPolicy;\n"
+            formatted(add("mod admin; // the panel's\n")),
+            "mod admin; // the panel's\n\npub use admin::AdminPolicy;\n"
         );
         for exported in [
             "mod admin;\n\npub use admin::{AdminPolicy, Other};\n",
             "mod admin;\n\npub use admin::{\n    Other,\n    AdminPolicy,\n};\n",
             "mod admin;\n\npub use admin::*;\n",
         ] {
-            assert_eq!(add_module(exported, "admin", "AdminPolicy"), exported);
+            assert_eq!(add(exported).as_deref(), Some(exported));
         }
         assert_eq!(
-            add_module("mod admin;\n\npub use admin::AdminPolicyExt;\n", "admin", "AdminPolicy"),
+            formatted(add("mod admin;\n\npub use admin::AdminPolicyExt;\n")),
             "mod admin;\n\npub use admin::AdminPolicy;\npub use admin::AdminPolicyExt;\n"
         );
     }
 
     #[test]
-    fn keeps_attributes_with_the_items_they_belong_to() {
-        let source = "mod category;\n#[path = \"custom_post.rs\"]\nmod post;\n\npub use category::Category;\n#[cfg(feature = \"posts\")]\npub use post::Post;\n";
+    fn an_attribute_stays_with_its_item() {
+        let source = "\
+mod category;
+#[path = \"custom_post.rs\"]
+mod post;
+
+pub use category::Category;
+#[cfg(feature = \"posts\")]
+pub use post::Post;
+";
         assert_eq!(
-            add_module(source, "file", "File"),
-            "mod category;\nmod file;\n#[path = \"custom_post.rs\"]\nmod post;\n\npub use category::Category;\npub use file::File;\n#[cfg(feature = \"posts\")]\npub use post::Post;\n"
+            formatted(add_module(source, "file", &["File"])),
+            source
+                .replace("mod category;\n", "mod category;\nmod file;\n")
+                .replace("Category;\n#", "Category;\npub use file::File;\n#")
+        );
+        assert_eq!(
+            formatted(declare_module(
+                "pub mod models;\n\n#[cfg(doctest)]\nmod docs;\n",
+                "admin",
+                true
+            )),
+            "pub mod admin;\npub mod models;\n\n#[cfg(doctest)]\nmod docs;\n"
         );
     }
 
     #[test]
-    fn registers_a_resource_after_the_last_one() {
-        let source = "pub fn panel() -> Panel<User> {\n    Panel::new(AdminPolicy::view_panel)\n        .resource::<resources::UserResource>()\n}\n";
+    fn a_module_is_declared_above_the_items_of_a_file_without_one() {
+        let declare = |source: &str| declare_module(source, "resources", true);
         assert_eq!(
-            add_resource(source, "TagResource").unwrap(),
-            "pub fn panel() -> Panel<User> {\n    Panel::new(AdminPolicy::view_panel)\n        .resource::<resources::UserResource>()\n        .resource::<resources::TagResource>()\n}\n"
+            formatted(declare("//! The panel.\n\n/// Builds it.\nfn panel() {}\n")),
+            "//! The panel.\n\npub mod resources;\n\n/// Builds it.\nfn panel() {}\n"
         );
-        assert_eq!(add_resource(source, "UserResource").unwrap(), source);
-
-        let bare = "fn panel() -> Panel<User> {\n    let panel = Panel::new(AdminPolicy::view_panel);\n    panel\n}\n";
         assert_eq!(
-            add_resource(bare, "TagResource").unwrap(),
-            "fn panel() -> Panel<User> {\n    let panel = Panel::new(AdminPolicy::view_panel)\n        .resource::<resources::TagResource>();\n    panel\n}\n"
+            declare("//! The panel.\n").as_deref(),
+            Some("//! The panel.\npub mod resources;\n")
         );
-        assert!(add_resource("fn panel() {}\n", "TagResource").is_none());
-    }
-
-    #[test]
-    fn declares_the_resources_module_once() {
         assert_eq!(
-            add_public_module("use halogen::Panel;\n", "resources"),
-            "pub mod resources;\n\nuse halogen::Panel;\n"
+            declare("//! The panel.").as_deref(),
+            Some("//! The panel.\npub mod resources;\n")
         );
+        assert_eq!(declare("").as_deref(), Some("pub mod resources;\n"));
         let declared = "pub mod resources;\n\nuse halogen::Panel;\n";
-        assert_eq!(add_public_module(declared, "resources"), declared);
+        assert_eq!(declare(declared).as_deref(), Some(declared));
+        assert_eq!(declare("pub mod resources\n"), None);
+    }
+
+    #[test]
+    fn a_place_is_found_after_a_byte_order_mark_and_text_of_several_bytes() {
         assert_eq!(
-            add_public_module("//! The panel.\n\nmod other;\n", "resources"),
-            "//! The panel.\n\npub mod resources;\nmod other;\n"
+            declare_module("\u{feff}// Bài viết, 記事\nmod post;\nfn é() {}\n", "tag", false).as_deref(),
+            Some("\u{feff}// Bài viết, 記事\nmod post;\nmod tag;\nfn é() {}\n")
         );
+    }
+
+    #[test]
+    fn a_call_follows_the_panels_last_one_of_its_kind() {
+        let source = "\
+pub fn panel() -> Panel<User, Admin> {
+    Panel::new(AdminPolicy::view_panel)
+        .id::<Admin>()
+        .resource::<resources::UserResource>() // staff, with a )
+        .brand_name(\"The (Forge\")
+}
+";
+        assert_eq!(
+            formatted(add_to_panel(source, ".resource::<resources::TagResource>()")),
+            source.replace(
+                "with a )\n",
+                "with a )\n        .resource::<resources::TagResource>()\n"
+            )
+        );
+        // What the panel has, under any path of the type.
+        assert_eq!(
+            add_to_panel(source, ".resource::<UserResource>()").as_deref(),
+            Some(source)
+        );
+        // A first page follows the other registrations, and any of them follows the panel's ID.
+        assert_eq!(
+            formatted(add_to_panel(source, ".page::<pages::Reports>()")),
+            source.replace("with a )\n", "with a )\n        .page::<pages::Reports>()\n")
+        );
+        let empty = source.replace(
+            "        .resource::<resources::UserResource>() // staff, with a )\n",
+            "",
+        );
+        assert_eq!(
+            formatted(add_to_panel(&empty, ".page::<pages::Reports>()")),
+            empty.replace(
+                "        .id::<Admin>()\n",
+                "        .id::<Admin>()\n        .page::<pages::Reports>()\n"
+            )
+        );
+    }
+
+    #[test]
+    fn a_call_is_added_to_a_panel_without_one() {
+        let bare = "fn panel() -> Panel<User> {\n    let panel = Panel::new(AdminPolicy::view_panel);\n    panel\n}\n";
+        let added = formatted(add_to_panel(bare, ".resource::<resources::TagResource>()"));
+        assert!(
+            added.contains("Panel::new(AdminPolicy::view_panel)")
+                && added.contains(".resource::<resources::TagResource>();"),
+            "{added}"
+        );
+        let resource = ".resource::<resources::TagResource>()";
+        assert_eq!(add_to_panel("fn panel() {}\n", resource), None);
+        assert_eq!(add_to_panel("// Panel::new(AdminPolicy::view_panel)\n", resource), None);
+    }
+
+    // The panel is configured over several statements, as The Forge's is.
+    const SPLIT: &str = "\
+pub fn panel() -> Panel<User> {
+    let panel = Panel::new(AdminPolicy::view_panel).brand_name(\"The Forge\");
+    let panel = match demo() {
+        Some(_) => panel.custom_page::<pages::Reset>(),
+        None => panel,
+    };
+    let panel = panel.resource::<resources::PostResource>();
+    panel
+        .dashboard::<AdminDashboard>()
+        .resource::<resources::CommentResource>()
+        .theme(\"/theme.css\")
+}
+";
+
+    #[test]
+    fn a_call_on_the_variable_that_holds_the_panel_is_the_panels() {
+        for registered in [
+            ".resource::<resources::PostResource>()",
+            ".resource::<resources::CommentResource>()",
+            ".dashboard::<AdminDashboard>()",
+            // In a branch.
+            ".custom_page::<pages::Reset>()",
+        ] {
+            assert_eq!(add_to_panel(SPLIT, registered).as_deref(), Some(SPLIT), "{registered}");
+        }
+        assert_eq!(
+            formatted(add_to_panel(SPLIT, ".resource::<resources::TagResource>()")),
+            SPLIT.replace(
+                "CommentResource>()\n",
+                "CommentResource>()\n        .resource::<resources::TagResource>()\n"
+            )
+        );
+        // After the last registration, not the one in the branch.
+        assert_eq!(
+            formatted(add_to_panel(SPLIT, ".custom_page::<pages::Calendar>()")),
+            SPLIT.replace(
+                "CommentResource>()\n",
+                "CommentResource>()\n        .custom_page::<pages::Calendar>()\n"
+            )
+        );
+    }
+
+    #[test]
+    fn a_call_that_the_panel_gets_in_another_function_is_the_panels() {
+        let source = "\
+pub fn panel() -> Panel<User> {
+    resources(Panel::new(AdminPolicy::view_panel))
+}
+
+fn resources(panel: Panel<User>) -> Panel<User> {
+    panel.resource::<resources::PostResource>()
+}
+";
+        assert_eq!(
+            add_to_panel(source, ".resource::<resources::PostResource>()").as_deref(),
+            Some(source)
+        );
+    }
+
+    #[test]
+    fn a_call_follows_the_panels_id_in_a_later_statement() {
+        let source = "\
+pub fn panel() -> Panel<User, Support> {
+    let panel: Panel<User> = Panel::new(SupportPolicy::view_panel);
+    let mut panel = panel.id::<Support>();
+    panel = panel.brand_name(\"Support\");
+    panel
+}
+";
+        let added = add_to_panel(source, ".page::<pages::Reports>()").expect("the panel takes the page");
+        assert!(
+            added.contains("panel.id::<Support>()\n        .page::<pages::Reports>();\n"),
+            "{added}"
+        );
+    }
+
+    const APP: &str = "\
+use laravel::Application;
+use laravel::foundation::ApplicationBuilder;
+
+pub fn configure() -> ApplicationBuilder {
+    Application::configure()
+        .with_middleware(|middleware, _| {
+            middleware.web(|web| web);
+        })
+}
+
+pub fn create() -> Application {
+    configure().create()
+}
+";
+
+    #[test]
+    fn a_provider_is_added_to_the_application_or_to_the_providers_it_has() {
+        let providers = "\
+        .with_providers(|providers| {
+            providers.add(admin::panel());
+        })
+";
+        let installed = formatted(add_provider(APP, "admin"));
+        assert!(
+            installed.starts_with(
+                "use laravel::Application;\nuse laravel::foundation::ApplicationBuilder;\n\nuse crate::admin;\n"
+            ),
+            "{installed}"
+        );
+        assert!(
+            installed.contains(&format!("        }})\n{providers}}}\n")),
+            "{installed}"
+        );
+        assert_eq!(add_provider(&installed, "admin"), Some(installed.clone()));
+
+        let two = formatted(add_provider(&installed, "support"));
+        assert!(
+            two.contains("            providers.add(admin::panel());\n            providers.add(support::panel());\n"),
+            "{two}"
+        );
+        assert!(two.contains("use crate::admin;\nuse crate::support;\n"), "{two}");
+    }
+
+    #[test]
+    fn a_provider_is_left_to_an_application_of_another_shape() {
+        for source in [
+            "pub fn create() -> Application {\n    build()\n}\n",
+            "pub fn configure() -> ApplicationBuilder {\n    build()\n}\n",
+            "pub fn configure() -> ApplicationBuilder {\n    Application::configure();\n}\n",
+        ] {
+            assert_eq!(add_provider(source, "admin"), None, "{source}");
+        }
     }
 }

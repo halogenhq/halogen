@@ -1,13 +1,3 @@
-//! Typed model columns and relations, as Halogen's builders take them.
-//!
-//! A [`ModelColumn`] is a column of a model, such as `Post::title`, whose value type bounds the
-//! fields and columns that take it, as `TextInput::new(Post::title)` does, and [`HasRelation`] gives
-//! the related model of a relation, such as `Post::comments` in `TextColumn::count(Post::comments)`.
-//! Every `laravel::model::Model` has them, with the key, the query and the rules that the builders
-//! name, through the impls of this module: `halogen` enables laravel-rust's `database` feature and
-//! names no driver, which the host's driver feature completes. The unit tests implement the traits
-//! for stand-in models.
-
 use std::any::{Any, TypeId};
 use std::collections::BTreeMap;
 use std::net::{IpAddr, Ipv4Addr, Ipv6Addr};
@@ -239,8 +229,6 @@ impl<M: Model + Serialize> StoredRecords for M {
     }
 }
 
-/// The rows of the model's table on its connection, as a table query, which no scope of the model
-/// narrows.
 pub(crate) fn table_rows<M: Model>() -> laravel::db::Builder {
     let rows = laravel::db::table(M::META.table);
     match M::META.connection {
@@ -325,8 +313,6 @@ impl RelationKey {
     }
 }
 
-/// The relation and the value that a relation column shows. Each relation method has a type of its
-/// own, whose `TypeId` tells the relation.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) struct RelationSource {
     relation: TypeId,
@@ -345,7 +331,6 @@ impl RelationSource {
         self.value
     }
 
-    /// The name that `keys` give the column of this source.
     pub(crate) fn key(&self, keys: &[RelationKey]) -> Option<&'static str> {
         keys.iter().find(|key| key.source == *self).map(|key| key.key)
     }
@@ -423,7 +408,6 @@ macro_rules! integer_text_input_value {
 
 integer_text_input_value!(i8, i16, i32, i64, u8, u16, u32, u64, usize);
 
-/// Text input values that read as text of their own: a `Decimal`'s digits, or an IP address.
 macro_rules! typed_text_input_value {
     ($($ty:ty => $kind:ident: $kind_ty:ty = $value:expr;)*) => {
         $(
@@ -849,7 +833,6 @@ impl Code for Option<serde_json::Value> {
     const JSON: bool = true;
 }
 
-/// "created_at" becomes "Created at", and "user__name" "User name", as Filament derives labels.
 pub(crate) fn label_for(name: &str) -> String {
     let words = name
         .split('_')
@@ -863,8 +846,6 @@ pub(crate) fn label_for(name: &str) -> String {
     }
 }
 
-/// Stand-in models for unit tests, whose rules and queries the tests read without a database: a
-/// `Post` with its `user` and its `comments`.
 #[cfg(test)]
 pub(crate) mod fixtures {
     use std::collections::BTreeMap;
@@ -897,13 +878,11 @@ pub(crate) mod fixtures {
         }
     }
 
-    /// The `unique` rule that a test's `unique_where` changes: its conditions, as text.
     impl HasUniqueRule for Post {
         type Unique = String;
     }
 
-    /// The `exists` rule of a post's id, which a test's `exists_in` takes: the ids 1 and 2, in
-    /// place of the database's lookup.
+    // The ids 1 and 2, in place of the database's lookup.
     impl HasExistsRule<Post> for Column<i64> {
         type Exists = laravel::validation::Rule;
 
@@ -912,8 +891,7 @@ pub(crate) mod fixtures {
         }
     }
 
-    /// The `unique` rule of a user's email, which a test's `unique_in` names: a taken address, in
-    /// place of the database's lookup.
+    // A taken address, in place of the database's lookup.
     impl HasUniqueInRule<User> for Column<String, User> {
         type Unique = laravel::validation::Rule;
 
@@ -948,7 +926,6 @@ pub(crate) mod fixtures {
         pub const EMAIL: Column<String, User> = Column("email", PhantomData);
     }
 
-    /// A query of the users, as the conditions that narrow it.
     impl HasQuery for User {
         type Query = Vec<String>;
     }

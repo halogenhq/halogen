@@ -1,6 +1,6 @@
 import { Link, usePage } from '@inertiajs/react';
 import { PanelLeftIcon, XIcon } from 'lucide-react';
-import { lazy, type CSSProperties, type ReactNode } from 'react';
+import { type CSSProperties, type ReactNode } from 'react';
 import { Suspense } from '@/components/suspense';
 import { BrandLogo, BrandMonogram } from '@/components/brand-logo';
 import { DatabaseNotificationsTrigger } from '@/components/database-notifications-trigger';
@@ -24,13 +24,12 @@ import {
 import { useShellSidebar } from '@/hooks/use-shell-sidebar';
 import { cn } from '@/lib/cn';
 import { useDirection, useTranslator } from '@/lib/i18n';
+import { lazyExport } from '@/lib/lazy';
 
 const SIDEBAR_ID = 'halogen-sidebar';
 
 // Only a panel with tenants draws the tenant menu.
-export const TenantMenu = lazy(() =>
-    import('@/components/shell/tenant-menu').then((module) => ({ default: module.TenantMenu })),
-);
+export const TenantMenu = lazyExport(() => import('@/components/shell/tenant-menu'), 'TenantMenu');
 
 // As high as the menu's trigger, so that what follows it doesn't move as it arrives (UX-062). The sidebar sits on the
 // skeleton's own tone, so it takes the sidebar's next step.

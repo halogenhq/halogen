@@ -77,8 +77,6 @@ impl<M> DateFilter<M> {
 
 filter!(DateFilter);
 
-/// How a date column compares with days and minutes: a column of dates with days, a date and time
-/// with its own wall moments, and a timestamp with the moments of the request's time zone.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) struct Moments {
     without_time: bool,
@@ -93,16 +91,15 @@ impl Moments {
         }
     }
 
-    /// The column's value at the first moment that `end` keeps.
     pub(crate) fn first(self, end: End) -> Option<Value> {
         self.at(end.first())
     }
 
-    /// The column's value at the last moment that `end` keeps.
     pub(crate) fn last(self, end: End) -> Option<Value> {
-        match self.without_time {
-            true => self.at(end.first()),
-            false => self.at(end.last()?),
+        if self.without_time {
+            self.at(end.first())
+        } else {
+            self.at(end.last()?)
         }
     }
 
@@ -116,7 +113,6 @@ impl Moments {
     }
 }
 
-/// One end of a range: a day, or on a column with a time, a day and a minute.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub(crate) enum End {
     Day(Date),
@@ -124,8 +120,6 @@ pub(crate) enum End {
 }
 
 impl End {
-    /// The end that `text` names, `None` for an open end, or an error for text that names neither
-    /// a day nor, on a column with a time, a minute.
     pub(crate) fn parse(text: &str, with_time: bool) -> Result<Option<Self>, ()> {
         let text = text.trim();
         if text.is_empty() {
@@ -136,13 +130,13 @@ impl End {
         };
         let day = day.parse::<Date>().map_err(drop)?;
         let time = time.parse::<Time>().map_err(drop)?;
-        match with_time && time.second() == 0 && time.subsec_nanosecond() == 0 {
-            true => Ok(Some(Self::Minute(day.to_datetime(time)))),
-            false => Err(()),
+        if with_time && time.second() == 0 && time.subsec_nanosecond() == 0 {
+            Ok(Some(Self::Minute(day.to_datetime(time))))
+        } else {
+            Err(())
         }
     }
 
-    /// The first moment the end keeps, as a wall date and time.
     fn first(self) -> DateTime {
         match self {
             Self::Day(day) => day.to_datetime(Time::midnight()),
@@ -150,8 +144,7 @@ impl End {
         }
     }
 
-    /// The last microsecond the end keeps, the precision that laravel-rust stores, as a wall date
-    /// and time.
+    // laravel-rust stores microseconds.
     fn last(self) -> Option<DateTime> {
         let next = match self {
             Self::Day(day) => day.tomorrow().ok()?.to_datetime(Time::midnight()),
@@ -179,9 +172,10 @@ impl<M: 'static> TableFilter<M> for DateFilter<M> {
     /// `from..until`, either of which may be left out, each a day such as `2026-01-31`, with a
     /// filter that takes [`time`](DateFilter::time)s, or a minute such as `2026-01-31T17:30`.
     fn json_schema(&self) -> Schema {
-        let end = match self.time {
-            true => "[0-9]{4}-[0-9]{2}-[0-9]{2}(?:T[0-9]{2}:[0-9]{2})?",
-            false => "[0-9]{4}-[0-9]{2}-[0-9]{2}",
+        let end = if self.time {
+            "[0-9]{4}-[0-9]{2}-[0-9]{2}(?:T[0-9]{2}:[0-9]{2})?"
+        } else {
+            "[0-9]{4}-[0-9]{2}-[0-9]{2}"
         };
         let mut range = string_matching(&format!("(?:{end})?\\.\\.(?:{end})?"));
         range.insert(
@@ -212,8 +206,6 @@ impl<M: 'static> TableFilter<M> for DateFilter<M> {
     }
 }
 
-/// The instant of the wall date and time `moment` in `zone`, in RFC 3339. A time that a change of
-/// the clocks skips is the moment after the gap, as the zone's rules resolve it.
 fn instant(moment: DateTime, zone: &TimeZone) -> Option<String> {
     moment
         .to_zoned_datetime(zone.clone())

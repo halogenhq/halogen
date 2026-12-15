@@ -24,7 +24,6 @@ pub struct TimePicker<M> {
     native: bool,
     min_time: Option<civil::Time>,
     max_time: Option<civil::Time>,
-    /// The steps of the time, which the steps' rule shares.
     steps: Arc<Steps>,
     model: PhantomData<fn() -> M>,
 }
@@ -159,8 +158,7 @@ enum Limit {
     Max(civil::Time),
 }
 
-/// The earliest or latest time a picker accepts. Input that is no time is left for the column to
-/// reject.
+// Input that is no time is left for the column to reject.
 #[derive(Debug, Clone, Copy)]
 struct TimeBound(Limit);
 
@@ -203,7 +201,6 @@ mod tests {
         serde_json::to_value(FormComponent::<Post>::to_schema(picker)).unwrap()
     }
 
-    /// The errors of `value` for the `starts_at` field, validated without waiting.
     fn errors(form: &Form<Post>, value: Value) -> Vec<String> {
         let Value::Object(input) = json!({ "starts_at": value }) else {
             unreachable!()

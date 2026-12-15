@@ -19,8 +19,6 @@ type Action interface {
 	BindFormAction(probe *bind.Probe) (bind.FormAction, error)
 }
 
-// bindActions binds actions beside the field of column, none for a layout's,
-// keeps them for the form that the probe binds, and returns their schema.
 func bindActions(probe *bind.Probe, column string, actions []Action) ([]schema.FormAction, error) {
 	var bound []schema.FormAction
 	var problems []error
@@ -76,8 +74,6 @@ func (a *Actions) bindWithin(probe *bind.Probe, outer visibility) (schema.Compon
 	return component, nil, errors.Join(err, actionsErr, componentErr)
 }
 
-// fieldActions are the actions beside a field: next to its hint, and for a
-// text input at the start and the end of its box.
 type fieldActions struct {
 	hint   []Action
 	prefix []Action
@@ -92,7 +88,6 @@ func (f *field[F]) HintAction(action Action) F {
 	return f.self
 }
 
-// apply binds the field's actions beside its column and sets them on base.
 func (a fieldActions) apply(probe *bind.Probe, column string, base *schema.FieldBase) error {
 	var problems []error
 	var err error

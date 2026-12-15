@@ -40,8 +40,6 @@ pub struct TestFormState<M> {
     model: PhantomData<fn() -> M>,
 }
 
-/// What a live change runs on: a resource's or a relation manager's create or edit form, or a schema
-/// page's form, which has no record.
 #[derive(Debug, Clone, Copy)]
 pub(super) enum Target {
     Record,
@@ -152,8 +150,6 @@ impl<M> TestFormState<M> {
         self.set_in(list.name(), index, Some("data"), column.name(), value)
     }
 
-    /// Sets `name` in the item at `index` of the list `list`, under its `within` member for a block,
-    /// and makes its path the changed field.
     #[track_caller]
     fn set_in(mut self, list: &str, index: usize, within: Option<&str>, name: &str, value: Value) -> Self {
         let Some(item) = self

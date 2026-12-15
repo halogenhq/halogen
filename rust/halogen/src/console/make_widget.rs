@@ -6,8 +6,7 @@ use laravel::str::Str;
 use super::edit;
 use super::install::DASHBOARD;
 use super::model::{self, Crate, Found, Kind as FieldKind};
-use super::project::{Flags, Note, Project, report};
-use super::stubs::render;
+use super::project::{Edit, Flags, Note, PANEL, Project, report};
 
 /// Create a widget for the dashboard or a resource's page: a stats overview, a chart, or a table of
 /// a resource's records. The dashboard that `halogen:install` writes shows it, unless
@@ -119,49 +118,34 @@ pub(crate) fn make(base: &Path, name: &str, options: &Options<'_>) -> Result<Vec
     let file = format!("src/admin/widgets/{snake}.rs");
     project.refuse_existing(&file, options.force)?;
 
-    let mut notes = Vec::new();
     let label = widget.headline();
+    let values = [("widget", widget.as_str()), ("label", &label)];
     let code = match (options.kind, &options.model) {
-        (Kind::Stats, None) => render(
-            &project.stub("widget.stats.rs.stub"),
-            &[("widget", &widget), ("label", &label)],
-        ),
-        (Kind::Chart, None) => render(
-            &project.stub("widget.chart.rs.stub"),
-            &[("widget", &widget), ("label", &label)],
-        ),
+        (Kind::Stats, None) => project.render("widget.stats.rs.stub", &values),
+        (Kind::Chart, None) => project.render("widget.chart.rs.stub", &values),
         (Kind::Stats | Kind::Chart, Some(model)) => {
             let found = model::find(base, &Crate::read(base), &model.studly(), options.path.as_deref())?;
             of_model(&project, &found, options.kind, &widget, &label)?
         }
-        (Kind::Table(resource), _) => render(
-            &project.stub("widget.table.rs.stub"),
-            &[("widget", &widget), ("label", &label), ("resource", &resource.studly())],
+        (Kind::Table(resource), _) => project.render(
+            "widget.table.rs.stub",
+            &[values.as_slice(), &[("resource", resource.studly().as_str())]].concat(),
         ),
     };
     project.write(&file, &code)?;
-    notes.insert(0, Note::Done(format!("Created {file}.")));
+    let mut notes = vec![Note::Done(format!("Created {file}."))];
 
-    let widgets = "src/admin/widgets/mod.rs";
-    let source = project.read(widgets).unwrap_or_default();
-    project.write(widgets, &edit::add_module(&source, &snake, &widget))?;
-    let admin = "src/admin/mod.rs";
-    if let Ok(source) = project.read(admin) {
-        project.write(admin, &edit::add_public_module(&source, "widgets"))?;
-    }
-    let dashboard = match options.dashboard {
-        true => project
-            .read(DASHBOARD)
-            .ok()
-            .and_then(|source| add_to_dashboard(&source, &widget)),
-        false => None,
+    project.export("src/admin/widgets/mod.rs", &snake, &[&widget], &mut notes)?;
+    project.declare(PANEL, "widgets", &mut notes)?;
+    let added = if options.dashboard {
+        project.edit(DASHBOARD, |source| add_to_dashboard(source, &widget))?
+    } else {
+        Edit::Unplaced
     };
-    match dashboard {
-        Some(source) => {
-            project.write(DASHBOARD, &source)?;
-            notes.push(Note::Done(format!("Added {widget} to the dashboard in {DASHBOARD}.")));
-        }
-        None => notes.push(Note::Snippet(
+    match added {
+        Edit::Written => notes.push(Note::Done(format!("Added {widget} to the dashboard in {DASHBOARD}."))),
+        Edit::Unchanged => {}
+        Edit::Unplaced => notes.push(Note::Snippet(
             "Add it to a dashboard's `fn widgets`, or a resource's `fn header_widgets`".into(),
             format!("widgets.add::<crate::admin::widgets::{widget}>()"),
         )),
@@ -191,7 +175,7 @@ fn of_model(project: &Project, found: &Found, kind: Kind<'_>, widget: &str, labe
         ("variable", variable.as_str()),
     ];
     if kind == Kind::Stats {
-        return Ok(render(&project.stub("widget.stats.model.rs.stub"), &values));
+        return Ok(project.render("widget.stats.model.rs.stub", &values));
     }
     let timestamps = || {
         found
@@ -205,68 +189,31 @@ fn of_model(project: &Project, found: &Found, kind: Kind<'_>, widget: &str, labe
         .or_else(|| timestamps().next())
         .ok_or_else(|| format!("`{model}` has no timestamp to chart its records by."))?;
     let values = [values.as_slice(), &[("date", date.name.as_str())]].concat();
-    Ok(render(&project.stub("widget.chart.model.rs.stub"), &values))
+    Ok(project.render("widget.chart.model.rs.stub", &values))
 }
 
-/// `source`, a dashboard, with `widget` imported and added to the end of its `fn widgets`, or none
-/// when that function isn't a chain of calls on `widgets`, as `halogen:install` writes it. The
-/// source as it is when the dashboard shows the widget already.
+/// Adds `widget` to the `fn widgets` of the dashboard in `source`, with its import.
 fn add_to_dashboard(source: &str, widget: &str) -> Option<String> {
-    let body = edit::function_body(source, "widgets")?;
-    let chain = body.trim();
-    if !chain.starts_with("widgets") || chain.contains(';') {
-        return None;
+    let edited = edit::add_to_method(source, "Dashboard", None, "widgets", &format!(".add::<{widget}>()"))?;
+    if edited == source {
+        return Some(edited);
     }
-    if chain.contains(&format!("::<{widget}>")) {
-        return Some(source.to_owned());
-    }
-    let start = source.find(body)?;
-    let edited = format!(
-        "{}\n        {chain}\n            .add::<{widget}>()\n    {}",
-        &source[..start],
-        &source[start + body.len()..]
-    );
-    Some(edit::add_uses(&edited, "crate::admin::widgets", &[widget]))
+    edit::add_uses(&edited, "crate::admin::widgets", &[widget])
 }
 
 #[cfg(test)]
 mod tests {
-    use std::fs;
-
     use super::*;
+    use crate::console::scratch::Scratch;
+    use crate::console::stub::builtin;
 
-    struct Scratch(PathBuf);
-
-    impl Scratch {
-        fn new(name: &str) -> Self {
-            let dir = std::env::temp_dir().join(format!("halogen-make-widget-{name}-{}", std::process::id()));
-            let _ = fs::remove_dir_all(&dir);
-            let path = dir.join("src/admin/mod.rs");
-            fs::create_dir_all(path.parent().unwrap()).unwrap();
-            fs::write(path, "pub mod resources;\n\nuse halogen::Panel;\n").unwrap();
-            Self(dir)
-        }
-
-        fn write(&self, file: &str, contents: &str) {
-            let path = self.0.join(file);
-            fs::create_dir_all(path.parent().unwrap()).unwrap();
-            fs::write(path, contents).unwrap();
-        }
-
-        fn read(&self, file: &str) -> String {
-            fs::read_to_string(self.0.join(file)).unwrap()
-        }
-    }
-
-    impl Drop for Scratch {
-        fn drop(&mut self) {
-            let _ = fs::remove_dir_all(&self.0);
-        }
+    fn panel() -> Scratch {
+        Scratch::new(&[("src/admin/mod.rs", "pub mod resources;\n\nuse halogen::Panel;\n")])
     }
 
     #[test]
     fn each_kind_of_widget_is_written_and_exported() {
-        let project = Scratch::new("kinds");
+        let project = panel();
 
         make(&project.0, "posts_overview", &Options::of(Kind::Stats)).unwrap();
         make(&project.0, "PostsChart", &Options::of(Kind::Chart)).unwrap();
@@ -306,8 +253,8 @@ mod tests {
 
     #[test]
     fn the_dashboard_shows_each_widget_once() {
-        let project = Scratch::new("dashboard");
-        project.write(DASHBOARD, super::super::stubs::builtin("dashboard.rs.stub"));
+        let project = panel();
+        project.write(DASHBOARD, builtin("dashboard.rs.stub"));
 
         let notes = make(&project.0, "PostsOverview", &Options::of(Kind::Stats)).unwrap();
         make(&project.0, "PostsChart", &Options::of(Kind::Chart)).unwrap();
@@ -337,7 +284,8 @@ mod tests {
         // A dashboard that builds its widgets otherwise is left to the user.
         assert_eq!(
             add_to_dashboard(
-                "fn widgets(widgets: Widgets<User>) -> Widgets<User> {\n    let w = widgets;\n    w\n}\n",
+                "impl Dashboard for AdminDashboard {\n    fn widgets(widgets: Widgets<User>) -> Widgets<User> {\n        \
+                 let w = widgets;\n        w\n    }\n}\n",
                 "A"
             ),
             None
@@ -346,7 +294,7 @@ mod tests {
 
     #[test]
     fn a_widget_of_a_model_counts_its_records() {
-        let project = Scratch::new("model");
+        let project = panel();
         project.write("src/lib.rs", "pub mod models;\n");
         project.write("src/models/mod.rs", "mod post;\n\npub use post::Post;\n");
         project.write(

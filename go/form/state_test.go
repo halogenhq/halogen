@@ -102,7 +102,6 @@ func TestAHookThatNamesNoFieldOfTheFormFails(t *testing.T) {
 	}
 }
 
-// mustJSON returns value as JSON.
 func mustJSON(t *testing.T, value any) []byte {
 	t.Helper()
 	data, err := json.Marshal(value)

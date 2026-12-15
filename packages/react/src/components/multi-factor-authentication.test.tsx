@@ -5,7 +5,6 @@ import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/re
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import translations from '@halogenhq/core/lang/en.json';
 import { MultiFactorAuthentication } from '@/components/multi-factor-authentication';
-import { qrCode } from '@/lib/qr-code';
 
 const page = vi.hoisted(() => ({ flash: {} as Record<string, unknown> }));
 
@@ -13,7 +12,7 @@ vi.mock('@inertiajs/react', async (original) => ({
     ...(await original<typeof import('@inertiajs/react')>()),
     usePage: () => ({
         component: 'Halogen/Pages/Show',
-        props: { panel: { locale: 'en', path: '/admin', timezone: 'UTC' }, translations },
+        props: { panel: { locale: 'en', formattingLocale: 'en-GB', path: '/admin', timezone: 'UTC' }, translations },
         flash: page.flash,
     }),
 }));
@@ -38,16 +37,6 @@ const state = (overrides: Partial<MultiFactorAuthenticationState> = {}): MultiFa
     ...overrides,
 });
 
-describe('qrCode', () => {
-    it('draws each dark module as one unit square, inside a quiet zone of four modules', () => {
-        const { size, path } = qrCode('otpauth://totp/Forge:ann?secret=JBSWY3DPEHPK3PXP');
-        // The smallest code is 21 modules wide, and the quiet zone adds 4 on each side.
-        expect(size).toBeGreaterThanOrEqual(21 + 8);
-        expect(path).toMatch(/^(M\d+ \d+h1v1h-1z)+$/);
-        expect(path.startsWith('M4 4h1v1h-1z')).toBe(true);
-    });
-});
-
 describe('MultiFactorAuthentication', () => {
     it("lists the panel's factors with whether each is on, and how many recovery codes are left", () => {
         render(
@@ -64,6 +53,7 @@ describe('MultiFactorAuthentication', () => {
         expect(screen.getByRole('button', { name: 'New recovery codes' })).toBeTruthy();
         expect(screen.getAllByRole('button', { name: 'Turn on' })).toHaveLength(1);
         expect(screen.getByText('Laptop')).toBeTruthy();
+        expect(screen.getByText('Added 4 Mar 2026')).toBeTruthy();
         expect(screen.getAllByText('On')).toHaveLength(2);
         expect(screen.getByText('Off')).toBeTruthy();
     });

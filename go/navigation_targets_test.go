@@ -22,8 +22,7 @@ import (
 	"halogenhq.dev/halogen/table"
 )
 
-// lister returns the resource of tags at slug, which the staffers whom
-// lists allows may list.
+// lists says which staffers may list them.
 func lister(slug string, lists func(*staffer) bool) *halogen.Resource[tag, staffer] {
 	allowed := func(context.Context, *staffer) error { return nil }
 	all := func() auth.Ability[staffer] { return allowed }
@@ -46,8 +45,6 @@ func anyone(*staffer) bool { return true }
 
 func admin(u *staffer) bool { return u.ID == 1 }
 
-// sidebar returns a browser for each staffer of a panel, which configure
-// sets, with the Preferences page that every staffer opens.
 func sidebar(t *testing.T, configure func(panel *halogen.Panel[staffer], preferences halogen.PanelPage[staffer]) *halogen.Panel[staffer]) func(id int64) *webtest.Client {
 	t.Helper()
 	renderer := halogentest.NewFixtureRenderer()
@@ -62,9 +59,7 @@ func sidebar(t *testing.T, configure func(panel *halogen.Panel[staffer], prefere
 	}
 }
 
-// outline returns each group of the sidebar as its label and its items, by
-// their slugs, or their labels outside the panel, a child after its parent
-// and a ">".
+// Each item by its slug, or its label outside the panel, with a child after its parent and a ">".
 func outline(groups []schema.NavigationGroup) string {
 	var lines []string
 	for _, group := range groups {

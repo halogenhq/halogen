@@ -23,30 +23,22 @@ use crate::resource::BoxFuture;
 use crate::schema::{self, KeyBinding};
 use crate::{Badge, Color, Icon, ModelColumn, ModelResource, Notification};
 
-/// A closure that decides something about a record, such as whether it shows the action.
 pub(super) type RecordFn<M> = dyn Fn(&M) -> bool + Send + Sync;
 
-/// The input for a record and a user, `None` for a user of another type than the fill's.
 pub(super) type AnyUserFill<M, I> = dyn Fn(&M, &dyn Any) -> Option<I> + Send + Sync;
 
-/// The input that an action's modal opens with on a record, for a user of the type that `user` names.
 pub(super) struct Fill<M, I> {
     pub(super) user: TypeId,
     pub(super) user_type: &'static str,
     pub(super) fill: Box<AnyUserFill<M, I>>,
 }
 
-/// A value that an action reads from a record.
 type FromRecord<M, T> = dyn Fn(&M) -> T + Send + Sync;
 
-/// The badge on an action's trigger for a user, read on each request.
 pub(super) type UserBadgeFn<U> = dyn Fn(&U) -> BoxFuture<'static, Option<Badge>> + Send + Sync;
 
-/// The badge for a user, `None` for a user of another type than the badge's.
 type AnyUserBadge = dyn Fn(&dyn Any) -> Option<BoxFuture<'static, Option<Badge>>> + Send + Sync;
 
-/// The badge that an action on no record reads for each request's user, a user of the type that
-/// `user` names (see [`ActionDefinition::count_badge_with`]).
 pub(super) struct CountBadge {
     user: TypeId,
     user_type: &'static str,
@@ -54,11 +46,6 @@ pub(super) struct CountBadge {
 }
 
 impl CountBadge {
-    /// The badge, for the action `name` whose users are `U`, with its user's type checked once, at boot.
-    ///
-    /// # Panics
-    ///
-    /// When the badge reads another user than `U`.
     pub(super) fn erase<U: 'static>(self, name: &str) -> Box<UserBadgeFn<U>> {
         assert!(
             self.user == TypeId::of::<U>(),
@@ -126,8 +113,6 @@ impl<M> Default for RowPatch<M> {
     }
 }
 
-/// How a record action shows on each record: its label, icon, color and badge, and the values that
-/// its row shows as it runs, from the record.
 pub(super) struct PerRecord<M> {
     label: Option<Box<FromRecord<M, Label>>>,
     icon: Option<Box<FromRecord<M, Icon>>>,
@@ -157,7 +142,6 @@ impl<M> PerRecord<M> {
             || self.optimistic.is_some()
     }
 
-    /// Sets the keys of `state` that the action takes from `record`.
     pub(super) fn apply(&self, record: &M, state: &mut schema::RecordActionState) {
         state.label = self.label.as_ref().map(|label| label(record).text());
         state.icon = self.icon.as_ref().map(|icon| icon(record));
@@ -171,30 +155,21 @@ impl<M> PerRecord<M> {
     }
 }
 
-/// What a record shows of an action that the user may not run on it.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 pub(super) enum Denied {
-    /// Nothing: the record hides the action.
     #[default]
     Hidden,
-    /// The action, disabled, with the denial as its tooltip.
     Tooltip,
-    /// The action, whose trigger shows the denial as a danger toast instead of running it.
     Notification,
 }
 
-/// How a record shows an action that the user may not run on it, and with which message.
 #[derive(Debug, Clone, Default)]
 pub(super) struct Authorization {
     pub(super) denied: Denied,
-    /// The message of a denial that gives none of its own.
     pub(super) message: Option<Label>,
 }
 
 impl Authorization {
-    /// The message that a record shows of `access`'s denial: its own, or else the fallback, or none
-    /// when the record hides the action. A denial gives no message of its own when the policy
-    /// returned `false`, or denied with a status, such as a `404`, rather than with words.
     pub(super) fn message(&self, access: Access) -> Option<String> {
         if self.denied == Denied::Hidden {
             return None;
@@ -208,15 +183,12 @@ impl Authorization {
     }
 }
 
-/// A rate limit on an action's runs, and the toast of a run over it.
 #[derive(Clone)]
 pub(crate) struct RateLimit {
     pub(super) limit: Limit,
     pub(super) notification: Option<Arc<dyn Fn(ExactDuration) -> Notification + Send + Sync>>,
 }
 
-/// An action of [`extra_footer_action`](ActionDefinition::extra_footer_action), as the [`Footer`]
-/// of its resource, which the parent's resource takes back by type.
 pub(super) struct FooterEntry {
     pub(super) name: &'static str,
     pub(super) footer: Box<dyn Any + Send + Sync>,
@@ -253,7 +225,6 @@ pub struct ActionDefinition<M, I = ()> {
     pub(super) in_modal: bool,
     pub(super) rate_limit: Option<RateLimit>,
     pub(super) count_badge: Option<CountBadge>,
-    /// The page that a built-in action, such as `EditAction`, opens for a record instead of running.
     pub(super) url: Option<Box<UrlFn<M>>>,
     pub(super) key_bindings: Vec<KeyBinding>,
     pub(super) downloads: bool,
@@ -261,11 +232,9 @@ pub struct ActionDefinition<M, I = ()> {
     pub(super) titles: Titles,
     pub(super) replica: Replica<M>,
     pub(super) requires_version: bool,
-    /// The values that each row the action runs on shows at once (see [`ActionDefinition::optimistic`]).
     pub(super) optimistic: Option<Map<String, Value>>,
     pub(super) undoable: bool,
     pub(super) queued: bool,
-    /// The write that `EditAction::save_with` or `DeleteAction::delete_with` puts in place of the model's.
     pub(super) write: Option<Box<dyn Any + Send + Sync>>,
 }
 
@@ -294,7 +263,6 @@ impl<M, I> std::fmt::Debug for ActionDefinition<M, I> {
 }
 
 impl<M: 'static, I: 'static> ActionDefinition<M, I> {
-    /// The definition that an action's `definition` builds on.
     pub(super) fn new() -> Self {
         Self {
             trigger: Trigger::default(),
@@ -738,20 +706,12 @@ impl<M: 'static, I: 'static> ActionDefinition<M, I> {
         self
     }
 
-    /// Opens `url`'s page for a record instead of running the action, as the built-in `EditAction`
-    /// opens the edit page. A request that runs the action anyway still runs its `handle`.
+    // A request that runs the action anyway still runs its `handle`.
     pub(super) fn url_with(mut self, url: impl Fn(&M) -> Option<String> + Send + Sync + 'static) -> Self {
         self.url = Some(Box::new(url));
         self
     }
 
-    /// The action's schema, named `name`, as every record shows it.
-    ///
-    /// # Panics
-    ///
-    /// When the definition fills its modal from a record, words it, draws its trigger or shows
-    /// content per record, offers footer actions or reads the selection, which only a record action
-    /// has: a record action takes them out first.
     pub(super) fn to_schema(&self, name: &str) -> schema::Action {
         assert!(
             self.fill.is_none()
@@ -794,8 +754,6 @@ impl<M: 'static, I: 'static> ActionDefinition<M, I> {
 }
 
 impl<M, I> ActionDefinition<M, I> {
-    /// The words that the definition gives the action, which [`localized`] words in each request's
-    /// locale.
     pub(super) fn words(&self) -> Words {
         Words {
             modal_heading: self.modal.heading.clone(),
@@ -805,8 +763,6 @@ impl<M, I> ActionDefinition<M, I> {
         }
     }
 
-    /// Whether the rows show the run's outcome at once, with [`optimistic`](ActionDefinition::optimistic)
-    /// or [`optimistic_with`](ActionDefinition::optimistic_with).
     pub(super) fn is_optimistic(&self) -> bool {
         self.optimistic.is_some() || self.per_record.optimistic.is_some()
     }
@@ -856,8 +812,6 @@ impl<M: 'static> ActionDefinition<M, ()> {
     }
 }
 
-/// The words that an action shows: its trigger's label and tooltip, and its modal's heading,
-/// description and submit label, each words or a catalog's key.
 #[derive(Debug, Clone, Default)]
 pub(crate) struct Words {
     pub(crate) label: Option<Label>,
@@ -867,8 +821,6 @@ pub(crate) struct Words {
     pub(crate) modal_submit_action_label: Option<Label>,
 }
 
-/// `schema`, which an action's definition builds once, as the panel boots, with its `words` worded in
-/// the request's locale, as a label from a catalog's key is.
 pub(super) fn localized(mut schema: schema::Action, words: &Words) -> schema::Action {
     let text = |label: &Option<Label>| label.as_ref().map(Label::text);
     if let Some(label) = &words.label {
@@ -889,8 +841,6 @@ pub(super) fn localized(mut schema: schema::Action, words: &Words) -> schema::Ac
     schema
 }
 
-/// A kebab-case name as a sentence, as Filament labels an action by its name: `publish-selected`
-/// is "Publish selected".
 fn default_label(name: &str) -> String {
     let words = name.replace('-', " ");
     let mut chars = words.chars();

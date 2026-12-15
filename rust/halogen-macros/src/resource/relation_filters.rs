@@ -1,6 +1,3 @@
-//! The table's relationship filters and constraints: the options that a relationship filter offers,
-//! and the conditions that keep the records whose relation relates the chosen records, or none.
-
 use proc_macro2::TokenStream;
 use quote::{quote, quote_spanned};
 use syn::ext::IdentExt;
@@ -11,24 +8,15 @@ use syn::{Expr, Ident, LitStr};
 use super::Declaration;
 use crate::columns::{Relationship, is_relationship_constraint};
 
-/// The relationship filters' code.
 pub(super) struct RelationFilters {
-    /// Fills each relationship filter's options into the list's schema.
     pub(super) options: TokenStream,
-    /// The names of the relations that the filters go through.
     pub(super) names: Vec<LitStr>,
-    /// The model that each relationship select and filter relates, keyed by its column or relation.
     pub(super) types: Vec<TokenStream>,
-    /// The arms of `related_condition`.
     pub(super) related_conditions: Vec<TokenStream>,
-    /// The arms of `unrelated_condition`.
     pub(super) unrelated_conditions: Vec<TokenStream>,
-    /// `offered_condition`, which keeps the chosen keys among the records that a filter offers.
     pub(super) offered_condition: TokenStream,
 }
 
-/// The code of `relation_filters`, the relationship filters of `table`, beside `relationships`,
-/// the relationship selects of the form.
 pub(super) fn relation_filters(
     declaration: &Declaration,
     table: &syn::ImplItemFn,
@@ -179,8 +167,6 @@ pub(super) fn relation_filters(
     }
 }
 
-/// The relations of the model `model` that `RelationshipConstraint::new(Model::relation)` calls in
-/// `table()` constrain.
 fn constraint_relations(model: &syn::Path, table: &syn::ImplItemFn) -> Vec<Ident> {
     struct Calls<'a> {
         model: &'a Ident,

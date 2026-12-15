@@ -7,11 +7,11 @@ import {
     type CustomEntryProps,
     type EntryAction,
     type EntryComponent,
+    isPanelUrl,
 } from '@halogenhq/core';
 import { Link, usePage } from '@inertiajs/react';
-import { lazy, type ReactNode } from 'react';
+import { type ReactNode } from 'react';
 import { Suspense } from '@/components/suspense';
-import { isPanelUrl } from '@/components/actions/action-trigger';
 import { ColorEntryContent } from '@/components/entries/color-entry';
 import { IconEntryContent } from '@/components/entries/icon-entry';
 import { ImageEntryContent } from '@/components/entries/image-entry';
@@ -24,11 +24,10 @@ import { Field, FieldDescription, FieldTitle } from '@/components/ui/field';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
 import { cn } from '@/lib/cn';
+import { lazyExport } from '@/lib/lazy';
 
 // Loaded on the first page that shows code, since it brings CodeMirror.
-const CodeEntryContent = lazy(() =>
-    import('@/components/entries/code-entry').then((module) => ({ default: module.CodeEntryContent })),
-);
+const CodeEntryContent = lazyExport(() => import('@/components/entries/code-entry'), 'CodeEntryContent');
 
 // A value lies in a flex box, which `items-*` aligns, and its text lines, which `text-*` aligns.
 const alignments: Record<Alignment, string> = {
@@ -37,19 +36,16 @@ const alignments: Record<Alignment, string> = {
     end: 'items-end text-end',
 };
 
-/** Renders the trigger of an entry's suffix action on the record. Only a record's View page runs one. */
+// Only a record's View page runs a suffix action.
 export type RenderSuffixAction = (action: EntryAction) => ReactNode;
 
 type Props = {
-    /** A built-in entry, or one that a component of the host's asset module renders. */
     component: EntryComponent | CustomEntry;
-    /** The entry's value in the record. */
     value: unknown;
-    /** The URL that the server gave the entry on this record, if any. */
+    // As the server gave the entry on this record.
     url?: string;
-    /** Renders a repeatable entry's children for each of its items. Only an infolist has one. */
+    // Only an infolist renders a repeatable entry's children.
     renderSchema?: RenderSchema;
-    /** Renders the entry's suffix action, which the server sent with its state on the record. */
     renderSuffixAction?: RenderSuffixAction;
     // Whether the entry sits inside a card, where a repeatable entry's items are rows rather than cards of their own.
     nested?: boolean;
@@ -157,7 +153,7 @@ function EntryContent({ component, value, renderSchema, nested }: Omit<Props, 'u
     }
 }
 
-/** `content` as a link to `url`, in a new tab, or with an Inertia visit when it is a page of the panel. */
+// A page of the panel opens with an Inertia visit.
 function link(url: string, newTab: boolean, panelPath: string, content?: ReactNode) {
     const className = 'block min-w-0 underline-offset-4 hover:underline [&_p]:text-primary-text';
     if (newTab) {

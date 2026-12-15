@@ -48,18 +48,19 @@ import {
 import { Input } from '@/components/ui/input';
 import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group';
 import { copyText } from '@/lib/clipboard';
+import { useFormattingLocale, useTimeZone } from '@/lib/format';
 import { useTranslator } from '@/lib/i18n';
 import { toast } from '@/lib/toast';
 import { controlSurface, fieldSurface } from '@/components/fields/control-state';
 import { cn } from '@/lib/cn';
 
-/** The visits that revoke: they keep the page's scroll and state, and the page's props then show the list without it. */
+// The page's props show the list without the revoked grant.
 const VISIT = { preserveScroll: true, preserveState: true } as const;
 
-/** The query that the confirm page returns to the profile with, which opens New token again. */
+// The confirm page returns to the profile with it, which opens New token again.
 const RESUME = 'new_token';
 
-/** Each scope's label and what it lets a client do, by its wire name. */
+// Each scope's label and what it lets a client do, by its wire name.
 const SCOPES = {
     read: ['ai.scopes.read', 'ai.scopes.read_description'],
     write: ['ai.scopes.write', 'ai.scopes.write_description'],
@@ -67,26 +68,18 @@ const SCOPES = {
     actions: ['ai.scopes.actions', 'ai.scopes.actions_description'],
 } as const satisfies Record<string, readonly [MessageKey, MessageKey]>;
 
-/** The label of `scope`, or its wire name for a scope that this renderer doesn't know yet. */
+// The wire name for a scope that this renderer doesn't know yet.
 function scopeText(t: Translator, scope: string, part: 0 | 1 = 0) {
     return scope in SCOPES ? t(SCOPES[scope as keyof typeof SCOPES][part]) : scope;
 }
 
-/**
- * The `AiAccess` component of a page's form: the user's AI access that the page sends as its `aiAccess` prop, or
- * nothing on a page that sends none, as in a panel that keeps no personal access tokens and has no OAuth server.
- */
+// The page sends no `aiAccess` prop in a panel that keeps no personal access tokens and has no OAuth server.
 export function AiAccessContent() {
     const { aiAccess } = usePage<{ aiAccess?: AiAccessState | null }>().props;
     return aiAccess ? <AiAccess state={aiAccess} /> : null;
 }
 
-/**
- * A user's AI access: their personal access tokens, in a panel that keeps them, and the AI clients connected to them,
- * in a panel with an OAuth server, each with what it may do and Revoke. On the user's own page, New token creates a
- * token, after a recent confirmation, and shows it once with the panel's MCP URL; on another user's View page, an
- * admin sees and revokes them.
- */
+// On another user's View page, an admin sees and revokes the user's tokens and clients, and creates none.
 export function AiAccess({ state }: { state: AiAccessState }) {
     const t = useTranslator();
     return (
@@ -104,20 +97,18 @@ export function AiAccess({ state }: { state: AiAccessState }) {
     );
 }
 
-/** A date of the list in the panel's time zone. */
 function useDate() {
-    const { panel } = usePage().props;
-    return (text: string) => formatDate('date', text, { timeZone: panel.timezone })?.text ?? text;
+    const locale = useFormattingLocale();
+    const timeZone = useTimeZone();
+    return (text: string) => formatDate(text, { format: 'date', locale, timeZone })?.text ?? text;
 }
 
-/** What a grant lets a client do: its scopes, and the resources they cover or all of them. */
 function grantText(t: Translator, grant: AiGrantSummary) {
     const scopes = grant.scopes.map((scope) => scopeText(t, scope)).join(', ');
     const resources = grant.resources ? grant.resources.join(', ') : t('ai.all_resources');
     return { scopes, resources };
 }
 
-/** The user's tokens, kept at `url`, with New token on their own page. */
 function Tokens({ state, url: tokensUrl }: { state: AiAccessState; url: string }) {
     const t = useTranslator();
     const date = useDate();
@@ -217,9 +208,6 @@ function Tokens({ state, url: tokensUrl }: { state: AiAccessState; url: string }
     );
 }
 
-/**
- * The AI clients connected to the user, at `url`, each marked with the identity provider that manages it, if one does.
- */
 function Clients({ state, url }: { state: AiAccessState; url: string }) {
     const t = useTranslator();
     const date = useDate();
@@ -282,7 +270,6 @@ function Clients({ state, url }: { state: AiAccessState; url: string }) {
     );
 }
 
-/** A token or a client of the list: its name, a badge, its lines of detail, and Revoke. */
 function Item(props: { icon: ReactNode; title: string; badge?: string; lines: string[]; onRevoke: () => void }) {
     const t = useTranslator();
     return (
@@ -338,11 +325,8 @@ function Revoke(props: { open: boolean; onClose: () => void; title: string; desc
     );
 }
 
-/**
- * New token: its name, its scopes, Read ticked first, its resources, all of them or a chosen set, and its lifetime.
- * The answer alone holds the token, which the modal then shows once with the panel's MCP URL. A user who hasn't
- * confirmed it's them recently goes to the confirm page, which returns here with the modal open again.
- */
+// The answer alone holds the token, which the modal shows once. A user who hasn't confirmed it's them recently goes to
+// the confirm page, which returns here with the modal open again.
 function NewToken({ url, options, onDone }: { url: string; options: NewAccessTokenOptions; onDone: () => void }) {
     const t = useTranslator();
     const id = useId();
@@ -529,7 +513,6 @@ function NewToken({ url, options, onDone }: { url: string; options: NewAccessTok
     );
 }
 
-/** A radio of New token, beside its label. */
 function Choice({ id, value, label }: { id: string; value: string; label: string }) {
     return (
         <Field orientation="horizontal" className="w-auto">
@@ -541,7 +524,7 @@ function Choice({ id, value, label }: { id: string; value: string; label: string
     );
 }
 
-/** The token just created, shown once to copy, with the panel's MCP URL that a client connects to with it. */
+// Shown once, with the panel's MCP URL that a client connects to.
 function CreatedToken({ created, onDone }: { created: CreatedAccessToken; onDone: () => void }) {
     const t = useTranslator();
     const id = useId();

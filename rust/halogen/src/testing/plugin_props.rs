@@ -6,18 +6,6 @@ use laravel::str::Str;
 use super::custom_props::{validator, violations};
 use crate::AnyPanel;
 
-/// Asserts that the props that `panel` gives each component that the asset modules of the plugin
-/// `plugin` list are what the component's `resources/js/halogen/<name>.schema.json` describes, in
-/// the plugin's crate: the props of its custom fields, columns and entries, whichever resource
-/// renders them, and of its render hooks whose props are set once. The crate is `manifest_dir`, the
-/// plugin's [`MANIFEST_DIR`](crate::Plugin::MANIFEST_DIR), or else the crate whose tests run. A
-/// component with no schema there is left unchecked: a plugin of another crate without
-/// `MANIFEST_DIR` keeps its schemas out of reach.
-///
-/// # Panics
-///
-/// When a schema can't be read or isn't a JSON Schema, and with every owner whose props a schema
-/// doesn't describe, naming the component, the owner, each error's JSON pointer and its rule.
 #[track_caller]
 pub(super) fn assert_plugin_props<U>(plugin: &str, manifest_dir: Option<&str>, panel: &AnyPanel<U>) {
     let Some(root) = manifest_dir
@@ -71,7 +59,6 @@ mod tests {
     use crate::testing::FixtureUser;
     use crate::{AssetModule, CustomElements, Panel, Plugin, any_user, schema};
 
-    /// A banner's props, whose Rust field `status_code` serializes as `statusCode`.
     #[derive(Serialize)]
     #[serde(rename_all = "camelCase")]
     struct BannerProps {
@@ -85,8 +72,6 @@ mod tests {
         type Props = BannerProps;
     }
 
-    /// A plugin that shows the banner at the end of the sidebar's navigation, from a module of its
-    /// own.
     #[derive(Default)]
     struct Banners;
 
@@ -106,7 +91,6 @@ mod tests {
         }
     }
 
-    /// The banner's schema, with `statusCode` of the type `type_`.
     fn schema(type_: &str) -> String {
         format!(
             r#"{{
@@ -119,8 +103,6 @@ mod tests {
         )
     }
 
-    /// A crate of the test's own in the system's temporary directory, with the banner's
-    /// `status-banner.schema.json` when there is a `schema`.
     fn plugin_crate(test: &str, schema: Option<&str>) -> PathBuf {
         let root = std::env::temp_dir().join(format!("halogen-plugin-props-{}-{test}", std::process::id()));
         let schemas = root.join("resources/js/halogen");
@@ -131,7 +113,6 @@ mod tests {
         root
     }
 
-    /// The report of `panel`'s check against the schemas of the crate at `root`, if it fails.
     fn report(root: &Path, panel: Panel<FixtureUser>) -> Option<String> {
         let panel = panel.with_plugins(None);
         let checked = catch_unwind(AssertUnwindSafe(|| {

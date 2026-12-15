@@ -138,6 +138,6 @@ function useParts(group: RefObject<HTMLDivElement | null>, joins: boolean) {
         observer.observe(field);
         if (!parted) observer.observe(element);
         return () => observer.disconnect();
-    }, [joins, parted]);
+    }, [group, joins, parted]);
     return joins && parted;
 }

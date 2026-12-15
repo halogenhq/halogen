@@ -149,10 +149,8 @@ pub use crate::schema::Outcome;
 /// The definition of the action `A` of the resource `R`.
 pub type Definition<A, R> = ActionDefinition<<R as ModelResource>::Model, <A as Action<R>>::Input>;
 
-/// The model of the resource `R`.
 type Model<R> = <R as ModelResource>::Model;
 
-/// The user of the resource `R`.
 type User<R> = <R as ModelResource>::User;
 
 /// An action that another action's modal offers beside its submit button, through
@@ -190,10 +188,8 @@ pub trait FooterAction<P>: ActionName + Send + Sync + 'static {
         Self: Action<Self::Resource>;
 }
 
-/// An action in another's modal footer, of the resource `R`, whose parent's input is `I`.
 struct Footer<R: ModelResource, I> {
     action: RecordAction<R>,
-    /// The action's input, as JSON, from the record, the user and the parent's validated input.
     fill: fn(&R::Model, &R::User, I) -> laravel::Result<Value>,
 }
 

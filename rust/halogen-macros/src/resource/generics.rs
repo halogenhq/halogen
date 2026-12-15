@@ -1,12 +1,5 @@
-//! A resource, a relation manager or a schema page generic over the host's user, which a plugin
-//! crate declares with ordinary Rust on the `impl` block, as in
-//! `impl<U: AnnouncementsUser> AnnouncementResource<U>`: the expansion forwards the parameter and
-//! its bounds into each item that it generates, as axum's extractors stay generic over their state,
-//! so that the host implements the plugin's trait for its user and names `AnnouncementResource<User>`.
-//!
-//! The generated code calls the parameter by a name of its own, the declared one prefixed with
-//! `Halogen` (`HalogenU`), since the generated items declare generic parameters of their own, such as
-//! `T` or `U`, that the declared name could shadow.
+// The generated items declare parameters of their own, such as `T` or `U`, so the host's is called by its declared name
+// prefixed with `Halogen` (`HalogenU`).
 
 use std::collections::HashSet;
 
@@ -20,22 +13,14 @@ use syn::{
 
 use super::Declaration;
 
-/// The type parameter of a declaration generic over the host's user.
 pub(crate) struct UserParameter {
-    /// The parameter as the block declares it, `U`.
     pub(crate) declared: Ident,
-    /// The block's generics as declared, with their bounds, which the declared struct takes.
     pub(crate) generics: Generics,
-    /// The parameter as the generated code names it, `HalogenU`.
     pub(crate) internal: Ident,
-    /// The block's generics under the internal name, which each generated item takes.
     pub(crate) forwarded: Generics,
 }
 
 impl UserParameter {
-    /// The user parameter of `block`, an `impl` under `attribute` of `ident`, if it is generic:
-    /// one type parameter, which the self type takes as its only argument, as in
-    /// `impl<U: AnnouncementsUser> AnnouncementResource<U>`.
     pub(crate) fn of(block: &ItemImpl, ident: &Ident, attribute: &str) -> syn::Result<Option<Self>> {
         let generics = &block.generics;
         let arguments = self_arguments(&block.self_ty);
@@ -76,15 +61,10 @@ impl UserParameter {
         }))
     }
 
-    /// The user's type in the generated code, `HalogenU`.
     pub(crate) fn user(&self) -> syn::Path {
         self.internal.clone().into()
     }
 
-    /// `items`, the generated items, with the parameter forwarded: each path to a type of `own`,
-    /// which the expansion declares generic, takes the parameter, and each item that then names it
-    /// declares it with its bounds. A struct, an enum or a trait that names it takes it as its last
-    /// generic parameter, and so does each type path to it, until no item takes it anew.
     pub(crate) fn forward(&self, own: &[&Ident], items: TokenStream) -> syn::Result<TokenStream> {
         let mut file: syn::File = syn::parse2(items)?;
         let mut lifted: HashSet<Ident> = own.iter().map(|ident| (*ident).clone()).collect();
@@ -115,8 +95,6 @@ impl UserParameter {
         Ok(file.items.into_iter().map(|item| item.into_token_stream()).collect())
     }
 
-    /// Declares the parameter on `item`, and returns the name of a type or trait that takes it as
-    /// it does.
     fn declare(&self, item: &mut Item) -> Option<Ident> {
         let (generics, ident) = match item {
             Item::Fn(function) => (&mut function.sig.generics, None),
@@ -137,15 +115,11 @@ impl UserParameter {
         ident.cloned()
     }
 
-    /// `tokens` with the internal name back to the declared one, for an item that a reader sees as
-    /// the block wrote it, such as the declared struct.
     pub(crate) fn declared_names(&self, tokens: TokenStream) -> TokenStream {
         rename_tokens(tokens, &self.internal, &self.declared)
     }
 }
 
-/// The user's type: the block's user parameter, or else `user`, `crate::models::User` by default. A
-/// block generic over the user takes it from its parameter rather than from `user`.
 pub(crate) fn declared_user(user: Option<&syn::Path>, parameter: Option<&UserParameter>) -> syn::Result<syn::Path> {
     match (parameter, user) {
         (Some(parameter), Some(user)) => Err(syn::Error::new_spanned(
@@ -161,8 +135,7 @@ pub(crate) fn declared_user(user: Option<&syn::Path>, parameter: Option<&UserPar
     }
 }
 
-/// Refuses what a resource generic over the user can't have: the export and the import, whose
-/// queued jobs and workflow laravel-rust restores by their type, so that none of them can be generic.
+// laravel-rust restores a queued job and a workflow by their type, so neither can be generic.
 pub(crate) fn check_generic(declaration: &Declaration) -> syn::Result<()> {
     if declaration.user_parameter.is_none() {
         return Ok(());
@@ -181,7 +154,6 @@ pub(crate) fn check_generic(declaration: &Declaration) -> syn::Result<()> {
     Ok(())
 }
 
-/// The arguments of the self type's last segment, if it has any.
 fn self_arguments(self_ty: &Type) -> Option<&AngleBracketedGenericArguments> {
     let Type::Path(path) = self_ty else {
         return None;
@@ -192,7 +164,6 @@ fn self_arguments(self_ty: &Type) -> Option<&AngleBracketedGenericArguments> {
     }
 }
 
-/// Whether `tokens` hold the identifier `ident`.
 fn names(tokens: TokenStream, ident: &Ident) -> bool {
     tokens.into_iter().any(|tree| match tree {
         TokenTree::Ident(found) => found == *ident,
@@ -201,7 +172,6 @@ fn names(tokens: TokenStream, ident: &Ident) -> bool {
     })
 }
 
-/// `tokens` with each identifier `from` renamed `to`.
 fn rename_tokens(tokens: TokenStream, from: &Ident, to: &Ident) -> TokenStream {
     tokens
         .into_iter()
@@ -217,7 +187,6 @@ fn rename_tokens(tokens: TokenStream, from: &Ident, to: &Ident) -> TokenStream {
         .collect()
 }
 
-/// Renames the declared parameter in the generics' bounds and where clause.
 struct Rename<'a> {
     from: &'a Ident,
     to: &'a Ident,
@@ -231,10 +200,7 @@ impl VisitMut for Rename<'_> {
     }
 }
 
-/// Gives each type path to a type that takes the parameter its argument, and each expression path
-/// through a type of `own` its turbofish, as `AnnouncementResource::<HalogenU>::new()`, whose
-/// parameter nothing else would infer. Items nested in an item can't name the outer item's
-/// parameter, so it leaves them as they are.
+// Items nested in an item can't name the outer item's parameter, so they stay as they are.
 struct Rewrite<'a> {
     lifted: &'a HashSet<Ident>,
     own: &'a [&'a Ident],
@@ -247,7 +213,6 @@ impl Rewrite<'_> {
         GenericArgument::Type(syn::parse_quote!(#param))
     }
 
-    /// Appends the parameter to `arguments`, unless they end with it.
     fn append(&self, arguments: &mut PathArguments) {
         match arguments {
             PathArguments::None => {
@@ -316,8 +281,6 @@ impl VisitMut for Rewrite<'_> {
     }
 }
 
-/// The struct that a generic declaration's expansion declares, `pub struct #ident<U: Bound> { .. }`,
-/// with `fields`, or a unit struct that holds the parameter with no field of its own.
 pub(crate) fn unit_struct(ident: &Ident, user: Option<&UserParameter>) -> TokenStream {
     match user {
         None => quote!(pub struct #ident;),

@@ -28,8 +28,6 @@ impl Filter {
         }
     }
 
-    /// A filter on no column, which keeps the records through the closure that its `query_with`
-    /// gives it.
     pub(crate) fn query(name: &'static str) -> Self {
         Self {
             query: true,
@@ -37,8 +35,6 @@ impl Filter {
         }
     }
 
-    /// A filter that constrains several columns itself, as a [`QueryBuilder`](super::QueryBuilder)
-    /// does.
     pub(crate) fn columns(name: &'static str) -> Self {
         Self {
             name,
@@ -79,7 +75,6 @@ impl Filter {
         self.always_visible
     }
 
-    /// The props of the filter's schema that every filter has.
     pub(crate) fn base(&self) -> schema::FilterBase {
         schema::FilterBase {
             name: self.name.into(),
@@ -100,7 +95,6 @@ impl Filter {
         self.always_visible = true;
     }
 
-    /// The closure that the filter's `query_with` gives it.
     pub(crate) fn closure(&self) -> Option<&QueryClosure> {
         self.closure.as_ref()
     }
@@ -109,12 +103,10 @@ impl Filter {
         self.closure = Some(closure);
     }
 
-    /// The filter without its closure, as a filter whose closure takes another argument starts.
     pub(crate) fn without_closure(self) -> Self {
         Self { closure: None, ..self }
     }
 
-    /// What the filter's closure asks of the list query, given `argument`, or `None` without one.
     pub(crate) fn queried(&self, argument: Argument) -> Option<Constraint> {
         let closure = self.closure.as_ref()?;
         Some(Constraint::Query(closure.bind(self.name, argument)))
@@ -226,7 +218,6 @@ impl FilterValue {
         }
     }
 
-    /// How many values the value holds, its fields' all told.
     fn len(&self) -> usize {
         match self {
             Self::One(_) => 1,
@@ -254,11 +245,8 @@ impl<const N: usize> From<[(&str, FilterValue); N]> for FilterValue {
     }
 }
 
-/// Reads the query string's `filter{brackets}=value` into `filters`, where `brackets` is what
-/// follows `filter`, such as `[status]`, `[status][]` or `[builder][0][value]`. A last key that is
-/// empty or a position, as in `[status][]` or `[status][0]`, adds a value to a list, in the order the
-/// query string gives them. A key whose brackets don't close, that nests past [`MAX_FILTER_DEPTH`], or that would give its filter more than
-/// [`MAX_FILTER_VALUES`] values, is ignored.
+// A key whose brackets don't close, that nests past `MAX_FILTER_DEPTH`, or that gives more than `MAX_FILTER_VALUES`
+// values, is ignored.
 pub(crate) fn read_filter_key(filters: &mut BTreeMap<String, FilterValue>, brackets: &str, value: &str) {
     let mut keys = Vec::new();
     let mut rest = brackets;
@@ -352,8 +340,7 @@ pub enum Constraint {
     Trashed(super::Trashed),
 }
 
-/// Gives a filter type the modifiers every filter has. The type must be `$ty<M>` with a
-/// `filter: Filter` member, and implement [`TableFilter`](super::TableFilter) itself.
+// The type must be `$ty<M>` with a `filter: Filter` member, and implement `TableFilter` itself.
 macro_rules! filter {
     ($ty:ident) => {
         $crate::table::filter!($ty<M>);
@@ -371,8 +358,7 @@ macro_rules! filter {
     };
 }
 
-/// The modifiers of every filter but its name, which a filter type that names itself, such as a
-/// [`QueryFilter`](super::QueryFilter), takes alone.
+// A filter type that names itself, such as a `QueryFilter`, takes these alone.
 macro_rules! filter_modifiers {
     () => {
         /// Sets the label, as words or a key of the application's
@@ -394,7 +380,6 @@ macro_rules! filter_modifiers {
 
 pub(crate) use {filter, filter_modifiers};
 
-/// How a table's filters form behaves and lays its filters out, beyond its layout and columns.
 #[derive(Debug, Clone, Default)]
 pub(crate) struct FiltersForm {
     pub defer: Option<bool>,
@@ -555,8 +540,6 @@ tuple_parts!(P1, P2, P3, P4, P5, P6);
 tuple_parts!(P1, P2, P3, P4, P5, P6, P7);
 tuple_parts!(P1, P2, P3, P4, P5, P6, P7, P8);
 
-/// Whether `height` is a CSS length that a filters form's height may take: a positive number of
-/// `px`, `rem`, `em`, `vh`, `dvh` or `svh`.
 pub(crate) fn is_css_length(height: &str) -> bool {
     let number = ["px", "rem", "em", "dvh", "svh", "vh"]
         .iter()
@@ -570,9 +553,6 @@ pub(crate) fn is_css_length(height: &str) -> bool {
     })
 }
 
-/// What the filters form of `owner`'s table, whose schema is `table`, names that the table lacks: a
-/// filter that its grids and sections name but the table hasn't, or that two of them name. The
-/// panel fails to boot on them.
 pub(crate) fn filters_form_problems(owner: &str, table: &schema::Table) -> Vec<String> {
     let mut named: Vec<&str> = Vec::new();
     let mut problems = Vec::new();

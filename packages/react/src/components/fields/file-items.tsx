@@ -6,7 +6,6 @@ import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/cn';
 import { useTranslator } from '@/lib/i18n';
 
-/** A file of the field's value, as it shows. */
 export type Item = { value: string; label: string; preview?: string; url?: string };
 
 type ItemProps = {
@@ -17,10 +16,7 @@ type ItemProps = {
     children: ReactNode;
 };
 
-/**
- * A file of the value, with its preview, its name, its links and the buttons that `children` give. With a `handle`,
- * it is an item of the field's sortable list, which the handle moves.
- */
+// With a `handle`, an item of the field's sortable list.
 export function FileItem({ item, layout, component, handle, children }: ItemProps) {
     const t = useTranslator();
     const links = item.url && (
@@ -106,7 +102,7 @@ type PendingProps = {
     children: ReactNode;
 };
 
-/** A file on its way: one that waits for the image editor, uploads or failed to, with its state in `children`. */
+// A file that waits for the image editor, uploads or failed to.
 export function PendingItem({ name, layout, action, children }: PendingProps) {
     return (
         <li

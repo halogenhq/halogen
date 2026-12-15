@@ -13,9 +13,7 @@ import (
 	"halogenhq.dev/halogen/schema"
 )
 
-// likeEscape is the character that escapes the wildcards of a search's
-// pattern. It isn't a backslash, which MySQL's string literals read as an
-// escape of their own, so that one clause runs on every engine.
+// Not a backslash, which MySQL's string literals read as an escape of their own, so one clause runs on every engine.
 const likeEscape = "!"
 
 // Pattern returns the like pattern of text that contains term, with the
@@ -130,8 +128,6 @@ func Collate(d db.Dialect, sql string, binary bool) string {
 	return sql
 }
 
-// bucketLayouts are the layouts of the buckets' keys by interval, which
-// [Bucket]'s SQL writes and [ParseBucket] reads.
 var bucketLayouts = map[schema.Interval]string{
 	schema.IntervalMinute: "2006-01-02 15:04",
 	schema.IntervalHour:   "2006-01-02 15",

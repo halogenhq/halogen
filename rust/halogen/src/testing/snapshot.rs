@@ -6,11 +6,9 @@ use laravel::time::{Timestamp, civil};
 use serde::Serialize;
 use serde_json::{Map, Value};
 
-use crate::http::PanelUser;
 use crate::resource::pages::visible_schema;
-use crate::{ModelResource, Resource};
+use crate::{ModelResource, PanelUser, Resource};
 
-/// What a redacted value reads in a snapshot.
 const REDACTED: &str = "[redacted]";
 
 /// Asserts that the schema of the resource `R`, as `user`, whose role is `role`, may see it, is the
@@ -85,8 +83,6 @@ where
     Ok(())
 }
 
-/// Redacts the `default` of each field of `form` that `default_with` starts with a value of the
-/// user's own, such as their key, by the field's name in `defaults`.
 fn redact_user_defaults(form: &mut Value, defaults: &Map<String, Value>) {
     match form {
         Value::Object(object) => {
@@ -95,9 +91,10 @@ fn redact_user_defaults(form: &mut Value, defaults: &Map<String, Value>) {
                 .and_then(Value::as_str)
                 .is_some_and(|name| defaults.contains_key(name));
             for (key, value) in object {
-                match is_user_default && key == "default" {
-                    true => *value = Value::String("[default_with]".into()),
-                    false => redact_user_defaults(value, defaults),
+                if is_user_default && key == "default" {
+                    *value = Value::String("[default_with]".into());
+                } else {
+                    redact_user_defaults(value, defaults);
                 }
             }
         }
@@ -108,15 +105,14 @@ fn redact_user_defaults(form: &mut Value, defaults: &Map<String, Value>) {
     }
 }
 
-/// Redacts `value` for a snapshot (see [`assert_schema_snapshot`]), where `app_url` is the
-/// application's URL without its trailing slash.
 fn redact(value: &mut Value, app_url: &str) {
     match value {
         Value::Object(object) => {
             for (key, value) in object {
-                match is_secret(key) {
-                    true => *value = Value::String(REDACTED.into()),
-                    false => redact(value, app_url),
+                if is_secret(key) {
+                    *value = Value::String(REDACTED.into());
+                } else {
+                    redact(value, app_url);
                 }
             }
         }
@@ -134,8 +130,6 @@ fn redact(value: &mut Value, app_url: &str) {
     }
 }
 
-/// Whether the value of `key` is a CSRF token, a password, a secret or an API key, by its name in
-/// any case, with or without `_` and `-`.
 fn is_secret(key: &str) -> bool {
     let key: String = key
         .chars()
@@ -147,13 +141,11 @@ fn is_secret(key: &str) -> bool {
         .any(|name| key.ends_with(name))
 }
 
-/// Whether `text` is a date and time, with or without an offset, such as `2026-12-04T10:00:00Z` or
-/// `2026-12-04 10:00:00`. A date alone holds from run to run.
+// A date alone holds from run to run.
 fn is_timestamp(text: &str) -> bool {
     text.contains(':') && (Timestamp::from_str(text).is_ok() || civil::DateTime::from_str(text).is_ok())
 }
 
-/// `query`, a URL's query string, with the value of its `signature` redacted.
 fn redact_signature(query: &str) -> String {
     query
         .split('&')

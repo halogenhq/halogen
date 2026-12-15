@@ -14,8 +14,7 @@ import (
 	"halogenhq.dev/halogen/schema"
 )
 
-// fillNote is a live title's hook that reads what it was given and sets and
-// changes every field.
+// It reads what it was given, and sets and changes every field.
 func fillNote(read *map[string]jsontext.Value) func(context.Context, schema.Operation, map[string]jsontext.Value) (schema.FormStatePatch, error) {
 	return func(_ context.Context, _ schema.Operation, values map[string]jsontext.Value) (schema.FormStatePatch, error) {
 		*read = values

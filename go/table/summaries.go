@@ -18,8 +18,6 @@ type Summarizer interface {
 	summary() summary
 }
 
-// summary is what a Summarizer keeps: what it computes, and its label and
-// locale.
 type summary struct {
 	kind     schema.SummaryKind
 	label    string
@@ -28,8 +26,6 @@ type summary struct {
 	problem  error
 }
 
-// summarizer is what every summary shares, over the summary type S, which
-// each setter returns.
 type summarizer[S any] struct {
 	self S
 	s    summary
@@ -38,7 +34,7 @@ type summarizer[S any] struct {
 // Label heads the summary's value with label, words or a catalog's label,
 // rather than its kind's word.
 func (s *summarizer[S]) Label[T i18n.Words](label T) S {
-	s.s.label, s.s.labelKey = wordsOf(label)
+	s.s.label, s.s.labelKey = i18n.WordsOf(label)
 
 	return s.self
 }
@@ -116,8 +112,6 @@ func (c *TextColumn) Summarize(summarizers ...Summarizer) *TextColumn {
 	return c
 }
 
-// bindSummaries returns the column's summaries over field, a column of the
-// model, for the table's schema and for the list that computes them.
 func (c *TextColumn) bindSummaries(field bind.Field) ([]schema.Summarizer, []bind.Summary, error) {
 	if len(c.summaries) == 0 {
 		return nil, nil, nil
@@ -158,18 +152,16 @@ func (c *TextColumn) bindSummaries(field bind.Field) ([]schema.Summarizer, []bin
 			summarizer.Locale = new(s.locale)
 		}
 		summarizers = append(summarizers, summarizer)
-		summaries = append(summaries, bind.Summary{Kind: s.kind, Type: held, Integer: isInteger(held), Label: messageOf(s.labelKey)})
+		summaries = append(summaries, bind.Summary{Kind: s.kind, Type: held, Integer: isInteger(held), Label: bind.MessageOf(s.labelKey)})
 	}
 
 	return summarizers, summaries, errors.Join(problems...)
 }
 
-// isNumber reports whether t holds an integer or a float.
 func isNumber(t reflect.Type) bool {
 	return isInteger(t) || t.Kind() == reflect.Float32 || t.Kind() == reflect.Float64
 }
 
-// isInteger reports whether t holds an integer.
 func isInteger(t reflect.Type) bool {
 	switch t.Kind() {
 	case reflect.Int, reflect.Int8, reflect.Int16, reflect.Int32, reflect.Int64,

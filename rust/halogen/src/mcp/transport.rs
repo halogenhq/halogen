@@ -5,20 +5,12 @@ use rmcp::transport::streamable_http_server::session::never::NeverSessionManager
 use rmcp::transport::{StreamableHttpServerConfig, StreamableHttpService};
 
 use super::server::{Caller, McpServer};
+use crate::PanelUser;
 use crate::ai::resource_server::insufficient_scope;
 use crate::ai::{AiCaller, Credential};
 use crate::events::Origin;
-use crate::http::PanelUser;
 use crate::panel::AnyPanel;
 
-/// Answers an authenticated call to the panel's MCP server: the streamable HTTP transport's
-/// stateless mode, which keeps no session between requests and answers each with one JSON body. The
-/// request's writes carry the client as their origin, and a call whose grant lacks a scope answers
-/// MCP's `403 insufficient_scope` in place of its result.
-///
-/// # Errors
-///
-/// Fails when the OAuth client's consent can't be read.
 pub(crate) async fn serve<U: PanelUser>(
     panel: Arc<AnyPanel<U>>,
     caller: AiCaller<U>,
@@ -50,8 +42,6 @@ pub(crate) async fn serve<U: PanelUser>(
     })
 }
 
-/// The origin of the calls of `caller`'s client: a personal access token by its name, and an OAuth
-/// client by the name that it registered, which the user's consent to it holds.
 async fn origin<U: PanelUser>(panel: &AnyPanel<U>, caller: &AiCaller<U>) -> laravel::Result<Origin> {
     Ok(match &caller.credential {
         Credential::AccessToken { id, name } => Origin::Mcp {

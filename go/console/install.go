@@ -47,29 +47,18 @@ func (i *Install) Flags(flags *flag.FlagSet) {
 	}
 }
 
-// store is one of the panel's stores that keeps its rows in a table of the
-// application's database, which halogen:install writes with a flag of its
-// own: the package variable that holds it, the migration of its tables, and
-// the panel's setter that takes it.
 type store struct {
 	flag, usage string
-	// file is the name of the store's file in the panel's package, with no
-	// extension, "" for the imports, which keep no store of the panel's.
+	// With no extension, and "" for the imports, which keep no store of the panel's.
 	file, name, doc, constructor string
-	// user is whether the store's constructor takes the user type.
+	// Whether the store's constructor takes the user type.
 	user bool
-	// listed is whether the application lists the store among its
-	// packages, before the panel.
-	listed bool
-	// table, function and migration are the store's table, the function of
-	// its migration, and the migration's stub.
+	// Whether the application lists the store among its packages, before the panel.
+	listed                     bool
 	table, function, migration string
-	// setter is the panel's setter that takes the store.
-	setter string
+	setter                     string
 }
 
-// stores are the stores that halogen:install writes, in the order of their
-// flags.
 var stores = []store{
 	{
 		flag: "notifications", usage: "Keep the users' notifications in the database, where the panel's bell reads them",
@@ -112,7 +101,6 @@ var stores = []store{
 	},
 }
 
-// on reports whether the command's flag of store is set.
 func (i *Install) on(store store) bool {
 	set, ok := i.stores[store.flag]
 
@@ -199,9 +187,6 @@ func (i *Install) Run(ctx context.Context, c *console.Console) error {
 	return nil
 }
 
-// installStore writes store's package variable, unless it has none, and the
-// migration of its table, whose user_id takes the type of models.User's
-// key, unless the application has one, and says how to list the migration.
 func (i *Install) installStore(ctx context.Context, c *console.Console, base, module string, store store) error {
 	if store.file != "" {
 		file := filepath.Join(i.dir, store.file+".go")
@@ -259,9 +244,7 @@ func (i *Install) installStore(ctx context.Context, c *console.Console, base, mo
 	return nil
 }
 
-// workflowTables says how to add the migration name of the workflow
-// tables, which Laravel for Go's workflow.CreateTables creates, unless the
-// application's migrations name it already.
+// Laravel for Go's workflow.CreateTables creates the tables.
 func workflowTables(c *console.Console, base, name string) error {
 	source, err := os.ReadFile(filepath.Join(base, "database", "migrations", "migrations.go"))
 	if err != nil && !os.IsNotExist(err) {
@@ -276,9 +259,6 @@ func workflowTables(c *console.Console, base, name string) error {
 	return nil
 }
 
-// userKey returns the Blueprint method of a column that references the key
-// of models' User: ForeignID for an integer, String for a string, or ""
-// when there's no User with an ID.
 func userKey(models map[string]modelStruct) (string, error) {
 	for _, field := range models["User"].fields {
 		if field.column != "id" {

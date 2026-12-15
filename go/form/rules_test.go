@@ -20,7 +20,6 @@ import (
 	"halogenhq.dev/halogen/schema"
 )
 
-// fieldRules are an input's rules as the validator takes them.
 type fieldRules struct {
 	field any
 	rules []validation.Rule
@@ -31,9 +30,6 @@ func (f fieldRules) FieldSpec() (any, []validation.Rule, string, string) {
 	return f.field, f.rules, f.label, ""
 }
 
-// errorsOf validates body against the create rules of the form that build
-// returns, as a resource validates a create, and returns the messages by
-// field.
 func errorsOf(t *testing.T, build func(s *story) *form.Form, body string) map[string][]string {
 	t.Helper()
 	bound, err := bindForm(t, build)
@@ -160,12 +156,10 @@ func TestAFieldForAPolicySaysSoAndBindsItsAbilities(t *testing.T) {
 	}
 }
 
-// everyone is an ability that allows every author.
 func everyone() auth.Ability[author] {
 	return func(context.Context, *author) error { return nil }
 }
 
-// equalErrors reports whether two maps of messages by field are alike.
 func equalErrors(a, b map[string][]string) bool {
 	if len(a) != len(b) {
 		return false

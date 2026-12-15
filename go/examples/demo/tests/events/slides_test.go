@@ -19,13 +19,11 @@ import (
 	"demo/tests"
 )
 
-// deck is a speaker's deck called name: a PDF, as the slides' rules check by
-// its content.
+// A PDF, as the slides' rules check by its content.
 func deck(name string) webtest.File {
 	return webtest.File{Field: "file", Name: name, Content: []byte("%PDF-1.4\n1 0 obj << >> endobj\n%%EOF\n")}
 }
 
-// night returns a new meetup titled title, which holds slides.
 func night(t *testing.T, client *laraveltest.Client, title string, slides map[string]string) *models.Meetup {
 	t.Helper()
 	meetup := models.Meetup{Title: title, StartsAt: time.Date(2027, time.March, 4, 11, 0, 0, 0, time.UTC)}
@@ -38,8 +36,6 @@ func night(t *testing.T, client *laraveltest.Client, title string, slides map[st
 	return &meetup
 }
 
-// uploadFor uploads file for the field of the modal of the action on
-// meetup, as browser.
 func uploadFor(browser *webtest.Client, meetup *models.Meetup, action, field string, file webtest.File) *webtest.Response {
 	return browser.WithHeader("Accept", "application/json").Upload("/admin/forge/uploads", url.Values{
 		"resource": {"meetups"},

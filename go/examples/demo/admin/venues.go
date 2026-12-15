@@ -35,7 +35,7 @@ func Venues() *halogen.Resource[models.Venue, models.User] {
 			// The address beside the capacity, and the city beside the
 			// phone: an entry spans both columns unless it takes one.
 			return entries.New(
-				entries.NewTextEntry(&v.Address).InlineLabel().Icon("map-pin").ColumnSpan(1),
+				entries.NewTextEntry(&v.Address).InlineLabel().Icon(schema.IconMapPin).ColumnSpan(1),
 				entries.NewTextEntry(&v.Capacity).InlineLabel().Numeric(0).Suffix(" seats").Alignment(schema.AlignmentEnd).ColumnSpan(1),
 				entries.NewTextEntry(&v.City).ColumnSpan(1),
 				entries.NewTextEntry(&v.Phone).Placeholder("No phone").ColumnSpan(1),
@@ -101,8 +101,7 @@ func Venues() *halogen.Resource[models.Venue, models.User] {
 		RecordActions(action.NewViewAction(), action.NewEditAction(), action.NewDeleteAction())
 }
 
-// venueForm is a venue's logistics, which the organisers book it with, and
-// which a meetup's venue select books or fixes a venue with too.
+// A meetup's venue select books or fixes a venue with it too.
 func venueForm(v *models.Venue) *form.Form {
 	icons := map[string]schema.Icon{}
 	names := map[string]string{}
@@ -147,7 +146,7 @@ func venueForm(v *models.Venue) *form.Form {
 		),
 		// Organisers paste the venue's number into their phones on the night.
 		form.NewTextInput(&v.Phone).Tel().MaxLength(30).Copyable(),
-		form.NewTextInput(&v.Website).URL().PrefixIcon("globe").MaxLength(255),
+		form.NewTextInput(&v.Website).URL().PrefixIcon(schema.IconGlobe).MaxLength(255),
 		// The organisers know the amenities by their icons, and each one
 		// names itself on hover.
 		form.NewToggleButtons(&v.Amenities).
@@ -187,11 +186,10 @@ func venueForm(v *models.Venue) *form.Form {
 	).Columns(2)
 }
 
-// venueMeetups is the meetups held at a venue. Its View page shows them
-// read-only; its edit page books another meetup there.
+// The View page shows them read-only.
 func venueMeetups() *halogen.RelationManager[models.Venue, models.Meetup, models.User] {
 	return halogen.NewRelationManager[models.User](func(v *models.Venue) *[]models.Meetup { return &v.Meetups }).
-		Icon("calendar-days").
+		Icon(schema.IconCalendarDays).
 		RecordTitleAttribute(func(m *models.Meetup) *string { return &m.Title }).
 		Form(func(m *models.Meetup) *form.Form {
 			return form.New(
@@ -204,9 +202,9 @@ func venueMeetups() *halogen.RelationManager[models.Venue, models.Meetup, models
 			return table.New(
 				table.NewIconColumn(&m.Kind).Label("Kind").
 					Icons(
-						table.ValueIcon(models.MeetupKindTalk, "presentation"),
-						table.ValueIcon(models.MeetupKindWorkshop, "hammer"),
-						table.ValueIcon(models.MeetupKindSocial, "coffee"),
+						table.ValueIcon(models.MeetupKindTalk, schema.IconPresentation),
+						table.ValueIcon(models.MeetupKindWorkshop, schema.IconHammer),
+						table.ValueIcon(models.MeetupKindSocial, schema.IconCoffee),
 					).
 					Colors(
 						table.ValueColor(models.MeetupKindTalk, schema.ColorInfo),

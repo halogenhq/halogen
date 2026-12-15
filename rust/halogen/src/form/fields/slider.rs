@@ -21,10 +21,8 @@ use crate::schema;
 pub struct Slider<M, V> {
     field: Field,
     range: bool,
-    /// The bounds, which the bounds' rule shares.
     bounds: Arc<Mutex<[f64; 2]>>,
     step: Option<f64>,
-    /// The JSON Schema of the column's value, whose numbers the bounds then narrow.
     value_json_schema: fn() -> Schema,
     model: PhantomData<fn() -> (M, V)>,
 }
@@ -92,7 +90,6 @@ impl<M, V: SliderValue> Slider<M, V> {
 }
 
 impl<M, V> Slider<M, V> {
-    /// Gives the field's JSON Schema the bounds, on its value or on each end of its range.
     fn settle_json_bounds(&mut self) {
         let [min, max] = *self.bounds.lock().unwrap_or_else(|poisoned| poisoned.into_inner());
         let (min, max) = (json_bound(min), json_bound(max));
@@ -114,15 +111,15 @@ impl<M, V> Slider<M, V> {
     }
 }
 
-/// A bound as JSON, a whole number without its fraction.
 fn json_bound(bound: f64) -> Value {
     #[allow(
         clippy::cast_possible_truncation,
         reason = "a whole number that a JavaScript number holds"
     )]
-    match bound.fract() == 0.0 && bound.abs() < 2f64.powi(53) {
-        true => json!(bound as i64),
-        false => json!(bound),
+    if bound.fract() == 0.0 && bound.abs() < 2f64.powi(53) {
+        json!(bound as i64)
+    } else {
+        json!(bound)
     }
 }
 
@@ -146,8 +143,6 @@ fn number(value: impl Into<serde_json::Value>) -> Option<f64> {
     value.into().as_f64()
 }
 
-/// The bounds of a slider's value, or of both ends of its range, which must be in order. Input that
-/// is no number is left for the column to reject.
 #[derive(Debug, Clone)]
 struct Bounds {
     bounds: Arc<Mutex<[f64; 2]>>,
@@ -205,7 +200,6 @@ mod tests {
     use crate::form::{Form, FormComponent, FormValue, Operation};
     use crate::model_column::fixtures::Post;
 
-    /// The errors of `value` for the `name` field of `form`, validated without waiting.
     fn errors(form: &Form<Post>, name: &str, value: Value) -> Vec<String> {
         let input = serde_json::Map::from_iter([(name.to_owned(), value)]);
         let rules = form.rules(Operation::Edit, |_| -> Rule { unreachable!("no field is unique") });

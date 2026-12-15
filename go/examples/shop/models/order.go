@@ -74,15 +74,15 @@ func (s OrderStatus) Color() schema.Color {
 func (s OrderStatus) Icon() schema.Icon {
 	switch s {
 	case OrderStatusProcessing:
-		return "package"
+		return schema.IconPackage
 	case OrderStatusShipped:
-		return "truck"
+		return schema.IconTruck
 	case OrderStatusDelivered:
-		return "package-check"
+		return schema.IconPackageCheck
 	case OrderStatusCancelled:
-		return "circle-x"
+		return schema.IconCircleX
 	default:
-		return "clock"
+		return schema.IconClock
 	}
 }
 
@@ -112,11 +112,11 @@ func (m ShippingMethod) Label() string {
 func (m ShippingMethod) Icon() schema.Icon {
 	switch m {
 	case ShippingMethodExpress:
-		return "zap"
+		return schema.IconZap
 	case ShippingMethodPickup:
-		return "store"
+		return schema.IconStore
 	default:
-		return "truck"
+		return schema.IconTruck
 	}
 }
 

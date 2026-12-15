@@ -23,14 +23,10 @@ func (d *Definition[M, I]) Content[C infolist](build func(p *M) C) *Definition[M
 	return d
 }
 
-// infolist is the entries of a modal's content, which entries.New builds.
 type infolist interface {
 	BindInfolist(probe *bind.Probe) (bind.Infolist, error)
 }
 
-// bindContent binds the modal's content over a probe of the model into
-// action, which the page fills with the states of its entries on the
-// record as the modal opens.
 func (d *Definition[M, I]) bindContent(action *bind.Action) error {
 	if d.content == nil {
 		return nil

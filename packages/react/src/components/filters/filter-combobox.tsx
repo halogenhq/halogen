@@ -10,7 +10,7 @@ import {
 } from '@halogenhq/core/filters';
 import { useAsyncOptions } from '@ui-sdk/react/async-options';
 import { ComboboxList as ListPrimitive, type ComboboxQueryChangeReason } from '@ui-sdk/react/combobox';
-import { useId, useLayoutEffect, useRef, useState, type RefObject } from 'react';
+import { useCallback, useId, useRef, useState } from 'react';
 import { fieldSurface } from '@/components/fields/control-state';
 import { CHECKBOX_ITEM, CheckboxMark, type FilterProps } from '@/components/filters/filter-select';
 import { Button } from '@/components/ui/button';
@@ -67,7 +67,11 @@ export function FilterCombobox({
     const virtual = items.length > VIRTUALIZE_THRESHOLD;
     const scroller = useRef<HTMLDivElement>(null);
     const [scrollTop, setScrollTop] = useState(0);
-    const row = useRowHeight(scroller, virtual);
+    const [row, setRow] = useState(36);
+    // A virtualized list's rows are as high as the density's controls, which each row that shows tells.
+    const measure = useCallback((option: HTMLElement | null) => {
+        if (option?.offsetHeight) setRow(option.offsetHeight);
+    }, []);
     const chosen = toList(value);
     const empty =
         found.status === 'loading'
@@ -79,6 +83,7 @@ export function FilterCombobox({
     const option = (choice: FilterOption, index?: number) => (
         <ComboboxItem
             key={choice.value}
+            ref={index === undefined ? undefined : measure}
             value={choice.value}
             label={choice.label}
             index={index}
@@ -207,14 +212,4 @@ export function FilterCombobox({
             {content}
         </Combobox>
     );
-}
-
-function useRowHeight(scroller: RefObject<HTMLDivElement | null>, virtual: boolean) {
-    const [row, setRow] = useState(36);
-    useLayoutEffect(() => {
-        if (!virtual) return;
-        const measured = scroller.current?.querySelector<HTMLElement>('[role="option"]')?.offsetHeight;
-        if (measured && measured !== row) setRow(measured);
-    });
-    return row;
 }

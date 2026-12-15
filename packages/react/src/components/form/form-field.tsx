@@ -31,48 +31,45 @@ import { FieldHeading, FieldHelperText, hasHelperText, hasHint } from '@/compone
 import * as textInput from '@/components/fields/text-input';
 import * as textarea from '@/components/fields/textarea';
 import * as toggle from '@/components/fields/toggle';
-import { chunks, lazyExport, valueChunk } from '@/components/form/form-chunks';
+import { chunks, valueChunk } from '@/components/form/form-chunks';
 import { HostComponent } from '@/components/host-component';
 import { Field, FieldError, FieldLegend, FieldSet } from '@/components/ui/field';
 import { useLiveField } from '@/hooks/use-live-field';
 import { useTranslator } from '@/lib/i18n';
+import { lazyExport } from '@/lib/lazy';
 
-/**
- * What a form's file fields upload for: a resource's form or a schema page's, or an action's modal; and the URLs of the
- * files that the record holds, by field path.
- */
+// `target` is what the file fields upload for: a resource's form or a schema page's, or an action's modal. `urls` holds
+// the record's files, by field path.
 export type FormFiles = { target: UploadTarget; urls?: FileUrls };
 
-/** What every component of the form renders with, inside layouts or not: its columns at each container size. */
+// Inside layouts or not.
 export type FormContext = {
     store: FormStore;
-    /** The resource's URL, under which relationship selects search their options. */
+    // Relationship selects search their options under it.
     resourceUrl: string;
-    /** The labels of the records that the record's relationship fields have chosen, by field. */
+    // The records that the relationship fields have chosen, by field.
     optionLabels: OptionLabels;
-    /** The URLs that the record's entries link to, by name. */
+    // By the entry's name.
     entryUrls: Record<string, string>;
     columns: PerSize<number>;
-    /** The route key of the record being edited, which a relationship select that ignores it leaves out. */
+    // A relationship select that ignores the record being edited leaves it out.
     recordKey?: string;
     files?: FormFiles;
-    /** What the ids of the controls start with: a repeater item's path, such as `members.0.`. */
+    // Starts the ids of the controls: a repeater item's path, such as `members.0.`.
     idPrefix?: string;
-    /**
-     * What the fields' paths in the form's schema start with, which their uploads, option searches and option labels
-     * name them by: a repeater's items', such as `speakers.`, or a builder's blocks' of one type, as `sections.sponsor.`,
-     * which every item shares.
-     */
+    // Starts the fields' paths in the form's schema, which their uploads, option searches and option labels name them
+    // by: a repeater's items', such as `speakers.`, or a builder's blocks' of one type, as `sections.sponsor.`, which
+    // every item shares.
     fieldPath?: string;
-    /** The values of the other items of the list that the components fill an item of, of the same type of block. */
+    // The other items of the list, of the same type of block.
     siblings?: Record<string, unknown>[];
-    /** Whether a layout around the components puts their fields' labels beside their inputs. */
+    // A layout around the components puts their fields' labels beside their inputs.
     inlineLabel?: boolean;
-    /** Whether the components are inside a card, where a section is drawn flat rather than as a card of its own. */
+    // Inside a card, a section is drawn flat rather than as a card of its own.
     nested?: boolean;
-    /** Whether the fields are fused into one control, where each one's label is for screen readers alone. */
+    // Each label of fields fused into one control is for screen readers alone.
     fused?: boolean;
-    /** The components of a repeater's item or a builder's block, in a grid of their own `columns`, one column each. */
+    // In a grid of their own `columns`, one column each.
     renderItems: (components: Component[], columns: PerSize<number>, context: FormContext) => ReactNode;
 };
 
@@ -99,10 +96,7 @@ const MarkdownEditorField = lazyExport(chunks.MarkdownEditor, 'MarkdownEditorFie
 const CodeEditorField = lazyExport(chunks.CodeEditor, 'CodeEditorField');
 const FieldValue = lazyExport(valueChunk, 'FieldValue');
 
-/**
- * A date range: the pickers of its two ends, which its `children` hold, each a field of the store that writes its own
- * column and shows its own error.
- */
+// Each end is a field of the store, which writes its own column and shows its own error.
 export function RangeField({ component, context }: { component: DateRangePicker; context: FormContext }) {
     const [start, end] = component.children.filter(
         (child): child is PickerComponent => isBuiltin(child) && child.component === 'DateTimePicker',
@@ -125,7 +119,6 @@ export function RangeField({ component, context }: { component: DateRangePicker;
 
 type PickerComponent = Extract<BuiltinComponent, { component: 'DateTimePicker' }>;
 
-/** The props of a range's end: its picker as the page shows it, with what writes its column. */
 function useRangeEnd(component: PickerComponent, context: FormContext) {
     const { operation, states } = context.store;
     const state = states.get(component.name) ?? settled;
@@ -134,7 +127,7 @@ function useRangeEnd(component: PickerComponent, context: FormContext) {
     return { component: onPageComponent, ...controlProps(onPageComponent, state, context, false, live) };
 }
 
-/** The field as a group around it shows it: fused fields keep their labels for screen readers alone. */
+// Fused fields keep their labels for screen readers alone.
 export function inGroup<C extends FormField>(component: C, context: FormContext): C {
     return context.fused ? { ...component, hiddenLabel: true } : component;
 }
@@ -145,7 +138,7 @@ type BuiltinFieldProps = {
     context: FormContext;
 };
 
-/** A built-in field, which holds its place with its label while its control's chunk loads. */
+// Holds its place with its label while its control's chunk loads.
 export function BuiltinField(props: BuiltinFieldProps) {
     const { component, context } = props;
     const id = (context.idPrefix ?? '') + component.name;
@@ -341,10 +334,7 @@ function Control({ component, state, context }: BuiltinFieldProps) {
     }
 }
 
-/**
- * A host's field: the control that its asset module registers, with the props of a built-in's, inside the field's
- * label, helper text and error. A control has no read-only state of its own, so a read-only field shows it disabled.
- */
+// A host's control has no read-only state of its own, so a read-only field shows it disabled.
 export function HostField({
     component,
     state,
@@ -366,11 +356,7 @@ export function HostField({
     );
 }
 
-/**
- * What a field's control renders with, but its schema: its value in the store and the `live` `onChange` and `onBlur`
- * that write it, its id, the ids that describe it, its error, and whether it is disabled, which a read-only field is
- * too when its control `disablesReadOnly`.
- */
+// A read-only field is disabled too when its control `disablesReadOnly`.
 function controlProps(
     component: FormField,
     state: FieldState,
@@ -407,7 +393,7 @@ export function inlineLabel(component: FormField, context: FormContext) {
     return component.inlineLabel || context.inlineLabel ? 'inline-label' : undefined;
 }
 
-/** The field as `operation`'s page shows it: `required` there when `requiredOn` names the page or `requiredWhen` holds. */
+// `required` when `requiredOn` names the page or `requiredWhen` holds.
 export function onPage<C extends FormField>(component: C, operation: Operation, requiredWhen: boolean): C {
     const required = component.required || (component.requiredOn ?? []).includes(operation) || requiredWhen;
     return required === component.required ? component : { ...component, required };
@@ -445,7 +431,6 @@ function ControlPlaceholder() {
     );
 }
 
-/** Holds a date range's place while its chunk loads: its two ends' rows, each a label above a control. */
 function RangePlaceholder({ start, end }: { start: string; end: string }) {
     return (
         <div aria-hidden="true" className="flex flex-wrap items-start gap-x-3 gap-y-2">
@@ -459,7 +444,6 @@ function RangePlaceholder({ start, end }: { start: string; end: string }) {
     );
 }
 
-/** Holds a built-in field's place while its control's chunk loads: its label, and a control's box. */
 function FieldPlaceholder({ component, id }: { component: FieldBase; id: string }) {
     return (
         <Field>
@@ -469,10 +453,7 @@ function FieldPlaceholder({ component, id }: { component: FieldBase; id: string 
     );
 }
 
-/**
- * Holds an editor's place while its chunk loads: the field's label, and a box as tall as the editor starts, with its
- * toolbar's row, which tells assistive technology that the editor is loading.
- */
+// As tall as the editor starts, with its toolbar's row.
 function EditorPlaceholder({ component, id }: { component: FieldBase; id: string }) {
     const t = useTranslator();
     return (

@@ -1,19 +1,14 @@
-//! The URLs of a resource's pages.
-
 use std::fmt;
 
-use laravel::auth::Authenticatable;
 use laravel::url::RouteParam;
-use serde::Serialize;
 use serde_json::{Map, Value};
 
-use crate::PanelId;
 use crate::form::Operation;
 use crate::panel::CURRENT_URL;
 use crate::resource::key_segment;
 use crate::tenancy;
+use crate::{PanelId, PanelUser};
 
-/// The own URL of the request's panel, or of the panel of the request that dispatched the job.
 fn current_panel_url() -> Option<String> {
     laravel::context::Context::current().and_then(|_| laravel::context::get_hidden::<String>(CURRENT_URL))
 }
@@ -25,7 +20,7 @@ fn current_panel_url() -> Option<String> {
 /// # Errors
 ///
 /// Fails when no panel of the users `U` is registered.
-pub fn current_url<U: Authenticatable + Serialize, K: RouteParam + ?Sized>(
+pub fn current_url<U: PanelUser, K: RouteParam + ?Sized>(
     page: ResourcePage<'_, K>,
     slug: &str,
     simple: bool,
@@ -79,8 +74,6 @@ impl<K: ?Sized> PartialEq for ResourcePage<'_, K> {
 }
 
 impl<'a, K: ?Sized> ResourcePage<'a, K> {
-    /// The record page of `record` that `operation` opens: its View page to view it, and its edit
-    /// page otherwise.
     pub(crate) fn of_record(operation: Operation, record: &'a K) -> Self {
         match operation {
             Operation::View => Self::View(record),
@@ -114,8 +107,6 @@ impl<'a, K: ?Sized> ResourcePage<'a, K> {
         })
     }
 
-    /// This page with its record's route key in place of the record, as `route_key` reads it, kept
-    /// in `key`.
     pub(crate) fn by_route_key<'k>(
         self,
         key: &'k mut String,
@@ -142,7 +133,7 @@ impl<K: RouteParam + ?Sized> ResourcePage<'_, K> {
     /// # Errors
     ///
     /// Fails when the panel `P` of the users `U` isn't registered.
-    pub fn url<U: Authenticatable + Serialize, P: PanelId>(&self, slug: &str) -> laravel::Result<String> {
+    pub fn url<U: PanelUser, P: PanelId>(&self, slug: &str) -> laravel::Result<String> {
         let panel = match tenancy::current_url_in::<P>() {
             Some(tenant) => tenant,
             None => crate::http::home_url::<U, P>()?,
@@ -150,7 +141,6 @@ impl<K: RouteParam + ?Sized> ResourcePage<'_, K> {
         Ok(self.under(&panel, slug))
     }
 
-    /// This page of the resource at `slug` under the panel whose own URL is `panel`.
     fn under(&self, panel: &str, slug: &str) -> String {
         let index = format!("{}/{slug}", panel.trim_end_matches('/'));
         match self {
@@ -169,7 +159,7 @@ impl<K: RouteParam + ?Sized> ResourcePage<'_, K> {
     /// # Errors
     ///
     /// Fails when the panel `P` of the users `U` isn't registered.
-    pub fn simple_url<U: Authenticatable + Serialize, P: PanelId>(&self, slug: &str) -> laravel::Result<String> {
+    pub fn simple_url<U: PanelUser, P: PanelId>(&self, slug: &str) -> laravel::Result<String> {
         let modal = |name: &str, value: &str| -> laravel::Result<String> {
             let query = form_urlencoded::Serializer::new(String::new())
                 .append_pair(name, value)
@@ -183,19 +173,12 @@ impl<K: RouteParam + ?Sized> ResourcePage<'_, K> {
         }
     }
 
-    /// The absolute URL of this page of the resource at `slug` in the panel of the request, or of the
-    /// request that dispatched the job, which a run's redirect and a notification's link follow, or
-    /// else in the panel [`Admin`](crate::Admin): as [`url`](Self::url), or as
-    /// [`simple_url`](Self::simple_url) for a `simple` resource.
-    pub(crate) fn current_url<U: Authenticatable + Serialize>(
-        &self,
-        slug: &str,
-        simple: bool,
-    ) -> laravel::Result<String> {
+    pub(crate) fn current_url<U: PanelUser>(&self, slug: &str, simple: bool) -> laravel::Result<String> {
         let Some(panel) = tenancy::current_url().or_else(current_panel_url) else {
-            return match simple {
-                true => self.simple_url::<U, crate::Admin>(slug),
-                false => self.url::<U, crate::Admin>(slug),
+            return if simple {
+                self.simple_url::<U, crate::Admin>(slug)
+            } else {
+                self.url::<U, crate::Admin>(slug)
             };
         };
         let modal = |name: &str, value: &str| {
@@ -238,9 +221,6 @@ pub enum RedirectPage {
     View,
 }
 
-/// The values that `query_string` sets under `name`, by key, as the filters' `filters[from]=..` and
-/// the create page's `fill[post_id]=..`: `name[key]=value` a value, and a repeated
-/// `name[key][]=value` a list.
 pub(crate) fn bracketed(query_string: &str, name: &str) -> Map<String, Value> {
     let prefix = format!("{name}[");
     let mut values = Map::new();

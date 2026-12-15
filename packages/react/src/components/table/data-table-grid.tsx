@@ -22,7 +22,6 @@ import {
 } from '@tanstack/react-table';
 import {
     Fragment,
-    lazy,
     memo,
     use,
     useId,
@@ -50,30 +49,18 @@ import { Skeleton } from '@/components/ui/skeleton';
 import { Table, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { cn } from '@/lib/cn';
 import { useTranslator } from '@/lib/i18n';
+import { lazyExport } from '@/lib/lazy';
 import type { ListFeatures } from '@/lib/table-features';
 
-const HeaderTooltip = lazy(() =>
-    import('@/components/table/data-table-header-tooltip').then((module) => ({
-        default: module.DataTableHeaderTooltip,
-    })),
+const HeaderTooltip = lazyExport(
+    () => import('@/components/table/data-table-header-tooltip'),
+    'DataTableHeaderTooltip',
 );
 // A grouped list's group rows load with the first list that has groups.
-const DataTableGroupRow = lazy(() =>
-    import('@/components/table/data-table-group-row').then((module) => ({
-        default: module.DataTableGroupRow,
-    })),
-);
+const DataTableGroupRow = lazyExport(() => import('@/components/table/data-table-group-row'), 'DataTableGroupRow');
 // The rows of summaries load with the first list whose columns summarize their values.
-const DataTableSummary = lazy(() =>
-    import('@/components/table/data-table-summary').then((module) => ({
-        default: module.DataTableSummary,
-    })),
-);
-const DataTableSummaryRow = lazy(() =>
-    import('@/components/table/data-table-summary').then((module) => ({
-        default: module.DataTableSummaryRow,
-    })),
-);
+const DataTableSummary = lazyExport(() => import('@/components/table/data-table-summary'), 'DataTableSummary');
+const DataTableSummaryRow = lazyExport(() => import('@/components/table/data-table-summary'), 'DataTableSummaryRow');
 
 export const SKELETON_ROWS = 5;
 

@@ -144,7 +144,6 @@ func (e *Exporter) BindExport(probe *bind.Probe) (bind.Exporter, error) {
 	return bound, errors.Join(problems...)
 }
 
-// columnKind is what a column writes of each record.
 type columnKind int
 
 const (
@@ -272,7 +271,6 @@ func (c *Column) WithoutFormulaInjectionProtection() *Column {
 	return c
 }
 
-// bind resolves the column over probe, adding what it loads to exporter.
 func (c *Column) bind(probe *bind.Probe, exporter *bind.Exporter) (bind.ExportColumn, error) {
 	column := bind.ExportColumn{
 		Label:       c.label,

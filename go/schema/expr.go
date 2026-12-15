@@ -102,7 +102,6 @@ func (e Expr) Evaluate(values map[string]any) bool {
 	return false
 }
 
-// decoded returns value as encoding/json decodes it into an any, or nil for none.
 func decoded(value jsontext.Value) any {
 	var out any
 	if len(value) > 0 {
@@ -112,8 +111,7 @@ func decoded(value jsontext.Value) any {
 	return out
 }
 
-// equals reports whether a and b are equal: numbers by value, a number and text that writes it in
-// plain decimal, and lists and objects item by item.
+// Numbers are equal by value, and to the text that writes them in plain decimal.
 func equals(a, b any) bool {
 	switch a := a.(type) {
 	case float64:
@@ -159,8 +157,6 @@ func equals(a, b any) bool {
 	return reflect.DeepEqual(a, b)
 }
 
-// compare returns how a orders against b: as numbers when both are, as dates and times when both
-// are, and otherwise not at all.
 func compare(a, b any) (int, bool) {
 	x, isNumber := number(a)
 	y, alsoNumber := number(b)
@@ -176,7 +172,6 @@ func compare(a, b any) (int, bool) {
 	return 0, false
 }
 
-// number returns a number, or text that writes one in plain decimal, as a float64.
 func number(value any) (float64, bool) {
 	switch value := value.(type) {
 	case float64:
@@ -188,7 +183,6 @@ func number(value any) (float64, bool) {
 	return 0, false
 }
 
-// decimal returns the number that text writes in plain decimal, -?[0-9]+(\.[0-9]+)?.
 func decimal(text string) (float64, bool) {
 	digits := func(part string) bool {
 		return part != "" && strings.IndexFunc(part, func(r rune) bool { return r < '0' || r > '9' }) < 0
@@ -203,9 +197,7 @@ func decimal(text string) (float64, bool) {
 	return n, err == nil
 }
 
-// dateTime returns text written as YYYY-MM-DD, or YYYY-MM-DDTHH:MM, then :SS and then . and 1 to 9
-// digits optionally, then Z optionally, as YYYY-MM-DDTHH:MM:SS.fffffffff, which orders as the dates
-// and times do. A date alone is its midnight.
+// The text orders as the dates and times do, and a date alone is its midnight.
 func dateTime(value any) (string, bool) {
 	text, ok := value.(string)
 	if !ok {
@@ -246,8 +238,7 @@ func dateTime(value any) (string, bool) {
 	return date + "T" + clock + "." + fraction + strings.Repeat("0", 9-len(fraction)), true
 }
 
-// isFilled reports whether value is neither null, nor blank text, nor an empty list or object. Blank
-// text is Unicode's White_Space alone, as the browser's evaluator trims it.
+// Blank text is Unicode's White_Space alone, as the browser's evaluator trims it.
 func isFilled(value any) bool {
 	switch value := value.(type) {
 	case nil:

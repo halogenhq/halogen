@@ -16,20 +16,13 @@ import (
 	"halogenhq.dev/halogen/schema"
 )
 
-// column is what every column shares: what it shows of each record, its
-// header, and how the user sorts, searches and toggles it. A column type
-// embeds it over itself, C, which each setter returns so that the column's
-// own setters chain after it.
 type column[C any] struct {
 	self C
 	ptr  any
-	// kind is what the column shows of each record.
 	kind columnKind
-	// relatedColumn is the related model's column that a relationship's
-	// column shows, sums or averages.
+	// The related model's column that a relationship's column shows, sums or averages.
 	relatedColumn string
-	// name, model and state are a computed column's name, the model whose
-	// records state receives, and the function that computes its value.
+	// A computed column's name, the model whose records state receives, and the function that computes its value.
 	name     string
 	model    reflect.Type
 	state    func(record any) any
@@ -73,7 +66,6 @@ const (
 	NullsFirst
 )
 
-// columnKind is what a column shows of each record.
 type columnKind int
 
 const (
@@ -93,8 +85,7 @@ const (
 	kindComputed
 )
 
-// aggregates are the aggregate functions of the column kinds that hold one,
-// as Laravel for Go's model tags name them.
+// As Laravel for Go's model tags name them.
 var aggregates = map[columnKind]string{kindExists: "exists", kindSum: "sum", kindAvg: "avg"}
 
 func newColumn[C any](self C, ptr any) column[C] {
@@ -107,7 +98,7 @@ func newColumn[C any](self C, ptr any) column[C] {
 //
 //	table.NewTextColumn(&p.Stock).Label(shop.Label(ShopStock))
 func (c *column[C]) Label[T i18n.Words](label T) C {
-	c.label, c.labelKey = wordsOf(label)
+	c.label, c.labelKey = i18n.WordsOf(label)
 
 	return c.self
 }
@@ -164,7 +155,7 @@ func (c *column[C]) VisibleFrom(size schema.ContainerSize) C {
 // locale.
 func (c *column[C]) HeaderTooltip[T i18n.Words](tooltip T) C {
 	var key *i18n.Label
-	c.headerTooltip, key = wordsOf(tooltip)
+	c.headerTooltip, key = i18n.WordsOf(tooltip)
 	c.texts.set("headerTooltip", key)
 
 	return c.self
@@ -178,8 +169,6 @@ func (c *column[C]) Alignment(alignment schema.Alignment) C {
 	return c.self
 }
 
-// cells is what a column's functions give each record's cell, over the
-// model's records.
 type cells struct {
 	model       reflect.Type
 	tooltip     func(record any) string
@@ -190,7 +179,6 @@ type cells struct {
 	problems    []error
 }
 
-// over records m as the model of a function's records.
 func (c *cells) over(m reflect.Type, setter string) {
 	if c.model != nil && c.model != m {
 		c.problems = append(c.problems, fmt.Errorf("its %s takes a *%s, but another of its functions a *%s: write them over the same model", setter, m.Name(), c.model.Name()))
@@ -198,9 +186,6 @@ func (c *cells) over(m reflect.Type, setter string) {
 	c.model = m
 }
 
-// state returns what gives each record's cell its state, or nil for a
-// column without functions, or a problem when they take another model than
-// probe's.
 func (c *cells) state(probe *bind.Probe, column string) (func(record any) *schema.CellState, error) {
 	if c.model == nil {
 		return nil, nil
@@ -243,15 +228,10 @@ func (c *cells) state(probe *bind.Probe, column string) (func(record any) *schem
 	}, nil
 }
 
-// options returns what the column's setters set beside its schema.
 func (c *column[C]) options() columnOptions {
 	return columnOptions{hidden: c.hidden, nullsFirst: c.nulls == NullsFirst, exact: c.exact, collation: c.collation, visibleFor: c.visibleFor}
 }
 
-// columnOptions is what a column's setters set beside its schema: whether
-// Hidden leaves it out, whether its sorts put nulls first, whether its
-// search matches the exact text, its sorts' collation, and the users whom
-// VisibleFor shows it to.
 type columnOptions struct {
 	hidden     bool
 	nullsFirst bool
@@ -389,23 +369,15 @@ func (c *column[C]) resolve(probe *bind.Probe) (source, schema.ColumnBase, error
 	return shown, base, errors.Join(c.problems...)
 }
 
-// source is what a column shows of each record: the attribute that holds
-// it, by the column's name, and where the list reads it from.
 type source struct {
-	field bind.Field
-	// related is the related record's column that the column shows, if any.
-	related *bind.RelatedColumn
-	// aggregate is the aggregate that the column shows, if any.
+	field     bind.Field
+	related   *bind.RelatedColumn
 	aggregate *bind.Aggregate
-	// computed is the column's function, if any, with the model's columns
-	// that it sorts by and that the search looks in.
-	computed *bind.Computed
-	sortBy   []string
-	searchBy []string
+	computed  *bind.Computed
+	sortBy    []string
+	searchBy  []string
 }
 
-// source returns what the column shows of the probe's records, and fails
-// on what the column can't do with it.
 func (c *column[C]) source(probe *bind.Probe) (source, error) {
 	switch c.kind {
 	case kindField:
@@ -451,9 +423,7 @@ func (c *column[C]) source(probe *bind.Probe) (source, error) {
 	return source{field: field, aggregate: &bind.Aggregate{Fn: fn, Relation: relation, Field: field, Column: c.relatedColumn}}, nil
 }
 
-// relatedSource returns the column of the record that relation relates to
-// each record, which the list sorts and searches through a belongs-to
-// relationship's foreign key.
+// The list sorts and searches through a belongs-to relationship's foreign key.
 func (c *column[C]) relatedSource(probe *bind.Probe, relation bind.Relation) (source, error) {
 	related, err := bind.ColumnOf(relation.Related, c.relatedColumn)
 	if err != nil {
@@ -478,9 +448,6 @@ func (c *column[C]) relatedSource(probe *bind.Probe, relation bind.Relation) (so
 	}, nil
 }
 
-// computedSource returns a computed column's function over the probe's
-// model, with the model's columns that it sorts by and that the search
-// looks in.
 func (c *column[C]) computedSource(probe *bind.Probe) (source, error) {
 	if c.model != probe.Type() {
 		return source{}, fmt.Errorf("the %s column computes its value from a *%s, but the table lists %s: write its function over *%s", c.name, c.model.Name(), probe.Model(), probe.Model())
@@ -513,52 +480,36 @@ func (c *column[C]) computedSource(probe *bind.Probe) (source, error) {
 	return shown, errors.Join(problems...)
 }
 
-// sortableBy sorts a computed column by the model's columns of fields in
-// turn.
 func (c *column[C]) sortableBy(fields []any) {
 	c.sortable = true
 	c.sortBy = append(c.sortBy, fields...)
 }
 
-// searchableBy makes the search look in the model's columns of fields for
-// a computed column.
 func (c *column[C]) searchableBy(fields []any) {
 	c.searchable = true
 	c.searchBy = append(c.searchBy, fields...)
 }
 
-// bound is a column once its model's column is known: its base, which the
-// table's cards place, whether it is a text column and shows as a badge,
-// what it shows, and its schema.
 type bound struct {
-	base  *schema.ColumnBase
-	text  bool
-	badge bool
-	// label is the header's label from a catalog, if any.
-	label *i18n.Label
-	// texts are the catalog's labels of the column's other texts.
+	base    *schema.ColumnBase
+	text    bool
+	badge   bool
+	label   *i18n.Label
 	texts   texts
 	source  source
 	builtin schema.BuiltinColumn
-	// custom is the column that a component of the host's asset module
-	// draws, in place of a built-in one.
-	custom *schema.CustomColumn
-	// image is whether the column shows images, which the card leaves off
-	// its meta.
-	image bool
-	// storage is the disk that an image column reads its paths from.
+	custom  *schema.CustomColumn
+	// An image stays off the card's meta.
+	image   bool
 	storage *files.Storage
-	// render, when set, is what the column makes of a record's text before
-	// the page receives it.
+	// What the column makes of a record's text before the page receives it.
 	render func(text string) string
-	// cell, when set, gives each record's cell its state.
+	// Gives each record's cell its state.
 	cell func(record any) *schema.CellState
-	// action is the type of the record action that a click on the cell
-	// runs, which the resource checks it offers.
+	// The type of the record action that a click on the cell runs, which the resource checks it offers.
 	action reflect.Type
-	// editable, when set, is what a write of the column's cell checks.
-	editable *bind.Editable
-	// summaries is what the list computes of the column's values.
+	// What a write of the column's cell checks.
+	editable  *bind.Editable
 	summaries []bind.Summary
 }
 
@@ -583,8 +534,6 @@ func ValueIcon(value any, icon schema.Icon) schema.ValueIcon {
 	return schema.ValueIcon{Value: encoded, Icon: icon}
 }
 
-// checkValues returns a problem for each value of a cell's colors, labels or
-// icons that isn't JSON.
 func checkValues(column string, values ...[]byte) error {
 	for _, value := range values {
 		if len(value) == 0 {
@@ -595,8 +544,6 @@ func checkValues(column string, values ...[]byte) error {
 	return nil
 }
 
-// requestTexts returns the catalog's labels of the column's texts by their
-// prop, which each request reads in its locale.
 func (c *column[C]) requestTexts() texts {
 	return c.texts
 }

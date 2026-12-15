@@ -50,7 +50,7 @@ func (e *ColorEntry) BindEntry(probe *bind.Probe, place bind.EntryPlace) (schema
 	}
 	problems := []error{err}
 	if b.field != nil {
-		shown := valueOf(b.field)
+		shown := bind.ValueType(b.field)
 		list := shown.Kind() == reflect.Slice || shown.Kind() == reflect.Array
 		if list {
 			shown = shown.Elem()

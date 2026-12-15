@@ -193,8 +193,6 @@ pub struct TenantMenu {
     pub registration: Option<MenuItem>,
 }
 
-/// A map by status, whose JSON keys are strings, which serde reads as numbers only from the JSON
-/// itself: a page's props type that flattens the shared ones buffers them first.
 mod by_status {
     use std::collections::BTreeMap;
 

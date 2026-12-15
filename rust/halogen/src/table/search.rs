@@ -1,30 +1,5 @@
-//! What a table's search sends the database (D41), in each [`SearchMode`].
-//!
-//! A search ignores case and accents by default, so that "pho" and "PHỞ" both find "Phở", and a
-//! `without_search_folding()` column matches the exact text. `halogen` names no database driver, and
-//! the host's driver feature completes it, so `#[halogen::resource]` compiles each match for the
-//! driver of the model's connection.
-//!
-//! In [`SearchMode::Contains`], each word is contained in a text column:
-//!
-//! | Engine | Folded | Exact |
-//! |---|---|---|
-//! | Postgres | `unaccent(column) ilike unaccent(pattern)`, with the `unaccent` extension | `column like pattern` |
-//! | MySQL | `column collate utf8mb4_0900_ai_ci like pattern` | `column like pattern collate utf8mb4_bin` |
-//! | MariaDB | `column collate utf8mb4_uca1400_ai_ci like pattern` | `column like pattern collate utf8mb4_bin` |
-//! | SQLite | `column like pattern`, which folds the case of ASCII letters only (U23) | `instr(column, term) > 0` |
-//!
-//! [`SearchMode::Trigram`] folds through `immutable_unaccent(column)` on Postgres, `unaccent`
-//! marked immutable, which a `gin_trgm_ops` index can hold where `unaccent` can't be indexed, and
-//! matches as `Contains` does elsewhere. [`SearchMode::FullText`] matches the whole search in the full-text index of the text
-//! columns: `db::search` with [`postgres_full_text_query`] or [`mysql_full_text_query`], and on
-//! SQLite, which `db::search` doesn't run on (U30), the FTS5 table that [`fts_table`] names, with
-//! [`fts5_query`], whose column filter keeps the match to the columns that the user may search.
-//!
-//! The pattern is [`contains_pattern`]'s, bound as a parameter, and the column is
-//! [`quote_identifier`]'s. SQLite's exact match and FTS5's query name the text as a literal, which
-//! laravel-rust escapes: its case-sensitive `like` becomes a `glob`, whose pattern can't hold a
-//! literal `%` or `_`, and a `raw!` fragment built at run time binds nothing.
+// `Contains` folds with `unaccent` on Postgres, an `_ai_ci` collation on MySQL and MariaDB, and ASCII case alone on
+// SQLite (U23). `db::search` doesn't run on SQLite (U30), so its full text is an FTS5 table.
 
 use std::sync::Arc;
 
@@ -42,9 +17,6 @@ pub const MAX_ENGINE_RESULTS: u64 = 1000;
 
 type KeysFn<K> = dyn Fn(String, u64) -> BoxFuture<'static, Vec<K>> + Send + Sync;
 
-/// A model's search engine, which `Table::search_engine` keeps, erased, in its table: the keys of
-/// the records that it finds for a search, at most a number of them, and the text fields of its
-/// index.
 struct Engine<M: Model> {
     keys: Arc<KeysFn<M::Key>>,
     text_fields: Vec<&'static str>,
@@ -54,15 +26,15 @@ struct Engine<M: Model> {
 /// the list by them. Past it, the list filters through a subquery instead.
 pub const MAX_RELATED_MATCHES: u64 = 1000;
 
-/// The words that InnoDB's full-text indexes leave out by default (`INFORMATION_SCHEMA.INNODB_FT_DEFAULT_STOPWORD`),
-/// which a MySQL or MariaDB full-text search can't require.
+// InnoDB's full-text indexes leave these out by default (`INFORMATION_SCHEMA.INNODB_FT_DEFAULT_STOPWORD`), so a search
+// can't require them.
 const INNODB_STOPWORDS: [&str; 35] = [
     "a", "about", "an", "are", "as", "at", "be", "by", "com", "de", "en", "for", "from", "how", "i", "in", "is", "it",
     "la", "of", "on", "or", "that", "the", "this", "to", "was", "what", "when", "where", "who", "will", "with", "und",
     "www",
 ];
 
-/// The shortest word that InnoDB's full-text indexes hold by default (`innodb_ft_min_token_size`).
+// InnoDB's default (`innodb_ft_min_token_size`).
 const INNODB_MIN_WORD: usize = 3;
 
 /// A column that a table's search looks in, which [`Table::searchable`] takes: a column of the
@@ -247,9 +219,6 @@ impl<M: 'static> Table<M> {
             .then_some(self.full_text_index.as_slice())
     }
 
-    /// How the search matches its searchable columns for the user who sees the table: as
-    /// [`search_mode`](Self::search_mode) sets it, but [`SearchMode::Contains`] for a full-text
-    /// search that can't read its index.
     pub(crate) fn matching_search_mode(&self) -> SearchMode {
         match self.search_mode {
             SearchMode::FullText if self.full_text_columns().is_none() => SearchMode::Contains,
@@ -257,9 +226,6 @@ impl<M: 'static> Table<M> {
         }
     }
 
-    /// Reads the text columns of the table's full-text index: its searchable columns that `is_text`
-    /// tells are text, but those that the search doesn't fold, as a user who sees every column that
-    /// the table may show searches them.
     pub(crate) fn index_full_text(&mut self, is_text: impl Fn(&str) -> bool) {
         let everyone = Self {
             visibility_checked: true,
@@ -272,10 +238,7 @@ impl<M: 'static> Table<M> {
             .collect();
     }
 
-    /// What the table's search mode asks of it that it can't have, for `owner`'s boot check: a mode
-    /// beside a `search_with` closure, which searches instead, or on a client-side table, which
-    /// searches in the browser, and a full-text search, which orders by relevance, on a table that
-    /// pages by cursor, which orders by columns alone.
+    // A full-text search orders by relevance, which a cursor can't.
     pub(super) fn search_problems(&self, owner: &str) -> Vec<String> {
         let mode = self.search_mode;
         if mode == SearchMode::Engine && self.search_engine.is_none() {
@@ -311,9 +274,7 @@ impl<M: 'static> Table<M> {
     }
 }
 
-/// The `like` pattern that matches the text containing `term`, with `\` escaping the `%`, `_` and
-/// `\` of the term, which then match only themselves. Postgres, MySQL and MariaDB escape with `\`
-/// unless told otherwise.
+// Postgres, MySQL and MariaDB escape with `\` unless told otherwise.
 pub(crate) fn contains_pattern(term: &str) -> String {
     let mut pattern = String::with_capacity(term.len() + 2);
     pattern.push('%');
@@ -327,9 +288,6 @@ pub(crate) fn contains_pattern(term: &str) -> String {
     pattern
 }
 
-/// `column`, as `name` or `table.name`, quoted as SQL identifiers with `mark`: the backtick of MySQL
-/// and MariaDB, or the double quote of Postgres and SQLite, for the SQL that the query builder can't
-/// write, such as a collation. A mark inside a name is doubled.
 pub(crate) fn quote_identifier(column: &str, mark: char) -> String {
     let mut quoted = String::with_capacity(column.len() + 4);
     for (index, part) in column.split('.').enumerate() {
@@ -396,7 +354,6 @@ pub fn fts5_query(columns: &[&str], terms: &[String]) -> String {
     format!("{{{}}} : ({phrases})", columns.join(" "))
 }
 
-/// `terms`, each between double quotes, without the ones they held, joined by spaces.
 fn quoted_terms(terms: &[String]) -> String {
     terms
         .iter()
@@ -407,7 +364,6 @@ fn quoted_terms(terms: &[String]) -> String {
         .join(" ")
 }
 
-/// `term` without the double quotes that would end its phrase.
 fn unquoted(term: &str) -> String {
     term.chars()
         .filter(|&character| character != '"')

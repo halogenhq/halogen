@@ -1,6 +1,3 @@
-//! The resource's infolist, which its View page shows in place of the read-only form, and the
-//! relations that its entries load.
-
 use proc_macro2::TokenStream;
 use quote::{quote, quote_spanned};
 
@@ -8,12 +5,8 @@ use super::Declaration;
 use super::relations::{Aggregate, entry_relation, load_entry_relations, relation_name};
 use crate::columns::{EntryRelation, RelatedColumn, entry_relations};
 
-/// The infolist's code.
 pub(super) struct Infolist {
-    /// The infolist that the constructor builds, or `None`.
     pub(super) build: TokenStream,
-    /// `load_entry_relations`, which loads the relations of its entries, and `find_viewed`, which
-    /// finds the record with the aggregates that its entries show.
     pub(super) load_relations: TokenStream,
 }
 
@@ -45,12 +38,6 @@ impl Infolist {
     }
 }
 
-/// `find_viewed`, which finds the record that the View page shows as `find` does, with the
-/// aggregates that the infolist's entries show with the record, or with the lazy section whose key is
-/// `section`, computed by the same query. A relation whose related model has a resource in the panel,
-/// in `related`, aggregates the records of that resource's `query` scope, outside its trash, as its
-/// relationship entries load them, and none for a user whom its policy doesn't allow to `view_any`,
-/// whose entry shows no value. Any other aggregates every related record.
 fn find_viewed(user: &syn::Path, entries: &[EntryRelation]) -> TokenStream {
     let aggregates: Vec<TokenStream> = entries
         .iter()
@@ -81,19 +68,20 @@ fn find_viewed(user: &syn::Path, entries: &[EntryRelation]) -> TokenStream {
             ))
         })
         .collect();
-    let body = match aggregates.is_empty() {
-        true => quote! {
+    let body = if aggregates.is_empty() {
+        quote! {
             let _ = (infolist, section, related);
             find(user, key, scope).await
-        },
-        false => quote! {
+        }
+    } else {
+        quote! {
             let key = ::halogen::macro_support::parse_key::<RouteKey>(key)?;
             let mut builder = by_route_key(user, key, scope);
             if let ::core::option::Option::Some(infolist) = infolist {
                 #(#aggregates)*
             }
             first(builder).await?.ok_or_else(|| ::laravel::abort(404))
-        },
+        }
     };
     quote! {
         /// The record that the View page shows, found as `find` finds it, with the aggregates that the

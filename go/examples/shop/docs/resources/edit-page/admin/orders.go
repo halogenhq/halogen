@@ -10,6 +10,7 @@ import (
 	"halogenhq.dev/halogen"
 	"halogenhq.dev/halogen/action"
 	"halogenhq.dev/halogen/form"
+	"halogenhq.dev/halogen/schema"
 	"halogenhq.dev/halogen/table"
 
 	"shop/models"
@@ -44,7 +45,7 @@ type CancelOrder struct{}
 // Definition shows the action with a crossed circle, and asks the user to
 // confirm.
 func (CancelOrder) Definition(d *action.Definition[models.Order, struct{}]) *action.Definition[models.Order, struct{}] {
-	return d.Icon("circle-x").RequiresConfirmation()
+	return d.Icon(schema.IconCircleX).RequiresConfirmation()
 }
 
 // Authorize allows the action on an open order alone.

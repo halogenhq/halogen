@@ -13,18 +13,16 @@ import (
 	"halogenhq.dev/halogen/i18n"
 	"halogenhq.dev/halogen/internal/bind"
 	"halogenhq.dev/halogen/internal/grid"
+	"halogenhq.dev/halogen/internal/optional"
 	"halogenhq.dev/halogen/schema"
 )
 
-// itemForm is the form that the items of a list fill, over the type of
-// item that its function receives a probe of.
 type itemForm struct {
 	item       reflect.Type
 	components func(probe *bind.Probe) []Component
 	columns    schema.Responsive[int]
 }
 
-// newItemForm returns the form of the items of type I that build lays out.
 func newItemForm[I any](build func(item *I) []Component) itemForm {
 	return itemForm{
 		item: reflect.TypeFor[I](),
@@ -35,24 +33,18 @@ func newItemForm[I any](build func(item *I) []Component) itemForm {
 	}
 }
 
-// boundItems is an item form once it is bound: its components, what each
-// request gives them, and the inputs of its fields.
 type boundItems struct {
 	components  []schema.Component
 	adjustments []bind.Adjustment
 	inputs      []bind.Input
 }
 
-// shown returns the components of the items for the request on ctx, such as
-// their labels from a catalog in its locale.
 func (b boundItems) shown(ctx context.Context) ([]schema.Component, error) {
 	form, err := bind.Adjust(ctx, b.adjustments, schema.Form{Components: b.components})
 
 	return form.Components, err
 }
 
-// bind binds the item form over a probe of its items, inside the list
-// whose problems name it as what.
 func (f itemForm) bind(what string) (boundItems, error) {
 	probe := bind.ItemProbeOf(f.item)
 	adjusting := &adjusting{}
@@ -77,15 +69,12 @@ func (f itemForm) bind(what string) (boundItems, error) {
 	return boundItems{components: components, adjustments: adjustments, inputs: inputs}, errors.Join(problems...)
 }
 
-// listCounts are the counts of a list's items that a repeater and a
-// builder share.
 type listCounts struct {
 	minItems   int
 	maxItems   int
 	processing int
 }
 
-// list are the settings that a repeater and a builder share.
 type list struct {
 	listCounts
 	addActionLabel             string
@@ -101,8 +90,6 @@ type list struct {
 	collapsed                  bool
 }
 
-// listRules returns the list's own rules: its count to process, its being a
-// list, and its least and most items.
 func (l list) listRules() []validation.Rule {
 	var own []validation.Rule
 	if l.processing > 0 {
@@ -131,8 +118,7 @@ type Repeater struct {
 	list
 	textKeys
 
-	// itemProps returns the items' form and their table's headers as each
-	// request shows them.
+	// itemProps returns the items' form and their table's headers as each request shows them.
 	itemProps func(ctx context.Context) (map[string]any, error)
 
 	items         *itemForm
@@ -168,8 +154,7 @@ func NewRepeater[V any](field *V) *Repeater {
 // item, whose fields the item form's fields point to, and lays them out in
 // one column unless Columns says otherwise.
 func (r *Repeater) Schema[I any](build func(item *I) []Component) *Repeater {
-	items := newItemForm(build)
-	r.items = &items
+	r.items = new(newItemForm(build))
 
 	return r
 }
@@ -287,7 +272,7 @@ func (r *Repeater) WithoutItemLabelTruncation() *Repeater {
 // AddActionLabel sets the label of the button that adds an item.
 func (r *Repeater) AddActionLabel[T i18n.Words](label T) *Repeater {
 	var key *i18n.Label
-	r.addActionLabel, key = wordsOf(label)
+	r.addActionLabel, key = i18n.WordsOf(label)
 	r.set("addActionLabel", key)
 
 	return r
@@ -453,7 +438,7 @@ func (r *Repeater) bind(probe *bind.Probe) (schema.Component, []bind.Input, erro
 		Columns:            items.columns,
 		Grid:               r.grid,
 		ItemLabel:          itemLabel,
-		AddActionLabel:     textOrNil(r.addActionLabel),
+		AddActionLabel:     optional.Of(r.addActionLabel),
 		AddActionAlignment: r.addActionAlignment,
 		ExtraItemActions:   extra,
 	}
@@ -501,14 +486,10 @@ func (r *Repeater) bind(probe *bind.Probe) (schema.Component, []bind.Input, erro
 	return component, []bind.Input{input}, err
 }
 
-// requestOwnProps returns the items' form as each request shows it, which the
-// field's requestProps adds.
 func (r *Repeater) requestOwnProps() func(ctx context.Context) (map[string]any, error) {
 	return r.itemProps
 }
 
-// checkCounts returns the problem of a list that starts with, or must hold,
-// more items than it may hold.
 func (r *Repeater) checkCounts(name string) error {
 	if r.maxItems > 0 && max(r.minItems, r.defaultItems) > r.maxItems {
 		return fmt.Errorf("the %s repeater starts with %d items, but holds at most %d", name, max(r.minItems, r.defaultItems), r.maxItems)
@@ -517,13 +498,11 @@ func (r *Repeater) checkCounts(name string) error {
 	return nil
 }
 
-// listFlags are where a list's schema takes its flags.
 type listFlags struct {
 	addBetween, withoutAdding, withoutDeleting, withoutReordering, reorderableWithButtons **bool
 	requiresDeleteConfirmation, cloneable, collapsible, collapsed                         **bool
 }
 
-// flags writes the list's flags, each that differs from its default.
 func (l list) flags(into *listFlags) {
 	setFlags(map[**bool]bool{
 		into.addBetween: l.addBetween, into.reorderableWithButtons: l.reorderableWithButtons,
@@ -534,10 +513,8 @@ func (l list) flags(into *listFlags) {
 	})
 }
 
-// listItem returns the type of the items of t, a db.JSON column of a list
-// or a pointer to one.
 func listItem(t reflect.Type) (reflect.Type, bool) {
-	inner, ok := jsonInner(valueType(t))
+	inner, ok := bind.JSONValue(valueType(t))
 	if !ok || inner.Kind() != reflect.Slice {
 		return nil, false
 	}
@@ -545,10 +522,7 @@ func listItem(t reflect.Type) (reflect.Type, bool) {
 	return inner.Elem(), true
 }
 
-// itemsEditableFor returns the check of whether a user may change a list:
-// its own, and since a JSON list is written whole, whether they may see and
-// change each of its items' fields, so that a list with an item field
-// hidden from them, or read-only for them, is read-only.
+// A JSON list is written whole, so one with an item's field that the user may not see or change is read-only.
 func itemsEditableFor(own func(ctx context.Context) (bool, error), inputs []bind.Input) func(ctx context.Context) (bool, error) {
 	checks := []func(ctx context.Context) (bool, error){own}
 	for _, input := range inputs {
@@ -558,10 +532,6 @@ func itemsEditableFor(own func(ctx context.Context) (bool, error), inputs []bind
 	return allowedBy(checks...)
 }
 
-// dehydrateItems writes a list's bound items, each a [bind.Item], into its
-// column, of type column, whose items are item: each item takes the values
-// of the fields that it sent, and for a builder's block, its type and its
-// data, which block, a builder's, writes.
 func dehydrateItems(column, item reflect.Type, block func(written bind.Item, into reflect.Value) error) func(wire, value reflect.Value) error {
 	return func(wire, value reflect.Value) error {
 		if wire.IsNil() && isNullable(column) {
@@ -594,8 +564,6 @@ func dehydrateItems(column, item reflect.Type, block func(written bind.Item, int
 	}
 }
 
-// writeItem writes the values of the fields that bound, an item, sent into
-// into, a value of its type.
 func writeItem(bound bind.Item, into reflect.Value) error {
 	for _, i := range bound.Written {
 		input := bound.Kind.Inputs[i]
@@ -622,7 +590,7 @@ type TableColumn struct {
 // NewTableColumn returns a column headed label: words, or a catalog's label,
 // which reads in the request's locale.
 func NewTableColumn[T i18n.Words](label T) *TableColumn {
-	words, key := wordsOf(label)
+	words, key := i18n.WordsOf(label)
 
 	return &TableColumn{column: schema.RepeaterColumn{Label: words}, labelKey: key}
 }

@@ -12,6 +12,7 @@ import (
 
 	"halogenhq.dev/halogen/action"
 	"halogenhq.dev/halogen/form"
+	"halogenhq.dev/halogen/schema"
 
 	"shop/models"
 	"shop/policies"
@@ -27,7 +28,7 @@ type Discount struct {
 
 // Definition collects the discount before starting the transaction.
 func (PutOnSale) Definition(d *action.Definition[models.Product, Discount]) *action.Definition[models.Product, Discount] {
-	return d.Icon("percent").Atomic().Schema(func(in *Discount) []form.Component {
+	return d.Icon(schema.IconPercent).Atomic().Schema(func(in *Discount) []form.Component {
 		return []form.Component{
 			form.NewTextInput(&in.Percent).Label("Discount").Required().MinValue(5).MaxValue(70).Suffix("%"),
 		}

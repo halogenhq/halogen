@@ -101,10 +101,7 @@ func Hashes(paths []string, read func(path string) []byte) []string {
 	return hashes
 }
 
-// served holds, for each application, the namespaces that its panels serve
-// embedded modules under, with the plugin whose module took each, or "" for
-// the host's. Registrar.Assets takes a namespace once per application, and
-// panels that load one bundle serve it once.
+// Registrar.Assets takes a namespace once per application, and panels that load one bundle serve it once.
 var served sync.Map
 
 type servedNamespace struct {

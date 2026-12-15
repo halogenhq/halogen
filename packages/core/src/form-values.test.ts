@@ -187,7 +187,7 @@ describe('list items', () => {
         expect(chosenOptionLabel(chosen, '7', true)).toBe('Lifetimes, explained');
         expect(chosenOptionLabel(chosen, 3, true)).toBeUndefined();
         expect(chosenOptionLabel(chosen, null, true)).toBeUndefined();
-        // Outside the items, a list of options is a `belongs_to_many` field's, and a label a record's.
+        // Outside the items, a list of options is a many-to-many field's, and a label a record's.
         expect(chosenOptionLabel(chosen, ['7'], false)).toBe(chosen);
         expect(chosenOptionLabel('Ada', 1, false)).toBe('Ada');
         expect(chosenOptionLabel(undefined, 1, true)).toBeUndefined();

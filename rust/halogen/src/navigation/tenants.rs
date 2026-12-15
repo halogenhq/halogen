@@ -1,14 +1,7 @@
-//! The tenant menu: the request's tenant and the others of the user's that it switches to.
-
-use crate::http::PanelUser;
+use crate::PanelUser;
 use crate::panel::AnyPanel;
 use crate::schema::{self, Icon};
 
-/// The request's tenant as `user` sees it, heading the tenant menu: its name, avatar, label and home,
-/// and unless the panel is `without_tenant_menu`, the menu's items that `user` may see, the link to
-/// the tenant's billing when the panel has a billing provider, and the links to the tenant's profile
-/// and to the page that registers a tenant when its policy lets `user` open it. None outside a
-/// tenant.
 pub(crate) async fn tenant<U: PanelUser>(
     panel: &AnyPanel<U>,
     user: &U,
@@ -16,9 +9,10 @@ pub(crate) async fn tenant<U: PanelUser>(
     let Some(current) = crate::tenancy::current().filter(|_| !panel.is_outside_tenant()) else {
         return Ok(None);
     };
-    let menu = match panel.tenancy.has_menu {
-        true => Some(tenant_menu(panel, user).await?),
-        false => None,
+    let menu = if panel.tenancy.has_menu {
+        Some(tenant_menu(panel, user).await?)
+    } else {
+        None
     };
     Ok(Some(schema::PanelTenant {
         name: current.name,
@@ -29,7 +23,6 @@ pub(crate) async fn tenant<U: PanelUser>(
     }))
 }
 
-/// The tenant menu as `user` sees it, under the request's tenant.
 async fn tenant_menu<U: PanelUser>(panel: &AnyPanel<U>, user: &U) -> laravel::Result<schema::TenantMenu> {
     let mut items = Vec::new();
     for item in &panel.tenancy.menu_items {
@@ -48,9 +41,10 @@ async fn tenant_menu<U: PanelUser>(panel: &AnyPanel<U>, user: &U) -> laravel::Re
         }
         Ok::<_, laravel::Error>(Some(schema::MenuItem {
             label: (tenant_page.label)().text(),
-            url: Some(match outside_tenant {
-                true => panel.root_url(&format!("/{}", page.slug())),
-                false => panel.url(&format!("/{}", page.slug())),
+            url: Some(if outside_tenant {
+                panel.root_url(&format!("/{}", page.slug()))
+            } else {
+                panel.url(&format!("/{}", page.slug()))
             }),
             icon: tenant_page.icon,
             ..schema::MenuItem::default()
@@ -70,8 +64,6 @@ async fn tenant_menu<U: PanelUser>(panel: &AnyPanel<U>, user: &U) -> laravel::Re
     })
 }
 
-/// The user's tenants other than the request's, as the tenant menu lists them once it opens, each
-/// leading to `switch_path` under it: the page that the user is on, without its record.
 pub(crate) async fn tenants<U: PanelUser>(
     panel: &AnyPanel<U>,
     user: &U,

@@ -9,6 +9,7 @@ import (
 	"halogenhq.dev/halogen/action"
 	"halogenhq.dev/halogen/activitylog"
 	"halogenhq.dev/halogen/navigation"
+	"halogenhq.dev/halogen/schema"
 
 	"demo/models"
 )
@@ -23,7 +24,7 @@ func viewActivity() auth.Ability[models.User] {
 }
 
 func activityItem() *navigation.Item[models.User] {
-	return navigation.NewItem[models.User]("Activity").Group(deskAdministration).Icon("activity").VisibleFor(viewActivity).
+	return navigation.NewItem[models.User]("Activity").Group(deskAdministration).Icon(schema.IconActivity).VisibleFor(viewActivity).
 		URLFunc(func(ctx context.Context, _ *models.User) (string, error) { return halogen.ActivityURL(ctx) })
 }
 

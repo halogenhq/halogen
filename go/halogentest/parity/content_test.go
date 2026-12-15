@@ -28,8 +28,6 @@ func init() {
 	})
 }
 
-// review is a review of the magazine, with its rich content and its
-// comments' Markdown.
 type review struct {
 	ID      int64   `json:"id"`
 	Content *string `json:"content"`
@@ -37,20 +35,17 @@ type review struct {
 	Body    string  `json:"body"`
 }
 
-// credit is a credit of a story: whom, and for what.
 type credit struct {
 	Name string `json:"name"`
 	Role string `json:"role"`
 }
 
-// credited is a story with its credits and its blocks.
 type credited struct {
 	ID      int64                 `json:"id"`
 	Credits db.JSON[[]credit]     `json:"credits"`
 	Blocks  db.JSON[[]storyBlock] `json:"blocks"`
 }
 
-// storyBlock is a block of a story: its type, and the data of its form.
 type storyBlock struct {
 	Type string `json:"type"`
 	Data any    `json:"data"`

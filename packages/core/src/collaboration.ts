@@ -15,30 +15,26 @@ import type {
 import { CARET_AWARENESS, COLLABORATION_UPDATED } from './realtime';
 import { requestJson } from './writes';
 
-/** The event of each successful subscription to the channel: the first, and each again after the socket reconnects. */
+// Fires again each time the socket reconnects.
 export const SUBSCRIBED = 'pusher:subscription_succeeded';
 
-/** The origin of what the provider applies from the server or the others, which it doesn't send back. */
+// The origin of what the server or the others sent, which the provider doesn't send back.
 const REMOTE = Symbol('remote');
 
-/** How long a failed sync waits before it tries again, and how often a caret tells the others at most. */
+// How long a failed sync waits, and how often a caret tells the others at most.
 const RETRY = 2_000;
 const CARET_INTERVAL = 100;
 
-/** The URL of a collaborative field's sync route: `{record}/fields/{name}/collaboration`, under the record's URL. */
 export function collaborationUrl(recordUrl: string, name: string): string {
     return `${recordUrl}/fields/${encodeURIComponent(name)}/collaboration`;
 }
 
-/**
- * The private channel of the field `name`'s document, from its record's presence channel,
- * `halogen.{panel}.{resource}.{key}`: `halogen-collaboration.{panel}.{resource}.{key}.{name}`.
- */
+// The record's presence channel is `halogen.{panel}.{resource}.{key}`.
 export function collaborationChannel(presence: string, name: string): string {
     return `${presence.replace(/^halogen\./, 'halogen-collaboration.')}.${name}`;
 }
 
-/** The part of a subscribed channel that the provider uses, as pusher-js's `Channel` has it. */
+// The part of pusher-js's `Channel` that the provider uses.
 export type CollaborationChannel = {
     readonly subscribed: boolean;
     bind(event: string, callback: (data: never) => void): unknown;
@@ -46,11 +42,10 @@ export type CollaborationChannel = {
     trigger(event: string, data: unknown): boolean;
 };
 
-/** How the provider reads and writes the stored draft. */
 export type CollaborationTransport = {
-    /** What the draft holds beyond `stateVector`, or all of it; `null` before the document has a draft. */
+    // What the draft holds beyond `stateVector`, or all of it; `null` before the document has a draft.
     fetch(stateVector?: Uint8Array): Promise<Uint8Array | null>;
-    /** Sends `update`, the document's first content when `initial`; whether the draft took it. */
+    // `initial` marks the document's first content. Answers whether the draft took the update.
     send(update: Uint8Array, initial: boolean): Promise<boolean>;
 };
 
@@ -74,27 +69,21 @@ export function httpTransport(url: string): CollaborationTransport {
 }
 
 export type ProviderOptions = {
-    /** Writes the field's saved value into `fragment`, the content of a document that has no draft yet. */
+    // Writes the field's saved value into the content of a document that has no draft yet.
     seed: (fragment: Y.XmlFragment) => void;
-    /** The fragment of the document that the editor binds, `default` unless set. */
+    // `default` unless set.
     field?: string;
 };
 
-/**
- * Syncs `doc`, a collaborative field's document, with its stored draft and the others' browsers. It loads the draft,
- * or starts it from the field's saved value, and `ready` resolves once the document holds one or the other. It then
- * sends each local update, at most one request at a time, the updates written meanwhile merged into the next; applies
- * the updates that the channel relays, fetching those too big to relay; and syncs again when the draft didn't take an
- * update, as when a prune left it gone. `awareness` holds the carets, which the document's channel carries once
- * `connect` hands it over. When the server refuses to let the user join the document, as when a condition disables the
- * field on the record's saved values, `ready` resolves with `refused`, and the provider syncs nothing.
- */
+// Sends one request at a time, the updates written meanwhile merged into the next. `ready` resolves once the document
+// holds the draft or the saved value, or with `refused` when the server doesn't let the user join, as when a condition
+// disables the field on the record's saved values; the provider then syncs nothing.
 export class CollaborationProvider {
     readonly awareness: Awareness;
     readonly ready: Promise<void>;
-    /** Whether the document started the draft from the field's saved value, rather than load what the draft held. */
+    // The document started the draft from the field's saved value, rather than load what the draft held.
     seeded = false;
-    /** Whether the server refused to let the user join the document, which they then edit alone, as a plain field. */
+    // The user then edits the document alone, as a plain field.
     refused = false;
     private readonly field: string;
     private channel?: CollaborationChannel;
@@ -119,11 +108,8 @@ export class CollaborationProvider {
         this.ready = this.sync();
     }
 
-    /**
-     * Listens on `channel`, the document's, which relays the others' updates and carries the carets. Each time the
-     * subscription succeeds, the first time and after each reconnection, it fetches what the document missed while it
-     * wasn't listening, as the channel relays nothing from before, and tells the others the user's caret.
-     */
+    // Each subscription, the first and each after a reconnection, fetches what the document missed, as the channel
+    // relays nothing from before, and tells the others the user's caret.
     connect(channel: CollaborationChannel): void {
         if (this.destroyed || this.channel) return;
         this.channel = channel;
@@ -133,12 +119,11 @@ export class CollaborationProvider {
         if (channel.subscribed) this.onSubscribed();
     }
 
-    /** Stops sending the carets, which the server refused as client events. */
+    // For a server that refuses client events.
     withoutCarets(): void {
         this.whispers = false;
     }
 
-    /** Leaves the document: tells the others that the caret is gone, and stops syncing. */
     destroy(): void {
         if (this.destroyed) return;
         removeAwarenessStates(this.awareness, [this.doc.clientID], 'destroy');
@@ -153,10 +138,7 @@ export class CollaborationProvider {
         this.awareness.destroy();
     }
 
-    /**
-     * Loads the draft into the document, or starts the draft from the saved value, which another browser may have
-     * started first, then sends what the user wrote meanwhile.
-     */
+    // Another browser may have started the draft first.
     private async sync(): Promise<void> {
         while (!this.destroyed) {
             try {
@@ -195,7 +177,6 @@ export class CollaborationProvider {
         void this.flush();
     };
 
-    /** Sends the pending updates, merged, one request at a time. */
     private async flush(): Promise<void> {
         if (!this.synced || this.sending || this.destroyed || this.pending.length === 0) return;
         this.sending = true;
@@ -212,10 +193,7 @@ export class CollaborationProvider {
         void this.flush();
     }
 
-    /**
-     * Syncs again after the draft refused an update: takes what the draft holds, and sends the whole document, which
-     * the draft merges, or which starts it again when a prune left it gone.
-     */
+    // A draft that refused an update merges the whole document, or starts again from it when a prune left it gone.
     private async resync(): Promise<void> {
         const stored = await this.transport.fetch();
         if (stored) Y.applyUpdate(this.doc, stored, REMOTE);
@@ -263,13 +241,11 @@ export class CollaborationProvider {
         }, CARET_INTERVAL);
     };
 
-    /** Tells the others the user's caret again. */
     private tellCaret(): void {
         this.carets.add(this.doc.clientID);
         this.whisper();
     }
 
-    /** Sends the carets that changed to the others; where the server refuses client events, they stay unsent. */
     private whisper(): void {
         const channel = this.channel;
         const clients = [...this.carets];
@@ -286,18 +262,14 @@ export class CollaborationProvider {
     }
 }
 
-/**
- * Whether `error` is the sync route's refusal: the user may not join the document (`403`), or it isn't one (`404`).
- * The CSRF check's `403`, which its `X-CSRF-Error: token-mismatch` header tells apart, refuses nobody: the session
- * expired, and the sync tries again.
- */
+// `403` when the user may not join the document, and `404` when it isn't one. The CSRF check's `403`, which its
+// `X-CSRF-Error: token-mismatch` header tells apart, refuses nobody: the session expired, and the sync tries again.
 function isRefused(error: unknown): boolean {
     if (!(error instanceof HttpResponseError)) return false;
     const { status, headers } = error.response;
     return status === 404 || (status === 403 && headers['x-csrf-error'] !== 'token-mismatch');
 }
 
-/** `bytes` as base64, as the sync route and the channel carry Yjs's updates. */
 export function toBase64(bytes: Uint8Array): string {
     let binary = '';
     for (const byte of bytes) binary += String.fromCharCode(byte);

@@ -20,8 +20,8 @@ use laravel::http::{HeaderValue, StatusCode, header};
 use laravel::prelude::*;
 
 use super::{Grant, Mcp, ResourceScope, Scope};
+use crate::PanelUser;
 use crate::events::{ACTOR, PANEL};
-use crate::http::PanelUser;
 use crate::http::middleware::panel_access;
 use crate::panel::AnyPanel;
 
@@ -37,8 +37,6 @@ pub struct AiCaller<U> {
 }
 
 impl<U> AiCaller<U> {
-    /// The credential by its kind and ID, which its rate limits count by: a personal access token's,
-    /// or an OAuth client's, whose tokens change as it refreshes them.
     pub(crate) fn credential_key(&self) -> String {
         match &self.credential {
             Credential::AccessToken { id, .. } => format!("token:{id}"),
@@ -48,7 +46,6 @@ impl<U> AiCaller<U> {
 }
 
 impl<U: PanelUser> AiCaller<U> {
-    /// The user by their key, which the rate limits of all their credentials count by together.
     pub(crate) fn user_key(&self) -> laravel::Result<String> {
         Ok(format!("user:{}", serde_json::to_string(&self.user.auth_id())?))
     }
@@ -82,20 +79,17 @@ pub enum Credential {
     },
 }
 
-/// The URL of the panel's MCP server, `{panel}/mcp`, which an OAuth access token's audience must be.
 pub(crate) fn mcp_url<U: PanelUser>(panel: &AnyPanel<U>) -> String {
     panel.root_url("/mcp")
 }
 
-/// The URL of the protected resource's metadata of the panel's MCP server: the well-known path
-/// with the MCP server's path after it (RFC 9728, section 3.1).
+// The well-known path precedes the server's own (RFC 9728, section 3.1).
 pub(crate) fn metadata_url<U: PanelUser>(panel: &AnyPanel<U>) -> String {
     let mcp = mcp_url(panel);
     let origin = origin_of(&mcp);
     format!("{origin}/.well-known/oauth-protected-resource{}", &mcp[origin.len()..])
 }
 
-/// The origin of an absolute URL: its scheme, host and port.
 pub(crate) fn origin_of(url: &str) -> &str {
     let after_scheme = url.find("://").map_or(0, |index| index + 3);
     match url[after_scheme..].find('/') {
@@ -104,15 +98,7 @@ pub(crate) fn origin_of(url: &str) -> &str {
     }
 }
 
-/// The caller of a request to the panel's MCP server, or the response that refuses it: `403` for a
-/// foreign `Origin` or a user whom the panel's access rule refuses, and the `401` challenge for a
-/// missing, malformed, unknown, expired or revoked credential, or an OAuth token of another
-/// resource. It keeps the user's key and the panel's path in the request's hidden context, as
-/// [`Authenticate`](crate::http::middleware::Authenticate) does.
-///
-/// # Errors
-///
-/// Fails when a credential can't be read.
+// It keeps the user's key and the panel's path in the request's hidden context, as `Authenticate` does.
 pub(crate) async fn authenticate<U: PanelUser>(
     panel: &AnyPanel<U>,
     mcp: &Mcp,
@@ -147,13 +133,7 @@ pub(crate) async fn authenticate<U: PanelUser>(
     Ok(Ok(caller))
 }
 
-/// The caller whom `bearer` authenticates: one of the panel's personal access tokens, or with an
-/// `audience`, an OAuth access token issued for that resource's URL alone. None for a malformed,
-/// unknown, expired or revoked credential, or a token of another resource.
-///
-/// # Errors
-///
-/// Fails when a credential can't be read.
+// An OAuth token passes for the `audience` it was issued for alone.
 pub(crate) async fn caller<U: PanelUser>(
     panel: &AnyPanel<U>,
     bearer: &str,
@@ -188,8 +168,6 @@ pub(crate) async fn caller<U: PanelUser>(
     Ok(None)
 }
 
-/// The `401` that asks for a credential, with the metadata's URL and the least scope, `read`, and
-/// with `error="invalid_token"` when the request carried one that doesn't work.
 pub(crate) fn challenge<U: PanelUser>(panel: &AnyPanel<U>, error: Option<&str>) -> Response {
     let mut value = format!(
         "Bearer resource_metadata=\"{}\", scope=\"{}\"",

@@ -11,17 +11,13 @@ import (
 	"go.laravel.com/web"
 
 	"halogenhq.dev/halogen/internal/bind"
+	"halogenhq.dev/halogen/internal/optional"
 	"halogenhq.dev/halogen/schema"
 )
 
-// lazyQuery is the query-string key that names, as a list, the records
-// whose lazy columns' values a page asks for: the rows it shows that await
-// them, as lazy[]=10263 or lazy[0]=10263.
+// The rows that await their lazy columns' values, as lazy[]=10263 or lazy[0]=10263.
 const lazyQuery = "lazy"
 
-// loadedAfterPage returns fn as the prop of a list's records, or of what
-// goes with them: deferred, which the page asks for right after it paints,
-// for a table that is lazily loaded, or else lazy.
 func loadedAfterPage[T any](lazyLoaded bool, fn func(context.Context) (T, error)) *inertia.Prop {
 	if lazyLoaded {
 		return inertia.Defer(fn)
@@ -30,15 +26,11 @@ func loadedAfterPage[T any](lazyLoaded bool, fn func(context.Context) (T, error)
 	return inertia.Lazy(fn)
 }
 
-// lazyColumns is a resource whose table has lazy columns, whose values its
-// list's page holds apart from its rows.
 type lazyColumns interface {
 	lazyColumns(ctx context.Context) ([]string, error)
 	lazyStates(r *web.Request, query schema.TableQuery, keys []string) (map[string]schema.ResourceRecord, error)
 }
 
-// lazyColumns returns the names of the lazy columns that the user on ctx
-// sees in the resource's table.
 func (r *Resource[M, U]) lazyColumns(ctx context.Context) ([]string, error) {
 	list, _, err := r.list.For(ctx)
 	if err != nil {
@@ -48,10 +40,6 @@ func (r *Resource[M, U]) lazyColumns(ctx context.Context) ([]string, error) {
 	return list.LazyColumns(), nil
 }
 
-// lazyStates returns the values of the table's lazy columns, by the route
-// key of each record and then by column name: those of the records whose
-// route keys keys names among those that query keeps, or else of query's
-// page.
 func (r *Resource[M, U]) lazyStates(req *web.Request, query schema.TableQuery, keys []string) (map[string]schema.ResourceRecord, error) {
 	list, withheld, err := r.list.For(req)
 	if err != nil {
@@ -94,12 +82,7 @@ func (r *Resource[M, U]) lazyStates(req *web.Request, query schema.TableQuery, k
 	return states, nil
 }
 
-// lazyStatesProp returns the list's lazyStates prop, the values of its
-// table's lazy columns on the page's records, or on the records whose
-// route keys the query string's lazy list names, at most as many as a
-// selection holds, as an optional prop that the page asks for as its rows
-// show. Each answer adds its rows' values to those that the page holds. It
-// returns nil for a table without lazy columns.
+// Each answer adds its rows' values to those that the page holds.
 func (pg *resourcePages[U]) lazyStatesProp(r *web.Request, query schema.TableQuery, limit int64) (*inertia.Prop, error) {
 	lazy, ok := pg.resource.(lazyColumns)
 	if !ok {
@@ -116,8 +99,6 @@ func (pg *resourcePages[U]) lazyStatesProp(r *web.Request, query schema.TableQue
 	}).Merge(), nil
 }
 
-// lazyKeys returns the route keys that rawQuery's lazy list names, as
-// lazy[]=a or lazy[0]=a, in order, at most limit of them.
 func lazyKeys(rawQuery string, limit int) []string {
 	var keys []string
 	for pair := range strings.SplitSeq(rawQuery, "&") {
@@ -143,8 +124,6 @@ func lazyKeys(rawQuery string, limit int) []string {
 	return keys
 }
 
-// withoutLazy removes the table's lazy columns from the rows of records, a
-// list's page, which receives their values apart from its rows.
 func withoutLazy(records schema.Records, names []string) {
 	rows := recordRows(records)
 	for _, row := range rows {
@@ -154,14 +133,11 @@ func withoutLazy(records schema.Records, names []string) {
 	}
 }
 
-// errLazyManager refuses a relation manager's table that loads its records
-// after its page.
 var errLazyManager = errors.New("its table can't load its records after its tab: a relation manager's tab loads them as it opens. Remove LazyLoaded()")
 
-// managedLazyProblem refuses a relation manager's table that loads its
-// records after its page, which the manager's tab does as it opens.
+// A relation manager's tab loads its table as it opens, so its table can't load later still.
 func (r *Resource[M, U]) managedLazyProblem() error {
-	if deref(r.list.Schema.LazyLoaded) {
+	if optional.Value(r.list.Schema.LazyLoaded) {
 		return errLazyManager
 	}
 

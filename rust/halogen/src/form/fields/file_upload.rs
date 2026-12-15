@@ -1,7 +1,4 @@
-//! [`FileUpload`], one field end to end: where its files are stored and who may read them, the
-//! upload that waits for a save, the rules each file passes, and the save that stores the record's
-//! files and deletes those it no longer holds. It stays one file because each part follows the same
-//! upload.
+// One file, since each part follows the same upload.
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::fmt;
@@ -26,17 +23,12 @@ use crate::model_column::{FileNames, FilePath, ModelColumn};
 use crate::resource::BoxFuture;
 use crate::schema::{self, AspectRatio, ImageDimensions, PanelLayout};
 
-/// Where uploads wait on the panel's files disk until a save stores them, as Livewire's `livewire-tmp`.
 pub(crate) const TEMPORARY_DIRECTORY: &str = "halogen-tmp";
 
-/// How long an upload waits for a save: a token older than this is stale, and `halogen:prune` deletes
-/// its file.
 pub(crate) const UPLOAD_LIFETIME_HOURS: i64 = 24;
 
-/// How long the URL of a private file's preview lasts, as Filament's.
 const PREVIEW_LIFETIME_MINUTES: i64 = 30;
 
-/// The size that an avatar's image is cropped and scaled to, in pixels, as Filament's.
 const AVATAR_SIZE: u32 = 500;
 
 /// Who may download a stored file: anyone with its URL, or only the holders of a signed URL that
@@ -49,7 +41,6 @@ pub enum FileVisibility {
     Private,
 }
 
-/// The disk that holds a field's or a column's files, and whether their URLs are public.
 #[derive(Debug, Clone, Default)]
 pub(crate) struct FileStorage {
     disk: Option<String>,
@@ -65,8 +56,6 @@ impl FileStorage {
         self.visibility = Some(visibility);
     }
 
-    /// Whether the files have public URLs: as `visibility` says, or else when the disk is the one
-    /// named `public`, as in Filament.
     pub(crate) fn is_public(&self) -> bool {
         match self.visibility {
             Some(visibility) => visibility == FileVisibility::Public,
@@ -74,18 +63,14 @@ impl FileStorage {
         }
     }
 
-    /// The disk, or the default disk when none is named.
     fn disk(&self) -> laravel::Result<Disk> {
         disk(self.disk.as_deref())
     }
 
-    /// Whether the file at `path` is on the disk.
     pub(crate) async fn exists(&self, path: &str) -> laravel::Result<bool> {
         self.disk()?.exists(path).await
     }
 
-    /// The URL of the file at `path`: its public URL, or for a private file, a signed URL that lasts
-    /// 30 minutes.
     pub(crate) async fn url(&self, path: &str) -> laravel::Result<String> {
         let disk = self.disk()?;
         if self.is_public() {
@@ -96,27 +81,18 @@ impl FileStorage {
     }
 }
 
-/// What an upload is for: the form whose save, or the modal whose run, takes its token. A token binds
-/// to its target and to its field's path within it, so that a token uploaded for a lenient field, or
-/// for an action's modal, never fills another field.
+// A token binds to its target and its field's path, so that one uploaded for a lenient field, or for an action's modal,
+// never fills another field.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) enum UploadTarget {
-    /// A resource's create or edit form, by the resource's slug.
     Resource(String),
-    /// The modal of one of a resource's actions, by the resource's slug and the action's name.
     ResourceAction(String, String),
-    /// A schema page's form, by the page's slug.
     Page(String),
-    /// A record page's form on one record, by the page's path under the panel, as
-    /// `posts/12/seo-preview`.
     RecordPage(String),
-    /// The modal of one of a page's header actions, by the page's slug and the action's name.
     PageAction(String, String),
 }
 
 impl UploadTarget {
-    /// What a token for the field at `path`, such as `cover` or a repeater item's `speakers.photo`,
-    /// binds to.
     fn binding(&self, path: &str) -> String {
         let target = match self {
             Self::Resource(slug) => format!("resource:{slug}"),
@@ -129,7 +105,6 @@ impl UploadTarget {
     }
 }
 
-/// What a stored file is named after the name it had on the user's computer.
 #[derive(Clone)]
 pub(super) struct FileNameFn(Arc<dyn Fn(&str) -> String + Send + Sync>);
 
@@ -139,16 +114,12 @@ impl fmt::Debug for FileNameFn {
     }
 }
 
-/// What a file field uploads and where its saves store the files: a file upload's value, or the
-/// attachments of a rich editor's content.
 #[derive(Debug, Clone, Default)]
 pub(crate) struct Upload {
     pub(super) storage: FileStorage,
     pub(super) directory: String,
     pub(super) rules: FileRules,
-    /// How the rich content whose attachments are the files holds them, for a rich editor.
     pub(super) content: Option<Content>,
-    /// The field that holds the names the files had on the user's computer.
     pub(super) names: Option<&'static str>,
     pub(super) file_name: Option<FileNameFn>,
 }
@@ -158,18 +129,14 @@ impl Upload {
         &self.rules
     }
 
-    /// The field that holds the names the files had on the user's computer, if any.
     pub(crate) fn names_field(&self) -> Option<&'static str> {
         self.names
     }
 
-    /// The rich content whose attachments the files are, for an editor.
     pub(crate) fn content(&self) -> Option<&Content> {
         self.content.as_ref()
     }
 
-    /// The URL of the disk's root, which Markdown holds its stored images under, as their URLs
-    /// start with it; `None` for any other field.
     async fn base(&self) -> laravel::Result<Option<String>> {
         match &self.content {
             Some(content) if content.is_markdown() => {
@@ -180,8 +147,6 @@ impl Upload {
         }
     }
 
-    /// The paths or tokens of the files that the field's JSON `value` holds, or `None` when it holds
-    /// something else.
     fn items(&self, value: &Value, base: Option<&str>) -> Option<Vec<String>> {
         if let Some(content) = &self.content {
             return Some(content.attachment_ids(value, base));
@@ -194,7 +159,6 @@ impl Upload {
         }
     }
 
-    /// The paths of the files that a stored record's `value` holds.
     fn paths(&self, value: &Value, base: Option<&str>) -> BTreeSet<String> {
         match &self.content {
             Some(content) => content.attachment_ids(value, base).into_iter().collect(),
@@ -202,8 +166,6 @@ impl Upload {
         }
     }
 
-    /// Puts in `value` the path that `settled` gives each of its paths and tokens, and for rich
-    /// content, the URL that `urls` gives each path.
     fn settle(
         &self,
         value: &mut Value,
@@ -228,12 +190,8 @@ impl Upload {
         }
     }
 
-    /// Where a save stores the upload named `name` on the user's computer, which waits at
-    /// `temporary`: in the field's directory, under a random name of its own with the upload's
-    /// extension, or with `file_name_with`, under the name it gives in a random directory of its
-    /// own. Each save that takes the upload stores its own copy, so that two saves that take one
-    /// token, side by side, never share a file, which replacing one record's file or rolling back
-    /// the other save would delete.
+    // Each save stores its own copy, so that two saves that take one token never share a file, which replacing one
+    // record's file or rolling back the other save would delete.
     fn destination(&self, name: &str, temporary: &str) -> String {
         let file = match &self.file_name {
             Some(FileNameFn(file_name)) => format!(
@@ -258,7 +216,6 @@ impl Upload {
     }
 }
 
-/// `name` as one segment of a path: its last segment, or a random name when nothing of it is left.
 fn safe_name(name: &str) -> String {
     let name = name.rsplit(['/', '\\']).next().unwrap_or_default().trim();
     if name.is_empty() || name == "." || name == ".." {
@@ -278,13 +235,11 @@ pub struct FileRules {
     pub(super) max_size: Option<u32>,
     pub(super) dimensions: Option<ImageDimensions>,
     pub(super) aspect_ratio: Option<AspectRatio>,
-    /// What the upload's messages call the field, as its save's do, where they'd name the request's `file`.
     #[serde(default)]
     pub(super) label: Option<String>,
 }
 
 impl FileRules {
-    /// What the upload's messages call the field that the rules check.
     pub(crate) fn label(&self) -> Option<&str> {
         self.label.as_deref()
     }
@@ -316,8 +271,7 @@ impl FileRules {
         })
     }
 
-    /// Why the upload that waits at `path` of `disk` no longer passes the rules, which a save checks
-    /// again in case they changed since the upload: its size, or its image's shape.
+    // Checked again at the save, in case the rules changed since the upload.
     async fn problem(&self, disk: &Disk, path: &str) -> laravel::Result<Option<Problem>> {
         let size = disk.size(path).await?;
         if let Some(min) = self.min_size.filter(|&min| size < u64::from(min) * 1024) {
@@ -333,8 +287,6 @@ impl FileRules {
     }
 }
 
-/// Why a file fails a rule, which an upload's rule rejects it with, and a save, which checks it again,
-/// words for its field. Validation messages are English until laravel-rust translates them (U7).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum Problem {
     MinSize(u32),
@@ -344,12 +296,10 @@ enum Problem {
     MaxWidth(u32),
     MinHeight(u32),
     MaxHeight(u32),
-    /// The width's and the height's shares of the shape that the image must have.
     AspectRatio(u32, u32),
 }
 
 impl Problem {
-    /// The message that the upload's rule rejects the file with.
     fn message(self) -> Message {
         match self {
             Self::MinSize(min) => {
@@ -371,7 +321,6 @@ impl Problem {
         }
     }
 
-    /// Adds the message for the field labelled `name` to `errors`, under `key`.
     fn add(self, errors: &mut InvalidInput, key: &str, name: &str) {
         match self {
             Self::MinSize(min) => errors.add(key, format!("The {name} field must be at least {min} kilobytes.")),
@@ -388,8 +337,6 @@ impl Problem {
     }
 }
 
-/// The bounds of an image's width, height and shape, which a file field's `image_dimensions` and
-/// `image_aspect_ratio` set, checked on the image's header.
 #[derive(Debug, Clone, Copy)]
 struct ImageShape {
     dimensions: ImageDimensions,
@@ -397,7 +344,6 @@ struct ImageShape {
 }
 
 impl ImageShape {
-    /// Why the image whose file starts with `bytes` is out of bounds, if it is.
     fn problem(&self, bytes: &[u8]) -> Option<Problem> {
         let Ok(size) = imagesize::blob_size(bytes) else {
             return Some(Problem::NotImage);
@@ -437,7 +383,6 @@ impl ValidationRule for ImageShape {
     }
 }
 
-/// What a file field shows and does in the browser, beyond its rules.
 #[derive(Debug, Clone, Default)]
 struct Display {
     avatar: bool,
@@ -813,9 +758,6 @@ impl<M, V> FileUpload<M, V> {
 
 field!(FileUpload<V>);
 
-/// What an upload's token holds: the files disk and the path where the upload waits, what it binds
-/// to (see [`UploadTarget`]), the name it had on the user's computer, whose saves take it, and until
-/// when, in seconds since the epoch.
 #[derive(Debug, Serialize, Deserialize)]
 struct Token {
     disk: Option<String>,
@@ -826,17 +768,12 @@ struct Token {
     expires: i64,
 }
 
-/// Whose saves take an upload's token.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 enum Holder {
-    /// The saves of the session it was uploaded in, by its CSRF token.
     Session(String),
-    /// The saves of the record whose collaborative document the upload is an attachment of, by the
-    /// record's primary key, whoever makes them: the document is the field's value in each open form.
     Document(String),
 }
 
-/// The disk named `name`, or the default disk.
 pub(crate) fn disk(name: Option<&str>) -> laravel::Result<Disk> {
     match name {
         Some(name) => storage::disk(name),
@@ -844,12 +781,6 @@ pub(crate) fn disk(name: Option<&str>) -> laravel::Result<Disk> {
     }
 }
 
-/// Keeps `file`, uploaded by the user `owner` for the field at `path` of `target`, in that user's own
-/// directory of the files disk `files` until a save stores it, and returns the token that the form
-/// submits in its place: the upload's details, encrypted with the application's key, bound to the
-/// session through its CSRF token, or with `document`, the primary key of the record whose
-/// collaborative document the file is attached to, to that record's saves. `halogen:prune` deletes
-/// the uploads that no save took within a day.
 pub(crate) async fn keep_upload(
     files: Option<&str>,
     owner: &str,
@@ -875,8 +806,6 @@ pub(crate) async fn keep_upload(
     })
 }
 
-/// The bytes of the uploads of the user `owner` on the files disk `files` that no save has taken yet,
-/// and that are still within their day.
 pub(crate) async fn pending_upload_bytes(files: Option<&str>, owner: &str) -> laravel::Result<u64> {
     let disk = disk(files)?;
     let paths: Vec<String> = disk
@@ -892,7 +821,6 @@ pub(crate) async fn pending_upload_bytes(files: Option<&str>, owner: &str) -> la
     Ok(bytes)
 }
 
-/// Whether the file at `path` was last written more than `seconds` ago.
 pub(crate) async fn is_older_than(disk: &Disk, path: &str, seconds: i64) -> laravel::Result<bool> {
     let cutoff = now() - seconds;
     let modified = disk.last_modified(path).await?.and_then(|time| {
@@ -911,18 +839,12 @@ fn now() -> i64 {
 #[derive(Debug, Default)]
 #[must_use = "a save commits or discards the files it stored"]
 pub struct StoredFiles {
-    /// The uploads, on their files disks, which the save copied to `stored`.
     uploads: Vec<(Option<String>, String)>,
     stored: Vec<(FileStorage, String)>,
-    /// The files that the record no longer holds.
     replaced: Vec<(FileStorage, String)>,
-    /// The attachments of the collaborative editors that the save stored, whose drafts then hold
-    /// their paths in place of their tokens.
     attached: Vec<Attached>,
 }
 
-/// The uploads that a save stored for the collaborative editor `field`, on `storage`: each one's
-/// path, by its token.
 #[derive(Debug)]
 struct Attached {
     field: &'static str,
@@ -966,8 +888,6 @@ impl StoredFiles {
         delete_all(self.stored).await;
     }
 
-    /// Commits the files once `result`, the run that took them, succeeded, or discards them when it
-    /// failed, and hands the result on.
     pub(crate) async fn settle<T>(self, result: laravel::Result<T>) -> laravel::Result<T> {
         match result {
             Ok(value) => {
@@ -994,22 +914,15 @@ async fn delete_all(files: Vec<(FileStorage, String)>) {
     }
 }
 
-/// One upload that a save copies: where it waits, and where the save stores it.
 struct Pending {
     storage: FileStorage,
     token: Token,
     destination: String,
 }
 
-/// What the file fields of one save settle: the uploads it copies, the files the record no longer
-/// holds, the collaborative editors' attachments among them, and the errors of the values it refuses.
 struct Settling<'a> {
     target: &'a UploadTarget,
-    /// The session's CSRF token, which binds its uploads; none outside a session, as in an import's
-    /// job, which takes no upload.
     session: Option<String>,
-    /// The primary key of the record being edited, as text, whose collaborative documents'
-    /// attachments the save takes from whichever session uploaded them.
     document: Option<String>,
     errors: InvalidInput,
     pending: Vec<Pending>,
@@ -1018,10 +931,6 @@ struct Settling<'a> {
 }
 
 impl Settling<'_> {
-    /// Settles the value that `container` holds for `field`, at `path` within the form, such as
-    /// `cover` or `speakers.photo`, whose errors go under `error_key`. `stored` holds the paths
-    /// that the record being edited holds for the field, and `kept` gathers those that the save
-    /// keeps.
     async fn field(
         &mut self,
         field: &Field,
@@ -1132,8 +1041,6 @@ impl Settling<'_> {
     }
 }
 
-/// The names that the names column of a record holds, by path: a list's object, or one file's name,
-/// which belongs to the one path of `retained`, the stored paths that the save keeps.
 fn stored_names(value: &Value, retained: &[String]) -> BTreeMap<String, String> {
     match (value, retained) {
         (Value::Object(names), _) => names
@@ -1145,8 +1052,6 @@ fn stored_names(value: &Value, retained: &[String]) -> BTreeMap<String, String> 
     }
 }
 
-/// What the names column holds once a save settles `value`, the field's paths: the name of each path
-/// that `uploaded` names or `previous` held, as an object for a list, or one file's name.
 fn file_names(value: &Value, uploaded: &BTreeMap<String, String>, previous: BTreeMap<String, String>) -> Value {
     let name = |path: &str| uploaded.get(path).or_else(|| previous.get(path)).cloned();
     match value {
@@ -1162,22 +1067,7 @@ fn file_names(value: &Value, uploaded: &BTreeMap<String, String>, previous: BTre
     }
 }
 
-/// Stores the uploads that the file fields of `form`, and those of its lists' items, submit in
-/// `values` for `target`, and puts their paths in place of their tokens. A file field may submit only
-/// `null`, the paths that `record`, the record being edited as stored, holds for it, and tokens that
-/// this session uploaded for it within a day, whose uploads still wait and still pass its rules: any
-/// other value is a `422`, before anything is stored. A token binds to the field's path, so an item
-/// field takes only the uploads made for that field of that list, as `speakers.headshot`, and a
-/// builder's, for its type of block, as `sections.sponsor.logo`. A rich editor's files are the
-/// attachments of its content, which take the same paths and tokens, and a collaborative editor's
-/// also take the tokens that any participant of its document uploaded for the record whose primary
-/// key is `key`. A field that keeps its files' names writes them into its names column.
-///
-/// A has-many repeater's items are related records, which `record` holds with their keys, and
-/// `keys` holds the keys that the items of the input carried before validation dropped them. A
-/// related record keeps its files where no item writes them: a record that no item carries, which a
-/// repeater that is `without_deleting` keeps, and a field that the item carrying it doesn't write,
-/// which the record's update leaves as it is.
+// Any value but `null`, the record's own stored paths and this session's tokens is a `422`, before anything is stored.
 pub(crate) async fn store_files<M: 'static>(
     form: &Form<M>,
     target: &UploadTarget,
@@ -1264,7 +1154,6 @@ pub(crate) async fn store_files<M: 'static>(
     Ok(files)
 }
 
-/// Adds the files of `stored` that the save doesn't keep to those it replaces.
 fn replace(settling: &mut Settling<'_>, upload: &Upload, stored: BTreeSet<String>, kept: &BTreeSet<String>) {
     settling.replaced.extend(
         stored
@@ -1274,16 +1163,12 @@ fn replace(settling: &mut Settling<'_>, upload: &Upload, stored: BTreeSet<String
     );
 }
 
-/// What the items of a record's lists hold for one file field of theirs: the field's upload, every
-/// path the items hold, and the name of each, from the field's names column.
 struct HeldFiles<'a> {
     upload: &'a Upload,
     paths: BTreeSet<String>,
     names: Map<String, Value>,
 }
 
-/// The files that the items of `lists`, as `record` holds them, hold, by the path of their field, as
-/// `speakers.headshot`.
 async fn held_item_files<'a>(
     lists: impl IntoIterator<Item = &'a Field>,
     record: &'a Map<String, Value>,
@@ -1312,10 +1197,6 @@ async fn held_item_files<'a>(
     Ok(held)
 }
 
-/// Adds to `kept`, by the path of their field, the files that the related records of the has-many
-/// repeaters among `lists`, as `record` holds them, keep without an item that writes them, the
-/// lists inside them included. `values` is the save's validated input, whose items carried `keys`,
-/// and the paths of the lists' fields start with `path`.
 fn keep_unwritten<'a>(
     lists: Vec<&'a Field>,
     record: &'a Map<String, Value>,
@@ -1375,10 +1256,6 @@ fn keep_unwritten<'a>(
     })
 }
 
-/// Settles the values of the file fields of the items of `lists` that `values` holds, whose paths
-/// in the form start with `path` and whose errors' keys start with `key`, and of the lists within
-/// those items. `held` holds what the record's items held, and `kept` gathers what the save keeps,
-/// both by the path of their field.
 fn settle_items<'a>(
     settling: &'a mut Settling<'_>,
     lists: Vec<&'a Field>,
@@ -1433,12 +1310,10 @@ fn settle_items<'a>(
     })
 }
 
-/// Whether a field of `form`, or of its lists' items, uploads files.
 pub(crate) fn has_uploads<M: 'static>(form: &Form<M>) -> bool {
     form.fields().any(uploads)
 }
 
-/// Whether `field`, or a field of its items, uploads files.
 pub(super) fn uploads(field: &Field) -> bool {
     field.upload().is_some()
         || field.items().is_some_and(|items| {
@@ -1449,10 +1324,6 @@ pub(super) fn uploads(field: &Field) -> bool {
         })
 }
 
-/// The rules of the file field at `path` among `fields`, such as `cover`, a repeater item's
-/// `speakers.headshot` or a builder block's `sections.sponsor.logo`, for an upload on `operation` by
-/// a user with `access`: a `404` for a path that names no file field, and a `403` for a field that
-/// the user may not change.
 pub(crate) fn upload_rules(
     fields: &[&Field],
     access: &FieldAccess,
@@ -1473,7 +1344,6 @@ pub(crate) fn upload_rules(
     Ok(rules)
 }
 
-/// The paths a file column's JSON `value` holds.
 fn paths(value: &Value) -> BTreeSet<&str> {
     match value {
         Value::String(path) => BTreeSet::from([path.as_str()]),
@@ -1482,10 +1352,6 @@ fn paths(value: &Value) -> BTreeSet<&str> {
     }
 }
 
-/// The URLs of the files that `record` holds in the columns of its file `fields`, and in those of its
-/// lists' items, by field path, such as `cover`, `speakers.headshot` or `sections.sponsor.logo`, and
-/// then by path, which the edit and View pages preview them with. A private file has a URL only when
-/// the user may `view` the record, as `can_view` says: the edit page requires only `update`.
 pub(crate) async fn file_urls<'a>(
     fields: impl IntoIterator<Item = &'a Field>,
     record: &Value,
@@ -1678,7 +1544,6 @@ mod tests {
         assert_eq!(rules.rules().len(), 5);
     }
 
-    /// The header of a PNG of `width` by `height` pixels, which is all that its shape reads.
     fn png(width: u32, height: u32) -> Vec<u8> {
         let mut bytes = b"\x89PNG\r\n\x1a\n\0\0\0\rIHDR".to_vec();
         bytes.extend(width.to_be_bytes());
@@ -1755,7 +1620,6 @@ mod tests {
         );
     }
 
-    /// A photo of a gallery, as `#[derive(halogen::Input)]` would make it an item.
     #[derive(Serialize, Deserialize)]
     struct Photo {
         caption: String,
@@ -1781,7 +1645,6 @@ mod tests {
         }
     }
 
-    /// `Post::gallery`, a JSON list of photos.
     struct Gallery;
 
     impl ModelColumn<Post> for Gallery {
@@ -1832,7 +1695,6 @@ mod tests {
         assert!(paths(&Value::Null).is_empty());
     }
 
-    /// Runs a future that never waits, as settling files without storage doesn't.
     fn ready<F: Future>(future: F) -> F::Output {
         let mut future = std::pin::pin!(future);
         let waker = std::task::Waker::noop();

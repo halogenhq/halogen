@@ -1,6 +1,3 @@
-//! The has-many repeaters of a form, which write the related records with the record, and those in
-//! their items, which write each item's own related records after it, depth first.
-
 use proc_macro2::TokenStream;
 use quote::{format_ident, quote, quote_spanned};
 use syn::ext::IdentExt;
@@ -10,28 +7,15 @@ use syn::{Expr, ExprCall, ExprMethodCall, Ident, ItemFn, LitStr};
 
 use crate::columns::{chain_root, is_has_many};
 
-/// A has-many repeater of `form()`, as in
-/// `Repeater::has_many(Post::comments).schema(|item| ..).order_column(Comment::position)`, or of the
-/// items of another.
 pub(super) struct HasManyRepeater {
-    /// The relation, which names the field: `comments`.
     pub(super) relation: Ident,
-    /// The model whose relation it is, as the code names it, for a repeater in another's items:
-    /// `Comment` in `Repeater::has_many(Comment::replies)`. None for one of the form's own, whose
-    /// relation is the resource's model's.
     pub(super) parent: Option<syn::Path>,
-    /// The related model, from the paths of the item form's columns, of the order column or of the
-    /// repeaters in its items: `Comment`. None when none names one.
     pub(super) related: Option<syn::Path>,
-    /// The related model's columns that the item form binds, in order and without repeats.
     pub(super) columns: Vec<Ident>,
-    /// The order column: `position`.
     pub(super) order_column: Option<Ident>,
-    /// The has-many repeaters of the item form.
     pub(super) nested: Vec<HasManyRepeater>,
 }
 
-/// The has-many repeaters of `form()`, in order.
 pub(super) fn has_many_repeaters(model: &syn::Path, form: &syn::ImplItemFn) -> Vec<HasManyRepeater> {
     let mut finder = HasManyFinder {
         model: Some(&model.segments.last().expect("a path has a segment").ident),
@@ -43,18 +27,12 @@ pub(super) fn has_many_repeaters(model: &syn::Path, form: &syn::ImplItemFn) -> V
 }
 
 pub(super) struct HasManyFinder<'a> {
-    /// The name of the model whose relations the repeaters repeat: the resource's model, or the
-    /// related model of the repeater whose items are searched. None when that repeater's items
-    /// name no column of it, which takes the model that the first relation names.
     pub(super) model: Option<&'a Ident>,
-    /// Whether the repeaters are in another's items.
     pub(super) nested: bool,
     pub(super) found: Vec<HasManyRepeater>,
 }
 
 impl HasManyFinder<'_> {
-    /// Adds the repeater that `root`, a `has_many` call, builds, with the modifiers of `chain`, the
-    /// outermost method call of its chain, when its relation is one of the model's.
     fn add(&mut self, root: &ExprCall, chain: Option<&ExprMethodCall>) {
         let Some((parent, relation)) = split_path(root.args.first()).filter(|(parent, _)| {
             self.model
@@ -141,10 +119,6 @@ impl<'ast> Visit<'ast> for HasManyFinder<'_> {
     fn visit_item_fn(&mut self, _: &'ast ItemFn) {}
 }
 
-/// The columns that the calls of an item form take first, as `Comment` and `body` in
-/// `TextInput::new(Comment::body)`, in order, each with whether a component's constructor, such as
-/// `TextInput::new`, takes it. A has-many repeater in the items binds no column of theirs: its
-/// relation and its own item form's columns are another model's.
 #[derive(Default)]
 pub(super) struct ItemColumns {
     pub(super) found: Vec<(syn::Path, Ident, bool)>,
@@ -171,8 +145,6 @@ impl<'ast> Visit<'ast> for ItemColumns {
     fn visit_item_fn(&mut self, _: &'ast ItemFn) {}
 }
 
-/// The model and its column or relation that `argument` names, as `Post` and `comments` in
-/// `Post::comments`.
 pub(super) fn split_path(argument: Option<&Expr>) -> Option<(syn::Path, Ident)> {
     let Some(Expr::Path(argument)) = argument else {
         return None;
@@ -187,49 +159,28 @@ pub(super) fn same_path(a: &syn::Path, b: &syn::Path) -> bool {
     quote!(#a).to_string() == quote!(#b).to_string()
 }
 
-/// The code of the form's has-many repeaters, which write the related records after the record.
 pub(super) struct HasManyCode {
-    /// The fields' names, which are the relations'.
     pub(super) names: Vec<LitStr>,
-    /// The helpers, `take_children`, `write_children` and `add_children`, with the loads, writes and
-    /// deletes of each repeater, those in items included, and the check that each relation is a
-    /// `#[has_many]` one.
     pub(super) fns: TokenStream,
-    /// The checks that `new` runs on the built form: that the macro read each item field's column,
-    /// and that each hook takes the panel's user.
     pub(super) boot_checks: TokenStream,
-    /// `relationships`' `(field, TypeId)` pairs, by the path of each repeater, as
-    /// `agenda_items.talks` for one in another's items.
     pub(super) types: Vec<TokenStream>,
-    /// The statement of a save that reads the items' keys from the input, before validation drops
-    /// them, and the reference to them that the save's files take.
+    // Read before validation drops the items' keys.
     pub(super) keys: TokenStream,
     pub(super) keys_ref: TokenStream,
-    /// The statements of a save that take the items from the input, then write them on a create or
-    /// an update, and add what they changed to the event's `changes`.
     pub(super) take: TokenStream,
     pub(super) write_create: TokenStream,
     pub(super) write_update: TokenStream,
     pub(super) add_changes: TokenStream,
-    /// The statements of `form_record` and of a version check that add the related records to its
-    /// JSON. The check's statements lock the records and keep their keys in `checked_children`.
     pub(super) record: TokenStream,
     pub(super) theirs: TokenStream,
-    /// The statement of an update that adds the related records, as stored, to `stored`, the JSON
-    /// whose files the save's file fields may keep.
     pub(super) stored: TokenStream,
 }
 
-/// A has-many repeater of the code, with the names of its generated functions and its path.
 struct Node<'a> {
     repeater: &'a HasManyRepeater,
-    /// The suffix of its functions' names: `0`, or `0_1` for the second in the first's items.
     id: String,
-    /// The field's path in the form, as `agenda_items.talks`.
     path: LitStr,
-    /// The field's name in its form, the relation's.
     name: LitStr,
-    /// The type of the model whose relation it is.
     parent: TokenStream,
     nested: Vec<Node<'a>>,
 }
@@ -268,9 +219,6 @@ impl<'a> Node<'a> {
         format_ident!("{verb}_children_{}", self.id)
     }
 
-    /// The relation's method, as a function that returns a query of its related model: a
-    /// `#[belongs_to_many]` relation's returns a `ManyToMany`, which is one type error, at the
-    /// relation.
     fn relation_fn(&self) -> TokenStream {
         let (parent, relation) = (&self.parent, &self.repeater.relation);
         quote_spanned!(relation.span()=>
@@ -278,8 +226,7 @@ impl<'a> Node<'a> {
         )
     }
 
-    /// The check that the relation is a `#[has_many]` one: its field must be a `HasMany`, which tells
-    /// it from a `#[belongs_to]` or a `#[has_one]` relation, whose methods return the same query.
+    // The field must be a `HasMany`: a `#[belongs_to]` or `#[has_one]` relation's method returns the same query.
     fn is_has_many(&self) -> TokenStream {
         let (parent, relation) = (&self.parent, &self.repeater.relation);
         quote_spanned!(relation.span()=>
@@ -289,13 +236,11 @@ impl<'a> Node<'a> {
         )
     }
 
-    /// The `relationships` pair of the repeater's related model.
     fn related_type(&self) -> TokenStream {
         let (parent, relation, path) = (&self.parent, &self.repeater.relation, &self.path);
         quote_spanned!(relation.span()=> (#path, related_type(#parent::#relation)))
     }
 
-    /// The check that the macro read each item field's column.
     fn column_check(&self, resource: &Ident) -> TokenStream {
         let repeater = self.repeater;
         let columns = repeater.related.as_ref().map(|related| {
@@ -323,8 +268,6 @@ impl<'a> Node<'a> {
         }
     }
 
-    /// `load_children_{id}`: the repeater's related records of a record, as its items, each with
-    /// the items of the repeaters inside it.
     fn load(&self) -> TokenStream {
         let (load, parent, relation_fn) = (self.function("load"), &self.parent, self.relation_fn());
         let record = if self.nested.is_empty() {
@@ -358,9 +301,6 @@ impl<'a> Node<'a> {
         }
     }
 
-    /// The statements that delete `child`, one of the repeater's related records, under `policy`:
-    /// the policy's `delete`, the hooks, and the related records of the repeaters in its items
-    /// first.
     fn delete_one(&self) -> TokenStream {
         let nested = self.nested.iter().map(|nested| {
             let (delete, name) = (nested.function("delete"), &nested.name);
@@ -380,8 +320,6 @@ impl<'a> Node<'a> {
         }
     }
 
-    /// `delete_children_{id}`, for a repeater in another's items: deletes every related record of
-    /// the repeater that a record has, which the save deletes.
     fn delete_all(&self, user: &syn::Path) -> TokenStream {
         let (delete, parent, path, relation_fn) =
             (self.function("delete"), &self.parent, &self.path, self.relation_fn());
@@ -409,9 +347,6 @@ impl<'a> Node<'a> {
         }
     }
 
-    /// `write_children_{id}`: writes a record's items of the repeater, then those of the repeaters
-    /// in each item, right after the item's own record, and deletes the related records that the
-    /// save leaves out last.
     fn write(&self, user: &syn::Path) -> TokenStream {
         let repeater = self.repeater;
         let (write, parent, path, relation_fn) = (self.function("write"), &self.parent, &self.path, self.relation_fn());

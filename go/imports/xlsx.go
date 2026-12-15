@@ -15,20 +15,12 @@ import (
 	"halogenhq.dev/halogen/internal/bind"
 )
 
-// sheetRow is a row of a sheet that holds a cell, with its number on the
-// sheet.
 type sheetRow struct {
 	number int
 	cells  []string
 }
 
-// readWorkbook returns the rows of the first sheet of the Excel workbook
-// data, each its cells as text, without blank rows, within limits: a number
-// as a spreadsheet shows it, without a trailing .0, a date as 2026-12-07, a
-// date and time as 2026-12-07 09:30:00, a boolean as true or false, an
-// error as nothing and a formula as its last result. A workbook whose files
-// unpack to more than unpacked bytes is refused before excelize opens it,
-// as excelize reads the shared strings whole.
+// excelize reads the shared strings whole, so a workbook that unpacks to too much is refused before it opens it.
 func readWorkbook(data []byte, limits caps, unpacked int64) (rows [][]string, err error) {
 	if err := checkUnpacked(data, unpacked); err != nil {
 		return nil, err
@@ -77,9 +69,6 @@ func readWorkbook(data []byte, limits caps, unpacked int64) (rows [][]string, er
 	return rows, nil
 }
 
-// readSheet returns the rows of sheet that hold a cell, each with its cells
-// as excelize reads them, a blank cell before another as "", refused at the
-// first of limits that a cell reaches.
 func readSheet(file *excelize.File, sheet string, limits caps) (read []sheetRow, err error) {
 	rows, err := file.Rows(sheet)
 	if err != nil {
@@ -121,9 +110,7 @@ func readSheet(file *excelize.File, sheet string, limits caps) (read []sheetRow,
 	return read, nil
 }
 
-// checkUnpacked refuses the archive data when its files declare more than
-// limit bytes unpacked in all. archive/zip fails a read past a file's
-// declared size, so those sizes bound what excelize unpacks.
+// archive/zip fails a read past a file's declared size, so the declared sizes bound what excelize unpacks.
 func checkUnpacked(data []byte, limit int64) error {
 	archive, err := zip.NewReader(bytes.NewReader(data), int64(len(data)))
 	if err != nil {
@@ -140,8 +127,6 @@ func checkUnpacked(data []byte, limit int64) error {
 	return nil
 }
 
-// workbookCells reads the type and the number format of a sheet's cells,
-// with whether each style that the sheet uses formats a date.
 type workbookCells struct {
 	file     *excelize.File
 	sheet    string
@@ -149,8 +134,6 @@ type workbookCells struct {
 	dates    map[int]bool
 }
 
-// text returns the text of the cell at column and row, whose raw value is
-// raw, as a CSV file of the sheet would hold it.
 func (c workbookCells) text(column, row int, raw string) (string, error) {
 	number, err := strconv.ParseFloat(raw, 64)
 	isNumber := err == nil
@@ -200,9 +183,6 @@ func (c workbookCells) text(column, row int, raw string) (string, error) {
 	return strconv.FormatFloat(number, 'f', -1, 64), nil
 }
 
-// isDate reports whether the style whose index is style formats a number as
-// a date, a time or a duration: one of the built-in formats that are, or a
-// format of the workbook's own whose first section has a date or time code.
 func (c workbookCells) isDate(style int) (bool, error) {
 	if isDate, ok := c.dates[style]; ok {
 		return isDate, nil

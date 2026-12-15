@@ -67,12 +67,11 @@ func New(table string) *Drafts {
 	return &Drafts{table: table}
 }
 
-// now is the time that a write stamps, to the connection's precision.
+// To the connection's precision.
 func now(ctx context.Context) time.Time {
 	return date.Now(ctx).UTC().Truncate(db.From(ctx).TimePrecision())
 }
 
-// of is the query of document's draft.
 func (d *Drafts) of(document Document) *db.Query {
 	return db.Table(d.table).
 		WhereEq("panel", document.Panel).
@@ -81,7 +80,6 @@ func (d *Drafts) of(document Document) *db.Query {
 		WhereEq("field", document.Field)
 }
 
-// row is a draft as the table keeps it.
 type row struct {
 	State   []byte
 	Version int64

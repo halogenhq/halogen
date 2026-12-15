@@ -19,8 +19,7 @@ import (
 	"demo/tests"
 )
 
-// invitee returns a new author at The Forge who hasn't verified their
-// address, and logs in with the password "password".
+// Their address isn't verified, and the password is "password".
 func invitee(t *testing.T, client *laraveltest.Client) *models.User {
 	t.Helper()
 	ctx := client.Context()
@@ -50,7 +49,7 @@ func TestTheProfileLeadsTheUserMenuAndSavesTheStaffMembersOwnDetails(t *testing.
 
 	panel := author.Get("/admin/forge").AssertOK().Prop[schema.Panel]("panel")
 	if panel.UserMenu == nil || len(panel.UserMenu.Groups) == 0 || panel.UserMenu.Groups[0][0].Label != "Profile" ||
-		*panel.UserMenu.Groups[0][0].URL != "/admin/forge/profile" || panel.UserMenu.Groups[0][0].Icon != "circle-user" {
+		*panel.UserMenu.Groups[0][0].URL != "/admin/forge/profile" || panel.UserMenu.Groups[0][0].Icon != schema.IconCircleUser {
 		t.Fatalf("the user menu is %+v, not led by the profile", panel.UserMenu)
 	}
 	for _, group := range panel.Navigation {

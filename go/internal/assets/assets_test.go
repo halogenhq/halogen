@@ -7,8 +7,7 @@ import (
 	"testing/fstest"
 )
 
-// manifest is the Vite manifest of a module that imports a shared chunk statically and loads the Calendar and the
-// map with import(), both of which import the shared chunk, and the map a chunk of its own.
+// The Calendar and the map load with import(), and the entry and both of them import one shared chunk.
 const manifest = `{
   "resources/js/extensions.ts": { "file": "extensions.js", "name": "extensions", "src": "resources/js/extensions.ts", "isEntry": true, "imports": ["_shared-B1x2.js"], "dynamicImports": ["resources/js/halogen/calendar.ts", "resources/js/halogen/map.ts"] },
   "_shared-B1x2.js": { "file": "shared-B1x2.js", "name": "shared" },
@@ -17,8 +16,7 @@ const manifest = `{
   "resources/js/halogen/map.ts": { "file": "map-E7w8.js", "name": "map", "src": "resources/js/halogen/map.ts", "isDynamicEntry": true, "imports": ["_shared-B1x2.js"], "dynamicImports": ["_tiles-C3y4.js"] }
 }`
 
-// built returns the files of a module that Vite built into build/extensions with the manifest described, beside the
-// chunks of manifest and the Calendar's chunk of a later build, and of a hand-written one in redirects.
+// The files hold a chunk of a later build and a hand-written module beside manifest's.
 func built(described, module string) fstest.MapFS {
 	files := fstest.MapFS{
 		"build/extensions/extensions.js": {Data: []byte(module)},

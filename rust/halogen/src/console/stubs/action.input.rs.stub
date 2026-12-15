@@ -1,0 +1,5 @@
+#[derive(Input, Serialize, Deserialize)]
+pub struct {{ input_type }} {
+    /// What the action's modal asks for.
+    pub note: Option<String>,
+}

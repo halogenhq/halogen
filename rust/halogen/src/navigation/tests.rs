@@ -1,5 +1,3 @@
-//! The tests of the navigation that a panel declares and a request shows.
-
 use std::any::TypeId;
 
 use super::build::{Entry, group};
@@ -44,7 +42,6 @@ struct Posts;
 struct Categories;
 struct Tags;
 
-/// The entry of the resource `T`, under the resource `P` when given.
 fn typed<T: 'static>(group: Option<Desk>, label: &str, parent: Option<TypeId>) -> Entry {
     Entry {
         target: Some(TypeId::of::<T>()),
@@ -328,8 +325,6 @@ impl crate::Cluster for Website {
     }
 }
 
-/// A custom page of the Blog group that every user opens, whose item nests under the item of the
-/// `parent` that it declares, with its icon while active, and which joins the `cluster` that it names.
 macro_rules! page {
     ($name:ident, $slug:literal $(, parent = $parent:ty)? $(, cluster = $cluster:ty)?) => {
         struct $name;
@@ -380,7 +375,6 @@ page!(Domains, "domains", cluster = Website);
 page!(Redirects, "redirects", parent = Calendar, cluster = Website);
 page!(Hosting, "hosting", parent = Domains);
 
-/// A page that no user opens.
 struct Archive;
 
 impl crate::PanelPage for Archive {
@@ -539,7 +533,6 @@ fn application() -> laravel::Application {
         .create()
 }
 
-/// A resource's item in a catalog's group, beside the group that the panel declares with its icon.
 fn catalog_group(group: Option<Label>) -> Entry {
     Entry {
         group,

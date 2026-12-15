@@ -72,8 +72,7 @@ func TestTwoPanelsWithOneIDOrOnePathOnOneHostAreRefused(t *testing.T) {
 	}
 }
 
-// magazineLogin is an application's own login page, the route named login,
-// whose form returns a guest to the page that they asked for.
+// The application's own route named login, whose form returns a guest to the page that they asked for.
 func magazineLogin(route *routing.Router, _ *config.Config) {
 	route.Get("/login", func(*web.Request) *web.Response { return web.Text("The magazine's login") }).Name("login")
 	route.Post("/login", func(*web.Request) *web.Response { return auth.RedirectIntended("/") })
@@ -257,7 +256,6 @@ func TestADomainThatIsntAHostIsRefused(t *testing.T) {
 	}
 }
 
-// marked returns middleware that sets the header name on every response.
 func marked(name string) web.Middleware {
 	return web.MiddlewareFunc(func(r *web.Request, next web.Next) *web.Response {
 		return next(r).WithHeader(name, "yes")
@@ -281,7 +279,6 @@ func TestThePanelsMiddlewareRunsOnEveryRouteAndItsAuthMiddlewareOnMembersRoutes(
 		AssertHeader("Cache-Control", "private, no-store")
 }
 
-// byline is a sign-up form's input.
 type byline struct {
 	Email string `json:"email"`
 }
@@ -307,8 +304,6 @@ func TestTheSignUpPageAnswersAtItsRouteSlug(t *testing.T) {
 // Impersonation needs.
 func (member) CanImpersonate() bool { return true }
 
-// guardedDesk is a page that a member opens once they confirmed their
-// password.
 type guardedDesk struct{}
 
 func (guardedDesk) Component() string                        { return "Desk" }

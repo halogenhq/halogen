@@ -20,27 +20,19 @@ import (
 	"go.laravel.com/web"
 
 	"halogenhq.dev/halogen/internal/bind"
+	"halogenhq.dev/halogen/internal/optional"
 	"halogenhq.dev/halogen/internal/pages"
 	"halogenhq.dev/halogen/schema"
 )
 
-// recordsThrottle is how long a list gathers the changes that arrive before
-// it refreshes or counts them, so that a bulk action's burst refreshes it
-// once.
+// A list gathers the changes that arrive for this long, so that a bulk action's burst refreshes it once.
 const recordsThrottle = 2 * time.Second
 
-// channelTenant is the segment of a channel's name that holds the tenant's
-// segment, in the channels that the panel authorizes and in those that a
-// list follows.
 const channelTenant = "{tenant}"
 
-// panelBroadcasting is whether the panel broadcasts, and the Reverb server
-// that the browser connects to.
 type panelBroadcasting struct {
 	enabled bool
-	// connection is the broadcast server that the browser connects to, which
-	// Register reads from the application's configuration, nil without a
-	// Reverb connection.
+	// Nil without a Reverb connection.
 	connection *schema.Broadcasting
 }
 
@@ -71,16 +63,13 @@ func (p *Panel[U]) Broadcasting() *Panel[U] {
 	return p
 }
 
-// register reads the broadcast connection that the browser connects to,
-// from cfg, which is final once the panel registers.
+// register runs once the panel registers, when cfg is final.
 func (b *panelBroadcasting) register(cfg *config.Config) {
 	if b.enabled {
 		b.connection = reverbConnection(cfg)
 	}
 }
 
-// reverbConnection returns how the browser reaches the application's default
-// broadcast connection, or nil when it isn't a Reverb server with a key.
 func reverbConnection(cfg *config.Config) *schema.Broadcasting {
 	connection, ok := cfg.Broadcasting.Connections[cfg.Broadcasting.Connection]
 	if !ok || connection.Driver != "reverb" || connection.Key == "" {
@@ -104,9 +93,6 @@ func reverbConnection(cfg *config.Config) *schema.Broadcasting {
 	return &schema.Broadcasting{Key: connection.Key, WsHost: server.Hostname(), WsPort: port, ForceTLS: forceTLS}
 }
 
-// websocketOrigin returns the origin of the broadcast server that the
-// browser connects to, such as ws://localhost:8080, which the panel's
-// Content Security Policy allows in connect-src.
 func websocketOrigin(connection *schema.Broadcasting) string {
 	scheme := "ws"
 	if connection.ForceTLS {
@@ -116,14 +102,10 @@ func websocketOrigin(connection *schema.Broadcasting) string {
 	return scheme + "://" + net.JoinHostPort(connection.WsHost, strconv.Itoa(connection.WsPort))
 }
 
-// isConnected reports whether the browser connects to the panel's
-// broadcasts, which its pages then follow.
 func (b *panelBroadcasting) isConnected() bool {
 	return b.connection != nil
 }
 
-// shell gives panel, as a member under base sees it, the broadcast
-// connection.
 func (b *panelBroadcasting) shell(panel *schema.Panel, member bool, base string) {
 	if member && b.connection != nil {
 		connection := *b.connection
@@ -132,9 +114,7 @@ func (b *panelBroadcasting) shell(panel *schema.Panel, member bool, base string)
 	}
 }
 
-// liveTable makes the list of a panel that broadcasts live, with no poll
-// while a Reverb connection reaches the browser, since a live list reloads
-// on the writes that it follows, as a live widget does.
+// A live list polls only while no Reverb connection reaches the browser.
 func (b *panelBroadcasting) liveTable(table *schema.Table) {
 	if !b.enabled {
 		table.Live = nil
@@ -180,7 +160,7 @@ type RecordsChanged struct {
 // BroadcastOn returns the resource's channel, and the record's when it has
 // one.
 func (e RecordsChanged) BroadcastOn() []broadcast.Channel {
-	tenant := deref(e.Tenant)
+	tenant := optional.Value(e.Tenant)
 	channels := []broadcast.Channel{broadcast.Private(resourceChannel(e.Panel, tenant, e.Resource))}
 	if record, ok := recordChannel(e.Panel, tenant, e.Resource, e.Key.String()); ok {
 		channels = append(channels, broadcast.Private(record))
@@ -189,19 +169,12 @@ func (e RecordsChanged) BroadcastOn() []broadcast.Channel {
 	return channels
 }
 
-// resourceChannel returns the name of the resource slug's channel in the
-// panel at path, under the tenant whose segment is tenant, "" for none,
-// without its private- prefix: halogen.admin.posts, or halogen.admin.forge.posts
-// under a tenant. A slug's / is written ;, as a cluster's resource's
-// website;settings and a nested resource's meetups;6;agenda-items.
+// A slug's / is written ;, as in halogen.admin.website;settings, since dots separate a channel's segments.
 func resourceChannel(path, tenant, slug string) string {
 	return "halogen." + panelSegment(path, tenant) + "." + channelSegment(slug)
 }
 
-// recordChannel returns the name of the channel of the record whose primary
-// key is key, and false for a key that holds a dot, which the channel's
-// authorization would read as two segments, or a character that a channel's
-// name can't hold, such as a space.
+// False for a key with a dot, which the authorization would read as two segments, or a character that no channel holds.
 func recordChannel(path, tenant, slug, key string) (string, bool) {
 	name := resourceChannel(path, tenant, slug) + "." + key
 	if key == "" || strings.Contains(key, ".") || broadcast.Private(name).Validate() != nil {
@@ -211,11 +184,7 @@ func recordChannel(path, tenant, slug, key string) (string, bool) {
 	return name, true
 }
 
-// panelSegment returns the panel's part of its channels' names: its path
-// without its slashes, admin for /admin, and root for a panel at /, after
-// its domain and ; when path, as channelPath gives it, has one, as
-// write.example.com;admin, then under a tenant the tenant's segment,
-// admin.forge.
+// panelSegment is admin for /admin, root for /, write.example.com;admin under a domain and admin.forge under a tenant.
 func panelSegment(path, tenant string) string {
 	domain, path, _ := strings.Cut(path, "/")
 	panel := cmp.Or(channelSegment(path), "root")
@@ -229,15 +198,10 @@ func panelSegment(path, tenant string) string {
 	return panel
 }
 
-// channelSegment returns text as one segment of a channel's name, which dots
-// separate: without its outer slashes, and with each inner one written ;,
-// which no slug holds.
 func channelSegment(text string) string {
 	return strings.ReplaceAll(strings.Trim(text, "/"), "/", ";")
 }
 
-// wireKey returns key, a record's or a user's key as a write's event carries
-// it, as the contract writes a key: an integer when its text is one.
 func wireKey(key any) schema.RecordKey {
 	text := fmt.Sprint(key)
 	if n, err := strconv.ParseInt(text, 10, 64); err == nil {
@@ -247,11 +211,7 @@ func wireKey(key any) schema.RecordKey {
 	return schema.StringKey(text)
 }
 
-// recordListeners returns the listeners that broadcast a RecordsChanged for
-// each of the panel's writes once it commits, under the tenant of the
-// request that wrote it: the writes that the panel itself made, which the
-// context of the request or the job that wrote them names, rather than
-// another panel's.
+// The listeners take the panel from the context of the request or the job, so another panel's writes aren't announced.
 func (p *Panel[U]) recordListeners() []laravel.Listener {
 	return []laravel.Listener{
 		laravel.Listen(func(ctx context.Context, e RecordCreated) error {
@@ -272,10 +232,7 @@ func (p *Panel[U]) recordListeners() []laravel.Listener {
 	}
 }
 
-// announce broadcasts the RecordsChanged of the panel's write of the record
-// of resource whose primary key is key to every browser but the tab whose
-// request wrote it. A broadcast that fails is reported, and the write, which
-// committed, stands.
+// A broadcast that fails is reported, and the write, which committed, stands.
 func (p *Panel[U]) announce(ctx context.Context, resource string, key any, actor string, deleted bool) error {
 	if ctx.Value(panelKey{}) != any(p) {
 		return nil
@@ -291,15 +248,11 @@ func (p *Panel[U]) announce(ctx context.Context, resource string, key any, actor
 	return nil
 }
 
-// liveListener is a broadcast event that reloads a live prop, on the channel
-// that the prop listens on.
 type liveListener struct {
 	channel broadcast.Channel
 	event   broadcast.Event
 }
 
-// live returns prop made live on listeners, throttled: a change of one of
-// the records that it shows reloads it.
 func live(prop *inertia.Prop, listeners []liveListener) *inertia.Prop {
 	for _, listener := range listeners {
 		prop.LiveOn(listener.channel, listener.event)
@@ -308,24 +261,14 @@ func live(prop *inertia.Prop, listeners []liveListener) *inertia.Prop {
 	return prop.Throttle(recordsThrottle)
 }
 
-// liveEvents returns the host's events that the resource's list follows,
-// which its table's LiveOnChannel adds.
 func (r *Resource[M, U]) liveEvents() []bind.LiveEvent {
 	return r.list.LiveEvents
 }
 
-// resourceListeners returns the listeners of the props that follow
-// resource's records, under the tenant of ctx's request, in a panel that
-// the browser is connected to: the resource's channel, on which the panel's
-// writes of its records arrive, and the channels of the host's events that
-// its list follows.
 func (p *Panel[U]) resourceListeners(ctx context.Context, resource anyResource) []liveListener {
 	return p.listenersAt(ctx, resource, resource.Labels().Slug)
 }
 
-// listenersAt returns resourceListeners' listeners of resource at slug,
-// such as a nested resource's under one parent record, whose writes there
-// arrive on its channel at that slug.
 func (p *Panel[U]) listenersAt(ctx context.Context, resource anyResource, slug string) []liveListener {
 	if !p.broadcasting.isConnected() {
 		return nil
@@ -340,8 +283,6 @@ func (p *Panel[U]) listenersAt(ctx context.Context, resource anyResource, slug s
 	return listeners
 }
 
-// liveList makes the props of resource's list that its records give live,
-// throttled, in a panel that the browser is connected to.
 func (p *Panel[U]) liveList(ctx context.Context, resource anyResource, page *pages.ResourcesIndex, infinite bool) {
 	listeners := p.resourceListeners(ctx, resource)
 	if len(listeners) == 0 {
@@ -359,14 +300,7 @@ func (p *Panel[U]) liveList(ctx context.Context, resource anyResource, page *pag
 	}
 }
 
-// liveRecord returns the edit page's record prop, attributes live on the
-// channel of record, and the name of the record's presence channel, which
-// the page's presence prop carries, in a panel that the browser is connected
-// to, or nil for a record without a channel of its own. The channel is
-// named by the primary key that the write events carry, rather than by the
-// route key of the page's URL, which a save may change. The form reloads the
-// record itself on each write that another browser makes, so the prop has
-// no throttle.
+// The channel is named by the primary key, as the write events are, since a save may change the route key.
 func (p *Panel[U]) liveRecord(ctx context.Context, resource anyResource, record any, attributes schema.ResourceRecord) (*inertia.Prop, string, error) {
 	if !p.broadcasting.isConnected() {
 		return nil, "", nil
@@ -385,9 +319,6 @@ func (p *Panel[U]) liveRecord(ctx context.Context, resource anyResource, record 
 	return prop.LiveOn(broadcast.Private(channel), RecordsChanged{}), channel, nil
 }
 
-// liveBadges returns prop, the navigation's badges, live on the channels of
-// the resources whose badges the user on ctx may see, which a write of one
-// of their records reloads, throttled, in place of the next page's reload.
 func (p *Panel[U]) liveBadges(ctx context.Context, prop *inertia.Prop) (*inertia.Prop, error) {
 	if !p.broadcasting.isConnected() {
 		return prop, nil
@@ -412,10 +343,6 @@ func (p *Panel[U]) liveBadges(ctx context.Context, prop *inertia.Prop) (*inertia
 	return live(prop, listeners), nil
 }
 
-// widgetListeners returns the listeners that reload widget's data in a
-// panel that the browser is connected to: the channels of the resources of
-// its table and of the models it is live on, among those whose records the
-// user on ctx may list.
 func (p *Panel[U]) widgetListeners(ctx context.Context, widget bind.Widget) ([]liveListener, error) {
 	if !p.broadcasting.isConnected() {
 		return nil, nil
@@ -438,8 +365,6 @@ func (p *Panel[U]) widgetListeners(ctx context.Context, widget bind.Widget) ([]l
 	return listeners, nil
 }
 
-// liveChannelProblems returns the channels of the host's events that
-// resource's list follows and that the panel can't listen on.
 func (p *Panel[U]) liveChannelProblems(resource anyResource, owner string) []error {
 	var problems []error
 	for _, followed := range resource.liveEvents() {
@@ -451,8 +376,6 @@ func (p *Panel[U]) liveChannelProblems(resource anyResource, owner string) []err
 	return problems
 }
 
-// liveChannelProblem returns what keeps the panel from listening on channel,
-// a list's LiveOnChannel's, in a panel with tenants when hasTenants, or "".
 func liveChannelProblem(channel string, hasTenants bool) string {
 	if strings.HasPrefix(channel, "halogen.") || strings.HasPrefix(channel, "halogen-") {
 		return "which is a name of the panel's own channels: give the event a channel outside `halogen.` and `halogen-`"
@@ -482,18 +405,13 @@ func liveChannelProblem(channel string, hasTenants bool) string {
 	return ""
 }
 
-// broadcastingRoutes registers the authorization of the panel's channels
-// under route, in a panel that broadcasts.
 func (p *Panel[U]) broadcastingRoutes(route *routing.Router) {
 	if p.broadcasting.enabled {
 		route.Post("/broadcasting/auth", p.channels().Authorize)
 	}
 }
 
-// channels returns the panel's channels and who may subscribe to each. In a
-// panel with tenants, each channel but the user's holds its tenant's
-// segment, which the endpoint under the tenant authorizes alone, so the
-// panel's own endpoint authorizes the user's channel alone.
+// With tenants, the endpoint under the tenant authorizes every channel but the user's, which holds no tenant.
 func (p *Panel[U]) channels() *routing.Channels {
 	channels := &routing.Channels{}
 	tenant := ""
@@ -543,20 +461,14 @@ func (p *Panel[U]) channels() *routing.Channels {
 	return channels
 }
 
-// isCurrentTenant reports whether the channel that r authorizes is under the
-// tenant that the endpoint's {path}/{tenant} identified, which the user
-// belongs to, or under none in a panel without tenants. The channel's
-// {tenant} takes the place of the route's among r's path values.
+// The channel's {tenant} takes the place of the route's among r's path values.
 func isCurrentTenant(r *web.Request) bool {
 	tenant, _ := tenantOf(r)
 
 	return r.PathValue("tenant") == tenant.Segment
 }
 
-// channelResource returns the panel's resource whose segment of a channel's
-// name is segment, or nil. A nested resource's segment names its parent
-// record, as meetups;6;agenda-items, which binds it under that record, a
-// 404 when the user can't view the record.
+// Binding a nested resource's segment, as meetups;6;agenda-items, is a 404 when the user can't view the parent record.
 func (p *Panel[U]) channelResource(r *web.Request, segment string) (resourceFor[U], error) {
 	for _, resource := range p.resources {
 		if resource.isNested() {
@@ -579,9 +491,6 @@ func (p *Panel[U]) channelResource(r *web.Request, segment string) (resourceFor[
 	return nil, nil
 }
 
-// mayOpen reports whether the user may subscribe to the channel of the
-// record that r names by its primary key: when they may open its View page,
-// or else its edit page, within their query scope.
 func (p *Panel[U]) mayOpen(r *web.Request) (bool, error) {
 	if !isCurrentTenant(r) {
 		return false, nil
@@ -604,8 +513,6 @@ func (p *Panel[U]) mayOpen(r *web.Request) (bool, error) {
 	return isAllowed(resource.authorize(r, schema.RecordAbilityUpdate, record))
 }
 
-// findByKey reads the record whose primary key is key within the
-// resource's scope, a 404 outside it.
 func (r *Resource[M, U]) findByKey(ctx context.Context, key string) (any, error) {
 	record, err := r.scoped(ctx).FromRouteBy(routeValue{ctx, key}, "record", r.keyColumn)
 	if err != nil {
@@ -615,8 +522,6 @@ func (r *Resource[M, U]) findByKey(ctx context.Context, key string) (any, error)
 	return &record, nil
 }
 
-// followedChannels returns the channels of the host's events that the
-// panel's lists follow, each once.
 func (p *Panel[U]) followedChannels() []string {
 	var channels []string
 	for _, resource := range p.resources {
@@ -630,9 +535,6 @@ func (p *Panel[U]) followedChannels() []string {
 	return channels
 }
 
-// mayFollow reports whether the user may subscribe to channel, a channel of
-// the host's that lists follow: when the policy of a resource whose list
-// follows it lets them list its records.
 func (p *Panel[U]) mayFollow(r *web.Request, channel string) (bool, error) {
 	if !isCurrentTenant(r) {
 		return false, nil

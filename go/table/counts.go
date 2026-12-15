@@ -16,8 +16,7 @@ func (t *Table) CountLimit(limit int) *Table {
 	return t
 }
 
-// countProblem returns what the count limit asks of a table that counts no
-// records, which pages without a total.
+// A table that counts no records pages without a total, so it has none to limit.
 func (t *Table) countProblem() error {
 	var paging string
 	switch t.pages {

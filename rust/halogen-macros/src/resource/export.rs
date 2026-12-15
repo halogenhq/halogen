@@ -1,18 +1,12 @@
-//! The list's export and import (P17), and a relation manager's over its owner's records: the hooks
-//! that configure them, the export's runs, queued in jobs over the records that its plan froze, and
-//! the ability that the policy, or a manager's related resource's, grants to use either.
-
 use proc_macro2::TokenStream;
 use quote::{format_ident, quote};
 
 use super::Declaration;
 use crate::columns::{RelationColumn, shown_columns};
 
-/// The resource's `export` and `import` hooks, each by its call through the hooks' trait.
 pub(super) struct Exchange {
     pub(super) export: Option<TokenStream>,
     pub(super) import: Option<TokenStream>,
-    /// The relation columns that the export adds, which its `columns` names as the table's do.
     pub(super) export_relations: Vec<RelationColumn>,
 }
 
@@ -30,8 +24,6 @@ impl Exchange {
         })
     }
 
-    /// The export's action, which reads the relation columns of `relation_keys`, as the constructor
-    /// builds it.
     pub(super) fn export_action(&self, relation_keys: &[TokenStream]) -> TokenStream {
         match &self.export {
             Some(call) => quote!(::core::option::Option::Some(#call(
@@ -41,7 +33,6 @@ impl Exchange {
         }
     }
 
-    /// The import's action, as the constructor builds it.
     pub(super) fn import_action(&self) -> TokenStream {
         match &self.import {
             Some(call) => quote!(::core::option::Option::Some(#call(::halogen::import::ImportAction::new()))),
@@ -49,8 +40,6 @@ impl Exchange {
         }
     }
 
-    /// `can`, whether the user may use the export or the import: the resource offers it, and the
-    /// policy's ability, or a manager's related resource's, lets the user in.
     pub(super) fn ability_method(&self, user: &syn::Path) -> Option<TokenStream> {
         (self.export.is_some() || self.import.is_some()).then(|| {
             quote! {
@@ -75,13 +64,11 @@ impl Exchange {
     }
 }
 
-/// The export's items, its plan and its queued jobs, and its `Resource` methods.
 pub(super) struct ExportCode {
     pub(super) items: Option<TokenStream>,
     pub(super) methods: Option<TokenStream>,
 }
 
-/// The export's code, when the resource has one.
 pub(super) fn export_code(declaration: &Declaration, exchange: &Exchange) -> ExportCode {
     let Declaration {
         resource, model, user, ..

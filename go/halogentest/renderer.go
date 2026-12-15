@@ -32,7 +32,6 @@ func AssertRendererConforms(t testing.TB, renderer halogen.Renderer) {
 	}
 }
 
-// rendererProblems returns every way that renderer breaks the renderer contract.
 func rendererProblems(renderer halogen.Renderer) []string {
 	built := renderer.Bundle()
 	var problems []string

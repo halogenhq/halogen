@@ -1,6 +1,5 @@
 import type { TextInput, Width } from './contract.gen';
 
-/** The class that bounds a page's content at each width, which the panel, a resource or a page chooses. */
 export const MAX_WIDTHS: Record<Width, string> = {
     sm: 'max-w-sm',
     md: 'max-w-md',

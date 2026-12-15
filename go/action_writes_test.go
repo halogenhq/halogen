@@ -12,7 +12,6 @@ import (
 	"halogenhq.dev/halogen/table"
 )
 
-// rename saves a post's edit in place of the model's update.
 func rename(context.Context, *post, db.Values) error { return nil }
 
 func TestAnEditOfTheEditPageTakesNoSaveFunc(t *testing.T) {

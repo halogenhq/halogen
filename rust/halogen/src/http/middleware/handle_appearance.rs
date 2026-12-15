@@ -5,21 +5,15 @@ use laravel::prelude::*;
 use crate::panel::Theme;
 use crate::schema::ThemeMode;
 
-/// The cookie that keeps the user menu's Light, Dark or System choice, which the browser writes.
+// The browser writes it.
 pub(crate) const COOKIE: &str = "appearance";
-/// The cookie of the system's color scheme, `dark` or `light`, as the bundle last found it, which
-/// the browser writes for the System choice where it sends no client hint, as Firefox and Safari do.
+// Firefox and Safari send no client hint for it.
 pub(crate) const SCHEME_COOKIE: &str = "prefers_color_scheme";
-/// The client hint of the system's color scheme, `"dark"` or `"light"`, for the System choice.
 const HINT: &str = "sec-ch-prefers-color-scheme";
 const DARK: &str = "halogen.dark";
 const APPEARANCE: &str = "halogen.appearance";
 
-/// Picks the theme of the request's page and renders the first page in it, so that the page paints
-/// in its theme without a script in `<head>` (D30). The user's choice comes from the `appearance`
-/// cookie, or else the panel's default mode, which alone counts without the theme switcher. The
-/// System choice follows the browser's client hint, which the panel asks for on the next requests,
-/// or else the scheme that the bundle found on an earlier page.
+// The page paints in its theme without a script in `<head>` (D30).
 pub(crate) struct HandleAppearance(pub Theme);
 
 impl Middleware for HandleAppearance {
@@ -50,9 +44,6 @@ impl Middleware for HandleAppearance {
     }
 }
 
-/// The user's choice and whether the page renders dark: the `appearance` cookie's choice, or else the
-/// panel's default mode, which alone counts without the theme switcher. The System choice follows the
-/// client hint, or else the scheme cookie that the bundle wrote.
 fn resolve(theme: Theme, cookie: Option<&str>, hint: Option<&str>, scheme: Option<&str>) -> (ThemeMode, bool) {
     let choice = match cookie {
         _ if !theme.has_switcher => theme.default_mode,
@@ -80,13 +71,10 @@ fn mode_name(mode: ThemeMode) -> &'static str {
     }
 }
 
-/// Whether the request's page renders dark.
 pub(crate) fn is_dark() -> bool {
     laravel::context::get_hidden(DARK).unwrap_or(false)
 }
 
-/// The theme that the request's user chose, `light`, `dark` or `system`, which the bundle starts
-/// from.
 pub(crate) fn appearance() -> String {
     laravel::context::get_hidden(APPEARANCE).unwrap_or_else(|| "system".to_owned())
 }

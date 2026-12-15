@@ -21,7 +21,7 @@ import (
 // The Calendar's tests run in 2030, a year that the seed's posts and
 // meetups, dated from the day the seed runs, never reach.
 
-// calendarAt returns a client of The Forge whose clock stands at now.
+// Its clock stands at now.
 func calendarAt(t *testing.T, now time.Time) *laraveltest.Client {
 	t.Helper()
 	client := tests.New(t)
@@ -30,7 +30,6 @@ func calendarAt(t *testing.T, now time.Time) *laraveltest.Client {
 	return client
 }
 
-// written creates post at The Forge.
 func written(t *testing.T, client *laraveltest.Client, post models.Post) models.Post {
 	t.Helper()
 	forge, err := model.Query[models.Publication]().WhereEq("slug", "forge").First(client.Context())
@@ -45,16 +44,13 @@ func written(t *testing.T, client *laraveltest.Client, post models.Post) models.
 	return post
 }
 
-// published creates a post of writer's at The Forge, published at at
-// unless it's withdrawn, when it keeps its publication time but is no
-// longer out.
+// A withdrawn post keeps its publication time but is no longer out.
 func published(t *testing.T, client *laraveltest.Client, writer *models.User, title string, at time.Time, withdrawn bool) models.Post {
 	t.Helper()
 
 	return written(t, client, models.Post{UserID: writer.ID, Title: title, Stage: models.StageReady, Published: !withdrawn, PublishedAt: &at})
 }
 
-// held creates a meetup titled title that starts at at.
 func held(t *testing.T, client *laraveltest.Client, title string, at time.Time) models.Meetup {
 	t.Helper()
 	meetup := models.Meetup{Title: title, StartsAt: at}
@@ -65,7 +61,6 @@ func held(t *testing.T, client *laraveltest.Client, title string, at time.Time) 
 	return meetup
 }
 
-// pathOf returns the path of the absolute URL location.
 func pathOf(t *testing.T, location string) string {
 	t.Helper()
 	parsed, err := url.Parse(location)
@@ -76,12 +71,10 @@ func pathOf(t *testing.T, location string) string {
 	return parsed.Path
 }
 
-// days returns the days of the calendar's month grid, week by week.
 func days(page *webtest.Response) []admin.CalendarDay {
 	return slices.Concat(page.Prop[[][]admin.CalendarDay]("props.weeks")...)
 }
 
-// events returns the calendar's events, day by day.
 func events(page *webtest.Response) []admin.CalendarEvent {
 	var found []admin.CalendarEvent
 	for _, day := range days(page) {
@@ -216,7 +209,7 @@ func TestTheCalendarHasASidebarItemAtTheEventsDesk(t *testing.T) {
 			continue
 		}
 		last := group.Items[len(group.Items)-1]
-		if last.Label != "Calendar" || last.URL != "/admin/forge/calendar" || last.Icon != "calendar" {
+		if last.Label != "Calendar" || last.URL != "/admin/forge/calendar" || last.Icon != schema.IconCalendar {
 			t.Errorf("Events ends with %+v", last)
 		}
 		return

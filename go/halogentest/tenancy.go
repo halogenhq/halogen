@@ -70,7 +70,6 @@ func AssertStoreTenantIsolation[M any, U auth.Authenticatable, T any](t testing.
 	assertIsolation(kit, other)
 }
 
-// assertIsolation runs AssertTenantIsolation's requests of kit on other.
 func assertIsolation[M any, U auth.Authenticatable, T any](kit *tenantKit[M, U, T], other *M) {
 	t := kit.t
 	t.Helper()
@@ -141,22 +140,18 @@ func AssertTenantOwns[M any, U auth.Authenticatable, T any](t testing.TB, client
 	}
 }
 
-// tenantKit is the requests of the tenancy assertions, as a user under their own tenant, in the
-// panel that registers a resource.
 type tenantKit[M any, U auth.Authenticatable, T any] struct {
 	t      testing.TB
 	client *laraveltest.Client
 	panel  string
-	// resource is the value that NewResource or NewStoreResource returned,
-	// and hook what the kit reads of it beyond its public API.
+	// resource is the value that NewResource or NewStoreResource returned, and hook what isn't in its public API.
 	resource halogen.PanelResource[U]
 	hook     testhook.Resource
 	slug     string
 	tenant   *T
 	user     *U
 	browser  *webtest.Client
-	// store reads a store resource's records, in place of the model's
-	// table.
+	// Reads a store resource's records, in place of the model's table.
 	store StoredRecords[M]
 }
 
@@ -173,8 +168,6 @@ func newTenantKit[M any, U auth.Authenticatable, T any](t testing.TB, client *la
 	return &tenantKit[M, U, T]{t: t, client: client, panel: panel, resource: resource, hook: hook, slug: resource.Labels().Slug, tenant: ownTenant, user: user, browser: browser}
 }
 
-// url returns the absolute URL of the panel's route name, under the tenant, with params: on the
-// tenant's host with a tenant domain.
 func (k *tenantKit[M, U, T]) url(name string, params ...any) string {
 	k.t.Helper()
 	link, err := urls.Route(k.client.Context(), "halogen."+k.panel+"."+name, append([]any{"tenant", k.tenant}, params...)...)
@@ -185,17 +178,14 @@ func (k *tenantKit[M, U, T]) url(name string, params ...any) string {
 	return link
 }
 
-// route returns the absolute URL of the resource's route verb, under the tenant, with params.
 func (k *tenantKit[M, U, T]) route(verb string, params ...any) string {
 	return k.url(strings.ReplaceAll(k.slug, "/", ".")+"."+verb, params...)
 }
 
-// base returns the absolute URL of the panel's pages under the tenant, as the tenant's dashboard.
 func (k *tenantKit[M, U, T]) base() string {
 	return k.url("dashboard")
 }
 
-// count returns how many records of the resource's model the database holds, past every scope.
 func (k *tenantKit[M, U, T]) count() int {
 	k.t.Helper()
 	if k.store != nil {
@@ -213,19 +203,15 @@ func (k *tenantKit[M, U, T]) count() int {
 	return int(count)
 }
 
-// otherRecord is the record of another tenant, by its route key, its key and its title, as it was
-// stored before the requests.
 type otherRecord struct {
 	key     string
 	primary string
 	title   string
 	stored  string
-	// forged is what an update that reached the record would write: its values, each text one
-	// changed.
+	// What an update that reached the record would write: its values, each text one changed.
 	forged map[string]any
 }
 
-// other returns record as the assertions read it.
 func (k *tenantKit[M, U, T]) other(record *M) otherRecord {
 	k.t.Helper()
 	key, err := k.hook.RouteKey(record)
@@ -260,8 +246,6 @@ func (k *tenantKit[M, U, T]) other(record *M) otherRecord {
 	return otherRecord{key: key, primary: fmt.Sprint(primary), title: title, stored: k.stored(key, primary), forged: values}
 }
 
-// stored returns the stored record whose route key is key and whose key is
-// primary, as JSON, or "" when there is none.
 func (k *tenantKit[M, U, T]) stored(key string, primary any) string {
 	k.t.Helper()
 	var found *M
@@ -295,7 +279,6 @@ func (k *tenantKit[M, U, T]) stored(key string, primary any) string {
 	return string(encoded)
 }
 
-// unchanged asserts that the record is as it was stored before the requests, after step.
 func (k *tenantKit[M, U, T]) unchanged(record otherRecord, step string) {
 	k.t.Helper()
 	if now := k.stored(record.key, record.primary); now != record.stored {
@@ -303,7 +286,6 @@ func (k *tenantKit[M, U, T]) unchanged(record otherRecord, step string) {
 	}
 }
 
-// expect sends request's response through expected, failing with step when it refuses its status.
 func (k *tenantKit[M, U, T]) expect(response *webtest.Response, step string, expected func(int) bool) *webtest.Response {
 	k.t.Helper()
 	if !expected(response.Status) {
@@ -313,17 +295,13 @@ func (k *tenantKit[M, U, T]) expect(response *webtest.Response, step string, exp
 	return response
 }
 
-// keys returns the route keys of the records of the list at link, its table loaded, which the
-// contract describes.
 func (k *tenantKit[M, U, T]) keys(link, step string) []string {
 	k.t.Helper()
 	response := k.expect(k.browser.Get(link), step, isOK)
 	return readTable(k.t, LoadTable(k.t, response)).keys()
 }
 
-// listed returns how many records the list under the tenant counts on each of its tabs, or on the
-// list when it has none, with its filters cleared, as an empty filter[] clears them, so that its
-// default filters leave nothing out.
+// An empty filter[] clears the default filters, so that they leave nothing out.
 func (k *tenantKit[M, U, T]) listed() []int64 {
 	k.t.Helper()
 	response := k.expect(k.browser.Get(k.route("index")), "list", isOK)
@@ -383,7 +361,6 @@ func (k *tenantKit[M, U, T]) listedCount(link string) int64 {
 	return count
 }
 
-// lists asserts that the list, and the list searched for the record's title, leave it out.
 func (k *tenantKit[M, U, T]) lists(record otherRecord) {
 	k.t.Helper()
 	for step, link := range map[string]string{
@@ -396,7 +373,6 @@ func (k *tenantKit[M, U, T]) lists(record otherRecord) {
 	}
 }
 
-// pages asserts that its View and edit pages are a 404.
 func (k *tenantKit[M, U, T]) pages(record otherRecord) {
 	k.t.Helper()
 	if !k.hook.IsSimple() {
@@ -405,9 +381,6 @@ func (k *tenantKit[M, U, T]) pages(record otherRecord) {
 	}
 }
 
-// writes asserts that its update, a Precognition request of it, the Delete action and the Delete
-// bulk action on it write nothing, and answer no success: a 404, or as the panel goes back from a
-// write that it refuses.
 func (k *tenantKit[M, U, T]) writes(record otherRecord) {
 	k.t.Helper()
 	index := k.route("index")
@@ -425,7 +398,6 @@ func (k *tenantKit[M, U, T]) writes(record otherRecord) {
 	k.unchanged(record, "Delete bulk action")
 }
 
-// targets returns what reaches the resource's records besides its own pages.
 func (k *tenantKit[M, U, T]) targets() testhook.IsolationTargets {
 	k.t.Helper()
 	targets, err := testhook.TenantIsolationTargets(k.client.Context(), k.panel, k.resource)
@@ -436,8 +408,6 @@ func (k *tenantKit[M, U, T]) targets() testhook.IsolationTargets {
 	return targets
 }
 
-// options asserts that the options of every relationship field and filter of the panel's
-// resources that choose the resource's records leave it out.
 func (k *tenantKit[M, U, T]) options(record otherRecord) {
 	k.t.Helper()
 	for _, path := range k.targets().Options {
@@ -461,8 +431,6 @@ func (k *tenantKit[M, U, T]) options(record otherRecord) {
 	}
 }
 
-// relationManagers asserts that a create of each of the resource's relation managers under the
-// record is a 404.
 func (k *tenantKit[M, U, T]) relationManagers(record otherRecord) {
 	k.t.Helper()
 	for _, relation := range k.targets().Relations {
@@ -471,7 +439,6 @@ func (k *tenantKit[M, U, T]) relationManagers(record otherRecord) {
 	}
 }
 
-// upload asserts that an upload to the resource's first file field for its edit page is refused.
 func (k *tenantKit[M, U, T]) upload(record otherRecord) {
 	k.t.Helper()
 	field := k.targets().Upload
@@ -483,7 +450,6 @@ func (k *tenantKit[M, U, T]) upload(record otherRecord) {
 	k.expect(response, "upload", func(status int) bool { return status >= 400 && status < 500 })
 }
 
-// export asserts that an export of its key alone exports no row.
 func (k *tenantKit[M, U, T]) export(record otherRecord) {
 	k.t.Helper()
 	if !urls.Has(k.client.Context(), "halogen."+k.panel+"."+strings.ReplaceAll(k.slug, "/", ".")+".exports.store") {
@@ -498,7 +464,6 @@ func (k *tenantKit[M, U, T]) export(record otherRecord) {
 	}
 }
 
-// globalSearch asserts that the global search finds no link to it.
 func (k *tenantKit[M, U, T]) globalSearch(record otherRecord) {
 	k.t.Helper()
 	response := k.browser.Get(k.base() + "/global-search?search=" + url.QueryEscape(record.title))
@@ -515,13 +480,10 @@ func (k *tenantKit[M, U, T]) globalSearch(record otherRecord) {
 	}
 }
 
-// isOK reports whether status is a 200.
 func isOK(status int) bool { return status == http.StatusOK }
 
-// isNotFound reports whether status is a 404.
 func isNotFound(status int) bool { return status == http.StatusNotFound }
 
-// describe returns response's status, with where it redirects to.
 func describe(response *webtest.Response) string {
 	if location := response.Header.Get("Location"); location != "" {
 		return fmt.Sprintf("%d to %s", response.Status, location)

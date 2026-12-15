@@ -13,7 +13,6 @@ import (
 	"halogenhq.dev/halogen/schema"
 )
 
-// presentation is how a table draws its records, beside what it lists.
 type presentation struct {
 	layout                 []LayoutComponent
 	columnGroups           []*ColumnGroup
@@ -58,7 +57,7 @@ func (t *Table) ResponsiveContentGrid(columns schema.Responsive[int]) *Table {
 // which reads in the request's locale.
 func (t *Table) Heading[T i18n.Words](heading T) *Table {
 	var key *i18n.Label
-	t.heading, key = wordsOf(heading)
+	t.heading, key = i18n.WordsOf(heading)
 	t.texts.set("heading", key)
 
 	return t
@@ -68,7 +67,7 @@ func (t *Table) Heading[T i18n.Words](heading T) *Table {
 // catalog's label.
 func (t *Table) Description[T i18n.Words](description T) *Table {
 	var key *i18n.Label
-	t.description, key = wordsOf(description)
+	t.description, key = i18n.WordsOf(description)
 	t.texts.set("description", key)
 
 	return t
@@ -201,8 +200,6 @@ func (t *Table) ClientSide() *Table {
 	return t.WithoutPagination()
 }
 
-// present writes the table's presentation into its schema, with names, the
-// columns' names by the column that declared them.
 func (t *Table) present(table *schema.Table, names map[Column]string) {
 	p := t.presentation
 	table.ColumnsLayout = columnsLayout(p.layout, names)
@@ -238,11 +235,8 @@ func (t *Table) present(table *schema.Table, names map[Column]string) {
 	}
 }
 
-// maxClientSideRecords is how many records a client-side table sends the
-// browser at once at most.
 const maxClientSideRecords = 1000
 
-// bindExpansion binds what the table's rows expand to into table.
 func (t *Table) bindExpansion(probe *bind.Probe, table *bind.Table) error {
 	if t.expansion == nil {
 		return nil
@@ -257,10 +251,7 @@ func (t *Table) bindExpansion(probe *bind.Probe, table *bind.Table) error {
 	return nil
 }
 
-// clientSideProblems returns what a client-side table asks of the browser
-// that it can't do: hold more than maxClientSideRecords, group, sort a
-// column other than by its own values, or search a column that no column
-// shows.
+// The browser sorts and searches by the values that the columns show alone.
 func (t *Table) clientSideProblems(table *bind.Table, maxSelectable int, shown map[Column]string) []error {
 	if !t.clientSide {
 		return nil

@@ -3,10 +3,8 @@ use proc_macro2::TokenStream;
 use quote::quote;
 use syn::{DeriveInput, Fields, ItemStruct, Type};
 
-/// The columns of the notifications table, as `halogen:install --notifications` writes its model.
 const COLUMNS: [&str; 5] = ["id", "user_id", "data", "read_at", "created_at"];
 
-/// The arguments of `#[database_notification(..)]`.
 #[derive(FromDeriveInput)]
 #[darling(attributes(database_notification), supports(struct_named))]
 struct Args {
@@ -14,7 +12,6 @@ struct Args {
     user: crate::args::UserArg,
 }
 
-/// `#[derive(halogen::DatabaseNotificationStore)]` with its `#[database_notification(user = User)]`, on the model of the notifications table.
 pub(crate) fn expand(item: TokenStream) -> syn::Result<TokenStream> {
     let input: DeriveInput = syn::parse2(item.clone())?;
     let user = Args::from_derive_input(&input)?.user.user();
@@ -116,8 +113,6 @@ pub(crate) fn expand(item: TokenStream) -> syn::Result<TokenStream> {
     })
 }
 
-/// The types of the model's `user_id` and `read_at`, after checking that it has every column of the
-/// table.
 fn column_types(model: &ItemStruct) -> syn::Result<(&Type, &Type)> {
     let Fields::Named(fields) = &model.fields else {
         return Err(syn::Error::new_spanned(

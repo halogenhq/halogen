@@ -41,28 +41,15 @@ import { useTranslator } from '@/lib/i18n';
 export type Item = Record<string, FormDataConvertible>;
 
 type Props = FieldProps<Repeater> & {
-    /** The form's store, which each item's store narrows to the item. */
+    // Each item's store narrows it to the item.
     store: FormStore;
-    /**
-     * Renders an item's `components`, all of the repeater's children unless a table's cell names one, over its store,
-     * their controls' ids starting with `idPrefix`, beside `siblings`, the other items.
-     */
+    // `components` are all of the repeater's children unless a table's cell names one, and `siblings` the other items.
     renderItem: (store: FormStore, idPrefix: string, siblings: Item[], components?: Component[]) => ReactNode;
 };
 
-/**
- * The repeater's items, each laying out its components over the item's values: a card per item, one under another or
- * in the repeater's `grid`, a row per item of its `table`, or with `simple`, the item's one field alone. The user
- * drags an item by its handle, or moves it from the keyboard, as screen readers hear (`SortableList`), and with
- * `reorderableWithButtons`, by buttons that move it up and down. An item's buttons clone and delete it, the deletion
- * after a confirmation with `requiresDeleteConfirmation`, collapse it, and run the repeater's `extraItemActions` on its
- * values. A button under the list, at `addActionAlignment`, adds an item of the components' defaults, and with
- * `addBetween`, a button between two items adds one there. An item's heading is its `itemLabel` value or its
- * position, after its number with `itemNumbers`, on one line unless `withoutItemLabelTruncation` is set. An item's fields
- * evaluate their conditions over the item, and show the server's errors under their path, such as `members.1.name`.
- * A collapsed item keeps its fields mounted, and expands when one of them has an error or fails the browser's
- * validation.
- */
+// An item's fields evaluate their conditions over the item, and show the server's errors under their path, such as
+// `members.1.name`. A collapsed item keeps its fields mounted, and expands when one of them has an error or fails the
+// browser's validation.
 export function RepeaterField(props: Props) {
     const { component, value, onChange, id, error, disabled, store, renderItem } = props;
     const { label, maxItems, itemLabel, addActionLabel } = component;
@@ -248,7 +235,6 @@ export function RepeaterField(props: Props) {
     );
 }
 
-/** The rows of a table repeater, under its columns' headers, each with its handle, cells and buttons. */
 function RepeaterTable({
     component,
     keys,
@@ -308,11 +294,8 @@ const ALIGNMENTS: Record<Alignment, string> = { start: 'text-start', center: 'te
 
 const CONTROL_ROW = 'flex h-control items-center';
 
-/**
- * A column's header, at the column's width. The width is its minimum too, and a column without one keeps the
- * column minimum, so that a narrow form scrolls the table sideways rather than squeeze a column's control below what
- * it shows.
- */
+// The width is the column's minimum too, so that a narrow form scrolls the table sideways rather than squeeze a
+// column's control.
 function ColumnHead({ column }: { column: RepeaterColumn }) {
     return (
         <TableHead
@@ -329,27 +312,24 @@ function ColumnHead({ column }: { column: RepeaterColumn }) {
     );
 }
 
-/** A table's cell holds its component without its label, which the column's header shows and screen readers hear. */
+// The column's header shows the component's label, and screen readers hear it.
 function inCell(component: Component): Component {
     return { ...component, hiddenLabel: true } as Component;
 }
 
 type ItemProps = {
     heading: string;
-    /** What the heading starts with, such as a block's icon. */
+    // Such as a block's icon.
     icon?: ReactNode;
-    /** The handle that drags the item, in a list that reorders. */
+    // In a list that reorders.
     handle?: ReactNode;
     collapsible: boolean;
-    /** Whether the item starts collapsed. */
     collapsed: boolean;
-    /** Whether the card takes less room. */
     compact?: boolean;
-    /** Whether a long heading is cut to one line. */
     truncate?: boolean;
-    /** Whether one of the item's fields has an error, which expands it. */
+    // One of the item's fields has an error, which expands it.
     invalid: boolean;
-    /** The error of the item itself, such as one that isn't an object. */
+    // The error of the item itself, such as one that isn't an object.
     error?: string;
     errorId: string;
     actions: ReactNode;
@@ -442,7 +422,6 @@ export function RepeaterItem({
     );
 }
 
-/** An item of a simple repeater: its handle, its one field and its buttons on a line, named by its heading. */
 function SimpleItem({
     heading,
     handle,
@@ -470,7 +449,6 @@ function SimpleItem({
     );
 }
 
-/** The item's `itemLabel` value, unless it has none yet. */
 function itemLabelOf(item: Item, itemLabel: string | null | undefined) {
     const value = itemLabel ? item[itemLabel] : undefined;
     return (typeof value === 'string' && !isBlankText(value)) || typeof value === 'number' ? String(value) : undefined;

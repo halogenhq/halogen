@@ -16,14 +16,10 @@ import (
 	"halogenhq.dev/halogen/schema"
 )
 
-// testModule returns an embedded asset module of target, an empty one,
-// which a test lists its components in.
 func testModule(target halogen.ModuleTarget) *halogen.AssetModule {
 	return halogen.NewEmbeddedAssetModule(target, "tests", fstest.MapFS{"tests.js": {Data: []byte("export {};\n")}}, "tests.js")
 }
 
-// banner is a plugin of these tests whose render hook a module of its own
-// draws.
 type banner struct {
 	modules []*halogen.AssetModule
 }
@@ -196,8 +192,6 @@ func TestAModuleOfThePublicDirectoryMustBeBuilt(t *testing.T) {
 	}
 }
 
-// otherRenderer is a renderer other than the panel's, over the fixture's
-// bundle.
 type otherRenderer struct {
 	*halogentest.FixtureRenderer
 }

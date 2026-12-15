@@ -1,6 +1,3 @@
-//! How a table pages through its records, by page number, with or without a total, by cursor, as
-//! the list scrolls, or on one page, and how many of them a selection may hold.
-
 use super::{SortTarget, Table};
 use crate::schema;
 
@@ -39,7 +36,6 @@ impl PaginationMode {
     }
 }
 
-/// A table's pagination and selection settings.
 #[derive(Debug, Clone)]
 pub(super) struct Pagination {
     mode: PaginationMode,
@@ -236,10 +232,6 @@ impl<M: 'static> Table<M> {
         self
     }
 
-    /// What the table asks of its pages that it can't have, for `owner`'s boot check: a page size
-    /// above the selection cap, a table on one page that pages by cursor, a lazily loaded table that
-    /// scrolls infinitely, and a client-side table that the browser couldn't sort or search, or whose
-    /// rows pass the row cap.
     pub(super) fn pagination_problems(&self, owner: &str) -> Vec<String> {
         let pagination = &self.pagination;
         let cap = pagination.max_selectable_records;
@@ -305,7 +297,6 @@ impl<M: 'static> Table<M> {
         problems
     }
 
-    /// The pagination's part of the table's schema.
     pub(super) fn pagination_schema(&self, table: &mut schema::Table) {
         let pagination = &self.pagination;
         table.pagination_page_options = self.pagination_page_options();

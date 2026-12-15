@@ -1,19 +1,13 @@
-//! The jobs of a resource's queued actions (P39), and the notification that their batch's callback,
-//! and a queued export's, sends to the user who ran them.
-
 use proc_macro2::TokenStream;
 use quote::{format_ident, quote};
 use syn::Ident;
 
-/// The queued actions' jobs, `items`, and `methods`, the `Resource` method that dispatches a run.
 pub(super) struct Queued {
     pub(super) items: TokenStream,
     pub(super) methods: TokenStream,
 }
 
-/// A notification of a queue batch's callback, sent to a user who receives the panel's database
-/// notifications. The panel's export and import ask for them before they dispatch the batch, and a
-/// queued action's run checks it, so a user who doesn't receive them never gets here.
+// The panel checks it before it dispatches, so a user who doesn't receive them never gets here.
 pub(super) fn notify() -> TokenStream {
     quote! {
         struct Notifies<'a, T>(&'a T);
@@ -55,8 +49,6 @@ pub(super) fn notify() -> TokenStream {
     }
 }
 
-/// A job for each chunk of a run's records, and the batch's callback, which notifies the user who
-/// ran the action.
 pub(super) fn queued(resource: &Ident, user: &syn::Path) -> Queued {
     let queued_job = format_ident!("{resource}QueuedRun");
     let queued_finished = format_ident!("{resource}QueuedRunFinished");

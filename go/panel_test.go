@@ -45,7 +45,6 @@ func everyone() auth.Ability[user] {
 	return func(context.Context, *user) error { return nil }
 }
 
-// open lets every user do everything with the records of M.
 func open[M any]() halogen.Policy[M, user] {
 	all := func() auth.Ability[user] { return everyone() }
 	each := func(*M) auth.Ability[user] { return everyone() }
@@ -53,7 +52,7 @@ func open[M any]() halogen.Policy[M, user] {
 	return halogen.Policy[M, user]{ViewAny: all, Create: all, Update: each, Delete: each}
 }
 
-// hooks returns what the tests read of resource beyond its public API.
+// What the tests read of resource beyond its public API.
 func hooks(resource any) testhook.Resource {
 	hooked, ok := testhook.ResourceOf(resource)
 	if !ok {
@@ -63,7 +62,6 @@ func hooks(resource any) testhook.Resource {
 	return hooked
 }
 
-// boot returns the error that an application with panel fails to start with.
 func boot(t *testing.T, panel *halogen.Panel[user]) string {
 	t.Helper()
 	_, err := laravel.New(laravel.Options{Packages: []laravel.Package{panel}})
@@ -119,7 +117,7 @@ func TestAPanelRefusesTwoResourcesWithOneSlug(t *testing.T) {
 	}
 }
 
-// publication is a tenant that the fixture's users don't belong to.
+// The fixture's users don't belong to it.
 type publication struct {
 	ID   int64  `json:"id"`
 	Slug string `json:"slug"`
@@ -156,9 +154,7 @@ func TestAPanelRefusesAResourceWithNoTableOrAnIDThatIsntKebabCase(t *testing.T) 
 	}
 }
 
-// note is a fixture of a model's required columns: its title and its
-// words take no empty value, and the others are a pointer, a timestamp and
-// a column with a database default.
+// Its title and its words take no empty value, and the other columns need none: a pointer, a timestamp and a default.
 type note struct {
 	ID        int64   `json:"id"`
 	Title     string  `json:"title"`

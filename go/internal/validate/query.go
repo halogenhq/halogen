@@ -97,7 +97,6 @@ func Query[I any](ctx context.Context, inputs []bind.Input, texts map[string]any
 	return input, jsonValues(values), nil, nil
 }
 
-// jsonValues returns values as JSON, by column.
 func jsonValues(values map[string]any) map[string]jsontext.Value {
 	encoded := make(map[string]jsontext.Value, len(values))
 	for column, value := range values {
@@ -109,9 +108,6 @@ func jsonValues(values map[string]any) map[string]jsontext.Value {
 	return encoded
 }
 
-// typed returns text, a query string's text or list of texts, as a value of
-// t, and false when it holds none. A text that doesn't read as a t returns
-// the rule that it fails, by the framework's binding's names.
 func typed(text any, t reflect.Type) (any, string, bool) {
 	for t != nil && t.Kind() == reflect.Pointer {
 		t = t.Elem()

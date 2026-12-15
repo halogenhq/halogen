@@ -15,8 +15,7 @@ import (
 	"demo/tests"
 )
 
-// rowVersion returns post's version as browser's list carries it in the
-// post's row, which a cell's write sends.
+// A cell's write sends the version that the list carries in the post's row.
 func rowVersion(t *testing.T, browser *webtest.Client, post models.Post) *schema.RecordVersion {
 	t.Helper()
 	// InnoDB's full-text index cannot find the draft until the transaction commits.
@@ -25,7 +24,6 @@ func rowVersion(t *testing.T, browser *webtest.Client, post models.Post) *schema
 	return halogentest.TableRecordVersion(t, list, post.ID)
 }
 
-// draftBy returns a draft titled title that browser's member writes.
 func draftBy(t *testing.T, ctx context.Context, browser *webtest.Client, title string) models.Post {
 	t.Helper()
 	browser.WithoutRedirects().PostJSON("/admin/forge/posts", map[string]any{"title": title}).AssertFound()

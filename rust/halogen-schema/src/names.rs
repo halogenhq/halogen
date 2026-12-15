@@ -54,9 +54,10 @@ pub fn headline(name: &str) -> String {
 pub fn plural(text: &str) -> String {
     let start = text.rfind([' ', '-']).map_or(0, |index| index + 1);
     let (stem, word) = text.split_at(start);
-    match word.is_empty() {
-        true => text.to_owned(),
-        false => format!("{stem}{}", pluralizer::pluralize(word, 2, false)),
+    if word.is_empty() {
+        text.to_owned()
+    } else {
+        format!("{stem}{}", pluralizer::pluralize(word, 2, false))
     }
 }
 
@@ -67,9 +68,10 @@ pub fn title(text: &str) -> String {
     let mut title = String::with_capacity(text.len());
     let mut starts_word = true;
     for c in text.chars() {
-        match starts_word {
-            true => title.extend(c.to_uppercase()),
-            false => title.push(c),
+        if starts_word {
+            title.extend(c.to_uppercase());
+        } else {
+            title.push(c);
         }
         starts_word = !(c.is_alphanumeric() || c == '\'' || c == '’');
     }

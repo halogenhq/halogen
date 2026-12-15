@@ -20,7 +20,7 @@ import (
 	"halogenhq.dev/halogen/schema"
 )
 
-// testEmail sends a test email, once a minute, which limit sets.
+// Once a minute, which limit sets.
 type testEmail struct {
 	sent  *int
 	limit func(d *action.Definition[struct{}, struct{}]) *action.Definition[struct{}, struct{}]

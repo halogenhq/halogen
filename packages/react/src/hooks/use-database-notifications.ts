@@ -1,8 +1,7 @@
-import { isWriting, type Action, type DatabaseNotification } from '@halogenhq/core';
+import { isWriting, type Action, type DatabaseNotification, isPanelUrl } from '@halogenhq/core';
 import { router, usePage, usePoll } from '@inertiajs/react';
 import { useEffect, useRef, useState, type MouseEvent } from 'react';
 import { announce } from '@ui-sdk/core';
-import { isPanelUrl } from '@/components/actions/action-trigger';
 import { useTranslator } from '@/lib/i18n';
 import { toast } from '@/lib/toast';
 import { useIsWriting } from '@/lib/writes';
@@ -10,35 +9,28 @@ import { useIsWriting } from '@/lib/writes';
 const LIST = 'databaseNotifications';
 const COUNT = 'unreadDatabaseNotificationsCount';
 
-/**
- * The user's unread count, which every page carries and the bell reloads alone every `pollingInterval` milliseconds,
- * never while a write is in flight (see `isWriting`). UI SDK's live region reads out a rise that a poll finds.
- */
+// Every page carries the count, and the bell reloads it alone, never while a write is in flight (see `isWriting`). UI
+// SDK's live region reads out a rise that a poll finds.
 export function useUnreadDatabaseNotificationsCount(pollingInterval: number | null | undefined): number {
     const t = useTranslator();
     const count = usePage().props.unreadDatabaseNotificationsCount ?? 0;
-    const current = useRef(count);
-    current.current = count;
-    const poll = usePoll(
+    const { start, stop } = usePoll(
         pollingInterval ?? 0,
-        () => {
-            const before = current.current;
-            return {
-                only: [COUNT],
-                onSuccess: (page) => {
-                    const after = page.props.unreadDatabaseNotificationsCount ?? 0;
-                    if (after > before) announce(t('notifications.unread', { count: after }));
-                },
-            };
-        },
+        () => ({
+            only: [COUNT],
+            onSuccess: (page) => {
+                const after = page.props.unreadDatabaseNotificationsCount ?? 0;
+                if (after > count) announce(t('notifications.unread', { count: after }));
+            },
+        }),
         { autoStart: !!pollingInterval },
     );
     const writing = useIsWriting();
     useEffect(() => {
         if (!pollingInterval) return;
-        if (writing) poll.stop();
-        else poll.start();
-    }, [pollingInterval, writing]);
+        if (writing) stop();
+        else start();
+    }, [pollingInterval, writing, start, stop]);
     return count;
 }
 
@@ -46,9 +38,9 @@ type Write = {
     method: 'patch' | 'delete';
     url: string;
     read?: boolean;
-    /** The drawer's list after the change. */
+    // The drawer's list after the change.
     update: (notifications: DatabaseNotification[]) => DatabaseNotification[];
-    /** Whether the change reaches every notification, those the drawer hasn't loaded too, which leaves none unread. */
+    // Reaches the notifications that the drawer hasn't loaded too, which leaves none unread.
     all?: boolean;
     onFinish?: () => void;
 };
@@ -56,11 +48,8 @@ type Write = {
 const unread = (notifications: DatabaseNotification[]) =>
     notifications.filter((notification) => !notification.readAt).length;
 
-/**
- * The user's notifications in the open drawer, which it asks for each time it opens and again when the count rises,
- * after any write in flight, and the changes to them. Each change shows at once in the list and the count, as an
- * optimistic visit that rolls back, with a toast, when the server refuses it.
- */
+// The drawer asks for the list each time it opens and again when the count rises, after any write in flight. Each
+// change shows at once, as an optimistic visit that rolls back, with a toast, when the server refuses it.
 export function useDatabaseNotifications(open: boolean) {
     const { props } = usePage();
     const t = useTranslator();
@@ -154,11 +143,8 @@ export function useDatabaseNotifications(open: boolean) {
             });
         },
         clear: () => write({ method: 'delete', url: base, update: () => [], all: true }),
-        /**
-         * Marks the notification as its action asks, then opens the action's URL or sends its `run`: after the write
-         * when the URL replaces the page or the run visits, either of which would otherwise cut the write short, and
-         * at once in a new tab.
-         */
+        // Marks the notification as its action asks, then opens the action's URL or sends its `run`: after the write
+        // when the URL replaces the page or the run visits, either of which would otherwise cut the write short.
         open: (target: DatabaseNotification, action: Action, event: MouseEvent, run?: () => void) => {
             const read = action.markAsRead ? true : action.markAsUnread ? false : null;
             if (read === null || read === !!target.readAt) return run?.();

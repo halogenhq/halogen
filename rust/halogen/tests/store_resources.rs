@@ -475,9 +475,10 @@ fn create() -> Application {
         .with_events(|events, _| {
             // A listener that fails once the store holds the image renamed `broken.jpg`.
             events.listen(async |event: Event<RecordUpdated>| -> laravel::Result<()> {
-                match event.key == "broken.jpg" {
-                    true => Err(laravel::Error::msg("the listener failed")),
-                    false => Ok(()),
+                if event.key == "broken.jpg" {
+                    Err(laravel::Error::msg("the listener failed"))
+                } else {
+                    Ok(())
                 }
             });
         })

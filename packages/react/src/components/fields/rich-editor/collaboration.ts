@@ -17,18 +17,14 @@ import * as Y from 'yjs';
 import { connectRealtime } from '@/lib/realtime';
 import type { Collaborating, CollaborationTarget } from './use-collaboration';
 
-/** The server's code of a client event it refuses, as where the app doesn't accept client messages. */
+// The server's code of a client event that it refuses, as where the app doesn't accept client messages.
 const CLIENT_EVENT_REFUSED = 4301;
 
-/** The colours a caret takes, by its user, from the design tokens. */
 const CARET_COLORS = ['--chart-1', '--chart-2', '--chart-3', '--chart-4'];
 
-/**
- * Starts syncing `target`'s document: it loads the record's draft, or starts it from the saved value that the editor's
- * `extensions` read, and once it holds one, listens on the document's channel. `update` takes the extensions that bind
- * the editor to the document and draw the others' carets with `user`'s own `{ id, name, avatarUrl }` alone, then that
- * the document is ready, or that the server refused to let the user join it. Returns what stops it.
- */
+// Loads the record's draft, or starts it from the saved value that the editor's `extensions` read, then listens on the
+// document's channel. `update` takes the extensions that bind the editor to the document and draw the others' carets,
+// then that the document is ready, or that the server refused to let the user join it. Returns what stops it.
 export function collaborate(
     target: CollaborationTarget,
     extensions: AnyExtension[],
@@ -96,7 +92,6 @@ function colorOf(user: Caret): string {
     return `var(${CARET_COLORS[Math.abs(hash) % CARET_COLORS.length]})`;
 }
 
-/** Another user's caret: a coloured bar with their name above it. */
 function caret(user: Caret): HTMLElement {
     const color = colorOf(user);
     const bar = document.createElement('span');

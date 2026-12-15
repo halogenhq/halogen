@@ -1,10 +1,5 @@
-//! The modifiers that field types share, as macros that each type expands: `field!` gives every
-//! field its own, and `derived!` and `trimmed!` give text fields theirs.
-
-/// Gives a field type the modifiers every field has, and makes it a [`FormComponent`](crate::form::FormComponent).
-/// The type must be `$ty<M>`, or `$ty<M, V, ..>` when written `field!($ty<V, ..>)`, with a
-/// `field: Field` member and a `to_builtin` method that returns its typed schema, such as
-/// `schema::TextInput`, whose `field` member holds its `FieldBase`.
+// The type must be `$ty<M>`, or `$ty<M, V, ..>` when written `field!($ty<V, ..>)`, with a `field: Field` member and a
+// `to_builtin` method.
 macro_rules! field {
     ($ty:ident $(<$($v:ident),+>)?) => {
         impl<M $($(, $v)+)?> $ty<M $($(, $v)+)?> {
@@ -648,8 +643,6 @@ macro_rules! field {
     };
 }
 
-/// Gives a text field [`derive_from`](crate::form::TextInput::derive_from), which fills it in the
-/// browser from another text field.
 macro_rules! derived {
     ($ty:ident $(<$($v:ident),+>)?) => {
         impl<M $($(, $v)+)?> $ty<M $($(, $v)+)?> {
@@ -688,10 +681,6 @@ macro_rules! derived {
     };
 }
 
-/// Gives a text field [`trim`](crate::form::TextInput::trim),
-/// [`without_trim`](crate::form::TextInput::without_trim) and
-/// [`strip_characters`](crate::form::TextInput::strip_characters), which clean its text before the
-/// form validates it.
 macro_rules! trimmed {
     ($ty:ident $(<$($v:ident),+>)?) => {
         impl<M $($(, $v)+)?> $ty<M $($(, $v)+)?> {

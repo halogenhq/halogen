@@ -9,13 +9,6 @@
 // [laraveltest.Client] that the host opens for it with the case's environment, to the host of its
 // URL, APP_URL, as laravel-rust's test client sends them.
 //
-//	cases := halogentest.ReadHTTPCases(t, "../../../conformance/http")
-//	smoke := slices.DeleteFunc(cases.Names(), func(name string) bool { return !strings.HasPrefix(name, "smoke/") })
-//	cases.RunEach(t, smoke, nil, func(t *testing.T, env map[string]string) (*laraveltest.Client, halogentest.ActAs) {
-//		client := newApp(t, laraveltest.Env(env)) // on the app's seed, in a database of its own
-//		return client, halogentest.ActAsFirst[models.User](t, client.Context(), "role")
-//	})
-//
 // Each persona has a browser of its own, which [HTTPCase.Run] opens with [webtest.Client.NewBrowser]
 // and hands to the host's [ActAs], which logs in the seeded staff member who first took the
 // persona's role. A step sends its persona's cookies, so a login or a flash carries over. Expected
@@ -27,20 +20,8 @@
 //
 // Each file of the schema corpus that Go builds has a declaration, which builds the builder's part
 // of each of its cases with Go's builders: the form, infolist, resource, dashboard and widget data
-// that the case holds, as [Parts]. Go's declarations live in go/halogentest/parity as a
-// [Declarations] map, by the file's path under conformance/corpus:
-//
-//	var declarations = halogentest.Declarations{
-//		"v1/text-input.json": func(t testing.TB) []halogentest.Parts { ... },
-//	}
-//
-//	func TestEveryFileOfTheCorpusIsBuiltOrKnownMissing(t *testing.T) {
-//		halogentest.ReadParity(t, "../../../conformance").AssertCoverage(t, declarations)
-//	}
-//
-//	func TestTheBuildersBuildEveryCaseOfTheCorpus(t *testing.T) {
-//		halogentest.ReadParity(t, "../../../conformance").AssertBuilds(t, declarations)
-//	}
+// that the case holds, as [Parts]. Go's [Declarations] and the tests that run them live in
+// go/halogentest/parity.
 //
 // [Parity.AssertCoverage] fails on a file that Go neither builds nor lists in
 // conformance/parity/known-missing.json with the phase that will build it. [Parity.AssertBuilds]
@@ -64,18 +45,7 @@
 // AssertBulkActionAllowed, AssertBulkActionNotAllowed) and the header's
 // (AssertHeaderActionVisible, AssertHeaderActionHidden), and an action's label
 // (AssertActionHasLabel). A record's key is any value that names it, an id or a slug, which the
-// assertions compare as the page writes route keys:
-//
-//	halogentest.ReadList(t, editor.Get("/admin/forge/posts?filter[stage]=draft").AssertOK()).
-//		AssertCanSeeTableRecords(58, 2).
-//		AssertTableFilterExists("stage").
-//		AssertRecordActionVisible(58, "publish")
-//
-//	posts := halogentest.NewRelationManager("/admin/forge/staff/3", "posts")
-//	posts.Store(author, map[string]any{"title": "Rust in 2027"}).AssertFound()
-//	halogentest.ReadRelationManager(t, posts.Page(author), "posts").
-//		AssertCanSeeTableRecords(61).
-//		AssertRecordActionVisible(61, "publish")
+// assertions compare as the page writes route keys.
 //
 // [NewRelationManager] names a relation manager by its record's page and its relation, and sends
 // the requests that its tab, its modals and its actions send: [RelationManager.Page] and
@@ -91,12 +61,7 @@
 // [AssertPageActionVisible], [AssertPageActionHidden], [AssertPageActionEnabled] and
 // [AssertPageActionDisabled] read the header's actions of a schema page, a custom page or a
 // dashboard. [AssertNotified], [AssertNotNotified] and [AssertActionHalted] read the toasts that
-// the page that followed a write or an action's run shows:
-//
-//	page := editor.Get("/admin/forge/posts/5/edit").AssertOK()
-//	halogentest.AssertHeaderActionVisible(t, page, "publish")
-//	halogentest.AssertRecordActionEnabled(t, page, "delete")
-//	halogentest.AssertNotified(t, editor.Get("/admin/forge/posts"), schema.StatusSuccess, "Saved.")
+// the page that followed a write or an action's run shows.
 //
 // # Events
 //

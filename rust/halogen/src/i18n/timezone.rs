@@ -1,10 +1,8 @@
 use laravel::time::tz::TimeZone;
 
-/// The context key of the request's time zone, an IANA name. It is hidden, as the locale is, and
-/// the jobs that the request dispatches inherit it.
+// Hidden, as the locale is, and the jobs that the request dispatches inherit it.
 const TIMEZONE: &str = "halogen.timezone";
 
-/// The time zone of a panel that sets none, as laravel-rust's clock and scheduler keep UTC.
 pub(crate) const UTC: &str = "UTC";
 
 /// The time zone of the current panel request, which [`Panel::timezone`](crate::Panel::timezone) or
@@ -21,7 +19,6 @@ pub fn timezone() -> TimeZone {
     TimeZone::get(&timezone_name()).unwrap_or(TimeZone::UTC)
 }
 
-/// The IANA name of the request's [`timezone`].
 pub(crate) fn timezone_name() -> String {
     super::hidden(TIMEZONE).unwrap_or_else(|| UTC.to_owned())
 }
@@ -30,7 +27,6 @@ pub(crate) fn set_timezone(zone: &str) {
     laravel::context::add_hidden(TIMEZONE, zone);
 }
 
-/// The problem with `zone`, when it isn't a zone of the IANA database.
 pub(crate) fn zone_problem(zone: &str) -> Option<String> {
     TimeZone::get(zone)
         .err()

@@ -14,9 +14,7 @@ import (
 	"halogenhq.dev/halogen/schema"
 )
 
-// linked is a belongs-to-many relationship that a field chooses the related
-// records of, by their keys, which it writes as the relationship's join rows
-// rather than as a column.
+// It writes the relationship's join rows rather than a column.
 type linked struct {
 	field   bind.Field
 	related reflect.Type
@@ -24,10 +22,6 @@ type linked struct {
 	exists  validation.Rule
 }
 
-// linkTo returns how a field resolves the belongs-to-many relationship of
-// relation, a pointer to the probe's field of it, whose records show by
-// their titleColumn: as a field named for the relationship, whose value is
-// the related records' keys as text.
 func linkTo[R any](relation *[]R, titleColumn string) func(probe *bind.Probe) (linked, error) {
 	return func(probe *bind.Probe) (linked, error) {
 		found, err := probe.Relation(relation)
@@ -51,10 +45,6 @@ func linkTo[R any](relation *[]R, titleColumn string) func(probe *bind.Probe) (l
 	}
 }
 
-// input completes a field's input with the relationship's: its value binds
-// as a list of keys, each of a record that the related model's resource
-// lets the user reach, which the edit page starts from the keys that the
-// record links, and which the write links.
 func (l linked) input(input bind.Input) bind.Input {
 	input.Wire = l.field.Type
 	input.Related = l.related
@@ -76,8 +66,6 @@ func (l linked) input(input bind.Input) bind.Input {
 	return input
 }
 
-// relationshipOf returns the schema of a relationship whose records show by
-// titleColumn.
 func relationshipOf(titleColumn string) *schema.Relationship {
 	return &schema.Relationship{TitleAttribute: titleColumn}
 }

@@ -90,7 +90,6 @@ mod tests {
         assert_renderer_conforms::<Fixture>();
     }
 
-    /// The fixture, with what breaks each rule of the contract.
     struct Broken;
 
     impl Renderer for Broken {
@@ -122,7 +121,6 @@ mod tests {
         }
     }
 
-    /// The fixture, built for schema version 0.
     struct Stale;
 
     impl Renderer for Stale {
@@ -149,7 +147,6 @@ mod tests {
         assert!(report.contains(&problem), "{problem}\n{report}");
     }
 
-    /// The fixture, whose pages are elsewhere than its manifest keys them.
     struct Misplaced;
 
     impl Renderer for Misplaced {

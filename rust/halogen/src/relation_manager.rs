@@ -50,13 +50,12 @@ use crate::action::form_action::form_actions_problem;
 use crate::action::{Actions, BulkActions, RecordLessAction};
 use crate::form::state::{after_validation_problem, live_fields_problem};
 use crate::form::{Form, FormInput, OPTIONS_LIMIT, Operation, has_uploads, item_form_fields};
-use crate::http::PanelUser;
 use crate::model_column::{HasQuery, ModelColumn, Searchable};
 use crate::panel::AnyPanel;
 use crate::resource::{BoxFuture, ErasedRecord, ModelResource, RecordOptions, Resource};
 use crate::schema::{self, ActionItem, BuiltinActionName, Icon, SelectOption, names};
 use crate::table::Table;
-use crate::{Badge, ResourcePage, Width};
+use crate::{Badge, PanelUser, ResourcePage, Width};
 
 /// The query string key that names the open manager tab, such as `?relation=posts`.
 pub const RELATION: &str = "relation";
@@ -248,7 +247,6 @@ pub struct Managed {
 }
 
 impl Managed {
-    /// The manager of `relation` of the owner record whose route key is `owner`.
     pub(crate) fn new(owner: &str, relation: &str) -> Self {
         Self {
             owner: owner.to_owned(),
@@ -256,8 +254,6 @@ impl Managed {
         }
     }
 
-    /// The path of the manager's routes under its owner's resource `slug`:
-    /// `{slug}/{owner}/relations/{relation}`.
     pub(crate) fn path(&self, slug: &str) -> String {
         format!(
             "{slug}/{}/relations/{}",
@@ -267,7 +263,6 @@ impl Managed {
     }
 }
 
-/// A resource, or a relation manager bound to its owner record, that work off the request reaches.
 pub(crate) enum Reached<'a, U> {
     Resource(Arc<dyn Resource<U>>),
     Manager(Box<dyn BoundRelation<U> + 'a>),
@@ -284,15 +279,6 @@ impl<'a, U> std::ops::Deref for Reached<'a, U> {
     }
 }
 
-/// The panel's resource whose whole slug is `slug`, a nested resource bound to its parent record
-/// again, as its pages bind it for `user`, or with `manager`, that resource's relation manager bound
-/// to its owner record as the owner's edit page binds it: the parent's or the owner's policy and the
-/// related resource's authorize it again.
-///
-/// # Errors
-///
-/// A `404` for a resource, a manager or an owner that is gone, and a `403` when `user` may no longer
-/// reach the owner or list the related records.
 pub(crate) async fn reach<'a, U: PanelUser>(
     panel: &'a AnyPanel<U>,
     user: &U,
@@ -305,9 +291,6 @@ pub(crate) async fn reach<'a, U: PanelUser>(
     })
 }
 
-/// The manager of `relation` on the record of `slug` whose route key is `key`, bound to it as its
-/// edit page authorizes it. An unknown resource, record or relation is a `404`, and a user whom the
-/// owner's or the related resource's policy denies gets a `403`. A queued run's job binds it so too.
 pub(crate) async fn bind<'a, U: PanelUser>(
     panel: &'a AnyPanel<U>,
     user: &U,
@@ -318,10 +301,7 @@ pub(crate) async fn bind<'a, U: PanelUser>(
     bind_on(panel, user, slug, key, relation, Operation::Edit).await
 }
 
-/// The manager of `relation`, bound to its owner as `page` authorizes it: the View page's managers
-/// only read. A relation page is a page of the owner's that the user may view, so its manager needs
-/// the owner's `view` alone, and the related policy authorizes each of its writes, as every
-/// manager's does.
+// A relation page needs the owner's `view` alone, since the related policy authorizes each of its writes.
 pub(crate) async fn bind_on<'a, U: PanelUser>(
     panel: &'a AnyPanel<U>,
     user: &U,
@@ -341,10 +321,7 @@ pub(crate) async fn bind_on<'a, U: PanelUser>(
         .find(|registered| registered.manager().relationship() == relation)
         .ok_or_else(|| laravel::abort(404))?;
     let manager = registered.manager();
-    let page = match registered.is_page() {
-        true => Operation::View,
-        false => page,
-    };
+    let page = if registered.is_page() { Operation::View } else { page };
     let owner = resource
         .authorization()
         .owner(user, ResourcePage::of_record(page, key))
@@ -357,7 +334,6 @@ pub(crate) async fn bind_on<'a, U: PanelUser>(
     Ok(bound)
 }
 
-/// The panel's resource of a manager's related model, which must let `user` list its records.
 pub(crate) async fn related_for<'a, U: PanelUser>(
     panel: &'a AnyPanel<U>,
     user: &U,
@@ -452,7 +428,6 @@ impl<U> std::fmt::Debug for RelationManager<U> {
     }
 }
 
-/// The tab of a [`RelationGroup`], which its managers share.
 #[derive(Debug)]
 pub(crate) struct Group {
     pub(crate) name: String,
@@ -471,8 +446,6 @@ impl<U> RelationManager<U> {
         }
     }
 
-    /// The manager `M` as a page of its own, a relation page, which a record's
-    /// [`SubNavigation`](crate::SubNavigation) lists rather than a tab.
     pub(crate) fn page<M: ManagesRelation<U> + Default>() -> Self {
         Self {
             page: true,
@@ -502,7 +475,6 @@ impl<U> RelationManager<U> {
         &*self.manager
     }
 
-    /// The group whose tab holds the manager.
     pub(crate) fn group(&self) -> Option<&Arc<Group>> {
         self.group.as_ref()
     }
@@ -515,8 +487,6 @@ impl<U> RelationManager<U> {
 }
 
 impl<U: 'static> RelationManager<U> {
-    /// Adds the manager's tab to `tabs`, the tabs of the managers before it: in its group's tab, which
-    /// its first manager adds, when it has one.
     pub(crate) fn add_tab(&self, tabs: &mut Vec<RelationManagerTab>) {
         let manager = self.manager();
         let tab = RelationManagerTab {
@@ -760,7 +730,6 @@ impl<N> std::fmt::Debug for ManagerModal<N> {
     }
 }
 
-/// What a [`ManagerModal`] sets, without its model.
 #[derive(Clone, Default)]
 struct Modal {
     slide_over: bool,
@@ -769,7 +738,6 @@ struct Modal {
     allow_duplicates: bool,
     search_columns: Vec<&'static str>,
     scope: Option<RecordOptions>,
-    /// The create that [`CreateAction::create_with`] puts in place of the relation's insert.
     write: Option<Arc<dyn Any + Send + Sync>>,
 }
 
@@ -843,7 +811,6 @@ impl<N> ManagerModal<N> {
         self
     }
 
-    /// Puts `write`, a [`ReplacedCreate`](crate::ReplacedCreate), in place of the relation's insert.
     pub(crate) fn replace_write(mut self, write: Arc<dyn Any + Send + Sync>) -> Self {
         self.modal.write = Some(write);
         self
@@ -1319,7 +1286,6 @@ mod tests {
         }
     }
 
-    /// A manager of the relation `name` of a `Tag`, which binds to no owner.
     #[derive(Default)]
     struct Manager<const N: usize>;
 

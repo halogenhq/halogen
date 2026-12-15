@@ -1,0 +1,83 @@
+# Lists, filters and widgets
+
+The server sorts, searches, filters and pages. The list draws what it answers and asks for the next query. `DataTable` is the renderer's own: a resource's list, a relation manager's table and a table widget are three uses of it.
+
+## The table's files
+
+In `packages/react/src/components/table/`:
+
+| File | Responsibility |
+|---|---|
+| `data-table.tsx` | `DataTable` and what it composes |
+| `use-list-table.tsx` | The TanStack table, its column definitions, the rows under their groups |
+| `use-table-layout.ts` | The viewer's layout, the columns that show, the pins |
+| `use-row-target.ts` | Where a row leads, whether it can be selected and whether a click does more |
+| `use-rows-context.tsx` | What the rows read of a visit: links, actions, edits |
+| `use-row-expansion.tsx` | The expanded rows |
+| `data-table-grid.tsx`, `data-table-row.tsx`, `data-table-cells.tsx` | The table, its rows and its cells |
+| `data-table-cards.tsx`, `list-cards.tsx` | The same records as cards |
+| `list-toolbar.tsx`, `view-popover.tsx`, `list-frame.tsx` | The searches and the bar, the View menu, what stands around the list |
+
+`hooks/use-list-query.ts` makes the visits, announces their result and remembers the query.
+
+## TanStack Table
+
+Load the `table-state` skill first. `@tanstack/table-core` ships others, unlinked since the dependency is indirect: `node_modules/@tanstack/table-core/skills/<name>/SKILL.md`.
+
+- **The state is controlled.** The query, the layout and the selection come from the page, and each `on…Change` turns an updater into a visit or a layout with `functionalUpdate`.
+- **Features** are declared once, in `lib/table-features.ts`. A client-side table adds its own in a chunk that it waits for.
+- **The column definitions** change with the schema alone. What a cell needs of a visit it reads from `RowsContext`, so a visit doesn't rebuild them.
+- **A row is memoized.** Its selection and expansion are passed as values, since `memo` can't see what a row's methods read (the skill's `references/reactivity.md`, "Hiding builder reads"). `data-table-renders.test.tsx` counts the renders.
+- **The toolbar holds the drafts** of the searches, so that a keystroke renders the toolbar alone. They follow `searched` when something else changes the query.
+- **The store** stays TanStack Table's. `@tanstack/react-store` and `@tanstack/store` aren't dependencies.
+
+## The query
+
+- `listParams` writes the query string: `search`, `search_columns`, `sort`, `group`, `tab`, `page` or `cursor`, `per_page` and `filter[..]`. An empty `filter[]` or `group=` means that the user cleared a default.
+- A visit keeps the state and the scroll, replaces the history entry and asks for `RECORD_PROPS` with the props that read the query.
+- An embedded table keeps its query under its namespace, and reloads its own prop.
+- The URL comes first, then the user's default view, then the query that the browser remembers.
+- A sort has up to `MAX_SORT_LEVELS` levels. Only the first column has an `aria-sort`.
+- The result of a visit is announced once it settles, with the limit that a capped count or search has.
+
+## Rows
+
+- **The keyboard** moves along the rows on one tab stop (`./rows`), with the keys of `ROW_KEYS`, which the shortcut sheet lists. A field and an open popup in a row keep their keys. When the focused row leaves, its neighbour takes the focus.
+- **A click** follows the row's link, or does what `recordClick` says. A control in the row, a cell with `data-without-click` and a text selection don't count.
+- **A pinned cell** is opaque and takes the whole row's state. `record-row.css` draws the focus ring over the pins.
+- **A height** is at least the density's `h-row`.
+- **An editable cell** writes by itself, with the record's version (`columns/cell-write.tsx`). A lazy column shows a skeleton until `lazyStates` come.
+- **A long page** draws its first rows, then the rest in a deferred render.
+- **Cards** stand in for the table on a phone, unless the table opts out, and at every width with a `columnsLayout`. They share the rows' links, actions and selection.
+
+## Selection, groups, pages
+
+- A selection outlives a page and ends with the query. It is a list of keys, or everything that matches but the keys left out. Shift selects a range.
+- The selection bar takes the toolbar's place at its height.
+- The server orders the groups and counts them. `joinGroups` joins those that span pages of an infinite list.
+- The pager follows the paginator that the server sent: with a total, without one, or with a cursor. A capped count reads as `1,000+`, with no last page.
+- An infinite list polls while it shows its first page alone.
+
+## Filters
+
+`./filters` places them, and applies and describes them. `besideFrom` gives the container size from which a layout stands beside the records. Below it they open from their button, as a sheet on a phone.
+
+- A deferred filter waits for Apply.
+- A select filter shows a search field past `SEARCH_THRESHOLD` options, and only the options in view past `VIRTUALIZE_THRESHOLD`.
+- `./query-builder` reads and writes the rules under `filter[..]`, with the groups' depth and the rules' count that the schema allows.
+- A form filter and a custom filter draw with the form's own renderer.
+- A filter that the renderer doesn't know is left out, and the rest works.
+
+## Saved views, exports, imports
+
+- Core's `saved-views.ts` compares a view's query with the page's, without the page or the cursor.
+- The dialogs load when they open.
+- An export sends the columns, the format and the records, as keys or as the query with its exceptions.
+- `./import` reads a CSV's header row from the file's first 64 KiB, in the encodings that the server reads, and guesses the mapping. The server reads a workbook's header.
+
+## Widgets and dashboards
+
+- A widget's data is the prop `widget:<name>`, sent with the page, deferred or asked for in view, behind a skeleton of its size. One that fails offers to try again alone.
+- A chart has its table beside it for who can't see it, marks an empty and a partial bucket, and puts `CHART_LABELS_HOOK` on each label of its category axis.
+- A dashboard's filters validate on the server and persist by user and dashboard (D22).
+- Polling waits for a write.

@@ -15,28 +15,23 @@ use tracing::Instrument;
 use super::context::Round;
 use super::tasks;
 use super::tools::{self, Failure, Tool, ToolError};
+use crate::PanelUser;
 use crate::ai::admission::{self, Limits};
 use crate::ai::{AiCaller, ResourceScope};
 use crate::events::{AuthorizationDenied, Origin, dispatch_security};
-use crate::http::PanelUser;
 use crate::panel::AnyPanel;
 
-/// Who calls the server: the user, through a credential, and the origin that the calls' writes carry.
 pub(super) struct Caller<U> {
     pub(super) ai: AiCaller<U>,
     pub(super) origin: Origin,
 }
 
-/// The panel's MCP server for one request: what it tells a client about itself, and its tools.
 pub(super) struct McpServer<U> {
     info: ServerConfig,
-    /// The request's context, which rmcp's tasks lack: each call runs in it, so that models, URLs
-    /// and the panel's helpers work there as in a handler.
+    // rmcp's tasks lack the request's context, so each call runs in it.
     context: Option<Context>,
     panel: Arc<AnyPanel<U>>,
     caller: Caller<U>,
-    /// The scope that a call's grant lacks, which the transport answers with MCP's `403` in place of
-    /// the call's result.
     step_up: Mutex<Option<ResourceScope>>,
 }
 
@@ -65,7 +60,6 @@ impl<U: PanelUser> McpServer<U> {
         }
     }
 
-    /// The scope that a call's grant lacked, if one did.
     pub(super) fn step_up(&self) -> Option<ResourceScope> {
         self.step_up.lock().unwrap_or_else(PoisonError::into_inner).clone()
     }
@@ -150,7 +144,6 @@ impl<U: PanelUser> McpServer<U> {
         }
     }
 
-    /// Reports a call that the policies denied, as the panel reports a `403` (T46.4).
     async fn denied(&self) {
         dispatch_security(AuthorizationDenied {
             panel: self.panel.path.to_string(),
@@ -163,8 +156,6 @@ impl<U: PanelUser> McpServer<U> {
     }
 }
 
-/// The server's own failure, which it reports, and which the client reads as JSON-RPC's internal
-/// error without its details.
 fn internal(error: laravel::Error) -> ErrorData {
     laravel::report(error);
     ErrorData::internal_error("The tool failed.", None)

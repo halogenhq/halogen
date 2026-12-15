@@ -1,9 +1,3 @@
-//! Halogen's built-in actions, which every resource can add as it adds its own: they are types that
-//! implement the same traits, typed by the resource, so a test runs them as
-//! `call_action::<PostResource, DeleteAction>(post.id, ())`. A relation manager's rows and toolbar
-//! take them too, with its own [`DetachAction`], [`DissociateAction`], [`DetachBulkAction`] and
-//! [`DissociateBulkAction`], which unlink records from the owner that only the manager knows.
-
 use std::any::{Any, TypeId, type_name};
 use std::sync::Arc;
 
@@ -12,7 +6,6 @@ use serde_json::{Map, Value};
 
 use super::{Action, ActionDefinition, ActionName, ActionResult, BulkAction};
 use crate::form::FormData;
-use crate::http::PanelUser;
 use crate::relation_manager::{
     CreateAction, DetachAction, DetachBulkAction, DissociateAction, DissociateBulkAction, ManagerModal,
 };
@@ -20,7 +13,7 @@ use crate::resource::{
     CreateWrite, DeleteWrite, ModelResource, RecordAbility, ReplacedCreate, ReplacedDelete, ReplacedSave, SaveWrite,
 };
 use crate::schema::BuiltinActionName;
-use crate::{Color, Icon, ResourcePage};
+use crate::{Color, Icon, PanelUser, ResourcePage};
 
 /// Opens a record's edit page, for the users whom the policy's `update` allows.
 #[derive(Debug)]
@@ -79,7 +72,6 @@ impl<M> std::fmt::Debug for Replica<M> {
     }
 }
 
-/// A copy's change to its values, from `mutate_record_data_with`.
 type BoxMutation<M> = Box<dyn Fn(&mut FormData<M>, &M) + Send + Sync>;
 
 impl<M> Default for Replica<M> {
@@ -92,7 +84,6 @@ impl<M> Default for Replica<M> {
 }
 
 impl<M> Replica<M> {
-    /// Whether the replica leaves out or changes anything, which only a `ReplicateAction` may.
     pub(super) fn is_set(&self) -> bool {
         !self.excluded.is_empty() || self.mutate.is_some()
     }
@@ -192,26 +183,20 @@ impl DeleteAction {
         let panel = crate::panel::current::<R::User>().await?;
         let result =
             ActionResult::success(panel.trans("resources.deleted", &[])).redirect(R::page_url(ResourcePage::Index)?);
-        Ok(match R::SOFT_DELETES {
-            true => result.undo::<super::RestoreAction>(),
-            false => result,
+        Ok(if R::SOFT_DELETES {
+            result.undo::<super::RestoreAction>()
+        } else {
+            result
         })
     }
 }
 
-/// The write that a record action's `save_with` or `delete_with` puts in place of the model's, typed by its resource.
 pub(super) enum ReplacedWrite<R: ModelResource> {
     Save(ReplacedSave<R::Model, R::User>),
     Delete(ReplacedDelete<R::Model, R::User>),
 }
 
 impl<R: ModelResource> ReplacedWrite<R> {
-    /// The write that the definition of the action `A` holds.
-    ///
-    /// # Panics
-    ///
-    /// When `A` is neither `EditAction` nor `DeleteAction`, or the write takes another model or user
-    /// than the resource's.
     pub(super) fn new<A: 'static>(write: Box<dyn Any + Send + Sync>) -> Self {
         let action = type_name::<A>();
         let wrong_types = format!(
@@ -309,9 +294,10 @@ impl<R: ModelResource<User: PanelUser>> Action<R> for DeleteAction {
     fn definition(definition: ActionDefinition<R::Model>) -> ActionDefinition<R::Model> {
         let definition = definition.icon(Icon::Trash).color(Color::Danger).destructive();
         // A delete that the trash keeps is undone from its toast, so it doesn't ask first (D40).
-        match R::SOFT_DELETES {
-            true => definition.visible_with(|record| !R::is_trashed(record)),
-            false => definition.requires_confirmation(),
+        if R::SOFT_DELETES {
+            definition.visible_with(|record| !R::is_trashed(record))
+        } else {
+            definition.requires_confirmation()
         }
     }
 
@@ -356,9 +342,10 @@ impl<R: ModelResource> BulkAction<R> for DeleteBulkAction {
             .color(Color::Danger)
             .destructive()
             .deselect_records_after_completion();
-        match R::SOFT_DELETES {
-            true => definition,
-            false => definition.requires_confirmation(),
+        if R::SOFT_DELETES {
+            definition
+        } else {
+            definition.requires_confirmation()
         }
     }
 
@@ -374,8 +361,6 @@ impl<R: ModelResource> BulkAction<R> for DeleteBulkAction {
     }
 }
 
-/// The error of a run of an action that unlinks a record from its owner outside the relation manager
-/// that knows the owner.
 fn unlinks_through_its_manager() -> laravel::Error {
     laravel::Error::msg("an action that unlinks a record runs through its relation manager, which knows the owner")
 }
@@ -434,12 +419,7 @@ unlink_actions! {
     DissociateAction, DissociateBulkAction;
 }
 
-/// Asserts that an action named `name`, of the type `A`, doesn't take the name of a built-in action
-/// that it isn't, which the renderer would show as the built-in.
-///
-/// # Panics
-///
-/// When it does.
+// The renderer would show it as the built-in.
 pub(super) fn assert_not_builtin<A: 'static>(name: &str) {
     let builtins = [
         TypeId::of::<EditAction>(),

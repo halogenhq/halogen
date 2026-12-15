@@ -3,18 +3,12 @@ import type { FormDataConvertible } from '@inertiajs/core';
 import { router } from '@inertiajs/react';
 import { useState, type ReactNode } from 'react';
 
-/**
- * Writes a value of an editable cell to its record, through the column-update endpoint, and calls `onError` with the
- * field's error when the server refuses the value. A cell without one shows its value, and changes nothing.
- */
+// Calls `onError` with the field's error when the server refuses the value. A cell without a write shows its value
+// alone.
 export type CellWrite = (value: FormDataConvertible, onError: (message: string) => void) => void;
 
-/**
- * Where an editable cell of a list's row writes: the column-update endpoint of its record, the record's route key and
- * the key's attribute, the resource's slug, whose cache the write invalidates, the row's version as the latest visit
- * sent it, and the props that the write reloads, when it reloads some alone. A relationship select column's cell loads
- * its options from `optionsUrl`.
- */
+// `version` is the row's as the latest visit sent it, `only` the props that the write reloads, when it reloads some
+// alone, and `optionsUrl` serves a relationship select column's options.
 export type CellEdit = {
     url: string;
     optionsUrl: string;
@@ -25,12 +19,8 @@ export type CellEdit = {
     only?: string[];
 };
 
-/**
- * The write of the cells of `column` to `edit`. It waits for the requests in flight, as every write does (see
- * `isRequesting`), then shows its value at once, unless the column is `withoutOptimistic`, until the server saved it,
- * or refused it and the cell rolls back. The page that the write lands back on brings the rows as saved, with their
- * versions, or the props of `edit.only` alone, under the URL that the page shows.
- */
+// Waits for the requests in flight, as every write does (see `isRequesting`), then shows the value at once, unless the
+// column is `withoutOptimistic`, and rolls it back when the server refuses it.
 export function cellWrite(edit: CellEdit, column: Column): CellWrite {
     return (value, onError) =>
         void afterRequests().then(() =>
@@ -56,7 +46,7 @@ export function cellWrite(edit: CellEdit, column: Column): CellWrite {
         );
 }
 
-/** The write of an editable cell, which clears the error of its last write as it sends another. */
+// Clears the error of the last write as it sends another.
 export function useCellWrite(write: CellWrite | null | undefined) {
     const [error, setError] = useState<string>();
     const save = (value: FormDataConvertible) => {
@@ -67,7 +57,6 @@ export function useCellWrite(write: CellWrite | null | undefined) {
     return { error, save, disabled: !write };
 }
 
-/** An editable cell's control, with the error of its last write below it. */
 export function CellControl({ error, children }: { error: string | undefined; children: ReactNode }) {
     return (
         <span className="inline-flex flex-col gap-1">

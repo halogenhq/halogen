@@ -73,7 +73,6 @@ impl AssertsImpersonation for TestResponse {
     }
 }
 
-/// `value` at the dot-notation `key`, as the session stores it.
 fn nested(key: &str, value: Value) -> Value {
     key.rsplit('.').fold(value, |value, segment| {
         Value::Object(Map::from_iter([(segment.to_owned(), value)]))

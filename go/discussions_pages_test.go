@@ -26,9 +26,7 @@ import (
 	"halogenhq.dev/halogen/halogentest"
 )
 
-// memoryDiscussions is a discussions' store in memory, a fixture of a
-// package that keeps its messages elsewhere than in a table, over the
-// staffers 1 to 9.
+// A store that keeps its messages elsewhere than in a table, over the staffers 1 to 9.
 type memoryDiscussions struct {
 	mu       sync.Mutex
 	messages []memoryMessage
@@ -165,22 +163,18 @@ func (m *memoryDiscussions) Forget(context.Context, string, string, []string) (i
 
 func (m *memoryDiscussions) HasTable(context.Context) (bool, error) { return true, nil }
 
-// below lets in the staffers whose ID is below limit.
 func below(limit int64) func() auth.Ability[staffer] {
 	return func() auth.Ability[staffer] {
 		return func(_ context.Context, user *staffer) error { return auth.Allow(user.ID < limit) }
 	}
 }
 
-// planning is a page of the editors' planning, which the staffers below 5
-// open and discuss, and the staffer 1 moderates.
+// The staffers below 5 open and discuss it, and the staffer 1 moderates.
 type planning struct {
 	Note string `json:"note"`
 }
 
-// planningPanels returns a browser of each staffer of an application with a
-// panel at admin and one at write, which each have the planning page and
-// keep its discussion in store, and the notifications' fake.
+// Two panels, at admin and write, share the store.
 func planningPanels(t *testing.T, store *memoryDiscussions) (func(who staffer) *webtest.Client, *notificationtest.Fake) {
 	t.Helper()
 	renderer := halogentest.NewFixtureRenderer()

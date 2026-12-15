@@ -48,12 +48,9 @@ import (
 // session's parts, such as ValidateCSRFToken's Except, so reaches the panel
 // too.
 
-// errorPage is the page that an error answers a browser's visit with.
 const errorPage = "Halogen/Error"
 
-// sessionStack returns the parts of a session from the application's final
-// web stack, in its order, EncryptCookies and StartSession, and its
-// ValidateCSRFToken apart, as the application configured them.
+// The parts come from the application's final web stack, as it configured them.
 func sessionStack(m *laravel.Middleware) (session web.Stack, csrf web.Middleware) {
 	for _, part := range m.Web {
 		switch part := part.(type) {
@@ -72,36 +69,22 @@ func sessionStack(m *laravel.Middleware) (session web.Stack, csrf web.Middleware
 	return session, csrf
 }
 
-// panelKey is the context key of the panel that a request is for.
 type panelKey struct{}
 
-// requestPanel is the panel that a request is for, as what its handlers
-// call reads it from the request's context.
 type requestPanel interface {
-	// panelPath returns the panel's path, which its write events name.
 	panelPath() string
 	panelID() string
-	// routeName returns the name of the route verb of the resource or the
-	// page at slug.
 	routeName(slug, verb string) string
 	trans(ctx context.Context, key string, replace map[string]string) string
 	pluginValues() []any
-	// resourceOf returns the panel's resource of model, whose scope the
-	// records that a relationship to model chooses keep to.
 	resourceOf(model reflect.Type) (scopedResource, bool)
 }
 
-// panelPath returns the panel's path, such as /admin.
 func (p *Panel[U]) panelPath() string {
 	return p.path
 }
 
-// stack returns the panel's middleware stack, around every route of the
-// panel: the Content Security Policy with the request's nonce, the
-// application's session, which the session's lock holds from before
-// StartSession reads it, the user's guard, the request's locale and time
-// zone, Inertia, the root view's data, the request's toasts, the CSRF
-// check, and last the panel's own Middleware.
+// The session's lock opens before StartSession reads the session, and the panel's own Middleware runs last.
 func (p *Panel[U]) stack() web.Stack {
 	session, csrf := sessionStack(p.web)
 	if !p.sessionLock.without {
@@ -138,10 +121,7 @@ func (p *Panel[U]) stack() web.Stack {
 	return append(stack, p.serving.middleware...)
 }
 
-// rootView gives the root view what it reads beside the page, and the
-// request the panel's path and how the panel routes its tenants, which
-// tenancy.URL reads outside a tenant too, as the page that registers one
-// does.
+// tenancy.URL reads how the panel routes its tenants outside a tenant too, as on the page that registers one.
 func (p *Panel[U]) rootView(r *web.Request, next web.Next) *web.Response {
 	p.rootViewData(r)
 
@@ -154,12 +134,7 @@ func (p *Panel[U]) rootView(r *web.Request, next web.Next) *web.Response {
 	return askForScheme(next(r.WithContext(ctx)))
 }
 
-// expirePage runs the application's CSRF check, and answers an Inertia
-// visit that it refuses, as from a page whose session expired, by going
-// back with a toast that says nothing was saved, as Rust's PageExpired does.
-// Any other request, a precognitive one and every request of a panel
-// WithoutErrorNotifications keep the framework's 403, with the X-CSRF-Error
-// header that tells it from a denial.
+// An expired page's visit goes back with a toast, as Rust's PageExpired does, and other requests keep the 403.
 func (p *Panel[U]) expirePage(csrf web.Middleware) func(r *web.Request, next web.Next) *web.Response {
 	return func(r *web.Request, next web.Next) *web.Response {
 		res := csrf.Handle(r, next)
@@ -185,15 +160,7 @@ func (p *Panel[U]) expirePage(csrf web.Middleware) func(r *web.Request, next web
 	}
 }
 
-// authenticate lets a logged-in user through, and sends a guest to the
-// panel's login page, keeping the page that a GET visit asked for, which
-// the login returns them to. A request that expects JSON gets a 401.
-//
-// A panel WithoutLogin sends a guest to the application's login page, the
-// route named login, as auth.ErrUnauthenticated answers, which keeps the
-// page under the framework's own intended key for auth.RedirectIntended.
-// That page is no Inertia page, so an Inertia visit loads the page in full
-// first, which the application then takes there.
+// WithoutLogin, the guest goes to the application's route named login, under the framework's own intended key.
 func (p *Panel[U]) authenticate(r *web.Request, next web.Next) *web.Response {
 	if auth.Check(r) {
 		return next(r)
@@ -221,15 +188,11 @@ func (p *Panel[U]) authenticate(r *web.Request, next web.Next) *web.Response {
 	return p.redirectAcross(p.ownURL(r, p.loginPath()))
 }
 
-// intendedKey is the session key of the page that a guest asked for, which
-// is the panel's own until Laravel for Go lets middleware set its intended
-// URL (LG13).
+// The panel's own key until Laravel for Go lets middleware set its intended URL (LG13).
 func (p *Panel[U]) intendedKey() string {
 	return "halogen." + p.id + ".intended"
 }
 
-// guest lets a guest through to the login pages, and sends a logged-in user
-// to the panel.
 func (p *Panel[U]) guest(r *web.Request, next web.Next) *web.Response {
 	if auth.Check(r) {
 		return web.Redirect(urls.To(r, p.path))
@@ -238,11 +201,7 @@ func (p *Panel[U]) guest(r *web.Request, next web.Next) *web.Response {
 	return next(r)
 }
 
-// admit lets the users in whom the panel's access ability allows, after
-// authenticate has sent a guest to log in, and dispatches
-// AuthorizationDenied for a user whom it turns away, for a 403 that the
-// route answers them, and for a denial that the route answers otherwise,
-// as a write that goes back with the denial as a toast.
+// AuthorizationDenied is dispatched for a denial that a route answers with a toast too, which noteDenial marks.
 func (p *Panel[U]) admit(r *web.Request, next web.Next) *web.Response {
 	denied := func() {
 		dispatch(r, AuthorizationDenied{Panel: p.path, Actor: auth.ID(r), Method: r.Method, Path: r.URL.Path})
@@ -262,34 +221,22 @@ func (p *Panel[U]) admit(r *web.Request, next web.Next) *web.Response {
 	return res
 }
 
-// denialKey is the context key of whether a route answered a denial
-// otherwise than with a 403.
 type denialKey struct{}
 
-// noteDenial marks the request on ctx as denied, for a route that answers
-// its 403 otherwise, so that admit still dispatches AuthorizationDenied.
 func noteDenial(ctx context.Context) {
 	if noted, ok := ctx.Value(denialKey{}).(*bool); ok {
 		*noted = true
 	}
 }
 
-// sessionLock runs one request of a session at a time, as Laravel's
-// Route::block() and its session.block option do (D38): StartSession reads
-// the whole session before a request and writes it back after, so of two
-// requests of one session that overlap, such as a save and a list's poll,
-// the one that ends last would undo what the other wrote, such as a toast or
-// a logout. The lock, named after the session's ID, lives in the default
-// cache store, which every process of the application must share.
+// StartSession reads the whole session and writes it back, so of two requests that overlap the last would win (D38).
 type sessionLock struct {
 	without bool
-	// lock is how long a request holds the lock at most, and wait how long
-	// the next waits for it, each 10 seconds unless set.
+	// 10 seconds each unless set.
 	lock, wait *time.Duration
 }
 
-// sessionLockDefault is how long a session's lock lasts, and how long a
-// request waits for it, as Laravel's Route::block().
+// As Laravel's Route::block().
 const sessionLockDefault = 10 * time.Second
 
 // SessionLock holds the lock that runs one request of a session at a time
@@ -331,11 +278,7 @@ func (p *Panel[U]) WithoutSessionLock() *Panel[U] {
 	return p
 }
 
-// block holds the lock of the request's session around next, which starts
-// the session: a request without a session cookie has nothing to overlap,
-// and the cookie driver keeps the session in the cookie itself, so neither
-// takes one. A request that doesn't get the lock within the wait answers
-// 423 with Retry-After, before its session starts, so it writes none.
+// No cookie is no session to overlap, and the cookie driver keeps the session in the cookie, so neither locks.
 func (l sessionLock) block(r *web.Request, next web.Next) *web.Response {
 	settings := config.From(r).Session
 	id, err := r.Cookie(settings.Cookie)

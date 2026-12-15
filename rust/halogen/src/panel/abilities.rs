@@ -1,33 +1,23 @@
-//! The abilities that a panel checks, which [`AnyPanel::abilities`] lists for a permissions editor,
-//! and the hooks that [`Panel::authorize_with`] runs before each of them.
-//!
-//! laravel-rust's `#[policy]` names no ability, so the list comes from what Halogen itself checks:
-//! each resource's policy methods that its pages, writes and built-in actions call, as
-//! `#[halogen::resource(policy = PostPolicy)]` names them, each schema page's, as
-//! `#[halogen::page(policy = SettingsPolicy::view)]` names it, and each custom page's own
-//! `authorize`, by the page's type.
+// laravel-rust's `#[policy]` names no ability, so the list comes from what Halogen itself checks.
 
 use std::future::Future;
 use std::sync::Arc;
 
-use laravel::auth::{Ability, Authenticatable};
-use serde::Serialize;
+use laravel::auth::Ability;
 
 use super::{AnyPanel, Panel};
+use crate::PanelUser;
 use crate::console::doctor::is_any_user;
 use crate::panel_id::PanelId;
 use crate::resource::{BoxAbility, BoxFuture, ResourceAbility};
 
-/// Who may use the panel: its access rule, and the hooks that answer before its policies.
 pub(crate) struct Access<U> {
     pub(crate) rule: BoxAbility<U>,
-    /// Whether `rule` is [`any_user`](super::any_user), which `halogen:doctor` flags outside local
-    /// development.
     pub(crate) admits_any_user: bool,
     pub(crate) authorize_with: Vec<BoxAuthorizeWith<U>>,
 }
 
-impl<U: Authenticatable + Serialize> Access<U> {
+impl<U: PanelUser> Access<U> {
     pub(crate) fn new<F, M>(rule: F) -> Self
     where
         F: Ability<U, (), M> + 'static,
@@ -149,11 +139,10 @@ where
     type Future = Fut;
 }
 
-/// A hook of [`Panel::authorize_with`], its type erased.
 pub(crate) type BoxAuthorizeWith<U> =
     Arc<dyn for<'a> Fn(&'a U, PolicyAbility) -> BoxFuture<'a, Option<bool>> + Send + Sync>;
 
-impl<U: Authenticatable + Serialize, I: PanelId> Panel<U, I> {
+impl<U: PanelUser, I: PanelId> Panel<U, I> {
     /// Runs `hook` before each of the panel's policy checks, as Laravel's `Gate::before` and a
     /// laravel-rust policy's `before` do: `Some(true)` allows the ability, `Some(false)` denies it,
     /// and `None` lets the policy decide. The policies stay the panel's authorization, and the hook
@@ -252,8 +241,6 @@ impl<U: Send + Sync + 'static> AnyPanel<U> {
         }
     }
 
-    /// What the hooks of [`authorize_with`](Panel::authorize_with) answer for `user`'s `ability`:
-    /// the first answer, or `None` when every hook lets the policy decide.
     pub(crate) async fn before(&self, user: &U, ability: PolicyAbility) -> laravel::Result<Option<bool>> {
         for hook in &self.access.authorize_with {
             if let Some(allowed) = hook(user, ability).await? {
@@ -264,9 +251,6 @@ impl<U: Send + Sync + 'static> AnyPanel<U> {
     }
 }
 
-/// What the hooks of the panel that serves the request, or that queued the job, answer for `user`'s
-/// `ability` before its policy decides (see [`Panel::authorize_with`]). Outside an application, as
-/// in a unit test that calls a policy check directly, no panel has hooks, and the policy decides.
 pub(crate) async fn before<U: Send + Sync + 'static>(
     user: &U,
     ability: PolicyAbility,

@@ -317,6 +317,11 @@ impl Crate {
         self.structs.get(name)
     }
 
+    /// The module that exports the crate's `User`.
+    pub(super) fn user_module(&self) -> &str {
+        self.find("User").map_or("crate::models", |user| user.module.as_str())
+    }
+
     /// The names of the crate's models.
     pub(super) fn models(&self) -> Vec<String> {
         self.structs
@@ -484,7 +489,7 @@ fn exported_from(modules: &[Module], path: &str, name: &str) -> String {
 }
 
 /// Whether `tree`, a `pub use` of the parent module, exports `name` from its child module `child`.
-fn reexports(tree: &syn::UseTree, child: &str, name: &str) -> bool {
+pub(super) fn reexports(tree: &syn::UseTree, child: &str, name: &str) -> bool {
     let syn::UseTree::Path(path) = tree else {
         return false;
     };
@@ -775,6 +780,7 @@ fn relation(attr: &Attribute, ty: &Type) -> Option<Relation> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::console::scratch::Scratch;
 
     const USER: &str = r#"
         use laravel::model::model;
@@ -933,79 +939,55 @@ mod tests {
         assert!(Model::parse("struct Other { id: i64 }", "Tag").is_err());
     }
 
-    struct Scratch(PathBuf);
-
-    impl Scratch {
-        fn new(name: &str, files: &[(&str, &str)]) -> Self {
-            let dir = std::env::temp_dir().join(format!("halogen-model-{name}-{}", std::process::id()));
-            let _ = fs::remove_dir_all(&dir);
-            for (file, contents) in files {
-                let path = dir.join(file);
-                fs::create_dir_all(path.parent().unwrap()).unwrap();
-                fs::write(path, contents).unwrap();
-            }
-            Self(dir)
-        }
-    }
-
-    impl Drop for Scratch {
-        fn drop(&mut self) {
-            let _ = fs::remove_dir_all(&self.0);
-        }
-    }
-
     #[test]
     fn models_are_found_through_the_module_tree() {
-        let project = Scratch::new(
-            "tree",
-            &[
-                (
-                    "src/lib.rs",
-                    "pub mod admin;\npub mod models;\npub mod policies;\n#[path = \"../domain/blog.rs\"]\npub mod blog;\n",
-                ),
-                (
-                    "src/models/mod.rs",
-                    "mod user;\npub mod shop;\n\npub use user::{Role, User, UserFactory};\n",
-                ),
-                (
-                    "src/models/user.rs",
-                    "#[derive(Clone, halogen::HasLabel, halogen::HasOptions)]\npub enum Role { Admin, Viewer }\n\
+        let project = Scratch::new(&[
+            (
+                "src/lib.rs",
+                "pub mod admin;\npub mod models;\npub mod policies;\n#[path = \"../domain/blog.rs\"]\npub mod blog;\n",
+            ),
+            (
+                "src/models/mod.rs",
+                "mod user;\npub mod shop;\n\npub use user::{Role, User, UserFactory};\n",
+            ),
+            (
+                "src/models/user.rs",
+                "#[derive(Clone, halogen::HasLabel, halogen::HasOptions)]\npub enum Role { Admin, Viewer }\n\
                      pub enum Shape { Circle(f64) }\n#[model]\npub struct User { pub id: i64, pub role: Option<Role> }\n\
                      pub struct UserFactory;\n",
-                ),
-                ("src/models/shop/mod.rs", "mod order;\n\npub use order::*;\n"),
-                (
-                    "src/models/shop/order.rs",
-                    "#[model]\npub struct Order { pub id: i64 }\n",
-                ),
-                ("src/policies/mod.rs", "mod post;\n\npub use post::PostPolicy;\n"),
-                ("src/policies/post.rs", "pub struct PostPolicy;\n"),
-                ("src/admin/mod.rs", "pub mod pages;\npub mod resources;\n"),
-                (
-                    "src/admin/resources/mod.rs",
-                    "mod orders;\n\npub use orders::OrderResource;\n",
-                ),
-                (
-                    "src/admin/resources/orders.rs",
-                    "#[halogen::resource(model = Order, policy = crate::policies::OrderPolicy, navigation_sort = 2)]\n\
+            ),
+            ("src/models/shop/mod.rs", "mod order;\n\npub use order::*;\n"),
+            (
+                "src/models/shop/order.rs",
+                "#[model]\npub struct Order { pub id: i64 }\n",
+            ),
+            ("src/policies/mod.rs", "mod post;\n\npub use post::PostPolicy;\n"),
+            ("src/policies/post.rs", "pub struct PostPolicy;\n"),
+            ("src/admin/mod.rs", "pub mod pages;\npub mod resources;\n"),
+            (
+                "src/admin/resources/mod.rs",
+                "mod orders;\n\npub use orders::OrderResource;\n",
+            ),
+            (
+                "src/admin/resources/orders.rs",
+                "#[halogen::resource(model = Order, policy = crate::policies::OrderPolicy, navigation_sort = 2)]\n\
                      impl halogen::ResourceHooks for OrderResource {}\n",
-                ),
-                (
-                    "src/admin/pages/mod.rs",
-                    "mod settings;\n\npub use settings::SettingsPage;\n",
-                ),
-                (
-                    "src/admin/pages/settings.rs",
-                    "#[halogen::page(policy = AdminPolicy::view_settings)]\nimpl halogen::Page for SettingsPage {}\n",
-                ),
-                (
-                    "domain/blog.rs",
-                    "pub mod inline {\n    #[model]\n    pub struct Post { pub id: i64 }\n}\n",
-                ),
-                // Not in the module tree.
-                ("src/models/stray.rs", "#[model]\npub struct Stray { pub id: i64 }\n"),
-            ],
-        );
+            ),
+            (
+                "src/admin/pages/mod.rs",
+                "mod settings;\n\npub use settings::SettingsPage;\n",
+            ),
+            (
+                "src/admin/pages/settings.rs",
+                "#[halogen::page(policy = AdminPolicy::view_settings)]\nimpl halogen::Page for SettingsPage {}\n",
+            ),
+            (
+                "domain/blog.rs",
+                "pub mod inline {\n    #[model]\n    pub struct Post { pub id: i64 }\n}\n",
+            ),
+            // Not in the module tree.
+            ("src/models/stray.rs", "#[model]\npub struct Stray { pub id: i64 }\n"),
+        ]);
         let krate = Crate::read(&project.0);
         assert_eq!(krate.models(), ["Order", "Post", "User"]);
         let declared = |name: &str| krate.find(name).map(|d| (d.file.as_str(), d.module.as_str()));

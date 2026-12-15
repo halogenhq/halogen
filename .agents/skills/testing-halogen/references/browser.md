@@ -1,0 +1,67 @@
+# The browser suite
+
+`conformance/browser/` runs Playwright against a Forge on its seed. A scenario belongs there when only a browser shows the behaviour: focus, layout, a visit's timing, a file picker, two tabs. The opening comment of each `*.spec.ts` says what it covers and what it changes.
+
+## Run it
+
+Build the copies when the frontend changed, build the Forge, give it an `.env` with a key, and name a database that the run may empty. The config refuses to start without `DATABASE_URL`, because it runs `migrate:fresh --seed --force`. [The Forge's README](../../../../rust/examples/demo/README.md#running-the-browser-scenarios) has the commands.
+
+| Variable | What it sets |
+|---|---|
+| `HALOGEN_BACKEND` | `rust`, the default, or `go`. `backend.ts` gives each its directory, its console, its catalogs and the scenarios that it doesn't serve yet |
+| `E2E_PORT` | The Forge's port, 8001 by default. Reverb runs 2,000 above it, or on `REVERB_PORT`, and Playwright's image 1,000 above |
+| `BASE_URL`, `SERVER_LOG` | A server that already runs on a fresh seed, and the file that holds its stderr, where the emailed links are |
+
+Use `localhost` rather than an IP address, which WebAuthn refuses.
+
+## Projects
+
+Each renderer has its own, named after its ID:
+
+| Project | What it runs |
+|---|---|
+| `react-setup` | `staff.setup.ts`, which logs each seeded role in once and saves its session under `.auth/` |
+| `react-visual-chromium`, `react-visual-webkit` | `visual.spec.ts` on the untouched seed, in Playwright's Linux image |
+| `react-chromium` | Every other scenario |
+| `react-webkit` | `reflow.spec.ts`, `focus-and-announcements.spec.ts` and `joined-controls.spec.ts` |
+| `react-login-throttle` | `login-throttle.spec.ts`, as the setup's teardown, since it leaves the address over its limit |
+
+- `--project='*-chromium'` picks by pattern, and the setup runs with whatever you pick.
+- Outside CI the image runs in Docker, and the projects that need it connect to it.
+- A scenario about one renderer's internals carries its tag, `@react`. Everything else holds for every renderer.
+
+In CI, the `e2e` label runs both Forges on PostgreSQL in Chromium, the visuals included. `full.yml` adds MySQL, MariaDB, SQLite and WebKit, with the visuals, the reflow and the accessibility scenarios on the first engine alone. The Go Forge's legs report without failing the run until T70.44. A failed shard uploads its traces, and `playwright-report` merges every shard.
+
+## Write a scenario
+
+Import `test`, `expect` and the helpers from `support.ts`.
+
+- **Who acts.** `test.use({ storageState: staff('admin') })` starts with the role's saved session, and `signIn(page, role)` loads one into an open page. `logInThroughForm` is for a scenario about the login itself, in a context of its own: an authenticator's code works once.
+- **Selectors.** `getByRole`, `getByLabel` and `getByText` first. The lint `playwright/no-raw-locators` allows only the public `data-halogen-*` hooks, and its list grows only with a hook that the contract has.
+- **Shared finders.** `navigation`, `toast`, `records`, `columnHeaders`, `cards` and `audit`.
+- **Data.** A scenario creates what it changes, with the `run` fixture in its name, counts the rows that it observes, and restores a seeded record that it edits. The scenarios run one at a time on one seed.
+- **Errors.** The `errors` fixture fails the test on any console error, uncaught exception or Vite request, unless `errors.allow(pattern)` names the one that the test causes.
+- **Contexts.** `browser.newContext()` closes with its test.
+- **Engines and browsers** share their expectations. Branch on `browserName` only where a browser takes other steps, and accept only a collation that an engine defines.
+
+## Budgets
+
+`posts-table.spec.ts` measures the gzipped JavaScript of a first load in an empty cache: the posts list's under 450 KB and the login's under 264.5 KB. The limits in the file are the ones that hold. The chunks' own limits are in `packages/react/package.json` (`halogen-frontend`).
+
+## Screenshots
+
+`visual.spec.ts` shoots each kind of page and overlay at 390 pixels with touch and 1440 with a mouse. Chromium covers both themes and the compact density at 1440, WebKit the light theme.
+
+- **Baselines** are in `__screenshots__/react/` and `__screenshots__/react-webkit/`, shared by every engine and backend.
+- **They come from CI alone.** Look at the expected, the actual and the diff first. When the change is meant, add the `update snapshots` label, and Halogen Bot commits the baselines to the branch. Review each image. A refactor changes none.
+- **What follows the calendar or the clock** is hidden with its geometry kept. `dated()` masks a date's text and the monthly figures. `visual.css` fixes a `<time>`'s width and hides a chart's date labels, through `data-halogen-chart-labels`, a list's date groups and a compared stat.
+- `settle` waits for the deferred props and the parts that load on scroll before a shot.
+
+## Layout and accessibility
+
+- **`reflow.spec.ts`** walks every page that the admin reaches, and the editor in Vietnamese, at 390, 768, 1024, 1280, 1440 and 1920 pixels. It checks overflow, overlap, clipped labels and the targets: 24 pixels for a mouse, 44 for a finger.
+- **`accessibility.spec.ts`** runs `audit`, axe on WCAG 2.2 A and AA, over each kind of page and overlay in both themes. A call leaves out a rule only where another check measures it.
+- **`focus-and-announcements.spec.ts`** follows the focus through visits, saves, dialogs and deletes, in both browsers.
+- **`csp.spec.ts`** holds the enforced policy, which the visuals bypass for their stylesheet.
+
+To read a failure, open the images in `test-results`, or the trace with `npx playwright show-trace <trace.zip>`.

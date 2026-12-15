@@ -133,34 +133,22 @@ type Resource[M any, U auth.Authenticatable] struct {
 	maxContentWidth          schema.Width
 	withoutStickyFormActions bool
 	autosave                 *time.Duration
-	// relation, on a relation manager's resource bound to an owner, keeps
-	// its reads to the owner's related records.
-	relation *relationBinding[M]
-	// managed is a relation manager's resource of its related records.
+	// Set on a relation manager's resource bound to an owner.
+	relation       *relationBinding[M]
 	managed        bool
 	activitySource *Resource[M, U]
-	// in is the cluster that the resource joins, nested the parent resource
-	// whose records its own live under, and subNavigation its record pages'
-	// sub-navigation.
-	in            *Cluster
-	nested        *nesting[M, U]
-	subNavigation *SubNavigation[M, U]
-	// withoutCreate keeps a registration that creates nothing from offering
-	// a create.
-	withoutCreate bool
-	// withoutView keeps a registration from showing its records' View page,
-	// and withoutEdit its edit page.
-	withoutView bool
-	withoutEdit bool
-	// store, when set, keeps the resource's records in place of a model's
-	// table.
+	in             *Cluster
+	nested         *nesting[M, U]
+	subNavigation  *SubNavigation[M, U]
+	withoutCreate  bool
+	withoutView    bool
+	withoutEdit    bool
+	// Nil for a model's table.
 	records       *recordStore[M, U]
 	heading       func(context.Context, RecordLessPage, *U) (schema.PageHeading, error)
 	recordHeading func(context.Context, schema.Operation, *U, *M) (schema.PageHeading, error)
-	// titleFunc words each record's title in place of its title attribute.
-	titleFunc func(record *M) string
-	// pluralSet and navigationSet are whether the host set the plural and
-	// the navigation label, which a catalog's label doesn't derive.
+	titleFunc     func(record *M) string
+	// A catalog's label derives neither the plural nor the navigation label, so the host sets both.
 	pluralSet, navigationSet bool
 
 	// What Boot resolves, once.
@@ -187,8 +175,6 @@ type Resource[M any, U auth.Authenticatable] struct {
 	imports      *bind.Importer
 }
 
-// columnRules are the rules that a resource's RulesFunc adds to the field of
-// a column.
 type columnRules[M any] struct {
 	field func(probe *bind.Probe, p *M) (bind.Field, error)
 	rules func(ctx context.Context, record *M) ([]validation.Rule, error)
@@ -252,7 +238,6 @@ func (r *Resource[M, U]) WithoutEditPage() *Resource[M, U] {
 	return r
 }
 
-// hasEditPage reports whether the resource's records have an edit page.
 func (r *Resource[M, U]) hasEditPage() bool {
 	return !r.withoutEdit
 }
@@ -262,7 +247,7 @@ func (r *Resource[M, U]) hasEditPage() bool {
 //
 //	drafts.ModelLabel(portal.Label(PortalPost))
 func (r *Resource[M, U]) ModelLabel[T i18n.Words](label T) *Resource[M, U] {
-	r.labels.ModelLabel, r.labels.catalog.model = wordsOf(label)
+	r.labels.ModelLabel, r.labels.catalog.model = i18n.WordsOf(label)
 
 	return r
 }
@@ -270,7 +255,7 @@ func (r *Resource[M, U]) ModelLabel[T i18n.Words](label T) *Resource[M, U] {
 // PluralModelLabel sets the name of several records, such as "products":
 // words, or a catalog's label.
 func (r *Resource[M, U]) PluralModelLabel[T i18n.Words](label T) *Resource[M, U] {
-	r.labels.PluralModelLabel, r.labels.catalog.plural = wordsOf(label)
+	r.labels.PluralModelLabel, r.labels.catalog.plural = i18n.WordsOf(label)
 	r.pluralSet = true
 
 	return r
@@ -279,7 +264,7 @@ func (r *Resource[M, U]) PluralModelLabel[T i18n.Words](label T) *Resource[M, U]
 // NavigationLabel sets the label of the resource's item in the panel's
 // navigation, such as "Products": words, or a catalog's label.
 func (r *Resource[M, U]) NavigationLabel[T i18n.Words](label T) *Resource[M, U] {
-	r.labels.NavigationLabel, r.labels.catalog.navigation = wordsOf(label)
+	r.labels.NavigationLabel, r.labels.catalog.navigation = i18n.WordsOf(label)
 	r.navigationSet = true
 
 	return r
@@ -342,6 +327,13 @@ func (r *Resource[M, U]) WithoutVersionCheck() *Resource[M, U] {
 // wait for a commit. A write that needs a transaction of its own still runs
 // in one: a save that sends its record's version, a create or a save that
 // links records through a belongs-to-many field, and a save of a form that
+// FormLockedFunc locks or whose tree select leaves the record out.
+func (r *Resource[M, U]) WithoutDatabaseTransactions() *Resource[M, U] {
+	r.withoutTransactions = true
+
+	return r
+}
+
 // CreateRecordFunc creates the record of the create page through write in
 // place of the model's insert, such as a record that a service creates.
 // write receives the record that the form's valid values fill, as
@@ -354,15 +346,6 @@ func (r *Resource[M, U]) CreateRecordFunc(write func(ctx context.Context, record
 	return r
 }
 
-// FormLockedFunc locks or whose tree select leaves the record out.
-func (r *Resource[M, U]) WithoutDatabaseTransactions() *Resource[M, U] {
-	r.withoutTransactions = true
-
-	return r
-}
-
-// databaseTransactions reports whether the resource's writes run in a
-// transaction of their own, given panel, whether the panel's do.
 func (r *Resource[M, U]) databaseTransactions(panel bool) bool {
 	if r.records != nil {
 		return false
@@ -429,8 +412,6 @@ func (r *Resource[M, U]) FormLockedFunc(locked func(ctx context.Context, record 
 	return r
 }
 
-// formLockReason returns why record's form is locked for the user on ctx, by
-// FormLockedFunc, or "" when it isn't.
 func (r *Resource[M, U]) formLockReason(ctx context.Context, record any) (string, error) {
 	if r.formLocked == nil {
 		return "", nil
@@ -609,8 +590,6 @@ func (r *Resource[M, U]) Autosave(delay time.Duration) *Resource[M, U] {
 	return r
 }
 
-// savedToast returns the toast that the resource's hook gives record once it
-// is created, or else saved, and false when it has no hook.
 func (r *Resource[M, U]) savedToast(ctx context.Context, record any, created bool) (*Notification, bool, error) {
 	hook := r.savedNotification
 	if created {
@@ -624,8 +603,6 @@ func (r *Resource[M, U]) savedToast(ctx context.Context, record any, created boo
 	return toast, true, err
 }
 
-// savedPage returns the page that the resource's hook sends record to once
-// it is created, or else saved, and false when it has no hook.
 func (r *Resource[M, U]) savedPage(record any, created bool) (RedirectPage, bool) {
 	hook := r.editRedirect
 	if created {
@@ -638,8 +615,6 @@ func (r *Resource[M, U]) savedPage(record any, created bool) (RedirectPage, bool
 	return hook(record.(*M)), true
 }
 
-// recordTitle returns record's title, its record title attribute's value as
-// text, and "" for a resource without one.
 func (r *Resource[M, U]) recordTitle(record any) (string, error) {
 	if r.titleFunc != nil {
 		return r.titleFunc(record.(*M)), nil
@@ -663,11 +638,6 @@ func (r *Resource[M, U]) recordTitle(record any) (string, error) {
 	return string(value), nil
 }
 
-// fillForm returns form, the create page's for the request on ctx, starting
-// with the values of fill, by column, that its URL's fill[...] sets: each
-// value that reads as its field's, for a field that a create writes from
-// the request and that the user may see and change. Any other value is left
-// out.
 func (r *Resource[M, U]) fillForm(ctx context.Context, form schema.Form, fill map[string]any) (schema.Form, error) {
 	if len(fill) == 0 {
 		return form, nil
@@ -691,8 +661,6 @@ func (r *Resource[M, U]) fillForm(ctx context.Context, form schema.Form, fill ma
 	return bind.Fill(form, values), nil
 }
 
-// fillValue returns value, a text or a list of texts of the query string,
-// as the JSON of t, and false when it doesn't read as one.
 func fillValue(t reflect.Type, value any) (jsontext.Value, bool) {
 	var raw jsontext.Value
 	switch value := value.(type) {
@@ -724,8 +692,6 @@ func fillValue(t reflect.Type, value any) (jsontext.Value, bool) {
 	return encoded, err == nil
 }
 
-// queryJSON returns text as the JSON of t: as it is when it reads as a t,
-// as a number or a boolean does, or else as a JSON string.
 func queryJSON(t reflect.Type, text string) jsontext.Value {
 	if json.Unmarshal([]byte(text), reflect.New(t).Interface()) == nil {
 		return jsontext.Value(text)
@@ -761,8 +727,6 @@ func (r *Resource[M, U]) CreateURL(ctx context.Context, fill ...func(data *form.
 	return r.filled(location, fill)
 }
 
-// filled returns location, a create page's URL, with the query string of
-// the values that fill sets.
 func (r *Resource[M, U]) filled(location string, fill []func(data *form.FormData[M])) (string, error) {
 	query, err := r.fillQuery(fill)
 	if err != nil || len(query) == 0 {
@@ -801,9 +765,6 @@ func (r *Resource[M, U]) ViewURL(ctx context.Context, record *M) (string, error)
 	return pageURL(ctx, r, "show", key)
 }
 
-// fillQuery returns the query string of the create page's form that fill
-// starts: fill[column] for a value, as text, and fill[column][] for each
-// item of a list.
 func (r *Resource[M, U]) fillQuery(fill []func(data *form.FormData[M])) (url.Values, error) {
 	record := new(M)
 	values := &bind.FormValues{Field: func(column string) (bind.Input, bool) {
@@ -837,8 +798,6 @@ func (r *Resource[M, U]) fillQuery(fill []func(data *form.FormData[M])) (url.Val
 	return query, nil
 }
 
-// queryText returns value, as JSON, as a query string's text: a string's
-// text, nothing for null, and any other value's JSON.
 func queryText(value jsontext.Value) string {
 	var text string
 	if json.Unmarshal(value, &text) == nil {
@@ -880,7 +839,6 @@ func (r *Resource[M, U]) Table[T TableSchema](build func(p *M) T) *Resource[M, U
 	return r
 }
 
-// boot resolves the resource's form and table over its model, once.
 func (r *Resource[M, U]) boot() error {
 	if r.booted {
 		return r.bootErr
@@ -1051,16 +1009,12 @@ func (r *Resource[M, U]) bootProblems() []error {
 	return problems
 }
 
-// routeKeyNamer is a model that names the column of its route key, as
-// Laravel for Go's model.RouteKey reads it.
+// As Laravel for Go's model.RouteKey reads it.
 type routeKeyNamer interface {
 	RouteKeyName() string
 }
 
-// policyProblems refuses a policy that leaves out an ability that the
-// resource's pages need, which would let everyone whom the panel lets in do
-// it. A store resource's pages and actions say what it needs beyond
-// ViewAny, once they bind.
+// A policy without an ability that the pages need would let everyone whom the panel lets in do it.
 func (r *Resource[M, U]) policyProblems() []error {
 	abilities := []policyNeed{{"ViewAny", r.policy.ViewAny == nil && r.policy.GuestViewAny == nil}}
 	if r.records == nil {
@@ -1074,14 +1028,11 @@ func (r *Resource[M, U]) policyProblems() []error {
 	return r.missingAbilities(abilities...)
 }
 
-// policyNeed is an ability of a resource's policy, and whether the policy
-// leaves it out while the resource needs it.
 type policyNeed struct {
 	name    string
 	missing bool
 }
 
-// missingAbilities refuses the abilities that the policy leaves out.
 func (r *Resource[M, U]) missingAbilities(abilities ...policyNeed) []error {
 	var missing []string
 	for _, need := range abilities {
@@ -1100,9 +1051,6 @@ func (r *Resource[M, U]) missingAbilities(abilities ...policyNeed) []error {
 	return []error{fmt.Errorf("its policy leaves out %s: set each to the application's ability, such as Delete: policies.DeletePost, or to an ability that returns nil to allow every user whom the panel lets in", names)}
 }
 
-// indexColumns returns the attributes that the list sends of each record:
-// its route key, its title attribute, and the table's columns with the
-// columns of their descriptions.
 func indexColumns(routeKey, title string, table schema.Table) []string {
 	columns := []string{routeKey}
 	if title != "" && title != routeKey {
@@ -1120,9 +1068,6 @@ func indexColumns(routeKey, title string, table schema.Table) []string {
 	return columns
 }
 
-// checkCallbacks returns the problems of the table's functions over the
-// list's query: a filter of a query that has none, and one over another
-// model or user than the resource's.
 func checkCallbacks[M any, U any](table bind.Table) []error {
 	var problems []error
 	model, user := reflect.TypeFor[M](), reflect.TypeFor[U]()
@@ -1159,15 +1104,11 @@ func (r *Resource[M, U]) Labels() Labels {
 	return r.labels
 }
 
-// routeKeyName returns the column whose value is a record's segment in the
-// resource's URLs: the model's RouteKeyName, or its ID's column.
 func (r *Resource[M, U]) routeKeyName() string {
 	return r.routeKey
 }
 
-// bootedKey returns RouteKey's segment once the resource has booted, which
-// reads the key's column, so a resource that a function builds afresh gives
-// the URLs of the one that the panel lists.
+// A resource that a function builds afresh boots here, so that its URLs are those of the one that the panel lists.
 func (r *Resource[M, U]) bootedKey(record *M) (string, error) {
 	if err := r.boot(); err != nil {
 		return "", err
@@ -1176,7 +1117,6 @@ func (r *Resource[M, U]) bootedKey(record *M) (string, error) {
 	return r.routeKeyOf(record)
 }
 
-// routeKeyOf returns the record's segment in the resource's URLs.
 func (r *Resource[M, U]) routeKeyOf(record any) (string, error) {
 	if r.records != nil {
 		return r.storedKey(record.(*M))
@@ -1189,7 +1129,6 @@ func (r *Resource[M, U]) routeKeyOf(record any) (string, error) {
 	return fmt.Sprint(key), nil
 }
 
-// recordKeyOf returns the record's key, as the write events carry it.
 func (r *Resource[M, U]) recordKeyOf(record any) (any, error) {
 	if r.records != nil {
 		return columnValue(record, r.keyColumn)
@@ -1198,17 +1137,10 @@ func (r *Resource[M, U]) recordKeyOf(record any) (any, error) {
 	return model.RouteKey(record, r.keyColumn)
 }
 
-// isSimple reports whether the resource creates and edits its records in
-// its list's modal.
 func (r *Resource[M, U]) isSimple() bool {
 	return r.simple
 }
 
-// declaredFor returns the resource's schema as the user on ctx sees it:
-// without the fields and the layouts that their VisibleFor hides, with the
-// fields that their EditableFor locks read-only, and with the texts and the
-// settings that the request gives the form and the table, such as their
-// labels in the request's locale.
 func (r *Resource[M, U]) declaredFor(ctx context.Context) (schema.Resource, error) {
 	access, err := bind.ResolveAccess(ctx, r.inputs)
 	if err != nil {
@@ -1249,8 +1181,6 @@ func (r *Resource[M, U]) declaredFor(ctx context.Context) (schema.Resource, erro
 	return declared, err
 }
 
-// formFor returns the resource's form for the request on ctx, as access,
-// the user's, shows its fields.
 func (r *Resource[M, U]) formFor(ctx context.Context, access bind.Access) (schema.Form, error) {
 	form, err := bind.Adjust(ctx, r.adjustments, r.declared.Form)
 	if err != nil {
@@ -1263,10 +1193,6 @@ func (r *Resource[M, U]) formFor(ctx context.Context, access bind.Access) (schem
 	return r.grantOptionForms(ctx, access, form)
 }
 
-// lockedForm returns the form of record's edit page for the user on ctx
-// while FormLockedFunc locks it, under a warning with the reason, or while
-// the form's DisabledWhen holds over the record, with every field read-only
-// and no save, or nil when neither locks the record.
 func (r *Resource[M, U]) lockedForm(ctx context.Context, record any) (*schema.Form, error) {
 	reason, err := r.formLockReason(ctx, record)
 	if err != nil {
@@ -1300,8 +1226,6 @@ func (r *Resource[M, U]) lockedForm(ctx context.Context, record any) (*schema.Fo
 	return &form, nil
 }
 
-// isDisabledFor reports whether the form's DisabledWhen holds over stored,
-// the record that the edit page opens, as the browser reads its values.
 func (r *Resource[M, U]) isDisabledFor(stored schema.ResourceRecord) (bool, error) {
 	if r.disabledWhen == nil {
 		return false, nil
@@ -1318,13 +1242,11 @@ func (r *Resource[M, U]) isDisabledFor(stored schema.ResourceRecord) (bool, erro
 	return r.disabledWhen.Evaluate(values), nil
 }
 
-// fieldAccess returns what the user on ctx may do with the form's fields.
 func (r *Resource[M, U]) fieldAccess(ctx context.Context) (bind.Access, error) {
 	return bind.ResolveAccess(ctx, r.inputs)
 }
 
-// scoped returns the query of the records that the user may reach in ctx's
-// request: the records of its tenant, within the resource's scope.
+// The tenant's records first, then the resource's scope.
 func (r *Resource[M, U]) scoped(ctx context.Context) *model.Builder[M] {
 	return r.trashScope(ctx, schema.TableQuery{})
 }
@@ -1352,15 +1274,11 @@ func (r *Resource[M, U]) ScopedQuery(ctx context.Context) (*model.Builder[M], er
 	return r.scoped(ctx), nil
 }
 
-// scope returns the query of the records that the user may reach in ctx's
-// request through the resource, of all owners for a relation manager's.
 func (r *Resource[M, U]) scope(ctx context.Context) *model.Builder[M] {
 	return r.narrow(ctx, model.Query[M]())
 }
 
-// narrow returns builder narrowed to the records that the user may reach in
-// ctx's request through the resource, of all owners for a relation
-// manager's, and to none of a resource that tenants own outside a tenant.
+// Outside a tenant, a resource that tenants own has no records.
 func (r *Resource[M, U]) narrow(ctx context.Context, builder *model.Builder[M]) *model.Builder[M] {
 	tenant, ok := tenantOf(ctx)
 	switch {
@@ -1378,20 +1296,11 @@ func (r *Resource[M, U]) narrow(ctx context.Context, builder *model.Builder[M]) 
 	return builder
 }
 
-// tableQuery returns the list's query that req's query string asks for, as
-// contract/v1/query.schema.json reads it: search, sort, filter[name], tab,
-// page or cursor, and per_page, with the table's defaults where it asks for
-// none, and without what the table doesn't allow.
 func (r *Resource[M, U]) tableQuery(req *web.Request) schema.TableQuery {
 	return listQuery(req, &r.list)
 }
 
-// listRecords returns the page of records that query asks for, within the
-// resource's scope: those whose searchable columns contain each word of the
-// search, that its filters and its open tab keep, in the sort's order and
-// then the ID's, in the direction of the sort's last level, so that a page
-// holds the same records each time, each with its route key and what the
-// table's columns show, and the chips that say what its filters keep.
+// The key ends the sort, so that a page holds the same records each time.
 func (r *Resource[M, U]) listRecords(req *web.Request, query schema.TableQuery) (recordList, error) {
 	if r.records != nil {
 		return r.storedListing(req, query)
@@ -1400,8 +1309,6 @@ func (r *Resource[M, U]) listRecords(req *web.Request, query schema.TableQuery) 
 	return r.index(req, r.trashScope(req, query), query, 0)
 }
 
-// index returns the page of scoped's records that query asks for, as Index
-// does, or with a limit the first limit of them, as a page without a pager.
 func (r *Resource[M, U]) index(req *web.Request, scoped *model.Builder[M], query schema.TableQuery, limit int) (recordList, error) {
 	list, withheld, err := r.list.For(req)
 	if err != nil {
@@ -1454,10 +1361,7 @@ func (r *Resource[M, U]) index(req *web.Request, scoped *model.Builder[M], query
 	return recordList{Records: records, scroll: scroll, Rows: rows, FilterIndicators: indicators, SearchCapped: capped}, err
 }
 
-// paginate reads page of builder's records with their total. A table with a
-// CountLimit counts at most limit+1 records: past the limit, the total is
-// the records known to exist, the page's and one more when another follows,
-// and never less than limit+1.
+// Past the CountLimit, the total is the records known to exist, the page's and one more when another follows.
 func (r *Resource[M, U]) paginate(ctx context.Context, builder *model.Builder[M], page pagination.Page) (*pagination.Paginator[M], error) {
 	limit := r.list.CountLimit
 	if limit == 0 {
@@ -1482,8 +1386,6 @@ func (r *Resource[M, U]) paginate(ctx context.Context, builder *model.Builder[M]
 	return pagination.New(items, total, page), nil
 }
 
-// filterIndicators returns the chips that say what query's filters keep, by
-// filter, of those that give them.
 func (r *Resource[M, U]) filterIndicators(ctx context.Context, list *bind.Table, query schema.TableQuery) (map[string][]schema.FilterIndicator, error) {
 	indicators := map[string][]schema.FilterIndicator{}
 	for _, filter := range list.Filters {
@@ -1503,9 +1405,6 @@ func (r *Resource[M, U]) filterIndicators(ctx context.Context, list *bind.Table,
 	return indicators, nil
 }
 
-// tabCounts returns how many records each tab that counts them keeps within
-// the resource's scope, by tab, each counted with the tab's constraints
-// alone, up to one past the table's CountLimit.
 func (r *Resource[M, U]) tabCounts(ctx context.Context) (map[string]int64, error) {
 	counts := map[string]int64{}
 	if r.records != nil {
@@ -1532,8 +1431,6 @@ func (r *Resource[M, U]) tabCounts(ctx context.Context) (map[string]int64, error
 	return counts, nil
 }
 
-// matching returns the resource's records that query's searches, filters
-// and tab match, within its scope.
 func (r *Resource[M, U]) matching(ctx context.Context, query schema.TableQuery) (*model.Builder[M], error) {
 	list, _, err := r.list.For(ctx)
 	if err != nil {
@@ -1547,9 +1444,6 @@ func (r *Resource[M, U]) matching(ctx context.Context, query schema.TableQuery) 
 	return bind.Narrow(ctx, builder, list, query)
 }
 
-// listed returns paginator, a page of items, as the list's records prop
-// sends it, each of its records with its route key and the table's columns
-// alone, and the items as the list's rows.
 func (r *Resource[M, U]) listed(ctx context.Context, filtered map[string]*db.Query, list *bind.Table, columns []string, paginator json.Marshaler, items []M) (schema.Records, []any, error) {
 	if err := r.loadAggregates(ctx, items, list.Aggregates, filtered); err != nil {
 		return schema.Records{}, nil, err
@@ -1575,8 +1469,6 @@ func (r *Resource[M, U]) listed(ctx context.Context, filtered map[string]*db.Que
 	return records, rows, nil
 }
 
-// project returns the attributes of record that columns name, those that it
-// holds.
 func project(record schema.ResourceRecord, columns []string) schema.ResourceRecord {
 	projected := schema.ResourceRecord{}
 	for _, column := range columns {
@@ -1588,8 +1480,6 @@ func project(record schema.ResourceRecord, columns []string) schema.ResourceReco
 	return projected
 }
 
-// find returns the record whose route key is key, within the resource's
-// scope.
 func (r *Resource[M, U]) find(ctx context.Context, key string) (any, error) {
 	if r.records != nil {
 		return r.findStored(ctx, key)
@@ -1602,8 +1492,6 @@ func (r *Resource[M, U]) find(ctx context.Context, key string) (any, error) {
 	return &record, r.loadLinks(ctx, &record)
 }
 
-// loadLinks loads the belongs-to-many relationships that record's form
-// fields choose the records of.
 func (r *Resource[M, U]) loadLinks(ctx context.Context, record *M) error {
 	var relations []string
 	for _, input := range r.inputs {
@@ -1618,8 +1506,6 @@ func (r *Resource[M, U]) loadLinks(ctx context.Context, record *M) error {
 	return model.Load(ctx, record, relations...)
 }
 
-// routeValue is a route key as model.FromRouteBy reads a route parameter,
-// parsed into its column's type.
 type routeValue struct {
 	context.Context
 	key string
@@ -1630,11 +1516,7 @@ func (v routeValue) PathValue(string) string {
 	return v.key
 }
 
-// attributes returns the record as its edit and View pages receive it for
-// the user on ctx: its route key, its title attribute and the form's fields
-// that they may see, by their columns, as MutateBeforeFill changes them, a
-// key past JavaScript's exact integers as its text, and its version, which
-// every user's page gives alike.
+// A key past JavaScript's exact integers travels as its text.
 func (r *Resource[M, U]) attributes(ctx context.Context, record any) (schema.ResourceRecord, error) {
 	access, err := bind.ResolveAccess(ctx, r.inputs)
 	if err != nil {
@@ -1680,8 +1562,6 @@ func (r *Resource[M, U]) attributes(ctx context.Context, record any) (schema.Res
 	return attributes, nil
 }
 
-// addTitle adds the title that the resource's RecordTitleFunc gives record
-// to attributes, which a page sends of it, under schema.RecordTitle.
 func (r *Resource[M, U]) addTitle(attributes schema.ResourceRecord, record *M) error {
 	if r.titleFunc == nil {
 		return nil
@@ -1692,8 +1572,6 @@ func (r *Resource[M, U]) addTitle(attributes schema.ResourceRecord, record *M) e
 	return err
 }
 
-// editAttributes returns the record's route key, its title attribute and its
-// form's fields.
 func (r *Resource[M, U]) editAttributes(record *M) (schema.ResourceRecord, error) {
 	all, err := wireRecord(record)
 	if err != nil {
@@ -1725,14 +1603,10 @@ func (r *Resource[M, U]) editAttributes(record *M) (schema.ResourceRecord, error
 	return projected, nil
 }
 
-// authorizeViewAny returns nil when the user may list the resource's
-// records, or the policy's denial.
 func (r *Resource[M, U]) authorizeViewAny(ctx context.Context) error {
 	return accountflows.AuthorizeList(ctx, r.policy.GuestViewAny, grantedWith(ctx, r.ability("view_any", false), r.policy.ViewAny))
 }
 
-// authorizeCreate returns nil when the user may create a record, or the
-// policy's denial.
 func (r *Resource[M, U]) authorizeCreate(ctx context.Context) error {
 	if r.withoutCreate {
 		return auth.DenyAsNotFound()
@@ -1741,11 +1615,7 @@ func (r *Resource[M, U]) authorizeCreate(ctx context.Context) error {
 	return authorizeWith(ctx, grantedWith(ctx, r.ability("create", false), r.policy.Create))
 }
 
-// authorize returns nil when the user may view, update or delete record, or
-// the policy's denial, with the status and message that the policy gives it.
-// A policy without View lets the users view the records they may update. A
-// store's policy leaves out the abilities that its store doesn't serve, which
-// nobody has.
+// A policy without View lets the users view the records they may update.
 func (r *Resource[M, U]) authorize(ctx context.Context, ability schema.RecordAbility, record any) error {
 	if ability == schema.RecordAbilityView && r.withoutView {
 		return auth.DenyAsNotFound()
@@ -1778,7 +1648,6 @@ func (r *Resource[M, U]) authorize(ctx context.Context, ability schema.RecordAbi
 	return auth.Authorize(ctx, granted(ctx, r.ability(name, true), of(record.(*M))))
 }
 
-// authorizeWith returns what ability, if any, decides for the user.
 func authorizeWith[U any](ctx context.Context, ability func() auth.Ability[U]) error {
 	if ability == nil {
 		return nil
@@ -1787,10 +1656,7 @@ func authorizeWith[U any](ctx context.Context, ability func() auth.Ability[U]) e
 	return auth.Authorize(ctx, ability())
 }
 
-// guestOptionLabels returns the labels of the records that record's
-// relationship selects hold, as OptionLabels gives them, but those of a
-// related model whose resource lists returns false for, as the related
-// resource's policy denies a guest its list.
+// A related model is left out when its policy denies a guest the list.
 func (r *Resource[M, U]) guestOptionLabels(ctx context.Context, record any, lists func(model reflect.Type) (bool, error)) (schema.OptionLabels, error) {
 	labels, err := r.optionLabels(ctx, record)
 	if err != nil {

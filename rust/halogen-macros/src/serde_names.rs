@@ -1,13 +1,10 @@
-//! serde's own reading of a type's `#[serde(..)]` attributes, through `serde_derive_internals`, so
-//! that the keys a derive names are the ones serde reads: `rename`, `rename_all`, `flatten`, `skip`
-//! and the defaults, as serde applies them.
+// Through `serde_derive_internals`, so that the keys a derive names are the ones serde reads.
 
 use proc_macro2::{Ident, Span};
 use serde_derive_internals::ast::Container;
 use serde_derive_internals::{Ctxt, Derive};
 use syn::DeriveInput;
 
-/// `input` as serde's `Deserialize` derive reads it, or serde's errors in its attributes.
 pub(crate) fn container(input: &DeriveInput) -> syn::Result<Container<'_>> {
     let ctxt = Ctxt::new();
     // serde names its private module in the paths it builds; the derives here read no such path.
@@ -17,8 +14,6 @@ pub(crate) fn container(input: &DeriveInput) -> syn::Result<Container<'_>> {
     container.ok_or_else(|| syn::Error::new_spanned(&input.ident, "serde derives on a struct or an enum"))
 }
 
-/// `name` in snake case, as `two_columns` for `TwoColumns`: a block's typed key, and a catalog's
-/// key that its variant doesn't declare.
 pub(crate) fn snake_case(name: &str) -> String {
     let mut snake = String::new();
     for (index, character) in name.char_indices() {

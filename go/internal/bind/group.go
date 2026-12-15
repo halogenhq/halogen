@@ -61,9 +61,7 @@ func (t *Table) OpenGroup(query schema.TableQuery) (Group, bool) {
 	return t.Groups[at], true
 }
 
-// orderByGroup orders b's records so that each group's records follow each
-// other, its groups in the order of their labels, then of the column's or
-// the related record's values, and those of one related record together.
+// One related record's rows stay together, since two related records may share a label.
 func orderByGroup[M any](ctx context.Context, b *model.Builder[M], table *Table, group Group, descending bool) *model.Builder[M] {
 	owner := TableOf(table.Model)
 	if len(group.Labels) > 0 {
@@ -108,8 +106,7 @@ func (g Group) RecordGroups(ctx context.Context, records []schema.ResourceRecord
 	return groups
 }
 
-// key returns the text that tells value's group apart: the value, or the
-// day it falls on in the request's time zone, or nil for no value.
+// An instant groups by the day it falls on in the request's time zone.
 func (g Group) key(ctx context.Context, value jsontext.Value) *string {
 	text, ok := jsonText(value)
 	if !ok {
@@ -131,9 +128,6 @@ func (g Group) key(ctx context.Context, value jsontext.Value) *string {
 	return &text
 }
 
-// title returns the title of the group of record, whose value is value and
-// key key: its label, the related record's column for a group by a related
-// record, or else the key.
 func (g Group) title(record schema.ResourceRecord, value jsontext.Value, key string) *string {
 	for _, label := range g.Labels {
 		if sameJSON(label.JSON, value) {
@@ -154,8 +148,6 @@ func (g Group) title(record schema.ResourceRecord, value jsontext.Value, key str
 	return nil
 }
 
-// jsonText returns value as text, a string's own, and false for null or no
-// value.
 func jsonText(value jsontext.Value) (string, bool) {
 	if len(value) == 0 || string(value) == "null" {
 		return "", false
@@ -168,7 +160,6 @@ func jsonText(value jsontext.Value) (string, bool) {
 	return string(value), true
 }
 
-// equalKeys reports whether two groups' keys are one.
 func equalKeys(a, b *string) bool {
 	return (a == nil) == (b == nil) && (a == nil || *a == *b)
 }

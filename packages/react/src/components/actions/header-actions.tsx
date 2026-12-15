@@ -9,7 +9,7 @@ import {
     type ResourceRecord,
 } from '@halogenhq/core';
 import { usePage } from '@inertiajs/react';
-import { Fragment, lazy, useRef, useState, type ReactNode } from 'react';
+import { Fragment, useRef, useState, type ReactNode } from 'react';
 import { Suspense } from '@/components/suspense';
 import { ActionGroupMenu, actionsOf, MenuItems } from '@/components/actions/action-group-menu';
 import { useActionRunner, type ActionRunner } from '@/components/actions/action-runner';
@@ -20,23 +20,17 @@ import { Toolbar, type ToolbarItem } from '@/components/patterns/toolbar';
 import { DropdownMenuGroup, DropdownMenuLabel, DropdownMenuSeparator } from '@/components/ui/dropdown-menu';
 import { useActionKeyBindings } from '@/hooks/use-key-bindings';
 import { useTranslator } from '@/lib/i18n';
+import { lazyExport } from '@/lib/lazy';
 import { toast } from '@/lib/toast';
 
 // Loaded when the import first opens, since it brings the CSV reader and the mapping form.
-const ImportDialog = lazy(() =>
-    import('@/components/import-dialog').then((module) => ({ default: module.ImportDialog })),
-);
+const ImportDialog = lazyExport(() => import('@/components/import-dialog'), 'ImportDialog');
 
 // Loaded when the export first opens, with its choice of columns and formats.
-const ExportDialog = lazy(() =>
-    import('@/components/export-dialog').then((module) => ({ default: module.ExportDialog })),
-);
+const ExportDialog = lazyExport(() => import('@/components/export-dialog'), 'ExportDialog');
 
-/**
- * Which of a page's actions is its primary one, filled: none, as on a form's page, whose Save is; the built-in action
- * of that name when the page shows it, as Edit on a View page; or else, as with `auto`, the first action that the
- * schema fills with a colour.
- */
+// Which action is filled: none, as on a form's page, whose Save is; the built-in action of that name when the page
+// shows it; or with `auto`, the first action that the schema fills with a colour.
 export type PrimaryChoice = 'none' | 'auto' | BuiltinActionName;
 
 export type HeaderSlots = { primary?: Action; rest: ActionItem[]; folded: ActionGroup[]; destructive: Action[] };
@@ -207,20 +201,15 @@ export function HeaderActionBar({
 type Props = {
     resource: Resource;
     record: ResourceRecord;
-    /** The page's header actions, such as the edit page's Delete. */
+    // Such as the edit page's Delete.
     actions: ActionItem[];
-    /** What each is on the record, by name. */
+    // By the action's name.
     states: Record<string, RecordActionState>;
-    /** Which action is the page's primary one: Edit on a View page, none on the edit page, whose Save is. */
     choice: PrimaryChoice;
     controls?: ReactNode;
 };
 
-/**
- * The actions in a record page's header (see `HeaderActionBar`), with the modal they open, which the page's address may
- * name as a deep link. An action without a modal runs at once, spinning its trigger; the built-in Edit and View are
- * links to the record's pages, and the built-in Delete asks to confirm the record's deletion.
- */
+// The page's address may name an action's modal as a deep link.
 export function HeaderActions({ resource, record, actions, states: given, choice, controls }: Props) {
     const { panel } = usePage().props;
     const t = useTranslator();
@@ -263,22 +252,18 @@ export function HeaderActions({ resource, record, actions, states: given, choice
 
 type ResourceHeaderProps = {
     resource: Resource;
-    /** The header actions of the list or the create page, which run on no record. */
+    // They run on no record.
     actions: ActionItem[];
-    /** What each is for the user, by name. The page doesn't show an action without one. */
+    // The page doesn't show an action without a state.
     states: Record<string, RecordActionState>;
-    /** The page's own primary control, such as the list's New button. */
+    // Such as the list's New button.
     primary?: ReactNode;
-    /** Which action is the page's primary one without `primary`: none on the create page, whose Save is. */
+    // Without `primary`.
     choice?: PrimaryChoice;
     className?: string;
 };
 
-/**
- * The actions in the header of a resource's list or create page (see `HeaderActionBar`), which run on no record, with
- * what they open. An action that the policy denies with `authorizationNotification` shows the denial as a toast, and
- * doesn't run.
- */
+// An action that the policy denies with `authorizationNotification` shows the denial as a toast, and doesn't run.
 export function ResourceHeaderActions({
     resource,
     actions,
@@ -319,27 +304,20 @@ export function ResourceHeaderActions({
     );
 }
 
-/** The records that the export's dialog exports: the selected ones, or every matching record without keys. */
+// Every matching record without `keys`.
 type ExportSelection = { keys?: string[]; except?: string[]; count?: number };
 
-/** Runs a resource's actions that run on no record, through a page's action runner. */
 export type ResourceActionRunner = {
     run: (action: Action, trigger: HTMLElement | null) => void;
     isRunning: (action: Action) => boolean;
-    /** Opens the export's dialog for the selected records, as the bulk export does. */
     exportSelection: (selection: ExportSelection) => void;
-    /** The import's and the export's dialogs, which the page renders once. */
+    // The page renders the import's and the export's dialogs once.
     dialog: ReactNode;
 };
 
-/**
- * The runner of a resource's actions that run on no record: its own run at `{resource}/actions/{name}` through
- * `runner`, and the export's and the import's dialogs. The export's dialog chooses the columns and the kind of file of
- * the records that the list's search, filters, tab and sort select, or of the selected ones. The export is a write, so
- * that no cross-site page can start one: the server sends the browser to a one-time link that downloads the file and
- * leaves the page as it is, or back with a toast when the export is queued or refused. A relation manager's export and
- * import run under its own URL, `url`.
- */
+// The export is a write, so that no cross-site page can start one: the server sends the browser to a one-time link that
+// downloads the file and leaves the page as it is, or back with a toast when the export is queued or refused. A
+// relation manager's export and import run under its own `url`.
 export function useResourceActions(resource: Resource, runner: ActionRunner, url?: string): ResourceActionRunner {
     const { panel } = usePage().props;
     const base = url ?? `${panel.path}/${resource.slug}`;

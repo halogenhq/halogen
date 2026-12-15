@@ -1,35 +1,29 @@
-//! [`AnyPanel`]: what the handlers, middleware and jobs read of a booted panel, its ID type erased.
-
 use std::any::TypeId;
 use std::fmt::Display;
-use std::hash::{DefaultHasher, Hash, Hasher};
 use std::sync::Arc;
 
-use laravel::auth::Authenticatable;
 use laravel::http::Request;
-use serde::Serialize;
+use serde_json::Value;
 
 use super::mounted::current_name;
 use super::{AnyPanel, HomeUrl};
 use crate::action::PageActions;
 use crate::form::item_form_fields;
+use crate::hash::content_hash;
 use crate::http::middleware::request_user;
 use crate::page::{AnyPage, Page, PanelPage, Registered};
 use crate::plugin::{AssetModule, Stylesheet};
 use crate::resource::Resource;
 use crate::theme::Preset;
-use crate::{i18n, schema, tenancy};
+use crate::{PanelUser, i18n, schema, tenancy};
 
 impl<U> AnyPanel<U> {
-    /// The panel's name in the context: its ID type's and its user type's paths, as
-    /// `halogen::Admin@app::models::User`, since panels of two user types may share an ID, and two
-    /// panels on two hosts a path.
+    // Panels of two user types may share an ID, and two panels on two hosts a path, so the name holds both types.
     pub(crate) fn name(&self) -> String {
         format!("{}@{}", self.id.name, std::any::type_name::<U>())
     }
 
-    /// The panel's path after its domain when it has one, as `write.example.com/admin`, which its
-    /// channels' names hold, so that two panels on two hosts that share a path broadcast apart.
+    // With the domain, so that two panels on two hosts that share a path broadcast apart.
     pub(crate) fn channel_path(&self) -> String {
         match &self.domain {
             Some(domain) => format!("{}{}", domain.to_ascii_lowercase(), self.path),
@@ -37,10 +31,6 @@ impl<U> AnyPanel<U> {
         }
     }
 
-    /// The asset modules that the page loads: those of the panel's renderer, and the custom-element
-    /// modules, but a plugin's when the plugin has a module of the renderer, whose components it
-    /// stands in for. A plugin's module for another renderer is left out, and so is a host's, which
-    /// fails the boot.
     pub(crate) fn loaded_modules(&self) -> impl Iterator<Item = &AssetModule> {
         let renderer = self.renderer.map(|renderer| renderer.id());
         self.assets.modules.iter().filter(move |module| {
@@ -56,27 +46,19 @@ impl<U> AnyPanel<U> {
         })
     }
 
-    /// The message of `key` in the request's locale, with its `:name` placeholders replaced.
     pub(crate) fn trans(&self, key: &str, replacements: &[(&str, &dyn Display)]) -> String {
         i18n::replace(self.localization.translator.message(&i18n::locale(), key), replacements)
     }
 
-    /// The form of the plural message `key` for `count` in the request's locale, with `count` for its
-    /// `:count`.
     pub(crate) fn trans_choice(&self, key: &str, count: usize) -> String {
         let message = self.localization.translator.plural_message(&i18n::locale(), key, count);
         i18n::replace(message, &[("count", &count)])
     }
 
-    /// The path that the request's pages and resources answer under: `{panel}/{tenant}` under a
-    /// tenant, or else the panel's own path.
     pub(crate) fn base_path(&self) -> String {
         format!("{}{}", self.path, self.tenant_path().unwrap_or_default())
     }
 
-    /// The request's tenant's path under the panel's, `/{tenant}` or `/{prefix}/{tenant}`, or none
-    /// past the panel's with a [tenant domain](Panel::tenant_domain), when the request is this
-    /// panel's and [`IdentifyTenant`](crate::http::middleware::IdentifyTenant) found its tenant.
     fn tenant_path(&self) -> Option<String> {
         if !self.tenancy.is_enabled() || !self.is_current() {
             return None;
@@ -88,7 +70,6 @@ impl<U> AnyPanel<U> {
         })
     }
 
-    /// Whether the panel serves the current request, or served the request that dispatched the job.
     pub(crate) fn is_current(&self) -> bool {
         current_name().is_some_and(|current| current == self.name())
     }
@@ -163,10 +144,7 @@ impl<U> AnyPanel<U> {
     }
 }
 
-impl<U: Authenticatable + Serialize> AnyPanel<U> {
-    /// The locale of `request`: the one that [`locale_with`](Self::locale_with) picks, or without it
-    /// the one that the user chose in the user menu, when it has messages, or else the panel's. While
-    /// maintenance holds the request, the resolvers here see no user.
+impl<U: PanelUser> AnyPanel<U> {
     pub(crate) async fn resolve_locale(&self, request: &Request) -> laravel::Result<&str> {
         let user = match self.localization.locale_resolver {
             Some(_) => request_user::<U>(request).await?,
@@ -175,7 +153,6 @@ impl<U: Authenticatable + Serialize> AnyPanel<U> {
         Ok(self.locale_of(request, user.as_ref()))
     }
 
-    /// The locale of `request` by `user`, as [`resolve_locale`](Self::resolve_locale) picks it.
     fn locale_of(&self, request: &Request, user: Option<&U>) -> &str {
         let chosen = match &self.localization.locale_resolver {
             Some(resolve) => resolve(request, user),
@@ -191,8 +168,6 @@ impl<U: Authenticatable + Serialize> AnyPanel<U> {
             .unwrap_or(i18n::FALLBACK)
     }
 
-    /// The time zone of `request`: the one that [`timezone_with`](Self::timezone_with) picks for
-    /// its user, when it is a zone, or else the panel's.
     pub(crate) async fn resolve_timezone(&self, request: &Request) -> laravel::Result<String> {
         let user = match self.localization.timezone_resolver {
             Some(_) => request_user::<U>(request).await?,
@@ -201,7 +176,6 @@ impl<U: Authenticatable + Serialize> AnyPanel<U> {
         Ok(self.timezone_of(user.as_ref()))
     }
 
-    /// The time zone of `user`'s requests, as [`resolve_timezone`](Self::resolve_timezone) picks it.
     fn timezone_of(&self, user: Option<&U>) -> String {
         if let Some(resolve) = &self.localization.timezone_resolver
             && let Some(user) = user
@@ -212,9 +186,6 @@ impl<U: Authenticatable + Serialize> AnyPanel<U> {
         self.localization.timezone.to_string()
     }
 
-    /// The formatting locale of `request`, whose catalog's locale is `locale`: the one that
-    /// [`formatting_locale_with`](Self::formatting_locale_with) picks, when it is a language tag,
-    /// or else the panel's, or else `locale`.
     pub(crate) async fn resolve_formatting_locale(&self, request: &Request, locale: &str) -> laravel::Result<String> {
         let user = match self.localization.formatting_locale_resolver {
             Some(_) => request_user::<U>(request).await?,
@@ -223,8 +194,6 @@ impl<U: Authenticatable + Serialize> AnyPanel<U> {
         Ok(self.formatting_locale_of(request, user.as_ref(), locale))
     }
 
-    /// The formatting locale of `request` by `user`, as
-    /// [`resolve_formatting_locale`](Self::resolve_formatting_locale) picks it.
     fn formatting_locale_of(&self, request: &Request, user: Option<&U>, locale: &str) -> String {
         if let Some(resolve) = &self.localization.formatting_locale_resolver
             && let Some(tag) = resolve(request, user).filter(|tag| i18n::tag_problem(tag).is_none())
@@ -238,9 +207,6 @@ impl<U: Authenticatable + Serialize> AnyPanel<U> {
             .to_owned()
     }
 
-    /// Keeps the panel's name and URL in the context of a request that a credential authenticated as
-    /// `user`, with the locale, the formatting locale and the time zone that the panel picks for
-    /// them, as [`SetLocale`](crate::http::middleware::SetLocale) keeps them for a page's request.
     pub(crate) fn enter_as(&self, request: &Request, user: &U) {
         laravel::context::add_hidden(super::CURRENT, self.name());
         if let Ok(url) = (self.root)() {
@@ -252,8 +218,7 @@ impl<U: Authenticatable + Serialize> AnyPanel<U> {
         i18n::set_timezone(&self.timezone_of(Some(user)));
     }
 
-    /// The stylesheets that the page links after Halogen's own: the loaded asset modules', and then
-    /// the panel's, so that the host's rules win over its plugins'.
+    // The panel's come last, so that the host's rules win over its plugins'.
     pub(crate) fn stylesheets(&self) -> Vec<Stylesheet> {
         self.loaded_modules()
             .flat_map(AssetModule::stylesheet_files)
@@ -261,12 +226,7 @@ impl<U: Authenticatable + Serialize> AnyPanel<U> {
             .collect()
     }
 
-    /// The panel's Inertia asset version: the content hashes of the renderer's script and fonts, of
-    /// the page's stylesheet, the renderer's or the host's theme that replaces it, of the asset
-    /// modules, of the theme presets' stylesheets and of the stylesheets that the host and the plugins
-    /// add, folded into one, so that a deploy that changes any of them reloads the pages that browsers
-    /// have open. It holds no origin, so that every host name of the application agrees on it. None
-    /// for a panel without a renderer.
+    // It holds no origin, so that every host name of the application agrees on it.
     pub(crate) fn asset_version(&self) -> Option<String> {
         let renderer = self.renderer?;
         let stylesheet = match &self.branding.host_theme {
@@ -282,9 +242,6 @@ impl<U: Authenticatable + Serialize> AnyPanel<U> {
         ))
     }
 
-    /// The palette's search as the pages share it: none when the panel turned it off, or none of its
-    /// resources is searchable and it has no global search provider, so that the endpoint has no route
-    /// and the palette searches no records.
     pub(crate) fn global_search_schema(&self) -> Option<schema::GlobalSearch> {
         let search = self.features.global_search.as_ref()?;
         (!search.providers.is_empty() || self.resources.iter().any(|resource| resource.global_search().is_some())).then(
@@ -299,10 +256,6 @@ impl<U: Authenticatable + Serialize> AnyPanel<U> {
         self.branding.name.as_deref().unwrap_or_default()
     }
 
-    /// The absolute URL of `path` under the request's tenant in a panel with
-    /// [`tenant`](Panel::tenant)s, `{panel}/{tenant}{path}` or on the tenant's host, or else under
-    /// the panel's own path, on its [`domain`](Panel::domain) when it has one: the URL of a page, a
-    /// resource or a write.
     pub(crate) fn url(&self, path: &str) -> String {
         let tenant = self
             .tenant_path()
@@ -311,8 +264,6 @@ impl<U: Authenticatable + Serialize> AnyPanel<U> {
         tenant.unwrap_or_else(|| self.root_url(path))
     }
 
-    /// The absolute URL of `path` under the tenant whose segment is `segment`, or none for a segment
-    /// that can't be a label of the panel's tenant domain.
     pub(crate) fn tenant_url(&self, segment: &str, path: &str) -> Option<String> {
         tenancy::tenant_url(
             &self.root_url(""),
@@ -324,10 +275,7 @@ impl<U: Authenticatable + Serialize> AnyPanel<U> {
         )
     }
 
-    /// The absolute URL of `path` under the panel's own path, whatever the request's tenant: the URL
-    /// of a login page, or of the user's account. It is on the panel's [`domain`](Panel::domain) when
-    /// it has one, and with a [tenant domain](Panel::tenant_domain) on `APP_URL`'s host, since a
-    /// tenant's host answers the tenant's pages alone.
+    // On `APP_URL`'s host with a tenant domain, since a tenant's host answers the tenant's pages alone.
     pub(crate) fn root_url(&self, path: &str) -> String {
         match (&self.domain, &self.tenancy.domain) {
             (Some(_), _) => match (self.root)() {
@@ -339,15 +287,10 @@ impl<U: Authenticatable + Serialize> AnyPanel<U> {
         }
     }
 
-    /// Whether the panel has tenants and the request identified none, as on the page that registers a
-    /// tenant: its navigation, which leads into a tenant, is then empty.
     pub(crate) fn is_outside_tenant(&self) -> bool {
         self.tenancy.is_enabled() && self.tenant_path().is_none()
     }
 
-    /// Where the panel's own path and its logo lead `user` in place of a home dashboard: none without a
-    /// [`home_url`](Panel::home_url), for a guest when the URL is the user's, and outside a tenant in a
-    /// panel with tenants, whose home is a tenant's.
     pub(crate) fn home_url_for(&self, user: Option<&U>) -> laravel::Result<Option<String>> {
         match (&self.home_url, user) {
             (None, _) | (Some(HomeUrl::Callback(_)), None) => Ok(None),
@@ -357,9 +300,6 @@ impl<U: Authenticatable + Serialize> AnyPanel<U> {
         }
     }
 
-    /// The page where users log in: the panel's, or else the panel's own path, where the application's
-    /// login page, marked `#[laravel::auth::page(login)]`, takes a guest and returns them once they log
-    /// in.
     pub(crate) fn login_url(&self) -> String {
         match self.auth.login {
             Some(_) => self.root_url(&format!("/{}", self.auth.slugs.login)),
@@ -367,14 +307,7 @@ impl<U: Authenticatable + Serialize> AnyPanel<U> {
         }
     }
 
-    /// A redirect with `status` to `url`, one of the panel's own pages, which stay on the panel's host.
-    /// With a [tenant domain](Self::tenant_domain), the request may come from a tenant's host, from
-    /// which an Inertia visit can't follow a redirect to another origin, so the panel sends any
-    /// request there through a full page load (`inertia::location`).
-    ///
-    /// # Errors
-    ///
-    /// Fails on a route without Inertia's middleware.
+    // An Inertia visit from a tenant's host can't follow a redirect to another origin, so it gets a full page load.
     pub(crate) fn redirect_to_own_page(
         &self,
         url: String,
@@ -387,12 +320,10 @@ impl<U: Authenticatable + Serialize> AnyPanel<U> {
         }
     }
 
-    /// Whether `page` is the user's [`profile`](Self::profile).
     pub(crate) fn is_profile(&self, page: TypeId) -> bool {
         self.auth.profile.is_some_and(|profile| profile.page == page)
     }
 
-    /// The registered page `P`, which only its own routes reach.
     pub(crate) fn find_page<P: Page<User = U>>(&self) -> laravel::Result<&Registered<P>> {
         self.pages
             .iter()
@@ -401,7 +332,6 @@ impl<U: Authenticatable + Serialize> AnyPanel<U> {
             .ok_or_else(|| laravel::abort(404))
     }
 
-    /// The registered page `P`, schema or custom, with the actions in its header.
     pub(crate) fn find_page_actions<P: PanelPage<User = U>>(
         &self,
     ) -> laravel::Result<(&dyn AnyPage<U>, &PageActions<P>)> {
@@ -412,11 +342,7 @@ impl<U: Authenticatable + Serialize> AnyPanel<U> {
             .ok_or_else(|| laravel::abort(404))
     }
 
-    /// The resource at `slug`, other than a nested resource, whose pages live under a parent record
-    /// alone. Under a cluster's prefix, `slug` is the resource's own under the cluster's: a resource of
-    /// a cluster is found under the cluster's prefix alone, and any other outside every prefix. The
-    /// request keeps the registration of a configurable resource that it finds, whose type's built-in
-    /// actions link to it.
+    // A cluster's resource is found under the cluster's prefix alone, and a nested one under its parent record alone.
     pub(crate) fn find(&self, slug: &str) -> laravel::Result<&Arc<dyn Resource<U>>> {
         let path = match crate::cluster::current() {
             Some(cluster) => format!("{cluster}/{slug}"),
@@ -431,17 +357,12 @@ impl<U: Authenticatable + Serialize> AnyPanel<U> {
         Ok(resource)
     }
 
-    /// The resource at `slug` nested under `parent`'s records.
     pub(crate) fn find_nested(&self, parent: &dyn Resource<U>, slug: &str) -> Option<&Arc<dyn Resource<U>>> {
         self.resources
             .iter()
             .find(|r| r.identity().slug() == slug && r.identity().parent_model() == Some(parent.identity().model()))
     }
 
-    /// The resource at `path`, its whole slug as [`ResourceIdentity::slug`](crate::ResourceIdentity::slug)
-    /// gives it, as the panel registered it: for a nested resource, `meetups/12/agenda-items`, the
-    /// resource that no parent record binds, whose relation managers and widgets the bound one shares.
-    /// It reaches no record: [`resource_at`](Self::resource_at) binds it.
     pub(crate) fn registered(&self, path: &str) -> laravel::Result<&Arc<dyn Resource<U>>> {
         if let Ok(resource) = self.find(path) {
             return Ok(resource);
@@ -451,12 +372,8 @@ impl<U: Authenticatable + Serialize> AnyPanel<U> {
             .ok_or_else(|| laravel::abort(404))
     }
 
-    /// The resource at `path`, its whole slug as [`ResourceIdentity::slug`](crate::ResourceIdentity::slug)
-    /// gives it, for `user`: a resource at its slug, or a nested resource under a parent record, as
-    /// `meetups/12/agenda-items`, bound to that record, which the parent's resource finds in `user`'s
-    /// query scope and under its policy's `view`. A record outside the scope is a `404` and a denial a
-    /// `403`, and a nested resource's slug without a parent record is a `404`, so that leaving the
-    /// parent out never reaches more records.
+    // A nested resource's slug without a parent record is a `404`, so that leaving the parent out never reaches more
+    // records.
     pub(crate) async fn resource_at(&self, user: &U, path: &str) -> laravel::Result<Arc<dyn Resource<U>>> {
         if let Ok(resource) = self.find(path) {
             return Ok(Arc::clone(resource));
@@ -471,8 +388,6 @@ impl<U: Authenticatable + Serialize> AnyPanel<U> {
         self.nest(&**parent, &key, nested, owner)
     }
 
-    /// The nested resource `nested` bound to `owner`, the record of `parent` whose route key is `key`,
-    /// which `parent` found and authorized, with the breadcrumbs above its pages.
     pub(crate) fn nest(
         &self,
         parent: &dyn Resource<U>,
@@ -504,8 +419,6 @@ impl<U: Authenticatable + Serialize> AnyPanel<U> {
         })
     }
 
-    /// The resource of `nested`'s parent records: the panel's resource of its parent model that isn't
-    /// nested, under whose records its pages live.
     pub(crate) fn parent_of(&self, nested: &dyn Resource<U>) -> Option<&Arc<dyn Resource<U>>> {
         let model = nested.identity().parent_model()?;
         self.resources
@@ -513,24 +426,19 @@ impl<U: Authenticatable + Serialize> AnyPanel<U> {
             .find(|r| r.identity().model() == model && r.identity().parent_model().is_none())
     }
 
-    /// The resource of the model whose `TypeId` is `model` nested under `parent`'s records.
     pub(crate) fn nested_resource_of(&self, parent: &dyn Resource<U>, model: TypeId) -> Option<&Arc<dyn Resource<U>>> {
         self.resources
             .iter()
             .find(|r| r.identity().model() == model && r.identity().parent_model() == Some(parent.identity().model()))
     }
 
-    /// The panel's resource of the model whose `TypeId` is `model`.
     pub(crate) fn resource_of(&self, model: TypeId) -> Option<&Arc<dyn Resource<U>>> {
         self.resources
             .iter()
             .find(|resource| resource.identity().model() == model)
     }
 
-    /// The resources of the related models of `resource`'s relationships that the panel has, by
-    /// foreign key column, whatever the user may see of them: their query scopes bound the records
-    /// a write may choose. Those of the relationship selects in its lists' items follow, by the
-    /// select's name in its item.
+    // Whatever the user may see of them: their query scopes bound the records that a write may choose.
     pub(crate) fn related_resources(&self, resource: &dyn Resource<U>) -> Vec<(&'static str, &dyn Resource<U>)> {
         let items: Vec<(&'static str, TypeId)> = item_form_fields(resource.schema().form_fields())
             .into_iter()
@@ -548,8 +456,6 @@ impl<U: Authenticatable + Serialize> AnyPanel<U> {
             .collect()
     }
 
-    /// The resources of the related models of `resource`'s entry relations that the panel has, by
-    /// relation, whose query scopes and policies bound the related records that the View page shows.
     pub(crate) fn entry_resources(&self, resource: &dyn Resource<U>) -> Vec<(&'static str, &dyn Resource<U>)> {
         resource
             .identity()
@@ -562,9 +468,6 @@ impl<U: Authenticatable + Serialize> AnyPanel<U> {
             .collect()
     }
 
-    /// The resource of the related model of `resource`'s relationship on `field`, when the panel
-    /// has one whose policy allows `user` to `view_any`. None otherwise, and when `field` isn't a
-    /// relationship of `resource`.
     pub(crate) async fn related(
         &self,
         user: &U,
@@ -620,14 +523,8 @@ impl<U> Clone for AnyPanel<U> {
     }
 }
 
-/// The asset version of the content `hashes`, in order: a hash of them all, in hex. An asset whose
-/// hash is unknown counts as such.
 fn fold_hashes(hashes: impl IntoIterator<Item = Option<String>>) -> String {
-    let mut hasher = DefaultHasher::new();
-    for hash in hashes {
-        hash.hash(&mut hasher);
-    }
-    format!("{:016x}", hasher.finish())
+    content_hash(hashes.into_iter().collect::<Value>().to_string())
 }
 
 #[cfg(test)]

@@ -16,9 +16,7 @@ import (
 // /vendor/halogen-fixture/.
 const FixtureNamespace = "halogen-fixture"
 
-// fixtureManifest is the Vite manifest of the fixture's bundle, as the Rust kit's fixture renderer
-// has it: an entry of each bundle file and of each shared module, an app.js that imports the
-// shell's chunk, and a chunk of each of Halogen's pages, the login pages' with a form's chunk too.
+// The Rust kit's fixture renderer has the same manifest.
 const fixtureManifest = `{
   "src/app.js": { "file": "app.js", "name": "app", "src": "src/app.js", "isEntry": true, "imports": ["_shell.js"] },
   "src/app.css": { "file": "app.css", "name": "stylesheet", "src": "src/app.css", "isEntry": true },
@@ -50,7 +48,7 @@ const fixtureManifest = `{
 }
 `
 
-// fixtureStubs are the fixture's generator stubs, as the Rust kit's fixture has them.
+// The Rust kit's fixture has the same stubs.
 var fixtureStubs = map[string]string{
 	"component.field":  "/** The control of the `{{ name }}` field. */\nexport default function {{ name }}(props) {\n    return props.value;\n}\n",
 	"component.column": "/** A cell of the `{{ name }}` column. */\nexport default function {{ name }}(props) {\n    return String(props.value ?? '');\n}\n",
