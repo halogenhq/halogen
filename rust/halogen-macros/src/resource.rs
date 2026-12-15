@@ -194,8 +194,6 @@ pub(crate) struct Declaration<'a> {
     /// The model's name, `Post`, for the errors.
     pub model_name: &'a Ident,
     pub user: &'a syn::Path,
-    /// The user's name, `User`, for the errors.
-    pub user_name: &'a Ident,
     /// The block's user parameter, when it is generic over the host's user.
     pub user_parameter: Option<&'a UserParameter>,
     pub manager: Option<&'a Manager>,
@@ -271,7 +269,6 @@ pub(crate) fn generate(args: Args, mut block: ItemImpl, manager: Option<Manager>
         model,
         model_name,
         user,
-        user_name,
         user_parameter: user_parameter.as_ref(),
         manager: manager.as_ref(),
         attribute,
@@ -751,15 +748,13 @@ pub(crate) fn declared(args: TokenStream, block: TokenStream, test: impl FnOnce(
     let (resource, user_parameter) =
         generic_self_type(&block, "#[halogen::resource]", "ResourceHooks", "PostResource").expect("a resource");
     let user = declared_user(args.user.as_ref(), user_parameter.as_ref()).expect("a user");
-    let segment = |path: &syn::Path| path.segments.last().expect("a path has a segment").ident.clone();
-    let (model_name, user_name) = (segment(&args.model), segment(&user));
+    let model_name = &args.model.segments.last().expect("a path has a segment").ident;
     test(&Declaration {
         args: &args,
         resource,
         model: &args.model,
-        model_name: &model_name,
+        model_name,
         user: &user,
-        user_name: &user_name,
         user_parameter: user_parameter.as_ref(),
         manager: None,
         attribute: "#[halogen::resource]",

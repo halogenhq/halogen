@@ -26,7 +26,8 @@ use crate::http::PanelUser;
 use crate::http::precognition::{self, Precognition};
 use crate::panel::AnyPanel;
 use crate::relation_manager::{
-    BoundRelation, LINKED, ManagerAction, RELATION, RelationManager, RelationManagerTab, prop_name, scoped_query,
+    BoundRelation, LINKED, ManagerAction, RELATION, RelationManager, RelationManagerTab, bind, bind_on, prop_name,
+    scoped_query,
 };
 use crate::resource::{FormRecord, IndexRecords, Narrowing, SavedRecord, TableQuery, Update};
 use crate::schema::props::{RecordGroup, TableSummaries};
@@ -369,7 +370,7 @@ pub(crate) async fn edit<U: PanelUser, I: PanelId>(
         true => Operation::View,
         false => Operation::Edit,
     };
-    let manager = crate::relation_manager::bind_on(&panel, &user, &slug, &key, &relation, page).await?;
+    let manager = bind_on(&panel, &user, &slug, &key, &relation, page).await?;
     let action = match viewing {
         true => BuiltinActionName::View,
         false => BuiltinActionName::Edit,
