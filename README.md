@@ -64,7 +64,7 @@ use halogen::form::{Form, TextInput};
 use halogen::table::{Table, TextColumn};
 
 #[halogen::resource(model = Product, policy = ProductPolicy)]
-impl ProductResource {
+impl halogen::ResourceHooks for ProductResource {
     fn form(form: Form<Product>) -> Form<Product> {
         form.components((TextInput::new(Product::name).required().max_length(255),))
     }
