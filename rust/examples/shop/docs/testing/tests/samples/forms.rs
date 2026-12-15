@@ -3,7 +3,7 @@
 mod assert_fields {
     //#region testing/forms/1
     use app::admin::resources::ProductResource;
-    use app::models::User;
+    use app::models::{Product, User};
     use halogen::testing::prelude::*;
     use laravel::testing::prelude::*;
 
@@ -16,11 +16,12 @@ mod assert_fields {
             .create::<ProductResource>()
             .acting_as(&admin)
             .await
-            .assert_halogen();
-        page.assert_form_field_exists("sku")
-            .assert_form_field_exists("category_id")
-            .assert_form_field_visible("featured");
-        let sku = page.form_field("sku");
+            .assert_halogen()
+            .resource::<ProductResource>();
+        page.assert_form_field_exists(Product::sku)
+            .assert_form_field_exists(Product::category_id)
+            .assert_form_field_visible(Product::featured);
+        let sku = page.form_field(Product::sku);
         assert_eq!(sku["required"], true);
         assert_eq!(sku["maxLength"], 32);
         Ok(())
@@ -31,7 +32,7 @@ mod assert_fields {
 mod fetch_relationship_selects_options {
     //#region testing/forms/2
     use app::admin::resources::OrderResource;
-    use app::models::{Customer, User};
+    use app::models::{Customer, Order, User};
     use halogen::schema::SelectOption;
     use halogen::testing::prelude::*;
     use laravel::model::create;
@@ -48,7 +49,7 @@ mod fetch_relationship_selects_options {
         let options = app
             .halogen()
             .search("mai")
-            .options::<OrderResource>("customer_id")
+            .options::<OrderResource>(Order::customer_id)
             .acting_as(&staff)
             .await
             .assert_options();
@@ -68,27 +69,24 @@ mod upload_file {
     use laravel::storage;
     use laravel::testing::prelude::*;
 
-    /// The product's Edit form as it opens, with the fields that its save requires.
-    fn edit_of(product: &Product) -> FormData<Product> {
-        FormData::new()
-            .set(Product::name, &product.name)
-            .set(Product::slug, &product.slug)
-            .set(Product::sku, &product.sku)
-            .set(Product::price, product.price.clone())
-            .set(Product::category_id, product.category_id)
-    }
-
     #[laravel::test]
     async fn an_admin_adds_a_photo_to_a_product(app: Application) -> laravel::Result<()> {
         let public = storage::fake("public")?;
         let admin = User::factory().create().await?;
         let product = Product::factory().create().await?;
 
+        let edit = app
+            .halogen()
+            .edit::<ProductResource>(&product.slug)
+            .acting_as(&admin)
+            .await
+            .assert_halogen()
+            .resource::<ProductResource>();
         let uploaded = app
             .halogen()
             .edit_upload::<ProductResource>(
                 &product.slug,
-                "images",
+                Product::images,
                 Attachment::fake_image("aria.png", 800, 800),
             )
             .acting_as(&admin)
@@ -98,7 +96,7 @@ mod upload_file {
         app.halogen()
             .update::<ProductResource>(
                 &product.slug,
-                edit_of(&product).set(Product::images, Json(vec![token])),
+                edit.submitted().set(Product::images, Json(vec![token])),
             )
             .acting_as(&admin)
             .with_cookies_from(&uploaded)

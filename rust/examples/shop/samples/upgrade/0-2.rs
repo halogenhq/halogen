@@ -143,6 +143,7 @@ fn assert_dispatch() {
 use app::admin::resources::CustomerResource;
 use app::models::{Customer, User};
 use halogen::import::DurableImport;
+use halogen::testing::ImportMapping;
 use halogen::testing::prelude::*;
 use laravel::testing::prelude::*;
 
@@ -255,6 +256,7 @@ pub fn orders_by_type() -> laravel::Result<String> {
 
 //#region upgrade/0-2/28
 use crate::models::User;
+use halogen::testing::ImportMapping;
 use halogen::testing::prelude::*;
 use laravel::Application;
 

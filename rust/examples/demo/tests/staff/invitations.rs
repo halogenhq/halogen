@@ -6,13 +6,13 @@ use app::admin::resources::{StaffInput, StaffResource};
 use app::models::{Category, Role, User};
 use halogen::events::RecordCreated;
 use halogen::testing::prelude::*;
+use halogen::testing::{FieldPath, assert_write_event};
 use laravel::event;
 use laravel::mail::{self, Message};
 use laravel::model::create;
 use laravel::testing::prelude::*;
 
-use crate::support::staff;
-use crate::support::{ActingAsStaff, forge};
+use crate::support::{forge, staff};
 
 /// A new colleague's name, email and role, which the invitation needs.
 fn colleague(name: &str, email: &str, role: Role) -> FormData<User> {
@@ -36,13 +36,14 @@ async fn a_colleague_added_on_the_create_page_is_invited_and_sets_their_own_pass
     app.halogen()
         .tenant(&forge)
         .create::<StaffResource>()
-        .acting_as_staff(&admin)
+        .acting_as_past_challenge(&admin)
         .await
         .assert_halogen()
-        .assert_form_field_visible("name")
-        .assert_form_field_visible("categories")
-        .assert_form_field_hidden("password")
-        .assert_form_field_hidden("bio");
+        .resource::<StaffResource>()
+        .assert_form_field_visible(User::name)
+        .assert_form_field_visible(FieldPath::relationship(User::categories))
+        .assert_form_field_hidden(User::password)
+        .assert_form_field_hidden(User::bio);
 
     let mail = mail::fake();
     let events = event::fake();
@@ -55,7 +56,7 @@ async fn a_colleague_added_on_the_create_page_is_invited_and_sets_their_own_pass
                 .set(User::password, "chosen-by-the-admin")
                 .set(StaffInput::password_confirmation, "chosen-by-the-admin"),
         )
-        .acting_as_staff(&admin)
+        .acting_as_past_challenge(&admin)
         .await
         .assert_redirect_contains("/edit");
 
@@ -95,7 +96,7 @@ async fn an_invitation_that_cant_go_out_leaves_no_account(app: Application) -> l
     app.halogen()
         .tenant(&forge)
         .store::<StaffResource>(colleague("Hoa\nNguyen", "hoa@example.com", Role::Author))
-        .acting_as_staff(&admin)
+        .acting_as_past_challenge(&admin)
         .submitted_from("/admin/forge/staff/create")
         .await
         .assert_redirect();

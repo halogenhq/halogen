@@ -8,7 +8,7 @@ use halogen::testing::prelude::*;
 use laravel::model::create;
 use laravel::testing::prelude::*;
 
-use crate::support::{ActingAsStaff, forge, staff};
+use crate::support::{forge, staff};
 
 #[laravel::test]
 async fn a_writer_logs_in_on_the_magazines_page_and_reads_the_portal_in_vietnamese(
@@ -81,7 +81,7 @@ async fn the_staff_panels_user_menu_links_its_writers_to_the_portal(app: Applica
         Role::Viewer,
     ] {
         let member = staff(role).await?;
-        let page = app.get("/admin/forge").acting_as_staff(&member).await;
+        let page = app.get("/admin/forge").acting_as_past_challenge(&member).await;
         let menu = page
             .assert_halogen()
             .prop("panel.userMenu.groups.0")

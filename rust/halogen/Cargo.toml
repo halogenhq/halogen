@@ -27,6 +27,9 @@ search = ["halogen-macros/search"]
 # contract, and `assert_custom_props` the props of the host's custom components against their schemas: a host enables
 # it in its dev-dependencies.
 contract-checks = ["dep:jsonschema"]
+# `halogen::testing`'s fakes of the outside parties whose keys sign what the panel verifies: `FakeIdentityProvider`,
+# and with `passkeys`, `FakeAuthenticator`. A host enables it in its dev-dependencies.
+testing = ["dep:p256", "dep:serde_cbor_2"]
 
 [dependencies]
 halogen-macros = { path = "../halogen-macros", version = "0.3.0" }
@@ -102,6 +105,10 @@ uuid = { version = "1.29.3", features = ["v5"], optional = true }
 # Verifies an identity provider's ID-JAG against its JWK set, for enterprise-managed authorization, on the
 # pure-Rust crypto that WebAuthn's passkeys already build.
 jsonwebtoken = { version = "12.0.0", default-features = false, features = ["rust_crypto"] }
+# The keys of `halogen::testing`'s fake identity provider and authenticator, and the CBOR of the authenticator's
+# credential, as WebAuthn writes it: the versions that jsonwebtoken and webauthn-rs already build.
+p256 = { version = "0.14.0", features = ["pkcs8"], optional = true }
+serde_cbor_2 = { version = "0.13.0", optional = true }
 # Resolves the host of a client's metadata document or of an identity provider's JWK set on the runtime's
 # resolver, so that the fetch refuses a private, loopback or link-local address, and waits out the auth pages'
 # timebox; and runs each HTTP case of `halogen::testing::HttpCases` on a runtime of its own.

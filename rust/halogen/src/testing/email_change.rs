@@ -18,7 +18,7 @@ use crate::mail::{EmailChangeNotice, EmailChangeVerification};
 /// assert_security_event::<EmailChanged>(&events, |event| event.actor == ann.id);
 /// app.get(mail.email_change_revert_url(&ann)).await.assert_redirect();
 /// ```
-pub trait EmailChangeLinks {
+pub trait ReadsEmailChangeLinks {
     /// The last link queued to the new address `email`, which makes it the user's.
     ///
     /// # Panics
@@ -36,7 +36,7 @@ pub trait EmailChangeLinks {
         for<'a> &'a U: Into<Address>;
 }
 
-impl EmailChangeLinks for MailFake {
+impl ReadsEmailChangeLinks for MailFake {
     #[track_caller]
     fn email_change_verification_url(&self, email: &str) -> String {
         self.queued::<EmailChangeVerification>()

@@ -1,4 +1,3 @@
-use std::hash::{DefaultHasher, Hash, Hasher};
 use std::sync::Arc;
 
 use laravel::http::Request;
@@ -12,7 +11,6 @@ use crate::http::middleware::{appearance, is_dark, is_held, panel_access, reques
 use crate::panel::AnyPanel;
 use crate::panel::attribute;
 use crate::plugin::Versioned;
-use crate::theme::Preset;
 use crate::{Admin, AssetModule, Panel, PanelId, i18n, navigation, render_hook, schema};
 
 pub(crate) struct HandleInertiaRequests<U, P: PanelId = Admin>(pub Panel<U, P>);
@@ -43,24 +41,9 @@ impl<U: PanelUser, P: PanelId> inertia::Middleware for HandleInertiaRequests<U, 
             .render()
     }
 
-    /// The content hashes of the renderer's script and fonts, of the page's stylesheet, the
-    /// renderer's or the host's theme that replaces it, of the asset modules, of the theme presets'
-    /// stylesheets and of the stylesheets that the host and the plugins add, folded into one: a
-    /// deploy that changes any of them reloads the pages that browsers have open. It holds no origin,
-    /// so that every host name of the application agrees on it.
+    /// The panel's asset version (see [`AnyPanel::asset_version`]).
     fn version(&self) -> Option<String> {
-        let renderer = self.0.renderer?;
-        let stylesheet = match &self.0.branding.host_theme {
-            Some(theme) => theme.version(),
-            None => renderer.hash("app.css"),
-        };
-        let bundle = [renderer.hash("app.js"), renderer.hash("fonts.css"), stylesheet];
-        let modules = self.0.loaded_modules().map(|module| module.versioned().version);
-        let presets = self.0.branding.presets.iter().map(Preset::version);
-        let stylesheets = self.0.stylesheets().into_iter().map(|stylesheet| stylesheet.version());
-        Some(version(
-            bundle.into_iter().chain(modules).chain(presets).chain(stylesheets),
-        ))
+        self.0.asset_version()
     }
 
     /// The props of every page. Each prop that reads more than the panel and the user is a closure,
@@ -441,16 +424,6 @@ fn preloads(renderer: &crate::renderer::PanelRenderer, component: &str) -> Html 
     )
 }
 
-/// The Inertia version of the content `hashes`, in order: a hash of them all, in hex. An asset whose
-/// hash is unknown counts as such.
-fn version(hashes: impl IntoIterator<Item = Option<String>>) -> String {
-    let mut hasher = DefaultHasher::new();
-    for hash in hashes {
-        hash.hash(&mut hasher);
-    }
-    format!("{:016x}", hasher.finish())
-}
-
 /// The notifications that the drawer pages through, as Filament's `DatabaseNotifications` does.
 const NOTIFICATIONS_PER_PAGE: u64 = 20;
 /// The query parameter of the drawer's cursor, apart from the page's own.
@@ -506,22 +479,5 @@ mod tests {
         assert_eq!(shell("Halogen/Auth/Login"), "auth");
         assert_eq!(shell("Halogen/OAuth/Authorize"), "auth");
         assert_eq!(shell("Halogen/Error"), "");
-    }
-
-    #[test]
-    fn a_changed_module_hash_changes_the_version() {
-        let hashes = |module: &str| [Some("app".into()), Some("css".into()), Some(module.into())];
-        let current = version(hashes("3f9a"));
-        assert_eq!(current, version(hashes("3f9a")));
-        assert_ne!(current, version(hashes("b71c")));
-        assert_ne!(
-            current,
-            version([Some("app".into()), Some("css".into())]),
-            "a new module changes it"
-        );
-        assert!(
-            current.len() == 16 && current.bytes().all(|byte| byte.is_ascii_hexdigit()),
-            "{current}"
-        );
     }
 }

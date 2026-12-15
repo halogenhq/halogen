@@ -3,7 +3,9 @@
 //! [`TestPanel`] sends requests to a resource's pages and endpoints, with the input that [`FormData`]
 //! types by the model's columns, and writes an import's row or reads an export's rows without a
 //! queue; [`AssertableHalogenPage`] asserts on the pages Halogen renders, typed by their resource,
-//! and [`AssertsHalogenJson`] reads the JSON that the panel's other endpoints answer;
+//! and [`AssertsHalogenJson`] reads the JSON that the panel's other endpoints answer. Each helper
+//! names a field by its column or its input's key, or by a [`FieldPath`] in a list's items or of a
+//! relationship, and an entry by its column or an [`EntryName`].
 //! [`assert_panel_boots`] runs the checks of the panel's boot, [`assert_resource_smoke`] walks a
 //! resource through every page and write, as an allowed user and as denied ones, and
 //! [`assert_nested_resource_smoke`] a nested one under a parent record,
@@ -11,16 +13,21 @@
 //! [`TestAccessToken`] creates a user's personal access token for a test's requests as an AI client,
 //! [`TestMcp`] calls the panel's MCP server as one, [`TestApi`] calls its HTTP API as a script, whose
 //! problems [`AssertsApi`] asserts on, and [`HttpCases`] runs the HTTP conformance
-//! cases of `conformance/http` against the host. A plugin crate, which has no application of its
-//! own, checks its plugin with [`assert_plugin_conforms_in`] in a panel of any ID and tenant, and
+//! cases of `conformance/http` against the host. With the `testing` feature, `FakeIdentityProvider`
+//! signs the ID-JAGs of enterprise-managed authorization, and with `passkeys` too,
+//! `FakeAuthenticator` answers the passkeys' ceremonies. A plugin crate, which has no application of
+//! its own, checks its plugin with [`assert_plugin_conforms_in`] in a panel of any ID and tenant, and
 //! runs its feature tests in [`plugin_app`] as a [`FixtureUser`], and a theme crate checks its theme
 //! with [`assert_theme_conforms`].
-//! Import them with the framework's own test prelude:
+//!
+//! The [`prelude`] brings the traits whose methods the tests call, as the framework's own test
+//! prelude does, and [`FormData`]; the types and the functions are imported by their path:
 //!
 //! ```ignore
 //! use app::admin::resources::PostResource;
 //! use app::models::{Post, User};
 //! use halogen::Status;
+//! use halogen::table::SortDirection;
 //! use halogen::testing::prelude::*;
 //! use laravel::testing::prelude::*;
 //!
@@ -33,7 +40,7 @@
 //!         .search(&post.title)
 //!         .sort(Post::title, SortDirection::Desc)
 //!         .index::<PostResource>()
-//!         .acting_as(&admin)
+//!         .acting_as_past_challenge(&admin)
 //!         .await
 //!         .assert_halogen()
 //!         .resource::<PostResource>()
@@ -42,7 +49,7 @@
 //!
 //!     app.halogen()
 //!         .store::<PostResource>(FormData::new().set(Post::user_id, admin.id).set(Post::title, "Hello"))
-//!         .acting_as(&admin)
+//!         .acting_as_past_challenge(&admin)
 //!         .follow_redirects()
 //!         .await
 //!         .assert_halogen()
@@ -65,6 +72,11 @@ mod database_notifications;
 mod discussions;
 mod email_change;
 mod events;
+#[cfg(all(feature = "testing", feature = "passkeys"))]
+mod fake_authenticator;
+#[cfg(feature = "testing")]
+mod fake_identity_provider;
+mod field_path;
 mod form_action;
 mod form_state;
 mod global_search;
@@ -98,20 +110,25 @@ use laravel::testing::{TestRequest, TestResponse};
 use serde::Serialize;
 
 pub use self::access_tokens::TestAccessToken;
-pub use self::activity_log::{ActivityEvent, ActivityLogAssertions, LoggedActivity};
+pub use self::activity_log::{ActivityEvent, LoggedActivity};
 pub use self::api::{ApiRequest, AssertsApi, TestApi};
-pub use self::batches::BatchAssertions;
+pub use self::batches::AssertsQueuedExports;
 pub use self::boot::assert_panel_boots;
-pub use self::broadcast::BroadcastAssertions;
-pub use self::collaboration::CollaborationAssertions;
+pub use self::broadcast::AssertsHalogenBroadcasts;
+pub use self::collaboration::AssertsCollaboration;
 #[cfg(feature = "contract-checks")]
 pub use self::custom_props::assert_custom_props;
-pub use self::database_notifications::DatabaseNotificationAssertions;
+pub use self::database_notifications::AssertsDatabaseNotifications;
 pub use self::discussions::{
-    DiscussionBroadcastAssertions, DiscussionMailAssertions, DiscussionNotificationAssertions, MessageInput,
+    AssertsDiscussionBroadcasts, AssertsDiscussionMail, AssertsDiscussionNotifications, MessageInput,
 };
-pub use self::email_change::EmailChangeLinks;
+pub use self::email_change::ReadsEmailChangeLinks;
 pub use self::events::{assert_security_event, assert_write_event};
+#[cfg(all(feature = "testing", feature = "passkeys"))]
+pub use self::fake_authenticator::FakeAuthenticator;
+#[cfg(feature = "testing")]
+pub use self::fake_identity_provider::FakeIdentityProvider;
+pub use self::field_path::{EntryName, FieldPath, IntoEntryName, IntoFieldPath};
 pub use self::form_action::TestFormAction;
 pub use self::form_state::{FormStateResponse, TestFormState};
 pub use self::global_search::{
@@ -122,7 +139,7 @@ pub use self::impersonation::{AssertsImpersonation, ImpersonatesUsers};
 pub use self::json::{AssertsHalogenJson, OptionPage};
 pub use self::mcp::{McpResponse, McpToolResult, McpTools, TestMcp};
 pub use self::multi_factor_authentication::{
-    EmailAuthenticationCodes, FakeMultiFactorAuthenticationProvider, PassesMultiFactorChallenges,
+    FakeMultiFactorAuthenticationProvider, PassesMultiFactorChallenges, ReadsEmailAuthenticationCodes,
     app_authentication_code,
 };
 pub use self::page::{AssertableHalogenPage, PageOf};
@@ -130,8 +147,8 @@ pub use self::panel::{Of, TableOf, TestPanel, TestRelationManager};
 pub use self::password_confirmation::ConfirmsPasswords;
 pub use self::plugin::{assert_plugin_conforms, assert_plugin_conforms_in};
 pub use self::plugin_app::{FixtureUser, plugin_app};
-pub use self::precognition::{AssertsPrecognition, PrecognitiveRequests};
-pub use self::queue::{QueueAssertions, RunsImportWorkflows};
+pub use self::precognition::{AssertsPrecognition, MakesPrecognitiveRequests};
+pub use self::queue::{AssertsQueuedActions, RunsImportWorkflows};
 pub use self::renderer::assert_renderer_conforms;
 pub use self::rows::{ExportChoice, FakeExportFormat, ImportMapping, ImportOutcome};
 pub use self::saved_views::SavedViewChoice;
@@ -143,38 +160,18 @@ pub use self::theme::assert_theme_conforms;
 pub use self::widgets::{WidgetData, dashboard_schema};
 pub use crate::form::{FormData, IntoInput};
 
-/// The traits that give an `Application`, a `TestRequest`, a `TestResponse`, the notification, mail
-/// and broadcast fakes their Halogen methods, the forms' typed input, the messages of discussions,
-/// the codes of multi-factor authentication, the links of an email change, the impersonations and
-/// the assertions of write and security events.
+/// The traits whose methods the tests call, on the framework's `Application`, `TestRequest`,
+/// `TestResponse` and fakes, and [`FormData`], the forms' typed input that nearly every test builds.
 pub mod prelude {
-    pub use super::AssertsHalogenJson;
-    pub use super::StoreFixtures;
-    pub use super::TestAccessToken;
-    pub use super::TestMcp;
-    #[cfg(feature = "contract-checks")]
-    pub use super::assert_custom_props;
-    pub use super::{ActivityEvent, ActivityLogAssertions};
-    pub use super::{AssertableGlobalSearch, AssertsGlobalSearch};
+    pub use super::FormData;
     pub use super::{
-        AssertableHalogenPage, AssertsHalogenPages, BatchAssertions, BroadcastAssertions, ConfirmsPasswords,
-        DatabaseNotificationAssertions, EmailAuthenticationCodes, ExportChoice, FormData, FormStateResponse,
-        ImportMapping, ImportOutcome, InteractsWithHalogen, PassesMultiFactorChallenges, SavedViewChoice,
-        SubmitsHalogenForms, TestFormAction, TestFormState, TestPanel, TestRelationManager, app_authentication_code,
-        assert_nested_resource_smoke, assert_panel_boots, assert_plugin_conforms, assert_plugin_conforms_in,
-        assert_resource_smoke, assert_schema_snapshot, assert_security_event, assert_store_conforms,
-        assert_tenant_isolation, assert_tenant_owns, assert_write_event,
+        AssertsApi, AssertsCollaboration, AssertsDatabaseNotifications, AssertsDiscussionBroadcasts,
+        AssertsDiscussionMail, AssertsDiscussionNotifications, AssertsGlobalSearch, AssertsHalogenBroadcasts,
+        AssertsHalogenJson, AssertsHalogenPages, AssertsImpersonation, AssertsPrecognition, AssertsQueuedActions,
+        AssertsQueuedExports, ConfirmsPasswords, ImpersonatesUsers, InteractsWithHalogen, MakesPrecognitiveRequests,
+        PassesMultiFactorChallenges, ReadsEmailAuthenticationCodes, ReadsEmailChangeLinks, RunsImportWorkflows,
+        SubmitsHalogenForms,
     };
-    pub use super::{AssertsApi, TestApi};
-    pub use super::{AssertsImpersonation, EmailChangeLinks, ImpersonatesUsers};
-    pub use super::{AssertsPrecognition, PrecognitiveRequests};
-    pub use super::{
-        CollaborationAssertions, DiscussionBroadcastAssertions, DiscussionMailAssertions,
-        DiscussionNotificationAssertions, MessageInput,
-    };
-    pub use super::{QueueAssertions, RunsImportWorkflows};
-    pub use crate::action::Outcome;
-    pub use crate::table::SortDirection;
 }
 
 /// Sends requests to a panel: `app.halogen().index::<PostResource>()`.

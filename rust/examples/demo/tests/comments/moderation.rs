@@ -10,7 +10,6 @@ use halogen::testing::prelude::*;
 use halogen::{Color, Notification, NotificationAction, Status, schema};
 use laravel::testing::prelude::*;
 
-use crate::support::ActingAsStaff;
 use crate::support::{draft, forge, pending_comment, staff};
 
 #[laravel::test]
@@ -24,7 +23,7 @@ async fn a_moderator_approves_a_comment_they_read_or_marks_it_in_one_click(app: 
     app.halogen()
         .tenant(&forge)
         .index::<CommentResource>()
-        .acting_as_staff(&moderator)
+        .acting_as_past_challenge(&moderator)
         .await
         .assert_halogen()
         .equals("resource.table.recordActions.0.buttonGroup", true)
@@ -58,7 +57,7 @@ async fn a_moderator_approves_a_comment_they_read_or_marks_it_in_one_click(app: 
     // The modal shows the comment that the list's row cuts short, under the run's authorization.
     let version = app
         .get("/admin/forge")
-        .acting_as_staff(&moderator)
+        .acting_as_past_challenge(&moderator)
         .await
         .assert_inertia()
         .page()
@@ -67,7 +66,7 @@ async fn a_moderator_approves_a_comment_they_read_or_marks_it_in_one_click(app: 
     app.halogen()
         .tenant(&forge)
         .action_modal::<CommentResource, Approve>(kind.id, &version)
-        .acting_as_staff(&moderator)
+        .acting_as_past_challenge(&moderator)
         .await
         .assert_halogen_partial_reload()
         .equals(
@@ -79,7 +78,7 @@ async fn a_moderator_approves_a_comment_they_read_or_marks_it_in_one_click(app: 
     app.halogen()
         .tenant(&forge)
         .call_action::<CommentResource, Approve>(kind.id, ())
-        .acting_as_staff(&moderator)
+        .acting_as_past_challenge(&moderator)
         .from("/admin/forge/comments")
         .follow_redirects()
         .await
@@ -88,7 +87,7 @@ async fn a_moderator_approves_a_comment_they_read_or_marks_it_in_one_click(app: 
     app.halogen()
         .tenant(&forge)
         .call_action::<CommentResource, MarkAsSpam>(rude.id, ())
-        .acting_as_staff(&moderator)
+        .acting_as_past_challenge(&moderator)
         .from("/admin/forge/comments")
         .follow_redirects()
         .await
@@ -102,7 +101,7 @@ async fn a_moderator_approves_a_comment_they_read_or_marks_it_in_one_click(app: 
         .tenant(&forge)
         .query([("tab", "approved")])
         .index::<CommentResource>()
-        .acting_as_staff(&moderator)
+        .acting_as_past_challenge(&moderator)
         .await
         .assert_halogen()
         .assert_record_action_hidden::<Approve>(kind.id)
@@ -111,7 +110,7 @@ async fn a_moderator_approves_a_comment_they_read_or_marks_it_in_one_click(app: 
         .tenant(&forge)
         .query([("tab", "spam")])
         .index::<CommentResource>()
-        .acting_as_staff(&moderator)
+        .acting_as_past_challenge(&moderator)
         .await
         .assert_halogen()
         .assert_record_action_visible::<Approve>(rude.id)
@@ -131,7 +130,7 @@ async fn pending_in_the_header_leads_a_moderator_back_to_the_queue_with_its_coun
         app.halogen()
             .tenant(&forge)
             .index::<CommentResource>()
-            .acting_as_staff(&moderator)
+            .acting_as_past_challenge(&moderator)
     };
 
     let response = list().await;
@@ -160,7 +159,7 @@ async fn pending_in_the_header_leads_a_moderator_back_to_the_queue_with_its_coun
     app.halogen()
         .tenant(&forge)
         .index::<CommentResource>()
-        .acting_as_staff(&staff(Role::Viewer).await?)
+        .acting_as_past_challenge(&staff(Role::Viewer).await?)
         .await
         .assert_halogen()
         .missing("actionStates.pending");
@@ -178,7 +177,7 @@ async fn others_see_mark_as_spam_disabled_with_the_reason(app: Application) -> l
         app.halogen()
             .tenant(&forge)
             .index::<CommentResource>()
-            .acting_as_staff(&member)
+            .acting_as_past_challenge(&member)
             .await
             .assert_halogen()
             .assert_record_action_hidden::<Approve>(comment.id)
@@ -189,7 +188,7 @@ async fn others_see_mark_as_spam_disabled_with_the_reason(app: Application) -> l
         app.halogen()
             .tenant(&forge)
             .call_action::<CommentResource, MarkAsSpam>(comment.id, ())
-            .acting_as_staff(&member)
+            .acting_as_past_challenge(&member)
             .await
             .assert_forbidden();
     }
@@ -212,7 +211,7 @@ async fn the_bulk_group_moderates_the_selection(app: Application) -> laravel::Re
     app.halogen()
         .tenant(&forge)
         .index::<CommentResource>()
-        .acting_as_staff(&editor)
+        .acting_as_past_challenge(&editor)
         .await
         .assert_halogen()
         .equals("resource.table.toolbarActions.0.group.0.name", "approve-selected")
@@ -225,14 +224,14 @@ async fn the_bulk_group_moderates_the_selection(app: Application) -> laravel::Re
     app.halogen()
         .tenant(&forge)
         .call_bulk_action::<CommentResource, ApproveSelected>([first, second], ())
-        .acting_as_staff(&editor)
+        .acting_as_past_challenge(&editor)
         .from("/admin/forge/comments")
         .await
         .assert_redirect_back();
     app.halogen()
         .tenant(&forge)
         .call_bulk_action::<CommentResource, MarkSelectedAsSpam>([second, third], ())
-        .acting_as_staff(&editor)
+        .acting_as_past_challenge(&editor)
         .from("/admin/forge/comments")
         .await
         .assert_redirect_back();
@@ -244,7 +243,7 @@ async fn the_bulk_group_moderates_the_selection(app: Application) -> laravel::Re
     app.halogen()
         .tenant(&forge)
         .call_bulk_action::<CommentResource, DeleteBulkAction>([second, third], ())
-        .acting_as_staff(&editor)
+        .acting_as_past_challenge(&editor)
         .from("/admin/forge/comments")
         .follow_redirects()
         .await
@@ -281,7 +280,7 @@ async fn a_toasts_button_runs_approve_under_its_policy(app: Application) -> lara
     // The button posts to the action's own endpoint, which refuses whom its policy refuses.
     let author = staff(Role::Author).await?;
     app.post(&url)
-        .acting_as_staff(&author)
+        .acting_as_past_challenge(&author)
         .json(json!({}))
         .await
         .assert_forbidden();
@@ -289,7 +288,7 @@ async fn a_toasts_button_runs_approve_under_its_policy(app: Application) -> lara
 
     let moderator = staff(Role::Moderator).await?;
     app.post(&url)
-        .acting_as_staff(&moderator)
+        .acting_as_past_challenge(&moderator)
         .json(json!({}))
         .from("/admin/forge/comments")
         .await
@@ -312,7 +311,7 @@ async fn the_row_shows_a_moderation_at_once_unless_the_run_is_refused(app: Appli
         .halogen()
         .tenant(&forge)
         .index::<CommentResource>()
-        .acting_as_staff(&moderator)
+        .acting_as_past_challenge(&moderator)
         .await;
     let page = queue.assert_halogen();
     let moderation = page
@@ -337,14 +336,14 @@ async fn the_row_shows_a_moderation_at_once_unless_the_run_is_refused(app: Appli
     app.halogen()
         .tenant(&forge)
         .call_action::<CommentResource, MarkAsSpam>(comment.id, ())
-        .acting_as_staff(&staff(Role::Editor).await?)
+        .acting_as_past_challenge(&staff(Role::Editor).await?)
         .await
         .assert_redirect();
     app.halogen()
         .tenant(&forge)
         .versions([(comment.id, version)])
         .call_action::<CommentResource, Approve>(comment.id, ())
-        .acting_as_staff(&moderator)
+        .acting_as_past_challenge(&moderator)
         .from("/admin/forge/comments")
         .follow_redirects()
         .await
@@ -359,7 +358,7 @@ async fn the_row_shows_a_moderation_at_once_unless_the_run_is_refused(app: Appli
         .tenant(&forge)
         .versions([(other.id, other_version)])
         .call_action::<CommentResource, Approve>(other.id, ())
-        .acting_as_staff(&moderator)
+        .acting_as_past_challenge(&moderator)
         .await
         .assert_forbidden();
     assert_eq!(Comment::find_or_fail(other.id).await?.status, CommentStatus::Pending);

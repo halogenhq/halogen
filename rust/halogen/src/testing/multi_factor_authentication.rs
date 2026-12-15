@@ -6,7 +6,6 @@ use laravel::testing::TestRequest;
 use serde::Serialize;
 use serde_json::Map;
 
-use super::{TestFormAction, TestFormState};
 use crate::auth::multi_factor_authentication::PASSED;
 use crate::auth::{
     AppAuthentication, Challenge, ChallengeInput, HasAppAuthentication, MultiFactorAuthenticationProvider, Prepared,
@@ -38,42 +37,31 @@ pub fn app_authentication_code<U: HasAppAuthentication>(user: &U) -> String {
         .unwrap_or_else(|error| panic!("the user's app authentication secret isn't base32: {error}"))
 }
 
-/// Sends a request whose session has passed a user's multi-factor challenge, as the panel's challenge
-/// leaves it: `app.halogen().index::<PostResource>().acting_as(&editor).with_multi_factor_challenge_passed(&editor)`.
+/// Sends a request as a user whose session has passed their multi-factor challenge, as the panel's
+/// login and challenge leave it: `app.halogen().index::<PostResource>().acting_as_past_challenge(&editor)`.
 ///
 /// The framework's `acting_as` logs the user in without the panel's login, and so without its
-/// challenge, which the panel's logged-in routes then ask a user with a second factor for. This seeds
-/// the session with the framework's `with_session`, so that the request reaches the page.
+/// challenge, which the panel's logged-in routes then ask a user with a second factor for. This logs
+/// the user in with `acting_as` and seeds the session with the framework's `with_session`, so that
+/// the request reaches the page. [`TestFormAction`](super::TestFormAction) and
+/// [`TestFormState`](super::TestFormState) have the same method.
 pub trait PassesMultiFactorChallenges: Sized {
-    /// Marks the request's session as having passed `user`'s challenge.
-    fn with_multi_factor_challenge_passed<U: Authenticatable>(self, user: &U) -> Self;
+    /// Sends the request as `user`, past their challenge.
+    fn acting_as_past_challenge<U: Authenticatable>(self, user: &U) -> Self;
 }
 
 impl PassesMultiFactorChallenges for TestRequest {
     #[track_caller]
-    fn with_multi_factor_challenge_passed<U: Authenticatable>(self, user: &U) -> Self {
+    fn acting_as_past_challenge<U: Authenticatable>(self, user: &U) -> Self {
         let id = serde_json::to_value(user.auth_id()).expect("the user's ID serializes");
-        self.with_session(Map::from_iter([(PASSED.to_owned(), id)]))
-    }
-}
-
-impl<M> PassesMultiFactorChallenges for TestFormAction<M> {
-    fn with_multi_factor_challenge_passed<U: Authenticatable>(mut self, user: &U) -> Self {
-        self.request = self.request.with_multi_factor_challenge_passed(user);
-        self
-    }
-}
-
-impl<M> PassesMultiFactorChallenges for TestFormState<M> {
-    fn with_multi_factor_challenge_passed<U: Authenticatable>(mut self, user: &U) -> Self {
-        self.request = self.request.with_multi_factor_challenge_passed(user);
-        self
+        self.acting_as(user)
+            .with_session(Map::from_iter([(PASSED.to_owned(), id)]))
     }
 }
 
 /// Reads the codes of a panel's email authentication from `mail::fake()`, which records the
 /// [`EmailAuthenticationCode`]s that the challenge and the profile queue.
-pub trait EmailAuthenticationCodes {
+pub trait ReadsEmailAuthenticationCodes {
     /// The last code queued to `user`, which replaced any before it, as the challenge's code field
     /// takes it.
     ///
@@ -85,7 +73,7 @@ pub trait EmailAuthenticationCodes {
         for<'a> &'a U: Into<Address>;
 }
 
-impl EmailAuthenticationCodes for MailFake {
+impl ReadsEmailAuthenticationCodes for MailFake {
     #[track_caller]
     fn email_authentication_code<U>(&self, user: &U) -> String
     where
@@ -285,7 +273,11 @@ impl<U: Authenticatable + Clone> MultiFactorAuthenticationProvider<U> for FakeMu
 
 #[cfg(test)]
 mod tests {
+    use laravel::cookie::EncryptCookies;
     use laravel::hash::PasswordHash;
+    use laravel::http::MiddlewareGroup;
+    use laravel::session::StartSession;
+    use laravel::testing::prelude::*;
 
     use super::*;
 
@@ -337,5 +329,33 @@ mod tests {
     #[should_panic(expected = "passed no challenge of the provider `sms`")]
     fn the_fake_provider_fails_the_assertion_of_a_challenge_never_passed() {
         FakeMultiFactorAuthenticationProvider::<User>::new("sms").assert_verified_for(&User(1));
+    }
+
+    async fn started() -> laravel::Result<String> {
+        Ok("started".to_owned())
+    }
+
+    fn create() -> Application {
+        Application::configure()
+            .for_testing(env!("CARGO_MANIFEST_DIR"))
+            .with_routing(|routing, _| {
+                routing.routes(|route| {
+                    route.get("/session", started).middleware(
+                        MiddlewareGroup::new()
+                            .with(EncryptCookies::default())
+                            .with(StartSession),
+                    );
+                });
+            })
+            .create()
+    }
+
+    #[laravel::test(app = create)]
+    async fn a_request_past_the_challenge_starts_its_session_with_the_users_passed_challenge(app: Application) {
+        app.get("/session")
+            .acting_as_past_challenge(&User(7))
+            .await
+            .assert_ok()
+            .assert_session_has(PASSED, 7);
     }
 }

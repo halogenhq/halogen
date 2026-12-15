@@ -10,7 +10,7 @@ use laravel::model::create;
 use laravel::queue;
 use laravel::testing::prelude::*;
 
-use crate::support::{ActingAsStaff, forge, staff};
+use crate::support::{forge, staff};
 
 #[laravel::test]
 async fn the_reindex_that_a_save_queues_knows_its_title(app: Application) -> laravel::Result<()> {
@@ -21,7 +21,7 @@ async fn the_reindex_that_a_save_queues_knows_its_title(app: Application) -> lar
         app.halogen()
             .tenant(&forge)
             .update::<PostResource>(post.id, FormData::new().set(Post::title, title))
-            .acting_as_staff(&editor)
+            .acting_as_past_challenge(&editor)
     };
 
     // The save queues the reindex, which carries the post alone: the title comes with the request's context.

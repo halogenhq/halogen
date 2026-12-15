@@ -5,36 +5,53 @@ use std::collections::HashSet;
 
 use serde_json::{Map, Value};
 
-use super::{AssertableHalogenPage, PageOf};
+use super::{AssertableHalogenPage, PageOf, field_names};
+use crate::form::FormData;
 use crate::schema::{Expr, Operation};
+use crate::testing::IntoFieldPath;
 use crate::{IntoModelColumns, ModelResource, Page};
 
-impl<R> AssertableHalogenPage<R> {
-    /// Assert that the resource's form has the field `name`, inside a layout component or not.
+impl<R: ModelResource> AssertableHalogenPage<R> {
+    /// The resource's form field of `field`, with its props, such as `form_field(Post::title)["maxLength"]`.
+    /// Fields inside layout components are found too.
+    ///
+    /// # Panics
+    ///
+    /// When the form has no such field.
     #[track_caller]
-    pub fn assert_form_field_exists(&self, name: &str) -> &Self {
-        self.form_field(name);
+    pub fn form_field(&self, field: impl IntoFieldPath<R::Model>) -> &Value {
+        self.field_named(field.into_field_path().as_str())
+    }
+
+    /// Assert that the resource's form has the field of `field`, inside a layout component or not.
+    #[track_caller]
+    pub fn assert_form_field_exists(&self, field: impl IntoFieldPath<R::Model>) -> &Self {
+        self.field_named(field.into_field_path().as_str());
         self
     }
 
-    /// Assert that the resource's form has no field `name`, such as one that `visible_for` leaves out
-    /// for the user.
+    /// Assert that the resource's form has no field of `field`, such as one that `visible_for` leaves
+    /// out for the user.
     #[track_caller]
-    pub fn assert_form_field_does_not_exist(&self, name: &str) -> &Self {
+    pub fn assert_form_field_does_not_exist(&self, field: impl IntoFieldPath<R::Model>) -> &Self {
+        let field = field.into_field_path();
+        let name = field.as_str();
         let found = find_field(self.expect("resource.form.components"), name).is_some();
         self.check(!found, || {
             format!("expected the form not to have the field `{name}`, but it has")
         })
     }
 
-    /// Assert that the page hides its form's field `name`: `hidden_on` hides it, or a layout around
-    /// it, on the page's operation, or its `visible_when` or `hidden_when` does over the values that
-    /// the page starts the form with, the record's or the fields' defaults. The field must be in the
-    /// form; one that `visible_for` leaves out isn't (see
+    /// Assert that the page hides its form's field of `field`: `hidden_on` hides it, or a layout
+    /// around it, on the page's operation, or its `visible_when` or `hidden_when` does over the values
+    /// that the page starts the form with, the record's or the fields' defaults. The field must be in
+    /// the form; one that `visible_for` leaves out isn't (see
     /// [`assert_form_field_does_not_exist`](Self::assert_form_field_does_not_exist)).
     #[track_caller]
-    pub fn assert_form_field_hidden(&self, name: &str) -> &Self {
-        self.form_field(name);
+    pub fn assert_form_field_hidden(&self, field: impl IntoFieldPath<R::Model>) -> &Self {
+        let field = field.into_field_path();
+        let name = field.as_str();
+        self.field_named(name);
         let form = self.form_state();
         self.check(form.is_hidden(name), || {
             format!(
@@ -44,11 +61,13 @@ impl<R> AssertableHalogenPage<R> {
         })
     }
 
-    /// Assert that the page shows its form's field `name`, as
+    /// Assert that the page shows its form's field of `field`, as
     /// [`assert_form_field_hidden`](Self::assert_form_field_hidden) asserts the opposite.
     #[track_caller]
-    pub fn assert_form_field_visible(&self, name: &str) -> &Self {
-        self.form_field(name);
+    pub fn assert_form_field_visible(&self, field: impl IntoFieldPath<R::Model>) -> &Self {
+        let field = field.into_field_path();
+        let name = field.as_str();
+        self.field_named(name);
         let form = self.form_state();
         self.check(!form.is_hidden(name), || {
             format!(
@@ -58,11 +77,13 @@ impl<R> AssertableHalogenPage<R> {
         })
     }
 
-    /// Assert that the page shows its form's field `name` disabled: `disabled` or `disabled_on`
+    /// Assert that the page shows its form's field of `field` disabled: `disabled` or `disabled_on`
     /// disables it, or its `disabled_when` does over the values that the page starts the form with.
     #[track_caller]
-    pub fn assert_form_field_disabled(&self, name: &str) -> &Self {
-        self.form_field(name);
+    pub fn assert_form_field_disabled(&self, field: impl IntoFieldPath<R::Model>) -> &Self {
+        let field = field.into_field_path();
+        let name = field.as_str();
+        self.field_named(name);
         let form = self.form_state();
         self.check(form.is_disabled(name), || {
             format!(
@@ -72,11 +93,13 @@ impl<R> AssertableHalogenPage<R> {
         })
     }
 
-    /// Assert that the page doesn't disable its form's field `name`, as
+    /// Assert that the page doesn't disable its form's field of `field`, as
     /// [`assert_form_field_disabled`](Self::assert_form_field_disabled) asserts the opposite.
     #[track_caller]
-    pub fn assert_form_field_enabled(&self, name: &str) -> &Self {
-        self.form_field(name);
+    pub fn assert_form_field_enabled(&self, field: impl IntoFieldPath<R::Model>) -> &Self {
+        let field = field.into_field_path();
+        let name = field.as_str();
+        self.field_named(name);
         let form = self.form_state();
         self.check(!form.is_disabled(name), || {
             format!(
@@ -86,16 +109,37 @@ impl<R> AssertableHalogenPage<R> {
         })
     }
 
-    /// Assert that the page shows its form's field `name` read-only, as `read_only` does, or
+    /// Assert that the page shows its form's field of `field` read-only, as `read_only` does, or
     /// `editable_for` for a user whom the policy doesn't let change it.
     #[track_caller]
-    pub fn assert_form_field_read_only(&self, name: &str) -> &Self {
-        let read_only = self.form_field(name)["readOnly"] == true;
+    pub fn assert_form_field_read_only(&self, field: impl IntoFieldPath<R::Model>) -> &Self {
+        let field = field.into_field_path();
+        let name = field.as_str();
+        let read_only = self.field_named(name)["readOnly"] == true;
         self.check(read_only, || {
             format!("expected the form's field `{name}` to be read-only, but it isn't")
         })
     }
 
+    /// Assert that the page shows validation errors on the form's fields of `columns`, columns of the
+    /// resource's model, as `[Post::title]`, or a tuple to mix their types, as it does after a write
+    /// that [`submitted_from`](crate::testing::SubmitsHalogenForms::submitted_from) a page redirects back to it.
+    #[track_caller]
+    pub fn assert_has_form_errors(&self, columns: impl IntoModelColumns<R::Model>) -> &Self {
+        self.assert_errors_on(columns.into_names())
+    }
+
+    /// What the page's form submits as the page starts it, once its fields' expressions settle: the
+    /// record's values that the edit page's fields write, with the record's version, or the create
+    /// page's defaults. A test changes what it needs and sends the rest as the browser does:
+    /// `update::<PostResource>(post.id, edit.submitted().set(Post::title, "Fresh"))`.
+    #[track_caller]
+    pub fn submitted(&self) -> FormData<R::Model> {
+        FormData::from_values(self.submitted_values())
+    }
+}
+
+impl<R> AssertableHalogenPage<R> {
     /// Assert that the page shows no validation error.
     #[track_caller]
     pub fn assert_has_no_form_errors(&self) -> &Self {
@@ -104,15 +148,31 @@ impl<R> AssertableHalogenPage<R> {
             format!("expected the form to have no errors, but it has errors on {errors:?}")
         })
     }
-}
 
-impl<R: ModelResource> AssertableHalogenPage<R> {
-    /// Assert that the page shows validation errors on the form's fields of `columns`, columns of the
-    /// resource's model, as `[Post::title]`, or a tuple to mix their types, as it does after a write
-    /// that [`submitted_from`](crate::testing::SubmitsHalogenForms::submitted_from) a page redirects back to it.
+    /// The form's field `name`, or a failure that names the fields there are.
     #[track_caller]
-    pub fn assert_has_form_errors(&self, columns: impl IntoModelColumns<R::Model>) -> &Self {
-        self.assert_errors_on(columns.into_names())
+    fn field_named(&self, name: &str) -> &Value {
+        let components = self.expect("resource.form.components");
+        match find_field(components, name) {
+            Some(field) => field,
+            None => {
+                let mut names = Vec::new();
+                field_names(components, &mut names);
+                self.fail(format!(
+                    "expected the form to have the field `{name}`, but it has {names:?}"
+                ))
+            }
+        }
+    }
+
+    /// What the page's form submits as [`submitted`](AssertableHalogenPage::submitted) reads it.
+    #[track_caller]
+    pub(in crate::testing) fn submitted_values(&self) -> Map<String, Value> {
+        let mut values = self.submitted_form(self.operation());
+        if let Some(version) = self.form_record().and_then(|record| record.get("version")) {
+            values.insert("version".to_owned(), version.clone());
+        }
+        values
     }
 }
 

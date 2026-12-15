@@ -9,13 +9,14 @@ use app::stores::MediaFile;
 use halogen::action::DeleteAction;
 use halogen::events::{RecordDeleted, RecordUpdated};
 use halogen::testing::prelude::*;
+use halogen::testing::{AssertableHalogenPage, assert_write_event};
 use halogen::{RecordAbility, Status};
 use laravel::model::update;
 use laravel::testing::prelude::*;
 use laravel::{event, task};
 
 use crate::store::{ROOM, STAGE, fill_the_folder};
-use crate::support::{ActingAsStaff, draft, forge, staff};
+use crate::support::{draft, forge, staff};
 
 /// The image names of the list's page, in its order.
 fn names(page: &AssertableHalogenPage) -> Vec<String> {
@@ -33,7 +34,7 @@ async fn opened_version(app: &Application, editor: &User, image: &str) -> serde_
     app.halogen()
         .tenant(&forge)
         .edit::<MediaResource>(image)
-        .acting_as_staff(editor)
+        .acting_as_past_challenge(editor)
         .await
         .assert_ok()
         .assert_halogen()
@@ -49,7 +50,7 @@ async fn editors_browse_the_images_by_name_size_and_date(app: Application) -> la
 
     let by_name = app
         .get("/admin/forge/media?sort=name")
-        .acting_as_staff(&editor)
+        .acting_as_past_challenge(&editor)
         .await
         .assert_ok()
         .assert_halogen();
@@ -67,7 +68,7 @@ async fn editors_browse_the_images_by_name_size_and_date(app: Application) -> la
     // The largest first: the two copies of the room's photo tie on their size, and their names order them.
     let by_size = app
         .get("/admin/forge/media?sort=-size")
-        .acting_as_staff(&editor)
+        .acting_as_past_challenge(&editor)
         .await
         .assert_halogen();
     let larger = if ROOM.len() > STAGE.len() {
@@ -79,13 +80,13 @@ async fn editors_browse_the_images_by_name_size_and_date(app: Application) -> la
 
     let found = app
         .get("/admin/forge/media?search=saigon")
-        .acting_as_staff(&editor)
+        .acting_as_past_challenge(&editor)
         .await
         .assert_halogen();
     assert_eq!(names(&found), ["saigon-stage.jpg"]);
 
     app.get("/admin/forge/media?sort=-modified_at")
-        .acting_as_staff(&editor)
+        .acting_as_past_challenge(&editor)
         .await
         .assert_ok()
         .assert_halogen()
@@ -109,7 +110,7 @@ async fn an_editor_renames_an_image_from_its_edit_page(app: Application) -> lara
                 .set(MediaFile::name, "hanoi-meetup-room.jpg".to_owned())
                 .version(version),
         )
-        .acting_as_staff(&editor)
+        .acting_as_past_challenge(&editor)
         .await
         .assert_redirect();
     local.assert_missing("posts/hanoi-room.jpg").await;
@@ -129,7 +130,7 @@ async fn an_editor_renames_an_image_from_its_edit_page(app: Application) -> lara
             "hanoi-meetup-room.jpg",
             FormData::new().set(MediaFile::name, "saigon-stage.jpg".to_owned()),
         )
-        .acting_as_staff(&editor)
+        .acting_as_past_challenge(&editor)
         .await
         .assert_invalid(&["name"]);
     local.assert_contents("posts/saigon-stage.jpg", STAGE).await;
@@ -166,7 +167,7 @@ async fn a_rename_and_a_save_of_an_article_that_shows_the_image_never_overwrite_
                 .set(MediaFile::name, "hanoi-meetup-room.jpg".to_owned())
                 .version(image_version),
         )
-        .acting_as_staff(&editor)
+        .acting_as_past_challenge(&editor)
         .into_future();
     let save = app
         .halogen()
@@ -180,7 +181,7 @@ async fn a_rename_and_a_save_of_an_article_that_shows_the_image_never_overwrite_
                 .set(Post::content, shown.content.clone())
                 .version(json!(shown.lock_version)),
         )
-        .acting_as_staff(&writer)
+        .acting_as_past_challenge(&writer)
         .from(&edit)
         .follow_redirects()
         .into_future();
@@ -221,7 +222,7 @@ async fn a_rename_from_a_page_opened_before_the_image_changed_writes_nothing(app
                 .set(MediaFile::name, "hanoi-meetup-room.jpg".to_owned())
                 .version(version),
         )
-        .acting_as_staff(&editor)
+        .acting_as_past_challenge(&editor)
         .from(&app.halogen().tenant(&forge).edit_url::<MediaResource>("hanoi-room.jpg"))
         .follow_redirects()
         .await
@@ -248,7 +249,7 @@ async fn an_editor_deletes_an_image_that_no_article_shows(app: Application) -> l
     let events = event::fake();
 
     app.get("/admin/forge/media")
-        .acting_as_staff(&editor)
+        .acting_as_past_challenge(&editor)
         .await
         .assert_halogen()
         .resource::<MediaResource>()
@@ -258,7 +259,7 @@ async fn an_editor_deletes_an_image_that_no_article_shows(app: Application) -> l
     app.halogen()
         .tenant(&forge)
         .call_action::<MediaResource, DeleteAction>("hanoi-room.jpg", ())
-        .acting_as_staff(&editor)
+        .acting_as_past_challenge(&editor)
         .await
         .assert_forbidden();
     local.assert_exists("posts/hanoi-room.jpg").await;
@@ -266,7 +267,7 @@ async fn an_editor_deletes_an_image_that_no_article_shows(app: Application) -> l
     app.halogen()
         .tenant(&forge)
         .call_action::<MediaResource, DeleteAction>("hanoi-room-copy.jpg", ())
-        .acting_as_staff(&editor)
+        .acting_as_past_challenge(&editor)
         .await
         .assert_redirect();
     local.assert_missing("posts/hanoi-room-copy.jpg").await;
@@ -283,7 +284,7 @@ async fn the_board_browses_the_library_and_changes_nothing(app: Application) -> 
     let viewer = staff(Role::Viewer).await?;
 
     app.get("/admin/forge/media")
-        .acting_as_staff(&viewer)
+        .acting_as_past_challenge(&viewer)
         .await
         .assert_ok()
         .assert_halogen()
@@ -294,13 +295,13 @@ async fn the_board_browses_the_library_and_changes_nothing(app: Application) -> 
     app.halogen()
         .tenant(&forge)
         .edit::<MediaResource>("hanoi-room.jpg")
-        .acting_as_staff(&viewer)
+        .acting_as_past_challenge(&viewer)
         .await
         .assert_forbidden();
     app.halogen()
         .tenant(&forge)
         .call_action::<MediaResource, DeleteAction>("saigon-stage.jpg", ())
-        .acting_as_staff(&viewer)
+        .acting_as_past_challenge(&viewer)
         .await
         .assert_forbidden();
     local.assert_exists("posts/saigon-stage.jpg").await;
@@ -314,13 +315,13 @@ async fn writers_and_moderators_get_a_403(app: Application) -> laravel::Result<(
     for role in [Role::Author, Role::Contributor, Role::Moderator] {
         let member = staff(role).await?;
         app.get("/admin/forge/media")
-            .acting_as_staff(&member)
+            .acting_as_past_challenge(&member)
             .await
             .assert_forbidden();
         app.halogen()
             .tenant(&forge)
             .edit::<MediaResource>("hanoi-room.jpg")
-            .acting_as_staff(&member)
+            .acting_as_past_challenge(&member)
             .await
             .assert_forbidden();
         app.halogen()
@@ -329,7 +330,7 @@ async fn writers_and_moderators_get_a_403(app: Application) -> laravel::Result<(
                 "hanoi-room.jpg",
                 FormData::new().set(MediaFile::name, "mine.jpg".to_owned()),
             )
-            .acting_as_staff(&member)
+            .acting_as_past_challenge(&member)
             .from("/admin/forge")
             .follow_redirects()
             .await
@@ -338,7 +339,7 @@ async fn writers_and_moderators_get_a_403(app: Application) -> laravel::Result<(
         app.halogen()
             .tenant(&forge)
             .call_action::<MediaResource, DeleteAction>("hanoi-room.jpg", ())
-            .acting_as_staff(&member)
+            .acting_as_past_challenge(&member)
             .await
             .assert_forbidden();
     }

@@ -4,7 +4,7 @@
 
 use std::time::{Duration, Instant};
 
-use crate::support::{ActingAsStaff, forge, staff};
+use crate::support::{forge, staff};
 use app::admin::profile::{Profile, ProfilePage};
 use app::models::{Role, User};
 use halogen::Status;
@@ -28,11 +28,6 @@ const CHANGE_EXPIRED: &str = "This link is invalid or has expired.";
 /// The profile's input, in English.
 fn profile() -> FormData<Profile> {
     FormData::new().set(Profile::locale, "en")
-}
-
-/// The panel's asset version, which an Inertia visit sends.
-async fn version(app: &Application) -> String {
-    app.get("/admin/login").await.assert_inertia().page().version.clone()
 }
 
 /// `request` as an Inertia visit from `page`, as the panel's forms send it.
@@ -92,7 +87,7 @@ async fn a_link_that_fails_to_queue_gets_the_answer_of_an_unknown_login(app: App
     // A display name with a line break is no mail header, so the mailer refuses the address.
     create!(User::factory().has(User::publications, &forge) { name: "Ada\nLovelace", email: "ada@example.test" })
         .await?;
-    let version = version(&app).await;
+    let version = app.halogen::<User>().asset_version().await;
 
     for (ip, email) in [(1, "ada@example.test"), (2, "nobody@example.test")] {
         let response = request_link(&app, &version, email, ip).await;
@@ -112,7 +107,7 @@ async fn every_link_request_gets_the_same_answer_and_only_a_known_user_a_link(ap
     let forge = forge().await?;
     let mail = mail::fake();
     create!(User::factory().has(User::publications, &forge) { email: "ada@example.test" }).await?;
-    let version = version(&app).await;
+    let version = app.halogen::<User>().asset_version().await;
 
     // An unknown login, a staff member, and the staff member again within the minute.
     let logins = ["nobody@example.test", "ada@example.test", "ada@example.test"];
@@ -151,7 +146,7 @@ async fn a_link_request_takes_the_timebox_whether_or_not_the_account_exists(app:
     let forge = forge().await?;
     let mail = mail::fake();
     create!(User::factory().has(User::publications, &forge) { email: "ada@example.test" }).await?;
-    let version = version(&app).await;
+    let version = app.halogen::<User>().asset_version().await;
 
     for (ip, email) in [(1, "ada@example.test"), (2, "nobody@example.test")] {
         let started = Instant::now();
@@ -171,7 +166,7 @@ async fn a_token_that_doesnt_work_is_rejected_and_the_password_stays(app: Applic
     let mail = mail::fake();
     let ada = create!(User::factory().has(User::publications, &forge) { email: "ada@example.test" }).await?;
     create!(User::factory().has(User::publications, &forge) { email: "bob@example.test" }).await?;
-    let version = version(&app).await;
+    let version = app.halogen::<User>().asset_version().await;
     let token = |n: usize| mail.queued::<ResetPasswordEmail>()[n].mailable().token.clone();
 
     request_link(&app, &version, "ada@example.test", 1)
@@ -220,7 +215,7 @@ async fn a_token_that_doesnt_work_is_rejected_and_the_password_stays(app: Applic
 
 #[laravel::test]
 async fn link_requests_and_resets_over_their_limits_name_the_wait(app: Application) -> laravel::Result<()> {
-    let version = version(&app).await;
+    let version = app.halogen::<User>().asset_version().await;
     let reset_from = |email: &str, ip: u8| {
         let request = app.post("/admin/reset-password").json(json!({
             "email": email,
@@ -264,7 +259,7 @@ async fn an_unverified_user_gets_the_prompt_from_every_panel_route(app: Applicat
     let forge = forge().await?;
     let uma =
         create!(User::factory().has(User::publications, &forge).unverified() { email: "uma@example.test" }).await?;
-    let version = version(&app).await;
+    let version = app.halogen::<User>().asset_version().await;
 
     for url in [
         "/admin",
@@ -274,13 +269,13 @@ async fn an_unverified_user_gets_the_prompt_from_every_panel_route(app: Applicat
         "/admin/forge/calendar",
     ] {
         app.get(url)
-            .acting_as_staff(&uma)
+            .acting_as_past_challenge(&uma)
             .await
             .assert_redirect_to("/admin/verify-email");
     }
     // A forced partial reload of the list, and a request that expects JSON.
     app.get("/admin/forge/posts")
-        .acting_as_staff(&uma)
+        .acting_as_past_challenge(&uma)
         .header("x-inertia", "true")
         .header("x-inertia-version", &version)
         .header("x-inertia-partial-component", "Halogen/Resources/Index")
@@ -288,26 +283,26 @@ async fn an_unverified_user_gets_the_prompt_from_every_panel_route(app: Applicat
         .await
         .assert_redirect_to("/admin/verify-email");
     app.get("/admin/forge/posts")
-        .acting_as_staff(&uma)
+        .acting_as_past_challenge(&uma)
         .header("accept", "application/json")
         .await
         .assert_forbidden();
 
     app.get("/admin/verify-email")
-        .acting_as_staff(&uma)
+        .acting_as_past_challenge(&uma)
         .await
         .assert_halogen()
         .component("Halogen/Auth/EmailVerificationPrompt")
         .equals("email", "uma@example.test");
     app.post("/admin/logout")
-        .acting_as_staff(&uma)
+        .acting_as_past_challenge(&uma)
         .await
         .assert_redirect_to("/admin/login");
 
     // A verified user goes on from the prompt.
     let ada = staff(Role::Editor).await?;
     app.get("/admin/verify-email")
-        .acting_as_staff(&ada)
+        .acting_as_past_challenge(&ada)
         .await
         .assert_redirect_to("/admin");
     Ok(())
@@ -322,8 +317,9 @@ async fn a_third_link_in_a_minute_is_throttled(app: Application) -> laravel::Res
         .unverified()
         .create()
         .await?;
-    let version = version(&app).await;
-    let resend = || visit(app.post("/admin/verify-email"), "/admin/verify-email", &version).acting_as_staff(&uma);
+    let version = app.halogen::<User>().asset_version().await;
+    let resend =
+        || visit(app.post("/admin/verify-email"), "/admin/verify-email", &version).acting_as_past_challenge(&uma);
 
     for _ in 0..2 {
         resend().await.assert_redirect_to("/admin/verify-email");
@@ -334,7 +330,7 @@ async fn a_third_link_in_a_minute_is_throttled(app: Application) -> laravel::Res
     // A verified user goes on to the page they asked for, and gets no link.
     let ada = staff(Role::Editor).await?;
     app.post("/admin/verify-email")
-        .acting_as_staff(&ada)
+        .acting_as_past_challenge(&ada)
         .await
         .assert_redirect_to("/admin");
     mail.assert_queued_times::<VerificationEmail>(2);
@@ -347,7 +343,7 @@ async fn the_profiles_password_check_shares_the_password_updates_budget(app: App
     let mail = mail::fake();
     let ada =
         create!(User::factory().has(User::publications, &forge) { name: "Ada", email: "ada@example.test" }).await?;
-    let version = version(&app).await;
+    let version = app.halogen::<User>().asset_version().await;
     let change_email = |current: &str| {
         let input = profile()
             .set(Profile::name, "Ada")
@@ -358,14 +354,16 @@ async fn the_profiles_password_check_shares_the_password_updates_budget(app: App
             "/admin/forge/profile",
             &version,
         )
-        .acting_as_staff(&ada)
+        .acting_as_past_challenge(&ada)
     };
     let update_password = |current: &str| {
-        app.put("/admin/forge/password").acting_as_staff(&ada).json(json!({
-            "current_password": current,
-            "password": "new-password",
-            "password_confirmation": "new-password",
-        }))
+        app.put("/admin/forge/password")
+            .acting_as_past_challenge(&ada)
+            .json(json!({
+                "current_password": current,
+                "password": "new-password",
+                "password_confirmation": "new-password",
+            }))
     };
 
     // Wrong guesses through either form count against one budget of 5 a minute.
@@ -390,7 +388,7 @@ async fn the_profiles_password_check_shares_the_password_updates_budget(app: App
                 .set(Profile::name, "Ada Lovelace")
                 .set(Profile::email, "ada@example.test"),
         )
-        .acting_as_staff(&ada)
+        .acting_as_past_challenge(&ada)
         .await
         .assert_redirect_to("/admin/forge/profile");
     app.travel(1.minutes());
@@ -416,7 +414,7 @@ async fn a_new_email_needs_the_current_password_and_waits_for_its_link(app: Appl
         app.halogen()
             .tenant(&forge)
             .submit::<ProfilePage>(input)
-            .acting_as_staff(&ada)
+            .acting_as_past_challenge(&ada)
     };
 
     submit("new@example.test", None)
@@ -441,7 +439,7 @@ async fn a_new_email_needs_the_current_password_and_waits_for_its_link(app: Appl
     assert!(ada.email_verified_at.is_some());
     assert_security_event::<EmailChangeRequested>(&events, |event| event.actor == json!(ada.id));
     app.get("/admin/forge/profile")
-        .acting_as_staff(&ada)
+        .acting_as_past_challenge(&ada)
         .with_cookies_from(&saved)
         .await
         .assert_halogen()
@@ -451,19 +449,22 @@ async fn a_new_email_needs_the_current_password_and_waits_for_its_link(app: Appl
     // The link mailed to the new address makes it Ada's, for Ada alone, once.
     let link = mail.email_change_verification_url("new@example.test");
     let bob = staff(Role::Author).await?;
-    app.get(link.as_str()).acting_as_staff(&bob).await.assert_forbidden();
     app.get(link.as_str())
-        .acting_as_staff(&ada)
+        .acting_as_past_challenge(&bob)
+        .await
+        .assert_forbidden();
+    app.get(link.as_str())
+        .acting_as_past_challenge(&ada)
         .await
         .assert_redirect_to("/admin");
     let ada = User::find_or_fail(ada.id).await?;
     assert_eq!(ada.email, "new@example.test");
     assert!(ada.email_verified_at.is_some());
     assert_security_event::<EmailChanged>(&events, |event| event.actor == json!(ada.id));
-    let again = app.get(link.as_str()).acting_as_staff(&ada).await;
+    let again = app.get(link.as_str()).acting_as_past_challenge(&ada).await;
     again.assert_redirect_to("/admin");
     app.get("/admin/forge")
-        .acting_as_staff(&ada)
+        .acting_as_past_challenge(&ada)
         .with_cookies_from(&again)
         .await
         .assert_halogen()
@@ -486,7 +487,7 @@ async fn the_old_address_takes_an_email_change_back(app: Application) -> laravel
         app.halogen()
             .tenant(&forge)
             .submit::<ProfilePage>(input)
-            .acting_as_staff(&ada)
+            .acting_as_past_challenge(&ada)
     };
 
     // A change that went through goes back to the old address, which the notice's link opens without a login.
@@ -496,7 +497,7 @@ async fn the_old_address_takes_an_email_change_back(app: Application) -> laravel
     let verify = mail.email_change_verification_url("stolen@example.test");
     let revert = mail.email_change_revert_url(&ada);
     app.get(verify.as_str())
-        .acting_as_staff(&ada)
+        .acting_as_past_challenge(&ada)
         .await
         .assert_redirect_to("/admin");
     assert_eq!(User::find_or_fail(ada.id).await?.email, "stolen@example.test");
@@ -514,7 +515,7 @@ async fn the_old_address_takes_an_email_change_back(app: Application) -> laravel
     let revert = mail.email_change_revert_url(&restored);
     app.get(revert.as_str()).await.assert_redirect_to("/admin/login");
     app.get(verify.as_str())
-        .acting_as_staff(&restored)
+        .acting_as_past_challenge(&restored)
         .await
         .assert_redirect_to("/admin");
     assert_eq!(User::find_or_fail(ada.id).await?.email, "ada@example.test");
@@ -541,13 +542,13 @@ async fn a_save_that_keeps_the_email_sends_no_link(app: Application) -> laravel:
                 .set(Profile::name, "Ada Lovelace")
                 .set(Profile::email, "ada@example.test"),
         )
-        .acting_as_staff(&ada)
+        .acting_as_past_challenge(&ada)
         .await;
     saved.assert_redirect_to("/admin/forge/profile");
     let ada = User::find_or_fail(ada.id).await?;
     assert!(ada.email_verified_at.is_some());
     app.get("/admin/forge/profile")
-        .acting_as_staff(&ada)
+        .acting_as_past_challenge(&ada)
         .with_cookies_from(&saved)
         .await
         .assert_ok();
@@ -563,7 +564,7 @@ async fn the_profile_sets_the_bio_and_the_panels_language(app: Application) -> l
 
     let page = app
         .get("/admin/forge/profile")
-        .acting_as_staff(&minh)
+        .acting_as_past_challenge(&minh)
         .await
         .assert_halogen();
     page.equals("isProfile", true)
@@ -588,13 +589,13 @@ async fn the_profile_sets_the_bio_and_the_panels_language(app: Application) -> l
     app.halogen()
         .tenant(&forge)
         .submit::<ProfilePage>(submit("fr"))
-        .acting_as_staff(&minh)
+        .acting_as_past_challenge(&minh)
         .await
         .assert_invalid(&["locale"]);
     app.halogen()
         .tenant(&forge)
         .submit::<ProfilePage>(submit("vi"))
-        .acting_as_staff(&minh)
+        .acting_as_past_challenge(&minh)
         .await
         .assert_redirect_to("/admin/forge/profile");
     let minh = User::find_or_fail(minh.id).await?;
@@ -605,7 +606,7 @@ async fn the_profile_sets_the_bio_and_the_panels_language(app: Application) -> l
 
     // The panel speaks Vietnamese to them from then on, whatever their browser says.
     app.get("/admin/forge")
-        .acting_as_staff(&minh)
+        .acting_as_past_challenge(&minh)
         .header("accept-language", "en-US")
         .await
         .assert_halogen()
@@ -615,11 +616,11 @@ async fn the_profile_sets_the_bio_and_the_panels_language(app: Application) -> l
 
 /// Uploads `file` for the profile's portrait, as `user`, in a session of its own.
 async fn upload_portrait(app: &Application, user: &User, file: Attachment) -> TestResponse {
-    app.post("/admin/forge/uploads")
-        .acting_as_staff(user)
-        .header("accept", "application/json")
-        .form([("page", "profile"), ("field", "avatar")])
-        .attach("file", file)
+    let forge = forge().await.expect("The Forge");
+    app.halogen()
+        .tenant(&forge)
+        .page_upload::<ProfilePage>(Profile::avatar, file)
+        .acting_as_past_challenge(user)
         .await
 }
 
@@ -631,7 +632,7 @@ async fn the_profile_takes_a_square_portrait(app: Application) -> laravel::Resul
     app.halogen()
         .tenant(&forge)
         .page::<ProfilePage>()
-        .acting_as_staff(&ada)
+        .acting_as_past_challenge(&ada)
         .await
         .assert_halogen()
         .equals("page.form.components.1.children.0.avatar", true)
@@ -646,11 +647,7 @@ async fn the_profile_takes_a_square_portrait(app: Application) -> laravel::Resul
         .assert_unprocessable()
         .assert_invalid_messages(&[("file", "The portrait field must have an aspect ratio of 1:1.")]);
     let uploaded = upload_portrait(&app, &ada, Attachment::fake_image("me.png", 500, 500)).await;
-    uploaded.assert_ok();
-    let token = uploaded.json()["token"]
-        .as_str()
-        .expect("the upload's token")
-        .to_owned();
+    let token = uploaded.assert_upload_token();
     app.halogen()
         .tenant(&forge)
         .submit::<ProfilePage>(
@@ -659,7 +656,7 @@ async fn the_profile_takes_a_square_portrait(app: Application) -> laravel::Resul
                 .set(Profile::email, "ada@example.test")
                 .set(Profile::avatar, Some(token)),
         )
-        .acting_as_staff(&ada)
+        .acting_as_past_challenge(&ada)
         .with_cookies_from(&uploaded)
         .await
         .assert_redirect_to("/admin/forge/profile");
@@ -671,7 +668,7 @@ async fn the_profile_takes_a_square_portrait(app: Application) -> laravel::Resul
     app.halogen()
         .tenant(&forge)
         .page::<ProfilePage>()
-        .acting_as_staff(&ada)
+        .acting_as_past_challenge(&ada)
         .await
         .assert_halogen()
         .equals("record.avatar", &path)

@@ -424,6 +424,10 @@ impl<E, B> Block<E, B> {
         }
     }
 
+    pub(crate) const fn name(&self) -> &'static str {
+        self.name
+    }
+
     /// Names the block `label` in the picker and on its items, rather than the variant's label.
     pub fn label(mut self, label: &'static str) -> Self {
         self.label = label;

@@ -5,12 +5,13 @@ use app::admin::resources::StaffResource;
 use app::models::{Post, Role, User};
 use halogen::Status;
 use halogen::action::{DeleteAction, DeleteBulkAction};
+use halogen::table::SortDirection;
+use halogen::testing::AssertableHalogenPage;
 use halogen::testing::prelude::*;
 use laravel::model::create;
 use laravel::testing::prelude::*;
 use serde_json::Value;
 
-use crate::support::ActingAsStaff;
 use crate::support::{Masthead, forge, staff};
 
 /// The names of the list's columns, as `user` receives them.
@@ -56,7 +57,7 @@ async fn staff_are_listed_with_search_sort_filter_and_pages(app: Application) ->
         .sort(User::name, SortDirection::Desc)
         .query([("page", "1")])
         .index::<StaffResource>()
-        .acting_as_staff(&admin)
+        .acting_as_past_challenge(&admin)
         .await
         .assert_halogen()
         .resource::<StaffResource>()
@@ -79,7 +80,7 @@ async fn staff_are_listed_with_search_sort_filter_and_pages(app: Application) ->
         .search("ann")
         .filter_named("verified", false)
         .index::<StaffResource>()
-        .acting_as_staff(&admin)
+        .acting_as_past_challenge(&admin)
         .await
         .assert_halogen()
         .assert_count_table_records(1)
@@ -90,7 +91,7 @@ async fn staff_are_listed_with_search_sort_filter_and_pages(app: Application) ->
         .tenant(&forge)
         .sort(User::password, SortDirection::Asc)
         .index::<StaffResource>()
-        .acting_as_staff(&admin)
+        .acting_as_past_challenge(&admin)
         .await
         .assert_halogen()
         .equals("records.data.0.name", "Zelda");
@@ -114,7 +115,7 @@ async fn only_admins_see_what_the_magazine_paid_each_writer(app: Application) ->
         .tenant(&forge)
         .search("Freelancer")
         .index::<StaffResource>()
-        .acting_as_staff(&masthead.admin)
+        .acting_as_past_challenge(&masthead.admin)
         .await
         .assert_halogen();
     let shown = columns(&page);
@@ -149,7 +150,7 @@ async fn only_admins_see_what_the_magazine_paid_each_writer(app: Application) ->
             .tenant(&forge)
             .search("Freelancer")
             .index::<StaffResource>()
-            .acting_as_staff(member)
+            .acting_as_past_challenge(member)
             .await
             .assert_halogen();
         assert!(!columns(&page).contains(&"posts_sum_fee".to_owned()));
@@ -168,7 +169,7 @@ async fn the_list_tells_what_each_role_may_do_to_each_member(app: Application) -
     app.halogen()
         .tenant(&forge)
         .index::<StaffResource>()
-        .acting_as_staff(editor)
+        .acting_as_past_challenge(editor)
         .await
         .assert_halogen()
         .equals("canCreate", false)
@@ -178,7 +179,7 @@ async fn the_list_tells_what_each_role_may_do_to_each_member(app: Application) -
     app.halogen()
         .tenant(&forge)
         .index::<StaffResource>()
-        .acting_as_staff(admin)
+        .acting_as_past_challenge(admin)
         .await
         .assert_halogen()
         .equals("canCreate", true)
@@ -193,7 +194,7 @@ async fn the_list_tells_what_each_role_may_do_to_each_member(app: Application) -
     app.halogen()
         .tenant(&forge)
         .index::<StaffResource>()
-        .acting_as_staff(author)
+        .acting_as_past_challenge(author)
         .await
         .assert_halogen()
         .assert_count_table_records(1)
@@ -201,13 +202,13 @@ async fn the_list_tells_what_each_role_may_do_to_each_member(app: Application) -
     app.halogen()
         .tenant(&forge)
         .show::<StaffResource>(editor.id)
-        .acting_as_staff(author)
+        .acting_as_past_challenge(author)
         .await
         .assert_not_found();
     app.halogen()
         .tenant(&forge)
         .index::<StaffResource>()
-        .acting_as_staff(&masthead.moderator)
+        .acting_as_past_challenge(&masthead.moderator)
         .await
         .assert_forbidden();
     Ok(())
@@ -224,7 +225,7 @@ async fn staff_are_deleted_one_by_one_or_from_the_selection(app: Application) ->
     app.halogen()
         .tenant(&forge)
         .call_action::<StaffResource, DeleteAction>(admin.id, ())
-        .acting_as_staff(&admin)
+        .acting_as_past_challenge(&admin)
         .from("/admin/forge/staff")
         .await
         .assert_forbidden();
@@ -234,13 +235,13 @@ async fn staff_are_deleted_one_by_one_or_from_the_selection(app: Application) ->
         .halogen()
         .tenant(&forge)
         .call_action::<StaffResource, DeleteAction>(leaving.id, ())
-        .acting_as_staff(&admin)
+        .acting_as_past_challenge(&admin)
         .await;
     deleted.assert_redirect_to("/admin/forge/staff");
     app.halogen()
         .tenant(&forge)
         .index::<StaffResource>()
-        .acting_as_staff(&admin)
+        .acting_as_past_challenge(&admin)
         .with_cookies_from(&deleted)
         .await
         .assert_halogen()
@@ -250,14 +251,14 @@ async fn staff_are_deleted_one_by_one_or_from_the_selection(app: Application) ->
     app.halogen()
         .tenant(&forge)
         .call_action::<StaffResource, DeleteAction>(424242, ())
-        .acting_as_staff(&admin)
+        .acting_as_past_challenge(&admin)
         .await
         .assert_not_found();
 
     app.halogen()
         .tenant(&forge)
         .call_bulk_action::<StaffResource, DeleteBulkAction>([departed.id, admin.id], ())
-        .acting_as_staff(&admin)
+        .acting_as_past_challenge(&admin)
         .from("/admin/forge/staff")
         .follow_redirects()
         .await
@@ -280,7 +281,7 @@ async fn a_writer_with_posts_is_deleted_once_they_are_handed_over(app: Applicati
     app.halogen()
         .tenant(&forge)
         .call_action::<StaffResource, DeleteAction>(writer.id, ())
-        .acting_as_staff(&admin)
+        .acting_as_past_challenge(&admin)
         .from("/admin/forge/staff")
         .follow_redirects()
         .await
@@ -296,7 +297,7 @@ async fn a_writer_with_posts_is_deleted_once_they_are_handed_over(app: Applicati
     app.halogen()
         .tenant(&forge)
         .call_bulk_action::<StaffResource, DeleteBulkAction>([writer.id, departed.id], ())
-        .acting_as_staff(&admin)
+        .acting_as_past_challenge(&admin)
         .from("/admin/forge/staff")
         .follow_redirects()
         .await
@@ -309,7 +310,7 @@ async fn a_writer_with_posts_is_deleted_once_they_are_handed_over(app: Applicati
     app.halogen()
         .tenant(&forge)
         .call_action::<StaffResource, DeleteAction>(writer.id, ())
-        .acting_as_staff(&admin)
+        .acting_as_past_challenge(&admin)
         .await
         .assert_redirect_to("/admin/forge/staff");
     app.assert_database_missing("users", json!({ "id": writer.id })).await;
@@ -327,7 +328,7 @@ async fn pages_receive_only_the_attributes_they_show(app: Application) -> larave
         .tenant(&forge)
         .search("tess@example.com")
         .index::<StaffResource>()
-        .acting_as_staff(&admin)
+        .acting_as_past_challenge(&admin)
         .await
         .assert_halogen();
     index
@@ -354,7 +355,7 @@ async fn pages_receive_only_the_attributes_they_show(app: Application) -> larave
         .halogen()
         .tenant(&forge)
         .edit::<StaffResource>(tess.id)
-        .acting_as_staff(&admin)
+        .acting_as_past_challenge(&admin)
         .await
         .assert_halogen();
     edit.equals("record.name", "Tess")
@@ -380,7 +381,7 @@ async fn pages_receive_only_the_attributes_they_show(app: Application) -> larave
     app.halogen()
         .tenant(&forge)
         .edit::<StaffResource>(tess.id)
-        .acting_as_staff(&staff(Role::Editor).await?)
+        .acting_as_past_challenge(&staff(Role::Editor).await?)
         .await
         .assert_halogen()
         .equals("record.name", "Tess")

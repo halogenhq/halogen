@@ -8,13 +8,13 @@ use app::admin::resources::PostResource;
 use app::models::{Category, Post, Role, Stage, Tag, User};
 use halogen::Status;
 use halogen::testing::prelude::*;
+use halogen::testing::{FieldPath, IntoFieldPath};
 use laravel::model::create;
 use laravel::testing::prelude::*;
 use laravel::time::Timestamp;
 use serde_json::{Value, json};
 
 use crate::edit_of;
-use crate::support::ActingAsStaff;
 use crate::support::{draft, forge, new_post, staff};
 
 #[laravel::test]
@@ -27,7 +27,7 @@ async fn a_post_published_without_a_date_goes_out_now(app: Application) -> larav
     app.halogen()
         .tenant(&forge)
         .store_raw::<PostResource>(json!({ "title": "Out now", "published": true, "published_at": null }))
-        .acting_as_staff(&editor)
+        .acting_as_past_challenge(&editor)
         .await
         .assert_redirect_contains("/edit");
     let post = Post::first_where(Post::title.eq("Out now")).await?.expect("created");
@@ -37,7 +37,7 @@ async fn a_post_published_without_a_date_goes_out_now(app: Application) -> larav
     app.halogen()
         .tenant(&forge)
         .store_raw::<PostResource>(json!({ "title": "Not yet", "published": false }))
-        .acting_as_staff(&editor)
+        .acting_as_past_challenge(&editor)
         .await
         .assert_redirect_contains("/edit");
     let draft = Post::first_where(Post::title.eq("Not yet")).await?.expect("created");
@@ -61,7 +61,7 @@ async fn a_post_without_a_reading_time_opens_with_an_estimate(app: Application) 
     app.halogen()
         .tenant(&forge)
         .edit::<PostResource>(untimed.id)
-        .acting_as_staff(&editor)
+        .acting_as_past_challenge(&editor)
         .await
         .assert_halogen()
         .equals("record.reading_time", 3);
@@ -73,7 +73,7 @@ async fn a_post_without_a_reading_time_opens_with_an_estimate(app: Application) 
     app.halogen()
         .tenant(&forge)
         .edit::<PostResource>(timed.id)
-        .acting_as_staff(&editor)
+        .acting_as_past_challenge(&editor)
         .await
         .assert_halogen()
         .equals("record.reading_time", 7);
@@ -89,24 +89,26 @@ async fn only_editors_see_and_write_whether_a_post_is_featured(app: Application)
     app.halogen()
         .tenant(&forge)
         .create::<PostResource>()
-        .acting_as_staff(&contributor)
+        .acting_as_past_challenge(&contributor)
         .await
         .assert_halogen()
-        .assert_form_field_does_not_exist("featured");
+        .resource::<PostResource>()
+        .assert_form_field_does_not_exist(Post::featured);
     app.halogen()
         .tenant(&forge)
         .create::<PostResource>()
-        .acting_as_staff(&editor)
+        .acting_as_past_challenge(&editor)
         .await
         .assert_halogen()
-        .assert_form_field_exists("featured");
+        .resource::<PostResource>()
+        .assert_form_field_exists(Post::featured);
 
     app.halogen()
         .tenant(&forge)
         .store_raw::<PostResource>(
             json!({ "user_id": contributor.id, "title": "Pinned?", "featured": "not a boolean" }),
         )
-        .acting_as_staff(&contributor)
+        .acting_as_past_challenge(&contributor)
         .await
         .assert_redirect_contains("/edit");
     let post = Post::first_where(Post::title.eq("Pinned?")).await?.expect("created");
@@ -118,14 +120,14 @@ async fn only_editors_see_and_write_whether_a_post_is_featured(app: Application)
     app.halogen()
         .tenant(&forge)
         .edit::<PostResource>(post.id)
-        .acting_as_staff(&contributor)
+        .acting_as_past_challenge(&contributor)
         .await
         .assert_halogen()
         .missing("record.featured");
     app.halogen()
         .tenant(&forge)
         .update::<PostResource>(post.id, edit_of(&post).set(Post::featured, false))
-        .acting_as_staff(&contributor)
+        .acting_as_past_challenge(&contributor)
         .await
         .assert_redirect_to(format!("/admin/forge/posts/{}/edit", post.id));
     assert!(Post::find_or_fail(post.id).await?.featured, "the column is unchanged");
@@ -144,15 +146,16 @@ async fn only_admins_see_and_set_a_writers_fee(app: Application) -> laravel::Res
     app.halogen()
         .tenant(&forge)
         .edit::<PostResource>(post.id)
-        .acting_as_staff(&editor)
+        .acting_as_past_challenge(&editor)
         .await
         .assert_halogen()
-        .assert_form_field_does_not_exist("fee")
+        .resource::<PostResource>()
+        .assert_form_field_does_not_exist(Post::fee)
         .missing("record.fee");
     app.halogen()
         .tenant(&forge)
         .update_raw::<PostResource>(post.id, json!({ "title": post.title, "fee": 0 }))
-        .acting_as_staff(&editor)
+        .acting_as_past_challenge(&editor)
         .await
         .assert_redirect_to(format!("/admin/forge/posts/{}/edit", post.id));
     assert_eq!(Post::find_or_fail(post.id).await?.fee, Some(1_500_000));
@@ -161,15 +164,16 @@ async fn only_admins_see_and_set_a_writers_fee(app: Application) -> laravel::Res
         .halogen()
         .tenant(&forge)
         .edit::<PostResource>(post.id)
-        .acting_as_staff(&admin)
+        .acting_as_past_challenge(&admin)
         .await
-        .assert_halogen();
+        .assert_halogen()
+        .resource::<PostResource>();
     edit.equals("record.fee", 1_500_000);
-    assert_eq!(edit.form_field("fee")["currency"], "VND");
+    assert_eq!(edit.form_field(Post::fee)["currency"], "VND");
     app.halogen()
         .tenant(&forge)
         .update::<PostResource>(post.id, edit_of(&post).set(Post::fee, 2_000_000))
-        .acting_as_staff(&admin)
+        .acting_as_past_challenge(&admin)
         .await
         .assert_redirect_to(format!("/admin/forge/posts/{}/edit", post.id));
     assert_eq!(Post::find_or_fail(post.id).await?.fee, Some(2_000_000));
@@ -187,11 +191,12 @@ async fn a_writers_fee_reads_in_the_admins_language_and_posts_as_a_number(app: A
         .halogen()
         .tenant(&forge)
         .edit::<PostResource>(post.id)
-        .acting_as_staff(&admin)
+        .acting_as_past_challenge(&admin)
         .await
-        .assert_halogen();
+        .assert_halogen()
+        .resource::<PostResource>();
     page.equals("panel.formattingLocale", "vi");
-    let fee = page.form_field("fee");
+    let fee = page.form_field(Post::fee);
     assert_eq!(
         (&fee["currency"], fee.get("mask"), fee.get("suffix")),
         (&json!("VND"), None, None)
@@ -201,7 +206,7 @@ async fn a_writers_fee_reads_in_the_admins_language_and_posts_as_a_number(app: A
     app.halogen()
         .tenant(&forge)
         .update_raw::<PostResource>(post.id, json!({ "title": post.title, "fee": 2_500_000 }))
-        .acting_as_staff(&admin)
+        .acting_as_past_challenge(&admin)
         .await
         .assert_redirect_to(&edit);
     assert_eq!(Post::find_or_fail(post.id).await?.fee, Some(2_500_000));
@@ -210,7 +215,7 @@ async fn a_writers_fee_reads_in_the_admins_language_and_posts_as_a_number(app: A
     app.halogen()
         .tenant(&forge)
         .update_raw::<PostResource>(post.id, json!({ "title": post.title, "fee": "3.000.000" }))
-        .acting_as_staff(&admin)
+        .acting_as_past_challenge(&admin)
         .submitted_from(&edit)
         .await
         .assert_redirect_back_with_errors(&["fee"]);
@@ -236,23 +241,24 @@ async fn writers_see_the_reviewer_an_editor_chose_but_cant_change_it(app: Applic
         .halogen()
         .tenant(&forge)
         .edit::<PostResource>(post.id)
-        .acting_as_staff(&contributor)
+        .acting_as_past_challenge(&contributor)
         .await
-        .assert_halogen();
-    edit.assert_form_field_read_only("reviewer_id")
+        .assert_halogen()
+        .resource::<PostResource>();
+    edit.assert_form_field_read_only(Post::reviewer_id)
         .equals("record.reviewer_id", editor.id);
     app.halogen()
         .tenant(&forge)
         .update::<PostResource>(post.id, edit_of(&post).set(Post::reviewer_id, None))
-        .acting_as_staff(&contributor)
+        .acting_as_past_challenge(&contributor)
         .await
         .assert_redirect_to(format!("/admin/forge/posts/{}/edit", post.id));
     assert_eq!(Post::find_or_fail(post.id).await?.reviewer_id, Some(editor.id));
     // A read-only select shows its choice from the option labels, so its options stay closed.
     app.halogen()
         .tenant(&forge)
-        .options::<PostResource>("reviewer_id")
-        .acting_as_staff(&contributor)
+        .options::<PostResource>(Post::reviewer_id)
+        .acting_as_past_challenge(&contributor)
         .await
         .assert_forbidden();
 
@@ -260,14 +266,15 @@ async fn writers_see_the_reviewer_an_editor_chose_but_cant_change_it(app: Applic
         .halogen()
         .tenant(&forge)
         .edit::<PostResource>(post.id)
-        .acting_as_staff(&editor)
+        .acting_as_past_challenge(&editor)
         .await
-        .assert_halogen();
-    assert!(edit.form_field("reviewer_id").get("readOnly").is_none());
+        .assert_halogen()
+        .resource::<PostResource>();
+    assert!(edit.form_field(Post::reviewer_id).get("readOnly").is_none());
     app.halogen()
         .tenant(&forge)
         .update::<PostResource>(post.id, edit_of(&post).set(Post::reviewer_id, None))
-        .acting_as_staff(&editor)
+        .acting_as_past_challenge(&editor)
         .await
         .assert_redirect_to(format!("/admin/forge/posts/{}/edit", post.id));
     assert_eq!(Post::find_or_fail(post.id).await?.reviewer_id, None);
@@ -287,8 +294,8 @@ async fn the_reviewer_is_verified_staff_found_by_name_or_email(app: Application)
         app.halogen()
             .tenant(&forge)
             .search(search)
-            .options::<PostResource>("reviewer_id")
-            .acting_as_staff(&editor)
+            .options::<PostResource>(Post::reviewer_id)
+            .acting_as_past_challenge(&editor)
     };
     assert_eq!(
         options("eve@").await.assert_ok().json(),
@@ -303,14 +310,14 @@ async fn the_reviewer_is_verified_staff_found_by_name_or_email(app: Application)
     app.halogen()
         .tenant(&forge)
         .update::<PostResource>(post.id, edit_of(&post).set(Post::reviewer_id, unverified.id))
-        .acting_as_staff(&editor)
+        .acting_as_past_challenge(&editor)
         .await
         .assert_unprocessable()
         .assert_invalid(&["reviewer_id"]);
     app.halogen()
         .tenant(&forge)
         .update::<PostResource>(post.id, edit_of(&post).set(Post::reviewer_id, editor.id))
-        .acting_as_staff(&editor)
+        .acting_as_past_challenge(&editor)
         .await
         .assert_redirect_to(format!("/admin/forge/posts/{}/edit", post.id));
     assert_eq!(Post::find_or_fail(post.id).await?.reviewer_id, Some(editor.id));
@@ -319,7 +326,7 @@ async fn the_reviewer_is_verified_staff_found_by_name_or_email(app: Application)
     app.halogen()
         .tenant(&forge)
         .edit::<PostResource>(post.id)
-        .acting_as_staff(&editor)
+        .acting_as_past_challenge(&editor)
         .await
         .assert_halogen()
         .equals("optionLabels.reviewer_id", "Eve Editor (eve@editor.example)");
@@ -339,7 +346,7 @@ async fn a_create_ignores_and_drops_a_hidden_field(app: Application) -> laravel:
                 "published": published,
                 "published_at": published_at,
             }))
-            .acting_as_staff(&editor)
+            .acting_as_past_challenge(&editor)
     };
 
     store(false, "not a timestamp").await.assert_redirect_contains("/edit");
@@ -380,7 +387,7 @@ async fn an_update_keeps_the_value_of_a_hidden_field(app: Application) -> larave
                 .set(Post::published, false)
                 .set(Post::published_at, None),
         )
-        .acting_as_staff(&editor)
+        .acting_as_past_challenge(&editor)
         .await
         .assert_redirect_to(format!("/admin/forge/posts/{}/edit", post.id));
     let unpublished = Post::find_or_fail(post.id).await?;
@@ -396,7 +403,7 @@ async fn an_update_keeps_the_value_of_a_hidden_field(app: Application) -> larave
             post.id,
             json!({ "title": post.title, "excerpt": post.excerpt, "published": false, "published_at": "tomorrow" }),
         )
-        .acting_as_staff(&editor)
+        .acting_as_past_challenge(&editor)
         .submitted_from(&app.halogen().tenant(&forge).edit_url::<PostResource>(post.id))
         .await
         .assert_redirect_to(format!("/admin/forge/posts/{}/edit", post.id));
@@ -410,7 +417,7 @@ async fn an_update_keeps_the_value_of_a_hidden_field(app: Application) -> larave
                 .set(Post::published, true)
                 .set(Post::published_at, Some(republished_at)),
         )
-        .acting_as_staff(&editor)
+        .acting_as_past_challenge(&editor)
         .await
         .assert_redirect_to(format!("/admin/forge/posts/{}/edit", post.id));
     let republished = Post::find_or_fail(post.id).await?;
@@ -437,10 +444,11 @@ async fn the_author_is_one_of_the_staff_the_user_may_list(app: Application) -> l
         .halogen()
         .tenant(&forge)
         .create::<PostResource>()
-        .acting_as_staff(&editor)
+        .acting_as_past_challenge(&editor)
         .await
-        .assert_halogen();
-    let author = create.form_field("user_id");
+        .assert_halogen()
+        .resource::<PostResource>();
+    let author = create.form_field(Post::user_id);
     assert_eq!(author["relationship"], json!({ "titleAttribute": "name" }));
     assert!(author.get("options").is_none(), "the options come from the endpoint");
 
@@ -455,8 +463,8 @@ async fn the_author_is_one_of_the_staff_the_user_may_list(app: Application) -> l
     let all = app
         .halogen()
         .tenant(&forge)
-        .options::<PostResource>("user_id")
-        .acting_as_staff(&editor)
+        .options::<PostResource>(Post::user_id)
+        .acting_as_past_challenge(&editor)
         .await;
     assert_eq!(
         labels(all.assert_ok().json()),
@@ -467,8 +475,8 @@ async fn the_author_is_one_of_the_staff_the_user_may_list(app: Application) -> l
         .halogen()
         .tenant(&forge)
         .search("free")
-        .options::<PostResource>("user_id")
-        .acting_as_staff(&editor)
+        .options::<PostResource>(Post::user_id)
+        .acting_as_past_challenge(&editor)
         .await
         .json();
     assert_eq!(
@@ -479,8 +487,8 @@ async fn the_author_is_one_of_the_staff_the_user_may_list(app: Application) -> l
         .halogen()
         .tenant(&forge)
         .search("nobody")
-        .options::<PostResource>("user_id")
-        .acting_as_staff(&editor)
+        .options::<PostResource>(Post::user_id)
+        .acting_as_past_challenge(&editor)
         .await
         .json();
     assert_eq!(none, json!([]));
@@ -489,35 +497,35 @@ async fn the_author_is_one_of_the_staff_the_user_may_list(app: Application) -> l
     let own = app
         .halogen()
         .tenant(&forge)
-        .options::<PostResource>("user_id")
-        .acting_as_staff(&ann)
+        .options::<PostResource>(Post::user_id)
+        .acting_as_past_challenge(&ann)
         .await;
     assert_eq!(labels(own.assert_ok().json()), ["Ann Writer"]);
     app.halogen()
         .tenant(&forge)
-        .options::<PostResource>("user_id")
-        .acting_as_staff(&moderator)
+        .options::<PostResource>(Post::user_id)
+        .acting_as_past_challenge(&moderator)
         .await
         .assert_forbidden();
 
     // Only the selects whose options come from the server have options.
-    for field in ["title", "stage"] {
+    for field in [Post::title.into_field_path(), Post::stage.into_field_path()] {
         app.halogen()
             .tenant(&forge)
             .options::<PostResource>(field)
-            .acting_as_staff(&editor)
+            .acting_as_past_challenge(&editor)
             .await
             .assert_not_found();
     }
     app.get("/admin/forge/nothing/fields/user_id/options")
-        .acting_as_staff(&editor)
+        .acting_as_past_challenge(&editor)
         .await
         .assert_not_found();
     let post = create!(Post::factory() { user: &editor }).recycle(&forge).await?;
     app.halogen()
         .tenant(&forge)
         .edit::<PostResource>(post.id)
-        .acting_as_staff(&editor)
+        .acting_as_past_challenge(&editor)
         .await
         .assert_halogen()
         .equals("optionLabels", json!({ "user_id": "Zoe Editor" }));
@@ -580,10 +588,11 @@ async fn the_subcategories_are_the_categorys_children(app: Application) -> larav
         .halogen()
         .tenant(&forge)
         .create::<PostResource>()
-        .acting_as_staff(&editor)
+        .acting_as_past_challenge(&editor)
         .await
-        .assert_halogen();
-    let subcategory = create.form_field("subcategory_id");
+        .assert_halogen()
+        .resource::<PostResource>();
+    let subcategory = create.form_field(Post::subcategory_id);
     assert_eq!(subcategory["optionsFrom"], "category_id");
     assert!(
         subcategory.get("options").is_none(),
@@ -596,7 +605,9 @@ async fn the_subcategories_are_the_categorys_children(app: Application) -> larav
             Some(parent) => panel.query([("parent", parent)]),
             None => panel,
         };
-        panel.options::<PostResource>("subcategory_id").acting_as_staff(&editor)
+        panel
+            .options::<PostResource>(Post::subcategory_id)
+            .acting_as_past_challenge(&editor)
     };
     assert_eq!(
         options(Some(news.id.to_string())).await.json(),
@@ -613,8 +624,8 @@ async fn the_subcategories_are_the_categorys_children(app: Application) -> larav
     app.halogen()
         .tenant(&forge)
         .query([("parent", news.id)])
-        .options::<PostResource>("title")
-        .acting_as_staff(&editor)
+        .options::<PostResource>(Post::title)
+        .acting_as_past_challenge(&editor)
         .await
         .assert_not_found();
     Ok(())
@@ -638,7 +649,7 @@ async fn a_create_chooses_among_the_subcategories_of_the_category_it_writes(app:
                     .set(Post::category_id, category)
                     .set(Post::subcategory_id, subcategory),
             )
-            .acting_as_staff(&editor)
+            .acting_as_past_challenge(&editor)
     };
 
     store("Elsewhere", Some(news.id), Some(databases.id))
@@ -698,7 +709,7 @@ async fn an_update_checks_the_subcategory_against_the_category(app: Application)
         app.halogen()
             .tenant(&forge)
             .update::<PostResource>(post.id, input)
-            .acting_as_staff(&editor)
+            .acting_as_past_challenge(&editor)
     };
     let edited = format!("/admin/forge/posts/{}/edit", post.id);
 
@@ -742,13 +753,13 @@ async fn an_update_checks_the_subcategory_against_the_category(app: Application)
     app.halogen()
         .tenant(&forge)
         .update::<PostResource>(post.id, edit_of(&post).set(Post::category_id, news.id))
-        .acting_as_staff(&editor)
+        .acting_as_past_challenge(&editor)
         .await
         .assert_redirect_to(&edited);
     app.halogen()
         .tenant(&forge)
         .update::<PostResource>(post.id, edit_of(&post).set(Post::category_id, tutorials.id))
-        .acting_as_staff(&editor)
+        .acting_as_past_challenge(&editor)
         .await
         .assert_unprocessable()
         .assert_invalid_messages(&[("subcategory_id", "The selected subcategory is invalid.")]);
@@ -795,10 +806,11 @@ async fn the_tags_select_syncs_the_chosen_tags_through_the_join_table(app: Appli
         .halogen()
         .tenant(&forge)
         .create::<PostResource>()
-        .acting_as_staff(&editor)
+        .acting_as_past_challenge(&editor)
         .await
-        .assert_halogen();
-    let field = create.form_field("tags");
+        .assert_halogen()
+        .resource::<PostResource>();
+    let field = create.form_field(FieldPath::relationship(Post::tags));
     assert_eq!(field["component"], "Select");
     assert_eq!(field["multiple"], true);
     assert_eq!(field["relationship"], json!({ "titleAttribute": "name" }));
@@ -808,8 +820,8 @@ async fn the_tags_select_syncs_the_chosen_tags_through_the_join_table(app: Appli
         .halogen()
         .tenant(&forge)
         .search("r")
-        .options::<PostResource>("tags")
-        .acting_as_staff(&editor)
+        .options::<PostResource>(FieldPath::relationship(Post::tags))
+        .acting_as_past_challenge(&editor)
         .await
         .json();
     let labels: Vec<&Value> = options
@@ -823,7 +835,7 @@ async fn the_tags_select_syncs_the_chosen_tags_through_the_join_table(app: Appli
     app.halogen()
         .tenant(&forge)
         .store::<PostResource>(new_post(&editor, "Tagged").set_relationship(Post::tags, [rust.id, react.id]))
-        .acting_as_staff(&editor)
+        .acting_as_past_challenge(&editor)
         .await
         .assert_redirect_contains("/edit");
     let post = Post::first_where(Post::title.eq("Tagged")).await?.expect("created");
@@ -833,7 +845,7 @@ async fn the_tags_select_syncs_the_chosen_tags_through_the_join_table(app: Appli
     app.halogen()
         .tenant(&forge)
         .edit::<PostResource>(post.id)
-        .acting_as_staff(&editor)
+        .acting_as_past_challenge(&editor)
         .await
         .assert_halogen()
         .equals("record.tags", json!([rust.id.to_string(), react.id.to_string()]))
@@ -850,7 +862,7 @@ async fn the_tags_select_syncs_the_chosen_tags_through_the_join_table(app: Appli
         app.halogen()
             .tenant(&forge)
             .update::<PostResource>(post.id, input)
-            .acting_as_staff(&editor)
+            .acting_as_past_challenge(&editor)
     };
     let renamed = || FormData::new().set(Post::title, "Renamed");
     update(renamed().set_relationship(Post::tags, [laravel.id, rust.id]))
@@ -872,7 +884,7 @@ async fn the_tags_select_syncs_the_chosen_tags_through_the_join_table(app: Appli
         app.halogen()
             .tenant(&forge)
             .update_raw::<PostResource>(post.id, json!({ "title": post.title, "tags": tags }))
-            .acting_as_staff(&editor)
+            .acting_as_past_challenge(&editor)
             .await
             .assert_unprocessable()
             .assert_invalid(&["tags"]);
@@ -901,8 +913,8 @@ async fn the_tags_load_a_page_at_a_time_with_their_total(app: Application) -> la
             .tenant(&forge)
             .search(search)
             .query([("page", page)])
-            .options::<PostResource>("tags")
-            .acting_as_staff(&editor)
+            .options::<PostResource>(FieldPath::relationship(Post::tags))
+            .acting_as_past_challenge(&editor)
     };
     let labels = |options: &[halogen::schema::SelectOption]| -> Vec<String> {
         options.iter().map(|option| option.label.clone()).collect()
@@ -930,8 +942,8 @@ async fn the_tags_load_a_page_at_a_time_with_their_total(app: Application) -> la
     let list = app
         .halogen()
         .tenant(&forge)
-        .options::<PostResource>("tags")
-        .acting_as_staff(&editor)
+        .options::<PostResource>(FieldPath::relationship(Post::tags))
+        .acting_as_past_challenge(&editor)
         .await
         .assert_options();
     assert_eq!(list.len(), 50);
@@ -950,7 +962,7 @@ async fn a_hundred_thousand_tags_are_a_422_before_any_is_read(app: Application) 
         app.halogen()
             .tenant(&forge)
             .update_raw::<PostResource>(post.id, json!({ "title": post.title, "tags": tags }))
-            .acting_as_staff(&editor)
+            .acting_as_past_challenge(&editor)
     };
 
     // 100k keys, a 1.9 MB body, are refused before any of them reaches a query.
@@ -987,15 +999,15 @@ async fn a_contributor_who_lists_no_tags_keeps_the_ones_an_editor_chose(app: App
 
     app.halogen()
         .tenant(&forge)
-        .options::<PostResource>("tags")
-        .acting_as_staff(&contributor)
+        .options::<PostResource>(FieldPath::relationship(Post::tags))
+        .acting_as_past_challenge(&contributor)
         .await
         .assert_forbidden();
     let update = |tags: Vec<i64>| {
         app.halogen()
             .tenant(&forge)
             .update::<PostResource>(post.id, edit_of(&post).set_relationship(Post::tags, tags))
-            .acting_as_staff(&contributor)
+            .acting_as_past_challenge(&contributor)
     };
     update(vec![laravel.id])
         .await
@@ -1025,7 +1037,7 @@ async fn a_save_that_a_hook_refuses_rolls_the_tag_sync_back(app: Application) ->
     app.halogen()
         .tenant(&forge)
         .store::<PostResource>(new_post(&editor, "Taken").set_relationship(Post::tags, [laravel.id]))
-        .acting_as_staff(&editor)
+        .acting_as_past_challenge(&editor)
         .from("/admin/forge/posts/create")
         .follow_redirects()
         .await
@@ -1043,7 +1055,7 @@ async fn a_save_that_a_hook_refuses_rolls_the_tag_sync_back(app: Application) ->
                 .set(Post::title, "Taken")
                 .set_relationship(Post::tags, [laravel.id]),
         )
-        .acting_as_staff(&editor)
+        .acting_as_past_challenge(&editor)
         .from(&format!("/admin/forge/posts/{}/edit", post.id))
         .follow_redirects()
         .await
@@ -1068,36 +1080,35 @@ async fn a_create_link_fills_only_the_fields_that_the_writer_may_change(app: App
 
     // A contributor can't see the fee or the featured flag, nor publish, and no one chooses the
     // author.
-    let page = app.get(&url).acting_as_staff(&contributor).await;
-    let page = page.assert_halogen();
-    assert_eq!(page.form_field("title")["default"], "Pitch");
+    let page = app.get(&url).acting_as_past_challenge(&contributor).await;
+    let page = page.assert_halogen().resource::<PostResource>();
+    assert_eq!(page.form_field(Post::title)["default"], "Pitch");
     assert_eq!(
-        page.form_field("reading_time")["default"],
+        page.form_field(Post::reading_time)["default"],
         5,
         "the text is read as the column's number"
     );
     assert_ne!(
-        page.form_field("published")["default"],
+        page.form_field(Post::published)["default"],
         true,
         "a field they can't change keeps its own"
     );
-    for hidden in ["fee", "featured"] {
-        page.assert_form_field_does_not_exist(hidden);
-    }
+    page.assert_form_field_does_not_exist(Post::fee)
+        .assert_form_field_does_not_exist(Post::featured);
     assert!(
-        page.form_field("user_id").get("default").is_none(),
+        page.form_field(Post::user_id).get("default").is_none(),
         "the server sets the author"
     );
     page.equals("optionLabels", json!({}));
 
     // An admin sees and changes them, and a value that isn't one of its column's is left out.
     let url = format!("{url}&fill[expires_on]=soon");
-    let page = app.get(&url).acting_as_staff(&admin).await;
-    let page = page.assert_halogen();
-    assert_eq!(page.form_field("fee")["default"], 500);
-    assert_eq!(page.form_field("published")["default"], true);
-    assert_eq!(page.form_field("featured")["default"], true);
-    assert!(page.form_field("expires_on").get("default").is_none());
+    let page = app.get(&url).acting_as_past_challenge(&admin).await;
+    let page = page.assert_halogen().resource::<PostResource>();
+    assert_eq!(page.form_field(Post::fee)["default"], 500);
+    assert_eq!(page.form_field(Post::published)["default"], true);
+    assert_eq!(page.form_field(Post::featured)["default"], true);
+    assert!(page.form_field(Post::expires_on).get("default").is_none());
     Ok(())
 }
 
@@ -1112,7 +1123,7 @@ async fn saving_a_live_post_says_that_readers_see_it(app: Application) -> larave
     app.halogen()
         .tenant(&forge)
         .update::<PostResource>(post.id, edit_of(&post))
-        .acting_as_staff(&editor)
+        .acting_as_past_challenge(&editor)
         .follow_redirects()
         .await
         .assert_halogen()

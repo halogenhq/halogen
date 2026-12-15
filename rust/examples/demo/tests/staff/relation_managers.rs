@@ -11,20 +11,14 @@ use halogen::Status;
 use halogen::action::{AssociateAction, DeleteAction, DissociateAction};
 use halogen::events::{RecordCreated, RecordUpdated};
 use halogen::testing::prelude::*;
+use halogen::testing::{AssertableHalogenPage, FieldPath, TestRelationManager};
 use laravel::event;
 use laravel::model::{create, joined};
 use laravel::testing::prelude::*;
 use laravel::time::civil;
 use serde_json::Value;
 
-use crate::support::ActingAsStaff;
 use crate::support::{draft, forge, staff};
-
-/// The panel's asset version, which a partial reload sends.
-async fn version(app: &Application, user: &User) -> String {
-    let page = app.get("/admin/forge").acting_as_staff(user).await;
-    page.assert_inertia().page().version.clone()
-}
 
 /// The titles of the records of a manager's table, in its order.
 fn titles(page: &AssertableHalogenPage, prop: &str) -> Vec<String> {
@@ -61,7 +55,7 @@ async fn a_managers_table_loads_when_its_tab_asks_for_it(app: Application) -> la
         .halogen()
         .tenant(&forge)
         .edit::<StaffResource>(owner.id)
-        .acting_as_staff(&owner)
+        .acting_as_past_challenge(&owner)
         .await;
     page.assert_halogen()
         .equals(
@@ -76,8 +70,8 @@ async fn a_managers_table_loads_when_its_tab_asks_for_it(app: Application) -> la
         .missing("relationManager:reviewed_posts");
 
     // The tab's `<WhenVisible>` asks for its table alone, which pages without counting.
-    let version = version(&app, &owner).await;
-    let reload = posts.reload(&version).acting_as_staff(&owner).await;
+    let version = app.halogen::<User>().asset_version().await;
+    let reload = posts.reload(&version).acting_as_past_challenge(&owner).await;
     reload.assert_ok();
     let reload = reload.assert_halogen_partial_reload();
     reload
@@ -107,7 +101,7 @@ async fn a_managers_table_loads_when_its_tab_asks_for_it(app: Application) -> la
         .clone()
         .search("sec")
         .page()
-        .acting_as_staff(&owner)
+        .acting_as_past_challenge(&owner)
         .await
         .assert_halogen();
     assert_eq!(titles(&deep, &posts.prop()), ["Second"]);
@@ -135,7 +129,11 @@ async fn a_writer_creates_edits_and_deletes_their_posts_and_tags_them(app: Appli
         .relation_manager::<StaffResource, PostsRelationManager>(owner.id);
     let from = format!("/admin/forge/staff/{}/edit?relation=posts", owner.id);
 
-    let tags = posts.options("tags", "r").acting_as_staff(&owner).await.json();
+    let tags = posts
+        .options(FieldPath::relationship(Post::tags), "r")
+        .acting_as_past_challenge(&owner)
+        .await
+        .json();
     assert_eq!(tags.as_array().map(Vec::len), Some(2), "{tags}");
 
     posts
@@ -145,7 +143,7 @@ async fn a_writer_creates_edits_and_deletes_their_posts_and_tags_them(app: Appli
                 .set(Post::stage, Stage::InReview)
                 .set_relationship(Post::tags, [rust.id]),
         )
-        .acting_as_staff(&owner)
+        .acting_as_past_challenge(&owner)
         .from(&from)
         .follow_redirects()
         .await
@@ -160,7 +158,7 @@ async fn a_writer_creates_edits_and_deletes_their_posts_and_tags_them(app: Appli
     let tagged: Vec<i64> = created.tags().query().get().await?.iter().map(|tag| tag.id).collect();
     assert_eq!(tagged, [rust.id]);
 
-    let edit = posts.edit(created.id).acting_as_staff(&owner).await.json();
+    let edit = posts.edit(created.id).acting_as_past_challenge(&owner).await.json();
     assert_eq!(edit["record"]["title"], "From the manager");
     assert_eq!(edit["record"]["tags"], json!([rust.id.to_string()]));
     assert_eq!(edit["optionLabels"]["tags"][0]["label"], "Rust");
@@ -174,7 +172,7 @@ async fn a_writer_creates_edits_and_deletes_their_posts_and_tags_them(app: Appli
                 .set(Post::stage, Stage::Draft)
                 .set_relationship(Post::tags, [react.id]),
         )
-        .acting_as_staff(&owner)
+        .acting_as_past_challenge(&owner)
         .submitted_from(&from)
         .await
         .assert_redirect_contains("/edit?relation=posts");
@@ -185,7 +183,7 @@ async fn a_writer_creates_edits_and_deletes_their_posts_and_tags_them(app: Appli
 
     posts
         .call_action::<DeleteAction>(created.id, ())
-        .acting_as_staff(&owner)
+        .acting_as_past_challenge(&owner)
         .submitted_from(&from)
         .await
         .assert_redirect_contains("/edit?relation=posts");
@@ -212,8 +210,8 @@ async fn a_contributor_files_no_post_in_a_category_they_cant_list(app: Applicati
     let from = format!("/admin/forge/staff/{}/edit?relation=posts", contributor.id);
 
     posts
-        .options("category_id", "")
-        .acting_as_staff(&contributor)
+        .options(Post::category_id, "")
+        .acting_as_past_challenge(&contributor)
         .await
         .assert_forbidden();
     posts
@@ -222,13 +220,13 @@ async fn a_contributor_files_no_post_in_a_category_they_cant_list(app: Applicati
                 .set(Post::title, "Filed")
                 .set(Post::category_id, news.id),
         )
-        .acting_as_staff(&contributor)
+        .acting_as_past_challenge(&contributor)
         .submitted_from(&from)
         .await
         .assert_redirect_back_with_errors(&["category_id"]);
     posts
         .store(FormData::new().set(Post::title, "Unfiled"))
-        .acting_as_staff(&contributor)
+        .acting_as_past_challenge(&contributor)
         .submitted_from(&from)
         .await
         .assert_redirect_contains("/edit?relation=posts");
@@ -248,16 +246,20 @@ async fn a_staff_record_the_user_cant_update_is_forbidden(app: Application) -> l
         .tenant(&forge)
         .relation_manager::<StaffResource, PostsRelationManager>(admin.id);
 
-    posts.page().acting_as_staff(&editor).await.assert_status(403);
+    posts.page().acting_as_past_challenge(&editor).await.assert_status(403);
     posts
         .store(FormData::new().set(Post::title, "Sneaky"))
-        .acting_as_staff(&editor)
+        .acting_as_past_challenge(&editor)
         .await
         .assert_status(403);
-    posts.edit(theirs.id).acting_as_staff(&editor).await.assert_status(403);
+    posts
+        .edit(theirs.id)
+        .acting_as_past_challenge(&editor)
+        .await
+        .assert_status(403);
     posts
         .call_action::<DeleteAction>(theirs.id, ())
-        .acting_as_staff(&editor)
+        .acting_as_past_challenge(&editor)
         .await
         .assert_status(403);
     assert!(Post::first_where(Post::title.eq("Sneaky")).await?.is_none());
@@ -276,12 +278,20 @@ async fn a_partial_reload_by_a_user_who_lost_access_to_the_record_is_forbidden(
         .halogen::<User>()
         .tenant(&forge)
         .relation_manager::<StaffResource, PostsRelationManager>(owner.id);
-    let version = version(&app, &editor).await;
-    posts.reload(&version).acting_as_staff(&editor).await.assert_ok();
+    let version = app.halogen::<User>().asset_version().await;
+    posts
+        .reload(&version)
+        .acting_as_past_challenge(&editor)
+        .await
+        .assert_ok();
 
     // Promoted to admin, whom only admins edit.
     owner.update().role(Role::Admin).await?;
-    posts.reload(&version).acting_as_staff(&editor).await.assert_status(403);
+    posts
+        .reload(&version)
+        .acting_as_past_challenge(&editor)
+        .await
+        .assert_status(403);
     Ok(())
 }
 
@@ -299,14 +309,18 @@ async fn a_post_outside_the_post_resources_scope_is_invisible(app: Application) 
         .tenant(&forge)
         .relation_manager::<StaffResource, ReviewsRelationManager>(author.id);
 
-    let page = reviews.page().acting_as_staff(&author).await.assert_halogen();
+    let page = reviews.page().acting_as_past_challenge(&author).await.assert_halogen();
     assert_eq!(titles(&page, &reviews.prop()), ["Own draft"]);
     // The Reviews tab lists no Edit, so it edits nothing; its Dissociate reaches only the posts in
     // scope, and finds no other.
-    reviews.edit(own.id).acting_as_staff(&author).await.assert_status(403);
+    reviews
+        .edit(own.id)
+        .acting_as_past_challenge(&author)
+        .await
+        .assert_status(403);
     reviews
         .call_action::<DissociateAction>(foreign.id, ())
-        .acting_as_staff(&author)
+        .acting_as_past_challenge(&author)
         .from(&reviews.page_url())
         .follow_redirects()
         .await
@@ -317,7 +331,7 @@ async fn a_post_outside_the_post_resources_scope_is_invisible(app: Application) 
     // Associating offers the posts of the scope that the user doesn't review yet.
     let options = reviews
         .linkable::<AssociateAction>("")
-        .acting_as_staff(&author)
+        .acting_as_past_challenge(&author)
         .await
         .json();
     let labels: Vec<&Value> = options
@@ -330,7 +344,7 @@ async fn a_post_outside_the_post_resources_scope_is_invisible(app: Application) 
     let unrelated = draft(&other, "Bob's other draft").await?;
     reviews
         .link::<AssociateAction>([unrelated.id])
-        .acting_as_staff(&author)
+        .acting_as_past_challenge(&author)
         .await
         .assert_status(422);
     assert_eq!(Post::find_or_fail(unrelated.id).await?.reviewer_id, None);
@@ -355,7 +369,7 @@ async fn only_an_editor_assigns_and_releases_reviews(app: Application) -> larave
         reviews.call_action::<DissociateAction>(own.id, ()),
     ] {
         request
-            .acting_as_staff(&author)
+            .acting_as_past_challenge(&author)
             .from(&reviews.page_url())
             .follow_redirects()
             .await
@@ -367,14 +381,14 @@ async fn only_an_editor_assigns_and_releases_reviews(app: Application) -> larave
 
     reviews
         .link::<AssociateAction>([unreviewed.id])
-        .acting_as_staff(&editor)
+        .acting_as_past_challenge(&editor)
         .submitted_from(&reviews.page_url())
         .await
         .assert_redirect();
     assert_eq!(Post::find_or_fail(unreviewed.id).await?.reviewer_id, Some(author.id));
     reviews
         .call_action::<DissociateAction>(own.id, ())
-        .acting_as_staff(&editor)
+        .acting_as_past_challenge(&editor)
         .submitted_from(&reviews.page_url())
         .await
         .assert_redirect();
@@ -397,33 +411,33 @@ async fn a_precognitive_associate_or_dissociate_checks_the_reviews_and_writes_no
         .relation_manager::<StaffResource, ReviewsRelationManager>(author.id);
     reviews
         .link::<AssociateAction>([unreviewed.id])
-        .acting_as_staff(&editor)
+        .acting_as_past_challenge(&editor)
         .precognitive()
         .await
         .assert_precognition_valid();
     reviews
         .call_action::<DissociateAction>(own.id, ())
-        .acting_as_staff(&editor)
+        .acting_as_past_challenge(&editor)
         .precognitive()
         .await
         .assert_precognition_valid();
     // A post that the author reviews already is no post to associate, as the run finds it.
     reviews
         .link::<AssociateAction>([own.id])
-        .acting_as_staff(&editor)
+        .acting_as_past_challenge(&editor)
         .precognitive()
         .await
-        .assert_precognition_invalid(&["records"]);
+        .assert_precognition_link_invalid();
     // The author, whom the post policy denies the choice, is refused as the run is.
     reviews
         .link::<AssociateAction>([unreviewed.id])
-        .acting_as_staff(&author)
+        .acting_as_past_challenge(&author)
         .precognitive()
         .await
         .assert_forbidden();
     reviews
         .call_action::<DissociateAction>(own.id, ())
-        .acting_as_staff(&author)
+        .acting_as_past_challenge(&author)
         .precognitive()
         .await
         .assert_forbidden();
@@ -453,11 +467,11 @@ async fn a_managers_live_change_is_authorized_as_its_save(app: Application) -> l
 
     // The manager's forms have no live field, so a change that the save allows finds none.
     for key in [None, Some(post.id)] {
-        change(key).acting_as_staff(&editor).await.assert_not_found();
+        change(key).acting_as_past_challenge(&editor).await.assert_not_found();
     }
     // A viewer, who neither creates nor edits the writer's posts, is refused before any field.
     for key in [None, Some(post.id)] {
-        change(key).acting_as_staff(&viewer).await.assert_forbidden();
+        change(key).acting_as_past_challenge(&viewer).await.assert_forbidden();
     }
     assert_eq!(Post::find_or_fail(post.id).await?.title, "Before");
     Ok(())
@@ -476,7 +490,11 @@ async fn the_reviews_page_by_their_own_cursor(app: Application) -> laravel::Resu
         .relation_manager::<StaffResource, ReviewsRelationManager>(reviewer.id);
     let prop = reviews.prop();
 
-    let first = reviews.page().acting_as_staff(&reviewer).await.assert_halogen();
+    let first = reviews
+        .page()
+        .acting_as_past_challenge(&reviewer)
+        .await
+        .assert_halogen();
     assert_eq!(titles(&first, &prop).len(), 10);
     let next = first
         .prop(&format!("{prop}.records.next_cursor"))
@@ -489,13 +507,13 @@ async fn the_reviews_page_by_their_own_cursor(app: Application) -> laravel::Resu
         .clone()
         .query([("cursor", next.as_str())])
         .page()
-        .acting_as_staff(&reviewer)
+        .acting_as_past_challenge(&reviewer)
         .await
         .assert_halogen();
     assert_eq!(titles(&second, &prop), ["Review 11"]);
     let outer = app
         .get(format!("{}&cursor={next}", reviews.page_url()))
-        .acting_as_staff(&reviewer)
+        .acting_as_past_challenge(&reviewer)
         .await
         .assert_halogen();
     assert_eq!(titles(&outer, &prop).len(), 10);
@@ -511,7 +529,7 @@ async fn the_view_pages_managers_are_read_only(app: Application) -> laravel::Res
 
     let view = app
         .get(format!("/admin/forge/staff/{}?relation=posts", writer.id))
-        .acting_as_staff(&viewer)
+        .acting_as_past_challenge(&viewer)
         .await
         .assert_halogen();
     view.component("Halogen/Resources/View")
@@ -524,7 +542,7 @@ async fn the_view_pages_managers_are_read_only(app: Application) -> laravel::Res
         .tenant(&forge)
         .relation_manager::<StaffResource, PostsRelationManager>(writer.id)
         .call_action::<DeleteAction>(post.id, ())
-        .acting_as_staff(&viewer)
+        .acting_as_past_challenge(&viewer)
         .await
         .assert_status(403);
     Ok(())
@@ -542,7 +560,7 @@ async fn an_editor_publishes_a_writers_post_from_their_record(app: Application) 
         .relation_manager::<StaffResource, PostsRelationManager>(author.id);
 
     // The row offers the posts' own Publish, whose modal opens on the staff record.
-    let page = posts.page().acting_as_staff(&editor).await.assert_halogen();
+    let page = posts.page().acting_as_past_challenge(&editor).await.assert_halogen();
     let rows: Vec<&Value> = page
         .prop(&format!("{}.resource.table.recordActions", posts.prop()))
         .and_then(Value::as_array)
@@ -558,7 +576,7 @@ async fn an_editor_publishes_a_writers_post_from_their_record(app: Application) 
 
     posts
         .call_action::<Publish>(post.id, PublishInput { published_at: None })
-        .acting_as_staff(&editor)
+        .acting_as_past_challenge(&editor)
         .from(&posts.page_url())
         .follow_redirects()
         .await
@@ -590,7 +608,7 @@ async fn publish_on_a_staff_record_needs_the_record_the_action_and_the_posts_sco
     // nothing.
     manager(&admin)
         .call_action::<Publish>(post.id, now())
-        .acting_as_staff(&editor)
+        .acting_as_past_challenge(&editor)
         .await
         .assert_status(403);
 
@@ -599,7 +617,7 @@ async fn publish_on_a_staff_record_needs_the_record_the_action_and_the_posts_sco
     let filed = draft(&contributor, "Filed").await?;
     manager(&contributor)
         .call_action::<Publish>(filed.id, now())
-        .acting_as_staff(&contributor)
+        .acting_as_past_challenge(&contributor)
         .await
         .assert_status(403);
 
@@ -608,7 +626,7 @@ async fn publish_on_a_staff_record_needs_the_record_the_action_and_the_posts_sco
     handed.update().user_id(other.id).await?;
     manager(&author)
         .call_action::<Publish>(handed.id, now())
-        .acting_as_staff(&editor)
+        .acting_as_past_challenge(&editor)
         .await
         .assert_status(404);
 
@@ -631,16 +649,20 @@ async fn a_reviewer_reads_a_draft_in_its_view_modal(app: Application) -> laravel
         .tenant(&forge)
         .relation_manager::<StaffResource, ReviewsRelationManager>(editor.id);
 
-    let view = reviews.view(post.id).acting_as_staff(&editor).await.json();
+    let view = reviews.view(post.id).acting_as_past_challenge(&editor).await.json();
     assert_eq!(view["record"]["title"], "Under review");
     assert_eq!(view["record"]["excerpt"], "Why borrowing matters.");
     // The rows open no edit modal.
-    reviews.edit(post.id).acting_as_staff(&editor).await.assert_status(403);
+    reviews
+        .edit(post.id)
+        .acting_as_past_challenge(&editor)
+        .await
+        .assert_status(403);
 
     // The View page's tab keeps the View modal, and only it.
     let page = app
         .get(format!("/admin/forge/staff/{}?relation=reviewed_posts", editor.id))
-        .acting_as_staff(&viewer)
+        .acting_as_past_challenge(&viewer)
         .await
         .assert_halogen();
     page.component("Halogen/Resources/View")
@@ -654,11 +676,11 @@ async fn a_reviewer_reads_a_draft_in_its_view_modal(app: Application) -> laravel
         .prop("relationManager:reviewed_posts.recordActions")
         .expect("the rows' actions");
     assert_eq!(states[post.id.to_string()], json!({ "view": {} }));
-    let view = reviews.view(post.id).acting_as_staff(&viewer).await.json();
+    let view = reviews.view(post.id).acting_as_past_challenge(&viewer).await.json();
     assert_eq!(view["record"]["title"], "Under review");
     reviews
         .call_action::<DissociateAction>(post.id, ())
-        .acting_as_staff(&viewer)
+        .acting_as_past_challenge(&viewer)
         .await
         .assert_status(403);
     Ok(())
@@ -683,7 +705,7 @@ async fn a_reviewer_is_assigned_only_unpublished_posts(app: Application) -> lara
 
     let options = reviews
         .linkable::<AssociateAction>("")
-        .acting_as_staff(&editor)
+        .acting_as_past_challenge(&editor)
         .await
         .json();
     let labels: Vec<&Value> = options
@@ -695,7 +717,7 @@ async fn a_reviewer_is_assigned_only_unpublished_posts(app: Application) -> lara
     assert_eq!(labels, ["Awaiting review"]);
     reviews
         .link::<AssociateAction>([published.id])
-        .acting_as_staff(&editor)
+        .acting_as_past_challenge(&editor)
         .await
         .assert_status(422);
     assert_eq!(Post::find_or_fail(published.id).await?.reviewer_id, None);
@@ -719,7 +741,7 @@ async fn the_tabs_count_a_writers_posts_and_reviews_after_the_page(app: Applicat
         .halogen()
         .tenant(&forge)
         .edit::<StaffResource>(author.id)
-        .acting_as_staff(&author)
+        .acting_as_past_challenge(&author)
         .await
         .assert_halogen()
         .missing("relationManagerBadges")
@@ -746,7 +768,7 @@ async fn a_moderators_record_has_no_posts_tab(app: Application) -> laravel::Resu
     app.halogen()
         .tenant(&forge)
         .edit::<StaffResource>(moderator.id)
-        .acting_as_staff(&admin)
+        .acting_as_past_challenge(&admin)
         .await
         .assert_halogen()
         .equals(
@@ -763,7 +785,7 @@ async fn a_moderators_record_has_no_posts_tab(app: Application) -> laravel::Resu
         .relation_manager::<StaffResource, PostsRelationManager>(moderator.id);
     posts
         .store(FormData::new().set(Post::title, "Ghost-written"))
-        .acting_as_staff(&admin)
+        .acting_as_past_challenge(&admin)
         .await
         .assert_status(404);
     assert!(Post::first_where(Post::title.eq("Ghost-written")).await?.is_none());
@@ -785,26 +807,26 @@ async fn a_managers_modal_validates_without_writing(app: Application) -> laravel
     let store = |title: &str| {
         posts
             .store(FormData::new().set(Post::title, title))
-            .acting_as_staff(&owner)
+            .acting_as_past_challenge(&owner)
             .precognitive_only([Post::title])
     };
-    store("").await.assert_precognition_invalid(&["title"]);
+    store("").await.assert_precognition_invalid([Post::title]);
     store("Draft").await.assert_precognition_valid();
 
     // The edit modal's, on its `update` route, where an older version is no conflict yet.
     let update = |title: &str| {
         posts
             .update(post.id, FormData::new().set(Post::title, title).version(json!(-1)))
-            .acting_as_staff(&owner)
+            .acting_as_past_challenge(&owner)
             .precognitive_only([Post::title])
     };
-    update("").await.assert_precognition_invalid(&["title"]);
+    update("").await.assert_precognition_invalid([Post::title]);
     update("After").await.assert_precognition_valid();
 
     // A row's Delete, which has no modal, is authorized and stops before it deletes.
     posts
         .call_action::<DeleteAction>(post.id, ())
-        .acting_as_staff(&owner)
+        .acting_as_past_challenge(&owner)
         .precognitive()
         .await
         .assert_precognition_valid();
@@ -847,8 +869,8 @@ async fn a_beats_row_shows_its_join_row_and_an_attach_adds_one(app: Application)
         .tenant(&forge)
         .relation_manager::<StaffResource, BeatsRelationManager>(editor.id);
 
-    let version = version(&app, &admin).await;
-    let reload = beats.reload(&version).acting_as_staff(&admin).await;
+    let version = app.halogen::<User>().asset_version().await;
+    let reload = beats.reload(&version).acting_as_past_challenge(&admin).await;
     reload.assert_ok();
     let reload = reload.assert_halogen_partial_reload();
     let prop = beats.prop();
@@ -876,7 +898,7 @@ async fn a_beats_row_shows_its_join_row_and_an_attach_adds_one(app: Application)
     ))
     .header("accept", "application/json")
     .json(json!({ "records": [releases.id.to_string()], "since": "next spring" }))
-    .acting_as_staff(&admin)
+    .acting_as_past_challenge(&admin)
     .await
     .assert_invalid(&["since"]);
     assert_eq!(editor.categories().get().await?.len(), 1);
@@ -889,7 +911,7 @@ async fn a_beats_row_shows_its_join_row_and_an_attach_adds_one(app: Application)
                 .set(Beat::lead_editor, true)
                 .set(Beat::since, Some(civil::date(2026, 12, 1))),
         )
-        .acting_as_staff(&admin)
+        .acting_as_past_challenge(&admin)
         .await
         .assert_redirect();
     let rows = editor
@@ -929,7 +951,7 @@ async fn an_admin_exports_one_writers_posts_with_their_fees(app: Application) ->
         .relation_manager::<StaffResource, PostsRelationManager>(writer.id);
 
     // The header offers the export beside Create.
-    let page = posts.page().acting_as_staff(&admin).await;
+    let page = posts.page().acting_as_past_challenge(&admin).await;
     let page = page.assert_halogen();
     let names: Vec<&str> = page
         .prop(&format!("{}.resource.table.headerActions", posts.prop()))
@@ -942,11 +964,15 @@ async fn an_admin_exports_one_writers_posts_with_their_fees(app: Application) ->
 
     // The file holds the writer's posts alone, searched as the table is, with the fee of each.
     let download = async |user: &User, posts: &TestRelationManager<'_, User, PostsRelationManager>| {
-        let started = posts.export().acting_as_staff(user).header("x-inertia", "true").await;
+        let started = posts
+            .export()
+            .acting_as_past_challenge(user)
+            .header("x-inertia", "true")
+            .await;
         started.assert_status(409);
         let link = started.header("x-inertia-location").expect("the link").to_owned();
         assert!(link.contains("/admin/forge/staff/exports/streams/"), "{link}");
-        let file = app.get(link.as_str()).acting_as_staff(user).await;
+        let file = app.get(link.as_str()).acting_as_past_challenge(user).await;
         file.assert_ok().assert_download("posts.csv");
         file.text()
     };
@@ -974,8 +1000,16 @@ async fn an_admin_exports_one_writers_posts_with_their_fees(app: Application) ->
 
     // A writer's scope hides every colleague. A viewer can find the record but cannot edit it.
     let colleague = staff(Role::Author).await?;
-    posts.export().acting_as_staff(&colleague).await.assert_not_found();
+    posts
+        .export()
+        .acting_as_past_challenge(&colleague)
+        .await
+        .assert_not_found();
     let viewer = staff(Role::Viewer).await?;
-    posts.export().acting_as_staff(&viewer).await.assert_forbidden();
+    posts
+        .export()
+        .acting_as_past_challenge(&viewer)
+        .await
+        .assert_forbidden();
     Ok(())
 }

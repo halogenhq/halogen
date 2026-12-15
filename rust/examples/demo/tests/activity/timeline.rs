@@ -7,11 +7,12 @@ use app::models::{ActivityEntry, Post, Role};
 use halogen::activity_log::{ActivityLogStore, NewActivity};
 use halogen::events::{FieldChange, Origin};
 use halogen::testing::prelude::*;
+use halogen::testing::{ActivityEvent, AssertableHalogenPage};
 use laravel::testing::prelude::*;
 use serde_json::Value;
 
 use crate::edit_of;
-use crate::support::{ActingAsStaff, draft, forge, staff};
+use crate::support::{draft, forge, staff};
 
 /// The timeline's entry of `event` in the page's `activity` prop.
 fn timeline_entry<'a>(timeline: &'a AssertableHalogenPage<()>, event: &str) -> &'a Value {
@@ -34,7 +35,7 @@ async fn a_writers_fee_is_in_the_admins_timeline_and_never_in_a_viewers_props(ap
     app.halogen()
         .tenant(&forge)
         .update::<PostResource>(post.id, edit_of(&post).set(Post::fee, 1_500_000))
-        .acting_as_staff(&admin)
+        .acting_as_past_challenge(&admin)
         .await
         .assert_redirect();
     app.halogen()
@@ -50,7 +51,7 @@ async fn a_writers_fee_is_in_the_admins_timeline_and_never_in_a_viewers_props(ap
         .halogen()
         .tenant(&forge)
         .show::<PostResource>(post.id)
-        .acting_as_staff(&admin)
+        .acting_as_past_challenge(&admin)
         .await
         .assert_halogen();
     view.equals("hasActivity", true).missing("activity").equals(
@@ -76,7 +77,7 @@ async fn a_writers_fee_is_in_the_admins_timeline_and_never_in_a_viewers_props(ap
         .halogen()
         .tenant(&forge)
         .show::<PostResource>(post.id)
-        .acting_as_staff(&viewer)
+        .acting_as_past_challenge(&viewer)
         .await
         .assert_halogen();
     let timeline = view.reload_only(&["activity"]).await;
@@ -101,13 +102,13 @@ async fn the_timeline_shows_the_writers_edit_and_the_editors_publish(app: Applic
     app.halogen()
         .tenant(&forge)
         .update::<PostResource>(post.id, edit_of(&post).set(Post::title, "Ownership, explained again"))
-        .acting_as_staff(&author)
+        .acting_as_past_challenge(&author)
         .await
         .assert_redirect();
     app.halogen()
         .tenant(&forge)
         .call_action::<PostResource, Publish>(post.id, PublishInput { published_at: None })
-        .acting_as_staff(&editor)
+        .acting_as_past_challenge(&editor)
         .from("/admin/forge/posts")
         .await
         .assert_redirect();
@@ -123,7 +124,7 @@ async fn the_timeline_shows_the_writers_edit_and_the_editors_publish(app: Applic
         .halogen()
         .tenant(&forge)
         .show::<PostResource>(post.id)
-        .acting_as_staff(&editor)
+        .acting_as_past_challenge(&editor)
         .await
         .assert_halogen()
         .reload_only(&["activity"])
@@ -187,7 +188,7 @@ async fn an_edit_through_claude_reads_via_claude_and_never_shows_its_token(app: 
         .halogen()
         .tenant(&forge)
         .show::<PostResource>(post.id)
-        .acting_as_staff(&admin)
+        .acting_as_past_challenge(&admin)
         .await
         .assert_halogen()
         .reload_only(&["activity"])
@@ -198,7 +199,7 @@ async fn an_edit_through_claude_reads_via_claude_and_never_shows_its_token(app: 
 
     let page = app
         .get("/admin/forge/activity")
-        .acting_as_staff(&admin)
+        .acting_as_past_challenge(&admin)
         .await
         .assert_halogen();
     let row = page

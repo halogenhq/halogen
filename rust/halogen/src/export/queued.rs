@@ -66,8 +66,8 @@ pub const PLAN_TIMEOUT: Duration = Duration::from_secs(30 * 60);
 /// records and queues its batch, then the batch's job for each range of its list's order, and the
 /// callback that writes the file, notifies its user and deletes the jobs' parts. `#[halogen::resource]`
 /// implements it for a resource with `export`, and `halogen::testing` runs them one at a time
-/// ([`BatchAssertions::queued_export_plan`](crate::testing::BatchAssertions::queued_export_plan) and
-/// [`BatchAssertions::queued_export`](crate::testing::BatchAssertions::queued_export)).
+/// ([`AssertsQueuedExports::queued_export_plan`](crate::testing::AssertsQueuedExports::queued_export_plan) and
+/// [`AssertsQueuedExports::queued_export`](crate::testing::AssertsQueuedExports::queued_export)).
 pub trait ExportJobs {
     /// The job that plans the export.
     type Plan: laravel::queue::Job + Clone;

@@ -78,6 +78,7 @@ mod run_bulk_action {
     use app::admin::resources::OrderResource;
     use app::models::{Order, OrderStatus, User};
     use halogen::Status;
+    use halogen::action::Outcome;
     use halogen::testing::prelude::*;
     use laravel::model::create;
     use laravel::testing::prelude::*;

@@ -6,13 +6,13 @@
 use app::admin::actions::{DownloadFeeStatement, RegenerateApiToken};
 use app::admin::resources::StaffResource;
 use app::models::{Post, Role, User};
+use halogen::testing::AssertableHalogenPage;
 use halogen::testing::prelude::*;
 use laravel::model::create;
 use laravel::testing::prelude::*;
 use serde_json::Value;
 
-use crate::support::staff;
-use crate::support::{ActingAsStaff, forge};
+use crate::support::{forge, staff};
 
 /// The "API access" section of the Security tab, as the page gives it.
 fn api_access_section(page: &AssertableHalogenPage) -> Option<Value> {
@@ -42,7 +42,7 @@ async fn an_admin_regenerates_a_staff_members_api_token_in_the_form(app: Applica
         .halogen()
         .tenant(&forge)
         .edit::<StaffResource>(leaving.id)
-        .acting_as_staff(&admin)
+        .acting_as_past_challenge(&admin)
         .await
         .assert_halogen();
     page.equals("record.api_token", "tok_old")
@@ -61,7 +61,7 @@ async fn an_admin_regenerates_a_staff_members_api_token_in_the_form(app: Applica
         .tenant(&forge)
         .call_form_action::<StaffResource, RegenerateApiToken>(FormData::new().set(User::api_token, "tok_old"))
         .record(leaving.id)
-        .acting_as_staff(&admin)
+        .acting_as_past_challenge(&admin)
         .await;
     response.assert_ok();
     let token = response.patch().state["api_token"]
@@ -86,7 +86,7 @@ async fn an_admin_regenerates_a_staff_members_api_token_in_the_form(app: Applica
                 .set(User::role, leaving.role)
                 .set(User::api_token, token.as_str()),
         )
-        .acting_as_staff(&admin)
+        .acting_as_past_challenge(&admin)
         .await
         .assert_redirect();
     assert_eq!(User::find_or_fail(leaving.id).await?.api_token, Some(token));
@@ -103,7 +103,7 @@ async fn only_admins_see_and_regenerate_api_tokens(app: Application) -> laravel:
         .halogen()
         .tenant(&forge)
         .edit::<StaffResource>(writer.id)
-        .acting_as_staff(&editor)
+        .acting_as_past_challenge(&editor)
         .await
         .assert_halogen();
     page.missing("record.api_token")
@@ -117,7 +117,7 @@ async fn only_admins_see_and_regenerate_api_tokens(app: Application) -> laravel:
         .tenant(&forge)
         .call_form_action::<StaffResource, RegenerateApiToken>(FormData::new())
         .record(writer.id)
-        .acting_as_staff(&editor)
+        .acting_as_past_challenge(&editor)
         .await
         .assert_not_found();
 
@@ -134,7 +134,7 @@ async fn only_admins_see_and_regenerate_api_tokens(app: Application) -> laravel:
                 "api_token": "tok_forged",
             }),
         )
-        .acting_as_staff(&editor)
+        .acting_as_past_challenge(&editor)
         .await
         .assert_redirect();
     assert_eq!(
@@ -165,7 +165,7 @@ async fn an_admin_downloads_a_writers_fee_statement_through_a_one_time_link(app:
         .halogen()
         .tenant(&forge)
         .call_action::<StaffResource, DownloadFeeStatement>(writer.id, ())
-        .acting_as_staff(&admin)
+        .acting_as_past_challenge(&admin)
         .header("x-inertia", "true")
         .await;
     started.assert_status(409);
@@ -175,8 +175,11 @@ async fn an_admin_downloads_a_writers_fee_statement_through_a_one_time_link(app:
         "{link}"
     );
 
-    app.get(link.as_str()).acting_as_staff(&editor).await.assert_not_found();
-    let file = app.get(link.as_str()).acting_as_staff(&admin).await;
+    app.get(link.as_str())
+        .acting_as_past_challenge(&editor)
+        .await
+        .assert_not_found();
+    let file = app.get(link.as_str()).acting_as_past_challenge(&admin).await;
     file.assert_ok().assert_download("Freelancer fee statement.csv");
     let lines: Vec<String> = file.text().lines().map(str::to_owned).collect();
     assert_eq!(lines[0], "Title,Published at,Fee (VND)");
@@ -189,20 +192,23 @@ async fn an_admin_downloads_a_writers_fee_statement_through_a_one_time_link(app:
             "\"Ownership, explained\",,1500000",
         ]
     );
-    app.get(link.as_str()).acting_as_staff(&admin).await.assert_not_found();
+    app.get(link.as_str())
+        .acting_as_past_challenge(&admin)
+        .await
+        .assert_not_found();
 
     // Only admins see the fees, so the row offers the statement to no one else.
     app.halogen()
         .tenant(&forge)
         .index::<StaffResource>()
-        .acting_as_staff(&editor)
+        .acting_as_past_challenge(&editor)
         .await
         .assert_halogen()
         .assert_record_action_hidden::<DownloadFeeStatement>(writer.id);
     app.halogen()
         .tenant(&forge)
         .call_action::<StaffResource, DownloadFeeStatement>(writer.id, ())
-        .acting_as_staff(&editor)
+        .acting_as_past_challenge(&editor)
         .await
         .assert_forbidden();
     Ok(())

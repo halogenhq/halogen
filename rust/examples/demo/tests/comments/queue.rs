@@ -12,7 +12,6 @@ use laravel::testing::prelude::*;
 use laravel::time::Timestamp;
 use serde_json::Value;
 
-use crate::support::ActingAsStaff;
 use crate::support::{Queries, draft, forge, names, pending_comment, staff};
 
 #[laravel::test]
@@ -33,7 +32,7 @@ async fn the_queue_opens_on_the_pending_comments_newest_first(app: Application) 
         .halogen()
         .tenant(&forge)
         .index::<CommentResource>()
-        .acting_as_staff(&moderator)
+        .acting_as_past_challenge(&moderator)
         .await;
     let page = index
         .assert_halogen()
@@ -70,7 +69,7 @@ async fn the_queue_opens_on_the_pending_comments_newest_first(app: Application) 
             .tenant(&forge)
             .query([("tab", tab)])
             .index::<CommentResource>()
-            .acting_as_staff(&moderator)
+            .acting_as_past_challenge(&moderator)
             .await
             .assert_halogen()
             .equals("query.tab", tab)
@@ -96,7 +95,7 @@ async fn moderators_search_for_an_exact_phrase(app: Application) -> laravel::Res
         .tenant(&forge)
         .search("cheap watches")
         .index::<CommentResource>()
-        .acting_as_staff(&moderator)
+        .acting_as_past_challenge(&moderator)
         .await
         .assert_halogen()
         .assert_can_see_table_records([phrase.id])
@@ -117,7 +116,7 @@ async fn the_post_filter_searches_the_posts(app: Application) -> laravel::Result
     app.halogen()
         .tenant(&forge)
         .index::<CommentResource>()
-        .acting_as_staff(&moderator)
+        .acting_as_past_challenge(&moderator)
         .await
         .assert_halogen()
         .equals("filters.0.name", "post")
@@ -133,7 +132,7 @@ async fn the_post_filter_searches_the_posts(app: Application) -> laravel::Result
         .tenant(&forge)
         .search("Rust")
         .filter_options::<CommentResource>("post")
-        .acting_as_staff(&moderator)
+        .acting_as_past_challenge(&moderator)
         .await
         .assert_ok()
         .json();
@@ -144,7 +143,7 @@ async fn the_post_filter_searches_the_posts(app: Application) -> laravel::Result
         .tenant(&forge)
         .query([("values[]", go.id.to_string()), ("values[]", "0".to_owned())])
         .filter_options::<CommentResource>("post")
-        .acting_as_staff(&moderator)
+        .acting_as_past_challenge(&moderator)
         .await
         .json();
     assert_eq!(chosen, json!([{ "value": go.id.to_string(), "label": "Go news" }]));
@@ -153,7 +152,7 @@ async fn the_post_filter_searches_the_posts(app: Application) -> laravel::Result
         .tenant(&forge)
         .filter_relationship(Comment::post, go.id)
         .index::<CommentResource>()
-        .acting_as_staff(&moderator)
+        .acting_as_past_challenge(&moderator)
         .await
         .assert_halogen()
         .assert_count_table_records(0);
@@ -163,7 +162,7 @@ async fn the_post_filter_searches_the_posts(app: Application) -> laravel::Result
         .halogen()
         .tenant(&forge)
         .filter_options::<CommentResource>("post")
-        .acting_as_staff(&author)
+        .acting_as_past_challenge(&author)
         .await
         .json();
     assert_eq!(own, json!([{ "value": rust.id.to_string(), "label": "Rust news" }]));
@@ -194,7 +193,7 @@ async fn the_date_filters_days_are_those_of_the_moderators_zone(app: Application
             .tenant(&forge)
             .filter(Comment::created_at, format!("{day}..{day}"))
             .index::<CommentResource>()
-            .acting_as_staff(moderator)
+            .acting_as_past_challenge(moderator)
             .await
             .assert_halogen()
             .assert_count_table_records(count);
@@ -226,7 +225,7 @@ async fn the_queue_groups_its_comments_by_the_day_they_arrived_in_the_moderators
     app.halogen()
         .tenant(&forge)
         .index::<CommentResource>()
-        .acting_as_staff(&hanoi)
+        .acting_as_past_challenge(&hanoi)
         .await
         .assert_halogen()
         .equals("query.group", json!({ "name": "created_at", "descending": true }))
@@ -242,7 +241,7 @@ async fn the_queue_groups_its_comments_by_the_day_they_arrived_in_the_moderators
     app.halogen()
         .tenant(&forge)
         .index::<CommentResource>()
-        .acting_as_staff(&berlin)
+        .acting_as_past_challenge(&berlin)
         .await
         .assert_halogen()
         .equals(
@@ -259,7 +258,7 @@ async fn the_queue_groups_its_comments_by_the_day_they_arrived_in_the_moderators
             .tenant(&forge)
             .query([("group", group)])
             .index::<CommentResource>()
-            .acting_as_staff(&hanoi)
+            .acting_as_past_challenge(&hanoi)
             .await
             .assert_halogen()
             .equals("query.group", Value::Null)
@@ -285,7 +284,7 @@ async fn the_queue_loads_the_older_comments_as_it_scrolls(app: Application) -> l
             None => list,
         }
         .index::<CommentResource>()
-        .acting_as_staff(&moderator)
+        .acting_as_past_challenge(&moderator)
     };
 
     let first = list(None).await.assert_halogen();
@@ -331,7 +330,7 @@ async fn a_comment_reads_as_its_reader_formatted_it_and_its_scripts_never_reach_
     app.halogen()
         .tenant(&forge)
         .index::<CommentResource>()
-        .acting_as_staff(&moderator)
+        .acting_as_past_challenge(&moderator)
         .await
         .assert_halogen()
         .equals(
@@ -356,7 +355,7 @@ async fn the_sidebar_counts_the_pending_comments(app: Application) -> laravel::R
         .recycle(&forge)
         .await?;
 
-    let dashboard = app.get("/admin/forge").acting_as_staff(&viewer).await;
+    let dashboard = app.get("/admin/forge").acting_as_past_challenge(&viewer).await;
     dashboard
         .assert_halogen()
         .missing("navigationBadges")
@@ -373,7 +372,7 @@ async fn the_sidebar_counts_the_pending_comments(app: Application) -> laravel::R
         comment.update().status(CommentStatus::Approved).await?;
     }
     app.get("/admin/forge")
-        .acting_as_staff(&viewer)
+        .acting_as_past_challenge(&viewer)
         .await
         .assert_halogen()
         .reload_only(&["navigationBadges"])
@@ -396,7 +395,7 @@ async fn the_tab_badges_count_the_comments_without_listing_them(app: Application
         .halogen()
         .tenant(&forge)
         .index::<CommentResource>()
-        .acting_as_staff(&moderator)
+        .acting_as_past_challenge(&moderator)
         .await
         .assert_halogen()
         .clone();
@@ -425,7 +424,7 @@ async fn a_row_selects_on_a_click_and_expands_to_the_whole_comment(app: Applicat
         .tenant(&forge)
         .query([("expand", comment.id)])
         .index::<CommentResource>()
-        .acting_as_staff(&moderator)
+        .acting_as_past_challenge(&moderator)
         .await
         .assert_halogen()
         .equals("resource.table.recordClick", "select")
@@ -454,7 +453,7 @@ async fn spam_is_tinted(app: Application) -> laravel::Result<()> {
     app.halogen()
         .tenant(&forge)
         .index::<CommentResource>()
-        .acting_as_staff(&moderator)
+        .acting_as_past_challenge(&moderator)
         .await
         .assert_halogen()
         .assert_record_action_visible::<Approve>(pending.id)
@@ -464,7 +463,7 @@ async fn spam_is_tinted(app: Application) -> laravel::Result<()> {
         .tenant(&forge)
         .query([("tab", "spam")])
         .index::<CommentResource>()
-        .acting_as_staff(&moderator)
+        .acting_as_past_challenge(&moderator)
         .await
         .assert_halogen()
         .equals("records.data.0.id", spam.id)
@@ -493,7 +492,7 @@ async fn the_received_filter_narrows_to_the_minute_of_the_moderators_zone(app: A
             .tenant(&forge)
             .filter(Comment::created_at, range)
             .index::<CommentResource>()
-            .acting_as_staff(&moderator)
+            .acting_as_past_challenge(&moderator)
             .await
             .assert_halogen()
             .equals("resource.table.filters.1.hasTime", true)

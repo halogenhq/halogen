@@ -1,5 +1,3 @@
-use std::future::Future;
-
 use serde::Serialize;
 
 use super::TestPanel;
@@ -13,47 +11,27 @@ use crate::panel::Panels;
 /// How many entries an assertion reads from the store at a time.
 const CHUNK: u64 = 100;
 
-/// Assertions on the panel's [activity log](mod@crate::activity_log), read from its store, as the
-/// record's timeline reads it:
-///
-/// ```ignore
-/// use halogen::testing::prelude::*;
-///
-/// app.halogen().update::<PostResource>(post.id, edit_of(&post).set(Post::title, "Fresh")).acting_as(&ann).await;
-/// app.halogen()
-///     .assert_activity_logged::<PostResource>(&post.id, |entry| {
-///         entry.event == ActivityEvent::Updated && entry.changed("title")
-///     })
-///     .await;
-/// app.halogen().assert_activity_not_logged::<PostResource>(&draft.id).await;
-/// ```
-///
-/// An entry is written in the transaction of the write that it records, so a write that rolled back
-/// left none. The entries keep the changes as the write's event carried them, projected and masked,
-/// rather than as a viewer's timeline narrows them.
-pub trait ActivityLogAssertions<U> {
-    /// Assert that the log holds an entry of the record of `R` whose primary key is `key` that
-    /// `matches`.
+impl<U: PanelUser, T> TestPanel<'_, U, T> {
+    /// Assert that the panel's [activity log](mod@crate::activity_log) holds an entry of the record of
+    /// `R` whose primary key is `key` that `matches`, read from its store as the record's timeline
+    /// reads it:
+    ///
+    /// ```ignore
+    /// app.halogen()
+    ///     .assert_activity_logged::<PostResource>(&post.id, |entry| {
+    ///         entry.event == ActivityEvent::Updated && entry.changed("title")
+    ///     })
+    ///     .await;
+    /// ```
+    ///
+    /// An entry is written in the transaction of the write that it records, so a write that rolled
+    /// back left none. The entries keep the changes as the write's event carried them, projected and
+    /// masked, rather than as a viewer's timeline narrows them.
     ///
     /// # Panics
     ///
-    /// Panics when none does, listing the record's entries, and when the panel keeps no activity log.
-    fn assert_activity_logged<R: Resource<U> + Default>(
-        &self,
-        key: impl Serialize,
-        matches: impl Fn(&LoggedActivity<U>) -> bool,
-    ) -> impl Future<Output = ()>;
-
-    /// Assert that the log holds no entry of the record of `R` whose primary key is `key`.
-    ///
-    /// # Panics
-    ///
-    /// Panics when it holds one, listing them, and when the panel keeps no activity log.
-    fn assert_activity_not_logged<R: Resource<U> + Default>(&self, key: impl Serialize) -> impl Future<Output = ()>;
-}
-
-impl<U: PanelUser, T> ActivityLogAssertions<U> for TestPanel<'_, U, T> {
-    async fn assert_activity_logged<R: Resource<U> + Default>(
+    /// When none does, listing the record's entries, and when the panel keeps no activity log.
+    pub async fn assert_activity_logged<R: Resource<U> + Default>(
         &self,
         key: impl Serialize,
         matches: impl Fn(&LoggedActivity<U>) -> bool,
@@ -67,7 +45,13 @@ impl<U: PanelUser, T> ActivityLogAssertions<U> for TestPanel<'_, U, T> {
         );
     }
 
-    async fn assert_activity_not_logged<R: Resource<U> + Default>(&self, key: impl Serialize) {
+    /// Assert that the panel's activity log holds no entry of the record of `R` whose primary key is
+    /// `key`, as [`assert_activity_logged`](Self::assert_activity_logged) reads it.
+    ///
+    /// # Panics
+    ///
+    /// When it holds one, listing them, and when the panel keeps no activity log.
+    pub async fn assert_activity_not_logged<R: Resource<U> + Default>(&self, key: impl Serialize) {
         let (record, entries) = logged::<U, R>(self.panel_name(), key).await;
         assert!(
             entries.is_empty(),
@@ -78,7 +62,8 @@ impl<U: PanelUser, T> ActivityLogAssertions<U> for TestPanel<'_, U, T> {
     }
 }
 
-/// An entry of the activity log, as an [`ActivityLogAssertions`] predicate reads it.
+/// An entry of the activity log, as the predicate of
+/// [`assert_activity_logged`](TestPanel::assert_activity_logged) reads it.
 #[derive(Debug, Clone, PartialEq)]
 pub struct LoggedActivity<U> {
     /// What happened to the record.

@@ -10,16 +10,6 @@ mod testing {
     use laravel::db::Json;
     use laravel::testing::prelude::*;
 
-    /// The product's Edit form as it opens, with the fields that its save requires.
-    fn edit_of(product: &Product) -> FormData<Product> {
-        FormData::new()
-            .set(Product::name, &product.name)
-            .set(Product::slug, &product.slug)
-            .set(Product::sku, &product.sku)
-            .set(Product::price, product.price.clone())
-            .set(Product::category_id, product.category_id)
-    }
-
     #[laravel::test]
     async fn specifications_are_saved(app: Application) -> laravel::Result<()> {
         let admin = User::factory().create().await?;
@@ -31,7 +21,15 @@ mod testing {
             ("Battery".to_owned(), "30 hours".to_owned()),
             ("Weight".to_owned(), "250 g".to_owned()),
         ]);
-        let input = edit_of(&product)
+        let edit = app
+            .halogen()
+            .edit::<ProductResource>(&product.slug)
+            .acting_as(&admin)
+            .await
+            .assert_halogen()
+            .resource::<ProductResource>();
+        let input = edit
+            .submitted()
             .set(Product::specifications, Some(Json(specifications.clone())));
 
         app.halogen()

@@ -1,7 +1,7 @@
 //! Stale saves of a staff record (D24), whose version is its `updated_at`: the save that another
 //! overtook writes nothing, and the edit page receives what it shows of the current record.
 
-use crate::support::{ActingAsStaff, forge, staff};
+use crate::support::{forge, staff};
 use app::admin::resources::StaffResource;
 use app::models::{Role, User};
 use halogen::testing::prelude::*;
@@ -20,7 +20,7 @@ async fn a_conflict_holds_only_what_the_edit_page_shows(app: Application) -> lar
         .halogen()
         .tenant(&forge)
         .edit::<StaffResource>(tess.id)
-        .acting_as_staff(&editor)
+        .acting_as_past_challenge(&editor)
         .await
         .assert_halogen()
         .prop("record.version")
@@ -37,7 +37,7 @@ async fn a_conflict_holds_only_what_the_edit_page_shows(app: Application) -> lar
     app.halogen()
         .tenant(&forge)
         .update::<StaffResource>(tess.id, save("Tessa"))
-        .acting_as_staff(&editor)
+        .acting_as_past_challenge(&editor)
         .await
         .assert_redirect_to(&edit);
 
@@ -45,7 +45,7 @@ async fn a_conflict_holds_only_what_the_edit_page_shows(app: Application) -> lar
         .halogen()
         .tenant(&forge)
         .update::<StaffResource>(tess.id, save("Tess Two"))
-        .acting_as_staff(&editor)
+        .acting_as_past_challenge(&editor)
         .from(&edit)
         .follow_redirects()
         .await

@@ -10,7 +10,6 @@ use laravel::model::create;
 use laravel::testing::prelude::*;
 
 use crate::edit_of;
-use crate::support::ActingAsStaff;
 use crate::support::{Masthead, draft, forge, new_post, staff};
 
 #[laravel::test]
@@ -27,7 +26,7 @@ async fn writers_reach_only_their_own_posts(app: Application) -> laravel::Result
     app.halogen()
         .tenant(&forge)
         .index::<PostResource>()
-        .acting_as_staff(&ann)
+        .acting_as_past_challenge(&ann)
         .await
         .assert_halogen()
         .assert_can_see_table_records([anns.id])
@@ -35,7 +34,7 @@ async fn writers_reach_only_their_own_posts(app: Application) -> laravel::Result
     app.halogen()
         .tenant(&forge)
         .index::<PostResource>()
-        .acting_as_staff(&bob)
+        .acting_as_past_challenge(&bob)
         .await
         .assert_halogen()
         .assert_can_see_table_records([anns.id, bobs.id, bobs_published.id]);
@@ -48,11 +47,11 @@ async fn writers_reach_only_their_own_posts(app: Application) -> laravel::Result
         panel.edit::<PostResource>(bobs.id),
         panel.call_action::<PostResource, DeleteAction>(bobs.id, ()),
     ] {
-        request.acting_as_staff(&ann).await.assert_not_found();
+        request.acting_as_past_challenge(&ann).await.assert_not_found();
     }
     panel
         .update::<PostResource>(bobs.id, edit_of(&bobs).set(Post::title, "Taken over"))
-        .acting_as_staff(&ann)
+        .acting_as_past_challenge(&ann)
         .from("/admin/forge/posts")
         .follow_redirects()
         .await
@@ -62,7 +61,7 @@ async fn writers_reach_only_their_own_posts(app: Application) -> laravel::Result
     app.halogen()
         .tenant(&forge)
         .call_bulk_action::<PostResource, DeleteBulkAction>([bobs.id, anns.id], ())
-        .acting_as_staff(&ann)
+        .acting_as_past_challenge(&ann)
         .from("/admin/forge/posts")
         .follow_redirects()
         .await
@@ -75,7 +74,7 @@ async fn writers_reach_only_their_own_posts(app: Application) -> laravel::Result
     app.halogen()
         .tenant(&forge)
         .call_bulk_action_on_matching::<PostResource, DeleteBulkAction>(())
-        .acting_as_staff(&ann)
+        .acting_as_past_challenge(&ann)
         .from("/admin/forge/posts")
         .follow_redirects()
         .await
@@ -98,7 +97,7 @@ async fn each_role_writes_what_the_role_matrix_lets_it(app: Application) -> lara
         .halogen()
         .tenant(&forge)
         .index::<PostResource>()
-        .acting_as_staff(&masthead.viewer)
+        .acting_as_past_challenge(&masthead.viewer)
         .await
         .assert_halogen();
     rows.assert_record_allowed(RecordAbility::View, post.id)
@@ -110,7 +109,7 @@ async fn each_role_writes_what_the_role_matrix_lets_it(app: Application) -> lara
             .halogen()
             .tenant(&forge)
             .store::<PostResource>(new_post(user, &format!("By the {role:?}")))
-            .acting_as_staff(user)
+            .acting_as_past_challenge(user)
             .from("/admin/forge/posts/create")
             .await;
         match role {
@@ -122,7 +121,7 @@ async fn each_role_writes_what_the_role_matrix_lets_it(app: Application) -> lara
             .halogen()
             .tenant(&forge)
             .edit::<PostResource>(post.id)
-            .acting_as_staff(user)
+            .acting_as_past_challenge(user)
             .await;
         match role {
             Role::Admin | Role::Editor | Role::Author => edits.assert_ok(),
@@ -148,7 +147,7 @@ async fn the_view_page_shows_a_post_to_all_but_contributors(app: Application) ->
     app.halogen()
         .tenant(&forge)
         .show::<PostResource>(published.id)
-        .acting_as_staff(&viewer)
+        .acting_as_past_challenge(&viewer)
         .await
         .assert_ok()
         .assert_halogen()
@@ -161,7 +160,7 @@ async fn the_view_page_shows_a_post_to_all_but_contributors(app: Application) ->
     app.halogen()
         .tenant(&forge)
         .show::<PostResource>(published.id)
-        .acting_as_staff(&editor)
+        .acting_as_past_challenge(&editor)
         .await
         .assert_halogen()
         .assert_header_action_visible::<EditAction>()
@@ -175,19 +174,19 @@ async fn the_view_page_shows_a_post_to_all_but_contributors(app: Application) ->
     app.halogen()
         .tenant(&forge)
         .show::<PostResource>(own.id)
-        .acting_as_staff(&contributor)
+        .acting_as_past_challenge(&contributor)
         .await
         .assert_forbidden();
     app.halogen()
         .tenant(&forge)
         .edit::<PostResource>(published.id)
-        .acting_as_staff(&viewer)
+        .acting_as_past_challenge(&viewer)
         .await
         .assert_forbidden();
     app.halogen()
         .tenant(&forge)
         .show::<PostResource>("not-a-key")
-        .acting_as_staff(&viewer)
+        .acting_as_past_challenge(&viewer)
         .await
         .assert_not_found();
 
@@ -195,7 +194,7 @@ async fn the_view_page_shows_a_post_to_all_but_contributors(app: Application) ->
     app.halogen()
         .tenant(&forge)
         .index::<PostResource>()
-        .acting_as_staff(&viewer)
+        .acting_as_past_challenge(&viewer)
         .await
         .assert_halogen()
         .assert_record_allowed(RecordAbility::View, published.id)
@@ -204,7 +203,7 @@ async fn the_view_page_shows_a_post_to_all_but_contributors(app: Application) ->
     app.halogen()
         .tenant(&forge)
         .index::<PostResource>()
-        .acting_as_staff(&contributor)
+        .acting_as_past_challenge(&contributor)
         .await
         .assert_halogen()
         .assert_record_forbidden(RecordAbility::View, own.id)
@@ -225,7 +224,7 @@ async fn a_failing_after_save_rolls_the_write_back(app: Application) -> laravel:
     app.halogen()
         .tenant(&forge)
         .update::<PostResource>(post.id, edit_of(&post).set(Post::title, "Taken"))
-        .acting_as_staff(&editor)
+        .acting_as_past_challenge(&editor)
         .from(&edit)
         .follow_redirects()
         .await
@@ -241,7 +240,7 @@ async fn a_failing_after_save_rolls_the_write_back(app: Application) -> laravel:
     app.halogen()
         .tenant(&forge)
         .store::<PostResource>(new_post(&editor, "Taken"))
-        .acting_as_staff(&editor)
+        .acting_as_past_challenge(&editor)
         .from("/admin/forge/posts/create")
         .follow_redirects()
         .await
@@ -255,7 +254,7 @@ async fn a_failing_after_save_rolls_the_write_back(app: Application) -> laravel:
     app.halogen()
         .tenant(&forge)
         .update::<PostResource>(post.id, edit_of(&post).set(Post::title, "Fresh"))
-        .acting_as_staff(&editor)
+        .acting_as_past_challenge(&editor)
         .await
         .assert_redirect_to(&edit);
     assert_eq!(Post::find_or_fail(post.id).await?.slug, "fresh");
@@ -276,7 +275,7 @@ async fn before_hooks_halt_the_write(app: Application) -> laravel::Result<()> {
     app.halogen()
         .tenant(&forge)
         .store::<PostResource>(new_post(&author, "One too many"))
-        .acting_as_staff(&author)
+        .acting_as_past_challenge(&author)
         .from("/admin/forge/posts/create")
         .follow_redirects()
         .await
@@ -301,7 +300,7 @@ async fn before_hooks_halt_the_write(app: Application) -> laravel::Result<()> {
     app.halogen()
         .tenant(&forge)
         .store::<PostResource>(new_post(&editor, "One more"))
-        .acting_as_staff(&editor)
+        .acting_as_past_challenge(&editor)
         .from("/admin/forge/posts/create")
         .await
         .assert_redirect_contains("/edit");
@@ -318,7 +317,7 @@ async fn before_hooks_halt_the_write(app: Application) -> laravel::Result<()> {
                 .set(Post::title, "Edited")
                 .set(Post::excerpt, "Out now"),
         )
-        .acting_as_staff(&author)
+        .acting_as_past_challenge(&author)
         .from(&app.halogen().tenant(&forge).edit_url::<PostResource>(published.id))
         .follow_redirects()
         .await
@@ -333,7 +332,7 @@ async fn before_hooks_halt_the_write(app: Application) -> laravel::Result<()> {
                 .set(Post::title, "Edited")
                 .set(Post::excerpt, "Out now"),
         )
-        .acting_as_staff(&editor)
+        .acting_as_past_challenge(&editor)
         .await
         .assert_redirect_to(app.halogen().tenant(&forge).edit_url::<PostResource>(published.id));
     assert_eq!(Post::find_or_fail(published.id).await?.title, "Edited");
@@ -363,24 +362,25 @@ async fn an_editor_files_a_contributors_post(app: Application) -> laravel::Resul
     // Contributors list no categories, so they see the category an editor chose and change none.
     app.halogen()
         .tenant(&forge)
-        .options::<PostResource>("category_id")
-        .acting_as_staff(&contributor)
+        .options::<PostResource>(Post::category_id)
+        .acting_as_past_challenge(&contributor)
         .await
         .assert_forbidden();
     app.halogen()
         .tenant(&forge)
         .edit::<PostResource>(filed.id)
-        .acting_as_staff(&contributor)
+        .acting_as_past_challenge(&contributor)
         .await
         .assert_halogen()
-        .assert_form_field_read_only("category_id")
-        .assert_form_field_read_only("subcategory_id")
+        .resource::<PostResource>()
+        .assert_form_field_read_only(Post::category_id)
+        .assert_form_field_read_only(Post::subcategory_id)
         .equals("record.category_id", news.id);
     for category in [json!(tutorials.id), json!(null)] {
         app.halogen()
             .tenant(&forge)
             .update_raw::<PostResource>(filed.id, json!({ "title": "Edited", "category_id": category }))
-            .acting_as_staff(&contributor)
+            .acting_as_past_challenge(&contributor)
             .await
             .assert_redirect_to(&edit);
     }
@@ -392,7 +392,7 @@ async fn an_editor_files_a_contributors_post(app: Application) -> laravel::Resul
     app.halogen()
         .tenant(&forge)
         .store::<PostResource>(new_post(&contributor, "Pitched").set(Post::category_id, news.id))
-        .acting_as_staff(&contributor)
+        .acting_as_past_challenge(&contributor)
         .await
         .assert_redirect_contains("/edit");
     let pitched = Post::first_where(Post::title.eq("Pitched")).await?.expect("created");
@@ -401,7 +401,7 @@ async fn an_editor_files_a_contributors_post(app: Application) -> laravel::Resul
     app.halogen()
         .tenant(&forge)
         .update::<PostResource>(pitched.id, edit_of(&pitched).set(Post::category_id, tutorials.id))
-        .acting_as_staff(&editor)
+        .acting_as_past_challenge(&editor)
         .await
         .assert_redirect_contains("/edit");
     assert_eq!(Post::find_or_fail(pitched.id).await?.category_id, Some(tutorials.id));
@@ -421,23 +421,24 @@ async fn a_contributor_publishes_nothing_through_the_form(app: Application) -> l
     app.halogen()
         .tenant(&forge)
         .edit::<PostResource>(pitched.id)
-        .acting_as_staff(&contributor)
+        .acting_as_past_challenge(&contributor)
         .await
         .assert_halogen()
-        .assert_form_field_read_only("published")
-        .assert_form_field_read_only("published_at");
+        .resource::<PostResource>()
+        .assert_form_field_read_only(Post::published)
+        .assert_form_field_read_only(Post::published_at);
     let mut create = forged("Forged on create");
     create["user_id"] = json!(contributor.id);
     app.halogen()
         .tenant(&forge)
         .store_raw::<PostResource>(create)
-        .acting_as_staff(&contributor)
+        .acting_as_past_challenge(&contributor)
         .await
         .assert_redirect_contains("/edit");
     app.halogen()
         .tenant(&forge)
         .update_raw::<PostResource>(pitched.id, forged("Forged on update"))
-        .acting_as_staff(&contributor)
+        .acting_as_past_challenge(&contributor)
         .from("/admin/forge/posts")
         .follow_redirects()
         .await
@@ -456,7 +457,7 @@ async fn a_contributor_publishes_nothing_through_the_form(app: Application) -> l
     app.halogen()
         .tenant(&forge)
         .update::<PostResource>(own.id, edit_of(&own).set(Post::published, true))
-        .acting_as_staff(&author)
+        .acting_as_past_challenge(&author)
         .await
         .assert_redirect_contains("/edit");
     assert!(Post::find_or_fail(own.id).await?.published);

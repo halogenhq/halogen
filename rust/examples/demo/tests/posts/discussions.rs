@@ -8,13 +8,14 @@ use app::models::{DatabaseNotification, Post, Role, User};
 use halogen::discussions::SendDiscussionEmail;
 use halogen::mail::DiscussionEmail;
 use halogen::schema::{DiscussionPosted, DiscussionThread};
+use halogen::testing::MessageInput;
 use halogen::testing::prelude::*;
 use laravel::broadcast;
 use laravel::model::{create, update};
 use laravel::testing::prelude::*;
 use laravel::{mail, notification, queue};
 
-use crate::support::{ActingAsStaff, draft, forge, staff};
+use crate::support::{draft, forge, staff};
 
 /// A contributor's post in review, with the editor who reviews it.
 async fn in_review() -> laravel::Result<(User, User, Post)> {
@@ -38,7 +39,7 @@ async fn a_contributor_talks_in_his_own_posts_thread_and_never_sees_another_writ
         .halogen()
         .tenant(&forge)
         .post_message::<PostResource>(post.id, MessageInput::new("Can I cut the cold-start numbers?"))
-        .acting_as_staff(&writer)
+        .acting_as_past_challenge(&writer)
         .await;
     posted.assert_status(201);
     let posted: DiscussionPosted = serde_json::from_value(posted.json())?;
@@ -48,7 +49,7 @@ async fn a_contributor_talks_in_his_own_posts_thread_and_never_sees_another_writ
         .halogen()
         .tenant(&forge)
         .discussion::<PostResource>(post.id)
-        .acting_as_staff(&writer)
+        .acting_as_past_challenge(&writer)
         .await;
     thread.assert_ok();
     let thread: DiscussionThread = serde_json::from_value(thread.json())?;
@@ -68,7 +69,7 @@ async fn a_contributor_talks_in_his_own_posts_thread_and_never_sees_another_writ
             .tenant(&forge)
             .mention_candidates::<PostResource>(other.id, ""),
     ] {
-        request.acting_as_staff(&writer).await.assert_not_found();
+        request.acting_as_past_challenge(&writer).await.assert_not_found();
     }
     Ok(())
 }
@@ -83,13 +84,13 @@ async fn the_board_reads_the_thread_but_writes_nothing_in_it(app: Application) -
         .halogen()
         .tenant(&forge)
         .discussion::<PostResource>(post.id)
-        .acting_as_staff(&viewer)
+        .acting_as_past_challenge(&viewer)
         .await;
     thread.assert_ok().assert_json_missing_path("canPost");
     app.halogen()
         .tenant(&forge)
         .post_message::<PostResource>(post.id, MessageInput::new("Looks good"))
-        .acting_as_staff(&viewer)
+        .acting_as_past_challenge(&viewer)
         .await
         .assert_forbidden();
     Ok(())
@@ -113,7 +114,7 @@ async fn a_mention_notifies_only_those_who_may_read_the_post_and_names_the_other
                 .mention(&reviewer)
                 .mention(&colleague),
         )
-        .acting_as_staff(&writer)
+        .acting_as_past_challenge(&writer)
         .await;
 
     posted.assert_status(201).assert_json_path("unnotified", [colleague.id]);
@@ -141,7 +142,7 @@ async fn a_mention_requires_membership_at_posting_and_delivery(app: Application)
                 .mention(&reviewer)
                 .mention(&outsider),
         )
-        .acting_as_staff(&writer)
+        .acting_as_past_challenge(&writer)
         .await
         .assert_status(201);
     notifications.assert_not_notified(&outsider);
@@ -168,7 +169,7 @@ async fn a_reply_notifies_the_thread_and_whom_it_mentions(app: Application) -> l
         .halogen()
         .tenant(&forge)
         .post_message::<PostResource>(post.id, MessageInput::new("Can I cut the benchmarks?"))
-        .acting_as_staff(&writer)
+        .acting_as_past_challenge(&writer)
         .await;
     let asked: DiscussionPosted = serde_json::from_value(asked.json())?;
     let notifications = notification::fake();
@@ -181,7 +182,7 @@ async fn a_reply_notifies_the_thread_and_whom_it_mentions(app: Application) -> l
                 .reply_to(&asked.message.id)
                 .mention(&chief),
         )
-        .acting_as_staff(&reviewer)
+        .acting_as_past_challenge(&reviewer)
         .await
         .assert_status(201);
 
@@ -208,7 +209,7 @@ async fn each_reader_opens_the_post_from_the_notification_through_the_page_they_
                 .mention(&writer)
                 .mention(&chief),
         )
-        .acting_as_staff(&reviewer)
+        .acting_as_past_challenge(&reviewer)
         .await
         .assert_status(201);
     notifications.deliver_discussion_notification(&writer).await?;
@@ -229,7 +230,7 @@ async fn each_reader_opens_the_post_from_the_notification_through_the_page_they_
             .clone()
             .expect("the notification opens the post");
         assert!(url.ends_with(&page), "{url} leads to {page}");
-        app.get(page).acting_as_staff(reader).await.assert_ok();
+        app.get(page).acting_as_past_challenge(reader).await.assert_ok();
     }
     Ok(())
 }
@@ -248,7 +249,7 @@ async fn a_queued_notification_to_someone_who_lost_the_post_is_dropped(app: Appl
                 .mention(&reviewer)
                 .mention(&chief),
         )
-        .acting_as_staff(&writer)
+        .acting_as_past_challenge(&writer)
         .await
         .assert_status(201);
 
@@ -291,7 +292,7 @@ async fn the_editors_whom_a_contributor_asks_get_an_email_too(app: Application) 
                 .mention(&reviewer)
                 .mention(&chief),
         )
-        .acting_as_staff(&writer)
+        .acting_as_past_challenge(&writer)
         .await;
     let asked: DiscussionPosted = serde_json::from_value(asked.json())?;
 
@@ -319,7 +320,7 @@ async fn the_editors_whom_a_contributor_asks_get_an_email_too(app: Application) 
     app.halogen()
         .tenant(&forge)
         .post_message::<PostResource>(post.id, MessageInput::new("Keep them.").reply_to(&asked.message.id))
-        .acting_as_staff(&chief)
+        .acting_as_past_challenge(&chief)
         .await
         .assert_status(201);
     notifications.deliver_discussion_notification(&writer).await?;
@@ -352,7 +353,7 @@ async fn an_email_waiting_on_the_queue_to_someone_who_lost_the_post_is_dropped(
                 .mention(&reviewer)
                 .mention(&chief),
         )
-        .acting_as_staff(&writer)
+        .acting_as_past_challenge(&writer)
         .await
         .assert_status(201);
     notifications.deliver_discussion_notification(&reviewer).await?;
@@ -389,7 +390,7 @@ async fn a_message_tells_the_posts_other_browsers_by_its_id_alone(app: Applicati
     app.halogen()
         .tenant(&forge)
         .post_message::<PostResource>(post.id, MessageInput::new("Ready for another look."))
-        .acting_as_staff(&writer)
+        .acting_as_past_challenge(&writer)
         .await
         .assert_status(201);
 

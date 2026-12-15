@@ -10,6 +10,7 @@ use halogen::activity_log::{
 use halogen::form::{Form, TextInput};
 use halogen::store::{Capability, RecordStore};
 use halogen::table::{SourcePage, SourceQuery, Table, TableSource, TextColumn};
+use halogen::testing::AssertableHalogenPage;
 use halogen::testing::prelude::*;
 use halogen::{
     Action, ActionDefinition, ActionResult, Admin, BulkCollectionAction, Panel, PanelId, ResourcePage, Row, Status,

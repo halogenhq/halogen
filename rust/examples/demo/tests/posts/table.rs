@@ -5,15 +5,15 @@ use std::sync::{Arc, Mutex};
 use app::admin::resources::PostResource;
 use app::models::{Category, Comment, Post, Role, Stage, User};
 use halogen::form::OPTIONS_LIMIT;
-use halogen::table::EMPTY_OPTION;
+use halogen::table::{EMPTY_OPTION, SortDirection};
+use halogen::testing::AssertableHalogenPage;
 use halogen::testing::prelude::*;
 use laravel::model::create;
 use laravel::testing::prelude::*;
 use laravel::time::{Timestamp, ToSpan};
 use serde_json::Value;
 
-use crate::support::pending_comment;
-use crate::support::{ActingAsStaff, forge, staff};
+use crate::support::{forge, pending_comment, staff};
 
 /// The posts table's column named `name`, with its props.
 fn column<'a>(page: &'a AssertableHalogenPage, name: &str) -> Option<&'a Value> {
@@ -50,7 +50,7 @@ async fn index(app: &Application, user: &User) -> AssertableHalogenPage {
     app.halogen()
         .tenant(&forge)
         .index::<PostResource>()
-        .acting_as_staff(user)
+        .acting_as_past_challenge(user)
         .await
         .assert_halogen()
 }
@@ -78,7 +78,7 @@ async fn each_post_shows_its_authors_name_its_category_and_its_comment_count(app
         .tenant(&forge)
         .sort(Post::title, SortDirection::Asc)
         .index::<PostResource>()
-        .acting_as_staff(&editor)
+        .acting_as_past_challenge(&editor)
         .await
         .assert_halogen();
     index
@@ -138,7 +138,7 @@ async fn only_admins_see_the_fees_which_staff_writers_posts_carry_none_of(app: A
         .tenant(&forge)
         .sort(Post::title, SortDirection::Asc)
         .index::<PostResource>()
-        .acting_as_staff(&admin)
+        .acting_as_past_challenge(&admin)
         .await
         .assert_halogen();
     let fee = column(&admins, "fee").expect("the fee column");
@@ -184,7 +184,7 @@ async fn a_page_of_the_weekly_plan_totals_its_fees_apart_from_all_the_posts_and_
         .tenant(&forge)
         .query([("group", "stage"), ("sort", "title"), ("per_page", "10")])
         .index::<PostResource>()
-        .acting_as_staff(&admin)
+        .acting_as_past_challenge(&admin)
         .await
         .assert_halogen();
     page.equals(
@@ -241,7 +241,7 @@ async fn a_search_finds_the_posts_whose_text_holds_each_of_its_words(app: Applic
             .tenant(&forge)
             .search(search)
             .index::<PostResource>()
-            .acting_as_staff(&editor)
+            .acting_as_past_challenge(&editor)
     };
     // The text is the title, the slug, the excerpt and the content.
     found("rust   release")
@@ -307,7 +307,7 @@ async fn the_posts_that_a_search_finds_come_most_relevant_first_until_a_sort_is_
     let search = || app.halogen().tenant(&forge).search("borrow checker");
     let page = search()
         .index::<PostResource>()
-        .acting_as_staff(&editor)
+        .acting_as_past_challenge(&editor)
         .await
         .assert_halogen();
     assert_eq!(
@@ -317,7 +317,7 @@ async fn the_posts_that_a_search_finds_come_most_relevant_first_until_a_sort_is_
     let page = search()
         .sort(Post::title, SortDirection::Desc)
         .index::<PostResource>()
-        .acting_as_staff(&editor)
+        .acting_as_past_challenge(&editor)
         .await
         .assert_halogen();
     assert_eq!(
@@ -354,7 +354,7 @@ async fn the_posts_that_a_search_finds_by_their_authors_name_come_after_those_it
         .tenant(&forge)
         .search("brennecke")
         .index::<PostResource>()
-        .acting_as_staff(&editor)
+        .acting_as_past_challenge(&editor)
         .await
         .assert_halogen();
     assert_eq!(
@@ -383,7 +383,7 @@ async fn a_search_finds_a_post_by_its_id_or_its_address(app: Application) -> lar
         .tenant(&forge)
         .search(&second.id.to_string())
         .index::<PostResource>()
-        .acting_as_staff(&editor)
+        .acting_as_past_challenge(&editor)
         .await
         .assert_halogen()
         .assert_count_table_records(1)
@@ -392,7 +392,7 @@ async fn a_search_finds_a_post_by_its_id_or_its_address(app: Application) -> lar
         .tenant(&forge)
         .search("first-post")
         .index::<PostResource>()
-        .acting_as_staff(&editor)
+        .acting_as_past_challenge(&editor)
         .await
         .assert_halogen()
         .assert_count_table_records(1)
@@ -422,7 +422,7 @@ async fn the_search_and_the_sort_follow_the_authors_name(app: Application) -> la
             .tenant(&forge)
             .sort_relationship(Post::user, User::name, direction)
             .index::<PostResource>()
-            .acting_as_staff(&editor)
+            .acting_as_past_challenge(&editor)
     };
     assert_eq!(
         titles(&page(SortDirection::Asc).await.assert_halogen()),
@@ -437,7 +437,7 @@ async fn the_search_and_the_sort_follow_the_authors_name(app: Application) -> la
         .tenant(&forge)
         .search("quillfeather")
         .index::<PostResource>()
-        .acting_as_staff(&editor)
+        .acting_as_past_challenge(&editor)
         .await
         .assert_halogen();
     assert_eq!(titles(&found), ["By Carol"]);
@@ -458,7 +458,7 @@ async fn the_cover_filter_keeps_the_posts_with_or_without_one(app: Application) 
             .tenant(&forge)
             .filter(Post::cover, value)
             .index::<PostResource>()
-            .acting_as_staff(&editor)
+            .acting_as_past_challenge(&editor)
             .await
             .assert_halogen()
             .assert_can_see_table_records([shown])
@@ -489,7 +489,7 @@ async fn a_repeated_filter_key_keeps_the_posts_of_each_stage(app: Application) -
             ("filter[stage][]", "unknown"),
         ])
         .index::<PostResource>()
-        .acting_as_staff(&editor)
+        .acting_as_past_challenge(&editor)
         .await
         .assert_halogen()
         .equals("query.filters.stage", json!(["pitch", "ready"]))
@@ -499,7 +499,7 @@ async fn a_repeated_filter_key_keeps_the_posts_of_each_stage(app: Application) -
         .tenant(&forge)
         .filter(Post::stage, Stage::InReview)
         .index::<PostResource>()
-        .acting_as_staff(&editor)
+        .acting_as_past_challenge(&editor)
         .await
         .assert_halogen()
         .assert_can_see_table_records([review.id])
@@ -527,7 +527,7 @@ async fn the_author_filter_constrains_through_the_relation(app: Application) -> 
             ("filter[user][]", bob.id.to_string()),
         ])
         .index::<PostResource>()
-        .acting_as_staff(&editor)
+        .acting_as_past_challenge(&editor)
         .await
         .assert_halogen();
     page.assert_can_see_table_records([anns.id, bobs.id])
@@ -548,7 +548,7 @@ async fn the_author_filter_constrains_through_the_relation(app: Application) -> 
             ("filter[user][]", cat.id.to_string()),
         ])
         .index::<PostResource>()
-        .acting_as_staff(&editor)
+        .acting_as_past_challenge(&editor)
         .await
         .assert_halogen()
         .assert_can_see_table_records([cats.id])
@@ -557,7 +557,7 @@ async fn the_author_filter_constrains_through_the_relation(app: Application) -> 
         .tenant(&forge)
         .filter(Post::user_id, ann.id)
         .index::<PostResource>()
-        .acting_as_staff(&editor)
+        .acting_as_past_challenge(&editor)
         .await
         .assert_halogen()
         .assert_can_see_table_records([anns.id, bobs.id, cats.id]);
@@ -586,7 +586,7 @@ async fn the_author_filter_offers_the_writers_alone(app: Application) -> laravel
         .tenant(&forge)
         .search("e")
         .filter_options::<PostResource>("user")
-        .acting_as_staff(&editor)
+        .acting_as_past_challenge(&editor)
         .await
         .assert_ok()
         .json();
@@ -603,7 +603,7 @@ async fn the_author_filter_offers_the_writers_alone(app: Application) -> laravel
         .tenant(&forge)
         .filter_relationship(Post::user, editor.id)
         .index::<PostResource>()
-        .acting_as_staff(&editor)
+        .acting_as_past_challenge(&editor)
         .await
         .assert_halogen()
         .assert_can_not_see_table_records([edited.id, anns.id])
@@ -612,7 +612,7 @@ async fn the_author_filter_offers_the_writers_alone(app: Application) -> laravel
         .tenant(&forge)
         .filter_relationship(Post::user, ann.id)
         .index::<PostResource>()
-        .acting_as_staff(&editor)
+        .acting_as_past_challenge(&editor)
         .await
         .assert_halogen()
         .assert_can_see_table_records([anns.id])
@@ -660,7 +660,7 @@ async fn the_category_filter_offers_the_sections_and_the_uncategorized(app: Appl
         .tenant(&forge)
         .filter_relationship(Post::category, news.id)
         .index::<PostResource>()
-        .acting_as_staff(&editor)
+        .acting_as_past_challenge(&editor)
         .await
         .assert_halogen()
         .assert_can_see_table_records([filed.id])
@@ -669,7 +669,7 @@ async fn the_category_filter_offers_the_sections_and_the_uncategorized(app: Appl
         .tenant(&forge)
         .filter_relationship(Post::category, EMPTY_OPTION)
         .index::<PostResource>()
-        .acting_as_staff(&editor)
+        .acting_as_past_challenge(&editor)
         .await
         .assert_halogen()
         .assert_can_see_table_records([loose.id])
@@ -755,7 +755,7 @@ async fn the_search_ignores_case_and_accents_in_vietnamese_titles_and_names(app:
             .tenant(&forge)
             .search(search)
             .index::<PostResource>()
-            .acting_as_staff(&editor)
+            .acting_as_past_challenge(&editor)
     };
     for search in ["phở", "PHỞ", "pho ", "Pho"] {
         found(search)
@@ -804,7 +804,7 @@ async fn drafts_without_a_publication_date_come_last_either_way(app: Application
                 .tenant(&forge)
                 .sort(Post::published_at, direction)
                 .index::<PostResource>()
-                .acting_as_staff(&editor)
+                .acting_as_past_challenge(&editor)
                 .await
                 .assert_halogen(),
         )
@@ -830,7 +830,7 @@ async fn titles_sort_alphabetically_whatever_their_case(app: Application) -> lar
                 .tenant(&forge)
                 .sort(Post::title, direction)
                 .index::<PostResource>()
-                .acting_as_staff(&editor)
+                .acting_as_past_challenge(&editor)
                 .await
                 .assert_halogen(),
         )
@@ -863,7 +863,7 @@ async fn the_query_says_what_the_list_applied_rather_than_what_was_asked(app: Ap
             ("filter[stage][]", "unknown"),
         ])
         .index::<PostResource>()
-        .acting_as_staff(&editor)
+        .acting_as_past_challenge(&editor)
         .await
         .assert_halogen()
         .equals(
@@ -880,7 +880,7 @@ async fn the_query_says_what_the_list_applied_rather_than_what_was_asked(app: Ap
         .tenant(&forge)
         .query([("sort", "-title"), ("per_page", "25"), ("search", "the")])
         .index::<PostResource>()
-        .acting_as_staff(&editor)
+        .acting_as_past_challenge(&editor)
         .await
         .assert_halogen()
         .equals("query.sort", json!([{ "name": "title", "descending": true }]))
@@ -915,7 +915,7 @@ async fn the_last_pages_come_in_the_lists_order_and_a_visit_that_carries_the_tot
             .query([("sort", "title"), ("per_page", "10")])
             .query(pairs.iter().copied())
             .index::<PostResource>()
-            .acting_as_staff(&editor)
+            .acting_as_past_challenge(&editor)
             .await
             .assert_halogen()
     };
@@ -965,7 +965,7 @@ async fn the_weekly_plan_groups_the_posts_by_stage_in_the_workflows_order(app: A
             .tenant(&forge)
             .query([("group", "stage"), ("sort", "title"), ("per_page", "5"), ("page", page)])
             .index::<PostResource>()
-            .acting_as_staff(&editor)
+            .acting_as_past_challenge(&editor)
     };
 
     let page = grouped("1").await.assert_halogen();
@@ -1006,7 +1006,7 @@ async fn the_weekly_plan_groups_the_posts_by_stage_in_the_workflows_order(app: A
             .tenant(&forge)
             .query([("group", "-stage"), ("page", page)])
             .index::<PostResource>()
-            .acting_as_staff(&editor)
+            .acting_as_past_challenge(&editor)
             .await
             .assert_halogen();
         for row in page
@@ -1055,7 +1055,7 @@ async fn the_desk_groups_the_posts_by_section_with_the_unfiled_ones_last(app: Ap
         .tenant(&forge)
         .query([("group", "category__name"), ("sort", "title")])
         .index::<PostResource>()
-        .acting_as_staff(&editor)
+        .acting_as_past_challenge(&editor)
         .await
         .assert_halogen();
     // The sections in the order of their names, each keyed by its record, and the unfiled posts last.
@@ -1091,7 +1091,7 @@ async fn the_list_sorts_by_stage_then_date_and_by_each_level_it_is_asked_for(app
         .halogen()
         .tenant(&forge)
         .index::<PostResource>()
-        .acting_as_staff(&editor)
+        .acting_as_past_challenge(&editor)
         .await
         .assert_halogen();
     page.equals(
@@ -1106,7 +1106,7 @@ async fn the_list_sorts_by_stage_then_date_and_by_each_level_it_is_asked_for(app
         .tenant(&forge)
         .query([("sort", "-password,-stage,title")])
         .index::<PostResource>()
-        .acting_as_staff(&editor)
+        .acting_as_past_challenge(&editor)
         .await
         .assert_halogen();
     page.equals(
@@ -1143,7 +1143,7 @@ async fn the_editors_tabs_keep_the_posts_to_review_and_the_scheduled_ones(app: A
             .tenant(&forge)
             .query([("tab", name)])
             .index::<PostResource>()
-            .acting_as_staff(&editor)
+            .acting_as_past_challenge(&editor)
     };
     tab("needs_review")
         .await

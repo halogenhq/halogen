@@ -11,7 +11,6 @@ use laravel::testing::TestResponse;
 use laravel::testing::prelude::*;
 use serde_json::{Value, json};
 
-use crate::support::ActingAsStaff;
 use crate::support::{forge, staff};
 
 /// The application as it runs with Reverb.
@@ -34,14 +33,14 @@ fn with_reverb() -> Application {
 async fn subscribe(app: &Application, user: &User, channel: &str) -> TestResponse {
     app.post("/admin/forge/broadcasting/auth")
         .json(json!({ "socket_id": "1234.5678", "channel_name": format!("private-{channel}") }))
-        .acting_as_staff(user)
+        .acting_as_past_challenge(user)
         .await
 }
 
 #[laravel::test(app = with_reverb)]
 async fn the_page_reaches_reverb_and_its_policy_lets_it_connect(app: Application) -> laravel::Result<()> {
     let editor = staff(Role::Editor).await?;
-    let posts = app.get("/admin/forge/posts").acting_as_staff(&editor).await;
+    let posts = app.get("/admin/forge/posts").acting_as_past_challenge(&editor).await;
     let policy = posts.header("content-security-policy").unwrap_or_default().to_owned();
     assert!(policy.contains("wss://ws.theforge.test:443"), "{policy}");
     let page = posts.assert_halogen();
@@ -82,7 +81,7 @@ async fn without_reverb_the_page_connects_to_nothing_and_lists_poll(app: Applica
     let editor = staff(Role::Editor).await?;
     let page = app
         .get("/admin/forge/posts")
-        .acting_as_staff(&editor)
+        .acting_as_past_challenge(&editor)
         .await
         .assert_halogen();
     page.missing("panel.broadcasting")

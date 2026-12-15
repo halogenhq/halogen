@@ -7,11 +7,12 @@
 use app::admin::actions::{SendIssue, SendTestIssue};
 use app::admin::resources::IssueResource;
 use app::models::{
-    HeadingBlock, Issue, IssuePolicy, IssueSection, IssueStatus, Post, Role, StoryBlock, Subscriber, SubscriberStatus,
-    User,
+    HeadingBlock, Issue, IssuePolicy, IssueSection, IssueStatus, Post, Role, SponsorBlock, StoryBlock, Subscriber,
+    SubscriberStatus, User,
 };
 use halogen::form::{Form, TextInput};
-use halogen::table::{Table, TextColumn};
+use halogen::table::{SortDirection, Table, TextColumn};
+use halogen::testing::FieldPath;
 use halogen::testing::prelude::*;
 use halogen::{Notification, ResourceWrites, Status};
 use laravel::db::Json;
@@ -25,7 +26,6 @@ use laravel::testing::{TestRequest, TestResponse};
 use laravel::time::{Timestamp, ToSpan};
 use serde_json::{Map, Value, json};
 
-use crate::support::ActingAsStaff;
 use crate::support::{anvil, draft, forge, staff};
 
 fn heading(content: &str) -> IssueSection {
@@ -51,7 +51,7 @@ fn issue(number: i32, sections: Value) -> Value {
 /// A wizard step's request: a Precognition request that validates only `fields`.
 fn step(request: TestRequest, user: &User, fields: &str) -> TestRequest {
     request
-        .acting_as_staff(user)
+        .acting_as_past_challenge(user)
         .header("accept", "application/json")
         .header("precognition", "true")
         .header("precognition-validate-only", fields)
@@ -139,7 +139,7 @@ async fn a_step_is_validated_alone_and_writes_nothing(app: Application) -> larav
 
     // The last step submits as any save.
     store(issue(1, json!([])))
-        .acting_as_staff(&editor)
+        .acting_as_past_challenge(&editor)
         .submitted_from(&app.halogen().tenant(&forge).create_url::<IssueResource>())
         .await
         .assert_redirect_contains("/edit");
@@ -198,7 +198,7 @@ async fn steps_are_throttled_but_saves_are_not(app: Application) -> laravel::Res
         .assert_header("precognition", "true")
         .assert_header_present("retry-after");
     store()
-        .acting_as_staff(&editor)
+        .acting_as_past_challenge(&editor)
         .submitted_from(&app.halogen().tenant(&forge).create_url::<IssueResource>())
         .await
         .assert_redirect_back_with_errors(&["number", "subject"]);
@@ -217,8 +217,12 @@ async fn a_story_is_one_of_the_magazines_posts(app: Application) -> laravel::Res
         .halogen()
         .tenant(&forge)
         .search("Ownership")
-        .options::<IssueResource>("sections.story.post_id")
-        .acting_as_staff(&editor)
+        .options::<IssueResource>(FieldPath::block(
+            Issue::sections,
+            IssueSection::story,
+            StoryBlock::post_id,
+        ))
+        .acting_as_past_challenge(&editor)
         .await
         .assert_ok()
         .json();
@@ -239,7 +243,7 @@ async fn a_story_is_one_of_the_magazines_posts(app: Application) -> laravel::Res
                 .set(Issue::subject, "Ownership")
                 .set(Issue::sections, Json(vec![chosen.clone(), story("Rust 1.92")])),
         )
-        .acting_as_staff(&editor)
+        .acting_as_past_challenge(&editor)
         .await
         .assert_redirect_contains("/edit");
     let saved = Issue::first_where(Issue::number.eq(14)).await?.expect("created");
@@ -249,7 +253,7 @@ async fn a_story_is_one_of_the_magazines_posts(app: Application) -> laravel::Res
     app.halogen()
         .tenant(&forge)
         .edit::<IssueResource>(saved.id)
-        .acting_as_staff(&editor)
+        .acting_as_past_challenge(&editor)
         .await
         .assert_halogen()
         .equals(
@@ -273,7 +277,7 @@ async fn a_story_is_one_of_the_magazines_posts(app: Application) -> laravel::Res
                 } },
             ]),
         ))
-        .acting_as_staff(&editor)
+        .acting_as_past_challenge(&editor)
         .header("accept", "application/json")
         .await;
     assert_eq!(error_names(&invalid), ["sections.1.data.post_id"]);
@@ -321,7 +325,7 @@ async fn a_story_fills_in_from_the_post_it_picks(app: Application) -> laravel::R
                 StoryBlock::post_id,
                 Some(post_id),
             )
-            .acting_as_staff(&editor)
+            .acting_as_past_challenge(&editor)
     };
 
     pick_post(post.id, 1)
@@ -343,7 +347,7 @@ async fn a_story_fills_in_from_the_post_it_picks(app: Application) -> laravel::R
     issues()
         .form_state::<IssueResource>(draft_issue(post.id))
         .set_block_item(Issue::sections, 1, IssueSection::story, StoryBlock::title, "Async Rust")
-        .acting_as_staff(&editor)
+        .acting_as_past_challenge(&editor)
         .await
         .assert_not_found();
     Ok(())
@@ -367,7 +371,7 @@ async fn an_issue_carries_one_sponsor_at_most_with_its_logo(app: Application) ->
         .halogen()
         .tenant(&forge)
         .store_raw::<IssueResource>(issue(16, json!([sponsor(Value::Null), sponsor(Value::Null)])))
-        .acting_as_staff(&editor)
+        .acting_as_past_challenge(&editor)
         .header("accept", "application/json")
         .await;
     assert_eq!(error_names(&twice), ["sections"]);
@@ -377,21 +381,19 @@ async fn an_issue_carries_one_sponsor_at_most_with_its_logo(app: Application) ->
     );
 
     let uploaded = app
-        .post("/admin/forge/uploads")
-        .acting_as_staff(&editor)
-        .header("accept", "application/json")
-        .form([("resource", "issues"), ("field", "sections.sponsor.logo")])
-        .attach("file", Attachment::fake_image("ferris.png", 120, 40))
+        .halogen()
+        .tenant(&forge)
+        .upload::<IssueResource>(
+            FieldPath::block(Issue::sections, IssueSection::sponsor, SponsorBlock::logo),
+            Attachment::fake_image("ferris.png", 120, 40),
+        )
+        .acting_as_past_challenge(&editor)
         .await;
-    uploaded.assert_ok();
-    let logo = uploaded.json()["token"]
-        .as_str()
-        .expect("the upload's token")
-        .to_owned();
+    let logo = uploaded.assert_upload_token();
     app.halogen()
         .tenant(&forge)
         .store_raw::<IssueResource>(issue(16, json!([heading("This week"), sponsor(json!(logo))])))
-        .acting_as_staff(&editor)
+        .acting_as_past_challenge(&editor)
         .with_cookies_from(&uploaded)
         .await
         .assert_redirect_contains("/edit");
@@ -424,9 +426,10 @@ async fn a_sent_issue_no_longer_changes(app: Application) -> laravel::Result<()>
         .halogen()
         .tenant(&forge)
         .edit::<IssueResource>(sent.id)
-        .acting_as_staff(&editor)
+        .acting_as_past_challenge(&editor)
         .await
-        .assert_halogen();
+        .assert_halogen()
+        .resource::<IssueResource>();
     page.equals("resource.form.components.0.component", "Callout")
         .equals(
             "resource.form.components.0.heading",
@@ -435,8 +438,8 @@ async fn a_sent_issue_no_longer_changes(app: Application) -> laravel::Result<()>
         .equals("resource.form.components.0.status", "warning")
         // The page offers no save to press, nor its shortcut.
         .equals("resource.form.locked", true)
-        .assert_form_field_read_only("subject")
-        .assert_form_field_read_only("send_at");
+        .assert_form_field_read_only(Issue::subject)
+        .assert_form_field_read_only(Issue::send_at);
 
     // A save forced through all the same meets the lock, which the page then shows as a toast.
     let input = Map::from_iter([("subject".to_owned(), json!("Changed"))]);
@@ -460,7 +463,7 @@ async fn a_sent_issue_no_longer_changes(app: Application) -> laravel::Result<()>
                 .set(Issue::status, IssueStatus::Draft)
                 .set(Issue::track_opens, false),
         )
-        .acting_as_staff(&editor)
+        .acting_as_past_challenge(&editor)
         .from(&edit)
         .follow_redirects()
         .await
@@ -475,7 +478,7 @@ async fn a_sent_issue_no_longer_changes(app: Application) -> laravel::Result<()>
     app.halogen()
         .tenant(&forge)
         .edit::<IssueResource>(draft.id)
-        .acting_as_staff(&editor)
+        .acting_as_past_challenge(&editor)
         .await
         .assert_halogen()
         .equals("resource.form.components.0.component", "Wizard")
@@ -502,7 +505,7 @@ async fn a_test_send_mails_the_issue_to_the_editor(app: Application) -> laravel:
         .halogen()
         .tenant(&forge)
         .index::<IssueResource>()
-        .acting_as_staff(&editor)
+        .acting_as_past_challenge(&editor)
         .await
         .assert_halogen();
     list.assert_record_action_visible::<SendTestIssue>(ready.id)
@@ -515,7 +518,7 @@ async fn a_test_send_mails_the_issue_to_the_editor(app: Application) -> laravel:
     app.halogen()
         .tenant(&forge)
         .call_action::<IssueResource, SendTestIssue>(empty.id, ())
-        .acting_as_staff(&editor)
+        .acting_as_past_challenge(&editor)
         .await
         .assert_forbidden();
     mail.assert_nothing_sent();
@@ -523,7 +526,7 @@ async fn a_test_send_mails_the_issue_to_the_editor(app: Application) -> laravel:
     app.halogen()
         .tenant(&forge)
         .call_action::<IssueResource, SendTestIssue>(ready.id, ())
-        .acting_as_staff(&editor)
+        .acting_as_past_challenge(&editor)
         .follow_redirects()
         .await
         .assert_halogen()
@@ -545,14 +548,14 @@ async fn a_test_send_mails_the_issue_to_the_editor(app: Application) -> laravel:
     app.halogen()
         .tenant(&forge)
         .index::<IssueResource>()
-        .acting_as_staff(&author)
+        .acting_as_past_challenge(&author)
         .await
         .assert_halogen()
         .assert_record_action_hidden::<SendTestIssue>(ready.id);
     app.halogen()
         .tenant(&forge)
         .call_action::<IssueResource, SendTestIssue>(ready.id, ())
-        .acting_as_staff(&author)
+        .acting_as_past_challenge(&author)
         .await
         .assert_forbidden();
     Ok(())
@@ -585,7 +588,7 @@ async fn the_view_page_sends_the_issue_to_the_subscribed_readers_once(app: Appli
     app.halogen()
         .tenant(&forge)
         .show::<IssueResource>(ready.id)
-        .acting_as_staff(&editor)
+        .acting_as_past_challenge(&editor)
         .await
         .assert_halogen()
         .equals("headerActions.0.name", "send-test-issue")
@@ -597,7 +600,7 @@ async fn the_view_page_sends_the_issue_to_the_subscribed_readers_once(app: Appli
     app.halogen()
         .tenant(&forge)
         .show::<IssueResource>(empty.id)
-        .acting_as_staff(&editor)
+        .acting_as_past_challenge(&editor)
         .await
         .assert_halogen()
         .equals("actionStates.send-issue.disabled", true);
@@ -607,7 +610,7 @@ async fn the_view_page_sends_the_issue_to_the_subscribed_readers_once(app: Appli
     app.halogen()
         .tenant(&forge)
         .call_action::<IssueResource, SendIssue>(ready.id, ())
-        .acting_as_staff(&editor)
+        .acting_as_past_challenge(&editor)
         .follow_redirects()
         .await
         .assert_halogen()
@@ -634,14 +637,14 @@ async fn the_view_page_sends_the_issue_to_the_subscribed_readers_once(app: Appli
     app.halogen()
         .tenant(&forge)
         .show::<IssueResource>(ready.id)
-        .acting_as_staff(&editor)
+        .acting_as_past_challenge(&editor)
         .await
         .assert_halogen()
         .assert_header_action_hidden::<SendIssue>();
     app.halogen()
         .tenant(&forge)
         .call_action::<IssueResource, SendIssue>(ready.id, ())
-        .acting_as_staff(&editor)
+        .acting_as_past_challenge(&editor)
         .await
         .assert_forbidden();
     mail.assert_queued_times::<Message>(2);
@@ -669,7 +672,7 @@ async fn the_issues_that_no_one_scheduled_come_first_either_way(app: Application
             .tenant(&forge)
             .sort(Issue::send_at, direction)
             .index::<IssueResource>()
-            .acting_as_staff(&editor)
+            .acting_as_past_challenge(&editor)
             .await
             .assert_halogen();
         page.prop("records.data")

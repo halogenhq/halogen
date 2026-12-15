@@ -11,8 +11,7 @@ use halogen::{ResourceIdentity, Status};
 use laravel::model::create;
 use laravel::testing::prelude::*;
 
-use crate::support::staff;
-use crate::support::{ActingAsStaff, forge};
+use crate::support::{forge, staff};
 
 const LIST: &str = "/admin/forge/categories";
 
@@ -31,7 +30,7 @@ async fn categories_are_found_by_their_slug(app: Application) -> laravel::Result
     app.halogen()
         .tenant(&forge)
         .index::<CategoryResource>()
-        .acting_as_staff(&editor)
+        .acting_as_past_challenge(&editor)
         .await
         .assert_halogen()
         .equals("resource.recordRouteKeyName", "slug")
@@ -43,7 +42,7 @@ async fn categories_are_found_by_their_slug(app: Application) -> laravel::Result
     app.halogen()
         .tenant(&forge)
         .edit::<CategoryResource>("news")
-        .acting_as_staff(&editor)
+        .acting_as_past_challenge(&editor)
         .await
         .assert_halogen()
         .equals("recordModal.record.slug", "news")
@@ -51,14 +50,14 @@ async fn categories_are_found_by_their_slug(app: Application) -> laravel::Result
     app.halogen()
         .tenant(&forge)
         .edit::<CategoryResource>(news.id)
-        .acting_as_staff(&editor)
+        .acting_as_past_challenge(&editor)
         .await
         .assert_not_found();
 
     app.halogen()
         .tenant(&forge)
         .update::<CategoryResource>("news", section("Latest news", "news"))
-        .acting_as_staff(&editor)
+        .acting_as_past_challenge(&editor)
         .from(LIST)
         .await
         .assert_redirect_to(LIST);
@@ -67,7 +66,7 @@ async fn categories_are_found_by_their_slug(app: Application) -> laravel::Result
     app.halogen()
         .tenant(&forge)
         .call_action::<CategoryResource, DeleteAction>("news", ())
-        .acting_as_staff(&editor)
+        .acting_as_past_challenge(&editor)
         .await
         .assert_redirect_to("/admin/forge/categories");
     app.assert_database_missing("categories", json!({ "id": news.id }))
@@ -83,7 +82,7 @@ async fn categories_are_found_by_their_slug(app: Application) -> laravel::Result
     app.halogen()
         .tenant(&forge)
         .call_bulk_action::<CategoryResource, DeleteBulkAction>(["first".to_owned(), second.id.to_string()], ())
-        .acting_as_staff(&editor)
+        .acting_as_past_challenge(&editor)
         .from("/admin/forge/categories")
         .await
         .assert_redirect_back();
@@ -109,7 +108,7 @@ async fn the_list_sends_every_section_for_the_browser_to_sort_and_search(app: Ap
         .tenant(&forge)
         .search("section 3")
         .index::<CategoryResource>()
-        .acting_as_staff(&editor)
+        .acting_as_past_challenge(&editor)
         .await
         .assert_halogen()
         .equals("resource.table.clientSide", true)
@@ -132,10 +131,11 @@ async fn the_slug_follows_the_name_and_keeps_clear_of_reserved_paths(app: Applic
         .halogen()
         .tenant(&forge)
         .create::<CategoryResource>()
-        .acting_as_staff(&editor)
+        .acting_as_past_challenge(&editor)
         .await
-        .assert_halogen();
-    let slug = create.form_field("slug");
+        .assert_halogen()
+        .resource::<CategoryResource>();
+    let slug = create.form_field(Category::slug);
     assert_eq!(slug["deriveFrom"], json!({ "field": "name", "using": "slug" }));
     assert_eq!(slug["hint"], "Follows the name until you edit it");
     assert_eq!(slug["prefix"], "/categories/");
@@ -149,7 +149,7 @@ async fn the_slug_follows_the_name_and_keeps_clear_of_reserved_paths(app: Applic
         app.halogen()
             .tenant(&forge)
             .store::<CategoryResource>(section("Guides", slug))
-            .acting_as_staff(&editor)
+            .acting_as_past_challenge(&editor)
             .header("accept", "application/json")
             .await
             .assert_unprocessable()
@@ -159,7 +159,7 @@ async fn the_slug_follows_the_name_and_keeps_clear_of_reserved_paths(app: Applic
     app.halogen()
         .tenant(&forge)
         .store::<CategoryResource>(section("Guides", "guides"))
-        .acting_as_staff(&editor)
+        .acting_as_past_challenge(&editor)
         .from(LIST)
         .await
         .assert_redirect_to(LIST);
@@ -168,7 +168,7 @@ async fn the_slug_follows_the_name_and_keeps_clear_of_reserved_paths(app: Applic
     app.halogen()
         .tenant(&forge)
         .store::<CategoryResource>(section("Ngôn ngữ lập trình", "ngôn-ngữ-lập-trình"))
-        .acting_as_staff(&editor)
+        .acting_as_past_challenge(&editor)
         .from(LIST)
         .await
         .assert_redirect_to(LIST);
@@ -192,7 +192,7 @@ async fn a_name_is_unique_among_the_top_level_categories(app: Application) -> la
     app.halogen()
         .tenant(&forge)
         .store::<CategoryResource>(section("News", "more-news"))
-        .acting_as_staff(&editor)
+        .acting_as_past_challenge(&editor)
         .header("accept", "application/json")
         .await
         .assert_unprocessable()
@@ -202,7 +202,7 @@ async fn a_name_is_unique_among_the_top_level_categories(app: Application) -> la
     app.halogen()
         .tenant(&forge)
         .store::<CategoryResource>(section("Releases", "news-releases").set(Category::parent_id, Some(news.id)))
-        .acting_as_staff(&editor)
+        .acting_as_past_challenge(&editor)
         .from(LIST)
         .await
         .assert_redirect_to(LIST);
@@ -210,7 +210,7 @@ async fn a_name_is_unique_among_the_top_level_categories(app: Application) -> la
     app.halogen()
         .tenant(&forge)
         .update::<CategoryResource>("news", section("News", "news"))
-        .acting_as_staff(&editor)
+        .acting_as_past_challenge(&editor)
         .from(LIST)
         .await
         .assert_redirect_to(LIST);
@@ -232,7 +232,7 @@ async fn the_parent_exists_and_is_another_category(app: Application) -> laravel:
         app.halogen()
             .tenant(&forge)
             .update::<CategoryResource>("news", section("News", "news").set(Category::parent_id, Some(parent)))
-            .acting_as_staff(&editor)
+            .acting_as_past_challenge(&editor)
             .header("accept", "application/json")
             .await
             .assert_unprocessable()
@@ -245,12 +245,12 @@ async fn the_parent_exists_and_is_another_category(app: Application) -> laravel:
         .halogen()
         .tenant(&forge)
         .edit::<CategoryResource>("news")
-        .acting_as_staff(&editor)
+        .acting_as_past_challenge(&editor)
         .await;
-    let page = edit.assert_halogen();
-    assert_eq!(page.form_field("parent_id")["component"], "TreeSelect");
+    let page = edit.assert_halogen().resource::<CategoryResource>();
+    assert_eq!(page.form_field(Category::parent_id)["component"], "TreeSelect");
     assert_eq!(
-        page.form_field("parent_id")["relationship"],
+        page.form_field(Category::parent_id)["relationship"],
         json!({ "titleAttribute": "name", "preload": true, "ignoreRecord": true })
     );
     page.equals("recordModal.optionLabels", json!({}));
@@ -258,8 +258,8 @@ async fn the_parent_exists_and_is_another_category(app: Application) -> laravel:
         .halogen()
         .tenant(&forge)
         .query([("record", "news")])
-        .options::<CategoryResource>("parent_id")
-        .acting_as_staff(&editor)
+        .options::<CategoryResource>(Category::parent_id)
+        .acting_as_past_challenge(&editor)
         .await
         .json();
     assert_eq!(
@@ -271,14 +271,14 @@ async fn the_parent_exists_and_is_another_category(app: Application) -> laravel:
     app.halogen()
         .tenant(&forge)
         .store::<CategoryResource>(section("Releases", "releases").set(Category::parent_id, Some(news.id)))
-        .acting_as_staff(&editor)
+        .acting_as_past_challenge(&editor)
         .from(LIST)
         .await
         .assert_redirect_to(LIST);
     app.halogen()
         .tenant(&forge)
         .edit::<CategoryResource>("releases")
-        .acting_as_staff(&editor)
+        .acting_as_past_challenge(&editor)
         .await
         .assert_halogen()
         .equals("recordModal.record.parent_id", news.id)
@@ -292,8 +292,8 @@ async fn the_parent_exists_and_is_another_category(app: Application) -> laravel:
         .halogen()
         .tenant(&forge)
         .query([("record", "reviews")])
-        .options::<CategoryResource>("parent_id")
-        .acting_as_staff(&editor)
+        .options::<CategoryResource>(Category::parent_id)
+        .acting_as_past_challenge(&editor)
         .await
         .json();
     assert_eq!(
@@ -329,7 +329,7 @@ async fn a_category_never_nests_under_a_section_of_its_own(app: Application) -> 
         app.halogen()
             .tenant(&forge)
             .update::<CategoryResource>("news", section("News", "news").set(Category::parent_id, Some(below)))
-            .acting_as_staff(&editor)
+            .acting_as_past_challenge(&editor)
             .header("accept", "application/json")
             .await
             .assert_unprocessable()
@@ -344,7 +344,7 @@ async fn a_category_never_nests_under_a_section_of_its_own(app: Application) -> 
             "news",
             section("News", "news").set(Category::parent_id, Some(reviews.id)),
         )
-        .acting_as_staff(&editor)
+        .acting_as_past_challenge(&editor)
         .from(LIST)
         .await
         .assert_redirect_to(LIST);
@@ -354,7 +354,7 @@ async fn a_category_never_nests_under_a_section_of_its_own(app: Application) -> 
             "archive",
             section("Archive", "archive").set(Category::parent_id, Some(news.id)),
         )
-        .acting_as_staff(&editor)
+        .acting_as_past_challenge(&editor)
         .from(LIST)
         .await
         .assert_redirect_to(LIST);
@@ -403,7 +403,7 @@ async fn the_editors_keep_the_sections(app: Application) -> laravel::Result<()> 
     app.halogen()
         .tenant(&forge)
         .index::<CategoryResource>()
-        .acting_as_staff(&author)
+        .acting_as_past_challenge(&author)
         .await
         .assert_halogen()
         .equals("canCreate", false)
@@ -411,7 +411,7 @@ async fn the_editors_keep_the_sections(app: Application) -> laravel::Result<()> 
     app.halogen()
         .tenant(&forge)
         .store::<CategoryResource>(section("Guides", "guides"))
-        .acting_as_staff(&author)
+        .acting_as_past_challenge(&author)
         .from("/admin/forge/categories")
         .follow_redirects()
         .await
@@ -420,7 +420,7 @@ async fn the_editors_keep_the_sections(app: Application) -> laravel::Result<()> 
     app.halogen()
         .tenant(&forge)
         .index::<CategoryResource>()
-        .acting_as_staff(&contributor)
+        .acting_as_past_challenge(&contributor)
         .await
         .assert_forbidden();
     app.assert_database_missing("categories", json!({ "slug": "guides" }))

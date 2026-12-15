@@ -9,6 +9,7 @@ use std::future::Future;
 use halogen::action::{PageAction, PageActions};
 use halogen::cluster::ClusterInfo;
 use halogen::custom::CustomPage;
+use halogen::testing::assert_panel_boots;
 use halogen::testing::prelude::*;
 use halogen::widgets::Widgets;
 use halogen::{

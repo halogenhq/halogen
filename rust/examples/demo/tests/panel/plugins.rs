@@ -16,6 +16,7 @@ use app::admin::widgets::NextMeetupData;
 use app::models::{Category, CategoryPolicy, Publication, Role, User};
 use halogen::form::{Form, TextInput};
 use halogen::table::{Table, TextColumn};
+use halogen::testing::assert_plugin_conforms;
 use halogen::testing::prelude::*;
 use halogen::widgets::{Context, Widget, Widgets};
 use halogen::{AssetModule, Panel, Plugin};
@@ -24,7 +25,6 @@ use laravel::testing::prelude::*;
 use serde_json::{Value, json};
 
 use crate::boot_check::boot_report;
-use crate::support::ActingAsStaff;
 use crate::support::staff;
 
 /// The plugin as the magazine adds it, over its posts.
@@ -157,7 +157,7 @@ async fn writers_read_the_redirects_banner_on_post_edit_pages_and_guests_get_non
 ) -> laravel::Result<()> {
     let author = staff(Role::Author).await?;
 
-    let dashboard = app.get("/admin/forge").acting_as_staff(&author).await;
+    let dashboard = app.get("/admin/forge").acting_as_past_challenge(&author).await;
     let shell = dashboard.assert_halogen();
     shell.equals(
         "panel.renderHooks",
@@ -200,7 +200,7 @@ async fn writers_read_the_redirects_banner_on_post_edit_pages_and_guests_get_non
 /// The sidebar's item labelled `label` that `role` sees, if any.
 async fn sidebar_item(app: &Application, role: Role, label: &str) -> laravel::Result<Option<Value>> {
     let user = staff(role).await?;
-    let dashboard = app.get("/admin/forge").acting_as_staff(&user).await;
+    let dashboard = app.get("/admin/forge").acting_as_past_challenge(&user).await;
     let groups = dashboard
         .assert_halogen()
         .prop("panel.navigation")
@@ -237,7 +237,7 @@ async fn the_plugins_link_files_under_the_desk_of_the_cluster_that_holds_its_pag
     app: Application,
 ) -> laravel::Result<()> {
     let editor = staff(Role::Editor).await?;
-    let dashboard = app.get("/admin/forge").acting_as_staff(&editor).await;
+    let dashboard = app.get("/admin/forge").acting_as_past_challenge(&editor).await;
     let groups = dashboard
         .assert_halogen()
         .prop("panel.navigation")

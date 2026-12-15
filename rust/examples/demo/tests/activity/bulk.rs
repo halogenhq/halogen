@@ -6,10 +6,11 @@ use std::collections::BTreeSet;
 use app::admin::actions::ApproveSelected;
 use app::admin::resources::CommentResource;
 use app::models::{ActivityEntry, Post, Role};
+use halogen::testing::ActivityEvent;
 use halogen::testing::prelude::*;
 use laravel::testing::prelude::*;
 
-use crate::support::{ActingAsStaff, forge, pending_comment, staff};
+use crate::support::{forge, pending_comment, staff};
 
 #[laravel::test]
 async fn a_bulk_approve_of_twenty_comments_records_twenty_entries_with_one_batch(
@@ -26,7 +27,7 @@ async fn a_bulk_approve_of_twenty_comments_records_twenty_entries_with_one_batch
     app.halogen()
         .tenant(&forge)
         .call_bulk_action::<CommentResource, ApproveSelected>(comments.iter().copied(), ())
-        .acting_as_staff(&moderator)
+        .acting_as_past_challenge(&moderator)
         .from("/admin/forge/comments")
         .await
         .assert_redirect_back();

@@ -7,15 +7,6 @@ mod testing {
     use halogen::testing::prelude::*;
     use laravel::testing::prelude::*;
 
-    /// The customer's Edit form as it opens, with the fields that its save requires.
-    fn edit_of(customer: &Customer) -> FormData<Customer> {
-        FormData::new()
-            .set(Customer::name, &customer.name)
-            .set(Customer::email, &customer.email)
-            .set(Customer::phone, customer.phone.clone())
-            .set(Customer::country, &customer.country)
-    }
-
     #[laravel::test]
     async fn discounts_stop_at_thirty_percent(app: Application) -> laravel::Result<()> {
         let staff = User::factory().staff().create().await?;
@@ -23,7 +14,14 @@ mod testing {
             .order_by(Customer::id)
             .first_or_fail()
             .await?;
-        let half_off = edit_of(&customer).set(Customer::discount, 50);
+        let edit = app
+            .halogen()
+            .edit::<CustomerResource>(customer.id)
+            .acting_as(&staff)
+            .await
+            .assert_halogen()
+            .resource::<CustomerResource>();
+        let half_off = edit.submitted().set(Customer::discount, 50);
 
         app.halogen()
             .update::<CustomerResource>(customer.id, half_off)

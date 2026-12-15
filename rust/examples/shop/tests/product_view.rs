@@ -26,15 +26,17 @@ async fn only_an_admin_receives_a_products_cost(app: Application) -> laravel::Re
         .acting_as(&admin)
         .await
         .assert_halogen()
-        .assert_infolist_entry_state("name", "Aria Wireless Headphones")
-        .assert_infolist_entry_state("cost", "118.45");
+        .resource::<ProductResource>()
+        .assert_infolist_entry_state(Product::name, "Aria Wireless Headphones")
+        .assert_infolist_entry_state(Product::cost, "118.45");
 
     app.halogen()
         .show::<ProductResource>(&product.slug)
         .acting_as(&staff)
         .await
         .assert_halogen()
-        .assert_infolist_entry_exists("price")
+        .resource::<ProductResource>()
+        .assert_infolist_entry_exists(Product::price)
         .missing("record.cost");
     Ok(())
 }

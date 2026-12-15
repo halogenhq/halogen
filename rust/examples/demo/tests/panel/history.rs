@@ -3,13 +3,13 @@
 
 use app::admin::resources::StaffResource;
 use app::models::{Role, User};
+use halogen::testing::app_authentication_code;
 use halogen::testing::prelude::*;
 use laravel::model::create;
 use laravel::testing::prelude::*;
 use serde_json::Value;
 
-use crate::support::ActingAsStaff;
-use crate::support::{forge, pass_challenge, staff};
+use crate::support::{forge, staff};
 
 #[laravel::test]
 async fn pages_share_only_the_panel_user(app: Application) -> laravel::Result<()> {
@@ -20,7 +20,7 @@ async fn pages_share_only_the_panel_user(app: Application) -> laravel::Result<()
     app.halogen()
         .tenant(&forge)
         .index::<StaffResource>()
-        .acting_as_staff(&tess)
+        .acting_as_past_challenge(&tess)
         .await
         .assert_halogen()
         .equals(
@@ -44,14 +44,14 @@ async fn panel_pages_are_encrypted_in_the_history(app: Application) -> laravel::
         .halogen()
         .tenant(&forge)
         .index::<StaffResource>()
-        .acting_as_staff(&admin)
+        .acting_as_past_challenge(&admin)
         .await;
     assert!(index.assert_inertia().page().encrypt_history);
     let edit = app
         .halogen()
         .tenant(&forge)
         .edit::<StaffResource>(colleague.id)
-        .acting_as_staff(&admin)
+        .acting_as_past_challenge(&admin)
         .await;
     assert!(edit.assert_inertia().page().encrypt_history);
     assert!(app.get("/admin/login").await.assert_inertia().page().encrypt_history);
@@ -65,7 +65,12 @@ async fn logging_out_clears_the_history(app: Application) -> laravel::Result<()>
         .post("/admin/login")
         .json(json!({ "email": editor.email, "password": "password" }))
         .await;
-    let session = pass_challenge(&app, &login, &editor).await;
+    login.assert_redirect_to("/admin/multi-factor-authentication/challenge");
+    let session = app
+        .post("/admin/multi-factor-authentication/challenge")
+        .with_cookies_from(&login)
+        .json(json!({ "provider": "app", "code": app_authentication_code(&editor) }))
+        .await;
     session.assert_redirect_to("/admin");
     let dashboard = app.get("/admin/forge").with_cookies_from(&session).await;
     assert!(!dashboard.assert_inertia().page().clear_history);

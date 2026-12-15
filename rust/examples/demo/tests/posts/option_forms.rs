@@ -3,15 +3,15 @@
 //! portraits beside their names.
 
 use app::admin::resources::PostResource;
-use app::models::{Role, Tag, User};
+use app::models::{Post, Role, Tag, User};
 use halogen::schema::SelectOption;
+use halogen::testing::FieldPath;
 use halogen::testing::prelude::*;
 use laravel::model::create;
 use laravel::testing::prelude::*;
 use serde_json::json;
 
-use crate::support::staff;
-use crate::support::{ActingAsStaff, forge};
+use crate::support::{forge, staff};
 
 #[laravel::test]
 async fn an_editor_creates_a_tag_from_the_post_form_which_the_select_chooses(app: Application) -> laravel::Result<()> {
@@ -21,18 +21,27 @@ async fn an_editor_creates_a_tag_from_the_post_form_which_the_select_chooses(app
         .halogen()
         .tenant(&forge)
         .create::<PostResource>()
-        .acting_as_staff(&editor)
+        .acting_as_past_challenge(&editor)
         .await
-        .assert_halogen();
-    assert_eq!(create.form_field("tags")["createOptionForm"], true);
-    assert!(create.form_field("tags").get("editOptionForm").is_none());
+        .assert_halogen()
+        .resource::<PostResource>();
+    assert_eq!(
+        create.form_field(FieldPath::relationship(Post::tags))["createOptionForm"],
+        true
+    );
+    assert!(
+        create
+            .form_field(FieldPath::relationship(Post::tags))
+            .get("editOptionForm")
+            .is_none()
+    );
 
     // The modal shows the tag resource's own create form.
     let modal = app
         .halogen()
         .tenant(&forge)
-        .option_form::<PostResource>("tags")
-        .acting_as_staff(&editor)
+        .option_form::<PostResource>(FieldPath::relationship(Post::tags))
+        .acting_as_past_challenge(&editor)
         .await
         .assert_option_form();
     assert_eq!(modal.heading, "Create tag");
@@ -51,10 +60,10 @@ async fn an_editor_creates_a_tag_from_the_post_form_which_the_select_chooses(app
         app.halogen()
             .tenant(&forge)
             .create_option::<PostResource, Tag>(
-                "tags",
+                FieldPath::relationship(Post::tags),
                 FormData::new().set(Tag::name, "Kotlin").set(Tag::handle, "kotlin"),
             )
-            .acting_as_staff(&editor)
+            .acting_as_past_challenge(&editor)
     };
     let back = kotlin().from("/admin/forge/posts/create").follow_redirects().await;
     let tag = Tag::first_where(Tag::name.eq("Kotlin"))
@@ -69,7 +78,7 @@ async fn an_editor_creates_a_tag_from_the_post_form_which_the_select_chooses(app
     kotlin()
         .header("accept", "application/json")
         .await
-        .assert_halogen_invalid(&["name", "handle"]);
+        .assert_halogen_invalid((Tag::name, Tag::handle));
     Ok(())
 }
 
@@ -83,21 +92,30 @@ async fn a_writer_whom_the_tag_policy_keeps_from_creating_tags_sees_no_create_bu
         .halogen()
         .tenant(&forge)
         .create::<PostResource>()
-        .acting_as_staff(&author)
+        .acting_as_past_challenge(&author)
         .await
-        .assert_halogen();
-    assert!(create.form_field("tags").get("createOptionForm").is_none());
+        .assert_halogen()
+        .resource::<PostResource>();
+    assert!(
+        create
+            .form_field(FieldPath::relationship(Post::tags))
+            .get("createOptionForm")
+            .is_none()
+    );
 
     app.halogen()
         .tenant(&forge)
-        .option_form::<PostResource>("tags")
-        .acting_as_staff(&author)
+        .option_form::<PostResource>(FieldPath::relationship(Post::tags))
+        .acting_as_past_challenge(&author)
         .await
         .assert_forbidden();
     app.halogen()
         .tenant(&forge)
-        .create_option::<PostResource, Tag>("tags", FormData::new().set(Tag::name, "Go").set(Tag::handle, "go"))
-        .acting_as_staff(&author)
+        .create_option::<PostResource, Tag>(
+            FieldPath::relationship(Post::tags),
+            FormData::new().set(Tag::name, "Go").set(Tag::handle, "go"),
+        )
+        .acting_as_past_challenge(&author)
         .await
         .assert_forbidden();
     assert!(Tag::first_where(Tag::name.eq("Go")).await?.is_none());
@@ -106,8 +124,8 @@ async fn a_writer_whom_the_tag_policy_keeps_from_creating_tags_sees_no_create_bu
     let editor = staff(Role::Editor).await?;
     app.halogen()
         .tenant(&forge)
-        .option_form::<PostResource>("category_id")
-        .acting_as_staff(&editor)
+        .option_form::<PostResource>(Post::category_id)
+        .acting_as_past_challenge(&editor)
         .await
         .assert_forbidden();
     Ok(())
@@ -122,8 +140,8 @@ async fn the_reviewers_show_with_their_portraits(app: Application) -> laravel::R
         .halogen()
         .tenant(&forge)
         .search("eve@")
-        .options::<PostResource>("reviewer_id")
-        .acting_as_staff(&editor)
+        .options::<PostResource>(Post::reviewer_id)
+        .acting_as_past_challenge(&editor)
         .await
         .assert_options();
     assert_eq!(

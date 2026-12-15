@@ -7,16 +7,6 @@ mod testing {
     use halogen::testing::prelude::*;
     use laravel::testing::prelude::*;
 
-    /// The product's Edit form as it opens, with the fields that its save requires.
-    fn edit_of(product: &Product) -> FormData<Product> {
-        FormData::new()
-            .set(Product::name, &product.name)
-            .set(Product::slug, &product.slug)
-            .set(Product::sku, &product.sku)
-            .set(Product::price, product.price.clone())
-            .set(Product::category_id, product.category_id)
-    }
-
     #[laravel::test]
     async fn structured_data_is_json(app: Application) -> laravel::Result<()> {
         let admin = User::factory().create().await?;
@@ -24,7 +14,15 @@ mod testing {
             .order_by(Product::id)
             .first_or_fail()
             .await?;
-        let input = edit_of(&product)
+        let edit = app
+            .halogen()
+            .edit::<ProductResource>(&product.slug)
+            .acting_as(&admin)
+            .await
+            .assert_halogen()
+            .resource::<ProductResource>();
+        let input = edit
+            .submitted()
             .set(Product::structured_data, Some("{ unclosed".to_owned()));
 
         app.halogen()

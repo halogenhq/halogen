@@ -9,8 +9,7 @@ use halogen::testing::prelude::*;
 use laravel::model::create;
 use laravel::testing::prelude::*;
 
-use crate::support::staff;
-use crate::support::{ActingAsStaff, forge};
+use crate::support::{forge, staff};
 
 const LIST: &str = "/admin/forge/categories";
 
@@ -28,7 +27,7 @@ async fn a_list_that_changed_since_it_loaded_keeps_its_order(app: Application) -
     app.halogen()
         .tenant(&forge)
         .reorder::<CategoryResource>(["events", "news"])
-        .acting_as_staff(&editor)
+        .acting_as_past_challenge(&editor)
         .from(LIST)
         .follow_redirects()
         .await
@@ -44,13 +43,13 @@ async fn a_list_that_changed_since_it_loaded_keeps_its_order(app: Application) -
     app.halogen()
         .tenant(&forge)
         .reorder::<CategoryResource>(["opinion", "news", anvil_news.slug.as_str()])
-        .acting_as_staff(&editor)
+        .acting_as_past_challenge(&editor)
         .await
         .assert_not_found();
     app.halogen()
         .tenant(&forge)
         .reorder::<CategoryResource>(["news", "news", "events"])
-        .acting_as_staff(&editor)
+        .acting_as_past_challenge(&editor)
         .await
         .assert_unprocessable()
         .assert_invalid(&["keys"]);
@@ -74,7 +73,7 @@ async fn the_editors_alone_keep_the_menus_order(app: Application) -> laravel::Re
     app.halogen()
         .tenant(&forge)
         .reorder::<CategoryResource>(["events", "news"])
-        .acting_as_staff(&editor)
+        .acting_as_past_challenge(&editor)
         .from(LIST)
         .follow_redirects()
         .await
@@ -85,7 +84,7 @@ async fn the_editors_alone_keep_the_menus_order(app: Application) -> laravel::Re
         app.halogen()
             .tenant(&forge)
             .index::<CategoryResource>()
-            .acting_as_staff(&member)
+            .acting_as_past_challenge(&member)
             .await
             .assert_halogen()
             .missing("resource.table.reorderable");

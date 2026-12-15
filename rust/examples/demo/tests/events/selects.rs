@@ -4,15 +4,14 @@
 use std::collections::BTreeMap;
 
 use app::admin::resources::MeetupResource;
-use app::models::{Role, Venue};
+use app::models::{Meetup, Role, Venue};
 use halogen::testing::prelude::*;
 use laravel::db::Json;
 use laravel::model::create;
 use laravel::testing::prelude::*;
 use serde_json::json;
 
-use crate::support::staff;
-use crate::support::{ActingAsStaff, forge};
+use crate::support::{forge, staff};
 
 /// A venue's input, as the venue form's modal sends it.
 fn venue(name: &str, city: &str) -> FormData<Venue> {
@@ -32,10 +31,11 @@ async fn a_moderator_books_a_venue_from_the_meetup_and_fixes_its_details(app: Ap
         .halogen()
         .tenant(&forge)
         .create::<MeetupResource>()
-        .acting_as_staff(&moderator)
+        .acting_as_past_challenge(&moderator)
         .await
-        .assert_halogen();
-    let field = create.form_field("venue_id");
+        .assert_halogen()
+        .resource::<MeetupResource>();
+    let field = create.form_field(Meetup::venue_id);
     assert_eq!(
         (&field["createOptionForm"], &field["editOptionForm"]),
         (&json!(true), &json!(true))
@@ -44,8 +44,8 @@ async fn a_moderator_books_a_venue_from_the_meetup_and_fixes_its_details(app: Ap
     // The new venue saves through the venue resource and comes back labelled as the select labels it.
     app.halogen()
         .tenant(&forge)
-        .create_option::<MeetupResource, Venue>("venue_id", venue("Toong Hoàn Kiếm", "Hà Nội"))
-        .acting_as_staff(&moderator)
+        .create_option::<MeetupResource, Venue>(Meetup::venue_id, venue("Toong Hoàn Kiếm", "Hà Nội"))
+        .acting_as_past_challenge(&moderator)
         .from("/admin/forge/meetups/create")
         .follow_redirects()
         .await
@@ -59,8 +59,8 @@ async fn a_moderator_books_a_venue_from_the_meetup_and_fixes_its_details(app: Ap
     let modal = app
         .halogen()
         .tenant(&forge)
-        .edit_option_form::<MeetupResource>("venue_id", booked.id)
-        .acting_as_staff(&moderator)
+        .edit_option_form::<MeetupResource>(Meetup::venue_id, booked.id)
+        .acting_as_past_challenge(&moderator)
         .await
         .assert_ok()
         .json();
@@ -68,8 +68,8 @@ async fn a_moderator_books_a_venue_from_the_meetup_and_fixes_its_details(app: Ap
     assert_eq!(modal["record"]["name"], "Toong Hoàn Kiếm");
     app.halogen()
         .tenant(&forge)
-        .update_option::<MeetupResource, Venue>("venue_id", booked.id, venue("Toong Hoàn Kiếm", "Hanoi"))
-        .acting_as_staff(&moderator)
+        .update_option::<MeetupResource, Venue>(Meetup::venue_id, booked.id, venue("Toong Hoàn Kiếm", "Hanoi"))
+        .acting_as_past_challenge(&moderator)
         .from("/admin/forge/meetups/create")
         .follow_redirects()
         .await
@@ -87,8 +87,8 @@ async fn a_venue_booked_from_a_meetup_takes_what_the_night_needs(app: Applicatio
     let modal = app
         .halogen()
         .tenant(&forge)
-        .option_form::<MeetupResource>("venue_id")
-        .acting_as_staff(&moderator)
+        .option_form::<MeetupResource>(Meetup::venue_id)
+        .acting_as_past_challenge(&moderator)
         .await
         .assert_option_form();
     assert_eq!(modal.heading, "Create venue");
@@ -106,10 +106,10 @@ async fn a_venue_booked_from_a_meetup_takes_what_the_night_needs(app: Applicatio
     app.halogen()
         .tenant(&forge)
         .create_option::<MeetupResource, Venue>(
-            "venue_id",
+            Meetup::venue_id,
             venue("Toong Hoàn Kiếm", "Hà Nội").set(Venue::details, door_code),
         )
-        .acting_as_staff(&moderator)
+        .acting_as_past_challenge(&moderator)
         .from("/admin/forge/meetups/create")
         .follow_redirects()
         .await
@@ -123,8 +123,11 @@ async fn a_venue_booked_from_a_meetup_takes_what_the_night_needs(app: Applicatio
     // The form's own rules hold.
     app.halogen()
         .tenant(&forge)
-        .create_option::<MeetupResource, Venue>("venue_id", venue("Elsewhere", "Huế").set(Venue::country_code, "FR"))
-        .acting_as_staff(&moderator)
+        .create_option::<MeetupResource, Venue>(
+            Meetup::venue_id,
+            venue("Elsewhere", "Huế").set(Venue::country_code, "FR"),
+        )
+        .acting_as_past_challenge(&moderator)
         .await
         .assert_unprocessable()
         .assert_invalid(&["country_code"]);
@@ -149,8 +152,8 @@ async fn the_venue_modal_keeps_the_door_code_with_the_community_team(app: Applic
     let modal = app
         .halogen()
         .tenant(&forge)
-        .edit_option_form::<MeetupResource>("venue_id", loft.id)
-        .acting_as_staff(&editor)
+        .edit_option_form::<MeetupResource>(Meetup::venue_id, loft.id)
+        .acting_as_past_challenge(&editor)
         .await
         .assert_ok()
         .json();
@@ -170,8 +173,8 @@ async fn the_venue_modal_keeps_the_door_code_with_the_community_team(app: Applic
     let modal = app
         .halogen()
         .tenant(&forge)
-        .edit_option_form::<MeetupResource>("venue_id", loft.id)
-        .acting_as_staff(&moderator)
+        .edit_option_form::<MeetupResource>(Meetup::venue_id, loft.id)
+        .acting_as_past_challenge(&moderator)
         .await
         .assert_ok()
         .json();
@@ -186,21 +189,21 @@ async fn a_viewer_books_no_venue_from_the_meetup(app: Application) -> laravel::R
     let place = create!(Venue::factory() { name: "Dreamplex" }).await?;
     app.halogen()
         .tenant(&forge)
-        .create_option::<MeetupResource, Venue>("venue_id", venue("Elsewhere", "Huế"))
-        .acting_as_staff(&viewer)
+        .create_option::<MeetupResource, Venue>(Meetup::venue_id, venue("Elsewhere", "Huế"))
+        .acting_as_past_challenge(&viewer)
         .await
         .assert_forbidden();
     // The edit modal opens under the venue policy's `update`, and its save goes back with the denial.
     app.halogen()
         .tenant(&forge)
-        .edit_option_form::<MeetupResource>("venue_id", place.id)
-        .acting_as_staff(&viewer)
+        .edit_option_form::<MeetupResource>(Meetup::venue_id, place.id)
+        .acting_as_past_challenge(&viewer)
         .await
         .assert_forbidden();
     app.halogen()
         .tenant(&forge)
-        .update_option::<MeetupResource, Venue>("venue_id", place.id, venue("Elsewhere", "Huế"))
-        .acting_as_staff(&viewer)
+        .update_option::<MeetupResource, Venue>(Meetup::venue_id, place.id, venue("Elsewhere", "Huế"))
+        .acting_as_past_challenge(&viewer)
         .from("/admin/forge/meetups")
         .await
         .assert_redirect_to("/admin/forge/meetups");

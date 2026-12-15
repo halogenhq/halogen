@@ -12,7 +12,6 @@ use laravel::event;
 use laravel::testing::prelude::*;
 use serde_json::{Value, json};
 
-use crate::support::ActingAsStaff;
 use crate::support::{draft, forge, pending_comment, staff};
 
 /// The comment's version as its row in the queue carries it, which the status's write sends.
@@ -21,7 +20,7 @@ async fn row_version(app: &Application, moderator: &app::models::User, comment: 
     app.halogen()
         .tenant(&forge)
         .index::<CommentResource>()
-        .acting_as_staff(moderator)
+        .acting_as_past_challenge(moderator)
         .await
         .assert_halogen()
         .prop(&format!("recordVersions.{}", comment.id))
@@ -39,7 +38,7 @@ async fn a_moderator_changes_a_comments_status_in_its_row(app: Application) -> l
     app.halogen()
         .tenant(&forge)
         .index::<CommentResource>()
-        .acting_as_staff(&moderator)
+        .acting_as_past_challenge(&moderator)
         .await
         .assert_halogen()
         .equals("resource.table.columns.2.component", "SelectColumn")
@@ -60,7 +59,7 @@ async fn a_moderator_changes_a_comments_status_in_its_row(app: Application) -> l
         .tenant(&forge)
         .versions([(comment.id, version)])
         .update_column::<CommentResource, _>(comment.id, Comment::status, CommentStatus::Approved)
-        .acting_as_staff(&moderator)
+        .acting_as_past_challenge(&moderator)
         .from("/admin/forge/comments")
         .follow_redirects()
         .await
@@ -90,20 +89,20 @@ async fn a_writer_may_not_change_a_status_nor_a_moderator_choose_another_value(
     app.halogen()
         .tenant(&forge)
         .update_column::<CommentResource, _>(comment.id, Comment::status, CommentStatus::Approved)
-        .acting_as_staff(&writer)
+        .acting_as_past_challenge(&writer)
         .await
         .assert_forbidden();
     app.halogen()
         .tenant(&forge)
         .update_column::<CommentResource, _>(comment.id, Comment::status, "deleted")
-        .acting_as_staff(&staff(Role::Moderator).await?)
+        .acting_as_past_challenge(&staff(Role::Moderator).await?)
         .header("accept", "application/json")
         .await
-        .assert_halogen_invalid(&["status"]);
+        .assert_halogen_invalid([Comment::status]);
     app.halogen()
         .tenant(&forge)
         .update_column::<CommentResource, _>(comment.id, Comment::author_name, "Spammer")
-        .acting_as_staff(&staff(Role::Moderator).await?)
+        .acting_as_past_challenge(&staff(Role::Moderator).await?)
         .await
         .assert_not_found();
     assert_eq!(Comment::find_or_fail(comment.id).await?.status, CommentStatus::Pending);
@@ -119,7 +118,7 @@ async fn a_deleted_comments_status_select_is_disabled_and_keeps_its_value(app: A
     app.halogen()
         .tenant(&forge)
         .call_action::<CommentResource, DeleteAction>(comment.id, ())
-        .acting_as_staff(&moderator)
+        .acting_as_past_challenge(&moderator)
         .from("/admin/forge/comments")
         .await
         .assert_redirect();
@@ -128,7 +127,7 @@ async fn a_deleted_comments_status_select_is_disabled_and_keeps_its_value(app: A
         .tenant(&forge)
         .query([("filter[trashed]", "0")])
         .index::<CommentResource>()
-        .acting_as_staff(&moderator)
+        .acting_as_past_challenge(&moderator)
         .await
         .assert_halogen()
         .equals("records.data.0.id", comment.id)
@@ -136,7 +135,7 @@ async fn a_deleted_comments_status_select_is_disabled_and_keeps_its_value(app: A
     app.halogen()
         .tenant(&forge)
         .update_column::<CommentResource, _>(comment.id, Comment::status, CommentStatus::Approved)
-        .acting_as_staff(&moderator)
+        .acting_as_past_challenge(&moderator)
         .await
         .assert_forbidden();
     assert_eq!(Comment::find_or_fail(comment.id).await?.status, CommentStatus::Pending);

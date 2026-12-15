@@ -2,6 +2,7 @@
 //! choice on their account and in their browser, apart from the language they chose for the staff's panel.
 
 use app::models::{Role, User};
+use halogen::testing::AssertableHalogenPage;
 use halogen::testing::prelude::*;
 use laravel::testing::prelude::*;
 use serde_json::Value;
@@ -54,8 +55,7 @@ async fn the_portal_offers_only_its_own_languages(app: Application) -> laravel::
 async fn the_staff_panel_offers_no_choice_of_language(app: Application) -> laravel::Result<()> {
     let editor = staff(Role::Editor).await?;
     app.get("/admin/forge")
-        .acting_as(&editor)
-        .with_multi_factor_challenge_passed(&editor)
+        .acting_as_past_challenge(&editor)
         .await
         .assert_halogen()
         .missing("panel.locales");
@@ -109,8 +109,7 @@ async fn the_portals_labels_and_titles_follow_the_writers_language(app: Applicat
     // The staff's panel shows the page under its own title.
     let editor = staff(Role::Editor).await?;
     app.get("/admin/forge/calendar")
-        .acting_as(&editor)
-        .with_multi_factor_challenge_passed(&editor)
+        .acting_as_past_challenge(&editor)
         .await
         .assert_halogen()
         .equals("title", "Calendar");

@@ -35,8 +35,9 @@ mod open_page {
             .acting_as(&staff)
             .await
             .assert_halogen()
+            .resource::<OrderResource>()
             .component("Halogen/Resources/Edit")
-            .assert_form_field_exists("number")
+            .assert_form_field_exists(Order::number)
             .equals("record.status", OrderStatus::Pending);
         Ok(())
     }
@@ -50,14 +51,6 @@ mod create_save_delete_record {
     use halogen::action::DeleteAction;
     use halogen::testing::prelude::*;
     use laravel::testing::prelude::*;
-
-    /// The customer's Edit form as it opens, with the fields that its save requires.
-    fn edit_of(customer: &Customer) -> FormData<Customer> {
-        FormData::new()
-            .set(Customer::name, &customer.name)
-            .set(Customer::email, &customer.email)
-            .set(Customer::country, &customer.country)
-    }
 
     #[laravel::test]
     async fn an_admin_adds_renames_and_deletes_a_customer(
@@ -82,10 +75,16 @@ mod create_save_delete_record {
             .await?
             .expect("Mai is a customer");
 
+        let edit = panel
+            .edit::<CustomerResource>(mai.id)
+            .acting_as(&admin)
+            .await
+            .assert_halogen()
+            .resource::<CustomerResource>();
         panel
             .update::<CustomerResource>(
                 mai.id,
-                edit_of(&mai).set(Customer::name, "Mai Pham Thi"),
+                edit.submitted().set(Customer::name, "Mai Pham Thi"),
             )
             .acting_as(&admin)
             .await
@@ -257,9 +256,10 @@ mod test_view_page {
             .acting_as(&staff)
             .await
             .assert_halogen()
+            .resource::<OrderResource>()
             .component("Halogen/Resources/View")
-            .assert_infolist_entry_state("number", "87701")
-            .assert_infolist_entry_exists("shipped_at")
+            .assert_infolist_entry_state(Order::number, "87701")
+            .assert_infolist_entry_exists(Order::shipped_at)
             .assert_header_action_visible::<EditAction>();
         Ok(())
     }
@@ -288,8 +288,13 @@ mod open_create_page_values {
                 })
             })
             .await?;
-        let page = app.get(&url).acting_as(&staff).await.assert_halogen();
-        assert_eq!(page.form_field("customer_id")["default"], customer.id);
+        let page = app
+            .get(&url)
+            .acting_as(&staff)
+            .await
+            .assert_halogen()
+            .resource::<OrderResource>();
+        assert_eq!(page.form_field(Order::customer_id)["default"], customer.id);
         Ok(())
     }
     //#endregion testing/resources/8

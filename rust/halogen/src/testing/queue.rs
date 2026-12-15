@@ -32,7 +32,7 @@ use crate::{ModelResource, Resource};
 ///
 /// Without the fake, the tests' `sync` queue runs a run's jobs and its callback during the request,
 /// so a test asserts on the records and the notification instead.
-pub trait QueueAssertions {
+pub trait AssertsQueuedActions {
     /// Assert that a run of the action `A` was queued, from any resource.
     ///
     /// # Panics
@@ -72,7 +72,7 @@ pub trait QueueAssertions {
         M: ManagesRelation<U> + OwnedBy<R::Model> + QueuedActions + Default;
 }
 
-impl QueueAssertions for QueueFake {
+impl AssertsQueuedActions for QueueFake {
     #[track_caller]
     fn assert_action_queued<A: ActionName>(&self) -> &Self {
         let suffix = format!(".{}", A::NAME);

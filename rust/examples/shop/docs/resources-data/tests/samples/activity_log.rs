@@ -51,6 +51,7 @@ mod prune_verify_history_2 {
     use app::admin::resources::OrderResource;
     use app::models::{ActivityEntry, Order, User};
     use halogen::events::Origin;
+    use halogen::testing::ActivityEvent;
     use halogen::testing::prelude::*;
     use laravel::model::create;
     use laravel::testing::prelude::*;

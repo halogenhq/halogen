@@ -14,16 +14,13 @@ use halogen::ai::oauth::enterprise::{
 };
 use halogen::events::{AiClientAuthorized, AiGrantRefused};
 use halogen::mcp::Tool;
-use halogen::testing::McpResponse;
 use halogen::testing::prelude::*;
-use jsonwebtoken::jwk::Jwk;
-use jsonwebtoken::{Algorithm, EncodingKey, Header};
+use halogen::testing::{FakeIdentityProvider, McpResponse, assert_security_event};
 use laravel::event;
 use laravel::http::client;
 use laravel::testing::prelude::*;
-use p256::pkcs8::EncodePrivateKey;
 
-use crate::support::{ActingAsStaff, forge, staff};
+use crate::support::{forge, staff};
 
 const ISSUER: &str = "https://forge.okta.example";
 const JWKS_URI: &str = "https://forge.okta.example/oauth2/v1/keys";
@@ -42,64 +39,41 @@ fn with_identity_provider() -> Application {
         .create()
 }
 
-/// An organization's identity provider, which signs ID-JAGs with an ES256 key it generated and whose
-/// JWK set the HTTP fakes serve.
-struct IdentityProvider {
-    key: EncodingKey,
-    jwk: Jwk,
+/// The newsroom's identity provider, which signs ID-JAGs with a key it generated.
+fn identity_provider() -> FakeIdentityProvider {
+    FakeIdentityProvider::new(ISSUER, "forge-2026")
 }
 
-impl IdentityProvider {
-    fn new() -> Self {
-        let secret = loop {
-            let mut bytes = [0_u8; 32];
-            getrandom::fill(&mut bytes).unwrap();
-            if let Ok(secret) = p256::SecretKey::from_slice(&bytes) {
-                break secret;
-            }
-        };
-        let key = EncodingKey::from_ec_der(secret.to_pkcs8_der().unwrap().as_bytes());
-        let mut jwk = Jwk::from_encoding_key(&key, Algorithm::ES256).unwrap();
-        jwk.common.key_id = Some("forge-2026".to_owned());
-        Self { key, jwk }
-    }
+/// Serves `idp`'s JWK set and Claude's metadata document, and nothing else.
+fn serve(idp: &FakeIdentityProvider) -> client::HttpFake {
+    let claude = json!({
+        "client_id": CLAUDE,
+        "client_name": "Claude",
+        "client_uri": "https://claude.ai",
+        "redirect_uris": ["https://claude.ai/api/mcp/auth_callback"],
+        "grant_types": ["authorization_code", "refresh_token", JWT_BEARER],
+        "token_endpoint_auth_method": "none",
+    });
+    client::fake()
+        .with(JWKS_URI, idp.jwk_set())
+        .with(CLAUDE, claude)
+        .prevent_stray_requests()
+}
 
-    /// Serves the identity provider's JWK set and Claude's metadata document, and nothing else.
-    fn serve(&self) -> client::HttpFake {
-        let claude = json!({
-            "client_id": CLAUDE,
-            "client_name": "Claude",
-            "client_uri": "https://claude.ai",
-            "redirect_uris": ["https://claude.ai/api/mcp/auth_callback"],
-            "grant_types": ["authorization_code", "refresh_token", JWT_BEARER],
-            "token_endpoint_auth_method": "none",
-        });
-        client::fake()
-            .with(JWKS_URI, json!({ "keys": [self.jwk] }))
-            .with(CLAUDE, claude)
-            .prevent_stray_requests()
-    }
-
-    /// An ID-JAG for Claude to act as the subject `sub`, whose email is `email`, with `scope`.
-    fn id_jag(&self, jti: &str, sub: &str, email: &str, scope: &str) -> String {
-        let mut header = Header::new(Algorithm::ES256);
-        header.typ = Some("oauth-id-jag+jwt".to_owned());
-        header.kid = self.jwk.common.key_id.clone();
-        let now = laravel::now().timestamp().as_second();
-        let claims = json!({
-            "jti": jti,
-            "iss": ISSUER,
-            "sub": sub,
-            "email": email,
-            "aud": AUTHORIZATION_SERVER,
-            "resource": MCP,
-            "client_id": CLAUDE,
-            "exp": now + 300,
-            "iat": now,
-            "scope": scope,
-        });
-        jsonwebtoken::encode(&header, &claims, &self.key).unwrap()
-    }
+/// An ID-JAG of `idp` for Claude to act as the subject `sub`, whose email is `email`, with `scope`.
+fn id_jag(idp: &FakeIdentityProvider, jti: &str, sub: &str, email: &str, scope: &str) -> String {
+    let now = laravel::now().timestamp().as_second();
+    idp.id_jag(json!({
+        "jti": jti,
+        "sub": sub,
+        "email": email,
+        "aud": AUTHORIZATION_SERVER,
+        "resource": MCP,
+        "client_id": CLAUDE,
+        "exp": now + 300,
+        "iat": now,
+        "scope": scope,
+    }))
 }
 
 /// Presents `assertion` as Claude at the admin panel's token endpoint.
@@ -129,11 +103,11 @@ async fn the_identity_provider_s_grant_signs_staff_in_by_their_verified_email_th
     _app: Application,
 ) -> laravel::Result<()> {
     let events = event::fake();
-    let idp = IdentityProvider::new();
-    let http = idp.serve();
+    let idp = identity_provider();
+    let http = serve(&idp);
     let minh = staff(Role::Editor).await?;
 
-    let granted = present(&idp.id_jag("1", "00u-minh", &minh.email, "read write:posts openid"))
+    let granted = present(&id_jag(&idp, "1", "00u-minh", &minh.email, "read write:posts openid"))
         .await?
         .unwrap();
     assert_eq!(granted.user.id, minh.id);
@@ -145,7 +119,7 @@ async fn the_identity_provider_s_grant_signs_staff_in_by_their_verified_email_th
     });
 
     // The subject stays linked to Minh when the identity provider changes his address.
-    let renamed = present(&idp.id_jag("2", "00u-minh", "minh.nguyen@forge.example", "read"))
+    let renamed = present(&id_jag(&idp, "2", "00u-minh", "minh.nguyen@forge.example", "read"))
         .await?
         .unwrap();
     assert_eq!(renamed.user.id, minh.id);
@@ -158,13 +132,13 @@ async fn a_subject_that_matches_no_verified_user_is_refused_and_never_created(
     _app: Application,
 ) -> laravel::Result<()> {
     let events = event::fake();
-    let idp = IdentityProvider::new();
-    let _http = idp.serve();
+    let idp = identity_provider();
+    let _http = serve(&idp);
     let unverified = User::factory().role(Role::Contributor).unverified().create().await?;
     let users = User::query().count().await?;
 
     for (jti, email) in [("1", "stranger@forge.example"), ("2", unverified.email.as_str())] {
-        let refusal = present(&idp.id_jag(jti, &format!("00u-{jti}"), email, "read"))
+        let refusal = present(&id_jag(&idp, jti, &format!("00u-{jti}"), email, "read"))
             .await?
             .unwrap_err();
         assert_eq!(refusal.error, RefusalError::AccessDenied);
@@ -185,8 +159,8 @@ async fn claude_s_first_id_jag_at_the_token_endpoint_connects_it_until_minh_revo
     app: Application,
 ) -> laravel::Result<()> {
     let forge = forge().await?;
-    let idp = IdentityProvider::new();
-    let _http = idp.serve();
+    let idp = identity_provider();
+    let _http = serve(&idp);
     let minh = staff(Role::Editor).await?;
     assert!(<OauthClient as OauthStore<User>>::client(CLAUDE).await?.is_none());
 
@@ -196,7 +170,7 @@ async fn claude_s_first_id_jag_at_the_token_endpoint_connects_it_until_minh_revo
         .form(json!({
             "grant_type": JWT_BEARER,
             "client_id": CLAUDE,
-            "assertion": idp.id_jag("1", "00u-minh", &minh.email, "read write:posts"),
+            "assertion": id_jag(&idp, "1", "00u-minh", &minh.email, "read write:posts"),
         }))
         .await;
     tokens
@@ -227,7 +201,7 @@ async fn claude_s_first_id_jag_at_the_token_endpoint_connects_it_until_minh_revo
         .halogen()
         .tenant(&forge)
         .page::<ProfilePage>()
-        .acting_as_staff(&minh)
+        .acting_as_past_challenge(&minh)
         .await
         .assert_halogen()
         .ai_access()
@@ -236,7 +210,7 @@ async fn claude_s_first_id_jag_at_the_token_endpoint_connects_it_until_minh_revo
     assert_eq!(claude.name, "Claude");
     assert_eq!(claude.issuer.as_deref(), Some(ISSUER));
     app.delete(format!("{}/{}", access.clients_url.unwrap(), claude.id))
-        .acting_as_staff(&minh)
+        .acting_as_past_challenge(&minh)
         .from("http://localhost/admin/forge/profile")
         .await
         .assert_redirect_back();

@@ -8,13 +8,14 @@ use std::sync::{Arc, Mutex};
 
 use app::admin::resources::PostResource;
 use app::models::{Category, Post, Role, Tag, User};
+use halogen::table::SortDirection;
+use halogen::testing::AssertableHalogenPage;
 use halogen::testing::prelude::*;
 use laravel::model::create;
 use laravel::testing::prelude::*;
 use serde_json::Value;
 
-use crate::support::names;
-use crate::support::{ActingAsStaff, forge, staff};
+use crate::support::{forge, names, staff};
 
 /// The SQL of the queries from now on, read as `Queries` reads it: in lowercase, with its
 /// identifiers unquoted, so that one assertion fits every engine.
@@ -67,7 +68,7 @@ async fn list(app: &Application) -> laravel::Result<(User, Post, AssertableHalog
         .halogen()
         .tenant(&forge)
         .index::<PostResource>()
-        .acting_as_staff(&editor)
+        .acting_as_past_challenge(&editor)
         .await
         .assert_halogen();
     Ok((editor, post, page))
@@ -128,7 +129,7 @@ async fn the_tags_are_labelled_with_one_query(app: Application) -> laravel::Resu
         .halogen()
         .tenant(&forge)
         .edit::<PostResource>(post.id)
-        .acting_as_staff(&editor)
+        .acting_as_past_challenge(&editor)
         .await
         .assert_halogen();
 
@@ -163,7 +164,7 @@ async fn a_visit_between_the_posts_pages_sends_the_schema_and_the_sidebar_once(
     let mut kept: Vec<String> = page.metadata.once_props.keys().cloned().collect();
     let visit = |url: String, kept: &[String]| {
         app.get(url)
-            .acting_as_staff(&editor)
+            .acting_as_past_challenge(&editor)
             .header("x-inertia", "true")
             .header("x-inertia-version", &page.version)
             .header("x-inertia-except-once-props", kept.join(","))
@@ -262,7 +263,7 @@ async fn the_list_and_its_file_read_the_authors_and_sections_names_alone(app: Ap
         .sort_relationship(Post::user, User::name, SortDirection::Asc);
     by_author
         .index::<PostResource>()
-        .acting_as_staff(&editor)
+        .acting_as_past_challenge(&editor)
         .await
         .assert_halogen()
         .equals("records.data.0.title", "By Ann")
@@ -312,14 +313,14 @@ async fn a_posts_own_pages_load_it_for_no_heading_since_the_subheading_names_the
     app.halogen()
         .tenant(&forge)
         .edit::<PostResource>(post.id)
-        .acting_as_staff(&editor)
+        .acting_as_past_challenge(&editor)
         .await
         .assert_halogen()
         .missing("heading");
     app.halogen()
         .tenant(&forge)
         .show::<PostResource>(post.id)
-        .acting_as_staff(&editor)
+        .acting_as_past_challenge(&editor)
         .await
         .assert_halogen()
         .missing("heading");

@@ -200,7 +200,7 @@ impl HttpCases {
         self.login = Some(Arc::new(move |request: TestRequest, persona: String| {
             Box::pin(async move {
                 let user = first_of(column, &persona).await;
-                request.acting_as(&user).with_multi_factor_challenge_passed(&user)
+                request.acting_as_past_challenge(&user)
             }) as Pin<Box<dyn Future<Output = TestRequest>>>
         }));
         self

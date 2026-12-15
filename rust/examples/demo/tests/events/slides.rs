@@ -15,8 +15,7 @@ use laravel::testing::TestResponse;
 use laravel::testing::prelude::*;
 use serde_json::json;
 
-use crate::support::staff;
-use crate::support::{ActingAsStaff, forge};
+use crate::support::{forge, staff};
 use crate::{input, meetup};
 
 /// A deck called `name`: the seed's own, since the field checks that its content is a PDF.
@@ -27,34 +26,31 @@ fn deck(name: &str) -> Attachment {
     )
 }
 
-/// Uploads `file` for the field `field` of the modal of the action `action` on `meetup`, as `user`.
-async fn upload_for(
-    app: &Application,
-    user: &User,
-    meetup: &Meetup,
-    (action, field): (&str, &str),
-    file: Attachment,
-) -> TestResponse {
+/// Uploads `file` for the slides of the "Upload slides" action's modal on `meetup`, as `user`.
+async fn upload_slides(app: &Application, user: &User, meetup: &Meetup, file: Attachment) -> TestResponse {
+    let forge = forge().await.expect("The Forge");
+    app.halogen()
+        .tenant(&forge)
+        .action_upload::<MeetupResource, UploadSlides>(meetup.id, UploadSlidesInput::slides, file)
+        .acting_as_past_challenge(user)
+        .await
+}
+
+/// Uploads `file` for the field `slides` of the action `action`'s modal on `meetup`, by its name, for
+/// the actions that have no such field.
+async fn upload_for(app: &Application, user: &User, meetup: &Meetup, action: &str, file: Attachment) -> TestResponse {
     let record = meetup.id.to_string();
     app.post("/admin/forge/uploads")
-        .acting_as_staff(user)
+        .acting_as_past_challenge(user)
         .header("accept", "application/json")
         .form([
             ("resource", "meetups"),
             ("record", record.as_str()),
             ("action", action),
-            ("field", field),
+            ("field", "slides"),
         ])
         .attach("file", file)
         .await
-}
-
-/// The slides of the "Upload slides" action.
-const SLIDES: (&str, &str) = ("upload-slides", "slides");
-
-fn token(upload: &TestResponse) -> String {
-    upload.assert_ok();
-    upload.json()["token"].as_str().expect("the upload's token").to_owned()
 }
 
 fn uploading(tokens: &[&str]) -> UploadSlidesInput {
@@ -78,12 +74,12 @@ async fn uploaded_slides_join_the_meetups_under_their_own_names(app: Application
         )])))
         .await?;
 
-    let uploaded = upload_for(&app, &moderator, &rust, SLIDES, deck("Async Rust.pdf")).await;
-    let slides = token(&uploaded);
+    let uploaded = upload_slides(&app, &moderator, &rust, deck("Async Rust.pdf")).await;
+    let slides = uploaded.assert_upload_token();
     app.halogen()
         .tenant(&forge)
         .call_action::<MeetupResource, UploadSlides>(rust.id, uploading(&[&slides]))
-        .acting_as_staff(&moderator)
+        .acting_as_past_challenge(&moderator)
         .with_cookies_from(&uploaded)
         .await
         .assert_redirect();
@@ -111,14 +107,14 @@ async fn an_actions_upload_serves_that_action_alone(app: Application) -> laravel
     storage::fake("public")?;
     let moderator = staff(Role::Moderator).await?;
     let rust = meetup("Rust night").await?;
-    let uploaded = upload_for(&app, &moderator, &rust, SLIDES, deck("Async Rust.pdf")).await;
-    let slides = token(&uploaded);
+    let uploaded = upload_slides(&app, &moderator, &rust, deck("Async Rust.pdf")).await;
+    let slides = uploaded.assert_upload_token();
 
     // The meetup's own form, whose slides field takes the same files, refuses the action's token.
     app.halogen()
         .tenant(&forge)
         .update_raw::<MeetupResource>(rust.id, input("Rust night", json!({ "slides": [&slides] })))
-        .acting_as_staff(&moderator)
+        .acting_as_past_challenge(&moderator)
         .with_cookies_from(&uploaded)
         .header("accept", "application/json")
         .await
@@ -127,23 +123,17 @@ async fn an_actions_upload_serves_that_action_alone(app: Application) -> laravel
     assert!(Meetup::find_or_fail(rust.id).await?.slides.0.is_empty());
 
     // And the action refuses the form's.
-    let record = rust.id.to_string();
     let for_form = app
-        .post("/admin/forge/uploads")
-        .acting_as_staff(&moderator)
-        .header("accept", "application/json")
-        .form([
-            ("resource", "meetups"),
-            ("record", record.as_str()),
-            ("field", "slides"),
-        ])
-        .attach("file", deck("Async Rust.pdf"))
+        .halogen()
+        .tenant(&forge)
+        .edit_upload::<MeetupResource>(rust.id, Meetup::slides, deck("Async Rust.pdf"))
+        .acting_as_past_challenge(&moderator)
         .await;
-    let form_slides = token(&for_form);
+    let form_slides = for_form.assert_upload_token();
     app.halogen()
         .tenant(&forge)
         .call_action::<MeetupResource, UploadSlides>(rust.id, uploading(&[&form_slides]))
-        .acting_as_staff(&moderator)
+        .acting_as_past_challenge(&moderator)
         .with_cookies_from(&for_form)
         .header("accept", "application/json")
         .await
@@ -158,28 +148,21 @@ async fn only_whoever_runs_the_action_uploads_for_it(app: Application) -> larave
     storage::fake("public")?;
     let rust = meetup("Rust night").await?;
     let viewer = staff(Role::Viewer).await?;
-    upload_for(&app, &viewer, &rust, SLIDES, deck("Async Rust.pdf"))
+    upload_slides(&app, &viewer, &rust, deck("Async Rust.pdf"))
         .await
         .assert_forbidden();
 
     let moderator = staff(Role::Moderator).await?;
     // An action without such a field, and no such action.
-    for target in [("add-speakers", "slides"), ("publish", "slides")] {
-        upload_for(&app, &moderator, &rust, target, deck("Async Rust.pdf"))
+    for action in ["add-speakers", "publish"] {
+        upload_for(&app, &moderator, &rust, action, deck("Async Rust.pdf"))
             .await
             .assert_not_found();
     }
     // The field's rules take PDFs alone.
-    upload_for(
-        &app,
-        &moderator,
-        &rust,
-        SLIDES,
-        Attachment::fake_image("photo.png", 16, 16),
-    )
-    .await
-    .assert_unprocessable()
-    .assert_invalid(&["file"]);
+    upload_slides(&app, &moderator, &rust, Attachment::fake_image("photo.png", 16, 16))
+        .await
+        .assert_upload_invalid();
     Ok(())
 }
 
@@ -192,14 +175,15 @@ async fn the_form_offers_each_deck_under_its_name(app: Application) -> laravel::
         .halogen()
         .tenant(&forge)
         .edit::<MeetupResource>(rust.id)
-        .acting_as_staff(&moderator)
+        .acting_as_past_challenge(&moderator)
         .await
-        .assert_halogen();
-    let slides = page.form_field("slides");
+        .assert_halogen()
+        .resource::<MeetupResource>();
+    let slides = page.form_field(Meetup::slides);
     assert_eq!(
         (&slides["fileNamesField"], &slides["downloadable"], &slides["maxSize"]),
         (&json!("slide_names"), &json!(true), &json!(20_480))
     );
-    assert_eq!(page.form_field("slide_names")["component"], "Hidden");
+    assert_eq!(page.form_field(Meetup::slide_names)["component"], "Hidden");
     Ok(())
 }
