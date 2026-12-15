@@ -59,15 +59,16 @@ test("the bundle's delivery", async ({ page, renderer }) => {
     await openDashboard(page);
     const responses = bundle(page, renderer);
 
-    // The search field, the column and filter menus, the sidebar's toggle and the user menu show their icons, each a
-    // chunk named by its content hash.
+    // The sidebar shows the Newsroom's icon, which the panel names, from a chunk named by its content hash.
     await page.goto('/admin/forge/posts');
     await expect(page.getByRole('table', { name: 'Posts', exact: true })).toBeVisible();
     await page.waitForLoadState('networkidle');
     const icons = responses
         .map((response) => new URL(response.url()).pathname)
         .filter((path) => path.includes('/icons/'));
-    expect(icons, 'the posts list shows icons').toContainEqual(expect.stringMatching(/\/assets\/icons\/search-/));
+    expect(icons, "the sidebar shows the Newsroom's icon").toContainEqual(
+        expect.stringMatching(/\/assets\/icons\/newspaper-/),
+    );
     for (const icon of icons) expect(icon, 'an icon chunk is named by its hash').toMatch(/\/icons\/.+-[\w-]{8}\.js$/);
     await expectCompressedAndImmutable(responses);
 
