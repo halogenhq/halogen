@@ -62,7 +62,7 @@ The automatic grid fits up to four `14rem` columns. Popovers, sheets and asides 
 
 ## Group the filters into grids and sections
 
-In `ProductResource`, `filters_form_schema` puts status, category and featured in a three-column `FiltersGrid`. A collapsible **Inventory** section holds `low_stock`. The matching `#[filter("low_stock")]` method keeps products with fewer than ten units.
+In `ProductResource`, `filters_form_schema` puts status, category and featured in a three-column `FiltersGrid`. A collapsible **Inventory** section holds the `low_stock` [query filter](query-filter.md), whose `query_with` keeps the products with fewer than ten units.
 
 ::include[../../../rust/examples/shop/docs/tables-filters/src/filter_layout.rs#tables/filter-layout/6]{meta='title="src/admin/resources/products.rs"'}
 

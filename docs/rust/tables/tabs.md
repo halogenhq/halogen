@@ -1,6 +1,6 @@
 ---
 title: Add tabs to a list
-description: Divide a list into named tabs with typed conditions, query methods and optional count badges.
+description: Divide a list into named tabs with typed conditions, query closures and optional count badges.
 type: how-to
 related:
   - tables
@@ -20,7 +20,7 @@ In `OrderResource`, `Table::tabs` puts **All** first. Each other tab compares `O
 
 ::include[../../../rust/examples/shop/docs/tables/src/tabs.rs#tables/tabs/1]{meta='title="src/admin/resources/orders.rs" preview="Orders 10263, 10264 and 10265 under the tabs All, Pending, Processing and Shipped with their icons, open on All, with a count of 1 on Pending and on Processing."'}
 
-Open `?tab=pending` to combine that queue with the current filters and search. Halogen ignores unknown names. Names become sentence-case labels unless you pass text or a catalog key to `Tab::label`. On a nullable column, `Tab::filter` with `None` matches nulls.
+Open `?tab=pending` to combine that queue with the current filters and search. The `tab` key belongs to the tabs alone, so a filter may be named `tab` too, read from `filter[tab]`. Halogen ignores unknown tab names. Names become sentence-case labels unless you pass text or a catalog key to `Tab::label`. On a nullable column, `Tab::filter` with `None` matches nulls.
 
 ## Count each tab's records
 
@@ -36,13 +36,15 @@ Import `Is` from `halogen::table` and add this entry to the orders tabs. **To sh
 
 Every constraint and filter must hold. Alongside `Is::OneOf` and `Is::Null` you can use `NotNull`, `Above`, `AtLeast`, `Below` and `AtMost`.
 
-## Keep records through a method
+## Keep records through a closure [#keep-records-through-a-method]
 
-For an overdue queue, pair `Tab::query("late")` with `#[tab("late")]` on the resource. Boot rejects either half on its own. The tab checks for a missing shipment time. The method keeps open orders placed more than three days ago.
+For an overdue queue, a condition on the time of the request, `Tab::query_with` gives the tab a closure. The tab checks for a missing shipment time, and the closure keeps the open orders placed more than three days ago.
 
 ::include[../../../rust/examples/shop/docs/tables/src/tabs.rs#tables/tabs/3]{meta='title="src/admin/resources/orders.rs"'}
 
-`late` takes a `Builder<Order>` and a `&User` and returns the restricted builder. The example uses `Timestamp` and `ToSpan` for the cutoff. You can use the user argument for a personal queue.
+The closure takes a `Builder<Order>` and a `&User` and returns the narrowed builder, after the tab's other constraints. Annotate the query's type, since the tab learns its model from the table only after the closure is written. The user argument serves a personal queue, such as the orders that one member of staff packs.
+
+The panel refuses to boot when the closure's user isn't the panel's user type. A guest's list runs no tab closure, so the tab shows a guest no record.
 
 ## Open another tab first
 
@@ -56,7 +58,7 @@ Create one pending order and one shipped order. This test requests `tab=pending`
 
 ::include[../../../rust/examples/shop/docs/tables/tests/samples/tabs.rs#tables/tabs/5]{meta='title="tests/orders.rs"'}
 
-For a counted tab, check its entry by name in `tabCounts` under the same scope. [Test tables](../testing/tables.md) covers list requests.
+The list page's `query.tab` prop names the open tab. For a counted tab, check its entry by name in `tabCounts` under the same scope. [Test tables](../testing/tables.md) covers list requests.
 
 ## See also
 

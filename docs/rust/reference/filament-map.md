@@ -197,11 +197,11 @@ Columns take the model's typed columns too; [Tables, queries and filters](../tab
 | `IconColumn`, `ImageColumn`, `ColorColumn` | The same names |
 | `ToggleColumn`, `CheckboxColumn`, `SelectColumn`, `TextInputColumn` | The same names, writing through the form field of their name |
 | `->searchable(isIndividual: true)` | `.searchable_individually()`, read from `search_columns[col]` |
-| `->searchUsing(..)`, Scout | `.search_mode(SearchMode::FullText)`, `Trigram` or `Engine`, or `.search_by("name")` with a `#[search("name")]` method |
+| `->searchUsing(..)`, Scout | `.search_mode(SearchMode::FullText)`, `Trigram` or `Engine`, or `.search_with(\|query, user: &User, search: &str\| ..)` |
 | `->defaultSort('placed_at', 'desc')` | `.default_sort_by([Sort::desc(Order::placed_at)])` |
-| `->sortable(query: fn ..)` | `Sort::named("name", ..)` with a `#[sort("name")]` method |
+| `->sortable(query: fn ..)` | `Sort::named("name", ..).query_with(\|query, direction\| ..)` |
 | `->groups([Group::make('status')])`, `->defaultGroup(..)` | `.groups((Group::new(Order::status).labels(OrderStatus::options()),))`, `.default_group(..)` |
-| `getTabs()` with `Tab::make()->modifyQueryUsing(..)->badge(..)` | `.tabs([Tab::new("pending").filter(Order::status, OrderStatus::Pending).badge_count()])`, or `.query("name")` with a `#[tab("name")]` method |
+| `getTabs()` with `Tab::make()->modifyQueryUsing(..)->badge(..)` | `.tabs([Tab::new("pending").filter(Order::status, OrderStatus::Pending).badge_count()])`, or `Tab::query_with(\|query, user: &User\| ..)` |
 | `->paginated([10, 25, 50])`, `->paginationMode(PaginationMode::Cursor)` | `.paginated([10, 25, 50])`, `.cursor_paginate()`, `.simple_paginate()` |
 | `->maxSelectableRecords(..)`, `->selectCurrentPageOnly()` | `.max_selectable_records(..)`, 1,000 unless set; `.select_current_page_only()` |
 | `->poll('10s')` | `.poll(Duration::from_secs(10))` |
@@ -219,11 +219,12 @@ Filters are typed by the column they filter; [Filter basics](../tables/filter-ba
 | Filament 6 | Halogen |
 |---|---|
 | `TernaryFilter::make('featured')` | `TernaryFilter::new(Product::featured)` |
+| `TernaryFilter::make('has_orders')->queries(..)` | `TernaryFilter::query("has_orders").query_with(\|query, user: &User, value\| ..)` |
 | `SelectFilter::make('status')->options(..)` | `SelectFilter::new(Product::status).options(ProductStatus::options())` |
 | `SelectFilter::make('category')->relationship('category', 'name')` | `SelectFilter::relationship(Product::category, Category::name)` |
 | A date range built from `DatePicker`s | `DateFilter::new(Order::placed_at)` |
 | `TrashedFilter::make()` | `TrashedFilter::new()` |
-| `Filter::make('low_stock')->query(fn ..)` | `QueryFilter::new("low_stock")` with a `#[filter("low_stock")]` method |
+| `Filter::make('low_stock')->query(fn ..)` | `QueryFilter::new("low_stock").query_with(\|query, user: &User\| ..)` |
 | `QueryBuilder::make()->constraints([..])` | `QueryBuilder::new().constraints((TextConstraint::new(..), NumberConstraint::new(..)))` |
 | `->filtersLayout(FiltersLayout::AboveContent)`, `->deferFilters()` | `.filters_layout(FiltersLayout::AboveContent)`; filters wait for Apply by default |
 
@@ -268,8 +269,8 @@ Dashboards and widgets are types too; [Dashboards and widgets](../widgets/index.
 |---|---|
 | `class Dashboard extends BaseDashboard` | A type implementing `PanelPage` and `Dashboard`, as Shop's `ShopDashboard`, registered with `.dashboard::<ShopDashboard>()` |
 | `HasFiltersForm`, `filtersForm()` | `type Filters = SalesFilters;` with `fn filters(form: Form<SalesFilters>)` |
-| `StatsOverviewWidget` with `Stat::make(..)` | `type Content = StatsOverviewWidget;` with `Stat::new(..)`, `Stat::count::<Order>()`, `Stat::sum(Order::total)` |
-| `ChartWidget` with `getData()` and Trend | `type Content = ChartWidget;` with `ChartWidget::line()` and `Trend::sum(orders, Order::placed_at, Order::total)` |
+| `StatsOverviewWidget` with `Stat::make(..)` | `type Content = StatsOverviewWidget;` with `Stat::new(..)`, `Stat::of(Order::query()).count()`, `Stat::of(Order::query()).sum(Order::total)` |
+| `ChartWidget` with `getData()` and Trend | `type Content = ChartWidget;` with `ChartWidget::line()` and `Trend::of(orders, Order::placed_at).sum(Order::total)` |
 | `TableWidget` | `type Content = TableWidget<OrderResource>;` |
 | `canView()`, `$columnSpan`, `$isLazy`, `$pollingInterval` | `.visible_for(..)`, `.column_span(2)`, `.eager()`, `.poll(..)` |
 

@@ -1,6 +1,6 @@
 ---
 title: QueryFilter
-description: Narrow a table through a resource query method, using a boolean control or a validated typed form.
+description: Narrow a table through a query closure of its own, behind a checkbox, a switch or a validated typed form.
 type: reference
 related:
   - tables/filter-basics
@@ -12,41 +12,33 @@ prerequisites:
 filament: Filter
 ---
 
-`QueryFilter` runs a named resource method to narrow a list by a condition or by values from a filter form.
+`QueryFilter` narrows a list through a closure that receives the model's query, the panel's user and, with a form, the form's typed input.
 
 ## Usage
 
-Give the products table a **Low stock** switch. `QueryFilter` names the condition `low_stock`. The matching method takes a `Builder<Product>`, a `&User` and a `&FilterValue`. It keeps products with fewer than ten units.
+Give the products table a **Low stock** switch. `QueryFilter::new` names the filter `low_stock`, and `query_with` keeps the products with fewer than ten units.
 
 ::include[../../../rust/examples/shop/docs/tables-filters/src/query_filter.rs#tables/query-filter/1]{meta='title="src/admin/resources/products.rs"'}
 
-**Binds to:** a resource method marked `#[filter]` with the filter's name. A filter form supplies its own input type.
+The closure takes the query, `Builder<Product>`, and the user, `&User`, and returns the narrowed query. Annotate the query's type: the filter learns its model from the table only after the closure is written. The [API reference](https://docs.rs/halogen/latest/halogen/table/struct.QueryFilter.html#method.query_with) lists its bounds.
 
-**Compiles only on:** a resource with the method named in the declaration.
+**Binds to:** no column. The closure decides which records the filter keeps.
 
-<details>
-<summary>A <code>QueryFilter</code> without its method</summary>
-
-```text
-error: `QueryFilter::new("low_stock")` needs a method that applies it: `#[filter("low_stock")] fn low_stock(query: Builder<Product>, user: &User, value: &FilterValue) -> Builder<Product>`, or with a form, `input: &YourInput` in this `impl`
-  --> src/admin/resources/products.rs:18:40
-   |
-18 |             .filters([QueryFilter::new("low_stock").label("Low stock").toggle()])
-   |                                        ^^^^^^^^^^^
-```
-
-</details>
-
-A method left without a matching filter fails the boot check.
+**Checked at boot:** a `QueryFilter` without `query_with` would keep every record, so the panel refuses to boot.
 
 ```text
-ProductResource's `#[filter("low_stock")]` method applies no filter: add `QueryFilter::new("low_stock")` to `table()`
+ProductResource's `low_stock` filter keeps every record: give it its query with `query_with`
 ```
+
+The panel also refuses a closure whose user isn't the panel's user type, naming the filter and both types.
+
+A guest's list runs no filter closure. While the filter is on, a guest's list shows no record.
 
 ## Options
 
 | Option | Method | Takes | Does |
 |---|---|---|---|
+| [Query](#usage) | `query_with` | `Fn(M::Query, &U) -> M::Query`, or with a form, `Fn(M::Query, &U, &I) -> M::Query` | Narrows the query while the filter is on. |
 | [Switch control](#toggle) | `toggle` | None | Displays a switch for a fixed condition. |
 | [Default value](#default) | `default` | None | Starts with the condition active. |
 | [Filter form](#schema) | `schema` | `FnOnce(Form<I>) -> Form<I>` | Collects typed values for the query. |
@@ -58,13 +50,13 @@ For labels and visibility, see [Filter basics](filter-basics.md).
 
 ### Switch control [#toggle]
 
-An on/off filter uses a checkbox by default. `QueryFilter::toggle` draws the **Low stock** switch. Use it only on a filter without a form.
+A filter without a form is a checkbox, whose `query_with` closure runs while `filter[low_stock]` is `1` or `true`. The list ignores any other value. `QueryFilter::toggle` draws the **Low stock** switch in place of the checkbox.
 
 [API reference](https://docs.rs/halogen/latest/halogen/table/struct.QueryFilter.html#method.toggle)
 
 ### Default value [#default]
 
-`QueryFilter::default` turns the switch on when the URL sets no filters. In `OrderResource` the **To ship** switch calls `open`. It accepts pending and processing orders.
+`QueryFilter::default` turns the filter on when the URL sets no filters. In `OrderResource` the **To ship** switch keeps the pending and processing orders until the user turns it off.
 
 ::include[../../../rust/examples/shop/docs/tables-filters/src/query_filter.rs#tables/query-filter/4]{meta='title="src/admin/resources/orders.rs" preview="Orders 10264 and 10265 under a Filters button that counts one active filter, and a To ship chip beside Reset."'}
 
@@ -78,13 +70,15 @@ For a price range, derive `halogen::Input`, `Serialize` and `Deserialize` on `Pr
 
 ::include[../../../rust/examples/shop/docs/tables-filters/src/query_filter.rs#tables/query-filter/5]{meta='title="src/admin/resources/products.rs"'}
 
-The URL carries `filter[price][min]` and `filter[price][max]`. The method receives a validated `&PriceRange` and applies each supplied bound inclusively. Empty or invalid input leaves the query unchanged. A form filter can't use `toggle` or `default`.
+`schema` turns the filter into one over `PriceRange`, so `query_with` comes after it and takes a third argument, the validated `&PriceRange`. The URL carries `filter[price][min]` and `filter[price][max]`, and the closure applies each supplied bound inclusively. Empty or invalid input leaves the query unchanged.
+
+A form filter has no checkbox, so `toggle` and `default` exist only before `schema`. A `query_with` given before `schema` takes no input, and `schema` drops it.
 
 [API reference](https://docs.rs/halogen/latest/halogen/table/struct.QueryFilter.html#method.schema)
 
 ### Filter indicators [#indicators_with]
 
-Call `indicators_with` after `schema` with the same input type. Each supplied price produces an `Indicator`. The **From** chip clears only `PriceRange::min` because it calls `removing` with that field. The upper chip works independently.
+`indicators_with` takes the same input type as the form. Each supplied price produces an `Indicator`. The **From** chip clears only `PriceRange::min` because it calls `removing` with that field. The upper chip works independently.
 
 Use `removable()` to clear the whole filter. Without a callback, the indicator uses the filter label.
 

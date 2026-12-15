@@ -19,7 +19,7 @@ Build the aggregates in the widget's `Content` method, over scoped queries:
 
 ::include[../../../go/examples/shop/docs/widgets/stats/widgets/shop_overview.go#widgets/stats/1]{meta='title="admin/widgets/shop_overview.go"'}
 
-A widget is a type, usually an empty struct, whose `Content` method builds its content for the request. Its name on the page is the type's name in kebab case, `shop-overview`. Configure an aggregate before you call its `Stat(ctx)` method, which runs its queries and gives a `*widgets.Stat`, whose methods configure how the card looks. Numbers follow the page's locale, text that you supply stays text, and a missing value shows as a dash.
+A widget is a type, usually an empty struct, whose `Content` method builds its content for the request. Its name on the page is the type's name in kebab case, `shop-overview`. A computed card reads in one shape: `widgets.NewStatAggregate` takes the query, `Label` and `ComparePrevious` shape the card, and the aggregate, `Count`, `Sum`, `Avg`, `Min` or `Max`, ends the chain, runs its queries and gives a `*widgets.Stat`, whose methods configure how the card looks. Numbers follow the page's locale, text that you supply stays text, and a missing value shows as a dash.
 
 **Binds to:** model queries, `*model.Builder[M]`, for counts and aggregates; a number or a string that you give `widgets.NewStat`.
 
@@ -43,9 +43,9 @@ string does not satisfy "halogenhq.dev/halogen/widgets".Summable (string missing
 | [Cards](#cards) | `widgets.NewStatsOverview` | `...*widgets.Stat` | Sets the cards and their order. |
 | [Empty content](#empty-content) | `EmptyState` | `*widgets.EmptyState` | Replaces an overview without stats. |
 | [Supplied values](#supplied-values) | `widgets.NewStat` | label, number or text | Shows your application's data. |
-| [Counts](#counts) | `widgets.Count` | `*model.Builder[M]` | Counts records. |
-| [Numeric aggregates](#numeric-aggregates) | `widgets.Sum`, `Avg`, `Min`, `Max` | query, `func(m *M) *V` | Computes a value over a column. |
-| [Record scope](#record-scope) | `Context.Scope` | `*model.Builder[M]` | Narrows the query to the records that the user may list. |
+| [Counts](#counts) | `Count` | `ctx` | Counts records. |
+| [Numeric aggregates](#numeric-aggregates) | `Sum`, `Avg`, `Min`, `Max` | `ctx`, `func(m *M) *V` | Computes a value over a column. |
+| [Record scope](#record-scope) | `widgets.NewStatAggregate`, `Context.Scope` | `*model.Builder[M]` | Chooses the records, those that the user may list. |
 | [Labels](#labels) | `Label` | text | Replaces the aggregate's label. |
 | [Period comparisons](#period-comparisons) | `ComparePrevious` | `func(m *M) *T`, days | Compares two consecutive periods. |
 | [Money](#money) | `Money` | currency code | Formats the value as an amount. |
@@ -88,15 +88,15 @@ The value is any of Go's number types or a string. An integer past 2^53 travels 
 
 ### Counts
 
-`widgets.Count` takes the query whose rows it counts. The model's name in the plural is the stat's label unless you give another, so a count of `models.Customer` is labelled **Customers**:
+`Count` counts the rows of the stat's query. The model's name in the plural is the stat's label unless you give another, so a count of `models.Customer` is labelled **Customers**:
 
 ::include[../../../go/examples/shop/docs/widgets/stats/widgets/stats.go#widgets/stats/5]{meta='title="admin/widgets/stats.go"'}
 
-[Count API](https://pkg.go.dev/halogenhq.dev/halogen/widgets#Count).
+[Count API](https://pkg.go.dev/halogenhq.dev/halogen/widgets#StatAggregate.Count).
 
 ### Numeric aggregates
 
-`widgets.Sum`, `Avg`, `Min` and `Max` take the query and a column, a function that returns the pointer to a field of the model, whose label is the stat's. A sum of no records is zero, as Laravel's `sum` is, and any other aggregate of no records is a missing value:
+`Sum`, `Avg`, `Min` and `Max` take the context and a column, a function that returns the pointer to a field of the model, whose label is the stat's. A sum of no records is zero, as Laravel's `sum` is, and any other aggregate of no records is a missing value:
 
 ::include[../../../go/examples/shop/docs/widgets/stats/widgets/stats.go#widgets/stats/6]{meta='title="admin/widgets/stats.go"'}
 
@@ -104,23 +104,23 @@ A sum, a minimum or a maximum keeps the column's kind of number. An integer trav
 
 An average of an integer or a float column is a float, which the database computes. An average of a `numeric.Decimal` column, such as an order's `Total`, is exact: one query reads the column's sum and its count of values, and Halogen divides them as decimals and rounds half-even to the sum's scale. On PostgreSQL that scale is the column's, so the average of orders of `10.00` and `10.25` is `10.12`. SQLite stores a decimal as an integer or a float and sums it as a float, so there the scale is the float's: orders of `10.00`, `10.00` and `10.01` average `10.003333333333333`.
 
-[Aggregate constructors](https://pkg.go.dev/halogenhq.dev/halogen/widgets#Sum).
+[Aggregate API](https://pkg.go.dev/halogenhq.dev/halogen/widgets#StatAggregate).
 
 ### Record scope
 
-`Context.Scope` narrows a query to the records that the user may list through its model's resource in the panel: its tenant's, and those its `QueryFunc` keeps. A model without a resource keeps its query. Pass the scoped query to the aggregate, with any condition of your own:
+`widgets.NewStatAggregate` takes the query whose rows the stat aggregates, and every stat names one. `Context.Scope` narrows a query to the records that the user may list through its model's resource in the panel: its tenant's, and those its `QueryFunc` keeps. A model without a resource keeps its query. Pass the scoped query, with any condition of your own:
 
 ::include[../../../go/examples/shop/docs/widgets/stats/widgets/stats.go#widgets/stats/7]{meta='title="admin/widgets/stats.go"'}
 
-An aggregate over `model.Query[M]()` alone reads every row of the table, whatever the resource's scope.
+A stat over `model.Query[M]()` alone reads every row of the table, whatever the resource's scope.
 
 [Scope API](https://pkg.go.dev/halogenhq.dev/halogen/widgets#Context.Scope).
 
 ### Labels
 
-`Label` replaces the aggregate's label, the model's or the column's, before `Stat` runs its queries. Word it so that it names the period and the unit it measures.
+`Label` replaces the aggregate's label, the model's or the column's, before the terminal call runs its queries. Word it so that it names the period and the unit it measures.
 
-[Label API](https://pkg.go.dev/halogenhq.dev/halogen/widgets#Aggregate.Label).
+[Label API](https://pkg.go.dev/halogenhq.dev/halogen/widgets#StatAggregate.Label).
 
 ### Period comparisons
 
@@ -130,13 +130,13 @@ An aggregate over `model.Query[M]()` alone reads every row of the table, whateve
 
 A rise shows in the success color and a fall in the danger color. A previous value of zero, or none, leaves the comparison out. The direction alone doesn't say whether the result is good for the business, so word the label to make that plain.
 
-A negative number of days makes `Stat` return an error, and the widget's content fails with it:
+A negative number of days makes the terminal call return an error, and the widget's content fails with it:
 
 ```text
 the New customers stat: a stat compares the last -30 days with the days before them: give ComparePrevious one day or more
 ```
 
-[Comparison API](https://pkg.go.dev/halogenhq.dev/halogen/widgets#Aggregate.ComparePrevious).
+[Comparison API](https://pkg.go.dev/halogenhq.dev/halogen/widgets#StatAggregate.ComparePrevious).
 
 ### Money
 
