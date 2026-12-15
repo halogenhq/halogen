@@ -11,7 +11,7 @@ prerequisites:
 roadmap: [P56]
 ---
 
-This page maps the server's crates and modules to the parts of a panel they build. The [published API documentation](https://docs.rs/halogen/latest/halogen/) gives each item's exact signature, bounds and feature gates.
+This page maps the server's crates and modules to the parts of a panel that they build. The [published API documentation](https://docs.rs/halogen/latest/halogen/) gives each item's exact signature, bounds and feature gates.
 
 ## The crates
 
@@ -22,7 +22,7 @@ Four crates make up the server, all in the Cargo workspace under `rust/`. An app
 | `halogen` | Everything an application writes: panels, resources, forms, tables, actions, widgets, pages, plugins and tests. It re-exports the schema and the macros where an application needs them. | [docs.rs/halogen](https://docs.rs/halogen/latest/halogen/) |
 | `halogen-react` | Its one type, `React`, the renderer that `.renderer::<React>()` chooses, which embeds the React bundle that draws the panel. | [docs.rs/halogen-react](https://docs.rs/halogen-react/latest/halogen_react/) |
 | `halogen-schema` | The versioned schema types that the builders produce and the renderer draws, and each page's props. `halogen` re-exports it as `halogen::schema`. | [docs.rs/halogen-schema](https://docs.rs/halogen-schema/latest/halogen_schema/) |
-| `halogen-macros` | The attribute and derive macros. `halogen` re-exports each of them, so an application never depends on this crate. | [docs.rs/halogen-macros](https://docs.rs/halogen-macros/latest/halogen_macros/) |
+| `halogen-macros` | The attribute and derive macros, which read their arguments with darling and serde's attributes as serde does. `halogen` re-exports each of them, so an application never depends on this crate. | [docs.rs/halogen-macros](https://docs.rs/halogen-macros/latest/halogen_macros/) |
 
 ## Server modules [#modules-of-halogen]
 
@@ -32,11 +32,11 @@ Four crates make up the server, all in the Cargo workspace under `rust/`. An app
 |---|---|
 | `halogen` (root) | The panel, its ID types, the traits of resources and their capabilities, pages, dashboards, clusters, plugins, tenants and renderers, and the types the builders share. See [The crate root](#the-crate-root). |
 | `halogen::action` | Actions, bulk actions, resource actions, page actions, form actions, the built-in actions, `ActionGroup`, `ActionResult` and outcomes. See [Actions](../actions/index.md). |
-| `halogen::activity_log` | The activity log's store and its entries. See [Keep an activity log](../resources/activity-log.md). |
+| `halogen::activity_log` | The activity log's entries, queries and pages. See [Keep an activity log](../resources/activity-log.md). |
 | `halogen::auth` | The login pages as types, registration, the profile, email change, impersonation, social login and multi-factor authentication. See [Users and access](../users-and-access/index.md). |
 | `halogen::broadcast` | The realtime events and channels of a panel that broadcasts. See [Realtime and collaboration](../realtime/index.md). |
 | `halogen::cluster` | `ClusterInfo`, a cluster with its type erased, which a custom page's or a dashboard's `PanelPage::CLUSTER`, a page's registration and a resource's configuration name. See [Group resources in a cluster](../panels/clusters.md). |
-| `halogen::collaboration` | The shared drafts of a collaborative rich editor. See [Write rich text together](../realtime/collaborative-editing.md). |
+| `halogen::collaboration` | The documents and drafts of a collaborative rich editor. See [Write rich text together](../realtime/collaborative-editing.md). |
 | `halogen::csp` | The panel's Content Security Policy and its directives. See [Content Security Policy](../deployment/csp.md). |
 | `halogen::custom` | Custom fields, columns, entries, filters and layouts, whose components are yours, and custom pages with their typed handlers. See [Extending Halogen](../extending/index.md). |
 | `halogen::discussions` | Discussions on records and pages. See [Discuss records and pages](../realtime/discussions.md). |
@@ -52,7 +52,7 @@ Four crates make up the server, all in the Cargo workspace under `rust/`. An app
 | `halogen::mail` | The emails the panel sends, such as the sign-in code. |
 | `halogen::relation_manager` | Relation managers. See [Manage related records](../resources/relation-managers.md). |
 | `halogen::rich_content` | A rich editor's custom blocks, mentions and merge tags, and `render`. See [`RichEditor`](../forms/rich-editor.md). |
-| `halogen::store` | Record stores, for a resource over data that isn't a model's table. See [Build a resource over other data](../resources/record-stores.md). |
+| `halogen::store` | Every store's trait: record stores, for a resource over data that isn't a model's table (see [Build a resource over other data](../resources/record-stores.md)), and the tables of the panel's features, which their derives implement. See [The stores](#the-stores). |
 | `halogen::table` | Tables, columns, filters, tabs, groups, sorts and `TableSource`. See [Tables](../tables/index.md). |
 | `halogen::tenancy` | Tenants, their ownership and the request's tenant. See [Multi-tenancy](../tenancy/index.md). |
 | `halogen::testing` | Request helpers and assertions for feature tests. See [`halogen::testing`](../testing/reference.md). |
@@ -80,8 +80,8 @@ The model-column and relation traits cover every model of the framework, with no
 | Look | `Icon`, `IconAlias`, `Color`, `Colors`, `Font`, `ThemeColor`, `ThemeMode`, `Density`, `Width`, `ScreenSize`, `UserMenuPosition`, `SubNavigationPosition`, `NotificationsPosition`, `DatabaseNotificationsPosition` |
 | Enums | `HasLabel`, `HasColor`, `HasIcon`, `HasDescription`, `HasOptions`, `EnumColumn` |
 | Keys | `Key`, `KeyBinding` |
-| Notifications | `Notification`, `NotificationAction`, `Status`, `Database`, `DatabaseNotificationStore`, `DatabaseNotificationPage`, `NotifiableKey` |
-| Stores | `SavedViewStore`, `NewSavedView`, `SavedViewChanges`, `DiscussionStore`, `DiscussionChannel`, `DiscussionReason` |
+| Notifications | `Notification`, `NotificationAction`, `Status`, `Database`, `DatabaseNotificationPage`, `NotifiableKey` |
+| Saved views and discussions | `NewSavedView`, `SavedViewChanges`, `DiscussionChannel`, `DiscussionReason` |
 | Tenancy | `Tenant`, `HasTenants`, `BillingProvider` |
 | Extending | `Plugin`, `AssetModule`, `ModuleTarget`, `RenderHook`, `HookComponent`, `HookRegistration`, `Renderer`, `CustomElements` |
 | Column kinds | `ModelColumn`, `HasRelation`, `Text`, `Numeric`, `Boolean`, `DateTime`, `Time`, `TextList`, `TextMap`, `FilePath`, `FileNames`, `RichContent`, `Code`, `Searchable`, `TextInputValue`, `SliderValue`, `Ternary`, `IntoModelColumns` |
@@ -90,9 +90,26 @@ The model-column and relation traits cover every model of the framework, with no
 
 `PanelPage` is what every page of the panel declares the same way: its user, its slug, its cluster, its title and navigation label, both a `Label`, and its sidebar item's constants. A schema page's comes from `#[halogen::page]`, and a [custom page](../pages/custom-pages.md) and a [dashboard](../widgets/dashboards.md) implement it beside their own trait. `Cluster` takes the same names and types for its title and its navigation item.
 
+## The stores
+
+`halogen::store` is where every store's trait lives. A feature's table is a `#[model]` that derives the trait of the same name, written after `#[model(..)]`, which `halogen:install` writes with its migration. Each `has_table`, which `halogen:doctor` asks, defaults to the model's table on the model's connection, and the panel's setter takes the model.
+
+| Trait | Derive and its attribute | Panel |
+|---|---|---|
+| `RecordStore` | Implemented by hand, for a resource over `store = ..` | The resource over it |
+| `DatabaseNotificationStore` | `#[derive(halogen::DatabaseNotificationStore)]`, `#[database_notification(user = User)]` | `database_notifications::<S>()` |
+| `ActivityLogStore` | `#[derive(halogen::ActivityLogStore)]`, `#[activity_log(user = User)]` | `activity_log::<S>()` |
+| `DiscussionStore` | `#[derive(halogen::DiscussionStore)]`, `#[discussion(user = User, search = [User::name])]` | `discussions::<S>()` |
+| `CollaborationDraftStore` | `#[derive(halogen::CollaborationDraftStore)]` | `collaboration_drafts::<S>()` |
+| `SavedViewStore` | `#[derive(halogen::SavedViewStore)]`, `#[saved_view(user = User)]` | `saved_views::<S>()` |
+| `AccessTokenStore` | `#[derive(halogen::AccessTokenStore)]`, `#[access_token(user = User)]` | `access_tokens::<S>()` |
+| `OauthStore` and `EnterpriseIdentityStore` | `#[derive(halogen::OauthStore)]`, `#[oauth(user = User, consents = .., codes = .., tokens = .., identities = ..)]` | `oauth::<S>()` |
+
+`user` names the panel's user model, `crate::models::User` by default. A test's fake of a store implements the trait by hand on a `#[model]` of its own.
+
 ## The macros
 
-An application invokes every macro through `halogen`. The resource and page macros generate the capability implementations, the cluster, widget and action derives give their types stable wire names, and each storage macro implements its store's contract.
+An application invokes every macro through `halogen`. The resource and page macros generate the capability implementations, the cluster, widget and action derives give their types stable wire names, and each store's derive implements its trait. A misspelt argument is darling's "Unknown field", with the closest name it knows.
 
 | Macro | Goes on |
 |---|---|
@@ -101,12 +118,12 @@ An application invokes every macro through `halogen`. The resource and page macr
 | `#[derive(halogen::Cluster)]` with `#[cluster(..)]` | A cluster's unit struct. See [Group resources in a cluster](../panels/clusters.md). |
 | `#[halogen::relation_manager(..)]` | A relation manager's `impl RelationManagerHooks` |
 | `#[derive(halogen::Action)]` | An action's struct, which gives it its wire name |
-| `#[derive(halogen::Input)]` | The input struct of an action, a filter's form, a dashboard's filters or a repeater's item |
+| `#[derive(halogen::Input)]` | The input struct of an action, a filter's form, a dashboard's filters or a repeater's item, whose keys follow serde's names |
 | `#[derive(halogen::Row)]` | A row of a `TableSource` |
-| `#[derive(halogen::Blocks)]` | The enum of a `Builder`'s blocks |
+| `#[derive(halogen::Blocks)]` | The enum of a `Builder`'s blocks, whose tags follow serde's names |
 | `#[derive(HasLabel, HasColor, HasIcon, HasDescription, HasOptions)]` | An enum whose variants a select, a badge or a filter shows |
 | `#[derive(halogen::i18n::Catalog)]` | An enum of the application's message keys |
-| `#[halogen::database_notification(..)]`, `#[halogen::saved_view(..)]`, `#[halogen::activity_log(..)]`, `#[halogen::discussion(..)]`, `#[halogen::collaboration_draft(..)]`, `#[halogen::access_token(..)]`, `#[halogen::oauth_store(..)]` | The model that `halogen:install` writes for each store |
+| `#[derive(DatabaseNotificationStore)]`, `SavedViewStore`, `ActivityLogStore`, `DiscussionStore`, `CollaborationDraftStore`, `AccessTokenStore`, `OauthStore` | The model that `halogen:install` writes for each store. See [The stores](#the-stores). |
 | `#[derive(HasAppAuthentication, HasAppAuthenticationRecovery, HasEmailAuthentication, HasPasskeys)]` | The user model, for multi-factor authentication |
 
 ## Reading docs.rs

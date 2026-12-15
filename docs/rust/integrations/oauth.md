@@ -11,23 +11,23 @@ prerequisites:
   - integrations
 ---
 
-Let staff connect a client to the [MCP server](mcp-server.md) by signing in and choosing what it may do. The panel issues credentials for that server and keeps the consent on the user's account.
+Staff connect a client to the [MCP server](mcp-server.md) by signing in and choosing what it may do. The panel issues the client credentials for that server and keeps the consent on the user's account.
 
 ## Enable the authorization server
 
-Run `laravel halogen:install --ai` and apply the migrations. Name the server's tables with `Panel::oauth::<OauthClient>()` and turn on `Mcp::oauth` in the panel's builder.
+Run `laravel halogen:install --ai` and apply the migrations. `Panel::oauth::<OauthClient>()` names the server's tables, and `Mcp::oauth` in the panel's builder turns the server on.
 
 ::include[../../../rust/examples/shop/docs/integrations/src/oauth.rs#integrations/oauth/1]{meta='title="src/admin/mod.rs"'}
 
-The generated `OauthClient` stores the client's ID, its name, optional links, its redirect URIs and its registration's state. `#[halogen::oauth_store(user = User)]` ties it to the panel's user model.
+The generated `OauthClient` keeps the client's ID, its name, its optional links, its redirect URIs and whether it registered itself. It derives `halogen::OauthStore` after its `#[model(..)]`, and `#[oauth(user = User)]` names the panel's user model.
 
 ::include[../../../rust/examples/shop/src/models/oauth_client.rs#integrations/oauth/2]{meta='title="src/models/oauth_client.rs"'}
 
-The macro looks in `crate::models` for `OauthConsent`, `OauthAuthorizationCode`, `OauthToken` and `OauthIdentity`, whose names `consents`, `codes`, `tokens` and `identities` override. The store keeps hashes of the codes and the tokens' secrets.
+The derive implements `halogen::store::OauthStore` and `halogen::store::EnterpriseIdentityStore` over `OauthClient` and the models of `crate::models` named `OauthConsent`, `OauthAuthorizationCode`, `OauthToken` and `OauthIdentity`, which `consents`, `codes`, `tokens` and `identities` in `#[oauth(..)]` rename. The store keeps hashes of the codes and of the tokens' secrets, and rotates a refresh token in one transaction on the tokens' connection.
 
 ## Find the endpoints
 
-Start from the resource metadata's URL in the MCP server's authentication challenge, whose metadata names the authorization server. For Shop, `{panel}` is `/admin`.
+A client starts from the resource metadata's URL in the MCP server's authentication challenge, whose metadata names the authorization server. For Shop, `{panel}` is `/admin`.
 
 | Route | Purpose |
 |---|---|
@@ -42,27 +42,27 @@ Start from the resource metadata's URL in the MCP server's authentication challe
 
 ## Identify the client
 
-A client can supply an HTTPS Client ID Metadata Document. Halogen refuses private addresses, redirects and responses past the fetch's limits, and the redirect URI must match the declared one exactly.
+A client may give an HTTPS Client ID Metadata Document. Halogen refuses a private address, a redirect and a response past the fetch's limits, and the redirect URI must match the declared one exactly.
 
-A client without a metadata document needs `Mcp::dynamic_client_registration`, which is off by default. `Mcp::allowed_origins` admits browser origins beyond the panel's own, and any other origin gets a `403`.
+A client without a metadata document needs `Mcp::dynamic_client_registration`, which is off by default. `Mcp::allowed_origins` admits browser origins beside the panel's own, and any other origin gets a `403`.
 
 ## Approve the requested access
 
-The user passes the panel's admission and any second factor it asks for. The consent screen names the client, the destination and the requested scopes, and the user narrows the scopes and resources before choosing **Allow** or **Deny**.
+The user passes the panel's admission and any second factor that it asks for. The consent screen names the client, the destination and the requested scopes, and the user narrows the scopes and the resources before choosing **Allow** or **Deny**.
 
-A consent covers the grant it accepted, and more access asks again. The user's policies apply on every call. The consent's response refuses framing and cross-site submissions.
+A consent covers the grant that it accepted, and more access asks again. The user's policies apply on every call. The consent's response refuses framing and cross-site submissions.
 
 ## Exchange and refresh tokens
 
-Take the authorization code flow with PKCE `S256`. A code lasts five minutes and works once. The authorization's response holds the issuer and echoes `state`. The server refuses the implicit and password grants.
+Clients take the authorization code flow with PKCE `S256`. A code lasts five minutes and works once. The authorization's response holds the issuer and echoes `state`, and the server refuses the implicit and password grants.
 
-The `resource` parameter binds the opaque access token to the MCP server. Access tokens last an hour. Refresh tokens last 30 days and rotate on use, and a reuse revokes that user's tokens of the client. The panel has no `offline_access` scope.
+The `resource` parameter binds the opaque access token to the MCP server. An access token lasts an hour, and a refresh token 30 days, rotating on each use: a reused one revokes the user's tokens of that client. The panel has no `offline_access` scope.
 
 The MCP server's [rate limits](mcp-server.md) count a client's calls by the client, so a refresh starts no budget of its own.
 
 ## Revoke a client
 
-Open **AI access** on the account page and revoke the connection, which removes the consent and the tokens. The next request gets a `401`. An admin whom the policy allows does the same on the member's record page. [Client events](access.md#follow-token-and-client-events) record grants, wider scopes and revocations, without the tokens' secrets.
+On the account page, **AI access** revokes a connection, with its consent and its tokens, and the client's next request gets a `401`. An admin whom the policy allows does the same on the member's record page. [Client events](access.md#follow-token-and-client-events) record grants, wider scopes and revocations, without the tokens' secrets.
 
 ## Make the endpoint reachable
 
