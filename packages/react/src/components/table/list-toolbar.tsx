@@ -23,7 +23,6 @@ import { RenderHook } from '@/components/render-hook';
 import { Suspense } from '@/components/suspense';
 import type { ActionRunner } from '@/components/actions/action-runner';
 import type { EmbeddedTable } from '@/components/table/data-table';
-import type { SelectableTable } from '@/components/table/data-table-cells';
 import { ReorderToggle } from '@/components/table/data-table-reorder';
 import { ViewPopover } from '@/components/table/view-popover';
 import { Input } from '@/components/ui/input';
@@ -59,7 +58,7 @@ type Props = {
     // A phone's window, where the filters and View open as bottom sheets.
     narrow: boolean;
     // The selection bar's: the list's table, its selection and what the bulk actions read of the page.
-    table: SelectableTable;
+    table: ComponentProps<typeof DataTableBulkBar>['table'];
     selection: BulkSelection;
     records: Records;
     query: TableQuery;
