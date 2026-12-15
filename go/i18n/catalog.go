@@ -142,13 +142,15 @@ func (c *Catalog[K]) find(locale string) (string, bool) {
 //
 //	form.NewTextInput(&p.Title).Label(forge.Label(ForgeTitle))
 func (c *Catalog[K]) Label(key K) Label {
-	return Label{key: string(key), message: func(ctx context.Context) string { return c.Message(ctx, key) }}
+	return Label{key: string(key), catalog: c, message: func(ctx context.Context) string { return c.Message(ctx, key) }}
 }
 
 // Label is a catalog's message that a builder shows, in the request's
 // locale, which a Catalog's Label gives.
 type Label struct {
-	key     string
+	key string
+	// catalog is the label's *Catalog[K], or nil for words.
+	catalog any
 	message func(ctx context.Context) string
 }
 
@@ -162,10 +164,16 @@ func (l Label) Message(ctx context.Context) string {
 }
 
 // Key returns what names the label in every locale: a catalog's key, or the
-// words of a label that LabelOf made of words. A navigation group is matched
-// by it, as Filament matches an enum's group by its case.
+// words of a label that LabelOf made of words.
 func (l Label) Key() string {
 	return l.key
+}
+
+// Equal reports whether other is the same label in every locale: the same
+// words, or the same key of the same catalog. Navigation groups are matched by
+// it, since two catalogs may share a key, and words may spell one.
+func (l Label) Equal(other Label) bool {
+	return l.key == other.key && l.catalog == other.catalog
 }
 
 // Words is what a builder shows as a label or a placeholder: words, the same

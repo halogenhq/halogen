@@ -87,6 +87,24 @@ func TestAGroupOfACatalogsLabelIsOneGroupByItsKey(t *testing.T) {
 	}
 }
 
+func TestGroupsOfTwoCatalogsWithOneKeyAndOfItsWordsStayApart(t *testing.T) {
+	catalog := func(name, newsroom string) i18n.Label {
+		return i18n.NewCatalog(name, desk("newsroom")).Messages("en", []byte(`{"newsroom": "`+newsroom+`"}`)).Label("newsroom")
+	}
+	builder := navigation.NewBuilder[user]().
+		Group(navigation.NewGroup(catalog("desks", "Newsroom")).Icon("newspaper")).
+		Group(navigation.NewGroup(catalog("rooms", "The newsroom"))).
+		Group(navigation.NewGroup("newsroom"))
+	var headings []string
+	for _, group := range builder.Groups() {
+		heading := group.Schema(context.Background())
+		headings = append(headings, *heading.Label+"/"+string(heading.Icon))
+	}
+	if got := strings.Join(headings, ","); got != "Newsroom/newspaper,The newsroom/,newsroom/" {
+		t.Errorf("the groups are %s", got)
+	}
+}
+
 func TestAResourcesItemLaysItsOwnSettingsOverTheResourcesAndLeadsToItsList(t *testing.T) {
 	item := navigation.NewResourceItem[user]("posts").Icon("pen").Sort(2).OpenURLInNewTab()
 	sort := int64(5)

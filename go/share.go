@@ -244,16 +244,16 @@ func group(ctx context.Context, declared []*navigation.Group, entries []navigati
 		return cmp.Compare(*a.item.Sort, *b.item.Sort)
 	})
 	groups := []schema.NavigationGroup{{Items: []schema.NavigationItem{}}}
-	keys := []string{""}
+	labels := []i18n.Label{{}}
 	for _, group := range declared {
 		groups = append(groups, group.Schema(ctx))
-		keys = append(keys, group.Label().Key())
+		labels = append(labels, group.Label())
 	}
 	for _, entry := range nest(entries) {
-		index := slices.Index(keys, entry.group.Key())
+		index := slices.IndexFunc(labels, entry.group.Equal)
 		if index < 0 {
 			groups = append(groups, schema.NavigationGroup{Label: new(entry.group.Message(ctx)), Items: []schema.NavigationItem{}})
-			keys = append(keys, entry.group.Key())
+			labels = append(labels, entry.group)
 			index = len(groups) - 1
 		}
 		groups[index].Items = append(groups[index].Items, entry.item)
@@ -272,7 +272,7 @@ func nest(entries []navigationEntry) []navigationEntry {
 		parents[index] = -1
 		if entry.parent != nil {
 			parents[index] = slices.IndexFunc(entries, func(other navigationEntry) bool {
-				return other.parent == nil && other.group.Key() == entry.group.Key() && sameTarget(other.target, entry.parent)
+				return other.parent == nil && other.group.Equal(entry.group) && sameTarget(other.target, entry.parent)
 			})
 		}
 	}

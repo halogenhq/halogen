@@ -311,7 +311,7 @@ func (s *panelShell[U]) itemProblems(targets []navigationTarget) []error {
 			}
 		}
 		switch {
-		case group.Key() != child.group.Key():
+		case !group.Equal(child.group):
 			problems = append(problems, fmt.Errorf("halogen: %s is under %s's, which is in another group: give both one NavigationGroup", child.what, parent.name))
 		case grandparent != nil:
 			problems = append(problems, fmt.Errorf("halogen: %s is under %s's, which is itself under another: nest one level deep", child.what, parent.name))

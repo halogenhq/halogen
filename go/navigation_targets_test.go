@@ -2,6 +2,7 @@ package halogen_test
 
 import (
 	"context"
+	"fmt"
 	"net/http"
 	"slices"
 	"strings"
@@ -259,6 +260,30 @@ func TestAGroupIsMatchedByItsKeyAndHeadedInTheRequestsLocale(t *testing.T) {
 	}
 	if got := headings(false); !slices.Equal(got, []string{"Tòa soạn/"}) {
 		t.Errorf("a group that the panel doesn't declare is headed %q", got)
+	}
+}
+
+func TestGroupsOfTwoCatalogsWithOneKeyAndOfItsWordsStayApart(t *testing.T) {
+	catalog := func(name, newsroom string) *i18n.Catalog[desk] {
+		return i18n.NewCatalog(name, deskNewsroom).Messages("en", []byte(`{"desk.newsroom": "`+newsroom+`"}`))
+	}
+	desks, rooms := catalog("desks", "Newsroom"), catalog("rooms", "The newsroom")
+	newsroom := desks.Label(deskNewsroom)
+	as := sidebar(t, func(panel *halogen.Panel[staffer], preferences halogen.PanelPage[staffer]) *halogen.Panel[staffer] {
+		return panel.Catalog(desks).Catalog(rooms).Pages(preferences).
+			Resources(lister("articles", anyone).NavigationGroup(newsroom), lister("drafts", anyone).NavigationGroup(rooms.Label(deskNewsroom))).
+			NavigationItems(navigation.NewItem[staffer]("Style guide").URL("/style").Group("desk.newsroom")).
+			NavigationGroups(navigation.NewGroup(newsroom).Icon("newspaper"))
+	})
+	groups := as(1).Get("/admin/preferences").AssertOK().Prop[[]schema.NavigationGroup]("panel.navigation")
+	var got []string
+	for _, group := range groups {
+		if group.Label != nil {
+			got = append(got, fmt.Sprintf("%s/%s/%d", *group.Label, group.Icon, len(group.Items)))
+		}
+	}
+	if !slices.Equal(got, []string{"Newsroom/newspaper/1", "The newsroom//1", "desk.newsroom//1"}) {
+		t.Errorf("the sidebar's groups are %q", got)
 	}
 }
 
