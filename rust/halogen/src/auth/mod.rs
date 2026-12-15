@@ -49,7 +49,6 @@ pub use self::social::HasSocialLogin;
 pub use halogen_macros::HasPasskeys;
 pub use halogen_macros::{HasAppAuthentication, HasAppAuthenticationRecovery, HasEmailAuthentication};
 
-/// The user's key as a signed link names it: its JSON, such as `42`.
 pub(crate) fn user_param<U: laravel::auth::Authenticatable>(user: &U) -> laravel::Result<String> {
     Ok(serde_json::to_string(&user.auth_id())?)
 }

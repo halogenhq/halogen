@@ -1,7 +1,3 @@
-//! The panel's authentication: its login and the guest pages beside it, registration, password
-//! resets, email verification and changes, social login, impersonation, password confirmation,
-//! multi-factor authentication and the pages' history encryption.
-
 use std::any::TypeId;
 use std::borrow::Cow;
 use std::sync::Arc;
@@ -27,39 +23,27 @@ use crate::panel_id::{Admin, PanelId};
 use crate::resource::Resource;
 use crate::schema::Icon;
 
-/// Failed logins from one IP address, whatever the login. Filament throttles every attempt from an
-/// address to five a minute (`Login::authenticate`); a success doesn't count here.
 const LOGIN_RATE_LIMIT: Limit = Limit::per_minute(5);
 
-/// How guests log in, sign up and reset their password, and how users prove who they are.
 pub(crate) struct Auth<U> {
-    /// The guest routes of the login page, the panel's own unless [`login`](Panel::login) sets another,
-    /// or none with [`without_login`](Panel::without_login).
     pub(crate) login: Option<AuthRoutes>,
     pub(crate) password_reset: Option<AuthRoutes>,
     pub(crate) registration: Option<AuthRoutes>,
     pub(crate) email_change: Option<EmailChangeRoutes>,
     pub(crate) social_login: Option<SocialLogin>,
     pub(crate) impersonation: Option<ImpersonationRoutes>,
-    /// Whether guests open the resources' lists and View pages.
     pub(crate) guest_access: bool,
-    /// How many seconds a user's confirmation that it's them lasts.
     pub(crate) password_confirmation_timeout: i64,
-    /// How long a guest's login or reset request takes at least.
     pub(crate) timebox: Duration,
-    /// The path segments of the login pages.
     pub(crate) slugs: AuthSlugs,
-    /// Whether the password inputs of the panel's own forms show what was typed on demand.
     pub(crate) revealable_passwords: bool,
     pub(crate) verification: Option<Verification<U>>,
     pub(crate) profile: Option<Profile>,
     pub(crate) multi_factor_authentication: Option<Arc<MultiFactorAuthentication<U>>>,
-    /// Failed logins from one IP address, whatever the login.
     pub(crate) login_rate_limit: Limit,
     pub(crate) encrypt_history: bool,
 }
 
-/// The page that [`Panel::profile`] made the user's profile, with its item in the user menu.
 #[derive(Clone, Copy)]
 pub(crate) struct Profile {
     pub(crate) page: TypeId,
@@ -362,8 +346,6 @@ impl<U: PanelUser, I: PanelId> Panel<U, I> {
         self
     }
 
-    /// `slug` as a login page's path segment, which the panel fails to boot without: one segment of
-    /// letters, digits, `-` and `_`.
     fn auth_slug(&mut self, slug: Cow<'static, str>) -> Cow<'static, str> {
         let is_segment = !slug.is_empty() && slug.chars().all(|c| c.is_ascii_alphanumeric() || c == '-' || c == '_');
         if !is_segment {
@@ -460,9 +442,6 @@ impl<U: PanelUser, I: PanelId> Panel<U, I> {
     }
 }
 
-/// What keeps the panel's logins from working: a multi-factor authentication without a profile or
-/// with two providers of one ID, a social login without a login page, and a resource that
-/// impersonates without the panel's impersonation.
 pub(crate) fn problems<U: PanelUser>(panel: &AnyPanel<U>) -> Vec<String> {
     let mut problems = multi_factor_authentication_problems(panel);
     if panel.auth.social_login.is_some() && panel.auth.login.is_none() {
@@ -481,9 +460,8 @@ pub(crate) fn problems<U: PanelUser>(panel: &AnyPanel<U>) -> Vec<String> {
     problems
 }
 
-/// What keeps the panel's multi-factor authentication from working: a panel without a
-/// [`profile`](Panel::profile) has nowhere to turn a provider on, and the challenge can't tell two
-/// providers of one ID apart, the host's and a plugin's among them.
+// Without a `profile`, a user has nowhere to turn a provider on, and the challenge can't tell two providers of one ID
+// apart.
 fn multi_factor_authentication_problems<U: PanelUser>(panel: &AnyPanel<U>) -> Vec<String> {
     let Some(multi_factor_authentication) = &panel.auth.multi_factor_authentication else {
         return Vec::new();
@@ -508,10 +486,7 @@ fn multi_factor_authentication_problems<U: PanelUser>(panel: &AnyPanel<U>) -> Ve
     problems
 }
 
-/// Whether `resource`, a resource of the panel's users `U`, offers
-/// [`ImpersonateAction`](crate::action::ImpersonateAction) in its rows or its record pages' headers,
-/// whose run needs the panel's impersonation. The action runs on the users' records alone, so no other
-/// resource can offer it, and it is found by its type, so a host's own action of its name passes.
+// Found by its type, so a host's own action of its name passes.
 fn impersonates<U: 'static>(resource: &dyn Resource<U>) -> bool {
     resource.identity().model() == std::any::TypeId::of::<U>() && resource.schema().offers_impersonation()
 }

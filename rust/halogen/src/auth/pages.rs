@@ -262,8 +262,6 @@ impl<U: PanelUser> ResetPassword for PanelResetPassword<U> {
     type Data = ();
 }
 
-/// The path segments of the login pages, which [`Panel::login_route_slug`](crate::Panel::login_route_slug)
-/// and its siblings set.
 #[derive(Debug, Clone)]
 pub(crate) struct AuthSlugs {
     pub(crate) login: Cow<'static, str>,
@@ -283,12 +281,8 @@ impl Default for AuthSlugs {
     }
 }
 
-/// Adds the guest routes of a login page's types, at the panel's slugs.
 pub(crate) type AuthRoutes = fn(&mut Router, &AuthSlugs);
 
-/// Validates a guest's `input` against an auth page's `form`, as a create, and decodes the page's
-/// data from the values that the form keeps, which come with it: the login as its field writes it,
-/// such as trimmed.
 pub(crate) async fn validate<D: Input>(
     form: &Form<D>,
     input: Map<String, Value>,
@@ -317,7 +311,6 @@ pub(crate) async fn validate<D: Input>(
     Ok((D::decode(values.clone())?, values))
 }
 
-/// The login field's label: Halogen's for `email`, or else the column's name.
 pub(super) fn login_label<U: PanelUser>(panel: &AnyPanel<U>) -> String {
     match U::LOGIN_FIELD {
         "email" => panel.trans("auth.login.fields.email", &[]),
@@ -332,7 +325,6 @@ pub(super) fn login_label<U: PanelUser>(panel: &AnyPanel<U>) -> String {
     }
 }
 
-/// The login field, required, which asks for an email address when the login is one.
 pub(super) fn login_input<U: PanelUser, D: 'static>(panel: &AnyPanel<U>) -> TextInput<D, String> {
     let input = TextInput::new(InputField::<D, String>::new(U::LOGIN_FIELD))
         .label(login_label(panel))
@@ -344,8 +336,6 @@ pub(super) fn login_input<U: PanelUser, D: 'static>(panel: &AnyPanel<U>) -> Text
     }
 }
 
-/// A required password input, labelled `label`, which reveals what was typed unless the panel says
-/// otherwise.
 pub(super) fn password_input<U: PanelUser, D: 'static>(
     panel: &AnyPanel<U>,
     name: &'static str,

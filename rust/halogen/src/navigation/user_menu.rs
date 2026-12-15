@@ -1,5 +1,3 @@
-//! The user menu: its items, the actions it runs, and its props for a request.
-
 use std::borrow::Cow;
 use std::sync::Arc;
 
@@ -13,7 +11,6 @@ use crate::panel::AnyPanel;
 use crate::resource::BoxAbility;
 use crate::schema::{self, Color, Icon};
 
-/// What a [`MenuItem`] does.
 enum MenuTarget<U> {
     None,
     Url { url: Cow<'static, str>, new_tab: bool },
@@ -125,12 +122,10 @@ impl<U: PanelUser> MenuItem<U> {
         self
     }
 
-    /// Whether the item links somewhere or runs an action, which the panel requires.
     pub(crate) fn has_target(&self) -> bool {
         !matches!(self.target, MenuTarget::None)
     }
 
-    /// The item's action, when it runs one.
     pub(crate) fn menu_action(&self) -> Option<&MenuAction<U>> {
         match &self.target {
             MenuTarget::Action(action) => Some(action),
@@ -138,7 +133,6 @@ impl<U: PanelUser> MenuItem<U> {
         }
     }
 
-    /// The item as `user` sees it, or `None` when it is hidden from them.
     pub(crate) async fn to_schema_for(&self, user: &U) -> laravel::Result<Option<schema::MenuItem>> {
         if !is_visible(self.visible.as_ref(), Some(user)).await? {
             return Ok(None);
@@ -180,7 +174,6 @@ impl<U> Clone for MenuItem<U> {
 }
 
 impl<U: PanelUser> AnyPanel<U> {
-    /// The user menu's action named `name`.
     pub(crate) fn user_menu_action(&self, name: &str) -> Option<&MenuAction<U>> {
         self.navigation
             .user_menu_groups
@@ -190,7 +183,6 @@ impl<U: PanelUser> AnyPanel<U> {
             .find(|action| action.name() == name)
     }
 
-    /// The tenant menu's action named `name`.
     pub(crate) fn tenant_menu_action(&self, name: &str) -> Option<&MenuAction<U>> {
         self.tenancy
             .menu_items
@@ -200,8 +192,6 @@ impl<U: PanelUser> AnyPanel<U> {
     }
 }
 
-/// The user menu as `user` may see it: the user's [`profile`](Panel::profile) leads the first group,
-/// then the panel's items, in their groups. A group without an item the user may see is left out.
 pub(crate) async fn user_menu<U: PanelUser>(
     panel: &AnyPanel<U>,
     user: &U,

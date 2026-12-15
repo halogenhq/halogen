@@ -1,6 +1,3 @@
-//! The panel's navigation: its groups and items, or the host's own per user, the user menu with
-//! the user's name and avatar, and the shell around the pages.
-
 use std::sync::Arc;
 
 use super::Panel;
@@ -11,17 +8,13 @@ use crate::navigation::{
 use crate::panel_id::PanelId;
 use crate::schema::{SubNavigationPosition, UserMenuPosition};
 
-/// The name that the panel shows for a user.
 pub(crate) type BoxUserName<U> = Arc<dyn Fn(&U) -> String + Send + Sync>;
-/// The URL of a user's avatar, if they have one.
 pub(crate) type BoxUserAvatar<U> = Arc<dyn Fn(&U) -> Option<String> + Send + Sync>;
 
 pub(crate) struct Navigation<U> {
     pub(crate) groups: Vec<NavigationGroup>,
     pub(crate) items: Vec<NavigationItem<U>>,
-    /// The navigation that the host builds for each user in place of the panel's.
     pub(crate) builder: Option<BoxNavigationBuilder<U>>,
-    /// The user menu's items, in the groups that `user_menu_items` adds.
     pub(crate) user_menu_groups: Vec<Vec<MenuItem<U>>>,
     pub(crate) user_name: Option<BoxUserName<U>>,
     pub(crate) user_avatar: Option<BoxUserAvatar<U>>,

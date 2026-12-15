@@ -1,6 +1,3 @@
-//! The panel's own files: the uploads that wait for a save, and the files of queued exports and
-//! imports, on a private disk.
-
 use laravel::config::Config;
 use laravel::config::filesystems::{DiskConfig, Filesystems};
 use laravel::time::ZonedDateTimeArithmetic;
@@ -10,16 +7,12 @@ use crate::PanelUser;
 use crate::import::Importer;
 use crate::panel_id::PanelId;
 
-/// How long the files of queued exports and imports stay unless the panel sets it: a week.
 const EXPORTS_RETENTION_SECONDS: i64 = 7 * 86_400;
 
 #[derive(Clone)]
 pub(crate) struct Files {
-    /// The bytes of the uploads that one user's saves haven't taken yet, at most.
     pub(crate) max_pending_upload_bytes: Option<u64>,
-    /// The disk of the panel's own files, or else the default disk.
     pub(crate) disk: Option<String>,
-    /// How many seconds the files of queued exports and imports stay.
     pub(crate) exports_retention: i64,
     pub(crate) allows_public_disk: bool,
 }
@@ -91,15 +84,10 @@ impl<U: PanelUser, I: PanelId> Panel<U, I> {
     }
 }
 
-/// With the application's final `config`, the disks of the panel's files that aren't configured or
-/// are public.
 pub(crate) fn problems<U>(panel: &AnyPanel<U>, config: Option<&Config>) -> Vec<String> {
     config.map_or_else(Vec::new, |config| disk_problems(panel, &config.filesystems))
 }
 
-/// The disks of the panel's files that `filesystems` doesn't configure, and those that are public
-/// while the panel doesn't [allow it](Panel::allow_public_files_disk): its own, which defaults to
-/// the default disk, and those that its resources' exports and imports name.
 fn disk_problems<U>(panel: &AnyPanel<U>, filesystems: &Filesystems) -> Vec<String> {
     let mut disks = vec![(
         "the panel's files disk".to_owned(),
@@ -141,9 +129,7 @@ fn disk_problems<U>(panel: &AnyPanel<U>, filesystems: &Filesystems) -> Vec<Strin
     problems
 }
 
-/// Whether anyone may download the files of the disk `name` from their URLs: a local disk marked
-/// `public()`, a Laravel Cloud bucket with a public URL, or a read-through disk over one. An S3
-/// bucket's policy, which the panel can't read, decides for its files.
+// An S3 bucket's policy, which the panel can't read, decides for its files.
 fn is_public_disk(filesystems: &Filesystems, name: &str, depth: usize) -> bool {
     // A read-through disk that reads through itself, however far, would never end.
     if depth > filesystems.disks.len() {

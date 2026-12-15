@@ -1,7 +1,3 @@
-//! The panel's registration page, which [`Panel::registration`](crate::Panel::registration) adds:
-//! guests sign up at `{panel}/register` through a [`Registration`] page of the host's, whose
-//! [`register`](Registration::register) creates the user.
-
 use std::future::Future;
 
 use laravel::hash::Password;
@@ -122,5 +118,4 @@ impl<D: 'static> IntoComponents<dyn FormComponent<D>> for RegistrationFields<D> 
     }
 }
 
-/// The name field's key.
 pub(crate) const NAME: &str = "name";

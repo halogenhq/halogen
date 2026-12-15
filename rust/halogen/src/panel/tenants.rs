@@ -1,6 +1,3 @@
-//! The panel's tenancy: its tenant model, its routes or domain, its menu, registration and profile,
-//! and its billing.
-
 use std::any::TypeId;
 use std::borrow::Cow;
 
@@ -233,7 +230,6 @@ impl<U: PanelUser, I: PanelId> Panel<U, I> {
     }
 }
 
-/// Whether `segment` is one path segment of letters, digits, `-` and `_`.
 pub(super) fn is_segment(segment: &str) -> bool {
     !segment.is_empty()
         && segment

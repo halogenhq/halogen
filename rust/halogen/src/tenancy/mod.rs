@@ -102,14 +102,10 @@ pub trait HasTenants<T: Tenant>: Send + Sync {
     }
 }
 
-/// The hidden context value of the request's tenant's key, which [`key`] reads, and which the jobs
-/// that the request dispatches inherit.
 pub(crate) const KEY: &str = "halogen.tenant";
 
-/// The hidden context value of the request's tenant as the panel shows it: [`Current`].
 const CURRENT: &str = "halogen.tenant_current";
 
-/// The hidden context value of how the request's panel routes its tenants: [`Routing`].
 const ROUTING: &str = "halogen.tenant_routing";
 
 /// The key of the tenant that the request's URL named, or of the request that dispatched the job,
@@ -163,23 +159,15 @@ pub fn is_reserved_slug(slug: &str) -> bool {
         .any(|reserved| reserved.eq_ignore_ascii_case(slug))
 }
 
-/// The request's tenant as the panel shows it, which [`IdentifyTenant`] keeps in the request's hidden
-/// context once it found the tenant.
-///
-/// [`IdentifyTenant`]: crate::http::middleware::IdentifyTenant
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub(crate) struct Current {
-    /// The tenant's model's type, which [`key`] checks.
     pub(crate) model: String,
-    /// The tenant's path segment, its slug.
     pub(crate) segment: String,
     pub(crate) name: String,
     pub(crate) avatar_url: Option<String>,
     pub(crate) label: Option<String>,
 }
 
-/// A tenant as a request under it keeps it in its hidden context: its key, which [`key`] reads, and
-/// how the panel shows it.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub(crate) struct Identified {
     pub(crate) key: Value,
@@ -187,7 +175,6 @@ pub(crate) struct Identified {
 }
 
 impl Identified {
-    /// `tenant`, whose segment is the value of the slug `attribute`, or its route key.
     pub(crate) fn of<T: Tenant>(tenant: &T, attribute: Option<&str>) -> laravel::Result<Self> {
         let key = serde_json::to_value(tenant)?
             .get(<T as HasKey>::KEY_COLUMN)
@@ -211,59 +198,46 @@ impl Identified {
         })
     }
 
-    /// The tenant of the request, or of the request that dispatched the job, when it has one.
     pub(crate) fn current() -> Option<Self> {
         let current = current()?;
         let key = context::get_hidden::<Value>(KEY).filter(|key| !key.is_null())?;
         Some(Self { key, current })
     }
 
-    /// Keeps the tenant in the hidden context, as the request under it does.
     pub(crate) fn enter(&self) {
         context::add_hidden(KEY, &self.key);
         context::add_hidden(CURRENT, &self.current);
     }
 
-    /// Takes the tenant out of the hidden context.
     pub(crate) fn leave() {
         context::forget_hidden(KEY);
         context::forget_hidden(CURRENT);
     }
 }
 
-/// How the request's panel routes its tenants, which a request of a panel with tenants keeps in its
-/// hidden context, so that [`url`] builds a tenant's URL without the panel's type.
+// `url` builds a tenant's URL without the panel's type.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub(crate) struct Routing {
-    /// The panel's own URL, on its domain when it has one.
     root: String,
-    /// The panel's path.
     path: String,
     prefix: Option<String>,
     attribute: Option<String>,
-    /// The tenant domain, such as `{tenant}.example.com`, when the tenants answer on hosts of their
-    /// own.
     domain: Option<String>,
 }
 
 impl Routing {
-    /// How the request's panel routes its tenants, in a request of a panel with tenants, or in the job
-    /// that it dispatched.
     pub(crate) fn current() -> Option<Self> {
         routing()
     }
 
-    /// Keeps how the panel routes its tenants in the hidden context, as its request does.
     pub(crate) fn enter(&self) {
         context::add_hidden(ROUTING, self);
     }
 
-    /// Takes how a panel routes its tenants out of the hidden context.
     pub(crate) fn leave() {
         context::forget_hidden(ROUTING);
     }
 
-    /// The absolute URL of `path` under the tenant whose segment is `segment`.
     fn url(&self, segment: &str, path: &str) -> Option<String> {
         tenant_url(
             &self.root,
@@ -276,9 +250,6 @@ impl Routing {
     }
 }
 
-/// The absolute URL of `path` under the tenant whose segment is `segment`, in the panel at
-/// `panel_path` whose own URL is `root`: `{root}/{tenant}{path}` after the route `prefix`, or on the
-/// tenant's host with a tenant `domain`, which has none for a segment that isn't one label of a host.
 pub(crate) fn tenant_url(
     root: &str,
     panel_path: &str,
@@ -302,20 +273,14 @@ pub(crate) fn tenant_url(
     }
 }
 
-/// The request's tenant, when [`IdentifyTenant`](crate::http::middleware::IdentifyTenant) found one,
-/// or the tenant of the request that dispatched the job.
 pub(crate) fn current() -> Option<Current> {
     Context::current().and_then(|_| context::get_hidden::<Current>(CURRENT))
 }
 
-/// How the request's panel routes its tenants, in a request of a panel with tenants.
 fn routing() -> Option<Routing> {
     Context::current().and_then(|_| context::get_hidden::<Routing>(ROUTING))
 }
 
-/// The key of the request's tenant, or of the tenant of the request that dispatched the job, as
-/// text, which the activity log and the discussions keep without the tenant's type: `None` outside a
-/// tenant.
 pub(crate) fn current_key() -> Option<String> {
     Context::current()
         .and_then(|_| context::get_hidden::<Value>(KEY))
@@ -323,25 +288,18 @@ pub(crate) fn current_key() -> Option<String> {
         .map(|key| crate::activity_log::key_text(&key))
 }
 
-/// The segment of the request's tenant, its slug in the panel's URLs, which names its broadcasts'
-/// channels: `None` outside a tenant.
 pub(crate) fn current_segment() -> Option<String> {
     current().map(|current| current.segment)
 }
 
-/// The absolute URL of the request's tenant's home, `{panel}/{tenant}` or on the tenant's host, or of
-/// the tenant of the request that dispatched the job, when it has one.
 pub(crate) fn current_url() -> Option<String> {
     routing()?.url(&current()?.segment, "")
 }
 
-/// The absolute URL of the request's tenant's home in the panel `P`, when `P` serves the request and
-/// identified a tenant.
 pub(crate) fn current_url_in<P: crate::PanelId>() -> Option<String> {
     crate::is_panel::<P>().then(current_url).flatten()
 }
 
-/// The path under a panel's of the tenant whose segment is `segment`, after the route `prefix`.
 pub(crate) fn tenant_path(prefix: Option<&str>, segment: &str) -> String {
     match prefix {
         Some(prefix) => format!("/{prefix}/{}", key_segment(segment)),
@@ -349,7 +307,6 @@ pub(crate) fn tenant_path(prefix: Option<&str>, segment: &str) -> String {
     }
 }
 
-/// `tenant`'s path segment: the value of the slug `attribute`, or its route key.
 fn segment<T: Tenant>(tenant: &T, attribute: Option<&str>) -> laravel::Result<String> {
     let Some(attribute) = attribute else {
         return Ok(tenant.to_route_param());
@@ -364,8 +321,6 @@ fn segment<T: Tenant>(tenant: &T, attribute: Option<&str>) -> laravel::Result<St
     }
 }
 
-/// The route parameters that the request's tenant fills, `[("tenant", slug)]`, for a URL of a route
-/// under `{panel}/{tenant}` in the panel `P`, or none outside a tenant of `P`.
 pub(crate) fn route_params_in<P: crate::PanelId>() -> Vec<(&'static str, String)> {
     if crate::is_panel::<P>() {
         route_params()
@@ -374,8 +329,6 @@ pub(crate) fn route_params_in<P: crate::PanelId>() -> Vec<(&'static str, String)
     }
 }
 
-/// The route parameters that the request's tenant fills, `[("tenant", slug)]`, or none outside a
-/// tenant, as the named parameters of a URL of a route under `{panel}/{tenant}`.
 pub(crate) fn route_params() -> Vec<(&'static str, String)> {
     current()
         .map(|current| ("tenant", current.segment))
@@ -383,17 +336,12 @@ pub(crate) fn route_params() -> Vec<(&'static str, String)> {
         .collect()
 }
 
-/// `params`, the named parameters of a URL of a route of the request's panel, after the request's
-/// tenant's, which a route under `{panel}/{tenant}` takes first.
 pub(crate) fn with_tenant(params: impl IntoIterator<Item = (&'static str, String)>) -> Vec<(&'static str, String)> {
     route_params().into_iter().chain(params).collect()
 }
 
-/// The path that the tenant menu's other tenants lead to: the page that the request's route, whose
-/// pattern is `uri`, shows at `path`, without the tenant's segment and up to its first parameter that
-/// names a record, as `/posts` for a post's edit page, so that the other tenant shows its counterpart.
-/// With a tenant domain, the tenant is in the host and the page's path follows the panel's own,
-/// `panel_path`.
+// Up to the first parameter that names a record, as `/posts` for a post's edit page, so that the other tenant shows its
+// counterpart.
 pub(crate) fn switch_path(uri: &str, path: &str, panel_path: Option<&str>) -> String {
     let pattern: Vec<&str> = uri.split('/').collect();
     let segments: Vec<&str> = path.split('/').collect();
@@ -415,23 +363,13 @@ pub(crate) fn switch_path(uri: &str, path: &str, panel_path: Option<&str>) -> St
     kept
 }
 
-/// A handler's route parameters, read past the tenant's: `Params<Segments<(String, String)>>` reads
-/// `/{resource}/{key}` alike under a panel's path and under `{panel}/{tenant}`, where the route's
-/// parameters start with the tenant's segment, which [`IdentifyTenant`] identified. Under a parent
-/// record, `/{parent}/{parent_key}/{resource}`, the three read as one, the nested resource's whole
-/// slug `meetups/12/agenda-items`, which [`AnyPanel::resource_at`](crate::panel::AnyPanel::resource_at) binds.
-///
-/// [`IdentifyTenant`]: crate::http::middleware::IdentifyTenant
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) struct Segments<T>(pub(crate) T);
 
-/// The route parameter of the resource of a nested resource's parent record.
 pub(crate) const PARENT: &str = "parent";
 
-/// The route parameter of a nested resource's parent record's route key.
 pub(crate) const PARENT_KEY: &str = "parent_key";
 
-/// The five segments of the deepest routes, as `/{resource}/{key}/{page}/{record}/actions/{action}`.
 pub(crate) type FiveSegments = (String, String, String, String, String);
 
 impl<'de, T: DeserializeOwned> Deserialize<'de> for Segments<T> {
@@ -474,7 +412,6 @@ impl<'de, T: DeserializeOwned> Visitor<'de> for SegmentsVisitor<T> {
     }
 }
 
-/// The page that registers a tenant or edits the current one, which the tenant menu links to.
 #[derive(Debug, Clone, Copy)]
 pub(crate) struct TenantPage {
     pub(crate) page: TypeId,
@@ -492,8 +429,6 @@ impl TenantPage {
     }
 }
 
-/// The slug attribute that [`Panel::tenant_slug_attribute`](crate::Panel::tenant_slug_attribute)
-/// names: the column, of the model whose type it is.
 #[derive(Debug, Clone, Copy)]
 pub(crate) struct SlugAttribute {
     pub(crate) model: TypeId,
@@ -501,8 +436,6 @@ pub(crate) struct SlugAttribute {
     pub(crate) column: &'static str,
 }
 
-/// A panel's tenancy, which the panel's `tenant*` methods configure: none until
-/// [`Panel::tenant`](crate::Panel::tenant) names the tenants' model.
 pub(crate) struct Tenancy<U> {
     members: Option<Arc<dyn Members<U>>>,
     pub(crate) slug_attribute: Option<SlugAttribute>,
@@ -513,16 +446,9 @@ pub(crate) struct Tenancy<U> {
     pub(crate) has_menu: bool,
     pub(crate) registration: Option<TenantPage>,
     pub(crate) profile: Option<TenantPage>,
-    /// The host that each tenant answers on, such as `{tenant}.example.com`, which
-    /// [`Panel::tenant_domain`](crate::Panel::tenant_domain) sets.
     pub(crate) domain: Option<Cow<'static, str>>,
-    /// The tenants' billing, which
-    /// [`Panel::tenant_billing_provider`](crate::Panel::tenant_billing_provider) adds.
     pub(crate) billing: Option<TenantBilling>,
-    /// The billing route's path segment under a tenant.
     pub(crate) billing_route_slug: Cow<'static, str>,
-    /// Whether the tenant's pages and writes need a subscription, which
-    /// [`Panel::requires_tenant_subscription`](crate::Panel::requires_tenant_subscription) sets.
     pub(crate) requires_subscription: bool,
 }
 
@@ -567,7 +493,6 @@ impl<U> Clone for Tenancy<U> {
 }
 
 impl<U: PanelUser> Tenancy<U> {
-    /// Makes `T` the panel's tenants.
     pub(crate) fn set<T: Tenant>(&mut self)
     where
         U: HasTenants<T>,
@@ -577,18 +502,14 @@ impl<U: PanelUser> Tenancy<U> {
 }
 
 impl<U> Tenancy<U> {
-    /// Whether the panel has tenants.
     pub(crate) fn is_enabled(&self) -> bool {
         self.members.is_some()
     }
 
-    /// The tenants' model, by its type and its name, when the panel has tenants.
     pub(crate) fn model(&self) -> Option<(TypeId, &'static str)> {
         self.members.as_ref().map(|members| members.model())
     }
 
-    /// The route parameter of the tenant's segment, `{tenant}`, or `{tenant:slug}` with a slug
-    /// attribute, after the route prefix.
     pub(crate) fn route_path(&self) -> String {
         let parameter = match self.slug_attribute {
             Some(attribute) => format!("{{tenant:{}}}", attribute.column),
@@ -600,8 +521,6 @@ impl<U> Tenancy<U> {
         }
     }
 
-    /// Whether `page` is the page that registers a tenant or edits the current one, which the tenant
-    /// menu links to rather than the sidebar.
     pub(crate) fn is_tenant_page(&self, page: TypeId) -> bool {
         [self.registration, self.profile]
             .into_iter()
@@ -609,7 +528,6 @@ impl<U> Tenancy<U> {
             .any(|tenant_page| tenant_page.page == page)
     }
 
-    /// How the panel at `path`, whose own URL is `root`, routes its tenants.
     pub(crate) fn routing(&self, root: String, path: &str) -> Routing {
         Routing {
             root,
@@ -620,48 +538,35 @@ impl<U> Tenancy<U> {
         }
     }
 
-    /// The path of the billing route under a tenant, as `/billing`, when the panel has a billing
-    /// provider.
     pub(crate) fn billing_path(&self) -> Option<String> {
         self.billing.as_ref().map(|_| format!("/{}", self.billing_route_slug))
     }
 
-    /// The members' side of the tenancy, when the panel has tenants.
     pub(crate) fn members(&self) -> Option<&dyn Members<U>> {
         self.members.as_deref()
     }
 
-    /// The slug attribute's column, when the panel has one.
     pub(crate) fn attribute(&self) -> Option<&'static str> {
         self.slug_attribute.map(|attribute| attribute.column)
     }
 }
 
-/// One of a user's tenants as the tenant menu lists it.
 pub(crate) struct Membership {
     pub(crate) segment: String,
     pub(crate) name: String,
     pub(crate) avatar_url: Option<String>,
 }
 
-/// What a panel asks of its tenants and of a user's memberships, whatever the tenants' type.
 pub(crate) trait Members<U>: Send + Sync {
-    /// The tenants' model, by its type and its name.
     fn model(&self) -> (TypeId, &'static str);
 
-    /// Finds the tenant that the request's `tenant` parameter names, by the slug `attribute` or its
-    /// route key, and checks that `user` belongs to it, or answers `404`; then keeps its key and its
-    /// [`Current`] in the request's hidden context, and the tenant in the request's extensions.
     fn identify<'a>(&'a self, request: &'a mut Request, user: &'a U, attribute: Option<&'a str>) -> BoxFuture<'a, ()>;
 
-    /// The segment of `user`'s default tenant, when they have one that they may open.
     fn default_segment<'a>(&'a self, user: &'a U, attribute: Option<&'a str>) -> BoxFuture<'a, Option<String>>;
 
-    /// The tenants that `user` belongs to, in their order.
     fn memberships<'a>(&'a self, user: &'a U, attribute: Option<&'a str>) -> BoxFuture<'a, Vec<Membership>>;
 
-    /// The tenant whose key, as text, is `key`, when `user` belongs to it and may open it now: what a
-    /// discussion's delivery under that tenant checks again before it reaches them, and enters.
+    // Checked again before a discussion's delivery under that tenant.
     fn membership<'a>(
         &'a self,
         user: &'a U,
@@ -670,7 +575,6 @@ pub(crate) trait Members<U>: Send + Sync {
     ) -> BoxFuture<'a, Option<Identified>>;
 }
 
-/// The tenants of the type `T`, whose users implement [`HasTenants<T>`].
 struct TenantsOf<T>(PhantomData<fn() -> T>);
 
 impl<U: PanelUser + HasTenants<T>, T: Tenant> Members<U> for TenantsOf<T> {
@@ -737,17 +641,12 @@ impl<U: PanelUser + HasTenants<T>, T: Tenant> Members<U> for TenantsOf<T> {
     }
 }
 
-/// The problems of the panel's tenancy, then those of its resources' tenant ownership.
 pub(crate) fn problems<U: 'static>(panel: &AnyPanel<U>) -> Vec<String> {
     let mut problems = tenancy_problems(panel);
     problems.extend(ownership::panel_problems(panel));
     problems
 }
 
-/// The problems of the panel's tenancy: a tenant's setting without
-/// [`tenant`](crate::Panel::tenant), a slug attribute of another model than the tenants', guest
-/// access, since a guest belongs to no tenant, a tenant domain beside what shapes a tenant's path,
-/// and a subscription that no billing provider can confirm.
 fn tenancy_problems<U: 'static>(panel: &AnyPanel<U>) -> Vec<String> {
     let tenancy = &panel.tenancy;
     let Some((model, model_name)) = tenancy.model() else {
@@ -807,9 +706,6 @@ fn tenancy_problems<U: 'static>(panel: &AnyPanel<U>) -> Vec<String> {
     problems
 }
 
-/// The problems of the tenants' billing: a provider of another model than the tenants', a slug
-/// that a page or a resource takes, and a subscription that a panel, a page or a resource requires
-/// without a provider, which nothing could confirm.
 fn billing_problems<U: 'static>(panel: &AnyPanel<U>, model: TypeId, model_name: &str) -> Vec<String> {
     let tenancy = &panel.tenancy;
     let mut problems = Vec::new();

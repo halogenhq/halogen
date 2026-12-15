@@ -1,10 +1,5 @@
-//! Email authentication: six-digit codes that the panel mails as the challenge opens.
-//!
-//! A code comes from the OS's secure random source. The cache holds its [`hash::make`] hash and its
-//! expiry under a key of the panel, the user's ID and the session's ID, so that a code mailed for one
-//! browser's challenge never passes another's. A new code replaces the old one, and the user may ask
-//! for two a minute. Checking a code takes a lock on its key, then forgets the code, so that it passes
-//! once.
+// The cache holds the code's hash under the panel, the user and the session, so that one browser's code never passes
+// another's challenge. A lock on its key lets it pass once.
 
 use std::marker::PhantomData;
 
@@ -20,14 +15,11 @@ use crate::auth::{Challenge, ChallengeInput, MultiFactorAuthenticationProvider, 
 use crate::mail::EmailAuthenticationCode;
 use crate::resource::BoxFuture;
 
-/// The digits of a code.
 const DIGITS: u8 = 6;
 
-/// The codes a user may ask for, as Filament's `EmailAuthentication` allows
-/// (`EmailAuthentication.php:85-91`).
+// As Filament's `EmailAuthentication` allows.
 const SEND_LIMIT: Limit = Limit::per_minute(2);
 
-/// The seconds that the lock on a code's key holds at most, and that a check waits for it.
 const LOCK_SECONDS: i64 = 10;
 
 /// A user who receives the codes of a panel's [`EmailAuthentication`] by email, as Filament's
@@ -51,7 +43,6 @@ pub trait HasEmailAuthentication: Authenticatable + Sized {
     -> impl Future<Output = laravel::Result<Option<Self>>> + Send;
 }
 
-/// A code as the cache holds it.
 #[derive(Serialize, Deserialize)]
 struct StoredCode {
     hash: String,
@@ -195,7 +186,7 @@ where
     }
 }
 
-/// Six digits from the OS's secure random source, each code as likely as any other.
+// From the OS's secure random source, each code as likely as any other.
 fn generate_code() -> laravel::Result<String> {
     // The largest multiple of a million that fits in a `u32`: a draw at or above it would favor the
     // lower codes, so it draws again.

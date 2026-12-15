@@ -1,11 +1,5 @@
-//! A panel's multi-factor authentication: the providers that it offers, who must turn one on, and
-//! the session's state of the challenge that follows the password.
-//!
-//! The password step logs nobody in when the user has a provider on: it keeps a pending challenge in
-//! the session, with the user's ID, `remember`, the password hash encrypted and an expiry, and the
-//! challenge logs the user in once a provider accepts its answer. A session that passed the challenge
-//! carries the user's ID under [`PASSED`], which the panel's logged-in routes ask for, so that a
-//! session logged in anywhere else in the application meets the challenge too.
+// The panel's logged-in routes ask for `PASSED`, so that a session logged in anywhere else in the application meets the
+// challenge too.
 
 use std::sync::Arc;
 
@@ -31,17 +25,13 @@ use crate::schema::props::{
     MultiFactorAuthenticationState,
 };
 
-/// The session key that holds the ID of the user whose challenge the session passed.
 pub(crate) const PASSED: &str = "halogen.multi_factor_challenge_passed";
 
-/// The session key of the challenge that waits for its answer after the password.
 const PENDING: &str = "halogen.multi_factor_challenge";
 
-/// The session key of the providers that the session's challenge got ready, by ID, with whether
-/// each sends its codes, so that a reload doesn't send another.
+// A reload doesn't send another code.
 const PREPARED: &str = "halogen.multi_factor_challenge.prepared";
 
-/// The minutes that a pending challenge lasts, as Filament's login keeps its own.
 const PENDING_MINUTES: i64 = 10;
 
 /// A panel's multi-factor authentication, which [`Panel::multi_factor_authentication`] adds: the
@@ -62,11 +52,9 @@ pub struct MultiFactorAuthentication<U> {
     #[cfg(feature = "passkeys")]
     pub(crate) passkeys: Option<Arc<dyn PasskeyManagement<U>>>,
     pub(crate) required: Option<BoxAbility<U>>,
-    /// The providers that [`provider`](Self::provider) added, with their actions.
     pub(crate) hosted: Vec<HostedProvider<U>>,
 }
 
-/// A provider of the host's or a plugin's own, with the actions that manage it.
 pub(crate) struct HostedProvider<U> {
     pub(crate) provider: Arc<dyn MultiFactorAuthenticationProvider<U>>,
     pub(crate) actions: Arc<[MenuAction<U>]>,
@@ -192,7 +180,6 @@ impl<U: Authenticatable> MultiFactorAuthentication<U> {
 }
 
 impl<U: Authenticatable> MultiFactorAuthentication<U> {
-    /// The provider whose ID is `id`.
     pub(crate) fn provider_by_id(&self, id: &str) -> Option<&dyn MultiFactorAuthenticationProvider<U>> {
         self.providers
             .iter()
@@ -200,7 +187,6 @@ impl<U: Authenticatable> MultiFactorAuthentication<U> {
             .map(|provider| &**provider)
     }
 
-    /// The providers that `user` turned on, in the panel's order.
     pub(crate) fn enabled(&self, user: &U) -> Vec<&dyn MultiFactorAuthenticationProvider<U>> {
         self.providers
             .iter()
@@ -209,12 +195,10 @@ impl<U: Authenticatable> MultiFactorAuthentication<U> {
             .collect()
     }
 
-    /// Whether `user` turned a provider on.
     pub(crate) fn is_enabled(&self, user: &U) -> bool {
         self.providers.iter().any(|provider| provider.is_enabled(user))
     }
 
-    /// Whether the panel requires `user` to turn a provider on.
     pub(crate) async fn is_required(&self, user: &U) -> laravel::Result<bool> {
         match &self.required {
             Some(required) => Ok(required.check(user).await?.allowed()),
@@ -222,8 +206,7 @@ impl<U: Authenticatable> MultiFactorAuthentication<U> {
         }
     }
 
-    /// The user with the ID `id`, read again from the database through the first provider, as no
-    /// user is logged in while the challenge runs (U18).
+    // No user is logged in while the challenge runs, and `Auth` loads none by ID (U18).
     pub(crate) async fn find_user(&self, id: U::Id) -> laravel::Result<Option<U>> {
         match self.providers.first() {
             Some(provider) => provider.find_user(id).await,
@@ -231,7 +214,6 @@ impl<U: Authenticatable> MultiFactorAuthentication<U> {
         }
     }
 
-    /// The IDs shared by two of the panel's providers, which the challenge couldn't tell apart.
     pub(crate) fn duplicate_ids(&self) -> Vec<&'static str> {
         let mut duplicates = Vec::new();
         for (index, provider) in self.providers.iter().enumerate() {
@@ -245,7 +227,6 @@ impl<U: Authenticatable> MultiFactorAuthentication<U> {
 }
 
 impl<U: PanelUser> MultiFactorAuthentication<U> {
-    /// The action `action` of the host's provider `provider`.
     pub(crate) fn provider_action(&self, provider: &str, action: &str) -> Option<&MenuAction<U>> {
         self.hosted
             .iter()
@@ -255,7 +236,6 @@ impl<U: PanelUser> MultiFactorAuthentication<U> {
             .find(|menu_action| menu_action.name() == action)
     }
 
-    /// The user's state of each host's provider, with the actions that they may run on it.
     async fn hosted_state(&self, user: &U) -> laravel::Result<Vec<MultiFactorAuthenticationProviderState>> {
         let mut providers = Vec::with_capacity(self.hosted.len());
         for hosted in &self.hosted {
@@ -277,7 +257,6 @@ impl<U: PanelUser> MultiFactorAuthentication<U> {
         Ok(providers)
     }
 
-    /// The user's state of each provider that the profile's section shows.
     pub(crate) async fn state(&self, user: &U) -> laravel::Result<MultiFactorAuthenticationState> {
         Ok(MultiFactorAuthenticationState {
             app: self.app.as_ref().map(|app| AppAuthenticationState {
@@ -304,7 +283,6 @@ impl<U: PanelUser> MultiFactorAuthentication<U> {
     }
 }
 
-/// The digits of a provider's codes, which a passkey has none of.
 fn code_length(input: ChallengeInput) -> u8 {
     match input {
         ChallengeInput::Code { length } => length,
@@ -312,8 +290,7 @@ fn code_length(input: ChallengeInput) -> u8 {
     }
 }
 
-/// What the profile's management of app authentication needs of a panel's [`AppAuthentication`],
-/// whose user type has bounds that the panel's handlers don't know.
+// The user type has bounds that the panel's handlers don't know.
 pub(crate) trait AppManagement<U>: MultiFactorAuthenticationProvider<U>
 where
     U: Authenticatable,
@@ -328,14 +305,10 @@ where
 
     fn url(&self, user: &U, secret: &str, panel_brand: &str) -> laravel::Result<String>;
 
-    /// Saves `secret` once `code` matches it, with new recovery codes when the user gets them, which
-    /// it returns; `None` when the code doesn't match.
     fn enable<'a>(&'a self, user: &'a mut U, secret: String, code: &'a str) -> BoxFuture<'a, Option<Vec<String>>>;
 
-    /// Whether `code` is one of the user's unused recovery codes, which it spends.
     fn verify_recovery_code<'a>(&'a self, user: &'a U, code: &'a str) -> BoxFuture<'a, bool>;
 
-    /// Replaces the user's recovery codes with new ones, which it returns.
     fn regenerate_recovery_codes<'a>(&'a self, user: &'a mut U) -> BoxFuture<'a, Vec<String>>;
 }
 
@@ -390,8 +363,6 @@ impl<U: HasAppAuthentication> AppManagement<U> for AppAuthentication<U> {
     }
 }
 
-/// What the profile's management of email authentication needs beyond its provider: turning it on,
-/// which the user type's bounds allow.
 pub(crate) struct EmailManagement<U> {
     pub(crate) enable: for<'a> fn(&'a mut U) -> BoxFuture<'a, ()>,
 }
@@ -402,8 +373,6 @@ impl<U> Clone for EmailManagement<U> {
     }
 }
 
-/// What the profile's management of passkeys needs of a panel's
-/// [`PasskeyAuthentication`](crate::auth::PasskeyAuthentication).
 #[cfg(feature = "passkeys")]
 pub(crate) trait PasskeyManagement<U>: MultiFactorAuthenticationProvider<U>
 where
@@ -457,33 +426,23 @@ impl<U: HasPasskeys> PasskeyManagement<U> for PasskeyAuthentication<U> {
     }
 }
 
-/// The challenge that waits for its answer after the password, as the session keeps it.
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub(crate) struct PendingChallenge {
-    /// The panel's path, so that one panel's challenge never logs in to another.
+    // One panel's challenge never logs in to another.
     panel: String,
-    /// The user's ID.
     pub(crate) user: Value,
-    /// Whether the login asked to be remembered.
     pub(crate) remember: bool,
-    /// The user's password hash as the password step read it, encrypted, so that a password change
-    /// in between ends the challenge, as Filament's `passwordKey` does.
+    // A password change in between ends the challenge, as Filament's `passwordKey` does.
     password: Option<String>,
     expires_at: Timestamp,
 }
 
-/// What the session holds of a challenge on the panel at `panel`.
 pub(crate) enum PendingState {
-    /// No challenge waits.
     None,
-    /// A challenge waited, but it expired.
     Expired,
-    /// A challenge waits.
     Pending(PendingChallenge),
 }
 
-/// Starts the challenge of `user`, whose password passed on the panel at `panel`: the session keeps
-/// it for 10 minutes, and no provider is ready yet.
 pub(crate) fn begin<U: Authenticatable>(
     session: &Session,
     panel: &str,
@@ -509,7 +468,6 @@ pub(crate) fn begin<U: Authenticatable>(
     Ok(())
 }
 
-/// The session's challenge on the panel at `panel`.
 pub(crate) fn pending(session: &Session, panel: &str) -> PendingState {
     match session.get::<PendingChallenge>(PENDING) {
         Some(pending) if pending.panel != panel => PendingState::None,
@@ -520,7 +478,6 @@ pub(crate) fn pending(session: &Session, panel: &str) -> PendingState {
 }
 
 impl PendingChallenge {
-    /// Whether `user`'s password hash is the one that the password step read.
     pub(crate) fn has_password_of<U: Authenticatable>(&self, user: &U) -> bool {
         let current = user.auth_password().map(|hash| hash.as_str().to_owned());
         let stored = match &self.password {
@@ -534,26 +491,21 @@ impl PendingChallenge {
     }
 }
 
-/// Ends the session's challenge, whether it passed or was spent.
 pub(crate) fn forget(session: &Session) {
     session.forget(PENDING);
     session.forget(PREPARED);
 }
 
-/// Marks the session as having passed `user`'s challenge, which the panel's logged-in routes ask
-/// for.
 pub(crate) fn pass<U: Authenticatable>(session: &Session, user: &U) -> laravel::Result<()> {
     forget(session);
     session.put(PASSED, serde_json::to_value(user.auth_id())?);
     Ok(())
 }
 
-/// Whether the session passed `user`'s challenge.
 pub(crate) fn has_passed<U: Authenticatable>(session: &Session, user: &U) -> laravel::Result<bool> {
     Ok(session.get::<Value>(PASSED) == Some(serde_json::to_value(user.auth_id())?))
 }
 
-/// Whether the session's challenge got the provider `id` ready, and if so whether it sends codes.
 pub(crate) fn prepared(session: &Session, id: &str) -> Option<bool> {
     session
         .get::<Vec<(String, bool)>>(PREPARED)
@@ -563,7 +515,6 @@ pub(crate) fn prepared(session: &Session, id: &str) -> Option<bool> {
         .map(|(_, sends_codes)| sends_codes)
 }
 
-/// Notes that the session's challenge got the provider `id` ready, and whether it sends codes.
 pub(crate) fn note_prepared(session: &Session, id: &str, sends_codes: bool) {
     let mut prepared = session.get::<Vec<(String, bool)>>(PREPARED).unwrap_or_default();
     prepared.retain(|(other, _)| other != id);

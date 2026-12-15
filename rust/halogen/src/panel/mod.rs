@@ -1,6 +1,3 @@
-//! The panel: [`Panel`], whose builder this module's files configure by concern, its state, and the
-//! defaults that a new panel starts from.
-
 mod abilities;
 pub(crate) mod ai;
 mod any_panel;
@@ -51,11 +48,8 @@ use crate::widgets::WidgetConfiguration;
 /// handlers and the URLs of two panels of one user type are each panel's own.
 pub struct Panel<U, P: PanelId = Admin> {
     any: Arc<AnyPanel<U>>,
-    /// The plugins that the panel registers as it registers itself.
     pub(crate) plugins: Vec<Arc<dyn AnyPlugin<U, P>>>,
-    /// The plugins that the panel registered, which boot with it.
     pub(crate) registered_plugins: Vec<Arc<dyn AnyPlugin<U, P>>>,
-    /// What runs once the application boots, which [`on_boot`](Self::on_boot) adds.
     pub(crate) on_boot: Vec<BoxBoot<U>>,
 }
 
@@ -69,38 +63,22 @@ impl<U, P: PanelId> std::fmt::Debug for Panel<U, P> {
 /// [`Panel`] dereferences to, and which the request's context finds for the code that doesn't
 /// know the panel's type.
 pub struct AnyPanel<U> {
-    /// The panel's ID type, which [`Panel::id`] sets.
     pub(crate) id: PanelKey,
-    /// The URL of the panel's own path, by its home route, which names its domain.
     pub(crate) root: fn() -> laravel::Result<String>,
-    /// What the builder bound to the panel's ID type before [`Panel::id`] changed it, if anything.
     pub(crate) bound: Vec<String>,
-    /// The host that the panel answers on alone, which [`Panel::domain`] sets.
     pub(crate) domain: Option<Cow<'static, str>>,
     pub(crate) path: Cow<'static, str>,
-    /// The renderer that draws the panel's pages, which [`renderer`](Panel::renderer) chooses.
     pub(crate) renderer: Option<PanelRenderer>,
-    /// Whether the panel has pages, a login and a renderer, unless [`without_ui`](Panel::without_ui).
     pub(crate) has_ui: bool,
     pub(crate) resources: Vec<Arc<dyn Resource<U>>>,
-    /// What [`resources_with`](Panel::resources_with) adds to each resource, once the plugins registered.
     pub(crate) resources_with: Vec<crate::resource::BoxResourcesWith<U>>,
-    /// The slug of each resource, by the resource's type, which a navigation item names it by.
     pub(crate) resource_slugs: BTreeMap<TypeId, String>,
     pub(crate) pages: Vec<Arc<dyn AnyPage<U>>>,
-    /// The header actions of the panel's pages, by page, which the API runs by name.
     pub(crate) page_actions: Vec<PageActionRunner<U>>,
-    /// The home dashboard, at the panel's own path, which [`dashboard`](Panel::dashboard) adds.
     pub(crate) dashboard: Option<Arc<dyn AnyDashboard<U>>>,
-    /// The widgets that the home dashboard shows after its own, which [`widget`](Panel::widget) adds.
     pub(crate) widgets: Vec<WidgetConfiguration<U>>,
-    /// Where the panel's own path and its logo lead without a home dashboard, which
-    /// [`home_url`](Panel::home_url) and [`home_url_with`](Panel::home_url_with) set.
     pub(crate) home_url: Option<HomeUrl<U>>,
-    /// The plugins that registered with the panel, in the order they did, which
-    /// [`plugin`](crate::plugin()) and [`has_plugin`](Self::has_plugin) find by type.
     pub(crate) installed_plugins: Vec<InstalledPlugin>,
-    /// What the builder found wrong with what it added, which the panel's boot reports.
     pub(crate) checks: BootChecks,
     pub(crate) access: abilities::Access<U>,
     pub(crate) auth: auth::Auth<U>,
@@ -115,7 +93,6 @@ pub struct AnyPanel<U> {
     pub(crate) http: http::Http,
     pub(crate) files: files::Files,
     pub(crate) writes: pages::Writes,
-    /// The panel's tenants, which [`tenant`](Panel::tenant) names, and their routes and menu.
     pub(crate) tenancy: Tenancy<U>,
 }
 
@@ -125,14 +102,10 @@ impl<U> std::fmt::Debug for AnyPanel<U> {
     }
 }
 
-/// Runs once the application boots, with the panel.
 pub(crate) type BoxBoot<U> = Arc<dyn for<'a> Fn(&'a AnyPanel<U>) -> BoxFuture<'a, ()> + Send + Sync>;
 
-/// Where the panel's own path and its logo lead without a home dashboard.
 pub(crate) enum HomeUrl<U> {
-    /// A URL that every user shares.
     Url(Cow<'static, str>),
-    /// The URL for the user, under the request's tenant.
     Callback(crate::navigation::BoxUrl<U>),
 }
 
@@ -221,9 +194,7 @@ impl<U, P: PanelId> DerefMut for Panel<U, P> {
     }
 }
 
-/// What [`Panel::login`] binds to the panel's ID type, which [`Panel::id`] otherwise carries over.
 const LOGIN_PAGE: &str = "its login page";
-/// The URL of the panel `P`'s own path, from its home route, which names its domain.
 fn root<U: PanelUser, P: PanelId>() -> laravel::Result<String> {
     crate::http::home_url::<U, P>()
 }
@@ -381,7 +352,6 @@ mod tests {
         assert!(panel.id.is::<Write>());
     }
 
-    /// The sidebar groups of the panels' items.
     #[derive(Clone, Copy, Debug, PartialEq)]
     enum Desk {
         Staff,
@@ -394,12 +364,9 @@ mod tests {
         }
     }
 
-    /// The groups of the plugins whose `config` ran, in the order it did.
     #[derive(Clone, Default)]
     struct Configured(Vec<Desk>);
 
-    /// A plugin of every panel, configured in code with the group that each panel files its items
-    /// under.
     struct Grouped(Desk);
 
     impl<P: PanelId> crate::Plugin<User, P> for Grouped {
@@ -419,7 +386,6 @@ mod tests {
         }
     }
 
-    /// A plugin that no panel adds.
     #[derive(Default)]
     struct Unused;
 

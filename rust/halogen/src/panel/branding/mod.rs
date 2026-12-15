@@ -1,6 +1,3 @@
-//! The panel's brand: its name, logos, icons, theme, colors, fonts, the host's theme and the theme
-//! presets.
-
 mod palette;
 
 use std::borrow::Cow;
@@ -24,7 +21,6 @@ use crate::{Color, PanelUser};
 
 #[derive(Debug, Clone, Default)]
 pub(crate) struct Branding {
-    /// The panel's name, or until it registers without one, none: it then takes the application's.
     pub(crate) name: Option<Cow<'static, str>>,
     pub(crate) logo: Option<Cow<'static, str>>,
     pub(crate) dark_mode_logo: Option<Cow<'static, str>>,
@@ -37,20 +33,13 @@ pub(crate) struct Branding {
     pub(crate) colors: Colors,
     pub(crate) fonts: Fonts,
     pub(crate) host_theme: Option<HostTheme>,
-    /// The themes of crates that [`Panel::theme_preset`] layers over the stylesheet, in order.
     pub(crate) presets: Vec<Preset>,
-    /// The icons that replace the panel's own.
     pub(crate) icons: BTreeMap<IconAlias, Icon>,
 }
 
-/// The host's theme ([`Panel::theme`](crate::Panel::theme)): the stylesheet that `make:halogen-theme`'s
-/// entry compiles into the application's `public` directory, which the page loads in place of
-/// the renderer's `app.css` at its content hash, as `?id=`, and whose hash joins the panel's Inertia
-/// version, so that a deploy that changes it reloads the pages that browsers have open.
 #[derive(Debug, Clone)]
 pub(crate) struct HostTheme {
     url: Cow<'static, str>,
-    /// The hash of the file, once read.
     hash: Arc<OnceLock<Option<String>>>,
 }
 
@@ -62,8 +51,6 @@ impl HostTheme {
         }
     }
 
-    /// What keeps the theme from loading, which the panel's builder notes: a URL that isn't a path of
-    /// the public directory.
     pub(crate) fn problem(&self) -> Option<String> {
         let url = &self.url;
         (!url.starts_with('/') || url.starts_with("//") || url.contains(['?', '#'])).then(|| {
@@ -74,7 +61,6 @@ impl HostTheme {
         })
     }
 
-    /// The problem of a theme that `app`'s public directory doesn't have, which the boot reports.
     pub(crate) fn file_problem(&self, app: &App) -> Option<String> {
         let path = app.public_path(self.url.trim_start_matches('/'));
         (!path.is_file()).then(|| {
@@ -86,8 +72,6 @@ impl HostTheme {
         })
     }
 
-    /// The hash of the file, read once, or on each request while the application runs in debug mode,
-    /// or none when it can't be read.
     pub(crate) fn version(&self) -> Option<String> {
         let read = || {
             let config = laravel::config();
@@ -109,8 +93,6 @@ impl HostTheme {
     }
 }
 
-/// The panel's theme: the mode of a user who hasn't chosen one, whether the user menu lets them
-/// choose, and the color of the browser's chrome around the page.
 #[derive(Debug, Clone, Copy)]
 pub(crate) struct Theme {
     pub(crate) default_mode: ThemeMode,
@@ -128,7 +110,6 @@ impl Default for Theme {
     }
 }
 
-/// The fonts that replace Halogen's Inter, JetBrains Mono and the system's serif.
 #[derive(Debug, Clone, Default)]
 pub(crate) struct Fonts {
     sans: Option<Font>,
@@ -340,8 +321,6 @@ impl<U: PanelUser, I: PanelId> Panel<U, I> {
     }
 }
 
-/// The problems of the panel's brand: with the application's final `config`, a host theme that the
-/// public directory doesn't have, then its theme presets', and the colors that its schemas name.
 pub(crate) fn problems<U: PanelUser>(panel: &AnyPanel<U>, config: Option<&Config>) -> Vec<String> {
     let mut problems: Vec<String> = config
         .and_then(|config| panel.branding.host_theme.as_ref()?.file_problem(&config.app))
@@ -352,8 +331,6 @@ pub(crate) fn problems<U: PanelUser>(panel: &AnyPanel<U>, config: Option<&Config
     problems
 }
 
-/// The registered colors that the panel's schemas name and that neither its colors nor its theme
-/// presets' register, and those whose name isn't kebab-case.
 fn color_problems<U>(panel: &AnyPanel<U>) -> Vec<String> {
     let branding = &panel.branding;
     let registered: Vec<&str> = branding
@@ -379,8 +356,6 @@ fn color_problems<U>(panel: &AnyPanel<U>) -> Vec<String> {
 }
 
 impl<U> AnyPanel<U> {
-    /// How much room the panel's controls, rows and sections take: the panel's own
-    /// [`density`](Panel::density), or else the last theme preset's, or else comfortable.
     pub(crate) fn applied_density(&self) -> Density {
         self.layout
             .density
@@ -390,11 +365,8 @@ impl<U> AnyPanel<U> {
 }
 
 impl Branding {
-    /// The page's stylesheets: the host's theme, which compiles the `renderer`'s stylesheet with the
-    /// host's utilities and so replaces it, or the renderer's own `app.css`, and then each theme preset's,
-    /// followed by the rules of its colors. Loading both the host's theme and the renderer's stylesheet
-    /// would put two compiles' utilities in two `utilities` layers, where the theme's `border` would beat
-    /// the renderer's `data-checked:border-4` by coming later.
+    // Loading both would put two compiles' utilities in two `utilities` layers, where the theme's `border` would beat
+    // the renderer's `data-checked:border-4` by coming later.
     pub(crate) fn stylesheet(&self, renderer: &PanelRenderer) -> Html {
         let url = match &self.host_theme {
             Some(theme) => theme.versioned_url(),
@@ -410,9 +382,8 @@ impl Branding {
         Html::raw(html)
     }
 
-    /// The tags that the first page's `<head>` adds after the page's stylesheet, so that the fonts and
-    /// the colors override its tokens, and the page's icons and theme color in the mode it paints in,
-    /// `dark` or not. They stay outside Inertia's head, whose client-side updates would remove them.
+    // After the page's stylesheet, so that the fonts and colors override its tokens, and outside Inertia's head, whose
+    // client-side updates would remove them.
     pub(crate) fn head(&self, path: &str, dark: bool) -> Html {
         let mut head = String::new();
         if let Some(favicon) = &self.favicon {
@@ -447,15 +418,11 @@ impl Branding {
         Html::raw(head)
     }
 
-    /// The rules that set the fonts' and the colors' tokens under `:root` and `.dark`, or `None`
-    /// without either.
     fn css(&self) -> Option<String> {
         self.colors.rules(self.fonts.declarations())
     }
 }
 
-/// `css` in a `<style>` element with the request's nonce, which the panel's Content Security Policy
-/// asks of it.
 fn style(css: &str) -> String {
     let nonce = laravel::view::csp_nonce()
         .map(|nonce| format!(r#" nonce="{}""#, attribute(&nonce)))
@@ -482,7 +449,6 @@ pub struct Colors {
     palettes: Vec<(Color, Palette)>,
 }
 
-/// The names of the six colors that every panel has, which no registered color takes.
 const BUILTIN: [&str; 6] = ["primary", "gray", "success", "warning", "danger", "info"];
 
 impl Colors {
@@ -590,7 +556,6 @@ impl Colors {
         self
     }
 
-    /// The names of the colors that [`register`](Self::register) derives, which builders may name.
     pub(crate) fn registered(&self) -> impl Iterator<Item = &'static str> + '_ {
         self.palettes.iter().filter_map(|(color, _)| match color {
             Color::Custom(name) => Some(*name),
@@ -598,7 +563,6 @@ impl Colors {
         })
     }
 
-    /// Each color's tokens and their values, in light mode, or in dark mode when `dark`.
     pub(crate) fn tokens(&self, dark: bool) -> Vec<(String, String)> {
         let mut tokens = Vec::new();
         for (color, palette) in &self.palettes {
@@ -621,9 +585,6 @@ impl Colors {
         tokens
     }
 
-    /// The rules that set the colors' tokens under `:root` and `.dark`, after `root`'s declarations,
-    /// and that bind each registered color's tokens to the `--tone` variables that the renderer's
-    /// classes for it read, under `.custom-color-{name}`, or `None` without either.
     fn rules(&self, mut root: Vec<String>) -> Option<String> {
         let declarations = |dark| {
             self.tokens(dark)
@@ -651,8 +612,6 @@ impl Colors {
     }
 }
 
-/// The name of `color`'s tokens, such as `primary` for `--primary` and `--primary-text`, and
-/// `custom-teal` for a registered `teal`.
 fn token(color: Color) -> String {
     match color {
         Color::Primary => "primary".to_owned(),
@@ -708,7 +667,6 @@ impl Fonts {
             .filter_map(|font| font.as_ref()?.url.as_deref())
     }
 
-    /// The declarations of the fonts' tokens, each with the fallbacks of Halogen's own.
     fn declarations(&self) -> Vec<String> {
         [
             ("sans", &self.sans, "ui-sans-serif, system-ui, sans-serif"),
@@ -768,7 +726,7 @@ impl From<&'static str> for ThemeColor {
     }
 }
 
-/// `length`, a CSS length such as `18rem`, which can't break out of the declaration it goes in.
+// It can't break out of the declaration it goes in.
 #[track_caller]
 pub(crate) fn css_length(length: Cow<'static, str>) -> Cow<'static, str> {
     assert!(
@@ -788,7 +746,6 @@ fn css_color(color: &'static str) -> &'static str {
 }
 
 impl Branding {
-    /// The web app manifest of the panel at `path`, named `name`.
     pub(crate) fn manifest(&self, name: &str, path: &str) -> Value {
         let mut manifest = json!({
             "name": name,
@@ -807,7 +764,6 @@ impl Branding {
     }
 }
 
-/// `value` escaped for a double-quoted HTML attribute.
 pub(crate) fn attribute(value: &str) -> String {
     value
         .replace('&', "&amp;")

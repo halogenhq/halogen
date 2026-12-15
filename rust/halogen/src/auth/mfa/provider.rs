@@ -1,14 +1,3 @@
-//! What every second factor is to the panel: a [`MultiFactorAuthenticationProvider`], which the
-//! challenge after the password and the profile's management dispatch over by its [`id`].
-//!
-//! The trait is shaped by its three implementations: [`AppAuthentication`], whose codes come from
-//! an authenticator app, [`EmailAuthentication`], whose codes the panel mails as the challenge opens,
-//! and `PasskeyAuthentication`, which answers with a WebAuthn ceremony rather than a code.
-//!
-//! [`id`]: MultiFactorAuthenticationProvider::id
-//! [`AppAuthentication`]: crate::auth::AppAuthentication
-//! [`EmailAuthentication`]: crate::auth::EmailAuthentication
-
 use laravel::auth::Authenticatable;
 use laravel::rate_limit::{self, Limit, TooManyAttempts};
 use serde_json::Value;
@@ -19,9 +8,7 @@ use crate::hash::sha256_hex;
 use crate::i18n::Label;
 use crate::resource::BoxFuture;
 
-/// Attempts at a challenge's answer, per user and panel, as Filament's
-/// `MultiFactorChallenge::$maxRateLimiterAttempts` (`MultiFactorChallenge.php:20`). Every attempt
-/// counts, before its answer is checked.
+// Every attempt counts, before its answer is checked.
 const CHALLENGE_LIMIT: Limit = Limit::per_minute(5);
 
 /// A boxed [`MultiFactorAuthenticationProvider`], as a panel holds each of its providers.
@@ -154,8 +141,7 @@ impl<'a, U> Challenge<'a, U> {
 }
 
 impl<U: Authenticatable> Challenge<'_, U> {
-    /// The cache key of the challenge's `state`, such as an emailed code: a hash of the panel, the
-    /// user's ID and the session's ID, so that the cache never holds the session's ID.
+    // A hash, so that the cache never holds the session's ID.
     pub(crate) fn cache_key(&self, state: &str) -> laravel::Result<String> {
         let user = serde_json::to_string(&self.user.auth_id())?;
         let hash = sha256_hex(format!("{}\0{user}\0{}", self.panel, self.session));

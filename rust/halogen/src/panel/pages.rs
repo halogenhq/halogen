@@ -1,6 +1,3 @@
-//! What the panel serves: its resources and how they write, its pages, profile, custom pages,
-//! dashboard and the widgets it adds to the dashboard, and where a member lands.
-
 use std::any::TypeId;
 use std::borrow::Cow;
 use std::sync::Arc;
@@ -22,8 +19,6 @@ use crate::schema::Icon;
 use crate::widgets::{Widget, WidgetOptions, Widgets};
 use crate::{ActionResult, PanelUser};
 
-/// How the panel's resources write: in a transaction or not, and where their create and edit pages
-/// go once they save.
 #[derive(Clone, Copy)]
 pub(crate) struct Writes {
     pub(crate) database_transactions: bool,
@@ -154,8 +149,6 @@ impl<U: PanelUser, I: PanelId> Panel<U, I> {
         self
     }
 
-    /// Adds the page of `cluster`, which a resource, a page or a dashboard joins, unless the panel has
-    /// it.
     fn join_cluster(&mut self, cluster: ClusterInfo) {
         let known = self
             .pages
@@ -371,26 +364,16 @@ impl<U: PanelUser, I: PanelId> Panel<U, I> {
     }
 }
 
-/// The header actions of a page of the panel, as the panel's HTTP API names and runs them without the
-/// page's type, which [`Api::action`](crate::api::Api::action) serves.
 pub(crate) struct PageActionRunner<U> {
-    /// The page's type.
     pub(crate) page: TypeId,
-    /// The names of the actions in the page's header.
     pub(crate) names: fn(&AnyPanel<U>) -> Vec<String>,
-    /// Runs the action of a name for a user with its input, under the page's access check and the
-    /// action's, in the page's transaction.
     pub(crate) run: RunPageAction<U>,
-    /// The action of a name as a client outside the panel's pages runs it, for a user whom the
-    /// page's access check lets in.
     pub(crate) exposed: ExposePageAction<U>,
 }
 
-/// Runs the header action of a name of a page for a user with its input.
 pub(crate) type RunPageAction<U> =
     for<'a> fn(&'a AnyPanel<U>, &'a U, &'a str, Map<String, Value>) -> BoxFuture<'a, ActionResult>;
 
-/// The header action of a name of a page as a client outside the panel's pages runs it.
 pub(crate) type ExposePageAction<U> = for<'a> fn(&'a AnyPanel<U>, &'a U, &'a str) -> BoxFuture<'a, ExposedAction>;
 
 impl<U> Clone for PageActionRunner<U> {
@@ -402,7 +385,6 @@ impl<U> Clone for PageActionRunner<U> {
 impl<U> Copy for PageActionRunner<U> {}
 
 impl<U: PanelUser> PageActionRunner<U> {
-    /// The runner of the page `P`'s header actions.
     fn of<P: PanelPage<User = U>>() -> Self {
         Self {
             page: TypeId::of::<P>(),
@@ -413,7 +395,6 @@ impl<U: PanelUser> PageActionRunner<U> {
     }
 }
 
-/// The names of the page `P`'s header actions.
 fn names<P: PanelPage>(panel: &AnyPanel<P::User>) -> Vec<String> {
     let Ok((_, actions)) = panel.find_page_actions::<P>() else {
         return Vec::new();
@@ -426,8 +407,6 @@ fn names<P: PanelPage>(panel: &AnyPanel<P::User>) -> Vec<String> {
         .collect()
 }
 
-/// The action `name` in the page `P`'s header as a client outside the panel's pages runs it, once
-/// the page lets `user` in.
 fn exposed<'a, P: PanelPage>(
     panel: &'a AnyPanel<P::User>,
     user: &'a P::User,
@@ -440,7 +419,6 @@ fn exposed<'a, P: PanelPage>(
     })
 }
 
-/// Runs the action `name` in the page `P`'s header for `user`, as the page's own route does.
 fn run<'a, P: PanelPage>(
     panel: &'a AnyPanel<P::User>,
     user: &'a P::User,
@@ -458,9 +436,6 @@ fn run<'a, P: PanelPage>(
     })
 }
 
-/// The problems of what the panel serves: slugs that its own paths or each other take, a home
-/// dashboard's widgets and its path, the related models that have no resource of the panel, which
-/// would scope and authorize their records, and its relation managers' own.
 pub(crate) fn problems<U: PanelUser>(panel: &AnyPanel<U>) -> Vec<String> {
     let mut problems = Vec::new();
     let auth = &panel.auth.slugs;

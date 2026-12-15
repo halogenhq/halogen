@@ -1,6 +1,3 @@
-//! What the panel loads beside its renderer's bundle: the host's modules and stylesheets, and the
-//! components that render in its hooks.
-
 use std::borrow::Cow;
 
 use laravel::config::Config;
@@ -15,7 +12,6 @@ use crate::schema::{self, RenderHook};
 pub(crate) struct Assets<U> {
     pub(crate) modules: Vec<AssetModule>,
     pub(crate) render_hooks: Vec<RegisteredHook<U>>,
-    /// The stylesheets that the page links after Halogen's own.
     pub(crate) stylesheets: Vec<Stylesheet>,
 }
 
@@ -138,9 +134,6 @@ impl<U: PanelUser, I: PanelId> Panel<U, I> {
     }
 }
 
-/// The problems of the asset modules and the stylesheets: a module's manifest, a stylesheet that the
-/// Content Security Policy doesn't allow, and with the application's final `config`, a file that the
-/// public directory doesn't have.
 pub(crate) fn problems<U: PanelUser>(panel: &AnyPanel<U>, config: Option<&Config>) -> Vec<String> {
     let mut problems = manifest_problems(panel);
     let stylesheets = panel.stylesheets();
@@ -164,10 +157,6 @@ pub(crate) fn problems<U: PanelUser>(panel: &AnyPanel<U>, config: Option<&Config
     problems
 }
 
-/// The problems of the asset modules' manifests: a host's module that lists another schema
-/// version, each component that the host renders and that no module that the panel loads lists,
-/// and each name that two of the modules it loads list, which the page would register twice.
-/// Without a renderer, which is a problem of its own, every module counts.
 fn manifest_problems<U: PanelUser>(panel: &AnyPanel<U>) -> Vec<String> {
     let mut problems = Vec::new();
     for module in panel.assets.modules.iter().filter(|module| module.plugin.is_none()) {
@@ -207,8 +196,7 @@ fn manifest_problems<U: PanelUser>(panel: &AnyPanel<U>) -> Vec<String> {
     problems
 }
 
-/// The names that two of the `loaded` modules list, as components or pages, which share one
-/// registry in the browser, so that the second registration would throw.
+// The modules share one registry in the browser, so the second registration of a name would throw.
 fn listed_twice(loaded: &[&AssetModule]) -> Vec<String> {
     let mut problems = Vec::new();
     let mut listed: Vec<(&str, &AssetModule)> = Vec::new();
@@ -229,7 +217,6 @@ fn listed_twice(loaded: &[&AssetModule]) -> Vec<String> {
     problems
 }
 
-/// The asset module `module`, with the plugin that added it, if any.
 fn module_owner(module: &AssetModule) -> String {
     match module.plugin {
         Some(plugin) => format!("the `{plugin}` plugin's asset module `{}`", module.name()),

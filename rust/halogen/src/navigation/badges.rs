@@ -1,6 +1,3 @@
-//! The navigation's badges, which a page loads once it shows, and which reload live in a panel that
-//! broadcasts.
-
 use std::collections::BTreeMap;
 use std::sync::Arc;
 
@@ -15,11 +12,6 @@ use crate::PanelUser;
 use crate::panel::AnyPanel;
 use crate::schema;
 
-/// The badge of `item` for `user`, by the item's URL: its own, or else that of the resource or the
-/// page that it stands for. An item that the user doesn't see has none: one that its `visible`
-/// hides, one of a resource that they may not list, of a page that they may not open or that has no
-/// item, of a cluster none of whose members they may open, and the Activity item of a user whom the
-/// page's ability turns away.
 async fn item_badge<U: PanelUser>(
     panel: &AnyPanel<U>,
     user: &U,
@@ -57,8 +49,6 @@ async fn item_badge<U: PanelUser>(
     }
 }
 
-/// The badges of the items that `user` may see, by the items' URLs: the resources', the pages' and
-/// the panel's own, or those of the items that [`navigation_with`](Panel::navigation_with) builds.
 pub(crate) async fn badges<U: PanelUser>(
     panel: &AnyPanel<U>,
     user: &U,
@@ -113,11 +103,7 @@ pub(crate) async fn badges<U: PanelUser>(
     Ok(badges)
 }
 
-/// The `navigationBadges` prop of `user`, a user who may be shown a badge: the badges load once the
-/// page shows and asks for them, and in a panel that broadcasts, a write of a record of a resource
-/// whose badge the user may see reloads them, throttled, in place of the next page's reload. The page's
-/// channels are those of the tenant whose segment is `tenant`, which the route names before
-/// `IdentifyTenant` runs.
+// The route names the tenant before `IdentifyTenant` runs.
 pub(crate) async fn badges_prop<U: PanelUser>(
     panel: Arc<AnyPanel<U>>,
     user: U,
@@ -146,8 +132,6 @@ pub(crate) async fn badges_prop<U: PanelUser>(
     })
 }
 
-/// Whether an item that `user` may be shown has a badge, which the pages then load: none in a panel
-/// with tenants on a page outside any tenant, `in_tenant` false, whose navigation is empty.
 pub(crate) fn has_badges<U: PanelUser>(panel: &AnyPanel<U>, user: &U, in_tenant: bool) -> bool {
     if panel.navigation.shell.without_navigation || (panel.tenancy.is_enabled() && !in_tenant) {
         return false;

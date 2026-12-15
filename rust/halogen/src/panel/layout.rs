@@ -1,6 +1,3 @@
-//! The panel's layout: its density, the widths of its pages, its forms' defaults and the alert on
-//! leaving unsaved changes.
-
 use super::Panel;
 use crate::PanelUser;
 use crate::form::FormDefaults;
@@ -9,12 +6,9 @@ use crate::schema::{Density, Width};
 
 #[derive(Clone, Copy, Default)]
 pub(crate) struct Layout {
-    /// How much room the controls, rows and sections take, or else a theme preset's
-    /// ([`AnyPanel::applied_density`](super::AnyPanel::applied_density)).
     pub(crate) density: Option<Density>,
     pub(crate) form_defaults: FormDefaults,
     pub(crate) max_content_width: Option<Width>,
-    /// How wide the login pages' content is at most.
     pub(crate) simple_page_max_content_width: Option<Width>,
     pub(crate) unsaved_changes_alerts: bool,
 }

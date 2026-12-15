@@ -1,17 +1,14 @@
-//! The panel's timebox, as Laravel's `Timebox`: a guest's request that may find an account answers
-//! once a fixed budget has passed since it started, so that its time tells nothing of the account
-//! (D38). laravel-rust has none, and upstream declined one (U15).
+// As Laravel's `Timebox`, which laravel-rust doesn't have (U15): the time of a guest's request tells nothing of the
+// account (D38).
 
 use std::time::Duration;
 
 use tokio::time::{Instant, sleep_until};
 
-/// The budget unless the panel's [`timebox`](crate::Panel::timebox) sets one: above the slowest path
-/// that a guest without the password takes, one bcrypt check at laravel-rust's default cost of 12
-/// with the user's queries, and far above the reset link's cache and queue writes.
+// Above the slowest path that a guest without the password takes, one bcrypt check at laravel-rust's default cost of 12
+// with the user's queries.
 pub(crate) const DEFAULT_BUDGET: Duration = Duration::from_millis(500);
 
-/// A request's timebox, started as the request comes in.
 #[derive(Debug)]
 pub(crate) struct Timebox {
     started: Instant,
@@ -26,8 +23,7 @@ impl Timebox {
         }
     }
 
-    /// Waits until the budget has passed since the start, whatever the request found. A request that
-    /// took longer answers at once, with a warning that names the budget to raise.
+    // Whatever the request found, so that its time tells nothing.
     pub(crate) async fn wait(self) {
         let elapsed = self.started.elapsed();
         if elapsed >= self.budget {

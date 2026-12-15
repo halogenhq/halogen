@@ -1,5 +1,3 @@
-//! The panel's identity and its place: its ID type, its path and domain, and its renderer.
-
 use std::borrow::Cow;
 use std::sync::Arc;
 
@@ -65,13 +63,10 @@ impl<U: PanelUser, I: PanelId> Panel<U, I> {
         }
     }
 
-    /// The panel, its type erased, as the code that outlives the request keeps it.
     pub(crate) fn erased(&self) -> Arc<AnyPanel<U>> {
         Arc::clone(&self.any)
     }
 
-    /// Records that the builder bound `what` to the panel's ID type, which [`id`](Self::id) can't
-    /// carry over to another.
     pub(super) fn bind(&mut self, what: impl Into<String>) {
         self.bound.push(what.into());
     }
@@ -140,9 +135,6 @@ impl<U: PanelUser, I: PanelId> Panel<U, I> {
     }
 }
 
-/// What keeps the panel's pages from drawing: no renderer, or one in a panel without UI, a host's
-/// module for another renderer than the panel's, and what a panel without UI has that only a browser
-/// opens.
 pub(crate) fn problems<U: PanelUser>(panel: &AnyPanel<U>) -> Vec<String> {
     let mut problems = Vec::new();
     match &panel.renderer {
@@ -177,8 +169,6 @@ pub(crate) fn problems<U: PanelUser>(panel: &AnyPanel<U>) -> Vec<String> {
     problems
 }
 
-/// What a panel [without UI](crate::Panel::without_ui) has that only a browser opens, and whether it
-/// serves anything at all.
 fn ui_problems<U: PanelUser>(panel: &AnyPanel<U>) -> Vec<String> {
     if panel.has_ui {
         return Vec::new();

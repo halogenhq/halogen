@@ -1,5 +1,3 @@
-//! The panel's own navigation items, with their URLs, parents and badges.
-
 use std::any::TypeId;
 use std::borrow::Cow;
 use std::fmt::Display;
@@ -17,15 +15,12 @@ use crate::resource::{BoxAbility, BoxFuture};
 use crate::schema::{self, Color, Icon};
 use crate::{Cluster, PanelUser, Resource};
 
-/// A URL for a user, such as a [`NavigationItem`]'s or the panel's home.
 pub(crate) type BoxUrl<U> = Arc<dyn Fn(&U) -> laravel::Result<String> + Send + Sync>;
 
-/// A resource, a page or a cluster by its type, which a [`NavigationItem`] stands for or nests under.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(super) struct Registered {
     pub(super) id: TypeId,
     pub(super) name: &'static str,
-    /// Whether it is a cluster, which the panel registers through its members.
     pub(super) is_cluster: bool,
 }
 
@@ -61,7 +56,6 @@ impl NavigationParent {
         }
     }
 
-    /// The parent as the navigation finds it among the panel's resources and pages.
     pub(super) fn registered(self) -> Registered {
         Registered {
             id: (self.type_id)(),
@@ -77,14 +71,11 @@ impl std::fmt::Debug for NavigationParent {
     }
 }
 
-/// Where a [`NavigationItem`] leads.
 pub(super) enum Target<U> {
     None,
     Url(Cow<'static, str>),
     Callback(BoxUrl<U>),
-    /// The list of a resource, or a page, that the panel registers.
     Registered(Registered),
-    /// The panel's Activity page.
     Activity,
 }
 
@@ -100,7 +91,6 @@ impl<U> Clone for Target<U> {
     }
 }
 
-/// The badge of a [`NavigationItem`] for a user.
 type BoxBadge<U> = Arc<dyn Fn(U) -> BoxFuture<'static, Option<Badge>> + Send + Sync>;
 
 /// An item of the navigation: a link besides the resources' and pages', such as to a page of the
@@ -320,13 +310,10 @@ impl<U: PanelUser> NavigationItem<U> {
         self
     }
 
-    /// Whether the item has a URL, which the panel requires.
     pub(crate) fn has_url(&self) -> bool {
         !matches!(self.target, Target::None)
     }
 
-    /// The item's URL for `user`, or for a guest when `user` is `None`, whom a URL built for a user
-    /// gives none.
     pub(super) fn url_for(&self, panel: &AnyPanel<U>, user: Option<&U>) -> laravel::Result<String> {
         match &self.target {
             Target::None => Ok(String::new()),
@@ -343,7 +330,6 @@ impl<U: PanelUser> NavigationItem<U> {
 }
 
 impl<U> NavigationItem<U> {
-    /// The resource or the page that the item stands for, if it does.
     pub(super) fn registered(&self) -> Option<Registered> {
         match self.target {
             Target::Registered(registered) => Some(registered),
@@ -351,7 +337,6 @@ impl<U> NavigationItem<U> {
         }
     }
 
-    /// Whether the item leads to the panel's Activity page.
     pub(super) fn is_activity(&self) -> bool {
         matches!(self.target, Target::Activity)
     }
@@ -391,7 +376,6 @@ impl<U> Clone for NavigationItem<U> {
 pub struct Badge(pub(super) schema::NavigationBadge);
 
 impl Badge {
-    /// The badge as the schema has it.
     pub(crate) fn into_schema(self) -> schema::NavigationBadge {
         self.0
     }

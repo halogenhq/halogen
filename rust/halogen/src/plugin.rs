@@ -1,67 +1,3 @@
-//! Plugins (D32): a type that adds resources, pages, navigation items, render hooks and asset
-//! modules to a panel, checked at boot, and installs what it brings to the application.
-//!
-//! ```ignore
-//! #[derive(Clone, laravel::config::Section)]
-//! pub struct RedirectsConfig {
-//!     #[env("REDIRECTS_STATUS", default = 301)]
-//!     pub status: u16,
-//! }
-//!
-//! #[derive(Default)]
-//! pub struct Redirects {
-//!     group: Option<Label>,
-//! }
-//!
-//! impl Redirects {
-//!     /// Files the plugin's items under the host's sidebar `group`.
-//!     pub fn navigation_group(mut self, group: impl Into<Label>) -> Self {
-//!         self.group = Some(group.into());
-//!         self
-//!     }
-//! }
-//!
-//! impl<U: PanelUser> Plugin<U> for Redirects {
-//!     const ID: &'static str = "redirects";
-//!     const SCHEMA: u32 = 1;
-//!     type Config = RedirectsConfig;
-//!
-//!     fn config(&self, config: &mut Config, env: &Env) {
-//!         config.discover(env!("CARGO_CRATE_NAME"), env);
-//!     }
-//!
-//!     fn services(&self, app: &mut Registrar) {
-//!         app.migrations().add(migrations());
-//!         app.discover(env!("CARGO_CRATE_NAME"));
-//!     }
-//!
-//!     fn register(&self, panel: Panel<U>, config: &RedirectsConfig) -> Panel<U> {
-//!         panel
-//!             .page_with::<CheckLinkPage>(|page| match self.group.clone() {
-//!                 Some(group) => page.navigation_group(group),
-//!                 None => page,
-//!             })
-//!             .asset_module(
-//!                 AssetModule::embedded::<CustomElements>("redirects", laravel::embed!("dist"), "redirects.js")
-//!                     .components(["RedirectsNotice"])
-//!                     .schema(1),
-//!             )
-//!     }
-//! }
-//!
-//! Panel::new(AdminPolicy::view_panel).plugin_with(Redirects::default().navigation_group(Desk::Administration))
-//! ```
-//!
-//! The panel registers its plugins as it registers itself, once the application's configuration is
-//! final, so that each one receives its section. Its boot then fails, naming the plugin, when the
-//! plugin was built for another schema version, or one of its asset modules for another version
-//! than the plugin says, when two plugins share an ID, when one of its slugs is another resource's
-//! or page's, when it renders a component that none of its asset modules lists, and when it sets a
-//! setting of one value, such as the density, that the host or another plugin set.
-//! [`assert_plugin_conforms`](crate::testing::assert_plugin_conforms) runs the same checks in a
-//! test. Once booted, the plugin's pages, handlers, hooks and jobs read the value that the
-//! request's panel added with [`plugin`].
-
 use std::any::{Any, TypeId};
 use std::borrow::Cow;
 use std::collections::HashSet;
@@ -201,36 +137,25 @@ pub async fn plugin<P: Send + Sync + 'static>() -> laravel::Result<Arc<P>> {
     })
 }
 
-/// A plugin that a panel added, erased of its type: its ID, and its value, which [`plugin`] and
-/// [`AnyPanel::has_plugin`] find by its type, with what `halogen:doctor` reports of it.
 #[derive(Clone)]
 pub(crate) struct InstalledPlugin {
     pub(crate) id: &'static str,
     pub(crate) type_id: TypeId,
     pub(crate) value: Arc<dyn Any + Send + Sync>,
-    /// The plugin's type, such as `Redirects`.
     pub(crate) name: &'static str,
-    /// Its crate's [version](Plugin::VERSION), if it says.
     pub(crate) version: Option<&'static str>,
-    /// The schema version that its bundle was built for ([`Plugin::SCHEMA`]).
     pub(crate) schema: u32,
-    /// Its config section, as the panel registered it.
     pub(crate) section: PluginSection,
 }
 
-/// A plugin's config section, as the panel that added it found it.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum PluginSection {
-    /// The application's configuration holds it.
     Set,
-    /// The plugin has no settings, as `type Config = ()`.
     NoSettings,
-    /// The panel registered the plugin with its default section, as a test does.
     Default,
 }
 
 impl InstalledPlugin {
-    /// The value of the plugin `P`, when this is `P`.
     pub(crate) fn value<P: Send + Sync + 'static>(&self) -> Option<Arc<P>> {
         Arc::clone(&self.value).downcast().ok()
     }
@@ -266,39 +191,24 @@ impl InstalledPlugin {
 pub struct AssetModule {
     pub(crate) source: Source,
     pub(crate) target: Target,
-    /// The ID of the plugin that added the module, if any.
     pub(crate) plugin: Option<&'static str>,
     pub(crate) components: Vec<&'static str>,
     pub(crate) pages: Vec<&'static str>,
-    /// The schema version that the module's bundle was built for, if it says.
     pub(crate) schema: Option<u32>,
-    /// The stylesheets that the page links with the module, by their paths beside it.
     pub(crate) stylesheets: Vec<&'static str>,
-    /// The module's files, once read.
     files: Arc<OnceLock<ModuleFiles>>,
 }
 
-/// The manifest that Vite writes beside an asset module that it builds, with
-/// `build.manifest: 'manifest.json'`.
 const MODULE_MANIFEST: &str = "manifest.json";
 
-/// An asset module as its files make it.
 #[derive(Debug, Clone, Default, PartialEq)]
 struct ModuleFiles {
-    /// A hash of the module's file and of its manifest, or none when its file can't be read.
     version: Option<String>,
-    /// The paths of the chunks that it loads, in the directory that holds it, each once: those that
-    /// its manifest's entry imports, statically or with `import()`, and those import in turn.
     chunks: Vec<String>,
-    /// The paths of the chunks that it imports statically, which load before it runs.
     preloads: Vec<String>,
 }
 
 impl ModuleFiles {
-    /// Reads the module at `entry`, a path that `read` reads: one file, or with a Vite manifest
-    /// beside it, the file and the chunks that the manifest's entry of it loads. Fails, with what the
-    /// manifest lacks, when the manifest isn't Vite's, or has no entry whose file is the module's or
-    /// no chunk of a key that the module loads.
     fn read(entry: &str, read: impl Fn(&str) -> Option<Vec<u8>>) -> Result<Self, String> {
         let Some(module) = read(entry) else {
             return Ok(Self::default());
@@ -335,7 +245,6 @@ impl ModuleFiles {
         })
     }
 
-    /// The problem of the first of the module's chunks that `exists` doesn't find.
     fn missing_chunk(&self, exists: impl Fn(&str) -> bool) -> Option<String> {
         let chunk = self.chunks.iter().find(|chunk| !exists(chunk.as_str()))?;
         Some(format!(
@@ -344,16 +253,10 @@ impl ModuleFiles {
     }
 }
 
-/// An asset module as the page loads it.
 pub(crate) struct Versioned {
-    /// The module's URL, with its version as `?id=`.
     pub(crate) url: String,
-    /// The hash of the module's file and manifest, or none when its file can't be read.
     pub(crate) version: Option<String>,
-    /// The import map's entries that load each chunk of an embedded module at its content hash: the
-    /// chunk's URL, and the URL with the hash.
     pub(crate) imports: Vec<(String, String)>,
-    /// The URLs of the chunks that the module imports statically, which the page preloads with it.
     pub(crate) preloads: Vec<String>,
 }
 
@@ -406,10 +309,8 @@ mod sealed {
     }
 
     impl Target {
-        /// Whether a panel that the renderer `renderer` draws loads a module of this target, whose
-        /// owner, a plugin, has a module of that renderer when `has_renderer_module`: a module of the
-        /// renderer, and a custom-element module whose owner has none, since the two would register
-        /// the same names.
+        // A custom-element module loads only where its owner has none of the renderer's, since the two would register
+        // the same names.
         pub(crate) fn is_loaded_by(self, renderer: &str, has_renderer_module: bool) -> bool {
             match self {
                 Self::Renderer { .. } => self.is_of(renderer),
@@ -417,19 +318,17 @@ mod sealed {
             }
         }
 
-        /// Whether this is the renderer `renderer`.
         pub(crate) fn is_of(self, renderer: &str) -> bool {
             matches!(self, Self::Renderer { id, .. } if id == renderer)
         }
     }
 }
 
-/// Where an asset module's file is.
 #[derive(Debug, Clone)]
 pub(crate) enum Source {
-    /// A file of the application's `public` directory, at its URL path.
-    Public { url: Cow<'static, str> },
-    /// A file of a plugin's bundle, which the panel serves at `/vendor/{namespace}/{path}`.
+    Public {
+        url: Cow<'static, str>,
+    },
     Embedded {
         namespace: &'static str,
         files: Embedded,
@@ -519,7 +418,6 @@ impl AssetModule {
         self
     }
 
-    /// The module's stylesheets, as the page links them.
     pub(crate) fn stylesheet_files(&self) -> Vec<Stylesheet> {
         self.stylesheets
             .iter()
@@ -530,7 +428,6 @@ impl AssetModule {
             .collect()
     }
 
-    /// The module's name in the boot's problems: its URL, or its namespace and path.
     pub(crate) fn name(&self) -> String {
         match &self.source {
             Source::Public { url } => url.to_string(),
@@ -538,9 +435,6 @@ impl AssetModule {
         }
     }
 
-    /// What keeps the module from loading, which the panel's builder notes: a URL that isn't a path
-    /// of the public directory, or an embedded bundle that the panel can't serve, whose manifest has
-    /// no entry of the module, or that lacks a chunk that the manifest lists.
     pub(crate) fn problems(&self) -> Vec<String> {
         match &self.source {
             Source::Public { url, .. }
@@ -575,9 +469,6 @@ impl AssetModule {
         }
     }
 
-    /// The problem of a module of the public directory whose file `app`'s public directory doesn't
-    /// have, whose manifest has no entry of it, or a chunk of whose manifest isn't there, which the
-    /// boot reports.
     pub(crate) fn file_problem(&self, app: &App) -> Option<String> {
         let Source::Public { url, .. } = &self.source else {
             return None;
@@ -598,7 +489,6 @@ impl AssetModule {
         Some(self.manifest_problem(&problem))
     }
 
-    /// The boot's problem of a module whose manifest is `problem`.
     fn manifest_problem(&self, problem: &str) -> String {
         format!(
             "the asset module `{}` {problem}: build it with the renderer's `extensions.vite.config`, which writes the \
@@ -607,8 +497,6 @@ impl AssetModule {
         )
     }
 
-    /// The module as the page loads it. The files of a module of the public directory are read once,
-    /// unless the application runs in debug mode.
     pub(crate) fn versioned(&self) -> Versioned {
         let files = match self.source {
             Source::Public { .. } if laravel::config().app.debug => self.read_files().unwrap_or_default(),
@@ -649,7 +537,6 @@ impl AssetModule {
         }
     }
 
-    /// Reads the module's file and the manifest beside it, from the public directory or its bundle.
     fn read_files(&self) -> Result<ModuleFiles, String> {
         let read = match &self.source {
             Source::Public { url } => {
@@ -664,7 +551,6 @@ impl AssetModule {
     }
 }
 
-/// Whether `name` is a plain name, such as `redirects`, which an asset namespace must be.
 pub(crate) fn is_plain_name(name: &str) -> bool {
     !name.is_empty()
         && !name.starts_with('.')
@@ -673,20 +559,13 @@ pub(crate) fn is_plain_name(name: &str) -> bool {
             .all(|byte| byte.is_ascii_alphanumeric() || b"-_.".contains(&byte))
 }
 
-/// A stylesheet that the page links after Halogen's own ([`Panel::stylesheet`] and
-/// [`AssetModule::stylesheets`]).
 #[derive(Debug, Clone)]
 pub(crate) enum Stylesheet {
-    /// A file of the application's `public` directory, at its URL path, which the page loads at its
-    /// content hash.
     Public {
         url: Cow<'static, str>,
         hash: Arc<OnceLock<Option<String>>>,
     },
-    /// A stylesheet on another origin, at its URL, which the panel's Content Security Policy must
-    /// allow.
     External(Cow<'static, str>),
-    /// A file of a plugin's bundle, which the panel serves at `/vendor/{namespace}/{path}`.
     Embedded {
         namespace: &'static str,
         files: Embedded,
@@ -695,7 +574,6 @@ pub(crate) enum Stylesheet {
 }
 
 impl Stylesheet {
-    /// The stylesheet at `url`: a path of the public directory, or a URL on another origin.
     pub(crate) fn new(url: Cow<'static, str>) -> Self {
         if url.starts_with("https://") || url.starts_with("http://") {
             Self::External(url)
@@ -707,14 +585,10 @@ impl Stylesheet {
         }
     }
 
-    /// The stylesheet at `path` of a plugin's bundle.
     pub(crate) fn embedded(namespace: &'static str, files: Embedded, path: &'static str) -> Self {
         Self::Embedded { namespace, files, path }
     }
 
-    /// What keeps the stylesheet from loading under the panel's `csp`: a URL that is neither a path
-    /// of the public directory nor one of an origin that the policy's `style-src` allows, or a
-    /// bundle that lacks the file.
     pub(crate) fn problem(&self, csp: &ContentSecurityPolicy) -> Option<String> {
         match self {
             Self::Public { url, .. } if !url.starts_with('/') || url.starts_with("//") || url.contains(['?', '#']) => {
@@ -734,8 +608,6 @@ impl Stylesheet {
         }
     }
 
-    /// The problem of a stylesheet of the public directory whose file `app`'s public directory
-    /// doesn't have, which the boot reports.
     pub(crate) fn file_problem(&self, app: &App) -> Option<String> {
         let Self::Public { url, .. } = self else {
             return None;
@@ -749,8 +621,6 @@ impl Stylesheet {
         })
     }
 
-    /// The hash of the stylesheet's file, which joins the Inertia version: a public file's is read
-    /// once, or on each request in debug mode, and none for a stylesheet on another origin.
     pub(crate) fn version(&self) -> Option<String> {
         match self {
             Self::Public { url, hash } => {
@@ -771,7 +641,6 @@ impl Stylesheet {
         }
     }
 
-    /// The URL that the page links, with the file's hash as `?id=`.
     pub(crate) fn href(&self) -> String {
         match self {
             Self::Public { url, .. } => match self.version() {
@@ -784,32 +653,20 @@ impl Stylesheet {
     }
 }
 
-/// A plugin that [`Panel::plugin_with`] added, erased of its type.
 pub(crate) trait AnyPlugin<U, I: PanelId>: Send + Sync {
-    /// The plugin's [ID](Plugin::ID).
     fn id(&self) -> &'static str;
 
-    /// Sets the defaults of the plugin's config sections ([`Plugin::config`]).
     fn config(&self, config: &mut Config, env: &Env);
 
-    /// Registers what the plugin brings to the application ([`Plugin::services`]).
     fn services(&self, app: &mut Registrar);
 
-    /// Registers the plugin with `panel`, with its section of `config`, or its default section
-    /// without one, as in a test.
     fn register(&self, panel: Panel<U, I>, config: Option<&Config>) -> Panel<U, I>;
 
-    /// Registers the plugin with `panel`, with its section of `config` once the plugins' `config`
-    /// set it, or else its default section, as the provider's `config` finds the plugins that each
-    /// plugin adds, before the application's config files run.
     fn discover(&self, panel: Panel<U, I>, config: &Config) -> Panel<U, I>;
 
-    /// Boots the plugin with `panel`, with its section of `config`, or its default section without
-    /// one.
     fn boot<'a>(&'a self, panel: &'a AnyPanel<U>, config: Option<&'a Config>) -> BoxFuture<'a, ()>;
 }
 
-/// The plugin value that a panel added, shared with what its pages read through [`plugin`].
 pub(crate) struct Registered<P>(pub(crate) Arc<P>);
 
 impl<U, I: PanelId, P: Plugin<U, I>> AnyPlugin<U, I> for Registered<P> {
@@ -882,16 +739,12 @@ impl<U, I: PanelId, P: Plugin<U, I>> AnyPlugin<U, I> for Registered<P> {
     }
 }
 
-/// The panel that installs each plugin in the application, by the plugin's ID: the first of the
-/// application's panels to add it, whose provider's `config` runs first. It keeps a plugin that two
-/// panels add from registering its migrations and listeners twice.
 #[derive(Clone, Default)]
 pub(crate) struct PluginInstalls(Vec<(&'static str, String)>);
 
 impl PluginInstalls {
-    /// Records the plugins of `panel` that no panel before it added, and sets the defaults of their
-    /// sections in `config`. Each plugin then registers with its section as its `config` set it from
-    /// the environment, so that a plugin that it adds for a setting of the deployment is found too.
+    // Each plugin registers with the section that its `config` set from the environment, so that a plugin that it adds
+    // for a setting is found too.
     pub(crate) fn config<U: Send + Sync + 'static, I: PanelId>(panel: &Panel<U, I>, config: &mut Config, env: &Env) {
         let name = panel.name();
         let mut panel = panel.clone();
@@ -914,9 +767,7 @@ impl PluginInstalls {
         }
     }
 
-    /// Registers what the plugins that `panel` installs bring to the application. A plugin that no
-    /// panel's `config` found, which another adds only under a setting of the application's config
-    /// files, fails the boot: neither its `config` nor its `services` ran.
+    // A plugin that no panel's `config` found ran neither its `config` nor its `services`, so it fails the boot.
     pub(crate) fn services<U, I: PanelId>(panel: &mut Panel<U, I>, app: &mut Registrar) {
         let name = panel.name();
         let installs = app.config().get::<Self>().cloned().unwrap_or_default();
@@ -938,8 +789,7 @@ impl PluginInstalls {
     }
 }
 
-/// The `<link>`s of `stylesheets`, each URL once, in the order they first come: two plugins that
-/// ship one stylesheet, such as a shared kit's, link it once.
+// Two plugins may ship one stylesheet, such as a shared kit's.
 pub(crate) fn stylesheet_links(stylesheets: &[Stylesheet]) -> String {
     let mut seen = HashSet::new();
     stylesheets
@@ -950,22 +800,14 @@ pub(crate) fn stylesheet_links(stylesheets: &[Stylesheet]) -> String {
         .collect()
 }
 
-/// Halogen's bare specifiers, which every renderer's bundle provides, and the bundle's entry that
-/// the import map resolves each one to, so that a host's asset module shares the panel's module
-/// instances: one core, one registry and one Inertia router. A renderer adds its framework's own
-/// ([`Renderer::SHARED_MODULES`](crate::Renderer::SHARED_MODULES)).
+// A host's asset module shares the panel's module instances: one core, one registry and one Inertia router.
 pub(crate) const SHARED_MODULES: [(&str, &str); 3] = [
     ("@halogenhq/core", "runtime/halogen-core.js"),
     ("@halogenhq/core/registry", "runtime/halogen-core-registry.js"),
     ("@inertiajs/core", "runtime/inertia-core.js"),
 ];
 
-/// What the first page's `<head>` adds before the renderer's script for a panel with asset
-/// `modules`: the import map, which must precede every module script, of the shared modules,
-/// Halogen's and the `renderer`'s, at their entries in its bundle, and of the chunks of the embedded
-/// modules, each at its content hash, and a `modulepreload` of each module, which the renderer
-/// imports before the first page of the panel's layout, at its versioned URL, with the chunks that
-/// it imports statically. Nothing without modules.
+// The import map must precede every module script.
 pub(crate) fn head(modules: &[Versioned], renderer: &PanelRenderer) -> Html {
     if modules.is_empty() {
         return Html::raw("");
@@ -1012,7 +854,6 @@ mod tests {
     use crate::testing::assert_plugin_conforms;
     use crate::{CustomElements, NavigationItem, any_user, schema};
 
-    /// A renderer other than the panel's, over the fixture's bundle.
     struct Other;
 
     impl Renderer for Other {
@@ -1080,19 +921,15 @@ mod tests {
         type Props = ();
     }
 
-    /// A plugin that adds the custom page `ReportsPage` and a notice below the navigation, with a
-    /// module that lists what its `Manifest` lists.
     #[derive(Default)]
     struct Reports<M = Full>(PhantomData<M>);
 
-    /// What the module of a [`Reports`] is written for, and what it lists.
     trait Manifest: Default + Send + Sync + 'static {
         type Target: ModuleTarget;
         const COMPONENTS: &'static [&'static str];
         const PAGES: &'static [&'static str];
     }
 
-    /// The module, for the fixture renderer, lists what the plugin renders.
     #[derive(Default)]
     struct Full;
 
@@ -1102,7 +939,6 @@ mod tests {
         const PAGES: &'static [&'static str] = &["Reports"];
     }
 
-    /// The module leaves out the notice.
     #[derive(Default)]
     struct WithoutNotice;
 
@@ -1112,7 +948,6 @@ mod tests {
         const PAGES: &'static [&'static str] = &["Reports"];
     }
 
-    /// The module leaves out the page.
     #[derive(Default)]
     struct WithoutPage;
 
@@ -1122,7 +957,6 @@ mod tests {
         const PAGES: &'static [&'static str] = &[];
     }
 
-    /// The module lists what the plugin renders, for another renderer than the fixture.
     #[derive(Default)]
     struct ForOther;
 
@@ -1132,7 +966,6 @@ mod tests {
         const PAGES: &'static [&'static str] = Full::PAGES;
     }
 
-    /// The module's components and page are custom elements.
     #[derive(Default)]
     struct Elements;
 
@@ -1160,8 +993,6 @@ mod tests {
         }
     }
 
-    /// A plugin of the fixture's module and another renderer's, as a plugin ships one module per
-    /// renderer it supports.
     #[derive(Default)]
     struct TwoRenderers;
 
@@ -1186,8 +1017,6 @@ mod tests {
         }
     }
 
-    /// A plugin that ships its notice for the fixture renderer, in the module that `M` lists, and as
-    /// a custom element for the other renderers.
     #[derive(Default)]
     struct Fallback<M = Full>(PhantomData<M>);
 
@@ -1212,7 +1041,6 @@ mod tests {
         }
     }
 
-    /// A plugin of a resource-free navigation item alone, which renders no component.
     #[derive(Default)]
     struct SchemaOnly;
 
@@ -1226,7 +1054,6 @@ mod tests {
         }
     }
 
-    /// A plugin of the same ID as [`Reports`].
     #[derive(Default)]
     struct OtherReports;
 
@@ -1240,7 +1067,6 @@ mod tests {
         }
     }
 
-    /// A plugin built for the next schema version.
     #[derive(Default)]
     struct Stale;
 
@@ -1254,7 +1080,6 @@ mod tests {
         }
     }
 
-    /// The report that `panel`, drawn by the fixture renderer, fails to boot with, if any.
     fn boot_report(panel: Panel<User>) -> String {
         match panel.renderer::<Fixture>().with_plugins(None).check() {
             Ok(()) => String::new(),
@@ -1294,8 +1119,6 @@ mod tests {
 
     #[test]
     fn a_plugin_whose_bundle_was_built_for_another_version_than_it_says_fails_the_boot() {
-        /// A plugin whose crate moved to this Halogen, with a bundle built for `BUILT`, or that
-        /// doesn't say, as 0.
         #[derive(Default)]
         struct Rebuilt<const BUILT: u32>;
         impl<const BUILT: u32> Plugin<User> for Rebuilt<BUILT> {
@@ -1629,14 +1452,12 @@ mod tests {
         );
     }
 
-    /// A plugin's settings.
     #[derive(Default)]
     struct ReportsConfig {
         #[expect(dead_code, reason = "a setting that the plugin reads")]
         status: u16,
     }
 
-    /// A plugin with settings, whose section the application must set.
     #[derive(Default)]
     struct Configured;
 
@@ -1669,17 +1490,14 @@ mod tests {
         assert!(panel.with_plugins(Some(&Config::default())).check().is_ok());
     }
 
-    /// The deployment's settings of [`Suite`], which its `config` reads from the environment.
     #[derive(Default)]
     struct SuiteConfig {
         audit: bool,
     }
 
-    /// The plugins whose `config` ran, by ID.
     #[derive(Clone, Default)]
     struct ConfigRan(Vec<&'static str>);
 
-    /// A plugin that adds [`Audit`] when the deployment turns its audit on.
     #[derive(Default)]
     struct Suite;
 
@@ -1697,7 +1515,6 @@ mod tests {
         }
     }
 
-    /// A plugin without settings that only [`Suite`] adds.
     #[derive(Default)]
     struct Audit;
 
@@ -1794,8 +1611,6 @@ mod tests {
         );
     }
 
-    /// The files of a module that Vite built into `build/extensions`, with the manifest
-    /// `manifest`, and of a hand-written one in `redirects`.
     fn built(manifest: &'static str, module: &'static str) -> impl Fn(&str) -> Option<Vec<u8>> {
         move |path: &str| {
             let contents = match path {
@@ -1808,8 +1623,6 @@ mod tests {
         }
     }
 
-    /// The manifest of a module that imports a shared chunk statically and loads the Calendar and the
-    /// map with `import()`, both of which import the shared chunk, and the map a chunk of its own.
     const MANIFEST: &str = r#"{
         "resources/js/extensions.ts": {
             "file": "extensions.js", "name": "extensions", "src": "resources/js/extensions.ts", "isEntry": true,

@@ -1,6 +1,3 @@
-//! The features that each panel turns on or tunes: the activity log, the discussions, global search,
-//! saved views and collaboration drafts.
-
 use std::sync::Arc;
 use std::time::Duration;
 
@@ -21,18 +18,12 @@ use crate::saved_views::store::{self as saved_view_store, UserSavedViews};
 use crate::schema::{Key, KeyBinding};
 use crate::store::{ActivityLogStore, CollaborationDraftStore, DiscussionStore, SavedViewStore};
 
-/// How long the palette waits for the user to stop typing before it searches the records, as
-/// Filament's `globalSearchDebounce` default.
 const GLOBAL_SEARCH_DEBOUNCE: Duration = Duration::from_millis(500);
 
 pub(crate) struct Features<U> {
     pub(crate) activity_log: Option<ActivityLog<U>>,
-    /// The discussions of the resources and pages that have one.
     pub(crate) discussions: Option<Discussions<U>>,
-    /// The palette's search of the resources' records, unless
-    /// [`without_global_search`](Panel::without_global_search) turned it off.
     pub(crate) global_search: Option<GlobalSearchOptions<U>>,
-    /// The store of the users' saved views of the lists.
     pub(crate) saved_views: Option<Arc<dyn UserSavedViews<U>>>,
     pub(crate) collaboration_drafts: Option<Drafts>,
 }
@@ -61,12 +52,9 @@ impl<U> Clone for Features<U> {
     }
 }
 
-/// How the command palette searches the panel's records, which the panel's `global_search_*`
-/// methods set.
 pub(crate) struct GlobalSearchOptions<U> {
     pub(crate) debounce: Duration,
     pub(crate) key_bindings: Vec<KeyBinding>,
-    /// The searches of the host and the plugins that run beside the resources'.
     pub(crate) providers: Vec<Arc<dyn GlobalSearchProvider<U>>>,
 }
 
@@ -379,7 +367,6 @@ impl<U: PanelUser + Receives<DiscussionChannel>, I: PanelId> Panel<U, I> {
     }
 }
 
-/// The collaborative fields of a panel that keeps no drafts.
 pub(crate) fn problems<U: 'static>(panel: &AnyPanel<U>) -> Vec<String> {
     let mut problems = Vec::new();
     for resource in &panel.resources {

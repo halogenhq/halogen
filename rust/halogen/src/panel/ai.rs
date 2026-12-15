@@ -1,6 +1,3 @@
-//! What the panel opens to scripts and AI clients: the users' personal access tokens, the MCP
-//! server and its OAuth authorization server, and the HTTP API.
-
 use std::borrow::Cow;
 use std::sync::{Arc, OnceLock};
 
@@ -14,10 +11,8 @@ use crate::store::{AccessTokenStore, EnterpriseIdentityStore, OauthStore};
 pub(crate) struct Ai<U> {
     pub(crate) access_tokens: Option<AccessTokens<U>>,
     pub(crate) mcp: Option<Mcp>,
-    /// The tables of the panel's authorization server.
     pub(crate) oauth: Option<Oauth<U>>,
     pub(crate) api: Option<Api>,
-    /// The API's OpenAPI document, built once the panel serves it.
     pub(crate) openapi: Arc<OnceLock<String>>,
 }
 
@@ -98,7 +93,6 @@ impl<U: PanelUser, I: PanelId> Panel<U, I> {
 }
 
 impl<U> AnyPanel<U> {
-    /// The settings of the panel's AI access: those that [`mcp`](Panel::mcp) set, or the defaults.
     pub(crate) fn mcp_settings(&self) -> Cow<'_, Mcp> {
         self.ai
             .mcp
@@ -107,15 +101,12 @@ impl<U> AnyPanel<U> {
     }
 }
 
-/// What keeps the panel's MCP server or its HTTP API from serving.
 pub(crate) fn problems<U: PanelUser>(panel: &AnyPanel<U>) -> Vec<String> {
     let mut problems = mcp_problems(panel);
     problems.extend(api_problems(panel));
     problems
 }
 
-/// What keeps the panel's MCP server from authenticating anyone: no credential that it could
-/// accept, or an OAuth server without its tables, or tables without the server.
 fn mcp_problems<U: PanelUser>(panel: &AnyPanel<U>) -> Vec<String> {
     let mut problems = Vec::new();
     let has_oauth = panel.ai.mcp.as_ref().is_some_and(|mcp| mcp.has_oauth);
@@ -150,9 +141,6 @@ fn mcp_problems<U: PanelUser>(panel: &AnyPanel<U>) -> Vec<String> {
     problems
 }
 
-/// What keeps the panel's HTTP API from serving: no credential that it takes, a resource whose
-/// slug its own paths shadow, an action of a page that no page or several run, and a search whose
-/// results lead to pages that a panel without UI has none of.
 fn api_problems<U: PanelUser>(panel: &AnyPanel<U>) -> Vec<String> {
     let Some(api) = &panel.ai.api else {
         return Vec::new();
@@ -185,9 +173,6 @@ fn api_problems<U: PanelUser>(panel: &AnyPanel<U>) -> Vec<String> {
     problems
 }
 
-/// The page actions of `names`, which an interface such as the API serves, that no page of the
-/// panel runs, or that several pages run, so that the interface can't tell which page's checks
-/// apply.
 fn page_action_problems<U: PanelUser>(panel: &AnyPanel<U>, interface: &str, names: &[&'static str]) -> Vec<String> {
     let mut problems = Vec::new();
     for name in names {
