@@ -15,7 +15,7 @@ use crate::table::FilterValue;
 /// ```ignore
 /// StatsOverviewWidget::new([
 ///     Stat::new("Unique views", 192_100).description("32k increase").description_icon(Icon::TrendingUp),
-///     Stat::sum(Order::total).label("Revenue").await?.color(Color::Success),
+///     Stat::of(Order::query()).label("Revenue").sum(Order::total).await?.color(Color::Success),
 /// ])
 /// ```
 #[derive(Debug, Clone, Default, PartialEq, Serialize)]
@@ -54,8 +54,8 @@ impl WidgetContent for StatsOverviewWidget {
 }
 
 /// A figure of a [`StatsOverviewWidget`]: its label and value, which a number or text gives. The
-/// renderer formats a number in the page's locale. [`Stat::count`] and [`Stat::sum`] compute the
-/// value from a model's records. It serializes as the page receives it.
+/// renderer formats a number in the page's locale. [`Stat::of`] computes the value from a query's
+/// rows, as `Stat::of(Order::query()).sum(Order::total)`. It serializes as the page receives it.
 #[derive(Debug, Clone, Default, PartialEq, Serialize)]
 #[serde(transparent)]
 pub struct Stat(schema::Stat);

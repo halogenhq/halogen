@@ -2,8 +2,8 @@ use halogen::widgets::{Context, Stat, StatsOverviewWidget, Widget};
 
 use crate::models::User;
 
-/// Figures side by side, which `Stat::count::<Post>()` and `Stat::sum(Order::total)` compute from a
-/// model's records.
+/// Figures side by side, which `Stat::of(Post::query()).count()` and
+/// `Stat::of(Order::query()).sum(Order::total)` compute from a model's records.
 #[derive(Widget)]
 pub struct {{ widget }};
 

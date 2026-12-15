@@ -450,12 +450,13 @@ async fn a_trend_buckets_rows_by_their_calendar_date(_app: Application) -> larav
     }
     let trend = async |trend: Trend<Subscriber>| -> laravel::Result<Vec<(String, f64)>> {
         Ok(trend
+            .count()
             .await?
             .into_iter()
             .map(|value| (value.label(), value.aggregate))
             .collect())
     };
-    let count = || Trend::count(Subscriber::query(), Subscriber::created_at);
+    let count = || Trend::of(Subscriber::query(), Subscriber::created_at);
     // The range compares the column itself, which its index finds, and the date only buckets it.
     let ranged = Queries::matching(|sql| {
         let filter = sql
@@ -585,19 +586,17 @@ async fn a_stat_adds_up_a_column(_app: Application) -> laravel::Result<()> {
     }
 
     let value = |stat: Stat| serde_json::to_value(stat).map(|stat| stat["value"].clone());
-    assert_eq!(value(Stat::count::<Post>().await?)?, json!(3));
-    assert_eq!(value(Stat::sum(Post::fee).await?)?, json!(1_250_000));
-    assert_eq!(value(Stat::sum(Post::reading_time).await?)?, json!(11));
-    assert_eq!(value(Stat::avg(Post::reading_time).await?)?, json!(5.5));
-    assert_eq!(value(Stat::min(Post::reading_time).await?)?, json!(4));
-    assert_eq!(value(Stat::max(Post::fee).await?)?, json!(1_050_000));
+    let posts = || Stat::of(Post::query());
+    assert_eq!(value(posts().count().await?)?, json!(3));
+    assert_eq!(value(posts().sum(Post::fee).await?)?, json!(1_250_000));
+    assert_eq!(value(posts().sum(Post::reading_time).await?)?, json!(11));
+    assert_eq!(value(posts().avg(Post::reading_time).await?)?, json!(5.5));
+    assert_eq!(value(posts().min(Post::reading_time).await?)?, json!(4));
+    assert_eq!(value(posts().max(Post::fee).await?)?, json!(1_050_000));
+    let none = || Stat::of(Post::query().filter(Post::id.eq(0)));
+    assert_eq!(value(none().sum(Post::fee).await?)?, json!(0), "no rows add up to 0");
     assert_eq!(
-        value(Stat::sum(Post::fee).query(Post::query().filter(Post::id.eq(0))).await?)?,
-        json!(0),
-        "no rows add up to 0"
-    );
-    assert_eq!(
-        value(Stat::max(Post::fee).query(Post::query().filter(Post::id.eq(0))).await?)?,
+        value(none().max(Post::fee).await?)?,
         Value::Null,
         "no rows have no largest value"
     );

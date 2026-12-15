@@ -26,53 +26,57 @@ impl Widget for ShopOverview {
         };
         let customers = || context.scope::<Customer>(Customer::query());
 
-        let revenue = Trend::sum(paid(), Order::placed_at, Order::total)
+        let revenue = Trend::of(paid(), Order::placed_at)
             .per(Interval::Day)
             .last(30)
+            .sum(Order::total)
             .await?;
-        let orders = Trend::count(paid(), Order::placed_at)
+        let orders = Trend::of(paid(), Order::placed_at)
             .per(Interval::Day)
             .last(30)
+            .count()
             .await?;
-        let signups = Trend::count(customers(), Customer::created_at)
+        let signups = Trend::of(customers(), Customer::created_at)
             .per(Interval::Day)
             .last(30)
+            .count()
             .await?;
-        let average = Trend::avg(paid(), Order::placed_at, Order::total)
+        let average = Trend::of(paid(), Order::placed_at)
             .per(Interval::Day)
             .last(30)
+            .avg(Order::total)
             .await?;
 
         Ok(StatsOverviewWidget::new([
-            Stat::sum(Order::total)
-                .query(paid())
+            Stat::of(paid())
                 .label("Revenue")
                 .compare_previous(Order::placed_at, 30)
+                .sum(Order::total)
                 .await?
                 .money("USD")
                 .icon(Icon::DollarSign)
                 .chart_color(Color::Success)
                 .chart(daily(&revenue)),
-            Stat::count::<Order>()
-                .query(paid())
+            Stat::of(paid())
                 .label("New orders")
                 .compare_previous(Order::placed_at, 30)
+                .count()
                 .await?
                 .icon(Icon::ShoppingCart)
                 .chart_color(Color::Primary)
                 .chart(daily(&orders)),
-            Stat::count::<Customer>()
-                .query(customers())
+            Stat::of(customers())
                 .label("New customers")
                 .compare_previous(Customer::created_at, 30)
+                .count()
                 .await?
                 .icon(Icon::UserPlus)
                 .chart_color(Color::Info)
                 .chart(daily(&signups)),
-            Stat::avg(Order::total)
-                .query(paid())
+            Stat::of(paid())
                 .label("Average order")
                 .compare_previous(Order::placed_at, 30)
+                .avg(Order::total)
                 .await?
                 .money("USD")
                 .icon(Icon::Receipt)

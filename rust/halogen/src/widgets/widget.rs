@@ -51,8 +51,8 @@ pub trait WidgetName {
 ///     async fn content(context: &Context<'_, Self>) -> laravel::Result<StatsOverviewWidget> {
 ///         let posts = context.scope::<Post>(Post::query());
 ///         Ok(StatsOverviewWidget::new([
-///             Stat::count::<Post>().query(posts).label("Posts").await?,
-///             Stat::sum(Post::views).label("Views").await?.description("All time"),
+///             Stat::of(posts).label("Posts").count().await?,
+///             Stat::of(Post::query()).sum(Post::views).await?.description("All time"),
 ///         ]))
 ///     }
 /// }

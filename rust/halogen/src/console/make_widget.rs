@@ -368,12 +368,9 @@ mod tests {
             stats.contains("let posts = context.scope::<Post>(Post::query());"),
             "{stats}"
         );
-        assert!(
-            stats.contains("Stat::count::<Post>()\n            .query(posts)"),
-            "{stats}"
-        );
+        assert!(stats.contains("Stat::of(posts).count().await?"), "{stats}");
         let chart = project.read("src/admin/widgets/new_posts.rs");
-        assert!(chart.contains("Trend::count(posts, Post::created_at)"), "{chart}");
+        assert!(chart.contains("Trend::of(posts, Post::created_at)"), "{chart}");
         assert!(
             chart.contains(r#"ChartWidget::line().trend("Posts", &days)"#),
             "{chart}"

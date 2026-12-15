@@ -29,15 +29,15 @@ pub mod compute_scoped_content {
                     .filter(Order::status.eq(status))
             };
             Ok(StatsOverviewWidget::new([
-                Stat::count::<Order>()
-                    .query(with_status(OrderStatus::Pending))
+                Stat::of(with_status(OrderStatus::Pending))
                     .label("Pending")
+                    .count()
                     .await?
                     .icon(Icon::Clock)
                     .url(ListUrl::<OrderResource>::new().tab("pending").url()?),
-                Stat::count::<Order>()
-                    .query(with_status(OrderStatus::Processing))
+                Stat::of(with_status(OrderStatus::Processing))
                     .label("Processing")
+                    .count()
                     .await?
                     .icon(Icon::Package)
                     .url(ListUrl::<OrderResource>::new().tab("processing").url()?),

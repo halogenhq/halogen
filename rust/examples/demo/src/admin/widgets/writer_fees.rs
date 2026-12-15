@@ -26,15 +26,15 @@ impl Widget for WriterFees {
                 .filter(Post::published_at.ge(month))
         };
         Ok(StatsOverviewWidget::new([
-            Stat::sum(Post::fee)
-                .query(published())
+            Stat::of(published())
                 .label("Fees")
+                .sum(Post::fee)
                 .await?
                 .money("VND")
                 .color(Color::Warning),
-            Stat::max(Post::fee)
-                .query(published())
+            Stat::of(published())
                 .label("Highest fee")
+                .max(Post::fee)
                 .await?
                 .money("VND"),
         ]))

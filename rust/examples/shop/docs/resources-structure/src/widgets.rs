@@ -29,20 +29,17 @@ pub mod register_list_summary {
                     .filter(Product::status.eq(ProductStatus::Active))
             };
             Ok(StatsOverviewWidget::new([
-                Stat::count::<Product>()
-                    .query(active())
-                    .label("Active products")
-                    .await?,
-                Stat::count::<Product>()
-                    .query(active().filter(Product::stock.between(1, 9)))
+                Stat::of(active()).label("Active products").count().await?,
+                Stat::of(active().filter(Product::stock.between(1, 9)))
                     .label("Low on stock")
+                    .count()
                     .await?
                     .description("Below 10 units")
                     .icon(Icon::TriangleExclamationPoint)
                     .color(Color::Warning),
-                Stat::count::<Product>()
-                    .query(active().filter(Product::stock.le(0)))
+                Stat::of(active().filter(Product::stock.le(0)))
                     .label("Sold out")
+                    .count()
                     .await?
                     .color(Color::Danger),
             ]))
@@ -103,10 +100,10 @@ pub mod compute_record_specific_figures {
                     .filter(Order::status.ne(OrderStatus::Cancelled))
             };
             Ok(StatsOverviewWidget::new([
-                Stat::count::<Order>().query(paid()).label("Orders").await?,
-                Stat::sum(Order::total)
-                    .query(paid())
+                Stat::of(paid()).label("Orders").count().await?,
+                Stat::of(paid())
                     .label("Spent")
+                    .sum(Order::total)
                     .await?
                     .money("USD"),
             ]))

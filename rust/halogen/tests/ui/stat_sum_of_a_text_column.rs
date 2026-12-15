@@ -1,11 +1,39 @@
-mod support;
+use std::marker::PhantomData;
 
+use halogen::ModelColumn;
 use halogen::json::Value;
-use halogen::macro_support::BoxFuture;
-use halogen::widgets::{Aggregate, Aggregates, Interval, PartitionLabels, Stat, TrendRow, Within};
+use halogen::macro_support::{BoxFuture, HasQuery};
+use halogen::widgets::{Aggregate, AggregateQuery, Aggregates, Interval, PartitionLabels, Stat, TrendRow, Within};
 use laravel::time::Timestamp;
 
-support::model!(Post { title: String, views: i32 });
+/// A stand-in model, whose columns' constants have the shape of `laravel::model::Column<M, T>`.
+pub struct Post;
+
+pub struct Column<T>(&'static str, PhantomData<fn() -> T>);
+
+impl Post {
+    pub const TITLE: Column<String> = Column("title", PhantomData);
+    pub const VIEWS: Column<i32> = Column("views", PhantomData);
+}
+
+impl<T> ModelColumn<Post> for Column<T> {
+    type Value = T;
+
+    fn name(&self) -> &'static str {
+        self.0
+    }
+}
+
+/// A query of the posts.
+pub struct Posts;
+
+impl HasQuery for Post {
+    type Query = Posts;
+}
+
+impl AggregateQuery for Posts {
+    type Model = Post;
+}
 
 impl Aggregates for Post {
     fn model_name() -> &'static str {
@@ -20,12 +48,12 @@ impl Aggregates for Post {
         "id"
     }
 
-    fn aggregate(_: Option<Vec<&'static str>>, _: Aggregate, _: Option<Within>) -> BoxFuture<'static, Value> {
+    fn aggregate(_: Posts, _: Aggregate, _: Option<Within>) -> BoxFuture<'static, Value> {
         unimplemented!()
     }
 
     fn trend(
-        _: Vec<&'static str>,
+        _: Posts,
         _: Aggregate,
         _: &'static str,
         _: Interval,
@@ -36,7 +64,7 @@ impl Aggregates for Post {
     }
 
     fn partition(
-        _: Vec<&'static str>,
+        _: Posts,
         _: Aggregate,
         _: &'static str,
         _: PartitionLabels,
@@ -46,6 +74,6 @@ impl Aggregates for Post {
 }
 
 fn main() {
-    let _ = Stat::sum(Post::views);
-    let _ = Stat::sum(Post::title);
+    let _ = Stat::of(Posts).sum(Post::VIEWS);
+    let _ = Stat::of(Posts).sum(Post::TITLE);
 }
