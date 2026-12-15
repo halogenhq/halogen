@@ -320,6 +320,10 @@ jobs:
       - run: cp .env.example .env && cargo run -- key:generate
       - run: cargo run -- halogen:install
       - run: cargo run -- make:halogen-resource User --generate
+      # What `halogen:install --ai` asks of the user's model, as docs/rust/integrations/oauth.md says.
+      - run: |
+          sed -i -e 's/^use laravel::auth::{Authenticatable, /&MustVerifyEmail, /' -e 's/^#\[derive(Authenticatable)\]$/#[derive(Authenticatable, MustVerifyEmail)]/' src/models/user.rs
+          grep 'derive(Authenticatable, MustVerifyEmail)' src/models/user.rs
       # One build runs the rest. An import tells its user how it went in a database notification, so the panel gets them.
       - run: |
           cargo build
@@ -367,6 +371,7 @@ jobs:
             --config lychee.toml
             --remap 'https://github.com/halogenhq/halogen/blob/main file://${{ github.workspace }}'
             --remap 'https://github.com/halogenhq/halogen/tree/main file://${{ github.workspace }}'
+            --remap 'https://halogenhq.dev/rust/docs/0.x/upgrade/([0-9-]+) file://${{ github.workspace }}/docs/rust/upgrade/$1.md'
             'docs/**/*.md' README.md CHANGELOG.md SECURITY.md .github/CONTRIBUTING.md
             contract/README.md 'packages/*/README.md' 'rust/halogen*/README.md' go/README.md
             rust/examples/demo/README.md rust/examples/demo/plugins/redirects/README.md rust/examples/shop/README.md

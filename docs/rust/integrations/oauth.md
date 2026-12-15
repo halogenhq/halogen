@@ -15,7 +15,7 @@ Staff connect a client to the [MCP server](mcp-server.md) by signing in and choo
 
 ## Enable the authorization server
 
-Run `laravel halogen:install --ai` and apply the migrations. `Panel::oauth::<OauthClient>()` names the server's tables, and `Mcp::oauth` in the panel's builder turns the server on.
+Derive `laravel::auth::MustVerifyEmail` on `User`, as [email verification](../users-and-access/email-verification.md) describes: an identity provider's user is found by their verified address. Run `laravel halogen:install --ai` and apply the migrations. `Panel::oauth::<OauthClient>()` names the server's tables, and `Mcp::oauth` in the panel's builder turns the server on.
 
 ::include[../../../rust/examples/shop/docs/integrations/src/oauth.rs#integrations/oauth/1]{meta='title="src/admin/mod.rs"'}
 

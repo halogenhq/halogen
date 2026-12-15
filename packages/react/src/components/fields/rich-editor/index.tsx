@@ -15,7 +15,7 @@ import { editorUrl } from '@halogenhq/core/rich-content';
 import { uploadError, uploadFile } from '@halogenhq/core/upload';
 import type { FormDataConvertible } from '@inertiajs/core';
 import { usePage } from '@inertiajs/react';
-import type { AnyExtension } from '@tiptap/core';
+import { createDocument, type AnyExtension } from '@tiptap/core';
 import { Details, DetailsContent, DetailsSummary } from '@tiptap/extension-details';
 import Highlight from '@tiptap/extension-highlight';
 import Subscript from '@tiptap/extension-subscript';
@@ -23,6 +23,7 @@ import Superscript from '@tiptap/extension-superscript';
 import { TableKit } from '@tiptap/extension-table';
 import TextAlign from '@tiptap/extension-text-align';
 import { Placeholder } from '@tiptap/extensions';
+import type { Node as ProseMirrorNode } from '@tiptap/pm/model';
 import { EditorContent, useEditor, type Editor, type JSONContent } from '@tiptap/react';
 import StarterKit from '@tiptap/starter-kit';
 import { createFileInputController, FileInput } from '@ui-sdk/react/file-input';
@@ -252,13 +253,13 @@ function EditorField({
     }, [editor, collaborating, value, urls]);
 
     // Once the document holds the draft, the form takes what it holds, which others may have edited since the save. A
-    // document that started from the saved value leaves the form as it was.
+    // document that started from the form's value, or that still holds it, leaves the form as it was.
     const seeded = !!collaborating?.seeded;
     const synced = !!collaborating && !waiting;
     const takeDocument = useEffectEvent((editor: Editor) => {
         const next = toValue(editor, !!json, !!nullable);
         written.current = next;
-        if (!seeded && !sameJson(next, value)) onChange(next);
+        if (!seeded && !holds(editor, value)) onChange(next);
     });
     useEffect(() => {
         if (editor && synced) takeDocument(editor);
@@ -520,6 +521,19 @@ function toValue(editor: Editor, json: boolean, nullable: boolean): FormDataConv
     const { doc } = editor.state;
     if (editor.isEmpty && doc.childCount === 1 && doc.firstChild?.isTextblock) return json || nullable ? null : '';
     return json ? (editor.getJSON() as FormDataConvertible) : editor.getHTML();
+}
+
+// Compared as documents, since the editor writes a value's HTML its own way, such as a link's attributes in its order.
+function holds({ schema, state }: Editor, value: FormDataConvertible): boolean {
+    return withoutLastLine(state.doc).eq(withoutLastLine(createDocument(toContent(value), schema)));
+}
+
+// TipTap ends a document whose last block is a list or an image with an empty paragraph.
+function withoutLastLine(doc: ProseMirrorNode): ProseMirrorNode {
+    const last = doc.lastChild;
+    return last?.type.name === 'paragraph' && last.childCount === 0
+        ? doc.cut(0, doc.content.size - last.nodeSize)
+        : doc;
 }
 
 function isDocument(value: unknown): value is JSONContent {

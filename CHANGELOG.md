@@ -141,6 +141,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Fixed
 
+- The login page keeps what the user types while the panel's bundle starts: a password typed as the form took over was lost.
+- A form with a collaborative rich editor opens clean over a draft that holds the saved value: a link, a list or an image at the end marked it as unsaved, and leaving the page asked first.
 - A form's action bar draws its hairline and its tone only while the window's bottom holds it, in every browser, and across the whole page. `@halogenhq/core`'s `watchStuck` marks it, and its `sticky-action-bar-row` utility is part of `sticky-action-bar`.
 - A modal's scrolling fields, a filter panel of a fixed height and a table's title show the whole focus ring of their controls.
 - A numeric or end-aligned column shows its value, its description and its list's items on the same side, and a short description keeps to one line.
