@@ -104,7 +104,7 @@ test("a post's stage buttons join in one row while it fits, and part and wrap wh
             .not.toBe('rgba(0, 0, 0, 0)');
         let joinedWidth = Infinity;
         for (const width of [1440, 1280, 1024, 390]) {
-            const at = `at ${width} px, ${density}, as ${email}`;
+            const at = `at ${width} px, ${density}, as the ${role}`;
             await page.setViewportSize({ width, height: 900 });
             const { joined, rows, count, past, rowWidth, fieldWidth } = await stage(page);
             if (width === 1440) expect(joined, `the stage is one joined row ${at}`).toBe(true);
