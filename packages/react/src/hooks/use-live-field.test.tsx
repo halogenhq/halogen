@@ -1,17 +1,10 @@
 // @vitest-environment jsdom
-import {
-    mergePatches,
-    resolveForm,
-    type Component,
-    type FormStatePatch,
-    type FormStore,
-    type LiveEndpoint,
-} from '@halogenhq/core';
+import { resolveForm, type Component, type FormStatePatch, type FormStore, type LiveEndpoint } from '@halogenhq/core';
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { http, router } from '@inertiajs/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { FormRenderer } from '@/components/form/form-renderer';
-import { useFormStore } from '@/lib/form-store';
+import { useFormStore } from '@/hooks/use-form-store';
 
 /** A request that the test answers when it chooses, in any order. */
 type Pending = {
@@ -59,7 +52,7 @@ function components(venue: Record<string, unknown> = { live: {} }): Component[] 
 function renderForm(schema = components()) {
     const store: { current?: FormStore } = {};
     function Form() {
-        store.current = useFormStore(schema, 'create', undefined, undefined, live);
+        store.current = useFormStore({ components: schema, operation: 'create', live });
         return <FormRenderer store={store.current} resourceUrl="/admin/meetups" />;
     }
     render(<Form />);
@@ -295,7 +288,11 @@ describe('a field with live validation', () => {
             { component: 'TextInput', name: 'email', label: 'Email', required: true, ...email },
         ] as Component[];
         function Form() {
-            const store = useFormStore(schema, 'create', undefined, { method: 'post', url: '/admin/staff' });
+            const store = useFormStore({
+                components: schema,
+                operation: 'create',
+                endpoint: { method: 'post', url: '/admin/staff' },
+            });
             return <FormRenderer store={store} resourceUrl="/admin/staff" />;
         }
         render(<Form />);
@@ -321,16 +318,5 @@ describe('a field with live validation', () => {
         fireEvent.change(email, { target: { value: 'ada@theforge.test' } });
         await act(async () => fireEvent.blur(email));
         expect(sent).toHaveLength(0);
-    });
-});
-
-describe('mergePatches', () => {
-    it("keeps each field's keys that a later answer leaves out", () => {
-        expect(
-            mergePatches(
-                { notes: { hidden: true, required: true } },
-                { notes: { hidden: false }, room: { disabled: true } },
-            ),
-        ).toEqual({ notes: { hidden: false, required: true }, room: { disabled: true } });
     });
 });

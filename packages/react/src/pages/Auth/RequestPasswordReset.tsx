@@ -4,7 +4,7 @@ import { RenderHook } from '@/components/render-hook';
 import { AuthLink } from '@/components/auth-link';
 import { SubmitButton } from '@/components/submit-button';
 import { FieldGroup } from '@/components/ui/field';
-import { useFormStore } from '@/lib/form-store';
+import { useFormStore } from '@/hooks/use-form-store';
 import { useTranslator } from '@/lib/i18n';
 import type { LayoutProps } from '@/types';
 
@@ -13,7 +13,7 @@ type Props = AuthRequestPasswordResetProps;
 // The answer is the same toast whether or not an account matches, so that the page doesn't tell who has one.
 export default function RequestPasswordReset({ form, url, loginUrl }: Props) {
     const t = useTranslator();
-    const store = useFormStore(form.components, 'create');
+    const store = useFormStore({ components: form.components, operation: 'create' });
 
     return (
         <>

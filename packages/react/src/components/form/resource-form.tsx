@@ -34,11 +34,11 @@ import { RenderHook } from '@/components/render-hook';
 import { SubmitButton } from '@/components/submit-button';
 import { Button } from '@/components/ui/button';
 import { fieldOf, useFieldFocus } from '@/hooks/use-field-focus';
+import { useFormStore } from '@/hooks/use-form-store';
 import { useKeyBindings } from '@/hooks/use-key-bindings';
 import { useLiveRecord } from '@/hooks/use-live-record';
 import { useUnsavedChanges } from '@/hooks/use-unsaved-changes';
 import { cn } from '@/lib/cn';
-import { useFormStore } from '@/lib/form-store';
 import { useTranslator } from '@/lib/i18n';
 
 type Props = {
@@ -125,15 +125,15 @@ function DraftedForm({
     const [draft] = useState(() => restoreDraft(key, record?.version));
     const locked = !!resource.form.locked;
     // A locked record takes no save, so its form validates nothing either, and its wizard moves freely between steps.
-    const store = useFormStore(
-        resource.form.components,
-        record ? 'edit' : 'create',
+    const store = useFormStore({
+        components: resource.form.components,
+        operation: record ? 'edit' : 'create',
         record,
-        locked ? undefined : endpoint,
+        endpoint: locked ? undefined : endpoint,
         live,
         actions,
         draft,
-    );
+    });
     useUnsavedChanges(store.isDirty);
     const channel = record ? (page.props as { presence?: string | null }).presence : undefined;
     const presence = useFieldFocus(panel.broadcasting, channel, store.fields);

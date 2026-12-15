@@ -1,0 +1,249 @@
+import type { FormDataConvertible } from '@inertiajs/core';
+import { isBuiltin, isCustomField, shownFields, type FormField } from './components';
+import { derive, derivedFrom } from './derive';
+import { readDigits } from './format';
+import type { Translator } from './i18n';
+import { isObject, sameJson } from './json';
+import { isBlankText } from './whitespace';
+import type {
+    ColorPicker,
+    FieldBase,
+    FieldFocus,
+    FormTransform,
+    Notification,
+    OneTimeCodeInput,
+    Operation,
+    OptionLabel,
+    TextInput,
+    Textarea,
+} from './contract.gen';
+
+// A form's values by field name, as the JSON the server receives.
+export type FormValues = Record<string, FormDataConvertible>;
+
+// A field that a policy shows to some users alone, or that a condition shows or hides, tells the record's presence
+// channel nothing, since the others may not see it.
+export function fieldFocus(fields: FormField[], name: string | null): FieldFocus | undefined {
+    if (name === null) return { path: null };
+    const field = fields.find((candidate) => candidate.name === name);
+    if (!field || field.visibleTo || field.visibleWhen || field.hiddenWhen) return undefined;
+    return { path: field.name };
+}
+
+export function isDisabled(field: FieldBase, operation: Operation) {
+    return field.disabled === true || (field.disabledOn ?? []).includes(operation);
+}
+
+// A locked field submits nothing.
+export function isLocked(field: FieldBase, operation: Operation) {
+    return isDisabled(field, operation) || field.readOnly === true;
+}
+
+// The fields whose value is the one they would derive, as a blank create form's are, follow the field they derive it
+// from. Any other, such as a slug edited before, starts edited.
+export function followers(fields: FormField[], values: FormValues): Set<string> {
+    return new Set(
+        fields
+            .filter(
+                (field) =>
+                    field.deriveFrom &&
+                    sameJson(
+                        initialValue(field, derive(field.deriveFrom.using, values[field.deriveFrom.field], values)),
+                        values[field.name],
+                    ),
+            )
+            .map(({ name }) => name),
+    );
+}
+
+// `values` already hold the changed value of the field `name`.
+export function derivedValues(
+    fields: FormField[],
+    following: Set<string>,
+    name: string,
+    values: FormValues,
+): FormValues {
+    return Object.fromEntries(
+        fields.flatMap((field) =>
+            field.deriveFrom && derivedFrom(field.deriveFrom).includes(name) && following.has(field.name)
+                ? [
+                      [
+                          field.name,
+                          initialValue(field, derive(field.deriveFrom.using, values[field.deriveFrom.field], values)),
+                      ],
+                  ]
+                : [],
+        ),
+    );
+}
+
+// Without a record, the fields start from their defaults, and a repeater from its `defaultItems`, or its `minItems`
+// when that is more.
+export function initialValues(fields: FormField[], record?: Record<string, unknown>): FormValues {
+    return Object.fromEntries(
+        fields.flatMap((component) => {
+            const value = record ? initialValue(component, record[component.name]) : startValue(component);
+            return value === undefined ? [] : [[component.name, value]];
+        }),
+    );
+}
+
+function startValue(component: FormField): FormDataConvertible | undefined {
+    if (isBuiltin(component) && component.component === 'Repeater') {
+        const count = Math.max(component.defaultItems ?? 0, component.minItems ?? 0);
+        if (count > 0) return Array.from({ length: count }, () => initialValues(shownFields(component.children)));
+    }
+    // A password never starts from a record's value, but it does from a default that the form's code gives it.
+    if (isBuiltin(component) && component.component === 'TextInput' && component.type === 'password') {
+        return textValue(component, typeof component.default === 'string' ? component.default : '');
+    }
+    return initialValue(component, component.default);
+}
+
+// What the browser does alone with a form action's `transform`: `set` writes, as the user would, the value that a
+// field derives from another, unless the user can't change it, and `copy` puts a value on the clipboard.
+export function runTransform(
+    transform: FormTransform,
+    form: {
+        fields: FormField[];
+        values: FormValues;
+        isLocked: (name: string) => boolean;
+        setValue: (name: string, value: FormDataConvertible) => void;
+        copied: (done: boolean) => void;
+    },
+): void {
+    switch (transform.type) {
+        case 'set': {
+            const field = form.fields.find((candidate) => candidate.name === transform.field);
+            const value =
+                field && initialValue(field, derive(transform.using, form.values[transform.from], form.values));
+            if (value !== undefined && !form.isLocked(transform.field)) form.setValue(transform.field, value);
+            return;
+        }
+        case 'copy': {
+            const value = form.values[transform.field];
+            void navigator.clipboard.writeText(value == null ? '' : String(value)).then(
+                () => form.copied(true),
+                () => form.copied(false),
+            );
+            return;
+        }
+        default:
+            throw new Error(`Unknown transform ${JSON.stringify(transform satisfies never)}`);
+    }
+}
+
+export function copyNotification(t: Translator, done: boolean): Notification {
+    return done
+        ? { status: 'success', title: t('forms.actions.copied') }
+        : { status: 'danger', title: t('forms.actions.copy_failed') };
+}
+
+// A field's value as it submits it: a switch is a boolean, a number input a number, a multiple select a list, and no
+// value `null`. A password starts empty, whatever the record holds, a `Hidden` field without a value submits nothing,
+// and a host's field starts from its JSON as it is.
+export function initialValue(component: FormField, value: unknown): FormDataConvertible | undefined {
+    const json = value as FormDataConvertible | undefined;
+    if (isCustomField(component)) return json ?? null;
+    switch (component.component) {
+        case 'TextInput':
+            if (component.type === 'number') {
+                if (typeof value === 'number') return value;
+                return typeof value === 'string' ? readDigits(value) : null;
+            }
+            return textValue(component, component.type === 'password' || value == null ? '' : String(value));
+        case 'Textarea':
+            return textValue(component, value == null ? '' : String(value));
+        case 'Select':
+            if (component.multiple) return Array.isArray(json) ? json : [];
+            return json === '' || json === undefined ? null : json;
+        case 'Radio':
+        case 'TreeSelect':
+            return json === '' || json === undefined ? null : json;
+        case 'ToggleButtons':
+            if (component.multiple) return Array.isArray(json) ? json : [];
+            return json === '' || json === undefined ? null : json;
+        case 'Toggle':
+        case 'Checkbox':
+            return value === true;
+        case 'DateTimePicker':
+        case 'TimePicker':
+            return typeof value === 'string' && value !== '' ? value : null;
+        case 'ColorPicker':
+        case 'OneTimeCodeInput':
+            return textValue(component, value == null ? '' : String(value));
+        case 'TagsInput':
+        case 'CheckboxList':
+            return Array.isArray(json) ? json : [];
+        case 'FileUpload':
+            if (component.multiple) return Array.isArray(json) ? json : [];
+            return typeof json === 'string' && json !== '' ? json : null;
+        case 'KeyValue':
+            return isObject(json) ? json : {};
+        case 'RichEditor':
+            if (component.json) return isObject(json) ? json : null;
+            return typeof json === 'string' && json !== '' ? json : component.nullable ? null : '';
+        case 'MarkdownEditor':
+        case 'CodeEditor':
+            return typeof value === 'string' && value !== '' ? value : component.nullable ? null : '';
+        case 'Slider': {
+            const { minValue, maxValue, range, nullable } = component;
+            if (range) {
+                const ends = Array.isArray(json) && json.length === 2 ? json.map(Number) : [];
+                if (ends.length === 2 && ends.every(Number.isFinite)) return ends;
+                return nullable ? null : [minValue, maxValue];
+            }
+            const number = typeof value === 'number' || typeof value === 'string' ? Number(value) : Number.NaN;
+            if (value !== '' && Number.isFinite(number)) return number;
+            return nullable ? null : minValue;
+        }
+        case 'Repeater': {
+            if (!Array.isArray(json)) return [];
+            const fields = shownFields(component.children);
+            return json.map((item) => (isObject(item) ? { ...item, ...initialValues(fields, item) } : item));
+        }
+        case 'Builder': {
+            if (!Array.isArray(json)) return [];
+            return json.map((item) => {
+                const block = isObject(item) && component.blocks.find(({ name }) => name === item.type);
+                if (!block) return item;
+                const data = isObject(item.data) ? item.data : {};
+                return { ...item, data: { ...data, ...initialValues(shownFields(block.children), data) } };
+            });
+        }
+        case 'Hidden':
+            return json;
+        default:
+            throw new Error(`Unhandled field ${JSON.stringify(component satisfies never)}`);
+    }
+}
+
+// An empty text of a nullable column stores no value.
+export function textValue(component: TextInput | Textarea | ColorPicker | OneTimeCodeInput, text: string) {
+    return component.nullable && text === '' ? null : text;
+}
+
+// In a list's items (`inItems`), a select's label lists the options that every item chose, and the item's own is
+// the one that its `value` names.
+export function chosenOptionLabel(
+    label: OptionLabel | undefined,
+    value: unknown,
+    inItems: boolean,
+): OptionLabel | undefined {
+    if (!inItems || !Array.isArray(label) || Array.isArray(value)) return label;
+    const key = optionKey(value);
+    return label.find((option) => option.value === key)?.label;
+}
+
+// The options that the other items of a list chose, from each item's value, which may be a list: every one that isn't
+// blank, but those of `own`.
+export function siblingChoices(values: unknown[], own: unknown): string[] {
+    const keys = (value: unknown) =>
+        (Array.isArray(value) ? value : [value]).map(optionKey).filter((key) => !isBlankText(key));
+    const mine = new Set(keys(own));
+    return [...new Set(values.flatMap(keys))].filter((key) => !mine.has(key));
+}
+
+function optionKey(value: unknown): string {
+    return typeof value === 'string' || typeof value === 'number' || typeof value === 'boolean' ? String(value) : '';
+}

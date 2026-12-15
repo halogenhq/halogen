@@ -4,7 +4,7 @@ import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-li
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { itemStore } from '@/components/fields/item-list';
 import { FormRenderer } from '@/components/form/form-renderer';
-import { useFormStore } from '@/lib/form-store';
+import { useFormStore } from '@/hooks/use-form-store';
 
 afterEach(cleanup);
 
@@ -49,7 +49,11 @@ async function renderForm(
 ) {
     const store: { current?: FormStore } = {};
     function Form() {
-        const form = useFormStore([schema] as Component[], record ? 'edit' : 'create', record);
+        const form = useFormStore({
+            components: [schema] as Component[],
+            operation: record ? 'edit' : 'create',
+            record,
+        });
         store.current = form;
         return <FormRenderer store={{ ...form, errors: { ...form.errors, ...errors } }} resourceUrl="/admin/teams" />;
     }
@@ -217,8 +221,10 @@ describe('RepeaterField', () => {
     it('locks its items on the View page', async () => {
         const store: { current?: FormStore } = {};
         function Form() {
-            store.current = useFormStore([repeater] as Component[], 'view', {
-                members: [ada],
+            store.current = useFormStore({
+                components: [repeater] as Component[],
+                operation: 'view',
+                record: { members: [ada] },
             });
             return <FormRenderer store={store.current} resourceUrl="/admin/teams" />;
         }

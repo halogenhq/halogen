@@ -1,4 +1,4 @@
-import type { FormStoreValues, RichEditorBlockForm } from '@halogenhq/core';
+import type { FormValues, RichEditorBlockForm } from '@halogenhq/core';
 import { BlockInvalid, blockForm, previewBlock, rememberBlockPreview } from '@halogenhq/core/rich-content';
 import { useEffect, useState } from 'react';
 import { controlSurface } from '@/components/fields/control-state';
@@ -9,8 +9,8 @@ import { ResponsiveDialog, ResponsiveDialogContent } from '@/components/patterns
 import { DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { FieldGroup } from '@/components/ui/field';
 import { Skeleton } from '@/components/ui/skeleton';
+import { useFormStore } from '@/hooks/use-form-store';
 import { cn } from '@/lib/cn';
-import { useFormStore } from '@/lib/form-store';
 import { useTranslator } from '@/lib/i18n';
 import { modalWidth } from '@/lib/modal-width';
 import type { BlockEdit } from './custom-block';
@@ -98,7 +98,7 @@ function BlockForm({
     onCancel: () => void;
 }) {
     const t = useTranslator();
-    const store = useFormStore(form.form.components, 'create', edit.config);
+    const store = useFormStore({ components: form.form.components, operation: 'create', record: edit.config });
     const [errors, setErrors] = useState<Record<string, string>>({});
     const [pending, setPending] = useState(false);
 
@@ -111,7 +111,7 @@ function BlockForm({
                 // React carries the submit through its own tree to the page's form, which holds this one only there.
                 event.stopPropagation();
                 setPending(true);
-                previewBlock(url, edit.block.id, store.submitted as FormStoreValues)
+                previewBlock(url, edit.block.id, store.submitted as FormValues)
                     .then(({ config, preview }) => {
                         const settled = config as Record<string, unknown>;
                         rememberBlockPreview(url, edit.block.id, settled, preview);

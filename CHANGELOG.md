@@ -4,6 +4,17 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+### Changed
+
+- `@halogenhq/core`'s `createFormSession` runs a form on Inertia's core router, its `http` client and Precognition, with `subscribe` and `getSnapshot` for any renderer.
+- `useFormStore` binds the form session and takes one options object: `useFormStore({ components, operation, record, endpoint, live, actions, draft })`.
+- `FormStoreValues` is `FormValues`, the one type of a form's values.
+- `@halogenhq/core` depends on `laravel-precognition`.
+
+### Removed
+
+- `mergeConflict`, `mergeSaved`, `keepEdits`, `keepLater`, `withStateValue`, `movedPaths`, `stepPatch` and `mergePatches` leave `@halogenhq/core`'s entry; the form session runs them.
+
 ## [0.3.0] - 2026-12-15
 
 [Upgrade to 0.3](docs/rust/upgrade/0-3.md).

@@ -24,8 +24,8 @@ import { ResponsiveDialog, ResponsiveDialogContent } from '@/components/patterns
 import { FieldGroup } from '@/components/ui/field';
 import { SheetContent } from '@/components/patterns/sheet';
 import { Sheet, SheetFooter, SheetHeader, SheetTitle } from '@/components/ui/sheet';
+import { useFormStore } from '@/hooks/use-form-store';
 import { cn } from '@/lib/cn';
-import { useFormStore } from '@/lib/form-store';
 import { useTranslator } from '@/lib/i18n';
 import { modalWidth } from '@/lib/modal-width';
 
@@ -167,13 +167,13 @@ function ManagerForm({
         : { url: `${managerUrl}/form-state`, action: 'create' };
     const operation = readOnly ? 'view' : record ? 'edit' : 'create';
     const form = lockedForm ?? resource.form;
-    const store = useFormStore(
-        form.components,
+    const store = useFormStore({
+        components: form.components,
         operation,
         record,
-        readOnly ? undefined : endpoint,
-        readOnly ? undefined : live,
-    );
+        endpoint: readOnly ? undefined : endpoint,
+        live: readOnly ? undefined : live,
+    });
     useEffect(() => onBusy(store.processing), [store.processing]);
     const another = !record && !readOnly && resource.table.createAnother === true;
 

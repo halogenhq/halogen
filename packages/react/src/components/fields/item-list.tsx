@@ -1,4 +1,5 @@
 import {
+    copyNotification,
     derivedValues,
     followers,
     itemPatches,
@@ -32,8 +33,8 @@ import {
 } from '@/components/ui/alert-dialog';
 import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/cn';
-import { copied } from '@/lib/form-store';
 import { useTranslator } from '@/lib/i18n';
+import { toast } from '@/lib/toast';
 
 /** What the user may do with a list's items, by the list's options, its lock and whether it is full. */
 export type ListAbilities = {
@@ -429,7 +430,7 @@ export function itemStore(
                 values: item,
                 isLocked,
                 setValue,
-                copied: (done) => copied(t, done),
+                copied: (done) => void toast(copyNotification(t, done)),
             });
         },
         runningAction: null,

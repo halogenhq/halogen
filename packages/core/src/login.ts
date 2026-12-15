@@ -1,4 +1,4 @@
-import type { FormStoreValues } from './form-store';
+import type { FormValues } from './form-values';
 import type { Translator } from './i18n';
 
 /** The label of the login field: Halogen's for `email`, or else the column's name, such as "Username". */
@@ -13,8 +13,8 @@ export function loginLabel(login: string, t: Translator) {
  * `data`: the login and the password as typed, and "Remember me" when it is ticked. The renderer's form starts from
  * them once it takes the plain form's place, so that nothing typed before is lost.
  */
-export function frameDraft(data: FormData, loginField: string): FormStoreValues {
-    const draft: FormStoreValues = {};
+export function frameDraft(data: FormData, loginField: string): FormValues {
+    const draft: FormValues = {};
     for (const name of [loginField, 'password']) {
         const value = data.get(name);
         if (typeof value === 'string' && value !== '') draft[name] = value;

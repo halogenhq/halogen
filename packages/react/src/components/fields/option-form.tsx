@@ -9,8 +9,8 @@ import { ResponsiveDialog, ResponsiveDialogContent } from '@/components/patterns
 import { DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { FieldGroup } from '@/components/ui/field';
 import { Skeleton } from '@/components/ui/skeleton';
+import { useFormStore } from '@/hooks/use-form-store';
 import { cn } from '@/lib/cn';
-import { useFormStore } from '@/lib/form-store';
 import { useTranslator } from '@/lib/i18n';
 import { modalWidth } from '@/lib/modal-width';
 
@@ -110,7 +110,7 @@ function OptionFormBody({
         const kept = Object.entries(draft).filter(([name]) => names.has(name));
         return kept.length > 0 ? Object.fromEntries(kept) : undefined;
     });
-    const store = useFormStore(form.form.components, operation, record, undefined, undefined, undefined, filled);
+    const store = useFormStore({ components: form.form.components, operation, record, draft: filled });
     useEffect(() => onBusy(store.processing), [store.processing]);
 
     return (

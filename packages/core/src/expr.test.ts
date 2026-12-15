@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { evaluate, fieldState, resolveFields, type FieldState, type FormValues } from './expr';
+import { evaluate, fieldState, resolveFields, type FieldState } from './expr';
+import type { FormValues } from './form-values';
 import type { Expr } from './contract.gen';
 
 type Case = { name: string; expr: Expr; values: FormValues; expected: boolean };

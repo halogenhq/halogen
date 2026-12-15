@@ -6,7 +6,7 @@ import { act, cleanup, fireEvent, render, screen, within } from '@testing-librar
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { FormRenderer } from '@/components/form/form-renderer';
 import { WizardActions } from '@/components/layouts/wizard';
-import { useFormStore } from '@/lib/form-store';
+import { useFormStore } from '@/hooks/use-form-store';
 import { toast } from '@/lib/toast';
 
 vi.mock('@/lib/toast', () => ({ toast: vi.fn() }));
@@ -42,7 +42,7 @@ type Overrides = Partial<Pick<FormStore, 'errors' | 'processing' | 'validate' | 
 
 /** Renders the form over its store, with `overrides` of the store's state, and the form's buttons for a wizard. */
 function Form({ schema, overrides }: { schema: Component[]; overrides: Overrides }) {
-    const store = { ...useFormStore(schema, 'create'), ...overrides };
+    const store = { ...useFormStore({ components: schema, operation: 'create' }), ...overrides };
     return (
         <WizardActions value={{ submit: (label) => <button type="submit">{label ?? 'Create'}</button>, cancel: null }}>
             <form>
@@ -238,7 +238,12 @@ describe('WizardLayout', () => {
             }),
         );
         function Edit() {
-            const store = useFormStore(wizard, 'edit', { post_id: '1', body: 'Hi' }, { method: 'patch', url: '/x' });
+            const store = useFormStore({
+                components: wizard,
+                operation: 'edit',
+                record: { post_id: '1', body: 'Hi' },
+                endpoint: { method: 'patch', url: '/x' },
+            });
             return (
                 <WizardActions value={{ submit: () => <button type="submit">Save</button>, cancel: null }}>
                     <form>
@@ -346,7 +351,7 @@ describe('WizardLayout', () => {
 
     it('shows every step under one another on the View page', async () => {
         function View() {
-            const store = useFormStore(wizard, 'view', { post_id: '1', body: 'Hi' });
+            const store = useFormStore({ components: wizard, operation: 'view', record: { post_id: '1', body: 'Hi' } });
             return <FormRenderer store={store} resourceUrl="/admin/comments" />;
         }
         render(<View />);
@@ -397,7 +402,7 @@ describe('TableOfContents', () => {
             },
         );
         function Page() {
-            const store = useFormStore(sections, 'create');
+            const store = useFormStore({ components: sections, operation: 'create' });
             return <FormRenderer store={store} resourceUrl="/admin/posts" tableOfContents fillsPage />;
         }
         render(<Page />);
