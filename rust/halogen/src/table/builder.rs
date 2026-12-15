@@ -1,6 +1,3 @@
-//! The table's builder: its columns and their layout, its filters, tabs and groups, its search,
-//! sort, records' links, empty state, polling, live events and selection.
-
 use std::sync::Arc;
 
 use laravel::broadcast::Broadcast;
@@ -53,8 +50,6 @@ impl<M: 'static> Table<M> {
         self
     }
 
-    /// Adds `column` after the table's other columns, and gives its name, or `None` when it is
-    /// [`hidden`](TextColumn::hidden).
     #[track_caller]
     fn add_column(&mut self, mut column: Box<dyn TableColumn<M>>) -> Option<String> {
         column.column_mut().name_relation(&self.relation_keys);

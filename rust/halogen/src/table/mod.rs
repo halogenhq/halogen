@@ -298,23 +298,15 @@ impl<M: 'static> TableFilter<M> for Box<dyn TableFilter<M>> {
 pub struct Table<M> {
     model_label: Option<Label>,
     plural_model_label: Option<Label>,
-    /// The columns but the hidden ones, and once `visible_for` checked them for a user, but those the
-    /// user may not see.
     columns: Vec<Arc<dyn TableColumn<M>>>,
-    /// The names of the columns that the table withholds.
     withheld: Vec<&'static str>,
-    /// Whether `for_user` checked the columns' `visible_for` for a user.
     visibility_checked: bool,
-    /// The names of the relation columns, which `#[halogen::resource]` reads from their paths.
     relation_keys: Vec<RelationKey>,
-    /// The model columns that `searchable` adds to the search.
     searched_columns: Vec<&'static str>,
-    /// The text columns that a full-text index covers, which `#[halogen::resource]` reads at boot.
     full_text_index: Vec<&'static str>,
     pub(crate) split_search_terms: bool,
     search_callback: Option<callback::QueryClosure>,
     pub(crate) search_mode: SearchMode,
-    /// The model's search engine, which `search_engine` sets: a `search::EngineKeys<M>`.
     search_engine: Option<Arc<dyn Any + Send + Sync>>,
     search_language: Option<&'static str>,
     search_placeholder: Option<Label>,
@@ -328,7 +320,6 @@ pub struct Table<M> {
     default_tab: Option<&'static str>,
     pagination: Pagination,
     default_sort: Vec<DefaultLevel>,
-    /// The model column that keeps the order that the user puts the records in.
     reorder: Option<&'static str>,
     reorder_direction: Option<SortDirection>,
     groups: Vec<GroupSpec>,
@@ -338,9 +329,7 @@ pub struct Table<M> {
     empty_state: EmptyState,
     poll: Option<Duration>,
     poll_toggle: bool,
-    /// Whether a broadcast change refreshes the list at once, rather than offering a refresh.
     live_auto: bool,
-    /// The host's events that refresh the list beside the panel's own writes.
     live_events: Vec<LiveEvent>,
     selectable: bool,
     without_query_persistence: bool,
@@ -350,7 +339,6 @@ pub struct Table<M> {
     column_manager_layout: Option<ColumnManagerLayout>,
     column_manager_columns: Option<u8>,
     record_actions_position: Option<RecordActionsPosition>,
-    /// The columns layout, whose columns are among `columns`.
     layout: Vec<ColumnLayout>,
     content_grid: Option<Responsive<u8>>,
     column_groups: Vec<schema::ColumnGroup>,
@@ -398,28 +386,21 @@ impl<M> std::fmt::Debug for Table<M> {
     }
 }
 
-/// What a list says when it has no records at all.
 #[derive(Debug, Clone, Default)]
 struct EmptyState {
     heading: Option<Label>,
     description: Option<Label>,
     icon: Option<Icon>,
-    /// The names of the list page's header actions that it offers.
     actions: Vec<&'static str>,
     component: Option<schema::EmptyStateComponent>,
 }
 
 type ArcRecordColor<M> = Arc<dyn Fn(&M) -> Option<Color> + Send + Sync>;
 
-/// Whether a table is read-only for a user.
 #[derive(Clone)]
 enum ReadOnly {
-    /// For no one, as by default.
     Never,
-    /// For the users whom the `BoxAbility<U>` allows, which `Table::visible_for` checks against the
-    /// panel's user type. Until it does, the table is read-only.
     When(Arc<dyn Any + Send + Sync>),
-    /// As `visible_for` found for its user.
     Checked(bool),
 }
 

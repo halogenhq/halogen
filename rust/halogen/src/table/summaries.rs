@@ -1,7 +1,3 @@
-//! The summaries of a table's columns: a [`Sum`], an [`Average`], a [`Count`] or a [`Range`] of a
-//! column's values, which the list computes in one query over the records of its page, over all
-//! the records that its search, filters and tab match, and over each group's records.
-
 use laravel::db::{Builder, Expr, Row, Selection, col};
 use laravel::model::Model;
 use laravel::numeric::Decimal;
@@ -84,7 +80,6 @@ pub struct Summary {
     locale: Option<String>,
 }
 
-/// How a summary's value is read.
 #[derive(Debug, Clone, Copy)]
 enum Values {
     Count,
@@ -290,8 +285,6 @@ impl<M: 'static> Table<M> {
     }
 }
 
-/// The values of the summaries of `columns`, each a model column's name with its summaries, over
-/// `records`, in one query.
 pub(crate) async fn summarize<M: Model>(
     records: Builder<M>,
     columns: &[(&str, &[Summary])],
@@ -330,13 +323,10 @@ pub(crate) async fn summarize<M: Model>(
     Ok(values)
 }
 
-/// The name that the query selects a column's summary of `kind` under, which the column's place
-/// among the summarized columns tells apart from another's.
 fn alias(column: usize, kind: SummaryKind) -> String {
     format!("summary_{column}_{}", kind.as_str())
 }
 
-/// What the query selects for `summary` of `column`.
 fn selections_of(column: &Expr, summary: &Summary, alias: &str) -> Vec<Selection> {
     match (summary.kind, summary.values) {
         (SummaryKind::Count, _) => vec![column.clone().count().alias(alias)],
@@ -354,7 +344,6 @@ fn selections_of(column: &Expr, summary: &Summary, alias: &str) -> Vec<Selection
     }
 }
 
-/// The value of `summary` in `row`, as the browser receives it.
 fn read(row: &Row, summary: &Summary, alias: &str) -> laravel::Result<Value> {
     Ok(match (summary.kind, summary.values) {
         (SummaryKind::Count, _) => to_wire(json!(row.try_get::<Option<i64>>(alias)?.unwrap_or_default())),
@@ -380,8 +369,6 @@ fn read(row: &Row, summary: &Summary, alias: &str) -> laravel::Result<Value> {
     })
 }
 
-/// The smallest or the largest value of a range, under `alias` in `row`, as the records carry such
-/// a value.
 fn bound(row: &Row, alias: &str, values: RangeValues) -> laravel::Result<Value> {
     Ok(match values {
         RangeValues::Number(Number::Float) => json!(row.try_get::<Option<f64>>(alias)?),

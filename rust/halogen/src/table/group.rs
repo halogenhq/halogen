@@ -1,6 +1,4 @@
-//! The groups that a table's records may be grouped by, `group=stage`: the group orders the records
-//! before the sort, so that each group's records follow each other, and each page of the list
-//! carries where its groups start and end.
+// The group orders the records before the sort, so that each group's records follow each other.
 
 use std::marker::PhantomData;
 
@@ -46,17 +44,13 @@ pub struct GroupSpec {
     collapsible: bool,
     descending: bool,
     date: bool,
-    /// The labels of the values, in the order that the groups follow each other, when they have any.
     labels: Vec<(Value, String)>,
-    /// The relation whose related record's column the values are, for a group by a related record.
     relation: Option<GroupRelation>,
 }
 
-/// The relation of a group by a related record, and the column of the related record that titles it.
 #[derive(Debug, Clone, Copy)]
 struct GroupRelation {
     source: RelationSource,
-    /// The relation's name, as in `category`.
     name: &'static str,
 }
 
@@ -185,13 +179,6 @@ impl GroupSpec {
         !self.labels.is_empty()
     }
 
-    /// Names a group by a related record as `keys` name its relationship's column, as in
-    /// `category__name`.
-    ///
-    /// # Panics
-    ///
-    /// When `keys` don't name the relation, which `#[halogen::resource]` reads from its path, so that
-    /// the panel fails to boot.
     #[track_caller]
     pub(crate) fn name_relation(&mut self, keys: &[RelationKey]) {
         let Some(relation) = self.relation else {
@@ -228,10 +215,6 @@ impl GroupSpec {
         }
     }
 
-    /// The groups of a page's records, whose values are `values`, in order: each record's value of
-    /// the group's column and the value that titles its group, its related record's column for a
-    /// group by a related record and the same value for any other. Each run of records with one key
-    /// is a group.
     pub(crate) fn record_groups(&self, values: impl IntoIterator<Item = (Value, Value)>) -> Vec<RecordGroup> {
         let mut groups: Vec<RecordGroup> = Vec::new();
         for (index, (value, title)) in values.into_iter().enumerate() {
@@ -250,8 +233,6 @@ impl GroupSpec {
         groups
     }
 
-    /// The text that tells `value`'s group apart: the value, or the day it falls on in the panel's
-    /// time zone, as in `2026-03-04`.
     fn key(&self, value: &Value) -> Option<String> {
         let text = match value {
             Value::Null => return None,
@@ -272,8 +253,6 @@ impl GroupSpec {
             .or(Some(text))
     }
 
-    /// The title of the group whose key is `key`, titled by `value`: its label, the related record's
-    /// column as text for a group by a related record, or else the key.
     fn title(&self, value: &Value, key: &str) -> Option<String> {
         if let Some((_, label)) = self.labels.iter().find(|(labelled, _)| labelled == value) {
             return Some(label.clone());

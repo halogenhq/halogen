@@ -168,9 +168,7 @@ impl<M> std::fmt::Debug for Infolist<M> {
 #[derive(Debug, Clone, Default, PartialEq)]
 pub struct InfolistAccess {
     hidden: Vec<&'static str>,
-    /// The `visible_for` of the layouts that the user may not see.
     denied: Vec<FieldAbility>,
-    /// The `visible_with` of the layouts that the record hides.
     rejected: Vec<RecordCheck>,
     actions: BTreeMap<&'static str, schema::EntryAction>,
     header_actions: BTreeMap<String, schema::EntryAction>,
@@ -182,7 +180,6 @@ impl InfolistAccess {
         self.hidden.contains(&entry)
     }
 
-    /// Whether the page leaves out the layout that `shown` places, with its entries.
     pub(crate) fn hides(&self, shown: &Shown) -> bool {
         shown
             .visible_for
@@ -194,8 +191,6 @@ impl InfolistAccess {
                 .is_some_and(|check| self.rejected.contains(check))
     }
 
-    /// A section's header action `action`, with its state on the record, unless the page shows no
-    /// record.
     pub(crate) fn header_action(&self, action: &str) -> Option<&schema::EntryAction> {
         self.header_actions.get(action)
     }
@@ -461,9 +456,6 @@ impl<M: 'static> Infolist<M> {
     }
 }
 
-/// The places of the resource's record actions, which an infolist's suffix and header actions name:
-/// their schemas as the user may see them and their states on the record, found once one of them is
-/// needed.
 struct Places<'a, R: ModelResource> {
     user: &'a R::User,
     record: &'a R::Model,
@@ -483,9 +475,6 @@ impl<'a, R: ModelResource> Places<'a, R> {
         }
     }
 
-    /// The action that `action` shows: a URL action as it is, or the resource's record action of its
-    /// name, with its state on the record. A `500` names the action that no place has, as `what`
-    /// says where it is.
     async fn resolve(
         &mut self,
         action: Option<SuffixAction>,
@@ -517,9 +506,6 @@ impl<'a, R: ModelResource> Places<'a, R> {
     }
 }
 
-/// The record actions of `places`, by their schemas as `user` may see them, with their states on
-/// `record`, which carry `version` for the actions that require it: `None` for an action that the
-/// record hides from the user.
 async fn resource_actions<R: ModelResource>(
     user: &R::User,
     record: &R::Model,
@@ -541,9 +527,6 @@ async fn resource_actions<R: ModelResource>(
     Ok(found)
 }
 
-/// The schema of `entry` as one user may see it, by their `access`: with its suffix action, or
-/// `None` when it hides the entry. A repeatable entry's children are its items' entries, which
-/// `access` doesn't name.
 pub(crate) fn entry_schema_for<M, E>(entry: &E, access: &InfolistAccess) -> Option<schema::Component>
 where
     E: Entry<M> + InfolistComponent<M>,

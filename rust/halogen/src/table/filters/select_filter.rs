@@ -33,16 +33,12 @@ pub struct SelectFilter<M, V = (), R = ()> {
     placeholder: Option<Label>,
     empty_option_label: Option<Label>,
     decode: fn(&str) -> Option<Value>,
-    /// The JSON Schema of a value of the column, or of a related record's key.
     value_json_schema: fn() -> Schema,
-    /// The options' values, in order.
     options: Vec<String>,
-    /// The related records that a relationship filter offers, and how it labels them.
     relationship: Option<RecordOptions>,
     types: Types<M, V, R>,
 }
 
-/// The filter's model, its column's value and its related model, none of which it holds.
 type Types<M, V, R> = PhantomData<fn() -> (M, V, R)>;
 
 impl<M, V, R> std::fmt::Debug for SelectFilter<M, V, R> {
@@ -277,7 +273,6 @@ pub fn option_text(value: &Value) -> Option<String> {
     }
 }
 
-/// The query-string value as the JSON of the column's type, or `None` when it isn't one.
 pub(crate) fn decode<T>(value: &str) -> Option<Value>
 where
     T: FormValue,

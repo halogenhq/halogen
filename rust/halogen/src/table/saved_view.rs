@@ -1,7 +1,5 @@
-//! What a saved view keeps of a list, and how the list takes it back: the query string that its URL
-//! holds and the layout of its columns, each through the table's whitelist as the table stands, so
-//! that a view naming a column, a filter, a sort, a group or a tab that the table no longer has
-//! applies without it.
+// Each part goes through the table's whitelist as it stands, so that a view naming a column that the table no longer
+// has applies without it.
 
 use std::collections::BTreeSet;
 
@@ -9,7 +7,6 @@ use super::{Table, sort_param};
 use crate::resource::TableQuery;
 use crate::schema::{self, props::TableLayout};
 
-/// The narrowest and widest that a view may make a column, in pixels, as the column manager allows.
 const MIN_COLUMN_WIDTH: u32 = 48;
 const MAX_COLUMN_WIDTH: u32 = 960;
 
@@ -23,11 +20,8 @@ impl<M> Table<M> {
     }
 }
 
-/// The query string of `query`, a query that went through `table`'s whitelist, as a saved view
-/// keeps it and the list's URL takes it, without the page. `raw` is the query string it was read
-/// from, which tells what the view chose and the whitelist can't: an empty `group=` turns the
-/// table's default group off, and a view that sets its filters keeps the table's defaults off
-/// with an empty `filter[]`, even when none of its filters is left.
+// The raw query string tells what the whitelist can't: an empty `group=` turns the default group off, and an empty
+// `filter[]` the default filters.
 pub(crate) fn view_query(raw: &str, query: &TableQuery, table: &schema::Table) -> String {
     let mut pairs = form_urlencoded::Serializer::new(String::new());
     if let Some(search) = &query.search {
@@ -77,9 +71,6 @@ pub(crate) fn view_query(raw: &str, query: &TableQuery, table: &schema::Table) -
     pairs.finish()
 }
 
-/// `layout` with only what `table` lets a viewer lay out: the visibility of its toggleable columns,
-/// the order, the pins and the widths of its columns, each named once, at widths the column
-/// manager allows.
 pub(crate) fn view_layout(layout: TableLayout, table: &schema::Table) -> TableLayout {
     let column = |name: &str| table.columns.iter().find(|column| column.name == name);
     let known = |names: Vec<String>| {

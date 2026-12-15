@@ -112,8 +112,6 @@ pub enum SuffixAction {
     Shown(Box<schema::EntryAction>),
 }
 
-/// What `entries` show of `record` on `operation`'s page, which receives nothing of those it hides.
-/// `attributes` is the record as its model serializes it.
 pub(crate) fn entry_states<'a, M: 'a>(
     entries: impl IntoIterator<Item = &'a dyn Entry<M>>,
     operation: Operation,
@@ -131,7 +129,6 @@ pub(crate) fn entry_states<'a, M: 'a>(
     Ok(states)
 }
 
-/// Resolves the `states` that [`entry_states`] gave `entries`, by [`Entry::resolve`].
 pub(crate) async fn resolve_states<'a, M: 'a>(
     entries: impl IntoIterator<Item = &'a dyn Entry<M>>,
     states: &mut schema::EntryStates,
@@ -144,26 +141,18 @@ pub(crate) async fn resolve_states<'a, M: 'a>(
     Ok(())
 }
 
-/// A closure that gives a record's URL, or none.
 type UrlFn<M> = dyn Fn(&M) -> Option<String> + Send + Sync;
 
-/// What a state entry computes from the record, as JSON.
 type State<M> = Box<dyn Fn(&M) -> Value + Send + Sync>;
 
-/// A closure that says whether a record shows an entry.
 type VisibleFn<M> = dyn Fn(&M) -> bool + Send + Sync;
 
-/// An action that an infolist shows of the record: an entry's suffix action, or one of a section's
-/// header actions.
 pub(crate) enum ShownAction<M> {
-    /// An action of the resource, by name.
     Named(&'static str),
-    /// A URL action, which the entry or the section holds.
     Url(Box<UrlAction<M>>),
 }
 
 impl<M> ShownAction<M> {
-    /// The action's wire ID.
     pub(crate) fn name(&self) -> &str {
         match self {
             Self::Named(name) => name,
@@ -171,8 +160,6 @@ impl<M> ShownAction<M> {
         }
     }
 
-    /// What the action is on `record` for `user`: a URL action that its `visible_for` ability hides
-    /// from the user has no state, and one without a URL on the record isn't shown.
     pub(crate) fn on_record<'a>(
         &'a self,
         user: &'a (dyn Any + Send + Sync),
@@ -256,9 +243,6 @@ impl<M> InfolistActions<M> {
     }
 }
 
-/// What every entry has: its name, label and placement, the pages, users and records that show it,
-/// where its value and URL come from, and the action beside it. An entry type holds it as `entry`,
-/// and [`entry!`] gives the type its modifiers.
 pub(crate) struct EntryBase<M> {
     name: &'static str,
     label: Option<Label>,
@@ -282,7 +266,6 @@ pub(crate) struct EntryBase<M> {
 }
 
 impl<M> EntryBase<M> {
-    /// An entry of the record's attribute `name`, as its model serializes it.
     pub(crate) fn new(name: &'static str) -> Self {
         Self {
             name,
@@ -307,7 +290,6 @@ impl<M> EntryBase<M> {
         }
     }
 
-    /// An entry of what `state` computes from the record, under `name`.
     pub(crate) fn computed(name: &'static str, state: State<M>) -> Self {
         Self {
             state: Some(state),
@@ -315,12 +297,10 @@ impl<M> EntryBase<M> {
         }
     }
 
-    /// Names the entry `name`: a relationship entry, once the infolist knows its relation.
     pub(crate) fn set_name(&mut self, name: &'static str) {
         self.name = name;
     }
 
-    /// Shows what `state` computes from the record.
     pub(crate) fn set_state(&mut self, state: State<M>) {
         self.state = Some(state);
     }
@@ -412,13 +392,10 @@ impl<M> EntryBase<M> {
         self.suffix = Some(ShownAction::Url(Box::new(action)));
     }
 
-    /// Whether `operation`'s page leaves the entry out, through `hidden_on` or `visible_on`.
     pub(crate) fn is_hidden_on(&self, operation: Operation) -> bool {
         self.hidden_on.contains(&operation) || (!self.visible_on.is_empty() && !self.visible_on.contains(&operation))
     }
 
-    /// Hides the entry on the pages that `layout` hides the layout that holds it on. The page hides
-    /// the layout itself while its conditions hide it.
     pub(crate) fn hide_with(&mut self, layout: &Visibility) {
         hide_within(&mut self.hidden_on, &mut None, &mut None, layout);
     }
@@ -434,8 +411,7 @@ impl<M> EntryBase<M> {
         self.visible.as_ref().is_none_or(|visible| visible(record))
     }
 
-    /// Panics when the entry shows or acts on the View page alone, as `visible_for`, `visible_with` and a
-    /// suffix action do, since a form shows its entries to every user who opens it.
+    // A form shows its entries to every user who opens it, so an entry for the View page alone panics.
     #[track_caller]
     pub(crate) fn assert_in_form(&self) {
         assert!(
@@ -446,8 +422,6 @@ impl<M> EntryBase<M> {
         );
     }
 
-    /// The value the entry shows of `record`: what its state computes, or else the attribute of its
-    /// name.
     pub(crate) fn value(&self, record: &M, attributes: &Map<String, Value>) -> Value {
         match &self.state {
             Some(state) => state(record),
@@ -502,9 +476,6 @@ fn push_once(operations: &mut Vec<Operation>, operation: Operation) {
     }
 }
 
-/// What an entry type does beyond its [`EntryBase`]: [`entry_component!`] makes the type an
-/// [`Entry`] and an [`InfolistComponent`] through it. `state`, `resolve` and `bind` default to the
-/// base's behavior.
 pub(crate) trait EntryKind<M> {
     fn base(&self) -> &EntryBase<M>;
 
@@ -521,7 +492,6 @@ pub(crate) trait EntryKind<M> {
         Box::pin(async { Ok(()) })
     }
 
-    /// Takes what `relations` give the entry: a relationship entry's name and value.
     fn bind(&mut self, relations: &[EntryRelation<M>]) {
         let _ = relations;
     }
@@ -535,8 +505,6 @@ pub(crate) trait EntryKind<M> {
     }
 }
 
-/// Gives an entry type the modifiers every entry has. It takes the type's parameters other than the
-/// model `M`, and the type, which holds an `entry: EntryBase<M>` member.
 macro_rules! entry {
     ([$($param:ident),*] $ty:ty) => {
         impl<M, $($param),*> $ty {
@@ -693,8 +661,6 @@ macro_rules! entry {
     };
 }
 
-/// Makes an entry type, which implements [`EntryKind`], an [`Entry`] and an [`InfolistComponent`].
-/// It takes the type's parameters other than the model `M`, and the type.
 macro_rules! entry_component {
     ([$($param:ident),*] $ty:ty) => {
         impl<M: 'static, $($param: 'static),*> $crate::entries::Entry<M> for $ty {
@@ -782,9 +748,6 @@ macro_rules! entry_component {
     };
 }
 
-/// Makes an entry type, which [`entry_component!`] makes an [`Entry`], a
-/// [`FormComponent`](crate::form::FormComponent) too, which a form shows beside its fields. The
-/// schema of an entry that applies on the View page alone panics, so that the panel fails to boot.
 macro_rules! form_entry {
     ([$($param:ident),*] $ty:ty) => {
         impl<M: 'static, $($param: 'static),*> $crate::form::FormComponent<M> for $ty {
@@ -815,8 +778,6 @@ pub(crate) mod tests {
     use std::pin::pin;
     use std::task::{Context, Poll, Waker};
 
-    /// The output of `future`, which must be ready at once, as an entry's state is when it reads no
-    /// disk.
     pub(crate) fn ready<T>(future: impl Future<Output = T>) -> T {
         match pin!(future).poll(&mut Context::from_waker(Waker::noop())) {
             Poll::Ready(output) => output,

@@ -1,5 +1,3 @@
-//! A table whose records the user puts in order, which a position column of the model keeps.
-
 use laravel::validation::{Rule, Rules};
 use serde_json::{Map, Value};
 
@@ -84,9 +82,7 @@ impl<M: 'static> Table<M> {
         })
     }
 
-    /// What a reorderable table asks that it can't have, which `owner`'s boot check refuses: pages,
-    /// which leave records out of the order that the user sends, groups, which order the records
-    /// before their positions, and a default sort that isn't the positions'.
+    // Pages would leave records out of the order that the user sends.
     pub(super) fn reorder_problems(&self, owner: &str) -> Vec<String> {
         let Some(reorder) = self.reorder_column() else {
             return match self.reorder_direction {

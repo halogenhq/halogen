@@ -1,7 +1,5 @@
-//! An Excel workbook, written with `rust_xlsxwriter` in its constant memory mode: each row goes to a
-//! temporary file as it is written, so a workbook of a million rows takes the memory of one. Its
-//! cells hold text and numbers, never formulas, so a cell such as `=1+1` stays the text it is,
-//! without the CSV file's quote (D12).
+// `rust_xlsxwriter`'s constant memory mode writes each row to a temporary file. A cell holds text or a number, never a
+// formula, so `=1+1` stays text (D12).
 
 use std::path::Path;
 
@@ -10,18 +8,14 @@ use laravel::stream::Stream;
 use rust_xlsxwriter::{Format, Workbook, XlsxError};
 use serde_json::{Number, Value};
 
-/// The most characters that a cell of a workbook holds: a longer text is cut.
 const MAX_CELL_LENGTH: usize = 32_767;
 
-/// The most rows that a sheet holds, with its header.
 const MAX_ROWS: u32 = 1_048_576;
 
-/// The largest integer that a cell's number, a 64-bit float, holds exactly.
+// The largest that a cell's 64-bit float holds exactly.
 const MAX_EXACT_INTEGER: u64 = 1 << 53;
 
-/// A workbook that takes its rows one at a time, under `headers` in bold above the frozen first row
-/// of each sheet. Rows beyond what a sheet holds go on in another sheet, with the same header, so
-/// that none is lost.
+// Rows beyond what a sheet holds go on in another sheet, with the same header, so that none is lost.
 pub(crate) struct Writer {
     workbook: Workbook,
     headers: Vec<String>,
@@ -31,7 +25,6 @@ pub(crate) struct Writer {
 }
 
 impl Writer {
-    /// The workbook of `headers`, whose first sheet holds the header alone.
     pub(crate) fn new(headers: Vec<String>) -> laravel::Result<Self> {
         Self::with_rows_per_sheet(headers, MAX_ROWS - 1).map_err(failed)
     }
@@ -48,12 +41,10 @@ impl Writer {
         Ok(writer)
     }
 
-    /// Writes the row `cells`, whose cells are numbers or text, below the rows before it.
     pub(crate) fn push(&mut self, cells: Vec<Value>) -> laravel::Result<()> {
         self.write(cells).map_err(failed)
     }
 
-    /// Saves the workbook to the file `path`.
     pub(crate) fn save(mut self, path: &Path) -> laravel::Result<()> {
         self.workbook.save(path).map_err(failed)
     }
@@ -95,8 +86,7 @@ fn failed(error: XlsxError) -> laravel::Error {
     laravel::Error::msg(format!("the export's workbook can't be written: {error}"))
 }
 
-/// `number` as a cell's number, when the cell holds it exactly: a larger integer, such as an
-/// identifier, would round, so it stays text.
+// A larger integer, such as an identifier, would round, so it stays text.
 fn exact(number: &Number) -> Option<f64> {
     match (number.as_u64(), number.as_i64()) {
         (Some(integer), _) => (integer <= MAX_EXACT_INTEGER).then_some(integer as f64),
@@ -105,7 +95,6 @@ fn exact(number: &Number) -> Option<f64> {
     }
 }
 
-/// `text`, cut to the most characters that a cell holds.
 fn cut(text: &str) -> &str {
     match text.char_indices().nth(MAX_CELL_LENGTH) {
         Some((end, _)) => &text[..end],
@@ -113,7 +102,6 @@ fn cut(text: &str) -> &str {
     }
 }
 
-/// The bytes of `file`, 64 KiB at a time.
 pub(crate) fn read_file(mut file: std::fs::File) -> impl Stream<Item = std::io::Result<Bytes>> + Send + 'static {
     use std::io::Read;
     laravel::stream::iter(std::iter::from_fn(move || {
@@ -135,7 +123,6 @@ mod tests {
 
     use super::*;
 
-    /// The workbook of `headers` and `rows`, at most `rows_per_sheet` rows a sheet, as its bytes.
     fn workbook(headers: &[&str], rows: impl IntoIterator<Item = Vec<Value>>, rows_per_sheet: u32) -> Vec<u8> {
         let headers = headers.iter().map(|header| (*header).to_owned()).collect();
         let mut writer = Writer::with_rows_per_sheet(headers, rows_per_sheet).unwrap();
@@ -147,7 +134,6 @@ mod tests {
         std::fs::read(file.path()).unwrap()
     }
 
-    /// How many sheets the workbook `bytes` has: a zip archive keeps its files' names as they are.
     fn sheets(bytes: &[u8]) -> usize {
         (1..)
             .take_while(|sheet| {

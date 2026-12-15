@@ -75,7 +75,6 @@ impl<M, V, S> std::fmt::Debug for TextColumn<M, V, S> {
     }
 }
 
-/// The words that a text column shows around its values, which resolve in the request's locale.
 #[derive(Debug, Clone, Default)]
 struct Words {
     prefix: Option<Label>,
@@ -84,7 +83,6 @@ struct Words {
     tooltip: Option<Label>,
 }
 
-/// How the server renders a column's text before the row carries it.
 #[derive(Debug, Clone, Copy)]
 enum Rendering {
     Markdown,
@@ -121,10 +119,8 @@ pub enum Aggregated {}
 #[derive(Debug)]
 pub enum Joined {}
 
-/// What a computed column computes from the record, as JSON.
 type State<M> = Box<dyn Fn(&M) -> Value + Send + Sync>;
 
-/// What a loaded column reads for a page's records, as JSON, in their order.
 type Loader<M> = Box<dyn Fn(&[&M]) -> BoxFuture<'static, Vec<Value>> + Send + Sync>;
 
 impl<M, V> TextColumn<M, V> {
@@ -1257,7 +1253,6 @@ mod tests {
         assert_eq!(TextColumn::new(Post::TITLE).state(&Post), None);
     }
 
-    /// The keys that `#[halogen::resource]` gives the relation columns below.
     fn relation_keys() -> [RelationKey; 5] {
         [
             RelationKey::new(Post::user, RelationValue::Column("name"), "user__name"),

@@ -1,25 +1,4 @@
-//! An import's durable workflow, which `#[halogen::resource]` generates for each resource with an
-//! import, as the `{Resource}Import` workflow beside it:
-//!
-//! 1. `plan`: the import's chunks, in batches of at most [`BATCH_CHUNKS`];
-//! 2. for each batch, `dispatch batch {n}` queues a job for each of its chunks, whose batch's
-//!    `finally` callback resumes the run's token for the batch, which the run waits for once, and
-//!    `complete batch {n}` then writes, in the run, any chunk whose job stopped before it finished;
-//! 3. `finish` writes the file of the failed rows and notifies the user who asked for the import;
-//! 4. `forget` deletes the import's work files and the record of its rows.
-//!
-//! A relation manager's import runs the same workflow, which its manager generates, and binds the
-//! manager to its owner record again in each job, as the owner's edit page does.
-//!
-//! The run starts unique to its user and resource, and claims each batch's token at its start so
-//! that a batch that finishes before the run waits isn't lost. A run that fails notifies the user
-//! and keeps its input, its files and the record of its rows, which `halogen:prune` deletes past
-//! the panel's `exports_retention`.
-//! A worker that stops mid-run leaves the run where it was: the next advance replays the recorded
-//! steps and goes on from the pending batch, and a chunk that runs again skips the rows that it
-//! wrote, which [`IMPORTED_ROWS_TABLE`] records with each write. `laravel workflow:cancel {id}`
-//! stops the run and its jobs, and `laravel workflow:retry {id}` resumes a failed run from the step
-//! that failed.
+// The run claims each batch's token at its start, so that a batch that finishes before the run waits isn't lost.
 
 use std::ops::Range;
 
@@ -154,7 +133,6 @@ impl QueuedImport {
             .into())
     }
 
-    /// Deletes the import's files and the record of its rows.
     pub(super) async fn forget(&self) -> laravel::Result<()> {
         self.disk()?.delete_directory(&self.work_directory()).await?;
         let connection = match &self.connection {
@@ -170,7 +148,6 @@ impl QueuedImport {
     }
 }
 
-/// Whether the run `run` was cancelled, so that its jobs write no more rows.
 pub(super) async fn is_cancelled(run: RunId) -> laravel::Result<bool> {
     let run = workflow::find(run).await?;
     Ok(run.is_some_and(|run| run.status() == Status::Cancelled))

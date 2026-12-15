@@ -77,8 +77,6 @@ impl<M> DateFilter<M> {
 
 filter!(DateFilter);
 
-/// How a date column compares with days and minutes: a column of dates with days, a date and time
-/// with its own wall moments, and a timestamp with the moments of the request's time zone.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) struct Moments {
     without_time: bool,
@@ -93,12 +91,10 @@ impl Moments {
         }
     }
 
-    /// The column's value at the first moment that `end` keeps.
     pub(crate) fn first(self, end: End) -> Option<Value> {
         self.at(end.first())
     }
 
-    /// The column's value at the last moment that `end` keeps.
     pub(crate) fn last(self, end: End) -> Option<Value> {
         if self.without_time {
             self.at(end.first())
@@ -117,7 +113,6 @@ impl Moments {
     }
 }
 
-/// One end of a range: a day, or on a column with a time, a day and a minute.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub(crate) enum End {
     Day(Date),
@@ -125,8 +120,6 @@ pub(crate) enum End {
 }
 
 impl End {
-    /// The end that `text` names, `None` for an open end, or an error for text that names neither
-    /// a day nor, on a column with a time, a minute.
     pub(crate) fn parse(text: &str, with_time: bool) -> Result<Option<Self>, ()> {
         let text = text.trim();
         if text.is_empty() {
@@ -144,7 +137,6 @@ impl End {
         }
     }
 
-    /// The first moment the end keeps, as a wall date and time.
     fn first(self) -> DateTime {
         match self {
             Self::Day(day) => day.to_datetime(Time::midnight()),
@@ -152,8 +144,7 @@ impl End {
         }
     }
 
-    /// The last microsecond the end keeps, the precision that laravel-rust stores, as a wall date
-    /// and time.
+    // laravel-rust stores microseconds.
     fn last(self) -> Option<DateTime> {
         let next = match self {
             Self::Day(day) => day.tomorrow().ok()?.to_datetime(Time::midnight()),
@@ -215,8 +206,6 @@ impl<M: 'static> TableFilter<M> for DateFilter<M> {
     }
 }
 
-/// The instant of the wall date and time `moment` in `zone`, in RFC 3339. A time that a change of
-/// the clocks skips is the moment after the gap, as the zone's rules resolve it.
 fn instant(moment: DateTime, zone: &TimeZone) -> Option<String> {
     moment
         .to_zoned_datetime(zone.clone())

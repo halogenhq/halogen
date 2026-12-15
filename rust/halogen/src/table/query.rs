@@ -1,7 +1,3 @@
-//! What a list request reads of its table: the columns and filters it shows to the user, its search,
-//! sorts and groups, the constraints of its filters and tabs, the rows' states, and the query that
-//! the list runs.
-
 use std::borrow::Borrow;
 use std::sync::Arc;
 
@@ -21,7 +17,6 @@ use crate::schema;
 use crate::schema::props::SortLevel;
 
 impl<M: 'static> Table<M> {
-    /// The columns the table shows.
     pub(crate) fn shown_columns(&self) -> impl Iterator<Item = &Arc<dyn TableColumn<M>>> {
         self.columns
             .iter()
@@ -46,7 +41,6 @@ impl<M: 'static> Table<M> {
         self.withheld.contains(&name) && !self.iter_columns().any(|column| column.name() == name)
     }
 
-    /// The filters the table offers: the query filters, and those on a column it doesn't withhold.
     pub(super) fn shown_filters(&self) -> impl Iterator<Item = &Arc<dyn TableFilter<M>>> {
         self.filters
             .iter()
@@ -71,15 +65,12 @@ impl<M: 'static> Table<M> {
         json_schema::object(properties, Vec::new(), true)
     }
 
-    /// The filter that reads `filter[name]`.
     fn filter_named(&self, name: &str) -> Option<&dyn TableFilter<M>> {
         self.shown_filters()
             .find(|filter| filter.filter().name() == name)
             .map(|filter| &**filter)
     }
 
-    /// What a query may sort the table by: its sortable columns and its default sort's levels, but
-    /// those on a withheld column, as the list's own query keeps them.
     pub(crate) fn sort_names(&self) -> Vec<&'static str> {
         let mut names: Vec<&'static str> = Vec::new();
         let sorted = self
@@ -95,7 +86,6 @@ impl<M: 'static> Table<M> {
         names
     }
 
-    /// The levels of the table's default sort, but those on a withheld column.
     pub(super) fn shown_default_sort(&self) -> impl Iterator<Item = &DefaultLevel> {
         self.default_sort
             .iter()
@@ -123,10 +113,6 @@ impl<M: 'static> Table<M> {
         columns
     }
 
-    /// The labels that the search input's default placeholder names, when they aren't those of the
-    /// columns marked searchable, which the renderer names otherwise: with the model columns that
-    /// [`Table::searchable`] adds and no column shows, or none for a [`Table::search_with`]
-    /// closure.
     pub(super) fn search_labels(&self) -> Option<Vec<String>> {
         if self.search_callback.is_some() {
             return Some(Vec::new());
@@ -278,13 +264,10 @@ impl<M: 'static> Table<M> {
         }
     }
 
-    /// The groups that the table offers: those on a column it doesn't withhold.
     pub(super) fn shown_groups(&self) -> impl Iterator<Item = &GroupSpec> {
         self.groups.iter().filter(|group| !self.is_withheld(group.name()))
     }
 
-    /// The group that `query` groups the records by, among the groups the table offers, and
-    /// whether its groups run from the highest value down.
     fn query_group(&self, query: &TableQuery) -> Option<(&GroupSpec, bool)> {
         let level = query.group.as_ref()?;
         let group = self.shown_groups().find(|group| group.name() == level.name)?;
@@ -380,8 +363,6 @@ impl<M: 'static> Table<M> {
         states
     }
 
-    /// Whether the editable column `name` disables its control in the cell of `record`, as its
-    /// `disabled_with` says, whether or not the user sees the column.
     pub(crate) fn is_cell_disabled(&self, name: &str, record: &M) -> bool {
         self.columns
             .iter()
@@ -467,8 +448,6 @@ impl<M: 'static> Table<M> {
         constraints
     }
 
-    /// The tab that is open until the user opens another: the [`default_tab`](Self::default_tab), or
-    /// the first.
     fn open_tab(&self) -> Option<&Tab<M>> {
         self.default_tab
             .and_then(|name| self.tabs.iter().find(|tab| tab.name() == name))
@@ -498,9 +477,6 @@ impl<M: 'static> Table<M> {
             || self.tabs.iter().any(|tab| tab.closure().is_some())
     }
 
-    /// Why the table's closures can't run, for `owner`'s boot check: a filter that keeps the
-    /// records through its `query_with` alone but has none, and a named sort without one, each of
-    /// which would keep or order nothing.
     pub(super) fn closure_problems(&self, owner: &str) -> Vec<String> {
         let mut problems: Vec<String> = self
             .filters
@@ -545,8 +521,6 @@ impl<M: 'static> Table<M> {
         filters.chain(tabs).chain(search).collect()
     }
 
-    /// `filters`, a query's filters' values, without the custom filters' values that their forms'
-    /// rules reject, so that the list isn't filtered by them.
     pub(crate) async fn validate_filters(
         &self,
         mut filters: std::collections::BTreeMap<String, FilterValue>,
@@ -671,8 +645,6 @@ impl<M: 'static> Table<M> {
             .cloned()
     }
 
-    /// The related records that the first shown relationship filter of the relation `relation`
-    /// offers.
     fn relationship_filter(&self, relation: &str) -> Option<&RecordOptions> {
         self.shown_filters()
             .filter(|filter| filter.filter().column() == Some(relation))

@@ -39,7 +39,6 @@ impl<M, V> std::fmt::Debug for ExportColumn<M, V> {
     }
 }
 
-/// An export column without the type of its value.
 pub(super) struct Column<M> {
     pub(super) name: &'static str,
     relation: Option<RelationSource>,
@@ -69,11 +68,6 @@ impl<M> Column<M> {
         }
     }
 
-    /// Names a relation column as `keys` name its relation and value, such as `tags__name`.
-    ///
-    /// # Panics
-    ///
-    /// When `keys` don't name the relation, which `#[halogen::resource]` reads from its path.
     #[track_caller]
     pub(super) fn name_relation(&mut self, keys: &[RelationKey]) {
         let Some(source) = self.relation else {
@@ -288,9 +282,7 @@ struct SheetColumn<M> {
     label: String,
     table: Format,
     is_protected: bool,
-    /// Whether the dialog checks the column before the user changes anything.
     selected: bool,
-    /// The table's column, when its value is what it computes from the record.
     computed: Option<Arc<dyn TableColumn<M>>>,
     state: Option<StateFn<M>>,
     format: Option<FormatFn>,
@@ -301,9 +293,7 @@ struct SheetColumn<M> {
 }
 
 impl<M: 'static> Sheet<M> {
-    /// The columns of `table`, as `user` sees them, with `overrides` applied. An image column has no
-    /// text to write, so it is left out. `selected` says whether the dialog starts with the columns
-    /// checked: a column that the table hides until the user shows it starts unchecked either way.
+    // An image column has no text to write.
     pub(crate) fn new(table: &Table<M>, overrides: &[ExportColumn<M>], selected: bool) -> Self {
         let mut columns: Vec<SheetColumn<M>> = table
             .shown_columns()
@@ -362,9 +352,6 @@ impl<M: 'static> Sheet<M> {
         Self { columns }
     }
 
-    /// The sheet of the columns that `names` choose, in the sheet's order, or of those that the
-    /// dialog starts with checked when it chooses none. Fails with the first name that isn't a
-    /// column of the sheet, or with `None` when the choice holds no column at all.
     pub(crate) fn select(mut self, names: Option<&[String]>) -> Result<Self, Option<String>> {
         match names {
             Some(names) => {
@@ -387,7 +374,6 @@ impl<M: 'static> Sheet<M> {
         self.columns.iter().map(|column| column.name).collect()
     }
 
-    /// The columns as the export's dialog offers them.
     pub(crate) fn to_schema(&self) -> Vec<schema::ExportColumn> {
         self.columns
             .iter()
@@ -399,9 +385,6 @@ impl<M: 'static> Sheet<M> {
             .collect()
     }
 
-    /// The cells of `model`'s row, whose JSON, with the values of its relation columns, is `record`:
-    /// a number that its column writes as it is stays a number, which a workbook keeps as one, and
-    /// any other cell is its text.
     pub(crate) fn cells(&self, model: &M, record: &Value) -> Vec<Value> {
         let zone = i18n::timezone();
         self.columns
@@ -422,7 +405,6 @@ impl<M: 'static> Sheet<M> {
             .collect()
     }
 
-    /// The columns as the export's format writes them, and as a queued export keeps them until then.
     pub(crate) fn exported_columns(&self) -> Vec<ExportedColumn> {
         self.columns
             .iter()
@@ -436,8 +418,6 @@ impl<M: 'static> Sheet<M> {
 }
 
 impl<M> SheetColumn<M> {
-    /// The cell's text of `value`: as `format_with` gives it, or else as the table shows it, cut to the
-    /// column's limit, between its prefix and suffix.
     fn text(&self, value: &Value, zone: &TimeZone) -> String {
         let separator = self.separator.as_deref().unwrap_or(SEPARATOR);
         let text = match &self.format {
@@ -469,7 +449,6 @@ impl<M> SheetColumn<M> {
     }
 }
 
-/// A cell's text, as a CSV file writes it.
 pub(crate) fn cell_text(cell: &Value) -> String {
     match cell {
         Value::String(text) => text.clone(),
@@ -478,20 +457,12 @@ pub(crate) fn cell_text(cell: &Value) -> String {
     }
 }
 
-/// How a column writes its values: as its table column shows them, without what only a screen
-/// shows, such as colors, icons, cut text and the viewer's locale.
 enum Format {
-    /// A text column's labels, default, prefix, suffix and decimal places. A date stays in ISO 8601,
-    /// which spreadsheets read as a date, and an instant is written in the panel's time zone, with
-    /// its offset.
     Text(Box<schema::TextColumn>),
-    /// The value as it is, as an icon column's, a host's own column's or an export column's that the
-    /// table doesn't show.
     Raw,
 }
 
 impl Format {
-    /// The format of a table column, or `None` for an image column, which has no text to write.
     fn of(column: &schema::Column) -> Option<Self> {
         match serde_json::to_value(column).and_then(serde_json::from_value::<BuiltinColumn>) {
             Ok(BuiltinColumn::TextColumn(text)) => Some(Self::Text(Box::new(text))),
@@ -508,8 +479,7 @@ impl Format {
         }
     }
 
-    /// The header of the column whose label is `label`: an amount of money names its currency, which
-    /// its cells leave out so that they stay numbers.
+    // An amount's currency is in the header, so that its cells stay numbers.
     fn label(&self, label: String) -> String {
         let currency = match self {
             Self::Text(text) => text.numeric.as_ref().and_then(|numeric| numeric.currency.as_deref()),
@@ -578,8 +548,6 @@ impl Format {
     }
 }
 
-/// A value as text: a string as it is, a list's items separated by `separator`, and anything else as
-/// JSON.
 fn raw(value: &Value, separator: &str) -> String {
     match value {
         Value::Null => String::new(),
@@ -593,8 +561,7 @@ fn raw(value: &Value, separator: &str) -> String {
     }
 }
 
-/// `number` with `places` digits after the decimal point, without the separators of a locale, so
-/// that a spreadsheet reads it as a number. A whole number keeps every digit.
+// Without a locale's separators, so that a spreadsheet reads it as a number.
 fn fixed(number: &Number, places: u8) -> String {
     let places = usize::from(places);
     match (number.as_i64(), number.as_u64(), number.as_f64()) {
@@ -622,7 +589,6 @@ mod tests {
         Sheet::new(&table, &overrides.into_export_columns(), true)
     }
 
-    /// The first line of the sheet's CSV file, as `Csv` writes it: the byte order mark and the headers.
     fn header(sheet: &Sheet<Post>) -> String {
         let headers = sheet
             .columns
@@ -631,7 +597,6 @@ mod tests {
         format!("{}{}", csv::BOM, csv::line(headers))
     }
 
-    /// The CSV line of the post whose JSON is `record`, as `Csv` writes it.
     fn row(sheet: &Sheet<Post>, record: &Value) -> String {
         let cells = sheet.cells(&Post, record);
         csv::line(

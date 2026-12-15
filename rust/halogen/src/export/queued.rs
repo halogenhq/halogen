@@ -1,35 +1,5 @@
-//! An export that a queue batch writes on ranges of its records: a job for each range of the list's
-//! order, then a callback that puts the file together and notifies the user who asked for it.
-//!
-//! The request queues a job that plans the export, away from the request's time limit, since it
-//! reads the key of every record that the list holds: one query reads them, in the list's order,
-//! and the plan writes them to the export's files disk, [`RANGE_ROWS`] to a range, then queues the
-//! batch. That freezes the export's records: each job reads the records of its own range's keys, a
-//! page at a time, and writes them in the order that the plan read. A record that the list held at
-//! the start lands in one range alone, so the file holds it once, however its values move it in the
-//! list's order while the jobs run, and a record added since waits for the next export. A record
-//! deleted since, or one that the user's query scope or the export's filters no longer let in, is
-//! left out. The plan runs for at most [`PLAN_TIMEOUT`], and when it fails, as when it runs out of
-//! time, the files disk can't be written or the user may no longer export the list, it tells the user
-//! that the export failed and deletes the ranges that it wrote.
-//!
-//! Each job appends its rows to a part of the file on the export's files disk, as a JSON line of
-//! cells for each row, and the callback writes the file from the parts as a stream, through its
-//! [`ExportFormat`](super::ExportFormat): a CSV file is the header and the rows one after the other,
-//! and a workbook takes the rows one at a time through `rust_xlsxwriter`'s constant memory mode.
-//! Neither holds the rows in memory. Once every job has run, whether the batch finished, failed or
-//! timed out, the parts are deleted.
-//!
-//! A `Queueable` can't be generic, so `#[halogen::resource]` and `#[halogen::relation_manager]`
-//! generate the plan, the batch's job and its callback for each resource and manager in the host
-//! crate. The plan and each job check the panel's access rule and the policy's `export` ability again
-//! before they read a record, and a relation manager's bind the manager to its owner again, as the
-//! owner's edit page does. The file sits in a directory of its user's own for the panel, the tenant
-//! and the resource it came from, or the manager and its owner record, which only their download
-//! through that resource or manager, in that panel and under that tenant, reaches: the notification
-//! that links to it is theirs alone, a user who may no longer list the resource's records can't reach
-//! it through another resource's URL, and one who left the tenant can't reach it under another that
-//! they still belong to.
+// A record that the list held at the start lands in one range alone, so the file holds it once however its values move
+// it while the jobs run. A `Queueable` can't be generic, so the macros generate the jobs in the host crate.
 
 use std::sync::Arc;
 use std::sync::atomic::{AtomicU64, Ordering};
@@ -49,8 +19,6 @@ use crate::schema::Status;
 use crate::workplace::Workplace;
 use crate::{Notification, NotificationAction, PanelUser};
 
-/// The directory of a files disk that holds the users' exported files and the failed rows of their
-/// imports, one directory for each user and resource.
 pub(crate) const DIRECTORY: &str = "halogen-files";
 
 /// How many records each job of a queued export writes, at most, as its plan splits the list.
@@ -86,17 +54,11 @@ pub struct QueuedExport {
     owner: String,
     request: ExportRequest,
     columns: Vec<ExportedColumn>,
-    /// The ID of the export's format, which the callback finds among the action's formats.
     format: String,
-    /// How many ranges the plan froze the records in, one for each job.
     ranges: u64,
-    /// The disk that holds the parts and the file, or the default disk.
     disk: Option<String>,
-    /// The panel and the tenant of the request that asked for the export, which its jobs and its
-    /// callback enter.
     #[serde(default)]
     workplace: Workplace,
-    /// The relation manager whose records it exports, of a record of `resource`, for a manager's.
     #[serde(default)]
     manager: Option<Managed>,
 }
@@ -130,13 +92,10 @@ impl QueuedExport {
         &self.id
     }
 
-    /// The directory of the export's files: its user's under the panel and the tenant that they asked in.
     fn directory(&self) -> String {
         workplace_owner(&self.owner, &self.workplace)
     }
 
-    /// What the export's files are kept and reached under: the resource's slug, or a relation
-    /// manager's path under its owner record.
     fn place(&self) -> String {
         place(&self.resource, self.manager.as_ref())
     }
@@ -316,7 +275,6 @@ impl QueuedExport {
             .await
     }
 
-    /// The rows of the parts, as their jobs wrote them, each a JSON line of cells.
     fn rows(&self, disk: Disk) -> impl Stream<Item = laravel::Result<Vec<Value>>> + Send + 'static {
         let parts: Vec<String> = (0..self.chunks()).map(|chunk| self.part_path(chunk)).collect();
         try_stream! {
@@ -360,28 +318,21 @@ impl QueuedExport {
     }
 }
 
-/// The error of a job whose user sees other columns than when they asked for the export.
 fn changed_columns() -> laravel::Error {
     laravel::abort_with(403, "the columns that the user may see changed during the export")
 }
 
-/// The directory of `user`'s files: their key, as the session stores it, in hex, which keeps any key
-/// one path segment.
+// In hex, which keeps any key one path segment.
 pub(crate) fn owner<U: Authenticatable>(user: &U) -> String {
     hex(&serde_json::to_string(&user.auth_id()).unwrap_or_default())
 }
 
-/// The directory of the files that `owner` exports or imports in `workplace`, the panel and the
-/// tenant of the request that asks: their own directory, then one of the panel's URL and the tenant's
-/// key, so that a download through another panel or under another tenant, which the user may still
-/// reach, finds nothing.
+// A download through another panel or under another tenant, which the user may still reach, finds nothing.
 pub(crate) fn workplace_owner(owner: &str, workplace: &Workplace) -> String {
     format!("{owner}/{}", hex(&workplace.key()))
 }
 
-/// What the files that a user exports or imports through the resource `resource` are kept under:
-/// its slug, or through its relation manager `manager`, the manager's path under its owner record, so
-/// that a download through another owner's manager finds nothing.
+// Under the manager's path, so that a download through another owner's manager finds nothing.
 pub(crate) fn place(resource: &str, manager: Option<&Managed>) -> String {
     match manager {
         Some(manager) => manager.path(resource),
@@ -389,20 +340,16 @@ pub(crate) fn place(resource: &str, manager: Option<&Managed>) -> String {
     }
 }
 
-/// The path of the file `name` that `owner` exported or imported through the resource `resource`, on
-/// its files disk. The resource's own directory keeps a download through another resource's URL,
-/// whose records the user may still list, from reaching it.
+// The resource's own directory keeps a download through another resource's URL, whose records the user may still list,
+// from reaching it.
 pub(crate) fn file_path(owner: &str, resource: &str, name: &str) -> String {
     format!("{DIRECTORY}/{owner}/{}/{name}", hex(resource))
 }
 
-/// The directory of the files disk where the jobs of `owner`'s export or import `id` through the
-/// resource `resource` keep their parts or rows until its callback writes the file.
 pub(crate) fn work_directory(owner: &str, resource: &str, id: &str) -> String {
     file_path(owner, resource, id)
 }
 
-/// `text` in hex, which keeps any text one path segment.
 fn hex(text: &str) -> String {
     text.bytes().map(|byte| format!("{byte:02x}")).collect()
 }

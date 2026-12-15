@@ -1,5 +1,4 @@
-//! The first sheet of an Excel workbook, read cell by cell with calamine, so that a cap stops it
-//! before it reads the rest.
+// Read cell by cell, so that a cap stops it before it reads the rest.
 
 use std::io::Cursor;
 
@@ -8,11 +7,7 @@ use zip::ZipArchive;
 
 use super::{Caps, Refused};
 
-/// The rows of the first sheet of the workbook `bytes`, each a list of its cells as text, without the
-/// blank rows, within `caps`. A number reads as a spreadsheet shows it, without a trailing `.0`, a
-/// date as `2026-12-07`, a date and time as `2026-12-07 09:30:00`, and a formula as its last result.
-/// A workbook whose files unpack to more than `unpacked` bytes is refused before calamine opens it,
-/// as it reads the shared strings whole before the first cell.
+// Refused before calamine opens it, as it reads the shared strings whole before the first cell.
 pub(crate) fn read(bytes: &[u8], caps: Caps, unpacked: u64) -> Result<Vec<Vec<String>>, Refused> {
     check_unpacked(bytes, unpacked)?;
     let mut workbook: Xlsx<_> = open_workbook_from_rs(Cursor::new(bytes)).map_err(|_| Refused::Unreadable)?;
@@ -41,8 +36,7 @@ pub(crate) fn read(bytes: &[u8], caps: Caps, unpacked: u64) -> Result<Vec<Vec<St
     Ok(sheet_rows.into_iter().map(|(_, cells)| cells).collect())
 }
 
-/// Whether the files of the archive `bytes` declare at most `limit` bytes unpacked in all. `zip`
-/// fails a read past a file's declared size, so those sizes bound what calamine unpacks.
+// `zip` fails a read past a file's declared size, so those sizes bound what calamine unpacks.
 fn check_unpacked(bytes: &[u8], limit: u64) -> Result<(), Refused> {
     let archive = ZipArchive::new(Cursor::new(bytes)).map_err(|_| Refused::Unreadable)?;
     let mut total = 0u64;
@@ -56,7 +50,6 @@ fn check_unpacked(bytes: &[u8], limit: u64) -> Result<(), Refused> {
     Ok(())
 }
 
-/// A cell's value as the text that a CSV file of the sheet would hold.
 fn text(value: &DataRef<'_>) -> String {
     match value {
         DataRef::String(text) | DataRef::DateTimeIso(text) | DataRef::DurationIso(text) => text.clone(),

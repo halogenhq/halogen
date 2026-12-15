@@ -1,6 +1,3 @@
-//! How a table counts its records (D42): exactly unless it opts in to a limit, past which the list
-//! shows the limit and more, with no last page.
-
 use super::{PaginationMode, Table};
 
 impl<M: 'static> Table<M> {
@@ -28,8 +25,6 @@ impl<M: 'static> Table<M> {
         self.pagination.count_limit
     }
 
-    /// What the table's count limit asks of it that it can't have, for `owner`'s boot check: a limit
-    /// on a table that counts no records, which pages without a total.
     pub(super) fn count_problems(&self, owner: &str) -> Vec<String> {
         let Some(limit) = self.pagination.count_limit else {
             return Vec::new();

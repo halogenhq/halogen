@@ -1,7 +1,3 @@
-//! The order of a table's records: the levels of its sort, which the query string's
-//! `sort=-published_at,title` asks for and its [`default_sort_by`](super::Table::default_sort_by)
-//! sets, each of which orders the records that the levels before it order alike.
-
 use std::marker::PhantomData;
 
 use laravel::db::Direction;
@@ -112,14 +108,11 @@ impl<M: HasQuery> Sort<M> {
     }
 }
 
-/// A level of a table's default sort.
 #[derive(Debug, Clone, PartialEq)]
 pub(crate) struct DefaultLevel {
     pub name: &'static str,
     pub direction: SortDirection,
-    /// Whether the level is a named sort, rather than the model column `name`.
     pub named: bool,
-    /// What orders a named sort's records, its `query_with`.
     pub order: Option<SortCallback>,
 }
 
@@ -142,8 +135,6 @@ pub enum SortTarget {
     Query(SortCallback),
 }
 
-/// The levels of `value`, a query string's `sort`, as in `-published_at,title`: at most
-/// [`MAX_SORT_LEVELS`], each named once, the first time.
 pub(crate) fn parse_levels(value: &str) -> Vec<SortLevel> {
     let mut levels: Vec<SortLevel> = Vec::new();
     for part in value.split(',').map(str::trim).filter(|part| !part.is_empty()) {
@@ -158,7 +149,6 @@ pub(crate) fn parse_levels(value: &str) -> Vec<SortLevel> {
     levels
 }
 
-/// `value` as one level: `name`, or `-name` from the highest value down.
 pub(crate) fn parse_level(value: &str) -> SortLevel {
     SortLevel {
         name: value.trim_start_matches('-').to_owned(),

@@ -1,8 +1,3 @@
-//! Custom filters, whose value is a typed [`Input`] that the filter's `query_with` receives: a
-//! [`QueryFilter`](super::query_filter::QueryFilter) whose form collects it, validated by the form's
-//! fields, or a [`HostFilter`] whose control is a component of the host's asset module
-//! ([`CustomFilter`](crate::custom::CustomFilter)), and the chips that say what each keeps.
-
 use std::marker::PhantomData;
 
 use laravel::validation::{InvalidInput, Rule, Rules};
@@ -85,7 +80,6 @@ pub trait FilterForm: Send + Sync {
 
 type BoxIndicators<I> = Box<dyn Fn(&I) -> Vec<Indicator> + Send + Sync>;
 
-/// The chips that a custom filter's `indicators_with` gives for its input `I`, if it gives any.
 struct Indicators<I>(Option<BoxIndicators<I>>);
 
 impl<I: Input> Indicators<I> {
@@ -97,7 +91,6 @@ impl<I: Input> Indicators<I> {
     }
 }
 
-/// The form of a [`QueryFilter`](crate::table::QueryFilter) over the input `I`.
 pub(crate) struct InputForm<I> {
     form: Form<I>,
     indicators: Indicators<I>,
@@ -115,14 +108,11 @@ impl<I: Input> InputForm<I> {
         self.indicators = Indicators(Some(Box::new(indicators)));
     }
 
-    /// The form's schema, which the filter's control draws.
     pub(crate) fn to_schema(&self) -> schema::Form {
         self.form.to_schema()
     }
 }
 
-/// The values of a filter's fields as its input reads them, typed as each field's type takes them
-/// from a query string.
 fn values<I: Input>(value: &FilterValue) -> Option<Map<String, Value>> {
     match value.to_json() {
         Value::Object(values) => Some(I::from_query(values)),
@@ -130,7 +120,6 @@ fn values<I: Input>(value: &FilterValue) -> Option<Map<String, Value>> {
     }
 }
 
-/// The input that `value`, a custom filter's value in the query string, decodes to.
 pub(crate) fn input<I: Input>(value: &FilterValue) -> Option<I> {
     I::decode(values::<I>(value)?).ok()
 }
