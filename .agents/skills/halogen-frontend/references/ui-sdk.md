@@ -1,0 +1,50 @@
+# UI SDK
+
+Halogen is built on UI SDK the way that UI SDK documents it. Read the `ui-sdk` skill first. It comes from the installed package, so it matches the version that the code runs on. This page adds what Halogen decides on top.
+
+## Find the part
+
+1. Open `node_modules/@ui-sdk/react/docs/llms.txt`, then the component's page: its composition, its API, its state attributes and the reasons of its change callback.
+2. No page? Look the behaviour up in the skill's `references/build-interface.md`. A listbox, menu, dialog, tab list, slider, toolbar, tree, live region or measured popup written by hand needs a reason that the review can check. `roadmap/research/ui-sdk-conformance-2026-12-10.md` has the ones that Halogen accepts.
+3. Still missing? Name its WAI-ARIA pattern and build a primitive in core, by `references/create-component.md`: `definePrimitive` over the public blocks, such as `createRovingFocus`, `createReorder` or `createFocusRecovery`. `sortable.ts`, `stepper.ts` and `rows.ts` are Halogen's three. The renderer draws one with `createParts`.
+4. When the docs and the declarations leave a question open, answer it with a small test, never from `dist/*.js`.
+
+Number fields are the documented exception to UI SDK's Number Input, which reverts what it can't read and holds a number. Halogen keeps the text and the digits for the server (P58's Gaps).
+
+## Registry primitives
+
+`components/ui/` is what `npx shadcn@<pinned>` writes for the base in `components.json`. Nobody edits it, the formatter and the linter skip it, and `ui:check` compares it.
+
+- Compose around a primitive in the component that uses it, or in `components/patterns/` when two do, with its CSS in core's `css/patterns/`.
+- Import a UI SDK part directly when the registry has none, as the image cropper's, the date parts', the OTP input's, the Trigger Menu's and the File Input's.
+- The registry's primitives use their own `cn`. A class with one of the preset's names may need its own check when it passes through `className`.
+
+## Compose
+
+- Change an element with `render={<Link .. />}`, and keep its semantics.
+- Style from `data-slot` and the state attributes. Write `data-[selected]:`, since the shadcn variant expects a value that UI SDK doesn't set.
+- A popup opens in the browser's top layer, without a portal or a `z-index`. Pass `container` when a form in a dialog must stay apart from the form around it.
+- `ResponsiveDialog` is a bottom sheet under `sm` and a dialog above. A component that chooses by window reads `useIsBelow`.
+- Name what has no visible label from the catalog: a range's thumbs, a search, a calendar's trigger, an editable cell.
+- A disabled choice that must keep the focus is `aria-disabled`, with its reason where the user can reach it.
+- A menu holds items, groups and separators. Put a search field with links in a popover.
+- A danger dialog focuses its heading, any other its first field or its button, and the focus returns to what opened it, or to what took its place (P35).
+- `announce` speaks what changed without the focus, and the layout calls `prepareAnnouncements` before the first one.
+- Directions are logical (`ms-`, `end-`, `text-start`), and no provider is needed for them, for tooltips or for the nonce.
+
+## Agents
+
+UI SDK's skill ends each path with agent tools. Halogen's rule on them is in `halogen-components`, and until that phase no component passes `agent`.
+
+## Report a defect
+
+Follow the skill's `references/report-a-bug.md`: reproduce it with UI SDK's parts alone, compare the pin with the latest release, and search the project's issues. A defect of the registry's files belongs to shadcn/ui. Give the maintainer the title, the text, the reproduction and the search. The orchestrator files it. A workaround has a one-line comment with the issue, and its entry in the phase's Gaps.
+
+## Upgrade
+
+1. Read the releases since the pin, and the Gaps and workarounds that they close.
+2. Pin the same exact `@ui-sdk/core` in `packages/core` and `packages/react`, and the matching `@ui-sdk/react`. Run `npm install`, which links the new skill.
+3. Read the skill again, and the pages of the parts that changed.
+4. Align shadcn's version in `ui:check` and in the manifests. Run its `add --diff`, then write the primitives again with `--overwrite`, unchanged.
+5. Adapt the callers through the public API, and delete each workaround with its test, its boot check and its entry in the Gaps.
+6. Check Number Input again against what Halogen needs.
