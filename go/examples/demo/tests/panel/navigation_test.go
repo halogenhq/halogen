@@ -2,11 +2,14 @@ package panel
 
 import (
 	"encoding/json/v2"
+	"maps"
 	"regexp"
 	"slices"
 	"strings"
 	"testing"
 
+	"go.laravel.com/db"
+	"go.laravel.com/model"
 	"go.laravel.com/webtest"
 
 	"halogenhq.dev/halogen/schema"
@@ -142,34 +145,41 @@ func onceProps(t *testing.T, page *webtest.Response) (string, map[string]string)
 	return read.Version, keys
 }
 
-func TestTheBrowserKeepsTheSidebarFromPageToPage(t *testing.T) {
+// A visit from the page that gave the once props under keys.
+func visit(browser *webtest.Client, version string, keys map[string]string, url string) *webtest.Response {
+	return browser.WithHeader("X-Inertia", "true").WithHeader("X-Inertia-Version", version).
+		WithHeader("X-Inertia-Except-Once-Props", strings.Join(slices.Sorted(maps.Values(keys)), ",")).Get(url).AssertOK()
+}
+
+func TestAMembersSidebarFollowsTheirRoleAndNotTheirOtherAttributes(t *testing.T) {
 	client := tests.New(t)
+	ctx := client.Context()
+	author := tests.Staff(t, ctx, models.RoleAuthor)
+	browser := tests.AsUser(client, author)
+	version, keys := onceProps(t, browser.Get("/admin/forge/comments").AssertOK())
 
-	editor := tests.As(t, client, models.RoleEditor)
-	version, keys := onceProps(t, editor.Get("/admin/forge/posts").AssertOK())
-	for _, prop := range []string{"panel.navigation", "panel.userMenu", "panel.creatableResources"} {
-		if !strings.HasPrefix(keys[prop], "halogen.") {
-			t.Fatalf("the page keeps %s under %q", prop, keys[prop])
-		}
+	// Nothing in the sidebar reads the author's bio.
+	if err := model.Update(ctx, author, db.Values{"bio": "Writes on databases."}); err != nil {
+		t.Fatal(err)
 	}
-	kept := strings.Join([]string{keys["panel.navigation"], keys["panel.userMenu"], keys["panel.creatableResources"]}, ",")
+	visit(browser, version, keys, "/admin/forge/comments").
+		AssertPropMissing("panel.navigation").AssertPropMissing("panel.userMenu").AssertPropMissing("panel.creatableResources")
 
-	// A visit from a page that holds them computes none of them, and still
-	// shares the rest of the panel.
-	next := editor.WithHeader("X-Inertia", "true").WithHeader("X-Inertia-Version", version).
-		WithHeader("X-Inertia-Except-Once-Props", kept).Get("/admin/forge/tags").AssertOK()
-	next.AssertPropMissing("panel.navigation").AssertPropMissing("panel.userMenu").AssertPropMissing("panel.creatableResources").
-		AssertProp("panel.path", "/admin/forge")
-
-	// Another member's sidebar is theirs, under a key of their own.
-	_, author := onceProps(t, tests.As(t, client, models.RoleAuthor).Get("/admin/forge/posts").AssertOK())
-	if author["panel.navigation"] == keys["panel.navigation"] {
-		t.Errorf("the author keeps the editor's sidebar, %s", author["panel.navigation"])
+	// A contributor files no post.
+	if err := model.Update(ctx, author, db.Values{"role": models.RoleContributor}); err != nil {
+		t.Fatal(err)
 	}
+	desks := sidebar(t, visit(tests.AsUser(client, author), version, keys, "/admin/forge/comments"))
+	if posts := desks["Newsroom"].Items[0]; posts.URL != "/admin/forge/posts" || len(posts.Children) > 0 {
+		t.Errorf("the contributor's posts are %+v", posts)
+	}
+
 	// The Anvil's items lead under The Anvil.
-	_, anvil := onceProps(t, editor.Get("/admin/anvil/posts").AssertOK())
-	if anvil["panel.navigation"] == keys["panel.navigation"] {
-		t.Errorf("The Anvil keeps The Forge's sidebar, %s", anvil["panel.navigation"])
+	editor := tests.As(t, client, models.RoleEditor)
+	version, keys = onceProps(t, editor.Get("/admin/forge/posts").AssertOK())
+	anvil := sidebar(t, visit(editor, version, keys, "/admin/anvil/posts"))
+	if posts := anvil["Newsroom"].Items[0]; posts.URL != "/admin/anvil/posts" {
+		t.Errorf("The Anvil's posts are %+v", posts)
 	}
 }
 

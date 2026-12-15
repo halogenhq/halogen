@@ -29,6 +29,7 @@ A denied operation can return `403`; a missing or out-of-scope record returns `4
 | Method | Path | Response |
 |---|---|---|
 | GET | `/vendor/halogen-{renderer}/{path}` | Compressed renderer assets |
+| GET | `/{path}` | A file of the application's public directory that the panel loads: its theme, a stylesheet or an asset module's file, compressed |
 | POST | `{panel}/csp-reports` | CSP report ingestion, when enabled |
 | GET | `{panel}/ready` | `204` when ready, `503` when checks fail |
 | GET | `{panel}/manifest.webmanifest` | Manifest when enabled, otherwise `404` |

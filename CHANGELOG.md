@@ -7,9 +7,14 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 ### Added
 
 - `@halogenhq/core` exports `keepSame`, which keeps the identity of the values that a response brings unchanged.
+- `@halogenhq/core` exports `yieldToWrites`, the options of a reload that a write cancels.
+- `@halogenhq/core` exports `visitOptions`, Inertia's global visit options, which a renderer passes to `createInertiaApp`.
+- `halogen::is_session_read_only`, and Go's `halogen.IsSessionReadOnly`, tell a panel's middleware that what the request writes to the session is lost.
 - A renderer's bundle can hold a Brotli copy beside a file, such as `app.js.br`, which a browser that accepts Brotli gets. The React renderer ships one for each script and stylesheet from 1 KiB.
 - The first page prefetches the code of the panel's other pages.
 - `{renderer}` in the path of an HTTP case is the ID of the renderer that drew the case's last page.
+- An HTTP case's `keepsOnceProps` sends the once props of its last page, and `"$absent"` stands for a key that isn't there.
+- `@halogenhq/core` exports `rememberedQuery`, `rememberQuery`, `rememberedUrl` and `subscribeToRememberedQueries`, and `@halogenhq/core/table` `arrivalQuery` and `opensDefaultView`.
 
 ### Changed
 
@@ -18,12 +23,27 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - The React renderer's bundle is cut by page, so a page's first load fetches a few chunks where it fetched over a hundred. A page's layout loads beside it, its controls, charts and tables as it resolves, and an action's dialog from pointer down or focus.
 - `className` on a primitive of `@halogenhq/react` replaces the primitive's own class when it has one of the preset's names, as `h-control` does `h-8`.
 - The renderer's files have a weak `ETag` and `Vary: Accept-Encoding`, and a conditional request gets a 304 in both editions.
+- The panel serves the theme, the stylesheets and the asset modules that it loads from the public directory, compressed once and immutable at their content hash. A public asset module's `?id=` is the hash of its file.
+- Go compresses the panel's documents and JSON with gzip.
+- The browser keeps the navigation, the user menu and the creatable resources under a hash of their contents, which every instance of a deploy shares, until they change.
+- The panel's links to a list or a dashboard carry the query that the browser remembers, so the page opens on it with one visit.
+- Go decides who may use the panel once per request.
 - The form session keeps the draft under `draftKey` and autosaves after `autosave.delay`, options that `useFormStore` takes too. `FormStore.autosave` is the last autosave's status, where it was a function.
+- A panel's requests that only read the session run side by side: the reloads that a page sends by itself, Precognition, reads that answer JSON, uploads, a discussion's messages and channel authorizations. The session lock holds for writes, page visits and the visits that the user starts on a page, such as a search.
+- A request that only reads the session doesn't extend it, so a tab with a live list or the bell logs out `SESSION_LIFETIME` minutes after its user's last visit or write. Validation as the user types doesn't extend it either.
+- A handler that writes the session in a request that only reads it fails the request under `APP_DEBUG` and in tests.
+- A renderer sends `X-Halogen-Save-Session: true` with each write visit and each synchronous partial one, which core's `visitOptions` does.
+- `@halogenhq/core`'s `trackRequests`, `isRequesting`, `subscribeToRequests` and `afterRequests` are `trackVisits`, `isVisiting`, `subscribeToVisits` and `afterVisits`, which follow the router's visits alone.
+- `requestJson` sends every request at once and has no `background` option, and `retryingLockedSession` is gone: a `423` shows its toast without a second try.
+- `@halogenhq/react`'s `useIsRequesting` is `useIsWriting`.
+- A step of an HTTP case sends the cookies that every step of its persona before it set.
 
 ### Fixed
 
 - A search, a filter or a tab that follows "select every matching record" leaves none of its rows selected.
 - An action that opens after another shows none of what the first read of its record.
+- A poll or a prefetch never takes the toast of a save.
+- The sidebar marks the Dashboard, and a page whose item matches its exact path, while the address has a query. An `activePattern` without a query matches the path alone.
 
 ## [0.4.0] - 2026-12-16
 
@@ -162,6 +182,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Fixed
 
+- The login page keeps what the user types while the panel's bundle starts: a password typed as the form took over was lost.
+- A form with a collaborative rich editor opens clean over a draft that holds the saved value: a link, a list or an image at the end marked it as unsaved, and leaving the page asked first.
 - A form's action bar draws its hairline and its tone only while the window's bottom holds it, in every browser, and across the whole page. `@halogenhq/core`'s `watchStuck` marks it, and its `sticky-action-bar-row` utility is part of `sticky-action-bar`.
 - A modal's scrolling fields, a filter panel of a fixed height and a table's title show the whole focus ring of their controls.
 - A numeric or end-aligned column shows its value, its description and its list's items on the same side, and a short description keeps to one line.

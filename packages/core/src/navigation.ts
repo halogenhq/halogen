@@ -8,13 +8,15 @@ export function navigationPlace(panel: Pick<Panel, 'topNavigation' | 'withoutNav
     return panel.topNavigation ? 'topbar' : 'sidebar';
 }
 
+// A pattern without a query leaves the page's out, since a list's link carries the one that the user left it with.
 export function matches(pattern: string, url: string): boolean {
+    const end = pattern.includes('?') ? /#/ : /[?#]/;
     const source = pattern
         .split('*')
         .map((part) => part.replace(/[.+?^${}()|[\]\\]/g, '\\$&'))
         .join('.*');
 
-    return new RegExp(`^${source}$`).test(url);
+    return new RegExp(`^${source}$`).test(url.split(end, 1)[0] ?? '');
 }
 
 // A navigation that hides the children shows their activity on the item.

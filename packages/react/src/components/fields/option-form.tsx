@@ -36,8 +36,7 @@ export function OptionFormDialog({ url, title, draft, onSaved, onClosed }: Props
     const t = useTranslator();
     const [open, setOpen] = useState(true);
     const [busy, setBusy] = useState(false);
-    // The user opened the modal, so the form loads at once, even while a save is in flight.
-    const { data: form, error } = useJson<OptionForm>(url, { background: false });
+    const { data: form, error } = useJson<OptionForm>(url);
     const failed = error !== undefined;
 
     return (

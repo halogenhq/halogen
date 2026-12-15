@@ -1079,6 +1079,7 @@ describe('saved views', () => {
             columnOrder: [],
             pinned: [],
             columnSizing: {},
+            density: 'compact' as const,
         };
         const savedViews = {
             views: [
@@ -1096,6 +1097,93 @@ describe('saved views', () => {
         const columns = [column('title', 'Title'), { ...column('status', 'Status'), toggleable: true }];
         const table = renderTable(undefined, { columns }, { savedViews, url: '/admin/posts' });
         await waitFor(() => expect(within(table).queryByRole('columnheader', { name: 'Status' })).toBeNull());
+    });
+});
+
+describe('the query that the browser remembers', () => {
+    const KEY = 'halogen:list:guest:/admin/posts';
+    const arriveAt = (url: string) => window.history.replaceState(null, '', url);
+    let visits: () => unknown[];
+    beforeEach(() => {
+        const visit = vi.spyOn(router, 'visit').mockImplementation(() => {});
+        visits = () => visit.mock.calls.map(([url]) => url);
+    });
+    afterEach(() => {
+        localStorage.clear();
+        arriveAt('/');
+    });
+
+    const defaultView = (search: string) => ({
+        views: [
+            {
+                id: '1',
+                name: 'Drafts',
+                state: { query: search, layout: null },
+                shared: false,
+                isDefault: true,
+                isOwn: true,
+            },
+        ],
+        canShare: false,
+    });
+
+    it('is the last one the list showed, without a visit for a link that carried it', () => {
+        localStorage.setItem(KEY, 'search=rust');
+        arriveAt('/admin/posts?search=rust');
+        renderTable();
+        expect(visits()).toEqual([]);
+        expect(localStorage.getItem(KEY)).toBe('search=rust');
+        cleanup();
+
+        arriveAt('/admin/posts?tab=drafts');
+        renderTable();
+        expect(visits()).toEqual([]);
+        expect(localStorage.getItem(KEY)).toBe('tab=drafts');
+    });
+
+    it('comes back after a redirect to the bare list, once', () => {
+        localStorage.setItem(KEY, 'search=rust');
+        arriveAt('/admin/posts');
+        renderTable();
+        expect(visits()).toEqual(['/admin/posts?search=rust']);
+        expect(localStorage.getItem(KEY)).toBe('search=rust');
+    });
+
+    it('is forgotten as the user clears it, and by a list that keeps none', () => {
+        const at = (query: TableQuery, table: Partial<Resource['table']> = {}) => (
+            <DataTable resource={resource(undefined, table)} records={records} can={{}} query={query} />
+        );
+        arriveAt('/admin/posts?search=rust');
+        const { rerender } = render(at(query));
+        expect(localStorage.getItem(KEY)).toBe('search=rust');
+        arriveAt('/admin/posts');
+        rerender(at({ ...query }));
+        expect(visits()).toEqual([]);
+        expect(localStorage.getItem(KEY)).toBeNull();
+        cleanup();
+
+        localStorage.setItem(KEY, 'search=ada%40example.com');
+        render(at(query, { withoutQueryPersistence: true }));
+        expect(visits()).toEqual([]);
+        expect(localStorage.getItem(KEY)).toBeNull();
+    });
+
+    it("gives way to the user's default view, which the server opens the bare list with", () => {
+        const { rerender } = render(<DataTable resource={resource()} records={records} can={{}} query={query} />);
+        arriveAt('/admin/posts?search=rust');
+        rerender(<DataTable resource={resource()} records={records} can={{}} query={{ ...query }} />);
+        expect(localStorage.getItem(KEY)).toBe('search=rust');
+        const savedViews = defaultView('tab=drafts');
+        rerender(<DataTable resource={resource()} records={records} can={{}} query={query} savedViews={savedViews} />);
+        expect(localStorage.getItem(KEY)).toBeNull();
+        expect(visits()).toEqual([]);
+        cleanup();
+
+        // Saved in another browser, so this one's link still carried its last query.
+        localStorage.setItem(KEY, 'search=rust');
+        renderTable(undefined, {}, { savedViews });
+        expect(visits()).toEqual(['/admin/posts']);
+        expect(localStorage.getItem(KEY)).toBeNull();
     });
 });
 

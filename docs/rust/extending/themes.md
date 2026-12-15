@@ -65,7 +65,7 @@ npm install --save-dev tailwindcss @tailwindcss/cli @halogenhq/react
 npx @tailwindcss/cli -i resources/css/halogen/theme.css -o public/build/halogen/theme.css --minify
 ```
 
-Deploy `public/build/halogen/theme.css` with the application. A missing file or a path outside the public directory fails the boot check. Production reads the file once and debug mode reads it on each request. The content hash joins the Inertia version. Preset crates still layer over the compiled file.
+Deploy `public/build/halogen/theme.css` with the application. A missing file or a path outside the public directory fails the boot check. The panel serves the file itself, compressed, at its own URL with its content hash as `?id=`, where the browser keeps it until the hash changes. Production reads and compresses the file once, and debug mode reads it on each request. The hash also joins the Inertia version. Preset crates still layer over the compiled file.
 
 ## Write a theme crate
 

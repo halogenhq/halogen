@@ -127,7 +127,10 @@ pub async fn run(
     })
     .await;
     // A page deep in the list, turned from the one before it, which carries the total that the list counted.
-    let readers = Subscriber::query().count().await?;
+    let readers = Subscriber::query()
+        .filter(Subscriber::publication_id.eq(forge.id))
+        .count()
+        .await?;
     run.visit("subscribers: deep page", async |_| {
         Ok(reload(
             panel()
@@ -253,7 +256,7 @@ pub async fn run(
     }
 
     // The oldest posts, on the list's last page, which the list reads from its end.
-    let total = Post::query().count().await?;
+    let total = Post::query().filter(Post::publication_id.eq(forge.id)).count().await?;
     run.visit("posts: last page", async |_| {
         Ok(visit(
             panel()
@@ -301,7 +304,7 @@ pub async fn run(
     // all. A user may start ten exports a minute, so each sample starts a minute after the last, once the last sample's
     // file is gone from the files disk. The clock stays where the last sample left it: the limiter has counted those
     // minutes, and a clock taken back to the present would find the next scale's exports throttled.
-    let posts = Post::query().count().await?;
+    let posts = Post::query().filter(Post::publication_id.eq(forge.id)).count().await?;
     let is_queued = posts > MAX_ROWS;
     let name = if is_queued {
         "posts: queued export"

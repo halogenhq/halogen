@@ -95,9 +95,19 @@ test("a list returns to the user's last search, which a logout forgets for the n
     await page.getByText(/^Showing 1 to \d+ of \d+ results?/).waitFor();
     await sidebarLink(page, 'Dashboard').click();
     await page.waitForURL('/admin/forge');
+    const asked = new Set<string>();
+    page.on('request', (request) => {
+        const { pathname, search } = new URL(request.url());
+        const isVisit = isInertia(request) && !request.headers()['x-inertia-partial-component'];
+        if (isVisit && pathname === '/admin/forge/posts') asked.add(search);
+    });
     await sidebarLink(page, 'Posts').click();
     await page.waitForURL(/search=rust/);
     await expect(page.getByLabel('Search'), 'the sidebar returns to the last search').toHaveValue('rust');
+    // The link's prefetch may go out beside the click's visit.
+    expect([...asked], "the sidebar's link asks for the last search alone, never for the bare list").toEqual([
+        '?search=rust',
+    ]);
 
     // Subscribers are searched by their email addresses, which the browser never keeps.
     await page.goto('/admin/forge/subscribers?search=example.net');

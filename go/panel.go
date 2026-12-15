@@ -49,6 +49,7 @@ type Panel[U auth.Authenticatable] struct {
 	loginField            string
 	userName              func(user *U) string
 	access                func() auth.Ability[U]
+	decided               func(ctx context.Context, user string) (struct{}, error)
 	renderer              Renderer
 	rendererBundle        RendererBundle
 	resources             []resourceFor[U]
@@ -111,6 +112,9 @@ type Panel[U auth.Authenticatable] struct {
 func NewPanel[U auth.Authenticatable](id string, access func() auth.Ability[U]) *Panel[U] {
 	p := &Panel[U]{id: id, path: "/" + id, loginField: "email", access: access, encryptHistory: true, accounts: accountflows.New[U]()}
 	p.shell.clusterTarget = p.clusterTarget
+	p.decided = laravel.OnceFor(func(ctx context.Context, _ string) (struct{}, error) {
+		return struct{}{}, auth.Authorize(ctx, p.access())
+	})
 
 	return p
 }

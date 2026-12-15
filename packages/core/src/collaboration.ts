@@ -49,13 +49,15 @@ export type CollaborationTransport = {
     send(update: Uint8Array, initial: boolean): Promise<boolean>;
 };
 
-// The sync route at `url` as a transport. Each request waits for a save in flight rather than race it for the session.
+// The sync route at `url` as a transport.
 export function httpTransport(url: string): CollaborationTransport {
     const request = <T>(method: 'get' | 'post', data?: CollaborationUpdate, stateVector?: Uint8Array) =>
-        requestJson<T>(
-            { method, url, params: stateVector ? { state_vector: toBase64(stateVector) } : undefined, data },
-            { background: true },
-        );
+        requestJson<T>({
+            method,
+            url,
+            params: stateVector ? { state_vector: toBase64(stateVector) } : undefined,
+            data,
+        });
     return {
         fetch: async (stateVector) => {
             const { update } = await request<CollaborationSync>('get', undefined, stateVector);

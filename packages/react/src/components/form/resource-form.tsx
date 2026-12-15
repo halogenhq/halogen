@@ -18,11 +18,12 @@ import {
     type Resource,
     type ResourceRecord,
 } from '@halogenhq/core';
-import { Link, usePage } from '@inertiajs/react';
+import { usePage } from '@inertiajs/react';
 import { useEffect, useEffectEvent, useMemo, useRef, useState } from 'react';
 import { controlSurface } from '@/components/fields/control-state';
 import { FormActionsBar } from '@/components/form/form-actions-bar';
 import { FormRenderer } from '@/components/form/form-renderer';
+import { PanelLink } from '@/components/panel-link';
 import { Banner } from '@/components/patterns/banner';
 import { hasWizard, WizardActions } from '@/components/layouts/wizard-actions';
 import { LiveFieldsContext, RecordPresence, type LiveFields } from '@/components/presence-avatars';
@@ -195,7 +196,7 @@ function DraftedForm({
             </>
         );
     const cancel = (
-        <Button variant="outline" className={cn('h-control', controlSurface)} render={<Link href={base} />}>
+        <Button variant="outline" className={cn('h-control', controlSurface)} render={<PanelLink href={base} />}>
             {t('actions.cancel')}
         </Button>
     );

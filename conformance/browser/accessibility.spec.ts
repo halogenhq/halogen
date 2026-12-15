@@ -467,13 +467,15 @@ test.describe('with reduced motion', () => {
             await chart.scrollIntoViewIfNeeded();
             await chart.getByRole('img', { includeHidden: true }).waitFor();
         }
-        // A widget that is still loading pulses its skeletons, which the page shows until each widget has drawn.
-        await expect(page.getByRole('status', { name: /^Loading / })).toHaveCount(0);
-        expect(
-            await page.evaluate(() =>
-                document.getAnimations().filter((animation) => animation.playState === 'running'),
-            ),
-            'nothing moves on the dashboard',
-        ).toEqual([]);
+        // What is still loading pulses its skeletons, a widget's and an editable column's among them.
+        await expect
+            .poll(
+                () =>
+                    page.evaluate(
+                        () => document.getAnimations().filter((animation) => animation.playState === 'running').length,
+                    ),
+                { message: 'nothing moves on the dashboard' },
+            )
+            .toBe(0);
     });
 });

@@ -23,12 +23,12 @@
 
 | Task | Scope | Size | Wave | Status |
 |---|---|---|---|---|
-| T74.1 | **A trace in the browser suite.** Request depth, requests, bytes, long tasks, event durations and React commits on The Forge's dashboard, posts list and post edit, cold and repeated. `size-limit` per page over the manifest's static closure, layout included (T38.13) | M | E1 | todo |
-| T74.2 | **Plans and gaps in the benches.** MySQL's plans, for its 166 s filter and 93.6 s dashboard. Go's deep page, last page, edit, save and dashboard. A CPU and allocation profile of the list and the bell in both editions | M | E1 | todo |
-| T74.3 | **Work that the response names starts at once.** The layout is a static import of its page, `resolve` starts the controls and charts that the props name, a modal's chunk and its data load together | M | E1 | todo |
-| T74.4 | **Stable contexts.** The locale and the panel in their own contexts, a row's selection read from the table's atoms, the shell in memoized parts, and a lint that keeps `usePage()` out of cells | M | E1 | todo |
-| T74.5 | **The draft and autosave timers in core's form session.** A draft is remembered when typing pauses, before a visit and when the page is hidden | S | E1 | todo |
-| T74.6 | **The bundle cut by page family.** Rolldown groups, the table, relation managers, dashboard filters, wizard and conflict dialog lazy, files compressed once at build, one `cn` engine, the text font preloaded if the trace supports it | M | E1 | todo |
+| T74.1 | **A trace in the browser suite.** Request depth, requests, bytes, long tasks, event durations and React commits on The Forge's dashboard, posts list and post edit, cold and repeated. `size-limit` per page over the manifest's static closure, layout included (T38.13) | M | E1 | done |
+| T74.2 | **Plans and gaps in the benches.** MySQL's plans, for its 166 s filter and 93.6 s dashboard. Go's deep page, last page, edit, save and dashboard. A CPU and allocation profile of the list and the bell in both editions | M | E1 | in progress |
+| T74.3 | **Work that the response names starts at once.** The layout is a static import of its page, `resolve` starts the controls and charts that the props name, a modal's chunk and its data load together | M | E1 | done |
+| T74.4 | **Stable contexts.** The locale and the panel in their own contexts, a row's selection read from the table's atoms, the shell in memoized parts, and a lint that keeps `usePage()` out of cells | M | E1 | done |
+| T74.5 | **The draft and autosave timers in core's form session.** A draft is remembered when typing pauses, before a visit and when the page is hidden | S | E1 | done |
+| T74.6 | **The bundle cut by page family.** Rolldown groups, the table, relation managers, dashboard filters, wizard and conflict dialog lazy, files compressed once at build, one `cn` engine, the text font preloaded if the trace supports it | M | E1 | done |
 | T74.7 | **Requests that only read the session.** See the notes | L | E2 | todo |
 | T74.8 | **Icons as data.** The props that carry an icon's name carry its drawing, and the shell paints it (D13) | M | E2 | todo |
 | T74.9 | **The catalog as an asset.** One hashed module per locale in place of the `translations` prop | M | E2 | todo |
@@ -82,3 +82,26 @@
 5. **E5:** T74.20 ‖ T74.21.
 
 After E5 the traces and benches run again on the same machine, and `docs/*/concepts/performance.md` is rewritten from them.
+
+## Outcomes
+
+**E1** (#256 to #261). The trace read `main` before it at `24467ad4d` and after it at `2dc91ff34`, on The Forge in Rust. The milliseconds are on a processor four times slower than the runner's.
+
+| Page, first visit | Requests | kB | Rounds until usable, in all | Usable |
+|---|---|---|---|---|
+| Dashboard | 216 to 95 | 1,275 to 1,117 | 3, 9 to 3, 8 | 1,632 to 1,487 ms |
+| Posts list | 200 to 81 | 1,254 to 1,121 | 3, 9 to 3, 10 | 3,208 to 2,931 ms |
+| Post edit | 273 to 92 | 1,406 to 1,190 | 5, 11 to 4, 10 | 3,654 to 3,476 ms |
+
+| Main thread, each | Before | After |
+|---|--:|--:|
+| A letter typed in the post form | 155 ms | 85 ms |
+| A row selected in the posts list | 447 ms | 265 ms |
+| A badge response on the posts list | 473 ms | 245 ms |
+
+- The JavaScript that a page loads before it shows, in Brotli: login 236.9 to 218.4 kB, dashboard 372.0 to 256.0, list 348.2 to 301.5, create 313.3 to 284.1, edit 394.4 to 284.5, view 404.4 to 284.6.
+- A repeat visit asks as often as it did, in rounds that wait for the session one after another (T74.7). It is usable 1 to 10 % sooner.
+- An icon is still a file of its own (T74.8).
+- The posts list takes one round more in all on a first visit. The trace names each round's requests, so T74.7 reads which one waits and takes it out.
+- The time until usable is the main thread's work: 4.3 s of long tasks on the posts list. That is E3's.
+- T74.2's code is merged. Its Go numbers and a million rows on MySQL wait for a run after #260.

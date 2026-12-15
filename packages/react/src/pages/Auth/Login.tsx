@@ -1,6 +1,6 @@
 import { frameDraft, loginLabel, translator, type SharedProps, type AuthLoginProps } from '@halogenhq/core';
 import { Link, router, usePage } from '@inertiajs/react';
-import { useLayoutEffect, useState } from 'react';
+import { useEffectEvent, useLayoutEffect, useState } from 'react';
 import { controlSurface } from '@/components/fields/control-state';
 import { FormRenderer } from '@/components/form/form-renderer';
 import { Icon } from '@/components/icon';
@@ -20,27 +20,27 @@ type Props = AuthLoginProps;
 // The plain login form that the page draws before the bundle runs, which posts without it.
 const FRAME = 'form[data-halogen-login]';
 
-// `undefined` once the page no longer shows the plain form.
-function readFrame(loginField: string) {
-    const frame = document.querySelector<HTMLFormElement>(FRAME);
-    if (!frame) return undefined;
-    const active = document.activeElement;
-    const focused = active instanceof HTMLInputElement && frame.contains(active) ? active.name : undefined;
-    return { draft: frameDraft(new FormData(frame), loginField), focused };
-}
-
-// This form takes the plain form's place: it starts from what the user typed there, takes the focus of the field they
-// were in and removes it. A button of the panel's social login is a plain link, since the redirect leaves the
-// application.
+// This form takes the plain form's place, with what the user typed there and the focus of the field they were in. A
+// button of the panel's social login is a plain link, since the redirect leaves the application.
 export default function Login({ form, url, requestPasswordResetUrl, registrationUrl, socialProviders = [] }: Props) {
     const t = useTranslator();
     const { panel } = usePage().props;
-    const [frame] = useState(() => readFrame(panel.loginField));
-    const store = useFormStore({ components: form.components, operation: 'create', draft: frame?.draft });
+    const store = useFormStore({ components: form.components, operation: 'create' });
+    const [frame, setFrame] = useState<{ focused?: string }>();
 
-    useLayoutEffect(() => {
-        document.querySelector(FRAME)?.closest('[data-halogen-shell]')?.remove();
-    }, []);
+    // As this form commits, so that nothing typed while it renders is lost: the browser hands over no key before the
+    // render that the new state starts from a layout effect is done.
+    const takeFrame = useEffectEvent(() => {
+        const plain = document.querySelector<HTMLFormElement>(FRAME);
+        if (!plain) return;
+        const active = document.activeElement;
+        setFrame({ focused: active instanceof HTMLInputElement && plain.contains(active) ? active.name : undefined });
+        for (const [name, value] of Object.entries(frameDraft(new FormData(plain), panel.loginField))) {
+            if (store.fields.some((field) => field.name === name)) store.setValue(name, value);
+        }
+        plain.closest('[data-halogen-shell]')?.remove();
+    });
+    useLayoutEffect(() => takeFrame(), []);
 
     return (
         <>

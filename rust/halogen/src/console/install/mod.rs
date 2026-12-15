@@ -151,6 +151,13 @@ pub(crate) fn scaffold(base: &Path, renderer: &PanelRenderer, options: Options) 
     if options.imports {
         project.imports(&mut notes)?;
     }
+    if options.ai && user.is_some_and(|source| !source.contains("MustVerifyEmail")) {
+        notes.push(Note::Warn(format!(
+            "The OAuth server finds an identity provider's user by their verified email address: derive \
+             `laravel::auth::MustVerifyEmail` on `User` in {USER_MODEL}, and mark the handler that its \
+             verification links open `#[laravel::auth::page(verify_email)]`."
+        )));
+    }
     if options.agents {
         project.agents(&mut notes)?;
     }

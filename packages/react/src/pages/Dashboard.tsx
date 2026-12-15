@@ -1,17 +1,16 @@
 import {
     breadcrumbItems,
     linkCacheTags,
-    readJson,
-    removeStorage,
+    rememberedQuery,
+    rememberQuery,
     translator,
-    userStorageKey,
-    writeJson,
     type DashboardProps,
     type FormValues,
     type SharedProps,
 } from '@halogenhq/core';
-import { Link, router, usePage } from '@inertiajs/react';
+import { router, usePage } from '@inertiajs/react';
 import { useEffect, useEffectEvent, useRef } from 'react';
+import { PanelLink } from '@/components/panel-link';
 import { SubNavigation } from '@/components/sub-navigation';
 import { Suspense } from '@/components/suspense';
 import { Card, CardHeader, CardTitle } from '@/components/ui/card';
@@ -39,18 +38,18 @@ export default function Dashboard({ dashboard, filterErrors, subNavigation }: Pr
     );
 }
 
-// A visit without filters in its query string returns to the ones last applied (D22); applying none forgets them.
+// The panel's links to the dashboard carry the filters last applied, so only a redirect, or an address that the browser
+// loads, arrives without them and returns to them (D22); applying none forgets them.
 function useRememberedFilters(dashboard: DashboardProps['dashboard'], errors: DashboardProps['filterErrors']) {
     const { url, props } = usePage();
     const restored = useRef(false);
-    const key = dashboard && userStorageKey('dashboard', props, dashboard.url);
     const remember = useEffectEvent(() => {
-        if (!dashboard || !key) return;
-        if (!dashboard.persistFilters) return removeStorage(key);
+        if (!dashboard) return;
+        if (!dashboard.persistFilters) return rememberQuery('dashboard', props, dashboard.url, '');
         const current = filtersQuery(window.location.search);
         if (!restored.current) {
             restored.current = true;
-            const stored = readJson(key, 'text');
+            const stored = rememberedQuery('dashboard', props, dashboard.url);
             if (current === '' && stored) {
                 router.visit(`${dashboard.url}?${stored}`, {
                     preserveState: true,
@@ -60,8 +59,8 @@ function useRememberedFilters(dashboard: DashboardProps['dashboard'], errors: Da
                 return;
             }
         }
-        if (current === '') removeStorage(key);
-        else if (Object.keys(errors ?? {}).length === 0) writeJson(key, current, 'text');
+        if (current === '' || Object.keys(errors ?? {}).length === 0)
+            rememberQuery('dashboard', props, dashboard.url, current);
     });
     useEffect(() => remember(), [url]);
 }
@@ -78,13 +77,13 @@ function NavigationCards() {
             {(panel.navigation ?? [])
                 .flatMap((group) => group.items)
                 .map((item) => (
-                    <Link key={item.url} href={item.url} prefetch cacheTags={linkCacheTags(panel.path, item.url)}>
+                    <PanelLink key={item.url} href={item.url} prefetch cacheTags={linkCacheTags(panel.path, item.url)}>
                         <Card className="transition-colors hover:bg-accent">
                             <CardHeader>
                                 <CardTitle>{item.label}</CardTitle>
                             </CardHeader>
                         </Card>
-                    </Link>
+                    </PanelLink>
                 ))}
         </div>
     );

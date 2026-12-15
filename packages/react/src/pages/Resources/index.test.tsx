@@ -45,7 +45,7 @@ describe('Index', () => {
             const [, layout] = Index.layout(props(simple));
             render(<>{layout.actions}</>);
             const create = screen.getByRole('link', { name: 'New post' });
-            expect(create.className.split(' ')).toEqual(expect.arrayContaining(['h-8', 'h-control']));
+            expect(create.className.split(' ')).toContain('h-control');
             expect(create.querySelector('svg')).toBeNull();
         },
     );

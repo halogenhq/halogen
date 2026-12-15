@@ -51,6 +51,7 @@ mod panel;
 mod panel_id;
 mod panel_user;
 mod plugin;
+mod public_file;
 pub mod relation_manager;
 mod render_hook;
 mod renderer;
@@ -88,6 +89,7 @@ pub use halogen_schema::{
     Status, SubNavigationPosition, ThemeMode, UserMenuPosition, Width,
 };
 pub use hooks::{RelationManagerHooks, ResourceHooks, StoreHooks};
+pub use http::middleware::is_session_read_only;
 pub use model_column::{
     Boolean, Code, DateTime, FileNames, FilePath, HasRelation, HoldsValue, IntoModelColumns, ModelColumn, Numeric,
     Position, RichContent, Searchable, SliderValue, Ternary, Text, TextInputValue, TextList, TextMap, Time,

@@ -42,7 +42,7 @@ All rows include the [shared props](#shared-props). “Required” describes a f
 
 The panel includes required `path`, `brandName`, `loginField`, `locale`, `timezone`, `formattingLocale`, `sidebar` and `density`. Optional values configure logos, navigation, content widths, menus, broadcasting, asset modules, render hooks and shell opt-outs. Use the contract's `Panel` definition for the complete configuration shape.
 
-A member's `navigation`, `creatableResources` and `userMenu` are once props: the browser keeps them across visits, and a visit from a page that has them leaves them out until the user's attributes, the tenant or the locale change. `creatableResources` lists, in the panel's order, each resource whose policy lets the user create a record, as its `modelLabel` and the `url` that creates one: the create page, or a simple resource's list with `?create=1`. The command palette offers Create for each from any page.
+A member's `navigation`, `creatableResources` and `userMenu` are once props, each under a key that hashes its contents. The browser keeps them across visits, and a visit from a page that has one leaves it out until what it holds changes, as with another role, tenant or locale. Every instance of a deploy gives the same contents the same key. `creatableResources` lists, in the panel's order, each resource whose policy lets the user create a record, as its `modelLabel` and the `url` that creates one: the create page, or a simple resource's list with `?create=1`. The command palette offers Create for each from any page.
 
 | Shared prop | Delivery and meaning |
 |---|---|

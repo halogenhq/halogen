@@ -36,7 +36,7 @@ Halogen checks the query and layout against the columns and controls available t
 
 Open **View**, then **Views**. Save the current list under a name. Your views appear first, followed by shared views from colleagues. Each set is in name order. You can overwrite, rename or delete your own views.
 
-Setting a default replaces your other default for this list. When you visit the list without a query, your default takes precedence over the browser's remembered query. An explicit URL such as `/admin/orders?tab=processing` takes precedence over either.
+Setting a default replaces your other default for this list. When you visit the list without a query, your default takes precedence over the browser's remembered query, which the panel's links to the list carry when you have no default. An explicit URL such as `/admin/orders?tab=processing` takes precedence over either.
 
 ## Share views with the team
 

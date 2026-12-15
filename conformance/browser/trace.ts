@@ -13,6 +13,8 @@ export type PageLoad = {
     budget: Counts;
     milliseconds: Milliseconds;
     layoutShift: number;
+    // What each round let go, so that a round more says which request waits for which.
+    rounds: string[][];
 };
 
 type Milliseconds = {
@@ -55,7 +57,7 @@ const MOST_ROUNDS = 30;
 // The requests of a page by the protocol's network ID: those on their way, and those held before they leave.
 class Traffic {
     private readonly running = new Set<string>();
-    private readonly held = new Map<string, string>();
+    private readonly held = new Map<string, { requestId: string; name: string }>();
     private changed = performance.now();
 
     private constructor(readonly client: CDPSession) {}
@@ -78,9 +80,9 @@ class Traffic {
         });
         this.client.on('Network.loadingFinished', ended);
         this.client.on('Network.loadingFailed', ended);
-        this.client.on('Fetch.requestPaused', ({ requestId, networkId = requestId }) => {
+        this.client.on('Fetch.requestPaused', ({ requestId, networkId = requestId, request }) => {
             this.running.delete(networkId);
-            this.held.set(networkId, requestId);
+            this.held.set(networkId, { requestId, name: nameOf(request) });
             this.changed = performance.now();
         });
         await this.client.send('Network.enable');
@@ -96,12 +98,14 @@ class Traffic {
         await this.client.send('Fetch.enable', only && { patterns: types.map((resourceType) => ({ resourceType })) });
     }
 
-    async release() {
+    // Returns the names of what it lets go.
+    async release(): Promise<string[]> {
         const held = [...this.held];
         this.held.clear();
         this.changed = performance.now();
-        for (const [networkId, requestId] of held) if (networkId !== requestId) this.running.add(networkId);
-        await Promise.all(held.map(([, requestId]) => this.client.send('Fetch.continueRequest', { requestId })));
+        for (const [networkId, { requestId }] of held) if (networkId !== requestId) this.running.add(networkId);
+        await Promise.all(held.map(([, { requestId }]) => this.client.send('Fetch.continueRequest', { requestId })));
+        return held.map(([, { name }]) => name);
     }
 
     async quiet() {
@@ -115,6 +119,12 @@ class Traffic {
     }
 }
 
+// Such as `GET /admin/forge/posts?page=2 records,can`, with the props that a partial reload asks for.
+function nameOf({ method, url, headers }: { method: string; url: string; headers: Record<string, string> }) {
+    const { pathname, search } = new URL(url);
+    return [method, pathname + search, headers['X-Inertia-Partial-Data']].filter(Boolean).join(' ');
+}
+
 // How many round trips the page waits for one after another, whatever the speed of the server, the network and the
 // processor: each round lets go every request that the page has made so far, and no other until it stops asking. On a
 // repeat load the files come from the cache, so only the requests for data are held.
@@ -122,16 +132,16 @@ export async function rounds(page: Page, path: string, ready: Locator, load: Pag
     const traffic = await Traffic.of(page);
     await traffic.hold(load === 'repeat' ? 'data' : undefined);
     const inTurn = async () => {
-        let [usable, complete] = [0, 0];
+        const turns: string[][] = [];
+        let usable = 0;
         await traffic.quiet();
         while (traffic.holds) {
-            complete += 1;
-            expect(complete, `${path} stops asking within ${MOST_ROUNDS} rounds`).toBeLessThan(MOST_ROUNDS);
-            await traffic.release();
+            expect(turns.length, `${path} stops asking within ${MOST_ROUNDS} rounds`).toBeLessThan(MOST_ROUNDS);
+            turns.push(await traffic.release());
             await traffic.quiet();
-            if (!usable && (await ready.isVisible())) usable = complete;
+            if (!usable && (await ready.isVisible())) usable = turns.length;
         }
-        return { usable, complete };
+        return { counts: { usable, complete: turns.length }, turns };
     };
     const [counted] = await Promise.all([inTurn(), page.goto(path, { waitUntil: 'commit' })]);
     await expect(ready, `${path} is usable`).toBeVisible();

@@ -73,8 +73,14 @@ impl<U: PanelUser, I: PanelId> ServiceProvider for Panel<U, I> {
             // The namespace that `vendor_asset` hashes the bundle's files under, which the renderer's
             // route serves before the framework's asset route.
             app.routing().assets(&renderer.namespace(), renderer.assets());
-            if routes_bundle(app, renderer.id()) {
+            if routes_once(app, &renderer.namespace()) {
                 app.routing().routes(renderer.routes);
+            }
+        }
+        for file in super::assets::public_files(&panel, &app.config().app) {
+            if routes_once(app, file.url()) {
+                app.routing()
+                    .routes(move |route| crate::http::routes::public_file(route, file));
             }
         }
         for module in panel.loaded_modules() {
@@ -157,26 +163,26 @@ impl<R: Renderer> ServiceProvider for HalogenServiceProvider<R> {
 }
 
 // A configuration's address is the application's own only while its token lives, so its container keeps the token.
-static BUNDLE_ROUTES: Mutex<Vec<Routed>> = Mutex::new(Vec::new());
+static FILE_ROUTES: Mutex<Vec<Routed>> = Mutex::new(Vec::new());
 
-type Routed = (usize, Weak<BundleRoutes>, Vec<&'static str>);
+type Routed = (usize, Weak<FileRoutes>, Vec<String>);
 
-struct BundleRoutes;
+struct FileRoutes;
 
-// The application refuses a route registered twice.
-fn routes_bundle(app: &mut Registrar, id: &'static str) -> bool {
+// The application refuses a route registered twice, and its panels may share a bundle, a theme and a module.
+fn routes_once(app: &mut Registrar, files: &str) -> bool {
     let address = std::ptr::from_ref(app.config()) as usize;
-    let mut applications = BUNDLE_ROUTES.lock().unwrap_or_else(PoisonError::into_inner);
+    let mut applications = FILE_ROUTES.lock().unwrap_or_else(PoisonError::into_inner);
     applications.retain(|(_, token, _)| token.strong_count() > 0);
-    if let Some((_, _, renderers)) = applications.iter_mut().find(|(other, ..)| *other == address) {
-        if renderers.contains(&id) {
+    if let Some((_, _, routed)) = applications.iter_mut().find(|(other, ..)| *other == address) {
+        if routed.iter().any(|routed| routed == files) {
             return false;
         }
-        renderers.push(id);
+        routed.push(files.to_owned());
         return true;
     }
-    let token = Arc::new(BundleRoutes);
-    applications.push((address, Arc::downgrade(&token), vec![id]));
+    let token = Arc::new(FileRoutes);
+    applications.push((address, Arc::downgrade(&token), vec![files.to_owned()]));
     app.instance_as(token);
     true
 }

@@ -3,7 +3,6 @@
 // the channels of the page shown and reloads the props that an event feeds. pusher-js loads only in a panel that
 // broadcasts, once its first page has painted.
 import {
-    afterRequests,
     afterWrites,
     isWriting,
     NOTIFICATION,
@@ -31,8 +30,8 @@ let authEndpoint = '';
 // Hands Inertia the client as its live transport, once: a later call returns the first connection, whose client a form
 // also subscribes to its record's presence channel with. A visit's page names its route before Inertia subscribes to
 // the page's channels, so a visit to another tenant asks that tenant's. An event that arrives while a write is in
-// flight reloads its props once the write lands, since the two requests would race for the write's toast (see
-// `isWriting`).
+// flight reloads its props once the write lands, as the server may read them before it, and the write's page would
+// replace them.
 export function connectRealtime(broadcasting: Broadcasting): Promise<Pusher> {
     authEndpoint = broadcasting.authEndpoint;
     connected ??= import('pusher-js').then(({ default: Pusher }) => {
@@ -46,19 +45,12 @@ export function connectRealtime(broadcasting: Broadcasting): Promise<Pusher> {
             enabledTransports: ['ws', 'wss'],
             channelAuthorization: {
                 customHandler: ({ socketId, channelName }, callback) => {
-                    // Opening several channels at once contends for the session lock. Take a turn like a
-                    // write, so none can take the toast between a save and its redirect.
-                    const url = authEndpoint;
-                    const { signal } = authorizations;
-                    void afterRequests()
-                        .then(() =>
-                            requestJson<Parameters<ChannelAuthorizationCallback>[1]>({
-                                method: 'post',
-                                url,
-                                signal,
-                                data: { socket_id: socketId, channel_name: channelName },
-                            }),
-                        )
+                    requestJson<Parameters<ChannelAuthorizationCallback>[1]>({
+                        method: 'post',
+                        url: authEndpoint,
+                        signal: authorizations.signal,
+                        data: { socket_id: socketId, channel_name: channelName },
+                    })
                         .then((authorization) => callback(null, authorization))
                         .catch((error: unknown) =>
                             callback(error instanceof Error ? error : new Error(String(error)), null),
@@ -69,7 +61,7 @@ export function connectRealtime(broadcasting: Broadcasting): Promise<Pusher> {
         router.on('live', ({ detail }) => {
             if (detail.event === NOTIFICATION) void toast(detail.payload as Notification);
         });
-        // Channel requests queued behind a change of identity would use the old session.
+        // A channel authorized as the user who logs out, or whose impersonation ends, isn't the next one's.
         router.on('start', ({ detail: { visit } }) => {
             const path = visit.url.pathname;
             if (

@@ -40,6 +40,7 @@ export {
     removeStorage,
     forgetUserStorage,
 } from './user-storage';
+export { rememberedQuery, rememberQuery, rememberedUrl, subscribeToRememberedQueries } from './remembered-query';
 export { cspNonce } from './csp';
 export { isPanelUrl, isSafeUrl, pathOf } from './url';
 export { openDatabaseNotifications } from './toast';
@@ -149,13 +150,14 @@ export { CSS_HOOKS, HOOK_STATE, CHART_LABELS_HOOK, type CssHook } from './css-ho
 export { UNDO_ACTION, undoUrl, forgetUndo } from './undo';
 export { MAX_WIDTHS, fieldWidth } from './width';
 export {
-    trackRequests,
-    retryingLockedSession,
+    visitOptions,
+    trackVisits,
     isWriting,
-    isRequesting,
-    subscribeToRequests,
+    isVisiting,
+    subscribeToVisits,
     afterWrites,
-    afterRequests,
+    afterVisits,
+    yieldToWrites,
     withRecordPatch,
     withRecordsPatch,
     withRecordOrder,

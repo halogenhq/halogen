@@ -22,7 +22,6 @@ import (
 	"go.laravel.com/web"
 
 	"halogenhq.dev/halogen/internal/bind"
-	"halogenhq.dev/halogen/internal/bundle"
 	"halogenhq.dev/halogen/internal/icons"
 	"halogenhq.dev/halogen/internal/optional"
 	"halogenhq.dev/halogen/internal/pages"
@@ -881,15 +880,16 @@ func (pg *resourcePages[U]) recordSchemaProp(r *web.Request, record any) (*inert
 
 func (p *Panel[U]) onceSchema(declared schema.Resource) (*inertia.Prop, error) {
 	p.broadcasting.liveTable(&declared.Table)
-	encoded, err := json.Marshal(declared, json.Deterministic(true))
+	key, err := onceKey("schema."+declared.Slug, declared)
 	if err != nil {
 		return nil, err
 	}
 
+	// The browser that holds the prop asks for none of the drawings, so they stay out of its key.
 	return inertia.Lazy(func(context.Context) (schema.Resource, error) {
 		declared.IconNodes = icons.Of(declared)
 		return declared, nil
-	}).Once().As("halogen.schema." + declared.Slug + "." + bundle.ContentHash(encoded)), nil
+	}).Once().As(key), nil
 }
 
 func (pg *resourcePages[U]) writes(r *web.Request, record any, ability schema.RecordAbility) (anyResource, error) {

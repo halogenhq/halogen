@@ -1,10 +1,10 @@
-import { isRequesting, isWriting, subscribeToRequests } from '@halogenhq/core';
+import { isVisiting, isWriting, subscribeToVisits } from '@halogenhq/core';
 import { useSyncExternalStore } from 'react';
 
 export function useIsWriting(): boolean {
-    return useSyncExternalStore(subscribeToRequests, isWriting);
+    return useSyncExternalStore(subscribeToVisits, isWriting);
 }
 
-export function useIsRequesting(): boolean {
-    return useSyncExternalStore(subscribeToRequests, isRequesting);
+export function useIsVisiting(): boolean {
+    return useSyncExternalStore(subscribeToVisits, isVisiting);
 }

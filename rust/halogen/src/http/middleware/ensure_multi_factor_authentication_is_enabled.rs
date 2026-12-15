@@ -1,6 +1,7 @@
-use laravel::http::{Method, Middleware, Next};
+use laravel::http::{Middleware, Next};
 use laravel::prelude::*;
 
+use super::detour;
 use crate::{Admin, Panel, PanelId, PanelUser};
 
 pub(crate) const SET_UP_PATH: &str = "/multi-factor-authentication/set-up";
@@ -25,9 +26,6 @@ impl<U: PanelUser, P: PanelId> Middleware for EnsureMultiFactorAuthenticationIsE
                 self.0.trans("auth.multi_factor.set_up.required", &[]),
             ));
         }
-        if *request.method() == Method::GET && !request.prefetch() {
-            request.session()?.put("url.intended", request.full_url());
-        }
-        Ok(Redirect::to(self.0.url(SET_UP_PATH)).into_response())
+        detour(&request, Redirect::to(self.0.url(SET_UP_PATH)).into_response())
     }
 }

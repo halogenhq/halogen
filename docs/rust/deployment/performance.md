@@ -51,7 +51,7 @@ A B-tree can still leave a contains search scanning rows. Match the search mode 
 
 Keep projection on. It selects the route key, record title, displayed attributes and required relation keys. Related values need only their display keys and titles. `without_projection` sends whole serialized records, including hidden columns, and raises a doctor finding.
 
-Use partial reloads for independent changes. List and record props evaluate on request. Inertia reuses the resource schema as a once prop keyed by its visible hash. Navigation reuse accounts for the user, tenant, locale, messages and application run.
+Use partial reloads for independent changes. List and record props evaluate on request. The resource schema, the navigation and the user menu are once props, each keyed by a hash of what the user may see of it. Every instance of a deploy agrees on the key, so a visit sends one of them again only when its contents change, as after a change of role. The panel builds the navigation on each visit to hash it, so keep `navigation_with` and the `view_any` of each policy free of slow queries.
 
 Selects fetch choices when opened. With `preload()` they load ahead of time, up to 50 by default.
 
@@ -61,7 +61,7 @@ In `ShopDashboard::widgets`, load `ShopOverview` eagerly, cache `RevenuePerWeek`
 
 ::include[../../../rust/examples/shop/docs/deployment/src/performance.rs#deployment/performance/2]{meta='title="src/admin/dashboard.rs"'}
 
-Widgets defer data by default. Charts wait until visible. The revenue value stays fresh for ten minutes. Until it reaches one hour old, the panel can show it while recomputing in the background.
+Widgets defer data by default. Charts wait until visible. Each widget loads in a request of its own, beside the others, so a dashboard can use as many database connections as it shows widgets. The revenue value stays fresh for ten minutes. Until it reaches one hour old, the panel can show it while recomputing in the background.
 
 The cache key accounts for widget type, filters, user, location, table query and tenant ownership scope. Compare query count and latency on a cold load and a repeat visit.
 
@@ -69,7 +69,11 @@ The cache key accounts for widget type, filters, user, location, table query and
 
 Keep authenticated pages out of shared proxy caches. Content-hashed chunks, fonts and icons have a one-year immutable cache. Fixed-name entries and shared modules need the matching hash query for immutable caching. Otherwise they use `no-cache`, and a browser that has the file asks with its `ETag` and gets a 304.
 
-The renderer's scripts and stylesheets arrive compressed with Brotli at its highest level, which its build ran once, so the server sends them without compressing. A browser that doesn't accept Brotli gets them with gzip, compressed on the request. Both carry `Vary: Accept-Encoding`, so a CDN in front of the panel can hold each encoding. Let it pass `Accept-Encoding` through.
+The renderer's scripts and stylesheets arrive compressed with Brotli at its highest level, which its build ran once, so the server sends them without compressing. A browser that doesn't accept Brotli gets them with gzip, compressed on the request.
+
+The panel serves the files that it loads from your `public` directory too: the [compiled theme](../extending/themes.md#compile-a-custom-theme), the stylesheets, and an [asset module](../extending/asset-modules.md#loading-and-versions) with the chunks of its build. It compresses each with Brotli for the first browser that asks and keeps the result, and the browser keeps the file at its content hash for a year. A web server that answers from `public` before the application has to compress and cache those files itself.
+
+All of them carry `Vary: Accept-Encoding`, so a CDN in front of the panel can hold each encoding. Let it pass `Accept-Encoding` through.
 
 Eligible HTML and Inertia responses use Brotli or gzip on each request. The compressor skips known bodies under 32 bytes, gRPC, event streams, non-SVG images, fonts and CSV, including streamed exports. It leaves a response that has a `Content-Encoding` alone, as does an outer layer.
 

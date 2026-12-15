@@ -13,6 +13,7 @@ import (
 	"halogenhq.dev/halogen/internal/accountsession"
 	"halogenhq.dev/halogen/internal/grid"
 	"halogenhq.dev/halogen/internal/pages"
+	"halogenhq.dev/halogen/internal/panelsession"
 	"halogenhq.dev/halogen/schema"
 )
 
@@ -50,8 +51,7 @@ func (a *Accounts[U]) MembersOnly(guard web.MiddlewareFunc) web.MiddlewareFunc {
 		if a.IsGuestRead(r) {
 			response := next(r)
 			if response.Status == http.StatusForbidden && r.Method == http.MethodGet && !r.IsPrefetch() && !r.ExpectsJSON() {
-				r.Session().Put(a.services.Intended, r.FullURL())
-				return web.Redirect(urls.To(r, a.services.Login))
+				return panelsession.Detour(r, a.services.Intended, web.Redirect(urls.To(r, a.services.Login)))
 			}
 			return response
 		}

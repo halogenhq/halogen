@@ -66,7 +66,7 @@ Never edit `contract.gen.ts`. A definition's `title` names its type, and `testin
 | `table-*.ts`, `saved-views.ts`, `record.ts`, `rows.ts` | [Lists](references/lists.md) |
 | `writes.ts`, `errors.ts`, `undo.ts`, `cache-tags.ts` | Requests, their failures and what they invalidate |
 | `navigation.ts`, `slow-visits.ts`, `toast.ts`, `stuck.ts`, `login.ts`, `member.ts` | The shell's rules |
-| `user-storage.ts`, `remember.ts` | What the browser keeps, by user, tenant and path |
+| `user-storage.ts`, `remember.ts`, `remembered-query.ts` | What the browser keeps, by user, tenant and path |
 | `i18n.ts`, `format.ts`, `color-map.ts`, `css-hooks.ts`, `width.ts`, `csp.ts`, `url.ts`, `search-fold.ts`, `json.ts` | Messages, values, looks and small rules |
 
 | Entry | What it holds |
@@ -118,13 +118,13 @@ An asset module registers without importing a framework, and the import map give
 - **Names.** Pages are PascalCase, after their page component. Everything else is kebab-case with named exports, and pages and layouts are default exports.
 - **Pages.** `lib/pages.ts` has a loader for each `PageComponent`, and `tsc` fails without one. A page imports its layout and sets it as Inertia's `layout`, with the layout's props from its own.
 - **Lazy parts.** `lazyExport(() => import('./part'), 'Part')` of `lib/lazy.ts`, under `@/components/suspense`, never React's own `Suspense`: that boundary's fallback counts as loading, which the preview frame and the tests wait for. Mount `Loading` beside an import that no boundary covers. A part that the response names also starts before it draws ([The bundle](#the-bundle)), and its fallback has its size.
-- **JSON.** `getJson` and `useJson` of `lib/http.ts`, over core's `requestJson`, which sends the XSRF token and waits for a write in flight.
+- **JSON.** `getJson` and `useJson` of `lib/http.ts`, over core's `requestJson`, which sends the XSRF token. It goes out at once, beside any visit.
 - **Classes.** One `cn`, from `@/lib/cn`, merges every class, the registry's components included, whose `cn` package the Vite configs alias to it. Its tables come from core's preset: `npm run cn:tables` writes `lib/cn-tables.gen.ts`, after any change to a name in `preset.css`. `cn.config.mjs` holds only what the preset's `@theme` can't say.
 - **Sizes.** Content follows its container (`@container`), never the window. `useIsBelow(screen)` is for what must switch with the window, as a popover that becomes a sheet on a phone.
 - **Files** split by concern near 600 lines. A module that one side loads lazily has no static import on the eager side.
 - **React Compiler** stays off.
 
-`src/index.ts` is the host's API: the layout, `FormRenderer`, `useFormStore`, the patterns, the primitives that a host composes, `toast` and the hooks for locale, time zone, translation and pending requests. Export what a host needs, not what exists. A component of the list stays internal.
+`src/index.ts` is the host's API: the layout, `FormRenderer`, `useFormStore`, the patterns, the primitives that a host composes, `toast` and the hooks for locale, time zone, translation and writes in flight. Export what a host needs, not what exists. A component of the list stays internal.
 
 ## Pages and the shell
 
@@ -140,27 +140,39 @@ The layout stays mounted across visits, with the sidebar's scroll, groups and fo
 - **The focus** moves to the new page's heading (`use-route-focus.ts`).
 - **The sidebar** docks at the panel's breakpoint, which `use-shell-sidebar.ts` decides, since the registry's is fixed. `navigationPlace` says where the navigation goes.
 - **Sticky parts** sit at `--sticky-offset`, so that the focus is never under a bar.
-- **Links** are prefetched with `linkCacheTags`, and a write invalidates `resourceCacheTag(slug)`.
+- **Links** are prefetched with `linkCacheTags`, and a write invalidates `resourceCacheTag(slug)`. A link of the shell to a page of the panel is a `PanelLink`, which opens a list or a dashboard on the [query that the browser remembers](references/lists.md#the-query).
 - **Deferred props** have a skeleton of their size. `WhenShown` loads a widget or a relation manager in view, once, after a write in flight.
 - **A simple resource's modal** is the prop `recordModal`, which a partial reload with `RECORD_MODAL_VISIT` asks for, so that the list stays. An action's modal, a row's expansion and a record's preview are JSON under the record's URL instead.
 
 ## Requests
 
-The server locks a session for each request, so two requests of one page queue behind each other, and the first to arrive takes the flashed toast (U19, D38). `writes.ts` keeps them apart:
+The server saves the session for a write, a whole page and a visit that the user starts on the page, such as a filter's. The page's own reads go out side by side, take no toast and don't extend the session: polls, deferred props, live updates, JSON, uploads, channel authorizations.
+
+`visitOptions` decides it for every visit, as Inertia's global visit options. A synchronous visit with `only`, `except` or `reset` is the user's and carries `X-Halogen-Save-Session`. So a reload that runs by itself is async, as `router.reload` is, and a visit that the user picks is not. A whole page goes without the header, since Inertia matches a click with its prefetch by their headers.
+
+Three things still need an order, which `writes.ts` keeps for the router's visits:
+
+- **Writes go one at a time**, after the write or the visit to another page in flight. Inertia interrupts a visit when the next one starts, and the `cookie` session driver has no lock on the server.
+- **A reload of the page's props** never lands after a write that the server hadn't run when it read them.
+- **A form** runs its live change, validation, action and save in the order that `form-session.ts` gives.
 
 | Function | Use |
 |---|---|
-| `isWriting`, `isRequesting`, `subscribeToRequests` | What is in flight |
-| `afterWrites` | Before a background request: a poll, a lazy prop, a field's options |
-| `afterRequests` | Before a write: it waits for everything, and gives one turn at a time |
-| `requestJson(config, { background })` | A JSON request, with `errorMessage` and `fieldErrors` to read its failure |
+| `trackVisits` | Once, before the app: counts the visits |
+| `visitOptions` | In `createInertiaApp`'s `defaults`: sends `X-Halogen-Save-Session` with the visits that save the session |
+| `isWriting`, `isVisiting`, `subscribeToVisits` | What is in flight |
+| `afterVisits` | Before a write. It gives one turn at a time. |
+| `afterWrites` | Before a reload of the page's props |
+| `yieldToWrites(options)` | A reload that its caller asks for again, which a write cancels |
+| `requestJson(config)` | A JSON request, with `errorMessage` and `fieldErrors` to read its failure |
 | `withRecordPatch`, `withRecordsPatch`, `withRecordOrder` | An optimistic visit's records |
 | `failed(page)` | Whether a visit that succeeded flashed a refusal |
-| `retryingLockedSession` | Inertia's client, sending a `423` with `Retry-After` once more |
+
+In React, `usePolling` is the one way to poll: it rests between two reloads, stops during a write and yields to one. `useIsWriting` and `useIsVisiting` read the counts.
 
 - **A failed visit** keeps its page. `refusalToast` words what a page can't explain, and a `429` shows the toast that it flashed.
 - **Optimistic writes** are Inertia's optimistic visits, in three places: an editable cell (`columns/cell-write.tsx`), an action without input (`runOptimistic` in `actions/action-runner.tsx`) and a reorder. Inertia rolls them back, and the cell shows its own error. An action patches the list's or the embedded table's rows. A page without rows has nothing to patch.
-- **Precognition** has its own client, outside the retry.
+- **Precognition** has its own client, which `form-session.ts` drives.
 
 ### Realtime
 

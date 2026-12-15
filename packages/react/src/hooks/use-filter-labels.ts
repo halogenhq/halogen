@@ -15,7 +15,7 @@ import { useTranslator } from '@/lib/i18n';
 export type FilterLabels = Record<string, Record<string, string>>;
 
 // The page carries an option's label, and the filter-options endpoint under `optionsUrl` gives those of the related
-// records that a filter searching the server has chosen, once no save is in flight (see `afterWrites`).
+// records that a filter searching the server has chosen.
 export function useFilterLabels(filters: Filter[], values: Record<string, FilterValue>, optionsUrl: string) {
     const t = useTranslator();
     const [fetched, setFetched] = useState<FilterLabels>({});

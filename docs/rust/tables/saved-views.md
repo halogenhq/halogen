@@ -42,7 +42,7 @@ When it saves or applies a view, Halogen drops the names that the table lacks. A
 
 Open **View** and use **Views** to save, overwrite, rename or delete a view. Your own views come first, then the shared ones, each group in alphabetical order.
 
-Each list takes one default. A visit without a query applies it before the query the browser remembers, and while you move through the list, your own choices, such as a cleared search, stay.
+Each list takes one default. A visit without a query applies it before the query the browser remembers, and while you move through the list, your own choices, such as a cleared search, stay. In a list without a default, the panel's links to it carry the remembered query.
 
 ## Share views with the team
 

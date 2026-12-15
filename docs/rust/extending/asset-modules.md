@@ -122,17 +122,19 @@ The entry's manifest must also hold every chunk key that the entry reaches, and 
 
 ## Loading and versions
 
-A module with a Vite manifest beside it loads at a version that hashes its entry and that manifest. Vite names each chunk by its content's hash, and a change to a chunk renames it and every chunk that imports it, so the manifest and the version change with any of them. The page preloads the chunks that the entry imports statically, and the chunks that it loads with `import()` load on first use.
+The page loads a module at its content hash and preloads the chunks that its entry imports statically. The chunks that it loads with `import()` load on first use. Vite names each chunk by its content's hash, and a change to a chunk renames it and every chunk that imports it.
 
 | Module | Entry | Chunks |
 |---|---|---|
-| Public, built | `/build/halogen-extensions/extensions.js?id=<version>` | Their plain URLs, `/build/halogen-extensions/<name>-<hash>.js` |
-| Embedded, built | Its vendor URL at the version | The import map maps each to its vendor URL at its own hash, which Halogen serves as immutable |
-| Without a manifest | Its URL at its own content hash | Their plain URLs, unversioned |
+| Public, built | `/build/halogen-extensions/extensions.js?id=<hash>` | Their plain URLs, `/build/halogen-extensions/<name>-<hash>.js` |
+| Embedded, built | Its vendor URL at its hash | The import map maps each to its vendor URL at its own hash |
+| Without a manifest | Its URL at its hash | Their plain URLs, unversioned |
+
+The panel serves the files of a public module itself: the entry, the chunks that its manifest lists and its stylesheets. Each arrives compressed, and the browser keeps it for good at the URL in the table, as it does an embedded module's. Let the chunks keep the hash that Vite's defaults put in their names, since a browser never asks again for a chunk that it has. The panel leaves any other file of `public` to the application's server.
 
 A module without a manifest is one file to the panel. The hand-written Stock Alerts entry loads `stock-alerts-notice.js` with `import()`, at the notice's plain URL, which the vendor route revalidates by its ETag. A change to the notice alone leaves the module's version, and the pages that browsers have open, as they were, while the next load fetches the new file. Build a module with Vite to version every file it loads.
 
-Only the modules that the panel loads join the page and its version, which joins the Inertia asset version. In production Halogen reads the files once. With `APP_DEBUG`, it rereads public files on each request. A changed version makes the next Inertia visit reload the whole page. The renderer registers the modules before it resolves the page.
+Only the modules that the panel loads join the page. A hash of each one's entry and manifest joins the Inertia asset version, so a change to any chunk makes the next Inertia visit reload the whole page. In production Halogen reads the files once. With `APP_DEBUG`, it rereads public files on each request. The renderer registers the modules before it resolves the page.
 
 ## Building a module
 

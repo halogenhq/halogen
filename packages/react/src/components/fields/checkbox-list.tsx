@@ -126,7 +126,6 @@ export function CheckboxListField(props: Props) {
 
 type RelatedOptions = { options: SelectOption[]; loaded: boolean; failed: boolean };
 
-// Waits for a save in flight, whose flashed errors the two requests would otherwise race for (see `afterWrites`).
 function useRelatedOptions(url: string | null): RelatedOptions | null {
     const { data, error, loading } = useJson<SelectOption[]>(url);
     return url === null ? null : { options: data ?? [], loaded: !loading, failed: error !== undefined };

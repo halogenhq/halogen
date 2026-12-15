@@ -215,6 +215,12 @@ describe('the sidebar', () => {
         expect(sub.className).not.toMatch(/(^|\s)border-s(\s|$)/);
     });
 
+    it('marks the Dashboard while its filters are in the address', () => {
+        renderLayout('/admin?range=30d');
+        const nav = screen.getByRole('navigation', { name: 'Navigation' });
+        expect(within(nav).getByRole('link', { name: 'Dashboard' }).getAttribute('aria-current')).toBe('page');
+    });
+
     it("heads a group with its label alone, in the sidebar's muted tone", () => {
         const { container } = renderLayout('/admin/posts', {
             navigation: newsroom().map((group) => ({ ...group, icon: 'newspaper', collapsible: true })),

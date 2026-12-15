@@ -1,7 +1,7 @@
 import { readJson, userStorageKey, writeJson } from '@halogenhq/core';
 import { router, usePage } from '@inertiajs/react';
 import { useEffect, useRef, useState } from 'react';
-import { useIsRequesting } from '@/lib/writes';
+import { useIsVisiting } from '@/lib/writes';
 
 type Options = {
     // Opens when the URL names none, such as a tabs' `activeTab`, rather than the first.
@@ -29,13 +29,14 @@ export function useQueryKey(
     });
     // A key that is gone, such as a tab whose fields a condition now hides, falls back to the first.
     const current = keys.includes(open) ? open : first;
-    const requesting = useIsRequesting();
+    const visiting = useIsVisiting();
     const written = useRef(current);
     const [landed, setLanded] = useState(current);
 
     useEffect(() => {
-        // A partial reload already in flight would put the URL it started from back over the tab's.
-        if (requesting || written.current === current) return;
+        // A save in flight that lands back on the page would put the URL it started from back over the tab's. A reload
+        // of the page's props leaves the URL as it is.
+        if (visiting || written.current === current) return;
         written.current = current;
         if (storageKey) writeJson(storageKey, current, 'text');
         const next = new URL(window.location.href);
@@ -47,7 +48,7 @@ export function useQueryKey(
             preserveFlash: true,
             onFinish: () => setLanded(current),
         });
-    }, [name, current, storageKey, requesting]);
+    }, [name, current, storageKey, visiting]);
 
     return [current, setOpen, landed];
 }
