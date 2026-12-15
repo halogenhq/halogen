@@ -873,7 +873,7 @@ The Go column names the task that brings each row to the Go edition. These place
 
 ### Not placed
 
-The magazine has no use for these features, in either edition unless an entry names one. Unit tests, the schema corpus and the renderer's tests cover them, apart from `vertical_alignment`, which has no test.
+The magazine has no use for these features, in either edition unless an entry names one. Unit tests, the schema corpus and the renderer's tests cover them.
 
 **Fields and forms**
 

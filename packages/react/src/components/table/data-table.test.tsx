@@ -209,6 +209,22 @@ describe('the table’s chrome', () => {
         ]);
     });
 
+    it("places a cell's content in the height of its row by its column's vertical alignment", () => {
+        const table = renderTable(undefined, {
+            columns: [
+                { ...column('title', 'Title'), verticalAlignment: 'start' },
+                { ...column('status', 'Status'), verticalAlignment: 'end' },
+                column('views', 'Views'),
+            ],
+        });
+        const cells = within(table).getAllByRole('row')[1].querySelectorAll('[data-column]');
+        expect(Array.from(cells, (cell) => cell.className.match(/\balign-\w+/g))).toEqual([
+            ['align-top'],
+            ['align-bottom'],
+            ['align-middle'],
+        ]);
+    });
+
     it('cuts the title to one line with an ellipsis, and shows it whole in a tooltip while it is cut (UX-015)', () => {
         const widths = {
             scrollWidth: vi.spyOn(HTMLElement.prototype, 'scrollWidth', 'get'),
