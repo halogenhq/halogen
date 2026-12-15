@@ -214,7 +214,7 @@ This is stricter than Filament's whole-model exposure, which matters because an 
 
 An icon is a typed lucide icon name. The contract lists the 2,169 names of a lucide release, checked against `lucide-static`'s `icon-nodes.json`, and core's TypeScript string-literal union is generated from it (D1); every renderer pins its framework's lucide package at that release, since lucide versions all its packages together (D57). Each backend types the names in its language:
 - **Rust:** `halogen::Icon` with one associated const per icon (`Icon::Users`). It isn't an enum: variants such as `Option` and `Box` would be importable items, and rustc would then print `std::option::Option` in every compile error.
-- **Go:** a `halogen.Icon` string type with one constant per icon, in a package of their own so that their names don't crowd `halogen`'s.
+- **Go:** the `schema.Icon` string type of the contract's Go types, with one constant per icon (`schema.IconUsers`), which `go generate` writes from `icons.schema.json`. The `Icon` prefix keeps them apart from the package's other names, and they stay out of `halogen`'s.
 
 In the React renderer, icons load the way lucide-react and the bundler document, with no machinery of Halogen's own (AGENTS.md, standard over custom); another renderer loads them through its framework's lucide package the same way:
 - **An icon that the schema names** renders through lucide-react's `DynamicIcon` (`lucide-react/dynamic`), loaded with `React.lazy` on the first one. Its map imports every icon, so each icon is a chunk of its own.
@@ -225,7 +225,7 @@ The renderer's 72 icons could join the shell chunk: Rolldown's lazy barrel optim
 
 ### D14: Controlled form state
 
-One Inertia `useForm` store holds JSON values, switching to multipart only while files are pending. Every field takes `{ value, onChange, onBlur, id, ariaDescribedBy, error, disabled }`, and this is also the contract for plugin fields. The values' rules and the props' types are `@halogenhq/core`'s, and each renderer binds them with its own framework's form (D57).
+A form's state is one session of `@halogenhq/core`'s `createFormSession`, over Inertia's core router, its `http` client and Precognition. It holds the form's JSON values, an upload's token in place of its file, and runs the live fields' requests, the merge of a save that another save overtook and the form's actions. Every field takes `{ value, onChange, onBlur, id, ariaDescribedBy, error, disabled }`, and this is also the contract for plugin fields. The values' rules and the props' types are core's, and each renderer binds the session through its `subscribe` and `getSnapshot`, as React's `useSyncExternalStore` does (D57).
 
 The previous approach read values back from the DOM, which blocks repeaters, uploads, dirty tracking and plugin fields.
 
@@ -358,7 +358,7 @@ Amends:
 - **D1:** the types are generated into core.
 - **D6:** the crates and packages, the page files and the TS types rows name core and the renderer.
 - **D13:** the icon names follow a lucide release, not lucide-react's map, and each renderer draws them.
-- **D14, D15:** the form store's semantics and the custom components' props are core's; each renderer binds them.
+- **D14, D15:** the form session and the custom components' props are core's; each renderer binds them.
 - **D16:** the must-v1 set adds P63, about 21.5 lane-days.
 - **D18:** charts are the React renderer's choice; the schema's chart stays library-neutral.
 - **D31:** every renderer renders the corpus.
