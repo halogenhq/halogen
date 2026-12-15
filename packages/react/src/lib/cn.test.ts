@@ -12,6 +12,10 @@ const spacing = names('spacing');
 const containers = names('container');
 
 describe('cn', () => {
+    it("is the one that the registry's components import", async () => {
+        expect((await import('cn')).cn).toBe(cn);
+    });
+
     it("reads the type roles from the preset's theme", () => {
         expect(roles).toEqual(
             expect.arrayContaining(['count', 'small', 'label', 'section-title', 'page-title', 'stat']),

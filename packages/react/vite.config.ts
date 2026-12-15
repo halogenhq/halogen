@@ -95,7 +95,11 @@ export default defineConfig({
     publicDir: false,
     plugins: [react(), tailwindcss(), reactEntries(), schemaVersion()],
     resolve: {
-        alias: { '@': fileURLToPath(new URL('./src', import.meta.url)) },
+        alias: [
+            { find: '@', replacement: fileURLToPath(new URL('./src', import.meta.url)) },
+            // The registry's components import the package's `cn`, and take the panel's.
+            { find: /^cn$/, replacement: fileURLToPath(new URL('./src/lib/cn.ts', import.meta.url)) },
+        ],
         // `@halogenhq/core` resolves to its sources, so the panel bundles core's modules rather than its library build.
         conditions: ['@halogenhq/source', ...defaultClientConditions],
     },
