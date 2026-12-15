@@ -20,6 +20,7 @@ import (
 	"halogenhq.dev/halogen/accounts"
 	"halogenhq.dev/halogen/internal/accountsession"
 	"halogenhq.dev/halogen/internal/pages"
+	"halogenhq.dev/halogen/internal/panelsession"
 	"halogenhq.dev/halogen/schema"
 )
 
@@ -47,6 +48,12 @@ func (a *Accounts[U]) Scope(r *web.Request, next web.Next) *web.Response {
 	}
 	response := next(r.WithContext(accountsession.With(r.Context(), scope)))
 	if scope.Destination == "" || response.Status != http.StatusLocked || (r.ExpectsJSON() && r.Header.Get("X-Inertia") == "") {
+		return response
+	}
+	if page := panelsession.WholePage(r); page != nil {
+		return page
+	}
+	if panelsession.IsReadOnly(r) {
 		return response
 	}
 	r.Session().Put(a.services.Intended, scope.Destination)

@@ -221,6 +221,7 @@ func (p *Panel[U]) collaborationRoutes(route *routing.Router, pages *resourcePag
 			return handle(r, document)
 		}
 	}
+	route = reading(route)
 	route.Get("/{record}/fields/{field}/collaboration", in(p.showDraft)).Name("fields.collaboration.show")
 	route.Post("/{record}/fields/{field}/collaboration", in(p.syncDraft)).Name("fields.collaboration.update")
 }

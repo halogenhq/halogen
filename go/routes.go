@@ -59,7 +59,7 @@ func (p *Panel[U]) routes(route *routing.Router) {
 		p.accountRoutes(route, member)
 		if p.tenancy == nil {
 			member.Get("/", p.dashboard).Name("dashboard")
-			p.uploadRoute(member.Post("/uploads", p.upload).Name("uploads"))
+			p.uploadRoute(reading(member).Post("/uploads", p.upload).Name("uploads"))
 			p.resourceRoutes(member)
 			p.pageRoutes(member)
 			p.customPageRoutes(member)
@@ -70,7 +70,7 @@ func (p *Panel[U]) routes(route *routing.Router) {
 			registration.routes(p, member)
 			// The page that registers a tenant uploads under the panel's own
 			// path, outside any tenant.
-			p.uploadRoute(member.Post("/uploads", p.upload))
+			p.uploadRoute(reading(member).Post("/uploads", p.upload))
 		}
 		p.tenantGroup(member, func(route *routing.Router) {
 			// The renderer switches the language under the page's path, which is
@@ -78,7 +78,7 @@ func (p *Panel[U]) routes(route *routing.Router) {
 			p.localeRoute(route)
 			gated := route.Middleware(p.panelGate())
 			gated.Get("/", p.dashboard).Name("dashboard")
-			p.uploadRoute(gated.Post("/uploads", p.upload).Name("uploads"))
+			p.uploadRoute(reading(gated).Post("/uploads", p.upload).Name("uploads"))
 			p.tenantMenuRoute(route)
 			if p.tenantOptions.billing != nil {
 				route.Get("/"+p.billingSlug(), p.showBilling).Name("billing")
@@ -121,17 +121,19 @@ func (p *Panel[U]) recordRoutes(route *routing.Router, pages *resourcePages[U]) 
 		}
 	}
 	precognitive := web.MiddlewareFunc(handlePrecognitiveRequests)
+	// What the page's parts ask for, and what they write beside the session.
+	part := reading(route)
 	route.Get("/", handle((*resourcePages[U]).index)).Name("index")
 	route.Get("/create", handle((*resourcePages[U]).create)).Name("create")
 	// A record's reads are under its key: beside /{record}, each would take
 	// the place of the record whose key is its name.
-	route.Get("/{record}/action-modal", handle((*resourcePages[U]).modal)).Name("action-modal")
-	route.Get("/{record}/expansion", handle((*resourcePages[U]).expansion)).Name("expansion")
-	route.Get("/{record}/record-view", handle((*resourcePages[U]).recordView)).Name("record-view")
-	route.Post("/form-state", handle((*resourcePages[U]).formState)).Name("form-state").Middleware(precognitionThrottle)
+	part.Get("/{record}/action-modal", handle((*resourcePages[U]).modal)).Name("action-modal")
+	part.Get("/{record}/expansion", handle((*resourcePages[U]).expansion)).Name("expansion")
+	part.Get("/{record}/record-view", handle((*resourcePages[U]).recordView)).Name("record-view")
+	part.Post("/form-state", handle((*resourcePages[U]).formState)).Name("form-state").Middleware(precognitionThrottle)
 	route.Post("/form-actions/{action}", handle((*resourcePages[U]).formAction)).Name("form-actions")
 	route.Post("/undo/{token}", handle((*resourcePages[U]).undo)).Name("undo")
-	route.Delete("/undo/{token}", handle((*resourcePages[U]).undo)).Name("undo.destroy")
+	part.Delete("/undo/{token}", handle((*resourcePages[U]).undo)).Name("undo.destroy")
 	route.Post("/bulk-actions/{action}", handle((*resourcePages[U]).bulkAction)).Name("bulk-actions").Middleware(precognitive)
 	route.Post("/actions/{action}", handle((*resourcePages[U]).resourceAction)).Name("resource-actions").Middleware(precognitive)
 	if p.savedViews != nil {
@@ -141,8 +143,8 @@ func (p *Panel[U]) recordRoutes(route *routing.Router, pages *resourcePages[U]) 
 	}
 	route.Post("/reorderings", handle((*resourcePages[U]).reorderings)).Name("reorderings")
 	route.Patch("/{record}/columns/{column}", handle((*resourcePages[U]).updateColumn)).Name("columns.update")
-	route.Get("/fields/{field}/options", handle((*resourcePages[U]).fieldOptions)).Name("fields.options")
-	route.Get("/fields/{field}/option-form", handle((*resourcePages[U]).optionFormCreate)).Name("fields.option-form.create")
+	part.Get("/fields/{field}/options", handle((*resourcePages[U]).fieldOptions)).Name("fields.options")
+	part.Get("/fields/{field}/option-form", handle((*resourcePages[U]).optionFormCreate)).Name("fields.option-form.create")
 	// The router finds /fields/{field}/option-form as specific as
 	// /{record}/actions/{action}, and a block's routes as specific as a
 	// relation manager's, so these name their fixed segments as parameters
@@ -150,15 +152,15 @@ func (p *Panel[U]) recordRoutes(route *routing.Router, pages *resourcePages[U]) 
 	// take one shape, so they share a route.
 	optionForm := route.Where("fields", routing.In("fields")).Where("form", routing.In("option-form"))
 	optionForm.Post("/{fields}/{field}/{form}", handle((*resourcePages[U]).optionFormStore)).Name("fields.option-form.store")
-	optionForm.Get("/{fields}/{field}/{form}/{key}", handle((*resourcePages[U]).fieldForm)).Name("fields.option-form.edit").Where("form", routing.In("option-form", "blocks"))
+	reading(optionForm).Get("/{fields}/{field}/{form}/{key}", handle((*resourcePages[U]).fieldForm)).Name("fields.option-form.edit").Where("form", routing.In("option-form", "blocks"))
 	optionForm.Patch("/{fields}/{field}/{form}/{key}", handle((*resourcePages[U]).optionFormUpdate)).Name("fields.option-form.update")
-	blocks := route.Where("fields", routing.In("fields")).Where("blocks", routing.In("blocks"))
+	blocks := part.Where("fields", routing.In("fields")).Where("blocks", routing.In("blocks"))
 	blocks.Post("/{fields}/{field}/{blocks}/{block}", handle((*resourcePages[U]).blockPreview)).Name("fields.blocks.preview")
 	blocks.Where("preview", routing.In("preview")).
 		Post("/{fields}/{field}/{blocks}/{block}/{preview}", handle((*resourcePages[U]).storedBlockPreview)).Name("fields.blocks.stored-preview")
-	route.Get("/fields/{field}/mentions", handle((*resourcePages[U]).editorMentions)).Name("fields.mentions")
-	route.Get("/columns/{column}/options", handle((*resourcePages[U]).columnOptions)).Name("columns.options")
-	route.Get("/filters/{filter}/options", handle((*resourcePages[U]).filterOptions)).Name("filters.options")
+	part.Get("/fields/{field}/mentions", handle((*resourcePages[U]).editorMentions)).Name("fields.mentions")
+	part.Get("/columns/{column}/options", handle((*resourcePages[U]).columnOptions)).Name("columns.options")
+	part.Get("/filters/{filter}/options", handle((*resourcePages[U]).filterOptions)).Name("filters.options")
 	route.Get("/{record}/edit", handle((*resourcePages[U]).edit)).Name("edit")
 	route.Patch("/{record}", handle((*resourcePages[U]).update)).Name("update").Middleware(precognitive)
 	route.Post("/{record}/actions/{action}", handle((*resourcePages[U]).action)).Name("actions").Middleware(precognitive)
@@ -175,15 +177,16 @@ func (p *Panel[U]) recordRoutes(route *routing.Router, pages *resourcePages[U]) 
 	p.discussionRoutes(route, pages)
 	p.collaborationRoutes(route, pages)
 	route.Prefix("/{record}/relations/{relation}").Name("relations.").Group(func(route *routing.Router) {
+		part := reading(route)
 		route.Post("/", handle((*resourcePages[U]).relationStore)).Name("store").Middleware(precognitive)
-		route.Get("/{related}", handle((*resourcePages[U]).relationEdit)).Name("edit")
-		route.Get("/{related}/action-modal", handle((*resourcePages[U]).relationModal)).Name("action-modal")
+		part.Get("/{related}", handle((*resourcePages[U]).relationEdit)).Name("edit")
+		part.Get("/{related}/action-modal", handle((*resourcePages[U]).relationModal)).Name("action-modal")
 		route.Patch("/{related}", handle((*resourcePages[U]).relationUpdate)).Name("update").Middleware(precognitive)
 		route.Post("/{related}/actions/{action}", handle((*resourcePages[U]).relationAction)).Name("actions").Middleware(precognitive)
 		route.Post("/bulk-actions/{action}", handle((*resourcePages[U]).relationBulkAction)).Name("bulk-actions").Middleware(precognitive)
 		route.Post("/actions/{action}", handle((*resourcePages[U]).relationLink)).Name("links")
-		route.Get("/actions/{action}/fields/{field}/options", handle((*resourcePages[U]).relationLinkOptions)).Name("links.options")
-		route.Get("/fields/{field}/options", handle((*resourcePages[U]).relationFieldOptions)).Name("fields.options")
+		part.Get("/actions/{action}/fields/{field}/options", handle((*resourcePages[U]).relationLinkOptions)).Name("links.options")
+		part.Get("/fields/{field}/options", handle((*resourcePages[U]).relationFieldOptions)).Name("fields.options")
 		p.relationTransferRoutes(route, pages)
 	})
 }
