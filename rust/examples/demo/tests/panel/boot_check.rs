@@ -30,14 +30,15 @@ use halogen_react::React;
 use laravel::auth::Access;
 use serde::{Deserialize, Serialize};
 
-/// The Forge's panel boots: the test that `halogen:install` writes, as `tests/install.rs` checks.
-#[path = "../fixtures/installed/tests/panel_boots.rs"]
-mod installed;
-
 /// The report that `panel` fails to boot with.
 pub fn boot_report<I: PanelId>(panel: &Panel<User, I>) -> String {
     let panic = catch_unwind(AssertUnwindSafe(|| assert_panel_boots(panel))).expect_err("the panel boots");
     *panic.downcast::<String>().expect("the report")
+}
+
+#[laravel::test]
+fn the_forges_panel_boots(_app: laravel::Application) {
+    assert_panel_boots(&panel());
 }
 
 #[test]
