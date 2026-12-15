@@ -48,7 +48,7 @@ func NewNotification(title string) *Notification {
 
 // Body sets the text under the title, as it is written: words, or a
 // catalog's label, which reads in the locale of the request that sends the
-// toast.
+// notification.
 func (n *Notification) Body[T i18n.Words](body T) *Notification {
 	words, key := wordsOf(body)
 	n.toast.Body, n.toast.BodyHTML, n.bodyKey = &words, nil, key
@@ -187,7 +187,7 @@ func (n *Notification) localized(ctx context.Context) schema.Notification {
 // the store fails. Laravel's notifications panic when the application lists
 // no databasenotifications package.
 func (n *Notification) SendToDatabase(ctx context.Context, user auth.Authenticatable) error {
-	return notification.Send[any](ctx, n, user)
+	return notification.Send[any](ctx, &Notification{toast: n.localized(ctx)}, user)
 }
 
 // Broadcast shows the notification as a toast in each page that user has
