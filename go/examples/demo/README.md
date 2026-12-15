@@ -482,10 +482,10 @@ Paths are relative to this application, and case names refer to `conformance/htt
 | Feature | Place | Why there |
 |---|---|---|
 | The home dashboard with typed filters that the browser keeps (`halogen.NewDashboard`, `PersistFilters`) | `/admin/forge`; `tests/staff/dashboard_test.go` | The editor-in-chief looks at the same days and section each morning. |
-| A stats overview with comparisons and trends, an icon on each figure, live on the comments (`Eager`, `Count`, `ComparePrevious`, `Trend`, `Icon`, `Live`) | `AudienceOverview`; `tests/staff/dashboard_test.go`, `tests/comments/realtime_test.go` | Whether the audience grows, and what meetups come. |
+| A stats overview with comparisons and trends, an icon on each figure, live on the comments (`Eager`, `NewStatAggregate(..).ComparePrevious(..).Count`, `NewTrend(..).Count`, `Icon`, `Live`) | `AudienceOverview`; `tests/staff/dashboard_test.go`, `tests/comments/realtime_test.go` | Whether the audience grows, and what meetups come. |
 | A table widget with the resource's row actions (`widgets.NewTableWidget`) | `PendingComments`; `tests/comments/approve_test.go` | A moderator approves a comment from the dashboard. |
-| A widget behind an ability whose data a denied user never receives (`VisibleFor`, `Sum`, `Max`, `Money`) | `WriterFees`; the case `widgets/refused-widget` | Pay stays private. |
-| Charts, cached and headed by the filters (`NewLineChart`, `NewDoughnutChart`, `NewBarChart`, `NewAreaChart`, `NewPieChart`, `Cache`) | The dashboards, the posts' list and the subscribers; `tests/staff/dashboard_test.go`, `tests/posts/widgets_test.go`, `tests/audience/widgets_test.go` | The desks read their rhythm above their lists. |
+| A widget behind an ability whose data a denied user never receives (`VisibleFor`, `NewStatAggregate(..).Sum` and `Max`, `Money`) | `WriterFees`; the case `widgets/refused-widget` | Pay stays private. |
+| Charts, cached and headed by the filters (`NewLineChart`, `NewDoughnutChart` over `NewPartition(..).Labels(..).Count`, `NewBarChart`, `NewAreaChart`, `NewPieChart`, `Cache`) | The dashboards, the posts' list and the subscribers; `tests/staff/dashboard_test.go`, `tests/posts/widgets_test.go`, `tests/audience/widgets_test.go` | The desks read their rhythm above their lists. |
 | A second dashboard with its page action, and footer widgets aware of the record with an empty state | Audience → Overview with Remove bounced readers; the venue's View page; the case `widgets/deferred-reload`, `tests/events/venue_activity_test.go` | The community team clears bounced readers from their desk, and a venue that hosted nothing invites a meetup. |
 
 ### Notifications and auth pages
