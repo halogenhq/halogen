@@ -103,6 +103,7 @@ func (f *field[F]) MutateDehydratedStateFunc[V any](hook func(value V) V) F {
 // within outer's form, the props that each request gives it.
 func (f *field[F]) finish(component *schema.Component, input *bind.Input, outer visibility) error {
 	problems := f.hook(input)
+	input.LabelKey = f.labelKey
 	props := f.requestProps()
 	if props != nil {
 		outer.adjusting.mark(component, bind.Adjustment{Props: props})

@@ -86,6 +86,9 @@ func (r *Resource[M, U]) bootTransfers(probe *bind.Probe, p *M, form bind.Form) 
 		}
 		if column.Label.Key() == "" {
 			importer.Columns[i].Label = i18n.LabelOf(form.Inputs[at].Label)
+			if label := form.Inputs[at].LabelKey; label != nil {
+				importer.Columns[i].Label = *label
+			}
 		}
 		if column.Related == nil {
 			importer.Columns[i].Type = form.Inputs[at].WireType()

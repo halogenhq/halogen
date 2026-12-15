@@ -42,8 +42,10 @@ type Form struct {
 // under the column's name.
 type Input struct {
 	Field Field
-	// Label is the field's label.
-	Label string
+	// Label is the field's label, and LabelKey the catalog's label that gives
+	// it in each request's locale, when one does.
+	Label    string
+	LabelKey *i18n.Label
 	// Attribute is what the validation messages name the field by: its
 	// ValidationAttribute, or else its label with a lower-case first letter.
 	Attribute string
