@@ -16,6 +16,7 @@
 
 mod access;
 pub(crate) mod account;
+pub(crate) mod admission;
 pub mod oauth;
 pub mod resource_server;
 mod scope;

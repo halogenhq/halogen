@@ -234,7 +234,7 @@ async fn can<U: PanelUser>(
     operation: Operation<'_>,
 ) -> laravel::Result<Decision> {
     let exposure = Interface::Mcp.exposure(resource);
-    ai::can(&caller.user, &caller.grant, resource, exposure, operation, None).await
+    ai::can(&caller.ai.user, &caller.ai.grant, resource, exposure, operation, None).await
 }
 
 /// One call of a tool: the panel, who calls, and the round of the call that the client sent.
@@ -285,7 +285,7 @@ impl<U: PanelUser> Call<'_, U> {
                 let key = key.into_text();
                 let record = owner
                     .authorization()
-                    .owner(&self.caller.user, crate::ResourcePage::View(&key))
+                    .owner(&self.caller.ai.user, crate::ResourcePage::View(&key))
                     .await?;
                 self.panel.nest(&**owner, &key, registered, record)?
             }
@@ -296,7 +296,7 @@ impl<U: PanelUser> Call<'_, U> {
 
     /// The resource's records as the caller reaches them through the server.
     fn exposed<'r>(&'r self, resource: &'r dyn Resource<U>) -> Exposed<'r, U> {
-        Exposed::new(self.panel, &self.caller.user, resource, Interface::Mcp)
+        Exposed::new(self.panel, &self.caller.ai.user, resource, Interface::Mcp)
     }
 
     /// Whether the caller's grant lets it run actions on every resource, which an action of the
@@ -322,7 +322,7 @@ fn allowed(decision: Decision, slug: &str) -> Result<(), Failure> {
 
 fn has_every_action<U>(caller: &Caller<U>) -> bool {
     let every = ResourceScope::every(Scope::Actions);
-    caller.grant.scopes().any(|scope| *scope == every)
+    caller.ai.grant.scopes().any(|scope| *scope == every)
 }
 
 #[tool_router(vis = "pub(super)")]

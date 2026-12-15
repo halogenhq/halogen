@@ -156,8 +156,8 @@ pub(super) fn ask<U: PanelUser>(call: &Call<'_, U>, tool: Tool, ask: Ask) -> Fai
         id: laravel::str::ulid().to_string(),
         panel: call.panel.path.to_string(),
         tenant: crate::tenancy::current_key(),
-        user: serde_json::to_value(call.caller.user.auth_id()).unwrap_or(Value::Null),
-        credential: call.caller.credential_key(),
+        user: serde_json::to_value(call.caller.ai.user.auth_id()).unwrap_or(Value::Null),
+        credential: call.caller.ai.credential_key(),
         tool: tool.name().to_owned(),
         digest: digest(&call.round.arguments),
         elicitation: mode,
@@ -180,8 +180,8 @@ impl State {
     fn binds<U: PanelUser>(&self, call: &Call<'_, U>, tool: Tool) -> bool {
         self.panel == call.panel.path
             && self.tenant == crate::tenancy::current_key()
-            && Some(&self.user) == serde_json::to_value(call.caller.user.auth_id()).ok().as_ref()
-            && self.credential == call.caller.credential_key()
+            && Some(&self.user) == serde_json::to_value(call.caller.ai.user.auth_id()).ok().as_ref()
+            && self.credential == call.caller.ai.credential_key()
             && self.tool == tool.name()
             && self.digest == digest(&call.round.arguments)
             && self.expires >= now()

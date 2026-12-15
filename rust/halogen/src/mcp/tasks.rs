@@ -50,8 +50,8 @@ pub(super) fn started<U: PanelUser>(
     let handle = Handle {
         panel: panel.path.to_string(),
         tenant: crate::tenancy::current_key(),
-        user: serde_json::to_value(caller.user.auth_id())?,
-        credential: caller.credential_key(),
+        user: serde_json::to_value(caller.ai.user.auth_id())?,
+        credential: caller.ai.credential_key(),
         batch,
         action: action.to_owned(),
         records,
@@ -127,14 +127,14 @@ pub(super) async fn cancel<U: PanelUser>(panel: &AnyPanel<U>, caller: &Caller<U>
 /// The handle that `id` holds and its batch, when it is one of `caller`'s tasks in this panel and
 /// under this tenant.
 async fn find<U: PanelUser>(panel: &AnyPanel<U>, caller: &Caller<U>, id: &str) -> Result<(Handle, Batch), ErrorData> {
-    let user = serde_json::to_value(caller.user.auth_id()).ok();
+    let user = serde_json::to_value(caller.ai.user.auth_id()).ok();
     let handle = laravel::crypt::decrypt::<Handle>(id)
         .ok()
         .filter(|handle| {
             handle.panel == panel.path
                 && handle.tenant == crate::tenancy::current_key()
                 && Some(&handle.user) == user.as_ref()
-                && handle.credential == caller.credential_key()
+                && handle.credential == caller.ai.credential_key()
         })
         .ok_or_else(not_found)?;
     let batch = queue::find_batch(handle.batch)
