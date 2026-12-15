@@ -151,7 +151,7 @@ func visit(browser *webtest.Client, version string, keys map[string]string, url 
 		WithHeader("X-Inertia-Except-Once-Props", strings.Join(slices.Sorted(maps.Values(keys)), ",")).Get(url).AssertOK()
 }
 
-func TestAMembersSidebarFollowsTheirRoleAndTheirTitle(t *testing.T) {
+func TestAMembersSidebarFollowsTheirRoleAndNotTheirOtherAttributes(t *testing.T) {
 	client := tests.New(t)
 	ctx := client.Context()
 	author := tests.Staff(t, ctx, models.RoleAuthor)
