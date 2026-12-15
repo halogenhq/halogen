@@ -321,7 +321,11 @@ function CustomPage({ scene: { page: custom } }: { scene: CustomPageScene }) {
 function ActionPage({ scene: { actions, open, resource, record } }: { scene: ActionScene }) {
     const t = useTranslator();
     const base = `/admin/${resource.slug}`;
-    const runner = useActionRunner(resource.slug, base, undefined, 'resource');
+    const runner = useActionRunner({
+        slug: resource.slug,
+        resourceUrl: base,
+        uploads: { resource: resource.slug },
+    });
     const resourceActions = useResourceActions(resource, runner);
     const states = Object.fromEntries(actionsOf(actions).map((action) => [action.name, {}]));
     const recordRun =

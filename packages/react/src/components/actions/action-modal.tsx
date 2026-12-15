@@ -428,7 +428,7 @@ function ActionForm(props: ActionFormProps) {
             return (
                 <DisabledTrigger
                     key={footerAction.name}
-                    button={{ type: 'button', variant: 'outline', className: cn('h-control', controlSurface) }}
+                    button={{ type: 'button', size: 'md' }}
                     content={content}
                     reason={reason}
                 />

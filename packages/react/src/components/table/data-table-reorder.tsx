@@ -38,7 +38,7 @@ export function ReorderToggle({ reordering, onToggle, inTableOrder }: ToggleProp
     if (!reordering && !inTableOrder) {
         return (
             <DisabledTrigger
-                button={{ variant: 'outline', className: cn('h-control', controlSurface) }}
+                button={{ size: 'md' }}
                 content={
                     <>
                         {icon}

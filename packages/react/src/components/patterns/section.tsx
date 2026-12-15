@@ -17,8 +17,9 @@ type SectionTitle =
 
 export type SectionProps = Omit<
     ComponentProps<typeof Collapsible>,
-    'title' | 'render' | 'open' | 'defaultOpen' | 'onOpenChange'
+    'title' | 'children' | 'render' | 'open' | 'defaultOpen' | 'onOpenChange'
 > & {
+    children?: ReactNode;
     icon?: ReactNode;
     // 3 for a section inside another, whose title sits a level down.
     headingLevel?: 2 | 3;
