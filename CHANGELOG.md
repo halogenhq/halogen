@@ -125,6 +125,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Fixed
 
+- A form's action bar draws its hairline and its tone only while the window's bottom holds it, in every browser, and across the whole page. `@halogenhq/core`'s `watchStuck` marks it, and its `sticky-action-bar-row` utility is part of `sticky-action-bar`.
 - A modal's scrolling fields, a filter panel of a fixed height and a table's title show the whole focus ring of their controls.
 - A numeric or end-aligned column shows its value, its description and its list's items on the same side, and a short description keeps to one line.
 - A bulk run that sends `keys` beside `all`, or `except` without it, is refused: a `400` in the panel and a `422` on `selection` in the HTTP API.
