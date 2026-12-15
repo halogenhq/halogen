@@ -1,0 +1,140 @@
+error[E0277]: a stat or a trend can't add up a column of type `laravel::time::Timestamp`
+  --> tests/compile_fail/upgrade/v0_4/aggregates_come_last.rs:23:42
+   |
+23 |         let revenue = Trend::sum(paid(), Order::placed_at, Order::total)
+   |                       ----------         ^^^^^^^^^^^^^^^^ this column isn't a number
+   |                       |
+   |                       required by a bound introduced by this call
+   |
+   = help: the trait `Summable` is not implemented for `laravel::time::Timestamp`
+   = note: `sum`, `avg`, `min` and `max` take an integer, `f32`, `f64` or `Decimal` column, or an `Option` of one; `count` counts the rows of the query
+   = help: the following other types implement trait `Summable`:
+             f32
+             f64
+             i16
+             i32
+             i64
+             i8
+             laravel::numeric::Decimal
+             std::option::Option<T>
+           and $N others
+   = note: there are multiple different versions of crate `jiff` in the dependency graph
+   = help: you can use `cargo tree` to explore your dependency tree
+note: required by a bound in `Trend::<M>::sum`
+  --> $WORKSPACE/halogen/src/widgets/aggregate.rs
+   |
+   | impl<M: Aggregates> Trend<M> {
+...
+   |     pub fn sum<C>(self, column: C) -> BoxFuture<'static, Vec<TrendValue>>
+...
+   |         C::Value: Summable,
+   |                   ^^^^^^^^ required by this bound in `Trend::<M>::sum`
+
+error[E0061]: this function takes 2 arguments but 3 arguments were supplied
+  --> tests/compile_fail/upgrade/v0_4/aggregates_come_last.rs:23:23
+   |
+23 |         let revenue = Trend::sum(paid(), Order::placed_at, Order::total)
+   |                       ^^^^^^^^^^                           ------------ unexpected argument #3 of type `laravel::model::Column<app::models::Order, laravel::numeric::Decimal>`
+   |
+note: expected `Trend<Order>`, found `Builder<Order>`
+  --> tests/compile_fail/upgrade/v0_4/aggregates_come_last.rs:23:34
+   |
+23 |         let revenue = Trend::sum(paid(), Order::placed_at, Order::total)
+   |                                  ^^^^^^
+   = note: expected struct `Trend<app::models::Order>`
+              found struct `laravel::db::Builder<app::models::Order>`
+note: method defined here
+  --> $WORKSPACE/halogen/src/widgets/aggregate.rs
+   |
+   |     pub fn sum<C>(self, column: C) -> BoxFuture<'static, Vec<TrendValue>>
+   |            ^^^
+help: remove the extra argument
+   |
+23 -         let revenue = Trend::sum(paid(), Order::placed_at, Order::total)
+23 +         let revenue = Trend::sum(/* Trend<Order> */, Order::placed_at)
+   |
+
+error[E0599]: no method named `per` found for struct `Pin<Box<(dyn Future<Output = Result<Vec<TrendValue>, laravel::Error>> + Send + 'static)>>` in the current scope
+  --> tests/compile_fail/upgrade/v0_4/aggregates_come_last.rs:24:14
+   |
+23 |         let revenue = Trend::sum(paid(), Order::placed_at, Order::total)
+24 |             .per(Interval::Day)
+   |              ^^^ method not found in `Pin<Box<(dyn Future<Output = Result<Vec<TrendValue>, laravel::Error>> + Send + 'static)>>`
+
+error[E0599]: `halogen::widgets::Stat` is not an iterator
+  --> tests/compile_fail/upgrade/v0_4/aggregates_come_last.rs:29:19
+   |
+29 |             Stat::sum(Order::total)
+   |                   ^^^ `halogen::widgets::Stat` is not an iterator
+   |
+  ::: $WORKSPACE/halogen/src/widgets/stats.rs
+   |
+   | pub struct Stat(schema::Stat);
+   | --------------- doesn't satisfy `halogen::widgets::Stat: Iterator`
+   |
+note: if you're trying to build a new `halogen::widgets::Stat`, consider using `halogen::widgets::Stat::new` which returns `halogen::widgets::Stat`
+  --> $WORKSPACE/halogen/src/widgets/stats.rs
+   |
+   |     pub fn new(label: impl Into<String>, value: impl Into<Value>) -> Self {
+   |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+   = note: the following trait bounds were not satisfied:
+           `halogen::widgets::Stat: Iterator`
+           which is required by `&mut halogen::widgets::Stat: Iterator`
+
+warning: method call on a diverging inference variable
+  --> tests/compile_fail/upgrade/v0_4/aggregates_come_last.rs:34:18
+   |
+34 |                 .money("USD")
+   |                  ^^^^^
+   |
+   = help: consider providing a type annotation
+   = warning: this was previously accepted by the compiler but is being phased out; it will become a hard error in a future release!
+   = note: for more information, see issue #156047 <https://github.com/rust-lang/rust/issues/156047>
+   = note: `#[warn(method_call_on_diverging_infer_var)]` (part of `#[warn(future_incompatible)]`) on by default
+
+error[E0599]: no method named `money` found for type `!` in the current scope
+  --> tests/compile_fail/upgrade/v0_4/aggregates_come_last.rs:34:18
+   |
+29 |             Stat::sum(Order::total)
+30 |                 .query(paid())
+31 |                 .label("Revenue")
+32 |                 .compare_previous(Order::placed_at, 30)
+33 |                 .await?
+34 |                 .money("USD")
+   |                  ^^^^^ method not found in `!`
+
+warning: method call on a diverging inference variable
+  --> tests/compile_fail/upgrade/v0_4/aggregates_come_last.rs:35:32
+   |
+35 |                 .chart(revenue.iter().map(|day| day.aggregate)),
+   |                                ^^^^
+   |
+   = help: consider providing a type annotation
+   = warning: this was previously accepted by the compiler but is being phased out; it will become a hard error in a future release!
+   = note: for more information, see issue #156047 <https://github.com/rust-lang/rust/issues/156047>
+
+error[E0599]: no method named `iter` found for type `!` in the current scope
+  --> tests/compile_fail/upgrade/v0_4/aggregates_come_last.rs:35:32
+   |
+35 |                 .chart(revenue.iter().map(|day| day.aggregate)),
+   |                                ^^^^ method not found in `!`
+
+error[E0599]: `halogen::widgets::Stat` is not an iterator
+  --> tests/compile_fail/upgrade/v0_4/aggregates_come_last.rs:36:19
+   |
+36 |             Stat::count::<Order>().query(paid()).label("Orders").await?,
+   |                   ^^^^^ `halogen::widgets::Stat` is not an iterator
+   |
+  ::: $WORKSPACE/halogen/src/widgets/stats.rs
+   |
+   | pub struct Stat(schema::Stat);
+   | --------------- doesn't satisfy `halogen::widgets::Stat: Iterator`
+   |
+note: if you're trying to build a new `halogen::widgets::Stat`, consider using `halogen::widgets::Stat::new` which returns `halogen::widgets::Stat`
+  --> $WORKSPACE/halogen/src/widgets/stats.rs
+   |
+   |     pub fn new(label: impl Into<String>, value: impl Into<Value>) -> Self {
+   |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+   = note: the following trait bounds were not satisfied:
+           `halogen::widgets::Stat: Iterator`
+           which is required by `&mut halogen::widgets::Stat: Iterator`

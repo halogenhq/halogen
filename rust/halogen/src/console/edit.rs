@@ -825,11 +825,11 @@ pub fn create() -> Application {
 
     #[test]
     fn a_provider_is_added_to_the_application_or_to_the_providers_it_has() {
-        let providers = "\
-        .with_providers(|providers| {
-            providers.add(admin::panel());
-        })
-";
+        let providers = concat!(
+            "        .with_providers(|providers| {\n",
+            "            providers.add(admin::panel());\n",
+            "        })\n",
+        );
         let installed = formatted(add_provider(APP, "admin"));
         assert!(
             installed.starts_with(

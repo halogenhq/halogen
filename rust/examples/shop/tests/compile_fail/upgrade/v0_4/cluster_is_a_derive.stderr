@@ -1,0 +1,13 @@
+error[E0433]: cannot find `cluster` in `halogen`
+ --> tests/compile_fail/upgrade/v0_4/cluster_is_a_derive.rs:4:12
+  |
+4 | #[halogen::cluster(navigation_icon = Icon::Store, navigation_sort = 2)]
+  |            ^^^^^^^ could not find `cluster` in `halogen`
+
+warning: unused import: `halogen::Icon`
+ --> tests/compile_fail/upgrade/v0_4/cluster_is_a_derive.rs:2:5
+  |
+2 | use halogen::Icon;
+  |     ^^^^^^^^^^^^^
+  |
+  = note: `#[warn(unused_imports)]` (part of `#[warn(unused)]`) on by default
