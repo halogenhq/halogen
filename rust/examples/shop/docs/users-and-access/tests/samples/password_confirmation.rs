@@ -5,7 +5,6 @@ mod test_requirement {
     use app::models::User;
     use halogen::events::PasswordConfirmed;
     use halogen::testing::assert_security_event;
-    use halogen::testing::prelude::*;
     use laravel::event;
     use laravel::testing::prelude::*;
 

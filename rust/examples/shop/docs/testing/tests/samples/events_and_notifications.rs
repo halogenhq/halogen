@@ -63,7 +63,6 @@ mod assert_security_event {
     use app::models::User;
     use halogen::events::LoginFailed;
     use halogen::testing::assert_security_event;
-    use halogen::testing::prelude::*;
     use laravel::event;
     use laravel::testing::prelude::*;
 

@@ -6,7 +6,6 @@ mod check_reads_writes_across {
     use app::models::{Order, User};
     use halogen::tenancy::Tenant;
     use halogen::testing::assert_tenant_isolation;
-    use halogen::testing::prelude::*;
     use laravel::Application;
 
     pub async fn assert_orders_stay_in_their_store<T: Tenant>(

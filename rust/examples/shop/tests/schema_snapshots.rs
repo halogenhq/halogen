@@ -7,7 +7,6 @@
 use app::admin::resources::OrderResource;
 use app::models::{Role, User};
 use halogen::testing::assert_schema_snapshot;
-use halogen::testing::prelude::*;
 use laravel::testing::prelude::*;
 
 #[laravel::test]

@@ -31,7 +31,7 @@ func TestATouringSpeakerJoinsEverySelectedMeetupOrNone(t *testing.T) {
 		t.Fatal(err)
 	}
 	before := len(open.Speakers.V)
-	keys := []string{strconv.FormatInt(open.ID, 10), strconv.FormatInt(full.ID, 10)}
+	keys := []any{open.ID, full.ID}
 	tour := map[string]any{"speakers": []map[string]any{
 		{"name": "Ferris", "topic": "Async Rust", "minutes": 30},
 		{"name": "Corro", "topic": "Unsafe Rust", "minutes": 30},

@@ -25,7 +25,7 @@ const actionBatchPrefix = "halogen.action."
 // last such batch.
 //
 //	queue := queuetest.New(client)
-//	halogentest.CallBulkAction(t, editor, "/admin/forge/subscribers", "unsubscribe-selected", keys, nil)
+//	halogentest.CallBulkAction(editor, "/admin/forge/subscribers", "unsubscribe-selected", keys, nil)
 //	halogentest.AssertActionQueued(t, queue, "subscribers", "unsubscribe-selected")
 func AssertActionQueued(t testing.TB, fake *queuetest.Fake, slug, action string) queue.Batched {
 	t.Helper()

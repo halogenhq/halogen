@@ -84,7 +84,6 @@ mod check_record_store {
     //#region testing/extensions/6
     use app::models::User;
     use halogen::testing::StoreFixtures;
-    use halogen::testing::prelude::*;
     use serde::Serialize;
 
     #[derive(halogen::Row, Serialize, Clone)]

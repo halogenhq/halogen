@@ -45,7 +45,7 @@ func TestShipSelection(t *testing.T) {
 	delivered := client.Create(factories.Order, func(o *models.Order) { o.Status = models.OrderStatusDelivered })
 	browser := client.ActingAs(&staff).From("/admin/orders").Client
 
-	keys := []string{pending.Number, delivered.Number}
+	keys := []any{pending.Number, delivered.Number}
 	response := halogentest.CallBulkAction(browser, "/admin/orders", "mark-selected-as-shipped", keys, nil)
 	halogentest.AssertNotified(t, response, schema.StatusWarning, "Mark as shipped: done for 1, skipped 1.")
 

@@ -12,7 +12,6 @@ mod each_built_resource_has {
     };
     use app::models::{Category, Customer, Order, OrderItem, Product, User};
     use halogen::testing::assert_resource_smoke;
-    use halogen::testing::prelude::*;
     use laravel::testing::prelude::*;
 
     #[laravel::test]

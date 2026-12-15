@@ -1,7 +1,6 @@
 package samples
 
 import (
-	"strconv"
 	"testing"
 
 	laravel "go.laravel.com"
@@ -51,15 +50,14 @@ func TestSaleRollsBackButCopyingUsesTheSelectedSlugs(t *testing.T) {
 	draft := client.Create(factories.Product)
 	const list = "/admin/products"
 	browser := client.ActingAs(&manager).Client.From(list)
-	keys := []string{active.Slug, draft.Slug}
-	page := halogentest.CallBulkAction(browser, list, "put-on-sale", keys, bulk.Discount{Percent: 20})
+	page := halogentest.CallBulkAction(browser, list, "put-on-sale", []any{active.Slug, draft.Slug}, bulk.Discount{Percent: 20})
 	halogentest.AssertOutcome(t, page, active.Slug, schema.OutcomeNotAttempted)
 	halogentest.AssertOutcome(t, page, draft.Slug, schema.OutcomeFailed)
 	saved, err := model.Find[models.Product](client.Context(), active.ID)
 	if err != nil || saved.SalePrice != nil {
 		t.Fatalf("sale price %v, error %v", saved.SalePrice, err)
 	}
-	copied := halogentest.CallAction(browser.From(list), list+"/"+active.Slug, "copy-category-to-selected", bulk.Selection{Products: keys})
+	copied := halogentest.CallAction(browser.From(list), list+"/"+active.Slug, "copy-category-to-selected", bulk.Selection{Products: []string{active.Slug, draft.Slug}})
 	halogentest.AssertNotified(t, copied, schema.StatusSuccess, "Products recategorized: 1.")
 	other, err := model.Find[models.Product](client.Context(), draft.ID)
 	if err != nil || other.CategoryID != active.CategoryID {
@@ -73,8 +71,7 @@ func TestCustomersReceiveOneMessage(t *testing.T) {
 	a, b := client.Create(factories.Customer), client.Create(factories.Customer)
 	messages := mailtest.New(client)
 	const list = "/admin/customers"
-	keys := []string{strconv.FormatInt(a.ID, 10), strconv.FormatInt(b.ID, 10)}
-	page := halogentest.CallBulkAction(client.ActingAs(&staff).Client.From(list), list, "email-customers", keys, bulk.Message{Subject: "Your order", Text: "Pickup starts at noon."})
+	page := halogentest.CallBulkAction(client.ActingAs(&staff).Client.From(list), list, "email-customers", []any{a.ID, b.ID}, bulk.Message{Subject: "Your order", Text: "Pickup starts at noon."})
 	halogentest.AssertNotified(t, page, schema.StatusSuccess, "Customers queued for delivery: 2.")
 	messages.AssertQueuedTimes[mail.Message](1)
 	messages.AssertQueued(func(_ mail.Message, email mail.QueuedEmail) bool {
