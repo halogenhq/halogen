@@ -12,13 +12,12 @@ import {
 } from '@halogenhq/core';
 import { Link } from '@inertiajs/react';
 import { LoaderCircleIcon } from 'lucide-react';
-import { createContext, use, useId, type ReactNode } from 'react';
+import { createContext, use, type ReactNode } from 'react';
 import { startsAction } from '@/components/actions/action-chunks';
 import { ActionIcon, actionLabel, builtinName } from '@/components/actions/builtin-actions';
 import { ActionButton, type ActionButtonProps } from '@/components/patterns/action-button';
+import { Reason, Tip } from '@/components/patterns/tip';
 import { DropdownMenuItem } from '@/components/ui/dropdown-menu';
-import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
-import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
 import { cn } from '@/lib/cn';
 import { useTranslator } from '@/lib/i18n';
 import { usePanel } from '@/lib/panel-context';
@@ -207,20 +206,10 @@ export function ActionTrigger({
                 {content}
             </ActionButton>
         );
-    if (!tooltip) return trigger;
-    return (
-        <Tooltip>
-            <TooltipTrigger render={trigger} />
-            <TooltipContent container={container}>{tooltip}</TooltipContent>
-        </Tooltip>
-    );
+    return tooltip ? <Tip text={tooltip} container={container} render={trigger} /> : trigger;
 }
 
-// As long as a tooltip's delay, in milliseconds.
-const REASON_DELAY = 600;
-
-// A disabled trigger stays focusable and says why through `aria-describedby` and a popover, which a tap or Enter opens
-// too, since a touch screen shows no tooltip.
+// A disabled trigger stays focusable and says why.
 export function DisabledTrigger({
     button,
     content,
@@ -232,33 +221,20 @@ export function DisabledTrigger({
     reason: string;
     container?: HTMLElement;
 }) {
-    const id = useId();
     return (
-        <Popover openOnHover delay={REASON_DELAY}>
-            <PopoverTrigger
-                render={
-                    <ActionButton
-                        {...button}
-                        aria-disabled
-                        aria-describedby={id}
-                        className={cn(button.className, 'cursor-not-allowed opacity-50')}
-                    />
-                }
-            >
-                {content}
-            </PopoverTrigger>
-            <span id={id} hidden>
-                {reason}
-            </span>
-            <PopoverContent
-                side="top"
-                initialFocus="none"
-                container={container}
-                className="w-auto max-w-xs px-2 py-1 text-xs"
-            >
-                {reason}
-            </PopoverContent>
-        </Popover>
+        <Reason
+            text={reason}
+            container={container}
+            render={
+                <ActionButton
+                    {...button}
+                    aria-disabled
+                    className={cn(button.className, 'cursor-not-allowed opacity-50')}
+                />
+            }
+        >
+            {content}
+        </Reason>
     );
 }
 

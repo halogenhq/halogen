@@ -25,6 +25,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - A letter typed in a form draws its field and the fields that depend on it, in a repeater's item, a builder's block, a modal and a filter too, where it drew the whole form.
 - `useFormStore` and `createFormSession` return a `FormStore` that is one object for the form's life, with `getField` for one field and `item` for one item of a list. What the form shows is a `FormSnapshot`: read `store.values`, `store.isDirty` and the rest with `useFormSelector`, or from `store.getSnapshot()` in a handler.
 - `@halogenhq/core` keeps `resolveForm`, `itemPatches`, `validatesOnBlur`, `followers`, `derivedValues`, `runTransform` and `copyNotification` to itself, since the form session runs them.
+- A table's rows share one tooltip, and one popover for the reasons of their disabled actions, where each trigger had its own.
 
 ### Fixed
 

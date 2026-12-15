@@ -24,6 +24,7 @@ import { actionsOf } from '@/components/actions/action-group-menu';
 import { useActionRunner, type ActionRunner } from '@/components/actions/action-runner';
 import { ViewModal } from '@/components/actions/view-modal';
 import { RecordsContext } from '@/components/columns/text-column';
+import { SharedTips } from '@/components/patterns/tip';
 import { DataTableGrid, SKELETON_ROWS } from '@/components/table/data-table-grid';
 import { DataTablePagination } from '@/components/table/data-table-pagination';
 import { DataTableScroll } from '@/components/table/data-table-scroll';
@@ -385,49 +386,51 @@ function ListTable({
             )}
 
             <RecordsContext value={records}>
-                {scrolled(
-                    cards ? (
-                        <ListCards
-                            resource={resource}
-                            table={table}
-                            rows={rowsContext}
-                            stateOf={stateOf}
-                            runs={runs}
-                            isEmpty={rows.length === 0}
-                            selectable={selectable}
-                            loading={loading}
-                            columns={shownColumns}
-                            linkColumn={linkColumns[0]}
-                            isCollapsed={isCollapsed}
-                            groupProps={groupProps}
-                            empty={empty}
-                        />
-                    ) : (
-                        <DataTableGrid
-                            table={table}
-                            resource={resource}
-                            layout={layout}
-                            schemaColumns={schemaColumns}
-                            runs={runs}
-                            multiSort={
-                                sorting.length > 1 &&
-                                shownColumns.some((column) => column.name === sorting[0].id && column.sortable)
-                            }
-                            loading={loading}
-                            frame={elements.frame}
-                            head={elements.head}
-                            tableRef={elements.tableRef}
-                            rows={rowsContext}
-                            stateOf={stateOf}
-                            rowIndexes={rowIndexes}
-                            groupProps={groupProps}
-                            isCollapsed={isCollapsed}
-                            empty={empty}
-                            summaries={summaries}
-                            reordering={reordering ? { base } : undefined}
-                        />
-                    ),
-                )}
+                <SharedTips>
+                    {scrolled(
+                        cards ? (
+                            <ListCards
+                                resource={resource}
+                                table={table}
+                                rows={rowsContext}
+                                stateOf={stateOf}
+                                runs={runs}
+                                isEmpty={rows.length === 0}
+                                selectable={selectable}
+                                loading={loading}
+                                columns={shownColumns}
+                                linkColumn={linkColumns[0]}
+                                isCollapsed={isCollapsed}
+                                groupProps={groupProps}
+                                empty={empty}
+                            />
+                        ) : (
+                            <DataTableGrid
+                                table={table}
+                                resource={resource}
+                                layout={layout}
+                                schemaColumns={schemaColumns}
+                                runs={runs}
+                                multiSort={
+                                    sorting.length > 1 &&
+                                    shownColumns.some((column) => column.name === sorting[0].id && column.sortable)
+                                }
+                                loading={loading}
+                                frame={elements.frame}
+                                head={elements.head}
+                                tableRef={elements.tableRef}
+                                rows={rowsContext}
+                                stateOf={stateOf}
+                                rowIndexes={rowIndexes}
+                                groupProps={groupProps}
+                                isCollapsed={isCollapsed}
+                                empty={empty}
+                                summaries={summaries}
+                                reordering={reordering ? { base } : undefined}
+                            />
+                        ),
+                    )}
+                </SharedTips>
             </RecordsContext>
 
             {searchCapped && (

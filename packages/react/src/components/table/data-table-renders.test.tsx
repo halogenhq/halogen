@@ -1,5 +1,13 @@
 // @vitest-environment jsdom
-import type { Action, Column, ResourceRecord, Resource, TableQuery, TableWidgetData } from '@halogenhq/core';
+import type {
+    Action,
+    Column,
+    RecordActionState,
+    ResourceRecord,
+    Resource,
+    TableQuery,
+    TableWidgetData,
+} from '@halogenhq/core';
 import { router } from '@inertiajs/react';
 import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import type { ComponentProps } from 'react';
@@ -311,5 +319,54 @@ describe('an action that reads the selection', () => {
         expect(takeCommits()).toEqual(['bar', 'list', 'row 2']);
         fireEvent.click(button());
         expect(post).toHaveBeenCalledWith('/admin/posts/3/actions/archive', { posts: ['1', '2'] }, expect.anything());
+    });
+});
+
+describe("the rows' popups", () => {
+    const texts = ['One', 'Two', 'Three'];
+    const rows = () => screen.getAllByRole('row').slice(1);
+    const buttons = (row: HTMLElement) => within(row).getAllByRole('button');
+    const descriptionOf = (trigger: HTMLElement) =>
+        document.getElementById(trigger.getAttribute('aria-describedby') ?? '')?.textContent;
+
+    // Each row's Status cell has the column's tooltip, and its action the text that its state gives.
+    async function renderRows(stateOf: (text: string) => RecordActionState) {
+        const table = {
+            columns: [column('title', 'Title'), { ...column('status', 'Status'), tooltip: 'Where it stands' }],
+            recordActions: [{ ...archive, icon: 'archive' }],
+        } as unknown as Partial<Resource['table']>;
+        const states = texts.map((text, index) => [posts[index].id, { archive: stateOf(text) }]);
+        render(on(reload(pageWith(table), { recordActions: Object.fromEntries(states) })));
+        await act(() => vi.dynamicImportSettled());
+    }
+
+    it('are one tooltip, which a pointer that crosses the rows moves, mounting nothing in them', async () => {
+        await renderRows((tooltip) => ({ tooltip }));
+        const tooltip = screen.getByRole('tooltip', { hidden: true });
+        const mounts = new MutationObserver(() => {});
+        mounts.observe(screen.getByRole('table'), { childList: true, subtree: true });
+        for (const [index, row] of rows().entries()) {
+            for (const [place, text] of ['Where it stands', texts[index]].entries()) {
+                const trigger = buttons(row)[place];
+                fireEvent.pointerEnter(trigger);
+                expect(tooltip.textContent).toBe(text);
+                fireEvent.pointerLeave(trigger);
+            }
+        }
+        expect(mounts.takeRecords()).toEqual([]);
+        expect(screen.getByRole('tooltip', { hidden: true })).toBe(tooltip);
+        // Each trigger keeps its description, whichever the tooltip is on.
+        expect(rows().map((row) => buttons(row).map(descriptionOf))).toEqual(
+            texts.map((text) => ['Where it stands', text]),
+        );
+    });
+
+    it('are one popover for the reasons of the disabled actions, which a tap opens', async () => {
+        await renderRows((tooltip) => ({ disabled: true, tooltip }));
+        for (const [index, row] of rows().entries()) {
+            fireEvent.click(buttons(row)[1]);
+            expect(await screen.findByText(texts[index], { selector: '[role=dialog]' })).toBeTruthy();
+            expect(screen.getAllByRole('dialog')).toHaveLength(1);
+        }
     });
 });

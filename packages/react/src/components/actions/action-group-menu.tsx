@@ -5,6 +5,7 @@ import { ActionMenuItem, ActionTrigger, PopupContainer, TriggerContent } from '@
 import { builtinName } from '@/components/actions/builtin-actions';
 import { Icon } from '@/components/icon';
 import { ActionButton } from '@/components/patterns/action-button';
+import { Tip } from '@/components/patterns/tip';
 import { ButtonGroup } from '@/components/ui/button-group';
 import {
     DropdownMenu,
@@ -14,7 +15,6 @@ import {
     DropdownMenuSeparator,
     DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
-import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
 import { cn } from '@/lib/cn';
 import { useTranslator } from '@/lib/i18n';
 
@@ -137,14 +137,7 @@ function Menu({ group, states, running, onRun, bulk, joined, inline }: Props) {
     const run = (action: Action) => onRun(action, trigger.current);
     return (
         <DropdownMenu>
-            {tooltip ? (
-                <Tooltip>
-                    <TooltipTrigger render={menuTrigger} />
-                    <TooltipContent container={container}>{tooltip}</TooltipContent>
-                </Tooltip>
-            ) : (
-                menuTrigger
-            )}
+            {tooltip ? <Tip text={tooltip} container={container} render={menuTrigger} /> : menuTrigger}
             <DropdownMenuContent
                 {...position(group.dropdownPlacement)}
                 container={container}

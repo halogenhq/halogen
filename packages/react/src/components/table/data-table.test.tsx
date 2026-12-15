@@ -238,11 +238,10 @@ describe('the table’s chrome', () => {
         const link = within(table).getByRole('link', { name: 'Rust in production' });
         const line = link.querySelector('.truncate')!;
         expect(line.className).toMatch(/(^|\s)block truncate/);
-        expect(
-            within(table)
-                .getAllByRole('tooltip', { hidden: true })
-                .map((tip) => tip.textContent),
-        ).toEqual(['Rust in production']);
+        const triggers = table.querySelectorAll('[data-slot="tooltip-trigger"]');
+        expect(Array.from(triggers, (trigger) => trigger.textContent)).toEqual(['Rust in production']);
+        fireEvent.pointerEnter(triggers[0]);
+        expect(screen.getByRole('tooltip', { hidden: true }).textContent).toBe('Rust in production');
     });
 
     it('keeps a striped row apart from the row under the pointer (UX-044)', () => {
@@ -943,7 +942,8 @@ describe('pages and selection', () => {
         renderTable(undefined, { pollingInterval: 30_000, pollingToggle: true });
         const pause = await screen.findByRole('button', { name: t('table.polling.pause') });
         // U10: the icon is named, and tooltipped, by what it does.
-        expect(screen.getByRole('tooltip', { hidden: true }).textContent).toBe(t('table.polling.pause'));
+        const tooltips = screen.getAllByRole('tooltip', { hidden: true }).map((tooltip) => tooltip.textContent);
+        expect(tooltips).toContain(t('table.polling.pause'));
         fireEvent.click(pause);
         expect(localStorage.getItem('halogen:polling:guest:/admin/posts')).toBe('paused');
         cleanup();
