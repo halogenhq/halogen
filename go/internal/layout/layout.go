@@ -10,6 +10,7 @@ import (
 	"strings"
 
 	"halogenhq.dev/halogen/i18n"
+	"halogenhq.dev/halogen/internal/optional"
 	"halogenhq.dev/halogen/schema"
 )
 
@@ -84,12 +85,12 @@ func Of(component string, props map[string]any) Shell {
 		return painted
 	}
 	painted.BrandName = panel.BrandName
-	painted.WithNavigation = !isTrue(panel.TopNavigation) && !isTrue(panel.WithoutNavigation)
-	painted.WithTopbar = !isTrue(panel.WithoutTopbar)
+	painted.WithNavigation = !optional.Value(panel.TopNavigation) && !optional.Value(panel.WithoutNavigation)
+	painted.WithTopbar = !optional.Value(panel.WithoutTopbar)
 	if panel.Sidebar.Breakpoint != "" {
 		painted.Breakpoint = string(panel.Sidebar.Breakpoint)
 	}
-	painted.Collapsed = isTrue(panel.Sidebar.IsCollapsed)
+	painted.Collapsed = optional.Value(panel.Sidebar.IsCollapsed)
 	if panel.Sidebar.Width != nil {
 		painted.Width = *panel.Sidebar.Width
 	}
@@ -108,7 +109,7 @@ func Of(component string, props map[string]any) Shell {
 			continue
 		}
 		painted := Group{Label: *group.Label}
-		if !isTrue(group.Collapsible) || !isTrue(group.Collapsed) {
+		if !optional.Value(group.Collapsible) || !optional.Value(group.Collapsed) {
 			painted.Items = itemLabels(group.Items)
 		}
 		labelled = append(labelled, painted)
@@ -196,11 +197,6 @@ func itemLabels(items []schema.NavigationItem) []string {
 	}
 
 	return labels
-}
-
-// isTrue reports whether an optional flag is set and true.
-func isTrue(flag *bool) bool {
-	return flag != nil && *flag
 }
 
 // sharedPanel returns the shared panel prop, which the page holds as props

@@ -144,12 +144,10 @@ func (r *Resource[M, U]) defaultTransfers(place actionPlace) []bind.ActionItem {
 // user sees, and the import to declared.
 func (r *Resource[M, U]) declareTransfers(ctx context.Context, declared *schema.Resource, withheld []string) {
 	if r.export != nil {
-		exporter := r.export.Schema(r.sheet(ctx, declared.Table, withheld))
-		declared.Table.Exporter = &exporter
+		declared.Table.Exporter = new(r.export.Schema(r.sheet(ctx, declared.Table, withheld)))
 	}
 	if r.imports != nil {
-		importer := r.imports.Schema(ctx)
-		declared.Table.Importer = &importer
+		declared.Table.Importer = new(r.imports.Schema(ctx))
 	}
 }
 

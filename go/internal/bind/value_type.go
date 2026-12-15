@@ -1,0 +1,41 @@
+package bind
+
+import (
+	"reflect"
+	"strings"
+)
+
+// JSONValue returns the type that t, Laravel for Go's db.JSON over a Go type,
+// wraps, and whether t is one.
+func JSONValue(t reflect.Type) (reflect.Type, bool) {
+	if t.Kind() != reflect.Struct || t.PkgPath() != "go.laravel.com/db" || !strings.HasPrefix(t.Name(), "JSON[") {
+		return nil, false
+	}
+	value, ok := t.FieldByName("V")
+	if !ok {
+		return nil, false
+	}
+
+	return value.Type, true
+}
+
+// ValueType returns the type of the value that a column of type t holds:
+// without the pointer of a nullable column and without db.JSON.
+func ValueType(t reflect.Type) reflect.Type {
+	if t.Kind() == reflect.Pointer {
+		t = t.Elem()
+	}
+	if inner, ok := JSONValue(t); ok {
+		return inner
+	}
+
+	return t
+}
+
+// IsList reports whether a column of type t holds a list, such as a
+// []string or a db.JSON[[]string].
+func IsList(t reflect.Type) bool {
+	kind := ValueType(t).Kind()
+
+	return kind == reflect.Slice || kind == reflect.Array
+}

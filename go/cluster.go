@@ -44,7 +44,7 @@ type Cluster struct {
 // gives the title's words.
 func NewCluster[T i18n.Words](title T) *Cluster {
 	c := &Cluster{}
-	c.title, c.titleKey = wordsOf(title)
+	c.title, c.titleKey = i18n.WordsOf(title)
 	c.slug = names.Kebab(c.title)
 
 	return c
@@ -61,7 +61,7 @@ func (c *Cluster) Slug(slug string) *Cluster {
 // NavigationLabel sets the text of the cluster's item in the sidebar, in
 // place of its title: words, or a catalog's label.
 func (c *Cluster) NavigationLabel[T i18n.Words](label T) *Cluster {
-	c.label, c.labelKey = wordsOf(label)
+	c.label, c.labelKey = i18n.WordsOf(label)
 
 	return c
 }
@@ -99,7 +99,7 @@ func (c *Cluster) NavigationSort(sort int) *Cluster {
 // Breadcrumb sets the breadcrumb that its members' pages start with, in
 // place of its title: words, or a catalog's label.
 func (c *Cluster) Breadcrumb[T i18n.Words](label T) *Cluster {
-	c.breadcrumb, c.breadcrumbKey = wordsOf(label)
+	c.breadcrumb, c.breadcrumbKey = i18n.WordsOf(label)
 
 	return c
 }

@@ -12,6 +12,7 @@ import (
 	"unicode/utf8"
 
 	"go.laravel.com/auth"
+	"go.laravel.com/str"
 	"go.laravel.com/validation"
 
 	"halogenhq.dev/halogen/i18n"
@@ -107,7 +108,7 @@ func newField[F any](self F, ptr any) field[F] {
 //
 //	form.NewTextInput(&p.Title).Label(portal.Label(PortalTitle))
 func (f *field[F]) Label[T i18n.Words](label T) F {
-	f.label, f.labelKey = wordsOf(label)
+	f.label, f.labelKey = i18n.WordsOf(label)
 
 	return f.self
 }
@@ -248,7 +249,7 @@ func (f *field[F]) EditableFor[U any](ability func() auth.Ability[U]) F {
 // Placeholder sets the text that the empty field shows: words, or a
 // catalog's label, which reads in the request's locale.
 func (f *field[F]) Placeholder[T i18n.Words](placeholder T) F {
-	f.placeholder, f.placeholderKey = wordsOf(placeholder)
+	f.placeholder, f.placeholderKey = i18n.WordsOf(placeholder)
 
 	return f.self
 }
@@ -282,7 +283,7 @@ func (f *field[F]) HintIcon(icon schema.Icon) F {
 // HintIconTooltip sets the tooltip of the hint's icon, which then shows as a
 // button that the keyboard reaches: words, or a catalog's label.
 func (f *field[F]) HintIconTooltip[T i18n.Words](tooltip T) F {
-	f.hintIconTooltip, f.hintIconTooltipKey = wordsOf(tooltip)
+	f.hintIconTooltip, f.hintIconTooltipKey = i18n.WordsOf(tooltip)
 
 	return f.self
 }
@@ -648,13 +649,12 @@ func (f *field[F]) hiddenOnAll() []schema.Operation {
 // its label: the label with a lower-case first letter, as "the title field",
 // but for a label that starts with an initialism, as "SEO title".
 func attributeOf(label string) string {
-	first, size := utf8.DecodeRuneInString(label)
-	second, _ := utf8.DecodeRuneInString(label[size:])
-	if first == utf8.RuneError || unicode.IsUpper(second) {
+	_, size := utf8.DecodeRuneInString(label)
+	if second, _ := utf8.DecodeRuneInString(label[size:]); unicode.IsUpper(second) {
 		return label
 	}
 
-	return string(unicode.ToLower(first)) + label[size:]
+	return str.LowerFirst(label)
 }
 
 // columnOf returns the field's column.

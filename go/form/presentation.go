@@ -30,16 +30,6 @@ type TextOrMarkdown interface {
 	string | MarkdownText
 }
 
-// wordsOf returns words as the schema shows them at boot, its message in en
-// for a catalog's label, with the label that a request reads in its locale.
-func wordsOf[T i18n.Words](words T) (string, *i18n.Label) {
-	if label, ok := any(words).(i18n.Label); ok {
-		return label.Message(context.Background()), &label
-	}
-
-	return any(words).(string), nil
-}
-
 // labelledTextOf returns text as words or as HTML, the other one empty, with
 // the label that a request reads in its locale for a catalog's.
 func labelledTextOf[T interface{ TextOrMarkdown | i18n.Label }](text T) (words, html string, label *i18n.Label) {

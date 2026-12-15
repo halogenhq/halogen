@@ -47,13 +47,12 @@ func Store(r *web.Request) *web.Response {
 	); err != nil {
 		return web.Fail(err)
 	}
-	ip := r.IP()
 	comment := models.Comment{
 		PostID:      post.ID,
 		AuthorName:  input.AuthorName,
 		AuthorEmail: strings.ToLower(input.AuthorEmail),
 		Body:        input.Body,
-		IPAddress:   &ip,
+		IPAddress:   new(r.IP()),
 	}
 	if err := model.Create(r, &comment); err != nil {
 		return web.Fail(err)

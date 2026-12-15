@@ -177,7 +177,7 @@ func (t *ToggleButtons) bind(probe *bind.Probe) (schema.Component, []bind.Input,
 		return schema.Component{}, nil, err
 	}
 	var problems []error
-	multiple := isList(column.Type)
+	multiple := bind.IsList(column.Type)
 	if t.multiple && !multiple {
 		problems = append(problems, fmt.Errorf("the %s toggle buttons choose several options, which needs a list column, such as a db.JSON[[]string]", column.Column))
 	}

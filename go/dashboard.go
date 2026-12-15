@@ -75,7 +75,7 @@ func NewDashboard[U auth.Authenticatable, F any](slug string) *Dashboard[U, F] {
 // show: words, or a catalog's label, which reads in the request's locale.
 // The home dashboard's defaults to the catalog's Dashboard.
 func (d *Dashboard[U, F]) Title[T i18n.Words](title T) *Dashboard[U, F] {
-	d.title, d.titleKey = wordsOf(title)
+	d.title, d.titleKey = i18n.WordsOf(title)
 
 	return d
 }
@@ -83,7 +83,7 @@ func (d *Dashboard[U, F]) Title[T i18n.Words](title T) *Dashboard[U, F] {
 // NavigationLabel sets the text of the dashboard's sidebar item, its title
 // unless set: words, or a catalog's label.
 func (d *Dashboard[U, F]) NavigationLabel[T i18n.Words](label T) *Dashboard[U, F] {
-	d.navigationLabel, d.navigationLabelKey = wordsOf(label)
+	d.navigationLabel, d.navigationLabelKey = i18n.WordsOf(label)
 
 	return d
 }
@@ -106,8 +106,7 @@ func (d *Dashboard[U, F]) NavigationGroup[T i18n.Words](group T) *Dashboard[U, F
 // NavigationSort sets the place of the dashboard's item in its group,
 // lowest first.
 func (d *Dashboard[U, F]) NavigationSort(sort int) *Dashboard[U, F] {
-	place := int64(sort)
-	d.navigationSort = &place
+	d.navigationSort = new(int64(sort))
 
 	return d
 }

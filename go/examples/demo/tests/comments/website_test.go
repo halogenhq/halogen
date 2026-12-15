@@ -31,8 +31,7 @@ func publicPost(t *testing.T, ctx context.Context, title string, change func(p *
 	if err != nil {
 		t.Fatal(err)
 	}
-	published := date.Now(ctx).Add(-time.Hour)
-	post := models.Post{PublicationID: forge.ID, UserID: author.ID, Title: title, Slug: models.Slug(title), Published: true, PublishedAt: &published, Visibility: models.VisibilityPublic}
+	post := models.Post{PublicationID: forge.ID, UserID: author.ID, Title: title, Slug: models.Slug(title), Published: true, PublishedAt: new(date.Now(ctx).Add(-time.Hour)), Visibility: models.VisibilityPublic}
 	if change != nil {
 		change(&post)
 	}

@@ -412,7 +412,7 @@ func (t *Table) SearchDebounce(delay time.Duration) *Table {
 // or a catalog's label, which reads in the request's locale.
 func (t *Table) SearchPlaceholder[T i18n.Words](placeholder T) *Table {
 	var key *i18n.Label
-	t.searchPlaceholder, key = wordsOf(placeholder)
+	t.searchPlaceholder, key = i18n.WordsOf(placeholder)
 	t.texts.set("searchPlaceholder", key)
 
 	return t
@@ -422,7 +422,7 @@ func (t *Table) SearchPlaceholder[T i18n.Words](placeholder T) *Table {
 // catalog's label.
 func (t *Table) EmptyStateHeading[T i18n.Words](heading T) *Table {
 	var key *i18n.Label
-	t.emptyHeading, key = wordsOf(heading)
+	t.emptyHeading, key = i18n.WordsOf(heading)
 	t.texts.set("emptyStateHeading", key)
 
 	return t
@@ -432,7 +432,7 @@ func (t *Table) EmptyStateHeading[T i18n.Words](heading T) *Table {
 // words, or a catalog's label.
 func (t *Table) EmptyStateDescription[T i18n.Words](description T) *Table {
 	var key *i18n.Label
-	t.emptyDescription, key = wordsOf(description)
+	t.emptyDescription, key = i18n.WordsOf(description)
 	t.texts.set("emptyStateDescription", key)
 
 	return t
@@ -560,7 +560,7 @@ func (t *Table) BindTable(probe *bind.Probe, title string) (bind.Table, error) {
 				table.Editable = map[string]bind.Editable{}
 			}
 			editable := *column.editable
-			editable.Label, editable.Message = column.base.Label, messageOf(column.label)
+			editable.Label, editable.Message = column.base.Label, bind.MessageOf(column.label)
 			table.Editable[column.base.Name] = editable
 		}
 		columns = append(columns, column)
@@ -719,7 +719,7 @@ func (t *Table) BindTable(probe *bind.Probe, title string) (bind.Table, error) {
 		}
 		table.Schema.Tabs = append(table.Schema.Tabs, tab)
 		table.Tabs = append(table.Tabs, bound)
-		adjust(&table, bind.TableAdjustment{Part: bind.TableTab, Index: len(table.Schema.Tabs) - 1, Label: messageOf(declared.labelKey)})
+		adjust(&table, bind.TableAdjustment{Part: bind.TableTab, Index: len(table.Schema.Tabs) - 1, Label: bind.MessageOf(declared.labelKey)})
 	}
 	if t.defaultTab != "" {
 		if !slices.ContainsFunc(table.Tabs, func(tab bind.Tab) bool { return tab.Name == t.defaultTab }) {
@@ -766,7 +766,7 @@ func (t *Table) BindTable(probe *bind.Probe, title string) (bind.Table, error) {
 			continue
 		}
 		table.Schema.Columns = append(table.Schema.Columns, column)
-		adjust(&table, bind.TableAdjustment{Part: bind.TableColumn, Index: len(table.Schema.Columns) - 1, Label: messageOf(label), Texts: own, Summaries: summaries})
+		adjust(&table, bind.TableAdjustment{Part: bind.TableColumn, Index: len(table.Schema.Columns) - 1, Label: bind.MessageOf(label), Texts: own, Summaries: summaries})
 	}
 	problems = append(problems, t.reorder.bind(probe, &table, t.defaultSort), settled(&table), t.searchProblem(), t.cursorProblem(&table))
 	t.searching(&table)
@@ -809,26 +809,6 @@ func (t texts) messages() map[string]func(ctx context.Context) string {
 	}
 
 	return messages
-}
-
-// wordsOf returns words as the schema shows them at boot, its message in en
-// for a catalog's label, with the label that a request reads in its locale.
-func wordsOf[T i18n.Words](words T) (string, *i18n.Label) {
-	if label, ok := any(words).(i18n.Label); ok {
-		return label.Message(context.Background()), &label
-	}
-
-	return any(words).(string), nil
-}
-
-// messageOf returns the function that reads label in a request's locale, or
-// nil for no label.
-func messageOf(label *i18n.Label) func(ctx context.Context) string {
-	if label == nil {
-		return nil
-	}
-
-	return label.Message
 }
 
 // list records what column asks of the list in table: the columns that its

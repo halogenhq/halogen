@@ -197,7 +197,7 @@ func (c *TextColumn) Wrap() *TextColumn {
 // catalog's label, which reads in the request's locale.
 func (c *TextColumn) Placeholder[T i18n.Words](placeholder T) *TextColumn {
 	var key *i18n.Label
-	c.placeholder, key = wordsOf(placeholder)
+	c.placeholder, key = i18n.WordsOf(placeholder)
 	c.texts.set("placeholder", key)
 
 	return c
@@ -224,7 +224,7 @@ func (c *TextColumn) Compact() *TextColumn {
 // Tooltip sets the tooltip of every cell: words, or a catalog's label.
 func (c *TextColumn) Tooltip[T i18n.Words](tooltip T) *TextColumn {
 	var key *i18n.Label
-	c.tooltip, key = wordsOf(tooltip)
+	c.tooltip, key = i18n.WordsOf(tooltip)
 	c.texts.set("tooltip", key)
 
 	return c

@@ -20,6 +20,7 @@ import (
 	"go.laravel.com/web"
 
 	"halogenhq.dev/halogen/internal/bind"
+	"halogenhq.dev/halogen/internal/optional"
 	"halogenhq.dev/halogen/internal/pages"
 	"halogenhq.dev/halogen/schema"
 )
@@ -180,7 +181,7 @@ type RecordsChanged struct {
 // BroadcastOn returns the resource's channel, and the record's when it has
 // one.
 func (e RecordsChanged) BroadcastOn() []broadcast.Channel {
-	tenant := deref(e.Tenant)
+	tenant := optional.Value(e.Tenant)
 	channels := []broadcast.Channel{broadcast.Private(resourceChannel(e.Panel, tenant, e.Resource))}
 	if record, ok := recordChannel(e.Panel, tenant, e.Resource, e.Key.String()); ok {
 		channels = append(channels, broadcast.Private(record))

@@ -14,16 +14,16 @@ import (
 	"strings"
 	"sync"
 	"time"
-	"unicode"
-	"unicode/utf8"
 
 	"go.laravel.com/auth"
 	"go.laravel.com/inertia"
 	"go.laravel.com/rate"
+	"go.laravel.com/str"
 	"go.laravel.com/web"
 
 	"halogenhq.dev/halogen/internal/bind"
 	"halogenhq.dev/halogen/internal/bundle"
+	"halogenhq.dev/halogen/internal/optional"
 	"halogenhq.dev/halogen/internal/pages"
 	"halogenhq.dev/halogen/internal/upload"
 	"halogenhq.dev/halogen/schema"
@@ -64,7 +64,7 @@ func (pg *resourcePages[U]) index(r *web.Request) *web.Response {
 		return view
 	}
 	query := pg.panel.accounts.GuestQuery(r, resource.tableQuery(r), declared.Table)
-	lazyLoaded := deref(declared.Table.LazyLoaded)
+	lazyLoaded := optional.Value(declared.Table.LazyLoaded)
 	rows := sync.OnceValues(func() (indexRows, error) { return pg.rows(r, trace, query) })
 	// The list's states hold its toolbar's too, which run on no record.
 	headerStates, err := pg.recordLessStates(r, placeIndexHeader, placeToolbar)
@@ -102,7 +102,7 @@ func (pg *resourcePages[U]) index(r *web.Request) *web.Response {
 		read, err := rows()
 		return read.can, err
 	})
-	if !deref(declared.Table.ReadOnly) {
+	if !optional.Value(declared.Table.ReadOnly) {
 		page.RecordActions = loadedAfterPage(lazyLoaded, func(context.Context) (schema.RecordActionStates, error) {
 			read, err := rows()
 			return read.recordActions, err
@@ -172,7 +172,7 @@ func (pg *resourcePages[U]) index(r *web.Request) *web.Response {
 		page.Simple = new(true)
 		page.RecordModal = pg.recordModal(r)
 	}
-	pg.panel.liveList(r, resource, &page, deref(declared.Table.InfiniteScroll))
+	pg.panel.liveList(r, resource, &page, optional.Value(declared.Table.InfiniteScroll))
 	if page.SubNavigation, page.SubNavigationBadges, err = pg.listSubNavigation(r); err != nil {
 		return web.Fail(err)
 	}
@@ -1047,7 +1047,7 @@ func (pg *resourcePages[U]) savedToast(r *web.Request, record any, created bool)
 		message = "resources.notifications.created"
 	}
 	labels := pg.resource.Labels().In(r)
-	toast := NewNotification(upperFirst(pg.panel.trans(r, message, map[string]string{"label": labels.ModelLabel}))).Status(schema.StatusSuccess)
+	toast := NewNotification(str.UpperFirst(pg.panel.trans(r, message, map[string]string{"label": labels.ModelLabel}))).Status(schema.StatusSuccess)
 	if hooks != nil {
 		title, err := hooks.recordTitle(record)
 		if err != nil {
@@ -1166,12 +1166,4 @@ func isAllowed(err error) (bool, error) {
 	}
 
 	return err == nil, err
-}
-
-// upperFirst returns text with its first letter in upper case, as a toast's
-// title starts.
-func upperFirst(text string) string {
-	first, size := utf8.DecodeRuneInString(text)
-
-	return string(unicode.ToUpper(first)) + text[size:]
 }

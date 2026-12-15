@@ -65,7 +65,7 @@ func NewRelationshipGroup[R any](relation **R, column string) *Group {
 // name in sentence case without one, or a group by a related record's, its
 // relationship's name.
 func (g *Group) Label[T i18n.Words](label T) *Group {
-	g.label, g.labelKey = wordsOf(label)
+	g.label, g.labelKey = i18n.WordsOf(label)
 
 	return g
 }
@@ -217,7 +217,7 @@ func (t *Table) bindGroups(probe *bind.Probe, table *bind.Table, hidden []string
 		}
 		table.Groups = append(table.Groups, bound)
 		table.Schema.Groups = append(table.Schema.Groups, group)
-		adjust(table, bind.TableAdjustment{Part: bind.TableGroup, Index: len(table.Schema.Groups) - 1, Label: messageOf(declared.labelKey)})
+		adjust(table, bind.TableAdjustment{Part: bind.TableGroup, Index: len(table.Schema.Groups) - 1, Label: bind.MessageOf(declared.labelKey)})
 		if declared == t.defaultGroup {
 			table.Schema.DefaultGroup = &schema.DefaultSort{Column: bound.Name, Descending: declared.descending}
 		}

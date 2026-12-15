@@ -8,11 +8,11 @@ import (
 	"reflect"
 	"slices"
 	"strconv"
-	"strings"
 
 	"go.laravel.com/validation"
 	"go.laravel.com/validation/rule"
 
+	"halogenhq.dev/halogen/internal/bind"
 	"halogenhq.dev/halogen/internal/grid"
 	"halogenhq.dev/halogen/schema"
 )
@@ -114,7 +114,7 @@ func (l listIn) Validate(ctx context.Context, field validation.Field) error {
 // holds value as the browser sends an option's.
 func holds(t reflect.Type, value string) bool {
 	t = valueType(t)
-	if inner, ok := jsonInner(t); ok {
+	if inner, ok := bind.JSONValue(t); ok {
 		t = inner
 	}
 	if t.Kind() == reflect.Slice || t.Kind() == reflect.Array {
@@ -140,37 +140,12 @@ func columnsOf(columns int) *schema.Responsive[int] {
 	return new(grid.Columns(columns))
 }
 
-// isList reports whether a column of type t holds a list: a slice, an
-// array, or Laravel for Go's db.JSON over one.
-func isList(t reflect.Type) bool {
-	t = valueType(t)
-	if inner, ok := jsonInner(t); ok {
-		t = inner
-	}
-
-	return t.Kind() == reflect.Slice || t.Kind() == reflect.Array
-}
-
-// jsonInner returns the type that t, Laravel for Go's db.JSON over a Go
-// type, wraps.
-func jsonInner(t reflect.Type) (reflect.Type, bool) {
-	if t.Kind() != reflect.Struct || t.PkgPath() != "go.laravel.com/db" || !strings.HasPrefix(t.Name(), "JSON[") {
-		return nil, false
-	}
-	value, ok := t.FieldByName("V")
-	if !ok {
-		return nil, false
-	}
-
-	return value.Type, true
-}
-
 // unwrapped returns the type that a request's value for a column of type t
 // binds to, the value itself rather than its db.JSON, so that the rules see
 // a list or a map, and the dehydration that wraps it back. A column of any
 // other type binds as it is.
 func unwrapped(t reflect.Type) (reflect.Type, func(wire, column reflect.Value) error) {
-	inner, ok := jsonInner(valueType(t))
+	inner, ok := bind.JSONValue(valueType(t))
 	if !ok {
 		return nil, nil
 	}

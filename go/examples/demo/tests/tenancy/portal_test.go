@@ -162,8 +162,7 @@ func TestThePortalsLabelsAndTitlesFollowTheWritersLanguage(t *testing.T) {
 	}
 	writer.Get("/write/forge/calendar").AssertOK().AssertProp("title", "Lịch gặp mặt")
 
-	english := "en"
-	bao.PortalLocale = &english
+	bao.PortalLocale = new("en")
 	reader := client.Client.NewBrowser().WithContext(func(ctx context.Context) context.Context {
 		return halogentest.WithMultiFactorChallengePassed(ctx, &bao)
 	})

@@ -98,7 +98,7 @@ type pageNavigation struct {
 // which reads in the request's locale, at the slug that the naming rule
 // gives the title's words, which the users whom access allows open.
 func NewPage[D any, U auth.Authenticatable, T i18n.Words](title T, access func() auth.Ability[U]) *Page[D, U] {
-	words, label := wordsOf(title)
+	words, label := i18n.WordsOf(title)
 
 	return &Page[D, U]{title: words, titleLabel: label, slug: names.Kebab(words), access: access}
 }
@@ -122,7 +122,7 @@ func (pg *Page[D, U]) Cluster(c *Cluster) *Page[D, U] {
 // Subheading sets the line under the page's heading: words, or a catalog's
 // label, which reads in the request's locale.
 func (pg *Page[D, U]) Subheading[T i18n.Words](subheading T) *Page[D, U] {
-	pg.subheading, pg.subheadingKey = wordsOf(subheading)
+	pg.subheading, pg.subheadingKey = i18n.WordsOf(subheading)
 
 	return pg
 }
@@ -131,7 +131,7 @@ func (pg *Page[D, U]) Subheading[T i18n.Words](subheading T) *Page[D, U] {
 // submitting does: "Save changes" unless set. It takes words, or a
 // catalog's label, which reads in the request's locale.
 func (pg *Page[D, U]) SubmitLabel[T i18n.Words](label T) *Page[D, U] {
-	pg.submitLabel, pg.submitLabelKey = wordsOf(label)
+	pg.submitLabel, pg.submitLabelKey = i18n.WordsOf(label)
 
 	return pg
 }
@@ -171,7 +171,7 @@ func (pg *Page[D, U]) NavigationSort(sort int) *Page[D, U] {
 // title unless set: words, or a catalog's label, which reads in the
 // request's locale.
 func (pg *Page[D, U]) NavigationLabel[T i18n.Words](label T) *Page[D, U] {
-	pg.navigation.label = wordsFunc(label)
+	pg.navigation.label = i18n.LabelOf(label).Message
 
 	return pg
 }
@@ -336,8 +336,7 @@ func (pg *Page[D, U]) allows(ctx context.Context) error {
 func (pg *Page[D, U]) submitDenial(ctx context.Context) (*string, error) {
 	err := authorizeWith(ctx, pg.submitAccess)
 	if denial, ok := errors.AsType[*auth.Denial](err); ok {
-		message := denial.Error()
-		return &message, nil
+		return new(denial.Error()), nil
 	}
 
 	return nil, err
@@ -794,9 +793,8 @@ func (p *Panel[U]) profileItem(ctx context.Context, base string) (schema.MenuIte
 	if err != nil || !allowed {
 		return schema.MenuItem{}, false, err
 	}
-	url := base + "/" + p.profile.pageSlug()
 
-	return schema.MenuItem{Label: p.profile.pageTitle(ctx), URL: &url, Icon: cmp.Or(p.profile.pageIcon(), "circle-user")}, true, nil
+	return schema.MenuItem{Label: p.profile.pageTitle(ctx), URL: new(base + "/" + p.profile.pageSlug()), Icon: cmp.Or(p.profile.pageIcon(), "circle-user")}, true, nil
 }
 
 // sidebarPages returns the panel's pages but its profile, which leads the

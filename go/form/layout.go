@@ -413,22 +413,3 @@ func builtin(component schema.BuiltinComponent, inputs []bind.Input, problems ..
 
 	return converted, inputs, errors.Join(append(problems, err)...)
 }
-
-// flagOn returns a pointer to true when on, for a prop that is off unless
-// set.
-func flagOn(on bool) *bool {
-	if !on {
-		return nil
-	}
-
-	return new(true)
-}
-
-// textOrNil returns a pointer to text unless it is empty.
-func textOrNil(text string) *string {
-	if text == "" {
-		return nil
-	}
-
-	return new(text)
-}

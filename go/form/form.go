@@ -13,6 +13,7 @@ import (
 
 	"halogenhq.dev/halogen/internal/bind"
 	"halogenhq.dev/halogen/internal/grid"
+	"halogenhq.dev/halogen/internal/optional"
 	"halogenhq.dev/halogen/schema"
 )
 
@@ -104,7 +105,7 @@ func (f *Form) BindForm(probe *bind.Probe) (bind.Form, error) {
 			Columns:         f.columns,
 			Components:      components,
 			MaxWidth:        f.maxWidth,
-			TableOfContents: flagOn(f.tableOfContents),
+			TableOfContents: optional.Of(f.tableOfContents),
 		},
 		Inputs:      inputs,
 		Adjustments: adjustments,

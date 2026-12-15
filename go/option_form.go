@@ -10,6 +10,7 @@ import (
 
 	"go.laravel.com/inertia"
 	"go.laravel.com/model"
+	"go.laravel.com/str"
 	"go.laravel.com/web"
 
 	"halogenhq.dev/halogen/internal/bind"
@@ -163,7 +164,7 @@ func (pg *resourcePages[U]) optionFormCreate(r *web.Request) *web.Response {
 	labels := related.resource.Labels().In(r)
 
 	return web.JSON(schema.OptionForm{
-		Heading:      upperFirst(pg.panel.trans(r, "resources.pages.create.title", map[string]string{"label": labels.ModelLabel})),
+		Heading:      str.UpperFirst(pg.panel.trans(r, "resources.pages.create.title", map[string]string{"label": labels.ModelLabel})),
 		Resource:     labels.Slug,
 		ResourceURL:  pg.panel.base(r) + "/" + labels.Slug,
 		Form:         declared.Form,
@@ -249,7 +250,7 @@ func (pg *resourcePages[U]) optionFormEdit(r *web.Request) *web.Response {
 	labels := related.resource.Labels().In(r)
 
 	return web.JSON(schema.OptionForm{
-		Heading:      upperFirst(pg.panel.trans(r, "resources.pages.edit.title", map[string]string{"title": labels.ModelLabel})),
+		Heading:      str.UpperFirst(pg.panel.trans(r, "resources.pages.edit.title", map[string]string{"title": labels.ModelLabel})),
 		Resource:     labels.Slug,
 		ResourceURL:  pg.panel.base(r) + "/" + labels.Slug,
 		Form:         declared.Form,

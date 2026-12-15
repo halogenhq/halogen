@@ -174,8 +174,7 @@ func nextMonth() *action.ReplicateAction {
 		if at == nil {
 			return nil
 		}
-		next := at.AddDate(0, 1, 0)
-		return &next
+		return new(at.AddDate(0, 1, 0))
 	}
 
 	return action.NewReplicateAction().

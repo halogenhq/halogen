@@ -120,7 +120,7 @@ func (r *Radio) bind(probe *bind.Probe) (schema.Component, []bind.Input, error) 
 		return schema.Component{}, nil, err
 	}
 	var problems []error
-	if isList(column.Type) {
+	if bind.IsList(column.Type) {
 		problems = append(problems, fmt.Errorf("the %s radio chooses one value, but its column, of type %s, holds a list: use a CheckboxList", column.Column, column.Type))
 	}
 	if r.boolean && (valueType(column.Type).Kind() != reflect.Bool || len(r.options) > 0) {

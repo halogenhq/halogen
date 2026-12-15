@@ -107,8 +107,7 @@ func TestGroupsOfTwoCatalogsWithOneKeyAndOfItsWordsStayApart(t *testing.T) {
 
 func TestAResourcesItemLaysItsOwnSettingsOverTheResourcesAndLeadsToItsList(t *testing.T) {
 	item := navigation.NewResourceItem[user]("posts").Icon("pen").Sort(2).OpenURLInNewTab()
-	sort := int64(5)
-	shown, group := item.Overlay(schema.NavigationItem{Label: "Posts", URL: "/admin/posts", Icon: "file", ActiveIcon: "file-text", Sort: &sort}, i18n.LabelOf("Newsroom"))
+	shown, group := item.Overlay(schema.NavigationItem{Label: "Posts", URL: "/admin/posts", Icon: "file", ActiveIcon: "file-text", Sort: new(int64(5))}, i18n.LabelOf("Newsroom"))
 	if shown.Label != "Posts" || shown.Icon != "pen" || shown.ActiveIcon != "file-text" || *shown.Sort != 2 || !*shown.OpenURLInNewTab || group.Key() != "Newsroom" {
 		t.Errorf("the item is %+v in %q", shown, group.Key())
 	}

@@ -12,10 +12,12 @@ import (
 	"strconv"
 	"strings"
 
+	"go.laravel.com/str"
 	"go.laravel.com/validation"
 	"go.laravel.com/web"
 
 	"halogenhq.dev/halogen/internal/bind"
+	"halogenhq.dev/halogen/internal/optional"
 	"halogenhq.dev/halogen/schema"
 )
 
@@ -34,7 +36,7 @@ func (r *Resource[M, U]) editableColumn(ctx context.Context, name string) (bind.
 		return bind.Editable{}, false, err
 	}
 	column, ok := table.Editable[name]
-	column.InfiniteScroll = deref(table.Schema.InfiniteScroll)
+	column.InfiniteScroll = optional.Value(table.Schema.InfiniteScroll)
 
 	return column, ok, nil
 }
@@ -137,7 +139,7 @@ func (pg *resourcePages[U]) updateColumn(r *web.Request) *web.Response {
 	case err != nil:
 		return pg.failed(r, err)
 	default:
-		toast = NewNotification(upperFirst(pg.panel.trans(r, "resources.notifications.saved", map[string]string{"label": labels.ModelLabel}))).Status(schema.StatusSuccess)
+		toast = NewNotification(str.UpperFirst(pg.panel.trans(r, "resources.notifications.saved", map[string]string{"label": labels.ModelLabel}))).Status(schema.StatusSuccess)
 		if hooks, ok := pg.resource.(savingHooks); ok {
 			title, err := hooks.recordTitle(record)
 			if err != nil {

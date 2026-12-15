@@ -14,6 +14,7 @@ import (
 	"go.laravel.com/web"
 
 	"halogenhq.dev/halogen/internal/bind"
+	"halogenhq.dev/halogen/internal/optional"
 	"halogenhq.dev/halogen/savedviews"
 	"halogenhq.dev/halogen/schema"
 )
@@ -56,7 +57,7 @@ type SavedViewStore interface {
 // owner changes it. Each tenant keeps its own views.
 func (p *Panel[U]) SavedViews(store SavedViewStore) *Panel[U] {
 	p.checks.sets("SavedViews")
-	p.savedViews = optional(store)
+	p.savedViews = storeOrNone(store)
 
 	return p
 }
@@ -186,7 +187,7 @@ func (pg *resourcePages[U]) updateView(r *web.Request) *web.Response {
 		if !ok {
 			return web.Invalid("layout", pg.panel.trans(r, "saved_views.invalid_layout", nil))
 		}
-		state, err := list.viewState(r, schema.TableState{Query: deref(query), Layout: layout})
+		state, err := list.viewState(r, schema.TableState{Query: optional.Value(query), Layout: layout})
 		if err != nil {
 			return web.Fail(err)
 		}
@@ -238,7 +239,7 @@ func (pg *resourcePages[U]) viewedList(r *web.Request) (viewedList, error) {
 	if err != nil {
 		return nil, err
 	}
-	if !ok || deref(declared.Table.WithoutSavedViews) {
+	if !ok || optional.Value(declared.Table.WithoutSavedViews) {
 		return nil, web.Errorf(http.StatusNotFound, "Not Found")
 	}
 
@@ -273,7 +274,7 @@ func (pg *resourcePages[U]) viewDone(r *web.Request, key string) *web.Response {
 // nil for a list without a Views menu.
 func (pg *resourcePages[U]) savedViewsProp(r *web.Request, table schema.Table) *inertia.Prop {
 	list, ok := pg.resource.(viewedList)
-	if pg.panel.savedViews == nil || !ok || deref(table.WithoutSavedViews) {
+	if pg.panel.savedViews == nil || !ok || optional.Value(table.WithoutSavedViews) {
 		return nil
 	}
 
@@ -297,7 +298,7 @@ func (pg *resourcePages[U]) savedViewsProp(r *web.Request, table schema.Table) *
 // when they open it without a query, or nil. A partial reload keeps its URL.
 func (pg *resourcePages[U]) defaultView(r *web.Request, table schema.Table) (*web.Response, error) {
 	list, ok := pg.resource.(viewedList)
-	if pg.panel.savedViews == nil || !ok || deref(table.WithoutSavedViews) || r.URL.RawQuery != "" || r.Header.Get("X-Inertia-Partial-Component") != "" {
+	if pg.panel.savedViews == nil || !ok || optional.Value(table.WithoutSavedViews) || r.URL.RawQuery != "" || r.Header.Get("X-Inertia-Partial-Component") != "" {
 		return nil, nil
 	}
 	slug := pg.viewSlug()

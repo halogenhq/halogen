@@ -81,7 +81,7 @@ func (b *QueryBuilder) AlwaysVisible() *QueryBuilder {
 // Label sets the builder's label: words, or a catalog's label, which reads
 // in the request's locale.
 func (b *QueryBuilder) Label[T i18n.Words](label T) *QueryBuilder {
-	b.label, b.labelKey = wordsOf(label)
+	b.label, b.labelKey = i18n.WordsOf(label)
 
 	return b
 }
@@ -142,7 +142,7 @@ func (b *QueryBuilder) bind(probe *bind.Probe) (schema.Filter, bind.Filter, erro
 		}
 		props.Constraints = append(props.Constraints, shown)
 		bound = append(bound, constraint)
-		if label := messageOf(declared.requestLabel()); label != nil {
+		if label := bind.MessageOf(declared.requestLabel()); label != nil {
 			labels[constraint.name] = label
 		}
 	}
@@ -384,7 +384,7 @@ func NewTextConstraint[V any](field *V) *TextConstraint {
 // Label sets what the builder calls the constraint, its column's name in
 // sentence case without it.
 func (c *TextConstraint) Label[T i18n.Words](label T) *TextConstraint {
-	c.label, c.labelKey = wordsOf(label)
+	c.label, c.labelKey = i18n.WordsOf(label)
 
 	return c
 }
@@ -438,7 +438,7 @@ func NewNumberConstraint[V any](field *V) *NumberConstraint {
 
 // Label sets what the builder calls the constraint.
 func (c *NumberConstraint) Label[T i18n.Words](label T) *NumberConstraint {
-	c.label, c.labelKey = wordsOf(label)
+	c.label, c.labelKey = i18n.WordsOf(label)
 
 	return c
 }
@@ -495,7 +495,7 @@ func NewDateConstraint[V any](field *V) *DateConstraint {
 
 // Label sets what the builder calls the constraint.
 func (c *DateConstraint) Label[T i18n.Words](label T) *DateConstraint {
-	c.label, c.labelKey = wordsOf(label)
+	c.label, c.labelKey = i18n.WordsOf(label)
 
 	return c
 }
@@ -570,7 +570,7 @@ func NewBooleanConstraint[V any](field *V) *BooleanConstraint {
 
 // Label sets what the builder calls the constraint.
 func (c *BooleanConstraint) Label[T i18n.Words](label T) *BooleanConstraint {
-	c.label, c.labelKey = wordsOf(label)
+	c.label, c.labelKey = i18n.WordsOf(label)
 
 	return c
 }
@@ -601,7 +601,7 @@ func NewSelectConstraint[V any](field *V) *SelectConstraint {
 
 // Label sets what the builder calls the constraint.
 func (c *SelectConstraint) Label[T i18n.Words](label T) *SelectConstraint {
-	c.label, c.labelKey = wordsOf(label)
+	c.label, c.labelKey = i18n.WordsOf(label)
 
 	return c
 }
@@ -670,7 +670,7 @@ func NewRelationshipConstraint[R any](relation *R) *RelationshipConstraint {
 // Label sets what the builder calls the constraint, its relationship's name
 // without it.
 func (c *RelationshipConstraint) Label[T i18n.Words](label T) *RelationshipConstraint {
-	c.label, c.labelKey = wordsOf(label)
+	c.label, c.labelKey = i18n.WordsOf(label)
 
 	return c
 }

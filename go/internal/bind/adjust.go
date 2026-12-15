@@ -11,6 +11,7 @@ import (
 	"strconv"
 	"strings"
 
+	"halogenhq.dev/halogen/i18n"
 	"halogenhq.dev/halogen/schema"
 )
 
@@ -43,6 +44,16 @@ type Adjustment struct {
 type HeaderAction struct {
 	Named reflect.Type
 	URL   *Action
+}
+
+// MessageOf returns the function that reads label in a request's locale, or
+// nil for no label, whose words are the same in every locale.
+func MessageOf(label *i18n.Label) func(ctx context.Context) string {
+	if label == nil {
+		return nil
+	}
+
+	return label.Message
 }
 
 // Adjust returns form with the adjustments of its components for the

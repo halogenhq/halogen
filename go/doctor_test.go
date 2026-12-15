@@ -102,13 +102,12 @@ func TestTheDoctorListsThePanelsPluginsWithTheirModules(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	fixture := "fixture"
 	// The test binary builds the plugins from this module's own source.
 	devel := "(devel)"
 	want := []doctor.Plugin{
 		{
 			ID: "banner", Name: "halogen_test.bannerPlugin", Version: &devel, Schema: schema.VersionNumber, Settings: "checked",
-			AssetModules: []doctor.AssetModule{{Module: "banner/banner.js", Renderer: &fixture}, {Module: "banner/notice.js"}},
+			AssetModules: []doctor.AssetModule{{Module: "banner/banner.js", Renderer: new("fixture")}, {Module: "banner/notice.js"}},
 		},
 		{ID: "redirects", Name: "halogen_test.otherRedirects", Version: &devel, Schema: 1, Settings: "none", AssetModules: []doctor.AssetModule{}},
 	}

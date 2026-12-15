@@ -62,9 +62,8 @@ func (pitchStore) Capabilities() halogen.SourceCapabilities {
 
 func (s pitchStore) Records(ctx context.Context, _ halogen.SourceQuery, _ *models.User) (halogen.SourcePage[pitch], error) {
 	rows := s.scoped(ctx)
-	total := len(rows)
 
-	return halogen.SourcePage[pitch]{Rows: rows, Total: &total}, nil
+	return halogen.SourcePage[pitch]{Rows: rows, Total: new(len(rows))}, nil
 }
 
 func (s pitchStore) Find(ctx context.Context, key string, _ *models.User) (*pitch, error) {

@@ -95,7 +95,7 @@ func (createAction) BindAction(bind.ActionTarget) (bind.ActionItem, error) {
 // Title sets the text of the manager's tab and heading: words, or a
 // catalog's label, which reads in the request's locale.
 func (m *RelationManager[O, R, U]) Title[T i18n.Words](title T) *RelationManager[O, R, U] {
-	m.title, m.titleKey = wordsOf(title)
+	m.title, m.titleKey = i18n.WordsOf(title)
 
 	return m
 }

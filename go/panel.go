@@ -22,6 +22,7 @@ import (
 	"halogenhq.dev/halogen/internal/bind"
 	"halogenhq.dev/halogen/internal/layout"
 	"halogenhq.dev/halogen/internal/names"
+	"halogenhq.dev/halogen/internal/optional"
 	"halogenhq.dev/halogen/navigation"
 	"halogenhq.dev/halogen/schema"
 )
@@ -411,7 +412,7 @@ func (p *Panel[U]) problems() []error {
 // for, as Rust's Shell refuses them.
 func (p *Panel[U]) layoutProblems() []error {
 	brand := p.shell.brand
-	top, sidebarless, topbarless := deref(brand.TopNavigation), deref(brand.WithoutNavigation), deref(brand.WithoutTopbar)
+	top, sidebarless, topbarless := optional.Value(brand.TopNavigation), optional.Value(brand.WithoutNavigation), optional.Value(brand.WithoutTopbar)
 	conflicts := []struct {
 		conflict bool
 		problem  string
@@ -614,9 +615,9 @@ func (p *Panel[U]) UserMenuItems(items ...*navigation.MenuItem[U]) *Panel[U] {
 	return p
 }
 
-// optional returns store, or no store for a nil pointer, such as an unset
+// storeOrNone returns store, or no store for a nil pointer, such as an unset
 // *savedviews.Views, which an interface holds as a store that isn't nil.
-func optional[S any](store S) S {
+func storeOrNone[S any](store S) S {
 	if value := reflect.ValueOf(store); value.Kind() == reflect.Pointer && value.IsNil() {
 		var none S
 		return none

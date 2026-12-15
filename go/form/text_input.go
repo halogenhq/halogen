@@ -278,7 +278,7 @@ func (t *TextInput) SuffixAction(action Action) *TextInput {
 // It isn't part of the value.
 func (t *TextInput) Prefix[T i18n.Words](prefix T) *TextInput {
 	var key *i18n.Label
-	t.prefix, key = wordsOf(prefix)
+	t.prefix, key = i18n.WordsOf(prefix)
 	t.set("prefix", key)
 
 	return t
@@ -288,7 +288,7 @@ func (t *TextInput) Prefix[T i18n.Words](prefix T) *TextInput {
 // value.
 func (t *TextInput) Suffix[T i18n.Words](suffix T) *TextInput {
 	var key *i18n.Label
-	t.suffix, key = wordsOf(suffix)
+	t.suffix, key = i18n.WordsOf(suffix)
 	t.set("suffix", key)
 
 	return t

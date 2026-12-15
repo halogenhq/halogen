@@ -54,7 +54,7 @@ func (f *DateFilter) AlwaysVisible() *DateFilter {
 // Label sets the filter's label in place of the one its column's name
 // gives: words, or a catalog's label, which reads in the request's locale.
 func (f *DateFilter) Label[T i18n.Words](label T) *DateFilter {
-	f.label, f.labelKey = wordsOf(label)
+	f.label, f.labelKey = i18n.WordsOf(label)
 
 	return f
 }

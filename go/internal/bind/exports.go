@@ -15,6 +15,7 @@ import (
 	"unicode/utf8"
 
 	"halogenhq.dev/halogen/i18n"
+	"halogenhq.dev/halogen/internal/optional"
 	"halogenhq.dev/halogen/schema"
 )
 
@@ -159,7 +160,7 @@ func NewSheet(ctx context.Context, columns []schema.Column, own []ExportColumn, 
 			continue
 		case err == nil && builtin.TextColumn != nil:
 			shown.Name, shown.Label, shown.text = builtin.TextColumn.Name, builtin.TextColumn.Label, builtin.TextColumn
-			shown.Selected = selected && !isTrue(builtin.TextColumn.ToggledHiddenByDefault)
+			shown.Selected = selected && !optional.Value(builtin.TextColumn.ToggledHiddenByDefault)
 			if numeric := builtin.TextColumn.Numeric; numeric != nil && numeric.Currency != nil {
 				shown.Label += " (" + *numeric.Currency + ")"
 			}
@@ -169,7 +170,7 @@ func NewSheet(ctx context.Context, columns []schema.Column, own []ExportColumn, 
 				continue
 			}
 			shown.Name, shown.Label = base.Name, base.Label
-			shown.Selected = selected && !isTrue(base.ToggledHiddenByDefault)
+			shown.Selected = selected && !optional.Value(base.ToggledHiddenByDefault)
 		}
 		sheet = append(sheet, shown)
 	}
@@ -191,8 +192,6 @@ func NewSheet(ctx context.Context, columns []schema.Column, own []ExportColumn, 
 
 	return sheet
 }
-
-func isTrue(flag *bool) bool { return flag != nil && *flag }
 
 // Select returns the sheet of the columns that names choose, in the sheet's
 // order, or of those that the dialog starts with checked when names is nil.
@@ -350,15 +349,7 @@ func textColumnItem(column *schema.TextColumn, value jsontext.Value, zone *time.
 		}
 	}
 
-	return deref(column.Prefix) + text + deref(column.Suffix)
-}
-
-func deref(text *string) string {
-	if text == nil {
-		return ""
-	}
-
-	return *text
+	return optional.Value(column.Prefix) + text + optional.Value(column.Suffix)
 }
 
 // rawText returns value as text: a string as it is, a list's items

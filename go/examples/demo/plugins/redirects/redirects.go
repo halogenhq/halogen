@@ -362,8 +362,7 @@ func keyOf(key any) *int64 {
 	case int64:
 		return &key
 	case int:
-		id := int64(key)
-		return &id
+		return new(int64(key))
 	}
 
 	return nil

@@ -23,6 +23,7 @@ import (
 	"halogenhq.dev/halogen/i18n"
 	"halogenhq.dev/halogen/internal/bind"
 	"halogenhq.dev/halogen/internal/grid"
+	"halogenhq.dev/halogen/internal/optional"
 	"halogenhq.dev/halogen/internal/safeurl"
 	"halogenhq.dev/halogen/schema"
 )
@@ -125,19 +126,9 @@ func ofComputed[M any, C any](e *entry[C], self C, binder form.EntryBinder, name
 // Label sets the label, words or a catalog's key, which defaults to the
 // entry's name in words.
 func (e *entry[C]) Label[T i18n.Words](label T) C {
-	e.label, e.labelKey = wordsOf(label)
+	e.label, e.labelKey = i18n.WordsOf(label)
 
 	return e.self
-}
-
-// wordsOf returns words as they read at boot, a catalog's label's message
-// in en, with the label that a request reads in its locale.
-func wordsOf[T i18n.Words](words T) (string, *i18n.Label) {
-	if label, ok := any(words).(i18n.Label); ok {
-		return label.Message(context.Background()), &label
-	}
-
-	return any(words).(string), nil
 }
 
 // setText records label as the entry's text of prop, nil for words, the
@@ -200,7 +191,7 @@ func (e *entry[C]) VisibleFunc[M any](visible func(record *M) bool) C {
 // catalog's label, which reads in the request's locale.
 func (e *entry[C]) Placeholder[T i18n.Words](placeholder T) C {
 	var key *i18n.Label
-	e.placeholder, key = wordsOf(placeholder)
+	e.placeholder, key = i18n.WordsOf(placeholder)
 	e.setText("placeholder", key)
 
 	return e.self
@@ -210,7 +201,7 @@ func (e *entry[C]) Placeholder[T i18n.Words](placeholder T) C {
 // label.
 func (e *entry[C]) HelperText[T i18n.Words](text T) C {
 	var key *i18n.Label
-	e.helperText, key = wordsOf(text)
+	e.helperText, key = i18n.WordsOf(text)
 	e.setText("helperText", key)
 
 	return e.self
@@ -220,7 +211,7 @@ func (e *entry[C]) HelperText[T i18n.Words](text T) C {
 // catalog's label.
 func (e *entry[C]) Tooltip[T i18n.Words](tooltip T) C {
 	var key *i18n.Label
-	e.tooltip, key = wordsOf(tooltip)
+	e.tooltip, key = i18n.WordsOf(tooltip)
 	e.setText("tooltip", key)
 
 	return e.self
@@ -434,14 +425,14 @@ func (e *entry[C]) bind(probe *bind.Probe, place bind.EntryPlace) (bound, error)
 	b.base = schema.EntryBase{
 		Name:            name,
 		Label:           e.label,
-		HiddenLabel:     flagOn(e.hiddenLabel),
-		InlineLabel:     flagOn(e.inlineLabel),
+		HiddenLabel:     optional.Of(e.hiddenLabel),
+		InlineLabel:     optional.Of(e.inlineLabel),
 		HiddenOn:        b.entry.HiddenOn,
-		Placeholder:     textOrNil(e.placeholder),
-		HelperText:      textOrNil(e.helperText),
-		Tooltip:         textOrNil(e.tooltip),
+		Placeholder:     optional.Of(e.placeholder),
+		HelperText:      optional.Of(e.helperText),
+		Tooltip:         optional.Of(e.tooltip),
 		Alignment:       e.alignment,
-		OpenURLInNewTab: flagOn(e.openURLInNewTab),
+		OpenURLInNewTab: optional.Of(e.openURLInNewTab),
 		ColumnSpan:      e.columnSpan,
 		ColumnStart:     e.columnStart,
 		ColumnOrder:     e.columnOrder,
@@ -582,40 +573,6 @@ func labelFor(name string) string {
 	first, size := utf8.DecodeRuneInString(words)
 
 	return strings.ToUpper(string(first)) + words[size:]
-}
-
-// flagOn returns a pointer to true when on, for a prop that is off unless
-// set.
-func flagOn(on bool) *bool {
-	if !on {
-		return nil
-	}
-
-	return new(true)
-}
-
-// textOrNil returns a pointer to text, or nil when it is empty.
-func textOrNil(text string) *string {
-	if text == "" {
-		return nil
-	}
-
-	return &text
-}
-
-// valueOf returns t, a column's type, without its pointer and without
-// Laravel for Go's db.JSON around the value it holds.
-func valueOf(t reflect.Type) reflect.Type {
-	if t.Kind() == reflect.Pointer {
-		t = t.Elem()
-	}
-	if t.Kind() == reflect.Struct && t.PkgPath() == "go.laravel.com/db" && strings.HasPrefix(t.Name(), "JSON[") {
-		if value, ok := t.FieldByName("V"); ok {
-			t = value.Type
-		}
-	}
-
-	return t
 }
 
 // joinProps returns the props that every one of props gives for a request,

@@ -172,9 +172,8 @@ func avatar(u *models.User) *string {
 	if u.Avatar == nil {
 		return nil
 	}
-	url := "/storage/" + *u.Avatar
 
-	return &url
+	return new("/storage/" + *u.Avatar)
 }
 
 // newsroom returns the panel's resources in the sidebar's order, each at its

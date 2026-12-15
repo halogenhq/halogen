@@ -20,7 +20,7 @@ func (f *TrashedFilter) Name(name string) *TrashedFilter { f.name = name; return
 
 // Label sets the filter's label.
 func (f *TrashedFilter) Label[T i18n.Words](label T) *TrashedFilter {
-	f.label, f.labelKey = wordsOf(label)
+	f.label, f.labelKey = i18n.WordsOf(label)
 	return f
 }
 

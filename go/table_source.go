@@ -14,6 +14,7 @@ import (
 	"go.laravel.com/web"
 
 	"halogenhq.dev/halogen/internal/bind"
+	"halogenhq.dev/halogen/internal/optional"
 	"halogenhq.dev/halogen/schema"
 )
 
@@ -114,7 +115,7 @@ func (t *SourceTable[R, U]) check(c SourceCapabilities) error {
 			problems = append(problems, fmt.Errorf("the source cannot sort by %s", column))
 		}
 	}
-	if (!deref(list.Schema.WithoutPagination) || len(c.Sortable) > 0) && !slices.Contains(c.Sortable, t.key) {
+	if (!optional.Value(list.Schema.WithoutPagination) || len(c.Sortable) > 0) && !slices.Contains(c.Sortable, t.key) {
 		problems = append(problems, fmt.Errorf("the source must sort by the row key %s to keep rows in order", t.key))
 	}
 	if len(list.Searchable) > 0 && !c.Searchable {
@@ -147,12 +148,12 @@ func (t *SourceTable[R, U]) Query(r *web.Request) schema.TableQuery {
 }
 
 func (t *SourceTable[R, U]) query(list *bind.Table, hidden []string, q schema.TableQuery) SourceQuery {
-	asked := SourceQuery{Page: max(1, int(deref(q.Page))), PerPage: list.PageSizes[0], Filters: map[string]schema.FilterValue{}}
-	if size := int(deref(q.PerPage)); slices.Contains(list.PageSizes, size) {
+	asked := SourceQuery{Page: max(1, int(optional.Value(q.Page))), PerPage: list.PageSizes[0], Filters: map[string]schema.FilterValue{}}
+	if size := int(optional.Value(q.PerPage)); slices.Contains(list.PageSizes, size) {
 		asked.PerPage = size
 	}
 	if len(list.Searchable) > 0 {
-		asked.Search = bind.SearchPhrase(deref(q.Search))
+		asked.Search = bind.SearchPhrase(optional.Value(q.Search))
 	}
 	for _, filter := range list.Filters {
 		if v, ok := q.Filters[filter.Name]; ok {
@@ -171,7 +172,7 @@ func (t *SourceTable[R, U]) query(list *bind.Table, hidden []string, q schema.Ta
 			}
 		}
 	}
-	if (len(asked.Sort) > 0 || !deref(list.Schema.WithoutPagination)) && !slices.ContainsFunc(asked.Sort, func(l schema.SortLevel) bool { return l.Name == t.key }) {
+	if (len(asked.Sort) > 0 || !optional.Value(list.Schema.WithoutPagination)) && !slices.ContainsFunc(asked.Sort, func(l schema.SortLevel) bool { return l.Name == t.key }) {
 		asked.Sort = append(asked.Sort, schema.SortLevel{Name: t.key})
 	}
 	return asked
@@ -231,7 +232,7 @@ func (pg *Page[D, U]) Table[R any](t *SourceTable[R, U]) *Page[D, U] {
 		}
 		query := t.Query(namespaced(r, "table"))
 		listing, err := t.read(r, query, "table[page]")
-		return schema.TableWidgetData{Resource: declared, Records: listing.Records, Query: query, Can: schema.RecordAbilities{}, RecordActions: schema.RecordActionStates{}, Paginated: !deref(declared.Table.WithoutPagination)}, err
+		return schema.TableWidgetData{Resource: declared, Records: listing.Records, Query: query, Can: schema.RecordAbilities{}, RecordActions: schema.RecordActionStates{}, Paginated: !optional.Value(declared.Table.WithoutPagination)}, err
 	}
 	return pg
 }

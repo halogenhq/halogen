@@ -341,7 +341,7 @@ func (f *FileUpload) bind(probe *bind.Probe) (schema.Component, []bind.Input, er
 		return schema.Component{}, nil, err
 	}
 	var problems []error
-	multiple := isList(column.Type)
+	multiple := bind.IsList(column.Type)
 	if !multiple && valueType(column.Type).Kind() != reflect.String {
 		problems = append(problems, fmt.Errorf("the %s file upload writes a file's path, which its column, whose type is %s, can't hold: use a string column, or a list column for several files", column.Column, column.Type))
 	}
@@ -439,7 +439,7 @@ func positive(n int64) *int64 {
 // map[string]string, a pointer to one, or a db.JSON of one.
 func isNameMap(t reflect.Type) bool {
 	t = valueType(t)
-	if inner, ok := jsonInner(t); ok {
+	if inner, ok := bind.JSONValue(t); ok {
 		t = inner
 	}
 

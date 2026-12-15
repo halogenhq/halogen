@@ -8,6 +8,7 @@ import (
 
 	"halogenhq.dev/halogen/i18n"
 	"halogenhq.dev/halogen/internal/bind"
+	"halogenhq.dev/halogen/internal/optional"
 	"halogenhq.dev/halogen/schema"
 )
 
@@ -76,7 +77,7 @@ func (c *Chart) Trend(label string, trend []TrendValue) *Chart {
 	}
 	if len(trend) > 0 {
 		c.chart.Interval = trend[0].Interval
-		c.chart.Partial = flag(trend[len(trend)-1].Partial)
+		c.chart.Partial = optional.Of(trend[len(trend)-1].Partial)
 	}
 
 	return c.Labels(labels...).Dataset(NewDataset(label, data...))
@@ -129,8 +130,7 @@ func (c *Chart) Locale(locale string) *Chart {
 
 // MaxHeight sets the chart's greatest height, in pixels.
 func (c *Chart) MaxHeight(pixels int) *Chart {
-	height := int64(pixels)
-	c.chart.MaxHeight = &height
+	c.chart.MaxHeight = new(int64(pixels))
 
 	return c
 }
@@ -236,14 +236,4 @@ func (d *Dataset) Color(color schema.Color) *Dataset {
 	d.dataset.Color = color
 
 	return d
-}
-
-// flag returns a pointer to true, or nil for false, which the contract
-// leaves out.
-func flag(on bool) *bool {
-	if !on {
-		return nil
-	}
-
-	return new(true)
 }

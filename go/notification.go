@@ -50,7 +50,7 @@ func NewNotification(title string) *Notification {
 // catalog's label, which reads in the locale of the request that sends the
 // notification.
 func (n *Notification) Body[T i18n.Words](body T) *Notification {
-	words, key := wordsOf(body)
+	words, key := i18n.WordsOf(body)
 	n.toast.Body, n.toast.BodyHTML, n.bodyKey = &words, nil, key
 
 	return n
@@ -62,8 +62,7 @@ func (n *Notification) Body[T i18n.Words](body T) *Notification {
 // schemes that a rich editor's content keeps, so a body built from what users
 // wrote can't run script in the panel.
 func (n *Notification) MarkdownBody(source string) *Notification {
-	html := markdown.Document(source)
-	n.toast.BodyHTML, n.toast.Body, n.bodyKey = &html, nil, nil
+	n.toast.BodyHTML, n.toast.Body, n.bodyKey = new(markdown.Document(source)), nil, nil
 
 	return n
 }
@@ -254,7 +253,7 @@ func NewNotificationAction(label string) *NotificationAction {
 // Label sets the action's label in place of the one that named it, which
 // keeps its name: words, or a catalog's label.
 func (a *NotificationAction) Label[T i18n.Words](label T) *NotificationAction {
-	a.action.Label, a.labelKey = wordsOf(label)
+	a.action.Label, a.labelKey = i18n.WordsOf(label)
 
 	return a
 }
@@ -348,7 +347,7 @@ func (a *NotificationAction) IconButton() *NotificationAction {
 // Tooltip sets the text that shows as the pointer rests on the action:
 // words, or a catalog's label.
 func (a *NotificationAction) Tooltip[T i18n.Words](tooltip T) *NotificationAction {
-	words, key := wordsOf(tooltip)
+	words, key := i18n.WordsOf(tooltip)
 	a.action.Tooltip, a.tooltipKey = &words, key
 
 	return a

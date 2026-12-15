@@ -17,6 +17,7 @@ import (
 	"halogenhq.dev/halogen/i18n"
 	"halogenhq.dev/halogen/internal/bind"
 	"halogenhq.dev/halogen/internal/bundle"
+	"halogenhq.dev/halogen/internal/optional"
 	"halogenhq.dev/halogen/internal/tenant"
 	"halogenhq.dev/halogen/navigation"
 	"halogenhq.dev/halogen/schema"
@@ -102,7 +103,7 @@ func (p *Panel[U]) share(r *web.Request) (inertia.Props, error) {
 		p.notifications.share(r, props, (*logged).AuthIdentifier(), p.broadcasting.isConnected())
 		p.shareQueuedRuns(props, (*logged).AuthIdentifier(), base)
 	}
-	if deref(panel.HasNavigationBadges) {
+	if optional.Value(panel.HasNavigationBadges) {
 		base := panel.Path
 		badges := inertia.Optional(func(ctx context.Context) (map[string]schema.NavigationBadge, error) {
 			return p.shell.badges(ctx, p.shell.targets(base, p.resources, p.sidebarPages(), p.customPages))
@@ -380,7 +381,7 @@ func (p *Panel[U]) panel(r *web.Request, user *U, member bool) (schema.Panel, st
 	base := p.base(r)
 	panel.Path = base
 	panel.GlobalSearch = p.paletteOptions()
-	if !deref(panel.WithoutNavigation) && p.shell.hasBadges(user, p.shell.targets(base, p.resources, p.sidebarPages(), p.customPages)) {
+	if !optional.Value(panel.WithoutNavigation) && p.shell.hasBadges(user, p.shell.targets(base, p.resources, p.sidebarPages(), p.customPages)) {
 		panel.HasNavigationBadges = new(true)
 	}
 
@@ -397,7 +398,7 @@ func (p *Panel[U]) shareNavigation(r *web.Request, panel inertia.Props, user *U,
 	if err != nil {
 		return err
 	}
-	if !deref(p.shell.brand.WithoutNavigation) {
+	if !optional.Value(p.shell.brand.WithoutNavigation) {
 		panel["navigation"] = inertia.Lazy(func(context.Context) ([]schema.NavigationGroup, error) {
 			return p.shell.navigation(r, p.shell.targets(base, p.resources, p.sidebarPages(), p.customPages))
 		}).Once().As("halogen.navigation." + key)

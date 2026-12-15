@@ -423,7 +423,7 @@ func (s *Select) Reorderable() *Select {
 // SearchPrompt sets the text that a searchable select shows before the user
 // types.
 func (s *Select) SearchPrompt[T i18n.Words](text T) *Select {
-	words, key := wordsOf(text)
+	words, key := i18n.WordsOf(text)
 	s.set("searchPrompt", key)
 
 	return s.message("searchPrompt", words)
@@ -431,7 +431,7 @@ func (s *Select) SearchPrompt[T i18n.Words](text T) *Select {
 
 // NoSearchResultsMessage sets the text shown when a search finds nothing.
 func (s *Select) NoSearchResultsMessage[T i18n.Words](text T) *Select {
-	words, key := wordsOf(text)
+	words, key := i18n.WordsOf(text)
 	s.set("noSearchResultsMessage", key)
 
 	return s.message("noSearchResults", words)
@@ -439,7 +439,7 @@ func (s *Select) NoSearchResultsMessage[T i18n.Words](text T) *Select {
 
 // NoOptionsMessage sets the text shown when the select has no options.
 func (s *Select) NoOptionsMessage[T i18n.Words](text T) *Select {
-	words, key := wordsOf(text)
+	words, key := i18n.WordsOf(text)
 	s.set("noOptionsMessage", key)
 
 	return s.message("noOptions", words)
@@ -447,7 +447,7 @@ func (s *Select) NoOptionsMessage[T i18n.Words](text T) *Select {
 
 // LoadingMessage sets the text shown while the options load.
 func (s *Select) LoadingMessage[T i18n.Words](text T) *Select {
-	words, key := wordsOf(text)
+	words, key := i18n.WordsOf(text)
 	s.set("loadingMessage", key)
 
 	return s.message("loading", words)
@@ -455,7 +455,7 @@ func (s *Select) LoadingMessage[T i18n.Words](text T) *Select {
 
 // SearchingMessage sets the text shown while a search runs.
 func (s *Select) SearchingMessage[T i18n.Words](text T) *Select {
-	words, key := wordsOf(text)
+	words, key := i18n.WordsOf(text)
 	s.set("searchingMessage", key)
 
 	return s.message("searching", words)
@@ -496,7 +496,7 @@ func (s *Select) WithoutSelectablePlaceholder() *Select {
 // Prefix shows text before the select.
 func (s *Select) Prefix[T i18n.Words](text T) *Select {
 	var key *i18n.Label
-	s.prefix, key = wordsOf(text)
+	s.prefix, key = i18n.WordsOf(text)
 	s.set("prefix", key)
 
 	return s
@@ -512,7 +512,7 @@ func (s *Select) PrefixIcon(icon schema.Icon) *Select {
 // Suffix shows text after the select.
 func (s *Select) Suffix[T i18n.Words](text T) *Select {
 	var key *i18n.Label
-	s.suffix, key = wordsOf(text)
+	s.suffix, key = i18n.WordsOf(text)
 	s.set("suffix", key)
 
 	return s
@@ -599,7 +599,7 @@ func (s *Select) bind(probe *bind.Probe) (schema.Component, []bind.Input, error)
 	}
 	var problems []error
 	kind := valueType(column.Type).Kind()
-	list := isList(column.Type)
+	list := bind.IsList(column.Type)
 	if s.multiple && !list {
 		problems = append(problems, fmt.Errorf("the %s select chooses several options, which its column, of type %s, can't hold: use a list column", column.Column, column.Type))
 	}

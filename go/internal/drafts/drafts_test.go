@@ -201,9 +201,7 @@ type heldDraft struct {
 }
 
 func (d *heldDraft) Find(context.Context, collaboration.Document) (*collaboration.Draft, error) {
-	found := d.draft
-
-	return &found, nil
+	return new(d.draft), nil
 }
 
 func (d *heldDraft) Replace(_ context.Context, _ collaboration.Document, version int64, state []byte) (bool, error) {

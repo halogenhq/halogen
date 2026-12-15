@@ -279,7 +279,6 @@ func nextMondayMorning(context.Context) (*time.Time, error) {
 	}
 	today := time.Now().In(zone)
 	days := (int(time.Monday)-int(today.Weekday())+6)%7 + 1
-	monday := time.Date(today.Year(), today.Month(), today.Day()+days, 8, 0, 0, 0, zone)
 
-	return &monday, nil
+	return new(time.Date(today.Year(), today.Month(), today.Day()+days, 8, 0, 0, 0, zone)), nil
 }

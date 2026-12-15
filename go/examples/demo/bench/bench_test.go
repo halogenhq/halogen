@@ -163,7 +163,6 @@ func post(seed *splitMix64, publication int64, index int, writers, sections []in
 	title := fmt.Sprintf("What %s taught the desk, part %d", subject, index/200+1)
 	content := fmt.Sprintf("<p>%s.</p><h2>Where to start</h2><p>Begin with the smallest change that teaches you something about %s, measure it, and keep the notes.</p>", title, subject)
 	excerpt := fmt.Sprintf("How the team behind The Forge works with %s, and what it learned on the way.", subject)
-	reading := int32(4 + hash%15)
 	created := now.Add(-time.Duration(hash>>16%(3*365*24*3600)) * time.Second)
 	published := hash%2 == 0
 	stage := []models.Stage{models.StagePitch, models.StageDraft, models.StageInReview}[hash>>4%3]
@@ -189,7 +188,7 @@ func post(seed *splitMix64, publication int64, index int, writers, sections []in
 		Published:     published,
 		PublishedAt:   publishedAt,
 		Visibility:    models.VisibilityPublic,
-		ReadingTime:   &reading,
+		ReadingTime:   new(int32(4 + hash%15)),
 		CreatedAt:     created,
 		UpdatedAt:     created,
 	}

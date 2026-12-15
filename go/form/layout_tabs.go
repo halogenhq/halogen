@@ -8,6 +8,7 @@ import (
 	"halogenhq.dev/halogen/internal/bind"
 	"halogenhq.dev/halogen/internal/grid"
 	"halogenhq.dev/halogen/internal/names"
+	"halogenhq.dev/halogen/internal/optional"
 	"halogenhq.dev/halogen/schema"
 )
 
@@ -106,9 +107,9 @@ func (t *Tabs) bindWithin(probe *bind.Probe, outer visibility) (schema.Component
 		ColumnOrder: t.columnOrder,
 		ColumnSpan:  t.columnSpan,
 		ColumnStart: t.columnStart,
-		InlineLabel: flagOn(t.inlineLabel),
-		PersistTab:  flagOn(t.persistTab),
-		Vertical:    flagOn(t.vertical),
+		InlineLabel: optional.Of(t.inlineLabel),
+		PersistTab:  optional.Of(t.persistTab),
+		Vertical:    optional.Of(t.vertical),
 	}
 	if t.activeTab > 0 && t.activeTab <= len(t.tabs) {
 		schemaTabs.ActiveTab = new(t.tabs[t.activeTab-1].key())
@@ -162,7 +163,7 @@ func (t *Tab) Icon(icon schema.Icon) *Tab {
 // which reads in the request's locale.
 func (t *Tab) Badge[T i18n.Words](badge T) *Tab {
 	var key *i18n.Label
-	t.badge, key = wordsOf(badge)
+	t.badge, key = i18n.WordsOf(badge)
 	t.texts.set("badge", key)
 
 	return t
@@ -212,7 +213,7 @@ func (t *Tab) bindTab(probe *bind.Probe, outer visibility) (schema.Component, []
 	children, inputs, childErr := bindChildren(probe, shown, what, t.components)
 	tab := &schema.Tab{
 		Visibility: shown.schema(),
-		Badge:      textOrNil(t.badge),
+		Badge:      optional.Of(t.badge),
 		BadgeColor: t.badgeColor,
 		Children:   children,
 		Columns:    t.columns,

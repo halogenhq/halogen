@@ -41,7 +41,7 @@ func NewKeyValue[V any](field *V) *KeyValue {
 // KeyLabel sets the heading of the keys' column in place of the catalog's.
 func (k *KeyValue) KeyLabel[T i18n.Words](label T) *KeyValue {
 	var key *i18n.Label
-	k.keyLabel, key = wordsOf(label)
+	k.keyLabel, key = i18n.WordsOf(label)
 	k.set("keyLabel", key)
 
 	return k
@@ -51,7 +51,7 @@ func (k *KeyValue) KeyLabel[T i18n.Words](label T) *KeyValue {
 // catalog's.
 func (k *KeyValue) ValueLabel[T i18n.Words](label T) *KeyValue {
 	var key *i18n.Label
-	k.valueLabel, key = wordsOf(label)
+	k.valueLabel, key = i18n.WordsOf(label)
 	k.set("valueLabel", key)
 
 	return k
@@ -60,7 +60,7 @@ func (k *KeyValue) ValueLabel[T i18n.Words](label T) *KeyValue {
 // KeyPlaceholder sets the text that an empty key input shows.
 func (k *KeyValue) KeyPlaceholder[T i18n.Words](placeholder T) *KeyValue {
 	var key *i18n.Label
-	k.keyPlaceholder, key = wordsOf(placeholder)
+	k.keyPlaceholder, key = i18n.WordsOf(placeholder)
 	k.set("keyPlaceholder", key)
 
 	return k
@@ -69,7 +69,7 @@ func (k *KeyValue) KeyPlaceholder[T i18n.Words](placeholder T) *KeyValue {
 // ValuePlaceholder sets the text that an empty value input shows.
 func (k *KeyValue) ValuePlaceholder[T i18n.Words](placeholder T) *KeyValue {
 	var key *i18n.Label
-	k.valuePlaceholder, key = wordsOf(placeholder)
+	k.valuePlaceholder, key = i18n.WordsOf(placeholder)
 	k.set("valuePlaceholder", key)
 
 	return k
@@ -111,7 +111,7 @@ func (k *KeyValue) bind(probe *bind.Probe) (schema.Component, []bind.Input, erro
 	}
 	var problems []error
 	pairs := valueType(column.Type)
-	if inner, ok := jsonInner(pairs); ok {
+	if inner, ok := bind.JSONValue(pairs); ok {
 		pairs = inner
 	}
 	if pairs != reflect.TypeFor[map[string]string]() {

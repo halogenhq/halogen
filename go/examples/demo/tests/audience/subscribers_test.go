@@ -61,11 +61,10 @@ func TestAReadersVietnameseNameIsFoundWithOrWithoutAccents(t *testing.T) {
 		t.Fatal(err)
 	}
 	// Confirmed readers, whom the list shows by default.
-	confirmed := time.Now()
 	reader := func(first, last, email string) models.Subscriber {
 		subscriber := models.Subscriber{
 			PublicationID: forge.ID, FirstName: first, LastName: &last, Email: email, Interests: db.JSON[[]string]{V: []string{}},
-			Status: models.SubscriberStatusSubscribed, ConfirmedAt: &confirmed,
+			Status: models.SubscriberStatusSubscribed, ConfirmedAt: new(time.Now()),
 		}
 		if err := model.Create(ctx, &subscriber); err != nil {
 			t.Fatal(err)

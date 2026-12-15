@@ -14,6 +14,7 @@ import (
 	"go.laravel.com/inertia"
 	"go.laravel.com/rate"
 	"go.laravel.com/routing"
+	"go.laravel.com/str"
 	"go.laravel.com/urls"
 	"go.laravel.com/validation"
 	"go.laravel.com/validation/rule"
@@ -109,7 +110,7 @@ func (p *Panel[U]) loginLabel(ctx context.Context) string {
 		return p.trans(ctx, "auth.login.fields.email", nil)
 	}
 
-	return upperFirst(strings.ReplaceAll(p.loginField, "_", " "))
+	return str.UpperFirst(strings.ReplaceAll(p.loginField, "_", " "))
 }
 
 // loginInput returns a login's input, a struct whose fields bind the

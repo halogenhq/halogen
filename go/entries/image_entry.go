@@ -40,7 +40,7 @@ func NewImageEntry[V any](field *V) *ImageEntry {
 // Alt sets the text alternative of each image: words, or a catalog's label,
 // which reads in the request's locale.
 func (e *ImageEntry) Alt[T i18n.Words](alt T) *ImageEntry {
-	words, key := wordsOf(alt)
+	words, key := i18n.WordsOf(alt)
 	e.image.Alt = &words
 	e.setText("alt", key)
 

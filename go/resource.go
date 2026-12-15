@@ -262,7 +262,7 @@ func (r *Resource[M, U]) hasEditPage() bool {
 //
 //	drafts.ModelLabel(portal.Label(PortalPost))
 func (r *Resource[M, U]) ModelLabel[T i18n.Words](label T) *Resource[M, U] {
-	r.labels.ModelLabel, r.labels.catalog.model = wordsOf(label)
+	r.labels.ModelLabel, r.labels.catalog.model = i18n.WordsOf(label)
 
 	return r
 }
@@ -270,7 +270,7 @@ func (r *Resource[M, U]) ModelLabel[T i18n.Words](label T) *Resource[M, U] {
 // PluralModelLabel sets the name of several records, such as "products":
 // words, or a catalog's label.
 func (r *Resource[M, U]) PluralModelLabel[T i18n.Words](label T) *Resource[M, U] {
-	r.labels.PluralModelLabel, r.labels.catalog.plural = wordsOf(label)
+	r.labels.PluralModelLabel, r.labels.catalog.plural = i18n.WordsOf(label)
 	r.pluralSet = true
 
 	return r
@@ -279,7 +279,7 @@ func (r *Resource[M, U]) PluralModelLabel[T i18n.Words](label T) *Resource[M, U]
 // NavigationLabel sets the label of the resource's item in the panel's
 // navigation, such as "Products": words, or a catalog's label.
 func (r *Resource[M, U]) NavigationLabel[T i18n.Words](label T) *Resource[M, U] {
-	r.labels.NavigationLabel, r.labels.catalog.navigation = wordsOf(label)
+	r.labels.NavigationLabel, r.labels.catalog.navigation = i18n.WordsOf(label)
 	r.navigationSet = true
 
 	return r

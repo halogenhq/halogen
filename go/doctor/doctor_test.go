@@ -9,7 +9,6 @@ import (
 
 // posts is a tenant-owned resource's inspection whose table matches it.
 func posts() Inspection {
-	text := "true"
 	return Inspection{
 		Table:        "posts",
 		ModelColumns: []string{"id", "publication_id", "user_id", "title", "slug", "published_at", "featured"},
@@ -23,7 +22,7 @@ func posts() Inspection {
 		Counted:      true,
 		Columns: []db.ColumnInfo{
 			{Name: "id"}, {Name: "publication_id"}, {Name: "user_id"}, {Name: "title"}, {Name: "slug"},
-			{Name: "published_at", Nullable: true}, {Name: "featured", Default: &text},
+			{Name: "published_at", Nullable: true}, {Name: "featured", Default: new("true")},
 		},
 		Indexes: []db.IndexInfo{
 			{Columns: []string{"id"}, Primary: true},

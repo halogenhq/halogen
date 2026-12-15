@@ -15,6 +15,7 @@ import (
 
 	"halogenhq.dev/halogen/entries"
 	"halogenhq.dev/halogen/internal/bind"
+	"halogenhq.dev/halogen/internal/optional"
 	"halogenhq.dev/halogen/internal/pages"
 	"halogenhq.dev/halogen/schema"
 )
@@ -482,7 +483,7 @@ func (pg *resourcePages[U]) viewEntries(r *web.Request, record any, page *pages.
 		return err
 	}
 	kept := schema.ResourceRecord{}
-	for _, column := range []string{declared.RecordRouteKeyName, deref(declared.RecordTitleAttribute)} {
+	for _, column := range []string{declared.RecordRouteKeyName, optional.Value(declared.RecordTitleAttribute)} {
 		if value, ok := page.Record[column]; ok && column != "" {
 			kept[column] = value
 		}
@@ -587,7 +588,7 @@ func (pg *resourcePages[U]) infolistView(r *web.Request, record any, reads entry
 	}
 	declared.Infolist = shown.infolist
 	kept := schema.ResourceRecord{}
-	for _, column := range []string{declared.RecordRouteKeyName, deref(declared.RecordTitleAttribute)} {
+	for _, column := range []string{declared.RecordRouteKeyName, optional.Value(declared.RecordTitleAttribute)} {
 		if value, ok := view.Record[column]; ok && column != "" {
 			kept[column] = value
 		}
@@ -659,14 +660,4 @@ func (pg *resourcePages[U]) shownRecordAction(r *web.Request, what string, named
 	}
 
 	return &schema.EntryAction{Action: *shown[0].Action, State: state}, nil
-}
-
-// deref returns the value that value points at, or its zero value.
-func deref[T any](value *T) T {
-	if value == nil {
-		var zero T
-		return zero
-	}
-
-	return *value
 }

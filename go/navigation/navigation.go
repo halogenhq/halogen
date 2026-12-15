@@ -19,6 +19,7 @@ import (
 
 	"halogenhq.dev/halogen/i18n"
 	"halogenhq.dev/halogen/internal/bind"
+	"halogenhq.dev/halogen/internal/optional"
 	"halogenhq.dev/halogen/schema"
 )
 
@@ -39,16 +40,6 @@ type Group struct {
 //	navigation.NewGroup(newsroom.Label(DeskNewsroom))
 func NewGroup[T i18n.Words](label T) *Group {
 	return &Group{label: i18n.LabelOf(label)}
-}
-
-// wordsOf returns words as they read at boot, a catalog's label's message
-// in en, with the label that a request reads in its locale.
-func wordsOf[T i18n.Words](words T) (string, *i18n.Label) {
-	if label, ok := any(words).(i18n.Label); ok {
-		return label.Message(context.Background()), &label
-	}
-
-	return any(words).(string), nil
 }
 
 // Icon sets the icon that stands for the group in a sidebar collapsed to its
@@ -85,8 +76,8 @@ func (g *Group) Schema(ctx context.Context) schema.NavigationGroup {
 	return schema.NavigationGroup{
 		Label:       new(g.label.Message(ctx)),
 		Icon:        g.icon,
-		Collapsible: flag(g.collapsible),
-		Collapsed:   flag(g.collapsed),
+		Collapsible: optional.Of(g.collapsible),
+		Collapsed:   optional.Of(g.collapsed),
 		Items:       []schema.NavigationItem{},
 	}
 }
@@ -118,7 +109,7 @@ type Item[U any] struct {
 //	navigation.NewItem[models.User](portal.Label(PortalMeetups))
 func NewItem[U any, T i18n.Words](label T) *Item[U] {
 	item := &Item[U]{}
-	item.label, item.catalogLabel = wordsOf(label)
+	item.label, item.catalogLabel = i18n.WordsOf(label)
 
 	return item
 }
@@ -294,7 +285,7 @@ func (i *Item[U]) Overlay(target schema.NavigationItem, group i18n.Label) (schem
 	if i.sort != nil {
 		target.Sort = i.sort
 	}
-	target.OpenURLInNewTab = flag(i.newTab)
+	target.OpenURLInNewTab = optional.Of(i.newTab)
 	if i.group.Key() != "" {
 		group = i.group
 	}
@@ -328,7 +319,7 @@ func (i *Item[U]) Resolve(ctx context.Context) (schema.NavigationItem, i18n.Labe
 		Icon:            i.icon,
 		ActiveIcon:      i.active,
 		Sort:            i.sort,
-		OpenURLInNewTab: flag(i.newTab),
+		OpenURLInNewTab: optional.Of(i.newTab),
 	}, i.group, true, nil
 }
 
@@ -385,8 +376,7 @@ func (b *Builder[U]) Group(group *Group, items ...*Item[U]) *Builder[U] {
 	if index < 0 {
 		// A copy, since a host may add one group to the builders of many
 		// requests.
-		added := *group
-		b.groups = append(b.groups, &added)
+		b.groups = append(b.groups, new(*group))
 	} else {
 		known := b.groups[index]
 		known.icon = cmp.Or(known.icon, group.icon)
@@ -441,7 +431,7 @@ type MenuAction interface {
 // catalog's label, which leads nowhere until URL or URLFunc sets where.
 func NewMenuItem[U any, T i18n.Words](label T) *MenuItem[U] {
 	item := &MenuItem[U]{}
-	item.label, item.catalogLabel = wordsOf(label)
+	item.label, item.catalogLabel = i18n.WordsOf(label)
 
 	return item
 }
@@ -543,7 +533,7 @@ func (m *MenuItem[U]) Resolve(ctx context.Context) (schema.MenuItem, bool, error
 		label = m.catalogLabel.Message(ctx)
 	}
 
-	return schema.MenuItem{Label: label, URL: &url, Icon: m.icon, Color: m.color, OpenURLInNewTab: flag(m.newTab)}, true, nil
+	return schema.MenuItem{Label: label, URL: &url, Icon: m.icon, Color: m.color, OpenURLInNewTab: optional.Of(m.newTab)}, true, nil
 }
 
 // leadsTo returns url, or where urlFunc leads the user on ctx, whom a guest
@@ -572,12 +562,4 @@ func allows[U any](ctx context.Context, ability func() auth.Ability[U]) (bool, e
 	}
 
 	return err == nil, err
-}
-
-func flag(on bool) *bool {
-	if !on {
-		return nil
-	}
-
-	return &on
 }

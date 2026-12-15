@@ -53,9 +53,8 @@ func Notify(notification Notification) *Result {
 	if value := reflect.ValueOf(notification); !value.IsValid() || value.Kind() == reflect.Pointer && value.IsNil() {
 		return None()
 	}
-	toast := notification.Toast()
 
-	return &Result{notification: &toast}
+	return &Result{notification: new(notification.Toast())}
 }
 
 // None returns a run's result with no toast of its own: the panel then shows

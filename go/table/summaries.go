@@ -38,7 +38,7 @@ type summarizer[S any] struct {
 // Label heads the summary's value with label, words or a catalog's label,
 // rather than its kind's word.
 func (s *summarizer[S]) Label[T i18n.Words](label T) S {
-	s.s.label, s.s.labelKey = wordsOf(label)
+	s.s.label, s.s.labelKey = i18n.WordsOf(label)
 
 	return s.self
 }
@@ -158,7 +158,7 @@ func (c *TextColumn) bindSummaries(field bind.Field) ([]schema.Summarizer, []bin
 			summarizer.Locale = new(s.locale)
 		}
 		summarizers = append(summarizers, summarizer)
-		summaries = append(summaries, bind.Summary{Kind: s.kind, Type: held, Integer: isInteger(held), Label: messageOf(s.labelKey)})
+		summaries = append(summaries, bind.Summary{Kind: s.kind, Type: held, Integer: isInteger(held), Label: bind.MessageOf(s.labelKey)})
 	}
 
 	return summarizers, summaries, errors.Join(problems...)

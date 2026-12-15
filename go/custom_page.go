@@ -159,7 +159,7 @@ func NewCustomPage[U auth.Authenticatable, P, Q any](page CustomPageDefinition[U
 // panel, in place of the page's Title: words, or a catalog's label, which
 // reads in the request's locale.
 func (c *CustomPage[U]) Title[T i18n.Words](title T) *CustomPage[U] {
-	c.title = wordsFunc(title)
+	c.title = i18n.LabelOf(title).Message
 
 	return c
 }
@@ -167,19 +167,9 @@ func (c *CustomPage[U]) Title[T i18n.Words](title T) *CustomPage[U] {
 // NavigationLabel sets the label of the page's item in the sidebar, its
 // title unless set: words, or a catalog's label.
 func (c *CustomPage[U]) NavigationLabel[T i18n.Words](label T) *CustomPage[U] {
-	c.navigationLabel = wordsFunc(label)
+	c.navigationLabel = i18n.LabelOf(label).Message
 
 	return c
-}
-
-// wordsFunc returns the function that reads words in a request's locale.
-func wordsFunc[T i18n.Words](words T) func(ctx context.Context) string {
-	if label, ok := any(words).(i18n.Label); ok {
-		return label.Message
-	}
-	text := any(words).(string)
-
-	return func(context.Context) string { return text }
 }
 
 // Cluster puts the page in cl, under its path, as website/redirect-check,

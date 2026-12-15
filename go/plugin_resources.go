@@ -93,7 +93,7 @@ func NewPanelColumn[U auth.Authenticatable](name string, values func(ctx context
 // Label sets the column's header in place of the one its name gives: words,
 // or a catalog's label, which reads in the request's locale.
 func (c *PanelColumn[U]) Label[T i18n.Words](label T) *PanelColumn[U] {
-	c.label, c.labelKey = wordsOf(label)
+	c.label, c.labelKey = i18n.WordsOf(label)
 
 	return c
 }

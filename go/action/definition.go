@@ -7,15 +7,18 @@ import (
 	"errors"
 	"fmt"
 	"reflect"
+	"strings"
 	"time"
 
 	"go.laravel.com/rate"
+	"go.laravel.com/str"
 	"go.laravel.com/web"
 
 	"halogenhq.dev/halogen/form"
 	"halogenhq.dev/halogen/i18n"
 	"halogenhq.dev/halogen/internal/bind"
 	"halogenhq.dev/halogen/internal/names"
+	"halogenhq.dev/halogen/internal/optional"
 	"halogenhq.dev/halogen/internal/validate"
 	"halogenhq.dev/halogen/schema"
 )
@@ -334,10 +337,10 @@ func (d *Definition[M, I]) bind(name string) (*bind.Action, error) {
 		Schema: schema.Action{
 			Name:                           name,
 			RequiresConfirmation:           d.requiresConfirmation,
-			RequiresPasswordConfirmation:   flagOn(d.confirmPassword),
-			DeselectRecordsAfterCompletion: flagOn(d.deselect),
-			InModal:                        flagOn(d.inModal),
-			RequiresVersion:                flagOn(d.requiresVersion),
+			RequiresPasswordConfirmation:   optional.Of(d.confirmPassword),
+			DeselectRecordsAfterCompletion: optional.Of(d.deselect),
+			InModal:                        optional.Of(d.inModal),
+			RequiresVersion:                optional.Of(d.requiresVersion),
 		},
 		Denied:    d.denied,
 		Downloads: d.downloads,
@@ -376,7 +379,7 @@ func (d *Definition[M, I]) bind(name string) (*bind.Action, error) {
 	if err := d.bindContent(action); err != nil {
 		problems = append(problems, err)
 	}
-	d.trigger.apply(&action.Schema, defaultLabel(name))
+	d.trigger.apply(&action.Schema, str.UpperFirst(strings.ReplaceAll(name, "-", " ")))
 	d.bindLabel(action)
 	d.bindStyle(action)
 	d.modal.apply(action)

@@ -99,9 +99,7 @@ func (tours) Capabilities() halogen.SourceCapabilities {
 }
 
 func (s *tours) Records(context.Context, halogen.SourceQuery, *staffer) (halogen.SourcePage[tour], error) {
-	total := len(s.rows)
-
-	return halogen.SourcePage[tour]{Rows: s.rows, Total: &total}, nil
+	return halogen.SourcePage[tour]{Rows: s.rows, Total: new(len(s.rows))}, nil
 }
 
 func (s *tours) Find(_ context.Context, key string, _ *staffer) (*tour, error) {

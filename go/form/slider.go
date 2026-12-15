@@ -65,9 +65,9 @@ func (s *Slider) bind(probe *bind.Probe) (schema.Component, []bind.Input, error)
 		return schema.Component{}, nil, err
 	}
 	var problems []error
-	ranged := isList(column.Type)
+	ranged := bind.IsList(column.Type)
 	t := valueType(column.Type)
-	if inner, ok := jsonInner(t); ok {
+	if inner, ok := bind.JSONValue(t); ok {
 		t = inner
 	}
 	number := func(t reflect.Type) bool {

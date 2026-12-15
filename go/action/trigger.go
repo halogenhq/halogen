@@ -1,11 +1,6 @@
 package action
 
 import (
-	"context"
-	"strings"
-	"unicode"
-	"unicode/utf8"
-
 	"halogenhq.dev/halogen/i18n"
 	"halogenhq.dev/halogen/internal/bind"
 	"halogenhq.dev/halogen/schema"
@@ -34,29 +29,9 @@ type trigger[T any] struct {
 //
 //	action.NewRecordAction(SubmitForReview{}).Label(portal.Label(PortalSubmitForReview))
 func (t *trigger[T]) Label[L i18n.Words](label L) T {
-	t.label, t.catalogLabel = wordsOf(label)
+	t.label, t.catalogLabel = i18n.WordsOf(label)
 
 	return t.self
-}
-
-// wordsOf returns words as they read at boot, a catalog's label's message
-// in en, with the label that a request reads in its locale.
-func wordsOf[L i18n.Words](words L) (string, *i18n.Label) {
-	if label, ok := any(words).(i18n.Label); ok {
-		return label.Message(context.Background()), &label
-	}
-
-	return any(words).(string), nil
-}
-
-// messageOf returns the function that reads label in a request's locale, or
-// nil for words, the same in every locale.
-func messageOf(label *i18n.Label) func(ctx context.Context) string {
-	if label == nil {
-		return nil
-	}
-
-	return label.Message
 }
 
 // Icon sets the trigger's icon.
@@ -105,7 +80,7 @@ func (t *trigger[T]) Badge() T {
 // Tooltip sets the text that shows as the pointer rests on the trigger:
 // words, or a catalog's label, which reads in the request's locale.
 func (t *trigger[T]) Tooltip[L i18n.Words](tooltip L) T {
-	t.tooltip, t.tooltipKey = wordsOf(tooltip)
+	t.tooltip, t.tooltipKey = i18n.WordsOf(tooltip)
 
 	return t.self
 }
@@ -177,7 +152,7 @@ func (t *trigger[T]) bindLabel(action *bind.Action) {
 		action.LabelKey, action.LabelFunc = "", t.catalogLabel.Message
 	}
 	if t.tooltip != "" {
-		action.SetText("tooltip", messageOf(t.tooltipKey))
+		action.SetText("tooltip", bind.MessageOf(t.tooltipKey))
 	}
 }
 
@@ -220,7 +195,7 @@ type modal[T any] struct {
 // ModalHeading sets the modal's heading in place of the action's label:
 // words, or a catalog's label, which reads in the request's locale.
 func (m *modal[T]) ModalHeading[L i18n.Words](heading L) T {
-	m.heading, m.headingKey = wordsOf(heading)
+	m.heading, m.headingKey = i18n.WordsOf(heading)
 
 	return m.self
 }
@@ -228,7 +203,7 @@ func (m *modal[T]) ModalHeading[L i18n.Words](heading L) T {
 // ModalDescription sets the text under the modal's heading: words, or a
 // catalog's label.
 func (m *modal[T]) ModalDescription[L i18n.Words](description L) T {
-	m.description, m.descriptionKey = wordsOf(description)
+	m.description, m.descriptionKey = i18n.WordsOf(description)
 
 	return m.self
 }
@@ -236,7 +211,7 @@ func (m *modal[T]) ModalDescription[L i18n.Words](description L) T {
 // ModalSubmitActionLabel sets the label of the modal's button that runs the
 // action: words, or a catalog's label.
 func (m *modal[T]) ModalSubmitActionLabel[L i18n.Words](label L) T {
-	m.submitLabel, m.submitLabelKey = wordsOf(label)
+	m.submitLabel, m.submitLabelKey = i18n.WordsOf(label)
 
 	return m.self
 }
@@ -320,7 +295,7 @@ func (m *modal[T]) apply(bound *bind.Action) {
 		"modalSubmitActionLabel": {m.submitLabel, m.submitLabelKey},
 	} {
 		if text.words != "" {
-			bound.SetText(key, messageOf(text.label))
+			bound.SetText(key, bind.MessageOf(text.label))
 		}
 	}
 	action := &bound.Schema
@@ -352,32 +327,4 @@ func (m *modal[T]) apply(bound *bind.Action) {
 	case hasForm:
 		action.ModalWidth = schema.Width2XL
 	}
-}
-
-// defaultLabel returns the label that an action's name gives: its words,
-// the first with a capital, "publish-selected" "Publish selected".
-func defaultLabel(name string) string {
-	words := strings.ReplaceAll(name, "-", " ")
-	first, size := utf8.DecodeRuneInString(words)
-	if first == utf8.RuneError {
-		return words
-	}
-
-	return string(unicode.ToUpper(first)) + words[size:]
-}
-
-func textOrNil(text string) *string {
-	if text == "" {
-		return nil
-	}
-
-	return &text
-}
-
-func flagOn(on bool) *bool {
-	if !on {
-		return nil
-	}
-
-	return &on
 }

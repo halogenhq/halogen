@@ -6,13 +6,12 @@ import (
 	"slices"
 	"strconv"
 	"time"
-	"unicode"
-	"unicode/utf8"
 
 	"go.laravel.com/date"
 	"go.laravel.com/db"
 	"go.laravel.com/model"
 	"go.laravel.com/storage"
+	"go.laravel.com/str"
 
 	"halogenhq.dev/halogen/schema"
 
@@ -404,8 +403,8 @@ func post(
 ) models.Post {
 	subject := subjects[index%len(subjects)]
 	angle := index / len(subjects)
-	title := sentenceCase(fmt.Sprintf(angles[angle][0], subject.name))
-	teaser := sentenceCase(fmt.Sprintf(angles[angle][1], subject.name))
+	title := str.UpperFirst(fmt.Sprintf(angles[angle][0], subject.name))
+	teaser := str.UpperFirst(fmt.Sprintf(angles[angle][1], subject.name))
 	writer := team[index%len(team)]
 	published := (index%4+index/4)%2 == 0
 	stage := models.StageInReview
@@ -669,11 +668,4 @@ func anvil(ctx context.Context, editor, admin *models.User) error {
 	}
 
 	return model.InsertMany(ctx, comments(12, published))
-}
-
-// sentenceCase returns text with its first letter in upper case.
-func sentenceCase(text string) string {
-	first, size := utf8.DecodeRuneInString(text)
-
-	return string(unicode.ToUpper(first)) + text[size:]
 }

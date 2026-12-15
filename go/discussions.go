@@ -17,6 +17,7 @@ import (
 	"halogenhq.dev/halogen/databasenotifications"
 	"halogenhq.dev/halogen/discussions"
 	"halogenhq.dev/halogen/internal/discussion"
+	"halogenhq.dev/halogen/internal/optional"
 	"halogenhq.dev/halogen/schema"
 )
 
@@ -110,7 +111,7 @@ type panelDiscussions[U auth.Authenticatable] struct {
 // record through, and the queue checks again as it delivers it that they
 // may still read it.
 func (p *Panel[U]) Discussions(store DiscussionStore[U]) *Panel[U] {
-	p.discussions.store = optional(store)
+	p.discussions.store = storeOrNone(store)
 
 	return p
 }
@@ -328,7 +329,7 @@ func (p *Panel[U]) reached(ctx context.Context, key string, d discussion.Deliver
 	if err != nil {
 		return nil, schema.Notification{}, err
 	}
-	reached, err := p.reach(req, recipient, d.ContextType, d.ContextKey, deref(d.Tenant))
+	reached, err := p.reach(req, recipient, d.ContextType, d.ContextKey, optional.Value(d.Tenant))
 	if err != nil || reached == nil {
 		return nil, schema.Notification{}, err
 	}

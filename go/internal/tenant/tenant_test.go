@@ -61,8 +61,7 @@ func TestTheSwitcherKeepsThePageUpToItsRecord(t *testing.T) {
 }
 
 func TestARequestsTenantReachesItsJobsAsJSON(t *testing.T) {
-	label := "Current publication"
-	current := Current{Key: int64(2), Segment: "anvil", Model: "models.Publication", Name: "The Anvil", Label: &label, Record: &struct{}{}}
+	current := Current{Key: int64(2), Segment: "anvil", Model: "models.Publication", Name: "The Anvil", Label: new("Current publication"), Record: &struct{}{}}
 	routing := Routing{Panel: "admin", Path: "/admin", Domain: "{tenant}.example.com"}
 	ctx := With(context.Background(), current, routing)
 

@@ -13,6 +13,7 @@ import (
 	"halogenhq.dev/halogen/i18n"
 	"halogenhq.dev/halogen/internal/bind"
 	"halogenhq.dev/halogen/internal/grid"
+	"halogenhq.dev/halogen/internal/optional"
 	"halogenhq.dev/halogen/schema"
 )
 
@@ -168,8 +169,7 @@ func NewRepeater[V any](field *V) *Repeater {
 // item, whose fields the item form's fields point to, and lays them out in
 // one column unless Columns says otherwise.
 func (r *Repeater) Schema[I any](build func(item *I) []Component) *Repeater {
-	items := newItemForm(build)
-	r.items = &items
+	r.items = new(newItemForm(build))
 
 	return r
 }
@@ -287,7 +287,7 @@ func (r *Repeater) WithoutItemLabelTruncation() *Repeater {
 // AddActionLabel sets the label of the button that adds an item.
 func (r *Repeater) AddActionLabel[T i18n.Words](label T) *Repeater {
 	var key *i18n.Label
-	r.addActionLabel, key = wordsOf(label)
+	r.addActionLabel, key = i18n.WordsOf(label)
 	r.set("addActionLabel", key)
 
 	return r
@@ -453,7 +453,7 @@ func (r *Repeater) bind(probe *bind.Probe) (schema.Component, []bind.Input, erro
 		Columns:            items.columns,
 		Grid:               r.grid,
 		ItemLabel:          itemLabel,
-		AddActionLabel:     textOrNil(r.addActionLabel),
+		AddActionLabel:     optional.Of(r.addActionLabel),
 		AddActionAlignment: r.addActionAlignment,
 		ExtraItemActions:   extra,
 	}
@@ -537,7 +537,7 @@ func (l list) flags(into *listFlags) {
 // listItem returns the type of the items of t, a db.JSON column of a list
 // or a pointer to one.
 func listItem(t reflect.Type) (reflect.Type, bool) {
-	inner, ok := jsonInner(valueType(t))
+	inner, ok := bind.JSONValue(valueType(t))
 	if !ok || inner.Kind() != reflect.Slice {
 		return nil, false
 	}
@@ -622,7 +622,7 @@ type TableColumn struct {
 // NewTableColumn returns a column headed label: words, or a catalog's label,
 // which reads in the request's locale.
 func NewTableColumn[T i18n.Words](label T) *TableColumn {
-	words, key := wordsOf(label)
+	words, key := i18n.WordsOf(label)
 
 	return &TableColumn{column: schema.RepeaterColumn{Label: words}, labelKey: key}
 }

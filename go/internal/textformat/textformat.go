@@ -8,7 +8,6 @@ import (
 	"errors"
 	"fmt"
 	"reflect"
-	"strings"
 	"time"
 
 	"go.laravel.com/date"
@@ -16,6 +15,7 @@ import (
 	"halogenhq.dev/halogen/i18n"
 	"halogenhq.dev/halogen/internal/bind"
 	"halogenhq.dev/halogen/internal/markdown"
+	"halogenhq.dev/halogen/internal/optional"
 	"halogenhq.dev/halogen/schema"
 )
 
@@ -94,7 +94,7 @@ func Bind[S any](f *Formatter[S], shown reflect.Type, exempt bool, what string) 
 		if (format.DateStyle != "" || format.TimeStyle != "" || format.DateTooltip != "") && !isMoment(shown) {
 			problems = append(problems, fmt.Errorf("%s's date styles and tooltips are a date's, which only a time.Time or a date.Date column holds", what))
 		}
-		if (deref(format.Bulleted) || deref(format.ExpandableLimitedList)) && !isList(shown) {
+		if (optional.Value(format.Bulleted) || optional.Value(format.ExpandableLimitedList)) && !bind.IsList(shown) {
 			problems = append(problems, fmt.Errorf("%s, whose type is %s, holds no list, which Bulleted and ExpandableLimitedList show", what, shown))
 		}
 		if (f.rendering != renderNone || format.Words != nil || format.Separator != nil) && !isText(shown) {
@@ -282,7 +282,7 @@ func (f *Formatter[S]) Locale(locale string) S {
 func (f *Formatter[S]) Prefix[T i18n.Words](prefix T) S {
 	var words string
 	f.setText("prefix", &words, any(prefix))
-	f.format.Prefix = textOrNil(words)
+	f.format.Prefix = optional.Of(words)
 
 	return f.self
 }
@@ -292,7 +292,7 @@ func (f *Formatter[S]) Prefix[T i18n.Words](prefix T) S {
 func (f *Formatter[S]) Suffix[T i18n.Words](suffix T) S {
 	var words string
 	f.setText("suffix", &words, any(suffix))
-	f.format.Suffix = textOrNil(words)
+	f.format.Suffix = optional.Of(words)
 
 	return f.self
 }
@@ -330,7 +330,7 @@ func (f *Formatter[S]) ExpandableLimitedList() S {
 // Separator shows a text value as the list of the parts that separator
 // divides it into, such as "," for "rust, ops".
 func (f *Formatter[S]) Separator(separator string) S {
-	f.format.Separator = textOrNil(separator)
+	f.format.Separator = optional.Of(separator)
 
 	return f.self
 }
@@ -423,7 +423,7 @@ func mapped(what string, value []byte) error {
 // shown.
 func zoneProblem(zone string, shown reflect.Type, exempt bool, what string) error {
 	if !exempt {
-		switch valueOf(shown) {
+		switch bind.ValueType(shown) {
 		case reflect.TypeFor[time.Time]():
 		case reflect.TypeFor[date.Date]():
 			return fmt.Errorf("%s holds a date, which no time zone shifts: drop Timezone", what)
@@ -438,51 +438,16 @@ func zoneProblem(zone string, shown reflect.Type, exempt bool, what string) erro
 	return nil
 }
 
-// valueOf returns t, a column's type, without its pointer and without
-// Laravel for Go's db.JSON around the value it holds.
-func valueOf(t reflect.Type) reflect.Type {
-	if t.Kind() == reflect.Pointer {
-		t = t.Elem()
-	}
-	if t.Kind() == reflect.Struct && t.PkgPath() == "go.laravel.com/db" && strings.HasPrefix(t.Name(), "JSON[") {
-		if value, ok := t.FieldByName("V"); ok {
-			t = value.Type
-		}
-	}
-
-	return t
-}
-
 // isMoment reports whether a value of type t is a time.Time or a date.Date.
 func isMoment(t reflect.Type) bool {
-	t = valueOf(t)
+	t = bind.ValueType(t)
 
 	return t == reflect.TypeFor[time.Time]() || t == reflect.TypeFor[date.Date]()
 }
 
-// isList reports whether a value of type t is a list, such as a []string or
-// a db.JSON[[]string].
-func isList(t reflect.Type) bool {
-	t = valueOf(t)
-
-	return t.Kind() == reflect.Slice || t.Kind() == reflect.Array
-}
-
 // isText reports whether a value of type t is text.
 func isText(t reflect.Type) bool {
-	return valueOf(t).Kind() == reflect.String
-}
-
-func deref(flag *bool) bool {
-	return flag != nil && *flag
-}
-
-func textOrNil(text string) *string {
-	if text == "" {
-		return nil
-	}
-
-	return &text
+	return bind.ValueType(t).Kind() == reflect.String
 }
 
 func countOrNil(count int) *int64 {

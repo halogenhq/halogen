@@ -10,12 +10,13 @@ import (
 	"go.laravel.com/web"
 
 	"halogenhq.dev/halogen/internal/bind"
+	"halogenhq.dev/halogen/internal/optional"
 	"halogenhq.dev/halogen/internal/pages"
 	"halogenhq.dev/halogen/schema"
 )
 
 func reloadKey(r *web.Request, list *bind.Table) string {
-	if !deref(list.Schema.InfiniteScroll) || r.Header.Get("X-Inertia-Partial-Data") == "" {
+	if !optional.Value(list.Schema.InfiniteScroll) || r.Header.Get("X-Inertia-Partial-Data") == "" {
 		return ""
 	}
 	values := r.URL.Query()["row"]
@@ -53,7 +54,7 @@ func (r *Resource[M, U]) cursorPage(req *web.Request, builder *model.Builder[M],
 		}
 		return pagination.NewCursor(items, page, pagination.Cursor{}, pagination.Cursor{}), nil
 	}
-	page.Cursor, _ = pagination.ParseCursor(deref(query.Cursor))
+	page.Cursor, _ = pagination.ParseCursor(optional.Value(query.Cursor))
 	return builder.CursorPaginate(req, page)
 }
 
@@ -81,7 +82,7 @@ func rowProps(page *pages.ResourcesIndex) []*inertia.Prop {
 }
 
 func scrollProps(resource schema.Resource, rows func() (indexRows, error), page *pages.ResourcesIndex) {
-	if !deref(resource.Table.InfiniteScroll) {
+	if !optional.Value(resource.Table.InfiniteScroll) {
 		return
 	}
 	page.Records = inertia.Scroll(func(context.Context) (any, error) {

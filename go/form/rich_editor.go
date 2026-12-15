@@ -10,6 +10,7 @@ import (
 
 	"halogenhq.dev/halogen/internal/bind"
 	"halogenhq.dev/halogen/internal/files"
+	"halogenhq.dev/halogen/internal/optional"
 	"halogenhq.dev/halogen/richcontent"
 	"halogenhq.dev/halogen/schema"
 )
@@ -94,9 +95,7 @@ func (g *ToolbarButtonGroup) TextualButtons() *ToolbarButtonGroup {
 }
 
 func (g *ToolbarButtonGroup) toolbarItem() schema.RichEditorToolbarItem {
-	group := g.group
-
-	return schema.RichEditorToolbarItem{Group: &group}
+	return schema.RichEditorToolbarItem{Group: new(g.group)}
 }
 
 // Tool is a button of a rich editor's toolbar among its dropdowns.
@@ -449,14 +448,14 @@ func (e *RichEditor) bind(probe *bind.Probe) (schema.Component, []bind.Input, er
 		ToolbarButtons:                   e.toolbar,
 		FloatingToolbars:                 maps.Clone(e.floating),
 		LinkProtocols:                    e.linkProtocols,
-		Mentions:                         flagOn(e.mentions != nil),
+		Mentions:                         optional.Of(e.mentions != nil),
 		MergeTags:                        e.mergeTags,
-		MinHeight:                        textOrNil(e.minHeight),
-		MaxHeight:                        textOrNil(e.maxHeight),
-		ResizableImages:                  flagOn(e.resizableImages),
-		Collaborative:                    flagOn(e.collaborative),
-		WithoutStickyToolbar:             flagOn(e.withoutSticky),
-		Nullable:                         flagOn(isNullable(column.Type)),
+		MinHeight:                        optional.Of(e.minHeight),
+		MaxHeight:                        optional.Of(e.maxHeight),
+		ResizableImages:                  optional.Of(e.resizableImages),
+		Collaborative:                    optional.Of(e.collaborative),
+		WithoutStickyToolbar:             optional.Of(e.withoutSticky),
+		Nullable:                         optional.Of(isNullable(column.Type)),
 	}
 	if e.upload.Rules.MaxSize > 0 {
 		editor.FileAttachmentsMaxSize = new(int(e.upload.Rules.MaxSize))
@@ -480,10 +479,9 @@ func (e *RichEditor) bind(probe *bind.Probe) (schema.Component, []bind.Input, er
 		editor.CustomBlocks = append(editor.CustomBlocks, schema.RichEditorBlock{ID: block.BlockID(), Label: block.BlockLabel(), Icon: block.BlockIcon()})
 	}
 	input := resolved.input
-	upload := e.upload
-	input.Upload = &upload
+	input.Upload = new(e.upload)
 	input.Content = &bind.Content{Format: richcontent.FormatHTML, Rules: rules, Mentions: e.mentions, Collaborative: e.collaborative}
-	switch inner, isJSON := jsonInner(valueType(column.Type)); {
+	switch inner, isJSON := bind.JSONValue(valueType(column.Type)); {
 	case valueType(column.Type).Kind() == reflect.String:
 		input.Wire, input.Dehydrate = column.Type, sanitizedHTML(rules, isNullable(column.Type))
 	case isJSON && inner == reflect.TypeFor[map[string]any]():

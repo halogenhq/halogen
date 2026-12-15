@@ -107,7 +107,7 @@ func newColumn[C any](self C, ptr any) column[C] {
 //
 //	table.NewTextColumn(&p.Stock).Label(shop.Label(ShopStock))
 func (c *column[C]) Label[T i18n.Words](label T) C {
-	c.label, c.labelKey = wordsOf(label)
+	c.label, c.labelKey = i18n.WordsOf(label)
 
 	return c.self
 }
@@ -164,7 +164,7 @@ func (c *column[C]) VisibleFrom(size schema.ContainerSize) C {
 // locale.
 func (c *column[C]) HeaderTooltip[T i18n.Words](tooltip T) C {
 	var key *i18n.Label
-	c.headerTooltip, key = wordsOf(tooltip)
+	c.headerTooltip, key = i18n.WordsOf(tooltip)
 	c.texts.set("headerTooltip", key)
 
 	return c.self

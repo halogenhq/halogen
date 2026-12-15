@@ -16,6 +16,7 @@ import (
 	"go.laravel.com/web"
 
 	"halogenhq.dev/halogen/databasenotifications"
+	"halogenhq.dev/halogen/internal/optional"
 	"halogenhq.dev/halogen/schema"
 )
 
@@ -81,7 +82,7 @@ type panelNotifications struct {
 // DatabaseNotificationsPollingInterval sets another interval.
 func (p *Panel[U]) DatabaseNotifications(store DatabaseNotificationStore) *Panel[U] {
 	p.checks.sets("DatabaseNotifications")
-	p.notifications.store = optional(store)
+	p.notifications.store = storeOrNone(store)
 
 	return p
 }
@@ -159,7 +160,7 @@ func cmpInterval(interval time.Duration) time.Duration {
 // screen, never without a topbar.
 func bellPosition(panel *schema.Panel, position schema.DatabaseNotificationsPosition) schema.DatabaseNotificationsPosition {
 	topbar := position != schema.DatabaseNotificationsPositionSidebar
-	if !deref(panel.WithoutTopbar) && (topbar || deref(panel.TopNavigation) || deref(panel.WithoutNavigation)) {
+	if !optional.Value(panel.WithoutTopbar) && (topbar || optional.Value(panel.TopNavigation) || optional.Value(panel.WithoutNavigation)) {
 		return schema.DatabaseNotificationsPositionTopbar
 	}
 

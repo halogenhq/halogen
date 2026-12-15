@@ -167,8 +167,7 @@ func New[U, F any, C Content](w Widget[U, F, C]) *Item {
 	if spanned, ok := any(content).(interface {
 		columnSpan() schema.Responsive[schema.ColumnSpan]
 	}); ok {
-		span := spanned.columnSpan()
-		item.bound.ColumnSpan = &span
+		item.bound.ColumnSpan = new(spanned.columnSpan())
 	}
 	if described, ok := w.(interface{ Description() string }); ok {
 		item.bound.Description = described.Description()
@@ -224,8 +223,7 @@ func (i *Item) VisibleFrom(size schema.ContainerSize) *Item {
 // PlaceholderHeight sets the height, in pixels, of what the widget shows
 // while it loads.
 func (i *Item) PlaceholderHeight(pixels int) *Item {
-	height := int64(pixels)
-	i.bound.PlaceholderHeight = &height
+	i.bound.PlaceholderHeight = new(int64(pixels))
 
 	return i
 }

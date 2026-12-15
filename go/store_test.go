@@ -39,9 +39,7 @@ func (clippings) Capabilities() halogen.SourceCapabilities {
 }
 
 func (c clippings) Records(context.Context, halogen.SourceQuery, *staffer) (halogen.SourcePage[clipping], error) {
-	total := len(c.rows)
-
-	return halogen.SourcePage[clipping]{Rows: c.rows, Total: &total}, nil
+	return halogen.SourcePage[clipping]{Rows: c.rows, Total: new(len(c.rows))}, nil
 }
 
 // editableClippings finds and saves its records, each with a version.
@@ -277,9 +275,7 @@ func (scans) Capabilities() halogen.SourceCapabilities {
 }
 
 func (s scans) Records(context.Context, halogen.SourceQuery, *staffer) (halogen.SourcePage[scan], error) {
-	total := len(*s.rows)
-
-	return halogen.SourcePage[scan]{Rows: *s.rows, Total: &total}, nil
+	return halogen.SourcePage[scan]{Rows: *s.rows, Total: new(len(*s.rows))}, nil
 }
 
 func (s scans) Find(_ context.Context, key string, _ *staffer) (*scan, error) {

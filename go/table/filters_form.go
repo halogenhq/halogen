@@ -147,7 +147,7 @@ func NewFiltersSection(heading string) *FiltersSection {
 // which reads in the request's locale.
 func (s *FiltersSection) Description[T i18n.Words](description T) *FiltersSection {
 	var key *i18n.Label
-	s.description, key = wordsOf(description)
+	s.description, key = i18n.WordsOf(description)
 	s.texts.set("description", key)
 
 	return s
