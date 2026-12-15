@@ -183,16 +183,6 @@ func AssertActionEvent[E ActionEvent](t testing.TB, events *eventtest.Fake, matc
 	assertDispatched(t, "action", events, match)
 }
 
-// pageActionStates returns the states of the actions in the header of page,
-// an edit or View page, on its record, by their names.
-func pageActionStates(t testing.TB, page *webtest.Response) map[string]schema.RecordActionState {
-	t.Helper()
-	var states map[string]schema.RecordActionState
-	readPart(t, page.Prop[any]("actionStates"), &states)
-
-	return states
-}
-
 // keyTexts returns keys as the page writes route keys.
 func keyTexts(keys []any) []string {
 	texts := make([]string, len(keys))
