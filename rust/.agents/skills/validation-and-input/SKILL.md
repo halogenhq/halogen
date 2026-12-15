@@ -5,8 +5,6 @@ description: Validates request bodies, query strings, forms, uploads, and custom
 
 # Validation & Typed Request Input
 
-> Vendored from the Laravel for Rust skeleton (MIT, Laravel Holdings Inc.). In this repo the application these skills describe is the demo host app in `rust/examples/demo`, a member of the Cargo workspace in `rust/`, so `docs-path.mjs`, which reads `cargo metadata`, runs there: `node ../.agents/skills/writing-laravel-rust-apps/scripts/docs-path.mjs`. For package code in `rust/halogen`, also load `writing-laravel-rust-packages`.
-
 Consult `<docs>/validation.md` and `<docs>/requests.md` (locate via `node .agents/skills/writing-laravel-rust-apps/scripts/docs-path.mjs`) for the full rule catalog, nested/list validation, custom messages, and custom rule APIs.
 
 ## Core Rules & Footguns
@@ -17,7 +15,7 @@ Consult `<docs>/validation.md` and `<docs>/requests.md` (locate via `node .agent
 - Every `#[laravel::input]` struct validated from a request must declare who may submit it via `#[validate(anyone)]`, `#[validate(authenticated)]`, or a `ValidatesRequest::authorize` hook—omitting it fails to compile.
 - Use parenthesized rule arguments in `#[validate(...)]` (e.g., `max_length(255)`, `min_value(1)`, `unique(Post::title)`, `exists(Post::id)`). You do not need type rules like `string` or `integer` because the Rust field types enforce them.
 - Attach `fills = Model` (`#[laravel::input(fills = Post)]`) when the form writes to a model so `create!(Post { ..form })` only fills declared fields and ignores any extra submitted fields.
-- Use `Option<T>` for nullable fields (empty text inputs are trimmed and converted to `null` by default middleware). Use `Sometimes<T>` for `PATCH` or partial-update forms where a missing field means "keep current value" and `null` means "clear it".
+- Use `Option<T>` for nullable fields (empty text inputs are trimmed and converted to `null` by default middleware). Use `Sometimes<T>` for `PATCH` or partial-update forms where a missing field means "keep current value", and `Sometimes<Option<T>>` when a submitted `null` means "clear it".
 - Use `laravel::numeric::Decimal` (never `f64`) for money and exact decimal values.
 - Mark filter/search structs with `#[laravel::query]` and extract them with `Query<T>`. Fields with fallbacks (`Option<T>`, `#[default]`, `#[default = value]`) are lenient—bad or blank query parameters fall back cleanly instead of failing the page.
 - Keep one-off custom rules in the handler file that uses them; place reusable `ValidationRule` implementations in `src/rules.rs` or `src/rules/`.
