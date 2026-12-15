@@ -322,7 +322,7 @@ jobs:
       - run: cargo test || test -s tests/snapshots/users.user.json
       - run: cargo test
 
-  # The links of the docs and the READMEs on the web, which ci.yml checks offline.
+  # The links of the docs, the READMEs, the changelog and the community files on the web, which ci.yml checks offline.
   links:
     runs-on: ubuntu-latest
     timeout-minutes: 15
@@ -339,8 +339,10 @@ jobs:
             --config lychee.toml
             --remap 'https://github.com/halogenhq/halogen/blob/main file://${{ github.workspace }}'
             --remap 'https://github.com/halogenhq/halogen/tree/main file://${{ github.workspace }}'
-            'docs/**/*.md' README.md rust/halogen/README.md rust/halogen-react/README.md rust/examples/demo/README.md
-            rust/examples/shop/README.md go/examples/shop/README.md
+            'docs/**/*.md' README.md CHANGELOG.md SECURITY.md .github/CONTRIBUTING.md
+            contract/README.md 'packages/*/README.md' 'rust/halogen*/README.md' go/README.md
+            rust/examples/demo/README.md rust/examples/demo/plugins/redirects/README.md rust/examples/shop/README.md
+            go/examples/demo/README.md go/examples/demo/plugins/redirects/README.md go/examples/shop/README.md
 
   # The oldest toolchain that the published crates' `rust-version` promises.
   msrv:

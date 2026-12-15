@@ -11,16 +11,17 @@ name: release
 #    a maintainer's approval and admits main alone, with no bypass for administrators. Cargo packages and verifies the
 #    published crates once the release commit's `ci` and `pack` checks have passed, then publishes each crate whose
 #    version crates.io doesn't have yet. `craft publish` then publishes the npm packages from the `pack` job's tarballs,
-#    tags the commit vX.Y.Z, writes the GitHub release from the changelog, merges the branch into main and deletes it.
+#    tags the commit vX.Y.Z, writes the GitHub release from the changelog, merges the branch into main and deletes it,
+#    and the job titles the release X.Y.Z.
 #
 # Both stages commit and push as halogen-bot[bot], with an installation token of Halogen Bot, the organization's GitHub
 # App: a push made with the GITHUB_TOKEN starts no workflow, and CI must run on the release branch and the build
 # workflow on main. An installation token lives one hour, so `publish` mints its token right before the step that
-# pushes. In that step Craft calls GitHub's API with the GITHUB_TOKEN variable, and git authenticates through the
-# GitHub CLI's credential helper, which reads the same variable. npm and crates.io take the job's OIDC token through
-# trusted publishing, which each package names this workflow and its `release` environment for. crates.io's token
-# lives 30 minutes, so the crates are verified before the job asks for it and published without a second build. No
-# release job reads a cache, which a pull request's run could have written.
+# pushes. In that step Craft and the GitHub CLI call GitHub's API with the GITHUB_TOKEN variable, and git authenticates
+# through the CLI's credential helper, which reads the same variable. npm and crates.io take the job's OIDC token
+# through trusted publishing, which each package names this workflow and its `release` environment for. crates.io's
+# token lives 30 minutes, so the crates are verified before the job asks for it and published without a second build.
+# No release job reads a cache, which a pull request's run could have written.
 #
 # A failed `publish` can be dispatched again as long as no npm package is out: the crates step skips every crate that
 # crates.io has, and nothing else is published before Craft's npm target. That target has no such skip, and npm refuses
@@ -31,6 +32,7 @@ name: release
 #   login, from the `npm-packages` artifact of the release branch's run (`gh run download <run> -n npm-packages`).
 # - If GitHub has no release vX.Y.Z, run `craft publish X.Y.Z --target 'github[product]'` on release/X.Y.Z, with a
 #   GITHUB_TOKEN that may write the repository's contents.
+# - If the release is still named after its changelog heading, run `gh release edit vX.Y.Z --title X.Y.Z`.
 # - Merge release/X.Y.Z into main with `git merge --no-ff`, push main and delete the release branch.
 
 on:
@@ -198,3 +200,5 @@ jobs:
         run: |
           gh auth setup-git
           npm exec --yes -- "$CRAFT" publish "$VERSION" --no-status-check
+          # Craft names the release after its changelog heading, `[X.Y.Z] - date`, and has no option for the title.
+          gh release edit "v$VERSION" --title "$VERSION"

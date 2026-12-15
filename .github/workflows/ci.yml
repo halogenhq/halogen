@@ -80,6 +80,9 @@ jobs:
             docs:
               - 'docs/**'
               - '**/README.md'
+              - 'CHANGELOG.md'
+              - 'SECURITY.md'
+              - '.github/CONTRIBUTING.md'
               - 'lychee.toml'
               - 'rust/examples/shop/**'
               - 'go/examples/shop/**'
@@ -296,8 +299,8 @@ jobs:
         env:
           DATABASE_URL: ${{ matrix.url }}
 
-  # The links of the docs and the READMEs, offline (full.yml checks the web's), and the pages' structure, includes and
-  # anchors, which lychee can't read from the site's custom heading IDs.
+  # The links of the docs, the READMEs, the changelog and the community files, offline (full.yml checks the web's), and
+  # the pages' structure, includes and anchors, which lychee can't read from the site's custom heading IDs.
   docs:
     needs: changes
     if: needs.changes.outputs.docs == 'true'
@@ -316,8 +319,10 @@ jobs:
             --config lychee.toml --offline
             --remap 'https://github.com/halogenhq/halogen/blob/main file://${{ github.workspace }}'
             --remap 'https://github.com/halogenhq/halogen/tree/main file://${{ github.workspace }}'
-            'docs/**/*.md' README.md rust/halogen/README.md rust/halogen-react/README.md rust/examples/demo/README.md
-            rust/examples/shop/README.md go/examples/shop/README.md
+            'docs/**/*.md' README.md CHANGELOG.md SECURITY.md .github/CONTRIBUTING.md
+            contract/README.md 'packages/*/README.md' 'rust/halogen*/README.md' go/README.md
+            rust/examples/demo/README.md rust/examples/demo/plugins/redirects/README.md rust/examples/shop/README.md
+            go/examples/demo/README.md go/examples/demo/plugins/redirects/README.md go/examples/shop/README.md
       - uses: ./.github/actions/setup-rust
         with:
           cache: tests

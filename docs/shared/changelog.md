@@ -8,29 +8,31 @@ related:
   - shared/schema
 ---
 
-Halogen's release history is the repository's [CHANGELOG.md](https://github.com/halogenhq/halogen/blob/main/CHANGELOG.md). Every package and edition shares one version, so one section covers a release of the crates, the Go module, `@halogenhq/core` and the renderers together.
+Halogen's release history is the repository's [CHANGELOG.md](https://github.com/halogenhq/halogen/blob/main/CHANGELOG.md). Every package shares one version, so one section covers a release of the crates and the npm packages together, with the Go module's source at the same commit.
 
 ## Releases
 
 | Release | Date | Changes | Upgrade guide |
 |---|---|---|---|
-| Unreleased | | [Unreleased](https://github.com/halogenhq/halogen/blob/main/CHANGELOG.md#unreleased) | [Upgrade to 0.3 from 0.2](../rust/upgrade/0-3.md) |
-| 0.2.0 | 2026-12-10 | [0.2.0](https://github.com/halogenhq/halogen/blob/main/CHANGELOG.md#020---2026-12-10) | [Upgrade to 0.2 from 0.1](../rust/upgrade/0-2.md) |
-| 0.1.0 | 2026-12-08 | [0.1.0](https://github.com/halogenhq/halogen/blob/main/CHANGELOG.md#010---2026-12-08) | The first preview release |
+| 0.3.0 | 2026-12-15 | [Changes in 0.3.0](https://github.com/halogenhq/halogen/blob/main/CHANGELOG.md#030---2026-12-15) | [Upgrade to 0.3 from 0.2](../rust/upgrade/0-3.md) |
+| 0.2.0 | 2026-12-10 | [Changes in 0.2.0](https://github.com/halogenhq/halogen/blob/main/CHANGELOG.md#020---2026-12-10) | [Upgrade to 0.2 from 0.1](../rust/upgrade/0-2.md) |
+| 0.1.0 | 2026-12-08 | [Changes in 0.1.0](https://github.com/halogenhq/halogen/blob/main/CHANGELOG.md#010---2026-12-08) | The first preview release |
 
-The Unreleased section collects what `main` holds since the last release. It names no installable version: its upgrade guide becomes the next release's. A release's GitHub notes are its section.
+Each release has a GitHub release titled with its version, whose notes are its section. From 0.2.0 on, each version heading in `CHANGELOG.md` links the release's diff from the one before it.
+
+The [Unreleased](https://github.com/halogenhq/halogen/blob/main/CHANGELOG.md#unreleased) section collects what `main` holds after 0.3.0. It names no installable version. The next release's upgrade guide gives the steps for each breaking change it records.
 
 The Go module carries pseudo-versions until its first tag, which comes with Go parity. Its [upgrade guide](../go/upgrade/index.md) compares revisions instead of releases.
 
 ## Reading a section
 
-A section groups its entries by effect: Added, Changed, Removed and Fixed. The upgrade guide of the release gives the steps an application takes, with the compiler's errors and each replacement. Read both before you raise a dependency.
+A section groups its entries by effect: Added, Changed, Removed and Fixed. From 0.2.0 on, it opens with a link to its release's upgrade guide. The guide gives the steps an application takes, with the compiler's errors and each replacement. Read both before you raise a dependency.
 
-A section can record a change to the schema beside the API's. The schema has its own version, which the package's version doesn't give: the [schema reference](schema.md#versioning) says how they relate.
+A section can record a change to the schema beside the API's. The schema has its own version, which the product's version doesn't give: 0.3.0 [renamed several JSON flags](../rust/upgrade/0-3.md#schema-flags) and kept schema version 1. The [schema reference](schema.md#versioning) says how the two versions relate.
 
 ## Choosing a line
 
-The [support policy](support-policy.md) says which line receives fixes. Before 1.0 a minor release may require changes to an application. Take the backend and the renderer from the same release, so an extension builds against the renderer that the panel serves.
+The [support policy](support-policy.md) says which line receives fixes: before 1.0, the latest minor, 0.3. Before 1.0, a minor release may require changes to an application. Take the backend and the renderer from the same release, so an extension builds against the renderer that the panel serves.
 
 ## See also
 

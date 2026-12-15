@@ -4,7 +4,7 @@
 
 Open-source admin panels for Laravel Rust and Laravel Go, declared in typed code and guarded by your policies.
 
-This crate provides the Laravel Rust panel, resource builders and request handlers. Builders bind to typed model columns, and policies guard every read and write. The panel sends its schema through Inertia to the configured renderer.
+This crate provides the Laravel Rust panel, its resource builders and its request handlers. Builders bind to typed model columns, and policies guard every read and write. The panel sends its schema through Inertia to the renderer you choose.
 
 ## Install
 
@@ -12,7 +12,7 @@ This crate provides the Laravel Rust panel, resource builders and request handle
 cargo add halogen
 ```
 
-Add a renderer and register the panel using the [installation guide](https://halogenhq.dev/rust/docs/0.x/getting-started/installation).
+Add a renderer and register the panel with the [installation guide](https://halogenhq.dev/rust/docs/0.x/getting-started/installation).
 
 ## Example
 
@@ -39,7 +39,9 @@ fn main() {}
 
 Keep the model's other required fields in its form. The [quickstart](https://halogenhq.dev/rust/docs/0.x/getting-started/quickstart) includes Shop's SKU, price and stock.
 
-Rust 0.2.0 is released. Minor releases before 1.0 may change public APIs; read the [support policy](https://halogenhq.dev/docs/main/shared/support-policy) before upgrading.
+## Releases
+
+Rust 0.3.0 is released. Minor releases before 1.0 may change public APIs: read the [support policy](https://halogenhq.dev/docs/0.x/shared/support-policy) and the [upgrade guide](https://halogenhq.dev/rust/docs/0.x/upgrade) before you upgrade.
 
 ## License
 

@@ -1,10 +1,10 @@
 # @halogenhq/react
 
-[![npm](https://img.shields.io/npm/v/@halogenhq/react)](https://www.npmjs.com/package/@halogenhq/react) [![Docs](https://img.shields.io/badge/docs-halogenhq.dev-blue)](https://halogenhq.dev/docs/main/shared/javascript-react)
+[![npm](https://img.shields.io/npm/v/@halogenhq/react)](https://www.npmjs.com/package/@halogenhq/react) [![Docs](https://img.shields.io/badge/docs-halogenhq.dev-blue)](https://halogenhq.dev/docs/0.x/shared/javascript-react)
 
 Open-source admin panels for Laravel Rust and Laravel Go, declared in typed code and guarded by your policies.
 
-This package renders Halogen's Inertia pages, forms, tables, actions and widgets with React. The backend renderer packages embed its prebuilt bundle. Install the npm package when building application themes or frontend components.
+This package draws Halogen's Inertia pages, forms, tables, actions and widgets with React. Each backend's renderer package embeds its prebuilt bundle. Install the npm package to build an application theme or frontend components.
 
 ## Install
 
@@ -12,7 +12,7 @@ This package renders Halogen's Inertia pages, forms, tables, actions and widgets
 npm install --save-dev @halogenhq/core @halogenhq/react
 ```
 
-Keep these packages on the same Halogen release as your backend.
+Keep both packages on the same Halogen release as your backend.
 
 ## Example
 
@@ -27,7 +27,7 @@ export default function StockLevel({ value }: CustomColumnProps) {
 }
 ```
 
-Read the [package reference](https://halogenhq.dev/docs/main/shared/javascript-react), [custom component guide](https://halogenhq.dev/docs/main/shared/custom-components) and [theme guide](https://halogenhq.dev/docs/main/shared/themes).
+Read the [package reference](https://halogenhq.dev/docs/0.x/shared/javascript-react), the [custom component guide](https://halogenhq.dev/docs/0.x/shared/custom-components) and the [theme guide](https://halogenhq.dev/docs/0.x/shared/themes).
 
 ## License
 

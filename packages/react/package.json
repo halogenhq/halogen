@@ -9,7 +9,7 @@
         "laravel",
         "react"
     ],
-    "homepage": "https://github.com/halogenhq/halogen",
+    "homepage": "https://halogenhq.dev",
     "license": "MIT",
     "repository": {
         "type": "git",
@@ -22,7 +22,8 @@
         "src",
         "!src/test",
         "!src/**/*.test.ts",
-        "!src/**/*.test.tsx"
+        "!src/**/*.test.tsx",
+        "!src/**/*.test-d.ts"
     ],
     "type": "module",
     "exports": {

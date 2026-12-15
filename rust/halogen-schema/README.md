@@ -4,11 +4,11 @@
 
 Open-source admin panels for Laravel Rust and Laravel Go, declared in typed code and guarded by your policies.
 
-This crate defines Rust types for Halogen's schema and page props. Its contract tests validate and round-trip the shared JSON Schema corpus and presence cases. Applications can use these types through `halogen::schema`.
+This crate defines the Rust types of Halogen's schema and page props. Its contract tests validate and round-trip the shared JSON Schema corpus and presence cases. Applications reach these types through `halogen::schema`.
 
 ## Install
 
-For tools that consume the wire types directly:
+For a tool that reads or writes the wire types directly:
 
 ```shell
 cargo add halogen-schema serde_json
@@ -28,7 +28,7 @@ assert_eq!(notification.status, Status::Success);
 Ok::<(), serde_json::Error>(())
 ```
 
-Read the [schema reference](https://halogenhq.dev/docs/main/shared/schema) for the wire format and versioning rules.
+The [schema reference](https://halogenhq.dev/docs/0.x/shared/schema) describes the wire format and its versioning rules.
 
 ## License
 

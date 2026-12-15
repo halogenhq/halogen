@@ -56,7 +56,7 @@ The crates and npm packages share one version. Starting with the release that co
 |---|---|---|
 | 0.1.0 | The first preview with the crates and npm packages on laravel-rust `^0.2` (PR #57, tag `v0.1.0`) | published 2026-12-08 |
 | 0.2.0 | The preview on laravel-rust `^0.3`, with everything merged since 0.1.0 (`CHANGELOG.md`'s `[0.2.0]`, PR #93, tag `v0.2.0`) | published 2026-12-10 |
-| 0.3.0 | The first release through the release workflow, with the capability traits, setter renames and wire contract from P67, P68 and P69 | next |
+| 0.3.0 | The first release through the release workflow, with the capability traits, setter renames and wire contract from P67, P68 and P69 (PR #223, tag `v0.3.0`) | published 2026-12-15 |
 | 1.0 | Verified v1 crates and npm packages, including the renderers, both stable MCP servers and the Go module if P70 is complete. Only P56's provider layer can ship experimental (D60, D68). | after wave Z and the [gate](phases/p21-launch.md) |
 
 For **0.3.0**, the maintainer dispatches the [release workflow](../.github/workflows/release.yml) twice from `main`. Once the preparation pull request merges, `prepare` checks the changelog and cuts `release/0.3.0`. Once CI passes on that branch, `publish` publishes the crates and npm packages, tags the commit, writes the GitHub release and merges the branch into `main`.

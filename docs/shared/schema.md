@@ -1,6 +1,6 @@
 ---
 title: "Schema structure, identifiers and versioning"
-description: The JSON schema, naming rules, extension points and version guarantees shared by every backend, renderer and plugin.
+description: Read a panel's JSON schema, derive identifiers and check which schema changes a renderer or plugin can accept.
 type: reference
 related:
   - shared/pages
@@ -9,13 +9,24 @@ related:
   - shared/support-policy
 ---
 
-The schema describes the components a panel displays. The [contract](https://github.com/halogenhq/halogen/blob/main/contract/README.md) also defines page props, records and their surrounding protocols. Both editions emit the same JSON for renderers to read.
+Both editions use the same [wire contract](https://github.com/halogenhq/halogen/blob/main/contract/README.md) for the components a renderer draws, the [page props](pages.md) that carry them and the [records](records.md) they display.
 
 ## Structure
 
-`contract/v1/` holds JSON Schema 2020-12 documents with file-relative references that resolve offline and no `$id`. `schema.schema.json` defines resources, forms, tables, infolists, actions, widgets and expressions. The other files define page context and protocols.
+| Definition | What the renderer reads |
+|---|---|
+| `Resource` | Schema version, slug, labels, form, table, infolist and page presentation |
+| `Page` | Schema version, slug, title, form and header actions for a schema page |
+| `Form`, `Infolist` | Fields or entries arranged by layout components |
+| `Table` | Columns, filters, sorting, grouping and actions |
+| `Component`, `Column` | A tagged union whose `component` property selects the definition |
+| `ActionItem` | An action or a group of actions |
+| `Widget` | A stats overview, chart, table or custom widget |
+| `Expr` | A [condition](expressions.md) the browser and server both evaluate |
 
-A form contains tagged components. This value is a complete form, separate from the Inertia page that carries it:
+You'll find these definitions in `contract/v1/schema.schema.json`. The other files in `contract/v1/` describe the page context and related protocols. All use JSON Schema 2020-12 and omit `$id`. Each `$ref` resolves relative to its file, so you can load the contract offline.
+
+This is a complete one-column form. The Inertia page that carries it can supply a record separately.
 
 ```json
 {
@@ -26,24 +37,13 @@ A form contains tagged components. This value is a complete form, separate from 
 }
 ```
 
-| Definition | Carries |
-|---|---|
-| `Resource` | Version, slug, labels, form, table, infolist and page presentation |
-| `Page` | Version, title, form and header actions of a schema page |
-| `Form`, `Infolist` | Fields or entries arranged by layout components |
-| `Table` | Columns, filters, sorting, grouping and actions |
-| `Component`, `Column` | Tagged unions selected by `component` |
-| `ActionItem` | An action or an action group |
-| `Widget` | A stats, chart, table or custom widget's declaration |
-| `Expr` | A condition evaluated in the browser and on the server |
-
-Each built-in has its own required properties. Renderers follow the tag's contract definition without inferring options from other built-ins.
+Read `component` first. Here, `TextInput` determines which properties the field requires and which options it accepts. Each built-in has its own definition.
 
 ## Property names and presence
 
-Schema and page-prop names are camelCase. Record attributes keep their column names. Paginator metadata and query strings keep their documented snake_case spelling.
+Schema properties and page props use camelCase. Record attributes keep their column names. Paginator metadata and [query string keys](query.md) use snake_case. For example, the URL uses `per_page` and the page returns `query.perPage`.
 
-Optional fields may be absent; nullable fields may contain `null`. These are independent choices. For the optional nullable `recordModal` prop of a list, these fragments mean different things:
+An optional property can be absent. A nullable property can hold `null`. The list's `recordModal` prop permits both, so these two fragments of a partial response have different effects.
 
 ```json
 [
@@ -52,15 +52,15 @@ Optional fields may be absent; nullable fields may contain `null`. These are ind
 ]
 ```
 
-The first fragment supplies no replacement for the prop. The second explicitly supplies no modal. Deferred, optional, once and partial props depend on that distinction. Required nullable fields, such as `query.search`, must still appear.
+The first leaves the modal prop untouched. The second clears it. Preserve that distinction when you handle [deferred, optional and once props or partial reloads](pages.md#loading-modes). A required nullable property such as `query.search` must appear even when its value is `null`.
 
-Wire integers fit within `-9007199254740991` through `9007199254740991`; counts also have nonnegative bounds. Larger record keys travel as strings, as the [records reference](records.md) describes.
+Integers range from `-9007199254740991` to `9007199254740991`, inclusive. Counts can't be negative. Send larger [record keys](records.md) as strings.
 
 ## Identifiers
 
-Resource slugs, action IDs, widget names, page slugs and cluster slugs use lowercase ASCII letters and digits separated by single dashes. Invalid IDs and IDs repeated within their scope are refused before the panel serves a request.
+Resource slugs, action IDs, widget names and page and cluster slugs use lowercase ASCII letters and digits with single dashes between words. At boot, the panel rejects invalid identifiers and duplicates within the same scope.
 
-The naming rule splits declared names into words. A capital after a lowercase letter or digit starts a word. A run of capitals stays together until its last capital begins a lowercase word. Digits join the preceding word.
+Halogen starts with the declared name and leaves out package and module paths. Characters outside letters and digits separate words. A capital after a lowercase letter or digit starts a word. Consecutive capitals stay together unless the last one begins a word with lowercase letters. Digits stay with the preceding word.
 
 | Declared name | ID | Resource slug |
 |---|---|---|
@@ -70,31 +70,39 @@ The naming rule splits declared names into words. A capital after a lowercase le
 | `Person` | `person` | `people` |
 | `Report2024` | `report2024` | `report2024s` |
 
-Resource slugs pluralize the last word using the contract's English rules. Uncountable words, including `staff` and `media`, retain their spelling. Declared IDs and labels replace derived ones. Language package paths never enter an ID.
+For a resource slug, Halogen pluralizes the last word using the contract's English rules. Uncountable words such as `staff` and `media` keep their spelling. You can override a derived ID or label by declaring it explicitly.
 
-Label-derived keys use the same word splitting while keeping letters outside ASCII. **Open orders** gives a tab the key `open-orders`; **Bài viết** gives it `bài-viết`. Changing the label changes its key. These keys identify page parts rather than URL slugs.
+Keys derived from labels identify parts of a page. They follow the same word boundaries and retain non-ASCII letters. A tab labelled **Open orders** gets the key `open-orders`. **Bài viết** gives `bài-viết`. Changing the label changes the key.
 
 ## Extension points
 
-Objects are closed unless the contract opens them. Built-ins reject unknown properties. `OpenComponent` and `OpenColumn` accept component names outside the built-ins.
+Contract objects are closed unless their definition allows extra properties. A built-in rejects unknown properties. `OpenComponent` and `OpenColumn` accept registered names outside the reserved built-ins.
 
-Application data can appear in custom field, column, entry and page `props`; record attributes; filter props; stat values; option-form records; rich editor preview config; and computed render hook values. A custom component's `.schema.json` defines its own props. These extension points don't relax the surrounding built-in definition. The Inertia page envelope also accepts Inertia's protocol metadata beside its component, props and URL.
+You define the `props` of a [custom field, entry, layout, column or filter](custom-components.md) in its `.schema.json` file. [Custom pages](custom-pages.md) also supply their own props. These extensions leave the surrounding built-in's requirements intact.
+
+The contract also accepts application data in record attributes, filter props, stat values, option form records, rich editor block preview configuration and computed render hook values. Inertia can include protocol metadata alongside `component`, `props` and `url` in the page object.
 
 ## Versioning
 
-Resources and schema pages carry `v: 1`. This schema version is independent of product package versions and documentation lines. `0.x` selects release documentation; `main` selects development documentation.
+Every resource and schema page carries `v: 1`. This integer identifies the schema independently of the package release and the [documentation line](support-policy.md#documentation-lines). The `0.x` docs cover the latest release and `main` covers development.
 
-Optional additions and additional built-ins stay within v1. Removing or renaming a property, making it required, narrowing its type or changing its meaning requires another schema major. A breaking contract starts in `contract/v2/`, while the v1 corpus stays frozen.
+**Before 1.0**, a minor release can rename or remove properties within v1 without overlap. Matching `v` values alone don't guarantee compatibility. Use packages from the same release and check its upgrade guide. For example, [the 0.3 guide](../rust/upgrade/0-3.md#schema-flags) maps a repeater's `"addable": false` to `"withoutAdding": true`. Both forms use schema version 1.
 
-A backend writes its own version. A renderer reads its own version and the preceding version, N-1. This lets a version N renderer draw pages from an N-1 backend during an upgrade. The [frontend conformance suite](frontend-conformance.md) checks every supported version's frozen corpus.
+**At 1.0**, the v1 corpus freezes. From then on, optional properties, additional built-ins and values in open sets can extend the same schema version. Removing or renaming a property, making it required, narrowing its type or changing its meaning requires the next schema version. That change ships in a major product release with its own contract directory, such as `contract/v2/`. Existing v1 cases and checksums stay intact.
 
-Plugins read one version. A prebuilt bundle uses one release of `@halogenhq/core` and consumes the backend's output. A bundle built for N-1 has no tested support for version N. Its declared schema version and each asset module's version must therefore equal the backend's.
+| Participant | Schema versions |
+|---|---|
+| Backend | Writes its own version. |
+| Renderer | Reads its own version, N, and the preceding version, N-1. The [frontend conformance suite](frontend-conformance.md) checks the corpus for each supported version. |
+| Plugin | Reads only its declared version. Its prebuilt bundle uses one release of `@halogenhq/core`. A bundle built for N-1 hasn't been tested against N output. |
 
-Boot checks compare the renderer's, each plugin's and each asset module's declared schema version with the backend's. A mismatch prevents the panel from booting. The corpus, presence cases, builder parity and renderer conformance check separate parts of this agreement. The TypeScript wire types in `@halogenhq/core` are generated from the contract.
+A renderer built for N can draw pages from an N-1 backend during an upgrade. At boot, the panel checks the versions declared by the [renderer](renderer-contract.md#schema-version), each [plugin](support-policy.md#why-a-plugins-schema-version-must-equal-halogens) and each [asset module](asset-module-contract.md#declared-manifests). Plugin modules must declare a version. An application's own module can omit it. Any declared version that differs from the backend's prevents the panel from booting.
+
+The contract supplies the generated TypeScript types in `@halogenhq/core`. Presence cases check omission, `null` and supplied values. Builder parity checks each declaration against the schema corpus, and renderer conformance checks what each case draws.
 
 ## See also
 
-- Explanation: [Declarations and renderers](../rust/concepts/schema-and-renderers.md)
-- How-to: [Implement a renderer](write-a-renderer.md)
-- Reference: [What plugins and themes rely on](support-policy.md#what-plugins-and-themes-rely-on)
-- Testing: [Frontend conformance](frontend-conformance.md)
+- [Declarations and renderers](../rust/concepts/schema-and-renderers.md) (explanation)
+- [Implement a renderer](write-a-renderer.md) (how-to)
+- [What plugins and themes rely on](support-policy.md#what-plugins-and-themes-rely-on) (reference)
+- [Frontend conformance](frontend-conformance.md) (testing)

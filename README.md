@@ -56,7 +56,7 @@ Add Halogen to your Laravel Rust application:
 cargo add halogen halogen-react
 ```
 
-This excerpt from [Shop's quickstart](docs/rust/getting-started/quickstart.md) uses Shop's `app` crate for its models and policy. It declares a required name and a searchable, sortable column.
+This excerpt from [Shop's quickstart](https://halogenhq.dev/rust/docs/0.x/getting-started/quickstart) uses Shop's `app` crate for its models and policy. It declares a required name and a searchable, sortable column.
 
 ```rust,standalone_crate
 use app::models::{self, Product, ProductPolicy};
@@ -77,7 +77,7 @@ impl halogen::ResourceHooks for ProductResource {
 fn main() {}
 ```
 
-Follow the [installation guide](docs/rust/getting-started/installation.md) to register the renderer and panel, set access and add the resource. Keep your model's other required fields in its form; the quickstart includes Shop's SKU, price and stock.
+Follow the [installation guide](https://halogenhq.dev/rust/docs/0.x/getting-started/installation) to register the renderer and the panel, set access and add the resource. Keep your model's other required fields in its form; the quickstart includes Shop's SKU, price and stock.
 
 ### Go
 
@@ -87,7 +87,7 @@ Add the development branch to your Laravel Go application:
 go get halogenhq.dev/halogen@main
 ```
 
-This excerpt from [Go Shop's products resource](go/examples/shop/admin/products.go) uses its `models` and `policies` packages, plus Halogen's `halogen`, `form` and `table` packages. Builders take pointers to model fields.
+This excerpt from [Go Shop's products resource](go/examples/shop/admin/products.go) uses its `models` and `policies` packages, with Halogen's `halogen`, `form` and `table` packages. Builders take pointers to model fields.
 
 ```go
 func Products() *halogen.Resource[models.Product, models.User] {
@@ -105,7 +105,7 @@ func Products() *halogen.Resource[models.Product, models.User] {
 }
 ```
 
-Follow the [installation guide](docs/go/getting-started/installation.md) to register the panel and renderer. Keep the model's other required fields in the form. Go resolves field pointers to columns at registration and returns configuration errors together.
+Follow the [Go installation guide](https://halogenhq.dev/go/docs/main/getting-started/installation) to register the panel and the renderer. Keep the model's other required fields in its form. Go resolves the field pointers to columns when the panel registers, and returns every configuration error together.
 
 ## Requirements
 
@@ -115,13 +115,13 @@ Follow the [installation guide](docs/go/getting-started/installation.md) to regi
 - Laravel Go (`go.laravel.com`) v0.3.0 or later.
 - PostgreSQL, MySQL, MariaDB or SQLite.
 
-The [compatibility reference](docs/rust/getting-started/compatibility.md) lists the supported versions of each dependency and database.
+The [compatibility reference](https://halogenhq.dev/rust/docs/0.x/getting-started/compatibility) lists the supported versions of each dependency and database.
 
 ## Status
 
-Rust 0.2.0 is released on crates.io and npm. Minor releases before 1.0 may change public APIs.
+Rust 0.3.0 is released on crates.io and npm. Minor releases before 1.0 may change public APIs, and each one has an [upgrade guide](https://halogenhq.dev/rust/docs/0.x/upgrade).
 
-Go is in progress and untagged until it matches Rust. Use a commit's pseudo-version while developing.
+The Go edition is untagged until it matches Rust, and its docs follow the development branch. Use a commit's pseudo-version while developing.
 
 Halogen takes its naming and coverage from [Filament](https://filamentphp.com), and Filament is the PHP option if that's where you're building.
 

@@ -1,10 +1,10 @@
 # @halogenhq/conformance
 
-[![npm](https://img.shields.io/npm/v/@halogenhq/conformance)](https://www.npmjs.com/package/@halogenhq/conformance) [![Docs](https://img.shields.io/badge/docs-halogenhq.dev-blue)](https://halogenhq.dev/docs/main/shared/frontend-conformance)
+[![npm](https://img.shields.io/npm/v/@halogenhq/conformance)](https://www.npmjs.com/package/@halogenhq/conformance) [![Docs](https://img.shields.io/badge/docs-halogenhq.dev-blue)](https://halogenhq.dev/docs/0.x/shared/frontend-conformance)
 
 Open-source admin panels for Laravel Rust and Laravel Go, declared in typed code and guarded by your policies.
 
-This package tests renderers and custom elements against Halogen's shared contract. It supplies the schema corpus, element fixtures and suites for behaviour and accessibility. The suites have no UI framework dependency.
+This package tests renderers and custom elements against Halogen's shared contract. It supplies the schema corpus, the element fixtures and the suites for behaviour and accessibility. The suites have no UI framework dependency.
 
 ## Install
 
@@ -26,7 +26,7 @@ import { mount } from './conformance-mount';
 runElements({ mount });
 ```
 
-Use `runCorpus` for built-in schemas and `runPluginElements` from `@halogenhq/conformance/plugin` for a plugin's elements. The [frontend conformance guide](https://halogenhq.dev/docs/main/shared/frontend-conformance) explains the binding and suites; the [element contract](https://halogenhq.dev/docs/main/shared/element-contract) defines their expectations.
+Use `runCorpus` for the built-in schemas and `runPluginElements` from `@halogenhq/conformance/plugin` for a plugin's elements. The [frontend conformance guide](https://halogenhq.dev/docs/0.x/shared/frontend-conformance) explains the binding and the suites, and the [element contract](https://halogenhq.dev/docs/0.x/shared/element-contract) defines what they expect.
 
 ## License
 
