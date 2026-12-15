@@ -323,17 +323,36 @@ describe("an item's store", () => {
 
         const onValid = vi.fn();
         speaker.validate(['name', 'bio'], onValid);
-        speaker.validateField('name');
         const { validate } = precognition.created[0];
         expect(validate.mock.calls[0][0].only).toEqual([
             'sections.0.data.speakers.0.name',
             'sections.0.data.speakers.0.bio',
         ]);
-        expect(validate).toHaveBeenLastCalledWith('sections.0.data.speakers.0.name', 'Ada', expect.any(Object));
+        speaker.validateField('name');
+        expect(validate).toHaveBeenCalledOnce();
 
         session.setErrors({ 'sections.0.data.speakers.0.name': 'Taken' });
         expect(speaker.getField('name').error).toBe('Taken');
         expect(session.item('speakers', 0).getField('name').error).toBeUndefined();
+    });
+
+    it("gives an item's field the value and the patch that a live field's answer names by its path", async () => {
+        const { session } = open({ ...lists, live });
+        const [lifetimes, pinning] = [session.item('sections', 0), session.item('sections', 2)];
+        const other = lifetimes.getField('title');
+        const options = [{ value: 'pinning', label: 'Pinning' }];
+        pinning.updateState('title');
+        await asked[0].answer({
+            state: { 'sections.2.data.title': 'Pinning in practice' },
+            fields: { 'sections.2.data.title': { required: true, disabled: true, options } },
+        });
+        expect(pinning.getField('title')).toEqual({
+            value: 'Pinning in practice',
+            state: { hidden: false, required: true, disabled: true },
+            error: undefined,
+            patch: { required: true, disabled: true, options },
+        });
+        expect(lifetimes.getField('title')).toBe(other);
     });
 
     it('is disabled with its list, and has no fields once the item is gone', () => {

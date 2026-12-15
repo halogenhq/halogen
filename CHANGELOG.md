@@ -57,7 +57,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - An action that opens after another shows none of what the first read of its record.
 - A poll or a prefetch never takes the toast of a save.
 - The sidebar marks the Dashboard, and a page whose item matches its exact path, while the address has a query. An `activePattern` without a query matches the path alone.
-- A field with live validation in a repeater's item or a builder's block is validated under its path, such as `speakers.0.name`.
+- A field with live validation in a repeater's item or a builder's block is validated with the save, where leaving it asked the server about the form's own field of the same name.
 - The shortcut of a row action runs on the card that has the focus, where it ran on the last card of the list.
 
 ## [0.4.0] - 2026-12-16

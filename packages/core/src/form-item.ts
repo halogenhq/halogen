@@ -108,7 +108,8 @@ function createItem(form: FormStore, list: string, index: number, tools: () => T
         flushState: (name) => form.flushState(pathOf(name)),
         moveItems: (name, from) => form.moveItems(pathOf(name), from),
         validate: (only, onValid) => form.validate(only.map(pathOf), onValid),
-        validateField: (name) => form.validateField(pathOf(name)),
+        // An item's fields validate with the save: a server may match a Precognition request's names to columns alone.
+        validateField: () => {},
         // The server runs no action on an item.
         actionState: ({ transform }) =>
             transform ? transformState(transform, getSnapshot().operation, isFieldLocked) : undefined,

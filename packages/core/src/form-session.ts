@@ -568,7 +568,7 @@ export function createFormSession(initial: FormSessionOptions): FormSession {
     const validateField = (name: string) => {
         const { endpoint } = options;
         if (!endpoint || endpoint.wrap) return;
-        precognition().validate(name, valueAt(resolved().values, name), refusals());
+        precognition().validate(name, resolved().values[name], refusals());
     };
 
     const submit: FormStore['submit'] = (method, url, visit, wrap) => {
@@ -779,13 +779,6 @@ export function createFormSession(initial: FormSessionOptions): FormSession {
         resolveRecordConflicts,
     };
     return { ...store, setOptions };
-}
-
-// `path` is a field's name, or an item's field's, as `sections.2.data.title`.
-function valueAt(values: FormValues, path: string): unknown {
-    return path
-        .split('.')
-        .reduce<unknown>((value, key) => (value as Record<string, unknown> | null | undefined)?.[key], values);
 }
 
 // The draft's values, as if the user had typed them: a field that follows the one it derives from takes its derived
