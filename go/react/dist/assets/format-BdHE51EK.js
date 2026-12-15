@@ -1,1 +1,0 @@
-import{g as e}from"./app-CE9zeuGJ.js";function t(){return e().timeZone}function n(){return e().formattingLocale}export{t as n,n as t};

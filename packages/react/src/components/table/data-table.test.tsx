@@ -1079,6 +1079,7 @@ describe('saved views', () => {
             columnOrder: [],
             pinned: [],
             columnSizing: {},
+            density: 'compact' as const,
         };
         const savedViews = {
             views: [
