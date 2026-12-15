@@ -52,7 +52,8 @@ SESSION_DRIVER=database
 | `APP_URL` | Use the public HTTPS origin for links in email and queued notifications. Changing the host affects passkeys registered for that relying party. |
 | `QUEUE_CONNECTION` | Pick a connection the workers consume. The doctor flags `sync` outside development. |
 | `CACHE_STORE` | Share a store such as `database` or `redis` across servers and console commands. It holds maintenance state, throttles, upload quotas, one-time export links and session locks. |
-| `SESSION_DRIVER` | Use a shared server-side store such as `database` or `redis` for session locking. |
+| `SESSION_DRIVER` | Use a shared server-side store such as `database` or `redis`, so that the session lock can order its writes. |
+| `SESSION_LIFETIME` | Set the minutes after which an [idle session](#run-one-write-of-a-session-at-a-time) ends. The default is 120. |
 | `SESSION_DOMAIN` | Set a common parent such as `.example.com` for a login shared across [tenant domains](../tenancy/domains.md). |
 | `BROADCAST_CONNECTION`, `REVERB_*` | Supply the [broadcast service settings](realtime.md) for live updates. |
 | Plugin settings | Provide every required configuration section before boot. |
@@ -65,21 +66,21 @@ In `configure()`, add both calls to your existing `with_middleware` closure. Rep
 
 A trusted proxy lets the application recover the client address for throttling and the HTTPS scheme for secure cookies. Without that trust, multiple visitors can share the proxy's address. The explicit host list replaces the default. Other hosts receive `400`. Serve the panel over HTTPS for passkeys and browser history encryption.
 
-## Run one request of a session at a time
+## Run one write of a session at a time
 
-A request reads its session and writes the whole session back when it finishes. If a notification poll and a save overlap, the poll can overwrite the save's toast. It could even overwrite a logout.
-
-Halogen takes a cache lock before reading a server-side session and releases it after writing. Choose the maximum hold time and the wait separately.
+A request that writes the session reads the whole of it first and saves the whole of it at the end. If two overlapped, the last to finish would undo what the other saved, such as a logout. So a form post, an action, a login and a visit to a page hold a cache lock while they use a server-side session. Choose the maximum hold time and the wait separately.
 
 | Panel method | Default | Effect |
 |---|---|---|
 | `session_lock` | 10 seconds | Set the maximum hold time. Choose a span of at least one second. |
-| `session_lock_wait` | 10 seconds | Wait for another request to finish. Zero refuses immediately if busy. |
-| `without_session_lock` | Locking on | Allow overlapping requests. |
+| `session_lock_wait` | 10 seconds | Wait for another write to finish. Zero refuses immediately if busy. |
+| `without_session_lock` | Locking on | Allow overlapping writes. |
 
-A request that waits too long receives `423 Locked` and `Retry-After: 1`. The renderer retries once after that second and shows a toast if the retry also fails. A long upload can outlive its lock and overlap the next request.
+A write that waits too long receives `423 Locked` and `Retry-After: 1`, and the renderer shows a toast. An action that outlives its lock can overlap the next write. Requests without a session cookie and sessions using the `cookie` driver take no lock. A `memory` cache coordinates only one process.
 
-Requests without a session cookie and sessions using the `cookie` driver take no lock. A `memory` cache coordinates only one process.
+The other requests only read the session. They're the partial reloads, such as a poll's, a filter's or a deferred widget's, Precognition requests, reads that answer JSON, uploads, a discussion's messages and the authorization of broadcast channels. They take no lock, run beside each other and beside a write, and save nothing. The toast of a save waits for the page that the save leads to.
+
+They don't extend the session either. It ends `SESSION_LIFETIME` minutes after its last write or page visit, even in a tab whose list polls, and that tab's next request leads to the login page.
 
 ## Hold the panels in maintenance
 
@@ -137,7 +138,8 @@ Set `Panel::domain` to restrict a panel to one host. Panels on different domains
 | Email points to the wrong destination | Scheme and host in `APP_URL`. |
 | Panel requests return `400` | The explicit host list. |
 | Everyone loses their session on release | The key on each instance. |
-| Requests repeatedly time out waiting for a session | Slow requests in the same session and cache latency. |
+| Toasts say that a request waited too long | Slow writes in the same session and cache latency. |
+| Users are logged out while a page is open | `SESSION_LIFETIME`, which a polling list doesn't extend. |
 | Maintenance commands have no visible effect | The cache store used by the console and by each server. |
 
 ## See also

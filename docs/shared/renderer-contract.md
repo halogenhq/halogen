@@ -85,6 +85,20 @@ Load each built-in page as a lazy import of its own source module, which the bun
 
 Preserve omission on partial visits. Support once schemas, optional modal props, deferred records, badges and widget data, and live updates. If `table.lazyLoaded` is true, show placeholders inside the table frame until `records`, `can` and `query` arrive. Keep a registered custom page inside the panel layout and honor its title, width and authorized header actions.
 
+## Requests
+
+The server saves the session for a write and for a visit to a whole page. A partial reload, a Precognition request and a read that answers JSON only read it, so they run side by side. They take no toast and no error out of the session, and don't extend it.
+
+The page after a write is the exception, since the renderer may ask for it in part. Send `X-Halogen-Write: true` with every write visit. The browser repeats the header on the request that follows the redirect, which then carries the write's toasts and errors. Core's [`trackVisits`](javascript-core.md#follow-visits-and-the-page) sends it.
+
+| Request | When it goes |
+|---|---|
+| A write visit | Once no other write and no visit to another page is in flight. Inertia interrupts a visit when the next one starts, and a session that the browser's cookie holds has no lock on the server. |
+| A reload of the page's props | Once no write is in flight. A write that starts cancels a poll, a badge's reload or a lazy prop's, which is asked for again afterwards. |
+| JSON, uploads and channel authorizations | At once |
+
+A poll that finds its session ended gets a `409` with the page's URL in `X-Inertia-Location`, which Inertia loads in full, and the server sends that visit to the login page.
+
 ## The registry
 
 Load `panel.assetModules` through `loadAssetModules` before resolving the first page. Then use the registered component, page, element, icon and editor-extension loaders. Feature code loads on first use; keep its loading placeholder within the component's region.

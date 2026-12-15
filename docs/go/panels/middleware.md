@@ -29,6 +29,8 @@ Attach it to the panel with `Middleware`:
 
 The panel runs this middleware on account pages, the login page among them, as well as on resource and page requests. It runs inside the panel's Content Security Policy, session, `auth.Session`, locale, Inertia and CSRF-expiration layers, so it may read the request's user, its locale and the policy's nonce, which `vite.CSPNonce(r)` returns.
 
+A middleware that writes the session, such as one that keeps the last page visited, first asks [`halogen.IsSessionReadOnly`](https://pkg.go.dev/halogenhq.dev/halogen#IsSessionReadOnly), which takes the request. Polls, deferred props and [the other requests that only read the session](../deployment/deployment.md#run-one-write-of-a-session-at-a-time) save nothing in it. A write there fails the request in tests and under `APP_DEBUG`, and is reported in production.
+
 ## Choose the boundary
 
 | Method | Runs after | Includes |

@@ -140,7 +140,7 @@ Named parts such as `CardHeader`, `DialogTitle`, `FieldError` and `ComboboxItem`
 |---|---|
 | `useTranslator` | Returns the translator for the page's [catalog](catalog.md#browser-translation) |
 | `useFormattingLocale`, `useTimeZone` | Read the panel's locale for numbers and dates, and the request's time zone |
-| `useIsRequesting` | Reports whether an Inertia request is in flight |
+| `useIsWriting` | Reports whether a write is in flight, such as a save or an action |
 | `useUnsavedChanges` | Prompts before leaving a dirty form when the panel enables alerts |
 | `useIsBelow` | Reports whether the window is narrower than a breakpoint |
 

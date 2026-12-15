@@ -38,7 +38,8 @@ The provider mounts its routes through `routing().routes()`. Keep the applicatio
 |---|---|
 | Compression | Negotiate Brotli or gzip. |
 | `EncryptCookies` | Encrypt every cookie but the browser's theme, colour scheme and sidebar settings. |
-| `StartSession` | Open the session. |
+| The session's lock | Run [one write of a session at a time](../deployment/deployment.md#run-one-write-of-a-session-at-a-time), and answer `423` with `Retry-After` when the lock stays taken. |
+| `StartSession` | Open the session, and save it after a request that writes it. |
 | `SetLocale` | Apply `Panel::locale` or `locale_with`. |
 | `HandleAppearance` | Choose the light, dark or system appearance. |
 | `HandleInertiaRequests` | Supply the shared props, the asset version and `noindex, nofollow`. |

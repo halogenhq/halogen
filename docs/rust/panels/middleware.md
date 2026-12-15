@@ -29,6 +29,8 @@ Export `add_server_timing` from `crate::http::middleware`. Pass the function to 
 
 Each call adds a layer inside the panel's session, locale, appearance, Inertia, CSRF and [Content Security Policy](../deployment/csp.md) handling. Your function can read the nonce with `laravel::view::csp_nonce()`. The timer measures only the work downstream of the function.
 
+A middleware that writes the session, such as one that keeps the last page visited, first asks [`halogen::is_session_read_only`](https://docs.rs/halogen/latest/halogen/fn.is_session_read_only.html), which takes the request. Polls, deferred props and [the other requests that only read the session](../deployment/deployment.md#run-one-write-of-a-session-at-a-time) save nothing in it. A write there fails the request in tests and under `APP_DEBUG`, and is reported in production.
+
 ## Choose the boundary
 
 Choose the earliest point where your code has the information it needs.

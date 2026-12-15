@@ -42,7 +42,8 @@ Review each requirement before a release takes traffic and after a change to the
 | Pruning | Let the panel's hourly prune run on the schedule, or run `halogen:prune`. | The scheduler's results and the error logs. |
 | Durable imports | Run the migrations that `halogen:install --imports` writes, for the workflow tables and `imported_rows`. | The doctor reports a missing `imported_rows` table, and a missing workflow table when the workflows run in the database. |
 | Shared state | Use a cache store that every server and the console share, which the throttles and the session lock read. | Check `CACHE_STORE`, `memory` unless set, and its connection. |
-| Sessions | Keep the session lock, and use a server-side session driver, which the lock serializes. | Check `SESSION_DRIVER`, `cookie` unless set; [Run one request of a session at a time](deployment.md#run-one-request-of-a-session-at-a-time). |
+| Sessions | Keep the session lock, and use a server-side session driver, whose writes the lock puts in order. | Check `SESSION_DRIVER`, `cookie` unless set; [Run one write of a session at a time](deployment.md#run-one-write-of-a-session-at-a-time). |
+| Idle sessions | Set how long an idle session lasts. A list that polls doesn't keep its session alive. | Check `SESSION_LIFETIME`, 120 minutes unless set. |
 
 ## Files
 

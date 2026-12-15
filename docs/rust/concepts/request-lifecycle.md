@@ -45,7 +45,7 @@ In order: match the route, run middleware, establish access, resolve the tenant 
 
 Saving sends `PATCH /admin/orders/10263`. It repeats access and record checks before validation and the [write lifecycle](writes.md). A successful save redirects with feedback. Validation errors return the form's field errors without a write.
 
-A partial reload asks for named props. Reloading notification state can leave the orders query unevaluated. Tab counts can arrive after the list, and widgets can wait until visible. Reusing a schema through an Inertia `once` prop saves transfer work while request authorization still runs.
+A partial reload asks for named props. Reloading notification state can leave the orders query unevaluated. Tab counts can arrive after the list, and widgets can wait until visible. These reloads only read the session, so a page's widgets load side by side while [the writes of a session take turns](../deployment/deployment.md#run-one-write-of-a-session-at-a-time). Reusing a schema through an Inertia `once` prop saves transfer work while request authorization still runs.
 
 An expired ordinary Inertia submission can return to its form with session-expiry feedback. JSON and Precognition requests retain their error response. History encryption protects cached page data in a secure browser context, and logout clears its key.
 

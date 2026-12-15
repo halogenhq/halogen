@@ -40,8 +40,8 @@ The panel takes the session's parts from the application's web stack, `EncryptCo
 |---|---|
 | Content Security Policy | Sends the panel's policy with the request's nonce |
 | `EncryptCookies` | Encrypts the panel's cookies, apart from the theme's, the color scheme's and the sidebar's, which the browser writes |
-| The session's lock | Holds one request of a session at a time, and answers `423` with `Retry-After` when it can't get the lock |
-| `StartSession` | The session |
+| The session's lock | Runs [one write of a session at a time](../deployment/deployment.md#run-one-write-of-a-session-at-a-time), and answers `423` with `Retry-After` when it can't get the lock |
+| `StartSession` | The session, which a request that only reads it doesn't save |
 | `auth.Session` | The panel's user, from the session |
 | The locale | The request's locale, time zone and formatting locale, from `Panel.Locale` or `LocaleFunc` |
 | `inertia.Middleware` | The shared props, the asset version, the root view and the error page |
