@@ -106,9 +106,7 @@ async function opened(browser: Browser, name: PageName) {
     const page = await (await asAdmin(browser)).newPage();
     await observe(page);
     await page.goto(path);
-    await pages
-        .find(([, other]) => other === path)![2](page)
-        .waitFor();
+    await ready(page).waitFor();
     await page.waitForLoadState('networkidle');
     return page;
 }
