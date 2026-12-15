@@ -1,0 +1,294 @@
+// @vitest-environment jsdom
+import { router, type Page, type VisitOptions } from '@inertiajs/core';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import type { Component } from './contract.gen';
+import { createFormSession, DRAFT_PAUSE, type FormSessionOptions, type FormStore } from './form-session';
+import { translator } from './i18n';
+
+const key = 'halogen:posts:1';
+const record = { id: 1, title: 'Spring', body: 'Text', version: 3 };
+const fields = [
+    { component: 'TextInput', name: 'title', label: 'Title', required: false },
+    { component: 'TextInput', name: 'body', label: 'Body', required: false },
+] as Component[];
+const endpoint = { method: 'patch', url: '/admin/posts/1' } as const;
+
+// Stands in for the history entry that `router.remember` writes and `router.restore` reads.
+let remembered: Map<string, unknown>;
+let saves: { url: string; options: VisitOptions }[];
+let stops: (() => void)[];
+
+beforeEach(() => {
+    vi.useFakeTimers();
+    remembered = new Map();
+    saves = [];
+    stops = [];
+    vi.spyOn(router, 'remember').mockImplementation((data, name = 'default') => void remembered.set(name, data));
+    vi.spyOn(router, 'restore').mockImplementation((name = 'default') => remembered.get(name) as never);
+    vi.spyOn(router, 'patch').mockImplementation((url, _, options) => {
+        saves.push({ url: String(url), options: options as VisitOptions });
+    });
+});
+
+afterEach(() => {
+    for (const stop of stops) stop();
+    vi.restoreAllMocks();
+    vi.useRealTimers();
+});
+
+function open(options: Partial<FormSessionOptions> = {}) {
+    const session = createFormSession({
+        components: fields,
+        operation: 'edit',
+        record,
+        endpoint,
+        t: translator({}),
+        notify: vi.fn(),
+        ...options,
+    });
+    const stop = session.subscribe(() => {});
+    stops.push(stop);
+    return { store: () => session.getSnapshot(), stop };
+}
+
+function type(store: () => FormStore, values: string[]) {
+    for (const value of values) {
+        store().setValue('title', value);
+        vi.advanceTimersByTime(100);
+    }
+}
+
+function fire(event: 'before' | 'success' | 'error' | 'clientVisit') {
+    document.dispatchEvent(new CustomEvent(`inertia:${event}`, { cancelable: event === 'before', detail: {} }));
+}
+
+function hide(state: DocumentVisibilityState) {
+    vi.spyOn(document, 'visibilityState', 'get').mockReturnValue(state);
+    document.dispatchEvent(new Event('visibilitychange'));
+}
+
+const draft = (title: string) => ({ version: 3, values: { title, body: 'Text' } });
+
+function page(props: object): Page {
+    return { component: 'Halogen/Resources/Edit', props, url: '/admin/posts/1/edit', version: null } as unknown as Page;
+}
+
+async function start(save: (typeof saves)[number]) {
+    await save.options.onStart?.({} as never);
+}
+
+async function finish(save: (typeof saves)[number], landed?: Page) {
+    if (landed) await save.options.onSuccess?.(landed);
+    save.options.onFinish?.({} as never);
+}
+
+describe('the draft', () => {
+    it('is remembered once for a burst of keys, when typing pauses', () => {
+        const { store } = open({ draftKey: key });
+        type(store, ['Spring i', 'Spring is', 'Spring iss']);
+        expect(router.remember).not.toHaveBeenCalled();
+
+        vi.advanceTimersByTime(DRAFT_PAUSE);
+        expect(router.remember).toHaveBeenCalledTimes(1);
+        expect(remembered.get(key)).toEqual(draft('Spring iss'));
+    });
+
+    it('writes nothing as the form opens, or for a form without a key', () => {
+        open({ draftKey: key, draft: { title: 'Spring issue' } });
+        const { store } = open();
+        type(store, ['Spring i']);
+        vi.runAllTimers();
+        fire('before');
+        expect(router.remember).not.toHaveBeenCalled();
+    });
+
+    it('is remembered before a visit, once', () => {
+        const { store } = open({ draftKey: key });
+        type(store, ['Spring i']);
+        fire('before');
+        expect(remembered.get(key)).toEqual(draft('Spring i'));
+
+        fire('before');
+        vi.runAllTimers();
+        expect(router.remember).toHaveBeenCalledTimes(1);
+    });
+
+    it('is remembered when the page becomes hidden, and not when it shows', () => {
+        const { store } = open({ draftKey: key });
+        type(store, ['Spring i']);
+        hide('visible');
+        expect(router.remember).not.toHaveBeenCalled();
+
+        hide('hidden');
+        expect(remembered.get(key)).toEqual(draft('Spring i'));
+        vi.runAllTimers();
+        expect(router.remember).toHaveBeenCalledTimes(1);
+    });
+
+    it('writes nothing once the form is gone', () => {
+        const { store, stop } = open({ draftKey: key });
+        type(store, ['Spring i']);
+        stop();
+        fire('before');
+        fire('success');
+        hide('hidden');
+        vi.runAllTimers();
+        expect(router.remember).not.toHaveBeenCalled();
+        expect(vi.getTimerCount()).toBe(0);
+    });
+
+    it("never writes over another page's entry after back or forward", () => {
+        const { store } = open({ draftKey: key });
+        type(store, ['Spring i']);
+        window.dispatchEvent(new PopStateEvent('popstate', { state: { page: {} } }));
+        vi.runAllTimers();
+        expect(router.remember).not.toHaveBeenCalled();
+    });
+
+    it('is remembered past a link to a place on the page', () => {
+        const { store } = open({ draftKey: key });
+        type(store, ['Spring i']);
+        window.dispatchEvent(new PopStateEvent('popstate', { state: null }));
+        vi.runAllTimers();
+        expect(remembered.get(key)).toEqual(draft('Spring i'));
+    });
+
+    it.each(['success', 'error', 'clientVisit'] as const)('takes the place of an older one after %s', (event) => {
+        const { store } = open({ draftKey: key });
+        type(store, ['Spring i']);
+        vi.runAllTimers();
+        remembered.set(key, draft('Spring'));
+        fire(event);
+        expect(remembered.get(key)).toEqual(draft('Spring i'));
+    });
+
+    it('is forgotten once nothing is unsaved', () => {
+        const { store } = open({ draftKey: key });
+        type(store, ['Spring i']);
+        vi.runAllTimers();
+        type(store, ['Spring']);
+        vi.runAllTimers();
+        expect(remembered.get(key)).toBeNull();
+    });
+
+    it('is forgotten while a save runs, and remembered when the save fails', async () => {
+        const { store } = open({ draftKey: key });
+        type(store, ['Spring i']);
+        vi.runAllTimers();
+        store().submit('patch', endpoint.url);
+        await start(saves[0]);
+        expect(remembered.get(key)).toBeNull();
+
+        // A session that expired lands back on the page with a danger toast.
+        const expired = { ...page({}), flash: { toasts: [{ status: 'danger', title: 'Session expired' }] } };
+        await finish(saves[0], expired as unknown as Page);
+        expect(remembered.get(key)).toEqual(draft('Spring i'));
+    });
+
+    it('stays forgotten after a save', async () => {
+        const { store } = open({ draftKey: key });
+        type(store, ['Spring i']);
+        vi.runAllTimers();
+        store().submit('patch', endpoint.url);
+        await start(saves[0]);
+        await finish(saves[0], page({ record: { ...record, title: 'Spring i', version: 4 } }));
+        vi.runAllTimers();
+        expect(store().isDirty).toBe(false);
+        expect(remembered.get(key)).toBeNull();
+    });
+});
+
+describe('autosave', () => {
+    const autosave = { delay: 1000 };
+
+    it('does no work in a form that has none', () => {
+        const { store } = open();
+        type(store, ['Spring i', 'Spring is']);
+        expect(vi.getTimerCount()).toBe(0);
+        vi.runAllTimers();
+        expect(saves).toEqual([]);
+        expect(store().autosave).toBeNull();
+    });
+
+    it('saves once the delay since the last change ends', async () => {
+        const { store } = open({ autosave });
+        vi.runAllTimers();
+        expect(saves, 'the form as it opens').toEqual([]);
+
+        type(store, ['Spring i', 'Spring is']);
+        vi.advanceTimersByTime(899);
+        expect(saves).toEqual([]);
+        vi.advanceTimersByTime(1);
+        expect(saves.map(({ url }) => url)).toEqual(['/admin/posts/1?_autosave=1']);
+        expect(store().autosave).toBe('saving');
+
+        await start(saves[0]);
+        await finish(saves[0], page({ record: { ...record, title: 'Spring is', version: 4 } }));
+        expect(store().autosave).toBe('saved');
+        vi.runAllTimers();
+        expect(saves).toHaveLength(1);
+    });
+
+    it('starts with neither a restored draft nor the fields it excepts', () => {
+        const { store } = open({
+            autosave: { delay: 1000, except: new Set(['body']) },
+            draft: { title: 'Spring issue' },
+        });
+        store().setValue('body', 'Shared text');
+        vi.runAllTimers();
+        expect(saves).toEqual([]);
+
+        type(store, ['Spring issues']);
+        vi.runAllTimers();
+        expect(saves).toHaveLength(1);
+    });
+
+    it("waits for the user's next change after it failed", async () => {
+        const { store } = open({ autosave });
+        type(store, ['Spring i']);
+        vi.runAllTimers();
+        await start(saves[0]);
+        await saves[0].options.onError?.({ title: 'Too short.' });
+        await finish(saves[0]);
+        expect(store().autosave).toBe('failed');
+        vi.runAllTimers();
+        expect(saves).toHaveLength(1);
+
+        type(store, ['Spring is']);
+        vi.runAllTimers();
+        expect(saves).toHaveLength(2);
+    });
+
+    it('saves what the user typed while a save ran', async () => {
+        const { store } = open({ autosave });
+        type(store, ['Spring i']);
+        vi.advanceTimersByTime(autosave.delay);
+        await start(saves[0]);
+        type(store, ['Spring is']);
+        vi.advanceTimersByTime(autosave.delay);
+        expect(saves, 'one save at a time').toHaveLength(1);
+
+        await finish(saves[0], page({ record: { ...record, title: 'Spring i', version: 4 } }));
+        expect(store().values.title).toBe('Spring is');
+        vi.advanceTimersByTime(autosave.delay);
+        expect(saves).toHaveLength(2);
+    });
+
+    it('drops its status when the user saves', () => {
+        const { store } = open({ autosave });
+        type(store, ['Spring i']);
+        vi.advanceTimersByTime(autosave.delay);
+        expect(store().autosave).toBe('saving');
+        store().submit('patch', endpoint.url);
+        expect(store().autosave).toBeNull();
+    });
+
+    it('saves nothing once the form is gone', () => {
+        const { store, stop } = open({ autosave });
+        type(store, ['Spring i']);
+        stop();
+        expect(vi.getTimerCount()).toBe(0);
+        vi.runAllTimers();
+        expect(saves).toEqual([]);
+    });
+});

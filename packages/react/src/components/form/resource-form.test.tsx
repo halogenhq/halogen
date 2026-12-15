@@ -1,9 +1,22 @@
 // @vitest-environment jsdom
 import type { Component, Resource } from '@halogenhq/core';
-import { router, usePage } from '@inertiajs/react';
+import { router } from '@inertiajs/react';
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ResourceForm } from '@/components/form/resource-form';
+
+const renders = vi.hoisted(() => ({ form: 0 }));
+
+vi.mock('@/components/form/form-renderer', async (original) => {
+    const actual = await original<typeof import('@/components/form/form-renderer')>();
+    return {
+        ...actual,
+        FormRenderer: (props: Parameters<typeof actual.FormRenderer>[0]) => {
+            renders.form++;
+            return actual.FormRenderer(props);
+        },
+    };
+});
 
 // The wizard writes its step to the URL.
 beforeEach(() => {
@@ -85,6 +98,17 @@ describe('ResourceForm', () => {
         for (const name of ['Next', 'Cancel']) expect(control(name).className.split(' ')).toContain('h-control');
     });
 
+    it('renders once per keystroke', () => {
+        const posts = { ...issues(false), form: { columns: {}, components: [text('title', 'Title')] } };
+        render(<ResourceForm resource={posts as Resource} record={{ id: 1, title: 'Spring' }} />);
+        const title = screen.getByRole('textbox', { name: 'Title' });
+        for (const value of ['Spring i', 'Spring is', 'Spring iss']) {
+            renders.form = 0;
+            fireEvent.change(title, { target: { value } });
+            expect(renders.form, value).toBe(1);
+        }
+    });
+
     it('forgets a discarded draft again when a later page brings it back', async () => {
         const key = 'halogen:posts:1';
         const draft = { version: null, values: { title: 'Spring, rewritten' } };
@@ -99,7 +123,7 @@ describe('ResourceForm', () => {
             form: { columns: {}, components: [text('title', 'Title')] },
             table: {},
         } as unknown as Resource;
-        const { rerender } = render(<ResourceForm resource={posts} record={{ id: 1, title: 'Spring' }} />);
+        render(<ResourceForm resource={posts} record={{ id: 1, title: 'Spring' }} />);
         const title = () => screen.getByRole('textbox', { name: 'Title' }) as HTMLInputElement;
         expect(title().value).toBe('Spring, rewritten');
 
@@ -109,8 +133,7 @@ describe('ResourceForm', () => {
 
         // A reload that left before the discard lands after it, with the history's state as it read it.
         remembered.set(key, draft);
-        vi.mocked(usePage).mockReturnValue({ ...usePage(), url: '/admin/posts/1/edit' });
-        rerender(<ResourceForm resource={posts} record={{ id: 1, title: 'Spring' }} />);
+        act(() => void document.dispatchEvent(new CustomEvent('inertia:success', { detail: { page: {} } })));
         expect(remembered.get(key)).toBeNull();
         expect(title().value).toBe('Spring');
     });

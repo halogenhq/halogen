@@ -42,7 +42,9 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - `Panel::oauth` names the OAuth server's tables.
 - `check_current_password` lives in `halogen::auth`.
 - `@halogenhq/core/form-session`'s `createFormSession` runs a form on Inertia's core router, its `http` client and Precognition, with `subscribe` and `getSnapshot` for any renderer.
-- `useFormStore` binds the form session and takes one options object: `useFormStore({ components, operation, record, endpoint, live, actions, draft })`.
+- `useFormStore` binds the form session and takes one options object: `useFormStore({ components, operation, record, endpoint, live, actions, draft, draftKey, autosave })`.
+- The form session keeps the draft under `draftKey` and autosaves after `autosave.delay`, and `FormStore.autosave` is the last autosave's status.
+- A form's draft is kept when typing pauses, before a visit and when the page becomes hidden, where each keystroke wrote it.
 - `FormStoreValues` is `FormValues`, the one type of a form's values.
 - `@halogenhq/core` depends on `laravel-precognition`.
 - `halogen::testing::HttpCases` runs each HTTP case as a test of its own from a target with `harness = false`, with the case's `env`, and `only`, `except`, `known_missing` and `acting_as_first` replace `case`, `HttpCase` and `assert_passes`.
