@@ -2,7 +2,7 @@
     "$schema": "https://json-schema.org/draft/2020-12/schema",
     "$id": "https://halogenhq.dev/conformance/http/case.schema.json",
     "title": "HTTP conformance case",
-    "description": "A case of conformance/http: requests that a Halogen panel answers the same in every language, sent in order to the app that runs the case's area, each case on the app's seed in a database of its own and with the environment it names. The Forge runs every area but smoke/, whose cases each Shop runs. A step sends the cookies of its persona's step before it, as a browser does. Expected values match exactly, but \"$any\", which matches any value, and an object's \"$etc\": true, which allows keys that it doesn't name.",
+    "description": "A case of conformance/http: requests that a Halogen panel answers the same in every language, sent in order to the app that runs the case's area, each case on the app's seed in a database of its own and with the environment it names. The Forge runs every area but smoke/, whose cases each Shop runs. A step sends the cookies that its persona's steps before it set, as a browser does. Expected values match exactly, but \"$any\", which matches any value, and an object's \"$etc\": true, which allows keys that it doesn't name.",
     "type": "object",
     "required": ["description", "steps"],
     "additionalProperties": false,

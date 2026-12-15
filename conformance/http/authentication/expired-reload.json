@@ -1,0 +1,25 @@
+{
+    "$schema": "../case.schema.json",
+    "description": "A partial reload of a page whose session has ended, such as a live table's poll, answers 409 with the page's URL, which the browser then loads in full, and that visit leads to the login page.",
+    "steps": [
+        {
+            "request": { "method": "GET", "path": "/admin/login" },
+            "response": { "status": 200, "component": "Halogen/Auth/Login", "props": { "$etc": true } }
+        },
+        {
+            "request": {
+                "method": "GET",
+                "path": "/admin/forge/tags",
+                "partial": { "component": "Halogen/Resources/Index", "only": ["records"] }
+            },
+            "response": {
+                "status": 409,
+                "headers": { "x-inertia-location": "http://localhost/admin/forge/tags", "set-cookie": null }
+            }
+        },
+        {
+            "request": { "method": "GET", "path": "/admin/forge/tags" },
+            "response": { "status": 302, "redirect": "/admin/login" }
+        }
+    ]
+}
