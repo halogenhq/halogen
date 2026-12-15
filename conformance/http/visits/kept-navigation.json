@@ -1,0 +1,73 @@
+{
+    "$schema": "../case.schema.json",
+    "description": "The browser keeps the sidebar, what the palette creates and the user menu from page to page, and a visit that names them gets none of them again, nor after the user's name changed, which none of the three reads. Another title's page brings its own, whose links lead under it.",
+    "persona": "admin",
+    "steps": [
+        {
+            "request": { "method": "GET", "path": "/admin/forge/tags" },
+            "response": {
+                "status": 200,
+                "component": "Halogen/Resources/Index",
+                "props": {
+                    "panel": { "navigation": "$any", "creatableResources": "$any", "userMenu": "$any", "$etc": true },
+                    "$etc": true
+                }
+            }
+        },
+        {
+            "request": { "method": "GET", "path": "/admin/forge/categories", "inertia": true, "keepsOnceProps": true },
+            "response": {
+                "status": 200,
+                "component": "Halogen/Resources/Index",
+                "props": {
+                    "panel": {
+                        "path": "/admin/forge",
+                        "navigation": "$absent",
+                        "creatableResources": "$absent",
+                        "userMenu": "$absent",
+                        "$etc": true
+                    },
+                    "$etc": true
+                }
+            }
+        },
+        {
+            "request": {
+                "method": "PATCH",
+                "path": "/admin/forge/profile",
+                "inertia": true,
+                "from": "/admin/forge/profile",
+                "json": { "name": "Linh T. Tran", "email": "test@example.com", "avatar": null, "bio": null, "locale": "en" }
+            },
+            "response": { "status": 303, "redirect": "/admin/forge/profile" }
+        },
+        {
+            "request": { "method": "GET", "path": "/admin/forge/tags", "inertia": true, "keepsOnceProps": true },
+            "response": {
+                "status": 200,
+                "component": "Halogen/Resources/Index",
+                "props": {
+                    "auth": { "user": { "name": "Linh T. Tran (Admin)", "$etc": true }, "$etc": true },
+                    "panel": {
+                        "navigation": "$absent",
+                        "creatableResources": "$absent",
+                        "userMenu": "$absent",
+                        "$etc": true
+                    },
+                    "$etc": true
+                }
+            }
+        },
+        {
+            "request": { "method": "GET", "path": "/admin/anvil/tags", "inertia": true, "keepsOnceProps": true },
+            "response": {
+                "status": 200,
+                "component": "Halogen/Resources/Index",
+                "props": {
+                    "panel": { "path": "/admin/anvil", "navigation": "$any", "$etc": true },
+                    "$etc": true
+                }
+            }
+        }
+    ]
+}

@@ -26,7 +26,8 @@ use crate::http::middleware::{
     AllowGuests, Authenticate, COOKIE, EnsureMultiFactorAuthenticationIsEnabled, HandleAppearance,
     HandleInertiaRequests, IdentifyTenant, PageExpired, PreventRequestsDuringMaintenance, RedirectIfAuthenticated,
     RenderMaintenance, ReportMaintenance, RequireMultiFactorChallenge, RequirePasswordConfirmation,
-    RequireTenantSubscription, RequireVerifiedEmail, SCHEME_COOKIE, SET_UP_PATH, SetLocale, compression,
+    RequireTenantSubscription, RequireVerifiedEmail, SCHEME_COOKIE, SET_UP_PATH, SetLocale, ShareNavigation,
+    compression,
 };
 use crate::http::precognition::{self, HandlePrecognitiveRequests};
 use crate::import::{Importer, MAX_BYTES};
@@ -183,6 +184,7 @@ fn mount<U: PanelUser, I: PanelId>(route: &mut Router, panel: &Panel<U, I>) {
         .with(SetLocale(panel.clone()))
         .with(HandleAppearance(panel.branding.theme))
         .with(inertia::middleware(HandleInertiaRequests(panel.clone())))
+        .with(ShareNavigation(panel.clone()))
         .with(RenderMaintenance(panel.clone()))
         .with(PageExpired(panel.clone()))
         .with(panel.http.middleware.clone());

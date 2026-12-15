@@ -2,7 +2,7 @@
     "$schema": "https://json-schema.org/draft/2020-12/schema",
     "$id": "https://halogenhq.dev/conformance/http/case.schema.json",
     "title": "HTTP conformance case",
-    "description": "A case of conformance/http: requests that a Halogen panel answers the same in every language, sent in order to the app that runs the case's area, each case on the app's seed in a database of its own and with the environment it names. The Forge runs every area but smoke/, whose cases each Shop runs. A step sends the cookies of its persona's step before it, as a browser does. Expected values match exactly, but \"$any\", which matches any value, and an object's \"$etc\": true, which allows keys that it doesn't name.",
+    "description": "A case of conformance/http: requests that a Halogen panel answers the same in every language, sent in order to the app that runs the case's area, each case on the app's seed in a database of its own and with the environment it names. The Forge runs every area but smoke/, whose cases each Shop runs. A step sends the cookies of its persona's step before it, as a browser does. Expected values match exactly, but \"$any\", which matches any value, \"$absent\", for a key that its object doesn't have, and an object's \"$etc\": true, which allows keys that it doesn't name.",
     "type": "object",
     "required": ["description", "steps"],
     "additionalProperties": false,
@@ -74,6 +74,10 @@
                     "description": "Whether the request is an Inertia visit, as the renderer sends it, with the asset version of the case's last page, which a GET and a request that follows redirects need."
                 },
                 "version": { "type": "string", "description": "The asset version that an Inertia visit sends instead of the last page's." },
+                "keepsOnceProps": {
+                    "type": "boolean",
+                    "description": "Whether an Inertia visit names the once props of the case's last page, as the renderer does, so that the server leaves out those it would send again as they are."
+                },
                 "partial": {
                     "type": "object",
                     "description": "An Inertia partial reload of the component's props.",
