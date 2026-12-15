@@ -1971,6 +1971,7 @@ dependencies = [
  "p256",
  "palette",
  "percent-encoding",
+ "proc-macro2",
  "pulldown-cmark",
  "rmcp",
  "rust_xlsxwriter",

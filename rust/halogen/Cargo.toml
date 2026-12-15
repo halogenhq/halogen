@@ -20,7 +20,7 @@ default = ["xlsx", "generators", "passkeys"]
 # Excel workbooks: queued exports' `ExportFormat::Xlsx`, and imports of `.xlsx` files.
 xlsx = ["dep:rust_xlsxwriter", "dep:calamine", "dep:zip", "dep:tempfile"]
 # `halogen:install`, `halogen:stubs` and the `make:halogen-*` commands.
-generators = ["dep:syn"]
+generators = ["dep:syn", "dep:proc-macro2"]
 # Passkeys as a second factor (`halogen::auth::PasskeyAuthentication`), on WebAuthn.
 passkeys = ["dep:webauthn-rs", "dep:uuid"]
 # `Table::search_engine`, which searches a `#[model(searchable)]` model's search engine through laravel-rust's.
@@ -49,8 +49,11 @@ jsonschema = { workspace = true, optional = true }
 # rmcp's tools describe their inputs with.
 schemars.workspace = true
 percent-encoding = "2"
-# Reads the host's model structs for `make:halogen-resource --generate`.
+# Reads the host's files for the generators: the models for `make:halogen-resource --generate`, and the places where
+# the code they add goes.
 syn = { version = "2", features = ["full", "visit"], optional = true }
+# The byte ranges of those places, which syn's spans hold only with `span-locations`.
+proc-macro2 = { version = "1.0.91", features = ["span-locations"], optional = true }
 ammonia = "4.2"
 # Merges the updates of a collaborative field's Yjs document into its stored draft, and answers what a browser lacks.
 yrs.workspace = true
