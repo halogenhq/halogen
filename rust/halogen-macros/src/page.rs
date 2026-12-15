@@ -185,7 +185,7 @@ pub(crate) fn expand(args: TokenStream, item: TokenStream) -> syn::Result<TokenS
     let mut block: ItemImpl = syn::parse2(item)?;
     let record = matches!(
         &block.trait_,
-        Some((None, path, _)) if path.segments.last().is_some_and(|segment| segment.ident == "RecordPage")
+        Some((path, _)) if path.segments.last().is_some_and(|segment| segment.ident == "RecordPage")
     );
     let hooks = if record { "RecordPage" } else { "Page" };
     let args = Args::parse(args, record)?;

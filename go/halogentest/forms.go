@@ -488,7 +488,7 @@ func (f *formState) isDisabled(path string) bool {
 
 // isEveryItem reports whether holds of the field at path under list in each item of the list that
 // has it, or in the one that the user would add when none does. An item is a form of its own: its
-// fields' expressions read its values (itemStore in packages/react).
+// fields' expressions read its values.
 func (f *formState) isEveryItem(list *formComponent, path string, holds func(*formState, string) bool) bool {
 	children, block := list.children, ""
 	if list.kind == "Builder" {

@@ -292,7 +292,7 @@ impl VisitMut for Rewrite<'_> {
 
     fn visit_item_impl_mut(&mut self, implementation: &mut ItemImpl) {
         visit_mut::visit_item_impl_mut(self, implementation);
-        if let Some((_, path, _)) = &mut implementation.trait_
+        if let Some((path, _)) = &mut implementation.trait_
             && path.leading_colon.is_none()
             && path.segments.len() == 1
             && self.lifted.contains(&path.segments[0].ident)

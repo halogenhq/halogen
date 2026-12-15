@@ -147,12 +147,13 @@ fn type_name<'a>(block: &'a ItemImpl, attribute: &str, hooks: &str, example: &st
     let usage =
         format!("`{attribute}` goes on an `impl` of `halogen::{hooks}`, as `impl halogen::{hooks} for {example}`");
     match &block.trait_ {
-        Some((None, path, _))
-            if path
-                .segments
-                .last()
-                .is_some_and(|segment| segment.ident == hooks && segment.arguments.is_none()) => {}
-        Some((_, path, _)) => return Err(syn::Error::new_spanned(path, usage)),
+        Some((path, _))
+            if block.modifiers.polarity.is_none()
+                && path
+                    .segments
+                    .last()
+                    .is_some_and(|segment| segment.ident == hooks && segment.arguments.is_none()) => {}
+        Some((path, _)) => return Err(syn::Error::new_spanned(path, usage)),
         None => return Err(syn::Error::new_spanned(&block.self_ty, usage)),
     }
     named_type(block)
