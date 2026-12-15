@@ -4,7 +4,8 @@ mod common;
 
 use std::process::ExitCode;
 
-use common::{Scene, resource_page_scene, run};
+use app::admin::resources as shop;
+use common::{Scene, resource_page_scene, resource_page_scene_beside, run};
 
 fn main() -> ExitCode {
     run(|region| region.starts_with("resources/"), scenes())
@@ -12,7 +13,10 @@ fn main() -> ExitCode {
 
 fn scenes() -> Vec<(&'static str, Scene)> {
     vec![
-        ("resources/definition/1", resource_page_scene::<resources::definition::usage::OrderResource>()),
+        (
+            "resources/definition/1",
+            resource_page_scene_beside::<resources::definition::usage::OrderResource, shop::CustomerResource>(),
+        ),
         ("resources/edit-page/5", resource_page_scene::<resources::edit_page::add_header_actions::OrderResource>()),
         ("resources/edit-page/7", resource_page_scene::<resources::edit_page::save_one_section_own::ProductResource>()),
         ("resources/index/2", resource_page_scene::<resources::index::record_workflow::CustomerResource>()),
