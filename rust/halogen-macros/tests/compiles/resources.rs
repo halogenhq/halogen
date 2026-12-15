@@ -1,17 +1,10 @@
-#[path = "../support/mod.rs"]
-mod support;
-
-mod models {
-    pub use super::support::User;
-}
-
+use crate::support::{Category, CategoryPolicy, Post, PostPolicy, User, UserPolicy};
 use halogen::action::Actions;
 use halogen::form::{DateTimePicker, Form, Rule, Rules, Select, TextInput, Textarea, Toggle};
 use halogen::table::{SelectFilter, SortDirection, Table, TextColumn};
 use halogen::{Action, ActionDefinition, ActionResult, Icon, ResourceIdentity, ResourceNavigation, ResourceSchema};
 use laravel::auth::{Access, policy};
 use laravel::db::Builder;
-use support::{Category, CategoryPolicy, Post, PostPolicy, User, UserPolicy};
 
 /// `user` defaults to `crate::models::User`.
 #[halogen::resource(model = Post, policy = PostPolicy)]
@@ -127,7 +120,7 @@ impl halogen::ResourceHooks for UserResource {
 #[halogen::resource(
     model = Post,
     policy = PostPolicy,
-    user = support::User,
+    user = crate::support::User,
     slug = "articles",
     model_label = "article",
     plural_model_label = "articles",
@@ -261,9 +254,7 @@ struct ChangeAuthorInput {
 impl Action<ActedResource> for ChangeAuthor {
     type Input = ChangeAuthorInput;
 
-    fn definition(
-        definition: ActionDefinition<Post, ChangeAuthorInput>,
-    ) -> ActionDefinition<Post, ChangeAuthorInput> {
+    fn definition(definition: ActionDefinition<Post, ChangeAuthorInput>) -> ActionDefinition<Post, ChangeAuthorInput> {
         definition
             .schema((
                 TextInput::new(ChangeAuthorInput::user_id).required(),
@@ -301,7 +292,8 @@ impl Action<ActedResource> for Archive {
     }
 }
 
-fn main() {
+#[test]
+fn resources_declare_what_their_hooks_say() {
     let acted = ResourceSchema::<User>::declared(&ActedResource::new());
     let actions = serde_json::to_value(&acted.table.record_actions).unwrap();
     assert_eq!(actions[0]["name"], "change-author");
@@ -309,7 +301,8 @@ fn main() {
     assert_eq!(actions[0]["schema"][1]["name"], "type");
     assert_eq!(actions[1]["name"], "archive");
     assert_eq!(actions[1]["label"], "Put away");
-    let Ok(input) = <ChangeAuthorInput as halogen::Input>::decode(serde_json::from_str(r#"{ "user_id": "7" }"#).unwrap())
+    let Ok(input) =
+        <ChangeAuthorInput as halogen::Input>::decode(serde_json::from_str(r#"{ "user_id": "7" }"#).unwrap())
     else {
         panic!("a numeric string decodes as an integer field");
     };
@@ -325,7 +318,10 @@ fn main() {
     );
 
     let categories = CategoryResource::new();
-    assert_eq!(ResourceSchema::<User>::declared(&categories).record_route_key_name, "slug");
+    assert_eq!(
+        ResourceSchema::<User>::declared(&categories).record_route_key_name,
+        "slug"
+    );
     let shelf = ShelfResource::new();
     assert!(ResourceIdentity::<User>::problems(&shelf).is_empty());
     assert!(
@@ -337,7 +333,11 @@ fn main() {
     let posts = PostResource::new();
     let schema = ResourceSchema::<User>::declared(&posts);
     assert_eq!(
-        (schema.slug.as_str(), schema.model_label.as_str(), schema.navigation_label.as_str()),
+        (
+            schema.slug.as_str(),
+            schema.model_label.as_str(),
+            schema.navigation_label.as_str()
+        ),
         ("posts", "post", "Posts")
     );
     assert_eq!(schema.record_route_key_name, "id");
@@ -362,7 +362,10 @@ fn main() {
     assert_eq!(ResourceIdentity::<User>::slug(&articles), "articles");
     assert_eq!(schema.navigation_label, "Writing");
     assert_eq!(ResourceNavigation::<User>::navigation_label(&articles), "Writing");
-    assert_eq!(ResourceNavigation::<User>::navigation_icon(&articles), Some(Icon::Newspaper));
+    assert_eq!(
+        ResourceNavigation::<User>::navigation_icon(&articles),
+        Some(Icon::Newspaper)
+    );
     assert_eq!(ResourceNavigation::<User>::navigation_icon(&posts), None);
     assert_eq!(schema.record_title_attribute.as_deref(), Some("title"));
 }
