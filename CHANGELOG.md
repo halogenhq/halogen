@@ -9,6 +9,9 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - Go's `schema` package has a `schema.Icon` constant for each Lucide icon of the contract, such as `schema.IconEye`, which `go generate` writes from `icons.schema.json`.
 - `@halogenhq/core/table` exports `rowTarget`, `isEditableColumn` and `isCustomColumn`.
 - `halogen::reaches_nothing` keeps a resource's `query` from reaching any record, for a guest it doesn't admit.
+- `halogen::schema::BuiltinFilter` types the built-in filters, and the contract's `Filter` is `BuiltinFilter | CustomFilter | OpenFilter`.
+- `TableWidget::tab` and `ListUrl::tab` open a tab with `?tab=`; Go has `TableWidget.Tab`, and `ListURL.Tab` writes `tab=`.
+- `@halogenhq/core/filters` has `FilterOf<C>` and `isBuiltinFilterName`, which takes a filter's component name.
 
 ### Changed
 
@@ -30,12 +33,34 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - Go's `PanelInfo.Resources` holds `[]halogen.Labels`, and `ActivityPanel.Resources` holds `[]halogen.ActivityResource`, which `ActivityLog.Timeline` takes.
 - Go: a store resource's policy needs `ViewAny` and the abilities that its pages and Delete action call. An ability that it leaves out is one nobody has, which `Panel.Abilities` leaves out.
 - Go: a `TableSource` without a `Total` returns up to `query.Limit()` rows, and a page of exactly `PerPage` rows offers no next page.
+- `CustomPage` extends `PanelPage`: a custom page declares its user, slug, cluster, title and navigation in `impl PanelPage`, as a dashboard does.
+- Every page's title and navigation label are `PanelPage::title()` and `navigation_label()`, which return a `Label`, and its navigation constants are `PanelPage`'s.
+- A cluster derives `halogen::Cluster` with `#[cluster(..)]`, and its title, navigation label and breadcrumb are `fn .. -> Label`.
+- Table filters, tabs, searches and sorts take their queries as closures: `Tab::query_with`, `TernaryFilter::query_with`, `QueryFilter::query_with`, `CustomFilter::new(..).query_with`, `Table::search_with` and `Sort::named(..).query_with`.
+- A list's query carries its open tab as `tab` (`TableQuery::tab`, `query.tab` in `@halogenhq/core`), which `?tab=` alone sets, and a filter may be named `tab`.
+- `Stat::of(query)`, `Trend::of(query, date)` and `Partition::of(query, column)` end in the aggregate: `.count()`, `.sum(..)`, `.avg(..)`, `.min(..)` or `.max(..)`; Go's `widgets.NewStatAggregate(query)`, `NewTrend(query, date)` and `NewPartition(query, relation)` end in `Count`, `Sum`, `Avg`, `Min` or `Max`.
+- `@halogenhq/core`'s `Filter` is a discriminated union, and `@halogenhq/core/filters`' `isBuiltinFilter` takes a filter.
+- A select filter's default is always text on the wire.
+- Go: `table.NewFormQueryFilter[I]` and `table.NewCustomFilter[I]` take a `QueryFunc` over their typed input.
+- Go: `halogenhq.dev/halogen/auth` is `halogenhq.dev/halogen/accounts`, and the panel's account setters are `Panel`'s own.
+- Go: `halogen.NewPanel` and `Panel.ActivityLogPage` take the ability's function, `func() auth.Ability[U]`, as `halogen.NewPanel("admin", policies.ViewPanel)`.
+- Go: `Panel.SocialLogin` takes only providers, and the user type finds its account through `accounts.HasSocialLogin`'s `FindForSocialLogin`.
+- Go: `TextColumn.Description`, `FileUpload.StoreFileNamesIn`, the fields' `DeriveFrom` and the form `Tab.BadgeCount` take typed field pointers.
+- Go: `TextColumn` and `TextEntry` share one formatter, so a text entry gets the column's boot checks, and `schema.TextColumn` and `schema.TextEntry` embed `schema.TextFormat` with the wire unchanged.
 
 ### Removed
 
 - The pages' `transaction` methods, and the `record` argument of `#[halogen::page]`.
 - `mergeConflict`, `mergeSaved`, `keepEdits`, `keepLater`, `withStateValue`, `movedPaths`, `stepPatch` and `mergePatches` leave `@halogenhq/core`'s entry; the form session runs them.
 - Go's `AnyResource`, `Listing`, `OptionsQuery`, `NavigationPlace`, the `SoftDeletes` interface and the `Resource*` capability interfaces, and `Resource`'s runtime methods, such as `Boot`, `Find` and `Authorize`.
+- `#[halogen::cluster]`, and `Cluster::TITLE`, `NAVIGATION_LABEL` and `BREADCRUMB`.
+- `Dashboard::TITLE`, `Dashboard::NAVIGATION_LABEL` and the dashboard's navigation constants.
+- `CustomPage`'s `User`, `SLUG`, `CLUSTER`, `title`, `navigation_label` and navigation constants, and `Page`'s `title`, `navigation_label` and navigation constants.
+- The `#[filter]`, `#[tab]`, `#[ternary]`, `#[search]` and `#[sort]` marks, `Table::search_by` and `table::TAB`.
+- `@halogenhq/core`'s `TAB` and `stringProp`, and `filter[tab]` as the open tab.
+- Go's `QueryWithFunc`, `QueryFilter.Schema` and `table.TabKey`.
+- Go's MFA engine methods, session helpers, `Request` and `IsPasswordConfirmed` leave the public API; `accounts.MultiFactorAuthentication` keeps `App`, `Email`, `Required`, `RequiredFor` and `Provider`, and `RequirePasswordConfirmation` stays.
+- Go's `Panel` account machinery, such as `MountAccounts`, `AccountProblems`, `IsGuestRead`, `SocialProviders` and `RegistrationURL`.
 
 ### Fixed
 
