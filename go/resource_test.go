@@ -171,8 +171,8 @@ func TestAListTakesItsFiltersDefaultsUntilTheQuerySetsOne(t *testing.T) {
 	}
 	// A list whose filters the user cleared sends an empty filter[], which
 	// sets none.
-	if got := list(resource, "filter[]=").Filters; len(got) != 1 || got["tab"].Value != "all" {
-		t.Errorf("a list whose filters are cleared has the filters %+v", got)
+	if got := list(resource, "filter[]="); len(got.Filters) != 0 || got.Tab == nil || *got.Tab != "all" {
+		t.Errorf("a list whose filters are cleared has the filters %+v and the tab %v", got.Filters, got.Tab)
 	}
 }
 
