@@ -1,0 +1,163 @@
+// Package accountflows runs a panel's account flows: guests' reads,
+// password confirmation, verified email changes, impersonation, social
+// login, sign-up and the second factors, which package halogen configures
+// from its setters over the builders of package accounts.
+package accountflows
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"log/slog"
+	"time"
+
+	"go.laravel.com/auth"
+	"go.laravel.com/auth/social"
+	"go.laravel.com/event"
+	"go.laravel.com/rate"
+	"go.laravel.com/routing"
+	"go.laravel.com/web"
+
+	"halogenhq.dev/halogen/accounts"
+	"halogenhq.dev/halogen/schema"
+)
+
+// Accounts is a panel's account flows: the settings that the panel's
+// setters write, and what Mount hands them of the panel.
+type Accounts[U auth.Authenticatable] struct {
+	Registration            *accounts.Registration[U]
+	ConfirmationTimeout     time.Duration
+	GuestAccess             bool
+	Impersonation           bool
+	EmailChangeVerification bool
+	// SocialProviders is the social login's providers, nil without a
+	// social login.
+	SocialProviders []*accounts.Provider
+	// FindForSocialLogin finds the user of a provider's profile.
+	FindForSocialLogin func(ctx context.Context, profile *social.Profile) (*U, error)
+
+	services Services[U]
+	reads    map[string]bool
+}
+
+// New returns the flows of a panel whose password confirmations last three
+// hours.
+func New[U auth.Authenticatable]() *Accounts[U] {
+	return &Accounts[U]{ConfirmationTimeout: 3 * time.Hour}
+}
+
+// Services is what the flows take of the panel: its paths and session key,
+// its access ability, its second factors and login limit, its messages,
+// and the steps of its login that the flows share.
+type Services[U auth.Authenticatable] struct {
+	Path, Login, RegistrationSlug, LoginField, Intended string
+	Access                                              func() auth.Ability[U]
+	// Factors is the panel's second factors, nil without any.
+	Factors          *MultiFactor[U]
+	LoginLimit       rate.Limit
+	Trans            func(ctx context.Context, key string, replace map[string]string) string
+	Throttled        func(ctx context.Context, retry time.Duration) string
+	Notify           func(ctx context.Context, toast schema.Notification)
+	PasswordField    func(ctx context.Context, name, key string) *schema.TextInput
+	AfterPassword    func(r *web.Request, user *U, remember bool) *web.Response
+	LoginFailed      func(r *web.Request, login string)
+	Lockout          func(r *web.Request, login string)
+	Verification     bool
+	Verify           func(r *web.Request)
+	RedirectIntended func(r *web.Request) *web.Response
+}
+
+// Mount registers the account routes on the panel's stack: guest's for
+// sign-up and social login, signedIn's for stopping an impersonation and
+// member's for the rest.
+func (a *Accounts[U]) Mount(route, guest, signedIn, member *routing.Router, services Services[U]) {
+	a.services = services
+	if a.Registration != nil {
+		guest.Get("/"+services.RegistrationSlug, a.showRegistration).Name("register")
+		guest.Post("/"+services.RegistrationSlug, a.register)
+	}
+	for _, provider := range a.SocialProviders {
+		settings := provider.BindProvider()
+		name := string(settings.Name)
+		guest.Get("/auth/"+name+"/redirect", func(r *web.Request) *web.Response { return a.socialRedirect(r, settings) }).Name("social." + name + ".redirect")
+		guest.Get("/auth/"+name+"/callback", func(r *web.Request) *web.Response { return a.socialCallback(r, settings) }).Name("social." + name + ".callback")
+	}
+	if a.EmailChangeVerification {
+		member.Get("/email-change/verify", a.verifyChange).Name("email-change.verify")
+		route.Get("/email-change/revert", a.revertChange).Name("email-change.revert")
+	}
+	if a.Impersonation {
+		member.Get("/{impersonation}/{user}", a.start).Where("impersonation", routing.In("impersonation")).Name("impersonation.start")
+		signedIn.Delete("/impersonation", a.stop).Name("impersonation.stop")
+	}
+	member.Get("/confirm-password", a.showConfirmation).Name("confirm-password")
+	member.Post("/confirm-password", a.confirm)
+	member.Post("/confirm-password/codes", a.resend).Name("confirm-password.codes")
+}
+
+// Problems returns what keeps the flows from working in a panel, with
+// tenants or not, whose users log in with login.
+func (a *Accounts[U]) Problems(tenants bool, login string) []error {
+	problems := a.socialProblems()
+	if a.GuestAccess && tenants {
+		problems = append(problems, errors.New("halogen: a guest belongs to no tenant: drop GuestAccess from the panel with tenants"))
+	}
+	if a.ConfirmationTimeout < 0 {
+		problems = append(problems, errors.New("halogen: PasswordConfirmation needs a non-negative timeout"))
+	}
+	if a.EmailChangeVerification {
+		if _, ok := any(new(U)).(accounts.HasEmailChangeVerification); !ok {
+			problems = append(problems, errors.New("halogen: EmailChangeVerification needs a user implementing accounts.HasEmailChangeVerification"))
+		}
+	}
+	if a.Impersonation {
+		if _, ok := any(new(U)).(accounts.HasImpersonation); !ok {
+			problems = append(problems, errors.New("halogen: Impersonation needs a user implementing accounts.HasImpersonation"))
+		}
+	}
+	if a.Registration != nil {
+		if err := checkRegistration(a.Registration.BindRegistration(), login); err != nil {
+			problems = append(problems, fmt.Errorf("halogen: registration: %w", err))
+		}
+	}
+
+	return problems
+}
+
+func (a *Accounts[U]) notify(ctx context.Context, title string, status schema.Status, persistent bool) {
+	toast := schema.Notification{Title: title, Status: status}
+	if persistent {
+		toast.Duration = &schema.NotificationDurationPersistent
+	}
+	a.services.Notify(ctx, toast)
+}
+
+func (a *Accounts[U]) rateError(r *web.Request, field string, err error) *web.Response {
+	if limit, ok := errors.AsType[*rate.TooManyAttemptsError](err); ok {
+		return web.Invalid(field, a.services.Throttled(r, limit.RetryAfter))
+	}
+
+	return web.Fail(err)
+}
+
+type bucket struct {
+	key   string
+	limit rate.Limit
+}
+
+func limitLink(r *web.Request, scope, panel, id string) error {
+	for _, key := range []string{scope + ".ip:" + panel + "|" + r.IP(), scope + ":" + panel + "|" + id} {
+		if _, err := rate.Attempt(r, key, rate.PerMinute(6)); err != nil {
+			return err
+		}
+	}
+
+	return nil
+}
+
+func dispatch(r *web.Request, e any) {
+	slog.InfoContext(r, "Panel account event", "event", fmt.Sprintf("%T", e), "details", e)
+	if err := event.Dispatch(r, e); err != nil {
+		r.Report(err)
+	}
+}

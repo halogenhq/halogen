@@ -12,7 +12,7 @@ import (
 
 // Panel lets team members recover access from the login page.
 func Panel() *halogen.Panel[models.User] {
-	return halogen.NewPanel("admin", policies.ViewPanel()).
+	return halogen.NewPanel("admin", policies.ViewPanel).
 		Renderer(react.New()).
 		PasswordReset()
 }

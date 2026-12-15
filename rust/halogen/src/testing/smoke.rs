@@ -13,7 +13,6 @@ use crate::http::PanelUser;
 use crate::panel::Panels;
 use crate::resource::pages::visible_schema;
 use crate::schema::{Filter, Operation};
-use crate::table::TAB;
 use crate::{Admin, ModelResource, NestedResource, RecordAbility, Resource, tenancy};
 
 /// The password that a create's password fields take, longer than any panel's minimum.
@@ -357,8 +356,13 @@ where
         }
         for tab in &schema.table.tabs {
             let step = format!("the list's tab `{}`", tab.name);
-            self.visit(self.panel().query([(TAB, &tab.name)]).index::<R>(), user, index, &step)
-                .await;
+            self.visit(
+                self.panel().query([("tab", &tab.name)]).index::<R>(),
+                user,
+                index,
+                &step,
+            )
+            .await;
         }
         Ok(())
     }

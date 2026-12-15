@@ -19,7 +19,7 @@ import (
 // Panel returns the admin panel at /admin, which react draws.
 // List it in Packages in bootstrap/app.go, after react.New().
 func Panel() *halogen.Panel[models.User] {
-	return halogen.NewPanel("admin", viewPanel()).
+	return halogen.NewPanel("admin", viewPanel).
 		Renderer(react.New())
 }
 

@@ -365,11 +365,12 @@ func (f *field[F]) ColumnOrder(order schema.Responsive[int]) F {
 	return f.self
 }
 
-// DeriveFrom fills the field from other's value as the user types it, until
-// the user edits this one, as derive turns it, such as a slug from a title:
+// DeriveFrom fills the field from the value of other, a pointer to another
+// field of the probe, as the user types it, until the user edits this one,
+// as derive turns it, such as a slug from a title:
 //
 //	form.NewTextInput(&p.Slug).DeriveFrom(&p.Title, schema.DeriveTransformSlug)
-func (f *field[F]) DeriveFrom(other any, derive schema.DeriveTransform) F {
+func (f *field[F]) DeriveFrom[V any](other *V, derive schema.DeriveTransform) F {
 	f.deriveFrom = &derivation{fields: []any{other}, transform: derive}
 
 	return f.self

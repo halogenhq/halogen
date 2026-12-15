@@ -4,7 +4,7 @@
 import type { APIRequestContext } from '@playwright/test';
 
 import { catalog } from './backend';
-import { SECRETS, expect, freshCode, logInFresh, test } from './support';
+import { appCode, expect, logInThroughForm, SECRETS, test } from './support';
 
 const ENDPOINT = '/admin/forge/mcp';
 const PROTOCOL = '2026-07-28';
@@ -40,7 +40,7 @@ async function callTool(request: APIRequestContext, token: string, name: string,
 test('an editor’s client publishes a post in review once he confirms it', async ({ browser, errors, request, run }) => {
     const context = await browser.newContext();
     const profile = await context.newPage();
-    await logInFresh(profile, 'editor@example.com');
+    await logInThroughForm(profile, 'editor');
 
     // Every seeded post in review already has a reviewer.
     const title = `Review queue ${run}`;
@@ -61,7 +61,7 @@ test('an editor’s client publishes a post in review once he confirms it', asyn
     expect((await confirmation).status()).toBe(423);
     errors.allow(/status of 423 \(Locked\)/);
     await profile.waitForURL((url) => url.pathname === '/admin/confirm-password');
-    await profile.getByLabel('Mã', { exact: true }).fill(await freshCode(profile, SECRETS['editor@example.com']));
+    await profile.getByLabel('Mã', { exact: true }).fill(await appCode(SECRETS['editor@example.com']));
     await profile.waitForURL((url) => url.pathname === '/admin/forge/profile');
     await modal.getByLabel('Tên').fill(name);
     await modal.getByRole('checkbox', { name: 'Thao tác' }).check();

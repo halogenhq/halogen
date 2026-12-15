@@ -28,7 +28,7 @@ use crate::resource::{
 };
 use crate::resource_url::bracketed;
 use crate::schema::{self, Operation, PageComponent, Status};
-use crate::table::{FilterValue, LazyStates, TAB};
+use crate::table::LazyStates;
 use crate::tenancy::Segments;
 use crate::widgets::{Location, WidgetPage, resource_props};
 use crate::{Notification, Panel, RedirectPage, Resource, ResourcePage};
@@ -585,7 +585,7 @@ async fn tab_counts<U: PanelUser>(
     let mut counts = BTreeMap::new();
     for tab in tabs {
         let query = TableQuery {
-            filters: BTreeMap::from([(TAB.to_owned(), FilterValue::One(tab.clone()))]),
+            tab: Some(tab.clone()),
             ..TableQuery::default()
         };
         counts.insert(tab, resource.reads().count(user, query).await?);

@@ -146,32 +146,33 @@ func TestAListTakesItsFiltersDefaultsUntilTheQuerySetsOne(t *testing.T) {
 	if got := filters["featured"]; got.Value != "1" {
 		t.Errorf("a list that sets no filter keeps the featured filter at %+v, not its default", got)
 	}
-	if got := filters["tab"]; got.Value != "all" {
-		t.Errorf("a list that names no tab opens %+v, not its first", got)
+	if got := list(resource, "").Tab; got == nil || *got != "all" {
+		t.Errorf("a list that names no tab opens %v, not its first", got)
 	}
 
-	filters = list(resource, "filter[stage]=draft&tab=drafts&filter[unknown]=1").Filters
+	query := list(resource, "filter[stage]=draft&tab=drafts&filter[unknown]=1")
+	filters = query.Filters
 	if _, ok := filters["featured"]; ok {
 		t.Errorf("a list that sets a filter keeps the featured filter's default: %+v", filters)
 	}
 	if got := filters["stage"]; got.Value != "draft" {
 		t.Errorf("the stage filter is %+v, not draft", got)
 	}
-	if got := filters["tab"]; got.Value != "drafts" {
-		t.Errorf("the open tab is %+v, not drafts", got)
+	if got := query.Tab; got == nil || *got != "drafts" {
+		t.Errorf("the open tab is %v, not drafts", got)
 	}
 	if _, ok := filters["unknown"]; ok {
 		t.Errorf("a filter that the table doesn't have reaches the query: %+v", filters)
 	}
 
 	// The tab alone sets no filter, so the defaults hold.
-	if got := list(resource, "tab=nowhere").Filters; got["featured"].Value != "1" || got["tab"].Value != "all" {
-		t.Errorf("a list on an unknown tab has the filters %+v, not the defaults on the first tab", got)
+	if got := list(resource, "tab=nowhere"); got.Filters["featured"].Value != "1" || got.Tab == nil || *got.Tab != "all" {
+		t.Errorf("a list on an unknown tab has the filters %+v and the tab %v, not the defaults on the first tab", got.Filters, got.Tab)
 	}
 	// A list whose filters the user cleared sends an empty filter[], which
 	// sets none.
-	if got := list(resource, "filter[]=").Filters; len(got) != 1 || got["tab"].Value != "all" {
-		t.Errorf("a list whose filters are cleared has the filters %+v", got)
+	if got := list(resource, "filter[]="); len(got.Filters) != 0 || got.Tab == nil || *got.Tab != "all" {
+		t.Errorf("a list whose filters are cleared has the filters %+v and the tab %v", got.Filters, got.Tab)
 	}
 }
 
@@ -320,7 +321,7 @@ func TestACellRunsTheActionByTheNameItsDefinitionGives(t *testing.T) {
 		Table(func(c *clipping) *table.Table { return table.New(table.NewTextColumn(&c.Name).Action[pinToBoard]()) }).
 		RecordActions(action.NewRecordAction(pinToBoard{})).
 		EditHeaderActions()
-	panel := halogen.NewPanel("admin", func(context.Context, *staffer) error { return nil }).Renderer(renderer).Resources(resource)
+	panel := halogen.NewPanel("admin", func() auth.Ability[staffer] { return func(context.Context, *staffer) error { return nil } }).Renderer(renderer).Resources(resource)
 	client := laraveltest.New(t, laravel.Options{Packages: []laravel.Package{panel, renderer}})
 
 	client.ActingAs(&staffer{ID: 1}).Get("/admin/clippings").AssertOK().

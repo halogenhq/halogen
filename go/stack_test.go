@@ -44,7 +44,7 @@ func overlap(t *testing.T, configure func(*halogen.Panel[staffer]) *halogen.Pane
 	t.Helper()
 	page := heldPage{make(chan struct{}), make(chan struct{})}
 	renderer := halogentest.NewFixtureRenderer()
-	panel := configure(halogen.NewPanel("admin", func(context.Context, *staffer) error { return nil }).
+	panel := configure(halogen.NewPanel("admin", func() auth.Ability[staffer] { return func(context.Context, *staffer) error { return nil } }).
 		Renderer(renderer).CustomPages(halogen.NewCustomPage(page)).AssetModules(testModule(renderer).Pages("Held")))
 	client := laraveltest.New(t, laravel.Options{Packages: []laravel.Package{panel, renderer}})
 	user := func(ctx context.Context) context.Context { return auth.WithUser(ctx, &staffer{ID: 1}) }
@@ -82,7 +82,7 @@ func TestAVisitThatOverlapsAnotherOfItsSessionWaitsForItsLock(t *testing.T) {
 }
 
 func TestASessionLockLastsASecondAtLeast(t *testing.T) {
-	message := boot(t, halogen.NewPanel("admin", everyone()).SessionLock(0).SessionLockWait(-1))
+	message := boot(t, halogen.NewPanel("admin", everyone).SessionLock(0).SessionLockWait(-1))
 	for _, want := range []string{"SessionLock(0s) is shorter than a second", "SessionLockWait(-1ns) is negative"} {
 		if !strings.Contains(message, want) {
 			t.Errorf("the boot error doesn't say %q:\n%s", want, message)

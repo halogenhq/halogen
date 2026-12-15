@@ -5,7 +5,7 @@
 // draft and a published post, named for the run, and no meetup.
 import type { Page } from '@playwright/test';
 
-import { expect, logIn, test, toast } from './support';
+import { expect, signIn, test, toast } from './support';
 
 // The form's only switch: the Toggle for `published`, in the Publishing section.
 const published = (page: Page) => page.getByRole('main').getByRole('switch');
@@ -55,7 +55,9 @@ test('the post form shows, hides and submits its fields by their conditions', as
             !request.url().endsWith('/admin/forge/broadcasting/auth') &&
             requests?.push(`${request.method()} ${request.url()}`),
     );
-    await logIn(page);
+    await signIn(page, 'admin');
+    // The page's clock, which the check that toggling sends nothing runs on.
+    await page.clock.install();
 
     // Toggling shows and hides the field in the browser alone.
     await startPost(page, `Reactive draft ${run}`);
@@ -67,7 +69,7 @@ test('the post form shows, hides and submits its fields by their conditions', as
     await expect(publishedAt(page), 'switching published off hides it again').toBeHidden();
     await published(page).click();
     await publishedAt(page).waitFor({ state: 'visible' });
-    await page.waitForTimeout(300);
+    await page.clock.runFor(300);
     expect(requests, 'toggling sends no request').toEqual([]);
     requests = null;
 
@@ -123,7 +125,9 @@ test("choosing a meetup's venue fills its capacity from the server, and saves no
         if (path === '/admin/forge/meetups/form-state') states.push(request.postDataJSON());
         else if (path.startsWith('/admin/forge/meetups') && request.method() !== 'GET') writes.push(path);
     });
-    await logIn(page, 'moderator@example.com');
+    await signIn(page, 'moderator');
+    // The page's clock, which the checks that no more requests follow run on.
+    await page.clock.install();
 
     await page.goto('/admin/forge/meetups/create');
     const capacity = page.getByLabel('Capacity', { exact: true });
@@ -138,7 +142,7 @@ test("choosing a meetup's venue fills its capacity from the server, and saves no
         page.getByLabel('Reserved seats', { exact: true }),
         "the filled capacity meets the reserved seats' condition",
     ).toBeVisible();
-    await page.waitForTimeout(400);
+    await page.clock.runFor(400);
     expect(states, 'one request sends the form state').toEqual([
         expect.objectContaining({
             action: 'create',
@@ -150,6 +154,6 @@ test("choosing a meetup's venue fills its capacity from the server, and saves no
 
     // The organiser can still lower the capacity for a smaller event.
     await capacity.fill('60');
-    await page.waitForTimeout(400);
+    await page.clock.runFor(400);
     expect(states, 'the capacity, which has no hook, sends nothing').toHaveLength(1);
 });

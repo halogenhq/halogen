@@ -12,5 +12,5 @@ import (
 )
 
 func TestTheOrdersBoot(t *testing.T) {
-	halogentest.AssertPanelBoots(t, halogen.NewPanel("admin", policies.ViewPanel()).Renderer(react.New()).Resources(stalesaves.Orders()))
+	halogentest.AssertPanelBoots(t, halogen.NewPanel("admin", policies.ViewPanel).Renderer(react.New()).Resources(stalesaves.Orders()))
 }

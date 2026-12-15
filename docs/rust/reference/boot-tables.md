@@ -14,17 +14,29 @@ Find the message reported by your declaration, then correct the named configurat
 
 ## Tables
 
-### A method that a tab, sort, search or filter names
+### A filter without its query closure
 
 ```text
-OrderResource can't apply `Tab::query("pending")`: add a `#[tab("pending")]` method
+ProductResource's `low_stock` filter keeps every record: give it its query with `query_with`
 ```
+
+A `QueryFilter`, a `TernaryFilter::query` or a custom filter keeps the records through its `query_with` alone. Give the filter its closure, which takes the model's query and the panel's user.
+
+### A named sort without its order
 
 ```text
-OrderResource's `#[tab("pending")]` method applies nothing: add `Tab::query("pending")` to `table()`
+OrderResource's `waiting_first` sort orders nothing: give `Sort::named("waiting_first", ..)` its order with `query_with`
 ```
 
-Pair named table declarations with their attributed methods: tabs, sorts, searches, ternary queries and query filters each need both sides.
+Give the named sort a closure that orders the query in the direction it receives.
+
+### A closure of another user type
+
+```text
+OrderResource's `late` tab's `query_with` takes a `app::models::Customer`, but the panel's user is a `app::models::User`
+```
+
+A filter's, a tab's or the search's closure takes the panel's user. Annotate the closure's user argument with the type the panel registers, such as `_user: &User`.
 
 ### A relation hidden from the macro
 
@@ -146,13 +158,13 @@ OrderResource can't group by `shipped_at`: a cursor-paginated table can't order 
 
 Group cursor pages by a non-nullable column, such as order status.
 
-### A cursor sort through a method
+### A cursor sort through a closure
 
 ```text
-OrderResource can't sort by `by_total`: a cursor-paginated table can't sort through a method. Remove `Sort::named("by_total", ..)` or `cursor_paginate()`
+OrderResource can't sort by `by_total`: a cursor-paginated table can't sort through a closure. Remove `Sort::named("by_total", ..)` or `cursor_paginate()`
 ```
 
-Replace the named method sort with a direct column sort, or use numbered pagination.
+Replace the named sort with a direct column sort, or use numbered pagination.
 
 ### A cursor sort by a count
 
@@ -194,13 +206,13 @@ CategoryResource can't group its records in the browser: remove `groups(..)` or 
 
 Remove grouping from the browser table, or move that table back to server queries.
 
-### Client-side search through a method
+### Client-side search through a closure
 
 ```text
-ProductResource can't search through `by_sku` in the browser: remove `search_by("by_sku")` or `client_side()`
+ProductResource can't search through its `search_with` in the browser: remove `search_with(..)` or `client_side()`
 ```
 
-Keep named search methods on server tables; browser search cannot call them.
+Keep a search closure on a server table, since the browser can't run it.
 
 ### Client-side search of an absent column
 
@@ -221,10 +233,10 @@ Remove the unused search mode from a browser table, whose matching runs locally.
 ### A search mode that goes unused
 
 ```text
-ProductResource searches through `by_sku`, which leaves its search mode unused: remove `search_by("by_sku")` or `search_mode(SearchMode::FullText)`
+ProductResource searches through its `search_with`, which leaves its search mode unused: remove `search_with(..)` or `search_mode(SearchMode::FullText)`
 ```
 
-Choose a named search method or a built-in mode rather than configuring both.
+Choose a search closure or a built-in mode rather than configuring both.
 
 ### A trashed filter without soft deletes
 

@@ -14,7 +14,7 @@ import (
 // Panel returns the shop's panel at /admin, which keeps a member who hasn't
 // verified their address on its prompt.
 func Panel() *halogen.Panel[models.User] {
-	return halogen.NewPanel("admin", policies.ViewPanel()).Renderer(react.New()).
+	return halogen.NewPanel("admin", policies.ViewPanel).Renderer(react.New()).
 		PasswordReset().
 		EmailVerification()
 }

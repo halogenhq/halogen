@@ -166,7 +166,7 @@ func onWire(t *testing.T) *laraveltest.Client {
 // transaction of its own, the fee's action is the admins' alone, as the fee
 // is, and its toolbar's run compares versions and notes its runs in runs.
 func wire(runs *[]run) *halogen.Panel[models.User] {
-	return halogen.NewPanel("wire", policies.ViewPanel()).
+	return halogen.NewPanel("wire", policies.ViewPanel).
 		Renderer(react.New()).
 		Tenant[models.Publication]().
 		Resources(halogen.NewResource[models.Post, models.User]().

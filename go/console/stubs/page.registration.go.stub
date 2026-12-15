@@ -6,7 +6,7 @@ import (
 	"go.laravel.com/hash"
 	"go.laravel.com/model"
 
-	"halogenhq.dev/halogen/auth"
+	"halogenhq.dev/halogen/accounts"
 	"halogenhq.dev/halogen/form"
 	"halogenhq.dev/halogen/schema"
 
@@ -24,8 +24,8 @@ type SignUp struct {
 // account with their name, email and password. Add the account's other
 // fields to SignUp, the form and the create, such as a box that accepts the
 // terms. List it with `.Registration({{.Page}}())` on the panel.
-func {{.Page}}() *auth.Registration[models.User] {
-	return auth.NewRegistration({{.Var}}Form, {{.Var}}Account)
+func {{.Page}}() *accounts.Registration[models.User] {
+	return accounts.NewRegistration({{.Var}}Form, {{.Var}}Account)
 }
 
 // {{.Var}}Form lays out the sign-up page's fields.

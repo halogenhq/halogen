@@ -33,21 +33,23 @@ func TestAnAverageOfTotalsRoundsHalfToEvenAtTheirScale(t *testing.T) {
 	orders := func() *model.Builder[models.Order] { return model.Query[models.Order]().WhereIn("id", ids) }
 	total := func(o *models.Order) *numeric.Decimal { return &o.Total }
 
-	stat, err := widgets.Avg(orders(), total).Stat(ctx)
+	stat, err := widgets.NewStatAggregate(orders()).Avg(ctx, total)
 	if err != nil {
 		t.Fatal(err)
 	}
 	if got := string(widgets.NewStatsOverview(stat).Schema().Stats[0].Value); got != `"10.12"` {
 		t.Errorf("the orders average %s, not \"10.12\"", got)
 	}
-	days, err := widgets.Avg(orders(), total).Trend(func(o *models.Order) *time.Time { return &o.PlacedAt }).Per(schema.IntervalDay).Last(1).Get(ctx)
+	days, err := widgets.NewTrend(orders(), func(o *models.Order) *time.Time { return &o.PlacedAt }).Per(schema.IntervalDay).Last(1).Avg(ctx, total)
 	if err != nil {
 		t.Fatal(err)
 	}
 	if len(days) != 1 || days[0].Aggregate != 10.12 {
 		t.Errorf("today's orders average %v, not 10.12", days)
 	}
-	groups, err := widgets.Avg(orders(), total).Partition(ctx, func(o *models.Order) **models.Customer { return &o.Customer }, "name")
+	groups, err := widgets.NewPartition(orders(), func(o *models.Order) **models.Customer { return &o.Customer }).
+		Labels(func(c *models.Customer) *string { return &c.Name }).
+		Avg(ctx, total)
 	if err != nil {
 		t.Fatal(err)
 	}

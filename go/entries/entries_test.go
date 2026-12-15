@@ -76,6 +76,36 @@ func wantProblem(t *testing.T, err error, words string) {
 	}
 }
 
+func TestAClampedEntryKeepsItsOwnWrap(t *testing.T) {
+	shown := bound(t, func(p *post) *entries.Infolist {
+		return entries.New(
+			entries.NewTextEntry(&p.Title).LineClamp(2),
+			entries.NewTextEntry(&p.Content).LineClamp(3).WithoutWrap(),
+		)
+	})
+	for i, want := range []map[string]any{{"lineClamp": 2.0, "wrap": nil}, {"lineClamp": 3.0, "wrap": false}} {
+		encoded, err := json.Marshal(shown.Schema.Components[i])
+		if err != nil {
+			t.Fatal(err)
+		}
+		var entry map[string]any
+		if err := json.Unmarshal(encoded, &entry); err != nil {
+			t.Fatal(err)
+		}
+		for prop, value := range want {
+			if entry[prop] != value {
+				t.Errorf("the entry %d's %s is %v, want %v", i, prop, entry[prop], value)
+			}
+		}
+	}
+}
+
+func TestAComputedEntryFormatsWhateverItComputes(t *testing.T) {
+	bound(t, func(p *post) *entries.Infolist {
+		return entries.New(entries.NewComputedTextEntry("published", func(*post) any { return "2026-12-15" }).Date().Timezone("Asia/Ho_Chi_Minh"))
+	})
+}
+
 func TestAnImageWithoutATextAlternativeStopsTheBoot(t *testing.T) {
 	_, err := infolist(t, func(p *post) *entries.Infolist { return entries.New(entries.NewImageEntry(&p.Cover)) })
 
@@ -90,6 +120,24 @@ func TestAnEntryRefusesAColumnThatDoesntHoldWhatItShows(t *testing.T) {
 		"no visible lines": {
 			func(p *post) *entries.Infolist { return entries.New(entries.NewTextEntry(&p.Title).LineClamp(0)) },
 			"LineClamp needs 1 to 255 lines",
+		},
+		"Markdown of a number": {
+			func(p *post) *entries.Infolist { return entries.New(entries.NewTextEntry(&p.AuthorID).Markdown()) },
+			"the author_id entry, whose type is int64, holds no text, which Markdown, HTML, Words and Separator show",
+		},
+		"a date of text": {
+			func(p *post) *entries.Infolist { return entries.New(entries.NewTextEntry(&p.Title).Date()) },
+			"the title entry, whose type is string, shows a date, which only a time.Time or a date.Date column holds",
+		},
+		"a time zone of text": {
+			func(p *post) *entries.Infolist {
+				return entries.New(entries.NewTextEntry(&p.Title).Timezone("Asia/Ho_Chi_Minh"))
+			},
+			"the title entry, whose type is string, shows a time in a time zone, which only a time.Time column holds",
+		},
+		"bullets of text": {
+			func(p *post) *entries.Infolist { return entries.New(entries.NewTextEntry(&p.Content).Bulleted()) },
+			"the content entry, whose type is string, holds no list",
 		},
 		"colors of a number": {
 			func(p *post) *entries.Infolist { return entries.New(entries.NewColorEntry(&p.AuthorID)) },

@@ -215,7 +215,7 @@ func (t *Table) Searchable(fields ...any) *Table {
 
 // DefaultSort sorts the list by the column of field, a pointer to a field of
 // the probe, in direction, while the query string sorts it by none.
-func (t *Table) DefaultSort(field any, direction SortDirection) *Table {
+func (t *Table) DefaultSort[V any](field *V, direction SortDirection) *Table {
 	t.defaultSort = []*Sort{{field: field, direction: direction}}
 
 	return t
@@ -729,8 +729,8 @@ func (t *Table) BindTable(probe *bind.Probe, title string) (bind.Table, error) {
 		if key := declared.key(); key != "" {
 			filter.Name, bound.Name = key, key
 		}
-		if bound.Name == bind.TabKey || slices.ContainsFunc(table.Filters, func(other bind.Filter) bool { return other.Name == bound.Name }) {
-			problems = append(problems, fmt.Errorf("the table has two filters named %s, or one named as the open tab's key: keep one", bound.Name))
+		if slices.ContainsFunc(table.Filters, func(other bind.Filter) bool { return other.Name == bound.Name }) {
+			problems = append(problems, fmt.Errorf("the table has two filters named %s: keep one", bound.Name))
 			continue
 		}
 		table.Schema.Filters = append(table.Schema.Filters, filter)

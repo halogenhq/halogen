@@ -5,7 +5,9 @@
 // and two posts, which it deletes, as no writer holds more than 20 drafts.
 import type { Page } from '@playwright/test';
 
-import { expect, logIn, navigation, test, toast } from './support';
+import { expect, navigation, staff, test, toast } from './support';
+
+test.use({ storageState: staff('admin') });
 
 const title = (page: Page) => page.getByLabel('Title', { exact: true });
 const sidebarLink = (page: Page, name: string) => navigation(page).getByRole('link', { name, exact: true });
@@ -31,7 +33,6 @@ async function deletePost(page: Page) {
 test("a post's draft comes back through the history, and is discarded", async ({ page, run }) => {
     // Leaving the dirty form asks first (`unsaved_changes_alerts`), and the writer leaves.
     page.on('dialog', (dialog) => void dialog.accept());
-    await logIn(page);
     const edit = await createPost(page, `Draft ${run}`);
     await page.goto(edit);
     await expect(restored(page), 'a form opened afresh restores nothing').toHaveCount(0);
@@ -65,7 +66,6 @@ test("a post's draft comes back through the history, and is discarded", async ({
 
 test("the Staff form's draft never keeps the password", async ({ page, run }) => {
     page.on('dialog', (dialog) => void dialog.accept());
-    await logIn(page);
     await page.goto('/admin/forge/staff/create');
     await page.getByLabel('Name', { exact: true }).fill(`Draft Tester ${run}`);
     await page.getByLabel('Email', { exact: true }).fill(`draft-${run}@example.com`);
@@ -91,7 +91,6 @@ test("the Staff form's draft never keeps the password", async ({ page, run }) =>
 
 test('offline, the banner, a failed visit and a save that waits for the network', async ({ page, context, errors, run }) => {
     errors.allow(/ERR_INTERNET_DISCONNECTED/);
-    await logIn(page);
     const edit = await createPost(page, `Offline ${run}`);
     await page.goto(edit);
     const banner = page.getByRole('status').filter({ hasText: "You're offline." });

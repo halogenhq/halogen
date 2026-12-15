@@ -37,7 +37,7 @@ func TestThePanelsPlaceTheNoticeAtTheSidebarsStart(t *testing.T) {
 }
 
 func TestTheGeneratedPluginBoots(t *testing.T) {
-	halogentest.AssertPanelBoots(t, halogen.NewPanel("admin", policies.ViewPanel()).
+	halogentest.AssertPanelBoots(t, halogen.NewPanel("admin", policies.ViewPanel).
 		Renderer(react.New()).
 		Plugins(plugins.StockAlerts{}))
 }

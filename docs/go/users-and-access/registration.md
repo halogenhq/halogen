@@ -21,11 +21,11 @@ Let colleagues create accounts through a sign-up form linked from login. Choose 
 laravel make:halogen-page Register --registration
 ```
 
-The page is an `auth.Registration`, which `auth.NewRegistration` builds from the form's layout and the function that creates the account:
+The page is an `accounts.Registration` from `halogenhq.dev/halogen/accounts`, which `accounts.NewRegistration` builds from the form's layout and the function that creates the account:
 
 ::include[../../../go/examples/shop/docs/users-and-access/registration/admin/register.go#users-and-access/registration/2]{meta='title="admin/register.go"'}
 
-The form holds the login field, the panel's `LoginField`, and the application's other fields; the panel adds the password and its confirmation, and checks them with the password rules. The boot refuses a form without the login field, and one with a password field of its own:
+The form holds the login field, the panel's `LoginField`, and the application's other fields. The panel adds the password and its confirmation, and checks them with the password rules. The boot refuses a form without the login field, and one with a password field of its own:
 
 ```text
 halogen: registration: add the login field email to the registration form
@@ -39,9 +39,9 @@ The function receives the validated fields and the password, which it hashes wit
 
 ::include[../../../go/examples/shop/docs/users-and-access/registration/admin/panel.go#users-and-access/registration/3]{meta='title="admin/panel.go"'}
 
-`Registration` serves `{panel}/register` and adds **Sign up** to login; `EmailVerification` keeps the new account on the verification prompt until its owner opens the link. An admission rule must allow unverified accounts to reach the verification prompt.
+`Registration` serves `{panel}/register` and adds **Sign up** to login. `EmailVerification` keeps the new account on the verification prompt until its owner opens the link. An admission rule must allow unverified accounts to reach the verification prompt.
 
-On **Create account**, the panel validates the fields and the passwords together before it calls the function, so an empty submission names every field at once. It logs the returned user in and dispatches `auth.Registered`. Verification sends the user to its prompt; otherwise the panel's home follows. Creating an account grants no admission to the panel: that rule runs on the protected destination.
+On **Create account**, the panel validates the fields and the passwords together before it calls the function, so an empty submission names every field at once. It logs the returned user in and dispatches `accounts.Registered`. Verification sends the user to its prompt. Otherwise the panel's home follows. Creating an account grants no admission to the panel: that rule runs on the protected destination.
 
 Registration permits two attempts a minute from one IP address and two for one login. Further attempts keep the form visible with a message that says how long to wait.
 
@@ -65,7 +65,7 @@ Submit the guest form and assert both the redirect and the stored, unverified ac
 
 ::include[../../../go/examples/shop/docs/users-and-access/registration/tests/registration_test.go#users-and-access/registration/5]{meta='title="tests/registration_test.go"'}
 
-Also assert the errors of an empty submission, a second sign-up with the same address in another case, and the panel's denial after the account is created. Use Laravel for Go's mail and event fakes for the verification mail and `auth.Registered`.
+Also assert the errors of an empty submission, a second sign-up with the same address in another case, and the panel's denial after the account is created. Use Laravel for Go's mail and event fakes for the verification mail and `accounts.Registered`.
 
 ## See also
 

@@ -12,7 +12,7 @@ import { fileURLToPath } from 'node:url';
 
 import type { Locator, Page } from '@playwright/test';
 
-import { cards, compactDensity, expect, logIn, records, test, toast } from './support';
+import { cards, compactDensity, expect, openDashboard, records, signIn, test, toast } from './support';
 
 // The panel's CSP would refuse the style element that applies `visual.css`; `csp.spec.ts` covers the policy.
 test.use({ timezoneId: 'UTC', locale: 'en-US', reducedMotion: 'reduce', bypassCSP: true });
@@ -113,7 +113,8 @@ for (const { width, height, touch, density, colorScheme, webkit } of VARIANTS) {
         });
 
         test('the dashboard and the top bar', async ({ page: tab }) => {
-            await logIn(tab);
+            await signIn(tab, 'admin');
+            await openDashboard(tab);
             await page(tab, 'dashboard');
             // The top bar is the `<header>` of the page's `<main>`, which is no landmark of its own, so its box is
             // read from the search button it holds, and shot as the window holds it over the scrolled page.
@@ -130,7 +131,7 @@ for (const { width, height, touch, density, colorScheme, webkit } of VARIANTS) {
         });
 
         test('the lists', async ({ page: tab }) => {
-            await logIn(tab);
+            await signIn(tab, 'admin');
             await tab.goto('/admin/forge/posts');
             await page(tab, 'posts');
             await tab.goto('/admin/forge/posts?search=no+post+has+this+title');
@@ -140,7 +141,7 @@ for (const { width, height, touch, density, colorScheme, webkit } of VARIANTS) {
         });
 
         test("the filters' popover and the selection bar", async ({ page: tab }) => {
-            await logIn(tab);
+            await signIn(tab, 'admin');
             await tab.goto('/admin/forge/comments');
             await settle(tab);
             // A phone's list holds its filters in the View button's bottom sheet, with the sort and the columns.
@@ -158,7 +159,7 @@ for (const { width, height, touch, density, colorScheme, webkit } of VARIANTS) {
         });
 
         test('the post forms and View page', async ({ page: tab }) => {
-            await logIn(tab);
+            await signIn(tab, 'admin');
             await tab.goto('/admin/forge/posts/create');
             await page(tab, 'post-create');
             await tab.goto('/admin/forge/posts/1/edit');
@@ -183,7 +184,7 @@ for (const { width, height, touch, density, colorScheme, webkit } of VARIANTS) {
         });
 
         test('a wizard, a repeater and relation managers', async ({ page: tab }) => {
-            await logIn(tab);
+            await signIn(tab, 'admin');
             await tab.goto('/admin/forge/issues/create');
             await page(tab, 'issue-wizard');
             await tab.goto('/admin/forge/meetups/1/edit');
@@ -205,7 +206,7 @@ for (const { width, height, touch, density, colorScheme, webkit } of VARIANTS) {
             await context.grantPermissions(
                 browserName === 'webkit' ? ['clipboard-read'] : ['clipboard-read', 'clipboard-write'],
             );
-            await logIn(tab);
+            await signIn(tab, 'admin');
             await tab.goto('/admin/forge/posts');
             await settle(tab);
             await draft(tab).getByRole('button', { name: 'Publish', exact: true }).click();
@@ -233,7 +234,7 @@ for (const { width, height, touch, density, colorScheme, webkit } of VARIANTS) {
 
         test('the error page and the collapsed sidebar', async ({ page: tab, errors }) => {
             errors.allow(/404/);
-            await logIn(tab);
+            await signIn(tab, 'admin');
             await tab.goto('/admin/forge/posts/999999999');
             await page(tab, 'not-found');
             // Below the sidebar's breakpoint, lg's 1024 px, the toggle opens it over the page instead.

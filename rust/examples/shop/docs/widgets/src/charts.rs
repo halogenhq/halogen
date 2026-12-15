@@ -47,9 +47,10 @@ pub mod trends {
         async fn content(context: &Context<'_, Self>) -> laravel::Result<ChartWidget> {
             //#region widgets/charts/6
             let customers = context.scope::<Customer>(Customer::query());
-            let months = Trend::count(customers, Customer::created_at)
+            let months = Trend::of(customers, Customer::created_at)
                 .per(Interval::Month)
                 .last(12)
+                .count()
                 .await?;
             Ok(ChartWidget::bar().trend("New customers", &months))
             //#endregion widgets/charts/6
@@ -73,9 +74,10 @@ pub mod trends_2 {
                 let customers = context
                     .scope::<Customer>(Customer::query())
                     .filter(Customer::country.eq(country));
-                let weeks = Trend::count(customers, Customer::created_at)
+                let weeks = Trend::of(customers, Customer::created_at)
                     .per(Interval::Week)
                     .last(8)
+                    .count()
                     .await?;
                 chart = chart.trend(country, &weeks);
             }
@@ -104,10 +106,10 @@ pub mod partitions {
 
         async fn content(context: &Context<'_, Self>) -> laravel::Result<ChartWidget> {
             let items = context.scope::<OrderItem>(OrderItem::query());
-            let products =
-                Partition::sum(items, OrderItem::product_id, OrderItem::quantity)
-                    .labels(Product::name)
-                    .await?;
+            let products = Partition::of(items, OrderItem::product_id)
+                .labels(Product::name)
+                .sum(OrderItem::quantity)
+                .await?;
             Ok(ChartWidget::bar()
                 .horizontal()
                 .partition("Units", &products))
@@ -194,11 +196,12 @@ pub mod chart_filters {
         async fn content(context: &Context<'_, Self>) -> laravel::Result<ChartWidget> {
             let period = context.chart_filter::<Period>();
             let orders = context.scope::<Order>(Order::query());
-            let revenue = Trend::sum(orders, Order::placed_at, Order::total);
+            let revenue = Trend::of(orders, Order::placed_at);
             let buckets = match period {
                 Period::Quarter => revenue.per(Interval::Week).last(13),
                 Period::Year => revenue.per(Interval::Month).last(12),
             }
+            .sum(Order::total)
             .await?;
             Ok(ChartWidget::line()
                 .trend("Revenue", &buckets)

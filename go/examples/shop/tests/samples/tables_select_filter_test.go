@@ -54,7 +54,7 @@ func TestAShelfOutsideTheChoicesKeepsNothing(t *testing.T) {
 		categories := reordering.Categories().Table(func(c *models.Category) *table.Table {
 			return table.New(table.NewTextColumn(&c.Name)).Filters(selectfilter.ParentFilter(c))
 		})
-		panel := halogen.NewPanel("admin", policies.ViewPanel()).Renderer(react.New()).Resources(products, categories, shop.Tags())
+		panel := halogen.NewPanel("admin", policies.ViewPanel).Renderer(react.New()).Resources(products, categories, shop.Tags())
 		options.Packages = []laravel.Package{react.New(), panel}
 	}))
 	staff := client.Create(factories.User.State(factories.Staff))
@@ -70,7 +70,7 @@ func TestATitleIsAColumnOfTheRelatedModel(t *testing.T) {
 	products := selectfilter.Products().Table(func(p *models.Product) *table.Table {
 		return table.New(table.NewTextColumn(&p.Name)).Filters(table.NewRelationshipSelectFilter(&p.Category, "email"))
 	})
-	panel := halogen.NewPanel("admin", policies.ViewPanel()).Renderer(react.New()).Resources(products, shop.Categories(), shop.Tags())
+	panel := halogen.NewPanel("admin", policies.ViewPanel).Renderer(react.New()).Resources(products, shop.Categories(), shop.Tags())
 	options.Packages = []laravel.Package{react.New(), panel}
 	_, err := laravel.New(options)
 	const want = "laravel: the package *halogen.Panel[shop/models.User]: halogen: the admin panel's products resource: its table: models.Category has no email column to show its records by"

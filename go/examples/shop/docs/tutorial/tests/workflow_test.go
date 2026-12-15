@@ -42,7 +42,7 @@ func TestCatalogBeforeRoles(t *testing.T) {
 	categories := admin.Categories().Policy(halogen.Policy[models.Category, models.User]{
 		ViewAny: initial.ViewAnyCategories, Create: initial.CreateCategory, Update: initial.UpdateCategory, Delete: initial.DeleteCategory,
 	})
-	panel := halogen.NewPanel("admin", policies.ViewPanel()).Renderer(react.New()).Resources(products, categories)
+	panel := halogen.NewPanel("admin", policies.ViewPanel).Renderer(react.New()).Resources(products, categories)
 	client := tests.New(t, laraveltest.OptionFunc(func(_ testing.TB, options *laravel.Options) {
 		options.Packages = []laravel.Package{react.New(), panel}
 	}))
@@ -82,6 +82,6 @@ func TestViewAndDashboard(t *testing.T) {
 
 func TestDashboardSteps(t *testing.T) {
 	for _, dashboard := range []*halogen.Dashboard[models.User, struct{}]{overview.ShopDashboard(), revenue.ShopDashboard()} {
-		halogentest.AssertPanelBoots(t, halogen.NewPanel("admin", policies.ViewPanel()).Renderer(react.New()).Dashboards(dashboard))
+		halogentest.AssertPanelBoots(t, halogen.NewPanel("admin", policies.ViewPanel).Renderer(react.New()).Dashboards(dashboard))
 	}
 }

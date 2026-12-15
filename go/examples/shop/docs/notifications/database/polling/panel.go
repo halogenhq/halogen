@@ -17,7 +17,7 @@ import (
 // Panel returns the shop's panel, whose bell reloads the unread count every
 // minute.
 func Panel() *halogen.Panel[models.User] {
-	return halogen.NewPanel("admin", policies.ViewPanel()).
+	return halogen.NewPanel("admin", policies.ViewPanel).
 		Renderer(react.New()).
 		DatabaseNotifications(Notifications).
 		DatabaseNotificationsPollingInterval(time.Minute)

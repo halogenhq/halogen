@@ -36,7 +36,7 @@ func contested() *halogen.Panel[models.User] {
 	all := func() auth.Ability[models.User] { return everyone }
 	each := func(*models.Issue) auth.Ability[models.User] { return everyone }
 
-	return halogen.NewPanel("desk", policies.ViewPanel()).
+	return halogen.NewPanel("desk", policies.ViewPanel).
 		Renderer(react.New()).
 		Tenant[models.Publication]().
 		Resources(halogen.NewResource[models.Issue, models.User]().

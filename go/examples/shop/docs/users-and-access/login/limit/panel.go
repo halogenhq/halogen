@@ -14,7 +14,7 @@ import (
 
 // Panel allows ten failed logins a minute from one address.
 func Panel() *halogen.Panel[models.User] {
-	return halogen.NewPanel("admin", policies.ViewPanel()).LoginRateLimit(rate.PerMinute(10))
+	return halogen.NewPanel("admin", policies.ViewPanel).LoginRateLimit(rate.PerMinute(10))
 }
 
 //#endregion users-and-access/login/1

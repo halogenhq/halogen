@@ -16,7 +16,7 @@ import (
 
 // Panel mails a mention too, once the queue delivers its notification.
 func Panel() *halogen.Panel[models.User] {
-	return halogen.NewPanel("admin", policies.ViewPanel()).
+	return halogen.NewPanel("admin", policies.ViewPanel).
 		Renderer(react.New()).
 		DatabaseNotifications(discussed.Notifications).
 		Discussions(discussed.Discussions).

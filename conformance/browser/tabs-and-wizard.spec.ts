@@ -4,7 +4,9 @@
 // issue whose number and subject are unique to the run.
 import type { Page, Request } from '@playwright/test';
 
-import { expect, logIn, test } from './support';
+import { expect, staff, test } from './support';
+
+test.use({ storageState: staff('admin') });
 
 const tab = (page: Page, name: string | RegExp) => page.getByRole('tab', { name });
 
@@ -18,7 +20,6 @@ async function validate(page: Page) {
 test("the staff form's tabs and the issue wizard", async ({ page, errors, run }) => {
     // The rejected steps and the email that checks itself as the user goes answer 422.
     errors.allow(/status of 422/);
-    await logIn(page);
 
     // Tabs: the open tab follows the URL, and a field that fails to save marks its tab.
     await page.goto('/admin/forge/staff/create');

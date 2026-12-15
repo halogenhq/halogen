@@ -603,7 +603,8 @@ mod tests {
         );
         project.write(
             "src/admin/pages/calendar.rs",
-            "pub struct CalendarPage;\n\nimpl CustomPage for CalendarPage {\n    type User = crate::models::User;\n}\n",
+            "pub struct CalendarPage;\n\nimpl PanelPage for CalendarPage {\n    type User = crate::models::User;\n}\n\n\
+             impl CustomPage for CalendarPage {}\n",
         );
 
         make(

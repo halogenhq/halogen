@@ -1,6 +1,8 @@
 // The meetup form's seats: the callout that warns the organiser once the sponsors' reserved seats reach the capacity,
 // a condition that compares two fields in the browser, without a request. It creates nothing.
-import { expect, logIn, test } from "./support";
+import { expect, staff, test } from "./support";
+
+test.use({ storageState: staff("moderator") });
 
 test("a meetup's callout warns once the reserved seats reach the capacity", async ({ page }) => {
   let requests: string[] = [];
@@ -14,8 +16,9 @@ test("a meetup's callout warns once the reserved seats reach the capacity", asyn
       !request.url().endsWith("/admin/forge/broadcasting/auth") &&
       requests.push(`${request.method()} ${request.url()}`),
   );
-  await logIn(page, "moderator@example.com");
 
+  // The page's clock, which the check that no request follows runs on.
+  await page.clock.install();
   await page.goto("/admin/forge/meetups/create");
   const capacity = page.getByLabel("Capacity", { exact: true });
   const reserved = page.getByLabel("Reserved seats", { exact: true });
@@ -34,6 +37,6 @@ test("a meetup's callout warns once the reserved seats reach the capacity", asyn
   await expect(callout, "a larger room frees seats").toBeHidden();
   await capacity.fill("");
   await expect(callout, "an unlimited meetup compares with nothing").toBeHidden();
-  await page.waitForTimeout(300);
+  await page.clock.runFor(300);
   expect(requests, "the callout follows the fields without a request").toEqual([]);
 });

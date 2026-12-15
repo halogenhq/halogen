@@ -65,7 +65,7 @@ func (c *CatalogLinks) Register(panel *halogen.Panel[models.User]) {
 
 // Panel files the link under the catalog's group.
 func Panel() *halogen.Panel[models.User] {
-	return halogen.NewPanel("admin", policies.ViewPanel()).
+	return halogen.NewPanel("admin", policies.ViewPanel).
 		Renderer(react.New()).
 		Plugins(NewCatalogLinks().NavigationGroup("Catalog"))
 }

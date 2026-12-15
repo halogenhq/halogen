@@ -2,6 +2,7 @@
 //! and the dashboards that its boot refuses: one at a slug without a title, one beside a `home_url`,
 //! and one whose widget is placed on a resource's page.
 
+use halogen::i18n::Label;
 use halogen::testing::prelude::*;
 use halogen::widgets::{Context, StatsOverviewWidget, Widget, WidgetPage, Widgets};
 use halogen::{Dashboard, Panel, PanelPage, any_user};
@@ -34,12 +35,14 @@ struct Reports;
 impl PanelPage for Reports {
     type User = User;
     const SLUG: &'static str = "reports";
+
+    fn title() -> Label {
+        "Reports".into()
+    }
 }
 
 impl Dashboard for Reports {
     type Filters = ();
-
-    const TITLE: Option<&'static str> = Some("Reports");
 
     fn widgets(widgets: Widgets<User>) -> Widgets<User> {
         widgets.add::<Figures>()
@@ -84,12 +87,14 @@ struct Placed;
 impl PanelPage for Placed {
     type User = User;
     const SLUG: &'static str = "placed";
+
+    fn title() -> Label {
+        "Placed".into()
+    }
 }
 
 impl Dashboard for Placed {
     type Filters = ();
-
-    const TITLE: Option<&'static str> = Some("Placed");
 
     fn widgets(widgets: Widgets<User>) -> Widgets<User> {
         widgets.add_with::<Figures>(|widget| widget.on(WidgetPage::Index))
@@ -142,7 +147,7 @@ fn the_boot_refuses_a_dashboard_that_claims_what_another_place_has() {
             .dashboard::<Untitled>(),
     );
     assert!(report.contains("Untitled"), "{report}");
-    assert!(report.contains("TITLE"), "{report}");
+    assert!(report.contains("give it a `title`"), "{report}");
 
     let report = boot_report(&Panel::new(any_user::<User>).renderer::<Fixture>().dashboard::<Placed>());
     assert!(report.contains("`figures`"), "{report}");

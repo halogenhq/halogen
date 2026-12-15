@@ -17,7 +17,7 @@ import (
 func brandedClient(t *testing.T, brand func(panel *halogen.Panel[user]) *halogen.Panel[user]) *laraveltest.Client {
 	t.Helper()
 	renderer := halogentest.NewFixtureRenderer()
-	panel := brand(halogen.NewPanel("admin", everyone()).Renderer(renderer).BrandName("The Forge"))
+	panel := brand(halogen.NewPanel("admin", everyone).Renderer(renderer).BrandName("The Forge"))
 
 	return laraveltest.New(t, laravel.Options{Packages: []laravel.Package{panel, renderer}})
 }
@@ -96,7 +96,7 @@ func TestTheSidebarCollapsesAsItsCookieSays(t *testing.T) {
 }
 
 func TestTheBootRefusesBrandingThatBreaksOutOfItsTags(t *testing.T) {
-	err := halogen.NewPanel("admin", everyone()).Renderer(halogentest.NewFixtureRenderer()).
+	err := halogen.NewPanel("admin", everyone).Renderer(halogentest.NewFixtureRenderer()).
 		ThemeColor(halogen.NewThemeColor("red;}")).
 		Font(halogen.NewFont(`Lexend"`)).
 		Colors(halogen.NewColors().Primary("cobalt").Register("primary", "#000")).

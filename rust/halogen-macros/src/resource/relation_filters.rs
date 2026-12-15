@@ -5,11 +5,11 @@ use proc_macro2::TokenStream;
 use quote::{quote, quote_spanned};
 use syn::ext::IdentExt;
 use syn::spanned::Spanned;
-use syn::{Ident, LitStr};
+use syn::visit::{self, Visit};
+use syn::{Expr, Ident, LitStr};
 
 use super::Declaration;
-use super::methods::constraint_relations;
-use crate::columns::Relationship;
+use crate::columns::{Relationship, is_relationship_constraint};
 
 /// The relationship filters' code.
 pub(super) struct RelationFilters {
@@ -177,4 +177,36 @@ pub(super) fn relation_filters(
         unrelated_conditions: unrelated_conditions.collect(),
         offered_condition,
     }
+}
+
+/// The relations of the model `model` that `RelationshipConstraint::new(Model::relation)` calls in
+/// `table()` constrain.
+fn constraint_relations(model: &syn::Path, table: &syn::ImplItemFn) -> Vec<Ident> {
+    struct Calls<'a> {
+        model: &'a Ident,
+        relations: Vec<Ident>,
+    }
+
+    impl<'ast> Visit<'ast> for Calls<'_> {
+        fn visit_expr_call(&mut self, call: &'ast syn::ExprCall) {
+            if is_relationship_constraint(call)
+                && let Some(Expr::Path(argument)) = call.args.first()
+                && let [.., model, relation] = &argument.path.segments.iter().collect::<Vec<_>>()[..]
+                && model.ident == *self.model
+                && !self.relations.contains(&relation.ident)
+            {
+                self.relations.push(relation.ident.clone());
+            }
+            visit::visit_expr_call(self, call);
+        }
+
+        fn visit_item_fn(&mut self, _: &'ast syn::ItemFn) {}
+    }
+
+    let mut calls = Calls {
+        model: &model.segments.last().expect("a path has a segment").ident,
+        relations: Vec::new(),
+    };
+    calls.visit_block(&table.block);
+    calls.relations
 }

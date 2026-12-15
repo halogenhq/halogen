@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
-import type { Filter, FilterValue } from '@halogenhq/core';
+import type { FilterValue } from '@halogenhq/core';
+import type { FilterOf } from '@halogenhq/core/filters';
 import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { useState } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -10,7 +11,7 @@ afterEach(cleanup);
 
 const t = (key: keyof typeof translations) => translations[key];
 
-const segment: Filter = {
+const segment: FilterOf<'QueryBuilder'> = {
     component: 'QueryBuilder',
     name: 'builder',
     label: 'Segment',

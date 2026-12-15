@@ -15,7 +15,7 @@ import (
 
 // Panel times every request of the panel, its login page's among them.
 func Panel() *halogen.Panel[models.User] {
-	return halogen.NewPanel("admin", policies.ViewPanel()).
+	return halogen.NewPanel("admin", policies.ViewPanel).
 		Renderer(react.New()).
 		Middleware(metrics.Timing{})
 }

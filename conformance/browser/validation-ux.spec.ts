@@ -3,11 +3,12 @@
 // the field, through one Precognition request that writes nothing; and a save's button stays in place while it waits.
 // It saves nothing.
 import type { Request } from '@playwright/test';
-import { expect, logIn, test } from './support';
+import { expect, staff, test } from './support';
+
+test.use({ storageState: staff('admin') });
 
 test('an empty required title gets the inline error, and the label carries the mark', async ({ page, errors }) => {
     errors.allow(/status of 422/);
-    await logIn(page);
     await page.goto('/admin/forge/posts/create');
 
     const title = page.getByLabel('Title', { exact: true });
@@ -40,7 +41,6 @@ test('a taken email shows its error as the admin leaves the field, and nothing i
     errors.allow(/status of 422/);
     const precognition: Request[] = [];
     page.on('request', (request) => request.headers()['precognition'] === 'true' && precognition.push(request));
-    await logIn(page);
     await page.goto('/admin/forge/staff/create');
 
     const email = page.getByLabel('Email', { exact: true });

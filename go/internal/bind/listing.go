@@ -141,8 +141,8 @@ func Narrow[M any](ctx context.Context, b *model.Builder[M], table *Table, query
 			return nil, err
 		}
 	}
-	if value, ok := query.Filters[TabKey]; ok {
-		if tab, ok := table.OpenTab(value.Value); ok {
+	if query.Tab != nil {
+		if tab, ok := table.OpenTab(*query.Tab); ok {
 			return Constrain(ctx, b, tab.Constraints)
 		}
 	}

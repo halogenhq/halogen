@@ -70,7 +70,7 @@ func (b *QueryBuilder) Name(name string) *QueryBuilder {
 // AlwaysVisible shows the builder whatever the user chooses, as a select
 // filter's AlwaysVisible does.
 func (b *QueryBuilder) AlwaysVisible() *QueryBuilder {
-	b.set("alwaysOn", true)
+	b.alwaysOn = true
 
 	return b
 }
@@ -130,10 +130,8 @@ func (b *QueryBuilder) bind(probe *bind.Probe) (schema.Filter, bind.Filter, erro
 		props.Constraints = append(props.Constraints, shown)
 		bound = append(bound, constraint)
 	}
-	b.set("constraints", props.Constraints)
-	b.set("maxRules", props.MaxRules)
-	b.set("maxDepth", props.MaxDepth)
-	filter, err := b.schema("QueryBuilder", b.name, cmp.Or(b.label, bind.Field{Column: b.name}.Label()))
+	shown := schema.QueryBuilder{FilterBase: b.base(b.name, cmp.Or(b.label, bind.Field{Column: b.name}.Label())), QueryBuilderProps: props}
+	filter, err := schema.FilterOf(schema.BuiltinFilter{QueryBuilder: &shown})
 	problems = append(problems, err)
 	rules := tree{constraints: bound, maxRules: b.maxRules, maxDepth: b.maxDepth}
 

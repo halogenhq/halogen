@@ -377,7 +377,7 @@ func (p *Panel[U]) partProblems(booted map[anyResource]bool) []error {
 	for _, part := range p.partsOf(booted) {
 		var unlabeled []string
 		for _, action := range bind.Actions(part.actions) {
-			problems = append(problems, p.CheckImpersonation(part.owner, action)...)
+			problems = append(problems, p.accounts.CheckImpersonation(part.owner, action)...)
 			owner := "the action " + action.Schema.Name
 			for _, component := range action.Schema.Schema {
 				unlabeled = append(unlabeled, unlabeledFields(component, owner+"'s modal")...)

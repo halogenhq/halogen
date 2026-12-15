@@ -14,7 +14,7 @@ import (
 
 // Panel loads the application's React components and its custom elements.
 func Panel() *halogen.Panel[models.User] {
-	return halogen.NewPanel("admin", policies.ViewPanel()).
+	return halogen.NewPanel("admin", policies.ViewPanel).
 		Renderer(react.New()).
 		AssetModules(
 			halogen.NewAssetModule(react.New(), "/build/halogen-extensions/extensions.js").

@@ -2,7 +2,7 @@ use std::future::Future;
 
 use halogen::custom::{CustomPage, PageHandler, PageHandlers};
 use halogen::i18n::{Label, timezone};
-use halogen::{Badge, HasLabel, Icon, ResourcePage, Width};
+use halogen::{Badge, HasLabel, Icon, PanelPage, ResourcePage, Width};
 use laravel::auth::{Ability, Access};
 use laravel::http::Query;
 use laravel::time::tz::TimeZone;
@@ -80,22 +80,26 @@ pub struct CalendarQuery {
 /// contributors' portal as its own item, where writers see the meetups that they pitch around.
 pub struct CalendarPage;
 
-impl CustomPage for CalendarPage {
+impl PanelPage for CalendarPage {
     type User = User;
-    type Props = CalendarProps;
-    type Query = Query<CalendarQuery>;
 
-    const COMPONENT: &'static str = "Calendar";
     const SLUG: &'static str = "calendar";
     const NAVIGATION_ICON: Option<Icon> = Some(Icon::Calendar);
     const NAVIGATION_GROUP: Option<&'static (dyn HasLabel + Sync)> = Some(&Desk::Events);
     const NAVIGATION_SORT: Option<i32> = Some(3);
-    // A month grid reads better the wider it is.
-    const MAX_CONTENT_WIDTH: Option<Width> = Some(Width::Full);
 
     fn title() -> Label {
         "Calendar".into()
     }
+}
+
+impl CustomPage for CalendarPage {
+    type Props = CalendarProps;
+    type Query = Query<CalendarQuery>;
+
+    const COMPONENT: &'static str = "Calendar";
+    // A month grid reads better the wider it is.
+    const MAX_CONTENT_WIDTH: Option<Width> = Some(Width::Full);
 
     fn authorize(user: &User) -> impl Future<Output = laravel::Result<Access>> + Send {
         Ability::check(AdminPolicy::view_panel, Some(user), ())

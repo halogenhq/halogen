@@ -25,7 +25,7 @@ func (ShopOverview) Content(ctx context.Context, c *widgets.Context[models.User,
 	placedAt := func(o *models.Order) *time.Time { return &o.PlacedAt }
 	total := func(o *models.Order) *numeric.Decimal { return &o.Total }
 
-	days, err := widgets.Sum(paid, total).Trend(placedAt).Per(schema.IntervalDay).Last(30).Get(ctx)
+	days, err := widgets.NewTrend(paid, placedAt).Per(schema.IntervalDay).Last(30).Sum(ctx, total)
 	if err != nil {
 		return nil, err
 	}
@@ -34,11 +34,11 @@ func (ShopOverview) Content(ctx context.Context, c *widgets.Context[models.User,
 		revenue[i] = day.Aggregate
 	}
 
-	revenueStat, err := widgets.Sum(paid, total).ComparePrevious(placedAt, 30).Label("Revenue").Stat(ctx)
+	revenueStat, err := widgets.NewStatAggregate(paid).ComparePrevious(placedAt, 30).Label("Revenue").Sum(ctx, total)
 	if err != nil {
 		return nil, err
 	}
-	ordersStat, err := widgets.Count(paid).ComparePrevious(placedAt, 30).Label("New orders").Stat(ctx)
+	ordersStat, err := widgets.NewStatAggregate(paid).ComparePrevious(placedAt, 30).Label("New orders").Count(ctx)
 	if err != nil {
 		return nil, err
 	}

@@ -192,7 +192,7 @@ impl<M: 'static> Table<M> {
     /// full-text search does while the list asks for no sort.
     pub fn orders_by_relevance(&self, search: Option<&str>) -> bool {
         self.matching_search_mode().orders_by_relevance()
-            && self.search_method.is_none()
+            && self.search_callback.is_none()
             && search.is_some_and(|search| !self.search_terms(search).is_empty())
     }
 
@@ -202,7 +202,7 @@ impl<M: 'static> Table<M> {
     /// does: MySQL and MariaDB read an index only over the whole list of columns that it covers, and
     /// a match in a withheld column would tell its value.
     pub fn full_text_columns(&self) -> Option<&[&'static str]> {
-        if self.search_mode != SearchMode::FullText || self.search_method.is_some() {
+        if self.search_mode != SearchMode::FullText || self.search_callback.is_some() {
             return None;
         }
         let searched = self.searchable_columns();
@@ -238,17 +238,15 @@ impl<M: 'static> Table<M> {
     }
 
     /// What the table's search mode asks of it that it can't have, for `owner`'s boot check: a mode
-    /// beside a `search_by` method, which searches instead, or on a client-side table, which
+    /// beside a `search_with` closure, which searches instead, or on a client-side table, which
     /// searches in the browser, and a full-text search, which orders by relevance, on a table that
     /// pages by cursor, which orders by columns alone.
     pub(super) fn search_problems(&self, owner: &str) -> Vec<String> {
         let mode = self.search_mode;
-        if let Some(method) = self.search_method
-            && !mode.is_contains()
-        {
+        if self.search_callback.is_some() && !mode.is_contains() {
             return vec![format!(
-                "{owner} searches through `{method}`, which leaves its search mode unused: remove \
-                 `search_by({method:?})` or `search_mode(SearchMode::{mode:?})`"
+                "{owner} searches through its `search_with`, which leaves its search mode unused: remove \
+                 `search_with(..)` or `search_mode(SearchMode::{mode:?})`"
             )];
         }
         if self.is_client_side() && !mode.is_contains() {
@@ -504,24 +502,24 @@ mod tests {
         );
     }
 
+    fn full_text(table: Table<Post>) -> Table<Post> {
+        table.search_with(|mut query, _: &String, search: &str| {
+            query.push(format!("matches {search}"));
+            query
+        })
+    }
+
     #[test]
-    fn a_search_method_leaves_no_search_mode_to_use() {
-        let table = Table::<Post>::new()
-            .search_by("full_text")
-            .search_mode(SearchMode::Trigram);
+    fn a_search_closure_leaves_no_search_mode_to_use() {
+        let table = full_text(Table::<Post>::new()).search_mode(SearchMode::Trigram);
         assert_eq!(
             table.search_problems("Posts"),
             [
-                "Posts searches through `full_text`, which leaves its search mode unused: remove \
-                 `search_by(\"full_text\")` or `search_mode(SearchMode::Trigram)`"
+                "Posts searches through its `search_with`, which leaves its search mode unused: remove \
+                 `search_with(..)` or `search_mode(SearchMode::Trigram)`"
             ]
         );
-        assert!(
-            Table::<Post>::new()
-                .search_by("full_text")
-                .search_problems("Posts")
-                .is_empty()
-        );
+        assert!(full_text(Table::<Post>::new()).search_problems("Posts").is_empty());
     }
 
     #[test]

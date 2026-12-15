@@ -4,7 +4,9 @@
 // works in Vietnamese, but the statuses are the demo's own labels.
 import type { Page } from '@playwright/test';
 
-import { expect, logIn, records, test } from './support';
+import { expect, records, staff, test } from './support';
+
+test.use({ storageState: staff('moderator') });
 
 /** Files a pending comment from `name` on a seeded post. */
 async function filePending(page: Page, name: string) {
@@ -24,7 +26,6 @@ async function filePending(page: Page, name: string) {
 
 test("a status cell's write reloads the comment's row alone, in its place", async ({ page, run }) => {
     const reader = `Row reader ${run}`;
-    await logIn(page, 'moderator@example.com');
     await filePending(page, reader);
     await page.goto(`/admin/forge/comments?tab=pending&search=${encodeURIComponent(run)}`);
     const row = records(page.getByRole('table', { name: 'Comments' })).filter({ hasText: reader });

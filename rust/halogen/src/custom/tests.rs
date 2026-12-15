@@ -1,0 +1,209 @@
+use serde::Serialize;
+use serde_json::{Value, json};
+
+use super::*;
+use crate::action::Input;
+use crate::entries::{Entry, InfolistComponent};
+use crate::form::{FormComponent, HostLayout, Operation};
+use crate::model_column::fixtures::Post;
+use crate::schema;
+use crate::table::TableColumn;
+
+#[derive(Serialize)]
+struct PickerProps {
+    zoom: u8,
+}
+
+struct Picker;
+
+// Bound to `Post::BODY`, an `Option<String>`, and to `Post::TITLE`, a `String`.
+impl CustomField for Picker {
+    const COMPONENT: &'static str = "MapPicker";
+    type Props = PickerProps;
+    type Value = String;
+}
+
+impl CustomColumn for Picker {
+    const COMPONENT: &'static str = "MapPreview";
+    type Props = PickerProps;
+    type Value = String;
+}
+
+impl CustomEntry for Picker {
+    const COMPONENT: &'static str = "MapPreview";
+    type Props = PickerProps;
+    type Value = String;
+}
+
+#[test]
+fn a_custom_field_is_a_field_of_its_column_with_its_props() {
+    let picker = <Picker as CustomField>::new(Post::BODY, PickerProps { zoom: 12 })
+        .label("Where")
+        .required()
+        .hidden_on(Operation::View);
+    assert_eq!(
+        serde_json::to_value(FormComponent::<Post>::to_schema(&picker)).unwrap(),
+        json!({
+            "component": "MapPicker",
+            "custom": "field",
+            "name": "body",
+            "label": "Where",
+            "required": true,
+            "hiddenOn": ["view"],
+            "props": { "zoom": 12 },
+        })
+    );
+    let fields = FormComponent::<Post>::fields(&picker);
+    assert_eq!(fields[0].name(), "body");
+    assert!(fields[0].is_nullable());
+    assert!(!fields[0].rules().is_empty());
+
+    let picker = <Picker as CustomField>::new(Post::TITLE, PickerProps { zoom: 12 });
+    assert!(!FormComponent::<Post>::fields(&picker)[0].is_nullable());
+}
+
+#[test]
+fn a_custom_columns_cells_and_a_custom_entry_carry_their_props() {
+    let column = <Picker as CustomColumn>::new(Post::TITLE, PickerProps { zoom: 3 }).sortable();
+    let schema = serde_json::to_value(TableColumn::<Post>::to_schema(&column)).unwrap();
+    assert_eq!(
+        (
+            &schema["component"],
+            &schema["custom"],
+            &schema["props"],
+            &schema["sortable"]
+        ),
+        (
+            &json!("MapPreview"),
+            &json!("column"),
+            &json!({ "zoom": 3 }),
+            &json!(true)
+        )
+    );
+
+    let entry = <Picker as CustomEntry>::new(Post::TITLE, PickerProps { zoom: 5 }).label("Map");
+    let schema = serde_json::to_value(InfolistComponent::<Post>::to_schema(&entry)).unwrap();
+    assert_eq!(
+        schema,
+        json!({
+            "component": "MapPreview",
+            "custom": "entry",
+            "name": "title",
+            "label": "Map",
+            "props": { "zoom": 5 },
+        })
+    );
+    assert_eq!(Entry::<Post>::name(&entry), "title");
+}
+
+#[test]
+fn a_custom_field_is_live_as_a_built_in_is() {
+    async fn keep(_: &mut crate::form::FormState<Post>, _: &()) -> laravel::Result<()> {
+        Ok(())
+    }
+    let picker = <Picker as CustomField>::new(Post::BODY, PickerProps { zoom: 12 })
+        .live_on_blur()
+        .after_state_updated(keep);
+    let schema = serde_json::to_value(FormComponent::<Post>::to_schema(&picker)).unwrap();
+    assert_eq!(schema["live"], json!({ "onBlur": true }));
+}
+
+#[test]
+fn a_custom_column_searches_aligns_and_describes_as_a_text_column_does() {
+    let column = <Picker as CustomColumn>::new(Post::TITLE, PickerProps { zoom: 3 })
+        .searchable_individually()
+        .alignment(schema::Alignment::End)
+        .tooltip("Where it is")
+        .description(Post::BODY)
+        .description_with(|_: &Post| Some("Hà Nội".to_owned()));
+    let schema = serde_json::to_value(TableColumn::<Post>::to_schema(&column)).unwrap();
+    assert_eq!(
+        (
+            &schema["searchable"],
+            &schema["searchableIndividually"],
+            &schema["alignment"],
+            &schema["tooltip"],
+            &schema["description"],
+        ),
+        (
+            &json!(true),
+            &json!(true),
+            &json!("end"),
+            &json!("Where it is"),
+            &json!("body")
+        )
+    );
+    assert_eq!(TableColumn::<Post>::column(&column).description(), Some("body"));
+    let cell = TableColumn::<Post>::cell_state(&column, &Post).unwrap();
+    assert_eq!(cell.description.as_deref(), Some("Hà Nội"));
+    assert_eq!(cell.tooltip, None);
+}
+
+#[test]
+fn custom_filters_and_layouts_name_their_component() {
+    #[derive(Serialize, serde::Deserialize)]
+    struct Near {
+        km: u32,
+    }
+
+    impl Input for Near {
+        fn decode(values: serde_json::Map<String, Value>) -> laravel::Result<Self> {
+            Ok(serde_json::from_value(Value::Object(values))?)
+        }
+    }
+
+    struct Radius;
+
+    impl CustomFilter for Radius {
+        const COMPONENT: &'static str = "VenueRadius";
+        type Props = PickerProps;
+        type Value = Near;
+    }
+
+    impl CustomLayout for Radius {
+        const COMPONENT: &'static str = "Postcard";
+        type Props = ();
+    }
+
+    let filter = <Radius as CustomFilter>::new::<Post>("near", PickerProps { zoom: 11 });
+    let schema = serde_json::to_value(crate::table::TableFilter::<Post>::to_schema(&filter)).unwrap();
+    assert_eq!(
+        (&schema["component"], &schema["custom"], &schema["props"]),
+        (&json!("VenueRadius"), &json!("filter"), &json!({ "zoom": 11 }))
+    );
+
+    let layout: HostLayout<dyn FormComponent<Post>> = <Radius as CustomLayout>::new(());
+    let schema = serde_json::to_value(FormComponent::<Post>::to_schema(&layout)).unwrap();
+    assert_eq!(
+        schema,
+        json!({ "component": "Postcard", "custom": "layout", "props": null, "children": [] })
+    );
+}
+
+#[test]
+fn a_custom_widget_loads_when_visible_as_a_chart_does() {
+    use crate::widgets::{CustomWidget, WidgetContent};
+
+    #[derive(Serialize)]
+    struct ReadersMap;
+
+    impl CustomWidget for ReadersMap {
+        const COMPONENT: &'static str = "ReadersMap";
+        const WHEN_VISIBLE: bool = true;
+    }
+
+    const { assert!(<ReadersMap as WidgetContent>::WHEN_VISIBLE) };
+    assert_eq!(<ReadersMap as WidgetContent>::COMPONENT, "ReadersMap");
+}
+
+#[test]
+#[should_panic(expected = "`COMPONENT` is empty")]
+fn a_custom_component_needs_a_name() {
+    struct Nameless;
+    impl CustomColumn for Nameless {
+        const COMPONENT: &'static str = " ";
+        type Props = ();
+        type Value = String;
+    }
+    let _ = Nameless::new(Post::TITLE, ());
+}

@@ -128,14 +128,9 @@ func (t *TableWidget[M]) RecordActions() *TableWidget[M] {
 }
 
 // Filter sets the table's filter named name to value, such as one of the
-// dashboard's filters, unless the query string sets the table's filters.
-// Under table.TabKey, it opens the tab that value names, unless the query
-// string names one, as the user's click on a tab does:
-//
-//	widgets.NewTableWidget[models.Order]().Filter(table.TabKey, "processing")
-//
-// A value is a text, such as a constant of a string type, a list of texts,
-// or a schema.FilterValue for a filter of several fields.
+// dashboard's filters, unless the query string sets the table's filters. A
+// value is a text, such as a constant of a string type, a list of texts, or
+// a schema.FilterValue for a filter of several fields.
 func (t *TableWidget[M]) Filter(name string, value any) *TableWidget[M] {
 	filter, err := filterValue(value)
 	if err != nil {
@@ -146,6 +141,16 @@ func (t *TableWidget[M]) Filter(name string, value any) *TableWidget[M] {
 		t.defaults.Filters = map[string]schema.FilterValue{}
 	}
 	t.defaults.Filters[name] = filter
+
+	return t
+}
+
+// Tab opens the table's tab name, unless the query string names one, as the
+// user's click on a tab does:
+//
+//	widgets.NewTableWidget[models.Order]().Tab("processing")
+func (t *TableWidget[M]) Tab(name string) *TableWidget[M] {
+	t.defaults.Tab = name
 
 	return t
 }

@@ -24,25 +24,26 @@ pub mod usage {
                     .scope::<Order>(Order::query())
                     .filter(Order::status.ne(OrderStatus::Cancelled))
             };
-            let revenue = Trend::sum(paid(), Order::placed_at, Order::total)
+            let revenue = Trend::of(paid(), Order::placed_at)
                 .per(Interval::Day)
                 .last(30)
+                .sum(Order::total)
                 .await?;
 
             Ok(StatsOverviewWidget::new([
-                Stat::sum(Order::total)
-                    .query(paid())
+                Stat::of(paid())
                     .label("Revenue")
                     .compare_previous(Order::placed_at, 30)
+                    .sum(Order::total)
                     .await?
                     .money("USD")
                     .icon(Icon::DollarSign)
                     .chart_color(Color::Success)
                     .chart(revenue.iter().map(|day| day.aggregate)),
-                Stat::count::<Order>()
-                    .query(paid())
+                Stat::of(paid())
                     .label("New orders")
                     .compare_previous(Order::placed_at, 30)
+                    .count()
                     .await?
                     .icon(Icon::ShoppingCart),
             ]))
@@ -99,13 +100,10 @@ pub mod empty_content {
                 ));
             }
             Ok(StatsOverviewWidget::new([
-                Stat::count::<Order>()
-                    .query(orders.clone())
-                    .label("Orders")
-                    .await?,
-                Stat::sum(Order::total)
-                    .query(orders)
+                Stat::of(orders.clone()).label("Orders").count().await?,
+                Stat::of(orders)
                     .label("Spent")
+                    .sum(Order::total)
                     .await?
                     .money("USD"),
             ]))
@@ -137,8 +135,8 @@ pub mod counts {
         ) -> laravel::Result<StatsOverviewWidget> {
             Ok(StatsOverviewWidget::new([
                 //#region widgets/stats/5
-                Stat::count::<Customer>()
-                    .query(context.scope::<Customer>(Customer::query()))
+                Stat::of(context.scope::<Customer>(Customer::query()))
+                    .count()
                     .await?,
                 //#endregion widgets/stats/5
             ]))
@@ -161,14 +159,14 @@ pub mod numeric_aggregates {
             let orders = || context.scope::<Order>(Order::query());
             Ok(StatsOverviewWidget::new([
                 //#region widgets/stats/6
-                Stat::avg(Order::total)
-                    .query(orders())
+                Stat::of(orders())
                     .label("Average order")
+                    .avg(Order::total)
                     .await?
                     .money("USD"),
-                Stat::max(Order::total)
-                    .query(orders())
+                Stat::of(orders())
                     .label("Largest order")
+                    .max(Order::total)
                     .await?
                     .money("USD"),
                 //#endregion widgets/stats/6
@@ -191,14 +189,14 @@ pub mod record_scope {
         ) -> laravel::Result<StatsOverviewWidget> {
             Ok(StatsOverviewWidget::new([
                 //#region widgets/stats/7
-                Stat::count::<Product>()
-                    .query(
-                        context
-                            .scope::<Product>(Product::query())
-                            .filter(Product::stock.eq(0)),
-                    )
-                    .label("Out of stock")
-                    .await?,
+                Stat::of(
+                    context
+                        .scope::<Product>(Product::query())
+                        .filter(Product::stock.eq(0)),
+                )
+                .label("Out of stock")
+                .count()
+                .await?,
                 //#endregion widgets/stats/7
             ]))
         }
@@ -219,10 +217,10 @@ pub mod period_comparisons {
         ) -> laravel::Result<StatsOverviewWidget> {
             Ok(StatsOverviewWidget::new([
                 //#region widgets/stats/8
-                Stat::count::<Customer>()
-                    .query(context.scope::<Customer>(Customer::query()))
+                Stat::of(context.scope::<Customer>(Customer::query()))
                     .label("New customers")
                     .compare_previous(Customer::created_at, 30)
+                    .count()
                     .await?,
                 //#endregion widgets/stats/8
             ]))
@@ -272,12 +270,13 @@ pub mod sparklines {
         ) -> laravel::Result<StatsOverviewWidget> {
             //#region widgets/stats/12
             let orders = context.scope::<Order>(Order::query());
-            let days = Trend::count(orders.clone(), Order::placed_at)
+            let days = Trend::of(orders.clone(), Order::placed_at)
                 .per(Interval::Day)
                 .last(30)
+                .count()
                 .await?;
-            let stat = Stat::count::<Order>()
-                .query(orders)
+            let stat = Stat::of(orders)
+                .count()
                 .await?
                 .chart(days.iter().map(|day| day.aggregate));
             //#endregion widgets/stats/12

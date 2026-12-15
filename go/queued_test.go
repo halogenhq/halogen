@@ -6,6 +6,7 @@ import (
 	"testing"
 
 	laravel "go.laravel.com"
+	"go.laravel.com/auth"
 	"go.laravel.com/laraveltest"
 
 	"halogenhq.dev/halogen/internal/bind"
@@ -70,7 +71,7 @@ func TestAnImportsWorkFilesNameItAndNoOtherFileDoes(t *testing.T) {
 
 func TestAQueuedBulkRunsToastKeepsTheActionsTitles(t *testing.T) {
 	client := laraveltest.New(t, laravel.Options{})
-	panel := NewPanel("admin", func(context.Context, *storyUser) error { return nil })
+	panel := NewPanel("admin", func() auth.Ability[storyUser] { return func(context.Context, *storyUser) error { return nil } })
 	if problems := panel.languages.boot(); len(problems) > 0 {
 		t.Fatal(problems)
 	}

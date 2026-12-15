@@ -1,6 +1,6 @@
 ---
 title: QueryFilter
-description: Narrow a table through a function of its query, using a boolean control or a validated typed form.
+description: Narrow a table through a function of its query, with an on and off control or a validated typed form.
 type: reference
 related:
   - tables/filter-basics
@@ -12,17 +12,17 @@ prerequisites:
 filament: Filter
 ---
 
-`QueryFilter` narrows a table with a named function of the list's query.
+`QueryFilter` narrows a list with a function of its query, while a checkbox or a switch is on, or over the values of a form of its own.
 
 ## Usage
 
-Use a checkbox for a fixed condition, or a typed form for values that the query needs. `table.NewQueryFilter` names the filter, its key in `?filter[name]=`, and `QueryFunc` gives the function that narrows the list's query while the filter is on:
+Give the products table a **Low stock** switch. `table.NewQueryFilter` names the filter `low_stock`, its key in `?filter[low_stock]=`, and `QueryFunc` gives the function that narrows the list's query while the filter is on. It keeps the products with fewer than ten units:
 
 ::include[../../../go/examples/shop/docs/tables/query-filter/admin/products.go#tables/query-filter/1]{meta='title="admin/products.go"'}
 
-**Binds to:** the function that `QueryFunc` gives, over the resource's model and the panel's user; a filter with a form takes its function with `QueryWithFunc`, over the form's input struct as well.
+**Binds to:** the function that `QueryFunc` gives, over a `*model.Builder` of the resource's model and the panel's user. A filter with a form, `table.NewFormQueryFilter`, gives its function the form's input as well.
 
-**Checked at boot:** a filter without its function, and a function over another model, user or input than the resource's and the form's.
+**Checked at boot:** a filter without its function, and a function over another model or user than the resource's.
 
 <details>
 <summary>Boot error</summary>
@@ -35,32 +35,28 @@ laravel: the package *halogen.Panel[shop/models.User]: halogen: the admin panel'
 
 </details>
 
-```text
-laravel: the package *halogen.Panel[shop/models.User]: halogen: the admin panel's products resource: its table: the price filter has a form, which is neither a toggle nor on by default
-```
-
 ## Options
 
 | Option | Method | Takes | Does |
 |---|---|---|---|
 | [Switch control](#toggle) | `Toggle` | — | Shows a switch rather than a checkbox. |
 | [Default value](#default) | `Default` | — | Turns the filter on while the URL sets no filter. |
-| [Filter form](#schema) | `Schema` | `func(i *I) *form.Form` | Asks for the filter's value with a form. |
+| [Filter form](#schema) | `table.NewFormQueryFilter[I]` | `name string, build func(i *I) *form.Form` | Asks for the filter's value with a form over the input `I`. |
 | [Filter indicators](#indicators_with) | `IndicatorsFunc` | `func(input *I) []*table.Indicator` | The chips that say what a form's input keeps. |
 
-`Label` names the filter, in words or with a catalog's label that reads in the request's locale. The setters that every filter shares are in the [table package's documentation](https://pkg.go.dev/halogenhq.dev/halogen/table).
+`Label` names either filter, in words or with a catalog's label that reads in the request's locale, and `AlwaysVisible` keeps it shown. [Filter basics](filter-basics.md) covers what every filter shares.
 
 ## On or off
 
 ### Switch control [#toggle]
 
-`Toggle` draws an on and off query filter as a switch instead of a checkbox. A filter with a form can't use this mode.
+An on and off filter draws a checkbox. `Toggle` draws the **Low stock** switch instead.
 
 [`QueryFilter.Toggle` on pkg.go.dev](https://pkg.go.dev/halogenhq.dev/halogen/table#QueryFilter.Toggle)
 
 ### Default value [#default]
 
-`Default` turns the on and off filter on while the URL sets none of the table's filters, as when the list first opens. A filter with a form can't use this option.
+`Default` turns the filter on while the URL sets none of the table's filters, as when the list first opens. The orders' **To ship** switch keeps the pending and processing orders from the start:
 
 ::include[../../../go/examples/shop/docs/tables/query-filter/admin/orders.go#tables/query-filter/4]{meta='title="admin/orders.go"'}
 
@@ -68,29 +64,35 @@ laravel: the package *halogen.Panel[shop/models.User]: halogen: the admin panel'
 
 ## A form of its own
 
-### Schema
+### Filter form [#schema]
 
-`Schema` builds the filter's form over a probe of an input struct `I`, whose fields its fields point to, as a resource's form does over its model. `QueryWithFunc` then receives the input under `?filter[name][field]=`, once the fields' rules have validated it. Invalid or empty input leaves the query unchanged. A filter with a form can't combine with `Toggle` or `Default`.
+A price range is a form of two optional decimals. `table.NewFormQueryFilter` takes the filter's name and a function that builds its form over a probe of the input struct `PriceRange`, whose fields its fields point to, as a resource's form does over its model. Its `QueryFunc` receives the `*PriceRange` that the fields' rules validated, beside the query and the user, and applies each bound that the user gave:
 
 ::include[../../../go/examples/shop/docs/tables/query-filter/price/products.go#tables/query-filter/5]{meta='title="admin/products.go"'}
 
-[`QueryFilter.Schema` on pkg.go.dev](https://pkg.go.dev/halogenhq.dev/halogen/table#QueryFilter.Schema)
+The URL carries `?filter[price][min]=` and `?filter[price][max]=`. Empty input, or input that the rules refuse, leaves the list unfiltered by the price. A form filter is neither a switch nor on by default, so `NewFormQueryFilter` offers neither `Toggle` nor `Default`, and its `QueryFunc` and `IndicatorsFunc` take its own input type, so a function over another input doesn't compile.
+
+A form filter's fields collect values and nothing else, so a form action that runs on the server fails the boot, which names the filter's form and the action.
+
+[`table.NewFormQueryFilter` on pkg.go.dev](https://pkg.go.dev/halogenhq.dev/halogen/table#NewFormQueryFilter)
 
 ### Filter indicators [#indicators_with]
 
-`IndicatorsFunc` takes a function over the same input type and returns the chips above the list. `table.NewIndicator(label)` makes one; `Removable` lets the user clear the whole filter from it, and `Removing(&input.Field)` clears one field of the input and keeps the others. Without indicators, the filter's chip says its label.
+`IndicatorsFunc` takes a function over the filter's input and returns the chips above the list. `table.NewIndicator(label)` makes one. `Removing(&input.Min)` lets the user clear that field alone and keeps the others, so the **From** chip clears the lower bound and the upper chip its own. `Removable` clears the whole filter. Without indicators, the filter's chip says its label.
 
-[`QueryFilter.IndicatorsFunc` on pkg.go.dev](https://pkg.go.dev/halogenhq.dev/halogen/table#QueryFilter.IndicatorsFunc)
+[`FormQueryFilter.IndicatorsFunc` on pkg.go.dev](https://pkg.go.dev/halogenhq.dev/halogen/table#FormQueryFilter.IndicatorsFunc)
 
 ## Testing
 
-Visit the list with the filter on, `?filter[low_stock]=1`, or with a form's fields, `?filter[price][min]=100`, and assert the records it shows and hides with `halogentest`'s [table assertions](https://pkg.go.dev/halogenhq.dev/halogen/halogentest). Check that invalid input leaves the query unchanged:
+Visit the list with the filter on, `?filter[low_stock]=1`, and assert the records it shows and hides with `halogentest`'s [table assertions](https://pkg.go.dev/halogenhq.dev/halogen/halogentest). The admin's list keeps the lamp with three units and leaves out the lantern with forty:
 
 ::include[../../../go/examples/shop/docs/tables/query-filter/tests/products_test.go#tables/query-filter/6]{meta='title="tests/products_test.go"'}
 
+For the price form, send `?filter[price][min]=` or `?filter[price][max]=` and check each bound, then send input that the rules refuse and check that the list is unfiltered. [Test tables](../testing/tables.md) has the assertions.
+
 ## See also
 
-- Reference: [TernaryFilter](ternary-filter.md)
+- How-to: [Lay out filters](filter-layout.md)
+- Reference: [Filter basics](filter-basics.md)
 - Reference: [Query strings and saved-view state](../../shared/query.md)
-- Explanation: [Types, boot checks and request checks](../concepts/type-safety.md)
-- Explanation: [How a panel handles a request](../concepts/request-lifecycle.md)
+- Testing: [Test tables](../testing/tables.md)

@@ -4,7 +4,11 @@
 
 use std::marker::PhantomData;
 
+use laravel::db::Direction;
+
+use super::callback::SortCallback;
 use crate::ModelColumn;
+use crate::model_column::HasQuery;
 use crate::schema::props::SortLevel;
 
 /// The most levels that a sort takes from the query string. Further levels are ignored, so that a
@@ -28,16 +32,18 @@ impl SortDirection {
 }
 
 /// A level of a table's [`default_sort_by`](super::Table::default_sort_by): a column of the model
-/// `M` and its direction, or the resource's `#[sort(name)]` method.
+/// `M` and its direction, or a named sort, which its [`query_with`](Sort::query_with) orders.
 ///
 /// ```ignore
 /// table.default_sort_by([Sort::asc(Post::stage), Sort::desc(Post::published_at)])
-/// table.default_sort_by([Sort::named("next_occurrence", SortDirection::Asc)])
+/// table.default_sort_by([Sort::named("next_occurrence", SortDirection::Asc)
+///     .query_with(|query, direction| query.order_by(Meetup::starts_at.order(direction)))])
 /// ```
 pub struct Sort<M> {
     name: &'static str,
     direction: SortDirection,
-    method: bool,
+    named: bool,
+    order: Option<SortCallback>,
     model: PhantomData<fn() -> M>,
 }
 
@@ -46,7 +52,7 @@ impl<M> std::fmt::Debug for Sort<M> {
         formatter
             .debug_struct("Sort")
             .field("name", &self.name)
-            .field("method", &self.method)
+            .field("named", &self.named)
             .finish_non_exhaustive()
     }
 }
@@ -62,15 +68,14 @@ impl<M> Sort<M> {
         Self::column(column.name(), SortDirection::Desc)
     }
 
-    /// Sorts as the resource's `#[sort(name)]` method orders the query, in `direction`, which the
-    /// method receives: an order that no column holds, such as the upcoming meetups soonest first
-    /// and then the past ones. `sort=name` asks for it too.
+    /// Sorts as its [`query_with`](Self::query_with) orders the query, in `direction`: an order that
+    /// no column holds, such as the upcoming meetups soonest first and then the past ones.
+    /// `sort=name` asks for it too. Without `query_with`, it orders nothing, which the panel refuses
+    /// at boot.
     pub fn named(name: &'static str, direction: SortDirection) -> Self {
         Self {
-            name,
-            direction,
-            method: true,
-            model: PhantomData,
+            named: true,
+            ..Self::column(name, direction)
         }
     }
 
@@ -78,7 +83,8 @@ impl<M> Sort<M> {
         Self {
             name,
             direction,
-            method: false,
+            named: false,
+            order: None,
             model: PhantomData,
         }
     }
@@ -87,22 +93,38 @@ impl<M> Sort<M> {
         DefaultLevel {
             name: self.name,
             direction: self.direction,
-            method: self.method,
+            named: self.named,
+            order: self.order.clone(),
         }
     }
 }
 
+impl<M: HasQuery> Sort<M> {
+    /// Orders a named sort's records with `order`, which takes the model's query and the direction
+    /// that the level or the query string asks for, as Filament's `sortable(query: ..)` does:
+    /// `query_with(|query, direction| query.order_by(Meetup::starts_at.order(direction)))`.
+    pub fn query_with<F>(mut self, order: F) -> Self
+    where
+        F: Fn(M::Query, Direction) -> M::Query + Send + Sync + 'static,
+    {
+        self.order = Some(SortCallback::new(self.name, order));
+        self
+    }
+}
+
 /// A level of a table's default sort.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq)]
 pub(crate) struct DefaultLevel {
     pub name: &'static str,
     pub direction: SortDirection,
-    /// Whether a `#[sort(name)]` method orders the level, rather than the model column `name`.
-    pub method: bool,
+    /// Whether the level is a named sort, rather than the model column `name`.
+    pub named: bool,
+    /// What orders a named sort's records, its `query_with`.
+    pub order: Option<SortCallback>,
 }
 
 impl DefaultLevel {
-    pub(crate) fn to_schema(self) -> crate::schema::DefaultSort {
+    pub(crate) fn to_schema(&self) -> crate::schema::DefaultSort {
         crate::schema::DefaultSort {
             column: self.name.into(),
             descending: self.direction.is_descending(),
@@ -111,13 +133,13 @@ impl DefaultLevel {
 }
 
 /// What orders the records by a level of a sort.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq)]
 pub enum SortTarget {
     /// The model columns, or relation columns, in turn, as a column's
     /// [`sortable_by`](super::TextColumn::sortable_by) names them.
     Columns(Vec<&'static str>),
-    /// The resource's `#[sort(name)]` method of this name.
-    Method(&'static str),
+    /// A named sort's [`query_with`](Sort::query_with).
+    Query(SortCallback),
 }
 
 /// The levels of `value`, a query string's `sort`, as in `-published_at,title`: at most
@@ -188,15 +210,31 @@ mod tests {
     }
 
     #[test]
-    fn a_default_level_names_a_column_or_a_method() {
+    fn a_default_level_names_a_column_or_a_named_sort() {
         let stage = Sort::<Post>::asc(Post::TITLE).level();
         assert_eq!(
-            (stage.name, stage.direction, stage.method),
+            (stage.name, stage.direction, stage.named),
             ("title", SortDirection::Asc, false)
         );
         let latest = Sort::<Post>::desc(Post::CREATED_AT).level();
         assert_eq!(latest.direction, SortDirection::Desc);
         let next = Sort::<Post>::named("next_occurrence", SortDirection::Asc).level();
-        assert!(next.method);
+        assert!(next.named && next.order.is_none());
+    }
+
+    #[test]
+    fn a_named_sorts_closure_gets_the_direction() {
+        let next = Sort::<Post>::named("next_occurrence", SortDirection::Asc)
+            .query_with(|mut query, direction| {
+                query.push(format!("next occurrence {direction:?}"));
+                query
+            })
+            .level();
+        let order = next.order.expect("the named sort orders through its closure");
+        assert_eq!(order.name(), "next_occurrence");
+        assert_eq!(
+            order.apply(Vec::<String>::new(), Direction::Desc),
+            ["next occurrence Desc"]
+        );
     }
 }

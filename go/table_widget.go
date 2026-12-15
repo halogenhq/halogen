@@ -54,6 +54,9 @@ func (p *Panel[U]) tableData(r *web.Request, model reflect.Type, defaults bind.T
 	}
 	asked, _ := url.ParseQuery(r.URL.RawQuery)
 	query := resource.tableQuery(r)
+	if defaults.Tab != "" && !asked.Has("tab") {
+		query = resource.tableQuery(withTab(r, defaults.Tab))
+	}
 	if defaults.Sort != nil && asked.Get("sort") == "" {
 		query.Sort = []schema.SortLevel{*defaults.Sort}
 	}
@@ -144,22 +147,22 @@ func keepColumns(columns []schema.Column, names []string) []schema.Column {
 	return kept
 }
 
-// unaskedFilters returns the filters that rawQuery, a table's own query
-// string, leaves to filters: the tab, unless it names one, as the table's
-// tabs do, and the others, unless it sets any of the table's filters.
+// withTab returns r with tab=name in its query string, as a click on the
+// table's tab sends it, whose list opens that tab if the table has it.
+func withTab(r *web.Request, name string) *web.Request {
+	inner := r.Clone(r.Context())
+	inner.URL.RawQuery = strings.TrimPrefix(inner.URL.RawQuery+"&tab="+url.QueryEscape(name), "&")
+
+	return r.WithHTTP(inner)
+}
+
+// unaskedFilters returns filters, unless rawQuery, a table's own query
+// string, sets any of the table's filters.
 func unaskedFilters(filters map[string]schema.FilterValue, rawQuery string) map[string]schema.FilterValue {
-	filters = maps.Clone(filters)
 	for pair := range strings.SplitSeq(rawQuery, "&") {
 		escaped, _, _ := strings.Cut(pair, "=")
-		key, err := url.QueryUnescape(escaped)
-		if err != nil {
-			continue
-		}
-		switch {
-		case key == bind.TabKey || key == "filter["+bind.TabKey+"]":
-			delete(filters, bind.TabKey)
-		case strings.HasPrefix(key, "filter["):
-			maps.DeleteFunc(filters, func(name string, _ schema.FilterValue) bool { return name != bind.TabKey })
+		if key, err := url.QueryUnescape(escaped); err == nil && strings.HasPrefix(key, "filter[") {
+			return nil
 		}
 	}
 

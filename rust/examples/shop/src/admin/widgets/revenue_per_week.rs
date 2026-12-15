@@ -22,9 +22,10 @@ impl Widget for RevenuePerWeek {
         let paid = context
             .scope::<Order>(Order::query())
             .filter(Order::status.ne(OrderStatus::Cancelled));
-        let weeks = Trend::sum(paid, Order::placed_at, Order::total)
+        let weeks = Trend::of(paid, Order::placed_at)
             .per(Interval::Week)
             .last(16)
+            .sum(Order::total)
             .await?;
         Ok(ChartWidget::area()
             .trend("Revenue", &weeks)

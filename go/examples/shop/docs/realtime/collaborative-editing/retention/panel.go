@@ -18,7 +18,7 @@ import (
 
 // Panel prunes a draft left idle for a week.
 func Panel() *halogen.Panel[models.User] {
-	return halogen.NewPanel("admin", policies.ViewPanel()).
+	return halogen.NewPanel("admin", policies.ViewPanel).
 		Renderer(react.New()).
 		Broadcasting().
 		CollaborationDrafts(collaborative.CollaborationDrafts).

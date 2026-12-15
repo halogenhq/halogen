@@ -192,7 +192,7 @@ func planningPanels(t *testing.T, store *memoryDiscussions) (func(who staffer) *
 			ModerateDiscussionFor(below(2))
 	}
 	panel := func(id string) *halogen.Panel[staffer] {
-		return halogen.NewPanel(id, below(10)()).Renderer(renderer).DatabaseNotifications(notifications).Discussions(store).Pages(page())
+		return halogen.NewPanel(id, below(10)).Renderer(renderer).DatabaseNotifications(notifications).Discussions(store).Pages(page())
 	}
 	client := laraveltest.New(t, laravel.Options{
 		Packages:             []laravel.Package{notifications, panel("admin"), panel("write"), renderer},

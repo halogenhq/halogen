@@ -1,4 +1,4 @@
-import { searchesOptions, selectOptions } from '@halogenhq/core/filters';
+import { searchesOptions, selectOptions, type FilterOf } from '@halogenhq/core/filters';
 import { lazy } from 'react';
 import { Suspense } from '@/components/suspense';
 import { FilterSelect, type FilterProps } from '@/components/filters/filter-select';
@@ -10,7 +10,7 @@ const FilterCombobox = lazy(() =>
     import('@/components/filters/filter-combobox').then((module) => ({ default: module.FilterCombobox })),
 );
 
-export function SelectFilter(props: FilterProps) {
+export function SelectFilter(props: FilterProps<FilterOf<'SelectFilter'>>) {
     const t = useTranslator();
     const options = selectOptions(props.filter, t);
     if (!searchesOptions(props.filter, options)) return <FilterSelect {...props} options={options} />;

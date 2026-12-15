@@ -21,7 +21,7 @@ func (PendingComments) Heading(*widgets.Context[models.User, DashboardFilters]) 
 
 func (PendingComments) Content(context.Context, *widgets.Context[models.User, DashboardFilters]) (*widgets.TableWidget[models.Comment], error) {
 	return widgets.NewTableWidget[models.Comment]().
-		Filter(table.TabKey, "pending").
+		Tab("pending").
 		DefaultSort(func(c *models.Comment) *time.Time { return &c.CreatedAt }, table.SortDirectionDesc).
 		RecordActions(), nil
 }

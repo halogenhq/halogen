@@ -2913,12 +2913,14 @@ struct Newsroom;
 impl PanelPage for Newsroom {
     type User = Editor;
     const SLUG: &'static str = "";
+
+    fn title() -> halogen::i18n::Label {
+        "Newsroom".into()
+    }
 }
 
 impl Dashboard for Newsroom {
     type Filters = NewsroomFilters;
-
-    const TITLE: Option<&'static str> = Some("Newsroom");
 
     fn columns() -> schema::Columns {
         3.into()
@@ -2939,12 +2941,15 @@ struct Desk;
 impl PanelPage for Desk {
     type User = Editor;
     const SLUG: &'static str = "desk";
+
+    fn title() -> halogen::i18n::Label {
+        "Desk".into()
+    }
 }
 
 impl Dashboard for Desk {
     type Filters = NewsroomFilters;
 
-    const TITLE: Option<&'static str> = Some("Desk");
     const SHOULD_PERSIST_FILTERS: bool = true;
     const HAS_FILTERS_IN_MODAL: bool = true;
 

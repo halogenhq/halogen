@@ -14,7 +14,7 @@ import (
 // Panel returns the shop's panel, with its logos, its icons in the browser
 // and on a phone's home screen, and its blue.
 func Panel() *halogen.Panel[models.User] {
-	return halogen.NewPanel("admin", policies.ViewPanel()).
+	return halogen.NewPanel("admin", policies.ViewPanel).
 		Renderer(react.New()).
 		BrandLogo("/logo.svg").
 		DarkModeBrandLogo("/logo-dark.svg").

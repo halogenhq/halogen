@@ -630,8 +630,10 @@ pub struct TableQuery {
     pub cursor: Option<String>,
     /// The page size, `?per_page=..`.
     pub per_page: Option<u64>,
-    /// The filters' values, by filter name, and the open tab under `tab`.
+    /// The filters' values, by filter name, `?filter[status]=draft`.
     pub filters: BTreeMap<String, FilterValue>,
+    /// The open tab, `?tab=..`.
+    pub tab: Option<String>,
 }
 
 /// The views of a list that a user may apply: their own, then those that others share with the

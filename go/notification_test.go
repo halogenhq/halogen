@@ -68,7 +68,7 @@ func TestANotificationOpensNoScript(t *testing.T) {
 }
 
 func TestTheBellPollsAtMostEveryMillisecond(t *testing.T) {
-	message := boot(t, halogen.NewPanel("admin", everyone()).
+	message := boot(t, halogen.NewPanel("admin", everyone).
 		Renderer(halogentest.NewFixtureRenderer()).
 		DatabaseNotifications(databasenotifications.New("notifications")).
 		DatabaseNotificationsPollingInterval(time.Microsecond))
@@ -78,7 +78,7 @@ func TestTheBellPollsAtMostEveryMillisecond(t *testing.T) {
 }
 
 func TestAPanelsDatabaseNotificationsAreAPackageOfTheApplication(t *testing.T) {
-	message := boot(t, halogen.NewPanel("admin", everyone()).
+	message := boot(t, halogen.NewPanel("admin", everyone).
 		Renderer(halogentest.NewFixtureRenderer()).
 		DatabaseNotifications(databasenotifications.New("notifications")))
 	if !strings.Contains(message, "halogen: the admin panel shows database notifications that the application doesn't keep: list their databasenotifications value among its packages before the panel") {

@@ -23,7 +23,7 @@ A widget's `Heading` method gives its heading for the request, and its `Descript
 
 **Binds to:** labelled numeric datasets, coordinate points, or aggregates over model columns.
 
-**Compiles only on:** a `widgets.Summable` column for numeric aggregates, a `widgets.Moment` column for trends, and a pointer to a belongs-to relationship's field for a partition. A chart filter's options are a `widgets.Option`: a comparable type with a `Label() string` method.
+**Compiles only on:** a `widgets.Summable` column for numeric aggregates, a `widgets.Moment` column for trends, and a pointer to a belongs-to relationship's field for a partition, labelled by a pointer to the related model's `string` field. A chart filter's options are a `widgets.Option`: a comparable type with a `Label() string` method.
 
 <details>
 <summary>Compiler rejection</summary>
@@ -82,7 +82,7 @@ A series' values follow the labels' order. A later `Trend` or `Partition` replac
 
 ## Trends
 
-An aggregate's `Trend` method buckets its rows by a date or time column: `widgets.Count` counts them, and `Sum`, `Avg`, `Min` and `Max` compute over a numeric column. `Get` runs the trend:
+A trend reads in the same shape as a stat: the query, then the buckets, then the aggregate as the terminal call. `widgets.NewTrend` takes the query and a pointer to its model's date or time field. `Count` counts the rows of each bucket, and `Sum`, `Avg`, `Min` and `Max` compute over a numeric column, each with the request's context:
 
 ::include[../../../go/examples/shop/docs/widgets/charts/widgets/charts.go#widgets/charts/6]{meta='title="admin/widgets/charts.go"'}
 
@@ -93,7 +93,7 @@ An aggregate's `Trend` method buckets its rows by a date or time column: `widget
 | `Between(from, to date.Date)` | Includes the buckets of both civil dates. |
 | `FirstDayOfWeek(time.Weekday)` | Moves a week's first day from Monday. |
 
-A trend runs one aggregate query and fills the buckets without rows with zero. Timestamp buckets are in UTC. The labels follow the formatting locale, and an hour's or a minute's label is in the user's time zone. The bucket still in progress shows as a lighter bar or a hollow point, and the table labels it “so far”. An interval that `schema.Interval` doesn't name fails `Get` with an error.
+A trend runs one aggregate query and fills the buckets without rows with zero. Timestamp buckets are in UTC. The labels follow the formatting locale, and an hour's or a minute's label is in the user's time zone. The bucket still in progress shows as a lighter bar or a hollow point, and the table labels it “so far”. An interval that `schema.Interval` doesn't name fails the terminal call with an error.
 
 An average of a `numeric.Decimal` column, such as an order's `Total`, reads each bucket's sum and count of values, and divides them as decimals, rounded half-even to the sum's scale. A week adds up its days' sums and counts before it divides once, so no day's rounding carries into the week. An average of an integer or a float column is the database's, and a week weighs each day's average by its count of values. Each bucket's `Aggregate` is then the `float64` that the chart plots.
 
@@ -105,17 +105,19 @@ Each trend runs its own query, so trends drawn together need the same range:
 
 ## Partitions
 
-An aggregate's `Partition` method groups its rows by a belongs-to relationship and joins the related model for the groups' labels. This chart totals the units sold of each product:
+`widgets.NewPartition` groups the query's rows by a belongs-to relationship and joins the related model for the groups' labels, which `Labels` names. This chart totals the units sold of each product:
 
 ::include[../../../go/examples/shop/docs/widgets/charts/widgets/units_by_product.go#widgets/charts/8]{meta='title="admin/widgets/units_by_product.go"'}
 
-`Partition` takes the request's context, a pointer to the relationship's field of the model and the related model's text column for the labels, and runs one `GROUP BY`. The groups are ordered by their labels, and rows without a related record are left out. An average of a `numeric.Decimal` column divides each group's sum by its count of values as decimals, as a trend's does. A relationship of another kind, or a label column that the related model lacks, fails the partition with an error:
+`NewPartition` takes the query and a pointer to the relationship's field of the model, and `Labels` a pointer to the related model's text field. The terminal call, `Count`, `Sum`, `Avg`, `Min` or `Max`, takes the request's context and runs one `GROUP BY`. The groups are ordered by their labels, and rows without a related record are left out. An average of a `numeric.Decimal` column divides each group's sum by its count of values as decimals, as a trend's does.
+
+A relationship of another kind fails the terminal call with an error, and so does a partition without `Labels`:
 
 ```text
-a partition's labels: Product has no title column
+a partition by product labels its groups by a column of the related model: give it Labels
 ```
 
-[Partition API](https://pkg.go.dev/halogenhq.dev/halogen/widgets#Aggregate.Partition).
+[Partition API](https://pkg.go.dev/halogenhq.dev/halogen/widgets#Partition).
 
 ## Appearance
 

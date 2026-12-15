@@ -27,7 +27,7 @@ func TestAnItemUnderAnotherResourcesKeepsToItsGroupAndOneLevel(t *testing.T) {
 	astray := resource().Slug("astray").NavigationParentItem(top)
 	unregistered := resource().Slug("unregistered").NavigationParentItem(outside)
 
-	message := boot(t, halogen.NewPanel("admin", everyone()).
+	message := boot(t, halogen.NewPanel("admin", everyone).
 		NavigationItems(navigation.NewItem[user]("Analytics")).
 		Resources(top, middle, below, astray, unregistered))
 	for _, want := range []string{

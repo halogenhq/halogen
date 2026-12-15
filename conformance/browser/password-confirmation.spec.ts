@@ -2,7 +2,7 @@
 // role from the Staff list, the run leads to the confirm page, which asks for her authenticator app's code since she
 // has one, and the list opens the Change role modal on An Pham again once she answers. Within the confirmation's time
 // her next change runs at once, which puts An Pham back as an author, as the seed has her.
-import { SECRETS, expect, freshCode, logInFresh, records, test, toast } from './support';
+import { appCode, expect, logInThroughForm, records, SECRETS, test, toast } from './support';
 
 test('a role change waits for the admin to confirm it is them, then resumes', async ({ browser }) => {
     // A login of its own rather than the run's shared session, where another scenario may have confirmed it's her.
@@ -11,7 +11,7 @@ test('a role change waits for the admin to confirm it is them, then resumes', as
     const row = staff.filter({ hasText: 'An Pham' });
     const modal = page.getByRole('dialog', { name: 'Change their role' });
     const role = modal.getByRole('combobox', { name: 'Role' });
-    await logInFresh(page);
+    await logInThroughForm(page, 'admin');
     // The login document may have reached network idle before the dashboard's deferred requests even started.
     // Let the moderation queue arrive before a full navigation can interrupt it while it holds the session.
     const queue = page.getByRole('region', { name: 'Pending comments' });
@@ -28,7 +28,7 @@ test('a role change waits for the admin to confirm it is them, then resumes', as
     // No recent confirmation: the run changes nothing and leads to the confirm page, which asks for the second factor.
     await page.waitForURL((url) => url.pathname === '/admin/confirm-password');
     await expect(page.getByRole('heading', { name: "Confirm it's you" })).toBeVisible();
-    await page.getByLabel('Code', { exact: true }).fill(await freshCode(page, SECRETS['test@example.com']));
+    await page.getByLabel('Code', { exact: true }).fill(await appCode(SECRETS['test@example.com']));
 
     // The confirmation resumes on the list, with the modal open again on An Pham.
     await page.waitForURL((url) => url.pathname === '/admin/forge/staff');

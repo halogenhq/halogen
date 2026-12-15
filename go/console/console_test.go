@@ -100,7 +100,7 @@ func TestThePanelStubRendersGo(t *testing.T) {
 	}
 	// The panel admits nobody outside local development and tests until the
 	// application writes its own rule.
-	for _, want := range []string{"package admin", `"app/models"`, `halogen.NewPanel("admin", viewPanel())`, "Renderer(renderer.New())", "case config.Local, config.Testing:\n\t\t\treturn nil\n\t\tdefault:\n\t\t\treturn auth.Deny("} {
+	for _, want := range []string{"package admin", `"app/models"`, `halogen.NewPanel("admin", viewPanel)`, "Renderer(renderer.New())", "case config.Local, config.Testing:\n\t\t\treturn nil\n\t\tdefault:\n\t\t\treturn auth.Deny("} {
 		if !strings.Contains(string(source), want) {
 			t.Errorf("the panel doesn't hold %s:\n%s", want, source)
 		}

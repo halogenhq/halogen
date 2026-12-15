@@ -1,11 +1,12 @@
-// The Posts table on the seeded newsroom: the first load's JavaScript budget, the persistent layout, number pages and
-// per-page switching, search, sort, the ternary and select filters in the filters' modal, which applies them together,
-// the cells, row actions and selection gated by the policy, and bulk delete. It creates two drafts and deletes them.
+// The Posts table on the seeded newsroom: the first loads' JavaScript budgets, the login page's and the posts list's,
+// the persistent layout, number pages and per-page switching, search, sort, the ternary and select filters in the
+// filters' modal, which applies them together, the cells, row actions and selection gated by the policy, and bulk
+// delete. It creates two drafts and deletes them.
 import { gzipSync } from 'node:zlib';
 
 import type { Locator, Page } from '@playwright/test';
 
-import { columnHeaders, columnIndex, expect, logIn, records, test, toast } from './support';
+import { columnHeaders, columnIndex, expect, openDashboard, records, signIn, sessionFile, test, toast } from './support';
 
 /** The posts table, apart from the header widget's table of values. */
 const table = (page: Page) => page.getByRole('table', { name: 'Posts', exact: true });
@@ -61,7 +62,7 @@ async function visit(page: Page, pattern: RegExp, action: () => Promise<unknown>
     );
     await action();
     await response;
-    await page.waitForTimeout(150);
+    await page.waitForURL((url) => pattern.test(decodeURIComponent(url.href)));
 }
 
 async function choose(page: Page, label: string, option: string) {
@@ -87,6 +88,31 @@ async function createDraft(page: Page, title: string) {
     await toast(page, 'Post created').waitFor();
 }
 
+/** The gzipped size, in bytes, of every script at `urls`, as the browser downloads them on a first load. */
+async function gzippedSize(urls: Iterable<string>) {
+    let size = 0;
+    for (const url of urls) size += gzipSync(Buffer.from(await (await fetch(url)).arrayBuffer())).length;
+    return size;
+}
+
+// The posts list's whole first load in a browser with an empty cache: the shell, the layout, the list's page and table,
+// the chunks and icons that they import and the demo's asset module, as the network delivers them rather than as a
+// list of the build's file names. The first runs' annotations settle the budget.
+test("the posts list's whole first load", async ({ browser }) => {
+    const page = await (await browser.newContext({ storageState: sessionFile('admin') })).newPage();
+    const scripts = new Set<string>();
+    page.on('request', (request) => request.resourceType() === 'script' && scripts.add(request.url()));
+    await page.goto('/admin/forge/posts');
+    await rows(page).first().waitFor();
+    await page.waitForLoadState('networkidle');
+    const load = await gzippedSize(scripts);
+    test.info().annotations.push({
+        type: "the posts list's first load",
+        description: `${(load / 1024).toFixed(1)} KB of gzipped JavaScript in ${scripts.size} files`,
+    });
+    expect(load, "the posts list's first load needs under 450 KB of gzipped JavaScript").toBeLessThan(450 * 1024);
+});
+
 test('the posts table', async ({ page, browser, run }) => {
     const scripts = new Set<string>();
     page.on('request', (request) => request.resourceType() === 'script' && scripts.add(request.url()));
@@ -105,8 +131,7 @@ test('the posts table', async ({ page, browser, run }) => {
     // regrouped modules, which put a shared chunk of 2.4 KB on the login form's first load (P73: 263.5 KB).
     await page.goto('/admin/login');
     await page.getByLabel('Email address').waitFor();
-    let initial = 0;
-    for (const url of scripts) initial += gzipSync(Buffer.from(await (await fetch(url)).arrayBuffer())).length;
+    const initial = await gzippedSize(scripts);
     test.info().annotations.push({
         type: 'first load',
         description: `${(initial / 1024).toFixed(1)} KB of gzipped JavaScript in ${scripts.size} files`,
@@ -116,7 +141,8 @@ test('the posts table', async ({ page, browser, run }) => {
         "the first load includes the demo's asset module",
     ).toBe(true);
     expect(initial, 'the first load needs under 264.5 KB of gzipped JavaScript').toBeLessThan(264.5 * 1024);
-    await logIn(page);
+    await signIn(page, 'admin');
+    await openDashboard(page);
 
     // The sidebar stays mounted across visits.
     const sidebar = page.getByRole('complementary', { name: 'Sidebar' });
@@ -225,7 +251,7 @@ test('the posts table', async ({ page, browser, run }) => {
     // A viewer reads the posts, and the table is read-only for them (`read_only_for(PostPolicy::read_only)`): no
     // selection, no row actions and no column actions.
     const viewer = await browser.newPage();
-    await logIn(viewer, 'viewer@example.com');
+    await signIn(viewer, 'viewer');
     await viewer.goto('/admin/forge/posts');
     await rows(viewer).first().waitFor();
     const count = await rows(viewer).count();
@@ -254,7 +280,7 @@ test('the posts table', async ({ page, browser, run }) => {
 });
 
 test("the posts table keeps the viewer's column layout", async ({ page }) => {
-    await logIn(page);
+    await signIn(page, 'admin');
     await page.goto('/admin/forge/posts');
     await rows(page).first().waitFor();
     // The columns' headers, apart from the selection's.
@@ -343,7 +369,7 @@ test("the posts table keeps the viewer's column layout", async ({ page }) => {
 // T42.11: under a CPU four times slower, as in a loaded CI runner, Apply's close leaves the page before the table
 // renders its new layout.
 test('the Columns manager leaves the page once Apply closes it on a slow device', async ({ page }) => {
-    await logIn(page);
+    await signIn(page, 'admin');
     await page.goto('/admin/forge/posts');
     await rows(page).first().waitFor();
     const cpu = await page.context().newCDPSession(page);
@@ -364,7 +390,7 @@ test('the Columns manager leaves the page once Apply closes it on a slow device'
 
 test('the posts toolbar keeps one row, and its filters open in a wide modal of three columns', async ({ page }) => {
     await page.setViewportSize({ width: 1280, height: 800 });
-    await logIn(page);
+    await signIn(page, 'admin');
     await page.goto('/admin/forge/posts');
     const trigger = page.getByRole('button', { name: /^Filters/ });
     // The toolbar measures its controls before it shows those that fit, and the Filters button comes with the

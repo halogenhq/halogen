@@ -12,7 +12,7 @@ import (
 // Panel returns the admin panel, which asks before the user leaves a form
 // with unsaved changes.
 func Panel() *halogen.Panel[models.User] {
-	return halogen.NewPanel("admin", policies.ViewPanel()).
+	return halogen.NewPanel("admin", policies.ViewPanel).
 		Renderer(react.New()).
 		UnsavedChangesAlerts()
 }

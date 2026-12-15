@@ -445,7 +445,7 @@ func TestEachPreviewedPageDrawsItsPreview(t *testing.T) {
 			}
 			read(t, filepath.Join(previews, id+".json"), &scene)
 			client := tests.New(t, laraveltest.OptionFunc(func(_ testing.TB, options *laravel.Options) {
-				panel := halogen.NewPanel("admin", policies.ViewPanel()).Renderer(react.New()).Resources(sample.resource())
+				panel := halogen.NewPanel("admin", policies.ViewPanel).Renderer(react.New()).Resources(sample.resource())
 				options.Packages = []laravel.Package{react.New(), panel}
 			}))
 			admin := client.Create(factories.User)

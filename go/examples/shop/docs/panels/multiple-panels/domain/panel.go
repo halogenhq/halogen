@@ -13,7 +13,7 @@ import (
 // Panel answers at the root of warehouse.example.com.
 func Panel() *halogen.Panel[models.User] {
 	//#region panels/multiple-panels/5
-	return halogen.NewPanel("warehouse", policies.ViewPanel()).
+	return halogen.NewPanel("warehouse", policies.ViewPanel).
 		Domain("warehouse.example.com").
 		Path("/").
 		Renderer(react.New())

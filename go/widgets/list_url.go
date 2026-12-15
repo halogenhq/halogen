@@ -8,7 +8,6 @@ import (
 	"slices"
 	"strings"
 
-	"halogenhq.dev/halogen/internal/bind"
 	"halogenhq.dev/halogen/schema"
 )
 
@@ -36,7 +35,7 @@ func NewListURL[M any](resource listed[M]) *ListURL[M] {
 
 // Tab opens the list's tab name.
 func (l *ListURL[M]) Tab(name string) *ListURL[M] {
-	l.pairs = append(l.pairs, [2]string{"filter[" + bind.TabKey + "]", name})
+	l.pairs = append(l.pairs, [2]string{"tab", name})
 
 	return l
 }

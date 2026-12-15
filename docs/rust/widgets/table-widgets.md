@@ -16,7 +16,7 @@ Use `TableWidget<R>` to bring a resource's table to a [dashboard](dashboards.md)
 
 ## Usage
 
-In `OrdersToPack`, return a `TableWidget<OrderResource>` from `content`. Select the processing tab by default, show the oldest orders first and enable the resource's row actions.
+In `OrdersToPack`, return a `TableWidget<OrderResource>` from `content`. Open the processing tab by default, show the oldest orders first and enable the resource's row actions.
 
 ::include[../../../rust/examples/shop/docs/widgets/src/table_widgets.rs#widgets/table-widgets/1]{meta='title="src/admin/widgets/orders_to_pack.rs"'}
 
@@ -35,7 +35,7 @@ The widget's visibility ability and the resource's `view_any` both apply. The ta
 | [Resource table](#resource-table) | `new` | No argument | Use the resource's table |
 | [Columns](#columns) | `columns` | Model column tuple | Pick columns in display order |
 | [Query narrowing](#query-narrowing) | `query_with` | `Fn(Builder<Order>) -> Builder<Order>` for orders | Limit the query |
-| [Filter defaults](#filter-defaults) | `filter` | Name and filter value | Start with a filter or tab |
+| [Filter defaults](#filter-defaults) | `filter`, `tab` | Name and filter value, or a tab's name | Start with a filter or a tab |
 | [Sort defaults](#sort-defaults) | `default_sort` | Column and direction | Choose the initial sort |
 | [Page size](#page-size) | `per_page` | `u64` | Select an offered size |
 | [Record limits](#record-limits) | `limit`, `without_pagination` | Count or no argument | Hide the pager |
@@ -65,11 +65,11 @@ The closure receives a scoped builder. Capture owned values for predicates that 
 
 ### Filter defaults
 
-Pass `halogen::table::TAB` as the filter name to start on pending orders.
+`TableWidget::tab` opens one of the resource's tabs, here the pending orders. A name that isn't one of its tabs opens the table's default tab.
 
 ::include[../../../rust/examples/shop/docs/widgets/src/table_widgets.rs#widgets/table-widgets/4]
 
-A tab in the URL overrides the default tab alone. An explicit set of filters replaces all non-tab defaults together. Clearing filters sends an empty `filter[]` to keep those defaults off. Sorting, searching and paging preserve them.
+`filter` sets a filter's value by its name, such as one the dashboard's filters choose. A tab in the URL, `orders-to-pack[tab]=processing`, overrides the default tab alone. An explicit set of filters replaces all the filter defaults together. Clearing filters sends an empty `filter[]` to keep those defaults off. Sorting, searching and paging preserve them.
 
 ### Sort defaults
 

@@ -245,7 +245,7 @@ func TestMakePageWritesEachKindOfPage(t *testing.T) {
 	client.Command("make:halogen-page Profile --profile").AssertSuccessful().AssertErrorOutputContains("List it with `.Profile(ProfilePage())` on the panel.")
 	assertHolds(t, read(t, base, "admin/profile.go"), "form.NewTextInput(&p.CurrentPassword).Password().CurrentPassword()", `values["email"], values["email_verified_at"] = profile.Email, nil`)
 	client.Command("make:halogen-page SignUp --registration").AssertSuccessful().AssertErrorOutputContains("List it with `.Registration(SignUpPage())` on the panel.")
-	assertHolds(t, read(t, base, "admin/sign_up.go"), "return auth.NewRegistration(signUpForm, signUpAccount)", "UniqueIn(func(u *models.User) *string { return &u.Email })")
+	assertHolds(t, read(t, base, "admin/sign_up.go"), "return accounts.NewRegistration(signUpForm, signUpAccount)", "UniqueIn(func(u *models.User) *string { return &u.Email })")
 
 	if err := os.MkdirAll(filepath.Join(base, "models"), 0o755); err != nil {
 		t.Fatal(err)

@@ -102,7 +102,7 @@ A [cluster](../panels/clusters.md) adds its prefix and its sub-navigation. A [ne
 
 Each hook is a method of `ResourceHooks` with a default. The attribute declares the trait's associated types from its arguments: `Input` from `input`, `Configuration` from `configuration` and `Parent`, the parent resource's model, from `parent`, each `()` without it. In the signatures, `M` is the model and `U` the user.
 
-`form` and `table` are required. The attribute reads `form`, `table`, `infolist`, `export` and `rules` for the columns and relations they name, and it moves the methods marked `#[filter]`, `#[ternary]`, `#[tab]`, `#[search]` and `#[sort]`, which name the [table's queries](../tables/index.md), into an inherent `impl` of the resource. Any other function of the resource goes in an `impl` of its own.
+`form` and `table` are required. The attribute reads `form`, `table`, `infolist`, `export` and `rules` for the columns and relations they name. The [table's queries](../tables/index.md) that no column holds are closures in `table` itself: a query filter's, a tab's, a search's and a named sort's `query_with`. Any other function of the resource goes in an `impl` of its own.
 
 ### Page content and access
 

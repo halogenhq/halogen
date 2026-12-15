@@ -9,11 +9,12 @@ import (
 	"time"
 
 	laravel "go.laravel.com"
+	"go.laravel.com/auth"
 	"go.laravel.com/laraveltest"
 	"go.laravel.com/mail"
 
 	"halogenhq.dev/halogen"
-	"halogenhq.dev/halogen/auth"
+	"halogenhq.dev/halogen/accounts"
 	"halogenhq.dev/halogen/form"
 	"halogenhq.dev/halogen/halogentest"
 )
@@ -32,13 +33,13 @@ func (r reader) HasVerifiedEmail() bool       { return r.Verified }
 func (r reader) EmailForVerification() string { return r.Email }
 func (r *reader) MailAddress() mail.Address   { return mail.Address{Email: r.Email} }
 
-func readers() func(context.Context, *reader) error {
+func readers() auth.Ability[reader] {
 	return func(context.Context, *reader) error { return nil }
 }
 
 func TestThePanelServesItsAccountPagesAtTheSlugsItSets(t *testing.T) {
 	renderer := halogentest.NewFixtureRenderer()
-	panel := halogen.NewPanel("admin", readers()).Renderer(renderer).PasswordReset().
+	panel := halogen.NewPanel("admin", readers).Renderer(renderer).PasswordReset().
 		LoginRouteSlug("sign-in").
 		RequestPasswordResetRouteSlug("lost-password").
 		ResetPasswordRouteSlug("new-password").
@@ -72,7 +73,7 @@ func TestThePanelServesItsAccountPagesAtTheSlugsItSets(t *testing.T) {
 
 func TestARequestForAResetLinkAnswersOnceTheTimeboxHasPassed(t *testing.T) {
 	renderer := halogentest.NewFixtureRenderer()
-	panel := halogen.NewPanel("admin", readers()).Renderer(renderer).PasswordReset().Timebox(300 * time.Millisecond)
+	panel := halogen.NewPanel("admin", readers).Renderer(renderer).PasswordReset().Timebox(300 * time.Millisecond)
 	guest := laraveltest.New(t, laravel.Options{Packages: []laravel.Package{panel, renderer}}).Client.NewBrowser()
 
 	started := time.Now()
@@ -83,7 +84,7 @@ func TestARequestForAResetLinkAnswersOnceTheTimeboxHasPassed(t *testing.T) {
 }
 
 func TestAccountSlugsAndATimeboxThatCantWorkStopTheBoot(t *testing.T) {
-	message := boot(t, halogen.NewPanel("admin", everyone()).LoginRouteSlug("sign in").ResetPasswordRouteSlug("").Timebox(0))
+	message := boot(t, halogen.NewPanel("admin", everyone).LoginRouteSlug("sign in").ResetPasswordRouteSlug("").Timebox(0))
 	for _, problem := range []string{
 		`halogen: the admin panel: the login page's slug "sign in" isn't one path segment of letters, digits, - and _`,
 		`halogen: the admin panel: the login page's slug "" isn't one path segment of letters, digits, - and _`,
@@ -101,9 +102,9 @@ type nameOnly struct {
 }
 
 func TestASignUpFormWithoutTheLoginFieldStopsTheBoot(t *testing.T) {
-	page := auth.NewRegistration(func(p *nameOnly) *form.Form { return form.New(form.NewTextInput(&p.Name)) },
+	page := accounts.NewRegistration(func(p *nameOnly) *form.Form { return form.New(form.NewTextInput(&p.Name)) },
 		func(context.Context, nameOnly, string) (*reader, error) { return nil, nil })
-	err := halogen.NewPanel("admin", readers()).Renderer(halogentest.NewFixtureRenderer()).Registration(page).Check()
+	err := halogen.NewPanel("admin", readers).Renderer(halogentest.NewFixtureRenderer()).Registration(page).Check()
 	if want := "halogen: registration: add the login field email to the registration form"; err == nil || !strings.Contains(err.Error(), want) {
 		t.Errorf("the boot error %v doesn't say %q", err, want)
 	}

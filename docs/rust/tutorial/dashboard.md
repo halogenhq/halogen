@@ -25,7 +25,7 @@ Declare `pub mod widgets;` in `src/admin/mod.rs`. Build `ShopOverview` as a [sta
 
 ::include[../../../rust/examples/shop/src/admin/widgets/shop_overview.rs#tutorial/dashboard/1]{meta='title="src/admin/widgets/shop_overview.rs"'}
 
-The `paid` query includes every status except **Cancelled**. Revenue, order count and average order all use that query. Signups count customers by creation time, including customers who haven't ordered.
+The `paid` query includes every status except **Cancelled**. Revenue, order count and average order all use that query. Signups count customers by creation time, including customers who haven't ordered. Each figure and each trend starts from its query and ends in its aggregate, `sum`, `count` or `avg`, which runs it.
 
 In `src/admin/widgets/mod.rs`, declare `mod shop_overview;` and `pub use shop_overview::ShopOverview;`. Load the overview with the dashboard by calling `eager`.
 
@@ -35,7 +35,7 @@ Visit `/admin`. Each figure compares the last 30 days with the 30 days before th
 
 ## Revenue appears in weekly buckets
 
-Use `Trend::sum` with `Interval::Week` in `RevenuePerWeek`. Group by placement time and apply the same cancellation rule as the overview.
+In `RevenuePerWeek`, start a trend with `Trend::of` over the placement time, bucket it with `Interval::Week` and end it with `sum` over the order total. Apply the same cancellation rule as the overview.
 
 ::include[../../../rust/examples/shop/src/admin/widgets/revenue_per_week.rs#tutorial/dashboard/3]{meta='title="src/admin/widgets/revenue_per_week.rs"'}
 

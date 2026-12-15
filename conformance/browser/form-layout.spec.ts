@@ -5,7 +5,9 @@
 // profile, whose AI access is one card after the profile's own Save. It writes nothing.
 import type { Locator } from '@playwright/test';
 
-import { expect, logIn, test } from './support';
+import { expect, staff, test } from './support';
+
+test.use({ storageState: staff('admin') });
 
 const box = async (locator: Locator) => (await locator.boundingBox())!;
 
@@ -16,7 +18,6 @@ const middle = async (locator: Locator) => {
 
 test("a failed Next in the issue wizard focuses the step's first invalid field", async ({ page, errors }) => {
     errors.allow(/status of 422/);
-    await logIn(page);
     await page.goto('/admin/forge/issues/create');
 
     const answered = page.waitForResponse((response) => response.request().headers()['precognition'] === 'true');
@@ -31,7 +32,6 @@ test("a failed Next in the issue wizard focuses the step's first invalid field",
 
 test("the settings' inline labels keep hint actions and the toggle with their own fields", async ({ page }) => {
     await page.setViewportSize({ width: 1440, height: 900 });
-    await logIn(page);
     await page.goto('/admin/forge/website/settings');
 
     const email = page.getByLabel('Contact email', { exact: true });
@@ -56,7 +56,6 @@ test("the settings' inline labels keep hint actions and the toggle with their ow
 test("a staff member's flat Security sections keep their header and footer apart from their fields", async ({
     page,
 }) => {
-    await logIn(page);
     await page.goto('/admin/forge/staff/2/edit?tab=security');
     const password = page.getByRole('group', { name: 'Password' });
     const description = password.getByText('Leave it blank to keep the current one.');
@@ -73,7 +72,6 @@ test("a meetup's Agenda scrolls on a phone with every column usable, and a new s
     page,
 }) => {
     await page.setViewportSize({ width: 390, height: 844 });
-    await logIn(page);
     await page.goto('/admin/forge/meetups/6/edit');
 
     const agenda = page.getByRole('group', { name: 'Agenda' }).first().getByRole('table');
@@ -98,7 +96,6 @@ test("a meetup's Agenda scrolls on a phone with every column usable, and a new s
 });
 
 test("the profile's AI access is one card, after the profile's fields and their Save", async ({ page }) => {
-    await logIn(page);
     await page.goto('/admin/forge/profile');
     const access = page.getByRole('region', { name: 'AI access' });
     await expect(access).toBeVisible();

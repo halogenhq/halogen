@@ -1,13 +1,14 @@
-//! Aggregates typed by their columns: a [`Stat`]'s count or sum, a [`Trend`] of one per minute,
-//! hour, day, week, month or year, and a [`Partition`] of one per related record, so that adding
-//! up a column of text fails to compile.
+//! Aggregates typed by their columns, in one shape, as laravel-trend's: the query, then the shape,
+//! then the aggregate as the terminal call. A [`Stat`] of one value
+//! (`Stat::of(query).sum(Order::total)`), a [`Trend`] of one per minute, hour, day, week, month or
+//! year (`Trend::of(query, Post::published_at).per(Interval::Week).count()`), and a [`Partition`] of
+//! one per related record (`Partition::of(query, Post::category_id).labels(Category::name).count()`),
+//! so that adding up a column of text fails to compile.
 //!
 //! Every model runs them through [`Aggregates`], on its connection, with the SQL that reads alike
 //! on PostgreSQL, MySQL, MariaDB and SQLite.
 
-use std::future::{Future, IntoFuture};
 use std::marker::PhantomData;
-use std::pin::Pin;
 
 use laravel::db::{AssertSqlSafe, Builder, Decode, Driver, Expr, col};
 use laravel::model::Model;
@@ -17,7 +18,7 @@ use serde_json::Value;
 
 use super::Stat;
 use crate::form::to_wire;
-use crate::model_column::{DateTime, HasKey, HasQuery, KeyOf, ModelColumn, Text, label_for, table_rows};
+use crate::model_column::{DateTime, HasKey, HasQuery, KeyOf, ModelColumn, Text, label_for};
 use crate::resource::{BoxFuture, Labels};
 use crate::schema::{Interval, StatComparison};
 
@@ -26,7 +27,7 @@ use crate::schema::{Interval, StatComparison};
 #[diagnostic::on_unimplemented(
     message = "a stat or a trend can't add up a column of type `{Self}`",
     label = "this column isn't a number",
-    note = "`sum`, `avg`, `min` and `max` take an integer, `f32`, `f64` or `Decimal` column, or an `Option` of one; `count` counts the rows of any query"
+    note = "`sum`, `avg`, `min` and `max` take an integer, `f32`, `f64` or `Decimal` column, or an `Option` of one; `count` counts the rows of the query"
 )]
 pub trait Summable {
     /// The kind of number that the column's sum, smallest and largest value are.
@@ -183,11 +184,9 @@ pub trait Aggregates: HasQuery {
     /// The model's key column.
     fn key() -> &'static str;
 
-    /// The value of `aggregate` over `query`'s rows, or without a query, over all of the model's
-    /// records, of those `within` its dates when it is set: a number, or `null` when there is no row
-    /// to add up.
-    fn aggregate(query: Option<Self::Query>, aggregate: Aggregate, within: Option<Within>)
-    -> BoxFuture<'static, Value>;
+    /// The value of `aggregate` over `query`'s rows, of those `within` its dates when it is set: a
+    /// number, or `null` when there is no row to add up.
+    fn aggregate(query: Self::Query, aggregate: Aggregate, within: Option<Within>) -> BoxFuture<'static, Value>;
 
     /// The value of `aggregate` over `query`'s rows whose `date` column is at `from` or later and
     /// before `to`, per bucket of `interval`: each bucket that has a row, by its first moment in
@@ -212,6 +211,18 @@ pub trait Aggregates: HasQuery {
     ) -> BoxFuture<'static, Vec<(String, f64)>>;
 }
 
+/// A query whose rows a [`Stat`] aggregates, which names its model, so that `Stat::of(Post::query())`
+/// knows the model it counts: laravel-rust's `Builder<M>` of every model `M`, or a test's stand-in
+/// query.
+pub trait AggregateQuery: Send + Sized + 'static {
+    /// The model whose rows the query reads.
+    type Model: Aggregates + HasQuery<Query = Self>;
+}
+
+impl<M: Model> AggregateQuery for Builder<M> {
+    type Model = M;
+}
+
 impl<M: Model> Aggregates for M {
     fn model_name() -> &'static str {
         M::META.name
@@ -225,20 +236,14 @@ impl<M: Model> Aggregates for M {
         M::META.key.name()
     }
 
-    fn aggregate(query: Option<Builder<M>>, aggregate: Aggregate, within: Option<Within>) -> BoxFuture<'static, Value> {
+    fn aggregate(query: Builder<M>, aggregate: Aggregate, within: Option<Within>) -> BoxFuture<'static, Value> {
         let table = M::META.table;
         if is_exact_average(aggregate) {
             let column = col(format!("{table}.{}", aggregate.column));
-            let rows = match query {
-                Some(query) => dated(table, query, within).unordered().select_column(column.clone()),
-                None => dated(table, table_rows::<M>(), within),
-            };
+            let rows = dated(table, query, within).unordered().select_column(column.clone());
             return Box::pin(async move { Ok(aggregate.number.to_json(exact_average(rows, column).await?)) });
         }
-        match query {
-            Some(query) => aggregate_rows(table, dated(table, query, within), aggregate),
-            None => aggregate_rows(table, dated(table, table_rows::<M>(), within), aggregate),
-        }
+        aggregate_rows(table, dated(table, query, within), aggregate)
     }
 
     fn trend(
@@ -564,13 +569,13 @@ async fn groups<T: Decode + Send + 'static>(
         .collect())
 }
 
-/// A [`Stat`] whose value is an aggregate of a model's records, which awaiting it computes:
-/// `Stat::sum(Order::total).label("Revenue").await?`.
-#[must_use = "a stat's aggregate runs when it is awaited"]
+/// The aggregates of a query's rows that a [`Stat`] shows, which [`Stat::of`] starts: its label and
+/// comparison, then the aggregate as the terminal call, which runs it:
+/// `Stat::of(Order::query()).label("Revenue").sum(Order::total).await?`.
+#[must_use = "a stat runs at its terminal call: `count`, `sum`, `avg`, `min` or `max`"]
 pub struct StatAggregate<M: HasQuery> {
-    query: Option<M::Query>,
-    aggregate: Aggregate,
-    label: String,
+    query: M::Query,
+    label: Option<String>,
     comparison: Option<Comparison<M>>,
 }
 
@@ -588,84 +593,26 @@ impl<M: HasQuery> std::fmt::Debug for StatAggregate<M> {
 struct Comparison<M: HasQuery> {
     date: &'static str,
     days: u32,
-    copy: fn(&Option<M::Query>) -> Option<M::Query>,
+    copy: fn(&M::Query) -> M::Query,
 }
 
 impl Stat {
-    /// The number of the model's records, labelled with the model's name in plural, as its
-    /// resource's navigation item is: "Blog Posts" for `BlogPost`.
-    pub fn count<M: Aggregates>() -> StatAggregate<M> {
+    /// The aggregates of `query`'s rows, such as all of a model's, `Order::query()`, or those of
+    /// the user's scope, [`Context::scope`](super::Context::scope), which a terminal call computes:
+    /// `Stat::of(query).count()`.
+    pub fn of<Q: AggregateQuery>(query: Q) -> StatAggregate<Q::Model> {
         StatAggregate {
-            query: None,
-            aggregate: Aggregate::count(),
-            label: Labels::new(M::model_name()).navigation_label.text(),
+            query,
+            label: None,
             comparison: None,
         }
-    }
-
-    /// The sum of `column` over the model's records, `0` when there are none, as Laravel's `sum`.
-    pub fn sum<M: Aggregates, C>(column: C) -> StatAggregate<M>
-    where
-        C: ModelColumn<M>,
-        C::Value: Summable,
-    {
-        StatAggregate::of(Function::Sum, column)
-    }
-
-    /// The average of `column` over the model's records: a float, but a `Decimal` column's is
-    /// divided exactly and rounded half-even to the column's scale, and sent as text.
-    pub fn avg<M: Aggregates, C>(column: C) -> StatAggregate<M>
-    where
-        C: ModelColumn<M>,
-        C::Value: Summable,
-    {
-        StatAggregate::of(Function::Avg, column)
-    }
-
-    /// The smallest value of `column` among the model's records.
-    pub fn min<M: Aggregates, C>(column: C) -> StatAggregate<M>
-    where
-        C: ModelColumn<M>,
-        C::Value: Summable,
-    {
-        StatAggregate::of(Function::Min, column)
-    }
-
-    /// The largest value of `column` among the model's records.
-    pub fn max<M: Aggregates, C>(column: C) -> StatAggregate<M>
-    where
-        C: ModelColumn<M>,
-        C::Value: Summable,
-    {
-        StatAggregate::of(Function::Max, column)
     }
 }
 
 impl<M: Aggregates> StatAggregate<M> {
-    fn of<C>(function: Function, column: C) -> Self
-    where
-        C: ModelColumn<M>,
-        C::Value: Summable,
-    {
-        let label = label_for(column.name());
-        Self {
-            query: None,
-            aggregate: Aggregate::of(function, column),
-            label,
-            comparison: None,
-        }
-    }
-
-    /// Aggregates the records of `query` rather than all of the model's, such as those of the
-    /// user's scope, [`Context::scope`](super::Context::scope).
-    pub fn query(mut self, query: M::Query) -> Self {
-        self.query = Some(query);
-        self
-    }
-
     /// The stat's label, which defaults to the column's name, or for a count, the model's in plural.
     pub fn label(mut self, label: impl Into<String>) -> Self {
-        self.label = label.into();
+        self.label = Some(label.into());
         self
     }
 
@@ -685,19 +632,69 @@ impl<M: Aggregates> StatAggregate<M> {
         });
         self
     }
-}
 
-impl<M: Aggregates> IntoFuture for StatAggregate<M> {
-    type Output = laravel::Result<Stat>;
-    type IntoFuture = Pin<Box<dyn Future<Output = Self::Output> + Send>>;
+    /// The number of the query's rows, labelled with the model's name in plural unless
+    /// [`label`](Self::label) sets another, as its resource's navigation item is: "Blog Posts" for
+    /// `BlogPost`.
+    pub fn count(self) -> BoxFuture<'static, Stat> {
+        let label = Labels::new(M::model_name()).navigation_label.text();
+        self.run(Aggregate::count(), label)
+    }
 
-    fn into_future(self) -> Self::IntoFuture {
+    /// The sum of `column` over the query's rows, `0` when there are none, as Laravel's `sum`.
+    pub fn sum<C>(self, column: C) -> BoxFuture<'static, Stat>
+    where
+        C: ModelColumn<M>,
+        C::Value: Summable,
+    {
+        self.run_over(Function::Sum, column)
+    }
+
+    /// The average of `column` over the query's rows: a float, but a `Decimal` column's is divided
+    /// exactly and rounded half-even to the column's scale, and sent as text.
+    pub fn avg<C>(self, column: C) -> BoxFuture<'static, Stat>
+    where
+        C: ModelColumn<M>,
+        C::Value: Summable,
+    {
+        self.run_over(Function::Avg, column)
+    }
+
+    /// The smallest value of `column` among the query's rows.
+    pub fn min<C>(self, column: C) -> BoxFuture<'static, Stat>
+    where
+        C: ModelColumn<M>,
+        C::Value: Summable,
+    {
+        self.run_over(Function::Min, column)
+    }
+
+    /// The largest value of `column` among the query's rows.
+    pub fn max<C>(self, column: C) -> BoxFuture<'static, Stat>
+    where
+        C: ModelColumn<M>,
+        C::Value: Summable,
+    {
+        self.run_over(Function::Max, column)
+    }
+
+    fn run_over<C>(self, function: Function, column: C) -> BoxFuture<'static, Stat>
+    where
+        C: ModelColumn<M>,
+        C::Value: Summable,
+    {
+        let label = label_for(column.name());
+        self.run(Aggregate::of(function, column), label)
+    }
+
+    /// Runs `aggregate`, labelled `label` unless the stat sets its own.
+    fn run(self, aggregate: Aggregate, label: String) -> BoxFuture<'static, Stat> {
         let Self {
             query,
-            aggregate,
-            label,
+            label: set,
             comparison,
         } = self;
+        let label = set.unwrap_or(label);
         Box::pin(async move {
             let Some(Comparison { date, days, copy }) = comparison else {
                 let value = M::aggregate(query, aggregate, None).await?;
@@ -755,17 +752,16 @@ fn change(value: &Value, previous: &Value) -> Option<f64> {
     (previous != 0.0).then(|| (value - previous) / previous.abs())
 }
 
-/// An aggregate of a model's records per minute, hour, day, week, month or year of a date column,
-/// over a range of them, which awaiting it computes:
-/// `Trend::count(Post::query(), Post::created_at).per(Interval::Week).last(8).await?`.
+/// An aggregate of a query's rows per minute, hour, day, week, month or year of a date column, over
+/// a range of them, which the aggregate as the terminal call computes:
+/// `Trend::of(Post::query(), Post::created_at).per(Interval::Week).last(8).count().await?`.
 ///
 /// Every bucket of the range has a value, `0` for one without rows, so that a chart's labels are
 /// evenly spaced. The buckets follow the date column's time in UTC, as laravel-rust writes it, and
 /// read alike on PostgreSQL, MySQL, MariaDB and SQLite.
-#[must_use = "a trend runs when it is awaited"]
+#[must_use = "a trend runs at its terminal call: `count`, `sum`, `avg`, `min` or `max`"]
 pub struct Trend<M: HasQuery> {
     query: M::Query,
-    aggregate: Aggregate,
     date: &'static str,
     interval: Interval,
     week_start: Weekday,
@@ -814,73 +810,22 @@ impl TrendValue {
 }
 
 impl<M: Aggregates> Trend<M> {
-    fn new<D>(query: M::Query, date: D, aggregate: Aggregate) -> Self
+    /// The trend of `query`'s rows by `date`, a date column of their model: a bucket per day of the
+    /// last 30 unless [`per`](Self::per) and [`last`](Self::last) or [`between`](Self::between) set
+    /// others.
+    pub fn of<D>(query: M::Query, date: D) -> Self
     where
         D: ModelColumn<M>,
         D::Value: DateTime,
     {
         Self {
             query,
-            aggregate,
             date: date.name(),
             interval: Interval::Day,
             week_start: Weekday::Monday,
             range: Range::Last(30),
             model: PhantomData,
         }
-    }
-
-    /// The number of `query`'s rows per bucket of `date`.
-    pub fn count<D>(query: M::Query, date: D) -> Self
-    where
-        D: ModelColumn<M>,
-        D::Value: DateTime,
-    {
-        Self::new(query, date, Aggregate::count())
-    }
-
-    /// The sum of `column` over `query`'s rows per bucket of `date`.
-    pub fn sum<D, C>(query: M::Query, date: D, column: C) -> Self
-    where
-        D: ModelColumn<M>,
-        D::Value: DateTime,
-        C: ModelColumn<M>,
-        C::Value: Summable,
-    {
-        Self::new(query, date, Aggregate::of(Function::Sum, column))
-    }
-
-    /// The average of `column` over `query`'s rows per bucket of `date`.
-    pub fn avg<D, C>(query: M::Query, date: D, column: C) -> Self
-    where
-        D: ModelColumn<M>,
-        D::Value: DateTime,
-        C: ModelColumn<M>,
-        C::Value: Summable,
-    {
-        Self::new(query, date, Aggregate::of(Function::Avg, column))
-    }
-
-    /// The smallest value of `column` among `query`'s rows per bucket of `date`.
-    pub fn min<D, C>(query: M::Query, date: D, column: C) -> Self
-    where
-        D: ModelColumn<M>,
-        D::Value: DateTime,
-        C: ModelColumn<M>,
-        C::Value: Summable,
-    {
-        Self::new(query, date, Aggregate::of(Function::Min, column))
-    }
-
-    /// The largest value of `column` among `query`'s rows per bucket of `date`.
-    pub fn max<D, C>(query: M::Query, date: D, column: C) -> Self
-    where
-        D: ModelColumn<M>,
-        D::Value: DateTime,
-        C: ModelColumn<M>,
-        C::Value: Summable,
-    {
-        Self::new(query, date, Aggregate::of(Function::Max, column))
     }
 
     /// Buckets the rows per `interval`, a day unless set.
@@ -907,16 +852,51 @@ impl<M: Aggregates> Trend<M> {
         self.range = Range::Between(from.min(to), from.max(to));
         self
     }
-}
 
-impl<M: Aggregates> IntoFuture for Trend<M> {
-    type Output = laravel::Result<Vec<TrendValue>>;
-    type IntoFuture = Pin<Box<dyn Future<Output = Self::Output> + Send>>;
+    /// The number of the query's rows per bucket.
+    pub fn count(self) -> BoxFuture<'static, Vec<TrendValue>> {
+        self.run(Aggregate::count())
+    }
 
-    fn into_future(self) -> Self::IntoFuture {
+    /// The sum of `column` over the query's rows per bucket.
+    pub fn sum<C>(self, column: C) -> BoxFuture<'static, Vec<TrendValue>>
+    where
+        C: ModelColumn<M>,
+        C::Value: Summable,
+    {
+        self.run(Aggregate::of(Function::Sum, column))
+    }
+
+    /// The average of `column` over the query's rows per bucket.
+    pub fn avg<C>(self, column: C) -> BoxFuture<'static, Vec<TrendValue>>
+    where
+        C: ModelColumn<M>,
+        C::Value: Summable,
+    {
+        self.run(Aggregate::of(Function::Avg, column))
+    }
+
+    /// The smallest value of `column` among the query's rows per bucket.
+    pub fn min<C>(self, column: C) -> BoxFuture<'static, Vec<TrendValue>>
+    where
+        C: ModelColumn<M>,
+        C::Value: Summable,
+    {
+        self.run(Aggregate::of(Function::Min, column))
+    }
+
+    /// The largest value of `column` among the query's rows per bucket.
+    pub fn max<C>(self, column: C) -> BoxFuture<'static, Vec<TrendValue>>
+    where
+        C: ModelColumn<M>,
+        C::Value: Summable,
+    {
+        self.run(Aggregate::of(Function::Max, column))
+    }
+
+    fn run(self, aggregate: Aggregate) -> BoxFuture<'static, Vec<TrendValue>> {
         let Self {
             query,
-            aggregate,
             date,
             interval,
             week_start,
@@ -1051,16 +1031,15 @@ fn combine<'a>(function: Function, rows: impl Iterator<Item = &'a TrendRow>) -> 
     }
 }
 
-/// An aggregate of a model's records per related record, as one `GROUP BY` that joins the related
-/// model for its labels, which awaiting it computes:
-/// `Partition::count(posts, Post::category_id).labels(Category::name).await?`.
+/// An aggregate of a query's rows per related record, as one `GROUP BY` that joins the related
+/// model for its labels, which the aggregate as the terminal call computes once the partition has
+/// its labels: `Partition::of(posts, Post::category_id).labels(Category::name).count().await?`.
 ///
 /// It groups by a foreign key, as a relationship select writes one, so that a label of a model whose
 /// key the column can't hold fails to compile. A record without a related one is left out.
-#[must_use = "a partition runs when it is awaited, once it has its labels"]
+#[must_use = "a partition runs at its terminal call, once it has its labels"]
 pub struct Partition<M: HasQuery, K, L = ()> {
     query: M::Query,
-    aggregate: Aggregate,
     column: &'static str,
     key: PhantomData<fn() -> K>,
     labels: L,
@@ -1085,58 +1064,15 @@ pub struct PartitionValue {
 }
 
 impl<M: Aggregates, K> Partition<M, K> {
-    fn new<C>(query: M::Query, column: C, aggregate: Aggregate) -> Self
-    where
-        C: ModelColumn<M, Value = K>,
-    {
+    /// The partition of `query`'s rows by `column`, a foreign key of their model, which
+    /// [`labels`](Self::labels) labels by the related records.
+    pub fn of<C: ModelColumn<M, Value = K>>(query: M::Query, column: C) -> Self {
         Self {
             query,
-            aggregate,
             column: column.name(),
             key: PhantomData,
             labels: (),
         }
-    }
-
-    /// The number of `query`'s rows per value of `column`, a foreign key.
-    pub fn count<C: ModelColumn<M, Value = K>>(query: M::Query, column: C) -> Self {
-        Self::new(query, column, Aggregate::count())
-    }
-
-    /// The sum of `value` over `query`'s rows per value of `column`, a foreign key.
-    pub fn sum<C: ModelColumn<M, Value = K>, V>(query: M::Query, column: C, value: V) -> Self
-    where
-        V: ModelColumn<M>,
-        V::Value: Summable,
-    {
-        Self::new(query, column, Aggregate::of(Function::Sum, value))
-    }
-
-    /// The average of `value` over `query`'s rows per value of `column`, a foreign key.
-    pub fn avg<C: ModelColumn<M, Value = K>, V>(query: M::Query, column: C, value: V) -> Self
-    where
-        V: ModelColumn<M>,
-        V::Value: Summable,
-    {
-        Self::new(query, column, Aggregate::of(Function::Avg, value))
-    }
-
-    /// The smallest value of `value` among `query`'s rows per value of `column`, a foreign key.
-    pub fn min<C: ModelColumn<M, Value = K>, V>(query: M::Query, column: C, value: V) -> Self
-    where
-        V: ModelColumn<M>,
-        V::Value: Summable,
-    {
-        Self::new(query, column, Aggregate::of(Function::Min, value))
-    }
-
-    /// The largest value of `value` among `query`'s rows per value of `column`, a foreign key.
-    pub fn max<C: ModelColumn<M, Value = K>, V>(query: M::Query, column: C, value: V) -> Self
-    where
-        V: ModelColumn<M>,
-        V::Value: Summable,
-    {
-        Self::new(query, column, Aggregate::of(Function::Max, value))
     }
 
     /// Labels each group with `label`, a text column of the related model whose key the partition's
@@ -1150,7 +1086,6 @@ impl<M: Aggregates, K> Partition<M, K> {
     {
         Partition {
             query: self.query,
-            aggregate: self.aggregate,
             column: self.column,
             key: PhantomData,
             labels: PartitionLabels {
@@ -1162,12 +1097,50 @@ impl<M: Aggregates, K> Partition<M, K> {
     }
 }
 
-impl<M: Aggregates, K> IntoFuture for Partition<M, K, PartitionLabels> {
-    type Output = laravel::Result<Vec<PartitionValue>>;
-    type IntoFuture = Pin<Box<dyn Future<Output = Self::Output> + Send>>;
+impl<M: Aggregates, K> Partition<M, K, PartitionLabels> {
+    /// The number of the query's rows per group.
+    pub fn count(self) -> BoxFuture<'static, Vec<PartitionValue>> {
+        self.run(Aggregate::count())
+    }
 
-    fn into_future(self) -> Self::IntoFuture {
-        let groups = M::partition(self.query, self.aggregate, self.column, self.labels);
+    /// The sum of `value` over the query's rows per group.
+    pub fn sum<V>(self, value: V) -> BoxFuture<'static, Vec<PartitionValue>>
+    where
+        V: ModelColumn<M>,
+        V::Value: Summable,
+    {
+        self.run(Aggregate::of(Function::Sum, value))
+    }
+
+    /// The average of `value` over the query's rows per group.
+    pub fn avg<V>(self, value: V) -> BoxFuture<'static, Vec<PartitionValue>>
+    where
+        V: ModelColumn<M>,
+        V::Value: Summable,
+    {
+        self.run(Aggregate::of(Function::Avg, value))
+    }
+
+    /// The smallest value of `value` among the query's rows per group.
+    pub fn min<V>(self, value: V) -> BoxFuture<'static, Vec<PartitionValue>>
+    where
+        V: ModelColumn<M>,
+        V::Value: Summable,
+    {
+        self.run(Aggregate::of(Function::Min, value))
+    }
+
+    /// The largest value of `value` among the query's rows per group.
+    pub fn max<V>(self, value: V) -> BoxFuture<'static, Vec<PartitionValue>>
+    where
+        V: ModelColumn<M>,
+        V::Value: Summable,
+    {
+        self.run(Aggregate::of(Function::Max, value))
+    }
+
+    fn run(self, aggregate: Aggregate) -> BoxFuture<'static, Vec<PartitionValue>> {
+        let groups = M::partition(self.query, aggregate, self.column, self.labels);
         Box::pin(async move {
             Ok(groups
                 .await?
@@ -1181,8 +1154,147 @@ impl<M: Aggregates, K> IntoFuture for Partition<M, K, PartitionLabels> {
 #[cfg(test)]
 mod tests {
     use laravel::time::civil::{date, datetime};
+    use serde_json::json;
 
     use super::*;
+
+    /// The output of a future that is ready at once, as the stand-in's aggregates are.
+    fn ready<T>(future: impl Future<Output = T>) -> T {
+        let mut context = std::task::Context::from_waker(std::task::Waker::noop());
+        match std::pin::pin!(future).poll(&mut context) {
+            std::task::Poll::Ready(output) => output,
+            std::task::Poll::Pending => panic!("the future isn't ready"),
+        }
+    }
+
+    /// A stand-in model, whose aggregates are the value that its query holds.
+    struct GiftCard;
+
+    #[derive(Clone)]
+    struct GiftCards(Value);
+
+    impl HasQuery for GiftCard {
+        type Query = GiftCards;
+    }
+
+    impl AggregateQuery for GiftCards {
+        type Model = GiftCard;
+    }
+
+    struct Field<T>(&'static str, PhantomData<fn() -> T>);
+
+    impl<T> ModelColumn<GiftCard> for Field<T> {
+        type Value = T;
+
+        fn name(&self) -> &'static str {
+            self.0
+        }
+    }
+
+    const AMOUNT: Field<Decimal> = Field("amount", PhantomData);
+    const SOLD_AT: Field<Timestamp> = Field("sold_at", PhantomData);
+    const CATEGORY_ID: Field<i64> = Field("category_id", PhantomData);
+
+    impl Aggregates for GiftCard {
+        fn model_name() -> &'static str {
+            "GiftCard"
+        }
+
+        fn table() -> &'static str {
+            "gift_cards"
+        }
+
+        fn key() -> &'static str {
+            "id"
+        }
+
+        fn aggregate(query: GiftCards, _: Aggregate, _: Option<Within>) -> BoxFuture<'static, Value> {
+            Box::pin(async move { Ok(query.0) })
+        }
+
+        fn trend(
+            _: GiftCards,
+            _: Aggregate,
+            _: &'static str,
+            _: Interval,
+            _: Timestamp,
+            _: Timestamp,
+        ) -> BoxFuture<'static, Vec<TrendRow>> {
+            Box::pin(async { Ok(Vec::new()) })
+        }
+
+        fn partition(
+            query: GiftCards,
+            aggregate: Aggregate,
+            column: &'static str,
+            labels: PartitionLabels,
+        ) -> BoxFuture<'static, Vec<(String, f64)>> {
+            let label = format!(
+                "{:?} of {column} by {}.{}",
+                aggregate.function, labels.table, labels.column
+            );
+            Box::pin(async move { Ok(vec![(label, query.0.as_f64().unwrap_or_default())]) })
+        }
+    }
+
+    impl HasKey for GiftCard {
+        type Key = i64;
+
+        const KEY_COLUMN: &'static str = "id";
+    }
+
+    #[test]
+    fn a_stat_takes_its_query_first_and_its_aggregate_last() {
+        let count = ready(Stat::of(GiftCards(json!(42))).count()).unwrap();
+        assert_eq!(
+            serde_json::to_value(count).unwrap(),
+            json!({ "label": "Gift Cards", "value": 42 })
+        );
+        let sum = ready(Stat::of(GiftCards(Value::Null)).sum(AMOUNT)).unwrap();
+        assert_eq!(
+            serde_json::to_value(sum).unwrap(),
+            json!({ "label": "Amount", "value": 0 })
+        );
+        let labelled = ready(Stat::of(GiftCards(json!("12.50"))).label("Average card").avg(AMOUNT)).unwrap();
+        assert_eq!(
+            serde_json::to_value(labelled).unwrap(),
+            json!({ "label": "Average card", "value": "12.50", "numeric": {} })
+        );
+    }
+
+    #[test]
+    fn a_comparison_spans_at_least_a_day() {
+        let stat = Stat::of(GiftCards(json!(1))).compare_previous(SOLD_AT, 0);
+        assert_eq!(stat.comparison.map(|comparison| comparison.days), Some(1));
+    }
+
+    #[test]
+    fn a_partition_aggregates_once_it_has_its_labels() {
+        let groups = ready(
+            Partition::of(GiftCards(json!(3)), CATEGORY_ID)
+                .labels::<GiftCard, _>(Field::<String>("name", PhantomData))
+                .sum(AMOUNT),
+        )
+        .unwrap();
+        assert_eq!(
+            groups,
+            [PartitionValue {
+                label: "Sum of category_id by gift_cards.name".into(),
+                aggregate: 3.0,
+            }]
+        );
+    }
+
+    #[test]
+    fn a_trend_starts_from_its_query_and_date_with_the_last_30_days() {
+        let trend = Trend::of(GiftCards(Value::Null), SOLD_AT).per(Interval::Week).last(0);
+        assert_eq!((trend.date, trend.interval), ("sold_at", Interval::Week));
+        assert!(matches!(trend.range, Range::Last(1)));
+        assert!(matches!(
+            Trend::of(GiftCards(Value::Null), SOLD_AT).range,
+            Range::Last(30)
+        ));
+    }
 
     fn week(week_start: Weekday) -> Calendar {
         Calendar {
@@ -1379,8 +1491,6 @@ mod tests {
 
     #[test]
     fn a_comparison_is_a_fraction_of_the_previous_value() {
-        use serde_json::json;
-
         assert_eq!(change(&json!(112), &json!(100)), Some(0.12));
         assert_eq!(change(&json!("50"), &json!("100")), Some(-0.5));
         assert_eq!(change(&json!(3), &json!(0)), None);
@@ -1389,8 +1499,6 @@ mod tests {
 
     #[test]
     fn a_stat_formats_an_aggregate_that_arrives_as_text_as_a_number() {
-        use serde_json::json;
-
         let sum = Number::Decimal.to_json(Some("19523.00".parse().unwrap()));
         assert_eq!(
             serde_json::to_value(stat("Revenue".into(), sum.clone())).unwrap(),

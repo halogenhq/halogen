@@ -227,7 +227,7 @@ pub mod fulltext_2 {
     //#endregion tables/search/11
 }
 
-pub mod search_through_method_yours {
+pub mod search_through_a_closure {
     //#region tables/search/13
     use halogen::form::{Form, TextInput};
     use halogen::table::{Table, TextColumn};
@@ -248,20 +248,13 @@ pub mod search_through_method_yours {
         fn table(table: Table<Order>) -> Table<Order> {
             table
                 .columns((TextColumn::new(Order::number),))
-                .search_by("number_or_notes")
-        }
-
-        /// Order numbers are typed whole; notes are searched by any part.
-        #[search("number_or_notes")]
-        fn number_or_notes(
-            query: Builder<Order>,
-            _user: &User,
-            search: &str,
-        ) -> Builder<Order> {
-            query.filter(any([
-                Order::number.eq(search),
-                Order::notes.like(format!("%{search}%")),
-            ]))
+                // Order numbers are typed whole; notes are searched by any part.
+                .search_with(|query: Builder<Order>, _user: &User, search: &str| {
+                    query.filter(any([
+                        Order::number.eq(search),
+                        Order::notes.like(format!("%{search}%")),
+                    ]))
+                })
         }
     }
     //#endregion tables/search/13

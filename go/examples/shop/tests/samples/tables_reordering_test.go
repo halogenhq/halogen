@@ -20,7 +20,7 @@ import (
 
 func TestTheRankingCountsDownAndTheMenuFollowsIt(t *testing.T) {
 	client := tests.New(t, laraveltest.OptionFunc(func(_ testing.TB, options *laravel.Options) {
-		panel := halogen.NewPanel("admin", policies.ViewPanel()).
+		panel := halogen.NewPanel("admin", policies.ViewPanel).
 			Renderer(react.New()).
 			Resources(reordering.Categories().Table(reordering.RankingTable))
 		options.Packages = []laravel.Package{react.New(), panel}

@@ -8,25 +8,26 @@ import (
 	"go.laravel.com/mail"
 	"go.laravel.com/mailtest"
 
-	factors "halogenhq.dev/halogen/auth"
+	"halogenhq.dev/halogen/accounts"
+	"halogenhq.dev/halogen/internal/accountflows"
 )
 
 // WithMultiFactorChallengePassed acts as user after a successful challenge.
 func WithMultiFactorChallengePassed[U auth.Authenticatable](ctx context.Context, user *U) context.Context {
-	return factors.WithMultiFactorChallengePassed(auth.WithUser(ctx, user), *user)
+	return accountflows.WithChallengePassed(auth.WithUser(ctx, user), *user)
 }
 
 // AppAuthenticationCode reads the user's current code on the test clock.
 func AppAuthenticationCode[U auth.Authenticatable](t testing.TB, ctx context.Context, user *U) string {
 	t.Helper()
-	m := factors.NewMultiFactorAuthentication[U]().App(factors.NewAppAuthentication())
-	if err := m.Check(); err != nil {
+	factors := accountflows.NewMultiFactor(accounts.NewMultiFactorAuthentication[U]().App(accounts.NewAppAuthentication()))
+	if err := factors.Check(); err != nil {
 		t.Fatal(err)
 	}
-	if !m.State(user).App.IsEnabled {
+	if !factors.State(user).App.IsEnabled {
 		t.Fatal("the user has no authenticator app")
 	}
-	code, err := m.AppCode(ctx, user)
+	code, err := factors.AppCode(ctx, user)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -37,7 +38,7 @@ func AppAuthenticationCode[U auth.Authenticatable](t testing.TB, ctx context.Con
 func EmailAuthenticationCode(t testing.TB, emails *mailtest.Fake, recipient mail.Recipient) string {
 	t.Helper()
 	var code string
-	for _, item := range emails.Queued[factors.EmailAuthenticationCode]() {
+	for _, item := range emails.Queued[accounts.EmailAuthenticationCode]() {
 		if item.HasTo(recipient.MailAddress().Email) {
 			code = item.Mailable.Code
 		}

@@ -4,7 +4,7 @@
 // composer, whose mention list opens over the sheet, inside the view. It writes nothing.
 import type { Locator, Page } from '@playwright/test';
 
-import { expect, logIn, test } from './support';
+import { expect, signIn, test } from './support';
 
 const box = async (locator: Locator) => (await locator.boundingBox())!;
 
@@ -22,7 +22,7 @@ function within(page: Page, { x, y, width, height }: { x: number; y: number; wid
 }
 
 test("the rich editor's mentions, link form, focus ring and sticky toolbar", async ({ page }) => {
-    await logIn(page);
+    await signIn(page, 'admin');
     await page.goto('/admin/forge/posts/create');
     const editor = page.getByRole('textbox', { name: 'Content' });
     const toolbar = page.getByRole('toolbar', { name: 'Formatting of Content' });
@@ -78,7 +78,7 @@ test("the rich editor's mentions, link form, focus ring and sticky toolbar", asy
 });
 
 test("the discussion composer's mentions open over the sheet, inside the view", async ({ page }) => {
-    await logIn(page, 'editor@example.com');
+    await signIn(page, 'editor');
     await page.goto('/admin/forge/posts/58/edit');
     // Minh reads the panel in Vietnamese.
     await page.getByRole('button', { name: /^Thảo luận/ }).click();

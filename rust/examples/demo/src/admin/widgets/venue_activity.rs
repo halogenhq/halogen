@@ -35,10 +35,10 @@ impl Widget for VenueActivity {
             return Ok(StatsOverviewWidget::new([]).empty_state(empty));
         }
         Ok(StatsOverviewWidget::new([
-            Stat::count::<Meetup>().query(held()).label("Meetups held").await?,
-            Stat::sum(Meetup::reserved_seats)
-                .query(held())
+            Stat::of(held()).label("Meetups held").count().await?,
+            Stat::of(held())
                 .label("Seats reserved")
+                .sum(Meetup::reserved_seats)
                 .await?,
         ]))
     }

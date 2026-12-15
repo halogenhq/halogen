@@ -37,7 +37,10 @@ struct Insights;
 
 impl Cluster for Insights {
     const SLUG: &'static str = "insights";
-    const TITLE: &'static str = "Insights";
+
+    fn title() -> halogen::i18n::Label {
+        "Insights".into()
+    }
 }
 
 /// A dashboard of the cluster, first in its sub-navigation.
@@ -46,14 +49,16 @@ struct Metrics;
 impl PanelPage for Metrics {
     type User = User;
     const SLUG: &'static str = "metrics";
+    const NAVIGATION_SORT: Option<i32> = Some(1);
     const CLUSTER: Option<ClusterInfo> = Some(ClusterInfo::of::<Insights>());
+
+    fn title() -> halogen::i18n::Label {
+        "Metrics".into()
+    }
 }
 
 impl Dashboard for Metrics {
     type Filters = ();
-
-    const TITLE: Option<&'static str> = Some("Metrics");
-    const NAVIGATION_SORT: Option<i32> = Some(1);
 
     fn authorize(user: &User) -> impl Future<Output = laravel::Result<Access>> + Send {
         let access = match user.reads_metrics {
@@ -71,12 +76,8 @@ impl Dashboard for Metrics {
 /// A custom page of the cluster, with a badge of the reports to read and a header action.
 struct ReportsPage;
 
-impl CustomPage for ReportsPage {
+impl PanelPage for ReportsPage {
     type User = User;
-    type Props = ();
-    type Query = ();
-
-    const COMPONENT: &'static str = "Reports";
     const SLUG: &'static str = "reports";
     const NAVIGATION_SORT: Option<i32> = Some(2);
     const CLUSTER: Option<ClusterInfo> = Some(ClusterInfo::of::<Insights>());
@@ -84,6 +85,13 @@ impl CustomPage for ReportsPage {
     fn title() -> halogen::i18n::Label {
         "Reports".into()
     }
+}
+
+impl CustomPage for ReportsPage {
+    type Props = ();
+    type Query = ();
+
+    const COMPONENT: &'static str = "Reports";
 
     fn authorize(user: &User) -> impl Future<Output = laravel::Result<Access>> + Send {
         let access = match user.reads_reports {
@@ -129,17 +137,20 @@ impl PageAction<ReportsPage> for Share {
 /// A custom page that declares no cluster, which a registration may file in one.
 struct ArchivePage;
 
-impl CustomPage for ArchivePage {
+impl PanelPage for ArchivePage {
     type User = User;
-    type Props = ();
-    type Query = ();
-
-    const COMPONENT: &'static str = "Reports";
     const SLUG: &'static str = "archive";
 
     fn title() -> halogen::i18n::Label {
         "Archive".into()
     }
+}
+
+impl CustomPage for ArchivePage {
+    type Props = ();
+    type Query = ();
+
+    const COMPONENT: &'static str = "Reports";
 
     async fn authorize(_user: &User) -> laravel::Result<Access> {
         Ok(Access::allow())

@@ -24,7 +24,7 @@ import (
 )
 
 func TestThePluginLoadsItsReactModuleOnAReactPanel(t *testing.T) {
-	panel := halogen.NewPanel("admin", policies.ViewPanel()).Renderer(react.New()).
+	panel := halogen.NewPanel("admin", policies.ViewPanel).Renderer(react.New()).
 		RenderHooks(halogen.NewRenderHook[models.User](schema.RenderHookSidebarNavEnd, "StockAlertsNotice").Props(struct{}{})).
 		Plugins(targets.StockAlerts{})
 	client := tests.New(t, laraveltest.OptionFunc(func(_ testing.TB, o *laravel.Options) {
@@ -47,7 +47,7 @@ func TestTheBootRefusesAComponentThatNoModuleListsAndANameListedTwice(t *testing
 		panel *halogen.Panel[models.User]
 		want  string
 	}{
-		{halogen.NewPanel("admin", policies.ViewPanel()).Renderer(react.New()).Resources(stepper, shop.Categories(), shop.Tags()), "which none of the panel's asset modules lists"},
+		{halogen.NewPanel("admin", policies.ViewPanel).Renderer(react.New()).Resources(stepper, shop.Categories(), shop.Tags()), "which none of the panel's asset modules lists"},
 		{admin.Panel().AssetModules(halogen.NewAssetModule(react.New(), "/build/more.js").Components("LoginHelp")), "both list LoginHelp"},
 	} {
 		err := tc.panel.Check()

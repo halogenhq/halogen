@@ -25,7 +25,7 @@ func (OrdersToPack) Heading(*widgets.Context[models.User, struct{}]) string {
 // Content returns the orders' table.
 func (OrdersToPack) Content(context.Context, *widgets.Context[models.User, struct{}]) (*widgets.TableWidget[models.Order], error) {
 	return widgets.NewTableWidget[models.Order]().
-		Filter(table.TabKey, "processing").
+		Tab("processing").
 		DefaultSort(func(o *models.Order) *time.Time { return &o.PlacedAt }, table.SortDirectionAsc).
 		RecordActions(), nil
 }

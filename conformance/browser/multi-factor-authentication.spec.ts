@@ -9,7 +9,7 @@ import { readFileSync } from 'node:fs';
 
 import type { Page } from '@playwright/test';
 
-import { audit, CHALLENGE, expect, freshCode, logIn, test, toast } from './support';
+import { appCode, audit, CHALLENGE, expect, logInThroughForm, signIn, submitLogin, test, toast } from './support';
 
 const SET_UP = '/admin/multi-factor-authentication/set-up';
 
@@ -21,14 +21,6 @@ async function lastLink(pattern: RegExp) {
         );
     await expect.poll(() => links().length, { message: 'a link in the server log' }).toBeGreaterThan(0);
     return links().at(-1)!;
-}
-
-/** Submits the login form as `email` with `password`, without waiting for where it leads. */
-async function submitLogin(page: Page, email: string, password: string) {
-    await page.goto('/admin/login');
-    await page.getByLabel('Email address').fill(email);
-    await page.getByLabel('Password', { exact: true }).fill(password);
-    await page.getByRole('button', { name: 'Log in' }).click();
 }
 
 /** Logs `name` out through the user menu. */
@@ -43,13 +35,12 @@ test("a new editor sets their authenticator app up, then logs in with a code and
     browser,
     run,
 }) => {
-    test.setTimeout(180_000);
     const email = `mfa-${run}@example.com`;
     const name = `Second Factor ${run}`;
 
     // An admin invites an editor, who has no second factor yet, then gives them a password to log in with.
     const admin = await browser.newPage();
-    await logIn(admin);
+    await signIn(admin, 'admin');
     await admin.goto('/admin/forge/staff/create');
     await admin.getByLabel('Name', { exact: true }).fill(name);
     await admin.getByLabel('Email', { exact: true }).fill(email);
@@ -87,7 +78,7 @@ test("a new editor sets their authenticator app up, then logs in with a code and
     await expect(dialog.getByRole('img', { name: 'QR code of the setup key' })).toBeVisible();
     const secret = await dialog.getByLabel('Setup key', { exact: true }).inputValue();
     expect(secret, 'a base32 setup key').toMatch(/^[A-Z2-7]{32}$/);
-    await dialog.getByLabel('Code', { exact: true }).fill(await freshCode(page, secret));
+    await dialog.getByLabel('Code', { exact: true }).fill(await appCode(secret));
 
     // The recovery codes show once, until they say they saved them.
     const codes = page.getByRole('dialog', { name: 'Recovery codes' });
@@ -106,7 +97,7 @@ test("a new editor sets their authenticator app up, then logs in with a code and
     await page.waitForURL(CHALLENGE);
     await page.getByRole('heading', { name: "Confirm it's you" }).waitFor();
     await audit(page, 'the challenge');
-    await page.getByLabel('Code', { exact: true }).fill(await freshCode(page, secret));
+    await page.getByLabel('Code', { exact: true }).fill(await appCode(secret));
     await page.waitForURL('/admin/forge');
 
     // The one after takes a recovery code instead, which then no longer passes.
@@ -129,7 +120,7 @@ test("a new editor sets their authenticator app up, then logs in with a code and
 
 test('the admin adds a passkey on their profile, logs in with it, and removes it', async ({ page, browserName }) => {
     test.skip(browserName !== 'chromium', "the virtual authenticator is Chromium's");
-    await logIn(page);
+    await logInThroughForm(page, 'admin');
 
     // The laptop's fingerprint reader, as the browser's virtual authenticator.
     const devtools = await page.context().newCDPSession(page);

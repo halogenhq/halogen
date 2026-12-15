@@ -6,14 +6,14 @@
 // named for the run, and publishes a draft that it writes for the run.
 import type { Browser, Page } from '@playwright/test';
 
-import { expect, logIn, records, test, toast } from './support';
+import { expect, openDashboard, records, type Role, sessionFile, test, toast } from './support';
 
 const rows = (page: Page) => records(page.getByRole('table', { name: 'Comments' }));
 
 /** A browser of its own, logged in as the seeded staff member whose email is `email`. */
-async function staffPage(browser: Browser, email = 'test@example.com') {
-    const page = await (await browser.newContext()).newPage();
-    await logIn(page, email);
+async function staffPage(browser: Browser, role: Role = 'admin') {
+    const page = await (await browser.newContext({ storageState: sessionFile(role) })).newPage();
+    await openDashboard(page);
     return page;
 }
 
@@ -64,7 +64,7 @@ test('a change in one browser shows in the lists of the others', async ({ browse
 
 test("a publish shows the post's author a toast", async ({ browser, run }) => {
     const title = `Realtime draft ${run}`;
-    const contributor = await staffPage(browser, 'contributor@example.com');
+    const contributor = await staffPage(browser, 'contributor');
     await contributor.goto('/admin/forge/posts/create');
     await contributor.getByLabel('Title', { exact: true }).fill(title);
     // The contributor reads the panel in Vietnamese.

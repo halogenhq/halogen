@@ -21,7 +21,7 @@ import (
 )
 
 func TestStaffCanEditAnOrderButCannotDeleteItOrChangeAPhoneNumber(t *testing.T) {
-	panel := halogen.NewPanel("admin", policies.ViewPanel()).Renderer(react.New()).
+	panel := halogen.NewPanel("admin", policies.ViewPanel).Renderer(react.New()).
 		DatabaseNotifications(admin.Notifications).
 		Resources(admin.Orders().Policy(authorization.OrderPolicy()), admin.Customers().Form(authorization.ContactForm),
 			admin.OrderItems(), admin.Products(), admin.Categories(), admin.Tags())

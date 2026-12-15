@@ -10,7 +10,7 @@ use crate::http::PanelUser;
 use crate::panel::AnyPanel;
 use crate::resource::{SavedRecord, TableQuery, key_segment};
 use crate::schema::{self, Status};
-use crate::table::{EMPTY_OPTION, FilterValue, TAB};
+use crate::table::{EMPTY_OPTION, FilterValue};
 use crate::{ActionResult, Notification, NotificationAction, RedirectPage, Resource};
 
 /// What the list applies of the query that the request asks for, which the `query` prop returns,
@@ -55,9 +55,6 @@ pub(crate) fn applied(mut query: TableQuery, table: &schema::Table) -> TableQuer
         query.search = None;
     }
     query.filters.retain(|name, value| {
-        if name == TAB {
-            return true;
-        }
         let Some(filter) = table.filters.iter().find(|filter| filter.name == *name) else {
             return false;
         };

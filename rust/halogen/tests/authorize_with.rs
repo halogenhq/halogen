@@ -6,7 +6,7 @@ use halogen::custom::CustomPage;
 use halogen::form::Form;
 use halogen::i18n::Label;
 use halogen::testing::prelude::*;
-use halogen::{AbilitySubject, AssetModule, Page, Panel, PolicyAbility, any_user};
+use halogen::{AbilitySubject, AssetModule, Page, Panel, PanelPage, PolicyAbility, any_user};
 use laravel::auth::{Access, policy};
 use laravel::testing::prelude::*;
 
@@ -40,17 +40,20 @@ impl halogen::Page for ReportPage {
 /// A custom page that lets everyone in, drawn by the fixture's `Reports` component.
 struct DeskPage;
 
-impl CustomPage for DeskPage {
+impl PanelPage for DeskPage {
     type User = User;
-    type Props = ();
-    type Query = ();
-
-    const COMPONENT: &'static str = "Reports";
     const SLUG: &'static str = "desk";
 
     fn title() -> Label {
         "Desk".into()
     }
+}
+
+impl CustomPage for DeskPage {
+    type Props = ();
+    type Query = ();
+
+    const COMPONENT: &'static str = "Reports";
 
     async fn authorize(_user: &User) -> laravel::Result<Access> {
         Ok(Access::allow())

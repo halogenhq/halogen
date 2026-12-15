@@ -315,10 +315,11 @@ func (f *FileUpload) PanelLayout(layout schema.PanelLayout) *FileUpload {
 }
 
 // StoreFileNamesIn keeps the names that the files had on the user's
-// computer in field, a field of the same form, such as a form.Hidden: one
-// file's name, or a list's names by path in a JSON object. The save writes
-// them from the uploads it takes, whatever the input holds for the column.
-func (f *FileUpload) StoreFileNamesIn(field any) *FileUpload {
+// computer in field, a pointer to the probe's field of another field of the
+// same form, such as a form.Hidden: one file's name, or a list's names by
+// path in a JSON object. The save writes them from the uploads it takes,
+// whatever the input holds for the column.
+func (f *FileUpload) StoreFileNamesIn[V any](field *V) *FileUpload {
 	f.namesPtr = field
 
 	return f

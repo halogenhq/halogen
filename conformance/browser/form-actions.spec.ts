@@ -1,11 +1,12 @@
 // Actions in forms: an admin regenerates a staff member's API token beside its field, after confirming, and the field
 // shows the new token without a reload; Copy puts it on the clipboard, and the save writes it. It creates a staff
 // member whose email is unique to the run.
-import { expect, logIn, test } from './support';
+import { expect, staff, test } from './support';
+
+test.use({ storageState: staff('admin') });
 
 test("an admin regenerates a staff member's API token in the form", async ({ context, page, run }) => {
     await context.grantPermissions(['clipboard-read', 'clipboard-write']);
-    await logIn(page);
 
     await page.goto('/admin/forge/staff/create');
     await page.getByLabel('Name', { exact: true }).fill(`Token Holder ${run}`);

@@ -68,7 +68,7 @@ type TableLayout struct {
 type TableQuery struct {
 	// Cursor is the page of a cursor-paginated table, `?cursor=..`.
 	Cursor *string `json:"cursor"`
-	// Filters is the filters' values, by filter name, and the open tab under `tab`.
+	// Filters is the filters' values, by filter name.
 	Filters map[string]FilterValue `json:"filters"`
 	// Group is the group that keeps the records together, which orders them before the sort,
 	// `?group=stage` or `?group=-stage` for the groups from the highest value down.
@@ -85,6 +85,9 @@ type TableQuery struct {
 	// Sort is the columns to sort by, in turn, `?sort=-published_at,title`: each later one orders the
 	// records that the ones before it order alike.
 	Sort []SortLevel `json:"sort"`
+	// Tab is the open tab, `?tab=..`: one of the table's tabs, or else its default tab or its first;
+	// nil for a table without tabs.
+	Tab *string `json:"tab"`
 }
 
 // TableState is the state of a list that a saved view keeps: its query and the layout of its

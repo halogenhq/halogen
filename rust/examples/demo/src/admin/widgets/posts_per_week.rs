@@ -28,7 +28,7 @@ impl Widget for PostsPerWeek {
             .order_by(Category::name.asc())
             .get()
             .await?;
-        let weekly = |posts| Trend::count(posts, Post::published_at).per(Interval::Week).last(8);
+        let weekly = |posts| Trend::of(posts, Post::published_at).per(Interval::Week).last(8).count();
         let mut chart = ChartWidget::bar().stacked();
         for section in sections {
             let weeks = weekly(posts.clone().filter(Post::category_id.eq(section.id))).await?;

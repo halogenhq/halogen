@@ -17,7 +17,7 @@ import (
 // Panel returns the shop's panel, which writes numbers and dates in each
 // member's locale, or else as Spain does.
 func Panel() *halogen.Panel[models.User] {
-	return halogen.NewPanel("admin", policies.ViewPanel()).
+	return halogen.NewPanel("admin", policies.ViewPanel).
 		Renderer(react.New()).
 		FormattingLocale("es-ES").
 		FormattingLocaleFunc(func(_ *web.Request, user *models.User) (string, error) {

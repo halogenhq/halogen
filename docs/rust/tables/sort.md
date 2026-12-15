@@ -1,6 +1,6 @@
 ---
 title: Sort a table
-description: Configure sortable columns, multi-level defaults, custom sort methods and the placement of null values.
+description: Configure sortable columns, multi-level defaults, named sorts that order through a closure and the placement of null values.
 type: how-to
 related:
   - tables/column-basics
@@ -36,11 +36,17 @@ Use `Table::default_sort_by` for several levels. This `Table<Customer>` function
 
 ## Sort by an order that no column holds
 
-To show orders awaiting shipment first, pair `Sort::named` with a resource method carrying the same `#[sort]` name. The default uses `halogen::table::SortDirection`. The method receives `laravel::db::Direction` and returns the ordered `Builder<Order>`.
+To show the orders awaiting shipment first, declare a named sort with `Sort::named` and give it its order with `query_with`. The level's direction is a `halogen::table::SortDirection`. The closure receives the `Builder<Order>` and a `laravel::db::Direction`, the one the level or the URL asks for, and returns the ordered builder.
 
 ::include[../../../rust/examples/shop/docs/tables/src/sort.rs#tables/sort/3]{meta='title="src/admin/resources/orders.rs"'}
 
-In descending order, `waiting_first` puts null shipment times first, then sorts each set by placement time. Boot rejects an unmatched declaration or method. For a computed column backed by stored values, use `sortable_by` to name those columns.
+In descending order, `waiting_first` puts null shipment times first, then sorts each set by placement time. `sort=waiting_first` and `sort=-waiting_first` ask for it too. A named sort without `query_with` would order nothing, so the panel refuses to boot.
+
+```text
+OrderResource's `waiting_first` sort orders nothing: give `Sort::named("waiting_first", ..)` its order with `query_with`
+```
+
+For a computed column backed by stored values, use `sortable_by` to name those columns instead.
 
 ## Put empty values first
 
@@ -58,7 +64,7 @@ For a product SKU, choose `Collation::Binary` on the sortable column. Otherwise 
 
 The record key breaks ties in the direction of the final level. This keeps equal values in a stable order across pages. Concurrent writes can still move a record.
 
-[Cursor pagination](pagination.md#page-by-cursor) requires non-null stored sort and group values. Counts, named methods and full-text relevance can't supply that order. [Browser tables](client-side.md) compare loaded column values.
+[Cursor pagination](pagination.md#page-by-cursor) requires non-null stored sort and group values. Counts, named sorts and full-text relevance can't supply that order. [Browser tables](client-side.md) compare loaded column values.
 
 ## Troubleshooting
 

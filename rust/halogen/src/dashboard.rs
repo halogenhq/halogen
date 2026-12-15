@@ -16,20 +16,22 @@ use crate::cluster::ClusterInfo;
 use crate::form::options::{form_option_labels, form_options, related_models, related_resources};
 use crate::form::state::{after_validation_problem, live_fields_problem};
 use crate::form::{FileRules, Form};
-use crate::navigation::{Badge, NavigationParent};
-use crate::options::HasLabel;
-use crate::page::{AnyPage, Navigation, PanelPage};
+use crate::navigation::Badge;
+use crate::page::{AnyPage, Navigation, PanelPage, navigation};
 use crate::panel::AnyPanel;
 use crate::resource::BoxFuture;
-use crate::schema::{self, Columns, Icon, SelectOption, Version};
+use crate::schema::{self, Columns, SelectOption, Version};
 use crate::widgets::{Location, WidgetConfiguration, Widgets, filters, props};
 
 /// A dashboard: widgets in a grid, which read the dashboard's filters, under the panel's layout, with
 /// an item in the sidebar, a policy and actions in its header. A panel has as many as it needs, each
 /// at its [`SLUG`](PanelPage::SLUG) under the panel, and the one whose slug is empty is its home page,
-/// at the panel's own path. A dashboard at a slug of its own joins a [`Cluster`](crate::Cluster) with
-/// its [`CLUSTER`](PanelPage::CLUSTER), as `const CLUSTER: Option<ClusterInfo> =
-/// Some(ClusterInfo::of::<AudienceCluster>());`, under the cluster's path and in its sub-navigation.
+/// at the panel's own path, whose heading is the panel's own "Dashboard", translated, unless its
+/// [`title`](PanelPage::title) says otherwise. A dashboard at a slug of its own has a title, which
+/// its page and its sidebar item show, and its [`PanelPage`] sets its item as a custom page's does. It
+/// joins a [`Cluster`](crate::Cluster) with its [`CLUSTER`](PanelPage::CLUSTER), as
+/// `const CLUSTER: Option<ClusterInfo> = Some(ClusterInfo::of::<AudienceCluster>());`, under the
+/// cluster's path and in its sub-navigation.
 ///
 /// ```ignore
 /// #[derive(halogen::Input, Serialize, Deserialize)]
@@ -76,34 +78,6 @@ pub trait Dashboard: PanelPage {
     /// The filters that the widgets read: a struct that derives `halogen::Input`, or `()` for a
     /// dashboard without filters.
     type Filters: Input + Sync;
-
-    /// The dashboard's heading and the title of its browser tab: the panel's own "Dashboard",
-    /// translated, unless set. A dashboard at a slug of its own needs one, which its sidebar item shows.
-    const TITLE: Option<&'static str> = None;
-
-    /// The label of its sidebar item, its title unless set. The home dashboard is the panel's own
-    /// Dashboard item.
-    const NAVIGATION_LABEL: Option<&'static str> = None;
-
-    /// The icon of its sidebar item, if any.
-    const NAVIGATION_ICON: Option<Icon> = None;
-
-    /// The [`NavigationGroup`](crate::NavigationGroup) of its item, such as `Some(&Desk::Audience)`, a
-    /// value of the host's type of groups, which [`HasLabel`] names.
-    const NAVIGATION_GROUP: Option<&'static (dyn HasLabel + Sync)> = None;
-
-    /// Its item's place in its group, lowest first.
-    const NAVIGATION_SORT: Option<i32> = None;
-
-    /// The resource or the page whose item its item nests under, such as
-    /// `Some(NavigationParent::of::<SubscriberResource>())`.
-    const NAVIGATION_PARENT_ITEM: Option<NavigationParent> = None;
-
-    /// The icon in place of its item's icon while the dashboard is open.
-    const NAVIGATION_ACTIVE_ICON: Option<Icon> = None;
-
-    /// Whether the sidebar has an item for the dashboard, when it isn't the home dashboard.
-    const SHOULD_REGISTER_NAVIGATION: bool = true;
 
     /// Whether the browser remembers the filters that the user applied last, as a list remembers its
     /// query: a visit to the dashboard without filters in its query string, such as from the
@@ -234,9 +208,9 @@ impl<D: Dashboard> RegisteredDashboard<D> {
                 cluster.name(),
             ));
         }
-        if !Self::is_home() && D::TITLE.is_none_or(|title| title.trim().is_empty()) {
+        if !Self::is_home() && D::title().text().trim().is_empty() {
             problems.push(format!(
-                "{name} is at `{}` and has no title, which its page and sidebar item show: give it a `TITLE`",
+                "{name} is at `{}` and has no title, which its page and sidebar item show: give it a `title`",
                 D::SLUG,
             ));
         }
@@ -280,7 +254,7 @@ impl<D: Dashboard> RegisteredDashboard<D> {
         let form = self.filters.to_schema();
         schema::Dashboard {
             v: Version,
-            title: D::TITLE.unwrap_or_default().into(),
+            title: D::title().text(),
             url: String::new(),
             columns: D::columns().into_responsive(),
             filters: (!form.components.is_empty()).then_some(form),
@@ -424,15 +398,7 @@ impl<D: Dashboard> AnyPage<D::User> for RegisteredDashboard<D> {
 
     fn navigation(&self) -> Option<Navigation> {
         // The home dashboard is the panel's own Dashboard item.
-        let shown = D::SHOULD_REGISTER_NAVIGATION && !Self::is_home();
-        shown.then_some(Navigation {
-            label: D::NAVIGATION_LABEL.or(D::TITLE).unwrap_or_default().into(),
-            icon: D::NAVIGATION_ICON,
-            group: D::NAVIGATION_GROUP,
-            sort: D::NAVIGATION_SORT,
-            parent: D::NAVIGATION_PARENT_ITEM,
-            active_icon: D::NAVIGATION_ACTIVE_ICON,
-        })
+        navigation::<D>().filter(|_| !Self::is_home())
     }
 
     fn navigation_badge<'a>(&'a self, _user: &'a D::User) -> Option<BoxFuture<'a, Option<Badge>>> {

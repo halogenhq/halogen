@@ -9,6 +9,7 @@ import (
 	"testing"
 
 	"go.laravel.com"
+	"go.laravel.com/auth"
 	"go.laravel.com/laraveltest"
 
 	"halogenhq.dev/halogen"
@@ -27,7 +28,7 @@ func (operator) AuthRememberToken() string { return "" }
 // renderer draws.
 func application(t *testing.T) (*laraveltest.Client, string) {
 	t.Helper()
-	panel := halogen.NewPanel[operator]("admin", func(context.Context, *operator) error { return nil }).Renderer(halogentest.NewFixtureRenderer())
+	panel := halogen.NewPanel[operator]("admin", func() auth.Ability[operator] { return func(context.Context, *operator) error { return nil } }).Renderer(halogentest.NewFixtureRenderer())
 
 	return applicationOf(t, Commands(panel))
 }
@@ -267,7 +268,7 @@ func TestMakePanelWritesAnotherPanelAndTheTestThatItBoots(t *testing.T) {
 		AssertErrorOutputContains("give it a rule of its own in `contributorportal/panel.go`, then open /contributor-portal")
 	assertHolds(t, read(t, base, "contributorportal/panel.go"),
 		"package contributorportal",
-		`halogen.NewPanel("contributor-portal", viewPanel())`,
+		`halogen.NewPanel("contributor-portal", viewPanel)`,
 		"Renderer(renderer.New())",
 		`"app/models"`,
 		"The Contributor Portal panel admits nobody",

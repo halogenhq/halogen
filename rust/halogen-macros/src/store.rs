@@ -17,7 +17,6 @@ use crate::resource::{navigation, self_type};
 pub(crate) fn expand(args: TokenStream, block: ItemImpl) -> syn::Result<TokenStream> {
     let args = StoreArgs::parse(args)?;
     let resource = self_type(&block, "#[halogen::resource]", "StoreHooks", "MediaResource")?.clone();
-    check_unmarked(&block)?;
     let function = |name: &str| {
         block.items.iter().find_map(|item| match item {
             ImplItem::Fn(function) if function.sig.ident == name => Some(function),
@@ -322,28 +321,6 @@ pub(crate) fn expand(args: TokenStream, block: ItemImpl) -> syn::Result<TokenStr
             }
         };
     })
-}
-
-/// Rejects a method marked as a model's resource marks its filters, which a store-backed resource
-/// reads the list's query for itself.
-fn check_unmarked(block: &ItemImpl) -> syn::Result<()> {
-    for item in &block.items {
-        let ImplItem::Fn(function) = item else {
-            continue;
-        };
-        if function.attrs.iter().any(|attr| {
-            ["filter", "search", "sort", "tab", "ternary"]
-                .iter()
-                .any(|marker| attr.path().is_ident(marker))
-        }) {
-            return Err(syn::Error::new_spanned(
-                &function.sig.ident,
-                "a store-backed resource's store filters, searches and sorts its records itself, from the list's \
-                 query: remove this method's attribute",
-            ));
-        }
-    }
-    Ok(())
 }
 
 /// The resource's names: derived from the record's type unless given, under its cluster's slug when

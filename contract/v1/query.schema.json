@@ -276,7 +276,7 @@
                     "additionalProperties": {
                         "$ref": "#/$defs/FilterValue"
                     },
-                    "description": "The filters' values, by filter name, and the open tab under `tab`.",
+                    "description": "The filters' values, by filter name.",
                     "type": "object"
                 },
                 "group": {
@@ -328,6 +328,13 @@
                         "$ref": "#/$defs/SortLevel"
                     },
                     "type": "array"
+                },
+                "tab": {
+                    "description": "The open tab, `?tab=..`: one of the table's tabs, or else its default tab or its first; `null`\nfor a table without tabs.",
+                    "type": [
+                        "string",
+                        "null"
+                    ]
                 }
             },
             "required": [
@@ -338,7 +345,8 @@
                 "page",
                 "cursor",
                 "perPage",
-                "filters"
+                "filters",
+                "tab"
             ],
             "type": "object"
         },

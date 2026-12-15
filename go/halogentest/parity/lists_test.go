@@ -80,12 +80,12 @@ func filterForms(t testing.TB) []halogentest.Parts {
 			return table.New(table.NewTextColumn(&p.Title)).
 				Filters(
 					table.NewTernaryFilter(&p.Featured),
-					table.NewQueryFilter("reading_time").Label("Reading time").Schema(func(i *readingTime) *form.Form {
+					table.NewFormQueryFilter("reading_time", func(i *readingTime) *form.Form {
 						return form.New(
 							form.NewTextInput(&i.Min).Label("From").Integer(),
 							form.NewTextInput(&i.Max).Label("To").Integer(),
 						).Columns(2)
-					}),
+					}).Label("Reading time"),
 				).
 				FiltersLayout(schema.FiltersLayoutBelowContent).
 				FiltersFormSchema(table.NewFiltersGrid(1).Filters("reading_time"))

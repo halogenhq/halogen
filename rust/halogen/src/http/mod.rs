@@ -10,6 +10,7 @@ use serde::Serialize;
 
 pub(crate) use self::handlers::bulk_action_runs::summary as bulk_summary;
 pub(crate) use self::handlers::dashboard::show as home;
+use crate::page::Page;
 use crate::panel::AnyPanel;
 use crate::{Notification, PanelId, Status};
 
@@ -23,6 +24,12 @@ impl<U: Authenticatable + Serialize> PanelUser for U {}
 /// The URL of the panel `P`'s home, its own path, from its home route, which names its domain.
 pub(crate) fn home_url<U: PanelUser, P: PanelId>() -> laravel::Result<String> {
     laravel::url::route(home::<U, P>, ())
+}
+
+/// The URL of the schema page `P` in the panel `W`, from the page's route there, under the request's
+/// tenant.
+pub(crate) fn page_url<P: Page, W: PanelId>() -> laravel::Result<String> {
+    laravel::url::route(handlers::pages::show::<P, W>, crate::tenancy::route_params_in::<W>())
 }
 
 /// Counts an attempt under `key` against `limit`. One over the limit is

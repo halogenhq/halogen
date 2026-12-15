@@ -4,7 +4,9 @@
 // Tutorials has Databases and Web. It creates a draft named for the run.
 import type { Page } from '@playwright/test';
 
-import { expect, logIn, test, toast } from './support';
+import { expect, staff, test, toast } from './support';
+
+test.use({ storageState: staff('admin') });
 
 const OPTIONS = '/admin/forge/posts/fields/subcategory_id/options';
 
@@ -31,15 +33,16 @@ test('the subcategory offers the children of the category', async ({ page, run }
     /** Waits until the options have loaded `count` times in all, and checks that no other load follows. */
     async function loaded(count: number) {
         await expect.poll(() => answered).toBeGreaterThanOrEqual(count);
-        await page.waitForTimeout(400);
+        await page.clock.runFor(400);
         expect(loads, 'the options load once per change').toHaveLength(count);
     }
 
-    await logIn(page);
 
+    // The page's clock, which the checks that nothing more loads run on past the options' debounce.
+    await page.clock.install();
     await page.goto('/admin/forge/posts/create');
     await page.getByLabel('Title', { exact: true }).fill(`Filed post ${run}`);
-    await page.waitForTimeout(400);
+    await page.clock.runFor(400);
     expect(loads, 'a subcategory without a category loads no options').toEqual([]);
 
     await chooseCategory(page, 'News');

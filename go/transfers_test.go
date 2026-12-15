@@ -9,6 +9,7 @@ import (
 	"time"
 
 	laravel "go.laravel.com"
+	"go.laravel.com/auth"
 	"go.laravel.com/cache"
 	"go.laravel.com/laraveltest"
 	"go.laravel.com/web"
@@ -38,7 +39,7 @@ func TestAPanelsPruneKeepsTheFilesOfAnotherPanelOnTheSameDisk(t *testing.T) {
 	client := laraveltest.New(t, laravel.Options{}, laraveltest.FakeDisk("local"))
 	ctx := client.Context()
 	disk := client.Disk("local")
-	allow := func(context.Context, *storyUser) error { return nil }
+	allow := func() auth.Ability[storyUser] { return func(context.Context, *storyUser) error { return nil } }
 	daily := NewPanel("admin", allow).FilesDisk("local").ExportsRetention(24 * time.Hour)
 	weekly := NewPanel("admin-archive", allow).FilesDisk("local")
 	write := func(panel string) string {

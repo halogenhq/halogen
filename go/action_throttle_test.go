@@ -50,7 +50,7 @@ func onceAMinute(d *action.Definition[struct{}, struct{}]) *action.Definition[st
 func TestARunOverTheActionsRateLimitShowsItsOwnToast(t *testing.T) {
 	sent, count := 0, 0
 	renderer := halogentest.NewFixtureRenderer()
-	panel := halogen.NewPanel("admin", func(context.Context, *staffer) error { return nil }).Renderer(renderer).CustomPages(
+	panel := halogen.NewPanel("admin", func() auth.Ability[staffer] { return func(context.Context, *staffer) error { return nil } }).Renderer(renderer).CustomPages(
 		halogen.NewCustomPage(tallyPage{&count}).HeaderActions(action.NewPageAction(testEmail{&sent, onceAMinute})),
 	).AssetModules(testModule(renderer).Pages("Tally"))
 	client := laraveltest.New(t, laravel.Options{Packages: []laravel.Package{panel, renderer}})
@@ -77,7 +77,7 @@ func TestARateLimitedToastNeedsARateLimit(t *testing.T) {
 	unlimited := func(d *action.Definition[struct{}, struct{}]) *action.Definition[struct{}, struct{}] {
 		return d.RateLimitedNotificationFunc(func(time.Duration) action.Notification { return halogen.NewNotification("Later") })
 	}
-	panel := halogen.NewPanel("admin", func(context.Context, *staffer) error { return nil }).Renderer(renderer).CustomPages(
+	panel := halogen.NewPanel("admin", func() auth.Ability[staffer] { return func(context.Context, *staffer) error { return nil } }).Renderer(renderer).CustomPages(
 		halogen.NewCustomPage(tallyPage{&count}).HeaderActions(action.NewPageAction(testEmail{new(int), unlimited})),
 	)
 	_, err := laravel.New(laravel.Options{Packages: []laravel.Package{panel, renderer}})

@@ -12,6 +12,7 @@ import (
 	"time"
 
 	"go.laravel.com/auth"
+	"go.laravel.com/auth/social"
 	"go.laravel.com/crypt"
 	"go.laravel.com/date"
 	"go.laravel.com/db"
@@ -201,6 +202,18 @@ func (u User) EmailForVerification() string {
 // password reset and verification links.
 func (u *User) MailAddress() mail.Address {
 	return mail.Address{Name: u.Name, Email: u.Email}
+}
+
+// FindForSocialLogin finds the staff member whose address is their GitHub
+// account's verified address: the panel never creates an account, which
+// only admins do by inviting staff.
+func (User) FindForSocialLogin(ctx context.Context, profile *social.Profile) (*User, error) {
+	email := profile.VerifiedEmail()
+	if email == "" {
+		return nil, nil
+	}
+
+	return auth.ModelUsers[User]{}.FindForLogin(ctx, email)
 }
 
 // CanImpersonate lets only admins see a colleague's panel.

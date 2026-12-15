@@ -1,0 +1,475 @@
+//! The host's own fields, columns, entries, filters and layouts, which a component of its asset
+//! module draws.
+
+use std::marker::PhantomData;
+
+use serde::Serialize;
+use serde_json::Value;
+
+use crate::action::Input;
+use crate::entries::{EntryBase, EntryKind, entry, entry_component, form_entry};
+use crate::form::{Field, FormValue, HostLayout, LayoutChild, field};
+use crate::model_column::{HoldsValue, ModelColumn, Searchable};
+use crate::schema::{self, Custom};
+use crate::table::columns::CellStates;
+use crate::table::{Column, HostFilter, TableColumn, column};
+
+/// A form field whose control is a component of the host's asset module, such as a map that picks
+/// a location. The component receives the field's props with `Props` as `component.props`, and
+/// the field's state, the JSON of its [`Value`](Self::Value), which it writes back for the form to
+/// decode.
+///
+/// ```ignore
+/// #[derive(Serialize)]
+/// pub struct MapPickerProps {
+///     pub zoom: u8,
+/// }
+///
+/// pub struct MapPicker;
+///
+/// impl CustomField for MapPicker {
+///     const COMPONENT: &'static str = "MapPicker";
+///     type Props = MapPickerProps;
+///     type Value = Location;
+/// }
+///
+/// MapPicker::new(Venue::location, MapPickerProps { zoom: 13 }).required()
+/// ```
+///
+/// The field validates and writes like a built-in: its rules, conditions and visibility are the
+/// server's, and its value decodes into the column's type.
+pub trait CustomField: 'static {
+    /// The name that the asset module registers the component under, as in
+    /// `registerHalogenComponent('MapPicker', ..)`.
+    const COMPONENT: &'static str;
+
+    /// What the component receives besides the field's own props.
+    type Props: Serialize;
+
+    /// The value that the component writes, without its `Option`: the field binds to a column of
+    /// this type or an `Option` of it, and the component's `.schema.json` describes its JSON under
+    /// `$defs`.
+    type Value: FormValue;
+
+    /// The field of `column`, with `props` for its component.
+    ///
+    /// # Panics
+    ///
+    /// When `props` doesn't serialize to JSON, so that the panel fails to boot.
+    #[expect(
+        clippy::new_ret_no_self,
+        reason = "the implementing type names the component; `new` builds its field"
+    )]
+    #[track_caller]
+    fn new<M, C>(column: C, props: Self::Props) -> HostField<M, C::Value>
+    where
+        C: ModelColumn<M>,
+        C::Value: FormValue + HoldsValue<Self::Value>,
+    {
+        HostField {
+            field: Field::new(column.name(), <C::Value as FormValue>::NULLABLE),
+            component: component_name(Self::COMPONENT),
+            props: props_value(props),
+            model: PhantomData,
+        }
+    }
+}
+
+/// A table column whose cells are a component of the host's asset module, which receives the
+/// cell's value and record, and `Props` as `column.props`, as [`CustomField`] describes.
+pub trait CustomColumn: 'static {
+    /// The name that the asset module registers the component under.
+    const COMPONENT: &'static str;
+
+    /// What the component receives besides the column's own props.
+    type Props: Serialize;
+
+    /// The value that the component shows, without its `Option`, as [`CustomField::Value`] is.
+    type Value;
+
+    /// The column of `column`, with `props` for its component.
+    ///
+    /// # Panics
+    ///
+    /// When `props` doesn't serialize to JSON, so that the panel fails to boot.
+    #[expect(
+        clippy::new_ret_no_self,
+        reason = "the implementing type names the component; `new` builds its column"
+    )]
+    #[track_caller]
+    fn new<M, C>(column: C, props: Self::Props) -> HostColumn<M, C::Value>
+    where
+        C: ModelColumn<M>,
+        C::Value: HoldsValue<Self::Value>,
+    {
+        HostColumn {
+            column: Column::new(column.name()),
+            component: component_name(Self::COMPONENT),
+            props: props_value(props),
+            tooltip: None,
+            description: None,
+            cells: CellStates::default(),
+            model: PhantomData,
+        }
+    }
+}
+
+/// An entry that is a component of the host's asset module, which receives the record's value and
+/// `Props` as `component.props`, as [`CustomField`] describes.
+pub trait CustomEntry: 'static {
+    /// The name that the asset module registers the component under.
+    const COMPONENT: &'static str;
+
+    /// What the component receives besides the entry's own props.
+    type Props: Serialize;
+
+    /// The value that the component shows, without its `Option`, as [`CustomField::Value`] is.
+    type Value;
+
+    /// The entry of `column`, with `props` for its component.
+    ///
+    /// # Panics
+    ///
+    /// When `props` doesn't serialize to JSON, so that the panel fails to boot.
+    #[expect(
+        clippy::new_ret_no_self,
+        reason = "the implementing type names the component; `new` builds its entry"
+    )]
+    #[track_caller]
+    fn new<M, C>(column: C, props: Self::Props) -> HostEntry<M>
+    where
+        C: ModelColumn<M>,
+        C::Value: HoldsValue<Self::Value>,
+    {
+        HostEntry {
+            entry: EntryBase::new(column.name()),
+            component: component_name(Self::COMPONENT),
+            props: props_value(props),
+        }
+    }
+}
+
+/// A table filter whose control is a component of the host's asset module, such as a map on which
+/// the user picks a place and a distance. The component receives the filter's schema with `Props`
+/// as `filter.props` and the filter's value, and writes back the [`Value`](Self::Value) as an object
+/// of its fields, which the list's query string carries as `filter[name][key]=value`.
+///
+/// ```ignore
+/// #[derive(Input, Serialize, Deserialize)]
+/// pub struct Near {
+///     pub venue: i64,
+///     pub km: u32,
+/// }
+///
+/// pub struct VenueRadius;
+///
+/// impl CustomFilter for VenueRadius {
+///     const COMPONENT: &'static str = "VenueRadius";
+///     type Props = VenueRadiusProps;
+///     type Value = Near;
+/// }
+///
+/// table.filters((VenueRadius::new("near", VenueRadiusProps { zoom: 11 })
+///     .label("Near a venue")
+///     .query_with(|query: Builder<Meetup>, _user: &User, near: &Near| {
+///         query.filter(Meetup::venue_id.eq(near.venue))
+///     }),))
+/// ```
+///
+/// The filter's `query_with` closure receives the value typed, once it decodes as `Value` does; a
+/// value that doesn't leaves the list unfiltered by it, as a
+/// [`QueryFilter`](crate::table::QueryFilter)'s form does.
+pub trait CustomFilter: 'static {
+    /// The name that the asset module registers the component under.
+    const COMPONENT: &'static str;
+
+    /// What the component receives besides the filter's own props.
+    type Props: Serialize;
+
+    /// The value that the component writes and the filter's `query_with` closure reads, which
+    /// derives [`Input`] as an action's modal does.
+    type Value: Input + Sync;
+
+    /// The filter that reads `filter[name]`, with `props` for its component.
+    ///
+    /// # Panics
+    ///
+    /// When `props` doesn't serialize to JSON, so that the panel fails to boot.
+    #[track_caller]
+    fn new<M>(name: &'static str, props: Self::Props) -> HostFilter<M, Self::Value> {
+        HostFilter::new(name, component_name(Self::COMPONENT), props_value(props))
+    }
+}
+
+/// A layout whose component of the host's asset module draws the components it holds, each of which
+/// the panel renders in a slot that the component places, such as a card with a stamp in its corner.
+/// The component receives the layout's schema with `Props` as `component.props`, and its children as
+/// slots, in their order.
+///
+/// ```ignore
+/// pub struct Postcard;
+///
+/// impl CustomLayout for Postcard {
+///     const COMPONENT: &'static str = "Postcard";
+///     type Props = PostcardProps;
+/// }
+///
+/// Postcard::new(PostcardProps { stamp: "Hà Nội".into() }).schema((TextInput::new(Meetup::title),))
+/// ```
+///
+/// Its fields are the form's own, and it shows and hides as a [`Group`](crate::form::Group) does.
+pub trait CustomLayout: 'static {
+    /// The name that the asset module registers the component under.
+    const COMPONENT: &'static str;
+
+    /// What the component receives besides the layout's own props.
+    type Props: Serialize;
+
+    /// The layout, with `props` for its component, in a form or an infolist, which Rust infers from
+    /// where it is.
+    ///
+    /// # Panics
+    ///
+    /// When `props` doesn't serialize to JSON, so that the panel fails to boot.
+    #[expect(
+        clippy::new_ret_no_self,
+        reason = "the implementing type names the component; `new` builds its layout"
+    )]
+    #[track_caller]
+    fn new<C: LayoutChild + ?Sized>(props: Self::Props) -> HostLayout<C> {
+        HostLayout::new(component_name(Self::COMPONENT), props_value(props))
+    }
+}
+
+/// The field that [`CustomField::new`] makes, of a column of `M` whose type is `V`.
+pub struct HostField<M, V> {
+    field: Field,
+    component: &'static str,
+    props: Value,
+    model: PhantomData<fn() -> (M, V)>,
+}
+
+impl<M, V> std::fmt::Debug for HostField<M, V> {
+    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        formatter
+            .debug_struct("HostField")
+            .field("component", &self.component)
+            .finish_non_exhaustive()
+    }
+}
+
+impl<M, V> HostField<M, V> {
+    /// Sets the value the create page starts with, which a create also writes when the input
+    /// leaves the field out.
+    ///
+    /// # Panics
+    ///
+    /// When `value` doesn't serialize to JSON, so that the panel fails to boot.
+    #[track_caller]
+    pub fn default(mut self, value: impl Into<V>) -> Self
+    where
+        V: Serialize,
+    {
+        let value = serde_json::to_value(value.into())
+            .unwrap_or_else(|error| panic!("a field's default must serialize to JSON: {error}"));
+        self.field.set_default(value);
+        self
+    }
+
+    fn to_builtin(&self) -> schema::CustomField {
+        schema::CustomField {
+            component: self.component.into(),
+            field: self.field.base(),
+            custom: Custom::Field,
+            props: self.props.clone(),
+        }
+    }
+}
+
+field!(HostField<V>);
+
+/// The column that [`CustomColumn::new`] makes, of a column of `M` whose type is `V`.
+pub struct HostColumn<M, V> {
+    column: Column,
+    component: &'static str,
+    props: Value,
+    tooltip: Option<String>,
+    description: Option<&'static str>,
+    cells: CellStates<M>,
+    model: PhantomData<fn() -> (M, V)>,
+}
+
+impl<M, V> std::fmt::Debug for HostColumn<M, V> {
+    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        formatter
+            .debug_struct("HostColumn")
+            .field("component", &self.component)
+            .finish_non_exhaustive()
+    }
+}
+
+impl<M, V> HostColumn<M, V> {
+    /// Lets users sort the table by this column.
+    pub fn sortable(mut self) -> Self {
+        self.column.set_sortable();
+        self
+    }
+
+    /// Includes this column in the table's search, which ignores case and accents, as a
+    /// [`TextColumn`](crate::table::TextColumn)'s does.
+    pub fn searchable(mut self) -> Self
+    where
+        V: Searchable,
+    {
+        self.column.set_searchable();
+        self
+    }
+
+    /// Searches the column for the exact text, telling case and accents apart, as for paths and
+    /// codes.
+    pub fn without_search_folding(mut self) -> Self
+    where
+        V: Searchable,
+    {
+        self.column.set_search_folded(false);
+        self
+    }
+
+    /// Gives the column a search of its own under its header, `search_columns[name]=..`, beside the
+    /// table's search. It makes the column searchable.
+    pub fn searchable_individually(mut self) -> Self
+    where
+        V: Searchable,
+    {
+        self.column.set_searchable_individually();
+        self
+    }
+
+    /// Leaves the column out of the table's search, which a column searched on its own may not need.
+    pub fn without_global_search(mut self) -> Self
+    where
+        V: Searchable,
+    {
+        self.column.set_without_global_search();
+        self
+    }
+
+    /// Shows `tooltip` on hover or focus of each cell, around the component.
+    pub fn tooltip(mut self, tooltip: impl Into<String>) -> Self {
+        self.tooltip = Some(tooltip.into());
+        self
+    }
+
+    /// Shows the text that `tooltip` gives each record on hover or focus of its cell, or none for
+    /// `None`, in place of [`tooltip`](Self::tooltip)'s. The list runs it on the server, for each row.
+    pub fn tooltip_with<R: Into<Option<String>>>(mut self, tooltip: impl Fn(&M) -> R + Send + Sync + 'static) -> Self {
+        self.cells.tooltip = Some(Box::new(move |record| tooltip(record).into()));
+        self
+    }
+
+    /// Shows the record's value of `column` below the component, smaller and muted.
+    pub fn description<C: ModelColumn<M>>(mut self, column: C) -> Self {
+        self.column.set_description(column.name());
+        self.description = Some(column.name());
+        self
+    }
+
+    /// Shows the text that `description` gives each record below the component, smaller and muted, in
+    /// place of [`description`](Self::description)'s column. The list runs it on the server, for each
+    /// row.
+    pub fn description_with<R: Into<Option<String>>>(
+        mut self,
+        description: impl Fn(&M) -> R + Send + Sync + 'static,
+    ) -> Self {
+        self.cells.description = Some(Box::new(move |record| description(record).into()));
+        self
+    }
+}
+
+column!(HostColumn<V>);
+
+impl<M: 'static, V: 'static> TableColumn<M> for HostColumn<M, V> {
+    fn to_schema(&self) -> schema::Column {
+        schema::CustomColumn {
+            component: self.component.into(),
+            column: self.column.base(),
+            tooltip: self.tooltip.clone(),
+            description: self.description.map(Into::into),
+            custom: Custom::Column,
+            props: self.props.clone(),
+        }
+        .into()
+    }
+
+    fn column(&self) -> &Column {
+        &self.column
+    }
+
+    fn column_mut(&mut self) -> &mut Column {
+        &mut self.column
+    }
+
+    fn cell_state(&self, record: &M) -> Option<schema::CellState> {
+        self.cells.of(record)
+    }
+}
+
+/// The entry that [`CustomEntry::new`] makes, of a column of `M`.
+pub struct HostEntry<M> {
+    entry: EntryBase<M>,
+    component: &'static str,
+    props: Value,
+}
+
+impl<M> std::fmt::Debug for HostEntry<M> {
+    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        formatter
+            .debug_struct("HostEntry")
+            .field("component", &self.component)
+            .finish_non_exhaustive()
+    }
+}
+
+impl<M: 'static> EntryKind<M> for HostEntry<M> {
+    fn base(&self) -> &EntryBase<M> {
+        &self.entry
+    }
+
+    fn base_mut(&mut self) -> &mut EntryBase<M> {
+        &mut self.entry
+    }
+
+    fn to_builtin(&self) -> schema::Component {
+        schema::CustomEntry {
+            component: self.component.into(),
+            entry: self.entry.to_schema(),
+            custom: Custom::Entry,
+            props: self.props.clone(),
+        }
+        .into()
+    }
+}
+
+entry!([] HostEntry<M>);
+entry_component!([] HostEntry<M>);
+form_entry!([] HostEntry<M>);
+
+/// `component`, which names a registered component.
+///
+/// # Panics
+///
+/// When it is blank, which no registered component is named.
+#[track_caller]
+fn component_name(component: &'static str) -> &'static str {
+    assert!(
+        !component.trim().is_empty(),
+        "a custom component's `COMPONENT` is empty: give it the name that the asset module registers"
+    );
+    component
+}
+
+#[track_caller]
+fn props_value(props: impl Serialize) -> Value {
+    serde_json::to_value(props)
+        .unwrap_or_else(|error| panic!("a custom component's props must serialize to JSON: {error}"))
+}

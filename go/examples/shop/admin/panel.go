@@ -5,7 +5,7 @@ package admin
 //#region panels/index/1
 import (
 	"halogenhq.dev/halogen"
-	"halogenhq.dev/halogen/auth"
+	"halogenhq.dev/halogen/accounts"
 	"halogenhq.dev/halogen/navigation"
 	"halogenhq.dev/halogen/react"
 	"halogenhq.dev/halogen/savedviews"
@@ -29,7 +29,7 @@ import (
 // alerts plugin tells the admins at the end of the sidebar how many products
 // run low, and downloads their list.
 func Panel() *halogen.Panel[models.User] {
-	return halogen.NewPanel("admin", policies.ViewPanel()).
+	return halogen.NewPanel("admin", policies.ViewPanel).
 		BrandName("Shop").
 		Renderer(react.New()).
 		BrandLogo("/logo.svg").
@@ -43,9 +43,9 @@ func Panel() *halogen.Panel[models.User] {
 		).
 		PasswordReset().
 		Profile(ProfilePage()).
-		MultiFactorAuthentication(auth.NewMultiFactorAuthentication[models.User]().
-			App(auth.NewAppAuthentication().Recoverable()).
-			Email(auth.NewEmailAuthentication())).
+		MultiFactorAuthentication(accounts.NewMultiFactorAuthentication[models.User]().
+			App(accounts.NewAppAuthentication().Recoverable()).
+			Email(accounts.NewEmailAuthentication())).
 		FormDefaults(halogen.NewFormDefaults().WithoutSeconds()).
 		DatabaseNotifications(Notifications).
 		SavedViews(savedviews.New("saved_views")).

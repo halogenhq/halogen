@@ -8,6 +8,7 @@ import (
 	"testing"
 
 	laravel "go.laravel.com"
+	"go.laravel.com/auth"
 	"go.laravel.com/db"{{if .Migration}}
 	"go.laravel.com/db/mysql"{{end}}
 	"go.laravel.com/db/postgres"
@@ -30,10 +31,15 @@ func (u user) AuthIdentifier() string  { return strconv.FormatInt(u.ID, 10) }
 func (user) AuthPassword() string      { return "" }
 func (user) AuthRememberToken() string { return "" }
 
+// everyone lets every user into the panel.
+func everyone() auth.Ability[user] {
+	return func(context.Context, *user) error { return nil }
+}
+
 // panel returns a panel with the plugin, on the renderer that the plugin's
 // tests check it on.
 func panel() *halogen.Panel[user] {
-	return halogen.NewPanel[user]("admin", func(context.Context, *user) error { return nil }).
+	return halogen.NewPanel("admin", everyone).
 		Renderer({{.Renderer}}).
 		Plugins({{.Package}}.New[user]())
 }

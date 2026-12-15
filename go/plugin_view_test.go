@@ -9,6 +9,7 @@ import (
 	"testing/fstest"
 
 	laravel "go.laravel.com"
+	"go.laravel.com/auth"
 	"go.laravel.com/db"
 	"go.laravel.com/laraveltest"
 	"go.laravel.com/routing"
@@ -61,9 +62,9 @@ func TestAPluginInstallsOnceWithEachPanelsOwnValue(t *testing.T) {
 	installs := 0
 	var booted halogen.PanelInfo
 	options := laravel.Options{Packages: []laravel.Package{
-		halogen.NewPanel("admin", func(context.Context, *member) error { return nil }).Renderer(renderer).
+		halogen.NewPanel("admin", func() auth.Ability[member] { return func(context.Context, *member) error { return nil } }).Renderer(renderer).
 			Plugins(&library{limit: 3, installs: &installs, booted: &booted}),
-		halogen.NewPanel("write", func(context.Context, *member) error { return nil }).Renderer(renderer).
+		halogen.NewPanel("write", func() auth.Ability[member] { return func(context.Context, *member) error { return nil } }).Renderer(renderer).
 			Plugins(&library{limit: 5, installs: &installs}),
 		renderer,
 	}}
@@ -110,7 +111,7 @@ func (failingInstall) Install(*laravel.Registrar) error {
 func TestAPluginsInstallErrorStopsTheApplication(t *testing.T) {
 	renderer := halogentest.NewFixtureRenderer()
 	_, err := laravel.New(laravel.Options{Packages: []laravel.Package{
-		halogen.NewPanel("admin", func(context.Context, *member) error { return nil }).Renderer(renderer).Plugins(failingInstall{}),
+		halogen.NewPanel("admin", func() auth.Ability[member] { return func(context.Context, *member) error { return nil } }).Renderer(renderer).Plugins(failingInstall{}),
 		renderer,
 	}})
 	if want := "halogen: the admin panel's failing plugin: FAILING_KEY isn't set"; err == nil || !strings.Contains(err.Error(), want) {
@@ -119,7 +120,7 @@ func TestAPluginsInstallErrorStopsTheApplication(t *testing.T) {
 }
 
 func TestAPanelKnowsItsPlugins(t *testing.T) {
-	panel := halogen.NewPanel("admin", func(context.Context, *member) error { return nil }).Plugins(&library{installs: new(int)})
+	panel := halogen.NewPanel("admin", func() auth.Ability[member] { return func(context.Context, *member) error { return nil } }).Plugins(&library{installs: new(int)})
 	if !panel.HasPlugin[*library]() || panel.HasPlugin[failingInstall]() {
 		t.Error("HasPlugin doesn't tell the panel's plugins")
 	}
@@ -139,7 +140,7 @@ func (house) Register(panel *halogen.Panel[user]) {
 }
 
 func TestAPluginAddsToTheHostsSettingsAndNeverOverwritesThem(t *testing.T) {
-	message := boot(t, halogen.NewPanel("admin", everyone()).Density(schema.DensityComfortable).
+	message := boot(t, halogen.NewPanel("admin", everyone).Density(schema.DensityComfortable).
 		Plugins(house{"house"}, house{"brand"}).BrandName("The Forge"))
 	for _, want := range []string{
 		"halogen: the admin panel: the house plugin: it sets Density, which the panel sets as well: keep one, by dropping the panel's or by configuring the plugin without its own",
@@ -160,14 +161,14 @@ func TestAPluginsModuleNamesItsRendererByID(t *testing.T) {
 		return halogen.NewEmbeddedAssetModule(target, "banner", fstest.MapFS{"banner.js": {Data: []byte("export {};\n")}}, "banner.js").
 			Components("BannerNotice").Schema(schema.VersionNumber)
 	}
-	panel := halogen.NewPanel("admin", everyone()).Renderer(renderer).
+	panel := halogen.NewPanel("admin", everyone).Renderer(renderer).
 		Plugins(banner{[]*halogen.AssetModule{module(halogen.RendererID("fixture")), module(halogen.RendererID("other"))}})
 	client := laraveltest.New(t, laravel.Options{Packages: []laravel.Package{panel, renderer}})
 	if modules := client.Get("/admin/login").AssertOK().Prop[[]string]("panel.assetModules"); len(modules) != 1 || !strings.Contains(modules[0], "/vendor/banner/banner.js?id=") {
 		t.Errorf("the panel loads the modules %v, want the one for its renderer alone", modules)
 	}
 
-	err := halogen.NewPanel("admin", everyone()).Renderer(renderer).
+	err := halogen.NewPanel("admin", everyone).Renderer(renderer).
 		Plugins(banner{[]*halogen.AssetModule{module(halogen.RendererID("Re act"))}}).Check()
 	if want := `the asset module banner/banner.js is written for the renderer "Re act", which isn't a renderer's ID`; err == nil || !strings.Contains(err.Error(), want) {
 		t.Errorf("the boot doesn't refuse with %q:\n%v", want, err)

@@ -13,7 +13,7 @@ import (
 // Panel returns the shop's panel, whose toasts show at the top center of
 // the page.
 func Panel() *halogen.Panel[models.User] {
-	return halogen.NewPanel("admin", policies.ViewPanel()).
+	return halogen.NewPanel("admin", policies.ViewPanel).
 		Renderer(react.New()).
 		NotificationsPosition(schema.NotificationsPositionTopCenter)
 }

@@ -14,10 +14,6 @@ import (
 	"halogenhq.dev/halogen/schema"
 )
 
-// TabKey is the open tab's name among a table's filters, as a table
-// widget's Filter opens a tab: Filter(table.TabKey, "pending").
-const TabKey = bind.TabKey
-
 // Tab is a tab above a table, which ?tab= chooses, and which keeps the list
 // to the records that its filters keep.
 type Tab struct {
@@ -113,7 +109,7 @@ func (t *Tab) BadgeColor(color schema.Color) *Tab {
 // Filter keeps the tab's records to those whose column of field, a pointer
 // to a field of the probe, equals value, or is null for nil. Each call
 // keeps them to one more.
-func (t *Tab) Filter(field any, value any) *Tab {
+func (t *Tab) Filter[V any](field *V, value any) *Tab {
 	is := Is{op: bind.ConstraintEq, values: []any{value}}
 	if value == nil {
 		is = IsNull()
@@ -129,7 +125,7 @@ func (t *Tab) Filter(field any, value any) *Tab {
 //	tab.Constraint(&p.ReviewerID, table.IsNull())
 //
 // Each call keeps them to one more.
-func (t *Tab) Constraint(field any, is Is) *Tab {
+func (t *Tab) Constraint[V any](field *V, is Is) *Tab {
 	t.constraints = append(t.constraints, tabConstraint{ptr: field, is: is})
 
 	return t

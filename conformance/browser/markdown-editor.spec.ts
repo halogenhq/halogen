@@ -1,7 +1,9 @@
 // The comment form's Markdown editor on its `body`, where jsdom has no undo stack: the toolbar's change undone on the
 // textarea's own, a preview that renders the Markdown sanitized, and the Markdown saved as the reader wrote it. It
 // creates an approved comment on a seeded post, from a reader named for the run.
-import { expect, logIn, test } from './support';
+import { expect, staff, test } from './support';
+
+test.use({ storageState: staff('admin') });
 
 declare global {
     interface Window {
@@ -16,7 +18,6 @@ test("a comment's Markdown body", async ({ page, run }) => {
             (element: HTMLTextAreaElement, [start, end]) => element.setSelectionRange(start, end),
             [start, end],
         );
-    await logIn(page);
 
     await page.goto('/admin/forge/comments/create');
     await page.getByRole('combobox', { name: 'Post', exact: true }).fill('Rust 1.92 in practice');

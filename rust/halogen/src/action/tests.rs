@@ -421,7 +421,7 @@ fn waiting() -> ResourceUrlAction<Notes> {
     ResourceUrlAction::new("Waiting")
         .badge()
         .color(Color::Warning)
-        .url_with(|_user: &()| Ok("/notes?filter%5Btab%5D=waiting".to_owned()))
+        .url_with(|_user: &()| Ok("/notes?tab=waiting".to_owned()))
         .count_badge_with(|_user: ()| async { Ok(Some(Badge::new(2))) })
 }
 
@@ -433,7 +433,7 @@ fn a_resource_url_action_opens_its_url_with_the_users_count_and_has_no_endpoint(
     assert_eq!(schema[0]["view"], json!("badge"));
     assert_eq!(schema[0]["resourceAction"], json!(true));
     let states = ready(actions.record_less_states(&())).unwrap();
-    assert_eq!(states["waiting"].url.as_deref(), Some("/notes?filter%5Btab%5D=waiting"));
+    assert_eq!(states["waiting"].url.as_deref(), Some("/notes?tab=waiting"));
     assert_eq!(
         serde_json::to_value(&states["waiting"].badge).unwrap(),
         json!({ "label": "2" })

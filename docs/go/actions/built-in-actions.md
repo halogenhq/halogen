@@ -25,7 +25,7 @@ Built-in actions use the resource's forms, policies and write pipeline for commo
 | `action.NewReplicateAction()` | Record placements; create a validated copy | `Create` |
 | `action.NewRestoreAction()`, `NewRestoreBulkAction()` | Trashed records; restore | `Restore` |
 | `action.NewForceDeleteAction()`, `NewForceDeleteBulkAction()` | Trashed records; permanently delete | `ForceDelete` |
-| `auth.NewImpersonateAction[U]()` | User records; begin impersonation | `auth.HasImpersonation` |
+| `accounts.NewImpersonateAction[U]()` | User records; begin impersonation | `accounts.HasImpersonation` |
 | `action.NewSaveSectionAction()` | Edit section footer; save its fields | `Update` |
 | `action.NewExportAction()`, `NewExportBulkAction()` | Header, toolbar or selection; export | `ViewAny`, then `Export` |
 | `action.NewImportAction()` | Header or toolbar; import | `Import`, falling back to `Create` |
@@ -33,7 +33,7 @@ Built-in actions use the resource's forms, policies and write pipeline for commo
 | `action.NewAttachAction()`, `NewDetachAction()`, `NewDetachBulkAction()` | Many-to-many manager; change links | Related `Update` |
 | `action.NewAssociateAction()`, `NewDissociateAction()`, `NewDissociateBulkAction()` | Foreign-key manager; change owner | Related `Update` |
 
-The constructors live in `halogenhq.dev/halogen/action`, except `NewImpersonateAction`, which lives in Halogen's account package, `halogenhq.dev/halogen/auth`.
+The constructors live in `halogenhq.dev/halogen/action`, except `NewImpersonateAction`, which lives in Halogen's `halogenhq.dev/halogen/accounts` with the other account features.
 
 ## Adjust a built-in action
 
@@ -41,7 +41,7 @@ Chain a built-in's own setters where you list it:
 
 ::include[../../../go/examples/shop/docs/actions/built-in-actions/admin/orders.go#actions/built-in-actions/1]{meta='title="admin/orders.go"'}
 
-`InModal` opens a read-only modal even when the resource has a View page. Simple resources and relation managers edit in modals; an ordinary Edit trigger navigates to its edit page.
+`InModal` opens a read-only modal even when the resource has a View page. Simple resources and relation managers edit in modals, and an ordinary Edit trigger navigates to its edit page.
 
 ## Copy a record
 

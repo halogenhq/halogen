@@ -292,7 +292,7 @@ func eager() *halogen.Panel[models.User] {
 			return table.New(table.NewTextColumn(&p.Title))
 		})
 
-	return halogen.NewPanel("eager", policies.ViewPanel()).Impersonation().
+	return halogen.NewPanel("eager", policies.ViewPanel).Impersonation().
 		Renderer(react.New()).
 		Tenant[models.Publication]().
 		Resources(posts, admin.Staff(posts), admin.Categories(), admin.Tags())

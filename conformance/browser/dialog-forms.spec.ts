@@ -6,7 +6,9 @@
 // the field, as cancelling does; a meetup card's block applies into the editor without leaving the page. No page with
 // such a dialog open holds a form inside another.
 import type { Page } from '@playwright/test';
-import { expect, logIn, test, toast } from './support';
+import { expect, staff, test, toast } from './support';
+
+test.use({ storageState: staff('admin') });
 
 /** The forms that sit inside another form in the document, which the browser would submit natively. */
 const nestedForms = (page: Page) => page.evaluate(() => document.querySelectorAll('form form').length);
@@ -25,7 +27,6 @@ async function createFromTags(page: Page, name: string) {
 
 test('a tag created from the post form keeps what the post holds', async ({ page, run }) => {
     const title = `Tagged ${run}`;
-    await logIn(page);
     await page.goto('/admin/forge/posts/create');
     await page.getByLabel('Title', { exact: true }).fill(title);
 
@@ -50,7 +51,6 @@ test('a tag created from the post form keeps what the post holds', async ({ page
 
 test("an option form's errors show in its dialog, and the page keeps its values", async ({ page, run }) => {
     const title = `Untagged ${run}`;
-    await logIn(page);
     await page.goto('/admin/forge/posts/create');
     await page.getByLabel('Title', { exact: true }).fill(title);
 
@@ -67,7 +67,6 @@ test("an option form's errors show in its dialog, and the page keeps its values"
 
 test("a custom block's dialog applies into the editor without leaving the page", async ({ page, run }) => {
     const title = `Blocked ${run}`;
-    await logIn(page);
     await page.goto('/admin/forge/posts/create');
     await page.getByLabel('Title', { exact: true }).fill(title);
 

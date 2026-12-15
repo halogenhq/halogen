@@ -90,7 +90,7 @@ func TestAPanelRefusesEveryFieldThatIsntAColumnAtOnce(t *testing.T) {
 			return table.New(table.NewTextColumn(&p.Title), table.NewTextColumn(&p.Title))
 		})
 
-	message := boot(t, halogen.NewPanel("admin", everyone()).Resources(posts))
+	message := boot(t, halogen.NewPanel("admin", everyone).Resources(posts))
 	for _, want := range []string{
 		`the admin panel's posts resource`,
 		`its title field's UniqueWhere narrows a query of another model than post: write it over *model.Builder[post]`,
@@ -113,7 +113,7 @@ func TestAPanelRefusesTwoResourcesWithOneSlug(t *testing.T) {
 		})
 	}
 
-	message := boot(t, halogen.NewPanel("admin", everyone()).Resources(posts(), posts()))
+	message := boot(t, halogen.NewPanel("admin", everyone).Resources(posts(), posts()))
 	if !strings.Contains(message, "the admin panel has two resources with the slug posts") {
 		t.Errorf("the boot error doesn't name the slug:\n%s", message)
 	}
@@ -130,7 +130,7 @@ func TestAPanelWithTenantsRefusesUsersOfNoTenantAndAResourceThatNoTenantOwns(t *
 		return table.New(table.NewTextColumn(&p.Title))
 	})
 
-	message := boot(t, halogen.NewPanel("admin", everyone()).Tenant[publication]().Resources(posts))
+	message := boot(t, halogen.NewPanel("admin", everyone).Tenant[publication]().Resources(posts))
 	for _, want := range []string{
 		`its users belong to no tenants: implement tenancy.HasTenants[publication] on user`,
 		`the admin panel's posts resource doesn't say which tenant owns its records`,
@@ -144,7 +144,7 @@ func TestAPanelWithTenantsRefusesUsersOfNoTenantAndAResourceThatNoTenantOwns(t *
 func TestAPanelRefusesAResourceWithNoTableOrAnIDThatIsntKebabCase(t *testing.T) {
 	posts := halogen.NewResource[post, user]().Policy(open[post]()).Slug("Blog_Posts")
 
-	message := boot(t, halogen.NewPanel("Admin", everyone()).Resources(posts))
+	message := boot(t, halogen.NewPanel("Admin", everyone).Resources(posts))
 	for _, want := range []string{
 		`the panel's ID "Admin" isn't in kebab case`,
 		`it has no table: give it one with Table`,
@@ -184,7 +184,7 @@ func TestAResourceRefusesAFormThatACreateCouldSubmitWithoutARequiredColumn(t *te
 			return form.New(form.NewToggle(&n.Pinned), form.NewTextInput(&n.Title).Required().HiddenWhen(hidden), form.NewTextInput(&n.Words).HiddenOn(schema.OperationCreate))
 		},
 	} {
-		if message := boot(t, halogen.NewPanel("admin", everyone()).Resources(notes(build))); !strings.Contains(message, want) {
+		if message := boot(t, halogen.NewPanel("admin", everyone).Resources(notes(build))); !strings.Contains(message, want) {
 			t.Errorf("the boot error doesn't say %q:\n%s", want, message)
 		}
 	}
@@ -202,7 +202,7 @@ func TestAResourceRefusesAFormThatACreateCouldSubmitWithoutARequiredColumn(t *te
 			form.NewTextInput(&n.CreatedAt),
 		)
 	})
-	if message := boot(t, halogen.NewPanel("admin", everyone()).Resources(complete)); strings.Contains(message, "a create could leave out") {
+	if message := boot(t, halogen.NewPanel("admin", everyone).Resources(complete)); strings.Contains(message, "a create could leave out") {
 		t.Errorf("a form that gives each required column a value fails: %s", message)
 	}
 }
@@ -215,7 +215,7 @@ func TestAPanelRefusesAQueuedExportAndAnImportThatNoNotificationReports(t *testi
 		Export(func(p *post) *export.Exporter { return export.New().Queued() }).
 		Import(func(p *post) *imports.Importer { return imports.New(imports.NewColumn(&p.Title)) })
 
-	message := boot(t, halogen.NewPanel("admin", everyone()).Resources(posts))
+	message := boot(t, halogen.NewPanel("admin", everyone).Resources(posts))
 	for _, want := range []string{
 		"the admin panel's posts resource: its export is queued, or writes a file that doesn't stream, whose link a database notification sends: add DatabaseNotifications to the panel",
 		"the admin panel's posts resource: its import tells its user how it went in a database notification: add DatabaseNotifications to the panel",

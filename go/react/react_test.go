@@ -16,6 +16,7 @@ import (
 	"testing"
 
 	"go.laravel.com"
+	"go.laravel.com/auth"
 	"go.laravel.com/laraveltest"
 
 	"halogenhq.dev/halogen"
@@ -223,7 +224,7 @@ func TestThePanelPreloadsTheChunksThatTheEntryAndThePageImport(t *testing.T) {
 	}
 	imports = append(imports, login.Imports...)
 
-	panel := halogen.NewPanel("admin", func(context.Context, *member) error { return nil }).Renderer(renderer)
+	panel := halogen.NewPanel("admin", func() auth.Ability[member] { return func(context.Context, *member) error { return nil } }).Renderer(renderer)
 	client := laraveltest.New(t, laravel.Options{Packages: []laravel.Package{panel, renderer}})
 	body := client.Get("/admin/login").AssertOK().Body
 	if !regexp.MustCompile(`<link rel="modulepreload" href="[^"]*/vendor/` + react.Namespace + `/` + regexp.QuoteMeta(login.File) + `"`).MatchString(body) {

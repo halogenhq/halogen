@@ -287,14 +287,14 @@ func Posts() *halogen.Resource[models.Post, models.User] {
 				table.NewQueryTernaryFilter("has_comments").Label("Has comments").QueryFunc(hasComments),
 				// Two narrow number fields fit side by side at every width, a
 				// filter's column included.
-				table.NewQueryFilter("reading_time").Label("Reading time").
-					Schema(func(i *ReadingTime) *form.Form {
-						return form.New(
-							form.NewTextInput(&i.Min).Label("From").Integer().MinValue(1).Suffix("min").ColumnSpan(1),
-							form.NewTextInput(&i.Max).Label("To").Integer().MinValue(1).Suffix("min").ColumnSpan(1),
-						).ResponsiveColumns(schema.NewResponsive(2))
-					}).
-					QueryWithFunc(readingTime).
+				table.NewFormQueryFilter("reading_time", func(i *ReadingTime) *form.Form {
+					return form.New(
+						form.NewTextInput(&i.Min).Label("From").Integer().MinValue(1).Suffix("min").ColumnSpan(1),
+						form.NewTextInput(&i.Max).Label("To").Integer().MinValue(1).Suffix("min").ColumnSpan(1),
+					).ResponsiveColumns(schema.NewResponsive(2))
+				}).
+					Label("Reading time").
+					QueryFunc(readingTime).
 					IndicatorsFunc(readingTimeChips),
 			).Tabs(
 				table.NewTab("all").Icon("list"),

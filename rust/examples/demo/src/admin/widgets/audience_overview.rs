@@ -25,15 +25,16 @@ impl Widget for AudienceOverview {
                     .scope::<Subscriber>(Subscriber::query())
                     .filter(Subscriber::status.eq(SubscriberStatus::Subscribed))
             };
-            let trend = Trend::count(subscribed(), Subscriber::created_at)
+            let trend = Trend::of(subscribed(), Subscriber::created_at)
                 .per(Interval::Day)
                 .last(30)
+                .count()
                 .await?;
             stats.push(
-                Stat::count::<Subscriber>()
-                    .query(subscribed())
+                Stat::of(subscribed())
                     .label("New subscribers")
                     .compare_previous(Subscriber::created_at, 30)
+                    .count()
                     .await?
                     .icon(Icon::Users)
                     .color(Color::Success)
@@ -41,22 +42,22 @@ impl Widget for AudienceOverview {
             );
         }
         stats.push(
-            Stat::count::<Comment>()
-                .query(
-                    context
-                        .scope::<Comment>(Comment::query())
-                        .filter(Comment::status.eq(CommentStatus::Pending))
-                        .filter(Comment::deleted_at.is_null()),
-                )
-                .label("Pending comments")
-                .await?
-                .icon(Icon::MessageSquare)
-                .url(ListUrl::<CommentResource>::new().tab("pending").url()?),
+            Stat::of(
+                context
+                    .scope::<Comment>(Comment::query())
+                    .filter(Comment::status.eq(CommentStatus::Pending))
+                    .filter(Comment::deleted_at.is_null()),
+            )
+            .label("Pending comments")
+            .count()
+            .await?
+            .icon(Icon::MessageSquare)
+            .url(ListUrl::<CommentResource>::new().tab("pending").url()?),
         );
         stats.push(
-            Stat::count::<Meetup>()
-                .query(Meetup::query().filter(Meetup::starts_at.ge(Timestamp::now())))
+            Stat::of(Meetup::query().filter(Meetup::starts_at.ge(Timestamp::now())))
                 .label("Upcoming meetups")
+                .count()
                 .await?
                 .icon(Icon::CalendarDays),
         );

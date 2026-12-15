@@ -24,11 +24,10 @@ func (DailyRevenue) Heading(*widgets.Context[models.User, ReportFilters]) string
 func (DailyRevenue) Content(ctx context.Context, c *widgets.Context[models.User, ReportFilters]) (*widgets.Chart, error) {
 	from, to := c.Filters().Days(ctx)
 	paid := c.Scope(model.Query[models.Order]()).WhereNe("status", models.OrderStatusCancelled)
-	days, err := widgets.Sum(paid, func(o *models.Order) *numeric.Decimal { return &o.Total }).
-		Trend(func(o *models.Order) *time.Time { return &o.PlacedAt }).
+	days, err := widgets.NewTrend(paid, func(o *models.Order) *time.Time { return &o.PlacedAt }).
 		Per(schema.IntervalDay).
 		Between(from, to).
-		Get(ctx)
+		Sum(ctx, func(o *models.Order) *numeric.Decimal { return &o.Total })
 	if err != nil {
 		return nil, err
 	}

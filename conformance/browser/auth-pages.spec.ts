@@ -6,9 +6,7 @@
 // adds a staff member whose email is unique to the run.
 import { readFileSync } from 'node:fs';
 
-import type { Page } from '@playwright/test';
-
-import { audit, expect, logIn, test, toast } from './support';
+import { audit, expect, signIn, submitLogin, test, toast } from './support';
 
 const serverLog = process.env.SERVER_LOG!;
 
@@ -24,14 +22,6 @@ async function nextLink(pattern: RegExp, count: number) {
     return links(pattern).at(-1)!;
 }
 
-/** Logs in through the form, without waiting for where it leads. */
-async function submitLogin(page: Page, email: string, password: string) {
-    await page.goto('/admin/login');
-    await page.getByLabel('Email address').fill(email);
-    await page.getByLabel('Password', { exact: true }).fill(password);
-    await page.getByRole('button', { name: 'Log in' }).click();
-}
-
 test("a new staff member's reset, verification and profile", async ({ page, browser, run }) => {
     const email = `auth-${run}@example.com`;
     const name = `Auth Tester ${run}`;
@@ -43,7 +33,7 @@ test("a new staff member's reset, verification and profile", async ({ page, brow
 
     // An admin invites the staff member, whose email isn't verified, and who sets their password themselves.
     const admin = await browser.newPage();
-    await logIn(admin);
+    await signIn(admin, 'admin');
     await admin.goto('/admin/forge/staff/create');
     await admin.getByLabel('Name', { exact: true }).fill(name);
     await admin.getByLabel('Email', { exact: true }).fill(email);

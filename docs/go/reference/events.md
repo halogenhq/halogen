@@ -51,7 +51,7 @@ These types also live in the root package. Each includes `Panel`. Halogen logs f
 
 ## Account events
 
-Import these types from `halogenhq.dev/halogen/auth`. They all carry `Panel` and `Actor` as strings. The panel logs the event and reports listener errors. Passwords and verification codes stay out of the payload.
+These types live in `halogenhq.dev/halogen/accounts`, beside the account features that dispatch them. They all carry `Panel` and `Actor` as strings. The panel logs the event and reports listener errors. Passwords and verification codes stay out of the payload.
 
 | Event | Trigger | Additional fields |
 |---|---|---|

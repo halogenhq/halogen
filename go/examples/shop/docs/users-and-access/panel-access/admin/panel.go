@@ -14,7 +14,7 @@ import (
 // Panel returns the shop's panel at /admin, which lets in the users whom
 // policies.ViewPanel admits.
 func Panel() *halogen.Panel[models.User] {
-	return halogen.NewPanel("admin", policies.ViewPanel()).Renderer(react.New())
+	return halogen.NewPanel("admin", policies.ViewPanel).Renderer(react.New())
 }
 
 //#endregion users-and-access/panel-access/2

@@ -10,7 +10,7 @@ import (
 )
 
 func TestAWeeklyTrendStartsOnMondayFillsEmptyWeeksAndMarksTheCurrentOnePartial(t *testing.T) {
-	trend := &Trend[struct{}]{aggregate: &Aggregate[struct{}]{function: functionCount}, interval: schema.IntervalWeek, weekStart: time.Monday, last: 3}
+	trend := &Trend[struct{}]{interval: schema.IntervalWeek, weekStart: time.Monday, last: 3}
 	now := time.Date(2026, time.December, 2, 15, 0, 0, 0, time.UTC)
 	from, to := trend.bounds(now)
 	if want := time.Date(2026, time.November, 16, 0, 0, 0, 0, time.UTC); !from.Equal(want) {
@@ -24,7 +24,7 @@ func TestAWeeklyTrendStartsOnMondayFillsEmptyWeeksAndMarksTheCurrentOnePartial(t
 		{start: time.Date(2026, time.November, 19, 0, 0, 0, 0, time.UTC), value: numeric.FromInt(1)},
 		{start: time.Date(2026, time.December, 1, 0, 0, 0, 0, time.UTC), value: numeric.FromInt(4)},
 	}
-	values := trend.fill(from, to, now, days)
+	values := trend.fill(aggregate{function: functionCount}, from, to, now, days)
 	want := []struct {
 		label     string
 		aggregate float64

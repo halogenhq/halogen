@@ -25,7 +25,7 @@ import (
 func start(t *testing.T) *laraveltest.Client {
 	return tests.New(t, laraveltest.OptionFunc(func(_ testing.TB, o *laravel.Options) {
 		o.Routes.Web = verification.Web
-		o.Packages[len(o.Packages)-1] = halogen.NewPanel("admin", policies.ViewPanel()).
+		o.Packages[len(o.Packages)-1] = halogen.NewPanel("admin", policies.ViewPanel).
 			Renderer(react.New()).
 			Registration(rules.RegisterPage()).
 			EmailVerification()

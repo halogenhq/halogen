@@ -17,7 +17,7 @@ import (
 )
 
 func TestARenderHookWithoutAComponentOrPropsStopsTheBoot(t *testing.T) {
-	panel := NewPanel("admin", func(context.Context, *storyUser) error { return nil }).RenderHooks(
+	panel := NewPanel("admin", func() auth.Ability[storyUser] { return func(context.Context, *storyUser) error { return nil } }).RenderHooks(
 		NewRenderHook[storyUser](schema.RenderHookSidebarNavEnd, " ").Props(map[string]int{"count": 1}),
 		NewRenderHook[storyUser](schema.RenderHookBodyEnd, "forge-banner"),
 		NewRenderHook[storyUser](schema.RenderHookBodyEnd, "forge-clock").Props(func() {}),
@@ -45,7 +45,7 @@ func TestAGuestSeesOnlyTheDocumentsAndTheGuestFormsPublicHooks(t *testing.T) {
 		return func(context.Context, *storyUser) error { return auth.Deny("No.") }
 	}
 	computed := func(context.Context, *storyUser, HookPage) (any, error) { return 1, nil }
-	panel := NewPanel("admin", func(context.Context, *storyUser) error { return nil }).RenderHooks(
+	panel := NewPanel("admin", func() auth.Ability[storyUser] { return func(context.Context, *storyUser) error { return nil } }).RenderHooks(
 		NewRenderHook[storyUser](schema.RenderHookLoginFormAfter, "forge-help").Props("Ask the desk."),
 		NewRenderHook[storyUser](schema.RenderHookSidebarNavEnd, "forge-deadlines").Props(nil),
 		NewRenderHook[storyUser](schema.RenderHookBodyEnd, "forge-clock").PropsFunc(computed),
@@ -87,7 +87,7 @@ func (s storyPage) Register(app *laravel.Registrar) error {
 
 func TestARecordPageGivesItsHooksTheRecordsKey(t *testing.T) {
 	page := func(_ context.Context, _ *storyUser, page HookPage) (any, error) { return page, nil }
-	panel := NewPanel("admin", func(context.Context, *storyUser) error { return nil }).RenderHooks(
+	panel := NewPanel("admin", func() auth.Ability[storyUser] { return func(context.Context, *storyUser) error { return nil } }).RenderHooks(
 		NewRenderHook[storyUser](schema.RenderHookPageHeaderHeadingAfter, "forge-reviewers").PropsFunc(page),
 	)
 	panel.renderHooks[0].item.PropsKey = new("0")
@@ -102,7 +102,7 @@ func TestARecordPageGivesItsHooksTheRecordsKey(t *testing.T) {
 }
 
 func TestAPageThatIsNoResourcesGivesItsHooksNoResource(t *testing.T) {
-	panel := NewPanel("admin", func(context.Context, *storyUser) error { return nil })
+	panel := NewPanel("admin", func() auth.Ability[storyUser] { return func(context.Context, *storyUser) error { return nil } })
 	panel.resources = []resourceFor[storyUser]{&Resource[story, storyUser]{keyColumn: "id", labels: labelsOf("Story")}}
 
 	if page := panel.hookPage("/admin/stories/42/edit", "/admin"); page != (HookPage{Resource: "stories"}) {

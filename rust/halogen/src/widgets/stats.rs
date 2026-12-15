@@ -7,7 +7,7 @@ use super::widget::{Data, WidgetContent, sealed};
 use crate::ModelResource;
 use crate::model_column::ModelColumn;
 use crate::schema::{self, Color, ColumnSpan, Icon, Responsive, StatComparison};
-use crate::table::{FilterValue, TAB};
+use crate::table::FilterValue;
 
 /// A widget's labelled figures, side by side, such as the number of posts and the revenue, each with
 /// an optional icon, link, description, comparison and sparkline. It serializes as the page receives it.
@@ -15,7 +15,7 @@ use crate::table::{FilterValue, TAB};
 /// ```ignore
 /// StatsOverviewWidget::new([
 ///     Stat::new("Unique views", 192_100).description("32k increase").description_icon(Icon::TrendingUp),
-///     Stat::sum(Order::total).label("Revenue").await?.color(Color::Success),
+///     Stat::of(Order::query()).label("Revenue").sum(Order::total).await?.color(Color::Success),
 /// ])
 /// ```
 #[derive(Debug, Clone, Default, PartialEq, Serialize)]
@@ -54,8 +54,8 @@ impl WidgetContent for StatsOverviewWidget {
 }
 
 /// A figure of a [`StatsOverviewWidget`]: its label and value, which a number or text gives. The
-/// renderer formats a number in the page's locale. [`Stat::count`] and [`Stat::sum`] compute the
-/// value from a model's records. It serializes as the page receives it.
+/// renderer formats a number in the page's locale. [`Stat::of`] computes the value from a query's
+/// rows, as `Stat::of(Order::query()).sum(Order::total)`. It serializes as the page receives it.
 #[derive(Debug, Clone, Default, PartialEq, Serialize)]
 #[serde(transparent)]
 pub struct Stat(schema::Stat);
@@ -188,9 +188,9 @@ impl<R: ModelResource> ListUrl<R> {
         }
     }
 
-    /// Opens the list's tab `name`.
+    /// Opens the list's tab `name`, as `?tab=name`.
     pub fn tab(mut self, name: &str) -> Self {
-        self.query.append_pair(&format!("filter[{TAB}]"), name);
+        self.query.append_pair("tab", name);
         self
     }
 
@@ -296,7 +296,7 @@ mod tests {
         let overview = StatsOverviewWidget::new([
             Stat::new("Posts", 12)
                 .icon(Icon::Newspaper)
-                .url("/admin/posts?filter%5Btab%5D=published")
+                .url("/admin/posts?tab=published")
                 .description("Published")
                 .color(Color::Success),
             Stat::new("Bounce rate", "21%")
@@ -313,7 +313,7 @@ mod tests {
                         "label": "Posts",
                         "value": 12,
                         "icon": "newspaper",
-                        "url": "/admin/posts?filter%5Btab%5D=published",
+                        "url": "/admin/posts?tab=published",
                         "description": "Published",
                         "color": "success",
                     },

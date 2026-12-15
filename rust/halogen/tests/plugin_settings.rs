@@ -73,14 +73,14 @@ struct Profile;
 impl PanelPage for Profile {
     type User = User;
     const SLUG: &'static str = "profile";
-}
-
-impl Page for Profile {
-    type Data = ();
 
     fn title() -> halogen::i18n::Label {
         "Profile".into()
     }
+}
+
+impl Page for Profile {
+    type Data = ();
 
     async fn authorize(_user: &User) -> laravel::Result<Access> {
         Ok(Access::allow())
@@ -158,12 +158,14 @@ struct Reports;
 impl PanelPage for Reports {
     type User = User;
     const SLUG: &'static str = "reports";
+
+    fn title() -> halogen::i18n::Label {
+        "Reports".into()
+    }
 }
 
 impl Dashboard for Reports {
     type Filters = ();
-
-    const TITLE: Option<&'static str> = Some("Reports");
 
     fn widgets(widgets: Widgets<User>) -> Widgets<User> {
         widgets.add::<Figures>().without::<Uptime>()

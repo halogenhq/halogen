@@ -3,7 +3,7 @@
 // browser goes back to the client's local helper with a code and the server's issuer. The page passes axe, can't be
 // framed, and refuses an answer without the session's CSRF token. It registers one client under the run's name and
 // leaves its consent behind, which no other scenario reads.
-import { audit, expect, logIn, test } from './support';
+import { audit, expect, openDashboard, signIn, test } from './support';
 
 /** The local helper of the MCP host, which the scenario answers itself rather than letting the browser leave. */
 const CALLBACK = 'http://127.0.0.1:3999/callback';
@@ -22,7 +22,8 @@ test('Linh connects Claude to The Forge without Delete', async ({ browser, baseU
     expect(registered.status()).toBe(201);
     const { client_id: clientId } = (await registered.json()) as { client_id: string };
     await page.route(`${CALLBACK}**`, (route) => route.fulfill({ body: 'Connected.' }));
-    await logIn(page);
+    await signIn(page, 'admin');
+    await openDashboard(page);
 
     const authorize = `/admin/oauth/authorize?${new URLSearchParams({
         response_type: 'code',

@@ -29,7 +29,6 @@ export {
     type ListParams,
     RECORD_PROPS,
     ROW_PROPS,
-    TAB,
     GROUP,
     LIST_SEARCH,
     listsTableOrder,

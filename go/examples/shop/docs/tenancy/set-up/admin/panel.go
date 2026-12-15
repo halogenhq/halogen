@@ -12,7 +12,7 @@ import (
 
 // Panel serves each shop under its slug.
 func Panel() *halogen.Panel[models.User] {
-	return halogen.NewPanel("shops", policies.ViewPanel()).Renderer(react.New()).Tenant[models.Store]()
+	return halogen.NewPanel("shops", policies.ViewPanel).Renderer(react.New()).Tenant[models.Store]()
 }
 
 //#endregion tenancy/set-up/2

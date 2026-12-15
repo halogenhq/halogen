@@ -1,21 +1,23 @@
 use std::collections::BTreeMap;
 
 use serde::{Deserialize, Serialize};
-use serde_json::{Map, Value};
+use serde_json::Value;
 
+use super::callback::{Argument, QueryCallback, QueryClosure};
 use crate::i18n::Label;
 use crate::model_column::label_for;
 use crate::schema::{self, Responsive};
 
-/// What every table filter shares: the `filter[name]` key it reads, the column it constrains, and
-/// its label.
+/// What every table filter shares: the `filter[name]` key it reads, the column it constrains, its
+/// label, and the closure that `query_with` gives it.
 #[derive(Debug, Clone)]
 pub struct Filter {
     name: &'static str,
     column: Option<&'static str>,
     query: bool,
     label: Option<Label>,
-    props: Map<String, Value>,
+    always_visible: bool,
+    closure: Option<QueryClosure>,
 }
 
 impl Filter {
@@ -26,7 +28,8 @@ impl Filter {
         }
     }
 
-    /// A filter on no column, which the resource's `#[filter(name)]` method applies.
+    /// A filter on no column, which keeps the records through the closure that its `query_with`
+    /// gives it.
     pub(crate) fn query(name: &'static str) -> Self {
         Self {
             query: true,
@@ -42,12 +45,14 @@ impl Filter {
             column: None,
             query: false,
             label: None,
-            props: Map::new(),
+            always_visible: false,
+            closure: None,
         }
     }
 
-    /// Whether the resource's `#[filter(name)]` method applies the filter, as a
-    /// [`QueryFilter`](super::QueryFilter)'s.
+    /// Whether the filter keeps the records through its `query_with` alone, as a
+    /// [`QueryFilter`](super::QueryFilter), a [`TernaryFilter::query`](super::TernaryFilter::query)
+    /// and a custom filter do.
     pub fn is_query(&self) -> bool {
         self.query
     }
@@ -57,9 +62,9 @@ impl Filter {
         self.name
     }
 
-    /// The model column the filter constrains, or `None` for a [`QueryFilter`](super::QueryFilter),
-    /// whose method constrains the query as it likes, and a [`QueryBuilder`](super::QueryBuilder),
-    /// whose rules constrain several.
+    /// The model column the filter constrains, or `None` for a filter that keeps the records
+    /// through its `query_with`, and a [`QueryBuilder`](super::QueryBuilder), whose rules constrain
+    /// several.
     pub fn column(&self) -> Option<&'static str> {
         self.column
     }
@@ -71,35 +76,15 @@ impl Filter {
 
     /// Whether the filter shows whatever the user chose, which `always_visible` says.
     pub fn is_always_visible(&self) -> bool {
-        self.props.get("alwaysOn") == Some(&Value::Bool(true))
+        self.always_visible
     }
 
-    /// Whether the filter has the prop `key`.
-    pub(crate) fn has_prop(&self, key: &str) -> bool {
-        self.props.contains_key(key)
-    }
-
-    /// The prop `key`, when it is text.
-    pub(crate) fn prop_text(&self, key: &str) -> Option<String> {
-        self.props.get(key).and_then(Value::as_str).map(str::to_owned)
-    }
-
-    /// The prop `key`.
-    pub(crate) fn prop_value(&self, key: &str) -> Option<&Value> {
-        self.props.get(key)
-    }
-
-    /// Sets a prop only this filter type knows about.
-    pub(crate) fn prop(&mut self, key: &str, value: impl Into<Value>) {
-        self.props.insert(key.to_owned(), value.into());
-    }
-
-    pub(crate) fn to_schema(&self, component: &str) -> schema::Filter {
-        schema::Filter {
-            component: component.into(),
+    /// The props of the filter's schema that every filter has.
+    pub(crate) fn base(&self) -> schema::FilterBase {
+        schema::FilterBase {
             name: self.name.into(),
             label: self.label(),
-            props: self.props.clone(),
+            always_on: self.always_visible,
         }
     }
 
@@ -109,6 +94,30 @@ impl Filter {
 
     pub(crate) fn set_label(&mut self, label: Label) {
         self.label = Some(label);
+    }
+
+    pub(crate) fn set_always_visible(&mut self) {
+        self.always_visible = true;
+    }
+
+    /// The closure that the filter's `query_with` gives it.
+    pub(crate) fn closure(&self) -> Option<&QueryClosure> {
+        self.closure.as_ref()
+    }
+
+    pub(crate) fn set_closure(&mut self, closure: QueryClosure) {
+        self.closure = Some(closure);
+    }
+
+    /// The filter without its closure, as a filter whose closure takes another argument starts.
+    pub(crate) fn without_closure(self) -> Self {
+        Self { closure: None, ..self }
+    }
+
+    /// What the filter's closure asks of the list query, given `argument`, or `None` without one.
+    pub(crate) fn queried(&self, argument: Argument) -> Option<Constraint> {
+        let closure = self.closure.as_ref()?;
+        Some(Constraint::Query(closure.bind(self.name, argument)))
     }
 }
 
@@ -296,8 +305,8 @@ pub(crate) fn read_filter_key(filters: &mut BTreeMap<String, FilterValue>, brack
     *slot = FilterValue::One(value.to_owned());
 }
 
-/// What a filter's value asks of the list query, which the code that `#[halogen::resource]` generates
-/// in the host crate turns into a condition on the model's query.
+/// What a filter's value or a tab asks of the list query, which the code that `#[halogen::resource]`
+/// generates in the host crate turns into a condition on the model's query.
 #[derive(Debug, Clone, PartialEq)]
 pub enum Constraint {
     /// The column is null.
@@ -334,13 +343,9 @@ pub enum Constraint {
     Any(Vec<Constraint>),
     /// The constraint doesn't hold, as a query builder's inverse operator asks.
     Not(Box<Constraint>),
-    /// The resource's `#[filter(name)]` method constrains the query, given the filter's value.
-    Query(&'static str, FilterValue),
-    /// The resource's `#[tab(name)]` method constrains the query of the open tab.
-    TabQuery(&'static str),
-    /// The resource's `#[ternary(name)]` method constrains the query, given the ternary filter's
-    /// choice: yes, no, or either when the filter is blank.
-    TernaryQuery(&'static str, Option<bool>),
+    /// A filter's, a tab's or the search's `query_with` closure narrows the query, with what it is
+    /// given bound: the filter's value, the ternary filter's choice, or the search.
+    Query(QueryCallback),
     /// The list shows the records in the trash beside the others, or alone, as a
     /// [`TrashedFilter`](super::TrashedFilter) asks. Without it, a resource that soft-deletes its
     /// records lists those outside the trash.
@@ -381,7 +386,7 @@ macro_rules! filter_modifiers {
         /// each of the others shows as the user adds it from an "Add filter" menu, or while it
         /// filters the list.
         pub fn always_visible(mut self) -> Self {
-            self.filter.prop("alwaysOn", true);
+            self.filter.set_always_visible();
             self
         }
     };

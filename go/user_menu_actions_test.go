@@ -43,7 +43,7 @@ func (r resetMyTally) Handle(context.Context, *staffer, struct{}) (*action.Resul
 func menuClient(t *testing.T, count *int) func(who staffer) *webtest.Client {
 	t.Helper()
 	renderer := halogentest.NewFixtureRenderer()
-	panel := halogen.NewPanel("admin", func(context.Context, *staffer) error { return nil }).Renderer(renderer).
+	panel := halogen.NewPanel("admin", func() auth.Ability[staffer] { return func(context.Context, *staffer) error { return nil } }).Renderer(renderer).
 		UserMenuItems(navigation.NewMenuItem[staffer]("Help").URL("https://help.example.com")).
 		UserMenuItems(navigation.NewActionMenuItem[staffer](action.NewUserMenuAction(resetMyTally{count})).Icon("eraser"))
 	client := laraveltest.New(t, laravel.Options{Packages: []laravel.Package{panel, renderer}})
@@ -121,7 +121,7 @@ func (clearDrafts) Handle(context.Context, *user, struct{}) (*action.Result, err
 }
 
 func TestAUserMenusActionsThatItCantRunStopTheBoot(t *testing.T) {
-	message := boot(t, halogen.NewPanel("admin", everyone()).
+	message := boot(t, halogen.NewPanel("admin", everyone).
 		UserMenuItems(
 			navigation.NewActionMenuItem[user](action.NewUserMenuAction(clearDrafts{})),
 			navigation.NewActionMenuItem[user](action.NewUserMenuAction(clearDrafts{})),

@@ -6,7 +6,7 @@ import (
 	"go.laravel.com/auth"
 	"go.laravel.com/web"
 
-	accounts "halogenhq.dev/halogen/auth"
+	"halogenhq.dev/halogen/accounts"
 
 	"demo/models"
 )

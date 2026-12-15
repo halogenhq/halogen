@@ -63,7 +63,7 @@ Supply labels once and add each dataset in matching order. Here October's 210 or
 
 ## Trends
 
-In the widget's async `content` method, count customer signups by month. `Trend::count` takes the scoped builder and the date column. For `sum`, `avg`, `min` or `max`, also pass the numeric column.
+A trend reads in the same shape as a stat and as laravel-trend: the query, then the buckets, then the aggregate as the terminal call. In the widget's async `content` method, count customer signups by month. `Trend::of` takes the scoped builder and the date column, and `count` ends the chain. `sum`, `avg`, `min` and `max` end it with a numeric column instead.
 
 ::include[../../../rust/examples/shop/docs/widgets/src/charts.rs#widgets/charts/6]
 
@@ -84,11 +84,11 @@ Keep the range identical across series. This loop runs one eight-week query for 
 
 ## Partitions
 
-`UnitsByProduct` groups scoped order items by product key, sums their quantities and joins products for their names. Horizontal bars leave room for longer names.
+`UnitsByProduct` groups scoped order items by product key, joins the products for their names and sums the quantities. `Partition::of` takes the builder and the foreign key, `labels` names the related model's text column, and the aggregate ends the chain once the partition has its labels. Horizontal bars leave room for longer names.
 
 ::include[../../../rust/examples/shop/docs/widgets/src/charts.rs#widgets/charts/8]{meta='title="src/admin/widgets/units_by_product.rs"'}
 
-`Partition::count` needs only the builder and foreign key. Numeric aggregates also need a value column. Groups sort by label and exclude rows without a related record. Decimal averages use each group's sum and count.
+`count` takes no column, and the numeric aggregates take a value column. Groups sort by label and exclude rows without a related record. Decimal averages use each group's sum and count. A label of a model whose key the foreign key can't hold fails to compile.
 
 ## Appearance
 
@@ -120,7 +120,7 @@ Supply labels and a series of values, or at least one coordinate point. Zero is 
 
 ## Chart filters
 
-Read the selected `Period` with `context.chart_filter` and pass it to `filter`. This version totals all scoped orders, including cancelled ones. It switches between 13 weekly and 12 monthly buckets.
+Read the selected `Period` with `context.chart_filter` and pass it to `filter`. This version totals all scoped orders, including cancelled ones. It switches between 13 weekly and 12 monthly buckets, and one `sum` ends whichever range the period chose.
 
 ::include[../../../rust/examples/shop/docs/widgets/src/charts.rs#widgets/charts/12]{meta='title="src/admin/widgets/revenue.rs"'}
 

@@ -1,5 +1,12 @@
-import { afterWrites, type Filter, type FilterValue } from '@halogenhq/core';
-import { searchesServer, selectOptions, ternaryOptions, toList, type FilterOption } from '@halogenhq/core/filters';
+import { afterWrites, type Filter, type FilterValue, type Translator } from '@halogenhq/core';
+import {
+    isBuiltinFilter,
+    searchesServer,
+    selectOptions,
+    ternaryOptions,
+    toList,
+    type FilterOption,
+} from '@halogenhq/core/filters';
 import { http } from '@inertiajs/react';
 import { useEffect, useState } from 'react';
 import { useTranslator } from '@/lib/i18n';
@@ -18,10 +25,8 @@ export function useFilterLabels(filters: Filter[], values: Record<string, Filter
     const labels: FilterLabels = {};
     const missing: Record<string, string[]> = {};
     for (const filter of filters) {
-        const ternary = filter.component === 'TernaryFilter' || filter.component === 'TrashedFilter';
-        const options = ternary ? ternaryOptions(filter, t) : selectOptions(filter, t);
-        labels[filter.name] = { ...fetched[filter.name], ...Object.fromEntries(options.map(toEntry)) };
-        if (!searchesServer(filter)) continue;
+        labels[filter.name] = { ...fetched[filter.name], ...Object.fromEntries(optionsOf(filter, t).map(toEntry)) };
+        if (!isBuiltinFilter(filter) || filter.component !== 'SelectFilter' || !searchesServer(filter)) continue;
         const unknown = toList(values[filter.name]).filter((value) => !(value in labels[filter.name]));
         if (unknown.length) missing[filter.name] = unknown;
     }
@@ -55,6 +60,20 @@ export function useFilterLabels(filters: Filter[], values: Record<string, Filter
     }, [wanted, optionsUrl]);
 
     return labels;
+}
+
+/** The choices that the page carries of a ternary, trashed or select filter. */
+function optionsOf(filter: Filter, t: Translator): FilterOption[] {
+    if (!isBuiltinFilter(filter)) return [];
+    switch (filter.component) {
+        case 'TernaryFilter':
+        case 'TrashedFilter':
+            return ternaryOptions(filter, t);
+        case 'SelectFilter':
+            return selectOptions(filter, t);
+        default:
+            return [];
+    }
 }
 
 function toEntry(option: FilterOption): [string, string] {

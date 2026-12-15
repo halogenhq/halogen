@@ -16,7 +16,7 @@ Find a Filament call in the left column and use the Rust declaration beside it. 
 
 Keep the concept's name and use Rust's grammar around it. Fields, columns and entries take typed model columns, constructors are `new`, and actions are types. A setter's suffix says what it takes: an operation (`_on`), an expression (`_when`), a closure run on the server (`_with`), a policy ability (`_for`) or a container size (`_from`). Laravel's validation names keep their meaning.
 
-Filament is a naming reference, not a spec. A PHP method that takes a value or a closure becomes a family of setters in Halogen, never one overloaded method, so check the signature of the one you pick.
+Filament is a naming reference, not a spec. A PHP method that takes a value or a closure becomes a family of setters in Halogen, never one overloaded method, so check the signature of the one you pick. A title or a label takes words or a key of a catalog enum, and a trait's title is a `fn title() -> Label`.
 
 | Filament 6 | Halogen |
 |---|---|
@@ -29,11 +29,11 @@ Filament is a naming reference, not a spec. A PHP method that takes a value or a
 | `callAction('ship')` | `call_action::<OrderResource, MarkAsShipped>(..)`: actions are named by type |
 | `fn (Get $get) => $get('featured')` | `field(Product::featured).is_true()`: a typed condition, not a closure |
 | `canCreate()` and its siblings | The policy's `create` and its siblings, required at compile time |
-| A heroicon name | An enum's variant: `Icon::ShoppingCart` |
+| A heroicon name | An associated constant: `Icon::ShoppingCart` |
 
 ## Commands
 
-Each command runs as `laravel <command>`; [Console commands](commands.md) lists their flags.
+Each command runs as `laravel <command>`, and [Console commands](commands.md) lists their flags.
 
 | Filament 6 | Halogen |
 |---|---|
@@ -44,7 +44,7 @@ Each command runs as `laravel <command>`; [Console commands](commands.md) lists 
 | `make:filament-relation-manager CustomerResource orders number` | `make:halogen-relation-manager Customer orders` |
 | `make:filament-page` | `make:halogen-page`, with `--form`, `--read-only`, `--custom`, `--profile`, `--registration`, `--tenant-registration` or `--tenant-profile` |
 | `make:filament-widget` | `make:halogen-widget`, with `--stats`, `--chart` or `--table --resource OrderResource` |
-| `make:filament-cluster` | `make:halogen-cluster` |
+| `make:filament-cluster` | `make:halogen-cluster`, which writes a `#[derive(halogen::Cluster)]` struct |
 | `make:filament-exporter`, `make:filament-importer` | `make:halogen-exporter`, `make:halogen-importer` |
 | `make:filament-panel` | `make:halogen-panel` |
 | `make:filament-theme` | `make:halogen-theme`, the application's own theme; with `--crate`, a theme crate that any panel layers with `.theme_preset::<T>()` |
@@ -56,7 +56,7 @@ Each command runs as `laravel <command>`; [Console commands](commands.md) lists 
 
 ## Panels
 
-A panel is a value that its builder configures; [Panels](../panels/index.md) covers each option.
+A panel is a value that its builder configures, and [Panels](../panels/index.md) covers each option.
 
 | Filament 6 | Halogen |
 |---|---|
@@ -65,6 +65,7 @@ A panel is a value that its builder configures; [Panels](../panels/index.md) cov
 | `->login()`, `->passwordReset()`, `->emailVerification()`, `->profile()` | A login page by default, which `.login::<P>()` replaces and `.without_login()` removes; `.password_reset()`, `.email_verification()`, `.profile::<EditProfile>()` |
 | `->registration()` | `.registration::<..>()` |
 | `->resources([...])`, `->pages([...])` | `.resource::<OrderResource>()`, `.page::<StoreSettingsPage>()`, one call each |
+| `$title`, `$navigationLabel`, `$navigationIcon`, `$shouldRegisterNavigation` on a page | `title = ..`, `navigation_label = ..`, `navigation_icon = ..` and `navigation = false` on `#[halogen::page]`; on a custom page's or a dashboard's `PanelPage`, `fn title() -> Label`, `fn navigation_label() -> Label`, `NAVIGATION_ICON` and `SHOULD_REGISTER_NAVIGATION` |
 | `->plugin(...)` | `.plugin::<Reviews>()` |
 | A second `PanelProvider` with `->id('wholesale')` | A `PanelId` type and `.id::<Wholesale>()`, a `Panel<User, Wholesale>` |
 | `->domain('wholesale.example.com')` | `.domain("wholesale.example.com")` |
@@ -99,7 +100,7 @@ A panel is a value that its builder configures; [Panels](../panels/index.md) cov
 
 ## Tenancy
 
-Tenancy is typed by the tenant's model; [Tenant boundaries](../tenancy/index.md) explains the scope it adds.
+Tenancy is typed by the tenant's model, and [Tenant boundaries](../tenancy/index.md) explains the scope it adds.
 
 | Filament 6 | Halogen |
 |---|---|
@@ -121,7 +122,7 @@ A resource is an `impl halogen::ResourceHooks` under `#[halogen::resource]`, who
 |---|---|
 | `class OrderResource extends Resource` with `$model` | `#[halogen::resource(model = Order, policy = OrderPolicy)] impl halogen::ResourceHooks for OrderResource { .. }` |
 | `$recordTitleAttribute`, `$navigationIcon`, `$navigationGroup`, `$navigationSort`, `$slug`, `$modelLabel`, `$pluralModelLabel` | `record_title_attribute = Order::number`, `navigation_icon = Icon::ShoppingCart`, `navigation_group = Department::Sales`, `navigation_sort = 1`, `slug = ".."`, `model_label = ".."`, `plural_model_label = ".."` |
-| `$navigationParentItem`, `$activeNavigationIcon` | `navigation_parent_item = ProductResource`, the type of the resource or page whose item it nests under, and `navigation_active_icon = Icon::ShoppingBag`, on `#[halogen::resource]` and `#[halogen::page]`. A custom page or a dashboard sets `NAVIGATION_PARENT_ITEM` to `Some(NavigationParent::of::<ProductResource>())` and `NAVIGATION_ACTIVE_ICON`. A cluster's member takes neither. |
+| `$navigationParentItem`, `$activeNavigationIcon` | `navigation_parent_item = ProductResource`, the type of the resource or page whose item it nests under, and `navigation_active_icon = Icon::ShoppingBag`, on `#[halogen::resource]` and `#[halogen::page]`. A custom page or a dashboard sets `NAVIGATION_PARENT_ITEM` to `Some(NavigationParent::of::<ProductResource>())` and `NAVIGATION_ACTIVE_ICON` on its `PanelPage`. A cluster's member takes neither. |
 | `form(Schema $schema)` | `fn form(form: Form<Order>) -> Form<Order>` |
 | `table(Table $table)` | `fn table(table: Table<Order>) -> Table<Order>` |
 | `infolist(Schema $schema)` | `fn infolist(infolist: Infolist<Order>) -> Infolist<Order>` |
@@ -143,13 +144,14 @@ A resource is an `impl halogen::ResourceHooks` under `#[halogen::resource]`, who
 | A custom page with `InteractsWithRecord` | `#[halogen::page(resource = OrderResource, title = "Packing slip")] impl halogen::RecordPage for PackingSlipPage`, a record page, whose form takes file fields like the edit page's |
 | `ManageRelatedRecords` | `SubNavigation::relation::<ItemsRelationManager>()`, a relation page |
 | `$parentResource` | `parent = OrderResource, parent_relationship = OrderItem::order` |
-| `$cluster = CatalogCluster::class` | `cluster = CatalogCluster` on a resource or a schema page, or `CLUSTER` on a custom page or a dashboard, for a `#[halogen::cluster(..)] pub struct CatalogCluster;` |
+| `class CatalogCluster extends Cluster` with `$navigationIcon`, `$clusterBreadcrumb` | `#[derive(halogen::Cluster)]` on a unit struct, with `#[cluster(navigation_icon = Icon::Store, breadcrumb = "Catalog")]`, whose `title`, `navigation_label` and `breadcrumb` take words or a catalog key |
+| `$cluster = CatalogCluster::class` | `cluster = CatalogCluster` on a resource or a schema page, or `CLUSTER` on a custom page's or a dashboard's `PanelPage` |
 | `SoftDeletes` with `getRecordRouteBindingEloquentQuery()` | `soft_deletes = Order::deleted_at` over an `Option<Timestamp>` |
 | `restore()`, `forceDelete()` on the policy | `restore(user, record)`, `force_delete(user, record)`, required with `soft_deletes` |
 
 ## Forms
 
-Fields take the model's typed columns; [Forms](../forms/index.md) covers each field and layout.
+Fields take the model's typed columns, and [Forms](../forms/index.md) covers each field and layout.
 
 | Filament 6 | Halogen |
 |---|---|
@@ -184,7 +186,7 @@ Fields take the model's typed columns; [Forms](../forms/index.md) covers each fi
 
 ## Tables
 
-Columns take the model's typed columns too; [Tables, queries and filters](../tables/index.md) covers each column and option.
+Columns take the model's typed columns too, and [Tables, queries and filters](../tables/index.md) covers each column and option.
 
 | Filament 6 | Halogen |
 |---|---|
@@ -197,11 +199,11 @@ Columns take the model's typed columns too; [Tables, queries and filters](../tab
 | `IconColumn`, `ImageColumn`, `ColorColumn` | The same names |
 | `ToggleColumn`, `CheckboxColumn`, `SelectColumn`, `TextInputColumn` | The same names, writing through the form field of their name |
 | `->searchable(isIndividual: true)` | `.searchable_individually()`, read from `search_columns[col]` |
-| `->searchUsing(..)`, Scout | `.search_mode(SearchMode::FullText)`, `Trigram` or `Engine`, or `.search_by("name")` with a `#[search("name")]` method |
+| `->searchUsing(..)`, Scout | `.search_mode(SearchMode::FullText)`, `Trigram` or `Engine`, or `.search_with(\|query, user: &User, search: &str\| ..)` |
 | `->defaultSort('placed_at', 'desc')` | `.default_sort_by([Sort::desc(Order::placed_at)])` |
-| `->sortable(query: fn ..)` | `Sort::named("name", ..)` with a `#[sort("name")]` method |
+| `->sortable(query: fn ..)` | `Sort::named("name", ..).query_with(\|query, direction\| ..)` |
 | `->groups([Group::make('status')])`, `->defaultGroup(..)` | `.groups((Group::new(Order::status).labels(OrderStatus::options()),))`, `.default_group(..)` |
-| `getTabs()` with `Tab::make()->modifyQueryUsing(..)->badge(..)` | `.tabs([Tab::new("pending").filter(Order::status, OrderStatus::Pending).badge_count()])`, or `.query("name")` with a `#[tab("name")]` method |
+| `getTabs()` with `Tab::make()->modifyQueryUsing(..)->badge(..)` | `.tabs([Tab::new("pending").filter(Order::status, OrderStatus::Pending).badge_count()])`, or `Tab::query_with(\|query, user: &User\| ..)` |
 | `->paginated([10, 25, 50])`, `->paginationMode(PaginationMode::Cursor)` | `.paginated([10, 25, 50])`, `.cursor_paginate()`, `.simple_paginate()` |
 | `->maxSelectableRecords(..)`, `->selectCurrentPageOnly()` | `.max_selectable_records(..)`, 1,000 unless set; `.select_current_page_only()` |
 | `->poll('10s')` | `.poll(Duration::from_secs(10))` |
@@ -214,22 +216,23 @@ Columns take the model's typed columns too; [Tables, queries and filters](../tab
 
 ## Filters
 
-Filters are typed by the column they filter; [Filter basics](../tables/filter-basics.md) covers what every kind shares.
+Filters are typed by the column they filter, and [Filter basics](../tables/filter-basics.md) covers what every kind shares.
 
 | Filament 6 | Halogen |
 |---|---|
 | `TernaryFilter::make('featured')` | `TernaryFilter::new(Product::featured)` |
+| `TernaryFilter::make('has_orders')->queries(..)` | `TernaryFilter::query("has_orders").query_with(\|query, user: &User, value\| ..)` |
 | `SelectFilter::make('status')->options(..)` | `SelectFilter::new(Product::status).options(ProductStatus::options())` |
 | `SelectFilter::make('category')->relationship('category', 'name')` | `SelectFilter::relationship(Product::category, Category::name)` |
 | A date range built from `DatePicker`s | `DateFilter::new(Order::placed_at)` |
 | `TrashedFilter::make()` | `TrashedFilter::new()` |
-| `Filter::make('low_stock')->query(fn ..)` | `QueryFilter::new("low_stock")` with a `#[filter("low_stock")]` method |
+| `Filter::make('low_stock')->query(fn ..)` | `QueryFilter::new("low_stock").query_with(\|query, user: &User\| ..)` |
 | `QueryBuilder::make()->constraints([..])` | `QueryBuilder::new().constraints((TextConstraint::new(..), NumberConstraint::new(..)))` |
 | `->filtersLayout(FiltersLayout::AboveContent)`, `->deferFilters()` | `.filters_layout(FiltersLayout::AboveContent)`; filters wait for Apply by default |
 
 ## Infolists
 
-Entries mirror columns; [Infolists](../infolists/index.md) covers each one.
+Entries mirror columns, and [Infolists](../infolists/index.md) covers each one.
 
 | Filament 6 | Halogen |
 |---|---|
@@ -239,7 +242,7 @@ Entries mirror columns; [Infolists](../infolists/index.md) covers each one.
 
 ## Actions
 
-Actions are types; [Actions](../actions/index.md) covers their definition, authorization and placement.
+Actions are types, and [Actions](../actions/index.md) covers their definition, authorization and placement.
 
 | Filament 6 | Halogen |
 |---|---|
@@ -262,20 +265,21 @@ Actions are types; [Actions](../actions/index.md) covers their definition, autho
 
 ## Dashboards and widgets
 
-Dashboards and widgets are types too; [Dashboards and widgets](../widgets/index.md) covers their content.
+Dashboards and widgets are types too, and [Dashboards and widgets](../widgets/index.md) covers their content.
 
 | Filament 6 | Halogen |
 |---|---|
 | `class Dashboard extends BaseDashboard` | A type implementing `PanelPage` and `Dashboard`, as Shop's `ShopDashboard`, registered with `.dashboard::<ShopDashboard>()` |
+| `Dashboard::getTitle()` falling back to the translated "Dashboard" | The home dashboard's heading, unless its `PanelPage` returns a `title`; a dashboard at a slug of its own needs one |
 | `HasFiltersForm`, `filtersForm()` | `type Filters = SalesFilters;` with `fn filters(form: Form<SalesFilters>)` |
-| `StatsOverviewWidget` with `Stat::make(..)` | `type Content = StatsOverviewWidget;` with `Stat::new(..)`, `Stat::count::<Order>()`, `Stat::sum(Order::total)` |
-| `ChartWidget` with `getData()` and Trend | `type Content = ChartWidget;` with `ChartWidget::line()` and `Trend::sum(orders, Order::placed_at, Order::total)` |
+| `StatsOverviewWidget` with `Stat::make(..)` | `type Content = StatsOverviewWidget;` with `Stat::new(..)`, `Stat::of(Order::query()).count()`, `Stat::of(Order::query()).sum(Order::total)` |
+| `ChartWidget` with `getData()` and Trend | `type Content = ChartWidget;` with `ChartWidget::line()` and `Trend::of(orders, Order::placed_at).sum(Order::total)` |
 | `TableWidget` | `type Content = TableWidget<OrderResource>;` |
 | `canView()`, `$columnSpan`, `$isLazy`, `$pollingInterval` | `.visible_for(..)`, `.column_span(2)`, `.eager()`, `.poll(..)` |
 
 ## Tests
 
-Tests send requests through `app.halogen()`; [Testing a panel](../testing/index.md) covers each helper.
+Tests send requests through `app.halogen()`, and [Testing a panel](../testing/index.md) covers each helper.
 
 | Filament 6 | Halogen |
 |---|---|
@@ -290,7 +294,7 @@ Tests send requests through `app.halogen()`; [Testing a panel](../testing/index.
 
 ## Not in Halogen
 
-These Filament capabilities have no matching Halogen declaration. Choose an application-level solution only where its boundary and authorization remain explicit.
+These Filament capabilities have no matching Halogen declaration. Choose an application-level solution only where its boundary and authorization stay explicit.
 
 | Filament 6 | In Halogen |
 |---|---|
@@ -305,7 +309,7 @@ These Filament capabilities have no matching Halogen declaration. Choose an appl
 
 ## Halogen only
 
-These capabilities use Halogen’s contract, compiler or SPA boundary without a direct Filament counterpart.
+These capabilities rest on Halogen’s contract, compiler or SPA boundary, without a direct Filament counterpart.
 
 | Halogen | Does |
 |---|---|

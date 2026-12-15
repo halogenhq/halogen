@@ -16,7 +16,7 @@ import (
 // Panel opens the palette with mod+k or a bare slash, and searches 300
 // milliseconds after the last keystroke.
 func Panel() *halogen.Panel[models.User] {
-	return halogen.NewPanel("admin", policies.ViewPanel()).
+	return halogen.NewPanel("admin", policies.ViewPanel).
 		GlobalSearchKeyBindings("mod+k", "/").
 		GlobalSearchDebounce(300 * time.Millisecond)
 }

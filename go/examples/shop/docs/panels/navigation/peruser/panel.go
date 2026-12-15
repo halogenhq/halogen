@@ -19,7 +19,7 @@ func Panel() *halogen.Panel[models.User] {
 	dashboard := ShopDashboard()
 	orders, customers, products, categories := Orders(), Customers(), Products(), Categories()
 
-	return halogen.NewPanel("admin", policies.ViewPanel()).
+	return halogen.NewPanel("admin", policies.ViewPanel).
 		Renderer(react.New()).
 		Dashboards(dashboard).
 		Resources(orders, customers, products, categories).

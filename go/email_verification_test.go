@@ -35,7 +35,7 @@ func verifyingPanel(t *testing.T) (*mailtest.Fake, func(who *reader) *webtest.Cl
 	// The guard hands the handlers a copy of the user, so a save changes the
 	// reader whom the test acts as.
 	acting := map[int64]*reader{}
-	profile := halogen.NewPage[address, reader]("Profile", func() auth.Ability[reader] { return readers() }).
+	profile := halogen.NewPage[address, reader]("Profile", readers).
 		Form(func(p *address) *form.Form { return form.New(form.NewTextInput(&p.Email).Email()) }).
 		MountFunc(func(_ context.Context, who *reader) (*address, error) { return &address{Email: who.Email}, nil }).
 		SubmitFunc(func(_ context.Context, who *reader, data address) (*halogen.Notification, error) {
@@ -44,7 +44,7 @@ func verifyingPanel(t *testing.T) (*mailtest.Fake, func(who *reader) *webtest.Cl
 			}
 			return nil, nil
 		})
-	panel := halogen.NewPanel("admin", readers()).Renderer(renderer).EmailVerification().Profile(profile)
+	panel := halogen.NewPanel("admin", readers).Renderer(renderer).EmailVerification().Profile(profile)
 	client := laraveltest.New(t, laravel.Options{
 		Routes: laravel.Routes{Web: func(route *routing.Router, _ *config.Config) {
 			route.Get("/email/verify/{id}/{hash}", func(*web.Request) *web.Response { return web.Text("verified") }).Name("verification.verify")
@@ -131,7 +131,7 @@ func TestAProfileSaveThatUnverifiesTheAddressSendsALinkToTheNewOne(t *testing.T)
 }
 
 func TestAPanelThatVerifiesAddressesNeedsAUserWhoseAddressCanBeVerified(t *testing.T) {
-	message := boot(t, halogen.NewPanel("admin", everyone()).EmailVerification())
+	message := boot(t, halogen.NewPanel("admin", everyone).EmailVerification())
 	for _, problem := range []string{
 		"halogen: the admin panel verifies email addresses, but user isn't an auth.MustVerifyEmail: give it HasVerifiedEmail and EmailForVerification methods with value receivers",
 		"halogen: the admin panel verifies email addresses by email, but user isn't a mail.Recipient: give it a MailAddress method",

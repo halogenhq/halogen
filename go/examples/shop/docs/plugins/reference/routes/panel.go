@@ -19,7 +19,7 @@ func status(*web.Request) *web.Response {
 
 // Panel answers /admin/stock-alerts/status for guests and members.
 func Panel() *halogen.Panel[models.User] {
-	return halogen.NewPanel("admin", policies.ViewPanel()).Routes(func(route *routing.Router) {
+	return halogen.NewPanel("admin", policies.ViewPanel).Routes(func(route *routing.Router) {
 		route.Get("/stock-alerts/status", status)
 	})
 }

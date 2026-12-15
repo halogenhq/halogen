@@ -4,7 +4,7 @@ import (
 	"testing"
 
 	"halogenhq.dev/halogen"
-	"halogenhq.dev/halogen/auth"
+	"halogenhq.dev/halogen/accounts"
 	"halogenhq.dev/halogen/form"
 	"halogenhq.dev/halogen/react"
 
@@ -21,13 +21,13 @@ import (
 // prefixedDesk returns the fixture panel, whose staff manage an
 // authenticator app from their profile.
 func prefixedDesk() *halogen.Panel[models.User] {
-	return halogen.NewPanel("press", policies.ViewPanel()).Renderer(react.New()).
+	return halogen.NewPanel("press", policies.ViewPanel).Renderer(react.New()).
 		Tenant[models.Publication]().
 		TenantRoutePrefix("publication").
 		Profile(halogen.NewPage[masthead, models.User]("Profile", policies.ViewPanel).
 			Form(func(*masthead) *form.Form { return form.New() })).
-		MultiFactorAuthentication(auth.NewMultiFactorAuthentication[models.User]().
-			App(auth.NewAppAuthentication().Recoverable()))
+		MultiFactorAuthentication(accounts.NewMultiFactorAuthentication[models.User]().
+			App(accounts.NewAppAuthentication().Recoverable()))
 }
 
 func TestAProfileUnderATitlesPrefixManagesTheSecondFactor(t *testing.T) {

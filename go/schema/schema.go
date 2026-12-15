@@ -770,20 +770,6 @@ type FieldSlot struct {
 	Text *string `json:"text,omitzero"`
 }
 
-// Filter is a table filter, read from `filter[name]=value`. `component` names the renderer, for
-// example `TernaryFilter`, and the remaining keys are its props. The props beside the typed ones
-// are the filter's own: an extension point.
-type Filter struct {
-	// Component is the name of the renderer, such as `SelectFilter`.
-	Component string `json:"component"`
-	// Label is the filter's label.
-	Label string `json:"label"`
-	// Name is the filter's key in `filter[name]`.
-	Name string `json:"name"`
-	// Props holds the props beside the typed ones, the extension point's own.
-	Props map[string]jsontext.Value `json:",embed"`
-}
-
 // FilterIndicator is a chip above a list that says what a custom filter keeps, which the filter's
 // `indicators` give for its value.
 type FilterIndicator struct {
@@ -1663,86 +1649,30 @@ type TableWidgetData struct {
 // locale and a timestamp as a date. A list shows its items, separated by commas or one per line.
 type TextColumn struct {
 	ColumnBase
+	TextFormat
 
 	// Action is the name of the record action that a click on the cell runs, when the record offers
 	// it.
 	Action *string `json:"action,omitzero"`
-	// Badge is whether the value shows as a badge.
-	Badge *bool `json:"badge,omitzero"`
-	// Bulleted is whether a list shows one item per line, each after a bullet.
-	Bulleted *bool `json:"bulleted,omitzero"`
-	// Color is the color of the values that `colors` doesn't name. A badge without one is gray.
-	Color Color `json:"color,omitzero"`
-	// Colors is the colors of the cells by their value, which win over `color`.
-	Colors []ValueColor `json:"colors,omitzero"`
-	// Copyable is whether a button copies the value to the clipboard.
-	Copyable *bool `json:"copyable,omitzero"`
-	// DateStyle is how long the date of a `format` is written, medium without one, as in "Mar 4,
-	// 2026".
-	DateStyle DateStyle `json:"dateStyle,omitzero"`
-	// DateTooltip is the moment shown on hover or focus of a timestamp, in this format.
-	DateTooltip DateFormat `json:"dateTooltip,omitzero"`
 	// Default is the value shown for a missing value, formatted as any other.
 	Default jsontext.Value `json:"default,omitzero"`
 	// Description is the record's attribute shown, smaller, below the value.
 	Description *string `json:"description,omitzero"`
-	// ExpandableLimitedList is whether a list that `limitList` cuts offers to show its other items,
-	// and to hide them again.
-	ExpandableLimitedList *bool `json:"expandableLimitedList,omitzero"`
-	// FontFamily is the font of the text. It defaults to the panel's sans-serif.
-	FontFamily FontFamily `json:"fontFamily,omitzero"`
-	// Format shows a timestamp or a date in the viewer's locale and time zone.
-	Format DateFormat `json:"format,omitzero"`
-	// HTML is whether the value is HTML that the server rendered from Markdown or sanitized, which the
-	// cell shows as rich content.
-	HTML *bool `json:"html,omitzero"`
-	// Icon is an icon before the value.
-	Icon Icon `json:"icon,omitzero"`
-	// Labels is the text shown for each value, in place of the value.
-	Labels []ValueLabel `json:"labels,omitzero"`
 	// Lazy is whether the value is one that the server computes apart from the record, which the cell
 	// shows a placeholder for until the page's LazyStates holds it.
 	Lazy *bool `json:"lazy,omitzero"`
-	// Limit is how many characters show before the text is cut, with the whole text on hover.
-	Limit *int64 `json:"limit,omitzero"`
-	// LimitList is how many items of a list show, followed by how many more there are.
-	LimitList *int64 `json:"limitList,omitzero"`
-	// LineClamp is how many lines wrapped text shows before it is cut.
-	LineClamp *int `json:"lineClamp,omitzero"`
-	// List is whether a list shows one item per line, rather than separated by commas.
-	List *bool `json:"list,omitzero"`
-	// Numeric shows a number in the viewer's locale, or an amount of money in a currency.
-	Numeric *NumberFormat `json:"numeric,omitzero"`
 	// OpenURLInNewTab is whether the URL that a row carries for the cell opens in a new tab.
 	OpenURLInNewTab *bool `json:"openUrlInNewTab,omitzero"`
 	// Placeholder is the text shown, muted, for a missing value.
 	Placeholder *string `json:"placeholder,omitzero"`
-	// Prefix is text before the value, such as a currency sign.
-	Prefix *string `json:"prefix,omitzero"`
-	// Separator is the text that splits a text value into the items of a list, as in `","`.
-	Separator *string `json:"separator,omitzero"`
-	// Size is the size of the text. It defaults to small, the table's own.
-	Size TextSize `json:"size,omitzero"`
-	// Suffix is text after the value, such as a unit.
-	Suffix *string `json:"suffix,omitzero"`
 	// Summarizers is the summaries of the column that the table's footer and its group rows show, in
 	// order.
 	Summarizers []Summarizer `json:"summarizers,omitzero"`
-	// TimeStyle is how long the time of a `format` is written, short without one, as in "2:30 PM".
-	TimeStyle DateStyle `json:"timeStyle,omitzero"`
-	// Timezone is the IANA time zone that a timestamp shows in, rather than the panel's.
-	Timezone *string `json:"timezone,omitzero"`
 	// Tooltip is text shown on hover or focus of a cell.
 	Tooltip *string `json:"tooltip,omitzero"`
-	// Weight is the weight of the text. It defaults to normal.
-	Weight FontWeight `json:"weight,omitzero"`
 	// WithoutClick is whether a click on the cell does nothing, rather than what a click on its row
 	// does.
 	WithoutClick *bool `json:"withoutClick,omitzero"`
-	// Words is how many words show before the text is cut, with the whole text on hover.
-	Words *int64 `json:"words,omitzero"`
-	// Wrap is whether long text wraps onto more lines, rather than staying on one.
-	Wrap *bool `json:"wrap,omitzero"`
 }
 
 // Summarizer is a summary of a TextColumn's values, whose value the list page's summaries carry

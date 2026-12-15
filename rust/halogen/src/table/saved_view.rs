@@ -5,7 +5,7 @@
 
 use std::collections::BTreeSet;
 
-use super::{FilterValue, TAB, Table, sort_param};
+use super::{Table, sort_param};
 use crate::resource::TableQuery;
 use crate::schema::{self, props::TableLayout};
 
@@ -55,19 +55,19 @@ pub(crate) fn view_query(raw: &str, query: &TableQuery, table: &schema::Table) -
     if let Some(per_page) = query.per_page {
         pairs.append_pair("per_page", &per_page.to_string());
     }
-    let tab = query.filters.get(TAB).and_then(FilterValue::as_str);
-    if let Some(tab) = tab.filter(|name| table.tabs.iter().any(|tab| tab.name == *name)) {
-        pairs.append_pair(TAB, tab);
+    if let Some(tab) = query
+        .tab
+        .as_deref()
+        .filter(|name| table.tabs.iter().any(|tab| tab.name == *name))
+    {
+        pairs.append_pair("tab", tab);
     }
     let filters: Vec<(String, String)> = query
         .filters
         .iter()
-        .filter(|(name, _)| *name != TAB)
         .flat_map(|(name, value)| value.query_pairs(&format!("filter[{name}]")))
         .collect();
-    let sets_filters = raw_keys
-        .iter()
-        .any(|(key, _)| key.starts_with("filter[") && key != "filter[tab]");
+    let sets_filters = raw_keys.iter().any(|(key, _)| key.starts_with("filter["));
     if filters.is_empty() && sets_filters {
         pairs.append_pair("filter[]", "");
     }

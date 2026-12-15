@@ -2,12 +2,13 @@
 // its edit modal, and the Post form shows its canonical URL disabled, with a hint, and never submits it. It creates two
 // categories named for the run, and saves a seeded syndicated post unchanged. A category's colour picker draws its area
 // and its hue as gradients.
-import { expect, logIn, records, test } from './support';
+import { expect, records, staff, test } from './support';
+
+test.use({ storageState: staff('admin') });
 
 test("a category's slug follows its name, and a disabled field submits nothing", async ({ page, run }) => {
     const name = page.getByLabel('Name', { exact: true });
     const slug = page.getByLabel('Slug', { exact: true });
-    await logIn(page);
 
     // The slug follows the name as the user types it, until the user edits the slug.
     await page.goto('/admin/forge/categories?create=1');
@@ -63,7 +64,6 @@ test("a category's slug follows its name, and a disabled field submits nothing",
 
 // UI SDK sets the area's and the sliders' backgrounds to gradients, which only `background-image` takes.
 test("a colour's picker draws its area and its hue as gradients", async ({ page }) => {
-    await logIn(page);
     await page.goto('/admin/forge/categories?create=1');
     await page.getByRole('button', { name: 'Pick a color' }).click();
     const background = (part: string | RegExp) =>

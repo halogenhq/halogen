@@ -14,11 +14,9 @@ import (
 	"reflect"
 	"slices"
 	"strings"
-	"time"
 	"unicode/utf8"
 
 	"go.laravel.com/auth"
-	"go.laravel.com/date"
 
 	"halogenhq.dev/halogen/action"
 	"halogenhq.dev/halogen/form"
@@ -579,16 +577,6 @@ func valueOf(t reflect.Type) reflect.Type {
 	}
 
 	return t
-}
-
-// isMoment reports whether a column of type t holds a moment: a time.Time
-// or a date.Date.
-func isMoment(t reflect.Type) bool {
-	if t.Kind() == reflect.Pointer {
-		t = t.Elem()
-	}
-
-	return t == reflect.TypeFor[time.Time]() || t == reflect.TypeFor[date.Date]()
 }
 
 // joinProps returns the props that every one of props gives for a request,

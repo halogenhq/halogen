@@ -7,7 +7,7 @@
 // violation (WCAG 2.2 AA) in light and dark mode. It changes no data.
 import type { Page } from '@playwright/test';
 
-import { audit, expect, logIn, test } from './support';
+import { audit, expect, openDashboard, signIn, test } from './support';
 
 /** The ISO date `days` from today. */
 function day(days: number) {
@@ -35,7 +35,8 @@ async function drawCharts(page: Page) {
 }
 
 test("the dashboard's widgets and filters", async ({ page, browser }) => {
-    await logIn(page);
+    await signIn(page, 'admin');
+    await openDashboard(page);
 
     await expect(
         page.getByText('vs the previous 30 days'),
@@ -44,7 +45,7 @@ test("the dashboard's widgets and filters", async ({ page, browser }) => {
     await expect(
         page.getByRole('link', { name: /^Pending comments/ }),
         'the pending comments lead to the moderation queue',
-    ).toHaveAttribute('href', /\/admin\/forge\/comments\?filter%5Btab%5D=pending$/);
+    ).toHaveAttribute('href', /\/admin\/forge\/comments\?tab=pending$/);
     const subscribers = page.getByRole('region', { name: 'New subscribers' });
     await subscribers.scrollIntoViewIfNeeded();
     await expect(
@@ -95,14 +96,16 @@ test("the dashboard's widgets and filters", async ({ page, browser }) => {
 
     // axe opens a page of its own in the context, which a context of `browser.newPage()` refuses.
     const dark = await (await browser.newContext({ colorScheme: 'dark' })).newPage();
-    await logIn(dark);
+    await signIn(dark, 'admin');
+    await openDashboard(dark);
     await drawCharts(dark);
     await loaded(dark, 'New subscribers');
     await audit(dark, 'the dashboard in dark mode');
 
     // An author sees neither what the magazine pays its writers nor its subscribers.
     const author = await browser.newPage();
-    await logIn(author, 'author@example.com');
+    await signIn(author, 'author');
+    await openDashboard(author);
     await loaded(author, 'Next meetup');
     await expect(
         author.getByRole('region', { name: 'Writer fees this month' }),

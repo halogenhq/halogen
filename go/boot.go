@@ -70,7 +70,7 @@ func (p *Panel[U]) Check() error {
 	problems = append(problems, p.pageProblems()...)
 	problems = append(problems, p.accountProblems()...)
 	problems = append(problems, p.factorProblems()...)
-	problems = append(problems, p.AccountProblems(p.tenancy != nil, p.loginField)...)
+	problems = append(problems, p.accounts.Problems(p.tenancy != nil, p.loginField)...)
 	problems = append(problems, p.extensionProblems()...)
 	problems = append(problems, p.globalSearchProblems()...)
 	for _, problem := range p.languages.boot() {

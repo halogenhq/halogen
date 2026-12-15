@@ -47,7 +47,7 @@ func checkup(t *testing.T, panel *halogen.Panel[user], local func(disk *config.L
 }
 
 func TestTheDoctorWritesToTheFilesDiskAndFindsAPublicOne(t *testing.T) {
-	writable := checkup(t, halogen.NewPanel("admin", everyone()).FilesDisk("local"), func(*config.LocalDisk) {})
+	writable := checkup(t, halogen.NewPanel("admin", everyone).FilesDisk("local"), func(*config.LocalDisk) {})
 	if len(writable) != 0 {
 		t.Errorf("a writable files disk is found with %q", writable)
 	}
@@ -56,14 +56,14 @@ func TestTheDoctorWritesToTheFilesDiskAndFindsAPublicOne(t *testing.T) {
 	if err := os.WriteFile(file, nil, 0o644); err != nil {
 		t.Fatal(err)
 	}
-	unwritable := checkup(t, halogen.NewPanel("admin", everyone()).FilesDisk("local"), func(disk *config.LocalDisk) { disk.Root = file })
+	unwritable := checkup(t, halogen.NewPanel("admin", everyone).FilesDisk("local"), func(disk *config.LocalDisk) { disk.Root = file })
 	if !slices.ContainsFunc(unwritable, func(finding string) bool {
 		return strings.HasPrefix(finding, "The panel's files disk `local` can't be written to: ")
 	}) {
 		t.Errorf("a files disk under a file is found with %q", unwritable)
 	}
 
-	public := checkup(t, halogen.NewPanel("admin", everyone()).FilesDisk("local").AllowPublicFilesDisk(), func(*config.LocalDisk) {})
+	public := checkup(t, halogen.NewPanel("admin", everyone).FilesDisk("local").AllowPublicFilesDisk(), func(*config.LocalDisk) {})
 	if !slices.Equal(public, []string{"AllowPublicFilesDisk lets anyone with a link download the uploads, exports and failed import rows."}) {
 		t.Errorf("a panel that allows a public files disk is found with %q", public)
 	}
@@ -72,7 +72,7 @@ func TestTheDoctorWritesToTheFilesDiskAndFindsAPublicOne(t *testing.T) {
 func TestANilNotificationOrSavedViewStoreLeavesItsFeatureOff(t *testing.T) {
 	var notifications *databasenotifications.Notifications
 	var views *savedviews.Views
-	panel := halogen.NewPanel("admin", everyone()).FilesDisk("local").DatabaseNotifications(notifications).SavedViews(views)
+	panel := halogen.NewPanel("admin", everyone).FilesDisk("local").DatabaseNotifications(notifications).SavedViews(views)
 	if findings := checkup(t, panel, func(*config.LocalDisk) {}); len(findings) != 0 {
 		t.Errorf("a panel with nil stores is found with %q", findings)
 	}
@@ -95,7 +95,7 @@ func (bannerPlugin) Register(panel *halogen.Panel[user]) {
 
 func TestTheDoctorListsThePanelsPluginsWithTheirModules(t *testing.T) {
 	renderer := halogentest.NewFixtureRenderer()
-	panel := halogen.NewPanel("admin", everyone()).Renderer(renderer).Plugins(bannerPlugin{}, otherRedirects{})
+	panel := halogen.NewPanel("admin", everyone).Renderer(renderer).Plugins(bannerPlugin{}, otherRedirects{})
 	client := laraveltest.New(t, laravel.Options{Packages: []laravel.Package{panel, renderer}}, laraveltest.FakeDisk("local"))
 	report, err := panel.Checkup(client.Context())
 	if err != nil {

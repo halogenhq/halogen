@@ -88,14 +88,14 @@ struct Usage;
 impl PanelPage for Usage {
     type User = User;
     const SLUG: &'static str = "usage";
-}
-
-impl Page for Usage {
-    type Data = ();
 
     fn title() -> halogen::i18n::Label {
         "Usage".into()
     }
+}
+
+impl Page for Usage {
+    type Data = ();
 
     async fn authorize(user: &User) -> laravel::Result<Access> {
         Ok(if user.id == USER.id {
@@ -144,14 +144,14 @@ struct Unsorted;
 impl PanelPage for Unsorted {
     type User = User;
     const SLUG: &'static str = "unsorted";
-}
-
-impl Page for Unsorted {
-    type Data = ();
 
     fn title() -> halogen::i18n::Label {
         "Unsorted".into()
     }
+}
+
+impl Page for Unsorted {
+    type Data = ();
 
     async fn authorize(_user: &User) -> laravel::Result<Access> {
         Ok(Access::allow())
@@ -191,16 +191,16 @@ struct Greetings;
 impl PanelPage for Greetings {
     type User = User;
     const SLUG: &'static str = "greetings";
+
+    fn title() -> halogen::i18n::Label {
+        "Greetings".into()
+    }
 }
 
 impl Page for Greetings {
     type Data = Greeting;
 
     const HAS_SUBMIT: bool = true;
-
-    fn title() -> halogen::i18n::Label {
-        "Greetings".into()
-    }
 
     async fn authorize(_user: &User) -> laravel::Result<Access> {
         Ok(Access::allow())

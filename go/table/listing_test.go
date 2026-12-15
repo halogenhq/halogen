@@ -14,6 +14,7 @@ import (
 
 	"halogenhq.dev/halogen/action"
 	"halogenhq.dev/halogen/form"
+	"halogenhq.dev/halogen/halogentest"
 	"halogenhq.dev/halogen/i18n"
 	"halogenhq.dev/halogen/internal/bind"
 	"halogenhq.dev/halogen/schema"
@@ -170,11 +171,10 @@ func TestAQueryFilterNarrowsTheListByItsFormsInput(t *testing.T) {
 		return table.New(table.NewTextColumn(&s.Title)).Filters(
 			table.NewQueryFilter("mine").Label("My stories").Toggle().
 				QueryFunc(func(query *model.Builder[story], _ *staff) *model.Builder[story] { return query }),
-			table.NewQueryFilter("words").
-				Schema(func(i *span) *form.Form {
-					return form.New(form.NewTextInput(&i.Min).Integer().MinValue(1), form.NewTextInput(&i.Max).Integer())
-				}).
-				QueryWithFunc(func(query *model.Builder[story], _ *staff, _ *span) *model.Builder[story] { return query }).
+			table.NewFormQueryFilter("words", func(i *span) *form.Form {
+				return form.New(form.NewTextInput(&i.Min).Integer().MinValue(1), form.NewTextInput(&i.Max).Integer())
+			}).
+				QueryFunc(func(query *model.Builder[story], _ *staff, _ *span) *model.Builder[story] { return query }).
 				IndicatorsFunc(func(i *span) []*table.Indicator {
 					var chips []*table.Indicator
 					if i.Min != nil {
@@ -221,8 +221,22 @@ func TestAQueryFilterNarrowsTheListByItsFormsInput(t *testing.T) {
 	if got := mustJSON(t, chips); !equalJSON(t, got, want) {
 		t.Errorf("the chips are %s, not %s", got, want)
 	}
-	if mine.Query == nil || mine.Query.User != reflect.TypeFor[staff]() || mine.Query.Model != reflect.TypeFor[story]() {
-		t.Errorf("the mine filter's query is %+v", mine.Query)
+	for _, filter := range []bind.Filter{mine, words} {
+		if filter.Query == nil || filter.Query.User != reflect.TypeFor[staff]() || filter.Query.Model != reflect.TypeFor[story]() {
+			t.Errorf("the %s filter's query is %+v", filter.Name, filter.Query)
+		}
+	}
+	shown := mustJSON(t, bound.Schema.Filters[1])
+	if err := halogentest.Validate("schema.schema.json#/$defs/Filter", shown); err != nil {
+		t.Errorf("the words filter's schema %s: %v", shown, err)
+	}
+	var wordsForm struct {
+		Components []struct {
+			Name string `json:"name"`
+		} `json:"components"`
+	}
+	if err := json.Unmarshal(bound.Schema.Filters[1].Props["form"], &wordsForm, json.RejectUnknownMembers(false)); err != nil || len(wordsForm.Components) != 2 {
+		t.Errorf("the words filter's form is %s (%v)", bound.Schema.Filters[1].Props["form"], err)
 	}
 }
 
@@ -236,14 +250,13 @@ func TestAQueryFilterReadsTheListsThatItsFieldsHold(t *testing.T) {
 	var got pick
 	bound, err := bindTable(t, func(s *story) *table.Table {
 		return table.New(table.NewTextColumn(&s.Title)).Filters(
-			table.NewQueryFilter("picked").
-				Schema(func(i *pick) *form.Form {
-					return form.New(
-						form.NewSelect(&i.Stages).Options(form.Option("draft", "Draft"), form.Option("ready", "Ready")).Multiple(),
-						form.NewSeparatedTagsInput(&i.Topics, ","),
-					)
-				}).
-				QueryWithFunc(func(query *model.Builder[story], _ *staff, i *pick) *model.Builder[story] {
+			table.NewFormQueryFilter("picked", func(i *pick) *form.Form {
+				return form.New(
+					form.NewSelect(&i.Stages).Options(form.Option("draft", "Draft"), form.Option("ready", "Ready")).Multiple(),
+					form.NewSeparatedTagsInput(&i.Topics, ","),
+				)
+			}).
+				QueryFunc(func(query *model.Builder[story], _ *staff, i *pick) *model.Builder[story] {
 					got = *i
 					return query
 				}),
@@ -283,27 +296,37 @@ func (widen) Handle(context.Context, *form.State, *span, *staff) (*action.Result
 	return action.None(), nil
 }
 
-func TestAQueryFilterRefusesWhatItCantApply(t *testing.T) {
+func TestAFormQueryFilterRefusesAFormThatRunsOnTheServer(t *testing.T) {
 	probe, _ := bind.NewProbe[story]()
-	narrow := func(query *model.Builder[story], _ *staff) *model.Builder[story] { return query }
-	build := func(i *span) *form.Form { return form.New(form.NewTextInput(&i.Min).Integer()) }
 	withAction := func(i *span) *form.Form {
 		return form.New(form.NewTextInput(&i.Min).Integer().SuffixAction(action.NewFormAction(widen{})))
 	}
 	byInput := func(q *model.Builder[story], _ *staff, _ *span) *model.Builder[story] { return q }
-	for name, filter := range map[string]*table.QueryFilter{
-		"a form that toggles":         table.NewQueryFilter("words").Schema(build).Toggle(),
-		"a form with a default":       table.NewQueryFilter("words").Schema(build).Default(),
-		"an input with no form":       table.NewQueryFilter("words").QueryWithFunc(func(q *model.Builder[story], _ *staff, _ *span) *model.Builder[story] { return q }),
-		"a query that skips the form": table.NewQueryFilter("words").Schema(build).QueryFunc(narrow),
-		"an input of another type":    table.NewQueryFilter("words").Schema(build).QueryWithFunc(func(q *model.Builder[story], _ *staff, _ *story) *model.Builder[story] { return q }),
-		"chips with no form":          table.NewQueryFilter("words").QueryFunc(narrow).IndicatorsFunc(func(*span) []*table.Indicator { return nil }),
-		"the tab's name":              table.NewQueryFilter("tab").QueryFunc(narrow),
-		"a form's server action":      table.NewQueryFilter("words").Schema(withAction).QueryWithFunc(byInput),
-	} {
-		if _, err := table.New().Filters(filter).BindTable(probe, ""); err == nil {
-			t.Errorf("%s binds", name)
-		}
+	if _, err := table.New().Filters(table.NewFormQueryFilter("words", withAction).QueryFunc(byInput)).BindTable(probe, ""); err == nil {
+		t.Error("a form's server action binds")
+	}
+	if _, err := table.New().Filters(table.NewFormQueryFilter("", func(i *span) *form.Form { return form.New() })).BindTable(probe, ""); err == nil {
+		t.Error("a form query filter without a name binds")
+	}
+}
+
+func TestAFilterMayTakeTheNameTab(t *testing.T) {
+	bound, err := bindTable(t, func(s *story) *table.Table {
+		return table.New(table.NewTextColumn(&s.Title)).
+			Filters(table.NewQueryFilter("tab").QueryFunc(func(query *model.Builder[story], _ *staff) *model.Builder[story] { return query })).
+			Tabs(table.NewTab("all"))
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if bound.Filters[0].Name != "tab" || bound.Tabs[0].Name != "all" {
+		t.Errorf("the table filters by %s and opens %s", bound.Filters[0].Name, bound.Tabs[0].Name)
+	}
+	probe, _ := bind.NewProbe[story]()
+	narrow := func(query *model.Builder[story], _ *staff) *model.Builder[story] { return query }
+	twice := table.New().Filters(table.NewQueryFilter("words").QueryFunc(narrow), table.NewQueryFilter("words").QueryFunc(narrow))
+	if _, err := twice.BindTable(probe, ""); err == nil || !strings.Contains(err.Error(), "the table has two filters named words: keep one") {
+		t.Errorf("two filters of one name bind with %v", err)
 	}
 }
 
@@ -380,11 +403,11 @@ func TestTheLabelsOfACatalogReadInEachRequest(t *testing.T) {
 			table.NewIconColumn(&s.Featured).Label(catalog.Label("featured")).Boolean(),
 		).Filters(
 			table.NewTernaryFilter(&s.Featured).Label(catalog.Label("featured")),
-			table.NewQueryFilter("words").Label(catalog.Label("words")).
-				Schema(func(i *span) *form.Form {
-					return form.New(form.NewTextInput(&i.Min).Label(catalog.Label("at_least")).Integer())
-				}).
-				QueryWithFunc(func(query *model.Builder[story], _ *staff, _ *span) *model.Builder[story] { return query }),
+			table.NewFormQueryFilter("words", func(i *span) *form.Form {
+				return form.New(form.NewTextInput(&i.Min).Label(catalog.Label("at_least")).Integer())
+			}).
+				Label(catalog.Label("words")).
+				QueryFunc(func(query *model.Builder[story], _ *staff, _ *span) *model.Builder[story] { return query }),
 		).Tabs(
 			table.NewTab("all"),
 			table.NewTab("long").Label(catalog.Label("long")).Constraint(&s.Words, table.IsAtLeast(1000)),

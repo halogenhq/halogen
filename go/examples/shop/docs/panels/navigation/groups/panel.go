@@ -15,7 +15,7 @@ import (
 // Panel files the orders and the customers under Sales, and the catalog
 // under Catalog, which the team may fold.
 func Panel() *halogen.Panel[models.User] {
-	return halogen.NewPanel("admin", policies.ViewPanel()).
+	return halogen.NewPanel("admin", policies.ViewPanel).
 		Renderer(react.New()).
 		NavigationGroups(
 			navigation.NewGroup(sales).Icon("shopping-cart"),

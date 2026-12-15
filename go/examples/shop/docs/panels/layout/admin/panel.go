@@ -13,7 +13,7 @@ import (
 
 // Panel configures the shop's admin area.
 func Panel() *halogen.Panel[models.User] {
-	return halogen.NewPanel("admin", policies.ViewPanel()).
+	return halogen.NewPanel("admin", policies.ViewPanel).
 		Renderer(react.New()).
 		MaxContentWidth(schema.Width6XL).
 		SimplePageMaxContentWidth(schema.WidthMD).

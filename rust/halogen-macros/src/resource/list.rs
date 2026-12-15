@@ -121,7 +121,7 @@ pub(super) fn sorting(
             };
             let (matching, search_capped) = match narrowing.keys() {
                 ::core::option::Option::Some(keys) => {
-                    let trashed = table.constraints(&query.filters).into_iter().find_map(|constraint| match constraint {
+                    let trashed = table.constraints(query.tab.as_deref(), &query.filters).into_iter().find_map(|constraint| match constraint {
                         ::halogen::table::Constraint::Trashed(which) => ::core::option::Option::Some(which),
                         _ => ::core::option::Option::None,
                     });
@@ -371,7 +371,7 @@ pub(super) fn sorting(
             for level in &sort.levels {
                 builder = match &level.by {
                     By::Column => order(builder, &level.name, level.direction, level.ordering, &sort.trash),
-                    By::Method(name) => sort_method(builder, name, level.direction),
+                    By::Query(callback) => callback.apply(builder, level.direction),
                     By::Relevance(relevance) => ranked(builder, relevance, level.direction),
                     By::Labels(values) => {
                         // The records of the first label first, each label's a run of its own.
@@ -409,7 +409,7 @@ pub(super) fn sorting(
         }
 
         /// The order of a table's group and sort: the group's labels and column, and a group by a
-        /// related record's foreign key, then each level of the sort, by its columns or its `#[sort(name)]` method, in its own direction and beyond
+        /// related record's foreign key, then each level of the sort, by its columns or its named sort's closure, in its own direction and beyond
         /// it as its `ordering` says, then the key unless a level holds it. The key breaks ties, so
         /// that every record has one place in the order and pages neither repeat nor skip records
         /// that sort alike. A count leaves out the related records in `trash`.
@@ -433,8 +433,8 @@ pub(super) fn sorting(
         enum By {
             /// The column of the level's name, as `order` orders it.
             Column,
-            /// The resource's `#[sort(name)]` method of this name.
-            Method(&'static str),
+            /// A named sort's `query_with`.
+            Query(::halogen::table::SortCallback),
             /// Whether the column of the level's name holds each of these values, in turn: a
             /// group's labels.
             Labels(::std::vec::Vec<Value>),
@@ -521,12 +521,12 @@ pub(super) fn sorting(
                                 }
                             }
                         }
-                        ::core::option::Option::Some(::halogen::table::SortTarget::Method(method)) => {
+                        ::core::option::Option::Some(::halogen::table::SortTarget::Query(callback)) => {
                             levels.push(Level {
-                                name: method.into(),
+                                name: callback.name().into(),
                                 direction: direction(level.descending),
                                 ordering: ::core::option::Option::None,
-                                by: By::Method(method),
+                                by: By::Query(callback),
                             });
                         }
                         ::core::option::Option::None => {}

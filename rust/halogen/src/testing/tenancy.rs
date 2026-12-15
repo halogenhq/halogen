@@ -18,7 +18,6 @@ use crate::http::PanelUser;
 use crate::macro_support::{HasKey, StoredRecords};
 use crate::panel::{AnyPanel, Panels};
 use crate::resource::key_segment;
-use crate::table::TAB;
 use crate::tenancy::{self, Tenant};
 use crate::{ModelResource, Resource};
 
@@ -417,7 +416,7 @@ where
             true => vec![vec![("filter[]", "")]],
             false => tabs
                 .iter()
-                .map(|tab| vec![("filter[]", ""), (TAB, tab.as_str())])
+                .map(|tab| vec![("filter[]", ""), ("tab", tab.as_str())])
                 .collect(),
         };
         let mut counts = Vec::with_capacity(queries.len());

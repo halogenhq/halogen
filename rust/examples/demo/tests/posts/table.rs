@@ -873,7 +873,8 @@ async fn the_query_says_what_the_list_applied_rather_than_what_was_asked(app: Ap
         .equals("query.perPage", 10)
         .equals("query.page", 2)
         .equals("records.current_page", 2)
-        .equals("query.filters", json!({ "tab": "all" }));
+        .equals("query.filters", json!({}))
+        .equals("query.tab", "all");
     // What the list does apply comes back as it was asked.
     app.halogen()
         .tenant(&forge)

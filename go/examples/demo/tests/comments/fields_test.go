@@ -55,7 +55,7 @@ func open[M any]() halogen.Policy[M, models.User] {
 func fixture(t *testing.T, resources ...halogen.PanelResource[models.User]) (*laraveltest.Client, func(role string) *webtest.Client) {
 	t.Helper()
 
-	return serve(t, halogen.NewPanel("fixture", everyone()).Resources(resources...))
+	return serve(t, halogen.NewPanel("fixture", everyone).Resources(resources...))
 }
 
 // serve starts The Forge on its seed with panel, drawn by the fixture
@@ -132,7 +132,7 @@ func TestAReorderHookNeedsAReorderableTable(t *testing.T) {
 	sections := forgeSections(halogen.NewResource[models.Category, models.User]()).
 		Table(func(c *models.Category) *table.Table { return table.New(table.NewTextColumn(&c.Name)) }).
 		AfterReorder(func(context.Context, []*models.Category) error { return nil })
-	err := halogen.NewPanel("fixture", everyone()).Resources(sections).Check()
+	err := halogen.NewPanel("fixture", everyone).Resources(sections).Check()
 	if err == nil || !strings.Contains(err.Error(), "it has a reorder hook, but its table isn't reorderable") {
 		t.Errorf("the boot error is %v", err)
 	}
@@ -333,7 +333,7 @@ func TestAListsOwnQueriesKeepToTheTenantTheResourceAndTheTrash(t *testing.T) {
 						return query.WhereEq("status", models.CommentStatusSpam).OrWhere("ip_address", "=", flagged)
 					}))
 		})
-	client, as := serve(t, halogen.NewPanel("fixture", everyone()).Tenant[models.Publication]().Resources(posts, comments))
+	client, as := serve(t, halogen.NewPanel("fixture", everyone).Tenant[models.Publication]().Resources(posts, comments))
 	ctx := client.Context()
 	anvil, err := model.Query[models.Publication]().WhereEq("slug", "anvil").First(ctx)
 	if err != nil {
@@ -368,7 +368,7 @@ func TestAListsOwnQueriesKeepToTheTenantTheResourceAndTheTrash(t *testing.T) {
 	halogentest.AssertCanSeeTableRecords(t, searched, approved.ID, spam.ID)
 	halogentest.AssertCanNotSeeTableRecords(t, searched, outside...)
 
-	tab := editor.Get("/fixture/forge/comments?filter[tab]=flagged&search=either@example.test").AssertOK()
+	tab := editor.Get("/fixture/forge/comments?tab=flagged&search=either@example.test").AssertOK()
 	halogentest.AssertCountTableRecords(t, tab, 1)
 	halogentest.AssertCanSeeTableRecords(t, tab, spam.ID)
 	halogentest.AssertCanNotSeeTableRecords(t, tab, outside...)

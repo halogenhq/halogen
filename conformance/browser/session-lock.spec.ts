@@ -4,7 +4,7 @@
 // connection never reaches the server, so the bell learns nothing but through its poll.
 import type { Request } from '@playwright/test';
 
-import { expect, logIn, test } from './support';
+import { expect, logInThroughForm, test } from './support';
 
 const isPoll = (request: Request) =>
     request.method() === 'GET' && request.headers()['x-inertia-partial-data'] === 'unreadDatabaseNotificationsCount';
@@ -19,7 +19,7 @@ test('a logout while the bell polls stays logged out', async ({ browser }) => {
         (url) => url.pathname.startsWith('/app/'),
         () => {},
     );
-    await logIn(page);
+    await logInThroughForm(page, 'admin');
     await page.goto('/admin/forge/posts');
     await page.getByRole('main').waitFor();
 
@@ -44,7 +44,7 @@ test('a logout while the bell polls stays logged out', async ({ browser }) => {
 
     await page.goto('/admin/forge');
     await expect(page, 'the poll left no logged-in session behind').toHaveURL('/admin/login');
-    await logIn(page);
+    await logInThroughForm(page, 'admin');
     await expect(page).toHaveURL('/admin/forge');
     await context.close();
 });

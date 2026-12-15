@@ -5,14 +5,14 @@
 import type { Page } from '@playwright/test';
 
 import { catalog } from './backend';
-import { expect, logIn, navigation, records, test, toast } from './support';
+import { expect, navigation, records, signIn, test, toast } from './support';
 
 const vi = catalog('vi');
 
 const images = (page: Page) => page.getByRole('table', { name: 'Media', exact: true });
 
 test('an editor browses, renames and deletes the images of the articles', async ({ page, run }) => {
-    await logIn(page, 'editor@example.com');
+    await signIn(page, 'editor');
     await page.goto('/admin/forge');
     await navigation(page, vi['layout.navigation']).getByRole('link', { name: 'Media', exact: true }).click();
     await page.waitForURL('/admin/forge/media');
@@ -50,7 +50,7 @@ test('an editor browses, renames and deletes the images of the articles', async 
 test("a writer gets the panel's 403 and no Media item", async ({ browser, errors }) => {
     const context = await browser.newContext();
     const page = await context.newPage();
-    await logIn(page, 'author@example.com');
+    await signIn(page, 'author');
     await page.goto('/admin/forge');
     await expect(navigation(page).getByRole('link', { name: 'Media', exact: true })).toHaveCount(0);
 

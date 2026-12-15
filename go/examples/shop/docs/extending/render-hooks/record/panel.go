@@ -19,7 +19,7 @@ import (
 func Panel() *halogen.Panel[models.User] {
 	products := Products()
 
-	return halogen.NewPanel("admin", policies.ViewPanel()).
+	return halogen.NewPanel("admin", policies.ViewPanel).
 		Renderer(react.New()).
 		Resources(products).
 		RenderHooks(

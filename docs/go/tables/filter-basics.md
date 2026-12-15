@@ -22,15 +22,14 @@ Declare a persistent status filter and a separate shipment filter on the orders 
 
 **Binds to:** the table's model, through the filter's field, its relationship or its query function.
 
-**Checked at boot:** each filter's field, which must be a column of the table's model, and each filter's name, which must be unique and other than `tab`. [Filter declarations](#tablefilters) shows the errors.
+**Checked at boot:** each filter's field, which must be a column of the table's model, and each filter's name, which must be unique within the table. [Filter declarations](#tablefilters) shows the error.
 
 ### Filter declarations [#tablefilters]
 
-`Table.Filters` takes any mix of filters, in the order the filter form shows them, and a second call adds to the first. The panel refuses at boot a filter over a field outside the table function's probe, two filters of one name, and a filter named `tab`, the key that holds the open tab. `laravel.New` returns, for Shop's orders table with a ternary filter over a customer's phone, and then with a ternary filter named `tab`:
+`Table.Filters` takes any mix of filters, in the order the filter form shows them, and a second call adds to the first. The panel refuses at boot a filter over a field outside the table function's probe, and two filters of one name, whose error names the filter and asks you to keep one. `laravel.New` returns, for Shop's orders table with a ternary filter over a customer's phone:
 
 ```text
 laravel: the package *halogen.Panel[shop/models.User]: halogen: the admin panel's orders resource: its table: a field of type *string isn't a column of Order: pass a pointer to one of its columns' fields, such as &p.Name
-laravel: the package *halogen.Panel[shop/models.User]: halogen: the admin panel's orders resource: its table: the table has two filters named tab, or one named as the open tab's key: keep one
 ```
 
 ## Options
@@ -54,7 +53,7 @@ The filters of package `table` share these setters, apart from the exceptions th
 
 ### Query name [#name]
 
-`Name` sets the key inside `filter[name]`, in place of the default, as the orders' `shipped` filter of `shipped_at` does. The default is the column's name, or the relationship's for a relationship's filter. `table.NewQueryFilter` and `table.NewQueryTernaryFilter` take their name as their argument. The name `tab` is reserved.
+`Name` sets the key inside `filter[name]`, in place of the default, as the orders' `shipped` filter of `shipped_at` does. The default is the column's name, or the relationship's for a relationship's filter. `table.NewQueryFilter`, `table.NewFormQueryFilter`, `table.NewQueryTernaryFilter` and `table.NewCustomFilter` take their name as their first argument. The open tab has a key of its own, `?tab=`, so any name is a filter's to take.
 
 [`TernaryFilter.Name` on pkg.go.dev](https://pkg.go.dev/halogenhq.dev/halogen/table#TernaryFilter.Name)
 
@@ -66,7 +65,7 @@ Call `AlwaysVisible()` on a filter that users need in view. Once one filter of a
 
 ### Default value [#default]
 
-Defaults apply only while the URL sets none of the table's filters, as when the list first opens. Removing every chip sends an empty `filter[]`, which keeps the defaults off; **Reset** restores them. A ternary filter's `Default` takes a `bool`, a select filter's takes an option's value, or a list of them for a multiple filter, and an on and off query filter's `Default()` takes nothing. Date filters have no default.
+Defaults apply only while the URL sets none of the table's filters, as when the list first opens. Removing every chip sends an empty `filter[]`, which keeps the defaults off, and **Reset** restores them. A ternary filter's `Default` takes a `bool`. A select filter's takes an option's value, or a slice of them for a multiple filter, each as its text, as `fmt.Sprint` writes it and as `EnumOptions` writes an option's value. An on and off query filter's `Default()` takes nothing. Date filters, form filters and custom filters have no default.
 
 [`SelectFilter.Default` on pkg.go.dev](https://pkg.go.dev/halogenhq.dev/halogen/table#SelectFilter.Default)
 

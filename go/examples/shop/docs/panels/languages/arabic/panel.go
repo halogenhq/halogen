@@ -13,7 +13,7 @@ import (
 
 // Panel reads right to left, its other messages in English.
 func Panel() *halogen.Panel[models.User] {
-	return halogen.NewPanel("admin", policies.ViewPanel()).
+	return halogen.NewPanel("admin", policies.ViewPanel).
 		Renderer(react.New()).
 		Translations("ar", []byte(`{"layout.direction": "rtl"}`)).
 		Locale("ar")

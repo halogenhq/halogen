@@ -5,11 +5,13 @@ import (
 	"strings"
 	"testing"
 
+	"go.laravel.com/auth"
+
 	"halogenhq.dev/halogen/internal/csp"
 )
 
 func TestAPolicyThatWouldLetScriptsRunStopsTheBoot(t *testing.T) {
-	panel := NewPanel("admin", func(context.Context, *storyUser) error { return nil }).
+	panel := NewPanel("admin", func() auth.Ability[storyUser] { return func(context.Context, *storyUser) error { return nil } }).
 		ContentSecurityPolicy(func(csp *ContentSecurityPolicy) *ContentSecurityPolicy {
 			return csp.Add(DirectiveScriptSrc, "'unsafe-eval'", "*").
 				Add(DirectiveStyleSrc, "'UNSAFE-INLINE'").
@@ -34,7 +36,7 @@ func TestAPolicyThatWouldLetScriptsRunStopsTheBoot(t *testing.T) {
 }
 
 func TestAConfigureThatDropsAnEarlierSourceStopsTheBoot(t *testing.T) {
-	panel := NewPanel("admin", func(context.Context, *storyUser) error { return nil }).
+	panel := NewPanel("admin", func() auth.Ability[storyUser] { return func(context.Context, *storyUser) error { return nil } }).
 		ContentSecurityPolicy(func(csp *ContentSecurityPolicy) *ContentSecurityPolicy {
 			return csp.Add(DirectiveImgSrc, "https://cdn.example.com")
 		}).

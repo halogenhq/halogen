@@ -1,13 +1,13 @@
 error[E0277]: a stat or a trend can't add up a column of type `std::string::String`
-  --> tests/ui/stat_sum_of_a_text_column.rs:50:23
+  --> tests/ui/stat_sum_of_a_text_column.rs:78:33
    |
-50 |     let _ = Stat::sum(Post::title);
-   |             --------- ^^^^^^^^^^^ this column isn't a number
-   |             |
-   |             required by a bound introduced by this call
+78 |     let _ = Stat::of(Posts).sum(Post::TITLE);
+   |                             --- ^^^^^^^^^^^ this column isn't a number
+   |                             |
+   |                             required by a bound introduced by this call
    |
    = help: the trait `Summable` is not implemented for `std::string::String`
-   = note: `sum`, `avg`, `min` and `max` take an integer, `f32`, `f64` or `Decimal` column, or an `Option` of one; `count` counts the rows of any query
+   = note: `sum`, `avg`, `min` and `max` take an integer, `f32`, `f64` or `Decimal` column, or an `Option` of one; `count` counts the rows of the query
    = help: the following other types implement trait `Summable`:
              f32
              f64
@@ -18,12 +18,11 @@ error[E0277]: a stat or a trend can't add up a column of type `std::string::Stri
              laravel::numeric::Decimal
              std::option::Option<T>
            and $N others
-note: required by a bound in `widgets::aggregate::<impl halogen::widgets::Stat>::sum`
+note: required by a bound in `StatAggregate::<M>::sum`
   --> src/widgets/aggregate.rs
    |
-   | impl Stat {
-...
-   |     pub fn sum<M: Aggregates, C>(column: C) -> StatAggregate<M>
+   |     pub fn sum<C>(self, column: C) -> BoxFuture<'static, Stat>
+   |            --- required by a bound in this associated function
 ...
    |         C::Value: Summable,
-   |                   ^^^^^^^^ required by this bound in `widgets::aggregate::<impl Stat>::sum`
+   |                   ^^^^^^^^ required by this bound in `StatAggregate::<M>::sum`

@@ -22,7 +22,7 @@ import (
 
 func TestTheEmptyListOffersTheSync(t *testing.T) {
 	client := tests.New(t, laraveltest.OptionFunc(func(_ testing.TB, options *laravel.Options) {
-		panel := halogen.NewPanel("admin", policies.ViewPanel()).Renderer(react.New()).Resources(emptystate.Products())
+		panel := halogen.NewPanel("admin", policies.ViewPanel).Renderer(react.New()).Resources(emptystate.Products())
 		options.Packages = []laravel.Package{react.New(), panel}
 	}))
 	admin := client.Create(factories.User)
@@ -37,7 +37,7 @@ func TestTheEmptyListOffersTheSync(t *testing.T) {
 
 func TestTheEmptyStatesActionIsOneOfTheHeaders(t *testing.T) {
 	options := bootstrap.Options()
-	panel := halogen.NewPanel("admin", policies.ViewPanel()).Renderer(react.New()).Resources(
+	panel := halogen.NewPanel("admin", policies.ViewPanel).Renderer(react.New()).Resources(
 		emptystate.Products().IndexHeaderActions().Table(func(p *models.Product) *table.Table {
 			return table.New(table.NewTextColumn(&p.Name)).EmptyStateAction[emptystate.SyncSupplierCatalog]()
 		}),

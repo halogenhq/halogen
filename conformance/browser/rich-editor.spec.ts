@@ -1,7 +1,9 @@
 // The Post form's rich editor on its HTML `content`: formatting from the toolbar, a link, an attached image that
 // uploads to the private disk before the save, and the saved image shown again through its signed URL on the edit
 // page. It creates a draft named for the run.
-import { expect, logIn, test } from './support';
+import { expect, staff, test } from './support';
+
+test.use({ storageState: staff('admin') });
 
 // A 1×1 PNG.
 const png = Buffer.from(
@@ -12,7 +14,6 @@ const png = Buffer.from(
 test("a post's rich content", async ({ page, run }) => {
     const editor = page.getByRole('textbox', { name: 'Content' });
     const toolbar = page.getByRole('toolbar', { name: 'Formatting of Content' });
-    await logIn(page);
 
     await page.goto('/admin/forge/posts/create');
     await page.getByLabel('Title', { exact: true }).fill(`Rich post ${run}`);
