@@ -221,7 +221,7 @@ fn part(project: &Project, name: &str, values: &[(&str, &str)]) -> String {
     project.render(name, values).trim_end().to_owned()
 }
 
-/// The type that a path such as `halogen_react::React` names.
+/// The type that a path such as `my_renderer::Renderer` names.
 pub(super) fn last_segment(path: &str) -> &str {
     path.rsplit("::").next().unwrap_or(path)
 }
