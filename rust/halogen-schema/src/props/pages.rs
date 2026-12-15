@@ -1,5 +1,3 @@
-//! The props of the panel's home page, its error page and its schema pages.
-
 use std::collections::BTreeMap;
 
 use serde::{Deserialize, Serialize};

@@ -44,7 +44,6 @@ impl Color {
         Self::Custom(name)
     }
 
-    /// The name that the schema writes, such as `primary`, without a registered color's prefix.
     fn name(self) -> &'static str {
         match self {
             Self::Primary => "primary",

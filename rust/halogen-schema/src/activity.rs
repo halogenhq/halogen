@@ -1,5 +1,3 @@
-//! The activity log's entries, as a record's timeline and the panel's Activity page show them.
-
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 

@@ -124,7 +124,6 @@ pub struct CustomLayout {
     pub children: Vec<Component>,
 }
 
-/// `value`'s keys besides `component`, which names the renderer.
 fn open(value: impl Serialize) -> (String, serde_json::Map<String, Value>) {
     let Ok(Value::Object(mut props)) = serde_json::to_value(value) else {
         unreachable!("a custom component serializes to an object with string keys");

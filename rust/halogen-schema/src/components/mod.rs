@@ -1,7 +1,3 @@
-//! The components Halogen ships, one module per component. A module holds the component's typed
-//! props and their tests, and calls `builtin!` to convert them into a [`BuiltinComponent`] and a
-//! [`Component`], or `builtin_column!` to convert a column into a [`BuiltinColumn`] and a [`Column`].
-
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
@@ -344,8 +340,8 @@ impl From<BuiltinColumn> for Column {
     }
 }
 
-/// Reads a field of any JSON value, `null` included, as present: `None` is left for the field's absence,
-/// so `#[serde(default, deserialize_with = "present")]` keeps absent, `null` and a value apart.
+// `None` is left for the field's absence, so that `#[serde(default, deserialize_with = "present")]` tells absent,
+// `null` and a value apart.
 pub(crate) fn present<'de, D: serde::Deserializer<'de>>(deserializer: D) -> Result<Option<Value>, D::Error> {
     Value::deserialize(deserializer).map(Some)
 }

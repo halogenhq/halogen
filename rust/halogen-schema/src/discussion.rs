@@ -1,6 +1,3 @@
-//! A page's discussion: the messages that the people who may read a record or a page post about it,
-//! as its sheet shows them, and what the page tells the sheet.
-
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 

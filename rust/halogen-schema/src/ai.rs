@@ -1,6 +1,3 @@
-//! The wire types of a panel's AI access: the scopes that an AI client asks for, and the consent page,
-//! `Halogen/OAuth/Authorize`, where a user lets an MCP client act as them.
-
 use serde::{Deserialize, Serialize};
 
 use crate::props::SharedProps;

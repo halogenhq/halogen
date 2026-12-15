@@ -1,8 +1,3 @@
-//! The panel's icons: the lucide icons of the release [`LUCIDE_VERSION`], the keys of its
-//! `lucide-static` package's `icon-nodes.json`, which each renderer draws with its framework's
-//! lucide package of that release; the icons that the host's asset module registers; and the places
-//! where the panel shows icons of its own, which a panel may give other icons.
-
 use std::fmt;
 
 use serde::de::{self, Deserializer};
