@@ -31,6 +31,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 - A search, a filter or a tab that follows "select every matching record" leaves none of its rows selected.
 - An action that opens after another shows none of what the first read of its record.
+- The sidebar marks the Dashboard, and a page whose item matches its exact path, while the address has a query. An `activePattern` without a query matches the path alone.
 
 ## [0.4.0] - 2026-12-16
 

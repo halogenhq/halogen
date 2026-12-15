@@ -24,6 +24,13 @@ describe('matches', () => {
         expect(matches('/admin/posts?tab=draft', '/admin/posts?tab=draft')).toBe(true);
         expect(matches('/admin/posts?tab=draft', '/admin/postsXtab=draft')).toBe(false);
     });
+
+    it('leaves the query out unless the pattern has one', () => {
+        expect(matches('/admin', '/admin?range=30d#sales')).toBe(true);
+        expect(matches('/admin', '/admin/posts?range=30d')).toBe(false);
+        expect(matches('/admin/posts?tab=draft', '/admin/posts')).toBe(false);
+        expect(matches('/admin/posts?tab=draft', '/admin/posts?tab=draft#top')).toBe(true);
+    });
 });
 
 describe('the children of an item', () => {

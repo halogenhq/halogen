@@ -105,7 +105,7 @@ export function useNavLinks() {
         url: path,
         label: t('pages.dashboard.title'),
         isDashboard: true,
-        active: url === path,
+        active: matches(path, url),
         childActive: false,
         children: [],
     };
