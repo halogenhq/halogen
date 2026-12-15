@@ -1,0 +1,1 @@
+import{M as e}from"./app-CvIveuro.js";function t(){return e().props.panel.timezone}function n(){return e().props.panel.formattingLocale}export{t as n,n as t};
