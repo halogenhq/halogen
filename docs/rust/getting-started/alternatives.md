@@ -11,58 +11,58 @@ prerequisites:
   - getting-started
 ---
 
-Choose a panel around the application you need to maintain. Halogen fits Laravel for Rust applications whose team wants typed record declarations and a prebuilt SPA renderer. Existing plugins, language experience and deployment constraints can matter more than a particular builder syntax.
+Choose a panel for the application you'll maintain. Halogen fits a Laravel for Rust application whose team wants typed record declarations and a prebuilt SPA renderer. Existing plugins, your team's language experience and your deployment constraints can matter more than any builder's syntax.
 
 ## Application and rendering choices
 
-Halogen uses your application's Laravel for Rust models and policies. `TextInput::new(Product::name)` carries both the column's value type and its model. A resource names its policy, and missing required abilities fail compilation.
+Halogen works with your application's Laravel for Rust models and policies. `TextInput::new(Product::name)` carries the column's value type and its model. A resource names its policy, and a policy that lacks a required ability fails compilation.
 
-The selected renderer draws a neutral schema carried by Inertia. `halogen-react` embeds its built browser assets in the application binary. A resource change needs a Rust build; a custom renderer component needs frontend code and its own asset build.
+The renderer you choose draws a neutral schema that Inertia carries. `halogen-react` embeds its built browser assets in the application binary. A resource change needs a Rust build, and a custom renderer component needs frontend code and an asset build of its own.
 
 | Decision | What to evaluate in Halogen |
 |---|---|
 | Existing application | Laravel for Rust services and model conventions |
 | Data declarations | Typed columns, relationship builders and policy methods |
-| Browser behaviour | Inertia pages and the selected renderer's controls |
-| Deployment | Embedded panel assets plus application storage and public assets |
+| Browser behaviour | Inertia pages and the chosen renderer's controls |
+| Deployment | Embedded panel assets, with the application's storage and public assets |
 | Extensions | Server plugins, themes, custom elements and renderer components |
 | Verification | Boot checks, typed HTTP helpers and conformance cases |
 
-A working resource doesn't establish that all your application's workflows fit its defaults. Prototype a difficult relationship, a role denial and a custom operation before committing to a framework.
+A working resource doesn't show that every workflow of your application fits its defaults. Before you commit to a framework, prototype a difficult relationship, a role's denial and a custom operation.
 
 ## Filament's vocabulary and ecosystem
 
-Filament's [documentation](https://filamentphp.com/docs) is the reference for familiar concepts such as Panel, Resource, Field, Column and Action. Halogen retains those words while expressing declarations through Rust types and Laravel for Rust services.
+Filament's [documentation](https://filamentphp.com/docs) is the reference for familiar concepts such as Panel, Resource, Field, Column and Action. Halogen keeps those words and expresses its declarations through Rust types and Laravel for Rust services.
 
-For a PHP application, Filament avoids changing the application's language and framework. Its [plugin directory](https://filamentphp.com/plugins) is also a place to check for an existing integration before writing your own. Evaluate the exact plugin's supported versions, maintenance and fit.
+For a PHP application, Filament keeps the application's language and framework. Look in its [plugin directory](https://filamentphp.com/plugins) for an existing integration before you write your own, and check that plugin's supported versions, maintenance and fit.
 
-Filament leads in the breadth of its PHP ecosystem and ready-made integrations. Halogen's default catalog is English; application catalogs provide other languages. A team accustomed to Blade and Livewire also needs TypeScript skills for custom Halogen renderer components.
+Filament leads in the breadth of its PHP ecosystem and its ready-made integrations. Halogen's default catalog is English, and application catalogs provide other languages. A team used to Blade and Livewire also needs TypeScript to write custom renderer components.
 
-Halogen's shipped renderer is React. A renderer contract makes other implementations possible, but doesn't substitute for an available implementation. Check the components you need in the renderer you will deploy.
+Halogen ships one renderer, React. The renderer contract allows other implementations, but it doesn't stand in for one that exists. Check the components you need in the renderer you'll deploy.
 
 ## Other Rust panels
 
-Evaluate each crate's published manifest and source against your framework version. Similar names and an admin-panel description don't establish compatible dependencies or matching workflows.
+Check each crate's published manifest and source against your framework version. A similar name and an admin panel description don't prove compatible dependencies or matching workflows.
 
-The published [`laravel-rust-admin` source](https://docs.rs/crate/laravel-rust-admin/0.1.1/source/) is one comparison point. [`navis`](https://docs.rs/navis) and [`larakit`](https://docs.rs/larakit) provide other implementations to inspect. Check their own documentation for model binding, authorization, rendering and extension procedures rather than translating Halogen examples into their APIs.
+The published [`laravel-rust-admin` source](https://docs.rs/crate/laravel-rust-admin/0.1.1/source/) is one point of comparison, and [`navis`](https://docs.rs/navis) and [`larakit`](https://docs.rs/larakit) are other implementations to inspect. Read their own documentation for model binding, authorization, rendering and extensions, rather than translating Halogen's examples into their APIs.
 
-For each candidate, build the same small task: list products, validate a price, deny a staff write and perform one order operation. Inspect the generated SQL and response data as well as the visible result. Confirm your database engine and intended deployment with the candidate's supported configuration.
+Build the same small task with each candidate: list products, validate a price, deny a staff member's write and run one order operation. Inspect the generated SQL and the response data as well as the visible result. Confirm that the candidate supports your database engine and your deployment.
 
 ## Costs of typed declarations
 
-Typed columns catch incompatible controls before a request. Required policy methods expose missing authorization declarations. Boot checks catch combinations that compile independently but don't form a valid panel.
+Typed columns catch an incompatible control before any request. Required policy methods expose a missing authorization declaration. Boot checks catch combinations that compile on their own but don't form a valid panel.
 
-Those guarantees cost compilation time and can introduce trait diagnostics. They don't choose a business policy or prove that queries use suitable indexes. You still need workflow tests and deployment checks.
+Those guarantees cost compilation time, and they can bring trait diagnostics. They don't choose your business policy or prove that your queries use suitable indexes, so you still need workflow tests and deployment checks.
 
-An embedded renderer reduces application build requirements for ordinary panel declarations. Custom frontend components still require an asset module, dependency versions and CSP configuration. Include that work when comparing a panel with a custom application frontend.
+The embedded renderer lets an ordinary panel declaration ship without a frontend build. A custom frontend component still needs an asset module, dependency versions and a CSP configuration. Count that work when you compare a panel with a custom application frontend.
 
 ## Why it works this way
 
-Halogen separates record operations from their browser drawing through a contract shared across backend editions. It uses framework-native models and policies so a panel participates in the application's existing services.
+Halogen separates record operations from their drawing in the browser through a contract that both backend editions share. It uses the framework's own models and policies, so a panel takes part in the application's existing services.
 
-Filament supplies coverage and names rather than a PHP API to translate method by method. Rust bounds, typed action identifiers and a neutral schema make different trade-offs. Read [Halogen for Filament developers](coming-from-filament.md) for the concrete differences.
+Filament supplies coverage and names, not a PHP API to translate method by method. Rust bounds, typed action identifiers and a neutral schema make different trade-offs. [Halogen for Filament developers](coming-from-filament.md) lists the concrete differences.
 
-The [request benchmark](../concepts/performance.md) measures Halogen against its own baseline. It doesn't rank these projects. Use your own representative workflow to compare latency, transfer size and maintenance work.
+The [request benchmark](../concepts/performance.md) measures Halogen against its own baseline and doesn't rank these projects. Compare latency, transfer size and maintenance work on a representative workflow of your own.
 
 ## See also
 
