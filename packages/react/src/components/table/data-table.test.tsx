@@ -198,6 +198,17 @@ describe('the table’s chrome', () => {
         expect(title.className).toContain('ms-auto');
     });
 
+    it("states a cell's alignment, which its value, its description and its list's items follow", () => {
+        const table = renderTable(undefined, {
+            columns: [column('title', 'Title'), { ...column('views', 'Views'), alignment: 'end', width: '8rem' }],
+        });
+        const cells = within(table).getAllByRole('row')[1].querySelectorAll<HTMLElement>('[data-column]');
+        expect(Array.from(cells, (cell) => [cell.dataset.align, cell.dataset.fluid])).toEqual([
+            [undefined, ''],
+            ['end', undefined],
+        ]);
+    });
+
     it('cuts the title to one line with an ellipsis, and shows it whole in a tooltip while it is cut (UX-015)', () => {
         const widths = {
             scrollWidth: vi.spyOn(HTMLElement.prototype, 'scrollWidth', 'get'),

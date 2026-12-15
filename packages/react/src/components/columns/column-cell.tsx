@@ -14,10 +14,11 @@ import { ColorColumnCell } from '@/components/columns/color-column';
 import { IconColumnCell } from '@/components/columns/icon-column';
 import { ImageColumnCell } from '@/components/columns/image-column';
 import { isBlank } from '@/components/columns/placeholder';
-import { TextColumnCell, valueText } from '@/components/columns/text-column';
+import { CELL_DESCRIPTION, CELL_ITEMS, TextColumnCell, valueText } from '@/components/columns/text-column';
 import { HostComponent } from '@/components/host-component';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
+import { cn } from '@/lib/cn';
 
 const EditableCell = lazy(() =>
     import('@/components/columns/editable-cell').then((module) => ({ default: module.EditableCell })),
@@ -96,9 +97,9 @@ function HostColumnCell({
     if (link) content = link(content);
     if (isBlank(description)) return content;
     return (
-        <span className="inline-flex flex-col items-start">
+        <span className={cn('inline-flex flex-col', CELL_ITEMS)}>
             {content}
-            <span data-cell-description="" className="text-xs whitespace-normal text-muted-foreground">
+            <span data-cell-description="" className={cn('text-xs text-muted-foreground', CELL_DESCRIPTION)}>
                 {valueText(description)}
             </span>
         </span>
