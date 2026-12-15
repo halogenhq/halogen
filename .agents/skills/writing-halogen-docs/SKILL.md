@@ -62,7 +62,9 @@ H2 and H3 headings name their section in words, such as “Maximum length”, an
 
 An automatic anchor lowercases the text, keeps letters, numbers, underscores and hyphens, drops other punctuation and turns spaces into hyphens, and a repeat takes `-1`, `-2` and so on. `## Export some columns [#export-only-some-columns]` keeps a deep link through a change of wording, and lets a Go heading keep a Rust anchor.
 
-Link the first mention of a concept or API by its name. Inside `docs/`, links are relative Markdown, such as `../forms/validation.md#text-rules`, `#maximum-length` or `../../shared/glossary.md`. An edition links its own written pages and Shared, and Shared links the Rust path, such as `../rust/extending/custom-components.md`, which the site turns into the reader's edition. Absolute site URLs are for links from outside the docs.
+Link the first mention of a concept or API by its name. Inside `docs/`, links are relative Markdown, such as `../forms/validation.md#text-rules`, `#maximum-length` or `../../shared/glossary.md`, which the site resolves. An edition links its own written pages and Shared, and Shared links the Rust path, such as `../rust/extending/custom-components.md`, which the site turns into the reader's edition.
+
+Text that readers meet outside the docs links the site's pages. The repository's README, the crates' and packages' READMEs, `SECURITY.md`, `.github/CONTRIBUTING.md` and `CHANGELOG.md` show on GitHub, crates.io, npm and in a GitHub release's notes, where a page's directives show raw and a relative link breaks. Link the version the reader runs: `https://halogenhq.dev/rust/docs/0.x/<section>/<page>` and `https://halogenhq.dev/docs/0.x/shared/<page>` for the latest release, and `main` for the Go edition while its module is untagged and for the contributing guide, which describes the development branch. The demo's and Shop's READMEs serve contributors in the checkout, and link the pages' files relatively, as the coverage map's rows must.
 
 A repository file is linked as `https://github.com/halogenhq/halogen/blob/main/<file>#<anchor>`. API items link to docs.rs and pkg.go.dev, and the framework's pages for readers to `https://laravel.com/<edition>/docs/0.x/<page>`. Verify each destination and its fragment. Comparisons link Filament 6.
 
@@ -339,7 +341,7 @@ Cargo runs in `rust/`. Start with `cargo test -p halogen-shop --test docs_pages`
 - Each page has a body and valid front matter with only the keys above, whose related pages and prerequisites resolve. Go matches Rust's slugs, titles, types, filtered sidebars and ordered H2 and H3 anchors, and the missing list and the Rust-only marks account for every gap.
 - No set has an inline Rust or Go fence, and Shared has no includes. A Rust include names a region under its page in the Shop file it names, its page includes every Rust region, and no region under a library's `src/` holds a test. Go includes resolve in Go Shop, and every Go region has a Rust sample's ID.
 - Frozen samples fit their page's kind and phase. Rejected cases have their diagnostics, and quoted errors match. Each preview has nonempty alt text, an eligible source and a scene. The rejected words apply to every set.
-- Relative links and Markdown anchors resolve in the docs and in the repository's, the crates', the demo's and Shop's READMEs, and a crate's relative links stay inside the crate. Repository `blob/main` links resolve in the checkout, Markdown fragments included. The Forge's coverage map links each placed feature to its page.
+- Relative links and Markdown anchors resolve in the docs and in the READMEs of the repository, `rust/halogen`, `rust/halogen-react`, the demo and both Shops, and a crate's relative links stay inside the crate. Repository `blob/main` links resolve in the checkout, Markdown fragments included. The Forge's coverage map links each placed feature to its page.
 
 Then run the targets that hold the samples you changed.
 
@@ -354,7 +356,7 @@ CI builds the docs crates one at a time, since together they outgrow a hosted ru
 
 [Verification](shop.md#verification) lists Shop's full checks. In `go/examples/shop/`, run `go vet ./...` and `go test ./...`, which include the scene comparisons.
 
-The `docs` job of `.github/workflows/ci.yml` runs lychee with `lychee.toml` over the docs and the READMEs offline, mapping this repository's `blob/main` and `tree/main` URLs to the checkout, and runs `docs_pages`; it runs for a pull request that changes the docs, a README, `lychee.toml` or either Shop. The nightly full matrix checks the web's links as well, leaving out loopback and Halogen's published API documentation. Anchors are the docs test's, since lychee can't read the site's `[#id]` syntax.
+The `docs` job of `.github/workflows/ci.yml` runs lychee with `lychee.toml` over the docs and the READMEs offline, mapping this repository's `blob/main` and `tree/main` URLs to the checkout, and runs `docs_pages`; it runs for a pull request that changes the docs, a README, `lychee.toml` or either Shop. The nightly full matrix checks the web's links as well, the site's pages among them, leaving out loopback, Halogen's published API documentation and npm's website, which refuses automated clients. Anchors are the docs test's, since lychee can't read the site's `[#id]` syntax.
 
 ## Site and agent contract
 
