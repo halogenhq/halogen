@@ -27,30 +27,11 @@ func readCSV(data []byte, headerOffset int, limits caps) ([][]string, error) {
 		return nil, &bind.ImportRefusal{Reason: "unreadable"}
 	}
 	separator := separatorOf(text, headerOffset)
-	// csv.Reader builds every cell of a row before a cap can refuse the row,
-	// at some 40 bytes each, so no line may hold more separators than the
-	// row's own and a full cell's.
-	for line := range strings.Lines(text) {
-		if strings.Count(line, string(separator)) > limits.columns+limits.cellBytes {
-			return nil, &bind.ImportRefusal{Reason: "too_many_columns"}
-		}
+	if err := check(text, separator, limits.columns); err != nil {
+		return nil, err
 	}
-	rows, err := parse(text, separator, limits, false)
-	if errors.Is(err, csv.ErrBareQuote) {
-		// A quote within a cell, as in 5" pipe, is text. Lazy quotes also take
-		// a file cut inside a quoted cell, so no other file reads with them.
-		rows, err = parse(text, separator, limits, true)
-	}
-	if _, malformed := errors.AsType[*csv.ParseError](err); malformed {
-		return nil, &bind.ImportRefusal{Reason: "unreadable"}
-	}
-
-	return rows, err
-}
-
-func parse(text string, separator rune, limits caps, lazyQuotes bool) ([][]string, error) {
 	reader := csv.NewReader(strings.NewReader(text))
-	reader.Comma, reader.LazyQuotes = separator, lazyQuotes
+	reader.Comma, reader.LazyQuotes = separator, true
 	reader.FieldsPerRecord = -1
 	var rows [][]string
 	for {
@@ -62,8 +43,6 @@ func parse(text string, separator rune, limits caps, lazyQuotes bool) ([][]strin
 			return nil, err
 		}
 		switch {
-		case len(row) > limits.columns:
-			return nil, &bind.ImportRefusal{Reason: "too_many_columns"}
 		case slices.ContainsFunc(row, func(cell string) bool { return len(cell) > limits.cellBytes }):
 			return nil, &bind.ImportRefusal{Reason: "cell_too_long", Row: len(rows) + 1}
 		case strings.TrimSpace(strings.Join(row, "")) == "":
@@ -73,6 +52,46 @@ func parse(text string, separator rune, limits caps, lazyQuotes bool) ([][]strin
 		}
 		rows = append(rows, row)
 	}
+}
+
+// csv.Reader needs lazy quotes for a quote within a cell, as in 5" pipe, with
+// which it also takes a quoted cell that text follows or that nothing closes.
+// And it builds every cell of a row before a cap can refuse the row.
+func check(text string, separator rune, columns int) error {
+	cells, starts, quoted := 1, true, false
+	for i := 0; i < len(text); i++ {
+		char := text[i]
+		switch {
+		case quoted && char == '"' && strings.HasPrefix(text[i+1:], `"`):
+			i++
+		case quoted && char == '"':
+			quoted = false
+			if !endsCell(text[i+1:], separator) {
+				return &bind.ImportRefusal{Reason: "unreadable"}
+			}
+		case quoted:
+		case char == '"' && starts:
+			quoted, starts = true, false
+		case rune(char) == separator:
+			if cells++; cells > columns {
+				return &bind.ImportRefusal{Reason: "too_many_columns"}
+			}
+			starts = true
+		case char == '\n':
+			cells, starts = 1, true
+		default:
+			starts = false
+		}
+	}
+	if quoted {
+		return &bind.ImportRefusal{Reason: "unreadable"}
+	}
+
+	return nil
+}
+
+func endsCell(rest string, separator rune) bool {
+	return rest == "" || rest == "\r" || rest[0] == '\n' || rune(rest[0]) == separator || strings.HasPrefix(rest, "\r\n")
 }
 
 func decode(data []byte) (string, error) {
