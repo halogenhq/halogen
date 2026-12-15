@@ -169,6 +169,12 @@ func ReadKnownMissing(t testing.TB, path string) KnownMissing {
 // [laraveltest.Env]. A case that missing lists is skipped with its phase while it fails, and fails
 // its subtest once it passes, so that the list shrinks as the backend catches up; every other case
 // runs as [HTTPCase.Run] does. RunEach fails t when missing lists a case that names doesn't hold.
+//
+//	cases := halogentest.ReadHTTPCases(t, "../../../conformance/http")
+//	cases.RunEach(t, cases.Names(), nil, func(t *testing.T, env map[string]string) (*laraveltest.Client, halogentest.ActAs) {
+//		client := newApp(t, laraveltest.Env(env))
+//		return client, halogentest.ActAsFirst[models.User](t, client.Context(), "role")
+//	})
 func (c *HTTPCases) RunEach(t *testing.T, names []string, missing KnownMissing, open func(t *testing.T, env map[string]string) (*laraveltest.Client, ActAs)) {
 	t.Helper()
 	for _, name := range slices.Sorted(maps.Keys(missing)) {
