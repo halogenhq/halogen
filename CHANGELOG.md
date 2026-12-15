@@ -4,6 +4,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+### Changed
+
+- `halogen::testing::HttpCases` runs each HTTP case as a test of its own from a target with `harness = false`, with the case's `env`, and `only`, `except`, `known_missing` and `acting_as_first` replace `case`, `HttpCase` and `assert_passes`.
+
 ## [0.3.0] - 2026-12-15
 
 [Upgrade to 0.3](docs/rust/upgrade/0-3.md).
