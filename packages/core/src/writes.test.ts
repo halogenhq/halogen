@@ -1,6 +1,14 @@
 // @vitest-environment jsdom
-import { http, HttpResponseError, type ActiveVisit, type HttpRequestConfig, type ReloadOptions } from '@inertiajs/core';
-import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
+import {
+    config,
+    http,
+    HttpResponseError,
+    router,
+    type ActiveVisit,
+    type ReloadOptions,
+    type VisitOptions,
+} from '@inertiajs/core';
+import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import {
     afterVisits,
     afterWrites,
@@ -10,6 +18,7 @@ import {
     isWriting,
     requestJson,
     trackVisits,
+    visitOptions,
     withRecordOrder,
     withRecordPatch,
     withRecordsPatch,
@@ -204,16 +213,38 @@ describe('trackVisits', () => {
         visit('finish', saving);
         expect(isWriting()).toBe(false);
     });
+});
 
-    it('tells the server which visits write', async () => {
-        const marked = async (config: Partial<HttpRequestConfig>) => {
-            const { headers } = await http.processRequest({ method: 'get', url: '/admin/posts', ...config });
-            return headers?.['X-Halogen-Write'];
-        };
-        const headers = { 'X-Inertia': true };
-        expect(await marked({ method: 'patch', headers })).toBe('true');
-        expect(await marked({ headers }), 'a reload').toBeUndefined();
-        expect(await marked({ method: 'post' }), 'a request that is no visit').toBeUndefined();
+describe('visitOptions', () => {
+    beforeAll(() => config.set('visitOptions', visitOptions));
+    afterAll(() => config.set('visitOptions', undefined));
+
+    // The headers of the visit that `start` gives Inertia's router, which goes no further.
+    const headersOf = (start: () => void) => {
+        let headers: Record<string, string> = {};
+        const stop = router.on('before', ({ detail: { visit } }) => {
+            headers = visit.headers;
+            return false;
+        });
+        start();
+        stop();
+        return headers;
+    };
+    const sent = (options: VisitOptions) => headersOf(() => router.visit('/admin/posts', options));
+    const saves = { 'X-Halogen-Save-Session': 'true' };
+
+    it('saves the session with a write and with a visit that the user starts on the page', () => {
+        expect(sent({ method: 'patch' })).toEqual(saves);
+        expect(sent({ method: 'post', async: true }), 'an optimistic write').toEqual(saves);
+        expect(sent({ only: ['records'] }), 'a filter').toEqual(saves);
+        expect(sent({ except: ['navigation'] })).toEqual(saves);
+        expect(sent({ only: ['records'], headers: { 'X-Tab': '2' } })).toEqual({ ...saves, 'X-Tab': '2' });
+    });
+
+    it('leaves the reloads that the page sends by itself, and a whole page as its prefetch', () => {
+        expect(sent({ only: ['records'], async: true }), 'a poll').toEqual({});
+        expect(sent({}), 'a whole page').toEqual({});
+        expect(headersOf(() => router.prefetch('/admin/posts'))).toEqual({ Purpose: 'prefetch' });
     });
 });
 

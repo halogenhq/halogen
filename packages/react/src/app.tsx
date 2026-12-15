@@ -9,6 +9,7 @@ import {
     subscribeToToasts,
     trackVisits,
     translator,
+    visitOptions,
     type SharedProps,
 } from '@halogenhq/core';
 import { defineHalogenElement, loadAssetModules, registeredElement } from '@halogenhq/core/registry';
@@ -119,6 +120,7 @@ void createInertiaApp({
     layout: (name, page) => (layoutOf(name, page as Page<SharedPageProps>) ? errorLayout : null),
     title: (title) => title,
     strictMode: true,
+    defaults: { visitOptions },
     progress: { color: 'var(--primary)' },
     // The progress bar's and the error dialog's `<style>` elements, which the strict `style-src-elem` refuses without it.
     nonce: cspNonce,

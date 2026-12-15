@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import type { Action, RenderHookProps } from '@halogenhq/core';
+import { visitOptions, type Action, type RenderHookProps } from '@halogenhq/core';
 import { registerHalogenComponent, registerHalogenPage } from '@halogenhq/core/registry';
 import type { Page, SharedPageProps } from '@inertiajs/core';
 import { createInertiaApp, router, usePage } from '@inertiajs/react';
@@ -37,12 +37,18 @@ type Resolve = (
 ) => Promise<ComponentType & { layout: (props: unknown) => PageLayout | PageLayout[1] }>;
 let resolve: Resolve;
 let defaultLayout: (name: string, page: unknown) => ComponentType | null | undefined;
+let defaults: unknown;
 
 beforeAll(async () => {
     await import('@/app');
-    ({ resolve, layout: defaultLayout } = vi.mocked(createInertiaApp).mock.calls[0][0] as unknown as {
+    ({
+        resolve,
+        layout: defaultLayout,
+        defaults,
+    } = vi.mocked(createInertiaApp).mock.calls[0][0] as unknown as {
         resolve: Resolve;
         layout: typeof defaultLayout;
+        defaults: unknown;
     });
 });
 
@@ -102,6 +108,10 @@ afterEach(() => {
 describe('the app', () => {
     it('counts the visits and follows the page before Inertia starts', () => {
         expect(boot).toEqual(['trackVisits', 'followPage', 'createInertiaApp']);
+    });
+
+    it("sends core's headers with each visit", () => {
+        expect(defaults).toEqual({ visitOptions });
     });
 });
 

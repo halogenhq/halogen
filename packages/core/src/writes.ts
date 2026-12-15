@@ -2,20 +2,20 @@ import {
     http,
     HttpResponseError,
     router,
-    type HttpRequestConfig,
     type Page,
     type PendingVisit,
     type ReloadOptions,
+    type VisitOptions,
 } from '@inertiajs/core';
 import type { ErrorResponse, Flash, ResourceRecord, ValidationErrorResponse } from './contract.gen';
 import { isObject } from './json';
 
-// The panel's reads go out side by side, as the server saves the session for a write or a whole page alone. Only the
-// visits keep an order. Inertia interrupts a visit when the next one starts, unless they are async, and a session that
-// the browser's cookie holds has no lock on the server, where two writes at once would lose what one of them changed.
-// So a write waits for the write, or for the visit to another page, in flight (`afterVisits`). And what the server
-// reads for the page's props during a write may be from before it, so their reloads wait for the writes
-// (`afterWrites`) or yield to them (`yieldToWrites`).
+// The panel's reloads go out side by side, as the server saves the session for the user's own visits alone
+// (`visitOptions`). Only the visits keep an order. Inertia interrupts a visit when the next one starts, unless they are
+// async, and a session that the browser's cookie holds has no lock on the server, where two writes at once would lose
+// what one of them changed. So a write waits for the write, or for the visit to another page, in flight
+// (`afterVisits`). And what the server reads for the page's props during a write may be from before it, so their
+// reloads wait for the writes (`afterWrites`) or yield to them (`yieldToWrites`).
 interface Counts {
     writes: number;
     visits: number;
@@ -36,11 +36,16 @@ function trackVisit(of: Counts, { method, async }: PendingVisit, change: 1 | -1)
     if (writes || !async) track(of, { writes: writes ? change : 0, visits: change });
 }
 
-// Tells the server which visit writes. The browser sends the header again with the page that the write redirects to,
-// which so takes the write's toasts and errors, where any other partial reload leaves them for the page they are for.
-function markWrite(config: HttpRequestConfig): HttpRequestConfig {
-    if (config.method === 'get' || !config.headers?.['X-Inertia']) return config;
-    return { ...config, headers: { ...config.headers, 'X-Halogen-Write': 'true' } };
+// Inertia's `visitOptions` default, which the renderer gives its app. A write and a visit that the user starts on the
+// page, such as a filter's, save the session: they extend it and take its toasts. A reload that the page sends by itself
+// is async, and an idle page's session ends on time. The server saves it for a whole page without the header, which
+// would keep a click from the page that Inertia prefetched for it. The browser sends the header again with the page that
+// a write redirects to.
+export function visitOptions(_href: string, options: VisitOptions): VisitOptions {
+    const { method = 'get', async, only, except, reset, headers } = options;
+    const isPartial = [only, except, reset].some((props) => props?.length);
+    if (method === 'get' && (async || !isPartial)) return {};
+    return { headers: { ...headers, 'X-Halogen-Save-Session': 'true' } };
 }
 
 let stopTracking: (() => void) | undefined;
@@ -63,7 +68,6 @@ export function trackVisits(): () => void {
             visits.delete(visit);
             if (!stoppedVisits.delete(visit)) trackVisit(session, visit, -1);
         }),
-        http.onRequest(markWrite),
     ];
     const stop = () => {
         if (stopTracking !== stop) return;
