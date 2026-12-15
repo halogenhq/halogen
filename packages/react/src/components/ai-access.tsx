@@ -1,5 +1,5 @@
 import {
-    afterRequests,
+    afterVisits,
     colorClass,
     fieldErrors,
     formatDate,
@@ -116,15 +116,15 @@ function Tokens({ state, url: tokensUrl }: { state: AiAccessState; url: string }
     const [creating, setCreating] = useState(false);
     const [revoking, setRevoking] = useState<AccessTokenItem | null>(null);
     // Back from the confirm page that New token asked for, the modal opens again, and the URL drops the query in place,
-    // so that a reload or a step through the history doesn't open it once more. The URL changes once the page's own
-    // reloads, such as its badges', have landed: each answers with the URL it was sent from, query and all.
+    // so that a reload or a step through the history doesn't open it once more. The URL changes once the visit that
+    // brought the page has finished.
     useEffect(() => {
         const current = new URL(url, window.location.origin);
         if (!state.newToken || !current.searchParams.has(RESUME)) return;
         setCreating(true);
         current.searchParams.delete(RESUME);
         let left = false;
-        void afterRequests().then(() => {
+        void afterVisits().then(() => {
             if (left) return;
             router.replace({
                 url: current.pathname + current.search + current.hash,
@@ -313,7 +313,7 @@ function Revoke(props: { open: boolean; onClose: () => void; title: string; desc
                         className="h-control"
                         onClick={() => {
                             const url = props.url;
-                            if (url) void afterRequests().then(() => router.delete(url, VISIT));
+                            if (url) void afterVisits().then(() => router.delete(url, VISIT));
                             props.onClose();
                         }}
                     >
@@ -350,7 +350,7 @@ function NewToken({ url, options, onDone }: { url: string; options: NewAccessTok
         }
         setPending(true);
         setErrors({});
-        await afterRequests();
+        await afterVisits();
         try {
             setCreated(
                 await requestJson<CreatedAccessToken>({

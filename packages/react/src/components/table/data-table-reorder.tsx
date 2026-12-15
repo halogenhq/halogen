@@ -1,5 +1,5 @@
 import {
-    afterRequests,
+    afterVisits,
     colorClass,
     recordTitle,
     refusedWriteToasts,
@@ -87,9 +87,9 @@ export function DataTableReorder({ resource, base, rows, cells, instructions, cl
         const row = byKey.get(key);
         return row ? recordTitle(resource, row.original) : key;
     };
-    // One write at a time, after the visits in flight, so two quick drops can't land out of order.
+    // One write at a time, so two quick drops can't land out of order.
     const reorder = (keys: string[]) =>
-        void afterRequests().then(() =>
+        void afterVisits().then(() =>
             router.post(
                 `${base}/reorderings`,
                 { keys },

@@ -21,19 +21,19 @@ describe('@halogenhq/core', () => {
         vi.restoreAllMocks();
     });
 
-    it('counts the requests from trackRequests until its stop, once however often it runs', async () => {
-        const { isRequesting, isWriting, trackRequests } = await import('./index');
-        const stop = trackRequests();
-        expect(trackRequests()).toBe(stop);
+    it('counts the visits from trackVisits until its stop, once however often it runs', async () => {
+        const { isVisiting, isWriting, trackVisits } = await import('./index');
+        const stop = trackVisits();
+        expect(trackVisits()).toBe(stop);
         fire('start', { visit: { method: 'post' } });
         expect(isWriting()).toBe(true);
         fire('finish', { visit: { method: 'post' } });
-        expect(isRequesting()).toBe(false);
+        expect(isVisiting()).toBe(false);
 
         stop();
         fire('start', { visit: { method: 'post' } });
         expect(isWriting()).toBe(false);
-        expect(trackRequests()).not.toBe(stop);
+        expect(trackVisits()).not.toBe(stop);
     });
 
     it("follows the page's props from followPage until its stop, once however often it runs", async () => {

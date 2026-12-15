@@ -12,9 +12,6 @@ import type {
 import { readJson, type StorageOwner, userStorageKey, writeJson } from './user-storage';
 import { requestJson } from './writes';
 
-// The sheet's reads and writes wait for a save in flight rather than race it for the session.
-const BACKGROUND = { background: true };
-
 // The page that ends with the newest message, or with the one before `before`. `seen` asks how many came after it.
 export async function fetchThread(
     url: string,
@@ -24,7 +21,7 @@ export async function fetchThread(
     const params: Record<string, string> = {};
     if (options.before) params.before = options.before;
     if (options.seen) params.seen = options.seen;
-    return requestJson<DiscussionThread>({ method: 'get', url, params, signal }, BACKGROUND);
+    return requestJson<DiscussionThread>({ method: 'get', url, params, signal });
 }
 
 // From the newest message back to `oldest`, the oldest that the sheet shows, so that an edit or a delete of a message
@@ -41,7 +38,7 @@ export async function fetchLoaded(url: string, oldest: string | null, signal?: A
 }
 
 export function postMessage(url: string, input: DiscussionMessageWrite): Promise<DiscussionPosted> {
-    return requestJson<DiscussionPosted>({ method: 'post', url, data: input }, BACKGROUND);
+    return requestJson<DiscussionPosted>({ method: 'post', url, data: input });
 }
 
 export function editMessage(
@@ -49,22 +46,24 @@ export function editMessage(
     id: string,
     input: Omit<DiscussionMessageWrite, 'parentId'>,
 ): Promise<DiscussionPosted> {
-    return requestJson<DiscussionPosted>({ method: 'patch', url: messageUrl(url, id), data: input }, BACKGROUND);
+    return requestJson<DiscussionPosted>({ method: 'patch', url: messageUrl(url, id), data: input });
 }
 
 // The message keeps its place among its replies.
 export async function deleteMessage(url: string, id: string): Promise<void> {
-    await requestJson<undefined>({ method: 'delete', url: messageUrl(url, id) }, BACKGROUND);
+    await requestJson<undefined>({ method: 'delete', url: messageUrl(url, id) });
 }
 
 // `search` is what the user typed after `@`. Only the users who may read the discussion match.
 export async function searchMentionUsers(url: string, search: string, signal?: AbortSignal): Promise<DiscussionUser[]> {
     const params: Record<string, string> = search ? { search } : {};
     return (
-        (await requestJson<DiscussionUser[] | undefined>(
-            { method: 'get', url: `${url}/mentions`, params, signal },
-            BACKGROUND,
-        )) ?? []
+        (await requestJson<DiscussionUser[] | undefined>({
+            method: 'get',
+            url: `${url}/mentions`,
+            params,
+            signal,
+        })) ?? []
     );
 }
 

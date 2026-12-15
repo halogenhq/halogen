@@ -34,7 +34,6 @@ const DEBOUNCE_MS = 200;
 // Beyond each edge of the view, so that a quick scroll shows no gap.
 const OVERSCAN = 4;
 
-// A search waits for a save in flight (see `afterWrites`).
 export function FilterCombobox({
     filter,
     value,

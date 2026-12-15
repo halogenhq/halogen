@@ -39,7 +39,7 @@ import { Field, FieldContent, FieldError, FieldGroup, FieldLabel } from '@/compo
 import { Input } from '@/components/ui/input';
 import { cn } from '@/lib/cn';
 import { useTranslator } from '@/lib/i18n';
-import { useIsRequesting } from '@/lib/writes';
+import { useIsVisiting } from '@/lib/writes';
 import { controlSurface, fieldSurface } from '@/components/fields/control-state';
 
 // As the server validates it.
@@ -68,10 +68,10 @@ export function SavedViewLayout({ views, url, onLayout }: Pick<Props, 'views' | 
     return null;
 }
 
-// Each change waits until no request is in flight, which would race it for its toast (see `isRequesting`).
+// A change waits for a write or a visit in flight, which it would interrupt.
 export function SavedViewsMenu({ views, url, base, layout, onApply, onLayout }: Props) {
     const t = useTranslator();
-    const requesting = useIsRequesting();
+    const visiting = useIsVisiting();
     const [chosen, setChosen] = useState<string>();
     const [naming, setNaming] = useState<Naming>();
     const [deleting, setDeleting] = useState<SavedView>();
@@ -127,32 +127,32 @@ export function SavedViewsMenu({ views, url, base, layout, onApply, onLayout }: 
                         </DropdownMenuGroup>
                     ))}
                     <DropdownMenuSeparator />
-                    <DropdownMenuItem disabled={requesting} onSelect={() => setNaming({ kind: 'save' })}>
+                    <DropdownMenuItem disabled={visiting} onSelect={() => setNaming({ kind: 'save' })}>
                         {t('table.views.save')}
                     </DropdownMenuItem>
                     {selected?.isOwn && (
                         <>
                             <DropdownMenuItem
-                                disabled={requesting}
+                                disabled={visiting}
                                 onSelect={() => change(selected, { query: viewQuery(url), layout })}
                             >
                                 <span className="truncate">{t('table.views.update', { name: selected.name })}</span>
                             </DropdownMenuItem>
                             <DropdownMenuItem
-                                disabled={requesting}
+                                disabled={visiting}
                                 onSelect={() => setNaming({ kind: 'rename', view: selected })}
                             >
                                 {t('table.views.rename')}
                             </DropdownMenuItem>
                             <DropdownMenuItem
-                                disabled={requesting}
+                                disabled={visiting}
                                 onSelect={() => change(selected, { isDefault: !selected.isDefault })}
                             >
                                 {selected.isDefault ? t('table.views.remove_default') : t('table.views.make_default')}
                             </DropdownMenuItem>
                             {(views.canShare || selected.shared) && (
                                 <DropdownMenuItem
-                                    disabled={requesting}
+                                    disabled={visiting}
                                     onSelect={() => change(selected, { shared: !selected.shared })}
                                 >
                                     {selected.shared ? t('table.views.unshare') : t('table.views.share')}
@@ -160,7 +160,7 @@ export function SavedViewsMenu({ views, url, base, layout, onApply, onLayout }: 
                             )}
                             <DropdownMenuItem
                                 variant="destructive"
-                                disabled={requesting}
+                                disabled={visiting}
                                 onSelect={() => setDeleting(selected)}
                             >
                                 {t('table.views.delete')}
@@ -169,7 +169,7 @@ export function SavedViewsMenu({ views, url, base, layout, onApply, onLayout }: 
                     )}
                     {selected && !selected.isOwn && (
                         <DropdownMenuItem
-                            disabled={requesting}
+                            disabled={visiting}
                             onSelect={() => setNaming({ kind: 'copy', view: selected })}
                         >
                             {t('table.views.copy')}
@@ -210,7 +210,7 @@ export function SavedViewsMenu({ views, url, base, layout, onApply, onLayout }: 
                         <AlertDialogAction
                             variant="destructive"
                             className="h-control"
-                            disabled={requesting}
+                            disabled={visiting}
                             onClick={() => deleting && write('delete', savedViewsUrl(base, deleting.id), {})}
                         >
                             {t('table.views.delete_dialog.confirm')}
@@ -232,7 +232,7 @@ type NameDialogProps = {
 function NameDialog({ naming, canShare, onClose, onSubmit }: NameDialogProps) {
     const t = useTranslator();
     const id = useId();
-    const requesting = useIsRequesting();
+    const visiting = useIsVisiting();
     const [open, setOpen] = useState(true);
     const [name, setName] = useState(naming.kind === 'save' ? '' : naming.view.name);
     const [isDefault, setIsDefault] = useState(false);
@@ -247,7 +247,7 @@ function NameDialog({ naming, canShare, onClose, onSubmit }: NameDialogProps) {
 
     const submit = async (event: FormEvent) => {
         event.preventDefault();
-        if (isBlankText(name) || requesting || processing) return;
+        if (isBlankText(name) || visiting || processing) return;
         setProcessing(true);
         const failed = await onSubmit(renaming ? { name } : { name, isDefault, shared: canShare && shared });
         setProcessing(false);
@@ -324,7 +324,7 @@ function NameDialog({ naming, canShare, onClose, onSubmit }: NameDialogProps) {
                         <Button
                             type="submit"
                             className={cn('h-control', colorClass('primary', 'solid'))}
-                            disabled={isBlankText(name) || requesting || processing}
+                            disabled={isBlankText(name) || visiting || processing}
                             aria-busy={processing || undefined}
                         >
                             {processing && <LoaderCircleIcon className="animate-spin" />}

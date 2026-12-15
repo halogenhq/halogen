@@ -198,8 +198,7 @@ type DependentOptions = { options: SelectOption[]; loading: boolean; loaded: boo
 
 // Sends one parent's value as `?parent=3`, and several as `?parent[]=3&parent[]=en`: at once for the values the form
 // starts with, and once a parent's changes pause, which drops the choices that the new options don't include. `parents`
-// is `null` while a parent has no value. The result is `null` for a select whose options don't depend on a field. Each
-// load waits for a save in flight (see `getJson`).
+// is `null` while a parent has no value. The result is `null` for a select whose options don't depend on a field.
 function useDependentOptions(
     url: string | null,
     parents: string | string[] | null,

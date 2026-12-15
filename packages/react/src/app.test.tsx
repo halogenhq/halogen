@@ -24,7 +24,7 @@ vi.mock('@halogenhq/core', async (original) => {
     const core = await original<typeof import('@halogenhq/core')>();
     return {
         ...core,
-        trackRequests: () => (boot.push('trackRequests'), core.trackRequests()),
+        trackVisits: () => (boot.push('trackVisits'), core.trackVisits()),
         followPage: () => (boot.push('followPage'), core.followPage()),
     };
 });
@@ -87,8 +87,8 @@ afterEach(() => {
 });
 
 describe('the app', () => {
-    it('counts the requests and follows the page before Inertia starts', () => {
-        expect(boot).toEqual(['trackRequests', 'followPage', 'createInertiaApp']);
+    it('counts the visits and follows the page before Inertia starts', () => {
+        expect(boot).toEqual(['trackVisits', 'followPage', 'createInertiaApp']);
     });
 });
 

@@ -1,102 +1,93 @@
-import { http, HttpResponseError, router, type HttpClient, type HttpRequestConfig, type Page } from '@inertiajs/core';
+import {
+    http,
+    HttpResponseError,
+    router,
+    type HttpRequestConfig,
+    type Page,
+    type PendingVisit,
+    type ReloadOptions,
+} from '@inertiajs/core';
 import type { ErrorResponse, Flash, ResourceRecord, ValidationErrorResponse } from './contract.gen';
 import { isObject } from './json';
 
-// The server saves the whole session at the end of each request. The panel's session lock runs one request of a session
-// at a time, so that none writes back a session that another changed meanwhile, but a flashed toast or errors still go
-// to whichever request of the session comes next, such as a poll that slipped in between a save and the page it leads
-// to. The panel keeps its requests apart in the browser as well. A background request (a lazy prop, a poll, a
-// field's options) waits until no write visit is in flight, and a save waits until no other request is, such as the
-// badges that each page reloads as it lands, just as a save that another overtook sends itself again.
+// The panel's reads go out side by side, as the server saves the session for a write or a whole page alone. Only the
+// visits keep an order. Inertia interrupts a visit when the next one starts, unless they are async, and a session that
+// the browser's cookie holds has no lock on the server, where two writes at once would lose what one of them changed.
+// So a write waits for the write, or for the visit to another page, in flight (`afterVisits`). And what the server
+// reads for the page's props during a write may be from before it, so their reloads wait for the writes
+// (`afterWrites`) or yield to them (`yieldToWrites`).
 interface Counts {
     writes: number;
-    requests: number;
+    visits: number;
 }
 
-let counts: Counts = { writes: 0, requests: 0 };
+let counts: Counts = { writes: 0, visits: 0 };
 const listeners = new Set<() => void>();
 
-// A response to a request sent before `trackRequests` stopped and started again can't take the new count below zero.
-function track(of: Counts, change: { writes?: number; requests?: number }) {
-    of.writes = Math.max(0, of.writes + (change.writes ?? 0));
-    of.requests = Math.max(0, of.requests + (change.requests ?? 0));
+// A visit that started before `trackVisits` stopped and started again can't take the new count below zero.
+function track(of: Counts, change: Counts) {
+    of.writes = Math.max(0, of.writes + change.writes);
+    of.visits = Math.max(0, of.visits + change.visits);
     if (of === counts) listeners.forEach((listener) => listener());
+}
+
+function trackVisit(of: Counts, { method, async }: PendingVisit, change: 1 | -1) {
+    const writes = method !== 'get';
+    if (writes || !async) track(of, { writes: writes ? change : 0, visits: change });
+}
+
+// Tells the server which visit writes. The browser sends the header again with the page that the write redirects to,
+// which so takes the write's toasts and errors, where any other partial reload leaves them for the page they are for.
+function markWrite(config: HttpRequestConfig): HttpRequestConfig {
+    if (config.method === 'get' || !config.headers?.['X-Inertia']) return config;
+    return { ...config, headers: { ...config.headers, 'X-Halogen-Write': 'true' } };
 }
 
 let stopTracking: (() => void) | undefined;
 const stoppedVisits = new WeakSet<object>();
 
 // A visit starts as it is made, before its request goes out, and every visit that starts finishes, so the router's
-// events count the visits. The `http` client's handlers count every request on the wire, the visits' a second time,
-// which keeps the count above zero for exactly as long as one of them is in flight. The renderer starts counting before
-// its app, and a second call returns the first one's stop. The stop clears what is in flight, and Inertia hands a
-// visit's `start` and `finish` the same object, so a visit that the stop cut off doesn't count once it finishes.
-export function trackRequests(): () => void {
+// events count the visits. The renderer starts counting before its app, and a second call returns the first one's stop.
+// The stop clears what is in flight, and Inertia hands a visit's `start` and `finish` the same object, so a visit that
+// the stop cut off doesn't count once it finishes.
+export function trackVisits(): () => void {
     if (stopTracking) return stopTracking;
     const session = counts;
     const visits = new Set<object>();
     const stops = [
         router.on('start', ({ detail: { visit } }) => {
             visits.add(visit);
-            track(session, { requests: 1, writes: visit.method !== 'get' ? 1 : 0 });
+            trackVisit(session, visit, 1);
         }),
         router.on('finish', ({ detail: { visit } }) => {
             visits.delete(visit);
-            if (stoppedVisits.delete(visit)) return;
-            track(session, { requests: -1, writes: visit.method !== 'get' ? -1 : 0 });
+            if (!stoppedVisits.delete(visit)) trackVisit(session, visit, -1);
         }),
-        http.onRequest((config) => {
-            track(session, { requests: 1 });
-            return config;
-        }),
-        http.onResponse((response) => {
-            track(session, { requests: -1 });
-            return response;
-        }),
-        http.onError(() => track(session, { requests: -1 })),
+        http.onRequest(markWrite),
     ];
     const stop = () => {
         if (stopTracking !== stop) return;
         stops.forEach((each) => each());
         visits.forEach((visit) => stoppedVisits.add(visit));
         stopTracking = undefined;
-        counts = { writes: 0, requests: 0 };
+        counts = { writes: 0, visits: 0 };
         listeners.forEach((listener) => listener());
     };
     stopTracking = stop;
     return stop;
 }
 
-// A `423 Locked` with `Retry-After` means the request waited longer than the panel lets it for another request of its
-// session, which held the session's lock. A `423` without the header, such as a password confirmation's, fails as it is.
-export function retryingLockedSession(client: HttpClient): HttpClient {
-    return {
-        async request(config) {
-            try {
-                return await client.request(config);
-            } catch (error) {
-                const retryAfter =
-                    error instanceof HttpResponseError && error.response.status === 423
-                        ? Number.parseInt(error.response.headers['retry-after'] ?? '', 10)
-                        : Number.NaN;
-                if (!(retryAfter >= 0) || config.signal?.aborted) throw error;
-                await new Promise((resolve) => setTimeout(resolve, retryAfter * 1000));
-                return client.request(config);
-            }
-        },
-    };
-}
-
 export function isWriting(): boolean {
     return counts.writes > 0;
 }
 
-// A write that `afterRequests` let go counts until it has sent its own request.
-export function isRequesting(): boolean {
-    return counts.requests > 0;
+// Whether a visit that writes or that moves the page is in flight, or a write that `afterVisits` let go is about to
+// start. A reload of the page's props is neither.
+export function isVisiting(): boolean {
+    return counts.visits > 0;
 }
 
-export function subscribeToRequests(listener: () => void): () => void {
+export function subscribeToVisits(listener: () => void): () => void {
     listeners.add(listener);
     return () => listeners.delete(listener);
 }
@@ -104,7 +95,7 @@ export function subscribeToRequests(listener: () => void): () => void {
 export function afterWrites(): Promise<void> {
     if (!isWriting()) return Promise.resolve();
     return new Promise((resolve) => {
-        const unsubscribe = subscribeToRequests(() => {
+        const unsubscribe = subscribeToVisits(() => {
             if (isWriting()) return;
             unsubscribe();
             resolve();
@@ -112,35 +103,49 @@ export function afterWrites(): Promise<void> {
     });
 }
 
-// The writes that wait go one at a time: the turn that it gives counts as a request in flight until the waiter's own
-// request has started, a task later, so two writes that waited for the same request, or start together, don't overlap.
-export function afterRequests(): Promise<void> {
+// The writes that wait go one at a time: the turn that it gives counts as a visit in flight until the waiter's own
+// visit has started, a task later, so two writes that waited for the same visit, or start together, don't overlap.
+export function afterVisits(): Promise<void> {
     return new Promise((resolve) => {
         const take = () => {
-            if (isRequesting()) return false;
+            if (isVisiting()) return false;
             const turn = counts;
-            track(turn, { requests: 1 });
-            setTimeout(() => track(turn, { requests: -1 }));
+            track(turn, { writes: 0, visits: 1 });
+            setTimeout(() => track(turn, { writes: 0, visits: -1 }));
             resolve();
             return true;
         };
         if (take()) return;
-        const unsubscribe = subscribeToRequests(() => {
+        const unsubscribe = subscribeToVisits(() => {
             if (take()) unsubscribe();
         });
     });
 }
 
+// The `options` of a reload of the page's props that its caller asks for again after a write, such as a poll: a write
+// that starts cancels it, as its answer could land after the write's page with what the server read before the write.
+export function yieldToWrites(options: ReloadOptions): ReloadOptions {
+    let unsubscribe = () => {};
+    return {
+        ...options,
+        onCancelToken: (token) => {
+            unsubscribe = subscribeToVisits(() => {
+                if (isWriting()) token.cancel();
+            });
+            options.onCancelToken?.(token);
+        },
+        onFinish: (visit) => {
+            unsubscribe();
+            return options.onFinish?.(visit);
+        },
+    };
+}
+
 // Sends `config` through Inertia's client, which sends the XSRF token and runs the app's request handlers, asking for
 // JSON, and reads the answer's JSON, or `undefined` for an empty answer. Inertia's client sends a plain object as JSON
-// and a `FormData` as it is. A `background` request, such as a lazy read or an upload, starts once no write visit is in
-// flight, which it would race for the session, unless its `signal` aborted meanwhile. A failed request rejects as
-// Inertia's client does, with an `HttpResponseError` whose body `errorMessage` and `fieldErrors` read.
-export async function requestJson<T>(config: HttpRequestConfig, { background = false } = {}): Promise<T> {
-    if (background) {
-        await afterWrites();
-        config.signal?.throwIfAborted();
-    }
+// and a `FormData` as it is. A failed request rejects as Inertia's client does, with an `HttpResponseError` whose body
+// `errorMessage` and `fieldErrors` read.
+export async function requestJson<T>(config: HttpRequestConfig): Promise<T> {
     const response = await http.getClient().request({
         ...config,
         headers: { Accept: 'application/json', ...config.headers },

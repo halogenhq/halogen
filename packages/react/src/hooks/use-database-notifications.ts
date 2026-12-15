@@ -1,7 +1,8 @@
 import { isWriting, type Action, type DatabaseNotification, isPanelUrl } from '@halogenhq/core';
-import { router, usePage, usePoll } from '@inertiajs/react';
+import { router, usePage } from '@inertiajs/react';
 import { useEffect, useRef, useState, type MouseEvent } from 'react';
 import { announce } from '@ui-sdk/core';
+import { usePolling } from '@/hooks/use-polling';
 import { useTranslator } from '@/lib/i18n';
 import { usePanel } from '@/lib/panel-context';
 import { toast } from '@/lib/toast';
@@ -10,11 +11,10 @@ import { useIsWriting } from '@/lib/writes';
 const LIST = 'databaseNotifications';
 const COUNT = 'unreadDatabaseNotificationsCount';
 
-// Every page carries the count, and the bell reloads it alone, never while a write is in flight (see `isWriting`). UI
-// SDK's live region reads out a rise that a poll finds.
+// Every page carries the count, and the bell reloads it alone. UI SDK's live region reads out a rise that a poll finds.
 export function useUnreadDatabaseNotificationsPolling(count: number, pollingInterval: number | null | undefined) {
     const t = useTranslator();
-    const { start, stop } = usePoll(
+    usePolling(
         pollingInterval ?? 0,
         () => ({
             only: [COUNT],
@@ -23,14 +23,8 @@ export function useUnreadDatabaseNotificationsPolling(count: number, pollingInte
                 if (after > count) announce(t('notifications.unread', { count: after }));
             },
         }),
-        { autoStart: !!pollingInterval },
+        !!pollingInterval,
     );
-    const writing = useIsWriting();
-    useEffect(() => {
-        if (!pollingInterval) return;
-        if (writing) stop();
-        else start();
-    }, [pollingInterval, writing, start, stop]);
 }
 
 type Write = {

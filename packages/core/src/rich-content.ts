@@ -9,16 +9,13 @@ export function editorUrl(resourceUrl: string, name: string): string {
     return `${resourceUrl}/fields/${encodeURIComponent(name)}`;
 }
 
-// An editor's reads and previews wait for a save in flight rather than race it for the session.
-const BACKGROUND = { background: true };
-
 // `search` is what the user typed after `@`.
 export function searchMentions(url: string, search: string, signal?: AbortSignal): Promise<SelectOption[]> {
-    return requestJson({ method: 'get', url: `${url}/mentions`, params: search ? { search } : {}, signal }, BACKGROUND);
+    return requestJson({ method: 'get', url: `${url}/mentions`, params: search ? { search } : {}, signal });
 }
 
 export function blockForm(url: string, block: string, signal?: AbortSignal): Promise<RichEditorBlockForm> {
-    return requestJson({ method: 'get', url: `${url}/blocks/${encodeURIComponent(block)}`, signal }, BACKGROUND);
+    return requestJson({ method: 'get', url: `${url}/blocks/${encodeURIComponent(block)}`, signal });
 }
 
 // The errors of a refused block's form, by field.
@@ -35,10 +32,11 @@ export async function previewBlock(
     values: Record<string, unknown>,
 ): Promise<RichEditorBlockPreview> {
     try {
-        return await requestJson(
-            { method: 'post', url: `${url}/blocks/${encodeURIComponent(block)}`, data: values },
-            BACKGROUND,
-        );
+        return await requestJson({
+            method: 'post',
+            url: `${url}/blocks/${encodeURIComponent(block)}`,
+            data: values,
+        });
     } catch (failure) {
         const errors = fieldErrors(failure);
         throw errors ? new BlockInvalid(errors) : failure;
@@ -55,10 +53,11 @@ export function storedBlockPreview(url: string, block: string, config: Record<st
     const key = JSON.stringify([url, block, config]);
     let preview = previews.get(key);
     if (!preview) {
-        preview = requestJson<RichEditorBlockPreview>(
-            { method: 'post', url: `${url}/blocks/${encodeURIComponent(block)}/preview`, data: config },
-            BACKGROUND,
-        ).then((answer) => answer.preview);
+        preview = requestJson<RichEditorBlockPreview>({
+            method: 'post',
+            url: `${url}/blocks/${encodeURIComponent(block)}/preview`,
+            data: config,
+        }).then((answer) => answer.preview);
         // A failed preview is asked for again the next time, rather than kept.
         preview.catch(() => previews.delete(key));
         previews.set(key, preview);

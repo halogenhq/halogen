@@ -5,15 +5,15 @@ import type { Component, FormAction } from './contract.gen';
 import { createFormSession, type FormSessionOptions } from './form-session';
 import { translator } from './i18n';
 
-const requests = vi.hoisted(() => ({ writing: false, requesting: false, listeners: new Set<() => void>() }));
+const inFlight = vi.hoisted(() => ({ writing: false, visiting: false, listeners: new Set<() => void>() }));
 
 vi.mock('./writes', async (original) => ({
     ...(await original<typeof import('./writes')>()),
-    isWriting: () => requests.writing,
-    isRequesting: () => requests.requesting,
-    subscribeToRequests: (listener: () => void) => {
-        requests.listeners.add(listener);
-        return () => requests.listeners.delete(listener);
+    isWriting: () => inFlight.writing,
+    isVisiting: () => inFlight.visiting,
+    subscribeToVisits: (listener: () => void) => {
+        inFlight.listeners.add(listener);
+        return () => inFlight.listeners.delete(listener);
     },
 }));
 
@@ -63,8 +63,8 @@ beforeEach(() => {
     asked = [];
     precognition.created = [];
     vi.mocked(createValidator).mockClear();
-    requests.writing = false;
-    requests.requesting = false;
+    inFlight.writing = false;
+    inFlight.visiting = false;
     const visit = (method: Visit['method']) => (url: unknown, data: unknown, options: unknown) => {
         visits.push({
             method,
@@ -198,11 +198,11 @@ describe("a session's live fields", () => {
 
     it('waits for a write before it sends a change', () => {
         const { store } = open({ components: meetup, live });
-        requests.writing = true;
+        inFlight.writing = true;
         store().updateState?.('venue');
         expect(asked).toHaveLength(0);
-        requests.writing = false;
-        for (const listener of requests.listeners) listener();
+        inFlight.writing = false;
+        for (const listener of inFlight.listeners) listener();
         expect(asked).toHaveLength(1);
     });
 
@@ -236,13 +236,13 @@ describe("a session's save", () => {
         expect(visits[0].data).toMatchObject({ venue: 'Toong', capacity: 120 });
     });
 
-    it('waits for the requests in flight', () => {
+    it('waits for a visit in flight', () => {
         const { store } = open({ components: meetup });
-        requests.requesting = true;
+        inFlight.visiting = true;
         store().submit('post', '/admin/meetups');
         expect(visits).toHaveLength(0);
-        requests.requesting = false;
-        for (const listener of requests.listeners) listener();
+        inFlight.visiting = false;
+        for (const listener of inFlight.listeners) listener();
         expect(visits).toHaveLength(1);
     });
 
@@ -432,19 +432,14 @@ describe("a session's actions", () => {
         expect(store().runningAction).toBeNull();
     });
 
-    it("saves once the action's answer applied, though its request counts as done before", async () => {
+    it("saves once the action's answer applied", async () => {
         const { store } = open({
             components: fields,
             actions: { url: '/admin/posts/form-actions', action: 'create', states: { publish: {} } },
         });
         store().setValue('title', 'Hello');
-        requests.requesting = true;
         store().runAction({ name: 'publish' } as FormAction);
         store().submit('post', '/admin/posts');
-        expect(visits).toHaveLength(0);
-        // Inertia's `http` runs its response handlers, which count the request as done, before the request resolves.
-        requests.requesting = false;
-        for (const listener of requests.listeners) listener();
         expect(visits).toHaveLength(0);
         await asked[0].answer({ state: { status: 'published' } });
         expect(visits).toHaveLength(1);

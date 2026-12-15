@@ -77,10 +77,12 @@ describe('TabsLayout', () => {
         expect(replace).toHaveBeenCalledWith(expect.objectContaining({ url: '/?tab=recovery', preserveState: true }));
     });
 
-    it('opens a tab at once but writes its URL after an earlier reload lands', async () => {
+    it('opens a tab at once, and writes its URL beside a reload but after a save', async () => {
         render(<Form schema={tabs} overrides={{}} />);
         const recovery = await screen.findByRole('tab', { name: 'Recovery' });
-        const detail = { visit: { method: 'get', only: ['navigationBadges'] } };
+        const reload = { detail: { visit: { method: 'get', async: true, only: ['navigationBadges'] } } };
+        const detail = { visit: { method: 'patch' } };
+        fireEvent(document, new CustomEvent('inertia:start', reload));
         fireEvent(document, new CustomEvent('inertia:start', { detail }));
         try {
             fireEvent.click(recovery);
@@ -90,6 +92,7 @@ describe('TabsLayout', () => {
             fireEvent(document, new CustomEvent('inertia:finish', { detail }));
         }
         expect(replace).toHaveBeenCalledWith(expect.objectContaining({ url: '/?tab=recovery', preserveState: true }));
+        fireEvent(document, new CustomEvent('inertia:finish', reload));
     });
 
     it('opens the tab that the URL names', async () => {

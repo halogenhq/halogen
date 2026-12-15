@@ -8,6 +8,7 @@ import {
     readJson,
     sameJson,
     writeJson,
+    yieldToWrites,
     type Icon as IconName,
     type NavigationBadge,
     type NavigationGroup,
@@ -58,8 +59,8 @@ export type NavLink = {
     children: NavLink[];
 };
 
-// The badges load after each page, so the navigation keeps the previous page's until they come. They wait for a save in
-// flight, whose flashed toast the two requests would otherwise race for.
+// The badges load after each page, so the navigation keeps the previous page's until they come. They count what a write
+// in flight changes, so they load after it.
 function useBadges(): Record<string, NavigationBadge> {
     const { url, props } = usePage();
     const loaded = props.navigationBadges;
@@ -71,11 +72,13 @@ function useBadges(): Record<string, NavigationBadge> {
     useEffect(() => {
         if (!wanted || loaded || writing || isWriting() || fetching.current) return;
         fetching.current = true;
-        router.reload({
-            only: ['navigationBadges'],
-            preserveErrors: true,
-            onFinish: () => (fetching.current = false),
-        });
+        router.reload(
+            yieldToWrites({
+                only: ['navigationBadges'],
+                preserveErrors: true,
+                onFinish: () => (fetching.current = false),
+            }),
+        );
     }, [wanted, loaded, writing, url]);
 
     return loaded ?? last ?? {};

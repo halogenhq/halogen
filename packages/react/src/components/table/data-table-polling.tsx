@@ -1,13 +1,12 @@
 import { readJson, removeStorage, writeJson } from '@halogenhq/core';
-import { usePoll } from '@inertiajs/react';
 import { PauseIcon, PlayIcon } from 'lucide-react';
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { controlSurface } from '@/components/fields/control-state';
 import { Button } from '@/components/ui/button';
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
+import { usePolling } from '@/hooks/use-polling';
 import { cn } from '@/lib/cn';
 import { useTranslator } from '@/lib/i18n';
-import { useIsWriting } from '@/lib/writes';
 
 type Props = {
     // In milliseconds.
@@ -22,16 +21,10 @@ type Props = {
     held: boolean;
 };
 
-// Polling pauses while a save is in flight, which it would otherwise race for the save's toast (see `isWriting`).
 export function DataTablePolling({ interval, only, reset, toggle, storageKey, held }: Props) {
     const t = useTranslator();
     const [paused, setPaused] = useState(() => toggle && readJson(storageKey, 'text') === 'paused');
-    const writing = useIsWriting();
-    const { start, stop } = usePoll(interval, { only, reset }, { autoStart: !paused && !held });
-    useEffect(() => {
-        if (writing || paused || held) stop();
-        else start();
-    }, [writing, paused, held, start, stop]);
+    usePolling(interval, () => ({ only, reset }), !paused && !held);
 
     if (!toggle) return null;
     const flip = () => {
