@@ -232,7 +232,7 @@ func (p *Panel[U]) challenge(r *web.Request) *web.Response {
 	logged := user != nil
 	var remember bool
 	if logged {
-		if err := auth.Authorize(r, p.access()); err != nil {
+		if err := p.authorizeAccess(r); err != nil {
 			return web.Fail(err)
 		}
 		if p.factorGate(r, user) != challengePath {

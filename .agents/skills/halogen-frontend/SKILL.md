@@ -66,7 +66,7 @@ Never edit `contract.gen.ts`. A definition's `title` names its type, and `testin
 | `table-*.ts`, `saved-views.ts`, `record.ts`, `rows.ts` | [Lists](references/lists.md) |
 | `writes.ts`, `errors.ts`, `undo.ts`, `cache-tags.ts` | Requests, their failures and what they invalidate |
 | `navigation.ts`, `slow-visits.ts`, `toast.ts`, `stuck.ts`, `login.ts`, `member.ts` | The shell's rules |
-| `user-storage.ts`, `remember.ts` | What the browser keeps, by user, tenant and path |
+| `user-storage.ts`, `remember.ts`, `remembered-query.ts` | What the browser keeps, by user, tenant and path |
 | `i18n.ts`, `format.ts`, `color-map.ts`, `css-hooks.ts`, `width.ts`, `csp.ts`, `url.ts`, `search-fold.ts`, `json.ts` | Messages, values, looks and small rules |
 
 | Entry | What it holds |
@@ -140,7 +140,7 @@ The layout stays mounted across visits, with the sidebar's scroll, groups and fo
 - **The focus** moves to the new page's heading (`use-route-focus.ts`).
 - **The sidebar** docks at the panel's breakpoint, which `use-shell-sidebar.ts` decides, since the registry's is fixed. `navigationPlace` says where the navigation goes.
 - **Sticky parts** sit at `--sticky-offset`, so that the focus is never under a bar.
-- **Links** are prefetched with `linkCacheTags`, and a write invalidates `resourceCacheTag(slug)`.
+- **Links** are prefetched with `linkCacheTags`, and a write invalidates `resourceCacheTag(slug)`. A link of the shell to a page of the panel is a `PanelLink`, which opens a list or a dashboard on the [query that the browser remembers](references/lists.md#the-query).
 - **Deferred props** have a skeleton of their size. `WhenShown` loads a widget or a relation manager in view, once, after a write in flight.
 - **A simple resource's modal** is the prop `recordModal`, which a partial reload with `RECORD_MODAL_VISIT` asks for, so that the list stays. An action's modal, a row's expansion and a record's preview are JSON under the record's URL instead.
 

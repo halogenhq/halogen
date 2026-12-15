@@ -64,7 +64,7 @@ The URL carries the values, as `filters[from]=2026-11-01`. Invalid values show t
 
 The boot check refuses `unique` rules, live server callbacks, server form actions, cyclic conditions and relationships without a registered resource among the filters. A dashboard without filters takes `Filters = ()`.
 
-`SHOULD_PERSIST_FILTERS = true` remembers the values for each user and tenant. Values in the URL win, and clearing the form or logging out forgets them. `HAS_FILTERS_IN_MODAL = true` moves the form behind a **Filters** button that counts the active filters.
+`SHOULD_PERSIST_FILTERS = true` remembers the values for each user and tenant, and the panel's links to the dashboard carry them. Values in the URL win, and clearing the form or logging out forgets them. `HAS_FILTERS_IN_MODAL = true` moves the form behind a **Filters** button that counts the active filters.
 
 ## Add header actions
 

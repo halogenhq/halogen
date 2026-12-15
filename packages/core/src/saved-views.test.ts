@@ -1,5 +1,13 @@
 import { describe, expect, it } from 'vitest';
-import { activeView, sameViewQuery, savedViewsUrl, viewGroups, viewQuery, viewUrl } from './saved-views';
+import {
+    activeView,
+    opensDefaultView,
+    sameViewQuery,
+    savedViewsUrl,
+    viewGroups,
+    viewQuery,
+    viewUrl,
+} from './saved-views';
 import type { SavedView } from './contract.gen';
 
 const view = (id: string, query: string, isOwn = true): SavedView => ({
@@ -39,5 +47,13 @@ describe('saved views', () => {
         expect(activeView(views, '/admin/comments?tab=spam')?.id).toBe('mine');
         expect(activeView(views, '/admin/comments?tab=pending')).toBeUndefined();
         expect(viewGroups(views)).toEqual({ mine: [views[0], views[2]], shared: [views[1]] });
+    });
+
+    it('open the bare list with a default of the user alone, which holds a query', () => {
+        const byDefault = (saved: SavedView): SavedView => ({ ...saved, isDefault: true });
+        expect(opensDefaultView([view('other', ''), byDefault(view('mine', 'tab=spam'))])).toBe(true);
+        expect(opensDefaultView([view('mine', 'tab=spam')])).toBe(false);
+        expect(opensDefaultView([byDefault(view('mine', ''))])).toBe(false);
+        expect(opensDefaultView([byDefault(view('theirs', 'tab=spam', false))])).toBe(false);
     });
 });

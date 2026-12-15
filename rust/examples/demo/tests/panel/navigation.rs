@@ -8,7 +8,7 @@
 //! files there with the plugin's configuration (T65.25).
 
 use app::admin::pages::SettingsPage;
-use app::models::{Role, Setting};
+use app::models::{Role, Setting, User};
 use halogen::testing::AssertableHalogenPage;
 use halogen::testing::prelude::*;
 use laravel::testing::prelude::*;
@@ -149,6 +149,50 @@ async fn each_role_sees_the_items_it_may_open(app: Application) -> laravel::Resu
         }
     }
     assert_eq!(seen, expected);
+    Ok(())
+}
+
+#[laravel::test]
+async fn a_members_sidebar_follows_their_role_and_not_their_other_attributes(app: Application) -> laravel::Result<()> {
+    let mut author = Masthead::hire().await?.author;
+    let first = app
+        .get("/admin/forge/comments")
+        .acting_as_past_challenge(&author)
+        .await
+        .assert_halogen();
+    let page = first.page();
+    let kept: Vec<&str> = page.metadata.once_props.keys().map(String::as_str).collect();
+    let again = |author: &User| {
+        app.get("/admin/forge/comments")
+            .acting_as_past_challenge(author)
+            .header("x-inertia", "true")
+            .header("x-inertia-version", &page.version)
+            .header("x-inertia-except-once-props", kept.join(","))
+    };
+
+    // Nothing in the sidebar reads the author's bio.
+    author.update().bio(Some("Writes on databases.".to_owned())).await?;
+    again(&author)
+        .await
+        .assert_halogen()
+        .missing("panel.navigation")
+        .missing("panel.creatableResources")
+        .missing("panel.userMenu");
+
+    // A contributor files no post, and has no need of the website's pages.
+    author.update().role(Role::Contributor).await?;
+    let demoted = again(&author).await.assert_halogen();
+    assert_eq!(
+        sidebar(&demoted),
+        json!([
+            ["Newsroom", ["Posts", "Archived posts", "New post", "Comments"]],
+            ["Events", ["Meetups", "Venues", "Calendar"]],
+            ["Audience", ["Issues"]],
+            ["Administration", ["Staff"]],
+        ])
+    );
+    // Both roles see the same user menu.
+    demoted.missing("panel.userMenu");
     Ok(())
 }
 

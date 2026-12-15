@@ -51,15 +51,17 @@ func (id RendererID) ID() string {
 // A module that Vite builds has the manifest of its build beside it,
 // manifest.json in the directory that holds it (build.manifest:
 // 'manifest.json', as the renderer's extensions.vite.config stub sets),
-// whose chunks are named by their content hashes. The panel loads the module
-// at a version that hashes its file and its manifest, which a change to any
-// chunk changes too, and folds it into its Inertia version, so that a deploy
-// that changes the module or a chunk reloads the pages that browsers have
-// open. The page preloads the chunks that the module imports statically,
-// and the import map loads each chunk of an embedded module at its content
-// hash, which the vendor route caches for good. A module without a manifest
-// is one file, versioned by its content: a file that it imports loads at its
-// own URL.
+// whose chunks are named by their content hashes, as Vite names them unless
+// its output says otherwise. The page loads the module at its content hash,
+// as ?id=, and preloads the chunks that it imports statically. The panel
+// serves a module of the public directory and its chunks itself, compressed
+// once for every request, and the browser keeps them for good, the chunks by
+// their names; the import map loads each chunk of an embedded module at its
+// content hash, which the vendor route caches for good too. A hash of the
+// module's file and of its manifest is part of the panel's Inertia version,
+// so that a deploy that changes the module or a chunk reloads the pages that
+// browsers have open. A module without a manifest is one file, versioned by
+// its content: a file that it imports loads at its own URL.
 type AssetModule struct {
 	target      ModuleTarget
 	url         string
@@ -274,6 +276,18 @@ func (m *AssetModule) stylesheetHashes(public string) []string {
 	})
 }
 
+func (m *AssetModule) publicFiles() []assets.PublicFile {
+	files := []assets.PublicFile{{URL: m.url}}
+	for _, chunk := range m.loaded.Chunks {
+		files = append(files, assets.PublicFile{URL: "/" + chunk, NamedByContent: true})
+	}
+	for _, path := range m.stylesheets {
+		files = append(files, assets.PublicFile{URL: path})
+	}
+
+	return files
+}
+
 func (m *AssetModule) load(ctx context.Context, stylesheetHashes []string, imports *assets.ImportMap) (urls, stylesheets []string) {
 	if m.isEmbedded() {
 		// The vendor route serves each file as immutable at its own hash only.
@@ -293,12 +307,12 @@ func (m *AssetModule) load(ctx context.Context, stylesheetHashes []string, impor
 		return urls, stylesheets
 	}
 	// The chunks' names hold their content hashes, so each loads at its plain URL.
-	urls = append(urls, m.url+"?id="+m.loaded.Version)
+	urls = append(urls, assets.CurrentURL(ctx, m.url+"?id="+m.loaded.Hash))
 	for _, chunk := range m.loaded.Preloads {
 		urls = append(urls, "/"+chunk)
 	}
 	for i, path := range m.stylesheets {
-		stylesheets = append(stylesheets, path+"?id="+stylesheetHashes[i])
+		stylesheets = append(stylesheets, assets.CurrentURL(ctx, path+"?id="+stylesheetHashes[i]))
 	}
 
 	return urls, stylesheets
@@ -341,6 +355,12 @@ func (p *Panel[U]) registerAssets(app *laravel.Registrar) error {
 	if err := p.loadStylesheets(public); err != nil {
 		return err
 	}
+	var served []assets.PublicFile
+	for _, path := range p.extensions.stylesheets {
+		if strings.HasPrefix(path, "/") {
+			served = append(served, assets.PublicFile{URL: path})
+		}
+	}
 	parts := append([]string{read.Hash()}, p.extensions.links...)
 	themes, err := p.registerThemes(app)
 	if err != nil {
@@ -355,6 +375,7 @@ func (p *Panel[U]) registerAssets(app *laravel.Registrar) error {
 		hash := bundle.ContentHash(content)
 		loaded.theme = p.look.theme + "?id=" + hash
 		parts = append(parts, hash)
+		served = append(served, assets.PublicFile{URL: p.look.theme})
 	}
 	for _, module := range loaded.modules {
 		if err := module.read(public); err != nil {
@@ -362,6 +383,8 @@ func (p *Panel[U]) registerAssets(app *laravel.Registrar) error {
 		}
 		if module.isEmbedded() {
 			module.serve(app)
+		} else {
+			served = append(served, module.publicFiles()...)
 		}
 		hashes := module.stylesheetHashes(public)
 		loaded.stylesheetHashes = append(loaded.stylesheetHashes, hashes)
@@ -374,6 +397,7 @@ func (p *Panel[U]) registerAssets(app *laravel.Registrar) error {
 	}
 	p.assets = loaded
 	p.version = loaded.version
+	assets.ServePublic(app, served)
 
 	return nil
 }

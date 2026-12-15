@@ -49,7 +49,7 @@ The stack also sets the panel's context and its content security policy. Protect
 
 ## Assets and probes
 
-The renderer serves its assets under its vendor namespace. The framework's `/up` answers liveness probes. An enabled `{panel}/ready` checks database and storage access, and answers `204` or `503` without diagnostic details.
+The renderer serves its assets under its vendor namespace. The panel answers at the URLs of the theme, the stylesheets and the asset modules that it loads from `public`, so declare no route of your own there. The framework's `/up` answers liveness probes. An enabled `{panel}/ready` checks database and storage access, and answers `204` or `503` without diagnostic details.
 
 ## Login and account pages
 

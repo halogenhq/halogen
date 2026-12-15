@@ -37,6 +37,16 @@ func TestAnyAndEtcLoosenTheMatch(t *testing.T) {
 	}
 }
 
+func TestAnAbsentKeyHasNoValue(t *testing.T) {
+	if problems := problemsOf(t, `{"a": "$absent", "$etc": true}`, `{"b": 1}`); len(problems) > 0 {
+		t.Errorf("got %q, want no problems", problems)
+	}
+	want := []string{"props.a is null, not absent"}
+	if problems := problemsOf(t, `{"a": "$absent", "$etc": true}`, `{"a": null}`); !slices.Equal(problems, want) {
+		t.Errorf("got %q, want %q", problems, want)
+	}
+}
+
 func TestGoTakesItsAcceptedDifference(t *testing.T) {
 	response := expected{
 		Status: 200,
