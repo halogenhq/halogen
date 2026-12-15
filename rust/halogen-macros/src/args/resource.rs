@@ -130,6 +130,7 @@ struct ResourceArgs {
     record_title_attribute: Option<PreservedStrExpr>,
     version: Option<Path>,
     input: Option<Path>,
+    #[darling(map = Some)]
     parent: Option<Type>,
     parent_relationship: Option<PreservedStrExpr>,
     cluster: Option<Path>,
