@@ -20,6 +20,7 @@ import { Suspense } from '@/components/suspense';
 import { needsHeadingProps, renderHooksOn } from '@/components/render-hook';
 import { initializeAppearance } from '@/hooks/use-appearance';
 import { lazyExport } from '@/lib/lazy';
+import { startChunks } from '@/lib/page-chunks';
 import { loadHostComponent } from '@/lib/registry';
 import { isHalogenPage, pages } from '@/lib/pages';
 import { toast } from '@/lib/toast';
@@ -86,6 +87,7 @@ function Toasts() {
 
 void createInertiaApp({
     resolve: async (name, page) => {
+        if (page) startChunks(page);
         const layout = layoutOf(name, page);
         // The host's components and pages render in the panel's layout, whose pages wait for its asset modules, and in
         // the login pages' only through the render hooks that guests get.

@@ -1,9 +1,11 @@
 // @vitest-environment jsdom
-import type { DashboardProps, SharedProps } from '@halogenhq/core';
+import type { DashboardProps, Form, SharedProps } from '@halogenhq/core';
 import { router, usePage } from '@inertiajs/react';
-import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
+import type { ReactNode } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import translations from '@halogenhq/core/lang/en.json';
+import { DashboardFiltersLoading } from '@/components/widgets/dashboard-filters-loading';
 import Dashboard from '@/pages/Dashboard';
 
 vi.mock('@inertiajs/react', async (original) => ({
@@ -60,6 +62,7 @@ describe("a dashboard's filters", () => {
         columns: {},
         components: [{ component: 'TextInput', name: 'q', label: 'Query', required: false }],
     };
+    const hidden = { component: 'Hidden', name: 'tenant', label: 'Tenant', required: false };
     const page = (dashboard: object) =>
         ({
             dashboard: { title: 'Home', url: '/admin', widgets: [], ...dashboard },
@@ -75,11 +78,18 @@ describe("a dashboard's filters", () => {
         } as unknown as ReturnType<typeof usePage>);
     }
 
-    it("sits under the page header's title as a row of fields with Apply and Reset, and leaves the page's body to the widgets", () => {
+    // Once the filters' code has loaded.
+    async function draw(node: ReactNode) {
+        const result = render(<>{node}</>);
+        await act(() => vi.dynamicImportSettled());
+        return result;
+    }
+
+    it("sits under the page header's title as a row of fields with Apply and Reset, and leaves the page's body to the widgets", async () => {
         mockPage();
         const props = page({ filters });
         expect(layoutOf(props).actions).toBeUndefined();
-        render(<>{layoutOf(props).headerFilters}</>);
+        await draw(layoutOf(props).headerFilters);
         const form = screen.getByRole('form', { name: 'Filters' });
         expect((within(form).getByRole('textbox', { name: 'Query' }) as HTMLInputElement).value).toBe('rust');
         expect(
@@ -101,11 +111,23 @@ describe("a dashboard's filters", () => {
         expect(container.querySelector('[data-halogen-section]')).toBeNull();
     });
 
-    it('discards unapplied edits on Reset even when the server returns the same defaults', () => {
+    it('holds the place of its fields and buttons while its code loads', () => {
+        mockPage();
+        const form = { ...filters, components: [...filters.components, hidden] } as unknown as Form;
+        render(<DashboardFiltersLoading filters={form} />);
+        const row = screen.getByRole('status', { name: 'Loading Filters' });
+        expect(within(row).getByText('Query')).toBeTruthy();
+        expect(within(row).queryByText('Tenant')).toBeNull();
+        expect(row.querySelectorAll('[data-slot="field"]')).toHaveLength(1);
+        expect(row.querySelectorAll('[data-slot="skeleton"]')).toHaveLength(2);
+        expect(within(row).queryByRole('button')).toBeNull();
+    });
+
+    it('discards unapplied edits on Reset even when the server returns the same defaults', async () => {
         mockPage();
         const visit = vi.spyOn(router, 'get').mockImplementation(() => {});
         try {
-            render(<>{layoutOf(page({ filters })).headerFilters}</>);
+            await draw(layoutOf(page({ filters })).headerFilters);
             fireEvent.change(screen.getByRole('textbox'), { target: { value: 'draft' } });
             fireEvent.click(screen.getByRole('button', { name: 'Reset' }));
             expect(visit).toHaveBeenCalledWith('/admin', { filters: {} }, expect.anything());
@@ -115,18 +137,18 @@ describe("a dashboard's filters", () => {
         }
     });
 
-    it('preserves the modal trigger for focus restoration when applied values change', () => {
+    it('preserves the modal trigger for focus restoration when applied values change', async () => {
         mockPage();
         const props = page({ filters, filtersInModal: true });
-        const { rerender } = render(<>{layoutOf(props).actions}</>);
+        const { rerender } = await draw(layoutOf(props).actions);
         const trigger = screen.getByRole('button', { name: /^Filters/ });
         rerender(<>{layoutOf({ ...props, filters: {} }).actions}</>);
         expect(screen.getByRole('button', { name: 'Filters' })).toBe(trigger);
     });
 
-    it("opens from a Filters button in the page header when they're in a modal", () => {
+    it("opens from a Filters button in the page header when they're in a modal", async () => {
         mockPage();
-        render(<>{layoutOf(page({ filters, filtersInModal: true })).actions}</>);
+        await draw(layoutOf(page({ filters, filtersInModal: true })).actions);
         expect(screen.getByRole('button', { name: /^Filters/ })).not.toBeNull();
         expect(screen.queryByRole('form')).toBeNull();
     });

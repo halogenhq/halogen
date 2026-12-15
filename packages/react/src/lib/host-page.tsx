@@ -12,6 +12,7 @@ import { Suspense } from '@/components/suspense';
 import { HostElement } from '@/components/host-element';
 import AppLayout from '@/layouts/app-layout';
 import { lazyExport } from '@/lib/lazy';
+import { chunks } from '@/lib/page-chunks';
 import { pages } from '@/lib/pages';
 import type { CustomPage } from '@/lib/registry';
 import type { PageLayout } from '@/types';
@@ -23,8 +24,8 @@ type HostPage = ComponentType<CustomPageProps<never>> & {
 // A stable wrapper keeps a host page mounted across visits.
 const hostPages = new Map<string, HostPage>();
 
-// Loaded with the first host page that has header actions, since the shell draws no action of its own.
-const PageHeaderActions = lazyExport(() => import('@/components/actions/page-header-actions'), 'PageHeaderActions');
+// The shell draws no action of its own.
+const PageHeaderActions = lazyExport(chunks.headerActions, 'PageHeaderActions');
 
 // Loaded with the first host page in a cluster.
 const SubNavigation = lazyExport(() => import('@/components/sub-navigation'), 'SubNavigation');

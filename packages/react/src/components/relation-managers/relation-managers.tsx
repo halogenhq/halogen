@@ -8,13 +8,18 @@ import {
 import { usePage } from '@inertiajs/react';
 import { useId, useState, type ReactNode } from 'react';
 import { Icon } from '@/components/icon';
-import { RelationManagerTable, managerProp } from '@/components/relation-managers/relation-manager-table';
+import { managerProp } from '@/components/relation-managers/manager-prop';
+import { Suspense } from '@/components/suspense';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { useQueryKey } from '@/hooks/use-query-key';
 import { WhenShown } from '@/components/when-shown';
 import { cn } from '@/lib/cn';
 import { useTranslator } from '@/lib/i18n';
+import { lazyExport } from '@/lib/lazy';
+import { chunks } from '@/lib/page-chunks';
+
+const RelationManagerTable = lazyExport(chunks.relationManager, 'RelationManagerTable');
 
 // The query string key that names the open manager's tab, whose table the server sends with the page.
 const RELATION = 'relation';
@@ -142,25 +147,23 @@ function ManagerSection({ tab, badge, heading, eager = false, wait, resource, re
             {badge && <TabBadge badge={badge} />}
         </h2>
     );
+    const loading = (
+        <div className="flex flex-col gap-3">
+            {title}
+            <TableSkeleton label={tab.label} />
+        </div>
+    );
     const table = (
-        <WhenShown
-            prop={managerProp(tab.name)}
-            eager={eager && !wait}
-            wait={wait}
-            fallback={
-                <div className="flex flex-col gap-3">
-                    {title}
-                    <TableSkeleton label={tab.label} />
-                </div>
-            }
-        >
-            <RelationManagerTable
-                name={tab.name}
-                owner={resource}
-                record={record}
-                readOnly={readOnly}
-                heading={title || undefined}
-            />
+        <WhenShown prop={managerProp(tab.name)} eager={eager && !wait} wait={wait} fallback={loading}>
+            <Suspense fallback={loading}>
+                <RelationManagerTable
+                    name={tab.name}
+                    owner={resource}
+                    record={record}
+                    readOnly={readOnly}
+                    heading={title || undefined}
+                />
+            </Suspense>
         </WhenShown>
     );
     return heading ? (

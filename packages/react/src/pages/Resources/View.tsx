@@ -8,17 +8,18 @@ import {
 } from '@halogenhq/core';
 import { withHeading } from '@halogenhq/core/heading';
 import { Suspense } from '@/components/suspense';
+import { chunks } from '@/components/form/form-chunks';
 import { HeaderActions } from '@/components/actions/header-actions';
 import { DiscussionButton } from '@/components/discussions/discussion-button';
 import { ActivitySection } from '@/components/activity-timeline';
 import { RecordView } from '@/components/record-view';
-import { formWidth } from '@/components/form/resource-form';
 import { RelationManagers } from '@/components/relation-managers/relation-managers';
 import { RenderHook } from '@/components/render-hook';
 import { SubNavigation } from '@/components/sub-navigation';
 import { Widgets } from '@/components/widgets/widget';
 import AppLayout from '@/layouts/app-layout';
 import { cn } from '@/lib/cn';
+import { formWidth } from '@/lib/form-width';
 import { useTranslator } from '@/lib/i18n';
 import { lazyExport } from '@/lib/lazy';
 import type { PageLayout } from '@/types';
@@ -26,7 +27,7 @@ import type { PageLayout } from '@/types';
 type Props = WithOnceProps<ResourcesViewProps, 'resource'>;
 
 // Only a user's View page, for an admin who may revoke their AI access, draws it.
-const AiAccess = lazyExport(() => import('@/components/ai-access'), 'AiAccess');
+const AiAccess = lazyExport(chunks.AiAccess, 'AiAccess');
 
 // A lazy section of the infolist loads its entries into `lazyEntries` once it shows, and the record's timeline into
 // `activity` as its section scrolls into view. An admin whom the resource's policy lets revoke it sees the AI access of

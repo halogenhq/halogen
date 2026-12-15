@@ -114,7 +114,7 @@ describe("a page's layout", () => {
     };
 
     it('is the one that the page imports', async () => {
-        const { own: login } = await visit('Halogen/Auth/Login', {});
+        const { own: login } = await visit('Halogen/Auth/Login', { form: { components: [] } });
         expect(login).toEqual([AuthLayout, expect.objectContaining({ title: 'Log in to your account' })]);
 
         const { own: activity } = await visit('Halogen/Activity/Index', { resource: { navigationLabel: 'Activity' } });

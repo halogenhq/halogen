@@ -15,16 +15,18 @@ import { useEffect, useEffectEvent, useRef } from 'react';
 import { SubNavigation } from '@/components/sub-navigation';
 import { Suspense } from '@/components/suspense';
 import { Card, CardHeader, CardTitle } from '@/components/ui/card';
-import { DashboardFilters, DashboardFilterTrigger } from '@/components/widgets/dashboard-filters';
+import { DashboardFiltersLoading, DashboardFilterTriggerLoading } from '@/components/widgets/dashboard-filters-loading';
 import { Widgets } from '@/components/widgets/widget';
 import AppLayout from '@/layouts/app-layout';
 import { lazyExport } from '@/lib/lazy';
+import { chunks } from '@/lib/page-chunks';
 import type { PageLayout } from '@/types';
 
 type Props = DashboardProps;
 
-// Loaded with the first dashboard that has header actions.
-const PageHeaderActions = lazyExport(() => import('@/components/actions/page-header-actions'), 'PageHeaderActions');
+const PageHeaderActions = lazyExport(chunks.headerActions, 'PageHeaderActions');
+const DashboardFilters = lazyExport(chunks.dashboardFilters, 'DashboardFilters');
+const DashboardFilterTrigger = lazyExport(chunks.dashboardFilters, 'DashboardFilterTrigger');
 
 // The panel's home page without a dashboard shows a card for each page of its navigation instead.
 export default function Dashboard({ dashboard, filterErrors, subNavigation }: Props) {
@@ -96,7 +98,11 @@ Dashboard.layout = (props: Props & SharedProps): PageLayout => {
         errors: props.filterErrors ?? {},
         optionLabels: props.optionLabels ?? undefined,
     };
-    const trigger = filters && dashboard.filtersInModal && <DashboardFilterTrigger key={dashboard.url} {...filters} />;
+    const trigger = filters && dashboard.filtersInModal && (
+        <Suspense key={dashboard.url} fallback={<DashboardFilterTriggerLoading values={filters.values} />}>
+            <DashboardFilterTrigger {...filters} />
+        </Suspense>
+    );
     // The Filters button joins the toolbar as the page's own control, so that the toolbar is the header's and measures
     // the room the header gives it.
     const actions = dashboard?.headerActions?.length ? (
@@ -117,7 +123,9 @@ Dashboard.layout = (props: Props & SharedProps): PageLayout => {
             breadcrumbs: breadcrumbItems(props.breadcrumbs),
             actions,
             headerFilters: filters && !dashboard.filtersInModal && (
-                <DashboardFilters key={dashboard.url} {...filters} />
+                <Suspense key={dashboard.url} fallback={<DashboardFiltersLoading filters={dashboard.filters!} />}>
+                    <DashboardFilters {...filters} />
+                </Suspense>
             ),
         },
     ];
