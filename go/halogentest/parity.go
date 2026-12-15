@@ -1,7 +1,6 @@
 package halogentest
 
 import (
-	"encoding/json/jsontext"
 	"encoding/json/v2"
 	"fmt"
 	"maps"
@@ -43,7 +42,7 @@ type Parity struct {
 	conformance string
 	files       []string
 	missing     []missing
-	accepted    []accepted
+	accepted    []acceptedFile
 }
 
 // missing is a corpus file that a language doesn't build yet, named without its version
@@ -55,14 +54,13 @@ type missing struct {
 	Corpus   string `json:"-"`
 }
 
-// accepted is a language's accepted difference from a corpus file, named as missing names it:
-// the values that it builds at JSON pointers into the file's cases, and why.
-type accepted struct {
-	Language string                    `json:"language"`
-	File     string                    `json:"file"`
-	Replace  map[string]jsontext.Value `json:"replace"`
-	Note     string                    `json:"note"`
-	Corpus   string                    `json:"-"`
+// acceptedFile is a language's accepted difference from a corpus file, named as missing names
+// it, whose pointers reach into the file's cases.
+type acceptedFile struct {
+	Language string `json:"language"`
+	File     string `json:"file"`
+	accepted
+	Corpus string `json:"-"`
 }
 
 // corpusPath is the path under conformance/corpus, as Declarations keys it, of the file that
@@ -107,7 +105,7 @@ func ReadParity(t testing.TB, conformance string) *Parity {
 		}
 	}
 	var differences struct {
-		Accepted []accepted `json:"accepted"`
+		Accepted []acceptedFile `json:"accepted"`
 	}
 	readJSON(t, filepath.Join(conformance, "parity", "accepted.json"), &differences)
 	for _, entry := range differences.Accepted {
