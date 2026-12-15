@@ -4,7 +4,7 @@
     "persona": "moderator",
     "steps": [
         {
-            "request": { "method": "GET", "path": "/admin/forge/comments", "query": { "filter[tab]": "pending" } },
+            "request": { "method": "GET", "path": "/admin/forge/comments", "query": { "tab": "pending" } },
             "response": { "status": 200, "component": "Halogen/Resources/Index", "props": { "$etc": true } }
         },
         {

@@ -260,6 +260,7 @@ const widgetHooks: WidgetsScene = {
                 cursor: null,
                 perPage: 10,
                 filters: {},
+                tab: null,
             },
             paginated: false,
         },

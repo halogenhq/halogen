@@ -182,7 +182,8 @@
                     "page": 0,
                     "cursor": "",
                     "perPage": 0,
-                    "filters": {}
+                    "filters": {},
+                    "tab": null
                 },
                 "paginated": false
             }

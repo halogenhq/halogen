@@ -34,9 +34,6 @@ export const ROW_PROPS = [
     'tabCounts',
 ];
 
-/** The filter key under which the query carries the open tab, which the query string names `tab`. */
-export const TAB = 'tab';
-
 /** The query string's group, which an empty value sends to turn a default group off. */
 export const GROUP = 'group';
 
@@ -44,12 +41,14 @@ export const GROUP = 'group';
 export const LIST_SEARCH = '';
 
 // A reorderable table takes only this list's order, its default sort, which the server sends as the query's sort when
-// the list asks for none, since the server writes every record's position.
+// the list asks for none, since the server writes every record's position. A tab narrows the list as a filter does.
 export function listsTableOrder(query: TableQuery, table: Pick<Table, 'defaultSort' | 'defaultSortThen'>): boolean {
     const searched = searchValue(query.search) || Object.values(query.searchColumns).some(searchValue);
-    const filtered = Object.values(query.filters).some((value) =>
-        typeof value === 'string' ? value !== '' : Object.keys(value).length > 0,
-    );
+    const filtered =
+        query.tab != null ||
+        Object.values(query.filters).some((value) =>
+            typeof value === 'string' ? value !== '' : Object.keys(value).length > 0,
+        );
     const sort = sortParam(query.sort);
     return !searched && !filtered && !query.group && (!sort || sort === sortParam(defaultLevels(table)));
 }
@@ -94,7 +93,9 @@ export function listParams(
     defaults = false,
 ): ListParams {
     const cleared =
-        !defaults && !Object.keys(filters).length && table.filters.some((filter) => filter.default !== undefined);
+        !defaults &&
+        !Object.keys(filters).length &&
+        table.filters.some((filter) => 'default' in filter && filter.default !== undefined);
     const params: ListParams = {
         ...searchParams(querySearches(query)),
         sort: sortParam(query.sort),

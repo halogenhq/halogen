@@ -15,7 +15,7 @@ import type {
     TableQuery,
     TableSummaries,
 } from '@halogenhq/core';
-import { GROUP, groupParam, listsTableOrder, RECORD_PROPS, TAB } from '@halogenhq/core/table';
+import { GROUP, groupParam, listsTableOrder, RECORD_PROPS } from '@halogenhq/core/table';
 import { besideFrom, sidebarSide } from '@halogenhq/core/filters';
 import { router, usePage } from '@inertiajs/react';
 import { lazy, use, useMemo, useState, type ReactNode } from 'react';
@@ -230,9 +230,9 @@ function ListTable({
         records.data.length > 0 &&
         (hasRowHooks ||
             records.data.some((record) => rowActions.some((action) => recordActions[key(record)]?.[action.name])));
-    const { [TAB]: tabValue, ...filters } = query.filters;
+    const filters = query.filters;
     const tabs = resource.table.tabs ?? [];
-    const tab = typeof tabValue === 'string' ? tabValue : (resource.table.defaultTab ?? tabs[0]?.name);
+    const tab = query.tab ?? resource.table.defaultTab ?? tabs[0]?.name;
     const labels = useFilterLabels(resource.table.filters, filters, base);
     const selection = useBulkSelection(query, records.data.filter(isSelectable).map(key));
     const listRunner = useActionRunner(

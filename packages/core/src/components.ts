@@ -1,4 +1,4 @@
-import { isBuiltinFilter } from './filters';
+import { isBuiltinFilterName } from './filters';
 import type {
     BuiltinColumn,
     BuiltinComponent,
@@ -79,7 +79,9 @@ export function isBuiltinColumn(column: Column): column is BuiltinColumn {
 
 export function isBuiltinName(name: string): boolean {
     return (
-        (BUILTINS as readonly string[]).includes(name) || Object.hasOwn(builtinColumns, name) || isBuiltinFilter(name)
+        (BUILTINS as readonly string[]).includes(name) ||
+        Object.hasOwn(builtinColumns, name) ||
+        isBuiltinFilterName(name)
     );
 }
 

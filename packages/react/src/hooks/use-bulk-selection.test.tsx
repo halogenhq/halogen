@@ -15,6 +15,7 @@ const query: TableQuery = {
     cursor: null,
     perPage: 10,
     filters: {},
+    tab: null,
 };
 
 function selected(query: TableQuery) {

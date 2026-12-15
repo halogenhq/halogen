@@ -31,13 +31,15 @@ Omit a flag to keep the default. Use `withoutX` to turn off a default. For examp
 
 For `firstDayOfWeek`, count from Sunday at 0 through Saturday at 6. Hour steps range from 1 to 23. Minute and second steps range from 1 to 59. Grid counts, numeric spans, `lineClamp` and one-time code lengths start at 1.
 
-Close objects with `additionalProperties: false`. Where several schemas contribute properties, leave the parts open and close the result with `unevaluatedProperties: false`. Shared parts include `FieldBase`, `TextFormat` and `SharedProps`.
+Close objects with `additionalProperties: false`. Where several schemas contribute properties, leave the parts open and close the result with `unevaluatedProperties: false`. Shared parts include `FieldBase`, `ColumnBase`, `FilterBase`, `TextFormat` and `SharedProps`.
+
+A built-in component, column or filter is one branch of its union, `BuiltinComponent`, `BuiltinColumn` or `BuiltinFilter`, told apart by its `component`. Each union closes its branches, so a built-in carries only the props its definition names.
 
 Allow extra data where the contract gives the host or Inertia control.
 
-- `OpenComponent` and `OpenColumn` accept registered plugin names and props. Built-in component and column names are reserved across custom fields, entries, layouts and columns. Custom filters must avoid built-in filter names.
+- `OpenComponent`, `OpenColumn` and `OpenFilter` accept registered plugin names and props. Built-in component and column names are reserved across custom fields, entries, layouts and columns, and built-in filter names across custom and plugin filters.
 - The host defines the props of each custom field, entry, layout, column or filter in `<name>.schema.json`. Custom pages supply their own props.
-- `ResourceRecord` carries model attributes. Filters can carry extra props. The host supplies stat values, option form records, block preview configuration and values in `renderHookProps`.
+- `ResourceRecord` carries model attributes. The host supplies stat values, option form records, block preview configuration and values in `renderHookProps`.
 - Inertia can add properties alongside `component`, `props` and `url` on the page object.
 
 ### Distinguish omission from null
@@ -65,7 +67,7 @@ Write keys in snake_case and nest them with brackets. For a widget or relation m
 | `group` | Group before sorting. Prefix the name with `-` to reverse the groups or send an empty value to clear the default. |
 | `page`, `per_page`, `cursor` | Set the page number, page size or cursor |
 | `total` | Reuse the record count on another page |
-| `tab` | Open a list tab |
+| `tab` | Open a list tab. The page’s `TableQuery` carries the open tab as its `tab`, apart from the filters, and a filter may take the name `tab`. |
 | `filter[name]`, `filter[name][]`, `filter[name][key]` | Pass a single value, a list or named fields. Each filter accepts up to 1,000 values nested at most 16 levels deep. |
 | `filter[]=` | Clear all filters. Omit the filter keys to use the defaults. |
 | `filter[builder][i][constraint]` | Set `constraint`, `operator` and `value` under rule `i`. Use `filter[builder][or][g][i]` for group `g`. A builder accepts up to 100 rules nested at most five levels deep. |
@@ -132,7 +134,7 @@ npm test --workspace @halogenhq/conformance
 (cd go && go test ./schema/... ./halogentest/parity)
 ```
 
-All three suites read the same corpus and presence cases offline. Ajv 2020 compiles the definitions in strict mode and checks reserved names. Rust validates with `jsonschema` and round-trips values through serde. Go validates with `santhosh-tekuri/jsonschema` and round-trips values through `encoding/json/v2`.
+All three suites read the same corpus and presence cases offline. Ajv 2020 compiles the definitions in strict mode and checks that each built-in union reserves exactly its names. Rust validates with `jsonschema` and round-trips values through serde. Go validates with `santhosh-tekuri/jsonschema` and round-trips values through `encoding/json/v2`.
 
 Parity tests compare each builder declaration with its corpus file. Every renderer draws those files. The shared [vectors](../conformance/vectors) also cover expressions and field state.
 

@@ -2019,6 +2019,137 @@
                 "OneTimeCodeInput"
             ]
         },
+        "BuiltinFilter": {
+            "description": "A filter that Halogen ships, with typed props. The renderer tells built-ins apart by their\n`component`.",
+            "oneOf": [
+                {
+                    "description": "A `TernaryFilter`.",
+                    "type": "object",
+                    "allOf": [
+                        {
+                            "$ref": "#/$defs/TernaryFilter"
+                        },
+                        {
+                            "type": "object",
+                            "properties": {
+                                "component": {
+                                    "const": "TernaryFilter"
+                                }
+                            },
+                            "required": [
+                                "component"
+                            ]
+                        }
+                    ],
+                    "unevaluatedProperties": false
+                },
+                {
+                    "description": "A `TrashedFilter`.",
+                    "type": "object",
+                    "allOf": [
+                        {
+                            "$ref": "#/$defs/TrashedFilter"
+                        },
+                        {
+                            "type": "object",
+                            "properties": {
+                                "component": {
+                                    "const": "TrashedFilter"
+                                }
+                            },
+                            "required": [
+                                "component"
+                            ]
+                        }
+                    ],
+                    "unevaluatedProperties": false
+                },
+                {
+                    "description": "A `SelectFilter`.",
+                    "type": "object",
+                    "allOf": [
+                        {
+                            "$ref": "#/$defs/SelectFilter"
+                        },
+                        {
+                            "type": "object",
+                            "properties": {
+                                "component": {
+                                    "const": "SelectFilter"
+                                }
+                            },
+                            "required": [
+                                "component"
+                            ]
+                        }
+                    ],
+                    "unevaluatedProperties": false
+                },
+                {
+                    "description": "A `QueryFilter`.",
+                    "type": "object",
+                    "allOf": [
+                        {
+                            "$ref": "#/$defs/QueryFilter"
+                        },
+                        {
+                            "type": "object",
+                            "properties": {
+                                "component": {
+                                    "const": "QueryFilter"
+                                }
+                            },
+                            "required": [
+                                "component"
+                            ]
+                        }
+                    ],
+                    "unevaluatedProperties": false
+                },
+                {
+                    "description": "A `QueryBuilder`.",
+                    "type": "object",
+                    "allOf": [
+                        {
+                            "$ref": "#/$defs/QueryBuilder"
+                        },
+                        {
+                            "type": "object",
+                            "properties": {
+                                "component": {
+                                    "const": "QueryBuilder"
+                                }
+                            },
+                            "required": [
+                                "component"
+                            ]
+                        }
+                    ],
+                    "unevaluatedProperties": false
+                },
+                {
+                    "description": "A `DateFilter`.",
+                    "type": "object",
+                    "allOf": [
+                        {
+                            "$ref": "#/$defs/DateFilter"
+                        },
+                        {
+                            "type": "object",
+                            "properties": {
+                                "component": {
+                                    "const": "DateFilter"
+                                }
+                            },
+                            "required": [
+                                "component"
+                            ]
+                        }
+                    ],
+                    "unevaluatedProperties": false
+                }
+            ]
+        },
         "BuiltinFilterName": {
             "enum": [
                 "TernaryFilter",
@@ -3296,6 +3427,24 @@
             ],
             "type": "object",
             "additionalProperties": false
+        },
+        "DateFilter": {
+            "description": "A filter of the records whose date or instant column falls in a range of days,\n`filter[name]=from..until`, either end of which may be open, or with `hasTime`, of minutes.",
+            "type": "object",
+            "allOf": [
+                {
+                    "$ref": "#/$defs/FilterBase"
+                },
+                {
+                    "type": "object",
+                    "properties": {
+                        "hasTime": {
+                            "description": "Whether either end takes a time of day, to the minute, beside its day.",
+                            "type": "boolean"
+                        }
+                    }
+                }
+            ]
         },
         "DateFormat": {
             "description": "How a `TextColumn` shows a timestamp or a date.",
@@ -4594,12 +4743,25 @@
             ]
         },
         "Filter": {
-            "additionalProperties": true,
-            "description": "A table filter, read from `filter[name]=value`. `component` names the renderer, for example\n`TernaryFilter`, and the remaining keys are its props. The props beside the typed ones are the filter's own: an extension point.",
+            "description": "A table filter, read from `filter[name]=value`: a built-in, by its `component`, a host's filter, or a\nplugin's filter, the open branch.",
+            "anyOf": [
+                {
+                    "$ref": "#/$defs/BuiltinFilter"
+                },
+                {
+                    "$ref": "#/$defs/CustomFilter"
+                },
+                {
+                    "$ref": "#/$defs/OpenFilter"
+                }
+            ]
+        },
+        "FilterBase": {
+            "description": "The props every built-in filter has.",
             "properties": {
-                "component": {
-                    "description": "The name of the renderer, such as `SelectFilter`.",
-                    "type": "string"
+                "alwaysOn": {
+                    "description": "Whether the filter shows whatever the user chose, which `always_visible` sets. Once one of a\ntable's filters does, each of the others shows as the user adds it, or while it filters the list.",
+                    "type": "boolean"
                 },
                 "label": {
                     "description": "The filter's label.",
@@ -4611,7 +4773,6 @@
                 }
             },
             "required": [
-                "component",
                 "name",
                 "label"
             ],
@@ -4635,6 +4796,25 @@
             },
             "required": [
                 "label"
+            ],
+            "type": "object",
+            "additionalProperties": false
+        },
+        "FilterRelationship": {
+            "description": "The belongs-to relationship of a `SelectFilter`, whose related records it offers.",
+            "properties": {
+                "name": {
+                    "description": "The relationship's name, which the options endpoint reads.",
+                    "type": "string"
+                },
+                "titleAttribute": {
+                    "description": "The related model's column that labels each option.",
+                    "type": "string"
+                }
+            },
+            "required": [
+                "name",
+                "titleAttribute"
             ],
             "type": "object",
             "additionalProperties": false
@@ -6309,6 +6489,38 @@
             ],
             "additionalProperties": true
         },
+        "OpenFilter": {
+            "additionalProperties": true,
+            "description": "A plugin's table filter, which its renderer package registers under its `component`: the props that every filter has, typed, and its own beside them, the extension point of the filter union. Its name is none of the built-ins', and it has no `custom` key.",
+            "properties": {
+                "alwaysOn": {
+                    "description": "Whether the filter shows whatever the user chose, which `always_visible` sets. Once one of a\ntable's filters does, each of the others shows as the user adds it, or while it filters the list.",
+                    "type": "boolean"
+                },
+                "component": {
+                    "type": "string",
+                    "not": {
+                        "$ref": "#/$defs/BuiltinFilterName"
+                    },
+                    "description": "The name that the plugin registers the filter under."
+                },
+                "custom": false,
+                "label": {
+                    "description": "The filter's label.",
+                    "type": "string"
+                },
+                "name": {
+                    "description": "The filter's key in `filter[name]`.",
+                    "type": "string"
+                }
+            },
+            "required": [
+                "component",
+                "name",
+                "label"
+            ],
+            "type": "object"
+        },
         "Operand": {
             "description": "What an `Expr` compares a field's value with: a value, `{ \"value\": 3 }`, or the value of another\nfield, `{ \"field\": \"capacity\" }`.",
             "oneOf": [
@@ -6635,6 +6847,18 @@
                 }
             ]
         },
+        "QueryBuilder": {
+            "description": "A filter of the records that a tree of rules keeps, each over one of its constraints.",
+            "type": "object",
+            "allOf": [
+                {
+                    "$ref": "#/$defs/FilterBase"
+                },
+                {
+                    "$ref": "#/$defs/QueryBuilderProps"
+                }
+            ]
+        },
         "QueryBuilderProps": {
             "description": "The props of a `QueryBuilder` filter, whose rules the query string carries as\n`filter[name][..]`: rules keyed by position, each either a constraint's rule,\n`{constraint, operator, value}`, or an \"or\" block, `{or: {..}}`, whose groups, keyed by position,\nare rules of their own. An operator ending in `.inverse` keeps the records that the operator\ndoesn't.",
             "properties": {
@@ -6661,8 +6885,7 @@
                 "maxRules",
                 "maxDepth"
             ],
-            "type": "object",
-            "additionalProperties": false
+            "type": "object"
         },
         "QueryConstraint": {
             "description": "A constraint that a query builder's rule may apply, on a column of the table's model or a\nrelation.",
@@ -6729,6 +6952,32 @@
                 {
                     "const": "relationship",
                     "description": "The records that a relation relates."
+                }
+            ]
+        },
+        "QueryFilter": {
+            "description": "A filter of a query of its own: a checkbox, or a toggle, that keeps the records of its query while\n`filter[name]=1`, or with `form`, the values of a form of its own, `filter[name][field]=value`,\nwhich its fields' rules validate.",
+            "type": "object",
+            "allOf": [
+                {
+                    "$ref": "#/$defs/FilterBase"
+                },
+                {
+                    "type": "object",
+                    "properties": {
+                        "default": {
+                            "description": "Whether the filter is on while the list's query string sets none of the table's filters.",
+                            "const": "1"
+                        },
+                        "form": {
+                            "$ref": "#/$defs/Form",
+                            "description": "The form whose values the filter takes, in place of a checkbox."
+                        },
+                        "toggle": {
+                            "description": "Whether the filter shows a toggle rather than a checkbox.",
+                            "type": "boolean"
+                        }
+                    }
                 }
             ]
         },
@@ -8274,6 +8523,69 @@
                 }
             ]
         },
+        "SelectFilter": {
+            "description": "A filter of the records whose column holds the chosen option, or one of the chosen options, or\nthat relate the chosen record, `filter[name]=value` or `filter[name][]=value`.",
+            "type": "object",
+            "allOf": [
+                {
+                    "$ref": "#/$defs/FilterBase"
+                },
+                {
+                    "type": "object",
+                    "properties": {
+                        "default": {
+                            "description": "The option that the list keeps while its query string sets none of the table's filters, or a\n`multiple` filter's options.",
+                            "anyOf": [
+                                {
+                                    "type": "string"
+                                },
+                                {
+                                    "type": "array",
+                                    "items": {
+                                        "type": "string"
+                                    }
+                                }
+                            ]
+                        },
+                        "emptyOption": {
+                            "description": "Whether the filter offers a choice that keeps the records without a value, `filter[name]=__empty`.",
+                            "type": "boolean"
+                        },
+                        "emptyOptionLabel": {
+                            "description": "The label of the choice that `emptyOption` adds. It defaults to \"None\".",
+                            "type": "string"
+                        },
+                        "multiple": {
+                            "description": "Whether the user chooses several options, which keep the records that hold one of them.",
+                            "type": "boolean"
+                        },
+                        "options": {
+                            "description": "The options, labels keyed by value, in the order the filter shows them. A relationship filter\nwithout them searches the related records as the user types.",
+                            "type": "object",
+                            "additionalProperties": {
+                                "type": "string"
+                            }
+                        },
+                        "placeholder": {
+                            "description": "The text of the filter's select while it keeps every record.",
+                            "type": "string"
+                        },
+                        "preload": {
+                            "description": "Whether a relationship filter's first options load with the list, rather than as the user\ntypes.",
+                            "type": "boolean"
+                        },
+                        "relationship": {
+                            "$ref": "#/$defs/FilterRelationship",
+                            "description": "The belongs-to relationship whose related record the filter chooses."
+                        },
+                        "searchable": {
+                            "description": "Whether the user types to narrow the options.",
+                            "type": "boolean"
+                        }
+                    }
+                }
+            ]
+        },
         "SelectOption": {
             "description": "One option of a `Select`. The value is the text the browser sends for it.",
             "properties": {
@@ -9226,6 +9538,39 @@
                 }
             ]
         },
+        "TernaryFilter": {
+            "description": "A filter of three choices: the records whose column is true, or holds a value, those whose column\nis false, or holds none, and all of them, `filter[name]=1`, `0` or nothing.",
+            "type": "object",
+            "allOf": [
+                {
+                    "$ref": "#/$defs/FilterBase"
+                },
+                {
+                    "type": "object",
+                    "properties": {
+                        "default": {
+                            "description": "The choice that the list keeps while its query string sets none of the table's filters,\n`1` for true and `0` for false.",
+                            "enum": [
+                                "1",
+                                "0"
+                            ]
+                        },
+                        "falseLabel": {
+                            "description": "The label of the choice that keeps the false records. It defaults to \"No\".",
+                            "type": "string"
+                        },
+                        "placeholder": {
+                            "description": "The label of the choice that keeps every record. It defaults to \"All\".",
+                            "type": "string"
+                        },
+                        "trueLabel": {
+                            "description": "The label of the choice that keeps the true records. It defaults to \"Yes\".",
+                            "type": "string"
+                        }
+                    }
+                }
+            ]
+        },
         "TextColor": {
             "description": "A color of the text color tool, stored as the text's `data-color`.",
             "properties": {
@@ -9968,6 +10313,19 @@
             ],
             "type": "object",
             "additionalProperties": false
+        },
+        "TrashedFilter": {
+            "description": "The filter of a soft-deleting resource's trash: the list without its deleted records, with them,\n`filter[name]=1`, or only them, `0`.",
+            "type": "object",
+            "allOf": [
+                {
+                    "$ref": "#/$defs/FilterBase"
+                },
+                {
+                    "type": "object",
+                    "properties": {}
+                }
+            ]
         },
         "TreeSelect": {
             "description": "A choice of a record of a related model whose records nest, such as a category under its parent,\nshown as a tree. The field-options endpoint serves every option with the `parent` it sits under.",

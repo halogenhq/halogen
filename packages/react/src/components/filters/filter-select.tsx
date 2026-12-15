@@ -1,13 +1,13 @@
 import { type Filter, type FilterValue } from '@halogenhq/core';
-import { chosenSummary, placeholder, toList, type FilterOption } from '@halogenhq/core/filters';
+import { chosenSummary, placeholder, toList, type FilterOf, type FilterOption } from '@halogenhq/core/filters';
 import { CheckIcon } from 'lucide-react';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { cn } from '@/lib/cn';
 import { useTranslator } from '@/lib/i18n';
 import { fieldSurface } from '@/components/fields/control-state';
 
-export type FilterProps = {
-    filter: Filter;
+export type FilterProps<F extends Filter = Filter> = {
+    filter: F;
     /**
      * The filter's `filter[name]` value, its `filter[name][]` values, or `undefined` when the table isn't filtered by
      * it.
@@ -50,7 +50,7 @@ export function FilterSelect({
     labels,
     labelId,
     options,
-}: FilterProps & { options: FilterOption[] }) {
+}: FilterProps<FilterOf<'TernaryFilter' | 'TrashedFilter' | 'SelectFilter'>> & { options: FilterOption[] }) {
     const t = useTranslator();
     const all = placeholder(filter, t);
     // UI SDK marks a placeholder only when nothing is selected, and the choice that doesn't filter is selected, so the
@@ -70,7 +70,7 @@ export function FilterSelect({
         </SelectTrigger>
     );
 
-    if (filter.multiple === true)
+    if (filter.component === 'SelectFilter' && filter.multiple === true)
         return (
             <Select
                 multiple

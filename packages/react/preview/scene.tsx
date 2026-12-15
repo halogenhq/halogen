@@ -234,6 +234,7 @@ function listProps({ resource, records, props }: ListScene) {
         cursor: null,
         perPage: resource.table.defaultPaginationPageOption || 10,
         filters: {},
+        tab: null,
         ...props?.query,
     };
     const paginator = {

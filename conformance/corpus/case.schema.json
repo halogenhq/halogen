@@ -576,6 +576,9 @@
                         },
                         "filters": {
                             "$ref": "../../contract/v1/query.schema.json#/$defs/TableQuery/properties/filters"
+                        },
+                        "tab": {
+                            "$ref": "../../contract/v1/query.schema.json#/$defs/TableQuery/properties/tab"
                         }
                     },
                     "additionalProperties": false,

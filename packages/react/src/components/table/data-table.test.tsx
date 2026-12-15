@@ -78,6 +78,7 @@ const query: TableQuery = {
     cursor: null,
     perPage: 10,
     filters: {},
+    tab: null,
 };
 
 function renderTable(
@@ -1202,6 +1203,21 @@ describe('the rows’ actions and measures', () => {
         expect(screen.getByRole('tab', { name: 'All' }).getAttribute('aria-selected')).toBe('true');
         expect(screen.getByRole('tabpanel', { name: 'All' }).contains(table)).toBe(true);
         expect(table.parentElement?.style.getPropertyValue('--pin-start-1')).toBe('0px');
+    });
+
+    it("opens the tab that the query's `tab` names", async () => {
+        renderTable(
+            undefined,
+            {
+                tabs: [
+                    { name: 'all', label: 'All' },
+                    { name: 'drafts', label: 'Drafts' },
+                ],
+            } as Partial<Resource['table']>,
+            { query: { ...query, tab: 'drafts' } },
+        );
+        await act(() => vi.dynamicImportSettled());
+        expect(screen.getByRole('tab', { name: 'Drafts' }).getAttribute('aria-selected')).toBe('true');
     });
 
     // B15: the scroller's own size measures the pinned columns again, as a table resized after it mounted needs.

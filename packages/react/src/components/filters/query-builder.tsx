@@ -5,6 +5,7 @@ import {
     type QueryConstraint,
     type SelectOption,
 } from '@halogenhq/core';
+import type { FilterOf } from '@halogenhq/core/filters';
 import {
     canAddRule,
     canNest,
@@ -97,24 +98,19 @@ type Context = {
     root: Group;
 };
 
-/** The builder's props, which its filter carries beside its name and label. */
-function builderOf(filter: FilterProps['filter']): QueryBuilderProps {
-    return {
-        constraints: Array.isArray(filter.constraints) ? (filter.constraints as QueryConstraint[]) : [],
-        maxRules: typeof filter.maxRules === 'number' ? filter.maxRules : 100,
-        maxDepth: typeof filter.maxDepth === 'number' ? filter.maxDepth : 5,
-    };
-}
-
 /**
  * A query builder: rules on its constraints, all of which must hold, and an Or block of groups of rules of which any
  * must, nested up to its `maxDepth` and counted up to its `maxRules`. Each group adds its rules and its one Or block,
  * and each block adds and removes its groups. The filter's value holds the rules that say enough to filter, while the
  * builder keeps the others as the user writes them.
  */
-export function QueryBuilderFilter({ filter, value, onChange, labelId }: FilterProps) {
+export function QueryBuilderFilter({
+    filter: builder,
+    value,
+    onChange,
+    labelId,
+}: FilterProps<FilterOf<'QueryBuilder'>>) {
     const t = useTranslator();
-    const builder = builderOf(filter);
     const [group, setGroup] = useState(() => readGroup(value));
     // What the builder last sent, so that the value coming back from the list keeps the rules still being written.
     const sent = useRef(value);

@@ -19,7 +19,7 @@ Both editions use the same [wire contract](https://github.com/halogenhq/halogen/
 | `Page` | Schema version, slug, title, form and header actions for a schema page |
 | `Form`, `Infolist` | Fields or entries arranged by layout components |
 | `Table` | Columns, filters, sorting, grouping and actions |
-| `Component`, `Column` | A tagged union whose `component` property selects the definition |
+| `Component`, `Column`, `Filter` | A tagged union whose `component` property selects the definition |
 | `ActionItem` | An action or a group of actions |
 | `Widget` | A stats overview, chart, table or custom widget |
 | `Expr` | A [condition](expressions.md) the browser and server both evaluate |
@@ -37,7 +37,11 @@ This is a complete one-column form. The Inertia page that carries it can supply 
 }
 ```
 
-Read `component` first. Here, `TextInput` determines which properties the field requires and which options it accepts. Each built-in has its own definition.
+Read `component` first. Here, `TextInput` determines which properties the field requires and which options it accepts. Each built-in has its own definition. A table's filter reads the same way: a `SelectFilter` carries its `options` and `multiple`, and a `QueryFilter` its `form` or its `toggle`.
+
+```json
+{ "component": "SelectFilter", "name": "status", "label": "Status", "options": { "pending": "Pending", "shipped": "Shipped" }, "multiple": true }
+```
 
 ## Property names and presence
 
@@ -76,11 +80,11 @@ Keys derived from labels identify parts of a page. They follow the same word bou
 
 ## Extension points
 
-Contract objects are closed unless their definition allows extra properties. A built-in rejects unknown properties. `OpenComponent` and `OpenColumn` accept registered names outside the reserved built-ins.
+Contract objects are closed unless their definition allows extra properties. A built-in component, column or filter rejects unknown properties. `OpenComponent`, `OpenColumn` and `OpenFilter` accept registered names outside the reserved built-ins, with the props every component, column or filter has and props of their own beside them.
 
 You define the `props` of a [custom field, entry, layout, column or filter](custom-components.md) in its `.schema.json` file. [Custom pages](custom-pages.md) also supply their own props. These extensions leave the surrounding built-in's requirements intact.
 
-The contract also accepts application data in record attributes, filter props, stat values, option form records, rich editor block preview configuration and computed render hook values. Inertia can include protocol metadata alongside `component`, `props` and `url` in the page object.
+The contract also accepts application data in record attributes, stat values, option form records, rich editor block preview configuration and computed render hook values. Inertia can include protocol metadata alongside `component`, `props` and `url` in the page object.
 
 ## Versioning
 

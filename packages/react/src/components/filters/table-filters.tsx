@@ -13,9 +13,11 @@ import {
     changedFilters,
     defersFilters,
     filtersFormParts,
+    isBuiltinFilter,
     isCollapsible,
     isCustomFilter,
     shownFilters,
+    type FilterOf,
 } from '@halogenhq/core/filters';
 import { ChevronDownIcon, FilterIcon } from 'lucide-react';
 import { lazy, useEffect, useId, useRef, useState, type ReactNode } from 'react';
@@ -23,6 +25,7 @@ import { Suspense } from '@/components/suspense';
 import { controlSurface, disclosureToggle, outlineDisclosureToggle } from '@/components/fields/control-state';
 import { gridColumns, GridLayout } from '@/components/fields/grid';
 import type { FilterProps } from '@/components/filters/filter-select';
+import type { FormQueryFilter } from '@/components/filters/form-filter';
 import { QueryFilter } from '@/components/filters/query-filter';
 import { SelectFilter } from '@/components/filters/select-filter';
 import { TernaryFilter } from '@/components/filters/ternary-filter';
@@ -201,7 +204,12 @@ export function FiltersForm({ table, values, labels, optionsUrl, onApply, deferr
 
 // A live list waits for the user to stop writing a rule or a form's field.
 function isWritten(filter: Filter) {
-    return filter.component === 'QueryBuilder' || (filter.component === 'QueryFilter' && filter.form !== undefined);
+    if (!isBuiltinFilter(filter)) return false;
+    return filter.component === 'QueryBuilder' || (filter.component === 'QueryFilter' && hasForm(filter));
+}
+
+function hasForm(filter: FilterOf<'QueryFilter'>): filter is FormQueryFilter {
+    return filter.form !== undefined;
 }
 
 function FiltersSection({ section, children }: { section: FiltersFormSection; children: ReactNode }) {
@@ -251,7 +259,7 @@ function FilterControl(props: Omit<FilterProps, 'labelId'>) {
     const { filter } = props;
     const control = filterControl({ ...props, labelId });
     if (!control) return null;
-    if (filter.component === 'QueryFilter' && filter.form === undefined)
+    if (isBuiltinFilter(filter) && filter.component === 'QueryFilter' && !hasForm(filter))
         return <div className="flex flex-col justify-end">{control}</div>;
     return (
         <div className={cn('flex min-w-0 flex-col gap-1.5', filter.component === 'QueryBuilder' && 'col-span-full')}>
@@ -264,44 +272,41 @@ function FilterControl(props: Omit<FilterProps, 'labelId'>) {
 }
 
 function filterControl(props: FilterProps) {
-    switch (props.filter.component) {
+    const { filter } = props;
+    if (!isBuiltinFilter(filter)) {
+        if (!isCustomFilter(filter)) return null;
+        return (
+            <HostComponent<CustomFilterProps>
+                name={filter.component}
+                props={{ filter, value: props.value, onChange: props.onChange, labelId: props.labelId }}
+                fallback={<Skeleton aria-hidden="true" className="h-control w-full" />}
+            />
+        );
+    }
+    switch (filter.component) {
         case 'TernaryFilter':
         case 'TrashedFilter':
-            return <TernaryFilter {...props} />;
+            return <TernaryFilter {...props} filter={filter} />;
         case 'SelectFilter':
-            return <SelectFilter {...props} />;
+            return <SelectFilter {...props} filter={filter} />;
         case 'QueryFilter':
-            if (props.filter.form === undefined) return <QueryFilter {...props} />;
+            if (!hasForm(filter)) return <QueryFilter {...props} filter={filter} />;
             return (
                 <Suspense fallback={<Skeleton aria-hidden="true" className="h-control w-full" />}>
-                    <FormFilter {...props} />
+                    <FormFilter {...props} filter={filter} />
                 </Suspense>
             );
         case 'QueryBuilder':
             return (
                 <Suspense fallback={<Skeleton aria-hidden="true" className="h-24 w-full" />}>
-                    <QueryBuilderFilter {...props} />
+                    <QueryBuilderFilter {...props} filter={filter} />
                 </Suspense>
             );
         case 'DateFilter':
             return (
                 <Suspense fallback={<Skeleton aria-hidden="true" className="h-control w-full" />}>
-                    <DateFilter {...props} />
+                    <DateFilter {...props} filter={filter} />
                 </Suspense>
-            );
-        default:
-            if (!isCustomFilter(props.filter)) return null;
-            return (
-                <HostComponent<CustomFilterProps>
-                    name={props.filter.component}
-                    props={{
-                        filter: props.filter,
-                        value: props.value,
-                        onChange: props.onChange,
-                        labelId: props.labelId,
-                    }}
-                    fallback={<Skeleton aria-hidden="true" className="h-control w-full" />}
-                />
             );
     }
 }
