@@ -560,7 +560,7 @@ async fn schedule_instead_opens_on_publishs_time_and_plans_the_post(app: Applica
     footer_modal(json!({ "published_at": "someday" }))
         .await
         .assert_unprocessable()
-        .assert_invalid(&["published_at"]);
+        .assert_invalid_messages(&[("published_at", "The publish at field must be a valid date.")]);
 
     let schedule = |publish_on: Timestamp| {
         app.halogen()

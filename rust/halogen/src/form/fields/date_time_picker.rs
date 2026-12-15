@@ -106,6 +106,8 @@ impl<M, V: DateTime + FormValue> DateTimePicker<M, V> {
         field.set_json_schema(V::json_schema);
         if V::WITHOUT_TIME {
             field.rules_mut().add(RuleKind::Date, Rule::date());
+        } else if !V::WITHOUT_TIMEZONE {
+            field.rules_mut().add(RuleKind::Date, Rule::datetime());
         }
         Self {
             field,
@@ -1000,6 +1002,18 @@ mod tests {
             errors(&form, json!({ "published_at": "2027-01-01T00:00:00Z" })),
             ["The published at field must be a date before or equal to 2026-12-31."]
         );
+    }
+
+    #[test]
+    fn an_instant_is_a_date_and_time_with_an_offset() {
+        let form = Form::<Post>::new().components((DateTimePicker::new(Post::PUBLISHED_AT).label("Publish at"),));
+        for invalid in ["someday", "2026-12-02T10:30:00", "2026-12-02"] {
+            assert_eq!(
+                errors(&form, json!({ "published_at": invalid })),
+                ["The publish at field must be a valid date."],
+                "{invalid}"
+            );
+        }
     }
 
     #[test]
