@@ -209,10 +209,10 @@ func (p *Panel[U]) pageGate(page any) web.Middleware {
 // names, and on the routes of its form's fields, {field}, the related
 // resources of its relationships, whose records their options and option
 // forms read and write.
-func (p *Panel[U]) resourceGate(resource AnyResource) web.Middleware {
+func (p *Panel[U]) resourceGate(resource resourceFor[U]) web.Middleware {
 	return p.subscriptionGate(func(r *web.Request) bool {
-		reached := []AnyResource{resource}
-		if parent := parentOf(resource); parent != nil {
+		reached := []anyResource{resource}
+		if parent := resource.parent(); parent != nil {
 			reached = append(reached, parent)
 		}
 		// The routes that childRoutes shares with the nested resources name
@@ -223,23 +223,19 @@ func (p *Panel[U]) resourceGate(resource AnyResource) web.Middleware {
 			}
 		}
 		if relation := r.PathValue("relation"); relation != "" {
-			if managed, ok := resource.(interface{ relationManagers() []registeredManager }); ok {
-				for _, entry := range managed.relationManagers() {
-					if entry.manager.name() != relation {
-						continue
-					}
-					if related, ok := p.resourceOf(entry.manager.relatedModel()); ok {
-						reached = append(reached, related)
-					}
+			for _, entry := range resource.relationManagers() {
+				if entry.manager.name() != relation {
+					continue
+				}
+				if related, ok := p.resourceOf(entry.manager.relatedModel()); ok {
+					reached = append(reached, related)
 				}
 			}
 		}
 		if r.PathValue("field") != "" {
-			if relating, ok := resource.(interface{ relatedModels() []reflect.Type }); ok {
-				for _, model := range relating.relatedModels() {
-					if related, ok := p.resourceOf(model); ok {
-						reached = append(reached, related)
-					}
+			for _, model := range resource.relatedModels() {
+				if related, ok := p.resourceOf(model); ok {
+					reached = append(reached, related)
 				}
 			}
 		}
@@ -256,9 +252,15 @@ func (p *Panel[U]) resourceGate(resource AnyResource) web.Middleware {
 // subscription: true with RequiresTenantSubscription, false with
 // WithoutTenantSubscription, and nil to follow the panel.
 func subscriptionOf(item any) *bool {
-	if subscribing, ok := item.(interface{ tenantSubscription() *bool }); ok {
+	if subscribing, ok := item.(subscriptionHolder); ok {
 		return subscribing.tenantSubscription()
 	}
 
 	return nil
+}
+
+// subscriptionHolder is a resource or a page that says whether it needs the
+// tenant's subscription.
+type subscriptionHolder interface {
+	tenantSubscription() *bool
 }

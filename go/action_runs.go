@@ -60,11 +60,11 @@ func (r *Resource[M, U]) recordVersion(_ context.Context, record any) (schema.Re
 func (r *Resource[M, U]) lockRecord(ctx context.Context, record any) (any, error) {
 	if r.records != nil {
 		// A store's record has no row to lock: its store reads it again.
-		key, err := r.RouteKey(record)
+		key, err := r.routeKeyOf(record)
 		if err != nil {
 			return nil, err
 		}
-		return r.Find(ctx, key)
+		return r.find(ctx, key)
 	}
 	key, err := model.RouteKey(record, r.keyColumn)
 	if err != nil {
@@ -91,7 +91,7 @@ func (r *Resource[M, U]) matchingKeys(ctx context.Context, query schema.TableQue
 	}
 	keys := []string{}
 	for i := range records {
-		key, err := r.RouteKey(&records[i])
+		key, err := r.routeKeyOf(&records[i])
 		if err != nil {
 			return nil, false, err
 		}
@@ -126,7 +126,7 @@ func (pg *resourcePages[U]) recordAction(name string) (*bind.Action, bool) {
 		}
 	}
 
-	if soft, ok := pg.resource.(SoftDeletes); ok && soft.HasSoftDeletes() && name == "restore" {
+	if pg.resource != nil && pg.resource.hasSoftDeletes() && name == "restore" {
 		return bind.NewBuiltinAction(bind.BuiltinRestore, bind.ActionRecord), true
 	}
 	return nil, false
@@ -177,16 +177,17 @@ func (pg *resourcePages[U]) authorizeAction(r *web.Request, action *bind.Action,
 		if _, ok := pg.resource.(replicates); !ok {
 			return auth.DenyAsNotFound()
 		}
-		return pg.resource.AuthorizeCreate(r)
+		return pg.resource.authorizeCreate(r)
 	}
-	if soft, ok := pg.resource.(SoftDeletes); ok {
+	// A page's action runs through pages of no resource.
+	if pg.resource != nil {
 		switch action.Builtin {
 		case bind.BuiltinRestore:
-			return soft.AuthorizeRestore(r, record)
+			return pg.resource.authorizeRestore(r, record)
 		case bind.BuiltinForceDelete:
-			return soft.AuthorizeForceDelete(r, record)
+			return pg.resource.authorizeForceDelete(r, record)
 		case bind.BuiltinDelete:
-			if soft.IsTrashed(record) {
+			if pg.resource.isTrashed(record) {
 				return auth.Allow(false)
 			}
 		}
@@ -203,16 +204,14 @@ func (pg *resourcePages[U]) authorizeAction(r *web.Request, action *bind.Action,
 		if err := action.Authorize(r, record); err != nil || pg.manager == nil {
 			return err
 		}
-		return pg.resource.Authorize(r, schema.RecordAbilityUpdate, record)
+		return pg.resource.authorize(r, schema.RecordAbilityUpdate, record)
 	case ability == "":
 		return nil
-	case ability != schema.RecordAbilityView:
-		if _, ok := pg.resource.(ResourceWrites); !ok {
-			return auth.DenyAsNotFound()
-		}
+	case pg.resource == nil:
+		return auth.DenyAsNotFound()
 	}
 
-	return pg.resource.Authorize(r, ability, record)
+	return pg.resource.authorize(r, ability, record)
 }
 
 // actionState returns what action is on record for the user, as the page
@@ -359,7 +358,7 @@ func (pg *resourcePages[U]) allows(r *web.Request, action *bind.Action, record a
 // recordURL returns the path of record's View page, or its edit page for
 // the built-in Edit.
 func (pg *resourcePages[U]) recordURL(r *web.Request, builtin bind.Builtin, record any) (string, error) {
-	key, err := pg.resource.RouteKey(record)
+	key, err := pg.resource.routeKeyOf(record)
 	if err != nil {
 		return "", err
 	}
@@ -594,7 +593,7 @@ func (pg *resourcePages[U]) actionDownload(r *web.Request) *web.Response {
 	if !ok || !action.Downloads {
 		return web.Abort(http.StatusNotFound)
 	}
-	record, err := pg.resource.Find(r, pending.Key)
+	record, err := pg.resource.find(r, pending.Key)
 	if err != nil {
 		return web.Fail(err)
 	}
@@ -676,7 +675,7 @@ func (pg *resourcePages[U]) resourceAction(r *web.Request) *web.Response {
 // delete deletes record, which the built-in Delete runs, and goes to the
 // list with a toast that says so.
 func (pg *resourcePages[U]) delete(r *web.Request, trace trace, record any) *web.Response {
-	var writes ResourceWrites
+	var writes anyResource
 	err := trace.authorize(r, func(r *web.Request) (err error) {
 		writes, err = pg.writes(r, record, schema.RecordAbilityDelete)
 		return err
@@ -726,7 +725,7 @@ func (pg *resourcePages[U]) offers(r *web.Request, action *bind.Action, record a
 // runs its writes.
 func (pg *resourcePages[U]) runTransaction(r *web.Request, locks bool, run func(r *web.Request) error) error {
 	// A store's record has no row to lock.
-	if !locks || isStored(pg.resource) {
+	if !locks || pg.resource != nil && pg.resource.isStored() {
 		return pg.transaction(r, run)
 	}
 
@@ -1054,7 +1053,7 @@ func (pg *resourcePages[U]) runAtomic(r *web.Request, trace trace, action *bind.
 // once, or nil when they are more than the table's MaxSelectableRecords, or
 // for a queued run maxQueuedRecords, which a danger toast then tells.
 func (pg *resourcePages[U]) selected(r *web.Request, run bulkRun, queued bool) ([]string, error) {
-	declared, err := pg.resource.Declared(r)
+	declared, err := pg.resource.declaredFor(r)
 	if err != nil {
 		return nil, err
 	}
@@ -1074,10 +1073,10 @@ func (pg *resourcePages[U]) selected(r *web.Request, run bulkRun, queued bool) (
 	if run.All {
 		locks, ok := pg.resource.(recordLocks)
 		// A store's records are selected one at a time, never by a query.
-		if !ok || isStored(pg.resource) {
+		if !ok || pg.resource.isStored() {
 			return nil, web.Errorf(http.StatusNotFound, "Not Found")
 		}
-		keys, fits, err = locks.matchingKeys(r, pg.resource.Query(r), run.Except, most)
+		keys, fits, err = locks.matchingKeys(r, pg.resource.tableQuery(r), run.Except, most)
 		if err != nil {
 			return nil, err
 		}
@@ -1104,7 +1103,7 @@ func (e *rejected) Error() string {
 
 // runOn runs a bulk action on the record whose route key is key.
 func (pg *resourcePages[U]) runOn(r *web.Request, action *bind.Action, key string, versions map[string]any, input any) error {
-	record, err := pg.resource.Find(r, key)
+	record, err := pg.resource.find(r, key)
 	if web.StatusOf(err) == http.StatusNotFound {
 		return &rejected{}
 	}
@@ -1153,11 +1152,7 @@ func (pg *resourcePages[U]) runOn(r *web.Request, action *bind.Action, key strin
 	case bind.BuiltinRestore, bind.BuiltinForceDelete:
 		return pg.runRecovery(r, action, record, batch)
 	case bind.BuiltinDelete:
-		writes, ok := pg.resource.(ResourceWrites)
-		if !ok {
-			return &rejected{}
-		}
-		return pg.deleteWithEvent(r, writes, record, action.Schema.Name, batch)
+		return pg.deleteWithEvent(r, pg.resource, record, action.Schema.Name, batch)
 	case bind.BuiltinDetach, bind.BuiltinDissociate:
 		links, ok := pg.resource.(linksRecords)
 		if !ok {
@@ -1303,7 +1298,7 @@ func (pg *resourcePages[U]) formAction(r *web.Request) *web.Response {
 		if run.Key == "" {
 			return web.Abort(http.StatusNotFound)
 		}
-		found, err := pg.resource.Find(r, run.Key)
+		found, err := pg.resource.find(r, run.Key)
 		if err != nil {
 			return web.Fail(err)
 		}
@@ -1396,11 +1391,10 @@ func (p *Panel[U]) runFormAction(r *web.Request, action bind.FormAction, reach r
 // reach returns what the user may read and change of the resource's form
 // on operation's page.
 func (pg *resourcePages[U]) reach(ctx context.Context, operation schema.Operation) (reach, error) {
-	inputs, ok := pg.resource.(interface{ formInputs() []bind.Input })
-	if !ok {
+	if pg.resource == nil {
 		return reach{operation: operation}, nil
 	}
-	access, err := bind.ResolveAccess(ctx, inputs.formInputs())
+	access, err := bind.ResolveAccess(ctx, pg.resource.formInputs())
 	if err != nil {
 		return reach{}, err
 	}
@@ -1528,7 +1522,7 @@ func (pg *resourcePages[U]) prepare(r *web.Request, action *bind.Action) (any, e
 // them, that the form's select keeps. Any other is a 422 under the field
 // with the exists rule's message, as is a select that no form's select
 // stands for, which the panel refuses at boot.
-func checkChosen(r *web.Request, resource AnyResource, inputs []bind.Input, input any) error {
+func checkChosen(r *web.Request, resource anyResource, inputs []bind.Input, input any) error {
 	values := reflect.ValueOf(input)
 	for values.Kind() == reflect.Pointer && !values.IsNil() {
 		values = values.Elem()
@@ -1557,8 +1551,9 @@ func checkChosen(r *web.Request, resource AnyResource, inputs []bind.Input, inpu
 		return nil
 	}
 	var form []bind.Input
-	if formed, ok := resource.(interface{ formInputs() []bind.Input }); ok {
-		form = formed.formInputs()
+	// A page's action runs through pages of no resource.
+	if resource != nil {
+		form = resource.formInputs()
 	}
 	panel, _ := r.Context().Value(panelKey{}).(requestPanel)
 	scratch := reflect.New(reflect.StructOf(fields))
@@ -1650,9 +1645,8 @@ func (choiceRule) Implicit() bool {
 // text for one record, and the options of a list's. A record that the user
 // may not choose has none.
 func (pg *resourcePages[U]) modalLabels(r *web.Request, action *bind.Action, fill map[string]jsontext.Value) (map[string]jsontext.Value, error) {
-	formed, ok := pg.resource.(interface{ formInputs() []bind.Input })
 	panel, inPanel := r.Context().Value(panelKey{}).(requestPanel)
-	if !ok || !inPanel {
+	if pg.resource == nil || !inPanel {
 		return nil, nil
 	}
 	labels := map[string]jsontext.Value{}
@@ -1661,7 +1655,7 @@ func (pg *resourcePages[U]) modalLabels(r *web.Request, action *bind.Action, fil
 		if field.Related == nil || !ok || string(filled) == "null" {
 			continue
 		}
-		offered, ok := formSelect(formed.formInputs(), field)
+		offered, ok := formSelect(pg.resource.formInputs(), field)
 		related, has := panel.resourceOf(field.Related)
 		if !ok || !has || offered.OptionLabels == nil {
 			continue
@@ -1782,15 +1776,14 @@ func relationshipTitles(components []schema.Component) map[string]string {
 // resource's form offers, of the same column and title, or of a model that
 // the panel has no resource of, whose policy and scope bound the records
 // that a select chooses.
-func (p *Panel[U]) modalSelectProblems(booted map[AnyResource]bool) []error {
+func (p *Panel[U]) modalSelectProblems(booted map[anyResource]bool) []error {
 	var problems []error
 	for _, resource := range p.resources {
-		selected, ok := resource.(interface{ modalSelects() []modalSelect })
-		if !ok || !booted[resource] {
+		if !booted[resource] {
 			continue
 		}
 		var unrelated []string
-		for _, s := range selected.modalSelects() {
+		for _, s := range resource.modalSelects() {
 			if !s.inForm {
 				unrelated = append(unrelated, fmt.Sprintf("the %s action's %s", s.action, s.column))
 				continue

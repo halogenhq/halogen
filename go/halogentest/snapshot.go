@@ -51,14 +51,15 @@ const redacted = "[redacted]"
 //	}
 func AssertSchemaSnapshot[M any, U auth.Authenticatable, R ~string](t testing.TB, client *laraveltest.Client, panel string, resource *halogen.Resource[M, U], user *U, role R) {
 	t.Helper()
-	if err := resource.Boot(); err != nil {
+	hook := hooked(t, resource)
+	if err := hook.Boot(); err != nil {
 		t.Fatalf("the snapshot's resource doesn't boot: %v", err)
 	}
 	slug := resource.Labels().Slug
 	browser := client.Client.NewBrowser().WithContext(func(ctx context.Context) context.Context {
 		return WithMultiFactorChallengePassed(ctx, user)
 	})
-	list := newResourceURLs(t, client.Context(), browser, panel, slug, resource.IsSimple()).route("index")
+	list := newResourceURLs(t, client.Context(), browser, panel, slug, hook.IsSimple()).route("index")
 	response := browser.Get(list)
 	if response.Status != http.StatusOK {
 		t.Fatalf("the %s list answers %d as %s", slug, response.Status, role)
@@ -70,7 +71,7 @@ func AssertSchemaSnapshot[M any, U auth.Authenticatable, R ~string](t testing.TB
 	for _, problem := range checkPage(p, false) {
 		t.Errorf("the %s list: %s", slug, problem)
 	}
-	declared, err := redactDefaultFuncs(p.Props["resource"], resource.DefaultFuncColumns())
+	declared, err := redactDefaultFuncs(p.Props["resource"], hook.DefaultFuncColumns())
 	if err != nil {
 		t.Fatalf("the %s schema: %v", slug, err)
 	}

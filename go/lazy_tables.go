@@ -59,7 +59,7 @@ func (r *Resource[M, U]) lazyStates(req *web.Request, query schema.TableQuery, k
 	}
 	var records []any
 	if len(keys) == 0 {
-		listing, err := r.Index(req, query)
+		listing, err := r.listRecords(req, query)
 		if err != nil {
 			return nil, err
 		}
@@ -84,7 +84,7 @@ func (r *Resource[M, U]) lazyStates(req *web.Request, query schema.TableQuery, k
 	}
 	states := make(map[string]schema.ResourceRecord, len(records))
 	for _, record := range records {
-		key, err := r.RouteKey(record)
+		key, err := r.routeKeyOf(record)
 		if err != nil {
 			return nil, err
 		}

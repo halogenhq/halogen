@@ -103,7 +103,7 @@ func TestARecordPageGivesItsHooksTheRecordsKey(t *testing.T) {
 
 func TestAPageThatIsNoResourcesGivesItsHooksNoResource(t *testing.T) {
 	panel := NewPanel("admin", func(context.Context, *storyUser) error { return nil })
-	panel.resources = []AnyResource{&Resource[story, storyUser]{keyColumn: "id", labels: labelsOf("Story")}}
+	panel.resources = []resourceFor[storyUser]{&Resource[story, storyUser]{keyColumn: "id", labels: labelsOf("Story")}}
 
 	if page := panel.hookPage("/admin/stories/42/edit", "/admin"); page != (HookPage{Resource: "stories"}) {
 		t.Errorf("a story's page is %+v", page)

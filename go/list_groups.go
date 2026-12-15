@@ -54,7 +54,7 @@ func (r *Resource[M, U]) expansion(ctx context.Context, key string) (schema.Entr
 	if r.list.Expansion == nil || key == "" {
 		return schema.EntryStates{}, web.Errorf(http.StatusNotFound, "")
 	}
-	record, err := r.Find(ctx, key)
+	record, err := r.find(ctx, key)
 	if err != nil {
 		return schema.EntryStates{}, err
 	}

@@ -127,7 +127,7 @@ func (rp *RecordPage[D, M, U]) SubmitFunc(submit func(ctx context.Context, user 
 			if rp.submitAccess != nil {
 				return rp.submitAccess(record)(ctx, user)
 			}
-			return ctx.Value(recordFrameKey{}).(recordFrame).resource.Authorize(ctx, schema.RecordAbilityUpdate, record)
+			return ctx.Value(recordFrameKey{}).(recordFrame).resource.authorize(ctx, schema.RecordAbilityUpdate, record)
 		}
 	})
 
@@ -250,14 +250,7 @@ type pageVersions struct {
 // recordInDatabase reports whether the record of the record page that
 // ctx's request shows lives in the database.
 func recordInDatabase(ctx context.Context) bool {
-	return !isStored(ctx.Value(recordFrameKey{}).(recordFrame).resource)
-}
-
-// isStored reports whether a store keeps resource's records.
-func isStored(resource AnyResource) bool {
-	stored, ok := resource.(interface{ isStored() bool })
-
-	return ok && stored.isStored()
+	return !ctx.Value(recordFrameKey{}).(recordFrame).resource.isStored()
 }
 
 // isStored reports whether a store keeps the resource's records, in place
@@ -294,7 +287,7 @@ func (rp *RecordPage[D, M, U]) lock(r *web.Request, sent string) (*web.Request, 
 		return nil, err
 	}
 	r = onRecord(r, locked)
-	if err := frame.resource.Authorize(r, schema.RecordAbilityView, locked); err != nil {
+	if err := frame.resource.authorize(r, schema.RecordAbilityView, locked); err != nil {
 		return nil, err
 	}
 	if err := rp.page.allows(r); err != nil {
@@ -333,7 +326,7 @@ func onRecord(r *web.Request, record any) *web.Request {
 // recordFrame is what a record page's request knows of its record: the
 // pages that the record's path leads to and where the page sits.
 type recordFrame struct {
-	resource    AnyResource
+	resource    anyResource
 	path        string
 	title       string
 	breadcrumbs []schema.Breadcrumb
@@ -356,11 +349,11 @@ func (pg *resourcePages[U]) recordPage(r *web.Request, record, slug string, upda
 	if page == nil {
 		return web.Fail(web.Errorf(http.StatusNotFound, "Not Found"))
 	}
-	found, err := pg.resource.Find(r, record)
+	found, err := pg.resource.find(r, record)
 	if err != nil {
 		return web.Fail(err)
 	}
-	if err := pg.resource.Authorize(r, schema.RecordAbilityView, found); err != nil {
+	if err := pg.resource.authorize(r, schema.RecordAbilityView, found); err != nil {
 		return web.Fail(err)
 	}
 	frame, err := pg.recordFrame(r, found, record, slug, page.pageTitle(r))
@@ -391,7 +384,7 @@ func (pg *resourcePages[U]) recordPageAt(slug string) anyRecordPage[U] {
 // the record and the page's own, and the record's sub-navigation.
 func (pg *resourcePages[U]) recordFrame(r *web.Request, record any, key, active, title string) (recordFrame, error) {
 	base := pg.panel.base(r)
-	declared, err := pg.resource.Declared(r)
+	declared, err := pg.resource.declaredFor(r)
 	if err != nil {
 		return recordFrame{}, err
 	}
@@ -402,7 +395,7 @@ func (pg *resourcePages[U]) recordFrame(r *web.Request, record any, key, active,
 		crumbs = append([]schema.Breadcrumb{c.crumb(r, base)}, crumbs...)
 	}
 	crumbs = append(crumbs, schema.Breadcrumb{Title: labels.NavigationLabel, URL: new(base + "/" + labels.Slug)})
-	recordTitle, err := titleOf(pg.resource, record)
+	recordTitle, err := pg.resource.recordTitle(record)
 	if err != nil {
 		return recordFrame{}, err
 	}
@@ -416,18 +409,6 @@ func (pg *resourcePages[U]) recordFrame(r *web.Request, record any, key, active,
 	}
 
 	return recordFrame{resource: pg.resource, path: path + "/" + active, title: title, breadcrumbs: crumbs, items: items, badges: badges}, nil
-}
-
-// titleOf returns record's title, as its resource's record title attribute
-// gives it, or "".
-func titleOf(resource AnyResource, record any) (string, error) {
-	if titled, ok := resource.(interface {
-		recordTitle(record any) (string, error)
-	}); ok {
-		return titled.recordTitle(record)
-	}
-
-	return "", nil
 }
 
 // recordPageRoutes registers GET and PATCH {record}/{page}, the record pages
@@ -464,9 +445,5 @@ func (p *Panel[U]) recordPageRoutes(route *routing.Router, pages *resourcePages[
 
 // recordPages returns the record pages of the resource's sub-navigation.
 func (pg *resourcePages[U]) recordPages() []anyRecordPage[U] {
-	if navigated, ok := pg.resource.(interface{ recordPages() []anyRecordPage[U] }); ok {
-		return navigated.recordPages()
-	}
-
-	return nil
+	return pg.resource.recordPages()
 }

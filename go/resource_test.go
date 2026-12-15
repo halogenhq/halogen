@@ -39,7 +39,7 @@ func entries(t *testing.T, policy halogen.Policy[entry, user]) *halogen.Resource
 	resource := halogen.NewResource[entry, user]().
 		Policy(policy).
 		Table(func(e *entry) *table.Table { return table.New(table.NewTextColumn(&e.Title)) })
-	if err := resource.Boot(); err != nil {
+	if err := hooks(resource).Boot(); err != nil {
 		t.Fatal(err)
 	}
 
@@ -51,11 +51,11 @@ func TestARecordsKeyPastJavaScriptsIntegersReachesThePageAsItsRouteKey(t *testin
 	// Two adjacent keys, which a JavaScript number can't tell apart.
 	for _, id := range []int64{9007199254740992, 9007199254740993} {
 		record := &entry{ID: id, Title: "Ledger"}
-		attributes, err := resource.Attributes(t.Context(), record)
+		attributes, err := hooks(resource).Attributes(t.Context(), record)
 		if err != nil {
 			t.Fatal(err)
 		}
-		key, err := resource.RouteKey(record)
+		key, err := hooks(resource).RouteKey(record)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -64,7 +64,7 @@ func TestARecordsKeyPastJavaScriptsIntegersReachesThePageAsItsRouteKey(t *testin
 		}
 	}
 
-	attributes, err := resource.Attributes(t.Context(), &entry{ID: 42, Title: "Ledger"})
+	attributes, err := hooks(resource).Attributes(t.Context(), &entry{ID: 42, Title: "Ledger"})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -85,7 +85,7 @@ func TestAResourceAnswersWithThePolicysOwnDenial(t *testing.T) {
 	// A policy without View lets a user view the records they may update.
 	for _, ability := range []schema.RecordAbility{schema.RecordAbilityView, schema.RecordAbilityUpdate, schema.RecordAbilityDelete} {
 		var denial *auth.Denial
-		err := resource.Authorize(ctx, ability, &entry{ID: 1})
+		err := hooks(resource).Authorize(ctx, ability, &entry{ID: 1})
 		if !errors.As(err, &denial) || denial.StatusCode() != http.StatusNotFound {
 			t.Errorf("%s answers %v, not the policy's 404", ability, err)
 		}
@@ -114,7 +114,7 @@ func drafts(t *testing.T) *halogen.Resource[draft, user] {
 				).
 				Tabs(table.NewTab("all"), table.NewTab("drafts").Filter(&d.Stage, "draft"))
 		})
-	if err := resource.Boot(); err != nil {
+	if err := hooks(resource).Boot(); err != nil {
 		t.Fatal(err)
 	}
 
@@ -123,7 +123,7 @@ func drafts(t *testing.T) *halogen.Resource[draft, user] {
 
 // list returns the list's query that query asks of resource.
 func list(resource *halogen.Resource[draft, user], query string) schema.TableQuery {
-	return resource.Query(web.NewRequest(httptest.NewRequest(http.MethodGet, "/admin/drafts?"+query, nil)))
+	return hooks(resource).Query(web.NewRequest(httptest.NewRequest(http.MethodGet, "/admin/drafts?"+query, nil)))
 }
 
 func TestAListWithoutASortTakesItsDefaultSort(t *testing.T) {
@@ -342,10 +342,10 @@ func TestAnAutosavingResourceTellsTheEditPageItsPauseAndRefusesANegativeOne(t *t
 			Autosave(delay)
 	}
 	resource := ledger(5 * time.Second)
-	if err := resource.Boot(); err != nil {
+	if err := hooks(resource).Boot(); err != nil {
 		t.Fatal(err)
 	}
-	declared, err := resource.Declared(t.Context())
+	declared, err := hooks(resource).Declared(t.Context())
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -353,7 +353,7 @@ func TestAnAutosavingResourceTellsTheEditPageItsPauseAndRefusesANegativeOne(t *t
 		t.Errorf("the edit page saves on its own after %v milliseconds, not 5000", declared.Autosave)
 	}
 
-	err = ledger(-time.Second).Boot()
+	err = hooks(ledger(-time.Second)).Boot()
 	if want := "its autosave delay -1s is negative"; err == nil || !strings.Contains(err.Error(), want) {
 		t.Errorf("the boot error doesn't say %q:\n%v", want, err)
 	}
@@ -370,10 +370,10 @@ func TestAFillHookChangesTheEditPageAndNotTheRecord(t *testing.T) {
 			data.Set(&filled.Title, strings.ToUpper(record.Title))
 			return nil
 		})
-	if err := resource.Boot(); err != nil {
+	if err := hooks(resource).Boot(); err != nil {
 		t.Fatal(err)
 	}
-	declared, err := resource.Declared(t.Context())
+	declared, err := hooks(resource).Declared(t.Context())
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -382,7 +382,7 @@ func TestAFillHookChangesTheEditPageAndNotTheRecord(t *testing.T) {
 	}
 
 	record := &entry{ID: 4, Title: "Ledger"}
-	attributes, err := resource.Attributes(t.Context(), record)
+	attributes, err := hooks(resource).Attributes(t.Context(), record)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -403,11 +403,11 @@ func TestAListsLabelsFromACatalogReadInTheRequestsLocale(t *testing.T) {
 		Table(func(e *entry) *table.Table {
 			return table.New(table.NewTextColumn(&e.Title).Label(ledger.Label("entry")))
 		})
-	if err := resource.Boot(); err != nil {
+	if err := hooks(resource).Boot(); err != nil {
 		t.Fatal(err)
 	}
 	for locale, want := range map[string]string{"en": `"Entry"`, "vi": `"Bút toán"`} {
-		declared, err := resource.Declared(i18n.WithLocale(t.Context(), locale))
+		declared, err := hooks(resource).Declared(i18n.WithLocale(t.Context(), locale))
 		if err != nil {
 			t.Fatal(err)
 		}

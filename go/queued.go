@@ -161,12 +161,6 @@ func queuedProblem(action *bind.Action) string {
 // transaction, follows the run among the user's, and goes back at once with
 // a toast that says so.
 func (pg *resourcePages[U]) queue(r *web.Request, action *bind.Action, kind queuedKind, keys []string, versions map[string]any) *web.Response {
-	located, ok := pg.resource.(interface {
-		originAt(req *web.Request, p *Panel[U]) origin
-	})
-	if !ok {
-		return web.Fail(fmt.Errorf("halogen: the %s resource's %s action runs on the queue, which only a Resource's action does", pg.resource.Labels().Slug, action.Schema.Name))
-	}
 	// A record run's body is its modal's input, and a bulk run's is under
 	// input, beside the selection that the keys freeze.
 	body, err := r.JSON[map[string]jsontext.Value]()
@@ -183,7 +177,7 @@ func (pg *resourcePages[U]) queue(r *web.Request, action *bind.Action, kind queu
 	}
 	run := queuedRun{
 		ID:           str.ULID(),
-		Origin:       located.originAt(r, pg.panel),
+		Origin:       pg.resource.originAt(r, pg.panel),
 		Action:       action.Schema.Name,
 		Label:        pg.panel.actionLabel(r, action),
 		SuccessTitle: action.SuccessTitle,
@@ -197,12 +191,8 @@ func (pg *resourcePages[U]) queue(r *web.Request, action *bind.Action, kind queu
 	if kind == queuedRecord {
 		run.Version = r.URL.Query().Get("version")
 	}
-	if nested, ok := pg.resource.(interface {
-		parentRecord() (AnyResource, any, string, string)
-	}); ok {
-		if parent, _, key, slug := nested.parentRecord(); parent != nil {
-			run.Parent, run.ParentKey, run.Nested = parent.Labels().Slug, key, slug
-		}
+	if parent, _, key, slug := pg.resource.parentRecord(); parent != nil {
+		run.Parent, run.ParentKey, run.Nested = parent.Labels().Slug, key, slug
 	}
 	user := auth.User[U](r)
 	jobs := make([]any, run.chunks())
@@ -240,9 +230,7 @@ func chunkOf(action *bind.Action, records int) int {
 // placeManaged records where mp sits, the relation manager of the request's
 // record of pg's resource, which a queued run of its action starts from.
 func (pg *resourcePages[U]) placeManaged(r *web.Request, mp *managed[U]) {
-	if placed, ok := mp.resource.(interface{ placeTransfers(at origin) }); ok {
-		placed.placeTransfers(origin{Resource: pg.resource.Labels().Slug, Record: r.PathValue("record"), Relation: r.PathValue("relation")})
-	}
+	mp.resource.placeTransfers(origin{Resource: pg.resource.Labels().Slug, Record: r.PathValue("record"), Relation: r.PathValue("relation")})
 }
 
 // actionLabel returns action's label in the request's words.
@@ -319,8 +307,8 @@ func reachRun[U auth.Authenticatable](ctx context.Context, run *queuedRun, user 
 		if parent == nil {
 			return nil, nil, web.Errorf(http.StatusNotFound, "Not Found")
 		}
-		nested, ok := p.nestedChild(parent, run.Nested).(nestedResource)
-		if !ok {
+		nested := p.nestedChild(parent, run.Nested)
+		if nested == nil {
 			return nil, nil, web.Errorf(http.StatusNotFound, "Not Found")
 		}
 		if pages.resource, err = nested.nestUnder(req, p.base(req), run.ParentKey); err != nil {
@@ -416,7 +404,7 @@ func (pg *resourcePages[U]) runQueuedRecord(r *web.Request, run *queuedRun) (que
 	slug := pg.resource.Labels().Slug
 	var result *bind.Result
 	err := func() error {
-		record, err := pg.resource.Find(r, key)
+		record, err := pg.resource.find(r, key)
 		if err != nil {
 			return err
 		}

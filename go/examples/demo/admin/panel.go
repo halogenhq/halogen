@@ -187,8 +187,8 @@ func avatar(u *models.User) *string {
 // under their item, the tags, which editors reach through posts, the meetups, with
 // their agenda under each meetup, and their venues at Events, the subscribers and the newsletter's issues at Audience,
 // and the staff in Administration.
-func newsroom(posts *halogen.Resource[models.Post, models.User], meetups *halogen.Resource[models.Meetup, models.User], agenda *halogen.Resource[models.AgendaItem, models.User]) []halogen.AnyResource {
-	return []halogen.AnyResource{
+func newsroom(posts *halogen.Resource[models.Post, models.User], meetups *halogen.Resource[models.Meetup, models.User], agenda *halogen.Resource[models.AgendaItem, models.User]) []halogen.PanelResource[models.User] {
+	return []halogen.PanelResource[models.User]{
 		posts,
 		Comments(),
 		Media(),

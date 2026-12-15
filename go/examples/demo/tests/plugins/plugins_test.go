@@ -46,7 +46,7 @@ func (pins) Register(panel *halogen.Panel[models.User]) {
 				return map[string]string{"resource": page.Resource}, nil
 			}),
 	)
-	panel.ResourcesFunc(func(_ halogen.ResourceIdentity, additions *halogen.ResourceAdditions[models.User]) *halogen.ResourceAdditions[models.User] {
+	panel.ResourcesFunc(func(_ halogen.PanelResource[models.User], additions *halogen.ResourceAdditions[models.User]) *halogen.ResourceAdditions[models.User] {
 		return additions.AddRecordAction(action.NewPanelRecordAction[models.User](pin{})).
 			AddColumn(halogen.NewPanelColumn("pinned", pinned).Label("Pinned"))
 	})

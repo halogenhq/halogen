@@ -2,6 +2,7 @@ package halogen_test
 
 import (
 	"context"
+	"fmt"
 	"strings"
 	"testing"
 
@@ -13,6 +14,7 @@ import (
 	"halogenhq.dev/halogen/export"
 	"halogenhq.dev/halogen/form"
 	"halogenhq.dev/halogen/imports"
+	"halogenhq.dev/halogen/internal/testhook"
 	"halogenhq.dev/halogen/schema"
 	"halogenhq.dev/halogen/table"
 )
@@ -49,6 +51,16 @@ func open[M any]() halogen.Policy[M, user] {
 	each := func(*M) auth.Ability[user] { return everyone() }
 
 	return halogen.Policy[M, user]{ViewAny: all, Create: all, Update: each, Delete: each}
+}
+
+// hooks returns what the tests read of resource beyond its public API.
+func hooks(resource any) testhook.Resource {
+	hooked, ok := testhook.ResourceOf(resource)
+	if !ok {
+		panic(fmt.Sprintf("%T is no resource", resource))
+	}
+
+	return hooked
 }
 
 // boot returns the error that an application with panel fails to start with.

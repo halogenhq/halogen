@@ -17,7 +17,7 @@ type trace struct {
 }
 
 // newTrace returns the spans of action on resource.
-func newTrace(resource AnyResource, action string) trace {
+func newTrace(resource anyResource, action string) trace {
 	return trace{resource: resource.Labels().Slug, action: action}
 }
 

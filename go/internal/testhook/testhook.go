@@ -1,13 +1,16 @@
 // Package testhook is what halogentest reads of a panel beyond its public
-// API: what reaches a resource's records under another tenant, one row of an
-// import written as its job writes it, and what the panel holds of its
-// plugins. The root package sets the functions as it loads.
+// API: what it reads of a resource, what reaches a resource's records under
+// another tenant, one row of an import written as its job writes it, and
+// what the panel holds of its plugins. The root package sets the functions
+// as it loads.
 package testhook
 
 import (
 	"context"
 	"encoding/json/jsontext"
 	"reflect"
+
+	"go.laravel.com/web"
 
 	"halogenhq.dev/halogen/schema"
 )
@@ -66,10 +69,42 @@ type ComponentProps struct {
 	Props jsontext.Value
 }
 
+// Resource is what halogentest reads of a resource beyond its public API.
+type Resource struct {
+	// Boot resolves the resource's form and table over its model, once,
+	// and returns every problem of its configuration.
+	Boot func() error
+	// Declared returns the resource's schema as the user on ctx sees it.
+	Declared func(ctx context.Context) (schema.Resource, error)
+	// Query returns the list's query that r's query string asks for.
+	Query func(r *web.Request) schema.TableQuery
+	// Attributes returns the record as its edit and View pages receive it
+	// for the user on ctx.
+	Attributes func(ctx context.Context, record any) (schema.ResourceRecord, error)
+	// IsSimple reports whether the resource creates and edits its records
+	// in its list's modal.
+	IsSimple func() bool
+	// Parent returns the slug of the resource that the resource nests
+	// under, and false for none.
+	Parent           func() (string, bool)
+	RouteKey         func(record any) (string, error)
+	RecordKey        func(record any) (any, error)
+	AuthorizeViewAny func(ctx context.Context) error
+	AuthorizeCreate  func(ctx context.Context) error
+	Authorize        func(ctx context.Context, ability schema.RecordAbility, record any) error
+	// DefaultFuncColumns returns the columns of the form's fields whose
+	// DefaultFunc computes their default for each request.
+	DefaultFuncColumns func() []string
+}
+
 var (
+	// ResourceOf returns what halogentest reads of resource, a value that
+	// halogen.NewResource or halogen.NewStoreResource returned, and false
+	// for any other value.
+	ResourceOf func(resource any) (Resource, bool)
 	// TenantIsolationTargets returns what reaches the records of resource,
-	// a halogen.AnyResource, in the panel whose ID is panel in the
-	// application of ctx.
+	// a value that halogen.NewResource or halogen.NewStoreResource
+	// returned, in the panel whose ID is panel in the application of ctx.
 	TenantIsolationTargets func(ctx context.Context, panel string, resource any) (IsolationTargets, error)
 	// ImportRow writes one row of the import of the resource whose slug is
 	// resource, in the panel whose ID is panel and under the tenant whose

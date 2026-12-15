@@ -49,11 +49,11 @@ func (pg *resourcePages[U]) editor(r *web.Request) (*bind.Content, error) {
 	if access.IsHidden(field) {
 		return nil, web.Errorf(http.StatusForbidden, "Forbidden")
 	}
-	canList, err := isAllowed(pg.resource.AuthorizeViewAny(r))
+	canList, err := isAllowed(pg.resource.authorizeViewAny(r))
 	if err != nil {
 		return nil, err
 	}
-	canCreate, err := isAllowed(pg.resource.AuthorizeCreate(r))
+	canCreate, err := isAllowed(pg.resource.authorizeCreate(r))
 	if err != nil {
 		return nil, err
 	}
@@ -85,7 +85,7 @@ func (pg *resourcePages[U]) editorMentions(r *web.Request) *web.Response {
 	if err != nil {
 		return web.Fail(err)
 	}
-	found, err := content.Mentions.Records.Options(r, boundQuery(r, OptionsQuery{
+	found, err := content.Mentions.Records.Options(r, boundQuery(r, optionsQuery{
 		Search:  strings.TrimSpace(r.URL.Query().Get("search")),
 		Related: related,
 	}))

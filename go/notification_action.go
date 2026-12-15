@@ -32,7 +32,7 @@ func (r *Resource[M, U]) RunURL[A recordAuthorizer[M, U]](ctx context.Context, r
 	if err != nil {
 		return "", err
 	}
-	key, err := r.RouteKey(record)
+	key, err := r.routeKeyOf(record)
 	if err != nil {
 		return "", err
 	}
@@ -45,7 +45,7 @@ func (r *Resource[M, U]) RunURL[A recordAuthorizer[M, U]](ctx context.Context, r
 // it. The resource boots first, so one that a function builds afresh finds
 // it as well.
 func (r *Resource[M, U]) placedRecordAction(t reflect.Type) (*bind.Action, error) {
-	if err := r.Boot(); err != nil {
+	if err := r.boot(); err != nil {
 		return nil, err
 	}
 	for t.Kind() == reflect.Pointer {

@@ -38,8 +38,8 @@ type Panel[U auth.Authenticatable] struct {
 	collaboration         panelCollaboration
 	palette               searchPalette[U]
 	grants                []func(ctx context.Context, user *U, ability PolicyAbility) (*bool, error)
-	resourcesFuncs        []func(resource ResourceIdentity, additions *ResourceAdditions[U]) *ResourceAdditions[U]
-	additions             map[AnyResource]*boundAdditions[U]
+	resourcesFuncs        []func(resource PanelResource[U], additions *ResourceAdditions[U]) *ResourceAdditions[U]
+	additions             map[anyResource]*boundAdditions[U]
 	presets               []*Theme
 	id                    string
 	path                  string
@@ -49,7 +49,8 @@ type Panel[U auth.Authenticatable] struct {
 	access                auth.Ability[U]
 	renderer              Renderer
 	rendererBundle        RendererBundle
-	resources             []AnyResource
+	resources             []resourceFor[U]
+	registered            []PanelResource[U]
 	tenancy               members[U]
 	tenantOptions         tenantOptions[U]
 	encryptHistory        bool
@@ -165,9 +166,13 @@ func (p *Panel[U]) Renderer(renderer Renderer) *Panel[U] {
 	return p
 }
 
-// Resources adds resources to the panel, in the order of its navigation.
-func (p *Panel[U]) Resources(resources ...AnyResource) *Panel[U] {
-	p.resources = append(p.resources, resources...)
+// Resources adds resources to the panel, in the order of its navigation:
+// what NewResource and NewStoreResource return, for the panel's users.
+func (p *Panel[U]) Resources(resources ...PanelResource[U]) *Panel[U] {
+	for _, resource := range resources {
+		p.resources = append(p.resources, resource.panelResource())
+		p.registered = append(p.registered, resource)
+	}
 
 	return p
 }
@@ -353,28 +358,26 @@ func (p *Panel[U]) problems() []error {
 	problems = append(problems, p.dashboardProblems()...)
 	slugs := map[string]bool{}
 	var owned [][2]string
-	booted := map[AnyResource]bool{}
+	booted := map[anyResource]bool{}
 	for i, resource := range p.resources {
 		slug := resource.Labels().Slug
 		owner := p.owner(slug+" resource", p.checks.pluginOf(func(plugin installedPlugin) [2]int { return plugin.resources }, i))
-		if err := resource.Boot(); err != nil {
+		if err := resource.boot(); err != nil {
 			problems = append(problems, fmt.Errorf("halogen: %s: %w", owner, err))
 			continue
 		}
 		booted[resource] = true
 		slug = resource.Labels().Slug
 		problems = append(problems, p.liveChannelProblems(resource, owner)...)
-		if checked, ok := resource.(interface{ requiredColumnsProblem() error }); ok {
-			if err := checked.requiredColumnsProblem(); err != nil {
-				problems = append(problems, fmt.Errorf("halogen: %s: %w", owner, err))
-			}
+		if err := resource.requiredColumnsProblem(); err != nil {
+			problems = append(problems, fmt.Errorf("halogen: %s: %w", owner, err))
 		}
-		if moves, ok := resource.(interface{ notifiedTransfers() []string }); ok && p.notifications.store == nil {
-			for _, transfer := range moves.notifiedTransfers() {
+		if p.notifications.store == nil {
+			for _, transfer := range resource.notifiedTransfers() {
 				problems = append(problems, fmt.Errorf("halogen: %s: %s: add DatabaseNotifications to the panel", owner, transfer))
 			}
 		}
-		if parentOf(resource) != nil {
+		if resource.isNested() {
 			problems = append(problems, p.nestedProblems(resource, owner)...)
 		} else {
 			if slugs[slug] {
@@ -428,14 +431,13 @@ func (p *Panel[U]) layoutProblems() []error {
 // managerProblems binds the relation managers of each resource that booted
 // to the panel's resource of their related records, whose policy and scope
 // bound them. A manager whose related resource didn't boot waits for it.
-func (p *Panel[U]) managerProblems(booted map[AnyResource]bool) []error {
+func (p *Panel[U]) managerProblems(booted map[anyResource]bool) []error {
 	var problems []error
 	for _, resource := range p.resources {
-		managed, ok := resource.(interface{ relationManagers() []registeredManager })
-		if !ok || !booted[resource] {
+		if !booted[resource] {
 			continue
 		}
-		for _, entry := range managed.relationManagers() {
+		for _, entry := range resource.relationManagers() {
 			manager := entry.manager
 			related, ok := p.resourceOf(manager.relatedModel())
 			if !ok {
@@ -449,7 +451,7 @@ func (p *Panel[U]) managerProblems(booted map[AnyResource]bool) []error {
 				problems = append(problems, fmt.Errorf("halogen: the %s panel's %s resource's %s relation manager: %w", p.id, resource.Labels().Slug, manager.name(), err))
 				continue
 			}
-			if moves, ok := manager.unbound(related).(interface{ notifiedTransfers() []string }); ok && p.notifications.store == nil {
+			if moves := manager.unbound(related); moves != nil && p.notifications.store == nil {
 				for _, transfer := range moves.notifiedTransfers() {
 					problems = append(problems, fmt.Errorf("halogen: the %s panel's %s resource's %s relation manager: %s: add DatabaseNotifications to the panel", p.id, resource.Labels().Slug, manager.name(), transfer))
 				}

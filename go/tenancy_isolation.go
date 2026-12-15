@@ -8,34 +8,25 @@ import (
 
 // isolationTargets returns what reaches resource's records in the panel, as
 // halogentest.AssertTenantIsolation reads it.
-func (p *Panel[U]) isolationTargets(resource AnyResource) testhook.IsolationTargets {
+func (p *Panel[U]) isolationTargets(resource anyResource) testhook.IsolationTargets {
 	var targets testhook.IsolationTargets
-	if scoped, ok := resource.(scopedResource); ok {
-		model := scoped.modelType()
-		for _, other := range p.resources {
-			relating, ok := other.(interface {
-				relationshipsTo(model reflect.Type) (fields, filters []string)
-			})
-			if !ok || parentOf(other) != nil {
-				continue
-			}
-			fields, filters := relating.relationshipsTo(model)
-			slug := other.Labels().Slug
-			for _, field := range fields {
-				targets.Options = append(targets.Options, "/"+slug+"/fields/"+field+"/options")
-			}
-			for _, filter := range filters {
-				targets.Options = append(targets.Options, "/"+slug+"/filters/"+filter+"/options")
-			}
+	model := resource.modelType()
+	for _, other := range p.resources {
+		if other.isNested() {
+			continue
+		}
+		fields, filters := other.relationshipsTo(model)
+		slug := other.Labels().Slug
+		for _, field := range fields {
+			targets.Options = append(targets.Options, "/"+slug+"/fields/"+field+"/options")
+		}
+		for _, filter := range filters {
+			targets.Options = append(targets.Options, "/"+slug+"/filters/"+filter+"/options")
 		}
 	}
-	if uploading, ok := resource.(interface{ firstUpload() string }); ok {
-		targets.Upload = uploading.firstUpload()
-	}
-	if managed, ok := resource.(interface{ relationManagers() []registeredManager }); ok {
-		for _, entry := range managed.relationManagers() {
-			targets.Relations = append(targets.Relations, entry.manager.name())
-		}
+	targets.Upload = resource.firstUpload()
+	for _, entry := range resource.relationManagers() {
+		targets.Relations = append(targets.Relations, entry.manager.name())
 	}
 
 	return targets

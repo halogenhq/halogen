@@ -82,8 +82,8 @@ func (p *Panel[U]) discussionRoutes(route *routing.Router, pages *resourcePages[
 
 // hasRecordDiscussions reports whether resource's records have discussions
 // in the panel.
-func (p *Panel[U]) hasRecordDiscussions(resource AnyResource) bool {
-	return p.discussions.store != nil && hasDiscussions(resource) && parentOf(resource) == nil
+func (p *Panel[U]) hasRecordDiscussions(resource anyResource) bool {
+	return p.discussions.store != nil && resource.hasDiscussions() && !resource.isNested()
 }
 
 // discussionChild answers a request to {record}/discussion that shares the
@@ -103,7 +103,7 @@ func (p *Panel[U]) discussionChild(r *web.Request, pages *resourcePages[U], rest
 
 // recordContext returns the discussion of resource's record that r's route
 // names: a 404 when the user may not read it.
-func (p *Panel[U]) recordContext(r *web.Request, resource AnyResource) (*discussionContext, error) {
+func (p *Panel[U]) recordContext(r *web.Request, resource anyResource) (*discussionContext, error) {
 	discussed, err := p.recordDiscussion(r, resource, DiscussionKey{Route: r.PathValue("record")})
 	if err == nil && discussed == nil {
 		err = web.Errorf(http.StatusNotFound, "Not Found")

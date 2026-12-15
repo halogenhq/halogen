@@ -79,7 +79,7 @@ func (r *Resource[M, U]) ViewURLIn(ctx context.Context, panel *Panel[U], record 
 }
 
 // pageURLIn returns pageURL's URL in panel.
-func pageURLIn[U auth.Authenticatable](ctx context.Context, panel *Panel[U], resource AnyResource, verb, key string) (string, error) {
+func pageURLIn[U auth.Authenticatable](ctx context.Context, panel *Panel[U], resource anyResource, verb, key string) (string, error) {
 	return resourcePageURL(func(slug, verb string, params ...any) (string, error) {
 		return panel.urlIn(ctx, slug, verb, params...)
 	}, resource, verb, key)

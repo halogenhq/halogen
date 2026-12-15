@@ -7,7 +7,7 @@ import (
 	"go.laravel.com/web"
 )
 
-func resourceOrigin[U auth.Authenticatable](r *web.Request, p *Panel[U], res AnyResource) origin {
+func resourceOrigin[U auth.Authenticatable](r *web.Request, p *Panel[U], res anyResource) origin {
 	name, params, _ := routeOf(res)
 	at := originOf(r, p, name)
 	if len(params) > 0 {
@@ -16,7 +16,7 @@ func resourceOrigin[U auth.Authenticatable](r *web.Request, p *Panel[U], res Any
 	return at
 }
 
-func (p *Panel[U]) transferResource(at origin) AnyResource {
+func (p *Panel[U]) transferResource(at origin) resourceFor[U] {
 	if at.Parent == "" {
 		return p.resourceBySlug(at.Resource)
 	}
@@ -39,7 +39,7 @@ func (pg *resourcePages[U]) resolveTransfer(r *web.Request, relation string) (tr
 	if relation != "" {
 		return bound.managedTransfers(r, relation)
 	}
-	return bound.resource.(transfers[U]), nil
+	return bound.resource, nil
 }
 
 type transferAction[U auth.Authenticatable] func(transfers[U], *Panel[U], *web.Request) *web.Response

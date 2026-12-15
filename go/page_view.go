@@ -300,7 +300,7 @@ func loadRelations[M any](ctx context.Context, stored *M, relations []bind.Relat
 	for _, relation := range relations {
 		if panel != nil {
 			if related, ok := panel.resourceOf(modelOf(relation.Related)); ok {
-				allowed, err := isAllowed(related.AuthorizeViewAny(ctx))
+				allowed, err := isAllowed(related.authorizeViewAny(ctx))
 				if err != nil {
 					return err
 				}
@@ -473,7 +473,7 @@ func (pg *resourcePages[U]) viewEntries(r *web.Request, record any, page *pages.
 		maps.Copy(page.Record, shown.values)
 		return nil
 	}
-	declared, err := pg.resource.Declared(r)
+	declared, err := pg.resource.declaredFor(r)
 	if err != nil {
 		return err
 	}

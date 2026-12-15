@@ -40,7 +40,7 @@ func TestATableWidgetIsForbiddenToAUserWhomItsResourceDoesntLetListItsRecords(t 
 		return func(context.Context, *storyUser) error { return auth.Deny("Only editors list stories.") }
 	}
 	stories := &Resource[story, storyUser]{labels: labelsOf("Story"), policy: Policy[story, storyUser]{ViewAny: denied}}
-	panel := &Panel[storyUser]{id: "admin", resources: []AnyResource{stories}}
+	panel := &Panel[storyUser]{id: "admin", resources: []resourceFor[storyUser]{stories}}
 
 	_, err := panel.tableData(widgetRequest(""), reflect.TypeFor[story](), bind.TableDefaults{})
 	if status := web.StatusOf(err); status != http.StatusForbidden {

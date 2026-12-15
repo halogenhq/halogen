@@ -19,7 +19,5 @@ func TestTheLiveExamplesBoot(t *testing.T) {
 	halogentest.AssertPanelBoots(t, setup.Panel().
 		Resources(refresh.Orders().Table(storefront.OrdersTable)).
 		Dashboards(live.ShopDashboard()))
-	if err := shop.Products().Table(live.ProductsTable).Boot(); err != nil {
-		t.Errorf("the polled products list doesn't boot: %v", err)
-	}
+	halogentest.AssertResourceBoots(t, shop.Products().Table(live.ProductsTable))
 }

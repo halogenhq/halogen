@@ -107,7 +107,7 @@ type Config struct {
 // Console, where editors find the links that readers fail to reach. Its
 // setters hold what the application decides in code for one panel.
 type Plugin[U User] struct {
-	posts halogen.AnyResource
+	posts halogen.PanelResource[U]
 	links PostLinks
 	// cluster or group files the plugin's resource, page and link.
 	cluster *halogen.Cluster
@@ -121,7 +121,7 @@ type Plugin[U User] struct {
 
 // New returns the plugin over posts, the application's resource of the
 // website's posts as the panel registers it, whose links links describes.
-func New[U User](posts halogen.AnyResource, links PostLinks) *Plugin[U] {
+func New[U User](posts halogen.PanelResource[U], links PostLinks) *Plugin[U] {
 	return &Plugin[U]{posts: posts, links: links}
 }
 

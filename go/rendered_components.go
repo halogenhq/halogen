@@ -13,7 +13,7 @@ var builtinWidgets = []string{"StatsOverviewWidget", "ChartWidget", "TableWidget
 // relation managers' own forms and tables of the resources that booted
 // render, and those that draw the widgets of those resources' pages, of the
 // panel's home and of its dashboards.
-func (p *Panel[U]) renderedByManagersAndWidgets(booted map[AnyResource]bool) []renderedComponent {
+func (p *Panel[U]) renderedByManagersAndWidgets(booted map[anyResource]bool) []renderedComponent {
 	var rendered []renderedComponent
 	for i, resource := range p.resources {
 		if !booted[resource] {
@@ -21,35 +21,29 @@ func (p *Panel[U]) renderedByManagersAndWidgets(booted map[AnyResource]bool) []r
 		}
 		plugin := p.checks.pluginOf(func(plugin installedPlugin) [2]int { return plugin.resources }, i)
 		owner := p.owner(resource.Labels().Slug+" resource", plugin)
-		if managed, ok := resource.(interface{ relationManagers() []registeredManager }); ok {
-			for _, entry := range managed.relationManagers() {
-				related, ok := p.resourceOf(entry.manager.relatedModel())
-				if !ok || !booted[related] {
-					continue
-				}
-				inner, ok := entry.manager.unbound(related).(interface{ declaredSchema() any })
-				if !ok {
-					continue
-				}
-				for _, component := range hostComponentsOf(inner.declaredSchema()) {
-					rendered = append(rendered, renderedComponent{owner + "'s " + entry.manager.name() + " relation manager", component, false, plugin})
-				}
+		for _, entry := range resource.relationManagers() {
+			related, ok := p.resourceOf(entry.manager.relatedModel())
+			if !ok || !booted[related] {
+				continue
+			}
+			inner := entry.manager.unbound(related)
+			if inner == nil {
+				continue
+			}
+			for _, component := range hostComponentsOf(inner.declaredSchema()) {
+				rendered = append(rendered, renderedComponent{owner + "'s " + entry.manager.name() + " relation manager", component, false, plugin})
 			}
 		}
-		if placed, ok := resource.(interface {
-			placedWidgets() (header, footer []bind.Widget)
-		}); ok {
-			header, footer := placed.placedWidgets()
-			for _, component := range customWidgets(slices.Concat(header, footer)) {
-				rendered = append(rendered, renderedComponent{owner, component, false, plugin})
-			}
+		header, footer := resource.placedWidgets()
+		for _, component := range customWidgets(slices.Concat(header, footer)) {
+			rendered = append(rendered, renderedComponent{owner, component, false, plugin})
 		}
 	}
 	for _, component := range customWidgets(p.boundWidgets) {
 		rendered = append(rendered, renderedComponent{owner: p.owner("home dashboard", ""), component: component})
 	}
 	for _, dashboard := range p.dashboards {
-		if placed, ok := dashboard.(interface{ dashboardWidgets() []bind.Widget }); ok {
+		if placed, ok := dashboard.(widgetsDashboard); ok {
 			for _, component := range customWidgets(placed.dashboardWidgets()) {
 				rendered = append(rendered, renderedComponent{owner: p.owner(dashboardName(dashboard), ""), component: component})
 			}
@@ -57,6 +51,11 @@ func (p *Panel[U]) renderedByManagersAndWidgets(booted map[AnyResource]bool) []r
 	}
 
 	return rendered
+}
+
+// widgetsDashboard is a dashboard with widgets.
+type widgetsDashboard interface {
+	dashboardWidgets() []bind.Widget
 }
 
 // dashboardWidgets returns the dashboard's widgets, as they bound.

@@ -29,7 +29,7 @@ type subPage[U auth.Authenticatable] struct {
 	key      string
 	page     anyRecordPage[U]
 	relation relationManaging
-	nested   AnyResource
+	nested   resourceFor[U]
 }
 
 // NewSubNavigation returns a sub-navigation of the records of the model M
@@ -62,8 +62,8 @@ func (s *SubNavigation[M, U]) Page[D any](page *RecordPage[D, M, U]) *SubNavigat
 
 // Resource lists the list of nested, a resource nested under the record's
 // resource, at its slug under the record, as meetups/6/agenda-items.
-func (s *SubNavigation[M, U]) Resource(nested AnyResource) *SubNavigation[M, U] {
-	s.items = append(s.items, subPage[U]{nested: nested})
+func (s *SubNavigation[M, U]) Resource(nested PanelResource[U]) *SubNavigation[M, U] {
+	s.items = append(s.items, subPage[U]{nested: nested.panelResource()})
 
 	return s
 }
@@ -126,7 +126,7 @@ func (r *Resource[M, U]) subNavigationProblems() []error {
 			}
 		case item.nested != nil:
 			key = item.nested.Labels().Slug
-			if parentOf(item.nested) != AnyResource(r) {
+			if item.nested.parent() != resourceFor[U](r) {
 				problems = append(problems, fmt.Sprintf("its sub-navigation lists the %s resource, which doesn't nest under it: nest it with ParentResource", key))
 			}
 		}
@@ -146,16 +146,12 @@ func (r *Resource[M, U]) subNavigationProblems() []error {
 // record, whose route key is key, that the user may open, with the page at
 // active, view, edit, a record page's slug or a nested resource's, marked.
 func (pg *resourcePages[U]) recordSubNavigation(r *web.Request, record any, key, active string) ([]schema.SubNavigationItem, error) {
-	navigated, ok := pg.resource.(interface{ subPages() []subPage[U] })
-	if !ok {
-		return nil, nil
-	}
 	base := pg.panel.base(r) + "/" + pg.resource.Labels().Slug + "/" + url.PathEscape(key)
 	can := func(ability schema.RecordAbility) (bool, error) {
-		return isAllowed(pg.resource.Authorize(r, ability, record))
+		return isAllowed(pg.resource.authorize(r, ability, record))
 	}
 	var items []schema.SubNavigationItem
-	for _, sub := range navigated.subPages() {
+	for _, sub := range pg.resource.subPages() {
 		var item schema.SubNavigationItem
 		var allowed bool
 		var err error
@@ -173,7 +169,7 @@ func (pg *resourcePages[U]) recordSubNavigation(r *web.Request, record any, key,
 				related, ok := pg.panel.resourceOf(sub.relation.relatedModel())
 				allowed = ok && sub.relation.isVisibleFor(record)
 				if allowed {
-					allowed, err = isAllowed(related.AuthorizeViewAny(r))
+					allowed, err = isAllowed(related.authorizeViewAny(r))
 				}
 			}
 			item = schema.SubNavigationItem{Label: tab.Label, Icon: tab.Icon, URL: base + "/" + tab.Name}
@@ -185,9 +181,9 @@ func (pg *resourcePages[U]) recordSubNavigation(r *web.Request, record any, key,
 		case sub.nested != nil:
 			sub.key = sub.nested.Labels().Slug
 			if allowed, err = can(schema.RecordAbilityView); allowed && err == nil {
-				allowed, err = isAllowed(sub.nested.AuthorizeViewAny(r))
+				allowed, err = isAllowed(sub.nested.authorizeViewAny(r))
 			}
-			item = schema.SubNavigationItem{Label: sub.nested.Labels().In(r).NavigationLabel, Icon: sub.nested.NavigationItem(r, "").Icon, URL: base + "/" + sub.key}
+			item = schema.SubNavigationItem{Label: sub.nested.Labels().In(r).NavigationLabel, Icon: sub.nested.navigationItem(r, "").Icon, URL: base + "/" + sub.key}
 		}
 		if err != nil {
 			return nil, err

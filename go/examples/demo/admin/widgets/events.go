@@ -4,6 +4,7 @@ import (
 	"context"
 	"strconv"
 
+	"go.laravel.com/auth"
 	"go.laravel.com/date"
 	"go.laravel.com/model"
 
@@ -11,6 +12,7 @@ import (
 	"halogenhq.dev/halogen/widgets"
 
 	"demo/models"
+	"demo/policies"
 )
 
 // VenueActivity is below a venue's View page: how many of its meetups have
@@ -36,7 +38,7 @@ func (w VenueActivity) Content(ctx context.Context, c *widgets.Context[models.Us
 		empty := widgets.NewEmptyState("No meetups held yet").
 			Description("The meetups that the venue hosts show here once they have taken place.").
 			Icon("calendar-days")
-		if w.Meetups.AuthorizeCreate(ctx) == nil {
+		if auth.Authorize(ctx, policies.CreateMeetup()) == nil {
 			url, err := w.Meetups.CreateURL(ctx)
 			if err != nil {
 				return nil, err

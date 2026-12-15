@@ -62,18 +62,14 @@ type managed[U auth.Authenticatable] struct {
 // registeredManagers returns the relation managers of the resource's record
 // pages.
 func (pg *resourcePages[U]) registeredManagers() []registeredManager {
-	if managers, ok := pg.resource.(interface{ relationManagers() []registeredManager }); ok {
-		return managers.relationManagers()
-	}
-
-	return nil
+	return pg.resource.relationManagers()
 }
 
 // owner returns the record whose route key is key, as the owner of the
 // managers of page: within the resource's scope, which the policy lets the
 // user update on the edit page and view on the View page.
 func (pg *resourcePages[U]) owner(r *web.Request, key string, page recordPage) (any, error) {
-	record, err := pg.resource.Find(r, key)
+	record, err := pg.resource.find(r, key)
 	if err != nil {
 		return nil, err
 	}
@@ -82,18 +78,18 @@ func (pg *resourcePages[U]) owner(r *web.Request, key string, page recordPage) (
 		ability = schema.RecordAbilityView
 	}
 
-	return record, pg.resource.Authorize(r, ability, record)
+	return record, pg.resource.authorize(r, ability, record)
 }
 
 // relatedOf returns the panel's resource of manager's related records,
 // which must let the user list them: a 404 without one, and a 403 for a
 // user whom its ViewAny denies.
-func (pg *resourcePages[U]) relatedOf(r *web.Request, manager relationManaging) (AnyResource, error) {
+func (pg *resourcePages[U]) relatedOf(r *web.Request, manager relationManaging) (anyResource, error) {
 	related, ok := pg.panel.resourceOf(manager.relatedModel())
 	if !ok {
 		return nil, web.Errorf(http.StatusNotFound, "Not Found")
 	}
-	allowed, err := isAllowed(related.AuthorizeViewAny(r))
+	allowed, err := isAllowed(related.authorizeViewAny(r))
 	if err != nil {
 		return nil, err
 	}
@@ -136,7 +132,7 @@ func (pg *resourcePages[U]) bindManagerNamed(r *web.Request, name string, page r
 
 // boundTo returns manager bound to owner, within related's scope, or a 404
 // when the manager hides on owner.
-func (pg *resourcePages[U]) boundTo(manager relationManaging, related AnyResource, owner any) (*managed[U], error) {
+func (pg *resourcePages[U]) boundTo(manager relationManaging, related anyResource, owner any) (*managed[U], error) {
 	if !manager.isVisibleFor(owner) {
 		return nil, web.Errorf(http.StatusNotFound, "Not Found")
 	}
@@ -145,7 +141,8 @@ func (pg *resourcePages[U]) boundTo(manager relationManaging, related AnyResourc
 		return nil, err
 	}
 
-	return &managed[U]{resourcePages: &resourcePages[U]{panel: pg.panel, resource: bound, manager: manager}, owner: owner}, nil
+	// The manager binds a copy of the panel's resource of R, of its users.
+	return &managed[U]{resourcePages: &resourcePages[U]{panel: pg.panel, resource: bound.(resourceFor[U]), manager: manager}, owner: owner}, nil
 }
 
 // managerProps returns the tabs of the managers that record's page shows
@@ -159,7 +156,7 @@ func (pg *resourcePages[U]) boundTo(manager relationManaging, related AnyResourc
 func (pg *resourcePages[U]) managerProps(r *web.Request, record any, page recordPage) ([]schema.RelationManagerTab, inertia.Props, *inertia.Prop, error) {
 	tabs, props := []schema.RelationManagerTab{}, inertia.Props{}
 	open := r.URL.Query().Get(relationQuery)
-	key, err := pg.resource.RouteKey(record)
+	key, err := pg.resource.routeKeyOf(record)
 	if err != nil {
 		return nil, nil, nil, err
 	}
@@ -173,7 +170,7 @@ func (pg *resourcePages[U]) managerProps(r *web.Request, record any, page record
 		if !ok {
 			continue
 		}
-		allowed, err := isAllowed(related.AuthorizeViewAny(r))
+		allowed, err := isAllowed(related.authorizeViewAny(r))
 		if err != nil {
 			return nil, nil, nil, err
 		}
@@ -229,7 +226,7 @@ func (pg *resourcePages[U]) managerProps(r *web.Request, record any, page record
 // isCombined reports whether the resource shows its record's form as the
 // first of the managers' tabs.
 func (pg *resourcePages[U]) isCombined() *bool {
-	if combined, ok := pg.resource.(interface{ isCombinedWithFormTabs() bool }); ok && combined.isCombinedWithFormTabs() {
+	if pg.resource.isCombinedWithFormTabs() {
 		return new(true)
 	}
 
@@ -298,7 +295,7 @@ func namespacedQuery(query, namespace string) string {
 // rows offer the built-in View alone, and its header and toolbar nothing.
 func (mp *managed[U]) table(r *web.Request, page recordPage) (schema.RelationManagerTable, error) {
 	resource := mp.resource
-	declared, err := resource.Declared(r)
+	declared, err := resource.declaredFor(r)
 	if err != nil {
 		return schema.RelationManagerTable{}, err
 	}
@@ -309,8 +306,8 @@ func (mp *managed[U]) table(r *web.Request, page recordPage) (schema.RelationMan
 			return schema.RelationManagerTable{}, err
 		}
 	}
-	query := resource.Query(r)
-	listing, err := resource.Index(r, query)
+	query := resource.tableQuery(r)
+	listing, err := resource.listRecords(r, query)
 	if err != nil {
 		return schema.RelationManagerTable{}, err
 	}
@@ -332,7 +329,7 @@ func (mp *managed[U]) table(r *web.Request, page recordPage) (schema.RelationMan
 		}
 	}
 	for _, row := range listing.Rows {
-		key, err := resource.RouteKey(row)
+		key, err := resource.routeKeyOf(row)
 		if err != nil {
 			return schema.RelationManagerTable{}, err
 		}
@@ -411,9 +408,7 @@ func (mp *managed[U]) header(r *web.Request) ([]bind.ActionItem, error) {
 				continue
 			}
 		case bind.BuiltinExport, bind.BuiltinImport:
-			allowed, err := isAllowed(mp.resource.(interface {
-				authorizeTransfer(ctx context.Context, builtin bind.Builtin) error
-			}).authorizeTransfer(r, item.Action.Builtin))
+			allowed, err := isAllowed(mp.resource.authorizeTransfer(r, item.Action.Builtin))
 			if err != nil {
 				return nil, err
 			}
@@ -440,7 +435,7 @@ func (mp *managed[U]) headerSchema(r *web.Request) ([]schema.ActionItem, error) 
 	if err != nil {
 		return nil, err
 	}
-	declared, err := mp.resource.Declared(r)
+	declared, err := mp.resource.declaredFor(r)
 	if err != nil {
 		return nil, err
 	}
@@ -509,14 +504,14 @@ func (pg *resourcePages[U]) relationStore(r *web.Request) *web.Response {
 		return pg.failed(r, err)
 	}
 	if _, ok := precognitionOf(r); ok {
-		return validateOnly(r, writes, func(r *web.Request) error {
-			_, err := writes.Store(r)
+		return validateOnly(r, func(r *web.Request) error {
+			_, err := writes.store(r)
 			return err
 		})
 	}
 	var record any
 	if err := mp.transaction(r, func(r *web.Request) error {
-		record, err = writes.Store(r)
+		record, err = writes.store(r)
 		return err
 	}); err != nil {
 		return pg.failed(r, err)
@@ -547,14 +542,14 @@ func (pg *resourcePages[U]) relationEdit(r *web.Request) *web.Response {
 	if err := mp.offersRow(string(name)); err != nil {
 		return web.Fail(err)
 	}
-	record, err := mp.resource.Find(r, r.PathValue("related"))
+	record, err := mp.resource.find(r, r.PathValue("related"))
 	if err != nil {
 		return web.Fail(err)
 	}
-	if err := mp.resource.Authorize(r, ability, record); err != nil {
+	if err := mp.resource.authorize(r, ability, record); err != nil {
 		return web.Fail(err)
 	}
-	attributes, err := mp.resource.Attributes(r, record)
+	attributes, err := mp.resource.attributes(r, record)
 	if err != nil {
 		return web.Fail(err)
 	}
@@ -564,7 +559,7 @@ func (pg *resourcePages[U]) relationEdit(r *web.Request) *web.Response {
 	}
 	modal := map[string]any{"record": attributes, "optionLabels": labels}
 	if !viewing {
-		locked, err := lockedFormOf(r, mp.resource, record)
+		locked, err := mp.resource.lockedForm(r, record)
 		if err != nil {
 			return web.Fail(err)
 		}
@@ -589,7 +584,7 @@ func (pg *resourcePages[U]) relationUpdate(r *web.Request) *web.Response {
 	if err := mp.offersRow(string(bind.BuiltinEdit)); err != nil {
 		return web.Fail(err)
 	}
-	record, err := mp.resource.Find(r, r.PathValue("related"))
+	record, err := mp.resource.find(r, r.PathValue("related"))
 	if err != nil {
 		return pg.failed(r, err)
 	}
@@ -598,9 +593,9 @@ func (pg *resourcePages[U]) relationUpdate(r *web.Request) *web.Response {
 		return pg.failed(r, err)
 	}
 	if _, ok := precognitionOf(r); ok {
-		return validateOnly(r, writes, func(r *web.Request) error { return writes.Update(r, record) })
+		return validateOnly(r, func(r *web.Request) error { return writes.update(r, record) })
 	}
-	err = mp.transaction(mp.withEditWrite(r), func(r *web.Request) error { return writes.Update(r, record) })
+	err = mp.transaction(mp.withEditWrite(r), func(r *web.Request) error { return writes.update(r, record) })
 	if conflict, ok := errors.AsType[*ConflictError](err); ok {
 		inertia.Flash(r, "conflict", conflict.Conflict)
 		return web.Back()
@@ -664,7 +659,7 @@ func (pg *resourcePages[U]) relationAction(r *web.Request) *web.Response {
 		bind.BuiltinDissociate: "relation_managers.dissociated",
 	}[action.Builtin]
 	if message == "" {
-		record, err := mp.resource.Find(r, key)
+		record, err := mp.resource.find(r, key)
 		if err != nil {
 			return web.Fail(err)
 		}
@@ -677,7 +672,7 @@ func (pg *resourcePages[U]) relationAction(r *web.Request) *web.Response {
 	if _, ok := precognitionOf(r); ok {
 		// A built-in's modal asks nothing, so it is valid once the record
 		// offers it.
-		record, err := mp.resource.Find(r, key)
+		record, err := mp.resource.find(r, key)
 		if err != nil {
 			return web.Fail(err)
 		}
@@ -690,7 +685,7 @@ func (pg *resourcePages[U]) relationAction(r *web.Request) *web.Response {
 	// as the resource's own writes do.
 	err = db.Transaction(r, func(ctx context.Context) error {
 		r := r.WithContext(ctx)
-		record, err := mp.resource.Find(r, key)
+		record, err := mp.resource.find(r, key)
 		if err != nil {
 			return err
 		}
@@ -728,19 +723,9 @@ func (mp *managed[U]) runBuiltin(r *web.Request, action *bind.Action, key string
 		return mp.runRecovery(r, action, record, "")
 	}
 	if action.Builtin == bind.BuiltinDelete {
-		writes, ok := mp.resource.(ResourceWrites)
-		if !ok {
-			return auth.DenyAsNotFound()
-		}
-		return mp.deleteWithEvent(r, writes, record, action.Schema.Name, "")
+		return mp.deleteWithEvent(r, mp.resource, record, action.Schema.Name, "")
 	}
-	unlinks, ok := mp.resource.(interface {
-		unlink(ctx context.Context, builtin bind.Builtin, record any) error
-	})
-	if !ok {
-		return web.Errorf(http.StatusNotFound, "Not Found")
-	}
-	if err := unlinks.unlink(r, action.Builtin, record); err != nil {
+	if err := mp.resource.unlink(r, action.Builtin, record); err != nil {
 		return err
 	}
 
@@ -932,13 +917,13 @@ func (mp *managed[U]) link(r *web.Request, action *bind.Action, key string) erro
 		invalid.Add(linkedField, "The selected record is invalid.")
 		return &web.InputError{Fields: invalid}
 	}
-	if err := mp.resource.Authorize(r, schema.RecordAbilityUpdate, record); err != nil {
+	if err := mp.resource.authorize(r, schema.RecordAbilityUpdate, record); err != nil {
 		return err
 	}
 	if err := links.linkRecord(r, action.Builtin, record); err != nil {
 		return err
 	}
-	routeKey, err := mp.resource.RouteKey(record)
+	routeKey, err := mp.resource.routeKeyOf(record)
 	if err != nil {
 		return err
 	}

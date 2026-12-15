@@ -38,7 +38,7 @@ func TestALiveFieldsHookReadsAndChangesOnlyWhatTheUserMaySeeAndChange(t *testing
 	})
 	state := map[string]jsontext.Value{"title": jsontext.Value(`"Rust"`), "published_at": jsontext.Value(`"2026-01-01"`), "unknown": jsontext.Value(`1`)}
 
-	patch, err := resource.UpdateState(t.Context(), schema.OperationCreate, "title", state)
+	patch, err := resource.updateState(t.Context(), schema.OperationCreate, "title", state)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -72,7 +72,7 @@ func TestALiveFieldThatThePageDoesntShowOrThatTheUserMayNotChangeIsRefused(t *te
 		{"missing", schema.OperationCreate, http.StatusNotFound},
 		{"note", schema.OperationCreate, http.StatusForbidden},
 	} {
-		_, err := resource.UpdateState(t.Context(), refused.operation, refused.field, nil)
+		_, err := resource.updateState(t.Context(), refused.operation, refused.field, nil)
 		if status, ok := errors.AsType[*web.Error](err); !ok || status.Status != refused.status {
 			t.Errorf("the %s field on %s answers %v, not %d", refused.field, refused.operation, err, refused.status)
 		}

@@ -86,8 +86,8 @@ func detail(name string, v any) halogen.FieldChange {
 func (l *Log[U]) Listen(app *laravel.Registrar, p halogen.ActivityPanel[U]) {
 	excluded := map[string]bool{}
 	for _, resource := range p.Resources {
-		if r, ok := resource.(halogen.ResourceActivityLog); ok && !r.HasActivityLog() {
-			excluded[r.Labels().Slug] = true
+		if !resource.Logged {
+			excluded[resource.Labels.Slug] = true
 		}
 	}
 	save := func(ctx context.Context, panel, slug, actor, event string, key any, batch *string, changes []halogen.FieldChange) error {

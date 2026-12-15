@@ -13,9 +13,7 @@ import (
 // or the custom page at slug in the panel of the request on ctx, under its
 // tenant.
 func panelURL(ctx context.Context, slug, verb string, params ...any) (string, error) {
-	panel, ok := ctx.Value(panelKey{}).(interface {
-		routeName(slug, verb string) string
-	})
+	panel, ok := ctx.Value(panelKey{}).(requestPanel)
 	if !ok {
 		return "", errors.New("halogen: a URL of the panel is in the panel of the request it serves, and the context carries none")
 	}
@@ -27,17 +25,13 @@ func panelURL(ctx context.Context, slug, verb string, params ...any) (string, er
 // resource's under its parent's, and the parameters that its routes take
 // before their own: a nested resource's parent record's, which a request
 // binds or Under names.
-func routeOf(resource AnyResource) (string, []any, error) {
-	if nested, ok := resource.(interface {
-		nestedRoute() (string, string, bool, error)
-	}); ok {
-		name, key, ok, err := nested.nestedRoute()
-		if err != nil {
-			return resource.Labels().Slug, nil, err
-		}
-		if ok {
-			return name, []any{"parent", key}, nil
-		}
+func routeOf(resource anyResource) (string, []any, error) {
+	name, key, ok, err := resource.nestedRoute()
+	if err != nil {
+		return resource.Labels().Slug, nil, err
+	}
+	if ok {
+		return name, []any{"parent", key}, nil
 	}
 
 	return resource.Labels().Slug, nil, nil
@@ -47,7 +41,7 @@ func routeOf(resource AnyResource) (string, []any, error) {
 // edit, of the record whose route key is key for show and edit, in the
 // panel of the request on ctx, under its tenant. A simple resource's create
 // and edit open its list's modal, at ?create=1 and ?edit={key}.
-func pageURL(ctx context.Context, resource AnyResource, verb, key string) (string, error) {
+func pageURL(ctx context.Context, resource anyResource, verb, key string) (string, error) {
 	return resourcePageURL(func(slug, verb string, params ...any) (string, error) {
 		return panelURL(ctx, slug, verb, params...)
 	}, resource, verb, key)
@@ -57,8 +51,8 @@ func pageURL(ctx context.Context, resource AnyResource, verb, key string) (strin
 // builds the URL of a route of a panel. The resource boots first, so one
 // that a function builds afresh takes its cluster's and its parent's place
 // in the URL as the one that the panel lists does.
-func resourcePageURL(route func(slug, verb string, params ...any) (string, error), resource AnyResource, verb, key string) (string, error) {
-	if err := resource.Boot(); err != nil {
+func resourcePageURL(route func(slug, verb string, params ...any) (string, error), resource anyResource, verb, key string) (string, error) {
+	if err := resource.boot(); err != nil {
 		return "", err
 	}
 	name, params, err := routeOf(resource)
@@ -66,10 +60,10 @@ func resourcePageURL(route func(slug, verb string, params ...any) (string, error
 		return "", err
 	}
 	switch {
-	case resource.IsSimple() && verb == "create":
+	case resource.isSimple() && verb == "create":
 		index, err := route(name, "index", params...)
 		return index + "?create=1", err
-	case resource.IsSimple() && verb == "edit":
+	case resource.isSimple() && verb == "edit":
 		index, err := route(name, "index", params...)
 		return index + "?" + url.Values{"edit": {key}}.Encode(), err
 	case verb == "show" && len(params) > 0:
@@ -107,20 +101,10 @@ func (r *Resource[M, U]) ActionURL[A recordAuthorizer[M, U]](ctx context.Context
 	if err != nil {
 		return "", err
 	}
-	key, err := r.RouteKey(record)
+	key, err := r.routeKeyOf(record)
 	if err != nil {
 		return "", err
 	}
 
 	return location + "?" + url.Values{"action": {action.Schema.Name}, "record": {key}}.Encode(), nil
-}
-
-// hasEditPage reports whether resource's records have an edit page, which
-// WithoutEditPage leaves out.
-func hasEditPage(resource AnyResource) bool {
-	if paged, ok := resource.(interface{ hasEditPage() bool }); ok {
-		return paged.hasEditPage()
-	}
-
-	return true
 }

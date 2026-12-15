@@ -80,6 +80,12 @@ type panelKey struct{}
 type requestPanel interface {
 	// panelPath returns the panel's path, which its write events name.
 	panelPath() string
+	panelID() string
+	// routeName returns the name of the route verb of the resource or the
+	// page at slug.
+	routeName(slug, verb string) string
+	trans(ctx context.Context, key string, replace map[string]string) string
+	pluginValues() []any
 	// resourceOf returns the panel's resource of model, whose scope the
 	// records that a relationship to model chooses keep to.
 	resourceOf(model reflect.Type) (scopedResource, bool)

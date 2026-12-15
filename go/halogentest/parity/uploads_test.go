@@ -13,8 +13,8 @@ import (
 
 func init() {
 	maps.Copy(declarations, halogentest.Declarations{
-		"forms/file-upload":          fileUpload,
-		"forms/file-upload-handling": fileUploadHandling,
+		"v1/file-upload.json":          fileUpload,
+		"v1/file-upload-handling.json": fileUploadHandling,
 	})
 }
 
@@ -26,48 +26,41 @@ type feature struct {
 	Gallery db.JSON[[]string] `json:"gallery"`
 }
 
-func fileUpload(t testing.TB) []any {
-	return []any{formCase("an image, and files that can be reordered", schema.OperationCreate,
-		formOf(t, func(f *feature) *form.Form {
+func fileUpload(t testing.TB) []halogentest.Parts {
+	return []halogentest.Parts{
+		{Form: new(formOf(t, func(f *feature) *form.Form {
 			return form.New(
 				form.NewFileUpload(&f.Cover).Image().MaxSize(2048),
 				form.NewFileUpload(&f.Gallery).AcceptedFileTypes("image/png", "image/jpeg").Reorderable(),
 			)
-		}),
-		none, text("Cover"), text("Gallery"),
-	)}
+		}))},
+	}
 }
 
-func fileUploadHandling(t testing.TB) []any {
+func fileUploadHandling(t testing.TB) []halogentest.Parts {
 	wide := form.AspectRatio{Width: 16, Height: 9}
 
-	return []any{
-		formCase("an avatar that the image editor crops round, and a grid of images", schema.OperationCreate,
-			formOf(t, func(f *feature) *form.Form {
-				return form.New(
-					form.NewFileUpload(&f.Cover).Avatar().CircleCropper(),
-					form.NewFileUpload(&f.Gallery).
-						MaxParallelUploads(2).
-						MinSize(10).
-						MaxFiles(6).
-						ImageDimensions(form.ImageDimensions{MinWidth: 1200}).
-						ImageAspectRatio(wide).
-						ImageEditorAspectRatios(wide, form.AspectRatio{Width: 1, Height: 1}).
-						AutomaticallyResizeToWidth(1920).
-						WithoutPasting().
-						PanelLayout(schema.PanelLayoutGrid).
-						AppendFiles(),
-				)
-			}),
-			none, text("Cover"), text("Gallery"), text("Up to 6 files."),
-		),
-		formCase("stored files that download and open, and that stay", schema.OperationEdit,
-			formOf(t, func(f *feature) *form.Form {
-				return form.New(
-					form.NewFileUpload(&f.Gallery).WithoutDeleting().Downloadable().Openable().WithoutPreviews(),
-				)
-			}),
-			map[string]any{"gallery": []string{"files/agenda.pdf"}}, text("Gallery"), text("agenda.pdf"),
-		),
+	return []halogentest.Parts{
+		{Form: new(formOf(t, func(f *feature) *form.Form {
+			return form.New(
+				form.NewFileUpload(&f.Cover).Avatar().CircleCropper(),
+				form.NewFileUpload(&f.Gallery).
+					MaxParallelUploads(2).
+					MinSize(10).
+					MaxFiles(6).
+					ImageDimensions(form.ImageDimensions{MinWidth: 1200}).
+					ImageAspectRatio(wide).
+					ImageEditorAspectRatios(wide, form.AspectRatio{Width: 1, Height: 1}).
+					AutomaticallyResizeToWidth(1920).
+					WithoutPasting().
+					PanelLayout(schema.PanelLayoutGrid).
+					AppendFiles(),
+			)
+		}))},
+		{Form: new(formOf(t, func(f *feature) *form.Form {
+			return form.New(
+				form.NewFileUpload(&f.Gallery).WithoutDeleting().Downloadable().Openable().WithoutPreviews(),
+			)
+		}))},
 	}
 }

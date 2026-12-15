@@ -36,7 +36,7 @@ type inverse struct {
 }
 
 type collectingUndo struct {
-	resource AnyResource
+	resource anyResource
 	changes  map[string]schema.ResourceRecord
 }
 
@@ -64,14 +64,14 @@ func keepUndo(ctx context.Context, key string, changes []FieldChange) error {
 	if len(previous) == 0 {
 		return nil
 	}
-	record, err := run.resource.Find(ctx, key)
+	record, err := run.resource.find(ctx, key)
 	if err != nil {
 		if web.StatusOf(err) == http.StatusNotFound {
 			return nil
 		}
 		return err
 	}
-	if versioned, ok := run.resource.(interface{ checksVersion() bool }); ok && versioned.checksVersion() {
+	if run.resource.checksVersion() {
 		v, err := run.resource.(recordLocks).recordVersion(ctx, record)
 		if err != nil {
 			return err
@@ -134,7 +134,7 @@ func (pg *resourcePages[U]) offerReversal(r *web.Request, toast *Notification, k
 		if a.Kind != bind.ActionRecord || a.Downloads || len(a.Schema.Schema) > 0 {
 			return fmt.Errorf("the %s action cannot run from a toast", a.Schema.Name)
 		}
-		record, err := pg.resource.Find(r, key)
+		record, err := pg.resource.find(r, key)
 		if err != nil {
 			return err
 		}
@@ -171,13 +171,13 @@ func (pg *resourcePages[U]) sendUndo(r *web.Request, toast *Notification, name, 
 func (pg *resourcePages[U]) offerUndo(r *web.Request, toast *Notification, keys []string, restore, direct bool) error {
 	if pg.manager != nil {
 		related, ok := pg.panel.resourceOf(pg.manager.relatedModel())
-		if !ok || parentOf(related) != nil {
+		if !ok || related.isNested() {
 			return sendOriginal(r, toast)
 		}
-		pg = &resourcePages[U]{panel: pg.panel, resource: related}
+		// The related resource is the panel's, of its users.
+		pg = &resourcePages[U]{panel: pg.panel, resource: related.(resourceFor[U])}
 	}
-	soft, ok := pg.resource.(SoftDeletes)
-	if restore && (!ok || !soft.HasSoftDeletes()) {
+	if restore && !pg.resource.hasSoftDeletes() {
 		return sendOriginal(r, toast)
 	}
 	run, _ := r.Value(undoKey{}).(collectingUndo)
@@ -187,7 +187,7 @@ func (pg *resourcePages[U]) offerUndo(r *web.Request, toast *Notification, keys 
 		if !restore && len(previous) == 0 {
 			continue
 		}
-		record, err := pg.resource.Find(r, key)
+		record, err := pg.resource.find(r, key)
 		if err != nil {
 			if web.StatusOf(err) == http.StatusNotFound {
 				continue
@@ -195,9 +195,9 @@ func (pg *resourcePages[U]) offerUndo(r *web.Request, toast *Notification, keys 
 			return err
 		}
 		if restore {
-			err = soft.AuthorizeRestore(r, record)
+			err = pg.resource.authorizeRestore(r, record)
 		} else {
-			err = pg.resource.Authorize(r, schema.RecordAbilityUpdate, record)
+			err = pg.resource.authorize(r, schema.RecordAbilityUpdate, record)
 		}
 		allowed, err := isAllowed(err)
 		if err != nil {
@@ -296,22 +296,18 @@ func (pg *resourcePages[U]) undo(r *web.Request) *web.Response {
 }
 
 func (pg *resourcePages[U]) putBack(ctx context.Context, patch inverse) error {
-	record, err := pg.resource.Find(ctx, patch.Key)
+	record, err := pg.resource.find(ctx, patch.Key)
 	if err != nil {
 		return err
 	}
 	if len(patch.Previous) == 0 {
-		soft, ok := pg.resource.(SoftDeletes)
-		if !ok {
-			return auth.DenyAsNotFound()
-		}
 		current, err := pg.resource.(recordLocks).lockRecord(ctx, record)
 		if err != nil {
 			return err
 		}
-		return soft.Restore(ctx, current)
+		return pg.resource.restore(ctx, current)
 	}
-	if err := pg.resource.Authorize(ctx, schema.RecordAbilityUpdate, record); err != nil {
+	if err := pg.resource.authorize(ctx, schema.RecordAbilityUpdate, record); err != nil {
 		return err
 	}
 	body, err := json.Marshal(patch.Previous)
@@ -323,5 +319,5 @@ func (pg *resourcePages[U]) putBack(ctx context.Context, patch inverse) error {
 		return err
 	}
 	req.Header.Set("Content-Type", "application/json")
-	return pg.resource.(ResourceWrites).Update(builtRequest(req), record)
+	return pg.resource.update(builtRequest(req), record)
 }

@@ -27,7 +27,7 @@ type optionForm struct {
 // the chosen record by the key that the select holds and labels the records
 // that it saves.
 type optionFormTarget interface {
-	AnyResource
+	anyResource
 	// findKey returns the record whose key is key within the resource's
 	// scope, or a 404.
 	findKey(ctx context.Context, key string) (any, error)
@@ -68,11 +68,10 @@ func (r *Resource[M, U]) grantedOptionForms(ctx context.Context, access bind.Acc
 			continue
 		}
 		related, ok := scoped.(optionFormTarget)
-		_, writes := scoped.(ResourceWrites)
-		if !ok || !writes {
+		if !ok {
 			continue
 		}
-		canList, err := isAllowed(related.AuthorizeViewAny(ctx))
+		canList, err := isAllowed(related.authorizeViewAny(ctx))
 		if err != nil {
 			return nil, err
 		}
@@ -81,7 +80,7 @@ func (r *Resource[M, U]) grantedOptionForms(ctx context.Context, access bind.Acc
 		}
 		grant := bind.OptionForms{Edit: offered.Edit}
 		if offered.Create {
-			if grant.Create, err = isAllowed(related.AuthorizeCreate(ctx)); err != nil {
+			if grant.Create, err = isAllowed(related.authorizeCreate(ctx)); err != nil {
 				return nil, err
 			}
 		}
@@ -136,13 +135,7 @@ func (r *Resource[M, U]) optionOf(record any) (key, title string, err error) {
 // relationship select that r's path names, when the user's option forms of
 // it hold granted, and otherwise a 403.
 func (pg *resourcePages[U]) optionFormOf(r *web.Request, granted func(bind.OptionForms) bool) (*resourcePages[U], error) {
-	forms, ok := pg.resource.(interface {
-		optionForms(ctx context.Context) (map[string]optionForm, error)
-	})
-	if !ok {
-		return nil, web.Errorf(http.StatusForbidden, "Forbidden")
-	}
-	offered, err := forms.optionForms(r)
+	offered, err := pg.resource.optionForms(r)
 	if err != nil {
 		return nil, err
 	}
@@ -151,7 +144,8 @@ func (pg *resourcePages[U]) optionFormOf(r *web.Request, granted func(bind.Optio
 		return nil, web.Errorf(http.StatusForbidden, "Forbidden")
 	}
 
-	return &resourcePages[U]{panel: pg.panel, resource: form.related}, nil
+	// The related resource is the panel's, of its users.
+	return &resourcePages[U]{panel: pg.panel, resource: form.related.(resourceFor[U])}, nil
 }
 
 // optionFormCreate answers GET {resource}/fields/{field}/option-form with
@@ -162,7 +156,7 @@ func (pg *resourcePages[U]) optionFormCreate(r *web.Request) *web.Response {
 	if err != nil {
 		return web.Fail(err)
 	}
-	declared, err := related.resource.Declared(r)
+	declared, err := related.resource.declaredFor(r)
 	if err != nil {
 		return web.Fail(err)
 	}
@@ -193,7 +187,7 @@ func (pg *resourcePages[U]) optionFormStore(r *web.Request) *web.Response {
 	}
 	var record any
 	err = related.transaction(r, func(r *web.Request) error {
-		record, err = writes.Store(r)
+		record, err = writes.store(r)
 		return err
 	})
 	if err != nil {
@@ -221,11 +215,11 @@ func (pg *resourcePages[U]) optionFormEdit(r *web.Request) *web.Response {
 	if _, err := related.writes(r, record, schema.RecordAbilityUpdate); err != nil {
 		return web.Fail(err)
 	}
-	attributes, err := related.resource.Attributes(r, record)
+	attributes, err := related.resource.attributes(r, record)
 	if err != nil {
 		return web.Fail(err)
 	}
-	canView, err := isAllowed(related.resource.Authorize(r, schema.RecordAbilityView, record))
+	canView, err := isAllowed(related.resource.authorize(r, schema.RecordAbilityView, record))
 	if err != nil {
 		return web.Fail(err)
 	}
@@ -237,18 +231,18 @@ func (pg *resourcePages[U]) optionFormEdit(r *web.Request) *web.Response {
 	if err != nil {
 		return web.Fail(err)
 	}
-	declared, err := related.resource.Declared(r)
+	declared, err := related.resource.declaredFor(r)
 	if err != nil {
 		return web.Fail(err)
 	}
-	locked, err := lockedFormOf(r, related.resource, record)
+	locked, err := related.resource.lockedForm(r, record)
 	if err != nil {
 		return web.Fail(err)
 	}
 	if locked != nil {
 		declared.Form = *locked
 	}
-	key, err := related.resource.RouteKey(record)
+	key, err := related.resource.routeKeyOf(record)
 	if err != nil {
 		return web.Fail(err)
 	}
@@ -285,7 +279,7 @@ func (pg *resourcePages[U]) optionFormUpdate(r *web.Request) *web.Response {
 	if err != nil {
 		return related.failed(r, err)
 	}
-	err = related.transaction(r, func(r *web.Request) error { return writes.Update(r, record) })
+	err = related.transaction(r, func(r *web.Request) error { return writes.update(r, record) })
 	if _, ok := errors.AsType[*ConflictError](err); ok {
 		return web.Abort(http.StatusConflict)
 	}
@@ -305,16 +299,12 @@ func (pg *resourcePages[U]) chooseOption(r *web.Request, related *resourcePages[
 		return web.Fail(err)
 	}
 	option := schema.SelectOption{Value: key, Label: cmp.Or(title, key)}
-	if labels, ok := pg.resource.(interface {
-		fieldOptionLabels(ctx context.Context, field string, keys []string) ([]schema.SelectOption, error)
-	}); ok {
-		found, err := labels.fieldOptionLabels(r, r.PathValue("field"), []string{key})
-		if err != nil {
-			return web.Fail(err)
-		}
-		if len(found) > 0 {
-			option = found[0]
-		}
+	found, err := pg.resource.fieldOptionLabels(r, r.PathValue("field"), []string{key})
+	if err != nil {
+		return web.Fail(err)
+	}
+	if len(found) > 0 {
+		option = found[0]
 	}
 	inertia.Flash(r, "option", option)
 

@@ -52,7 +52,7 @@ func open[M any]() halogen.Policy[M, models.User] {
 // fixture starts The Forge on its seed with a panel at /fixture that lists
 // resources, and returns it with the browser of the first member of each
 // role.
-func fixture(t *testing.T, resources ...halogen.AnyResource) (*laraveltest.Client, func(role string) *webtest.Client) {
+func fixture(t *testing.T, resources ...halogen.PanelResource[models.User]) (*laraveltest.Client, func(role string) *webtest.Client) {
 	t.Helper()
 
 	return serve(t, halogen.NewPanel("fixture", everyone()).Resources(resources...))

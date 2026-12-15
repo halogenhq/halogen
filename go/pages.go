@@ -33,7 +33,7 @@ import (
 // resourcePages answers a resource's routes in a panel.
 type resourcePages[U auth.Authenticatable] struct {
 	panel    *Panel[U]
-	resource AnyResource
+	resource resourceFor[U]
 	// manager is the relation manager whose resource of an owner's related
 	// records resource is, nil for a resource's own pages.
 	manager relationManaging
@@ -49,10 +49,10 @@ type resourcePages[U auth.Authenticatable] struct {
 func (pg *resourcePages[U]) index(r *web.Request) *web.Response {
 	resource := pg.resource
 	trace := newTrace(resource, "index")
-	if err := trace.authorize(r, func(r *web.Request) error { return resource.AuthorizeViewAny(r) }); err != nil {
+	if err := trace.authorize(r, func(r *web.Request) error { return resource.authorizeViewAny(r) }); err != nil {
 		return web.Fail(err)
 	}
-	declared, err := resource.Declared(r)
+	declared, err := resource.declaredFor(r)
 	if err != nil {
 		return web.Fail(err)
 	}
@@ -63,7 +63,7 @@ func (pg *resourcePages[U]) index(r *web.Request) *web.Response {
 	if view != nil {
 		return view
 	}
-	query := pg.panel.GuestQuery(r, resource.Query(r), declared.Table)
+	query := pg.panel.GuestQuery(r, resource.tableQuery(r), declared.Table)
 	lazyLoaded := deref(declared.Table.LazyLoaded)
 	rows := sync.OnceValues(func() (indexRows, error) { return pg.rows(r, trace, query) })
 	// The list's states hold its toolbar's too, which run on no record.
@@ -135,7 +135,7 @@ func (pg *resourcePages[U]) index(r *web.Request) *web.Response {
 		return summarizing.summaries(r, query, read.listing)
 	})
 	page.CanCreate = inertia.Lazy(func(context.Context) (bool, error) { return pg.canCreate(r) })
-	if !hasEditPage(resource) {
+	if !resource.hasEditPage() {
 		// The renderer leads a row that the user may update to its edit page
 		// unless the row has a URL of its own.
 		page.RecordURLs = loadedAfterPage(lazyLoaded, func(context.Context) (schema.RecordURLs, error) {
@@ -166,9 +166,9 @@ func (pg *resourcePages[U]) index(r *web.Request) *web.Response {
 	}
 	if pg.panel.IsGuestRead(r) {
 		withNulls(&page)
-		return pg.panel.GuestList(page, resource.IsSimple())
+		return pg.panel.GuestList(page, resource.isSimple())
 	}
-	if resource.IsSimple() {
+	if resource.isSimple() {
 		page.Simple = new(true)
 		page.RecordModal = pg.recordModal(r)
 	}
@@ -197,7 +197,7 @@ func withNulls(page *pages.ResourcesIndex) {
 // props that send them: the page of records, and what the user may do with
 // each, by its route key.
 type indexRows struct {
-	listing       Listing
+	listing       recordList
 	can           schema.RecordAbilities
 	recordURLs    schema.RecordURLs
 	recordActions schema.RecordActionStates
@@ -208,14 +208,14 @@ type indexRows struct {
 // halogen.query span, with what the user may do with each, and the URLs of
 // the images that the user may see.
 func (pg *resourcePages[U]) rows(r *web.Request, trace trace, query schema.TableQuery) (indexRows, error) {
-	listing, err := trace.query(r, func(r *web.Request) (Listing, error) { return pg.resource.Index(r, query) })
+	listing, err := trace.query(r, func(r *web.Request) (recordList, error) { return pg.resource.listRecords(r, query) })
 	if err != nil {
 		return indexRows{}, err
 	}
 	read := indexRows{listing: listing, can: schema.RecordAbilities{}, recordURLs: schema.RecordURLs{}, recordActions: schema.RecordActionStates{}, bulkActions: schema.BulkActionNames{}}
 	keys := make([]string, 0, len(listing.Rows))
 	for _, row := range listing.Rows {
-		key, err := pg.resource.RouteKey(row)
+		key, err := pg.resource.routeKeyOf(row)
 		if err != nil {
 			return indexRows{}, err
 		}
@@ -223,7 +223,7 @@ func (pg *resourcePages[U]) rows(r *web.Request, trace trace, query schema.Table
 		if read.can[key], err = pg.abilities(r, row); err != nil {
 			return indexRows{}, err
 		}
-		if !hasEditPage(pg.resource) && slices.Contains(read.can[key], schema.RecordAbilityUpdate) {
+		if !pg.resource.hasEditPage() && slices.Contains(read.can[key], schema.RecordAbilityUpdate) {
 			if read.recordURLs[key], err = pg.viewURL(r, read.can[key], key); err != nil {
 				return indexRows{}, err
 			}
@@ -267,8 +267,7 @@ func (pg *resourcePages[U]) rows(r *web.Request, trace trace, query schema.Table
 // user may not list offers none; one with more than its page holds searches
 // them as the user types, starting from the first ones.
 func (pg *resourcePages[U]) filtersProp(r *web.Request, filters []schema.Filter) *inertia.Prop {
-	options, ok := pg.resource.(ResourceOptions)
-	if !ok || !slices.ContainsFunc(filters, func(filter schema.Filter) bool { return filter.Props["relationship"] != nil }) {
+	if !slices.ContainsFunc(filters, func(filter schema.Filter) bool { return filter.Props["relationship"] != nil }) {
 		return nil
 	}
 
@@ -276,11 +275,11 @@ func (pg *resourcePages[U]) filtersProp(r *web.Request, filters []schema.Filter)
 		filled := make([]schema.Filter, len(filters))
 		for i, filter := range filters {
 			filled[i] = filter
-			related, ok := options.FilterRelated(filter.Name)
-			if !ok || !options.FilterPreloads(filter.Name) {
+			related, ok := pg.resource.filterRelated(filter.Name)
+			if !ok || !pg.resource.filterPreloads(filter.Name) {
 				continue
 			}
-			query := OptionsQuery{Limit: optionsLimit + 1}
+			query := optionsQuery{Limit: optionsLimit + 1}
 			resource, err := pg.related(r, related)
 			if isForbidden(err) {
 				continue
@@ -289,7 +288,7 @@ func (pg *resourcePages[U]) filtersProp(r *web.Request, filters []schema.Filter)
 				return nil, err
 			}
 			query.Related = resource
-			found, err := options.FilterOptions(ctx, filter.Name, query)
+			found, err := pg.resource.filterOptions(ctx, filter.Name, query)
 			if err != nil {
 				return nil, err
 			}
@@ -354,7 +353,7 @@ func (pg *resourcePages[U]) actionModal(r *web.Request, page recordPage) *inerti
 		if !ok || key == "" {
 			return schema.ActionModal{}, web.Errorf(http.StatusNotFound, "Not Found")
 		}
-		record, err := actions.resource.Find(r, key)
+		record, err := actions.resource.find(r, key)
 		if err != nil {
 			return schema.ActionModal{}, err
 		}
@@ -395,28 +394,28 @@ func (pg *resourcePages[U]) recordModal(r *web.Request) *inertia.Prop {
 	modal := func(context.Context) (schema.RecordModal, error) {
 		blank := schema.RecordModal{OptionLabels: schema.OptionLabels{}, FileURLs: schema.FileURLs{}}
 		if !edits {
-			return blank, pg.resource.AuthorizeCreate(r)
+			return blank, pg.resource.authorizeCreate(r)
 		}
-		record, err := pg.resource.Find(r, key)
+		record, err := pg.resource.find(r, key)
 		if err != nil {
 			return blank, err
 		}
-		if err := pg.resource.Authorize(r, schema.RecordAbilityUpdate, record); err != nil {
+		if err := pg.resource.authorize(r, schema.RecordAbilityUpdate, record); err != nil {
 			return blank, err
 		}
-		attributes, err := pg.resource.Attributes(r, record)
+		attributes, err := pg.resource.attributes(r, record)
 		if err != nil {
 			return blank, err
 		}
 		blank.Record = &attributes
-		if blank.LockedForm, err = lockedFormOf(r, pg.resource, record); err != nil {
+		if blank.LockedForm, err = pg.resource.lockedForm(r, record); err != nil {
 			return blank, err
 		}
 		blank.OptionLabels, err = pg.optionLabels(r, record)
 		if err != nil {
 			return blank, err
 		}
-		canView, err := isAllowed(pg.resource.Authorize(r, schema.RecordAbilityView, record))
+		canView, err := isAllowed(pg.resource.authorize(r, schema.RecordAbilityView, record))
 		if err != nil {
 			return blank, err
 		}
@@ -435,13 +434,13 @@ func (pg *resourcePages[U]) recordModal(r *web.Request) *inertia.Prop {
 // none of. Its URL's fill[...] starts the form with values, by column, as
 // fill[post_id]=12 or fill[tags][]=3.
 func (pg *resourcePages[U]) create(r *web.Request) *web.Response {
-	if pg.resource.IsSimple() {
+	if pg.resource.isSimple() {
 		return web.Fail(web.Errorf(http.StatusNotFound, "Not Found"))
 	}
 	if _, err := pg.writes(r, nil, ""); err != nil {
 		return web.Fail(err)
 	}
-	declared, err := pg.resource.Declared(r)
+	declared, err := pg.resource.declaredFor(r)
 	if err != nil {
 		return web.Fail(err)
 	}
@@ -511,7 +510,7 @@ func fillOf(query url.Values) map[string]any {
 // holds _another=1, or back to the list of a simple resource.
 func (pg *resourcePages[U]) store(r *web.Request) *web.Response {
 	trace := newTrace(pg.resource, "store")
-	var writes ResourceWrites
+	var writes anyResource
 	err := trace.authorize(r, func(r *web.Request) (err error) {
 		writes, err = pg.writes(r, nil, "")
 		return err
@@ -520,15 +519,15 @@ func (pg *resourcePages[U]) store(r *web.Request) *web.Response {
 		return pg.failed(r, err)
 	}
 	if _, ok := precognitionOf(r); ok {
-		return validateOnly(r, writes, func(r *web.Request) error {
-			_, err := writes.Store(r)
+		return validateOnly(r, func(r *web.Request) error {
+			_, err := writes.store(r)
 			return err
 		})
 	}
 	var record any
 	err = trace.write(r, func(r *web.Request) error {
 		return pg.transaction(r, func(r *web.Request) error {
-			record, err = writes.Store(r)
+			record, err = writes.store(r)
 			return err
 		})
 	})
@@ -539,7 +538,7 @@ func (pg *resourcePages[U]) store(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 	switch another, _ := strconv.ParseBool(r.URL.Query().Get("_another")); {
-	case pg.resource.IsSimple():
+	case pg.resource.isSimple():
 		return web.Back()
 	case another:
 		return pg.redirect(r, "create", "")
@@ -558,13 +557,13 @@ func (pg *resourcePages[U]) show(r *web.Request) *web.Response {
 	if err != nil {
 		return web.Fail(err)
 	}
-	if err := trace.authorize(r, func(r *web.Request) error { return pg.resource.Authorize(r, schema.RecordAbilityView, record) }); err != nil {
+	if err := trace.authorize(r, func(r *web.Request) error { return pg.resource.authorize(r, schema.RecordAbilityView, record) }); err != nil {
 		return web.Fail(err)
 	}
 	if err := pg.panel.enterRecord(r, pg.resource, record); err != nil {
 		return web.Fail(err)
 	}
-	attributes, err := pg.resource.Attributes(r, record)
+	attributes, err := pg.resource.attributes(r, record)
 	if err != nil {
 		return web.Fail(err)
 	}
@@ -628,7 +627,7 @@ func (pg *resourcePages[U]) show(r *web.Request) *web.Response {
 // are lazy props, which a partial reload that asks for none of them leaves
 // unread.
 func (pg *resourcePages[U]) edit(r *web.Request) *web.Response {
-	if pg.resource.IsSimple() || !hasEditPage(pg.resource) {
+	if pg.resource.isSimple() || !pg.resource.hasEditPage() {
 		return web.Fail(web.Errorf(http.StatusNotFound, "Not Found"))
 	}
 	trace := newTrace(pg.resource, "edit")
@@ -645,7 +644,7 @@ func (pg *resourcePages[U]) edit(r *web.Request) *web.Response {
 	if err := pg.panel.enterRecord(r, pg.resource, record); err != nil {
 		return web.Fail(err)
 	}
-	attributes, err := pg.resource.Attributes(r, record)
+	attributes, err := pg.resource.attributes(r, record)
 	if err != nil {
 		return web.Fail(err)
 	}
@@ -667,7 +666,7 @@ func (pg *resourcePages[U]) edit(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 	canView := sync.OnceValues(func() (bool, error) {
-		return isAllowed(pg.resource.Authorize(r, schema.RecordAbilityView, record))
+		return isAllowed(pg.resource.authorize(r, schema.RecordAbilityView, record))
 	})
 	page := pages.ResourcesEdit{
 		Record:                   pages.Value(attributes),
@@ -721,19 +720,14 @@ func (pg *resourcePages[U]) edit(r *web.Request) *web.Response {
 // find reads the record that the route names, within the resource's scope,
 // in trace's halogen.query span.
 func (pg *resourcePages[U]) find(r *web.Request, trace trace) (any, error) {
-	return trace.query(r, func(r *web.Request) (any, error) { return pg.resource.Find(r, r.PathValue("record")) })
+	return trace.query(r, func(r *web.Request) (any, error) { return pg.resource.find(r, r.PathValue("record")) })
 }
 
 // optionLabels returns the labels of the records that record's
 // relationship selects hold, which its form preloads, for a resource whose
 // selects load their options.
 func (pg *resourcePages[U]) optionLabels(r *web.Request, record any) (schema.OptionLabels, error) {
-	options, ok := pg.resource.(ResourceOptions)
-	if !ok {
-		return schema.OptionLabels{}, nil
-	}
-
-	return options.OptionLabels(r, record)
+	return pg.resource.optionLabels(r, record)
 }
 
 // update writes the form to its record, with the saved toast, and goes to
@@ -746,7 +740,7 @@ func (pg *resourcePages[U]) optionLabels(r *web.Request, record any) (schema.Opt
 // save that another save overtook writes nothing, and goes back to its page
 // with the conflict flash, which the form merges, and no toast.
 func (pg *resourcePages[U]) update(r *web.Request) *web.Response {
-	if !hasEditPage(pg.resource) {
+	if !pg.resource.hasEditPage() {
 		return web.Fail(web.Errorf(http.StatusNotFound, "Not Found"))
 	}
 	trace := newTrace(pg.resource, "update")
@@ -754,7 +748,7 @@ func (pg *resourcePages[U]) update(r *web.Request) *web.Response {
 	if err != nil {
 		return pg.failed(r, err)
 	}
-	var writes ResourceWrites
+	var writes anyResource
 	err = trace.authorize(r, func(r *web.Request) (err error) {
 		writes, err = pg.writes(r, record, schema.RecordAbilityUpdate)
 		return err
@@ -767,12 +761,12 @@ func (pg *resourcePages[U]) update(r *web.Request) *web.Response {
 		r = r.WithContext(context.WithValue(r.Context(), sectionKey{}, true))
 	}
 	if _, ok := precognitionOf(r); ok {
-		return validateOnly(r, writes, func(r *web.Request) error { return writes.Update(r, record) })
+		return validateOnly(r, func(r *web.Request) error { return writes.update(r, record) })
 	}
 	ctx, attached := upload.WithAttached(r.Context())
 	r = r.WithContext(ctx)
 	err = trace.write(pg.withEditWrite(r), func(r *web.Request) error {
-		return pg.transaction(r, func(r *web.Request) error { return writes.Update(r, record) })
+		return pg.transaction(r, func(r *web.Request) error { return writes.update(r, record) })
 	})
 	if conflict, ok := errors.AsType[*ConflictError](err); ok {
 		inertia.Flash(r, "conflict", conflict.Conflict)
@@ -788,7 +782,7 @@ func (pg *resourcePages[U]) update(r *web.Request) *web.Response {
 			return web.Fail(err)
 		}
 	}
-	if pg.resource.IsSimple() {
+	if pg.resource.isSimple() {
 		return web.Back()
 	}
 
@@ -807,13 +801,8 @@ func savesSection(ctx context.Context) bool {
 }
 
 // validateOnly answers a precognitive write, which write validates and
-// stops, of a resource whose writes stop once the input is valid, and a
-// 404 for any other resource's, which would write.
-func validateOnly(r *web.Request, writes ResourceWrites, write func(r *web.Request) error) *web.Response {
-	if _, ok := writes.(interface{ precognitive() }); !ok {
-		return web.Abort(http.StatusNotFound)
-	}
-
+// stops once the input is valid.
+func validateOnly(r *web.Request, write func(r *web.Request) error) *web.Response {
 	return precognitive(write(r))
 }
 
@@ -845,8 +834,9 @@ func (pg *resourcePages[U]) failed(r *web.Request, err error) *web.Response {
 // transactions, unless the resource opts out of them, or else as it is.
 func (pg *resourcePages[U]) transaction(r *web.Request, write func(r *web.Request) error) error {
 	transactions := pg.panel.databaseTransactions
-	if resource, ok := pg.resource.(interface{ databaseTransactions(panel bool) bool }); ok {
-		transactions = resource.databaseTransactions(transactions)
+	// A page's action runs through pages of no resource.
+	if pg.resource != nil {
+		transactions = pg.resource.databaseTransactions(transactions)
 	}
 	if !transactions {
 		return write(r)
@@ -872,7 +862,7 @@ func (pg *resourcePages[U]) schemaProp(r *web.Request) (*inertia.Prop, error) {
 // declared returns the resource's schema for the request, whose
 // breadcrumbs start with its cluster's.
 func (pg *resourcePages[U]) declared(r *web.Request) (schema.Resource, error) {
-	declared, err := pg.resource.Declared(r)
+	declared, err := pg.resource.declaredFor(r)
 	if c := clusterOf(pg.resource); c != nil && err == nil {
 		declared.Breadcrumbs = append([]schema.Breadcrumb{c.crumb(r, pg.panel.base(r))}, declared.Breadcrumbs...)
 	}
@@ -884,13 +874,9 @@ func (pg *resourcePages[U]) declared(r *web.Request) (schema.Resource, error) {
 // nested resource's parent record's or its cluster's, and the prop of its
 // badges, or nil.
 func (pg *resourcePages[U]) listSubNavigation(r *web.Request) ([]schema.SubNavigationItem, *inertia.Prop, error) {
-	if parent, ok := pg.resource.(interface {
-		parentRecord() (AnyResource, any, string, string)
-	}); ok {
-		if resource, record, key, slug := parent.parentRecord(); resource != nil {
-			owner := &resourcePages[U]{panel: pg.panel, resource: resource}
-			return owner.recordNavigation(r, record, key, slug)
-		}
+	if resource, record, key, slug := pg.resource.parentRecord(); resource != nil {
+		owner := &resourcePages[U]{panel: pg.panel, resource: resource}
+		return owner.recordNavigation(r, record, key, slug)
 	}
 	c := clusterOf(pg.resource)
 	if c == nil {
@@ -904,8 +890,8 @@ func (pg *resourcePages[U]) listSubNavigation(r *web.Request) ([]schema.SubNavig
 // view or edit, the record's or its resource's cluster's, and the prop of
 // its badges, or nil.
 func (pg *resourcePages[U]) pageSubNavigation(r *web.Request, record any, active string) ([]schema.SubNavigationItem, *inertia.Prop, error) {
-	if navigated, ok := pg.resource.(interface{ subPages() []subPage[U] }); ok && len(navigated.subPages()) > 0 {
-		key, err := pg.resource.RouteKey(record)
+	if len(pg.resource.subPages()) > 0 {
+		key, err := pg.resource.routeKeyOf(record)
 		if err != nil {
 			return nil, nil, err
 		}
@@ -927,7 +913,7 @@ func (pg *resourcePages[U]) recordSchemaProp(r *web.Request, record any) (*inert
 	if err != nil {
 		return nil, err
 	}
-	locked, err := lockedFormOf(r, pg.resource, record)
+	locked, err := pg.resource.lockedForm(r, record)
 	if err != nil {
 		return nil, err
 	}
@@ -936,19 +922,6 @@ func (pg *resourcePages[U]) recordSchemaProp(r *web.Request, record any) (*inert
 	}
 
 	return pg.panel.onceSchema(declared)
-}
-
-// lockedFormOf returns the form that locks record's edit page for the user
-// on ctx, or nil when the resource's form doesn't lock it.
-func lockedFormOf(ctx context.Context, resource AnyResource, record any) (*schema.Form, error) {
-	locking, ok := resource.(interface {
-		lockedForm(ctx context.Context, record any) (*schema.Form, error)
-	})
-	if !ok {
-		return nil, nil
-	}
-
-	return locking.lockedForm(ctx, record)
 }
 
 // onceSchema returns declared as a once prop under a key that changes with
@@ -963,42 +936,32 @@ func (p *Panel[U]) onceSchema(declared schema.Resource) (*inertia.Prop, error) {
 	return inertia.Once(declared).As("halogen.schema." + declared.Slug + "." + bundle.ContentHash(encoded)), nil
 }
 
-// writes returns the resource's writes when the user may do ability with
-// record, or create a record when record is nil: a 404 for a resource that
-// writes nothing, and the policy's own denial, its status and message kept,
-// for a user whom it denies.
-func (pg *resourcePages[U]) writes(r *web.Request, record any, ability schema.RecordAbility) (ResourceWrites, error) {
-	writes, ok := pg.resource.(ResourceWrites)
-	if !ok {
+// writes returns the resource, whose writes the user may do ability with
+// record, or create a record when record is nil: a 404 for pages of no
+// resource, and the policy's own denial, its status and message kept, for
+// a user whom it denies.
+func (pg *resourcePages[U]) writes(r *web.Request, record any, ability schema.RecordAbility) (anyResource, error) {
+	switch {
+	case pg.resource == nil:
 		return nil, auth.DenyAsNotFound()
-	}
-	if record == nil {
-		return writes, pg.resource.AuthorizeCreate(r)
+	case record == nil:
+		return pg.resource, pg.resource.authorizeCreate(r)
 	}
 
-	return writes, pg.resource.Authorize(r, ability, record)
+	return pg.resource, pg.resource.authorize(r, ability, record)
 }
 
-// canCreate reports whether the user may create a record of a resource that
-// writes.
+// canCreate reports whether the user may create a record.
 func (pg *resourcePages[U]) canCreate(r *web.Request) (bool, error) {
-	if _, ok := pg.resource.(ResourceWrites); !ok {
-		return false, nil
-	}
-
-	return isAllowed(pg.resource.AuthorizeCreate(r))
+	return isAllowed(pg.resource.authorizeCreate(r))
 }
 
-// abilities returns what the user may do with record in the list: view it,
-// and update and delete it, for a resource that writes.
+// abilities returns what the user may do with record in the list: view,
+// update and delete it.
 func (pg *resourcePages[U]) abilities(r *web.Request, record any) ([]schema.RecordAbility, error) {
-	checked := []schema.RecordAbility{schema.RecordAbilityView}
-	if _, ok := pg.resource.(ResourceWrites); ok {
-		checked = append(checked, schema.RecordAbilityUpdate, schema.RecordAbilityDelete)
-	}
 	abilities := []schema.RecordAbility{}
-	for _, ability := range checked {
-		allowed, err := isAllowed(pg.resource.Authorize(r, ability, record))
+	for _, ability := range []schema.RecordAbility{schema.RecordAbilityView, schema.RecordAbilityUpdate, schema.RecordAbilityDelete} {
+		allowed, err := isAllowed(pg.resource.authorize(r, ability, record))
 		if err != nil {
 			return nil, err
 		}
@@ -1032,7 +995,7 @@ func (pg *resourcePages[U]) recordVersions(r *web.Request, rows []any, editable 
 	}
 	versions := schema.RecordVersions{}
 	for _, row := range rows {
-		key, err := pg.resource.RouteKey(row)
+		key, err := pg.resource.routeKeyOf(row)
 		if err != nil {
 			return schema.Nullable[schema.RecordVersions]{}, err
 		}
@@ -1082,12 +1045,12 @@ func (pg *resourcePages[U]) savedToast(r *web.Request, record any, created bool)
 			toast.Body(title)
 		}
 	}
-	canView, err := isAllowed(pg.resource.Authorize(r, schema.RecordAbilityView, record))
+	canView, err := isAllowed(pg.resource.authorize(r, schema.RecordAbilityView, record))
 	if err != nil {
 		return err
 	}
 	if canView {
-		key, err := pg.resource.RouteKey(record)
+		key, err := pg.resource.routeKeyOf(record)
 		if err != nil {
 			return err
 		}
@@ -1119,19 +1082,19 @@ func (pg *resourcePages[U]) savedRedirect(r *web.Request, record any, created, s
 	if section {
 		page = RedirectPageEdit
 	}
-	canView, err := isAllowed(pg.resource.Authorize(r, schema.RecordAbilityView, record))
+	canView, err := isAllowed(pg.resource.authorize(r, schema.RecordAbilityView, record))
 	if err != nil {
 		return web.Fail(err)
 	}
-	canUpdate, err := isAllowed(pg.resource.Authorize(r, schema.RecordAbilityUpdate, record))
+	canUpdate, err := isAllowed(pg.resource.authorize(r, schema.RecordAbilityUpdate, record))
 	if err != nil {
 		return web.Fail(err)
 	}
-	verb := savedRoute(page, canView, canUpdate && hasEditPage(pg.resource))
+	verb := savedRoute(page, canView, canUpdate && pg.resource.hasEditPage())
 	if verb == "index" {
 		return pg.redirect(r, verb, "")
 	}
-	key, err := pg.resource.RouteKey(record)
+	key, err := pg.resource.routeKeyOf(record)
 	if err != nil {
 		return web.Fail(err)
 	}

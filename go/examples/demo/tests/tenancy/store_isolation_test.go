@@ -131,7 +131,7 @@ func (s pitchStore) StoredCount(context.Context) (int, error) {
 
 // pitchDesk returns the fixture panel over store, with the pitches'
 // resource.
-func pitchDesk(store pitchStore) (*halogen.Panel[models.User], *halogen.Resource[pitch, models.User]) {
+func pitchDesk(store pitchStore) (*halogen.Panel[models.User], *halogen.StoreResource[pitch, models.User]) {
 	allowed := func() auth.Ability[models.User] { return func(context.Context, *models.User) error { return nil } }
 	each := func(*pitch) auth.Ability[models.User] { return allowed() }
 	pitches := halogen.NewStoreResource(store, func(p *pitch) *string { return &p.Title }).

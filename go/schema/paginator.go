@@ -72,10 +72,8 @@ type PaginatorLink struct {
 }
 
 // SimplePaginator is a numbered page of records without the total, in the shape of Laravel's simple
-// paginator, which a table with simple pagination sends. The page that Halogen builds itself, for
-// the activity log, a schema page's table and a resource over a store, has the same shape without
-// the paginator's own URLs (`path`, `first_page_url` and `current_page_url`), its links being
-// relative.
+// paginator, which a table with simple pagination sends. A page with relative links may leave out
+// the paginator's own URLs (`path`, `first_page_url` and `current_page_url`), as the contract allows.
 type SimplePaginator struct {
 	CurrentPage int64 `json:"current_page"`
 	// CurrentPageURL is the paginator's own URL, which a page that Halogen builds leaves out.
