@@ -86,6 +86,29 @@
         {
             "files": ["**/*.test.{ts,tsx}"],
             "rules": { "better-tailwindcss/no-restricted-classes": "off", "react/jsx-no-literals": "off" }
+        },
+        {
+            // Every response renders what reads the page, and a list has thousands of cells. `components/ui` holds the
+            // registry's files alone.
+            "files": ["src/components/{columns,table}/**"],
+            "excludeFiles": ["**/*.test.{ts,tsx}"],
+            "rules": {
+                "no-restricted-imports": [
+                    "error",
+                    {
+                        "paths": [
+                            {
+                                "name": "@inertiajs/react",
+                                "importNames": ["usePage"],
+                                "message": "Take the page's value as a prop, or read `@/lib/panel-context`."
+                            }
+                        ],
+                        "patterns": [
+                            { "regex": "^cn$", "message": "Import `cn` from `@/lib/cn`, which knows the type roles." }
+                        ]
+                    }
+                ]
+            }
         }
     ]
 }
