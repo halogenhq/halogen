@@ -9,8 +9,8 @@ use halogen::form::{
 };
 use halogen::i18n::{Catalog, Label, timezone};
 use halogen::table::{
-    Alignment, DateStyle, FilterValue, FontWeight, IconColumn, IconSize, QueryFilter, Sort, SortDirection, Table,
-    TextColumn, TextSize,
+    Alignment, DateStyle, FontWeight, IconColumn, IconSize, QueryFilter, Sort, SortDirection, Table, TextColumn,
+    TextSize,
 };
 use halogen::{Color, HasColor, HasDescription, HasIcon, HasOptions, Icon, Status, SubNavigation, Width};
 use laravel::db::{Builder, Direction, expr};
@@ -422,26 +422,25 @@ impl halogen::ResourceHooks for MeetupResource {
                     .badge()
                     .toggleable_hidden_by_default(),
             ))
-            .filters([QueryFilter::new("upcoming").label("Upcoming").toggle().default()])
+            // On by default: organisers plan ahead.
+            .filters([QueryFilter::new("upcoming")
+                .label("Upcoming")
+                .toggle()
+                .default()
+                .query_with(|query: Builder<Meetup>, _user: &User| {
+                    query.filter(Meetup::starts_at.ge(Timestamp::now()))
+                })])
             // Organisers look up what is on in a city, which the list shows only as the venue's name.
             .searchable([(Meetup::venue, Venue::city)])
-            .default_sort_by([Sort::named("next_occurrence", SortDirection::Asc)])
-    }
-
-    /// The meetups by their next occurrence: those still to come, the soonest first, then the
-    /// cancelled ones, then those past.
-    #[sort("next_occurrence")]
-    fn next_occurrence(query: Builder<Meetup>, direction: Direction) -> Builder<Meetup> {
-        query
-            .order_by(expr(Meetup::starts_at.lt(Timestamp::now())).order(direction))
-            .order_by(expr(Meetup::cancelled_at.is_not_null()).order(direction))
-            .order_by(Meetup::starts_at.expr().order(direction))
-    }
-
-    /// The "Upcoming" toggle, on by default: organisers plan ahead.
-    #[filter("upcoming")]
-    fn upcoming(query: Builder<Meetup>, _user: &User, _value: &FilterValue) -> Builder<Meetup> {
-        query.filter(Meetup::starts_at.ge(Timestamp::now()))
+            // Those still to come, the soonest first, then the cancelled ones, then those past.
+            .default_sort_by([Sort::named("next_occurrence", SortDirection::Asc).query_with(
+                |query: Builder<Meetup>, direction: Direction| {
+                    query
+                        .order_by(expr(Meetup::starts_at.lt(Timestamp::now())).order(direction))
+                        .order_by(expr(Meetup::cancelled_at.is_not_null()).order(direction))
+                        .order_by(Meetup::starts_at.expr().order(direction))
+                },
+            )])
     }
 
     /// Most meetups come back monthly, so an organiser plans the next one from this one: the same

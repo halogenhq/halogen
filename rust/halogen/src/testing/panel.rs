@@ -291,7 +291,7 @@ impl<'a, U, T> TestPanel<'a, U, T> {
     }
 
     /// Sets the table's filter `name` to `value`, for a filter that no column names: a query filter,
-    /// which the resource's `#[filter("name")]` method applies, as `filter_named("mine", true)`, or
+    /// which its `query_with` applies, as `filter_named("mine", true)`, or
     /// a filter that the resource renamed with `name`. An object sets a custom filter's form, as
     /// `filter_named("reading_time", json!({ "min": 5 }))`, or a query builder's rules, as the
     /// browser does, by nested keys such as `filter[builder][0][constraint]`.

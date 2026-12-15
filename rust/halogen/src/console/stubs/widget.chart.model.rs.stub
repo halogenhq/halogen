@@ -15,9 +15,10 @@ impl Widget for {{ widget }} {
 
     async fn content(context: &Context<'_, Self>) -> laravel::Result<ChartWidget> {
         let {{ variable }} = context.scope::<{{ model }}>({{ model }}::query());
-        let days = Trend::count({{ variable }}, {{ model }}::{{ date }})
+        let days = Trend::of({{ variable }}, {{ model }}::{{ date }})
             .per(Interval::Day)
             .last(30)
+            .count()
             .await?;
         Ok(ChartWidget::line().trend("{{ headline }}", &days))
     }

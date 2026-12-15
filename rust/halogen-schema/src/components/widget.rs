@@ -478,7 +478,7 @@ mod tests {
                 ..NumberFormat::default()
             }),
             icon: Some(Icon::Banknote),
-            url: Some("/admin/orders?filter[tab]=paid".into()),
+            url: Some("/admin/orders?tab=paid".into()),
             description: Some("Paid orders".into()),
             description_icon: Some(Icon::TrendingUp),
             color: Some(Color::Success),
@@ -501,7 +501,7 @@ mod tests {
                     "value": 1250.5,
                     "numeric": { "currency": "EUR" },
                     "icon": "banknote",
-                    "url": "/admin/orders?filter[tab]=paid",
+                    "url": "/admin/orders?tab=paid",
                     "description": "Paid orders",
                     "descriptionIcon": "trending-up",
                     "color": "success",

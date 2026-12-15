@@ -1,4 +1,4 @@
-use halogen::table::{SortDirection, TAB};
+use halogen::table::SortDirection;
 use halogen::widgets::{Context, TableWidget, Widget};
 
 use crate::admin::dashboard::DashboardFilters;
@@ -19,7 +19,7 @@ impl Widget for PendingComments {
 
     async fn content(_context: &Context<'_, Self>) -> laravel::Result<TableWidget<CommentResource>> {
         Ok(TableWidget::new()
-            .filter(TAB, "pending")
+            .tab("pending")
             .default_sort(Comment::created_at, SortDirection::Desc)
             .record_actions())
     }

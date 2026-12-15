@@ -13,7 +13,7 @@ use crate::schema::{self, ChartType, Color, Curve, NumberFormat};
 /// says so when it has no values.
 ///
 /// ```ignore
-/// let posts = Trend::count(Post::query(), Post::created_at).per(Interval::Week).last(8).await?;
+/// let posts = Trend::of(Post::query(), Post::created_at).per(Interval::Week).last(8).count().await?;
 /// ChartWidget::bar().trend("Posts", &posts)
 /// ```
 #[derive(Debug, Clone, Default, PartialEq, Serialize)]

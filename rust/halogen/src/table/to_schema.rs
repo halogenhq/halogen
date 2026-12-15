@@ -26,15 +26,10 @@ impl<M: 'static> Table<M> {
             schema::Table {
                 columns: self.shown_columns().map(|column| column.to_schema()).collect(),
                 filters: self.shown_filters().map(|filter| filter.to_schema()).collect(),
-                default_sort: self.shown_default_sort().next().copied().map(DefaultLevel::to_schema),
-                default_sort_then: self
-                    .shown_default_sort()
-                    .skip(1)
-                    .copied()
-                    .map(DefaultLevel::to_schema)
-                    .collect(),
+                default_sort: self.shown_default_sort().next().map(DefaultLevel::to_schema),
+                default_sort_then: self.shown_default_sort().skip(1).map(DefaultLevel::to_schema).collect(),
                 create_another: self.create_another,
-                searchable: self.search_method.is_some() || !self.searchable_columns().is_empty(),
+                searchable: self.search_callback.is_some() || !self.searchable_columns().is_empty(),
                 search_labels: self.search_labels(),
                 search_placeholder: self.search_placeholder.as_ref().map(Label::text),
                 search_debounce: self
@@ -129,11 +124,13 @@ impl<M: 'static> Table<M> {
     }
 
     /// What the table asks of its list that it can't have, which `owner`'s boot check refuses: pages
-    /// that it can't have, as a page larger than a selection, a count limit on a table that doesn't
-    /// count, a search mode that the table's search method or paging leaves unused, a polling
-    /// toggle on a table that doesn't poll, and an order kept across pages or groups.
+    /// that it can't have, as a page larger than a selection, a filter or a named sort without its
+    /// `query_with`, a count limit on a table that doesn't count, a search mode that the table's
+    /// `search_with` or paging leaves unused, a polling toggle on a table that doesn't poll, and an
+    /// order kept across pages or groups.
     pub fn list_problems(&self, owner: &str) -> Vec<String> {
         let mut problems = self.pagination_problems(owner);
+        problems.extend(self.closure_problems(owner));
         problems.extend(self.count_problems(owner));
         problems.extend(self.search_problems(owner));
         problems.extend(self.reorder_problems(owner));

@@ -1,6 +1,6 @@
 ---
 title: TernaryFilter
-description: Filter boolean values, nullable columns or query conditions with yes, no and unrestricted choices.
+description: Filter boolean values, nullable columns or a query closure's condition with yes, no and unrestricted choices.
 type: reference
 related:
   - tables/filter-basics
@@ -12,7 +12,7 @@ prerequisites:
 filament: TernaryFilter
 ---
 
-`TernaryFilter` lets users choose yes, no or either for a boolean, a nullable value or a condition on related records.
+`TernaryFilter` lets users choose yes, no or either for a boolean, a nullable value or a condition that a closure applies, such as one on related records.
 
 ## Usage
 
@@ -50,7 +50,7 @@ error[E0277]: a ternary filter can't split a column of type `std::string::String
 | [Yes label](#true_label) | `true_label` | `impl Into<String>` | Names the positive answer. |
 | [No label](#false_label) | `false_label` | `impl Into<String>` | Names the negative answer. |
 | [Default value](#default) | `default` | `bool` | Selects an initial answer. |
-| [Query condition](#ternaryfilterquery) | `TernaryFilter::query` | a name | Calls a resource method for each answer. |
+| [Query condition](#ternaryfilterquery) | `TernaryFilter::query` and `query_with` | a name, then `Fn(M::Query, &U, Option<bool>) -> M::Query` | Narrows the query for each answer. |
 
 See [Filter basics](filter-basics.md) for query names and visibility.
 
@@ -84,18 +84,23 @@ Use `TernaryFilter::default` with a boolean when the URL sets no table filters. 
 
 ## Query condition [#ternaryfilterquery]
 
-For a question that spans records, pair `TernaryFilter::query("has_orders")` with `#[ternary("has_orders")]`. The customer resource receives the scoped `Builder<Customer>`, a `&User` and an `Option<bool>`.
+For a question that no column answers, such as whether a customer has ordered, `TernaryFilter::query("has_orders")` names a filter on no column, and `query_with` gives its condition. The closure receives the customer resource's scoped `Builder<Customer>`, the panel's `&User` and the choice.
 
 ::include[../../../rust/examples/shop/docs/tables-filters/src/ternary_filter.rs#tables/ternary-filter/4]{meta='title="src/admin/resources/customers.rs"'}
 
-`Some(true)` requires at least one order. `Some(false)` requires none. For an unrestricted or invalid choice, `None` returns the original query. Boot checks both sides of the pairing.
+`Some(true)` requires at least one order and `Some(false)` none. While the filter is blank, the closure runs with `None`, which here returns the query as it is. An invalid choice in the URL leaves the filter blank.
+
+On a filter of a column, `query_with` replaces the column's condition, as Filament's `queries` does.
+
+A `TernaryFilter::query` without `query_with` would keep every record, so the panel refuses to boot.
 
 ```text
-CustomerResource can't apply `TernaryFilter::query("has_orders")`: add a `#[ternary("has_orders")]` method
-CustomerResource's `#[ternary("has_orders")]` method applies nothing: add `TernaryFilter::query("has_orders")` to `table()`
+CustomerResource's `has_orders` filter keeps every record: give it its query with `query_with`
 ```
 
-[API reference](https://docs.rs/halogen/latest/halogen/table/struct.TernaryFilter.html#method.query)
+A guest's list runs no filter closure, and this one runs while the filter is blank too, so a list with a `query_with` ternary filter shows a guest no record.
+
+[API reference](https://docs.rs/halogen/latest/halogen/table/struct.TernaryFilter.html#method.query_with)
 
 ## Testing
 

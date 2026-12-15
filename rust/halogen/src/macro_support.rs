@@ -375,31 +375,6 @@ pub async fn validate_filters<M: 'static>(
     Ok(query)
 }
 
-/// What a `#[filter(name)]` method receives besides the query and the user: the filter's value, or
-/// the input of a custom filter's form.
-pub trait FilterArgument: Sized {
-    /// The argument that `value`, a valid value of the filter, gives, or `None` for one that it
-    /// doesn't.
-    fn from_filter_value(value: &crate::table::FilterValue) -> Option<Self>;
-}
-
-impl FilterArgument for crate::table::FilterValue {
-    fn from_filter_value(value: &crate::table::FilterValue) -> Option<Self> {
-        Some(value.clone())
-    }
-}
-
-impl<I: crate::action::Input> FilterArgument for I {
-    fn from_filter_value(value: &crate::table::FilterValue) -> Option<Self> {
-        crate::table::filters::custom::input(value)
-    }
-}
-
-/// The argument of a `#[filter(name)]` method for `value`, typed by the method's signature.
-pub fn filter_argument<A: FilterArgument>(value: &crate::table::FilterValue) -> Option<A> {
-    A::from_filter_value(value)
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;

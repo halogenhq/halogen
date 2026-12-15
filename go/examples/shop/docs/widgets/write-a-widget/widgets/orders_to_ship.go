@@ -26,9 +26,9 @@ func (OrdersToShip) Heading(*widgets.Context[models.User, struct{}]) string {
 func (OrdersToShip) Content(ctx context.Context, c *widgets.Context[models.User, struct{}]) (*widgets.StatsOverview, error) {
 	orders := admin.Orders()
 	figure := func(status models.OrderStatus, label string, icon schema.Icon, tab string) (*widgets.Stat, error) {
-		stat, err := widgets.Count(c.Scope(model.Query[models.Order]()).WhereEq("status", status)).
+		stat, err := widgets.NewStatAggregate(c.Scope(model.Query[models.Order]()).WhereEq("status", status)).
 			Label(label).
-			Stat(ctx)
+			Count(ctx)
 		if err != nil {
 			return nil, err
 		}

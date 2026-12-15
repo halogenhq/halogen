@@ -53,7 +53,7 @@ async fn the_queue_opens_on_the_pending_comments_newest_first(app: Application) 
             "resource.table.defaultGroup",
             json!({ "column": "created_at", "descending": true }),
         )
-        .equals("query.filters.tab", "pending")
+        .equals("query.tab", "pending")
         .equals("records.data.0.id", newer.id)
         .equals("records.data.1.id", older.id)
         .assert_can_not_see_table_records([approved.id, spam.id])
@@ -73,7 +73,7 @@ async fn the_queue_opens_on_the_pending_comments_newest_first(app: Application) 
             .acting_as_staff(&moderator)
             .await
             .assert_halogen()
-            .equals("query.filters.tab", tab)
+            .equals("query.tab", tab)
             .assert_can_see_table_records([id])
             .assert_count_table_records(1);
     }

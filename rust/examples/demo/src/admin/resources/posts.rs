@@ -16,10 +16,9 @@ use halogen::mcp::McpAccess;
 use halogen::rich_content::Mentions;
 use halogen::schema::PageHeading;
 use halogen::table::{
-    Alignment, CheckboxColumn, ColumnGroup, ColumnManagerLayout, ContainerSize, FilterValue, FiltersGrid,
-    FiltersLayout, FontFamily, FontWeight, IconColumn, ImageColumn, Indicator, Is, QueryFilter, Responsive, SearchMode,
-    SelectColumn, SelectFilter, Sort, Sum, Tab, Table, TernaryFilter, TextColumn, TextInputColumn, TextSize,
-    ToggleColumn,
+    Alignment, CheckboxColumn, ColumnGroup, ColumnManagerLayout, ContainerSize, FiltersGrid, FiltersLayout, FontFamily,
+    FontWeight, IconColumn, ImageColumn, Indicator, Is, QueryFilter, Responsive, SearchMode, SelectColumn,
+    SelectFilter, Sort, Sum, Tab, Table, TernaryFilter, TextColumn, TextInputColumn, TextSize, ToggleColumn,
 };
 use halogen::widgets::{WidgetPage, Widgets};
 use halogen::{
@@ -163,42 +162,6 @@ impl halogen::ResourceHooks for PostResource {
             (Newsroom::Author.into(), post.user.name.clone()),
             (Newsroom::Category.into(), category),
         ]
-    }
-
-    /// The "My posts" toggle: the posts the user writes.
-    #[filter("mine")]
-    fn mine(query: Builder<Post>, user: &User, _value: &FilterValue) -> Builder<Post> {
-        query.filter(Post::user_id.eq(user.id))
-    }
-
-    /// The "Scheduled" tab: the posts whose publication waits for a time still to come.
-    #[tab("scheduled")]
-    fn scheduled(query: Builder<Post>, _user: &User) -> Builder<Post> {
-        query.filter(Post::published_at.gt(Timestamp::now()))
-    }
-
-    /// "Has comments": the posts that readers answered, or with no, the ones still waiting for a
-    /// first comment, without the comments in the trash.
-    #[ternary("has_comments")]
-    fn has_comments(query: Builder<Post>, _user: &User, value: Option<bool>) -> Builder<Post> {
-        match value {
-            Some(true) => query.has_where(Post::comments, Comment::deleted_at.is_null()),
-            Some(false) => query.doesnt_have_where(Post::comments, Comment::deleted_at.is_null()),
-            None => query,
-        }
-    }
-
-    /// The "Reading time" filter: the posts that read in at least `min` and at most `max` minutes.
-    #[filter("reading_time")]
-    fn reading_time(query: Builder<Post>, _user: &User, input: &ReadingTime) -> Builder<Post> {
-        let query = match input.min {
-            Some(min) => query.filter(Post::reading_time.ge(min)),
-            None => query,
-        };
-        match input.max {
-            Some(max) => query.filter(Post::reading_time.le(max)),
-            None => query,
-        }
     }
 
     /// A writer starts no draft past their `MAX_DRAFTS`; the editors' drafts are the magazine's own.
@@ -721,8 +684,18 @@ impl halogen::ResourceHooks for PostResource {
                     .preload()
                     .empty_option()
                     .empty_option_label("Uncategorized"),
-                QueryFilter::new("mine").label("My posts").toggle(),
-                TernaryFilter::query("has_comments").label("Has comments"),
+                QueryFilter::new("mine")
+                    .label("My posts")
+                    .toggle()
+                    .query_with(|query: Builder<Post>, user: &User| query.filter(Post::user_id.eq(user.id))),
+                // The comments in the trash don't count as answers.
+                TernaryFilter::query("has_comments").label("Has comments").query_with(
+                    |query: Builder<Post>, _user: &User, value| match value {
+                        Some(true) => query.has_where(Post::comments, Comment::deleted_at.is_null()),
+                        Some(false) => query.doesnt_have_where(Post::comments, Comment::deleted_at.is_null()),
+                        None => query,
+                    },
+                ),
                 QueryFilter::new("reading_time")
                     .label("Reading time")
                     // Two narrow number fields fit side by side at every width, a filter's column included.
@@ -741,6 +714,16 @@ impl halogen::ResourceHooks for PostResource {
                                 .suffix("min")
                                 .column_span(1),
                         ))
+                    })
+                    .query_with(|query: Builder<Post>, _user: &User, input: &ReadingTime| {
+                        let query = match input.min {
+                            Some(min) => query.filter(Post::reading_time.ge(min)),
+                            None => query,
+                        };
+                        match input.max {
+                            Some(max) => query.filter(Post::reading_time.le(max)),
+                            None => query,
+                        }
                     })
                     .indicators_with(|input: &ReadingTime| {
                         let mut chips = Vec::new();
@@ -765,7 +748,13 @@ impl halogen::ResourceHooks for PostResource {
                     .constraint(Post::reviewer_id, Is::Null)
                     .badge_count()
                     .badge_color(Color::Warning),
-                Tab::new("scheduled").icon(Icon::Clock).query("scheduled").badge_count(),
+                // A publication time still to come, which no column's value holds.
+                Tab::new("scheduled")
+                    .icon(Icon::Clock)
+                    .query_with(|query: Builder<Post>, _user: &User| {
+                        query.filter(Post::published_at.gt(Timestamp::now()))
+                    })
+                    .badge_count(),
             ])
             // The editors' weekly plan: every stage's posts together, in the workflow's order, or every
             // section's, when the desk plans the website's front pages.

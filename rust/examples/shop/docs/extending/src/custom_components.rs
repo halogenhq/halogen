@@ -175,22 +175,17 @@ pub mod add_filter {
                 .columns((TextColumn::new(Product::name).searchable(),))
                 .filters((StockSlider::new("stock", StockSliderProps { most: 100 })
                     .label("Stock")
+                    .query_with(
+                        |query: Builder<Product>, _user: &User, bounds: &StockBounds| {
+                            query
+                                .filter(Product::stock.ge(bounds.min))
+                                .filter(Product::stock.le(bounds.max))
+                        },
+                    )
                     .indicators_with(|bounds: &StockBounds| {
                         let label = format!("{} to {} units", bounds.min, bounds.max);
                         vec![Indicator::new(label).removable()]
                     }),))
-        }
-
-        /// "Stock": the products whose stock lies between the slider's thumbs.
-        #[filter("stock")]
-        fn stock(
-            query: Builder<Product>,
-            _user: &User,
-            bounds: &StockBounds,
-        ) -> Builder<Product> {
-            query
-                .filter(Product::stock.ge(bounds.min))
-                .filter(Product::stock.le(bounds.max))
         }
     }
     //#endregion extending/custom-components/11

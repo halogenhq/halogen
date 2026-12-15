@@ -25,61 +25,62 @@ func (ShopOverview) Content(ctx context.Context, c *widgets.Context[models.User,
 	paid := c.Scope(model.Query[models.Order]()).WhereNe("status", models.OrderStatusCancelled)
 	customers := c.Scope(model.Query[models.Customer]())
 
-	revenue, err := daily(ctx, widgets.Sum(paid, total).Trend(placedAt))
+	revenue, err := lastMonth(paid, placedAt).Sum(ctx, total)
 	if err != nil {
 		return nil, err
 	}
-	orders, err := daily(ctx, widgets.Count(paid).Trend(placedAt))
+	orders, err := lastMonth(paid, placedAt).Count(ctx)
 	if err != nil {
 		return nil, err
 	}
-	signups, err := daily(ctx, widgets.Count(customers).Trend(joinedAt))
+	signups, err := lastMonth(customers, joinedAt).Count(ctx)
 	if err != nil {
 		return nil, err
 	}
-	average, err := daily(ctx, widgets.Avg(paid, total).Trend(placedAt))
+	average, err := lastMonth(paid, placedAt).Avg(ctx, total)
 	if err != nil {
 		return nil, err
 	}
 
-	revenueStat, err := widgets.Sum(paid, total).ComparePrevious(placedAt, 30).Label("Revenue").Stat(ctx)
+	revenueStat, err := widgets.NewStatAggregate(paid).ComparePrevious(placedAt, 30).Label("Revenue").Sum(ctx, total)
 	if err != nil {
 		return nil, err
 	}
-	ordersStat, err := widgets.Count(paid).ComparePrevious(placedAt, 30).Label("New orders").Stat(ctx)
+	ordersStat, err := widgets.NewStatAggregate(paid).ComparePrevious(placedAt, 30).Label("New orders").Count(ctx)
 	if err != nil {
 		return nil, err
 	}
-	customersStat, err := widgets.Count(customers).ComparePrevious(joinedAt, 30).Label("New customers").Stat(ctx)
+	customersStat, err := widgets.NewStatAggregate(customers).ComparePrevious(joinedAt, 30).Label("New customers").Count(ctx)
 	if err != nil {
 		return nil, err
 	}
-	averageStat, err := widgets.Avg(paid, total).ComparePrevious(placedAt, 30).Label("Average order").Stat(ctx)
+	averageStat, err := widgets.NewStatAggregate(paid).ComparePrevious(placedAt, 30).Label("Average order").Avg(ctx, total)
 	if err != nil {
 		return nil, err
 	}
 
 	return widgets.NewStatsOverview(
-		revenueStat.Money("USD").Icon("dollar-sign").ChartColor(schema.ColorSuccess).Chart(revenue...),
-		ordersStat.Icon("shopping-cart").ChartColor(schema.ColorPrimary).Chart(orders...),
-		customersStat.Icon("user-plus").ChartColor(schema.ColorInfo).Chart(signups...),
-		averageStat.Money("USD").Icon("receipt").ChartColor(schema.ColorWarning).Chart(average...),
+		revenueStat.Money("USD").Icon("dollar-sign").ChartColor(schema.ColorSuccess).Chart(points(revenue)...),
+		ordersStat.Icon("shopping-cart").ChartColor(schema.ColorPrimary).Chart(points(orders)...),
+		customersStat.Icon("user-plus").ChartColor(schema.ColorInfo).Chart(points(signups)...),
+		averageStat.Money("USD").Icon("receipt").ChartColor(schema.ColorWarning).Chart(points(average)...),
 	), nil
 }
 
-// daily returns the trend's value on each of the last 30 days, the
-// sparkline of a stat.
-func daily[M any](ctx context.Context, trend *widgets.Trend[M]) ([]float64, error) {
-	days, err := trend.Per(schema.IntervalDay).Last(30).Get(ctx)
-	if err != nil {
-		return nil, err
-	}
-	points := make([]float64, len(days))
+// lastMonth returns the trend of query's rows by date on each of the last 30
+// days, the sparkline of a stat.
+func lastMonth[M any](query *model.Builder[M], date func(m *M) *time.Time) *widgets.Trend[M] {
+	return widgets.NewTrend(query, date).Per(schema.IntervalDay).Last(30)
+}
+
+// points returns the trend's values, in order.
+func points(days []widgets.TrendValue) []float64 {
+	values := make([]float64, len(days))
 	for i, day := range days {
-		points[i] = day.Aggregate
+		values[i] = day.Aggregate
 	}
 
-	return points, nil
+	return values
 }
 
 // placedAt is when an order was placed, which the overview's windows and

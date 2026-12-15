@@ -150,8 +150,8 @@ pub mod group_filters_grids_sections {
     use halogen::HasOptions;
     use halogen::form::{Form, TextInput};
     use halogen::table::{
-        FilterValue, FiltersGrid, FiltersLayout, FiltersSection, QueryFilter,
-        SelectFilter, Table, TernaryFilter, TextColumn, Width,
+        FiltersGrid, FiltersLayout, FiltersSection, QueryFilter, SelectFilter, Table,
+        TernaryFilter, TextColumn, Width,
     };
     use laravel::db::Builder;
 
@@ -175,7 +175,12 @@ pub mod group_filters_grids_sections {
                     SelectFilter::relationship(Product::category, Category::name)
                         .label("Category"),
                     TernaryFilter::new(Product::featured),
-                    QueryFilter::new("low_stock").label("Low stock").toggle(),
+                    QueryFilter::new("low_stock")
+                        .label("Low stock")
+                        .toggle()
+                        .query_with(|query: Builder<Product>, _user: &User| {
+                            query.filter(Product::stock.lt(10))
+                        }),
                 ))
                 .filters_layout(FiltersLayout::Modal)
                 .filters_form_width(Width::TwoExtraLarge)
@@ -186,15 +191,6 @@ pub mod group_filters_grids_sections {
                         .collapsible()
                         .filters(["low_stock"]),
                 ))
-        }
-
-        #[filter("low_stock")]
-        fn low_stock(
-            query: Builder<Product>,
-            _user: &User,
-            _value: &FilterValue,
-        ) -> Builder<Product> {
-            query.filter(Product::stock.lt(10))
         }
     }
     //#endregion tables/filter-layout/6

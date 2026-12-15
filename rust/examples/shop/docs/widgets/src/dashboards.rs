@@ -195,9 +195,10 @@ pub mod filter_widgets_3 {
             let paid = context
                 .scope::<Order>(Order::query())
                 .filter(Order::status.ne(OrderStatus::Cancelled));
-            let days = Trend::sum(paid, Order::placed_at, Order::total)
+            let days = Trend::of(paid, Order::placed_at)
                 .per(Interval::Day)
                 .between(from, to)
+                .sum(Order::total)
                 .await?;
             Ok(ChartWidget::bar().trend("Revenue", &days))
         }

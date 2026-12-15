@@ -28,11 +28,10 @@ func (RevenuePerWeek) Description() string {
 
 func (RevenuePerWeek) Content(ctx context.Context, c *widgets.Context[models.User, struct{}]) (*widgets.Chart, error) {
 	paid := c.Scope(model.Query[models.Order]()).WhereNe("status", models.OrderStatusCancelled)
-	weeks, err := widgets.Sum(paid, func(o *models.Order) *numeric.Decimal { return &o.Total }).
-		Trend(func(o *models.Order) *time.Time { return &o.PlacedAt }).
+	weeks, err := widgets.NewTrend(paid, func(o *models.Order) *time.Time { return &o.PlacedAt }).
 		Per(schema.IntervalWeek).
 		Last(16).
-		Get(ctx)
+		Sum(ctx, func(o *models.Order) *numeric.Decimal { return &o.Total })
 	if err != nil {
 		return nil, err
 	}

@@ -1,6 +1,6 @@
-//! Custom filters, whose value is a typed [`Input`] that the resource's `#[filter(name)]` method
-//! receives: a [`QueryFilter`](super::query_filter::QueryFilter) whose form collects it, validated by
-//! the form's fields, or a [`HostFilter`] whose control is a component of the host's asset module
+//! Custom filters, whose value is a typed [`Input`] that the filter's `query_with` receives: a
+//! [`QueryFilter`](super::query_filter::QueryFilter) whose form collects it, validated by the form's
+//! fields, or a [`HostFilter`] whose control is a component of the host's asset module
 //! ([`CustomFilter`](crate::custom::CustomFilter)), and the chips that say what each keeps.
 
 use std::marker::PhantomData;
@@ -11,8 +11,10 @@ use serde_json::{Map, Value};
 
 use crate::action::{Input, InputField};
 use crate::form::{FieldAccess, Form, Operation};
+use crate::model_column::HasQuery;
 use crate::resource::BoxFuture;
 use crate::schema::{self, Custom};
+use crate::table::callback::{Argument, QueryClosure};
 use crate::table::{Constraint, Filter, FilterValue, TableFilter, filter_modifiers};
 
 /// A chip above the list that says what a custom filter keeps, which the filter's
@@ -172,7 +174,7 @@ impl<I: Input + Sync> FilterForm for InputForm<I> {
 }
 
 /// The filter that [`CustomFilter::new`](crate::custom::CustomFilter::new) makes, of a `Table<M>`,
-/// whose component writes the input `I`.
+/// whose component writes the input `I`, which its [`query_with`](Self::query_with) receives.
 pub struct HostFilter<M, I> {
     filter: Filter,
     component: &'static str,
@@ -217,6 +219,29 @@ impl<M, I: Input> HostFilter<M, I> {
     }
 }
 
+impl<M: HasQuery, I: Input> HostFilter<M, I> {
+    /// Keeps the records that `query` keeps of the model's query for the panel's user and the input
+    /// that the filter's component wrote, as in
+    /// `query_with(|query, _user: &User, near: &Near| query.filter(Meetup::venue_id.eq(near.venue)))`.
+    /// Without it, the filter keeps every record, which the panel refuses at boot.
+    pub fn query_with<U, F>(mut self, query: F) -> Self
+    where
+        U: Send + Sync + 'static,
+        F: Fn(M::Query, &U, &I) -> M::Query + Send + Sync + 'static,
+    {
+        self.filter.set_closure(QueryClosure::new(
+            move |builder: M::Query, user: &U, argument: &Argument| match argument {
+                Argument::Value(value) => match input::<I>(value) {
+                    Some(input) => query(builder, user, &input),
+                    None => builder,
+                },
+                _ => builder,
+            },
+        ));
+        self
+    }
+}
+
 impl<M: 'static, I: Input + Sync> TableFilter<M> for HostFilter<M, I> {
     fn to_schema(&self) -> schema::Filter {
         schema::CustomFilter {
@@ -235,7 +260,10 @@ impl<M: 'static, I: Input + Sync> TableFilter<M> for HostFilter<M, I> {
     }
 
     fn constraint(&self, value: &FilterValue) -> Option<Constraint> {
-        (value.fields().is_some() && self.decodes(value)).then(|| Constraint::Query(self.filter.name(), value.clone()))
+        match value.fields().is_some() && self.decodes(value) {
+            true => self.filter.queried(Argument::Value(value.clone())),
+            false => None,
+        }
     }
 
     fn form(&self) -> Option<&dyn FilterForm> {
@@ -316,24 +344,25 @@ mod tests {
                 "props": { "zoom": 11 },
             })
         );
-        assert!(
-            filter.filter().is_query(),
-            "the resource's `#[filter(name)]` method applies it"
-        );
+        assert!(filter.filter().is_query(), "its `query_with` keeps the records");
     }
 
     #[test]
     fn a_host_filter_applies_the_input_that_its_component_wrote() {
         let filter = HostFilter::<Post, Near>::new("near", "VenueRadius", Value::Null)
+            .query_with(|mut query, user: &String, near: &Near| {
+                query.push(format!("{user}: venue {} within {} km", near.venue, near.km));
+                query
+            })
             .indicators_with(|near: &Near| vec![Indicator::new(format!("Within {} km", near.km)).removable()]);
         let value = near("3", "5");
+        let Some(Constraint::Query(callback)) = filter.constraint(&value) else {
+            panic!("the filter runs its closure");
+        };
         assert_eq!(
-            filter.constraint(&value),
-            Some(Constraint::Query("near", value.clone()))
+            callback.apply(Vec::<String>::new(), &"ann".to_owned()).unwrap(),
+            ["ann: venue 3 within 5 km"]
         );
-        // What the resource's `#[filter("near")]` method receives, typed.
-        let argument = crate::macro_support::filter_argument::<Near>(&value).unwrap();
-        assert_eq!((argument.venue, argument.km), (3, 5));
         assert_eq!(
             filter.indicators(&value),
             [schema::FilterIndicator {

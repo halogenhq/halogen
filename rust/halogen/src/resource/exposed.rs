@@ -26,7 +26,7 @@ use crate::http::precognition;
 use crate::panel::AnyPanel;
 use crate::resource::pages::{self, Run};
 use crate::schema::RECORD_TITLE;
-use crate::table::{FilterValue, PaginationMode, TAB, Table};
+use crate::table::{FilterValue, PaginationMode, Table};
 use crate::{ModelResource, Resource, ResourcePage};
 
 /// The most records that one page of a client's list holds, whatever the table's page sizes.
@@ -253,7 +253,7 @@ pub async fn exposed_schema<R: ModelResource>(
         fields,
         filters: table.filters_json_schema().to_value(),
         sorts: table.sort_names(),
-        is_searchable: table.search_method().is_some() || !search_columns.is_empty(),
+        is_searchable: table.has_search_callback() || !search_columns.is_empty(),
         search_columns,
         create,
         create_requires,
@@ -1264,9 +1264,7 @@ fn client_query(
     let mut query = TableQuery::default();
     if let Some(read) = request.read {
         match table.tabs.iter().any(|tab| tab.name == read) {
-            true => {
-                query.filters.insert(TAB.to_owned(), FilterValue::One(read));
-            }
+            true => query.tab = Some(read),
             false => {
                 invalid.add("read", format!("`{read}` isn't a tab of these records' list."));
             }
@@ -1291,7 +1289,7 @@ fn client_query(
     }
     let offered = schema.filters.get("properties").and_then(Value::as_object);
     for (name, value) in request.filters {
-        if name == TAB || !offered.is_some_and(|offered| offered.contains_key(&name)) {
+        if !offered.is_some_and(|offered| offered.contains_key(&name)) {
             invalid.add(
                 format!("filters.{name}"),
                 format!("`{name}` isn't a filter of these records."),

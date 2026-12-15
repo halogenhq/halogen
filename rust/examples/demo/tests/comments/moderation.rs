@@ -144,10 +144,7 @@ async fn pending_in_the_header_leads_a_moderator_back_to_the_queue_with_its_coun
             json!({ "label": "2", "color": "warning" }),
         );
     let url = page.prop("actionStates.pending.url").and_then(|url| url.as_str());
-    assert_eq!(
-        url,
-        Some("http://localhost/admin/forge/comments?filter%5Btab%5D=pending")
-    );
+    assert_eq!(url, Some("http://localhost/admin/forge/comments?tab=pending"));
 
     // The count is read on each visit, and an empty queue has none.
     for mut comment in pending {

@@ -20,8 +20,9 @@ func (UnitsByProduct) Heading(*widgets.Context[models.User, struct{}]) string {
 
 func (UnitsByProduct) Content(ctx context.Context, c *widgets.Context[models.User, struct{}]) (*widgets.Chart, error) {
 	items := c.Scope(model.Query[models.OrderItem]())
-	products, err := widgets.Sum(items, func(i *models.OrderItem) *int32 { return &i.Quantity }).
-		Partition(ctx, func(i *models.OrderItem) **models.Product { return &i.Product }, "name")
+	products, err := widgets.NewPartition(items, func(i *models.OrderItem) **models.Product { return &i.Product }).
+		Labels(func(p *models.Product) *string { return &p.Name }).
+		Sum(ctx, func(i *models.OrderItem) *int32 { return &i.Quantity })
 	if err != nil {
 		return nil, err
 	}

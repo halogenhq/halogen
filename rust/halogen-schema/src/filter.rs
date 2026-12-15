@@ -1,10 +1,10 @@
 use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value};
 
-use crate::{Responsive, SelectOption, components};
+use crate::{Form, Responsive, SelectOption, components};
 
 /// A table filter, read from `filter[name]=value`. `component` names the renderer, for example
-/// `TernaryFilter`, and the remaining keys are its props.
+/// `TernaryFilter`, and the remaining keys are its props. A [`BuiltinFilter`] converts into it.
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Filter {
@@ -18,6 +18,201 @@ pub struct Filter {
     #[serde(flatten)]
     pub props: Map<String, Value>,
 }
+
+/// A filter that Halogen ships, with typed props. It converts into the open [`Filter`] that a table
+/// carries, and the renderer tells built-ins apart by their `component`.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(tag = "component")]
+pub enum BuiltinFilter {
+    /// A [`TernaryFilter`].
+    TernaryFilter(TernaryFilter),
+    /// A [`TrashedFilter`].
+    TrashedFilter(TrashedFilter),
+    /// A [`SelectFilter`].
+    SelectFilter(SelectFilter),
+    /// A [`QueryFilter`].
+    QueryFilter(QueryFilter),
+    /// A [`QueryBuilder`].
+    QueryBuilder(QueryBuilder),
+    /// A [`DateFilter`].
+    DateFilter(DateFilter),
+}
+
+impl From<BuiltinFilter> for Filter {
+    fn from(builtin: BuiltinFilter) -> Self {
+        let Ok(filter) = serde_json::to_value(builtin).and_then(serde_json::from_value) else {
+            unreachable!("a built-in filter serializes to an object with its component, name and label");
+        };
+        filter
+    }
+}
+
+macro_rules! builtin_filter {
+    ($ty:ident) => {
+        impl From<$ty> for BuiltinFilter {
+            fn from(filter: $ty) -> Self {
+                Self::$ty(filter)
+            }
+        }
+
+        impl From<$ty> for Filter {
+            fn from(filter: $ty) -> Self {
+                BuiltinFilter::$ty(filter).into()
+            }
+        }
+    };
+}
+
+/// The props every built-in filter has.
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct FilterBase {
+    /// The filter's key in `filter[name]`.
+    pub name: String,
+    /// The filter's label.
+    pub label: String,
+    /// Whether the filter shows whatever the user chose, rather than as the user adds it from the
+    /// "Add filter" menu once another filter is always on.
+    #[serde(default, skip_serializing_if = "components::is_false")]
+    pub always_on: bool,
+}
+
+/// A filter of yes, no or either, `filter[name]=1` or `0`, on a column's value, on whether a column
+/// is set, or through the filter's own query.
+#[serde_with::skip_serializing_none]
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct TernaryFilter {
+    /// The props every filter has.
+    #[serde(flatten)]
+    pub filter: FilterBase,
+    /// The label of the choice that doesn't filter, "All" without one.
+    pub placeholder: Option<String>,
+    /// The label of the choice that keeps the `true`, or set, values, "Yes" without one.
+    pub true_label: Option<String>,
+    /// The label of the choice that keeps the `false`, or null, values, "No" without one.
+    pub false_label: Option<String>,
+    /// The choice while the query string sets none of the table's filters: `1` or `0`.
+    pub default: Option<String>,
+}
+
+builtin_filter!(TernaryFilter);
+
+/// The filter of the records in the trash, `filter[trashed]=1` for them beside the others and `0`
+/// for them alone.
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct TrashedFilter {
+    /// The props every filter has.
+    #[serde(flatten)]
+    pub filter: FilterBase,
+}
+
+builtin_filter!(TrashedFilter);
+
+/// A filter of options, `filter[name]=value`, or with `multiple`, `filter[name][]=value`.
+#[serde_with::skip_serializing_none]
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct SelectFilter {
+    /// The props every filter has.
+    #[serde(flatten)]
+    pub filter: FilterBase,
+    /// The choices' labels, keyed by value, in the order they are shown. A relationship filter that
+    /// loads its related records with the page gets them as the page renders.
+    pub options: Option<Map<String, Value>>,
+    /// The label of the choice that doesn't filter, "All" without one.
+    pub placeholder: Option<String>,
+    /// Whether the user can choose several values.
+    #[serde(default, skip_serializing_if = "components::is_false")]
+    pub multiple: bool,
+    /// Whether the user can search the choices.
+    #[serde(default, skip_serializing_if = "components::is_false")]
+    pub searchable: bool,
+    /// Whether a searchable relationship filter loads its first related records with the page.
+    #[serde(default, skip_serializing_if = "components::is_false")]
+    pub preload: bool,
+    /// Whether a choice keeps the records without a value.
+    #[serde(default, skip_serializing_if = "components::is_false")]
+    pub empty_option: bool,
+    /// The label of the choice that keeps the records without a value, "None" without one.
+    pub empty_option_label: Option<String>,
+    /// The relation whose related records the filter chooses from, in place of fixed options.
+    pub relationship: Option<SelectFilterRelationship>,
+    /// The choice while the query string sets none of the table's filters: a value, or a list of
+    /// them for a `multiple` filter.
+    pub default: Option<FilterDefault>,
+}
+
+builtin_filter!(SelectFilter);
+
+/// The relation of a relationship [`SelectFilter`], whose related records it offers.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct SelectFilterRelationship {
+    /// The relation's name.
+    pub name: String,
+    /// The related model's column that labels each record.
+    pub title_attribute: String,
+}
+
+/// A [`SelectFilter`]'s choice while the query string sets none of the table's filters.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(untagged)]
+pub enum FilterDefault {
+    /// One value.
+    One(String),
+    /// Several values, of a `multiple` filter.
+    Many(Vec<String>),
+}
+
+/// A filter that applies its own query: a checkbox, or a toggle, while `filter[name]=1`, or with a
+/// form, the form's values as `filter[name][field]=value`.
+#[serde_with::skip_serializing_none]
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct QueryFilter {
+    /// The props every filter has.
+    #[serde(flatten)]
+    pub filter: FilterBase,
+    /// Whether the filter shows a toggle rather than a checkbox.
+    #[serde(default, skip_serializing_if = "components::is_false")]
+    pub toggle: bool,
+    /// `1` when the filter is on while the query string sets none of the table's filters.
+    pub default: Option<String>,
+    /// The form that collects the filter's values, in place of the checkbox.
+    pub form: Option<Form>,
+}
+
+builtin_filter!(QueryFilter);
+
+/// A filter of rules that the user builds from the table's constraints.
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct QueryBuilder {
+    /// The props every filter has.
+    #[serde(flatten)]
+    pub filter: FilterBase,
+    /// The constraints and the limits of the rules.
+    #[serde(flatten)]
+    pub props: QueryBuilderProps,
+}
+
+builtin_filter!(QueryBuilder);
+
+/// A filter of a range of days, `filter[name]=from..until`, either end of which may be left out.
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct DateFilter {
+    /// The props every filter has.
+    #[serde(flatten)]
+    pub filter: FilterBase,
+    /// Whether either end may name a minute too, beside its day.
+    #[serde(default, skip_serializing_if = "components::is_false")]
+    pub has_time: bool,
+}
+
+builtin_filter!(DateFilter);
 
 /// The props of a `QueryBuilder` filter, whose rules the query string carries as
 /// `filter[name][..]`: rules keyed by position, each either a constraint's rule,
@@ -208,4 +403,170 @@ pub struct FiltersFormSection {
     pub collapsible: bool,
     /// The names of the filters, in order.
     pub filters: Vec<String>,
+}
+
+#[cfg(test)]
+mod tests {
+    use serde_json::json;
+
+    use super::*;
+    use crate::tests::round_trip;
+
+    fn base(name: &str, label: &str) -> FilterBase {
+        FilterBase {
+            name: name.into(),
+            label: label.into(),
+            always_on: false,
+        }
+    }
+
+    #[test]
+    fn a_ternary_filter_round_trips_with_its_labels() {
+        let published = round_trip(BuiltinFilter::TernaryFilter(TernaryFilter {
+            filter: base("published", "Published"),
+            placeholder: Some("Any".into()),
+            true_label: Some("Published".into()),
+            false_label: Some("Drafts".into()),
+            default: Some("1".into()),
+        }));
+        assert_eq!(
+            published,
+            json!({
+                "component": "TernaryFilter",
+                "name": "published",
+                "label": "Published",
+                "placeholder": "Any",
+                "trueLabel": "Published",
+                "falseLabel": "Drafts",
+                "default": "1",
+            })
+        );
+    }
+
+    #[test]
+    fn a_trashed_filter_is_its_base_alone() {
+        let trashed = round_trip(BuiltinFilter::TrashedFilter(TrashedFilter {
+            filter: base("trashed", "Trashed"),
+        }));
+        assert_eq!(
+            trashed,
+            json!({ "component": "TrashedFilter", "name": "trashed", "label": "Trashed" })
+        );
+    }
+
+    #[test]
+    fn a_select_filter_round_trips_its_options_relationship_and_default() {
+        let status = round_trip(BuiltinFilter::SelectFilter(SelectFilter {
+            filter: FilterBase {
+                always_on: true,
+                ..base("status", "Status")
+            },
+            options: Some(Map::from_iter([("draft".to_owned(), json!("Draft"))])),
+            multiple: true,
+            default: Some(FilterDefault::Many(vec!["draft".into()])),
+            ..SelectFilter::default()
+        }));
+        assert_eq!(
+            status,
+            json!({
+                "component": "SelectFilter",
+                "name": "status",
+                "label": "Status",
+                "alwaysOn": true,
+                "options": { "draft": "Draft" },
+                "multiple": true,
+                "default": ["draft"],
+            })
+        );
+        let author = round_trip(BuiltinFilter::SelectFilter(SelectFilter {
+            filter: base("author", "Author"),
+            relationship: Some(SelectFilterRelationship {
+                name: "author".into(),
+                title_attribute: "name".into(),
+            }),
+            searchable: true,
+            preload: true,
+            empty_option: true,
+            empty_option_label: Some("Nobody".into()),
+            default: Some(FilterDefault::One("3".into())),
+            ..SelectFilter::default()
+        }));
+        assert_eq!(
+            author["relationship"],
+            json!({ "name": "author", "titleAttribute": "name" })
+        );
+        assert_eq!(
+            (&author["emptyOption"], &author["emptyOptionLabel"], &author["default"]),
+            (&json!(true), &json!("Nobody"), &json!("3"))
+        );
+        assert!(author.get("options").is_none() && author.get("multiple").is_none());
+    }
+
+    #[test]
+    fn a_query_filter_round_trips_as_a_toggle_or_a_form() {
+        let mine = round_trip(BuiltinFilter::QueryFilter(QueryFilter {
+            filter: base("mine", "Mine"),
+            toggle: true,
+            default: Some("1".into()),
+            form: None,
+        }));
+        assert_eq!(
+            mine,
+            json!({ "component": "QueryFilter", "name": "mine", "label": "Mine", "toggle": true, "default": "1" })
+        );
+        let reading = round_trip(BuiltinFilter::QueryFilter(QueryFilter {
+            filter: base("reading_time", "Reading time"),
+            form: Some(Form::default()),
+            ..QueryFilter::default()
+        }));
+        assert!(reading["form"].is_object() && reading.get("toggle").is_none());
+    }
+
+    #[test]
+    fn a_query_builder_and_a_date_filter_round_trip() {
+        let builder = round_trip(BuiltinFilter::QueryBuilder(QueryBuilder {
+            filter: base("builder", "Segment"),
+            props: QueryBuilderProps {
+                constraints: Vec::new(),
+                max_rules: 100,
+                max_depth: 5,
+            },
+        }));
+        assert_eq!(
+            builder,
+            json!({
+                "component": "QueryBuilder",
+                "name": "builder",
+                "label": "Segment",
+                "constraints": [],
+                "maxRules": 100,
+                "maxDepth": 5,
+            })
+        );
+        let published = round_trip(BuiltinFilter::DateFilter(DateFilter {
+            filter: base("published_at", "Published at"),
+            has_time: true,
+        }));
+        assert_eq!(published["hasTime"], json!(true));
+    }
+
+    #[test]
+    fn a_built_in_converts_into_the_open_filter() {
+        let filter: Filter = TernaryFilter {
+            filter: base("featured", "Featured"),
+            ..TernaryFilter::default()
+        }
+        .into();
+        assert_eq!(
+            (filter.component.as_str(), filter.name.as_str(), filter.label.as_str()),
+            ("TernaryFilter", "featured", "Featured")
+        );
+        assert!(filter.props.is_empty());
+        let filter: Filter = DateFilter {
+            filter: base("created_at", "Created"),
+            has_time: true,
+        }
+        .into();
+        assert_eq!(filter.props["hasTime"], json!(true));
+    }
 }

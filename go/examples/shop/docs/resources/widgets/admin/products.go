@@ -25,15 +25,15 @@ type StockLevels struct{}
 
 func (StockLevels) Content(ctx context.Context, c *widgets.Context[models.User, struct{}]) (*widgets.StatsOverview, error) {
 	active := c.Scope(model.Query[models.Product]()).WhereEq("status", models.ProductStatusActive)
-	all, err := widgets.Count(active).Label("Active products").Stat(ctx)
+	all, err := widgets.NewStatAggregate(active).Label("Active products").Count(ctx)
 	if err != nil {
 		return nil, err
 	}
-	low, err := widgets.Count(active.WhereBetween("stock", 1, 9)).Label("Low on stock").Stat(ctx)
+	low, err := widgets.NewStatAggregate(active.WhereBetween("stock", 1, 9)).Label("Low on stock").Count(ctx)
 	if err != nil {
 		return nil, err
 	}
-	soldOut, err := widgets.Count(active.WhereLe("stock", 0)).Label("Sold out").Stat(ctx)
+	soldOut, err := widgets.NewStatAggregate(active.WhereLe("stock", 0)).Label("Sold out").Count(ctx)
 	if err != nil {
 		return nil, err
 	}

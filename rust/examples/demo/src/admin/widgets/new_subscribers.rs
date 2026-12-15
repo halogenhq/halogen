@@ -16,15 +16,17 @@ impl Widget for NewSubscribers {
 
     async fn content(context: &Context<'_, Self>) -> laravel::Result<ChartWidget> {
         let days =
-            Trend::count(context.scope::<Subscriber>(Subscriber::query()), Subscriber::created_at).per(Interval::Day);
+            Trend::of(context.scope::<Subscriber>(Subscriber::query()), Subscriber::created_at).per(Interval::Day);
         let filters = context.filters();
         let days = match (filters.from, filters.to) {
-            (None, None) => days.last(30).await?,
+            (None, None) => days.last(30),
             _ => {
                 let (from, to) = filters.days()?;
-                days.between(from, to).await?
+                days.between(from, to)
             }
-        };
+        }
+        .count()
+        .await?;
         Ok(ChartWidget::line().trend("Subscribers", &days))
     }
 }

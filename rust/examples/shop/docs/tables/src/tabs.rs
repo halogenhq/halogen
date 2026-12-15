@@ -59,7 +59,7 @@ pub mod keep_records_condition {
     }
 }
 
-pub mod keep_records_through_method {
+pub mod keep_records_through_a_closure {
     //#region tables/tabs/3
     use halogen::form::{Form, TextInput};
     use halogen::table::{Is, Tab, Table, TextColumn};
@@ -82,23 +82,23 @@ pub mod keep_records_through_method {
         fn table(table: Table<Order>) -> Table<Order> {
             table.columns((TextColumn::new(Order::number),)).tabs([
                 Tab::new("all"),
+                // Open orders placed more than three days ago, which the team ships first.
                 Tab::new("late")
                     .icon(Icon::AlarmClock)
                     .constraint(Order::shipped_at, Is::Null)
-                    .query("late")
+                    .query_with(|query: Builder<Order>, _user: &User| {
+                        query
+                            .filter(
+                                Order::status.is_in([
+                                    OrderStatus::Pending,
+                                    OrderStatus::Processing,
+                                ]),
+                            )
+                            .filter(Order::placed_at.lt(Timestamp::now() - 3.days()))
+                    })
                     .badge_count()
                     .badge_color(Color::Danger),
             ])
-        }
-
-        /// Open orders placed more than three days ago, which the team ships first.
-        #[tab("late")]
-        fn late(query: Builder<Order>, _user: &User) -> Builder<Order> {
-            query
-                .filter(
-                    Order::status.is_in([OrderStatus::Pending, OrderStatus::Processing]),
-                )
-                .filter(Order::placed_at.lt(Timestamp::now() - 3.days()))
         }
     }
     //#endregion tables/tabs/3

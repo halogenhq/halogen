@@ -75,7 +75,7 @@ Serve plain JavaScript under `public`. For TypeScript or bundled dependencies, d
 
 Use the trait and typed props for the kind you need. List fields, columns, entries, filters, layouts, widgets and render hooks in `components`. Put custom pages in `pages`.
 
-A [filter](custom-components.md#add-a-filter) sends `halogen-change` like a field. Its value becomes the input to the resource's `#[filter]` method. A [layout](custom-components.md#add-a-layout) receives children in its light DOM. Give each child a corresponding `<slot>` in the shadow root so the panel can render fields with their labels and theme.
+A [filter](custom-components.md#add-a-filter) sends `halogen-change` like a field. Its value becomes the typed input that the filter's `query_with` closure receives. A [layout](custom-components.md#add-a-layout) receives children in its light DOM. Give each child a corresponding `<slot>` in the shadow root so the panel can render fields with their labels and theme.
 
 To distribute the element in a [plugin](../plugins/build.md), embed its module, target `CustomElements` and declare its schema version.
 

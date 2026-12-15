@@ -3,7 +3,7 @@ use halogen::widgets::{Context, Stat, StatsOverviewWidget, Widget};
 {{ imports }}
 
 /// The number of {{ plural }} that the user may list, beside which more figures go, such as
-/// `Stat::sum(Order::total)`.
+/// `Stat::of(Order::query()).sum(Order::total)`.
 #[derive(Widget)]
 pub struct {{ widget }};
 
@@ -14,6 +14,6 @@ impl Widget for {{ widget }} {
 
     async fn content(context: &Context<'_, Self>) -> laravel::Result<StatsOverviewWidget> {
         let {{ variable }} = context.scope::<{{ model }}>({{ model }}::query());
-        Ok(StatsOverviewWidget::new([Stat::count::<{{ model }}>().query({{ variable }}).await?]))
+        Ok(StatsOverviewWidget::new([Stat::of({{ variable }}).count().await?]))
     }
 }

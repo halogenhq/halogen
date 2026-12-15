@@ -19,9 +19,9 @@ This `ShopOverview` compares the last 30 days with the preceding 30. Both cards 
 
 ::include[../../../rust/examples/shop/docs/widgets/src/stats.rs#widgets/stats/1]{meta='title="src/admin/widgets/shop_overview.rs"'}
 
-Configure the aggregate before `.await?`. Awaiting returns a `Stat` you can format, color and link. The renderer formats numbers in the page locale, preserves text and shows a dash for a missing value.
+A computed card reads in one shape: `Stat::of` takes the query, `label` and `compare_previous` shape the card, and the aggregate, `count`, `sum`, `avg`, `min` or `max`, ends the chain and runs it. Awaiting it returns a `Stat` you can format, color and link. The renderer formats numbers in the page locale, preserves text and shows a dash for a missing value.
 
-**Binds to** model queries or values you supply to `Stat::new`.
+**Binds to** a model's query, or values you supply to `Stat::new`.
 
 **Compiles only on** numeric columns for sums, averages and extrema, including optional numbers. Comparisons require a date or timestamp column.
 
@@ -32,9 +32,9 @@ Configure the aggregate before `.await?`. Awaiting returns a `Stat` you can form
 | [Cards](#cards) | `StatsOverviewWidget::new` | Iterable of `Stat` | Arrange cards in order |
 | [Empty content](#empty-content) | `empty_state` | `EmptyState` | Explain an empty overview |
 | [Supplied values](#supplied-values) | `Stat::new` | Label, value | Display application data |
-| [Counts](#counts) | `Stat::count` | Model type | Count rows |
+| [Counts](#counts) | `count` | No argument | Count rows |
 | [Numeric aggregates](#numeric-aggregates) | `sum`, `avg`, `min`, `max` | Numeric column | Compute a figure |
-| [Record scope](#record-scope) | `query` | Builder | Restrict records |
+| [Record scope](#record-scope) | `Stat::of` | Builder | Choose the records |
 | [Labels](#labels) | `label` | Text | Name an aggregate |
 | [Period comparisons](#period-comparisons) | `compare_previous` | Date column, days | Compare adjacent periods |
 | [Money](#money) | `money` | Currency code | Format an amount |
@@ -73,13 +73,13 @@ Pass a label and a value convertible to JSON to `Stat::new`. Use this for text o
 
 ### Counts
 
-Inside the overview's card array, await a count over the customers the user can reach. The default label is the model's plural.
+Inside the overview's card array, count the customers the user can reach. The default label is the model's name in the plural, as its resource's navigation item is.
 
 ::include[../../../rust/examples/shop/docs/widgets/src/stats.rs#widgets/stats/5]
 
 ### Numeric aggregates
 
-Use a closure such as `let orders = || context.scope::<Order>(Order::query())` to give each card its own builder. Add these two entries to the array for average and largest order totals.
+Use a closure such as `let orders = || context.scope::<Order>(Order::query())` to give each card its own builder. Add these two entries to the array for average and largest order totals. The default label is the column's.
 
 ::include[../../../rust/examples/shop/docs/widgets/src/stats.rs#widgets/stats/6]
 
@@ -89,13 +89,15 @@ The database computes integer and floating-point averages as floats. For a decim
 
 ### Record scope
 
-Pass `query` before awaiting. Without it, the aggregate starts with the model's base query. This count applies the resource scope and then matches products at zero stock.
+`Stat::of` takes the query whose rows the card aggregates, and every card names one. `Order::query()` reads all of a model's records, and `context.scope` narrows a query to the resource's scope for the user. This count applies the resource scope and then matches products at zero stock.
 
 ::include[../../../rust/examples/shop/docs/widgets/src/stats.rs#widgets/stats/7]
 
+The query names its model, so a count needs no column to know what it counts.
+
 ### Labels
 
-Use `label` to replace the model or column label before executing the query. **Out of stock** tells the user what the count excludes.
+Use `label` to replace the model or column label before the terminal call runs the query. **Out of stock** tells the user what the count excludes.
 
 ### Period comparisons
 
@@ -103,7 +105,7 @@ Use `compare_previous` to run the same aggregate for two adjacent periods. This 
 
 ::include[../../../rust/examples/shop/docs/widgets/src/stats.rs#widgets/stats/8]
 
-Zero days counts as one. A rise uses the success color and a fall the danger color. A zero or missing previous value suppresses the comparison.
+Zero days counts as one. A rise uses the success color and a fall the danger color. A zero or missing previous value suppresses the comparison. The comparison copies the query, so its builder must be `Clone`, as laravel-rust's `Builder` is.
 
 ### Money
 
@@ -131,7 +133,7 @@ Use `description` to put the reporting period below the value. Add `description_
 
 ### Sparklines
 
-Pass at least two ordered points to `chart`. This code uses the full scoped order count for the card and the last 30 daily counts for the line.
+Pass at least two ordered points to `chart`. This code uses the full scoped order count for the card and the last 30 daily counts of a [trend](charts.md#trends) for the line.
 
 ::include[../../../rust/examples/shop/docs/widgets/src/stats.rs#widgets/stats/12]
 
@@ -151,7 +153,7 @@ For panel-aware links, import `ListUrl` from `halogen::widgets`. In a function r
 
 ::include[../../../rust/examples/shop/docs/widgets/src/stats.rs#widgets/stats/15]
 
-`tab` takes a tab name. `filter` takes a typed column and value. Use `filter_named` for another filter key. Building the URL requires a registered panel.
+`tab` takes a tab name, which the list reads from `?tab=`. `filter` takes a typed column and value. Use `filter_named` for another filter key. Building the URL requires a registered panel.
 
 ## Testing
 

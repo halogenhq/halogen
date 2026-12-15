@@ -209,9 +209,9 @@ pub mod widgets {
                 .scope::<Product>(Product::query())
                 .filter(Product::status.eq(ProductStatus::Active))
                 .filter(Product::stock.eq(0));
-            Ok(StatsOverviewWidget::new([Stat::count::<Product>()
-                .query(sold_out)
+            Ok(StatsOverviewWidget::new([Stat::of(sold_out)
                 .label("Out of stock")
+                .count()
                 .await?]))
         }
     }

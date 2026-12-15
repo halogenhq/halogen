@@ -3,12 +3,13 @@ use std::marker::PhantomData;
 use schemars::Schema;
 
 use crate::form::json_schema::one_of;
-use crate::model_column::{ModelColumn, Ternary};
+use crate::model_column::{HasQuery, ModelColumn, Ternary};
 use crate::schema;
+use crate::table::callback::{Argument, QueryClosure};
 use crate::table::{Constraint, Filter, FilterValue, TableFilter, filter};
 
 /// Filters on yes, no or either: a `bool` or `Option<bool>` column on its value, another nullable
-/// column on whether it is set, or what the resource's `#[ternary(name)]` method makes of the choice.
+/// column on whether it is set, or what its [`query_with`](Self::query_with) makes of the choice.
 ///
 /// ```ignore
 /// TernaryFilter::new(User::email_verified_at)
@@ -19,8 +20,8 @@ use crate::table::{Constraint, Filter, FilterValue, TableFilter, filter};
 /// ```
 pub struct TernaryFilter<M> {
     filter: Filter,
+    schema: schema::TernaryFilter,
     checks_null: bool,
-    method: Option<&'static str>,
     model: PhantomData<fn() -> M>,
 }
 
@@ -28,8 +29,8 @@ impl<M> std::fmt::Debug for TernaryFilter<M> {
     fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         formatter
             .debug_struct("TernaryFilter")
+            .field("name", &self.filter.name())
             .field("checks_null", &self.checks_null)
-            .field("method", &self.method)
             .finish_non_exhaustive()
     }
 }
@@ -41,66 +42,76 @@ impl<M> TernaryFilter<M> {
         C: ModelColumn<M>,
         C::Value: Ternary,
     {
-        Self {
-            filter: Filter::new(column.name()),
-            checks_null: <C::Value as Ternary>::should_check_null(),
-            method: None,
-            model: PhantomData,
-        }
+        Self::with_filter(Filter::new(column.name()), <C::Value as Ternary>::should_check_null())
     }
 
-    /// A filter of yes, no or either that the resource's `#[ternary(name)]` method applies, which
-    /// receives `Some(true)`, `Some(false)` or `None` for either, as a condition that no column
-    /// holds: "Has comments" through the post's comments.
+    /// A filter of yes, no or either on no column, which keeps the records that its
+    /// [`query_with`](Self::query_with) keeps for the choice: "Has comments" through the post's
+    /// comments.
     ///
     /// ```ignore
-    /// #[ternary("has_comments")]
-    /// fn has_comments(query: Builder<Post>, user: &User, value: Option<bool>) -> Builder<Post> {
-    ///     match value {
-    ///         Some(true) => query.filter(Post::comments.exists()),
-    ///         Some(false) => query.filter(!Post::comments.exists()),
-    ///         None => query,
-    ///     }
-    /// }
+    /// TernaryFilter::query("has_comments").query_with(|query, _user: &User, value| match value {
+    ///     Some(true) => query.filter(Post::comments.exists()),
+    ///     Some(false) => query.filter(!Post::comments.exists()),
+    ///     None => query,
+    /// })
     /// ```
     pub fn query(name: &'static str) -> Self {
-        Self {
-            filter: Filter::query(name),
-            checks_null: false,
-            method: Some(name),
-            model: PhantomData,
-        }
+        Self::with_filter(Filter::query(name), false)
     }
 
-    /// The resource's `#[ternary(name)]` method that applies the filter, if any.
-    pub fn method(&self) -> Option<&'static str> {
-        self.method
+    fn with_filter(filter: Filter, checks_null: bool) -> Self {
+        Self {
+            filter,
+            schema: schema::TernaryFilter::default(),
+            checks_null,
+            model: PhantomData,
+        }
     }
 
     /// Sets the label of the choice that doesn't filter. The renderer says "All" without one.
     pub fn placeholder(mut self, placeholder: impl Into<String>) -> Self {
-        self.filter.prop("placeholder", placeholder.into());
+        self.schema.placeholder = Some(placeholder.into());
         self
     }
 
     /// Sets the label of the choice that keeps `true`, or set, values. The renderer says "Yes"
     /// without one.
     pub fn true_label(mut self, label: impl Into<String>) -> Self {
-        self.filter.prop("trueLabel", label.into());
+        self.schema.true_label = Some(label.into());
         self
     }
 
     /// Sets the label of the choice that keeps `false`, or null, values. The renderer says "No"
     /// without one.
     pub fn false_label(mut self, label: impl Into<String>) -> Self {
-        self.filter.prop("falseLabel", label.into());
+        self.schema.false_label = Some(label.into());
         self
     }
 
     /// Keeps the `true`, or set, values while the query string sets none of the table's filters, as
     /// when the list first opens, or the `false`, or null, ones with `default(false)`.
     pub fn default(mut self, value: bool) -> Self {
-        self.filter.prop("default", if value { "1" } else { "0" });
+        self.schema.default = Some(if value { "1" } else { "0" }.to_owned());
+        self
+    }
+}
+
+impl<M: HasQuery> TernaryFilter<M> {
+    /// Keeps the records that `query` keeps of the model's query for the panel's user and the
+    /// choice: `Some(true)` for yes, `Some(false)` for no, and `None` while the filter is blank, as
+    /// Filament's `queries` does. On a filter of a column, it replaces the column's condition.
+    pub fn query_with<U, F>(mut self, query: F) -> Self
+    where
+        U: Send + Sync + 'static,
+        F: Fn(M::Query, &U, Option<bool>) -> M::Query + Send + Sync + 'static,
+    {
+        self.filter.set_closure(QueryClosure::new(
+            move |builder: M::Query, user: &U, argument: &Argument| match argument {
+                Argument::Choice(value) => query(builder, user, *value),
+                _ => builder,
+            },
+        ));
         self
     }
 }
@@ -109,7 +120,11 @@ filter!(TernaryFilter);
 
 impl<M: 'static> TableFilter<M> for TernaryFilter<M> {
     fn to_schema(&self) -> schema::Filter {
-        self.filter.to_schema("TernaryFilter")
+        schema::TernaryFilter {
+            filter: self.filter.base(),
+            ..self.schema.clone()
+        }
+        .into()
     }
 
     fn filter(&self) -> &Filter {
@@ -122,8 +137,8 @@ impl<M: 'static> TableFilter<M> for TernaryFilter<M> {
             "0" | "false" => false,
             _ => return None,
         };
-        if let Some(method) = self.method {
-            return Some(Constraint::TernaryQuery(method, Some(value)));
+        if self.filter.closure().is_some() {
+            return self.filter.queried(Argument::Choice(Some(value)));
         }
         let column = self.filter.column()?;
         Some(match (self.checks_null, value) {
@@ -134,17 +149,16 @@ impl<M: 'static> TableFilter<M> for TernaryFilter<M> {
     }
 
     fn blank_constraint(&self) -> Option<Constraint> {
-        self.method.map(|method| Constraint::TernaryQuery(method, None))
-    }
-
-    fn ternary_method(&self) -> Option<&'static str> {
-        self.method
+        self.filter.queried(Argument::Choice(None))
     }
 
     /// `true` or `false`, titled by the labels that the filter sets.
     fn json_schema(&self) -> Schema {
-        let label = |key| self.filter.prop_text(key).unwrap_or_default();
-        one_of([(true.into(), label("trueLabel")), (false.into(), label("falseLabel"))])
+        let label = |label: &Option<String>| label.clone().unwrap_or_default();
+        one_of([
+            (true.into(), label(&self.schema.true_label)),
+            (false.into(), label(&self.schema.false_label)),
+        ])
     }
 }
 
@@ -175,6 +189,42 @@ mod tests {
                 "default": "0",
             })
         );
+    }
+
+    fn choice(filter: &TernaryFilter<Post>, value: Option<&str>) -> Vec<String> {
+        let constraint = match value {
+            Some(value) => filter.constraint(&value.into()),
+            None => filter.blank_constraint(),
+        };
+        let Some(Constraint::Query(callback)) = constraint else {
+            panic!("{value:?} runs the filter's closure");
+        };
+        callback.apply(Vec::<String>::new(), &"ann".to_owned()).unwrap()
+    }
+
+    #[test]
+    fn its_closure_gets_the_choice_and_none_while_it_is_blank() {
+        let filter = TernaryFilter::<Post>::query("has_comments").query_with(|mut query, user: &String, value| {
+            query.push(format!("{user}: {value:?}"));
+            query
+        });
+        assert_eq!(filter.filter().column(), None);
+        assert_eq!(choice(&filter, Some("1")), ["ann: Some(true)"]);
+        assert_eq!(choice(&filter, Some("false")), ["ann: Some(false)"]);
+        assert_eq!(choice(&filter, None), ["ann: None"]);
+        assert_eq!(filter.constraint(&"maybe".into()), None);
+    }
+
+    #[test]
+    fn a_closure_replaces_a_columns_condition() {
+        let plain = TernaryFilter::<Post>::new(Post::PUBLISHED);
+        assert_eq!(plain.blank_constraint(), None);
+        let queried = TernaryFilter::<Post>::new(Post::PUBLISHED).query_with(|mut query, _: &String, value| {
+            query.push(format!("published: {value:?}"));
+            query
+        });
+        assert_eq!(choice(&queried, Some("0")), ["published: Some(false)"]);
+        assert_eq!(choice(&queried, None), ["published: None"]);
     }
 
     #[test]

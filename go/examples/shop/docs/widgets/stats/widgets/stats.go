@@ -37,7 +37,7 @@ func Carrier() *widgets.Stat {
 // CustomerCount counts the customers whom the user may list, labelled
 // Customers.
 func CustomerCount(ctx context.Context, c *widgets.Context[models.User, struct{}]) (*widgets.Stat, error) {
-	return widgets.Count(c.Scope(model.Query[models.Customer]())).Stat(ctx)
+	return widgets.NewStatAggregate(c.Scope(model.Query[models.Customer]())).Count(ctx)
 }
 
 //#endregion widgets/stats/5
@@ -48,11 +48,11 @@ func CustomerCount(ctx context.Context, c *widgets.Context[models.User, struct{}
 func OrderSizes(ctx context.Context, c *widgets.Context[models.User, struct{}]) ([]*widgets.Stat, error) {
 	orders := c.Scope(model.Query[models.Order]())
 	total := func(o *models.Order) *numeric.Decimal { return &o.Total }
-	average, err := widgets.Avg(orders, total).Label("Average order").Stat(ctx)
+	average, err := widgets.NewStatAggregate(orders).Label("Average order").Avg(ctx, total)
 	if err != nil {
 		return nil, err
 	}
-	largest, err := widgets.Max(orders, total).Label("Largest order").Stat(ctx)
+	largest, err := widgets.NewStatAggregate(orders).Label("Largest order").Max(ctx, total)
 	if err != nil {
 		return nil, err
 	}
@@ -66,7 +66,7 @@ func OrderSizes(ctx context.Context, c *widgets.Context[models.User, struct{}]) 
 
 // OutOfStock counts the products that none are left of.
 func OutOfStock(ctx context.Context, c *widgets.Context[models.User, struct{}]) (*widgets.Stat, error) {
-	return widgets.Count(c.Scope(model.Query[models.Product]()).WhereEq("stock", 0)).Label("Out of stock").Stat(ctx)
+	return widgets.NewStatAggregate(c.Scope(model.Query[models.Product]()).WhereEq("stock", 0)).Label("Out of stock").Count(ctx)
 }
 
 //#endregion widgets/stats/7
@@ -76,10 +76,10 @@ func OutOfStock(ctx context.Context, c *widgets.Context[models.User, struct{}]) 
 // NewCustomers counts the customers of the last 30 days, against the 30
 // days before.
 func NewCustomers(ctx context.Context, c *widgets.Context[models.User, struct{}]) (*widgets.Stat, error) {
-	return widgets.Count(c.Scope(model.Query[models.Customer]())).
+	return widgets.NewStatAggregate(c.Scope(model.Query[models.Customer]())).
 		ComparePrevious(func(customer *models.Customer) *time.Time { return &customer.CreatedAt }, 30).
 		Label("New customers").
-		Stat(ctx)
+		Count(ctx)
 }
 
 //#endregion widgets/stats/8
@@ -117,11 +117,10 @@ func Returns() *widgets.Stat {
 // days under the count.
 func DailyOrders(ctx context.Context, c *widgets.Context[models.User, struct{}]) (*widgets.Stat, error) {
 	orders := c.Scope(model.Query[models.Order]())
-	days, err := widgets.Count(orders).
-		Trend(func(o *models.Order) *time.Time { return &o.PlacedAt }).
+	days, err := widgets.NewTrend(orders, func(o *models.Order) *time.Time { return &o.PlacedAt }).
 		Per(schema.IntervalDay).
 		Last(30).
-		Get(ctx)
+		Count(ctx)
 	if err != nil {
 		return nil, err
 	}
@@ -129,7 +128,7 @@ func DailyOrders(ctx context.Context, c *widgets.Context[models.User, struct{}])
 	for i, day := range days {
 		points[i] = day.Aggregate
 	}
-	stat, err := widgets.Count(orders).Stat(ctx)
+	stat, err := widgets.NewStatAggregate(orders).Count(ctx)
 	if err != nil {
 		return nil, err
 	}

@@ -118,16 +118,16 @@ List both display names in the module so the renderer can resolve the cell and e
 
 ## Add a filter
 
-Use a [custom filter](../tables/filter-basics.md) to keep products between two stock levels. The slider receives `StockSliderProps` with an upper limit of 100. Its `Value` is a `StockBounds` input with both thumb positions.
+Use a [custom filter](../tables/filter-basics.md) to keep products between two stock levels. The slider receives `StockSliderProps` with an upper limit of 100. Its `Value` is a `StockBounds` input with both thumb positions, and `query_with` keeps the products whose stock lies between them.
 
 ::include[../../../rust/examples/shop/docs/extending/src/custom_components.rs#extending/custom-components/11]{meta='title="src/admin/resources/products.rs"'}
 
-The browser sends a range such as `filter[stock][min]=10&filter[stock][max]=40`. The `#[filter("stock")]` method takes a `Builder<Product>`, the user and `&StockBounds`. Both endpoints count. `indicators_with` gives the user a removable range indicator. Without it the indicator uses the filter label.
+The browser sends a range such as `filter[stock][min]=10&filter[stock][max]=40`. The closure takes a `Builder<Product>`, the user and the decoded `&StockBounds`, and both endpoints count. `indicators_with` gives the user a removable range indicator. Without it the indicator uses the filter label.
 
-If the input can't decode, for example `filter[stock][min]=ten`, the list omits the stock condition and its indicator. As with [QueryFilter](../tables/query-filter.md#schema), omitting the matching method fails the boot check.
+If the input can't decode, for example `filter[stock][min]=ten`, the list omits the stock condition and its indicator. As with a [QueryFilter](../tables/query-filter.md#schema), a custom filter without `query_with` would keep every record, so the panel refuses to boot.
 
 ```text
-ProductResource can't apply `QueryFilter::new("stock")`: add a `#[filter("stock")]` method
+ProductResource's `stock` filter keeps every record: give it its query with `query_with`
 ```
 
 ## Add a layout

@@ -23,8 +23,8 @@ mod widget;
 
 pub(crate) use aggregate::decimal_average;
 pub use aggregate::{
-    Aggregate, Aggregates, Function, Number, Partition, PartitionLabels, PartitionValue, StatAggregate, Summable,
-    Trend, TrendRow, TrendValue, Within,
+    Aggregate, AggregateQuery, Aggregates, Function, Number, Partition, PartitionLabels, PartitionValue, StatAggregate,
+    Summable, Trend, TrendRow, TrendValue, Within,
 };
 pub use chart::{ChartFilter, ChartWidget, Dataset};
 pub use halogen_macros::Widget;

@@ -117,8 +117,8 @@ impl<M: 'static> Table<M> {
     /// they keep.
     ///
     /// The panel refuses to boot when the browser can't do what the table asks of it: a group, a
-    /// sort through a method or through other columns than the column's own, a search through a
-    /// method or in a column that no column shows, a mode other than one page, or a
+    /// sort through a closure or through other columns than the column's own, a search through a
+    /// closure or in a column that no column shows, a mode other than one page, or a
     /// `max_selectable_records` above the row cap, [`MAX_CLIENT_SIDE_RECORDS`].
     pub fn client_side(self) -> Self {
         let mut table = self.without_pagination();
@@ -288,9 +288,9 @@ impl<M: 'static> Table<M> {
                 ));
             }
         }
-        if let Some(method) = self.search_method() {
+        if self.has_search_callback() {
             problems.push(format!(
-                "{owner} can't search through `{method}` in the browser: remove `search_by({method:?})` or \
+                "{owner} can't search through its `search_with` in the browser: remove `search_with(..)` or \
                  `client_side()`"
             ));
         }

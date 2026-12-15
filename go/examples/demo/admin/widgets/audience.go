@@ -25,11 +25,11 @@ func (NewSubscribers) Heading(*widgets.Context[models.User, DashboardFilters]) s
 }
 
 func (NewSubscribers) Content(ctx context.Context, c *widgets.Context[models.User, DashboardFilters]) (*widgets.Chart, error) {
-	days := widgets.Count(c.Scope(model.Query[models.Subscriber]())).Trend(subscribed).Per(schema.IntervalDay)
+	days := widgets.NewTrend(c.Scope(model.Query[models.Subscriber]()), subscribed).Per(schema.IntervalDay)
 	if filters := c.Filters(); filters.From != nil || filters.To != nil {
 		days = days.Between(filters.Days(ctx))
 	}
-	trend, err := days.Get(ctx)
+	trend, err := days.Count(ctx)
 	if err != nil {
 		return nil, err
 	}
@@ -69,13 +69,13 @@ func (AudienceGrowth) Heading(*widgets.Context[models.User, struct{}]) string {
 
 func (AudienceGrowth) Content(ctx context.Context, c *widgets.Context[models.User, struct{}]) (*widgets.Chart, error) {
 	period := c.ChartFilter(growthPeriods...)
-	trend := widgets.Count(c.Scope(model.Query[models.Subscriber]())).Trend(subscribed)
+	trend := widgets.NewTrend(c.Scope(model.Query[models.Subscriber]()), subscribed)
 	if period == GrowthPeriodYearly {
 		trend = trend.Per(schema.IntervalYear).Last(10)
 	} else {
 		trend = trend.Per(schema.IntervalMonth).Last(12)
 	}
-	buckets, err := trend.Get(ctx)
+	buckets, err := trend.Count(ctx)
 	if err != nil {
 		return nil, err
 	}

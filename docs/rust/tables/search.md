@@ -1,6 +1,6 @@
 ---
 title: Search a table
-description: Configure global and column searches, folding, indexed search modes and resource-defined search methods.
+description: Configure global and column searches, folding, indexed search modes and a search closure of your own.
 type: how-to
 related:
   - tables/column-basics
@@ -71,7 +71,7 @@ A foreign-key lookup reads up to 1,000 related keys before switching to a subque
 
 ## Choose a search mode
 
-`Table::search_mode` defaults to `SearchMode::Contains` for substring matching. Other modes change how the model's text columns match. Related and non-text targets keep their own rules. Browser tables and custom search methods require `Contains` at boot.
+`Table::search_mode` defaults to `SearchMode::Contains` for substring matching. Other modes change how the model's text columns match. Related and non-text targets keep their own rules. Browser tables and a `search_with` closure require `Contains` at boot.
 
 ### Trigram matching [#trigram]
 
@@ -111,13 +111,15 @@ laravel-rust = { version = "0.3", features = ["database-postgres", "search"] }
 
 The engine supplies up to 1,000 keys. The server then applies the resource scope, tab, filters and sort. Above the cap, the list asks the user to narrow the search.
 
-## Search through a method of yours
+## Search through a closure of yours
 
-Pair `Table::search_by` with a `#[search]` method of the same name. In this resource, `number_or_notes` takes a `Builder<Order>`, a user and the complete `&str`. It returns orders whose number equals the input or whose notes match the `LIKE` pattern.
+`Table::search_with` replaces the searchable columns with a closure that takes the `Builder<Order>`, the panel's user and the whole search as `&str`. In this resource, it keeps the orders whose number equals the input or whose notes match the `LIKE` pattern.
 
 ::include[../../../rust/examples/shop/docs/tables/src/search.rs#tables/search/13]{meta='title="src/admin/resources/orders.rs"'}
 
-The method supplies the global search conditions. An unmatched method or declaration fails boot. Set `search_placeholder` to tell users what to enter since the default can't infer the method's targets.
+The closure supplies the global search conditions, and the table shows its search box without a searchable column. Set `search_placeholder` to tell users what to enter, since the default can't name the closure's targets.
+
+The panel refuses to boot when the closure's user isn't the panel's user type, and when the table also sets a search mode other than `Contains`. A guest's search runs no closure, so it finds a guest no record.
 
 ## Test a search
 
@@ -131,7 +133,7 @@ Order numbers are unique, and the seed numbers its orders `10001` through `10320
 
 ### The search box doesn't show
 
-Check what the user can see. The list needs a searchable column, a table search target or a custom search method. A column hidden by policy can't supply a search target for that user.
+Check what the user can see. The list needs a searchable column, a table search target or a `search_with` closure. A column hidden by policy can't supply a search target for that user.
 
 ### "pho" doesn't find "Phở" on SQLite
 

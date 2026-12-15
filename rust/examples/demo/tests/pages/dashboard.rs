@@ -322,7 +322,7 @@ async fn the_pending_comments_page_under_their_own_name(app: Application) -> lar
         "widget:pending-comments.query.sort",
         json!([{ "name": "created_at", "descending": true }]),
     )
-    .equals("widget:pending-comments.query.filters.tab", "pending")
+    .equals("widget:pending-comments.query.tab", "pending")
     .equals("widget:pending-comments.records.per_page", 10)
     .equals("widget:pending-comments.records.prev_cursor", Value::Null)
     .has_count("widget:pending-comments.records.data", 10)
@@ -369,7 +369,7 @@ async fn the_pending_comments_open_the_tab_the_moderator_picks(app: Application)
     tab("")
         .await
         .assert_halogen_partial_reload()
-        .equals("widget:pending-comments.query.filters.tab", "pending");
+        .equals("widget:pending-comments.query.tab", "pending");
     for (query, name, author) in [
         ("pending-comments[tab]=approved", "approved", "Approved"),
         (
@@ -382,7 +382,7 @@ async fn the_pending_comments_open_the_tab_the_moderator_picks(app: Application)
         tab(query)
             .await
             .assert_halogen_partial_reload()
-            .equals("widget:pending-comments.query.filters.tab", name)
+            .equals("widget:pending-comments.query.tab", name)
             .has_count("widget:pending-comments.records.data", 1)
             .equals("widget:pending-comments.records.data.0.author_name", author);
     }
@@ -390,7 +390,7 @@ async fn the_pending_comments_open_the_tab_the_moderator_picks(app: Application)
     tab("pending-comments[tab]=spam&pending-comments[filter][trashed]=0")
         .await
         .assert_halogen_partial_reload()
-        .equals("widget:pending-comments.query.filters.tab", "spam");
+        .equals("widget:pending-comments.query.tab", "spam");
     Ok(())
 }
 
@@ -450,12 +450,13 @@ async fn a_trend_buckets_rows_by_their_calendar_date(_app: Application) -> larav
     }
     let trend = async |trend: Trend<Subscriber>| -> laravel::Result<Vec<(String, f64)>> {
         Ok(trend
+            .count()
             .await?
             .into_iter()
             .map(|value| (value.label(), value.aggregate))
             .collect())
     };
-    let count = || Trend::count(Subscriber::query(), Subscriber::created_at);
+    let count = || Trend::of(Subscriber::query(), Subscriber::created_at);
     // The range compares the column itself, which its index finds, and the date only buckets it.
     let ranged = Queries::matching(|sql| {
         let filter = sql
@@ -585,19 +586,17 @@ async fn a_stat_adds_up_a_column(_app: Application) -> laravel::Result<()> {
     }
 
     let value = |stat: Stat| serde_json::to_value(stat).map(|stat| stat["value"].clone());
-    assert_eq!(value(Stat::count::<Post>().await?)?, json!(3));
-    assert_eq!(value(Stat::sum(Post::fee).await?)?, json!(1_250_000));
-    assert_eq!(value(Stat::sum(Post::reading_time).await?)?, json!(11));
-    assert_eq!(value(Stat::avg(Post::reading_time).await?)?, json!(5.5));
-    assert_eq!(value(Stat::min(Post::reading_time).await?)?, json!(4));
-    assert_eq!(value(Stat::max(Post::fee).await?)?, json!(1_050_000));
+    let posts = || Stat::of(Post::query());
+    assert_eq!(value(posts().count().await?)?, json!(3));
+    assert_eq!(value(posts().sum(Post::fee).await?)?, json!(1_250_000));
+    assert_eq!(value(posts().sum(Post::reading_time).await?)?, json!(11));
+    assert_eq!(value(posts().avg(Post::reading_time).await?)?, json!(5.5));
+    assert_eq!(value(posts().min(Post::reading_time).await?)?, json!(4));
+    assert_eq!(value(posts().max(Post::fee).await?)?, json!(1_050_000));
+    let none = || Stat::of(Post::query().filter(Post::id.eq(0)));
+    assert_eq!(value(none().sum(Post::fee).await?)?, json!(0), "no rows add up to 0");
     assert_eq!(
-        value(Stat::sum(Post::fee).query(Post::query().filter(Post::id.eq(0))).await?)?,
-        json!(0),
-        "no rows add up to 0"
-    );
-    assert_eq!(
-        value(Stat::max(Post::fee).query(Post::query().filter(Post::id.eq(0))).await?)?,
+        value(none().max(Post::fee).await?)?,
         Value::Null,
         "no rows have no largest value"
     );
@@ -631,7 +630,7 @@ async fn the_overview_counts_the_readers_comments_and_meetups_ahead(app: Applica
         .equals("widget:audience-overview.stats.1.value", 1)
         .equals(
             "widget:audience-overview.stats.1.url",
-            "http://localhost/admin/forge/comments?filter%5Btab%5D=pending",
+            "http://localhost/admin/forge/comments?tab=pending",
         )
         .equals("widget:audience-overview.stats.2.value", 1);
     Ok(())

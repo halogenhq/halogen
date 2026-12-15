@@ -319,17 +319,7 @@ fn rejected(error: syn::Error, item: proc_macro2::TokenStream) -> proc_macro2::T
     };
     let declared = resource::generics::unit_struct(name, user.as_ref());
     block.trait_ = None;
-    // The marks of a resource's marked methods are for the macro alone.
     block.items.retain(|item| matches!(item, syn::ImplItem::Fn(_)));
-    for item in &mut block.items {
-        if let syn::ImplItem::Fn(function) = item {
-            function.attrs.retain(|attr| {
-                !["filter", "search", "sort", "tab", "ternary"]
-                    .iter()
-                    .any(|mark| attr.path().is_ident(mark))
-            });
-        }
-    }
     quote::quote! {
         #error
 

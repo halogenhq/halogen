@@ -233,11 +233,11 @@ filter!(QueryBuilder);
 
 impl<M: 'static> TableFilter<M> for QueryBuilder<M> {
     fn to_schema(&self) -> schema::Filter {
-        let mut schema = self.filter.to_schema("QueryBuilder");
-        if let Ok(Value::Object(props)) = serde_json::to_value(self.props()) {
-            schema.props.extend(props);
+        schema::QueryBuilder {
+            filter: self.filter.base(),
+            props: self.props(),
         }
-        schema
+        .into()
     }
 
     fn filter(&self) -> &Filter {

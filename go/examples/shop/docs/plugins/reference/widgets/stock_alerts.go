@@ -22,7 +22,7 @@ func (OutOfStock) Content(ctx context.Context, c *widgets.Context[models.User, s
 	soldOut := c.Scope(model.Query[models.Product]()).
 		WhereEq("status", models.ProductStatusActive).
 		WhereEq("stock", 0)
-	stat, err := widgets.Count(soldOut).Label("Out of stock").Stat(ctx)
+	stat, err := widgets.NewStatAggregate(soldOut).Label("Out of stock").Count(ctx)
 	if err != nil {
 		return nil, err
 	}

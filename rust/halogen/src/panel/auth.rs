@@ -294,8 +294,8 @@ impl<U: Authenticatable + Serialize, I: PanelId> Panel<U, I> {
     /// running, so the panel's other resources and pages stay for its users.
     ///
     /// A guest sees what a policy method or a `visible_for` that takes `Option<&User>` allows them,
-    /// the records of a resource's `query` or `#[filter]`, `#[search]`, `#[tab]` or `#[ternary]`
-    /// method that takes `Option<&User>` too, and none through one that takes `&User`. A guest's
+    /// the records of a resource's `query` that takes `Option<&User>` too, and none through one that
+    /// takes `&User`, nor through a filter's, a tab's or a search's `query_with`. A guest's
     /// sidebar lists the resources they may list and the links whose `visible` allows them. Their
     /// list offers no action, selection, saved view, widget or relationship filter's records, and
     /// their View page shows the resource's infolist, which a resource needs for guests to view a

@@ -9,6 +9,7 @@ import (
 	"go.laravel.com/numeric"
 
 	"halogenhq.dev/halogen/internal/bind"
+	"halogenhq.dev/halogen/schema"
 )
 
 func TestADecimalAverageRoundsHalfToEven(t *testing.T) {
@@ -38,33 +39,62 @@ func TestADecimalAverageRoundsHalfToEven(t *testing.T) {
 	}
 }
 
+type market struct {
+	ID   int64  `json:"id"`
+	Name string `json:"name"`
+}
+
 type stall struct {
 	ID       int64           `json:"id"`
 	Rent     numeric.Decimal `json:"rent"`
 	OpenedAt time.Time       `json:"opened_at"`
 	Visitors int64           `json:"visitors"`
+	MarketID int64           `json:"market_id"`
+	Market   *market         `json:"market,omitzero" model:"belongs_to"`
 }
 
 func TestAStatIsLabelledByItsModelOrItsColumnUnlessLabelSaysOtherwise(t *testing.T) {
-	if got := Count[stall](nil).label; got != "Stalls" {
+	if got := countOf[stall]().label; got != "Stalls" {
 		t.Errorf("a count is labelled %q, not Stalls", got)
 	}
-	if got := Sum(nil, func(s *stall) *int64 { return &s.Visitors }).label; got != "Visitors" {
+	if got := over(functionSum, func(s *stall) *int64 { return &s.Visitors }).label; got != "Visitors" {
 		t.Errorf("a sum is labelled %q, not Visitors", got)
 	}
-	if got := Avg(nil, func(s *stall) *numeric.Decimal { return &s.Rent }).Label("Average rent").label; got != "Average rent" {
-		t.Errorf("a labelled average is labelled %q", got)
+	opened := func(s *stall) *time.Time { return &s.OpenedAt }
+	_, err := NewStatAggregate[stall](nil).Label("Average rent").ComparePrevious(opened, -1).
+		Avg(context.Background(), func(s *stall) *numeric.Decimal { return &s.Rent })
+	if err == nil || !strings.HasPrefix(err.Error(), "the Average rent stat: ") {
+		t.Errorf("a labelled average fails as %v", err)
 	}
 }
 
 func TestAComparisonCoversOneDayAtLeast(t *testing.T) {
 	opened := func(s *stall) *time.Time { return &s.OpenedAt }
-	if got := Count[stall](nil).ComparePrevious(opened, 0).compare.days; got != 1 {
+	if got := NewStatAggregate[stall](nil).ComparePrevious(opened, 0).compare.days; got != 1 {
 		t.Errorf("a comparison over 0 days covers %d", got)
 	}
-	_, err := Count[stall](nil).ComparePrevious(opened, -1).Stat(context.Background())
+	_, err := NewStatAggregate[stall](nil).ComparePrevious(opened, -1).Count(context.Background())
 	if err == nil || !strings.Contains(err.Error(), "give ComparePrevious one day or more") {
 		t.Errorf("a comparison over -1 days fails with %v", err)
+	}
+}
+
+func TestATrendStartsFromItsQueryAndDateWithTheLast30Days(t *testing.T) {
+	trend := NewTrend[stall](nil, func(s *stall) *time.Time { return &s.OpenedAt })
+	if trend.date != "opened_at" || trend.interval != schema.IntervalDay || trend.last != 30 {
+		t.Errorf("a trend starts by %q per %s over the last %d", trend.date, trend.interval, trend.last)
+	}
+}
+
+func TestAPartitionGroupsByABelongsToRelationshipLabelledByItsColumn(t *testing.T) {
+	partition := NewPartition[stall](nil, func(s *stall) **market { return &s.Market }).
+		Labels(func(m *market) *string { return &m.Name })
+	if partition.problem != nil || partition.relation.ForeignKey != "market_id" || partition.title != "name" {
+		t.Errorf("the partition groups by %q labelled by %q, with %v", partition.relation.ForeignKey, partition.title, partition.problem)
+	}
+	_, err := NewPartition[stall](nil, func(s *stall) **market { return &s.Market }).Count(context.Background())
+	if err == nil || !strings.Contains(err.Error(), "give it Labels") {
+		t.Errorf("a partition without labels fails with %v", err)
 	}
 }
 

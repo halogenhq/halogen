@@ -3,7 +3,7 @@
 pub mod usage {
     //#region tables/query-filter/1
     use halogen::form::{Form, TextInput};
-    use halogen::table::{FilterValue, QueryFilter, Table, TextColumn};
+    use halogen::table::{QueryFilter, Table, TextColumn};
     use laravel::db::Builder;
 
     use crate::models::{Product, ProductPolicy, User};
@@ -21,17 +21,12 @@ pub mod usage {
         fn table(table: Table<Product>) -> Table<Product> {
             table
                 .columns((TextColumn::new(Product::name).searchable(),))
-                .filters([QueryFilter::new("low_stock").label("Low stock").toggle()])
-        }
-
-        /// "Low stock": the products to reorder, below 10 units.
-        #[filter("low_stock")]
-        fn low_stock(
-            query: Builder<Product>,
-            _user: &User,
-            _value: &FilterValue,
-        ) -> Builder<Product> {
-            query.filter(Product::stock.lt(10))
+                .filters([QueryFilter::new("low_stock")
+                    .label("Low stock")
+                    .toggle()
+                    .query_with(|query: Builder<Product>, _user: &User| {
+                        query.filter(Product::stock.lt(10))
+                    })])
         }
     }
     //#endregion tables/query-filter/1
@@ -40,7 +35,7 @@ pub mod usage {
 pub mod default {
     //#region tables/query-filter/4
     use halogen::form::{Form, TextInput};
-    use halogen::table::{FilterValue, QueryFilter, Table, TextColumn};
+    use halogen::table::{QueryFilter, Table, TextColumn};
     use laravel::db::Builder;
 
     use crate::models::{Order, OrderPolicy, OrderStatus, User};
@@ -58,18 +53,16 @@ pub mod default {
         fn table(table: Table<Order>) -> Table<Order> {
             table
                 .columns((TextColumn::new(Order::number).searchable(),))
-                .filters([QueryFilter::new("open").label("To ship").toggle().default()])
-        }
-
-        #[filter("open")]
-        fn open(
-            query: Builder<Order>,
-            _user: &User,
-            _value: &FilterValue,
-        ) -> Builder<Order> {
-            query.filter(
-                Order::status.is_in([OrderStatus::Pending, OrderStatus::Processing]),
-            )
+                .filters([QueryFilter::new("open")
+                    .label("To ship")
+                    .toggle()
+                    .default()
+                    .query_with(|query: Builder<Order>, _user: &User| {
+                        query.filter(
+                            Order::status
+                                .is_in([OrderStatus::Pending, OrderStatus::Processing]),
+                        )
+                    })])
         }
     }
     //#endregion tables/query-filter/4
@@ -120,6 +113,19 @@ pub mod schema {
                                 .min_value(0.0),
                         ))
                     })
+                    // Either bound may be left open.
+                    .query_with(
+                        |query: Builder<Product>, _user: &User, range: &PriceRange| {
+                            let query = match range.min.clone() {
+                                Some(min) => query.filter(Product::price.ge(min)),
+                                None => query,
+                            };
+                            match range.max.clone() {
+                                Some(max) => query.filter(Product::price.le(max)),
+                                None => query,
+                            }
+                        },
+                    )
                     .indicators_with(|range: &PriceRange| {
                         let mut chips = Vec::new();
                         if let Some(min) = &range.min {
@@ -136,23 +142,6 @@ pub mod schema {
                         }
                         chips
                     })])
-        }
-
-        /// "Price": the products from `min` to `max` dollars, either bound left open.
-        #[filter("price")]
-        fn price(
-            query: Builder<Product>,
-            _user: &User,
-            range: &PriceRange,
-        ) -> Builder<Product> {
-            let query = match range.min.clone() {
-                Some(min) => query.filter(Product::price.ge(min)),
-                None => query,
-            };
-            match range.max.clone() {
-                Some(max) => query.filter(Product::price.le(max)),
-                None => query,
-            }
         }
     }
     //#endregion tables/query-filter/5

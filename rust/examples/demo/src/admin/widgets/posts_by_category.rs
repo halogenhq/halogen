@@ -41,13 +41,15 @@ impl Widget for PostsByCategory {
         let groups = match filters.category_id {
             Some(section) => {
                 let posts = posts.filter(Post::category_id.eq(section));
-                Partition::count(posts, Post::subcategory_id)
+                Partition::of(posts, Post::subcategory_id)
                     .labels(Category::name)
+                    .count()
                     .await?
             }
             None => {
-                Partition::count(posts, Post::category_id)
+                Partition::of(posts, Post::category_id)
                     .labels(Category::name)
+                    .count()
                     .await?
             }
         };

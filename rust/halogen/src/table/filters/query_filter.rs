@@ -1,117 +1,126 @@
-use std::any::Any;
 use std::marker::PhantomData;
 
 use schemars::Schema;
 
-use super::custom::{FilterForm, Indicator, InputForm};
+use super::custom::{FilterForm, Indicator, InputForm, input};
 use crate::action::Input;
 use crate::form::{Form, json_schema};
+use crate::model_column::HasQuery;
 use crate::schema;
+use crate::table::callback::{Argument, QueryClosure};
 use crate::table::{Constraint, Filter, FilterValue, TableFilter, filter_modifiers};
 
-/// A filter that applies the resource's own query, as Filament's `Filter` does: a checkbox while it
-/// is on, or with [`schema`](Self::schema), the values of a form of its own. The resource gives the
-/// query in a method marked with the filter's name, which `#[halogen::resource]` requires:
+/// A filter that applies its own query, as Filament's `Filter` does: a checkbox while it is on, or
+/// with [`schema`](Self::schema), the values of a form of its own over the input `I`. Its
+/// [`query_with`](Self::query_with) gives the query, typed by the panel's user and the form's input:
 ///
 /// ```ignore
 /// fn table(table: Table<Post>) -> Table<Post> {
 ///     table.filters((
-///         QueryFilter::new("mine").label("My posts").toggle(),
-///         QueryFilter::new("reading_time").schema(|form: Form<ReadingTime>| {
-///             form.columns(2).components((
-///                 TextInput::new(ReadingTime::min).integer().min_value(0),
-///                 TextInput::new(ReadingTime::max).integer().min_value(0),
-///             ))
-///         }),
+///         QueryFilter::new("mine")
+///             .label("My posts")
+///             .toggle()
+///             .query_with(|query, user: &User| query.filter(Post::user_id.eq(user.id))),
+///         QueryFilter::new("reading_time")
+///             .schema(|form: Form<ReadingTime>| {
+///                 form.columns(2).components((
+///                     TextInput::new(ReadingTime::min).integer().min_value(0),
+///                     TextInput::new(ReadingTime::max).integer().min_value(0),
+///                 ))
+///             })
+///             .query_with(|query, _user: &User, input: &ReadingTime| {
+///                 query.filter(Post::reading_minutes.ge(input.min.unwrap_or(0)))
+///             }),
 ///     ))
-/// }
-///
-/// #[filter("mine")]
-/// fn mine(query: Builder<Post>, user: &User, value: &FilterValue) -> Builder<Post> {
-///     query.filter(Post::user_id.eq(user.id))
-/// }
-///
-/// #[filter("reading_time")]
-/// fn reading_time(query: Builder<Post>, _user: &User, input: &ReadingTime) -> Builder<Post> {
-///     query.filter(Post::reading_minutes.ge(input.min.unwrap_or(0)))
 /// }
 /// ```
 ///
-/// A checkbox's method runs while `filter[mine]` is `1` or `true`, with that value. A form's runs
-/// while the query string sets its fields, as `filter[reading_time][min]=5`, with the input that its
-/// fields' rules validated. Invalid values leave the list unfiltered by it.
-pub struct QueryFilter<M> {
+/// A checkbox's query runs while `filter[mine]` is `1` or `true`. A form's runs while the query
+/// string sets its fields, as `filter[reading_time][min]=5`, with the input that its fields' rules
+/// validated. Invalid values leave the list unfiltered by it. A guest's list runs none: it reaches
+/// no record while the filter is on. A filter without `query_with` keeps every record, which the
+/// panel refuses at boot.
+pub struct QueryFilter<M, I = bool> {
     filter: Filter,
-    form: Option<Box<dyn TypedForm>>,
+    toggle: bool,
+    default: bool,
+    form: Option<InputForm<I>>,
     model: PhantomData<fn() -> M>,
 }
 
-impl<M> std::fmt::Debug for QueryFilter<M> {
+impl<M, I> std::fmt::Debug for QueryFilter<M, I> {
     fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        formatter.debug_struct("QueryFilter").finish_non_exhaustive()
+        formatter
+            .debug_struct("QueryFilter")
+            .field("name", &self.filter.name())
+            .finish_non_exhaustive()
     }
 }
 
 impl<M> QueryFilter<M> {
-    /// The filter that reads `filter[name]`, which the resource's `#[filter("name")]` method applies.
+    /// The checkbox that reads `filter[name]`, which keeps the records that its
+    /// [`query_with`](Self::query_with) keeps while it is on.
     pub fn new(name: &'static str) -> Self {
         Self {
             filter: Filter::query(name),
+            toggle: false,
+            default: false,
             form: None,
             model: PhantomData,
         }
     }
 
-    filter_modifiers!();
-
     /// Shows a toggle rather than a checkbox.
     pub fn toggle(mut self) -> Self {
-        self.filter.prop("toggle", true);
+        self.toggle = true;
         self
     }
 
     /// Turns the filter on while the query string sets none of the table's filters, as when the
     /// list first opens.
-    ///
-    /// # Panics
-    ///
-    /// On a filter with a form, which has no "on".
-    #[track_caller]
     pub fn default(mut self) -> Self {
-        assert!(
-            self.form.is_none(),
-            "QueryFilter `{}` has a form, which can't be on by default",
-            self.filter.name()
-        );
-        self.filter.prop("default", "1");
+        self.default = true;
         self
     }
 
     /// Collects the filter's value with the form that `form` builds over the input `I`, which
-    /// derives [`Input`] as an action's modal does. The resource's `#[filter(name)]` method then
-    /// receives `&I`, validated by the form's fields.
-    ///
-    /// # Panics
-    ///
-    /// When the filter is on by [`default`](Self::default) or a [`toggle`](Self::toggle).
-    #[track_caller]
-    pub fn schema<I: Input + Sync>(mut self, form: impl FnOnce(Form<I>) -> Form<I>) -> Self {
-        assert!(
-            !self.filter.has_prop("default") && !self.filter.has_prop("toggle"),
-            "QueryFilter `{}` with a form is neither a toggle nor on by default",
-            self.filter.name()
-        );
-        let form = InputForm::new(form(Form::new()));
-        self.filter.prop(
-            "form",
-            serde_json::to_value(form.to_schema()).expect("a form's schema serializes"),
-        );
-        self.form = Some(Box::new(form));
+    /// derives [`Input`] as an action's modal does, in place of the checkbox. The filter's
+    /// [`query_with`](QueryFilter::query_with) then receives `&I`, validated by the form's fields,
+    /// so give it after the form.
+    pub fn schema<I: Input + Sync>(self, form: impl FnOnce(Form<I>) -> Form<I>) -> QueryFilter<M, I> {
+        QueryFilter {
+            filter: self.filter.without_closure(),
+            toggle: false,
+            default: false,
+            form: Some(InputForm::new(form(Form::new()))),
+            model: PhantomData,
+        }
+    }
+}
+
+impl<M: HasQuery> QueryFilter<M> {
+    /// Keeps the records that `query` keeps of the model's query for the panel's user while the
+    /// filter is on, as in `query_with(|query, user: &User| query.filter(Post::user_id.eq(user.id)))`.
+    pub fn query_with<U, F>(mut self, query: F) -> Self
+    where
+        U: Send + Sync + 'static,
+        F: Fn(M::Query, &U) -> M::Query + Send + Sync + 'static,
+    {
+        self.filter
+            .set_closure(QueryClosure::new(move |builder: M::Query, user: &U, _: &Argument| {
+                query(builder, user)
+            }));
         self
     }
+}
 
+impl<M, I> QueryFilter<M, I> {
+    filter_modifiers!();
+}
+
+impl<M, I: Input + Sync> QueryFilter<M, I> {
     /// Gives the chips that say above the list what the filter keeps, for the input of its form,
-    /// which [`schema`](Self::schema) builds. Without them, the filter's chip says its label.
+    /// which [`schema`](QueryFilter::schema) builds. Without them, the filter's chip says its label.
     ///
     /// ```ignore
     /// QueryFilter::new("reading_time")
@@ -121,42 +130,45 @@ impl<M> QueryFilter<M> {
     ///         None => Vec::new(),
     ///     })
     /// ```
-    ///
-    /// # Panics
-    ///
-    /// Before [`schema`](Self::schema), or on another input than the form's.
-    #[track_caller]
-    pub fn indicators_with<I: Input + Sync>(
-        mut self,
-        indicators: impl Fn(&I) -> Vec<Indicator> + Send + Sync + 'static,
-    ) -> Self {
-        let name = self.filter.name();
-        let form = self
-            .form
-            .as_mut()
-            .and_then(|form| form.as_any_mut().downcast_mut::<InputForm<I>>())
-            .unwrap_or_else(|| {
-                panic!("QueryFilter `{name}`'s indicators read the input of the form that `schema` builds first")
-            });
-        form.set_indicators(indicators);
+    pub fn indicators_with(mut self, indicators: impl Fn(&I) -> Vec<Indicator> + Send + Sync + 'static) -> Self {
+        if let Some(form) = &mut self.form {
+            form.set_indicators(indicators);
+        }
         self
     }
 }
 
-/// A custom filter's form, which its input's type finds again.
-trait TypedForm: FilterForm {
-    fn as_any_mut(&mut self) -> &mut dyn Any;
-}
-
-impl<I: Input + Sync> TypedForm for InputForm<I> {
-    fn as_any_mut(&mut self) -> &mut dyn Any {
+impl<M: HasQuery, I: Input + Sync> QueryFilter<M, I> {
+    /// Keeps the records that `query` keeps of the model's query for the panel's user and the
+    /// input that the filter's form collected, as in
+    /// `query_with(|query, _user: &User, input: &ReadingTime| query.filter(..))`.
+    pub fn query_with<U, F>(mut self, query: F) -> Self
+    where
+        U: Send + Sync + 'static,
+        F: Fn(M::Query, &U, &I) -> M::Query + Send + Sync + 'static,
+    {
+        self.filter.set_closure(QueryClosure::new(
+            move |builder: M::Query, user: &U, argument: &Argument| match argument {
+                Argument::Value(value) => match input::<I>(value) {
+                    Some(input) => query(builder, user, &input),
+                    None => builder,
+                },
+                _ => builder,
+            },
+        ));
         self
     }
 }
 
 impl<M: 'static> TableFilter<M> for QueryFilter<M> {
     fn to_schema(&self) -> schema::Filter {
-        self.filter.to_schema("QueryFilter")
+        schema::QueryFilter {
+            filter: self.filter.base(),
+            toggle: self.toggle,
+            default: self.default.then(|| "1".to_owned()),
+            form: None,
+        }
+        .into()
     }
 
     fn filter(&self) -> &Filter {
@@ -164,32 +176,68 @@ impl<M: 'static> TableFilter<M> for QueryFilter<M> {
     }
 
     fn constraint(&self, value: &FilterValue) -> Option<Constraint> {
-        let applies = match &self.form {
-            Some(form) => value.fields().is_some() && form.decodes(value),
-            None => value.is_on(),
-        };
-        applies.then(|| Constraint::Query(self.filter.name(), value.clone()))
+        match value.is_on() {
+            true => self.filter.queried(Argument::Value(value.clone())),
+            false => None,
+        }
+    }
+
+    /// `true`, for the checkbox that turns it on.
+    fn json_schema(&self) -> Schema {
+        json_schema::schema(serde_json::json!({ "const": true }))
+    }
+}
+
+impl<M: 'static, I: Input + Sync> TableFilter<M> for QueryFilter<M, I> {
+    fn to_schema(&self) -> schema::Filter {
+        schema::QueryFilter {
+            filter: self.filter.base(),
+            toggle: false,
+            default: None,
+            form: self.form.as_ref().map(InputForm::to_schema),
+        }
+        .into()
+    }
+
+    fn filter(&self) -> &Filter {
+        &self.filter
+    }
+
+    fn constraint(&self, value: &FilterValue) -> Option<Constraint> {
+        let form = self.form.as_ref()?;
+        match value.fields().is_some() && form.decodes(value) {
+            true => self.filter.queried(Argument::Value(value.clone())),
+            false => None,
+        }
     }
 
     fn form(&self) -> Option<&dyn FilterForm> {
-        self.form.as_deref().map(|form| form as &dyn FilterForm)
+        self.form.as_ref().map(|form| form as &dyn FilterForm)
     }
 
-    /// Its form's fields, or `true` for the checkbox that turns it on.
+    /// Its form's fields.
     fn json_schema(&self) -> Schema {
         match &self.form {
             Some(form) => form.json_schema(),
-            None => json_schema::schema(serde_json::json!({ "const": true })),
+            None => json_schema::schema(serde_json::json!({ "type": "object" })),
         }
     }
 }
 
 #[cfg(test)]
 mod tests {
-    use serde_json::json;
+    use serde::{Deserialize, Serialize};
+    use serde_json::{Map, Value, json};
 
     use super::*;
     use crate::model_column::fixtures::Post;
+
+    fn queried(constraint: Option<Constraint>) -> Vec<String> {
+        let Some(Constraint::Query(callback)) = constraint else {
+            panic!("the filter runs its closure");
+        };
+        callback.apply(Vec::<String>::new(), &"ann".to_owned()).unwrap()
+    }
 
     #[test]
     fn a_query_filter_is_a_checkbox_or_a_toggle_on_no_column() {
@@ -199,22 +247,71 @@ mod tests {
             json!({ "component": "QueryFilter", "name": "mine", "label": "My posts", "toggle": true, "default": "1" })
         );
         assert_eq!(filter.filter().column(), None);
+        assert!(filter.filter().is_query());
         let schema = serde_json::to_value(QueryFilter::<Post>::new("mine").to_schema()).unwrap();
         assert_eq!(schema["label"], json!("Mine"));
         assert!(schema.get("toggle").is_none());
     }
 
     #[test]
-    fn it_applies_while_it_is_on() {
-        let filter = QueryFilter::<Post>::new("mine");
+    fn its_closure_runs_only_while_it_is_on() {
+        let filter = QueryFilter::<Post>::new("mine").query_with(|mut query, user: &String| {
+            query.push(format!("posts of {user}"));
+            query
+        });
         for on in ["1", "true"] {
-            assert_eq!(
-                filter.constraint(&on.into()),
-                Some(Constraint::Query("mine", on.into()))
-            );
+            assert_eq!(queried(filter.constraint(&on.into())), ["posts of ann"]);
         }
         for off in [FilterValue::from("0"), "yes".into(), ["1"].into()] {
             assert_eq!(filter.constraint(&off), None, "{off:?}");
         }
+    }
+
+    #[test]
+    fn without_a_closure_it_asks_nothing_of_the_list() {
+        assert_eq!(QueryFilter::<Post>::new("mine").constraint(&"1".into()), None);
+    }
+
+    #[derive(Serialize, Deserialize)]
+    struct Reading {
+        min: u32,
+    }
+
+    impl Input for Reading {
+        fn decode(values: Map<String, Value>) -> laravel::Result<Self> {
+            Ok(serde_json::from_value(Value::Object(values))?)
+        }
+
+        fn from_query(mut values: Map<String, Value>) -> Map<String, Value> {
+            for value in values.values_mut() {
+                if let Some(number) = value.as_str().and_then(|text| text.parse::<u32>().ok()) {
+                    *value = number.into();
+                }
+            }
+            values
+        }
+    }
+
+    #[test]
+    fn a_forms_closure_gets_the_typed_input_and_invalid_input_applies_nothing() {
+        let filter = QueryFilter::<Post>::new("reading_time")
+            .label("Reading time")
+            .schema(|form: Form<Reading>| form)
+            .query_with(|mut query, _: &String, input: &Reading| {
+                query.push(format!("at least {} min", input.min));
+                query
+            })
+            .indicators_with(|input: &Reading| vec![Indicator::new(format!("From {} min", input.min))]);
+        let value = FilterValue::from([("min", "5".into())]);
+        assert_eq!(queried(filter.constraint(&value)), ["at least 5 min"]);
+        assert_eq!(filter.form().unwrap().indicators(&value)[0].label, "From 5 min");
+        for invalid in [FilterValue::from([("min", "five".into())]), "1".into()] {
+            assert_eq!(filter.constraint(&invalid), None, "{invalid:?}");
+        }
+        let schema = serde_json::to_value(filter.to_schema()).unwrap();
+        assert_eq!(
+            (&schema["label"], schema["form"].is_object()),
+            (&json!("Reading time"), true)
+        );
     }
 }
