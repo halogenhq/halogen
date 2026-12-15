@@ -2,6 +2,7 @@ import {
     http,
     HttpResponseError,
     router,
+    type HttpRequestConfig,
     type Page,
     type PendingVisit,
     type ReloadOptions,

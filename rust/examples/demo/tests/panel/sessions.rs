@@ -109,7 +109,7 @@ async fn searches_on_a_list_keep_their_user_logged_in(app: Application) -> larav
     for search in ["async", "borrow"] {
         app.travel(70.minutes());
         let list = app
-            .get(&format!("/admin/forge/posts?search={search}"))
+            .get(format!("/admin/forge/posts?search={search}"))
             .with_cookies_from(&page);
         page = reload(&app, list, "Halogen/Resources/Index", "records")
             .await
