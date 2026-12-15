@@ -105,9 +105,12 @@ jobs:
       # The Redirects plugin's stylesheet is committed with its sources, which the build above rebuilt it from.
       - run: git diff --exit-code -- rust/examples/demo/plugins/redirects/dist
       - run: npm run check
-      - run: npm run types:check
-      - run: npm test
-      - run: npm run size --workspace @halogenhq/react
+      - if: ${{ !cancelled() }}
+        run: npm run types:check
+      - if: ${{ !cancelled() }}
+        run: npm test
+      - if: ${{ !cancelled() }}
+        run: npm run size --workspace @halogenhq/react
 
   rust-lint:
     needs: changes
@@ -134,24 +137,29 @@ jobs:
       # Two units at a time: Shop's docs crates and the previews' targets expand up to about 20 resources each, and four
       # of them at once could outgrow a hosted runner's memory.
       - run: cargo clippy --workspace --all-targets --locked --jobs 2 -- -D warnings
-      - run: cargo clippy -p halogen --no-default-features --lib --tests --locked -- -D warnings
-      - run: cargo machete
-      - run: cargo doc --no-deps -p halogen -p halogen-schema -p halogen-macros --features laravel-rust/database-postgres --locked
+      - if: ${{ !cancelled() }}
+        run: cargo clippy -p halogen --no-default-features --lib --tests --locked -- -D warnings
+      - if: ${{ !cancelled() }}
+        run: cargo machete
+      - if: ${{ !cancelled() }}
+        run: cargo doc --no-deps -p halogen -p halogen-schema -p halogen-macros --features laravel-rust/database-postgres --locked
         env:
           RUSTDOCFLAGS: -D warnings
-      - run: cargo deny check advisories licenses sources
-      - run: cargo deny --manifest-path halogen/Cargo.toml --all-features --exclude-dev --config deny.toml check bans
+      - if: ${{ !cancelled() }}
+        run: cargo deny check advisories licenses sources
+      - if: ${{ !cancelled() }}
+        run: cargo deny --manifest-path halogen/Cargo.toml --all-features --exclude-dev --config deny.toml check bans
       # The published crates, packaged together so that each verifies against the others of this commit.
-      - run: cargo package -p halogen-schema -p halogen-macros -p halogen -p halogen-react --locked --features laravel-rust/database-postgres
+      - if: ${{ !cancelled() }}
+        run: cargo package -p halogen-schema -p halogen-macros -p halogen -p halogen-react --locked --features laravel-rust/database-postgres
 
-  # The workspace's test binaries, built once into a nextest archive that `rust-test` runs, with the tests that need
-  # the build directory itself: trybuild's cases, on the pinned toolchain, and the doctests.
   # Each leg builds the tests of its own packages: one build of the whole workspace's tests outgrows a hosted runner, and
-  # the Shop leg builds its docs crates one at a time.
+  # the Shop leg builds its docs crates one at a time. The backends' tests run whatever the frontend's checks find, since
+  # they need only the copies that its job uploads first.
   rust-test:
     name: rust-test (${{ matrix.name }})
     needs: [changes, frontend]
-    if: needs.changes.outputs.rust == 'true'
+    if: ${{ !cancelled() && needs.changes.outputs.rust == 'true' }}
     runs-on: ubuntu-latest
     timeout-minutes: 75
     permissions:
@@ -205,11 +213,11 @@ jobs:
           fallback: none
       # trybuild's compile-fail cases run here too, on the toolchain that rust-toolchain.toml pins.
       - run: cargo nextest run $PACKAGES --cargo-profile ci --locked --no-fail-fast
-      - if: matrix.doc
+      - if: ${{ !cancelled() && matrix.doc }}
         run: cargo test $PACKAGES --doc --profile ci --locked
       # Shop's docs crates expand up to about 20 resources each, which together outgrow a hosted runner, so each builds
       # in a run of its own. The previews' crate reads the others and runs last, two of its targets at a time.
-      - if: matrix.docs
+      - if: ${{ !cancelled() && matrix.docs }}
         run: |
           status=0
           for manifest in examples/shop/docs/*/Cargo.toml; do
@@ -218,7 +226,7 @@ jobs:
               || status=1
           done
           exit "$status"
-      - if: matrix.docs
+      - if: ${{ !cancelled() && matrix.docs }}
         run: cargo nextest run -p halogen-shop-docs-previews --cargo-profile ci --locked --no-fail-fast --build-jobs 2
 
   go-lint:
@@ -239,11 +247,14 @@ jobs:
       # The icon constants, written again from the contract, match the committed ones.
       - run: (cd go && go generate ./schema) && test -z "$(git status --porcelain -- go)"
       - run: for module in $MODULES; do (cd "$module" && go mod tidy -diff) || exit 1; done
-      - run: >-
+      - run: |
+          status=0
           for module in $MODULES; do
-          (cd "$module" && go tool -modfile="$GITHUB_WORKSPACE/go/tools/go.mod" golangci-lint run ./...) || exit 1;
+            (cd "$module" && go tool -modfile="$GITHUB_WORKSPACE/go/tools/go.mod" golangci-lint run ./...) || status=1
           done
-      - run: >-
+          exit "$status"
+      - if: ${{ !cancelled() }}
+        run: >-
           for module in $MODULES; do
           (cd "$module" && go tool -modfile="$GITHUB_WORKSPACE/go/tools/go.mod" govulncheck ./...) || exit 1;
           done
@@ -252,7 +263,7 @@ jobs:
   go-test:
     name: go-test (${{ matrix.name }})
     needs: [changes, frontend]
-    if: needs.changes.outputs.go == 'true'
+    if: ${{ !cancelled() && needs.changes.outputs.go == 'true' }}
     runs-on: ubuntu-latest
     timeout-minutes: 45
     permissions:
@@ -286,15 +297,18 @@ jobs:
       - if: matrix.name == 'SQLite'
         run: go test ./...
         working-directory: go
-      - run: go test ./...
+      - if: ${{ !cancelled() }}
+        run: go test ./...
         working-directory: go/examples/shop
         env:
           DATABASE_URL: ${{ matrix.url }}
-      - run: go test ./...
+      - if: ${{ !cancelled() }}
+        run: go test ./...
         working-directory: go/examples/demo
         env:
           DATABASE_URL: ${{ matrix.url }}
-      - run: go test ./...
+      - if: ${{ !cancelled() }}
+        run: go test ./...
         working-directory: go/examples/demo/plugins/redirects
         env:
           DATABASE_URL: ${{ matrix.url }}

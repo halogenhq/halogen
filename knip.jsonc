@@ -29,13 +29,12 @@
         },
         // Tailwind's docs install `tailwindcss` beside its CLI, which a theme's CSS imports.
         "rust/examples/demo": {
-            "entry": ["resources/js/halogen-extensions.ts"],
             "project": ["resources/js/**/*.{ts,tsx}"],
             "ignoreDependencies": ["tailwindcss"]
         },
-        // The plugin's crate embeds its bundle, `dist/redirects.js`, as it is written.
+        // The plugin's crate embeds its module and its stylesheet from `dist`.
         "rust/examples/demo/plugins/redirects": {
-            "entry": ["dist/redirects.js"],
+            "entry": ["dist/redirects.js", "dist/redirects.css"],
             "ignoreDependencies": ["tailwindcss"]
         },
         // Playwright's configuration needs the `DATABASE_URL` of a run, so Knip reads the specs without it.
