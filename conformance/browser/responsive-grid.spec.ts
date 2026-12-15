@@ -5,7 +5,7 @@
 // code of its own. It writes nothing.
 import type { Locator, Page } from '@playwright/test';
 
-import { expect, logIn, test } from './support';
+import { expect, signIn, test } from './support';
 
 /** The width at which a region's two columns start, Tailwind's `@md` container size. */
 const TWO_COLUMNS = 448;
@@ -60,7 +60,7 @@ test("the post form's grid follows its own width at every window width", async (
     ]) {
         const context = await browser.newContext({ viewport: { width, height: 900 }, isMobile: touch, hasTouch: touch });
         const page = await context.newPage();
-        await logIn(page);
+        await signIn(page, 'admin');
         await page.goto('/admin/forge/posts/create');
         await page.getByLabel('Title', { exact: true }).waitFor();
         const { together, width: grid } = await sideBySide(form(page), 'Stage', 'Tags');
@@ -73,7 +73,7 @@ test("the post form's grid follows its own width at every window width", async (
 
 test("a speaker's two columns on the meetup's page are one in the 448 px slide-over", async ({ page }) => {
     await page.setViewportSize({ width: 1440, height: 900 });
-    await logIn(page);
+    await signIn(page, 'admin');
     await page.goto('/admin/forge/meetups/1/edit');
     const speakers = form(page).getByRole('group', { name: 'Speakers' }).first();
     const onPage = await sideBySide(speakers, 'Name', 'Topic');

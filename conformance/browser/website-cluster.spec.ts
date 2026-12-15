@@ -3,7 +3,9 @@
 // plugin's list and Check a link too; the open page's tab is the current page. It changes nothing on the server.
 import type { Page } from '@playwright/test';
 
-import { expect, logIn, navigation, test } from './support';
+import { expect, navigation, openDashboard, staff, test } from './support';
+
+test.use({ storageState: staff('admin') });
 
 const sidebar = (page: Page) => page.getByRole('complementary', { name: 'Sidebar' });
 const pages = (page: Page) => page.getByRole('main').getByRole('navigation', { name: 'Pages' });
@@ -11,7 +13,7 @@ const breadcrumbs = (page: Page) => page.getByRole('navigation', { name: 'Breadc
 const website = (page: Page) => navigation(page).getByRole('link', { name: 'Website', exact: true });
 
 test("the cluster's page shares its path, breadcrumb and sub-navigation", async ({ page }) => {
-    await logIn(page);
+    await openDashboard(page);
     await sidebar(page).getByRole('button', { name: 'Administration', exact: true }).click();
     await website(page).click();
 

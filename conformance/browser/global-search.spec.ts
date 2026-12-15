@@ -3,12 +3,14 @@
 // passes axe; and the arrow keys and Enter open a post. It searches the seeded posts and changes nothing.
 import type { Page } from '@playwright/test';
 
-import { audit, expect, logIn, test } from './support';
+import { audit, expect, openDashboard, staff, test } from './support';
+
+test.use({ storageState: staff('admin') });
 
 const palette = (page: Page) => page.getByRole('dialog', { name: 'Command palette' });
 
 test('the top bar opens the palette, which finds a post by its title, and Enter opens it', async ({ page }) => {
-    await logIn(page);
+    await openDashboard(page);
     // The top bar heads the page's main landmark, as it does for the sidebar's toggle.
     await page.getByRole('main').getByRole('button', { name: 'Search' }).click();
     const input = palette(page).getByRole('combobox');

@@ -7,8 +7,8 @@ import { defineConfig } from '@playwright/test';
 import { backend } from './backend';
 import type { RendererOptions } from './support';
 
-// Each renderer has its server, its four projects, named after its ID, and its own screenshot baselines, Chromium's
-// under `__screenshots__/{renderer}/` and WebKit's under `__screenshots__/{renderer}-webkit/`. A scenario about one
+// Each renderer has its server, its projects, named after its ID, and its own screenshot baselines, Chromium's under
+// `__screenshots__/{renderer}/` and WebKit's under `__screenshots__/{renderer}-webkit/`. A scenario about one
 // renderer's internals carries the renderer's tag, such as `@react`, and runs only in that renderer's projects.
 const renderers = ['react'];
 
@@ -84,13 +84,30 @@ export default defineConfig<RendererOptions>({
     // The baselines come from one image, so a pixel differs only when the panel does: Playwright's default of 0.2 lets
     // a ring's tint or a hairline's shade pass.
     expect: { toHaveScreenshot: { threshold: 0.05 } },
-    // Each renderer's screenshots in Chromium and then in WebKit, both in the image; then every scenario in Chromium;
-    // then the layout scenarios in the image's WebKit.
+    // Each renderer's setup, which logs the seeded staff in once and saves their sessions, under `.auth/`; then its
+    // screenshots in Chromium and then in WebKit, both in the image; then every scenario in Chromium; then the layout
+    // scenarios in the image's WebKit; and last the login throttle's scenario, the setup's teardown, which leaves the
+    // address over its limit. A selected project, as a shard's, runs the setup and its teardown with it.
     projects: [
+        ...renderers.flatMap((renderer, index) => [
+            {
+                name: `${renderer}-setup`,
+                testMatch: 'staff.setup.ts',
+                teardown: `${renderer}-login-throttle`,
+                use: { renderer, baseURL: baseURL(index) },
+            },
+            {
+                name: `${renderer}-login-throttle`,
+                testMatch: 'login-throttle.spec.ts',
+                grepInvert: excluded(renderer),
+                use: { renderer, baseURL: baseURL(index) },
+            },
+        ]),
         ...renderers.flatMap((renderer, index) => [
             {
                 name: `${renderer}-visual-chromium`,
                 testMatch: 'visual.spec.ts',
+                dependencies: [`${renderer}-setup`],
                 grepInvert: excluded(renderer),
                 snapshotPathTemplate: `{testDir}/__screenshots__/${renderer}/{testFilePath}/{arg}{ext}`,
                 use: { renderer, baseURL: baseURL(index), ...image },
@@ -98,6 +115,7 @@ export default defineConfig<RendererOptions>({
             {
                 name: `${renderer}-visual-webkit`,
                 testMatch: 'visual.spec.ts',
+                dependencies: [`${renderer}-setup`],
                 grepInvert: excluded(renderer),
                 snapshotPathTemplate: `{testDir}/__screenshots__/${renderer}-webkit/{testFilePath}/{arg}{ext}`,
                 use: { renderer, browserName: 'webkit' as const, baseURL: baseURL(index), ...image },
@@ -106,13 +124,15 @@ export default defineConfig<RendererOptions>({
         ...renderers.map((renderer, index) => ({
             name: `${renderer}-chromium`,
             testMatch: '*.spec.ts',
-            testIgnore: 'visual.spec.ts',
+            testIgnore: ['visual.spec.ts', 'login-throttle.spec.ts'],
+            dependencies: [`${renderer}-setup`],
             grepInvert: excluded(renderer),
             use: { renderer, baseURL: baseURL(index) },
         })),
         ...renderers.map((renderer, index) => ({
             name: `${renderer}-webkit`,
             testMatch: webkitLayout,
+            dependencies: [`${renderer}-setup`],
             grepInvert: excluded(renderer),
             use: { renderer, browserName: 'webkit' as const, baseURL: baseURL(index), ...image },
         })),
@@ -144,7 +164,7 @@ export default defineConfig<RendererOptions>({
                   // Without Node on its PATH, which proves that the host needs none. The seed's passwords hash with
                   // bcrypt's fewest rounds, as Laravel's own tests hash them, so that a login takes milliseconds rather
                   // than most of a second in a debug build: the login throttle's scenario makes its attempts within
-                  // the seconds before the limit gives one back.
+                  // the minute that the limit counts.
                   env: {
                       ...reverb,
                       APP_URL: baseURL(index),

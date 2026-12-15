@@ -1,13 +1,14 @@
 // The newsroom's activity log: a post's View page asks for its timeline only once the Activity section scrolls into
 // view, shows the admin's create and edit with the title's change, and passes axe; its link opens the panel's
 // Activity page filtered by the post, which passes axe too. It creates a post named for the run.
-import { audit, expect, logIn, records, test, toast } from './support';
+import { audit, expect, records, staff, test, toast } from './support';
+
+test.use({ storageState: staff('admin') });
 
 // A window short enough that the View page's last section starts below the fold.
 test.use({ viewport: { width: 1280, height: 640 } });
 
 test("a post's timeline loads as its section scrolls into view", async ({ page, run }) => {
-    await logIn(page);
     const title = `Activity log ${run}`;
     await page.goto('/admin/forge/posts/create');
     await page.getByLabel('Title', { exact: true }).fill(title);

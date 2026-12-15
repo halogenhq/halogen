@@ -2,7 +2,7 @@
 // gives, with no submit, and a submit that the browser sends anyway gets the policy's 403. A host page whose asset module
 // fails to load is the panel's error page inside the layout, which names the page and the module, and the sidebar stays
 // mounted across the visit, so the rest of the panel works.
-import { expect, logIn, test } from './support';
+import { expect, openDashboard, signIn, test } from './support';
 
 declare global {
     interface Window {
@@ -13,7 +13,7 @@ declare global {
 test("a viewer reads the settings under the submit policy's reason", async ({ page, errors }) => {
     // The browser reports the submit's 403, which the scenario causes.
     errors.allow(/403/);
-    await logIn(page, 'viewer@example.com');
+    await signIn(page, 'viewer');
     await page.goto('/admin/forge/website/settings');
 
     await expect(page.getByRole('note'), 'the reason shows above the form').toContainText(
@@ -45,7 +45,8 @@ test("a viewer reads the settings under the submit policy's reason", async ({ pa
 test("a host page whose module is missing is the panel's error page", { tag: '@react' }, async ({ page, errors }) => {
     errors.allow(/asset module failed to load|Failed to load resource|dynamically imported module|ERR_FAILED/);
     await page.route('**/build/halogen-extensions/extensions.js*', (route) => route.abort());
-    await logIn(page);
+    await signIn(page, 'admin');
+    await openDashboard(page);
 
     const sidebar = page.getByRole('complementary', { name: 'Sidebar' });
     await sidebar.evaluate((element) => {

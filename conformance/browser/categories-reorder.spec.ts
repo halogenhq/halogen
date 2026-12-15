@@ -3,7 +3,9 @@
 // and Finish reordering brings them back. The order holds after a reload. The scenario puts the sections back in the
 // seed's order before it ends.
 import type { Locator, Page } from '@playwright/test';
-import { expect, logIn, records, test } from './support';
+import { expect, records, staff, test } from './support';
+
+test.use({ storageState: staff('admin') });
 
 /** The sections' names, in the order that the list shows them. */
 const order = (categories: Locator) =>
@@ -28,7 +30,6 @@ async function moveUp(page: Page, categories: Locator, name: string) {
 }
 
 test("the sections' order moves by keyboard and holds after a reload", async ({ page }) => {
-    await logIn(page);
     await page.goto('/admin/forge/categories');
     // The list sorts and searches in the browser once its chunk loads, which draws the table anew.
     await page.waitForLoadState('networkidle');

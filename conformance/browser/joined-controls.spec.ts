@@ -4,12 +4,12 @@
 // postal code and city are one control on one row, whose focus and invalid rings the row draws, which stacks into
 // separate fields where its container is narrower than 20 rem.
 import type { Locator, Page } from '@playwright/test';
-import { compactDensity, expect, logIn, test } from './support';
+import { compactDensity, expect, signIn, staff, test } from './support';
 
 const box = async (locator: Locator) => (await locator.boundingBox())!;
 
 async function venueForm(page: Page) {
-    await logIn(page);
+    await signIn(page, 'admin');
     await page.goto('/admin/forge/venues/1/edit');
 }
 
@@ -84,15 +84,16 @@ async function stage(page: Page) {
 }
 
 test("a post's stage buttons join in one row while it fits, and part and wrap where it doesn't", async ({ browser }) => {
-    for (const [email, density] of [
-        ['test@example.com', 'comfortable'],
-        ['test@example.com', 'compact'],
+    for (const [role, density] of [
+        ['admin', 'comfortable'],
+        ['admin', 'compact'],
         // Minh Nguyen works in Vietnamese.
-        ['editor@example.com', 'comfortable'],
+        ['editor', 'comfortable'],
     ] as const) {
-        const page = await (await browser.newContext({ viewport: { width: 1440, height: 900 } })).newPage();
+        const page = await (
+            await browser.newContext({ viewport: { width: 1440, height: 900 }, storageState: staff(role) })
+        ).newPage();
         if (density === 'compact') await compactDensity(page);
-        await logIn(page, email);
         await page.goto('/admin/forge/posts/create');
         const selected = page.getByRole('group', { name: 'Stage' }).first().getByRole('button', { pressed: true });
         await expect

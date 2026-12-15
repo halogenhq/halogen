@@ -4,7 +4,7 @@
 // and axe finds no violation in the open menu. The new title's name is unique to the run.
 import type { Page } from '@playwright/test';
 
-import { audit, columnIndex, expect, logIn, records, test } from './support';
+import { audit, columnIndex, expect, records, signIn, test } from './support';
 
 /** The trigger of the publication menu, which names the current title. */
 const publicationMenu = (page: Page, title: string) =>
@@ -21,7 +21,7 @@ async function postTitles(page: Page) {
 }
 
 test('the section editor switches from The Forge to The Anvil and stays on the posts list', async ({ page }) => {
-    await logIn(page, 'editor@example.com');
+    await signIn(page, 'editor');
     await page.goto('/admin/forge/posts');
     const forgePosts = await postTitles(page);
     expect(forgePosts.length, 'The Forge has posts').toBeGreaterThan(0);
@@ -41,7 +41,7 @@ test('the section editor switches from The Forge to The Anvil and stays on the p
 test('a title launched from the publication menu becomes the current one', async ({ page, run }) => {
     const name = `Rust Weekly ${run}`;
     const slug = `rust-weekly-${run}`;
-    await logIn(page);
+    await signIn(page, 'admin');
     await page.goto('/admin/forge/posts');
 
     await publicationMenu(page, 'The Forge').click();
@@ -56,7 +56,7 @@ test('a title launched from the publication menu becomes the current one', async
 });
 
 test('the open publication menu passes axe', async ({ page }) => {
-    await logIn(page, 'editor@example.com');
+    await signIn(page, 'editor');
     await page.goto('/admin/forge/posts');
     await publicationMenu(page, 'The Forge').click();
     await page.getByRole('list', { name: 'Chuyển sang' }).getByRole('link', { name: /The Anvil/ }).waitFor();

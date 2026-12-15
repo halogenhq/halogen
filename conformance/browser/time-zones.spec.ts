@@ -4,7 +4,7 @@
 // reads the same times in Berlin time. It changes nothing.
 import type { Page } from '@playwright/test';
 
-import { expect, logIn, records, test } from './support';
+import { expect, records, signIn, test } from './support';
 
 test.use({ timezoneId: 'America/New_York', locale: 'en-US' });
 
@@ -37,7 +37,7 @@ test("the newsroom's times read in Hanoi from any browser, and a staff member's 
     page,
     browser,
 }) => {
-    await logIn(page);
+    await signIn(page, 'admin');
     const hanoi = await moments(page, 'Asia/Ho_Chi_Minh');
     expect(hanoi.length, 'the seed has meetups').toBeGreaterThan(0);
     for (const moment of hanoi) {
@@ -53,7 +53,7 @@ test("the newsroom's times read in Hanoi from any browser, and a staff member's 
 
     const context = await browser.newContext({ timezoneId: 'America/New_York', locale: 'en-US' });
     const board = await context.newPage();
-    await logIn(board, 'viewer@example.com');
+    await signIn(board, 'viewer');
     const berlin = await moments(board, 'Europe/Berlin');
     expect(berlin.map((moment) => moment.shown), 'the board member in Berlin reads Berlin time').toEqual(
         berlin.map((moment) => moment.expected),

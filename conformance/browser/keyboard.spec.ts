@@ -6,7 +6,7 @@
 // cells. It files pending comments from readers named for the run, and approves one.
 import type { Page } from '@playwright/test';
 
-import { expect, logIn, records, test, toast } from './support';
+import { expect, logInThroughForm, openDashboard, records, signIn, test, toast } from './support';
 
 /** The palette's name for the seeded moderator and editor, who read the panel in Vietnamese. */
 const VI = 'Bảng lệnh';
@@ -36,7 +36,8 @@ test('the palette offers the pages a moderator may list, and the records opened 
     run,
 }) => {
     const moderator = await (await browser.newContext()).newPage();
-    await logIn(moderator, 'moderator@example.com');
+    await signIn(moderator, 'moderator');
+    await openDashboard(moderator);
     await moderator.keyboard.press('ControlOrMeta+k');
     await expect(palette(moderator, VI).getByRole('option', { name: /^Comments/ })).toBeVisible();
     await expect(
@@ -55,7 +56,7 @@ test('the palette offers the pages a moderator may list, and the records opened 
     await moderator.waitForURL('/admin/forge/comments?group=&tab=spam');
 
     const reader = `Keyboard reader ${run}`;
-    await logIn(page);
+    await logInThroughForm(page, 'admin');
     await filePending(page, reader);
     const title = `Comment by ${reader} on React 19 in practice`;
     await expect(page.getByRole('heading', { level: 1 })).toHaveText(`Edit ${title}`);
@@ -72,7 +73,7 @@ test('the palette offers the pages a moderator may list, and the records opened 
     await page.getByRole('button', { name: 'Linh Tran' }).click();
     await page.getByRole('menuitem', { name: 'Log out' }).click();
     await page.waitForURL('/admin/login');
-    await logIn(page, 'editor@example.com');
+    await logInThroughForm(page, 'editor');
     await page.keyboard.press('ControlOrMeta+k');
     await expect(palette(page, VI).getByRole('option').first()).toBeVisible();
     await expect(
@@ -82,7 +83,7 @@ test('the palette offers the pages a moderator may list, and the records opened 
 });
 
 test('the palette starts a post from the comments queue', async ({ page }) => {
-    await logIn(page);
+    await signIn(page, 'admin');
     await page.goto('/admin/forge/comments');
     await page.getByRole('heading', { level: 1, name: 'Comments' }).waitFor();
     await page.keyboard.press('ControlOrMeta+k');
@@ -96,7 +97,8 @@ test('a moderator approves the focused comment with A, until they turn single-ke
     page,
     run,
 }) => {
-    await logIn(page);
+    await signIn(page, 'admin');
+    await openDashboard(page);
     const [first, second] = [`First reader ${run}`, `Second reader ${run}`];
     await filePending(page, first);
     await filePending(page, second);
@@ -133,7 +135,8 @@ test('a moderator approves the focused comment with A, until they turn single-ke
 });
 
 test('a moderator moves along the queue by keyboard and selects rows with Space and x', async ({ page, run }) => {
-    await logIn(page);
+    await signIn(page, 'admin');
+    await openDashboard(page);
     const [first, second] = [`Row reader ${run}`, `Next row reader ${run}`];
     await filePending(page, first);
     await filePending(page, second);
@@ -158,7 +161,7 @@ test('a moderator moves along the queue by keyboard and selects rows with Space 
 });
 
 test("the focused row's ring shows on every side, above the pinned cells", async ({ page }) => {
-    await logIn(page);
+    await signIn(page, 'admin');
     await page.goto('/admin/forge/categories');
     // The list settles first, so that nothing redraws the row under the focus.
     await page.waitForLoadState('networkidle');

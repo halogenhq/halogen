@@ -10,7 +10,7 @@
 import type { Browser, Page, Request } from '@playwright/test';
 
 import { catalog } from './backend';
-import { audit, expect, logIn, test, toast } from './support';
+import { audit, expect, openDashboard, signIn, test, toast } from './support';
 
 const COUNT = 'unreadDatabaseNotificationsCount';
 const vi = catalog('vi');
@@ -89,7 +89,8 @@ test('the bell and its drawer, for a contributor whose drafts an editor publishe
         request.method() === 'GET' && request.headers()['x-inertia-partial-data'] === COUNT;
     page.on('request', (request) => isPoll(request) && polls.push(request));
     const label = bellLabel(page);
-    await logIn(page, contributor);
+    await signIn(page, 'contributor');
+    await openDashboard(page);
     await bellOf(page).waitFor();
     const empty = await openDrawer(page);
     // What a run on the same server that stopped halfway left behind.
@@ -108,11 +109,12 @@ test('the bell and its drawer, for a contributor whose drafts an editor publishe
 
     // The contributor writes three drafts, and an editor publishes the first while the contributor's page sits still.
     const writer = await newPage(browser);
-    await logIn(writer, contributor);
+    await signIn(writer, 'contributor');
+    await openDashboard(writer);
     for (const title of titles) await writeDraft(writer, title);
     await writer.context().close();
     const editor = await newPage(browser);
-    await logIn(editor, 'test@example.com');
+    await signIn(editor, 'admin');
     await publishDraft(editor, titles[0]);
     await page.clock.fastForward(30_000);
     await expect(
@@ -178,7 +180,7 @@ test('the bell and its drawer, for a contributor whose drafts an editor publishe
         unread(1),
     );
     await page.clock.fastForward(31_000);
-    await page.waitForTimeout(300);
+    await page.clock.runFor(300);
     expect(polls.length, 'no poll starts while a change is in flight').toBe(before);
     release();
     await page.waitForResponse((response) => response.request().headers()['x-inertia-partial-data'] === COUNT);
@@ -242,7 +244,8 @@ test('the bell and its drawer, for a contributor whose drafts an editor publishe
     await expect(drawer.getByText(EMPTY), 'clearing survives a reload').toHaveCount(1);
 
     const dark = await newPage(browser, 'dark');
-    await logIn(dark, contributor);
+    await signIn(dark, 'contributor');
+    await openDashboard(dark);
     await openDrawer(dark);
     await audit(dark, 'the page with the drawer open in dark mode');
 });

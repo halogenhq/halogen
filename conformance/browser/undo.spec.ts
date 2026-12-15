@@ -4,7 +4,7 @@
 // readers named for the run.
 import type { Page } from '@playwright/test';
 
-import { expect, logIn, records, test, toast } from './support';
+import { expect, records, signIn, test, toast } from './support';
 
 const rows = (page: Page) => records(page.getByRole('table', { name: 'Comments' }));
 
@@ -25,7 +25,7 @@ async function filePending(page: Page, name: string) {
 }
 
 test('a moderator approves the selected comments, then undoes it from the toast', async ({ page, run }) => {
-    await logIn(page, 'moderator@example.com');
+    await signIn(page, 'moderator');
     await filePending(page, `Undo reader one ${run}`);
     await filePending(page, `Undo reader two ${run}`);
     await page.goto(`/admin/forge/comments?tab=pending&search=${run}`);

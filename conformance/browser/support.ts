@@ -1,12 +1,13 @@
 // What every scenario shares: the browser's errors, a name unique to the test, the renderer of its project, the seeded
-// staff's login with its second factor, the parts of the panel that the scenarios find by role, and axe.
+// staff's sessions and logins with their second factor, the parts of the panel that the scenarios find by role, and axe.
 import { createHmac } from 'node:crypto';
 import { readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { fileURLToPath } from 'node:url';
 
 import AxeBuilder from '@axe-core/playwright';
-import { test as base, expect, type BrowserContext, type Cookie, type Locator, type Page } from '@playwright/test';
+import { test as base, expect, type BrowserContext, type Locator, type Page } from '@playwright/test';
 
 export { expect };
 
@@ -116,10 +117,34 @@ export const test = base.extend<{ errors: BrowserErrors; tiles: void; run: strin
 /** The panel's second step of a login, for staff with a second factor. */
 export const CHALLENGE = '/admin/multi-factor-authentication/challenge';
 
+/** The roles of the seeded staff, by the email of the member who first took each, whose password is `password`. */
+export const STAFF = {
+    admin: 'test@example.com',
+    editor: 'editor@example.com',
+    author: 'author@example.com',
+    contributor: 'contributor@example.com',
+    moderator: 'moderator@example.com',
+    viewer: 'viewer@example.com',
+} as const;
+
+export type Role = keyof typeof STAFF;
+
+/** The session of `role` that the setup project logged in once for the run, which `test.use({ storageState })` loads. */
+export const staff = (role: Role) => fileURLToPath(new URL(`.auth/${role}.json`, import.meta.url));
+
+/**
+ * Loads `role`'s saved session into the context of `page`, whose scenario starts as a guest, on the login page, or
+ * changes who it acts as in one browser. It clears what the context kept, its local storage included.
+ */
+export const signIn = (page: Page, role: Role) => page.context().setStorageState(staff(role));
+
+/** The recovery code that the seed gives the admin, which passes once: the setup project's login spends it. */
+export const ADMIN_RECOVERY_CODE = 'forgeadmin-singlecode';
+
 /** The authenticator apps' secrets of the seeded admin and editor, which the seed fixes, in base32. */
 export const SECRETS: Record<string, string> = {
-    'test@example.com': 'KRUGKICGN5ZGOZJ2EBGGS3TIEBKHEYLO',
-    'editor@example.com': 'KRUGKICGN5ZGOZJ2EBGWS3TIEBHGO6LO',
+    [STAFF.admin]: 'KRUGKICGN5ZGOZJ2EBGGS3TIEBKHEYLO',
+    [STAFF.editor]: 'KRUGKICGN5ZGOZJ2EBGWS3TIEBHGO6LO',
 };
 
 /** The bytes that the base32 text `secret` (RFC 4648, without padding) spells. */
@@ -135,7 +160,7 @@ function base32(secret: string) {
 const period = (time = Date.now()) => Math.floor(time / 30_000);
 
 // RFC 6238: SHA-1, 30 seconds, six digits.
-function authenticationCode(secret: string, step = period()) {
+function authenticationCode(secret: string, step: number) {
     const counter = Buffer.alloc(8);
     counter.writeBigUInt64BE(BigInt(step));
     const hash = createHmac('sha1', base32(secret)).update(counter).digest();
@@ -144,10 +169,9 @@ function authenticationCode(secret: string, step = period()) {
 }
 
 /**
- * The file that keeps the last period whose code each secret spent on the server that `page` is on: the panel takes a
- * code once, so a second login in the same period waits for the next one. Playwright starts a new worker after a failed
- * test, so the record lives in a file rather than in the worker's memory, where the next worker's first login would
- * spend the same code again and be refused.
+ * The file that keeps the last period whose code each secret spent on the server that `page` is on, which takes a code
+ * once and then only a later one. Playwright starts a new worker after a failed test, so the record lives in a file
+ * rather than in the worker's memory.
  */
 const spentCodes = (url: string) => join(tmpdir(), `halogen-e2e-codes-${new URL(url).port}.json`);
 
@@ -159,16 +183,21 @@ function readSpent(file: string): Record<string, number> {
     }
 }
 
-async function unspentPeriod(url: string, secret: string) {
-    const last = readSpent(spentCodes(url))[secret] ?? -1;
-    if (period() <= last) await new Promise((resolve) => setTimeout(resolve, (last + 1) * 30_000 - Date.now() + 250));
-}
-
-/** The code of `secret` in a period that none of the run's logins spent yet, waiting for one if need be. */
-export async function freshCode(page: Page, secret: string) {
-    await unspentPeriod(page.url(), secret);
+/**
+ * A code of `secret`'s authenticator app that the server on `page` takes now, without waiting for one: both Forges take
+ * the period's code and those of the periods on either side, each once and after the last one that passed. It takes
+ * the earliest of them that the run hasn't spent, but the last period's in the final seconds of this one, which the
+ * request could reach the server after. More than the three codes of one moment fail the scenario instead.
+ */
+export function appCode(page: Page, secret: string) {
     const file = spentCodes(page.url());
-    const step = period();
+    const spent = readSpent(file)[secret] ?? -Infinity;
+    const now = period();
+    const closing = Date.now() % 30_000 > 25_000;
+    const step = [now - 1, now, now + 1].find((step) => step > spent && !(closing && step < now));
+    if (step === undefined) {
+        throw new Error(`the run spent the codes of ${secret} that the server takes now: space its logins further apart`);
+    }
     writeFileSync(file, JSON.stringify({ ...readSpent(file), [secret]: step }));
     return authenticationCode(secret, step);
 }
@@ -177,20 +206,13 @@ export async function freshCode(page: Page, secret: string) {
  * Answers the challenge that the browser is on with a code of `email`'s authenticator app, as the seeded admin and
  * editor do, which the field sends as its last digit is in. The field is named `label` in the browser's language.
  */
-export async function passChallenge(page: Page, email = 'test@example.com', label = 'Code') {
+export async function passChallenge(page: Page, email: string = STAFF.admin, label = 'Code') {
     const secret = SECRETS[email];
     if (!secret) throw new Error(`${email} has no authenticator app in the seed`);
     await page.waitForURL(CHALLENGE);
-    await page.getByLabel(label, { exact: true }).fill(await freshCode(page, secret));
+    await page.getByLabel(label, { exact: true }).fill(appCode(page, secret));
     await page.waitForURL((url) => url.pathname !== CHALLENGE);
 }
-
-/**
- * The cookies of each seeded staff member's session that the run logged in, which a later scenario reuses: the admin
- * logs in to most of them, and a code passes once in its 30 seconds. A scenario that logs out ends it, and the next
- * login starts another.
- */
-const sessions = new Map<string, Cookie[]>();
 
 async function dashboardReady(page: Page) {
     await page.getByRole('main').waitFor();
@@ -199,36 +221,30 @@ async function dashboardReady(page: Page) {
 }
 
 /**
- * Logs in as the seeded staff member whose email is `email`: `test@example.com` is the admin, and `editor@`,
- * `author@`, `contributor@`, `moderator@` and `viewer@example.com` have the other roles. All use `password`, and the
- * admin and the editor answer the challenge with their authenticator app. It returns once the renderer has drawn the
- * dashboard, whose layout listens for the panel's keyboard shortcuts: the document loads before the page's chunk does.
+ * Opens the dashboard and returns once the renderer has drawn it, whose layout listens for the panel's keyboard
+ * shortcuts: the document loads before the page's chunk does.
  */
-export async function logIn(page: Page, email = 'test@example.com') {
-    const cookies = sessions.get(email);
-    if (cookies) {
-        await page.context().addCookies(cookies);
-        await page.goto('/admin/forge');
-        if (new URL(page.url()).pathname === '/admin/forge') {
-            await dashboardReady(page);
-            return;
-        }
-        await page.context().clearCookies();
-    }
-    await logInFresh(page, email);
-    sessions.set(email, await page.context().cookies());
+export async function openDashboard(page: Page) {
+    await page.goto('/admin/forge');
+    await dashboardReady(page);
 }
 
-/** Logs in from a fresh browser context without sharing the run's session or its flash data. */
-export async function logInFresh(page: Page, email = 'test@example.com') {
-    // The wait for a code comes before the login rather than on the challenge: WebKit, which reaches the Forge through
-    // the Linux image's connection, fails the requests that a page sends after idling that long.
-    if (SECRETS[email]) await unspentPeriod(test.info().project.use.baseURL!, SECRETS[email]);
+/** Fills the login form with `email` and `password` and sends it, without waiting for where it leads. */
+export async function submitLogin(page: Page, email: string, password = 'password') {
     await page.goto('/admin/login');
     await page.getByLabel('Email address').fill(email);
-    await page.getByLabel('Password', { exact: true }).fill('password');
+    await page.getByLabel('Password', { exact: true }).fill(password);
     await page.getByRole('button', { name: 'Log in' }).click();
-    if (SECRETS[email]) await passChallenge(page, email);
+}
+
+/**
+ * Logs `role` in through the login form, the admin and the editor with a code of their authenticator app, and returns
+ * on the drawn dashboard. It keeps nothing: a scenario that ends its session, or that tests the login, logs in this way
+ * in a context of its own, so that the sessions that the setup project saved outlive it.
+ */
+export async function logInThroughForm(page: Page, role: Role) {
+    await submitLogin(page, STAFF[role]);
+    if (SECRETS[STAFF[role]]) await passChallenge(page, STAFF[role]);
     await page.waitForURL('/admin/forge');
     await dashboardReady(page);
 }

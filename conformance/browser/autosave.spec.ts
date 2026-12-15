@@ -3,13 +3,14 @@
 // writer stops typing, quietly, and says that it saved. It creates a post named for the run.
 import type { Page } from '@playwright/test';
 
-import { expect, logIn, test, toast } from './support';
+import { expect, staff, test, toast } from './support';
+
+test.use({ storageState: staff('admin') });
 
 const status = (page: Page) =>
     page.getByRole('status').filter({ hasText: /^(Unsaved changes|Saving…|Saved|Not saved)$/ });
 
 test('a post saves on its own, and on mod+S, from a bar that stays in view', async ({ page, run }) => {
-    await logIn(page);
     await page.goto('/admin/forge/posts/create');
     await page.getByLabel('Title', { exact: true }).fill(`Autosave ${run}`);
     await page.getByRole('button', { name: 'Create', exact: true }).click();

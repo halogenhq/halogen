@@ -4,7 +4,7 @@
 // create page asks for no password.
 import type { Page } from '@playwright/test';
 
-import { expect, logIn, test } from './support';
+import { expect, signIn, test } from './support';
 
 const password = (page: Page) => page.getByRole('textbox', { name: 'Password', exact: true });
 const confirmation = (page: Page) => page.getByLabel('Confirm password', { exact: true });
@@ -29,7 +29,7 @@ async function save(page: Page) {
 }
 
 test("the staff form's password and its confirmation", async ({ page, browser, run }) => {
-    await logIn(page);
+    await signIn(page, 'admin');
 
     await page.goto('/admin/forge/staff/create');
     await page.getByLabel('Name', { exact: true }).fill(`Password Tester ${run}`);

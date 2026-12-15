@@ -5,7 +5,7 @@
 // the seeded admin, revokes from his Staff page, beside the token he forgot, which the seed keeps. Each token that a
 // scenario creates is named for the run and revoked before it ends, so the seed's tokens stay as they were. Minh and
 // Bao read the panel in Vietnamese.
-import { SECRETS, audit, expect, freshCode, logIn, passChallenge, test, toast } from './support';
+import { appCode, audit, expect, passChallenge, SECRETS, signIn, test, toast } from './support';
 
 const PROFILE = '/admin/forge/profile';
 
@@ -31,7 +31,7 @@ test('an editor creates a read token for Posts and Comments after confirming it 
 
     // No recent confirmation: the confirm page asks for his app's code, then New token opens again on his profile.
     await page.waitForURL((url) => url.pathname === '/admin/confirm-password');
-    await page.getByLabel('Mã', { exact: true }).fill(await freshCode(page, SECRETS['editor@example.com']));
+    await page.getByLabel('Mã', { exact: true }).fill(appCode(page, SECRETS['editor@example.com']));
     await page.waitForURL((url) => url.pathname === PROFILE);
     await expect(modal).toBeVisible();
     // The open modal drops the query that reopened it, so a reload leaves it closed.
@@ -68,7 +68,7 @@ test('an editor creates a read token for Posts and Comments after confirming it 
 });
 
 test('a viewer is offered read tokens alone', async ({ page }) => {
-    await logIn(page, 'viewer@example.com');
+    await signIn(page, 'viewer');
     await page.goto(PROFILE);
     await page.getByRole('region', { name: 'AI access' }).getByRole('button', { name: 'New token' }).click();
     const modal = page.getByRole('dialog', { name: 'New token' });
@@ -106,7 +106,7 @@ test("an admin revokes a contributor's token from his Staff page", async ({ brow
 
     // Linh finds it on his Staff page, beside the token he forgot, and revokes it. The seed hires its staff in order,
     // so Bao Le, the fourth, is staff member 4.
-    await logIn(page);
+    await signIn(page, 'admin');
     await page.goto('/admin/forge/staff/4');
     const section = page.getByRole('region', { name: 'AI access' });
     await expect(section.getByRole('listitem').filter({ hasText: 'Old laptop script' })).toBeVisible();

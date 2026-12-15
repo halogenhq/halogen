@@ -4,7 +4,7 @@
 // demo's `vi` catalog's.
 import type { Page } from '@playwright/test';
 
-import { expect, logIn, records, test, toast } from './support';
+import { expect, records, signIn, test, toast } from './support';
 
 const rows = (page: Page) => records(page.getByRole('table', { name: 'Comments' }));
 
@@ -31,7 +31,7 @@ async function deleteFromRow(page: Page) {
 }
 
 test('an editor deletes a comment and restores it from the toast', async ({ page, run }) => {
-    await logIn(page, 'editor@example.com');
+    await signIn(page, 'editor');
     await filePending(page, `Trash reader ${run}`);
     await page.goto(`/admin/forge/comments?tab=pending&search=${run}`);
     await expect(rows(page), 'the Pending tab holds the comment').toHaveCount(1);
@@ -50,7 +50,7 @@ test('an editor deletes a comment and restores it from the toast', async ({ page
 });
 
 test('a moderator who restores nothing sees no Restore under the delete', async ({ page, run }) => {
-    await logIn(page, 'moderator@example.com');
+    await signIn(page, 'moderator');
     await filePending(page, `Trash moderator ${run}`);
     await page.goto(`/admin/forge/comments?tab=pending&search=${run}`);
 

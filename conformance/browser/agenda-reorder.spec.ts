@@ -2,10 +2,11 @@
 // reaches a slot's handle, Space picks the slot up, the arrow keys move it and Space drops it, and screen readers hear
 // each step. Escape puts a slot back where it was. It creates nothing: the meetup is never saved. The editor reads the
 // panel in Vietnamese.
-import { expect, logIn, test } from './support';
+import { expect, staff, test } from './support';
+
+test.use({ storageState: staff('editor') });
 
 test("an agenda's slots reorder by keyboard alone, and the new order is announced", async ({ page }) => {
-    await logIn(page, 'editor@example.com');
     await page.goto('/admin/forge/meetups/create');
     // The fieldset and the list inside it are both named after the field.
     const agenda = page.getByRole('group', { name: 'Agenda', exact: true }).first();
