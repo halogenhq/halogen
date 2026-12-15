@@ -24,7 +24,7 @@ import { FieldGroup } from '@/components/ui/field';
 import { Skeleton } from '@/components/ui/skeleton';
 import { UpdatePasswordForm } from '@/components/update-password-form';
 import { Widgets } from '@/components/widgets/widget';
-import { useFormStore } from '@/hooks/use-form-store';
+import { useFormSelector, useFormStore } from '@/hooks/use-form-store';
 import { useUnsavedChanges } from '@/hooks/use-unsaved-changes';
 import { DiscussionButton } from '@/components/discussions/discussion-button';
 import AppLayout from '@/layouts/app-layout';
@@ -70,13 +70,13 @@ export default function Show({
         [page.form.components],
     );
     const store = useFormStore({ components, operation, record: record ?? undefined, endpoint, live, actions });
-    useUnsavedChanges(!!endpoint && store.isDirty);
+    const isDirty = useFormSelector(store, (form) => form.isDirty);
+    const processing = useFormSelector(store, (form) => form.processing);
+    useUnsavedChanges(!!endpoint && isDirty);
 
     const submit = (label?: string) =>
         endpoint && (
-            <SubmitButton pending={store.processing}>
-                {label ?? page.submitLabel ?? t('resources.form.save')}
-            </SubmitButton>
+            <SubmitButton pending={processing}>{label ?? page.submitLabel ?? t('resources.form.save')}</SubmitButton>
         );
 
     const form = components.length > 0 && (

@@ -98,15 +98,19 @@ describe('ResourceForm', () => {
         for (const name of ['Next', 'Cancel']) expect(control(name).className.split(' ')).toContain('h-control');
     });
 
-    it('renders once per keystroke', () => {
+    it('draws its form again for the letter that leaves it unsaved, and for none after it', () => {
         const posts = { ...issues(false), form: { columns: {}, components: [text('title', 'Title')] } };
         render(<ResourceForm resource={posts as Resource} record={{ id: 1, title: 'Spring' }} />);
         const title = screen.getByRole('textbox', { name: 'Title' });
-        for (const value of ['Spring i', 'Spring is', 'Spring iss']) {
+        const type = (value: string) => {
             renders.form = 0;
             fireEvent.change(title, { target: { value } });
-            expect(renders.form, value).toBe(1);
-        }
+            return renders.form;
+        };
+        expect(type('Spring i')).toBe(1);
+        expect(type('Spring is')).toBe(0);
+        expect(type('Spring iss')).toBe(0);
+        expect((title as HTMLInputElement).value).toBe('Spring iss');
     });
 
     it('forgets a discarded draft again when a later page brings it back', async () => {

@@ -5,7 +5,7 @@ import { RenderHook } from '@/components/render-hook';
 import { SubmitButton } from '@/components/submit-button';
 import { Button } from '@/components/ui/button';
 import { FieldGroup } from '@/components/ui/field';
-import { useFormStore } from '@/hooks/use-form-store';
+import { useFormSelector, useFormStore } from '@/hooks/use-form-store';
 import AuthLayout from '@/layouts/auth-layout';
 import { cn } from '@/lib/cn';
 import { useTranslator } from '@/lib/i18n';
@@ -35,6 +35,7 @@ function NewPassword({ form, url, token, login }: Props) {
         operation: 'create',
         record: { [panel.loginField]: login },
     });
+    const processing = useFormSelector(store, (form) => form.processing);
 
     return (
         <>
@@ -48,7 +49,7 @@ function NewPassword({ form, url, token, login }: Props) {
             >
                 <FieldGroup>
                     <FormRenderer store={store} resourceUrl={url} columns={form.columns} />
-                    <SubmitButton pending={store.processing} className="w-full">
+                    <SubmitButton pending={processing} className="w-full">
                         {t('auth.password_reset.reset.action')}
                     </SubmitButton>
                 </FieldGroup>

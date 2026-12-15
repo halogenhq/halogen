@@ -18,7 +18,15 @@ In `packages/react/src/components/table/`:
 | `data-table-cards.tsx`, `list-cards.tsx` | The same records as cards |
 | `list-toolbar.tsx`, `view-popover.tsx`, `list-frame.tsx` | The searches and the bar, the View menu, what stands around the list |
 
-`hooks/use-list-query.ts` makes the visits, announces their result and remembers the query. `hooks/use-bulk-selection.ts` changes the selection.
+Beside them:
+
+| File | Responsibility |
+|---|---|
+| `hooks/use-list-query.ts` | The visits, the announcement of their result and the query that the browser remembers |
+| `hooks/use-bulk-selection.ts` | Every change of the selection |
+| `components/patterns/tip.tsx` | The tooltip and the popover of reasons that the rows share |
+| `components/actions/action-group-menu.tsx` | The menus of grouped actions, and those that the rows share |
+| `hooks/use-key-bindings.ts` | The shortcuts, the rows' among them |
 
 ## TanStack Table
 
@@ -39,6 +47,7 @@ Load the `table-state` skill first. `@tanstack/table-core` ships others, unlinke
 | A response without the list's props, such as the navigation's badges | Nothing: `DataTable` is a `memo` |
 | A key typed in a search | The toolbar, which holds the searches' drafts. They follow `searched` when something else changes the query |
 | A checkbox | Its row's `tr` and checkbox, the page's checkbox and the selection bar, without the cells |
+| A pointer that crosses the rows | The table's tooltip and the trigger under the pointer. Nothing mounts in a row |
 | A poll | The list, and the rows and cards whose `RowState` or place changed |
 | Any response with records | The cells that show how long ago a moment was, which read `RecordsContext` |
 
@@ -46,6 +55,24 @@ Load the `table-state` skill first. `@tanstack/table-core` ships others, unlinke
 - **`RowsContext` keeps its identity** while a visit changes the records alone. A handler reads the latest render through `latest`, and never while rendering.
 - **An action that reads the selection** renders as it starts and ends (`WithSelected`), and takes the keys as it runs.
 - **`usePage` stays out** of `components/table` and `components/columns`, which oxlint's `no-restricted-imports` checks. The page passes the value as a prop, or `lib/panel-context.tsx` provides it.
+
+## What the rows share
+
+A table mounts one of each, however many rows it has. The rows hold the triggers, which name the table's popup by its controller, as UI SDK documents it (`controllers.md`, "Share a Popup").
+
+| Shared | Provider | A trigger in a row |
+|---|---|---|
+| The tooltip | `SharedTips` | `Tip`, with its text as the payload |
+| The popover that says why an action is disabled | `SharedTips` | `Reason`, with the reason as the payload |
+| A menu for each group of row actions | `SharedMenus` | `ActionGroupMenu`, with the row's key and the trigger as the payload |
+| A shortcut for each row action that has one | `useRowKeyBindings` | None: it runs on the row that has the focus |
+
+- **Outside a table**, `Tip`, `Reason` and `ActionGroupMenu` mount their own popup. A part that a row may draw uses them rather than the registry's `Tooltip`.
+- **Each trigger keeps its own description**, an element beside it, since the shared tooltip describes only the trigger that it is on.
+- **A menu reads its row as the table renders**, so an open one follows a poll. It closes when its row leaves. UI SDK returns the focus to the row's trigger, or near where it was.
+- **A group has a menu of its own** because its placement and width are the menu's. A table with one group has one menu.
+- **`data-record-row`** holds the record's key on a row and on a card. The shortcuts read it from the row that has the focus as a key is pressed.
+- **A column header's tooltip, an editable cell and its select** keep a popup of their own.
 
 ## The query
 
@@ -60,7 +87,7 @@ Load the `table-state` skill first. `@tanstack/table-core` ships others, unlinke
 
 ## Rows
 
-- **The keyboard** moves along the rows on one tab stop (`./rows`), with the keys of `ROW_KEYS`, which the shortcut sheet lists. A field and an open popup in a row keep their keys. When the focused row leaves, its neighbour takes the focus.
+- **The keyboard** moves along the rows on one tab stop (`./rows`), with the keys of `ROW_KEYS`, which the shortcut sheet lists. A field and a cell's open popup keep their keys. When the focused row leaves, its neighbour takes the focus.
 - **A click** follows the row's link, or does what `recordClick` says. A control in the row, a cell with `data-without-click` and a text selection don't count.
 - **A pinned cell** is opaque and takes the whole row's state. `record-row.css` draws the focus ring over the pins.
 - **A height** is at least the density's `h-row`.

@@ -1,16 +1,10 @@
 // @vitest-environment jsdom
-import {
-    resolveForm,
-    type Component,
-    type ResponsiveCount,
-    type FormStore,
-    type FormValues,
-    type ResourceRecord,
-} from '@halogenhq/core';
+import type { Component, FormStore, FormValues, ResourceRecord, ResponsiveCount } from '@halogenhq/core';
 import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, describe, expect, it } from 'vitest';
 import { FormRenderer } from '@/components/form/form-renderer';
 import { useFormStore } from '@/hooks/use-form-store';
+import { opened } from '@/test/form';
 
 afterEach(cleanup);
 
@@ -41,7 +35,7 @@ function renderForm(
         return <FormRenderer store={store.current} resourceUrl="/admin/posts" columns={columns} />;
     }
     render(<Form />);
-    return store as { current: FormStore };
+    return opened(store.current!);
 }
 
 describe('FormRenderer', () => {
@@ -137,7 +131,7 @@ describe('FormRenderer', () => {
         expect(screen.getByRole('switch').hasAttribute('data-disabled')).toBe(true);
         expect(screen.getByLabelText('Notes')).toHaveProperty('disabled', true);
         expect(screen.getByText('Title').className).toContain('sr-only');
-        expect(resolveForm(store.current.fields, store.current.values, 'edit').values).toEqual({ title: 'T' });
+        expect(store.current.submitted).toEqual({ title: 'T' });
     });
 
     it('focuses the field with autofocus when the page opens', () => {

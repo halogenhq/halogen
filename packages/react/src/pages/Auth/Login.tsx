@@ -9,7 +9,7 @@ import { AUTH_LINK, AuthLink } from '@/components/auth-link';
 import { SubmitButton } from '@/components/submit-button';
 import { Button } from '@/components/ui/button';
 import { FieldGroup, FieldSeparator } from '@/components/ui/field';
-import { useFormStore } from '@/hooks/use-form-store';
+import { useFormSelector, useFormStore } from '@/hooks/use-form-store';
 import AuthLayout from '@/layouts/auth-layout';
 import { cn } from '@/lib/cn';
 import { useTranslator } from '@/lib/i18n';
@@ -26,6 +26,7 @@ export default function Login({ form, url, requestPasswordResetUrl, registration
     const t = useTranslator();
     const { panel } = usePage().props;
     const store = useFormStore({ components: form.components, operation: 'create' });
+    const processing = useFormSelector(store, (form) => form.processing);
     const [frame, setFrame] = useState<{ focused?: string }>();
 
     // As this form commits, so that nothing typed while it renders is lost: the browser hands over no key before the
@@ -35,8 +36,9 @@ export default function Login({ form, url, requestPasswordResetUrl, registration
         if (!plain) return;
         const active = document.activeElement;
         setFrame({ focused: active instanceof HTMLInputElement && plain.contains(active) ? active.name : undefined });
+        const { fields } = store.getSnapshot();
         for (const [name, value] of Object.entries(frameDraft(new FormData(plain), panel.loginField))) {
-            if (store.fields.some((field) => field.name === name)) store.setValue(name, value);
+            if (fields.some((field) => field.name === name)) store.setValue(name, value);
         }
         plain.closest('[data-halogen-shell]')?.remove();
     });
@@ -54,7 +56,7 @@ export default function Login({ form, url, requestPasswordResetUrl, registration
             >
                 <FieldGroup>
                     <FormRenderer store={store} resourceUrl={url} columns={form.columns} autofocus={frame?.focused} />
-                    <SubmitButton pending={store.processing} className="w-full">
+                    <SubmitButton pending={processing} className="w-full">
                         {t('auth.login.actions.login')}
                     </SubmitButton>
                     {requestPasswordResetUrl && (

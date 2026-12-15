@@ -16,8 +16,8 @@ import { ImageColumnCell } from '@/components/columns/image-column';
 import { isBlank } from '@/components/columns/placeholder';
 import { CELL_DESCRIPTION, CELL_ITEMS, TextColumnCell, valueText } from '@/components/columns/text-column';
 import { HostComponent } from '@/components/host-component';
+import { Tip } from '@/components/patterns/tip';
 import { Skeleton } from '@/components/ui/skeleton';
-import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
 import { cn } from '@/lib/cn';
 import { lazyExport } from '@/lib/lazy';
 
@@ -85,12 +85,9 @@ function HostColumnCell({
     );
     if (tooltip) {
         content = (
-            <Tooltip>
-                <TooltipTrigger className="relative hit-area cursor-default text-start" render={<span />}>
-                    {content}
-                </TooltipTrigger>
-                <TooltipContent>{tooltip}</TooltipContent>
-            </Tooltip>
+            <Tip text={tooltip} className="relative hit-area cursor-default text-start" render={<span />}>
+                {content}
+            </Tip>
         );
     }
     if (link) content = link(content);

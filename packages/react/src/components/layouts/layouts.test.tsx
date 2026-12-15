@@ -1,8 +1,9 @@
 // @vitest-environment jsdom
-import type { Component, FormStore } from '@halogenhq/core';
+import type { Component, FormSnapshot, FormStore } from '@halogenhq/core';
 import { router } from '@inertiajs/react';
 import { checkPattern } from '@ui-sdk/core/testing';
 import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
+import { useLayoutEffect } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { FormRenderer } from '@/components/form/form-renderer';
 import { WizardActions } from '@/components/layouts/wizard-actions';
@@ -38,11 +39,22 @@ const wizard = [
     },
 ] as Component[];
 
-type Overrides = Partial<Pick<FormStore, 'errors' | 'processing' | 'validate' | 'validating'>>;
+type Overrides = Partial<Pick<FormStore, 'validate'> & Pick<FormSnapshot, 'errors' | 'processing' | 'validating'>>;
 
-// `overrides` change the store's state.
+const form: { store?: FormStore } = {};
+
+// `overrides` stand in for the server: the errors that the page came with, and what the store waits for.
 function Form({ schema, overrides }: { schema: Component[]; overrides: Overrides }) {
-    const store = { ...useFormStore({ components: schema, operation: 'create' }), ...overrides };
+    const { errors, validate, ...waiting } = overrides;
+    const opened = useFormStore({ components: schema, operation: 'create', errors });
+    useLayoutEffect(() => {
+        form.store = opened;
+    });
+    const store: FormStore = {
+        ...opened,
+        ...(validate && { validate }),
+        getSnapshot: () => ({ ...opened.getSnapshot(), ...waiting }),
+    };
     return (
         <WizardActions value={{ submit: (label) => <button type="submit">{label ?? 'Create'}</button>, cancel: null }}>
             <form>
@@ -202,7 +214,7 @@ describe('TabsLayout', () => {
 
 describe('WizardLayout', () => {
     it("opens the next step once the server finds the step's fields valid, and submits on the last", async () => {
-        const validate = vi.fn<NonNullable<FormStore['validate']>>();
+        const validate = vi.fn<FormStore['validate']>();
         render(<Form schema={wizard} overrides={{ validate }} />);
         expect(screen.queryByLabelText('Body')).toBeNull();
         expect(screen.queryByRole('button', { name: 'Create' })).toBeNull();
@@ -286,28 +298,26 @@ describe('WizardLayout', () => {
     });
 
     it("moves the focus to the step's first invalid field when its check fails (UX-010)", async () => {
-        const validate = vi.fn<NonNullable<FormStore['validate']>>();
+        const validate = vi.fn<FormStore['validate']>();
         const { rerender } = render(<Form schema={wizard} overrides={{ validate }} />);
         const next = await screen.findByRole('button', { name: 'Next' });
         next.focus();
         fireEvent.click(next);
         rerender(<Form schema={wizard} overrides={{ validate, validating: true }} />);
         expect(document.activeElement).toBe(next);
-        rerender(
-            <Form schema={wizard} overrides={{ validate, validating: false, errors: { post_id: 'Required.' } }} />,
-        );
+        act(() => form.store!.setErrors({ post_id: 'Required.' }));
+        rerender(<Form schema={wizard} overrides={{ validate, validating: false }} />);
         expect(document.activeElement).toBe(screen.getByRole('textbox', { name: 'Post' }));
     });
 
     it("leaves the focus alone when a field's own check fails, with no Next pressed", async () => {
-        const validate = vi.fn<NonNullable<FormStore['validate']>>();
+        const validate = vi.fn<FormStore['validate']>();
         const { rerender } = render(<Form schema={wizard} overrides={{ validate }} />);
         const next = await screen.findByRole('button', { name: 'Next' });
         next.focus();
         rerender(<Form schema={wizard} overrides={{ validate, validating: true }} />);
-        rerender(
-            <Form schema={wizard} overrides={{ validate, validating: false, errors: { post_id: 'Required.' } }} />,
-        );
+        act(() => form.store!.setErrors({ post_id: 'Required.' }));
+        rerender(<Form schema={wizard} overrides={{ validate, validating: false }} />);
         expect(document.activeElement).toBe(next);
     });
 
@@ -315,7 +325,8 @@ describe('WizardLayout', () => {
         window.history.replaceState(null, '', '/?step=comment');
         const { rerender } = render(<Form schema={wizard} overrides={{ processing: true }} />);
         expect(await screen.findByLabelText('Body')).not.toBeNull();
-        rerender(<Form schema={wizard} overrides={{ processing: false, errors: { post_id: 'Required.' } }} />);
+        act(() => form.store!.setErrors({ post_id: 'Required.' }));
+        rerender(<Form schema={wizard} overrides={{ processing: false }} />);
         expect(screen.getByRole('textbox', { name: 'Post' })).not.toBeNull();
         expect(screen.getByRole('navigation', { name: 'Steps' }).textContent).toContain('1 error');
     });

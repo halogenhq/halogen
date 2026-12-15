@@ -14,6 +14,7 @@ import type {
     OneTimeCodeInput,
     Operation,
     OptionLabel,
+    RecordActionState,
     TextInput,
     Textarea,
 } from './contract.gen';
@@ -131,6 +132,22 @@ export function runTransform(
         default:
             throw new Error(`Unknown transform ${JSON.stringify(transform satisfies never)}`);
     }
+}
+
+const SHOWN: RecordActionState = {};
+const ENABLED: RecordActionState = { disabled: false };
+const DISABLED: RecordActionState = { disabled: true };
+
+// `copy` always shows, and `set` unless the page is read-only. Each state is one object, so that what follows it sees
+// no change where there is none.
+export function transformState(
+    transform: FormTransform,
+    operation: Operation,
+    isLocked: (name: string) => boolean,
+): RecordActionState | undefined {
+    if (transform.type === 'copy') return SHOWN;
+    if (operation === 'view') return undefined;
+    return isLocked(transform.field) ? DISABLED : ENABLED;
 }
 
 export function copyNotification(t: Translator, done: boolean): Notification {

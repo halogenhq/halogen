@@ -187,13 +187,13 @@ function FormPage({ scene }: { scene: FormScene }) {
         components: form.components,
         operation,
         record: operation === 'create' ? undefined : record,
+        errors: scene.props?.errors,
         live: scene.props?.live,
         actions,
     });
-    const errors = scene.props?.errors;
     return (
         <FormRenderer
-            store={errors ? { ...store, errors: { ...store.errors, ...errors } } : store}
+            store={store}
             resourceUrl="/admin/posts"
             columns={form.columns}
             optionLabels={scene.props?.optionLabels}

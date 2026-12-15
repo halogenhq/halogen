@@ -1,8 +1,10 @@
 import type { FormAction, FormStore } from '@halogenhq/core';
-import { createContext, useContext } from 'react';
+import { createContext, useContext, useSyncExternalStore, type ReactNode } from 'react';
+import type { Place } from '@/components/fields/form-action-trigger';
 import { Suspense } from '@/components/suspense';
 import { InputGroupAddon } from '@/components/ui/input-group';
 import { Skeleton } from '@/components/ui/skeleton';
+import { useFormSelector } from '@/hooks/use-form-store';
 import { cn } from '@/lib/cn';
 import { lazyExport } from '@/lib/lazy';
 
@@ -11,35 +13,68 @@ const FormStoreContext = createContext<FormStore | null>(null);
 
 export const FormActionsProvider = FormStoreContext.Provider;
 
+const noForm = () => () => {};
+
+// Whether `holds` of the form around the field, if it has one.
+function useFormHolds(holds: (store: FormStore) => boolean) {
+    const store = useContext(FormStoreContext);
+    const read = () => !!store && holds(store);
+    return useSyncExternalStore(store?.subscribe ?? noForm, read, read);
+}
+
 export function useIsViewPage() {
-    return useContext(FormStoreContext)?.operation === 'view';
+    return useFormHolds((store) => store.getSnapshot().operation === 'view');
 }
 
 // The triggers, with the action's menu, tooltip and confirmation, load with the first form action that shows, so that a
 // form without actions, such as the login form, loads none of them.
 const FormActionTrigger = lazyExport(() => import('@/components/fields/form-action-trigger'), 'FormActionTrigger');
 
-function useShown(actions: FormAction[] | null | undefined) {
-    const store = useContext(FormStoreContext);
-    if (!store || !actions?.length) return { store, shown: [] };
-    const shown = actions.flatMap((action) => {
-        const state = store.actionState(action);
+// Those that the form shows, each with its state.
+export function useShownActions(store: FormStore, actions: FormAction[]) {
+    const states = useFormSelector(store, () => actions.map((action) => store.actionState(action)));
+    return actions.flatMap((action, index) => {
+        const state = states[index];
         return state ? [{ action, state }] : [];
     });
-    return { store, shown };
+}
+
+type Props = {
+    actions?: FormAction[] | null;
+    place: Place;
+    // What holds each place while the triggers load.
+    loadingClass: string;
+    children: (triggers: ReactNode) => ReactNode;
+};
+
+function FormActions({ actions, ...props }: Props) {
+    const store = useContext(FormStoreContext);
+    return store && actions?.length ? <Triggers {...props} actions={actions} store={store} /> : null;
+}
+
+function Triggers({
+    actions,
+    store,
+    place,
+    loadingClass,
+    children,
+}: Props & { actions: FormAction[]; store: FormStore }) {
+    const shown = useShownActions(store, actions);
+    if (shown.length === 0) return null;
+    return children(
+        <Suspense fallback={<Skeleton className={loadingClass} />}>
+            {shown.map(({ action, state }) => (
+                <FormActionTrigger key={action.name} action={action} state={state} store={store} place={place} />
+            ))}
+        </Suspense>,
+    );
 }
 
 export function HintActions({ actions }: { actions?: FormAction[] | null }) {
-    const { store, shown } = useShown(actions);
-    if (!store || shown.length === 0) return null;
     return (
-        <span className="flex items-center gap-2">
-            <Suspense fallback={<Skeleton className="h-5 w-16" />}>
-                {shown.map(({ action, state }) => (
-                    <FormActionTrigger key={action.name} action={action} state={state} store={store} place="hint" />
-                ))}
-            </Suspense>
-        </span>
+        <FormActions actions={actions} place="hint" loadingClass="h-5 w-16">
+            {(triggers) => <span className="flex items-center gap-2">{triggers}</span>}
+        </FormActions>
     );
 }
 
@@ -50,36 +85,23 @@ export function AffixActions({
     actions?: FormAction[] | null;
     align: 'inline-start' | 'inline-end';
 }) {
-    const { store, shown } = useShown(actions);
-    if (!store || shown.length === 0) return null;
     return (
-        <InputGroupAddon align={align}>
-            <Suspense fallback={<Skeleton className="size-6" />}>
-                {shown.map(({ action, state }) => (
-                    <FormActionTrigger key={action.name} action={action} state={state} store={store} place="affix" />
-                ))}
-            </Suspense>
-        </InputGroupAddon>
+        <FormActions actions={actions} place="affix" loadingClass="size-6">
+            {(triggers) => <InputGroupAddon align={align}>{triggers}</InputGroupAddon>}
+        </FormActions>
     );
 }
 
 // The input then has a box.
 export function useHasAffixActions(...actions: (FormAction[] | null | undefined)[]) {
-    const store = useContext(FormStoreContext);
-    return !!store && actions.some((list) => list?.some((action) => store.actionState(action)));
+    return useFormHolds((store) => actions.some((list) => list?.some((action) => store.actionState(action))));
 }
 
 // An action among the form's components or in a section's header writes nothing.
 export function ActionsRow({ actions, className }: { actions: FormAction[]; className?: string }) {
-    const { store, shown } = useShown(actions);
-    if (!store || shown.length === 0) return null;
     return (
-        <div className={cn('flex flex-wrap items-center gap-2', className)}>
-            <Suspense fallback={<Skeleton className="h-control w-24" />}>
-                {shown.map(({ action, state }) => (
-                    <FormActionTrigger key={action.name} action={action} state={state} store={store} place="row" />
-                ))}
-            </Suspense>
-        </div>
+        <FormActions actions={actions} place="row" loadingClass="h-control w-24">
+            {(triggers) => <div className={cn('flex flex-wrap items-center gap-2', className)}>{triggers}</div>}
+        </FormActions>
     );
 }

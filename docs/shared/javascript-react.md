@@ -34,20 +34,57 @@ Keep the [browser import map's entries](renderer-contract.md#the-import-map) ext
 | `AppLayout` | The persistent panel layout |
 | `LayoutProps` | Types the title, heading, description, breadcrumbs, actions, header filters and maximum content width |
 | `CustomPage<P>` | Types a [custom page](custom-pages.md), which receives `CustomPageProps<P>` and can set a `layout` callback |
-| `useFormStore`, `UseFormStoreOptions` | Creates the store that a form's fields read and write |
+| `useFormStore`, `UseFormStoreOptions` | Opens a form and returns its store |
+| `useFormSelector` | Reads what a component shows of the store |
 | `FormRenderer` | Draws a form's schema over the store you pass as `store` |
 | `Icon` | Draws a Lucide or registered custom [icon](icons.md) by its schema name |
 | `UnknownComponent` | Names a component that is missing or failed to load |
 
 A custom page's [layout callback](custom-pages.md#configure-the-layout) returns `LayoutProps`. The renderer places the server's authorized header actions after your page's actions.
 
-Call `useFormStore({ components, operation, record, endpoint, live, actions, draft, draftKey, autosave })`. Only `components` and `operation` are required. Pass the result to `<FormRenderer store={store} resourceUrl={resourceUrl} />`. The hook binds [core's](javascript-core.md#feature-entries) `createFormSession` to React and keeps edits across renders.
+### Forms
+
+Call `useFormStore({ components, operation, record, errors, endpoint, live, actions, draft, draftKey, autosave })`. Only `components` and `operation` are required. The hook binds [core's](javascript-core.md#feature-entries) `createFormSession` to React and keeps edits across renders.
 
 | Option | Effect |
 |---|---|
+| `errors` | Shows the errors that the page came with, until the form has its own |
 | `draft` | Starts the form with these values, unsaved, over the record's |
 | `draftKey` | Keeps the unsaved values in the page's history entry under this key, as [drafts](javascript-core.md#browser-storage-and-drafts) do |
 | `autosave` | `{ delay, except }` saves an edit form `delay` milliseconds after its last change. Changes to the fields in the set `except` start no save. |
+
+The store is one object for as long as your component is mounted, so a letter that the user types draws its field and nothing of yours. Read the state with `useFormSelector(store, select)`, which draws your component when what `select` returns changes. In an event handler, read `store.getSnapshot()`.
+
+```tsx
+const store = useFormStore({ components: form.components, operation: 'create' });
+const processing = useFormSelector(store, (form) => form.processing);
+
+return (
+    <form
+        onSubmit={(event) => {
+            event.preventDefault();
+            store.submit('post', url);
+        }}
+    >
+        <FormRenderer store={store} resourceUrl={url} />
+        <Button type="submit" disabled={processing}>
+            Send
+        </Button>
+    </form>
+);
+```
+
+`select` takes a `FormSnapshot`. Return a value that the snapshot holds, a string, a number or a boolean, or a list of them.
+
+| Snapshot field | Value |
+|---|---|
+| `values` | Every field's value, by its name |
+| `submitted` | What a save sends, without the fields that are hidden or disabled |
+| `errors` | The messages by field, or by path inside a list, as `members.0.name` |
+| `isDirty` | Whether a value differs from the one the form started with |
+| `processing`, `uploading`, `validating` | Whether a save, an upload or a check of the fields is in flight |
+
+The store's `setValue(name, value)` writes a field, `setErrors(errors)` replaces the errors, and `submit(method, url, options)` saves the form with Inertia's visit options.
 
 ## Patterns
 
