@@ -96,6 +96,17 @@ async fn the_badges_count_only_what_they_show(app: Application) -> laravel::Resu
 }
 
 #[laravel::test]
+async fn the_tabs_badges_are_counted_in_one_query(app: Application) -> laravel::Result<()> {
+    let (_, _, list) = list(&app).await?;
+    let log = Log::start();
+    list.reload_only(&["tabCounts"])
+        .await
+        .equals("tabCounts", json!({ "needs_review": 0, "scheduled": 0 }));
+    log.assert_read(&["posts"]);
+    Ok(())
+}
+
+#[laravel::test]
 async fn the_weekly_chart_counts_only_its_posts(app: Application) -> laravel::Result<()> {
     let (_, _, list) = list(&app).await?;
     let log = Log::start();

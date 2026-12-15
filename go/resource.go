@@ -1402,10 +1402,12 @@ func (r *Resource[M, U]) filterIndicators(ctx context.Context, list *bind.Table,
 }
 
 func (r *Resource[M, U]) tabCounts(ctx context.Context) (map[string]int64, error) {
-	counts := map[string]int64{}
 	if r.records != nil {
-		return counts, nil
+		return map[string]int64{}, nil
 	}
+	var names []string
+	var kept []*db.Query
+	key := bind.TableOf(reflect.TypeFor[M]()) + "." + r.keyColumn
 	for _, tab := range r.list.Tabs {
 		if !tab.BadgeCount {
 			continue
@@ -1414,17 +1416,19 @@ func (r *Resource[M, U]) tabCounts(ctx context.Context) (map[string]int64, error
 		if err != nil {
 			return nil, err
 		}
-		if limit := r.list.CountLimit; limit > 0 {
-			builder = builder.Limit(limit + 1)
-		}
-		count, err := builder.Count(ctx)
-		if err != nil {
-			return nil, err
-		}
-		counts[tab.Name] = int64(count)
+		names = append(names, tab.Name)
+		kept = append(kept, builder.Reorder().Select(key))
+	}
+	counts, err := bind.Counts(ctx, kept, r.list.CountLimit)
+	if err != nil {
+		return nil, err
+	}
+	byTab := make(map[string]int64, len(names))
+	for i, name := range names {
+		byTab[name] = counts[i]
 	}
 
-	return counts, nil
+	return byTab, nil
 }
 
 func (r *Resource[M, U]) matching(ctx context.Context, query schema.TableQuery) (*model.Builder[M], error) {

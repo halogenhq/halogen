@@ -1,4 +1,4 @@
-use laravel::db::{self, Builder};
+use laravel::db::{self, AssertSqlSafe, Builder, Connection, col, raw};
 use laravel::model::Model;
 use laravel::pagination::{CursorPaginator, Paginator, SimplePaginator};
 
@@ -87,6 +87,41 @@ pub async fn numbered_page<M: Model, O: ListOrder<M>>(
     }
     // The records changed since the list counted them.
     window(matching, order, count().await?, page, per_page).await
+}
+
+/// How many records each of `matching` holds, in its order: up to one past `count_limit`, which tells that
+/// more match. One statement counts them all, a branch of a union for each, so that each reads the index of
+/// its own conditions.
+///
+/// # Errors
+///
+/// Fails when the query fails.
+pub async fn counts<M: Model>(matching: Vec<Builder<M>>, count_limit: Option<u64>) -> laravel::Result<Vec<u64>> {
+    let key = col(format!("{}.{}", M::META.table, M::META.key.name()));
+    let keys = matching
+        .into_iter()
+        .map(|matching| match count_limit {
+            Some(limit) => matching.limit(limit + 1),
+            None => matching,
+        })
+        .map(|matching| matching.unordered().select_column(key.clone()))
+        .collect();
+    count_each(&connection::<M>()?, keys).await
+}
+
+async fn count_each(connection: &Connection, queries: Vec<Builder>) -> laravel::Result<Vec<u64>> {
+    let mut counts = vec![0; queries.len()];
+    let counted = queries.into_iter().enumerate().map(|(index, query)| {
+        // A union's rows come in no order of their own, so each carries its branch.
+        let branch = raw!(AssertSqlSafe(index.to_string()));
+        connection
+            .table(db::sub(query, "counted"))
+            .select((branch.alias("branch"), col("*").count().alias("total")))
+    });
+    for (branch, total) in db::union_all(counted).get::<(usize, u64)>().await? {
+        counts[branch] = total;
+    }
+    Ok(counts)
 }
 
 /// Page `page` of the records without a count, the table's own as in [`numbered_page`].

@@ -711,8 +711,8 @@ impl<U: Send + Sync + 'static> ResourceReads<U> for Added<U> {
         })
     }
 
-    fn count<'a>(&'a self, user: Option<&'a U>, query: TableQuery) -> BoxFuture<'a, u64> {
-        self.inner.reads().count(user, query)
+    fn tab_counts<'a>(&'a self, user: Option<&'a U>, tabs: Vec<String>) -> BoxFuture<'a, BTreeMap<String, u64>> {
+        self.inner.reads().tab_counts(user, tabs)
     }
 
     fn matching_keys<'a>(

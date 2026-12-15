@@ -24,7 +24,7 @@ Open `?tab=pending` to combine that queue with the current filters and search. T
 
 ## Count each tab's records
 
-`Tab::badge_count` adds one deferred count query per marked tab, even on an uncounted list. It counts within the resource scope, search and filters, leaving out trashed records. The count arrives after the rows. Use `badge_color` to change the default gray.
+`Tab::badge_count` shows how many records the tab keeps beside its label, even on an uncounted list. The counts arrive after the rows, all from one query. Each keeps to the resource's scope and to the tab's own conditions, whatever the search and the filters, and leaves out trashed records. Use `badge_color` to change the default gray.
 
 A [count limit](large-tables.md#stop-the-count-early) applies to badges too. A cap of 10,000 reads at most 10,001 matches and shows **10000+** above the cap.
 

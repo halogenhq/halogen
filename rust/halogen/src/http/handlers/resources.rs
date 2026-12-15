@@ -84,7 +84,7 @@ pub(super) async fn list<U: PanelUser>(
         inertia::null()
     } else {
         let (resource, user) = (Arc::clone(&resource), user.clone());
-        inertia::defer(async move || tab_counts(&*resource, Some(&user), counted).await)
+        inertia::defer(async move || resource.reads().tab_counts(Some(&user), counted).await)
     };
     let widgets = resource_props(panel, &user, &resource, Location::Index(query.clone()), query_string).await?;
     let filters = filters_prop(panel, &user, &resource, &schema);
@@ -205,7 +205,7 @@ async fn guest_list<U: PanelUser>(
         inertia::null()
     } else {
         let resource = Arc::clone(&resource);
-        inertia::defer(async move || tab_counts(&*resource, None, counted).await)
+        inertia::defer(async move || resource.reads().tab_counts(None, counted).await)
     };
     let page = (&resource, None, &query, None);
     // A guest's list is the same table as a member's, and loads its records after its page as theirs does.
@@ -513,22 +513,6 @@ fn record_modal_prop<U: PanelUser>(
     } else {
         inertia::optional(modal)
     }
-}
-
-async fn tab_counts<U: PanelUser>(
-    resource: &dyn Resource<U>,
-    user: Option<&U>,
-    tabs: Vec<String>,
-) -> laravel::Result<BTreeMap<String, u64>> {
-    let mut counts = BTreeMap::new();
-    for tab in tabs {
-        let query = TableQuery {
-            tab: Some(tab.clone()),
-            ..TableQuery::default()
-        };
-        counts.insert(tab, resource.reads().count(user, query).await?);
-    }
-    Ok(counts)
 }
 
 pub(crate) async fn create<U: PanelUser, I: PanelId>(

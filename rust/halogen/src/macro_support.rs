@@ -27,7 +27,7 @@ pub use crate::resource::finders::{
     find_record, finds_every_key, first_record, key_value, offered_page, record_json, record_object, required_columns,
     route_key, route_keys, select_options,
 };
-pub use crate::resource::list::{ListOrder, cursor_page, numbered_page, simple_page};
+pub use crate::resource::list::{ListOrder, counts, cursor_page, numbered_page, simple_page};
 pub use crate::resource::order::{collation_name, nulls_key};
 pub use crate::resource::pages::replicated;
 pub use crate::resource::query::{Relevance, found, full_text_match, ranked, relevance};

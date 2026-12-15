@@ -424,11 +424,11 @@ pub trait ResourceReads<U>: Send + Sync {
     fn index<'a>(&'a self, user: Option<&'a U>, query: TableQuery, narrowing: Narrowing)
     -> BoxFuture<'a, IndexRecords>;
 
-    /// How many records the query's search, filters and tab match, which one count query reads without
-    /// listing any, as a tab's badge shows them, however the table pages, for `user` or a guest: up to
-    /// one past the table's [`count_limit`](crate::table::Table::count_limit), which tells that more
-    /// match.
-    fn count<'a>(&'a self, user: Option<&'a U>, query: TableQuery) -> BoxFuture<'a, u64>;
+    /// How many records each of `tabs` keeps, by the tab's name, as its badge shows them, however the
+    /// table pages, for `user` or a guest, and without listing any: up to one past the table's
+    /// [`count_limit`](crate::table::Table::count_limit), which tells that more match. One query reads
+    /// every count.
+    fn tab_counts<'a>(&'a self, user: Option<&'a U>, tabs: Vec<String>) -> BoxFuture<'a, BTreeMap<String, u64>>;
 
     /// The route keys of the records that the query's search, filters and tab match, but those that
     /// `except` names, at most `limit` of them, in key order. The sort and page are ignored, and so

@@ -26,6 +26,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - Go: a numbered list counts beside its first page's records, shows the `total` that a visit to another page carries instead of counting again, and reads the pages of its second half from the end.
 - Go: a page past the last shows the last page.
 - Go: a list whose records belong to a tenant through a parent looks up each record's parent, where SQLite listed every parent's key first.
+- One query counts the tabs with a badge, in place of one for each. `ResourceReads::tab_counts` takes the tabs, in place of `count`.
 - A sort by a nullable column orders by the column alone where the engine's own order puts the missing values where the list wants them, so an index on the column serves it.
 
 ### Fixed

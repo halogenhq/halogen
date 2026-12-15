@@ -115,3 +115,13 @@ func TestTheWeeklyChartCountsOnlyItsPosts(t *testing.T) {
 	// then their posts.
 	log.assertRead(t, "categories", "posts")
 }
+
+func TestTheTabsBadgesAreCountedInOneQuery(t *testing.T) {
+	log, list := postsList(t)
+	list.ReloadOnly("tabCounts").AssertInertiaMatches(func(props *webtest.JSON) {
+		props.Has("tabCounts.needs_review").Has("tabCounts.scheduled").Etc()
+	})
+	if counted := log.take(); len(counted) != 1 {
+		t.Errorf("the two tabs' badges ran %d queries: %q", len(counted), counted)
+	}
+}

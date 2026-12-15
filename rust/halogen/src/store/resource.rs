@@ -957,29 +957,39 @@ impl<R: StoreResource> ResourceReads<R::User> for R {
         })
     }
 
-    /// The number of records that the query matches: the store's total, or else every key counted.
-    fn count<'a>(&'a self, user: Option<&'a R::User>, query: TableQuery) -> BoxFuture<'a, u64> {
+    /// The store answers one query at a time: with its total, or else with every key, counted.
+    fn tab_counts<'a>(&'a self, user: Option<&'a R::User>, tabs: Vec<String>) -> BoxFuture<'a, BTreeMap<String, u64>> {
         Box::pin(async move {
             let user = member(user)?;
             let trace = Trace::new(self.slug(), "index");
             trace.authorize(R::check_view_any(user)).await?.authorize()?;
             let parts = self.parts();
             let table = parts.table().for_user(Some(user)).await?;
-            let query = crate::macro_support::validate_filters(&table, client_query(&table, query)).await?;
             let store = laravel::resolve::<R::Store>().await?;
-            let mut asked = SourceQuery::new(&table, &query);
-            (asked.page, asked.per_page) = (1, 1);
-            if let Some(total) = store.records(&asked, user).await?.total {
-                return Ok(total);
+            let mut counts = BTreeMap::new();
+            for tab in tabs {
+                let query = TableQuery {
+                    tab: Some(tab.clone()),
+                    ..TableQuery::default()
+                };
+                let mut asked = SourceQuery::new(&table, &query);
+                (asked.page, asked.per_page) = (1, 1);
+                let count = match store.records(&asked, user).await?.total {
+                    Some(total) => total,
+                    None => {
+                        let mut count = 0;
+                        parts
+                            .each_key(user, &store, &query, |_| {
+                                count += 1;
+                                true
+                            })
+                            .await?;
+                        count
+                    }
+                };
+                counts.insert(tab, count);
             }
-            let mut count = 0;
-            parts
-                .each_key(user, &store, &query, |_| {
-                    count += 1;
-                    true
-                })
-                .await?;
-            Ok(count)
+            Ok(counts)
         })
     }
 
