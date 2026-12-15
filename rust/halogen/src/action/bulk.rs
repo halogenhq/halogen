@@ -1,7 +1,3 @@
-//! Bulk actions, one concern end to end: the records a run selects, the traits a host implements,
-//! the outcome of each record, the table's list and groups of bulk actions, and the run that loads
-//! the selection in chunks.
-
 use std::any::{Any, type_name};
 use std::collections::BTreeMap;
 use std::future::Future;
@@ -23,12 +19,11 @@ use super::{
     version_text,
 };
 use crate::form::Form;
-use crate::http::PanelUser;
 use crate::i18n::Label;
 use crate::panel_id::PanelKey;
 use crate::resource::{BoxFuture, ModelResource, TableQuery};
 use crate::schema::{self, BuiltinActionName};
-use crate::{PanelId, Resource};
+use crate::{PanelId, PanelUser, Resource};
 
 /// How many selected records a bulk action loads at once.
 pub const BULK_CHUNK: usize = 100;
@@ -89,7 +84,6 @@ impl Selection {
     }
 }
 
-/// `keys` without repeats, in their order, which a run's outcome and its toast keep.
 fn distinct(keys: &[String]) -> Vec<String> {
     let mut seen = std::collections::BTreeSet::new();
     keys.iter().filter(|key| seen.insert(key.as_str())).cloned().collect()
@@ -276,9 +270,6 @@ impl RecordOutcome {
         }
     }
 
-    /// The outcome of `handle`'s run on one record: `Ok(true)` when the action ran on it, `Ok(false)`
-    /// when it doesn't allow it, a [`Skip`] or a [`Fail`] with its reason, and any other error as a
-    /// failure without one.
     fn of(ran: laravel::Result<bool>) -> Self {
         match ran {
             Ok(true) => Self::Succeeded,
@@ -308,7 +299,6 @@ pub struct BulkRecord {
 #[derive(Debug, Default)]
 pub struct BulkOutcome {
     records: Vec<BulkRecord>,
-    /// The result of a [`BulkCollectionAction`]'s `handle`, which words the run's toast.
     pub(crate) result: Option<ActionResult>,
     pub(crate) titles: Titles,
 }
@@ -326,9 +316,6 @@ pub struct BulkReason {
     pub titles: Vec<String>,
 }
 
-/// The titles of a bulk action's toast, which its definition's
-/// [`success_notification_title`](ActionDefinition::success_notification_title) and
-/// [`failure_notification_title`](ActionDefinition::failure_notification_title) set.
 #[derive(Debug, Clone, Default)]
 pub(crate) struct Titles {
     pub(crate) success: Option<Label>,
@@ -336,7 +323,6 @@ pub(crate) struct Titles {
 }
 
 impl Titles {
-    /// Whether neither title is set.
     pub(crate) fn is_empty(&self) -> bool {
         self.success.is_none() && self.failure.is_none()
     }
@@ -506,8 +492,6 @@ impl BulkOutcome {
     }
 }
 
-/// The reason that `error` gives a record: a [`Fail`]'s, or a client error's message, such as
-/// `abort_with(409, "..")`'s.
 fn reason_of(error: &laravel::Error) -> Option<String> {
     match error.downcast_ref::<Fail>() {
         Some(Fail(reason)) => Some(reason.clone()),
@@ -536,7 +520,6 @@ enum BulkEntry<R: ModelResource> {
 }
 
 impl<R: ModelResource> BulkEntry<R> {
-    /// The entry's bulk actions: itself, or every action of the group.
     fn actions(&self) -> &[BulkRecordAction<R>] {
         match self {
             Self::Action(action) => std::slice::from_ref(&**action),
@@ -545,7 +528,6 @@ impl<R: ModelResource> BulkEntry<R> {
         }
     }
 
-    /// The ID of each of the entry's actions, with its type.
     fn ids(&self) -> Vec<(&str, &str)> {
         match self {
             Self::RecordLess(action) => vec![(action.name(), action.source())],
@@ -656,7 +638,6 @@ impl<R: ModelResource> BulkActions<R> {
         self
     }
 
-    /// The IDs and types of the actions that show in `panel` too, or of every action without one.
     fn ids_in(&self, panel: Option<PanelKey>) -> impl Iterator<Item = (&str, &str)> {
         self.entries
             .iter()
@@ -664,7 +645,6 @@ impl<R: ModelResource> BulkActions<R> {
             .flat_map(|(_, entry)| entry.ids())
     }
 
-    /// The entries that the panel serving the request shows, or every entry outside a panel's request.
     fn shown(&self) -> impl Iterator<Item = &BulkEntry<R>> {
         self.entries
             .iter()
@@ -749,12 +729,10 @@ impl<R: ModelResource> BulkActions<R> {
             .any(|(action, _)| action == name.as_str())
     }
 
-    /// Every bulk action, in groups or not.
     fn actions(&self) -> impl Iterator<Item = &BulkRecordAction<R>> {
         self.shown().flat_map(BulkEntry::actions)
     }
 
-    /// Every action that runs on no record.
     fn record_less(&self) -> impl Iterator<Item = &RecordLessAction<R::User>> {
         self.shown().filter_map(|entry| match entry {
             BulkEntry::RecordLess(action) => Some(&**action),
@@ -852,9 +830,7 @@ impl<R: ModelResource> Default for BulkActions<R> {
 /// type erased.
 pub struct BulkRecordAction<R: ModelResource> {
     schema: schema::Action,
-    /// The action's type, which a duplicate ID's panic names.
     source: &'static str,
-    /// The action's words, which each request words in its locale.
     words: Words,
     visible: Option<Box<RecordFn<R::Model>>>,
     disabled: Option<Box<RecordFn<R::Model>>>,
@@ -909,9 +885,6 @@ impl<R: ModelResource> BulkRecordAction<R> {
         Self::erase(schema, type_name::<A>(), definition, runner)
     }
 
-    /// # Panics
-    ///
-    /// When the definition downloads or makes a copy, which only a record action does.
     fn erase<I>(
         schema: schema::Action,
         source: &'static str,
@@ -946,17 +919,14 @@ impl<R: ModelResource> BulkRecordAction<R> {
         &self.schema.name
     }
 
-    /// The action's wire name and its type.
     fn id(&self) -> (&str, &str) {
         (&self.schema.name, self.source)
     }
 
-    /// The action's schema with its label in the request's locale.
     pub(crate) fn localized_schema(&self) -> schema::Action {
         definition::localized(self.schema.clone(), &self.words)
     }
 
-    /// The action's schema, with its modal as `user` may see it.
     async fn schema_for(&self, user: &R::User) -> laravel::Result<schema::Action> {
         let mut schema = self.localized_schema();
         schema.schema = self.runner.modal_for(user).await?;
@@ -995,10 +965,7 @@ impl<R: ModelResource> BulkRecordAction<R> {
     /// `run`, a queued run of the action, planned for it: in chunks of [`BULK_CHUNK`] keys, one job
     /// each, or for a [`BulkCollectionAction`], in one job, with the titles of its notification.
     pub fn plan(&self, run: QueuedRun) -> QueuedRun {
-        let chunk = match self.is_all_records() {
-            true => usize::MAX,
-            false => BULK_CHUNK,
-        };
+        let chunk = if self.is_all_records() { usize::MAX } else { BULK_CHUNK };
         run.planned(chunk, self.titles.success.as_ref(), self.titles.failure.as_ref())
     }
 
@@ -1077,11 +1044,6 @@ impl<R: ModelResource<User: PanelUser>> BulkRun<'_, R> {
     }
 }
 
-/// The schema of the bulk action `name`, once its modal is checked.
-///
-/// # Panics
-///
-/// As [`check_modal`] does, and when the modal has a file field: a bulk action takes no uploads.
 fn checked_schema<M: 'static, I: 'static>(name: &str, definition: &ActionDefinition<M, I>) -> schema::Action {
     check_modal(name, definition.form.as_ref());
     assert_no_uploads(name, definition.form.as_ref(), "bulk actions");
@@ -1092,8 +1054,6 @@ fn checked_schema<M: 'static, I: 'static>(name: &str, definition: &ActionDefinit
 pub struct BulkRun<'a, R: ModelResource> {
     action: &'a BulkRecordAction<R>,
     input: Box<dyn Any + Send + Sync>,
-    /// The selected rows' versions as the list showed them, by route key, for an action that
-    /// requires them.
     versions: BTreeMap<String, String>,
 }
 
@@ -1173,8 +1133,6 @@ impl<R: ModelResource> BulkRun<'_, R> {
     }
 }
 
-/// The typed half of a [`BulkRecordAction`]: a [`BulkAction`]'s runs on each record, or a
-/// [`BulkCollectionAction`]'s on all of them.
 trait BulkRunner<R: ModelResource>: Send + Sync {
     fn authorize<'a>(&'a self, user: &'a R::User, record: &'a R::Model) -> BoxFuture<'a, Access>;
 
@@ -1206,14 +1164,12 @@ trait BulkRunner<R: ModelResource>: Send + Sync {
     ) -> BoxFuture<'a, ActionResult>;
 }
 
-/// The input that `prepare` decoded for the action, whose type the run knows.
 fn typed<I: 'static>(input: &(dyn Any + Send + Sync)) -> &I {
     input
         .downcast_ref::<I>()
         .expect("a run's input is its action's, which `prepare` decoded")
 }
 
-/// Validates `input` against `form`, as a run's `prepare` does, into the action's input.
 fn prepare<'a, I: Input + Sync, U: Send + Sync + 'static>(
     form: Option<&'a Form<I>>,
     user: &'a U,
@@ -1226,8 +1182,6 @@ fn prepare<'a, I: Input + Sync, U: Send + Sync + 'static>(
     })
 }
 
-/// The error of a run of the other kind of bulk action than the runner's, which `BulkRun`'s callers
-/// never make.
 fn wrong_kind<T>(name: &str) -> laravel::Result<T> {
     Err(laravel::Error::msg(format!(
         "the bulk action `{name}` doesn't run that way"

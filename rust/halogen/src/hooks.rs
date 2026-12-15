@@ -1,10 +1,4 @@
-//! The hooks of a resource, a relation manager and a resource over a store: the traits whose `impl`
-//! each attribute goes on, so that the compiler rejects a misspelt hook or a wrong signature.
-//!
-//! A hook that may read or write the database is `async`: the host writes `async fn`, which the
-//! trait's `fn .. -> impl Future + Send` admits. A builder, such as `form` or `record_actions`, lays
-//! out what the panel shows and isn't. Each hook has a default, and the attribute reads which ones
-//! the `impl` writes: a hook that isn't written keeps the behaviour that its method describes.
+// Traits, so that the compiler rejects a misspelt hook or a wrong signature.
 
 use std::future::Future;
 

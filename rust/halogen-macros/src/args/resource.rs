@@ -7,120 +7,61 @@ use syn::{Expr, Ident, LitInt, LitStr, Path, Type};
 use super::{Labels, Navigation, Tenancy, check_labels, expr, navigation_structure, read};
 use crate::columns::RelatedColumn;
 
-/// The arguments of `#[halogen::resource(..)]`.
 pub(crate) struct Args {
     pub model: Path,
-    /// The policy, which a relation manager has none of: its related resource's authorizes its records.
     pub policy: Option<Path>,
-    /// The `user` argument, which a declaration generic over the user takes from its parameter.
     pub user: Option<Path>,
     pub slug: Option<LitStr>,
-    /// A string or a catalog's key, as each label below.
     pub model_label: Option<Expr>,
     pub plural_model_label: Option<Expr>,
     pub navigation_label: Option<Expr>,
-    /// An `Icon`, such as `Icon::Users`.
     pub navigation_icon: Option<Expr>,
-    /// The label of the sidebar group that the resource's item is in.
-    /// A value of the host's type of groups, such as `Desk::Newsroom`.
     pub navigation_group: Option<Expr>,
-    /// The item's place in its group, an `i32`.
     pub navigation_sort: Option<LitInt>,
-    /// The resource or the page whose item the resource's item nests under, `PostResource` in
-    /// `navigation_parent_item = PostResource`.
     pub navigation_parent_item: Option<Type>,
-    /// An `Icon` in place of the item's icon while one of the resource's pages is open.
     pub navigation_active_icon: Option<Expr>,
-    /// Whether the sidebar has an item for the resource.
     pub navigation: bool,
-    /// The model's column that titles a record, `title` in `record_title_attribute = Post::title`.
     pub record_title_attribute: Option<Ident>,
-    /// Sends the pages whole records rather than the attributes they show.
     pub without_projection: bool,
-    /// Overrides the panel's `database_transactions()` for this resource's writes.
     pub database_transactions: Option<bool>,
-    /// The integer column, such as `Post::lock_version`, that versions the records, and that each
-    /// save increments. Without it, `updated_at` does, or else a hash of the edit page's record.
     pub version: Option<Path>,
-    /// Saves without checking that the record is still at the version the edit page showed.
     pub without_version_check: bool,
-    /// Leaves the resource's writes out of the panel's activity log.
     pub without_activity_log: bool,
-    /// Whether each record has a discussion on its View and edit pages.
     pub discussions: bool,
-    /// A `Width`, such as `Width::Full`, that bounds the content of the resource's pages.
     pub max_content_width: Option<Expr>,
-    /// Keeps the create and edit forms' buttons below the forms rather than in a bar at the bottom
-    /// of the window.
     pub without_sticky_form_actions: bool,
-    /// A `std::time::Duration`, such as `Duration::from_secs(5)`, after which the edit page saves
-    /// the form on its own once the user stops changing it.
     pub autosave: Option<Expr>,
-    /// The `#[derive(halogen::Input)]` struct of the form's extra inputs, which no column holds, and
-    /// which the write hooks that take it receive, typed.
     pub input: Option<Path>,
-    /// The resource that the resource is nested under, `MeetupResource` in `parent = MeetupResource`.
     pub parent: Option<Type>,
-    /// The model's `#[belongs_to]` relation to the parent's model, `meetup` in
-    /// `parent_relationship = AgendaItem::meetup`.
     pub parent_relationship: Option<Ident>,
-    /// The model's nullable timestamp that a delete sets rather than deleting the record, `deleted_at`
-    /// in `soft_deletes = Comment::deleted_at`.
     pub soft_deletes: Option<Ident>,
-    /// The list creates and edits the records in its modal, and the resource has no create or edit
-    /// page.
     pub simple: bool,
-    /// The `halogen::Cluster` that the resource joins, `WebsiteCluster` in `cluster = WebsiteCluster`.
     pub cluster: Option<Path>,
-    /// The `ResourceConfiguration` that each registration of the resource is built with, `Shelf` in
-    /// `configuration = Shelf`.
     pub configuration: Option<Path>,
-    /// The panel's global search of the resource's records, which `globally_searchable_attributes`
-    /// opts into.
     pub global_search: Option<GlobalSearchArgs>,
-    /// Whose the records are in a panel with tenants.
     pub tenancy: TenancyArgs,
 }
 
-/// The tenancy arguments: `tenant` with `tenant_ownership_relationship`, or `without_tenant_scope`,
-/// and `requires_tenant_subscription`.
 #[derive(Default)]
 pub(crate) struct TenancyArgs {
-    /// The tenants' model, `Publication` in `tenant = Publication`.
     pub tenant: Option<Path>,
-    /// What holds a record's tenant: `publication_id` in `tenant_ownership_relationship =
-    /// Post::publication_id`, a column of the tenant's key, a `#[belongs_to]` relation to a parent
-    /// that a tenant owns, or a `#[belongs_to_many]` relation to the tenants.
     pub ownership: Option<Ident>,
-    /// Every tenant shares the records.
     pub without_tenant_scope: bool,
-    /// Whether the resource's pages need the tenant's subscription, against the panel's
-    /// `requires_tenant_subscription()` when `false`.
     pub requires_tenant_subscription: Option<bool>,
 }
 
-/// The global search arguments: `globally_searchable_attributes`, `global_search_results_limit`,
-/// `global_search_sort` and `split_global_search_terms`.
 pub(crate) struct GlobalSearchArgs {
-    /// The columns a global search looks in, in order.
     pub columns: Vec<GlobalColumn>,
-    /// How many records a search returns at most, a `u64`.
     pub results_limit: Option<LitInt>,
-    /// The resource's place among the searched resources, an `i32`.
     pub sort: Option<LitInt>,
-    /// Whether the search is split into words, rather than as the table splits it.
     pub split_terms: Option<bool>,
 }
 
-/// A column that a global search looks in.
 pub(crate) enum GlobalColumn {
-    /// `Post::title`: a column of the model.
     Model(Ident),
-    /// `(Post::user, User::name)`: a column of the record that a `#[belongs_to]` relation relates.
     Relation { relation: Ident, related: RelatedColumn },
 }
 
-/// `#[halogen::resource(..)]` over a model, as darling reads it.
 #[derive(FromMeta)]
 struct ResourceArgs {
     model: Path,
@@ -154,13 +95,11 @@ struct ResourceArgs {
 }
 
 impl Args {
-    /// The arguments `tokens` of a resource over a model, as a test gives them.
     #[cfg(test)]
     pub(crate) fn parse(tokens: proc_macro2::TokenStream) -> syn::Result<Self> {
         Self::from_items(&NestedMeta::parse_meta_list(tokens)?)
     }
 
-    /// The arguments `items` of a resource over a model, checked against each other.
     pub(crate) fn from_items(items: &[NestedMeta]) -> syn::Result<Self> {
         let ResourceArgs {
             model,
@@ -327,8 +266,6 @@ impl Args {
     }
 }
 
-/// The ownership arguments: `tenant = Publication` with `tenant_ownership_relationship`, a path of
-/// `model`'s, or `without_tenant_scope` alone.
 fn tenancy(
     model: &Path,
     tenant: Option<Path>,
@@ -380,10 +317,7 @@ fn tenancy(
     })
 }
 
-/// The global search arguments, which `globally_searchable_attributes` opts into and the others
-/// tune: `[Post::title, (Post::user, User::name)]`, each a column of `model` or a column of the
-/// record that one of its relations relates. The expansion reads them as `ResourceModel::title` and
-/// `ResourceModel::user`, so that a misspelt column or relation doesn't compile.
+// Read as `ResourceModel::title` and `ResourceModel::user`, so that a misspelt column or relation doesn't compile.
 fn global_search(
     model: &Path,
     columns: Option<Expr>,
@@ -476,7 +410,6 @@ fn global_search(
 }
 
 impl GlobalColumn {
-    /// The column's name as the table names it: `title`, or a related column's `user__name`.
     pub(crate) fn key(&self) -> String {
         match self {
             Self::Model(column) => column.to_string(),
@@ -485,8 +418,6 @@ impl GlobalColumn {
     }
 }
 
-/// The last segment of `expr`, a path whose segment before it is `model`'s name: `title` in
-/// `Post::title`.
 fn owned_segment(expr: &Expr, model: &Path) -> Option<Ident> {
     let model = &model.segments.last().expect("a path has a segment").ident;
     let Expr::Path(path) = expr else {
@@ -498,7 +429,6 @@ fn owned_segment(expr: &Expr, model: &Path) -> Option<Ident> {
     }
 }
 
-/// The related model and its column of `expr`, `User` and `name` in `User::name`.
 fn related_column(expr: &Expr) -> Option<RelatedColumn> {
     let Expr::Path(path) = expr else {
         return None;
@@ -515,8 +445,6 @@ fn related_column(expr: &Expr) -> Option<RelatedColumn> {
     })
 }
 
-/// The relation of `model` that `parent_relationship` names, `meetup` in `AgendaItem::meetup`, which
-/// the expansion reads as `ResourceModel::meetup`, so that a misspelt relation doesn't compile.
 fn parent_column(relation: Expr, model: &Path) -> syn::Result<Ident> {
     let model = &model.segments.last().expect("a path has a segment").ident;
     let error = |relation: &dyn quote::ToTokens| {
@@ -537,14 +465,11 @@ fn parent_column(relation: Expr, model: &Path) -> syn::Result<Ident> {
     }
 }
 
-/// The column of `model` that `record_title_attribute` names, `title` in `Post::title`, which the
-/// expansion reads as `ResourceModel::title`, so that a misspelt column doesn't compile.
 pub(crate) fn title_column(column: Expr, model: &Path) -> syn::Result<Ident> {
     model_column(column, model, "record_title_attribute", "title")
 }
 
-/// The column of `model` that the argument `argument` names, `example` in `Post::{example}`, which
-/// the expansion reads as `ResourceModel::{example}`, so that a misspelt column doesn't compile.
+// Expanded as `ResourceModel::{example}`, so that a misspelt column doesn't compile.
 pub(crate) fn model_column(column: Expr, model: &Path, argument: &str, example: &str) -> syn::Result<Ident> {
     let model = &model.segments.last().expect("a path has a segment").ident;
     let error = |column: &dyn quote::ToTokens| {

@@ -6,8 +6,6 @@ use laravel::time::{Span, ZonedDateTimeArithmetic};
 
 use crate::resource::BoxFuture;
 
-/// How long a draft stays without an edit before `halogen:prune` deletes it, unless
-/// [`Panel::collaboration_draft_retention`](crate::Panel::collaboration_draft_retention) sets it.
 pub(crate) const DEFAULT_RETENTION_DAYS: i64 = 30;
 
 /// The table of the collaborative fields' drafts, which the host's model implements with
@@ -58,7 +56,6 @@ pub struct Draft {
     pub version: i64,
 }
 
-/// The drafts' store that `Panel::collaboration_drafts` chose, with its type erased.
 pub(crate) trait PanelDrafts: Send + Sync {
     fn find<'a>(&'a self, document: &'a Document<'a>) -> BoxFuture<'a, Option<Draft>>;
 
@@ -89,7 +86,6 @@ impl<S: CollaborationDraftStore> PanelDrafts for Store<S> {
     }
 }
 
-/// A panel's collaborative drafts: their store, and how long one stays without an edit.
 #[derive(Clone)]
 pub(crate) struct Drafts {
     pub(crate) store: Arc<dyn PanelDrafts>,
@@ -97,7 +93,6 @@ pub(crate) struct Drafts {
 }
 
 impl Drafts {
-    /// The drafts of the model `S`, kept for the default retention.
     pub(crate) fn of<S: CollaborationDraftStore>() -> Self {
         Self {
             store: Arc::new(Store::<S>(PhantomData)),

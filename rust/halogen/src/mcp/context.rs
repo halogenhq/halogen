@@ -1,7 +1,3 @@
-//! What a client's call carries besides its tool's arguments: the protocol version and the
-//! capabilities that it declares on this request, and in a retried call of MCP's multi round-trip
-//! requests (MRTR), its answers to the input that the server asked for and the state that it echoes.
-
 use rmcp::ErrorData;
 use rmcp::handler::server::common::FromContextPart;
 use rmcp::handler::server::tool::ToolCallContext;
@@ -9,7 +5,6 @@ use rmcp::model::{ClientCapabilities, InputResponses, JsonObject, ProtocolVersio
 
 use super::Tool;
 
-/// How a client lets its user answer the server: a form that it shows, or a URL that it opens.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(super) enum Elicitation {
     Form,
@@ -17,12 +12,9 @@ pub(super) enum Elicitation {
     None,
 }
 
-/// One round of a tool call, as the client sent it.
 #[derive(Debug, Clone, Default)]
 pub(super) struct Round {
-    /// The client's answers to the server's input requests, by their keys.
     pub(super) input_responses: InputResponses,
-    /// The state that the server's earlier round asked the client to echo, unchanged.
     pub(super) request_state: Option<String>,
     pub(super) arguments: JsonObject,
     capabilities: Option<ClientCapabilities>,
@@ -47,15 +39,11 @@ impl<S> FromContextPart<ToolCallContext<'_, S>> for Round {
 }
 
 impl Round {
-    /// Whether the client speaks a protocol version that asks for input within a call, MCP
-    /// 2026-07-28's, from which the SDK answers an older client's input request with an error.
     pub(super) fn takes_input_requests(&self) -> bool {
         self.protocol.as_ref().is_some_and(|version| !version.has_initialize())
     }
 
-    /// How the client lets its user answer: a form when it declares form elicitation, or
-    /// elicitation without a mode, which MCP reads as forms alone; a URL when it declares URL
-    /// elicitation alone; and none otherwise.
+    // MCP reads elicitation without a mode as forms alone.
     pub(super) fn elicitation(&self) -> Elicitation {
         let Some(elicitation) = self.capabilities.as_ref().and_then(|caps| caps.elicitation.as_ref()) else {
             return Elicitation::None;
@@ -66,8 +54,6 @@ impl Round {
         }
     }
 
-    /// Whether the client declares MCP's tasks extension on this request, which lets a call answer
-    /// with a task that it polls.
     pub(super) fn has_tasks(&self) -> bool {
         self.capabilities
             .as_ref()

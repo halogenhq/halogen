@@ -1,7 +1,3 @@
-//! The panel's navigation, in the sidebar or the topbar, with its groups, the resources' and pages'
-//! items and the panel's own, nested under their parents, and their badges, the user menu's items,
-//! and the breadcrumbs.
-
 mod badges;
 mod build;
 mod items;
@@ -20,18 +16,16 @@ pub use self::items::{Badge, NavigationItem, NavigationParent};
 pub(crate) use self::tenants::{tenant, tenants};
 pub use self::user_menu::MenuItem;
 pub(crate) use self::user_menu::user_menu;
-use crate::http::PanelUser;
+use crate::PanelUser;
 use crate::i18n::Label;
 use crate::panel::css_length;
 use crate::schema::{
     self, DatabaseNotificationsPosition, Icon, ScreenSize, SidebarCollapsible, SubNavigationPosition, UserMenuPosition,
 };
 
-/// The cookie that keeps whether the user collapsed the sidebar, `true` while it is open, which the
-/// browser writes as shadcn's sidebar does.
+// The browser writes it, as shadcn's sidebar does.
 pub(crate) const SIDEBAR_COOKIE: &str = "sidebar_state";
 
-/// How the panel's shell shows around its pages, besides its branding.
 #[derive(Debug, Clone, Default)]
 pub(crate) struct Shell {
     pub(crate) without_breadcrumbs: bool,
@@ -45,29 +39,26 @@ pub(crate) struct Shell {
 }
 
 impl Shell {
-    /// Whether the user menu or the bell, which the panel puts in the topbar when `topbar`, shows
-    /// there: always when no sidebar holds the navigation on a wide screen, never without a topbar.
     fn is_in_topbar(&self, topbar: bool) -> bool {
         !self.without_topbar && (topbar || self.top_navigation || self.without_navigation)
     }
 
-    /// Where the user menu shows.
     pub(crate) fn user_menu_position(&self) -> UserMenuPosition {
-        match self.is_in_topbar(self.user_menu_position == UserMenuPosition::Topbar) {
-            true => UserMenuPosition::Topbar,
-            false => UserMenuPosition::Sidebar,
+        if self.is_in_topbar(self.user_menu_position == UserMenuPosition::Topbar) {
+            UserMenuPosition::Topbar
+        } else {
+            UserMenuPosition::Sidebar
         }
     }
 
-    /// Where the bell shows, which the panel puts at `position`.
     pub(crate) fn bell_position(&self, position: DatabaseNotificationsPosition) -> DatabaseNotificationsPosition {
-        match self.is_in_topbar(position == DatabaseNotificationsPosition::Topbar) {
-            true => DatabaseNotificationsPosition::Topbar,
-            false => DatabaseNotificationsPosition::Sidebar,
+        if self.is_in_topbar(position == DatabaseNotificationsPosition::Topbar) {
+            DatabaseNotificationsPosition::Topbar
+        } else {
+            DatabaseNotificationsPosition::Sidebar
         }
     }
 
-    /// What keeps the shell from showing as set: a part that another leaves no room for.
     fn problems(&self) -> Vec<String> {
         let conflicts = [
             (
@@ -92,7 +83,6 @@ impl Shell {
     }
 }
 
-/// The navigation that [`Panel::navigation_with`](crate::Panel::navigation_with) builds for a user.
 pub(crate) type BoxNavigationBuilder<U> = Arc<dyn Fn(NavigationBuilder<U>, &U) -> NavigationBuilder<U> + Send + Sync>;
 
 /// The navigation that [`Panel::navigation_with`](crate::Panel::navigation_with) builds for a
@@ -202,7 +192,6 @@ impl Sidebar {
         self
     }
 
-    /// The sidebar as the user's page receives it, collapsed when its cookie says so.
     pub(crate) fn to_schema(&self, is_collapsed: bool) -> schema::Sidebar {
         schema::Sidebar {
             collapsible: self.collapsible,
@@ -278,8 +267,6 @@ impl NavigationGroup {
         self
     }
 
-    /// Takes from `later`, a group of the same key added after this one, the settings that this one
-    /// leaves unset.
     fn merge(&mut self, later: NavigationGroup) {
         self.icon = self.icon.or(later.icon);
         self.collapsible |= later.collapsible;
@@ -287,7 +274,6 @@ impl NavigationGroup {
     }
 }
 
-/// Adds `group` after `groups`, or merges it into the one of its key that `groups` has.
 pub(crate) fn add_group(groups: &mut Vec<NavigationGroup>, group: NavigationGroup) {
     match groups.iter_mut().find(|known| known.label.matches(&group.label)) {
         Some(known) => known.merge(group),

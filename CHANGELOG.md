@@ -100,6 +100,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - `make:halogen-relation-manager` adds the manager to the `relation_managers` method that the resource has.
 - A generator without a panel to add to names the command that creates it, and prints the module and the call to add.
 - `@halogenhq/core`'s formatters take the value, then one options object: `formatNumber(value, { locale, ...format })`, `formatDate(value, { format, locale, timeZone })`, `formatBucket(label, { interval, locale, timeZone })` and `comparisonChange(comparison, { locale })`.
+- `halogen::PanelUser` bounds the panel's and the test kit's generic methods, and every `Authenticatable + Serialize` type implements it.
+- A record's version token, the asset version and the once keys are SHA-256 hashes, the same from one Rust release to the next.
 
 ### Removed
 
@@ -139,6 +141,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - A relation manager that takes `AttachAction`, `DetachAction` or their kin from another function is a boot problem rather than an action that writes nothing.
 - Go: a simple page of a table source or of the Activity page links its next and previous pages with the list's search, sort and filters.
 - The generators edit a file whose strings or comments hold braces, parentheses or declarations, and a panel whose calls span lines or carry a comment.
+- A cached widget's key no longer depends on the toolchain that built the application.
 
 ## [0.3.0] - 2026-12-15
 

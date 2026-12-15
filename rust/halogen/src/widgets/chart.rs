@@ -33,7 +33,6 @@ pub trait ChartFilter: HasOptions + Default + Serialize + DeserializeOwned + Sen
 
 impl<T: HasOptions + Default + Serialize + DeserializeOwned + Send + Sync> ChartFilter for T {}
 
-/// The text that the query string carries for `value`, its serde name.
 pub(crate) fn filter_value<F: Serialize>(value: &F) -> String {
     match serde_json::to_value(value) {
         Ok(serde_json::Value::String(text)) => text,

@@ -4,39 +4,22 @@ use syn::ext::IdentExt;
 use syn::visit::{self, Visit};
 use syn::{Expr, ExprCall, ExprMethodCall, Ident, ItemFn, Path};
 
-/// What `form()` or `table()` binds its components to, read from the calls that take a column of
-/// the model first, such as `TextInput::new(Post::title)` or
-/// `Select::relationship(Post::user_id, User::name)`. Layouts are searched too, since they hold
-/// their fields in the same expression. A `TextEntry::new(Post::created_at)` binds no column: it
-/// writes nothing, and the form gives the page its value.
+// Layouts are searched too, since they hold their fields in the same expression.
 pub(crate) struct BoundColumns {
-    /// The columns, in order and without repeats.
     pub columns: Vec<Ident>,
-    /// The relationships, one per foreign key column.
     pub relationships: Vec<Relationship>,
-    /// The `#[belongs_to_many]` relationships, one per relation, whose fields write no column.
     pub many: Vec<ManyRelationship>,
-    /// The relationship filters, as in `SelectFilter::relationship(Post::user, User::name)`, one
-    /// per relation, each keyed by its relation rather than by a column.
     pub filters: Vec<Relationship>,
-    /// Whether a `Select::tree(..)` chooses a parent, whose write checks the tree's records.
     pub has_tree: bool,
 }
 
-/// A `belongs_to_many(Post::tags, Tag::name)` call.
 pub(crate) struct ManyRelationship {
-    /// The relation, which names the field: `tags`.
     pub relation: Ident,
-    /// The related model: `Tag`.
     pub related: Path,
 }
 
-/// A `relationship(Post::user_id, User::name)` call, or a filter's
-/// `relationship(Post::user, User::name)`.
 pub(crate) struct Relationship {
-    /// The foreign key column, `user_id`, or a filter's relation, `user`.
     pub key: Ident,
-    /// The related model: `User`.
     pub related: Path,
 }
 
@@ -46,50 +29,30 @@ pub(crate) fn bound_columns(model: &Path, form: &syn::ImplItemFn) -> BoundColumn
     finder.found
 }
 
-/// What `table()` passes to `columns(..)`: what the list page shows. A filter binds a column too,
-/// but the page receives no value of it.
 pub(crate) struct ShownColumns {
-    /// The model's columns, in order and without repeats, with those that a column shows as its
-    /// description, as in `TextColumn::new(Post::title).description(Post::body)`.
     pub columns: Vec<Ident>,
-    /// The relation columns, in order and without repeats, with the related records' columns that
-    /// title a group, as in `Group::relationship(Post::category, Category::name)`.
     pub relations: Vec<RelationColumn>,
 }
 
-/// A relation column, such as `TextColumn::relationship(Post::user, User::name)` or
-/// `TextColumn::count(Post::comments)`.
 pub(crate) struct RelationColumn {
-    /// The relation: `user`.
     pub relation: Ident,
     pub value: RelationValue,
 }
 
-/// What a relation column shows of the records that its relation relates.
 pub(crate) enum RelationValue {
-    /// `relationship(Post::user, User::name)`: a column of the related record.
     Column(RelatedColumn),
-    /// `count(Post::comments)`.
     Count,
-    /// `exists(Post::comments)`.
     Exists,
-    /// `sum(Post::comments, Comment::votes)`.
     Sum(RelatedColumn),
-    /// `avg(Post::comments, Comment::rating)`.
     Avg(RelatedColumn),
 }
 
-/// A column of the related model, as in `User::name`.
 pub(crate) struct RelatedColumn {
-    /// The related model: `User`.
     pub model: Path,
-    /// The column: `name`.
     pub column: Ident,
 }
 
 impl RelationValue {
-    /// The name of this value of `relation`, as laravel-rust names aggregates: `user__name`,
-    /// `comments_count`, `comments_exists`, `comments_sum_votes` or `comments_avg_rating`.
     pub(crate) fn key(&self, relation: &Ident) -> String {
         let relation = relation.unraw();
         match self {
@@ -103,12 +66,10 @@ impl RelationValue {
 }
 
 impl RelationColumn {
-    /// The column's name, which its row field holds.
     pub(crate) fn key(&self) -> String {
         self.value.key(&self.relation)
     }
 
-    /// The row field that holds the column's value.
     pub(crate) fn ident(&self) -> Ident {
         format_ident!("{}", self.key(), span = self.relation.span())
     }
@@ -130,20 +91,12 @@ pub(crate) fn shown_columns(model: &Path, table: &syn::ImplItemFn) -> ShownColum
     shown.shown
 }
 
-/// A relation that `infolist()` shows through a relationship or an aggregate entry: `user` in
-/// `TextEntry::relationship(Post::user, User::name)`, `comments` in
-/// `RepeatableEntry::relationship(Post::comments)`, or `meetups` in
-/// `TextEntry::count(Venue::meetups)`.
 pub(crate) struct EntryRelation {
     pub relation: Ident,
-    /// What a text entry shows of the relation: the related model's column, or an aggregate of the
-    /// related records. None for the records that a repeatable entry repeats its entries for.
     pub value: Option<RelationValue>,
 }
 
 impl EntryRelation {
-    /// The name of the entry's value, as a relation column's: `user__name`, `meetups_count`, or
-    /// `comments`.
     pub(crate) fn key(&self) -> String {
         match &self.value {
             Some(value) => value.key(&self.relation),
@@ -151,15 +104,11 @@ impl EntryRelation {
         }
     }
 
-    /// Whether the entry shows an aggregate of the related records, which the View page's query
-    /// computes, rather than the records that it loads.
     pub(crate) fn is_aggregate(&self) -> bool {
         !matches!(self.value, None | Some(RelationValue::Column(_)))
     }
 }
 
-/// The relationship and aggregate entries of `infolist()`, in order and without repeats. An entry of a repeatable
-/// entry's items, whose relation is the related model's, isn't one.
 pub(crate) fn entry_relations(model: &Path, infolist: &syn::ImplItemFn) -> Vec<EntryRelation> {
     let mut entries = EntryRelations {
         finder: Finder::new(model),
@@ -188,8 +137,6 @@ impl<'ast> Visit<'ast> for EntryRelations<'_> {
 }
 
 impl EntryRelations<'_> {
-    /// The relation of the entry that `call` builds, when it is a relationship or an aggregate entry
-    /// over one of the model's relations.
     fn entry_relation(&self, call: &ExprCall) -> Option<EntryRelation> {
         let Expr::Path(function) = &*call.func else {
             return None;
@@ -233,7 +180,6 @@ impl<'a> Finder<'a> {
         }
     }
 
-    /// The column that `argument` names, when it is a column of the model, as in `Post::title`.
     fn column<'e>(&self, argument: Option<&'e Expr>) -> Option<&'e Ident> {
         let Some(Expr::Path(argument)) = argument else {
             return None;
@@ -244,8 +190,6 @@ impl<'a> Finder<'a> {
         }
     }
 
-    /// The relation column that `call` builds, as in `TextColumn::count(Post::comments)`, when its
-    /// relation is one of the model's.
     fn relation_column(&self, call: &ExprCall) -> Option<RelationColumn> {
         let constructor = relation_constructor(call)?;
         let relation = self.column(call.args.first())?.clone();
@@ -261,9 +205,7 @@ impl<'a> Finder<'a> {
     }
 }
 
-/// The constructor that `call` builds a relation column with, as `count` in
-/// `TextColumn::count(Post::comments)`. A `SelectColumn::relationship` writes its first argument,
-/// a foreign key column, so it is a column of the model as `Select::relationship` is.
+// Its first argument is a foreign key column, as `Select::relationship`'s is.
 fn relation_constructor(call: &ExprCall) -> Option<String> {
     let Expr::Path(function) = &*call.func else {
         return None;
@@ -281,7 +223,6 @@ fn relation_constructor(call: &ExprCall) -> Option<String> {
     }
 }
 
-/// Whether `call` builds a group by a related record, as in `Group::relationship(Post::category, Category::name)`.
 fn is_group_relationship(call: &ExprCall) -> bool {
     let Expr::Path(function) = &*call.func else {
         return false;
@@ -292,7 +233,6 @@ fn is_group_relationship(call: &ExprCall) -> bool {
     )
 }
 
-/// Whether `call` builds a relationship filter, as in `SelectFilter::relationship(Post::user, User::name)`.
 fn is_filter_relationship(call: &ExprCall) -> bool {
     let Expr::Path(function) = &*call.func else {
         return false;
@@ -304,8 +244,6 @@ fn is_filter_relationship(call: &ExprCall) -> bool {
     )
 }
 
-/// Whether `call` builds a query builder's relationship constraint, as in
-/// `RelationshipConstraint::new(Post::comments)`, whose argument is a relation.
 pub(crate) fn is_relationship_constraint(call: &ExprCall) -> bool {
     let Expr::Path(function) = &*call.func else {
         return false;
@@ -316,7 +254,6 @@ pub(crate) fn is_relationship_constraint(call: &ExprCall) -> bool {
     )
 }
 
-/// The related model and its column that `argument` names, as `User` and `name` in `User::name`.
 fn related_column(argument: Option<&Expr>) -> Option<(Path, Ident)> {
     let Some(Expr::Path(column)) = argument else {
         return None;
@@ -327,7 +264,6 @@ fn related_column(argument: Option<&Expr>) -> Option<(Path, Ident)> {
     (!related.segments.is_empty()).then_some((related, title))
 }
 
-/// Whether `call` builds an entry, such as `TextEntry::new(Post::created_at)`.
 fn is_entry(call: &ExprCall) -> bool {
     let Expr::Path(function) = &*call.func else {
         return false;
@@ -338,7 +274,6 @@ fn is_entry(call: &ExprCall) -> bool {
     )
 }
 
-/// Whether `call` builds a date range, as `DateRangePicker::new(Meetup::starts_at, Meetup::ends_at)` does.
 fn is_date_range(call: &ExprCall) -> bool {
     let Expr::Path(function) = &*call.func else {
         return false;
@@ -446,7 +381,6 @@ impl<'ast> Visit<'ast> for Finder<'_> {
     fn visit_item_fn(&mut self, _: &'ast ItemFn) {}
 }
 
-/// Whether `call` builds a has-many repeater, as in `Repeater::has_many(Post::comments)`.
 pub(crate) fn is_has_many(call: &ExprCall) -> bool {
     matches!(
         &*call.func,
@@ -454,7 +388,6 @@ pub(crate) fn is_has_many(call: &ExprCall) -> bool {
     )
 }
 
-/// The items of `list`, a tuple or an array, or `list` itself when it is neither.
 pub(crate) fn list_items(list: &Expr) -> Vec<&Expr> {
     match list {
         Expr::Tuple(tuple) => tuple.elems.iter().collect(),
@@ -463,8 +396,6 @@ pub(crate) fn list_items(list: &Expr) -> Vec<&Expr> {
     }
 }
 
-/// The call that a chain of method calls starts with, as `Repeater::has_many(Post::comments)` in
-/// `Repeater::has_many(Post::comments).schema(..).order_column(..)`.
 pub(crate) fn chain_root(call: &ExprMethodCall) -> Option<&ExprCall> {
     let mut receiver = &*call.receiver;
     loop {
@@ -555,8 +486,6 @@ impl Shown<'_> {
     }
 }
 
-/// The groups by a related record of a `groups(..)` or `default_group(..)` call's arguments, as
-/// relationship columns.
 struct GroupRelations<'a> {
     finder: Finder<'a>,
     found: Vec<RelationColumn>,
@@ -580,7 +509,6 @@ impl<'ast> Visit<'ast> for GroupRelations<'_> {
     fn visit_item_fn(&mut self, _: &'ast ItemFn) {}
 }
 
-/// The columns that the `description(..)` calls of a `columns(..)` call's arguments show.
 struct Descriptions<'a>(Finder<'a>);
 
 impl<'ast> Visit<'ast> for Descriptions<'_> {
@@ -597,7 +525,6 @@ impl<'ast> Visit<'ast> for Descriptions<'_> {
     fn visit_item_fn(&mut self, _: &'ast ItemFn) {}
 }
 
-/// The relation columns of a `columns(..)` call's arguments.
 struct Relations<'a> {
     finder: Finder<'a>,
     found: Vec<RelationColumn>,

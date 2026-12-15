@@ -9,16 +9,15 @@ use laravel::auth::Access;
 use laravel::inertia::{self, Props};
 use laravel::prelude::*;
 
-use crate::Panel;
 use crate::PanelId;
 use crate::form::FileRules;
-use crate::http::PanelUser;
 use crate::i18n::Label;
 use crate::navigation::Badge;
 use crate::page::{AnyPage, Navigation};
 use crate::panel::AnyPanel;
 use crate::resource::BoxFuture;
 use crate::schema::{self, Icon};
+use crate::{Panel, PanelUser};
 
 /// Resources and pages that the navigation shows as one item, as Filament's clusters: the item leads
 /// to the first of them that the user may open, each one's pages live under the cluster's path, as
@@ -104,29 +103,23 @@ impl ClusterInfo {
         }
     }
 
-    /// The `TypeId` of the cluster's type.
     pub(crate) fn type_id(&self) -> TypeId {
         (self.type_id)()
     }
 
-    /// The cluster's type's name, which the boot's problems name it by.
     pub(crate) fn name(&self) -> &'static str {
         let name = (self.name)();
         name.rsplit("::").next().unwrap_or(name)
     }
 
-    /// The path of a member at `slug` under the panel: `{cluster}/{slug}`.
     pub(crate) fn path(&self, slug: &str) -> String {
         format!("{}/{slug}", self.slug)
     }
 
-    /// The label of its navigation item, in the request's locale.
     pub(crate) fn navigation_label(&self) -> Label {
         (self.navigation_label)()
     }
 
-    /// The breadcrumb that the pages of its members start with, which leads to the cluster's first
-    /// member that the user may open.
     pub(crate) fn breadcrumb<U: PanelUser>(&self, panel: &AnyPanel<U>) -> schema::Breadcrumb {
         schema::Breadcrumb {
             title: (self.breadcrumb)().text(),
@@ -134,7 +127,6 @@ impl ClusterInfo {
         }
     }
 
-    /// The breadcrumbs of its member page titled `title`: the cluster's, then the page's own.
     pub(crate) fn breadcrumbs<U: PanelUser>(&self, panel: &AnyPanel<U>, title: &str) -> Vec<schema::Breadcrumb> {
         vec![
             self.breadcrumb(panel),
@@ -154,11 +146,8 @@ impl std::fmt::Debug for ClusterInfo {
     }
 }
 
-/// The key under which the request's context holds the cluster whose prefix its route has.
 const CURRENT: &str = "halogen.cluster";
 
-/// Keeps in the request's context that its route is under the prefix of the cluster at `slug`, so
-/// that the resource routes under the prefix find the cluster's resources (see [`current`]).
 pub(crate) struct InCluster(pub &'static str);
 
 impl laravel::http::Middleware for InCluster {
@@ -168,23 +157,17 @@ impl laravel::http::Middleware for InCluster {
     }
 }
 
-/// The slug of the cluster whose prefix the current request's route has, if any.
 pub(crate) fn current() -> Option<String> {
     laravel::context::Context::current().and_then(|_| laravel::context::get_hidden::<String>(CURRENT))
 }
 
-/// The cluster's own page, at its path, which leads to the first of its members that the user may
-/// open, and which stands for the cluster among the panel's pages: its slug keeps others away from
-/// the cluster's path.
 pub(crate) struct RegisteredCluster<U> {
     pub(crate) info: ClusterInfo,
-    /// Adds its route, as the panel's handler that it was registered with.
     routes: fn(&mut Router, &str),
     user: PhantomData<fn() -> U>,
 }
 
 impl<U: PanelUser> RegisteredCluster<U> {
-    /// The cluster's page in the panel `I`.
     pub(crate) fn new<I: PanelId>(info: ClusterInfo) -> Self {
         Self {
             info,
@@ -233,9 +216,10 @@ impl<U: PanelUser> AnyPage<U> for RegisteredCluster<U> {
 
     fn authorize<'a>(&'a self, user: &'a U) -> BoxFuture<'a, Access> {
         Box::pin(async move {
-            Ok(match self.can_access(user).await? {
-                true => Access::allow(),
-                false => Access::deny(""),
+            Ok(if self.can_access(user).await? {
+                Access::allow()
+            } else {
+                Access::deny("")
             })
         })
     }
@@ -257,8 +241,6 @@ impl<U: PanelUser> AnyPage<U> for RegisteredCluster<U> {
     }
 }
 
-/// The cluster's own page, `GET {panel}/{cluster}`: the first of the cluster's members that the user
-/// may open, or a `403` when they may open none.
 pub(crate) async fn show<U: PanelUser, I: PanelId>(
     panel: Inject<Panel<U, I>>,
     Authenticated(user): Authenticated<U>,
@@ -272,14 +254,12 @@ pub(crate) async fn show<U: PanelUser, I: PanelId>(
     Ok(Redirect::to(first.url))
 }
 
-/// A member of a cluster: one of the panel's resources or pages that joins it.
 enum Member<'a, U> {
     Resource(&'a dyn crate::Resource<U>),
     Page(&'a dyn AnyPage<U>),
 }
 
 impl<'a, U: PanelUser> Member<'a, U> {
-    /// The members of the cluster at `slug`, in the panel's order, resources before pages.
     fn of(panel: &'a AnyPanel<U>, slug: &'a str) -> impl Iterator<Item = Self> + 'a {
         let resources = panel
             .resources
@@ -299,9 +279,6 @@ impl<'a, U: PanelUser> Member<'a, U> {
         resources.chain(pages)
     }
 
-    /// The member's item of the sub-navigation for `user`, with its sort: none when it has no
-    /// navigation item, or when `user` may neither list the resource nor open the page. The item is
-    /// the current page when the member's path is `active`.
     async fn item(
         &self,
         panel: &AnyPanel<U>,
@@ -347,7 +324,6 @@ impl<'a, U: PanelUser> Member<'a, U> {
         })
     }
 
-    /// The badge of the member's navigation item for `user`, when it has a `navigation_badge`.
     fn badge<'b>(&'b self, user: &'b U) -> Option<BoxFuture<'b, Option<Badge>>> {
         match self {
             Self::Resource(resource) if resource.navigation().should_register_navigation() => {
@@ -359,10 +335,6 @@ impl<'a, U: PanelUser> Member<'a, U> {
     }
 }
 
-/// The items of the sub-navigation of the cluster at `slug` that `user` may open: an item for each
-/// resource that they may list and each page that they may open, of those that have a navigation
-/// item, the lowest sort first, then in the panel's order, resources before pages. The item of the
-/// member whose path is `active` is the current page.
 pub(crate) async fn sub_navigation<U: PanelUser>(
     panel: &AnyPanel<U>,
     user: &U,
@@ -377,8 +349,6 @@ pub(crate) async fn sub_navigation<U: PanelUser>(
     Ok(items.into_iter().map(|(_, item)| item).collect())
 }
 
-/// The badges of the items of the sub-navigation of the cluster at `slug` that `user` may open, by
-/// the items' URLs: each member's `navigation_badge`, as the panel's navigation would show it.
 pub(crate) async fn sub_navigation_badges<U: PanelUser>(
     panel: &AnyPanel<U>,
     user: &U,
@@ -398,11 +368,7 @@ pub(crate) async fn sub_navigation_badges<U: PanelUser>(
     Ok(badges)
 }
 
-/// The cluster's props on the page of its member at `path`: its sub-navigation, and the badges of
-/// its items as the deferred `subNavigationBadges` when one of its members has a badge for `user`,
-/// which the page loads after it shows, so that counting doesn't hold up the visit. In a panel that
-/// broadcasts, a write of the records of a member resource that `user` may list reloads them, as it
-/// reloads the navigation's badges.
+// Deferred, so that counting doesn't hold up the visit.
 pub(crate) async fn member_props<U: PanelUser>(
     panel: &AnyPanel<U>,
     user: &U,
@@ -420,17 +386,16 @@ pub(crate) async fn member_props<U: PanelUser>(
         let badges = inertia::defer(async move || sub_navigation_badges(&panel, &user, cluster.slug).await);
         props.insert(
             "subNavigationBadges",
-            match listeners.is_empty() {
-                true => badges,
-                false => crate::broadcast::live(badges, &listeners),
+            if listeners.is_empty() {
+                badges
+            } else {
+                crate::broadcast::live(badges, &listeners)
             },
         );
     }
     Ok(props)
 }
 
-/// The listeners that reload the badges of the sub-navigation of the cluster at `slug` in a panel
-/// that broadcasts: the channels of each member resource with a badge whose records `user` may list.
 async fn badge_listeners<U: PanelUser>(
     panel: &AnyPanel<U>,
     user: &U,
@@ -456,8 +421,6 @@ async fn badge_listeners<U: PanelUser>(
     Ok(listeners)
 }
 
-/// The cluster's props on its member page at `path`, titled `title`: its breadcrumbs, the cluster's
-/// then the page's, and the [`member_props`].
 pub(crate) async fn page_props<U: PanelUser>(
     panel: &AnyPanel<U>,
     user: &U,
@@ -470,10 +433,6 @@ pub(crate) async fn page_props<U: PanelUser>(
         .with("breadcrumbs", cluster.breadcrumbs(panel, title)))
 }
 
-/// What keeps the panel's clusters from booting: two cluster types at one slug, a resource of a
-/// cluster whose path isn't under the cluster's, a nested resource in a cluster, whose pages live
-/// under its parent record, a member of a cluster with a navigation group, which the cluster's own
-/// item has, and an empty label.
 pub(crate) fn problems<U: 'static>(panel: &AnyPanel<U>) -> Vec<String> {
     let mut problems = Vec::new();
     let mut seen: Vec<ClusterInfo> = Vec::new();

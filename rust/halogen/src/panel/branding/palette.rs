@@ -1,25 +1,15 @@
-//! The shades of a color that the panel's tokens need, derived from one brand color (DS-02): each slot keeps the
-//! brand's hue and its chroma up to the slot's limit, softer for the dark theme's solid and hover, starts at the
-//! lightness of the default theme's own slot and moves away from what it sits on until it reaches WCAG 2.x contrast
-//! against the theme's surfaces. `csscolorparser` reads the brand color and `palette` does the color science; this
-//! module holds only Halogen's policy.
-
 use palette::color_difference::Wcag21RelativeContrast;
 use palette::convert::FromColorUnclamped;
 use palette::{Clamp, IsWithinBounds, LinSrgb, Oklch, Srgb};
 
-/// An sRGB color of 8-bit channels, as the stylesheet gets it.
 pub(super) type Rgb = Srgb<u8>;
 
 const WHITE: Rgb = Rgb::new(255, 255, 255);
 
-/// The opacity at which the registry's controls draw their focus ring (`ring-ring/50`). The ring is what shows the focus
-/// of a control without a border, such as a toggle, or whose border another state colors, such as a pressed toggle or an
-/// outlined button in dark mode, so it holds its contrast at that opacity.
+// The ring alone shows the focus of a control without a border, such as a toggle, so it holds its contrast at that
+// opacity.
 const RING_OPACITY: f64 = 0.5;
 
-/// The brand color that `color` names in CSS, such as `#1447e6`, `royalblue`, `rgb(20 71 230)` or
-/// `oklch(0.505 0.2 268)`, or `None` when it isn't a CSS color or isn't opaque.
 pub(super) fn parse(color: &str) -> Option<Oklch<f64>> {
     let color = csscolorparser::parse(color).ok().filter(|color| color.a >= 1.0)?;
     // The linear channels stay unclamped, so that a color outside sRGB keeps its lightness and hue until `to_rgb`.
@@ -27,7 +17,6 @@ pub(super) fn parse(color: &str) -> Option<Oklch<f64>> {
     Some(Oklch::from_color_unclamped(LinSrgb::new(r, g, b).into_format::<f64>()))
 }
 
-/// The nearest sRGB color: chroma is lowered until the color fits sRGB, keeping lightness and hue.
 fn to_rgb(color: Oklch<f64>) -> Rgb {
     let srgb = |chroma| Srgb::<f64>::from_color_unclamped(Oklch { chroma, ..color });
     let mut chroma = color.chroma;
@@ -46,22 +35,16 @@ fn to_rgb(color: Oklch<f64>) -> Rgb {
     srgb(chroma).clamp().into_format()
 }
 
-/// The WCAG 2.x contrast ratio between two colors.
 fn contrast(a: Rgb, b: Rgb) -> f64 {
     a.into_format::<f64>().relative_contrast(b.into_format())
 }
 
-/// The default theme's surfaces in light or dark mode (`@halogenhq/core`'s `css/tokens.css`), and where its slots start.
 struct Theme {
-    /// The background, inset, card and popover surfaces.
     surfaces: [Rgb; 4],
-    /// The near-black text that a light solid takes instead of white.
     dark_text: Rgb,
-    /// Whether text, rings and chart marks get lighter to stand out, as they do on dark surfaces.
     is_dark: bool,
     solid: fn(f64) -> f64,
-    /// The share of the brand's chroma that the solid and its hover keep: dark surfaces soften it, so that a large fill
-    /// doesn't glare.
+    // Dark surfaces soften it, so that a large fill doesn't glare.
     solid_chroma: f64,
     subtle: (f64, f64, f64),
     text: (f64, f64),
@@ -98,8 +81,6 @@ const DARK: Theme = Theme {
     chart: (0.66, 0.17),
 };
 
-/// A color's slots in one theme: its solid, the text on it, its hover, its subtle background and its text on a surface
-/// or the subtle, with the focus ring and the chart mark that the primary color gives too.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(super) struct Shades {
     pub(super) solid: Rgb,
@@ -111,7 +92,6 @@ pub(super) struct Shades {
     pub(super) chart: Rgb,
 }
 
-/// A color's shades in the light and the dark theme.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(super) struct Palette {
     pub(super) light: Shades,
@@ -161,7 +141,6 @@ fn shades(brand: Oklch<f64>, theme: &Theme) -> Shades {
     }
 }
 
-/// `color` drawn at `opacity` over `background`, blended in sRGB as the browser composites it.
 fn over(color: Rgb, background: Rgb, opacity: f64) -> Rgb {
     let mix = |top: u8, below: u8| (f64::from(top) * opacity + f64::from(below) * (1.0 - opacity)).round() as u8;
     Rgb::new(
@@ -171,8 +150,6 @@ fn over(color: Rgb, background: Rgb, opacity: f64) -> Rgb {
     )
 }
 
-/// `color`, moved lighter or darker in steps of 0.005 lightness until, drawn at `opacity`, it has `ratio` against each
-/// of `backgrounds`, with the lightness it ends at.
 fn fit(mut color: Oklch<f64>, lighter: bool, backgrounds: &[Rgb], ratio: f64, opacity: f64) -> (f64, Rgb) {
     color.l = color.l.clamp(0.0, 1.0);
     loop {

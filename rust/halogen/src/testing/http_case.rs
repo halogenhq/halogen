@@ -1,15 +1,4 @@
-//! The HTTP conformance cases: requests that a panel answers the same in every language, each read
-//! from a JSON file under `conformance/http/`, sent to the host's application and checked against
-//! the response that the case expects, with every page's props checked against the contract on the
-//! way (`contract-checks`).
-//!
-//! A case names the persona it acts as, which the host turns into a user, the environment that the
-//! application runs it with, and its steps: each one a request (method, path, query, headers, a
-//! JSON, form or file body, an Inertia visit or partial reload) and the response it expects
-//! (status, headers, redirect, the Inertia component, props, flash, validation errors or JSON).
-//! Expected values match exactly, but `"$any"`, which matches any value, and an object's
-//! `"$etc": true`, which allows keys that it doesn't name. A step sends the cookies of its persona's
-//! step before it, as a browser does, so a login or a flash carries over.
+// A step sends the cookies of its persona's step before it, so a login or a flash carries over.
 
 use std::collections::BTreeMap;
 use std::fmt;
@@ -37,7 +26,6 @@ use serde_json::{Map, Value};
 use super::PassesMultiFactorChallenges;
 use crate::model_column::table_rows;
 
-/// What signs a request in as a persona's user.
 type Login = dyn Fn(TestRequest, String) -> Pin<Box<dyn Future<Output = TestRequest>>> + Send + Sync;
 
 /// The HTTP conformance cases of a directory, `conformance/http`, which a host's test target runs
@@ -242,7 +230,6 @@ impl HttpCases {
     }
 }
 
-/// The area of the case `name`, its first directory.
 fn area_of(name: &str) -> &str {
     name.split_once('/').map_or(name, |(area, _)| area)
 }
@@ -297,8 +284,7 @@ fn parse_known_missing(text: &str) -> Result<BTreeMap<String, String>, String> {
     Ok(missing)
 }
 
-/// What a case's result makes of its test: a pass, an ignored test with its reason for a case
-/// that the host doesn't pass yet, or a failure, which a known-missing case that passes is too.
+// A known-missing case that passes fails too.
 fn settle(name: &str, result: Result<(), String>, phase: Option<&str>) -> Result<Option<String>, String> {
     match (result, phase) {
         (Ok(()), None) => Ok(None),
@@ -310,7 +296,6 @@ fn settle(name: &str, result: Result<(), String>, phase: Option<&str>) -> Result
     }
 }
 
-/// The user with the lowest key whose `column` holds `persona`.
 async fn first_of<U, T>(column: Column<U, T>, persona: &str) -> U
 where
     U: Model,
@@ -340,7 +325,6 @@ fn panic_message(panic: &(dyn std::any::Any + Send)) -> String {
         .unwrap_or_else(|| "the case panicked".to_owned())
 }
 
-/// One HTTP conformance case, which [`HttpCases`] reads.
 #[derive(Debug)]
 struct HttpCase {
     name: String,
@@ -364,13 +348,10 @@ impl HttpCase {
         Self { name, case }
     }
 
-    /// The environment that the application runs the case with, over the host's own.
     fn env(&self) -> impl Iterator<Item = (&str, &str)> {
         self.case.env.iter().map(|(key, value)| (key.as_str(), value.as_str()))
     }
 
-    /// Runs the case on a runtime of its own, as `#[laravel::test]` runs a test, in an application
-    /// that `app` builds with the case's environment.
     fn run(&self, app: &(dyn Fn() -> ApplicationBuilder + Send + Sync), login: Option<&Login>) -> Result<(), String> {
         let runtime = tokio::runtime::Builder::new_current_thread()
             .enable_all()
@@ -386,9 +367,7 @@ impl HttpCase {
         .unwrap_or_else(|panic| Err(panic_message(&*panic)))
     }
 
-    /// Sends each step's request to `app` in turn, as the step's persona or the case's, and
-    /// returns the first step whose response differs, naming each difference. Each persona has a
-    /// browser of its own: a step sends the cookies of its persona's step before it.
+    // Each persona has a browser of its own.
     async fn check(&self, app: &Application, login: Option<&Login>) -> Result<(), String> {
         let mut previous: BTreeMap<Option<&str>, TestResponse> = BTreeMap::new();
         let mut version: Option<String> = None;
@@ -425,7 +404,6 @@ struct Case {
     _schema: Option<String>,
     description: String,
     persona: Option<String>,
-    /// Environment variables that the app runs the case with, over the runner's own.
     #[serde(default)]
     env: BTreeMap<String, String>,
     steps: Vec<Step>,
@@ -443,22 +421,18 @@ struct Step {
 struct Request {
     method: String,
     path: String,
-    /// Who sends the request instead of the case's persona.
     persona: Option<String>,
     #[serde(default)]
     query: Map<String, Value>,
     #[serde(default)]
     headers: BTreeMap<String, String>,
-    /// The page the request is sent from, its `Referer`, where a redirect back leads.
     from: Option<String>,
     json: Option<Value>,
     form: Option<Map<String, Value>>,
     #[serde(default)]
     files: BTreeMap<String, File>,
-    /// Whether the request is an Inertia visit, as the renderer sends it.
     #[serde(default)]
     inertia: bool,
-    /// The asset version that an Inertia visit sends, instead of the last page's.
     version: Option<String>,
     partial: Option<Partial>,
     #[serde(default)]
@@ -475,7 +449,6 @@ struct Partial {
     except: Vec<String>,
 }
 
-/// A file that a request uploads: an image of the size given, or text.
 #[derive(Debug, Deserialize)]
 #[serde(deny_unknown_fields)]
 struct File {
@@ -575,8 +548,6 @@ impl Request {
     }
 }
 
-/// The response that a step expects, with the differences that each language's may have, accepted
-/// on purpose.
 #[derive(Debug, Clone, Deserialize, Serialize)]
 #[serde(deny_unknown_fields)]
 struct Expected {
@@ -601,8 +572,6 @@ struct Expected {
     go: Option<Accepted>,
 }
 
-/// A language's accepted difference: the values that replace the shared response's, by JSON
-/// pointer, and why.
 #[derive(Debug, Clone, Deserialize)]
 #[serde(deny_unknown_fields)]
 struct Accepted {
@@ -611,7 +580,6 @@ struct Accepted {
 }
 
 impl Expected {
-    /// The response that Rust gives: the shared one, with its accepted differences.
     fn expected(&self) -> Expected {
         let Some(accepted) = &self.rust else {
             return self.clone();
@@ -628,7 +596,6 @@ impl Expected {
         serde_json::from_value(response).expect("an accepted difference keeps the response's shape")
     }
 
-    /// What's wrong with `response`, and the asset version of the page that it holds.
     fn check(&self, app: &Application, request: &Request, response: &TestResponse) -> (Vec<String>, Option<String>) {
         let mut problems = Vec::new();
         let status = response.status().as_u16();
@@ -694,8 +661,6 @@ impl Expected {
     }
 }
 
-/// Compares `actual` with `want`, where `"$any"` matches any value and an object with
-/// `"$etc": true` allows keys that it doesn't name.
 fn matches(want: &Value, actual: &Value, at: &str, problems: &mut Vec<String>) {
     match (want, actual) {
         (Value::String(any), _) if any == "$any" => {}

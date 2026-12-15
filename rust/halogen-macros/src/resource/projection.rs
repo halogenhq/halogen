@@ -1,5 +1,3 @@
-//! What a resource's pages receive of a record: the attributes that it declares, by key.
-
 use proc_macro2::TokenStream;
 use quote::{quote, quote_spanned};
 use syn::ext::IdentExt;
@@ -8,28 +6,16 @@ use syn::{Ident, LitStr};
 use crate::args::Args;
 use crate::columns::RelationColumn;
 
-/// What a resource's pages receive of a record, in the parts that the expansion places.
 pub(super) struct Projection {
-    /// The resource's `INDEX_KEYS` and `EDIT_KEYS`, the attributes that the list and edit pages may
-    /// receive.
     pub(super) keys: TokenStream,
-    /// The resource's fields of the attributes that the list and edit pages show.
     pub(super) attributes_fields: TokenStream,
-    /// The end of `new`, which builds the resource from `form`, `table` and `labels`.
     pub(super) construct: TokenStream,
-    /// The statement that names, as `names`, the attributes of the list rows that the user's table
-    /// shows, in `paginate`.
     pub(super) index_names: TokenStream,
-    /// The list row of `model`, given `record`, the record as its model serializes it with the
-    /// values of its relation columns, in `paginate`.
     pub(super) index_row_of: TokenStream,
-    /// The edit and View pages' record of `record`, as a `Value`, in `form_record`.
     pub(super) edit_record_of: TokenStream,
 }
 
 impl Projection {
-    /// `without_projection`: the pages receive whole records, as the model serializes them. The
-    /// resource is built from `form`, `table`, `labels` and `fields`, its action lists.
     pub(super) fn whole(fields: &TokenStream) -> Self {
         Self {
             keys: TokenStream::new(),
@@ -52,14 +38,8 @@ impl Projection {
         }
     }
 
-    /// D11: each page receives the attributes that the resource declares for it, by key, so that a
-    /// column the resource doesn't declare can't reach it. The values are the record's as its model
-    /// serializes it, so the model's `#[serde(skip)]` and custom serializers still keep secrets out.
-    /// Each page also leaves out, at run time, the attributes that the built table or form shows no
-    /// value of: a column that `table()` adds in a branch that didn't run, and passwords, whose
-    /// inputs start blank. The list row also holds the values of the table's relation columns, and
-    /// of its computed columns. The form's entries add their values to the edit page's record after
-    /// it.
+    // D11: only declared attributes reach a page, with the values of the model's own serializer, so its
+    // `#[serde(skip)]` fields stay out.
     pub(super) fn rows(
         args: &Args,
         resource: &Ident,
@@ -182,16 +162,12 @@ impl Projection {
     }
 }
 
-/// An attribute that a page may receive, by the ident of its column or relation, which keeps one
-/// of each.
 struct Key {
     ident: Ident,
-    /// The attribute's name: a column's `Column::name`, or a string literal.
     name: TokenStream,
 }
 
 impl Key {
-    /// Adds the attribute, unless the list has one of its ident already.
     fn push(keys: &mut Vec<Self>, ident: Ident, name: TokenStream) {
         if !keys.iter().any(|key| key.ident.unraw() == ident.unraw()) {
             keys.push(Self { ident, name });

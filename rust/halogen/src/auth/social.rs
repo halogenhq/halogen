@@ -9,7 +9,7 @@ use std::sync::Arc;
 use laravel::auth::social;
 use laravel::routing::Router;
 
-use crate::http::PanelUser;
+use crate::PanelUser;
 use crate::i18n::Label;
 use crate::panel::AnyPanel;
 use crate::schema::{self, Icon};
@@ -32,14 +32,10 @@ pub struct Provider {
     pub(crate) scopes: Vec<String>,
 }
 
-/// The name on a provider's button.
 #[derive(Debug, Clone)]
 enum ProviderLabel {
-    /// The provider's name in `laravel::auth::social`.
     Name,
-    /// A message of the panel's catalog, for the providers that Halogen names.
     Panel(&'static str),
-    /// The host's.
     Host(Label),
 }
 
@@ -102,12 +98,10 @@ impl Provider {
         &self.name
     }
 
-    /// Whether the application set the provider's client ID and secret.
     pub(crate) fn is_configured(&self) -> bool {
         laravel::config().social.client(&self.name).is_some()
     }
 
-    /// The button that `panel`'s login page shows, which leads to `url`.
     pub(crate) fn to_schema<U: PanelUser>(
         &self,
         panel: &AnyPanel<U>,
@@ -159,12 +153,8 @@ pub trait HasSocialLogin: PanelUser + Sized {
     fn find_for_social_login(profile: &social::User) -> impl Future<Output = laravel::Result<Option<Self>>> + Send;
 }
 
-/// A panel's social login, which [`Panel::social_login`](crate::Panel::social_login) captures where
-/// the user type's bound holds.
 #[derive(Clone)]
 pub(crate) struct SocialLogin {
-    /// The providers, in the order of their buttons.
     pub(crate) providers: Arc<[Provider]>,
-    /// The redirect's and the callback's guest routes.
     pub(crate) routes: fn(&mut Router),
 }

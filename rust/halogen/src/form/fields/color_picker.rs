@@ -106,7 +106,6 @@ impl<M> ColorPicker<M> {
 
 field!(ColorPicker);
 
-/// A color written in one CSS notation other than hex, which `hex_color` checks.
 #[derive(Debug, Clone, Copy)]
 struct Notation(ColorFormat);
 

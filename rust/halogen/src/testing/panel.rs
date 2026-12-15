@@ -5,7 +5,6 @@ use std::marker::PhantomData;
 use std::sync::Arc;
 
 use laravel::Application;
-use laravel::auth::Authenticatable;
 use laravel::http::client::Attachment;
 use laravel::testing::{MakesHttpRequests, TestRequest};
 use serde::Serialize;
@@ -20,7 +19,6 @@ use crate::action::{
 };
 use crate::cluster::ClusterInfo;
 use crate::form::relation_name;
-use crate::http::PanelUser;
 use crate::page::{record_page_path, relation_slug};
 use crate::panel::{AnyPanel, Panels};
 use crate::relation_manager::{
@@ -32,8 +30,8 @@ use crate::table::SortDirection;
 use crate::tenancy::{Identified, Tenant};
 use crate::workplace::Workplace;
 use crate::{
-    Admin, Cluster, Dashboard, HasRelation, ModelColumn, ModelResource, Page, PanelId, PanelPage, RecordPage, Resource,
-    SavedViewChanges,
+    Admin, Cluster, Dashboard, HasRelation, ModelColumn, ModelResource, Page, PanelId, PanelPage, PanelUser,
+    RecordPage, Resource, SavedViewChanges,
 };
 
 /// Requests to a panel's resources, named after the resource's actions, such as
@@ -48,21 +46,12 @@ use crate::{
 /// then [`Of<M>`], so that the list of another model's resource fails to compile.
 pub struct TestPanel<'a, U, T = ()> {
     app: &'a Application,
-    /// The panel's ID type's path, as `type_name` gives it.
     panel: &'static str,
     path: String,
     query: String,
-    /// The records' versions as the page showed them, by route key, which the runs of actions that
-    /// require them and the cells' writes send.
     versions: BTreeMap<String, Value>,
-    /// The path of the parent record that a nested resource's pages are under, such as
-    /// `/meetups/1`, or nothing.
     parent: String,
-    /// The cluster that the registrations of the resources and pages that declare none file them in,
-    /// which [`in_cluster`](Self::in_cluster) names.
     cluster: Option<ClusterInfo>,
-    /// The tenant that [`tenant`](Self::tenant) sends the requests under, as its requests identify it
-    /// by the panel's slug attribute, which [`scope`](Self::scope) enters.
     tenant: Option<KeptTenant>,
     types: PhantomData<fn() -> (U, T)>,
 }
@@ -80,7 +69,6 @@ impl<'a, U, T> std::fmt::Debug for TestPanel<'a, U, T> {
     }
 }
 
-/// A tenant that a [`TestPanel`] keeps, as the panel's slug attribute identifies it.
 type KeptTenant = Arc<dyn Fn(Option<&str>) -> laravel::Result<Identified> + Send + Sync>;
 
 impl<U, T> Clone for TestPanel<'_, U, T> {
@@ -121,8 +109,7 @@ impl<M> TableOf<M> for () {}
 
 impl<M> TableOf<M> for Of<M> {}
 
-impl<'a, U: Authenticatable + Serialize> TestPanel<'a, U> {
-    /// Requests to the panel [`Admin`].
+impl<'a, U: PanelUser> TestPanel<'a, U> {
     pub(super) fn new(app: &'a Application) -> Self {
         Self {
             app,
@@ -138,7 +125,7 @@ impl<'a, U: Authenticatable + Serialize> TestPanel<'a, U> {
     }
 }
 
-impl<'a, U: Authenticatable + Serialize, T> TestPanel<'a, U, T> {
+impl<'a, U: PanelUser, T> TestPanel<'a, U, T> {
     /// Sends the requests to the panel `P` instead, at the path and on the domain that it registered,
     /// as in `app.halogen().panel::<Write>().index::<DraftResource>()`, and reads `P`'s activity log
     /// for [`assert_activity_logged`](Self::assert_activity_logged). One test runs the same action in two
@@ -155,9 +142,7 @@ impl<'a, U: Authenticatable + Serialize, T> TestPanel<'a, U, T> {
     }
 }
 
-impl<'a, U: Authenticatable + Serialize> TestPanel<'a, U> {
-    /// Requests to the registered panel whose ID type's path is `panel`, at its `path`, after its
-    /// `domain`'s origin when it has one.
+impl<'a, U: PanelUser> TestPanel<'a, U> {
     pub(super) fn at(app: &'a Application, panel: &'static str, path: &str, domain: Option<&str>) -> Self {
         let path = path.trim_end_matches('/');
         Self {
@@ -171,10 +156,7 @@ impl<'a, U: Authenticatable + Serialize> TestPanel<'a, U> {
     }
 }
 
-/// Where the panel `P` of the users `U` answers in `app`, by its home route: its path, after its
-/// domain's origin when it has one, or `/{id}` when it isn't registered, as a panel that fails to
-/// boot.
-fn mounted<U: Authenticatable + Serialize, P: PanelId>(app: &Application) -> String {
+fn mounted<U: PanelUser, P: PanelId>(app: &Application) -> String {
     let Some(route) = app.routes().handled_by(crate::http::home::<U, P>).next() else {
         return format!("/{}", P::ID);
     };
@@ -186,14 +168,11 @@ fn mounted<U: Authenticatable + Serialize, P: PanelId>(app: &Application) -> Str
 }
 
 impl<'a, U, T> TestPanel<'a, U, T> {
-    /// Moves the requests to the path that `path` gives for the application and the current path, as
-    /// [`tenant`](Self::tenant) does to a tenant's.
     pub(super) fn rebase(mut self, path: impl FnOnce(&'a Application, &str) -> String) -> Self {
         self.path = path(self.app, &self.path);
         self
     }
 
-    /// Keeps `tenant`, which the requests go under, for the work that [`scope`](Self::scope) runs.
     pub(super) fn keep_tenant<M: Tenant>(mut self, tenant: &M) -> Self {
         let tenant = tenant.clone();
         self.tenant = Some(Arc::new(move |attribute| Identified::of(&tenant, attribute)));
@@ -312,18 +291,14 @@ impl<'a, U, T> TestPanel<'a, U, T> {
         self
     }
 
-    /// The query string that the requests carry, without its `?`.
     pub(super) fn query_string(&self) -> &str {
         &self.query
     }
 
-    /// The application that the requests go to.
     pub(super) fn app(&self) -> &'a Application {
         self.app
     }
 
-    /// The panel that the requests go to, by its ID type's path, which the assertions on its activity
-    /// log read.
     pub(super) fn panel_name(&self) -> &'static str {
         self.panel
     }
@@ -354,9 +329,10 @@ impl<'a, U, T> TestPanel<'a, U, T> {
     /// The URL of the resource's create page, such as `/admin/posts/create`, or, for a simple
     /// resource, of its list with the create modal open, such as `/admin/tags?create=1`.
     pub fn create_url<R: Resource<U> + Default>(&self) -> String {
-        match R::default().identity().is_simple() {
-            true => self.modal_url::<R>("create", "1"),
-            false => self.url::<R>("/create"),
+        if R::default().identity().is_simple() {
+            self.modal_url::<R>("create", "1")
+        } else {
+            self.url::<R>("/create")
         }
     }
 
@@ -369,9 +345,10 @@ impl<'a, U, T> TestPanel<'a, U, T> {
     /// or, for a simple resource, of its list with the record's edit modal open, such as
     /// `/admin/tags?edit=1`.
     pub fn edit_url<R: Resource<U> + Default>(&self, key: impl Display) -> String {
-        match R::default().identity().is_simple() {
-            true => self.modal_url::<R>("edit", &key.to_string()),
-            false => self.record_url::<R>(key, "/edit"),
+        if R::default().identity().is_simple() {
+            self.modal_url::<R>("edit", &key.to_string())
+        } else {
+            self.record_url::<R>(key, "/edit")
         }
     }
 
@@ -467,9 +444,10 @@ impl<'a, U, T> TestPanel<'a, U, T> {
             .into_pairs()
             .map(|(column, header)| (format!("mapping[{column}]"), header))
             .collect();
-        let name = match file.as_ref().starts_with(b"PK\x03\x04") {
-            true => "import.xlsx",
-            false => "import.csv",
+        let name = if file.as_ref().starts_with(b"PK\x03\x04") {
+            "import.xlsx"
+        } else {
+            "import.csv"
         };
         self.app
             .post(self.url::<R>("/imports"))
@@ -751,7 +729,6 @@ impl<'a, U, T> TestPanel<'a, U, T> {
         )
     }
 
-    /// `POST {panel}/uploads` of `file` for the file field at `field` of what `target` names.
     #[track_caller]
     fn upload_for(&self, target: &[(&str, String)], field: &str, file: Attachment) -> TestRequest {
         let mut form: Vec<(&str, &str)> = target.iter().map(|(name, value)| (*name, value.as_str())).collect();
@@ -962,8 +939,6 @@ impl<'a, U, T> TestPanel<'a, U, T> {
         }
     }
 
-    /// The URL of the page `page` of the record of `R` whose route key is `key`, such as
-    /// `/admin/posts/1/comments`.
     fn record_page_url<R: Resource<U> + Default>(&self, key: impl Display, page: &str) -> String {
         format!(
             "{}/{}/{}/{page}",
@@ -1125,7 +1100,6 @@ impl<'a, U, T> TestPanel<'a, U, T> {
         TestFormAction::new(self.app.post(url), input)
     }
 
-    /// The body of a bulk action's run on the selected `keys`, with their [`versions`](Self::versions).
     fn selection(&self, keys: Vec<String>, input: Map<String, Value>) -> Value {
         let versions: BTreeMap<&String, String> = keys
             .iter()
@@ -1140,7 +1114,6 @@ impl<'a, U, T> TestPanel<'a, U, T> {
         self.app.post(self.url::<R>(&path)).json(body)
     }
 
-    /// The URL of the list's saved views, with `path` after it, without the query string.
     fn saved_views_url<R: Resource<U> + Default>(&self, path: &str) -> String {
         format!("{}/{}/saved-views{path}", self.path, self.slug::<R>())
     }
@@ -1149,16 +1122,12 @@ impl<'a, U, T> TestPanel<'a, U, T> {
         self.url::<R>(&format!("/{}{path}", key_segment(&key.to_string())))
     }
 
-    /// The URL of a simple resource's list, with its query string, whose modal the query parameter
-    /// `name`, `create` or `edit`, opens.
     fn modal_url<R: Resource<U> + Default>(&self, name: &str, value: &str) -> String {
         let mut query = form_urlencoded::Serializer::new(self.query.clone());
         query.append_pair(name, value);
         format!("{}/{}?{}", self.path, self.slug::<R>(), query.finish())
     }
 
-    /// The read of what the modal of the action `name` shows of the record `key`, from its parent's
-    /// `input` for a footer action's.
     fn modal_read<R: Resource<U> + Default>(&self, name: &str, key: impl Display, input: Option<&str>) -> TestRequest {
         let mut query = form_urlencoded::Serializer::new(self.query.clone());
         query.append_pair("action", name);
@@ -1175,8 +1144,6 @@ impl<'a, U, T> TestPanel<'a, U, T> {
         self.app.get(url).header("accept", "application/json")
     }
 
-    /// The whole slug of `R`'s pages, under the parent record that [`under`](Self::under) names:
-    /// `posts`, or `meetups/1/agenda-items`.
     pub(super) fn slug<R: Resource<U> + Default>(&self) -> String {
         let resource = R::default();
         let slug = match (self.cluster, resource.identity().cluster()) {
@@ -1199,7 +1166,6 @@ impl<'a, U, T> TestPanel<'a, U, T> {
     }
 }
 
-/// An action's input as the JSON object its modal submits.
 #[track_caller]
 fn input_map(action: &str, input: impl Serialize) -> Map<String, Value> {
     match serde_json::to_value(input) {
@@ -1209,7 +1175,6 @@ fn input_map(action: &str, input: impl Serialize) -> Map<String, Value> {
     }
 }
 
-/// The value of `sort` that orders a table by `column` in `direction`: `title` or `-title`.
 fn sort_value(column: &str, direction: SortDirection) -> String {
     match direction {
         SortDirection::Asc => column.to_owned(),
@@ -1217,8 +1182,6 @@ fn sort_value(column: &str, direction: SortDirection) -> String {
     }
 }
 
-/// The query string pairs that set the filter `name` to `value`: text as it is, a number or a
-/// boolean as JSON writes it, and each value of a list as `filter[name][]`.
 #[track_caller]
 fn filter_pairs(name: &str, value: impl Serialize) -> Vec<(String, String)> {
     let value = serde_json::to_value(value)
@@ -1228,8 +1191,6 @@ fn filter_pairs(name: &str, value: impl Serialize) -> Vec<(String, String)> {
     pairs
 }
 
-/// The query pairs of `value` under `key`: a list's items as `key[]`, or as `key[0]` when they are
-/// objects, and an object's fields as `key[field]`.
 #[track_caller]
 fn nested_pairs(key: String, value: &Value, pairs: &mut Vec<(String, String)>) {
     match value {
@@ -1265,9 +1226,7 @@ fn nested_pairs(key: String, value: &Value, pairs: &mut Vec<(String, String)>) {
 pub struct TestRelationManager<'a, U, M> {
     app: &'a Application,
     relation: &'static str,
-    /// The path of the owner record, such as `/admin/users/1`.
     record: String,
-    /// Whether the manager shows on a relation page of its own rather than in a tab.
     is_page: bool,
     query: String,
     types: PhantomData<fn() -> (U, M)>,
@@ -1344,9 +1303,10 @@ impl<U, M: ModelResource> TestRelationManager<'_, U, M> {
     /// `/admin/posts/1/comments`, or else the edit page with its tab open, `?relation=posts`. Either
     /// sends its table with the page.
     pub fn page_url(&self) -> String {
-        match self.is_page {
-            true => self.page_url_with(""),
-            false => self.page_url_with(&format!("{RELATION}={}", self.relation)),
+        if self.is_page {
+            self.page_url_with("")
+        } else {
+            self.page_url_with(&format!("{RELATION}={}", self.relation))
         }
     }
 
@@ -1362,9 +1322,10 @@ impl<U, M: ModelResource> TestRelationManager<'_, U, M> {
     /// [`assert_halogen_partial_reload`](super::AssertsHalogenPages::assert_halogen_partial_reload).
     #[track_caller]
     pub fn reload(&self, version: &str) -> TestRequest {
-        let component = match self.is_page {
-            true => PageComponent::ResourcesRelated,
-            false => PageComponent::ResourcesEdit,
+        let component = if self.is_page {
+            PageComponent::ResourcesRelated
+        } else {
+            PageComponent::ResourcesEdit
         };
         self.app
             .get(self.page_url_with(""))
@@ -1505,9 +1466,10 @@ impl<U, M: ModelResource> TestRelationManager<'_, U, M> {
             .into_pairs()
             .map(|(column, header)| (format!("mapping[{column}]"), header))
             .collect();
-        let name = match file.as_ref().starts_with(b"PK\x03\x04") {
-            true => "import.xlsx",
-            false => "import.csv",
+        let name = if file.as_ref().starts_with(b"PK\x03\x04") {
+            "import.xlsx"
+        } else {
+            "import.csv"
         };
         self.app
             .post(self.url("/imports"))
@@ -1525,13 +1487,15 @@ impl<U, M: ModelResource> TestRelationManager<'_, U, M> {
             .into_iter()
             .filter(|part| !part.is_empty())
             .collect();
-        let page = match self.is_page {
-            true => format!("{}/{}", self.record, relation_slug(self.relation)),
-            false => format!("{}/edit", self.record),
+        let page = if self.is_page {
+            format!("{}/{}", self.record, relation_slug(self.relation))
+        } else {
+            format!("{}/edit", self.record)
         };
-        match query.is_empty() {
-            true => page,
-            false => format!("{page}?{}", query.join("&")),
+        if query.is_empty() {
+            page
+        } else {
+            format!("{page}?{}", query.join("&"))
         }
     }
 }
@@ -1579,7 +1543,6 @@ impl<U: PanelUser, T> TestPanel<'_, U, T> {
             .unwrap_or_else(|| panic!("the panel `{}` has no renderer, so no asset version", self.panel))
     }
 
-    /// The registered panel of the requests.
     pub(super) async fn registered(&self) -> laravel::Result<Arc<AnyPanel<U>>> {
         laravel::resolve::<Panels>()
             .await?
@@ -1587,7 +1550,6 @@ impl<U: PanelUser, T> TestPanel<'_, U, T> {
             .ok_or_else(|| laravel::Error::msg(format!("the panel `{}` isn't registered", self.panel)))
     }
 
-    /// The panel and the tenant of the requests, as a request of the panel keeps them.
     async fn workplace(&self) -> laravel::Result<Workplace> {
         let panel = self.registered().await?;
         let tenant = self

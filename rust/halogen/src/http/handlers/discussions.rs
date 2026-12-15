@@ -1,9 +1,3 @@
-//! The discussions of records and pages, which their sheets read and write as JSON: `GET` and `POST
-//! {context}/discussion`, the mention picker's `GET {context}/discussion/mentions?search=`, and
-//! `PATCH` and `DELETE {context}/discussion/{message}`, where the context is
-//! `{panel}/{resource}/{key}` or `{panel}/{page}`. Every request asks the context's access again
-//! (see [`crate::discussions`]).
-
 use laravel::http::StatusCode;
 use laravel::http::header;
 use laravel::prelude::*;
@@ -11,26 +5,20 @@ use laravel::rate_limit::Limit;
 use laravel::routing::Router;
 use serde_json::Value;
 
-use crate::PanelId;
 use crate::discussions::context::{self, Context, DiscussionKey};
 use crate::discussions::{DiscussionDelivery, DiscussionReason, NewMessage, StoredMessage, markdown, mentions};
-use crate::http::PanelUser;
 use crate::page::Page;
 use crate::panel::AnyPanel;
 use crate::tenancy::Segments;
 use crate::{Notification, NotificationAction, Panel, schema};
+use crate::{PanelId, PanelUser};
 
-/// How many messages a page of the discussion holds.
 const PER_PAGE: u64 = 50;
 
-/// The messages one user may post or edit a minute.
 const LIMIT: Limit = Limit::per_minute(30);
 
-/// How much of a message a notification quotes.
 const EXCERPT: usize = 140;
 
-/// The query string of a page of the discussion: the cursor of an older page, and the message that
-/// the reader saw last, which the unread count starts after.
 #[laravel::query]
 pub(crate) struct ThreadQuery {
     #[validate(max_length(26))]
@@ -39,7 +27,6 @@ pub(crate) struct ThreadQuery {
     seen: Option<String>,
 }
 
-/// The mention picker's search.
 #[laravel::query]
 pub(crate) struct MentionQuery {
     #[default]
@@ -51,13 +38,10 @@ pub(crate) struct MentionQuery {
 #[validate(authenticated)]
 #[serde(rename_all = "camelCase")]
 pub(crate) struct StoreMessage {
-    /// The message, as Markdown.
     #[validate(required, max_length(10000))]
     body: String,
-    /// The message that it replies to.
     #[validate(max_length(26))]
     parent_id: Option<String>,
-    /// The keys of the users whom it mentions.
     #[serde(default)]
     mentions: Vec<Value>,
 }
@@ -66,15 +50,12 @@ pub(crate) struct StoreMessage {
 #[validate(authenticated)]
 #[serde(rename_all = "camelCase")]
 pub(crate) struct UpdateMessage {
-    /// The message's new text, as Markdown.
     #[validate(required, max_length(10000))]
     body: String,
-    /// The keys of the users whom it mentions.
     #[serde(default)]
     mentions: Vec<Value>,
 }
 
-/// A page of a record's discussion: its newest messages, or those before `?before=`.
 pub(crate) async fn index<U: PanelUser, I: PanelId>(
     panel: Inject<Panel<U, I>>,
     Authenticated(user): Authenticated<U>,
@@ -85,7 +66,6 @@ pub(crate) async fn index<U: PanelUser, I: PanelId>(
     thread(&panel, &user, &context, query).await
 }
 
-/// Posts a message, or a reply, in a record's discussion.
 pub(crate) async fn store<U: PanelUser, I: PanelId>(
     panel: Inject<Panel<U, I>>,
     Authenticated(user): Authenticated<U>,
@@ -96,7 +76,6 @@ pub(crate) async fn store<U: PanelUser, I: PanelId>(
     post(&panel, &user, &context, input).await
 }
 
-/// The users whom a record's discussion may mention.
 pub(crate) async fn mentions<U: PanelUser, I: PanelId>(
     panel: Inject<Panel<U, I>>,
     Authenticated(user): Authenticated<U>,
@@ -107,7 +86,6 @@ pub(crate) async fn mentions<U: PanelUser, I: PanelId>(
     candidates(&panel, &user, &context, &query.search).await
 }
 
-/// Edits a message of a record's discussion.
 pub(crate) async fn update<U: PanelUser, I: PanelId>(
     panel: Inject<Panel<U, I>>,
     Authenticated(user): Authenticated<U>,
@@ -118,7 +96,6 @@ pub(crate) async fn update<U: PanelUser, I: PanelId>(
     edit(&panel, &user, &context, &id, input).await
 }
 
-/// Deletes a message of a record's discussion.
 pub(crate) async fn destroy<U: PanelUser, I: PanelId>(
     panel: Inject<Panel<U, I>>,
     Authenticated(user): Authenticated<U>,
@@ -128,7 +105,6 @@ pub(crate) async fn destroy<U: PanelUser, I: PanelId>(
     delete(&panel, &user, &context, &id).await
 }
 
-/// Adds the discussion's routes of the page `P` at `path`.
 pub(crate) fn page_routes<P: Page, I: PanelId>(route: &mut Router, path: &str) {
     route.get(&format!("{path}/discussion"), page_index::<P, I>);
     route.post(&format!("{path}/discussion"), page_store::<P, I>);
@@ -137,7 +113,6 @@ pub(crate) fn page_routes<P: Page, I: PanelId>(route: &mut Router, path: &str) {
     route.delete(&format!("{path}/discussion/{{message}}"), page_destroy::<P, I>);
 }
 
-/// A page of the page `P`'s discussion.
 pub(crate) async fn page_index<P: Page, I: PanelId>(
     panel: Inject<Panel<P::User, I>>,
     Authenticated(user): Authenticated<P::User>,
@@ -147,7 +122,6 @@ pub(crate) async fn page_index<P: Page, I: PanelId>(
     thread(&panel, &user, &context, query).await
 }
 
-/// Posts a message, or a reply, in the page `P`'s discussion.
 pub(crate) async fn page_store<P: Page, I: PanelId>(
     panel: Inject<Panel<P::User, I>>,
     Authenticated(user): Authenticated<P::User>,
@@ -157,7 +131,6 @@ pub(crate) async fn page_store<P: Page, I: PanelId>(
     post(&panel, &user, &context, input).await
 }
 
-/// The users whom the page `P`'s discussion may mention.
 pub(crate) async fn page_mentions<P: Page, I: PanelId>(
     panel: Inject<Panel<P::User, I>>,
     Authenticated(user): Authenticated<P::User>,
@@ -167,7 +140,6 @@ pub(crate) async fn page_mentions<P: Page, I: PanelId>(
     candidates(&panel, &user, &context, &query.search).await
 }
 
-/// Edits a message of the page `P`'s discussion.
 pub(crate) async fn page_update<P: Page, I: PanelId>(
     panel: Inject<Panel<P::User, I>>,
     Authenticated(user): Authenticated<P::User>,
@@ -178,7 +150,6 @@ pub(crate) async fn page_update<P: Page, I: PanelId>(
     edit(&panel, &user, &context, &id, input).await
 }
 
-/// Deletes a message of the page `P`'s discussion.
 pub(crate) async fn page_destroy<P: Page, I: PanelId>(
     panel: Inject<Panel<P::User, I>>,
     Authenticated(user): Authenticated<P::User>,
@@ -188,8 +159,6 @@ pub(crate) async fn page_destroy<P: Page, I: PanelId>(
     delete(&panel, &user, &context, &id).await
 }
 
-/// The discussion of the record of the resource at `slug` whose route key is `key`: a `404` when
-/// the user may not read it.
 async fn record<U: PanelUser>(panel: &AnyPanel<U>, user: &U, slug: &str, key: &str) -> laravel::Result<Context> {
     let resource = &panel.resource_at(user, slug).await?;
     context::record(panel, user, resource, DiscussionKey::Route(key))
@@ -197,7 +166,6 @@ async fn record<U: PanelUser>(panel: &AnyPanel<U>, user: &U, slug: &str, key: &s
         .ok_or_else(|| laravel::abort(404))
 }
 
-/// The discussion of the page `P`: a `404` when the user may not open the page.
 async fn page<P: Page>(panel: &AnyPanel<P::User>, user: &P::User) -> laravel::Result<Context> {
     let page = panel.find_page::<P>()?;
     context::page(panel, user, page)
@@ -346,8 +314,6 @@ async fn candidates<U: PanelUser>(
     json(mentions::candidates(panel, user, context, search).await?)
 }
 
-/// The message `id` of the discussion, which `author` wrote or the reader moderates: a `404` when
-/// the discussion has no such message, or it was deleted, and a `403` when it isn't theirs.
 async fn writable<U: PanelUser>(
     panel: &AnyPanel<U>,
     context: &Context,
@@ -366,8 +332,6 @@ async fn writable<U: PanelUser>(
     Ok(stored)
 }
 
-/// The message `id` as its author sees it, with the mentions among `mentioned` that `notified`
-/// doesn't hold.
 async fn posted<U: PanelUser>(
     panel: &AnyPanel<U>,
     context: &Context,
@@ -387,7 +351,6 @@ async fn posted<U: PanelUser>(
     })
 }
 
-/// `stored` as `reader` sees it.
 fn message<U: PanelUser>(
     panel: &AnyPanel<U>,
     reader: &Value,
@@ -428,8 +391,6 @@ fn is_author<U: PanelUser>(stored: &StoredMessage<U>, user: &Value) -> laravel::
     }
 }
 
-/// Queues the notification of `body`, by `author` in `context`, to `users`, each of whom the
-/// delivery checks again.
 async fn notify<U: PanelUser>(
     panel: &AnyPanel<U>,
     author: &U,
@@ -464,7 +425,6 @@ async fn notify<U: PanelUser>(
     (discussions(panel)?.notify)(users, delivery).await
 }
 
-/// The start of `body`, on one line, cut at [`EXCERPT`] characters.
 fn excerpt(body: &str) -> String {
     let line = body.split_whitespace().collect::<Vec<_>>().join(" ");
     match line.char_indices().nth(EXCERPT) {

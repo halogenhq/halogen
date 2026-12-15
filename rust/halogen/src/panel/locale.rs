@@ -1,38 +1,27 @@
-//! The panel's locale, translations, time zone and formatting locale, fixed or per request.
-
 use std::any::TypeId;
 use std::borrow::Cow;
 use std::sync::Arc;
 
-use laravel::auth::Authenticatable;
 use laravel::http::Request;
-use serde::Serialize;
 
 use super::{AnyPanel, Panel};
+use crate::PanelUser;
 use crate::i18n::{self, Translator};
 use crate::panel_id::PanelId;
 use crate::resource::BoxFuture;
 
-/// Picks a request's locale from the request and its logged-in user.
 pub(crate) type BoxLocaleResolver<U> = Arc<dyn Fn(&Request, Option<&U>) -> Option<String> + Send + Sync>;
-/// Picks the time zone of a logged-in user's requests.
 pub(crate) type BoxTimezoneResolver<U> = Arc<dyn Fn(&U) -> Option<String> + Send + Sync>;
-/// Saves the locale that a logged-in user chose in the user menu with their own settings.
 pub(crate) type BoxLocaleChanged<U> = Arc<dyn for<'a> Fn(&'a U, &'a str) -> BoxFuture<'a, ()> + Send + Sync>;
 
-/// The languages, catalogs, time zone and formats that the panel speaks and writes in.
 pub(crate) struct Localization<U> {
     pub(crate) locale: Cow<'static, str>,
     pub(crate) locale_resolver: Option<BoxLocaleResolver<U>>,
     pub(crate) locale_changed: Option<BoxLocaleChanged<U>>,
     pub(crate) translator: Arc<Translator>,
-    /// The checks of the application's catalogs that [`catalog`](Panel::catalog) registers, each
-    /// given the panel's locales.
     pub(crate) catalogs: Vec<(TypeId, i18n::CatalogCheck)>,
-    /// The IANA name of the zone that the panel shows and reads dates in.
     pub(crate) timezone: Cow<'static, str>,
     pub(crate) timezone_resolver: Option<BoxTimezoneResolver<U>>,
-    /// The BCP 47 locale that numbers and dates are written in, apart from the catalog's.
     pub(crate) formatting_locale: Option<Cow<'static, str>>,
     pub(crate) formatting_locale_resolver: Option<BoxLocaleResolver<U>>,
 }
@@ -69,7 +58,7 @@ impl<U> Clone for Localization<U> {
     }
 }
 
-impl<U: Authenticatable + Serialize, I: PanelId> Panel<U, I> {
+impl<U: PanelUser, I: PanelId> Panel<U, I> {
     /// Shows the panel in `locale`, a BCP 47 tag such as `vi` or `pt-BR`. It defaults to `en`, the
     /// locale of the messages that Halogen ships; another needs its messages from
     /// [`translations`](Self::translations), or the panel fails to boot. `<html lang dir>` follows the
@@ -256,7 +245,6 @@ impl<U: Authenticatable + Serialize, I: PanelId> Panel<U, I> {
     }
 }
 
-/// The locale's messages that the panel lacks, and the catalogs' messages that its locales lack.
 pub(crate) fn problems<U>(panel: &AnyPanel<U>) -> Vec<String> {
     let mut problems = Vec::new();
     problems.extend(

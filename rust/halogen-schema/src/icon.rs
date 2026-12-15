@@ -1,8 +1,3 @@
-//! The panel's icons: the lucide icons of the release [`LUCIDE_VERSION`], the keys of its
-//! `lucide-static` package's `icon-nodes.json`, which each renderer draws with its framework's
-//! lucide package of that release; the icons that the host's asset module registers; and the places
-//! where the panel shows icons of its own, which a panel may give other icons.
-
 use std::fmt;
 
 use serde::de::{self, Deserializer};
@@ -64,18 +59,20 @@ impl Icon {
 
 impl fmt::Debug for Icon {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        match self.is_custom {
-            true => write!(f, "Icon::custom({:?})", self.name),
-            false => write!(f, "Icon({:?})", self.name),
+        if self.is_custom {
+            write!(f, "Icon::custom({:?})", self.name)
+        } else {
+            write!(f, "Icon({:?})", self.name)
         }
     }
 }
 
 impl Serialize for Icon {
     fn serialize<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
-        match self.is_custom {
-            true => serializer.serialize_str(&format!("{}{}", custom::PREFIX, self.name)),
-            false => serializer.serialize_str(self.name),
+        if self.is_custom {
+            serializer.serialize_str(&format!("{}{}", custom::PREFIX, self.name))
+        } else {
+            serializer.serialize_str(self.name)
         }
     }
 }

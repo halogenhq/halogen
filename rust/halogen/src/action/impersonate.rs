@@ -1,5 +1,3 @@
-//! The action that acts as another user, on the records of a resource of the panel's users.
-
 use laravel::auth::Access;
 
 use super::{Action, ActionDefinition, ActionName, ActionResult};

@@ -1,5 +1,3 @@
-//! Form fields, one module per field type.
-
 pub(super) mod builder;
 pub(super) mod checkbox;
 pub(super) mod checkbox_list;
@@ -27,8 +25,6 @@ pub(super) mod toggle;
 pub(super) mod toggle_buttons;
 pub(super) mod tree_select;
 
-/// Gives a field whose input has a box, as a text input's has, the actions before and after its
-/// input, as [`field!`](super::field::field) gives every field its hint's.
 macro_rules! affix_actions {
     ($ty:ident $(<$($v:ident),+>)?) => {
         impl<M $($(, $v)+)?> $ty<M $($(, $v)+)?> {

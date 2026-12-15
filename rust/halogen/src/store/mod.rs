@@ -137,8 +137,7 @@ pub trait RecordStore<U>: TableSource<U> {
     }
 }
 
-/// The error of a store's method that its capabilities don't name, which the boot check keeps the
-/// panel from calling.
+// The boot check keeps the panel from calling it.
 fn unsupported<U, S: RecordStore<U> + ?Sized>(capability: Capability) -> laravel::Error {
     laravel::Error::msg(format!(
         "the store `{}` doesn't {}",
@@ -164,8 +163,6 @@ pub struct StoreUse {
 }
 
 impl StoreUse {
-    /// The capabilities that the store needs, each with the page or the action that needs it, and
-    /// for a page, the opt-out that leaves it out.
     fn needs(self) -> impl Iterator<Item = (Capability, &'static str, Option<&'static str>)> {
         let (view, create, edit) = (
             Some("without_view_page"),
@@ -249,7 +246,6 @@ mod tests {
         const KEY: &'static str = "path";
     }
 
-    /// A folder of images, which lists them and deletes one, and can't rename any.
     struct Folder;
 
     impl TableSource<()> for Folder {
@@ -276,7 +272,6 @@ mod tests {
         }
     }
 
-    /// A feed that lists the images in the order it holds them, by no field.
     struct Feed;
 
     impl TableSource<()> for Feed {

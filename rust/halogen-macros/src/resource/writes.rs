@@ -1,10 +1,6 @@
-//! The writes of a form's columns through a model's builder.
-
 use proc_macro2::TokenStream;
 use quote::{ToTokens, quote};
 
-/// The typed write of a create or an update: one setter call per form column on the builder,
-/// which is then named `kind`.
 pub(super) fn write(kind: TokenStream, builder: TokenStream, columns: &[syn::Ident]) -> TokenStream {
     let mutable = (!columns.is_empty()).then(|| quote!(mut));
     quote! {
@@ -19,7 +15,6 @@ pub(super) fn write(kind: TokenStream, builder: TokenStream, columns: &[syn::Ide
     }
 }
 
-/// The decoding of a field's input into its column's type, for the typed writes.
 pub(super) fn write_helpers(columns: &[impl ToTokens]) -> TokenStream {
     quote! {
         /// Decodes a field's input into the column's type, which the column tells, so that the

@@ -1,25 +1,13 @@
-//! A resource under a tenant: the records that the tenant owns, the ownership that a create writes,
-//! and the checks that keep each request to its tenant's records.
-
 use proc_macro2::TokenStream;
 use quote::{quote, quote_spanned};
 use syn::Ident;
 
 use crate::args::Args;
 
-/// Whose a resource's records are in a panel with tenants (`tenant`, `tenant_ownership_relationship`,
-/// `without_tenant_scope`): the code that keeps each of its queries to the request's tenant, writes
-/// the tenant into what it creates and checks it after each save, and registers how it owns its
-/// model's records, which a resource owned through one of them and a relation manager that creates
-/// one read back.
 pub(super) struct TenancyCode {
-    /// The items of the expansion's block.
     pub(super) items: TokenStream,
-    /// The registration of the model's owner and the problems of the ownership, in `new`.
     pub(super) boot: TokenStream,
-    /// The methods of the resource's `impl Resource`.
     pub(super) methods: TokenStream,
-    /// `scoped_query`, on a resource that the panel lists by itself.
     pub(super) scoped_query: TokenStream,
 }
 
@@ -35,9 +23,10 @@ pub(super) fn tenancy(args: &Args, resource: &Ident, user: &syn::Path, lists_its
         }
     };
     let (Some(tenant), Some(path)) = (&args.tenancy.tenant, &args.tenancy.ownership) else {
-        let ownership = match args.tenancy.without_tenant_scope {
-            true => quote!(::halogen::tenancy::TenantOwnership::Shared),
-            false => quote!(::halogen::tenancy::TenantOwnership::Undeclared),
+        let ownership = if args.tenancy.without_tenant_scope {
+            quote!(::halogen::tenancy::TenantOwnership::Shared)
+        } else {
+            quote!(::halogen::tenancy::TenantOwnership::Undeclared)
         };
         let scoped_query = lists_itself.then(|| {
             quote! {
@@ -366,9 +355,10 @@ pub(super) fn tenancy(args: &Args, resource: &Ident, user: &syn::Path, lists_its
                 .filter(::laravel::db::col(qualified(key)).eq(key_of(record)))
                 .exists()
                 .await?;
-            match owned {
-                true => ::core::result::Result::Ok(()),
-                false => ::core::result::Result::Err(::laravel::abort(403)),
+            if owned {
+                ::core::result::Result::Ok(())
+            } else {
+                ::core::result::Result::Err(::laravel::abort(403))
             }
         }
 

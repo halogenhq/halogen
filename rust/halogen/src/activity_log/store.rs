@@ -144,12 +144,10 @@ pub struct ActivityTimelinePage<U> {
     pub scroll: ScrollMetadata,
 }
 
-/// What `halogen:prune` asks of the store, which names no user type.
 pub(crate) trait PruneActivity: Send + Sync {
     fn prune<'a>(&self, panel: &'a str, before: &'a str) -> BoxFuture<'a, u64>;
 }
 
-/// The store that `Panel::activity_log` chose, typed by the panel's user but not by its model.
 pub(crate) trait UserActivity<U>: PruneActivity {
     fn record(&self, activity: NewActivity) -> BoxFuture<'static, ()>;
 
@@ -202,7 +200,6 @@ impl<S: ActivityLogStore<U> + laravel::model::Model, U: Send + 'static> UserActi
     }
 }
 
-/// The store of the model `S`, for a panel of the users `U`.
 pub(crate) fn of<S: ActivityLogStore<U> + laravel::model::Model, U: Send + 'static>() -> Arc<dyn UserActivity<U>> {
     Arc::new(Store::<S, U>(PhantomData))
 }

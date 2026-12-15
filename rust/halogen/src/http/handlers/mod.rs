@@ -53,8 +53,6 @@ pub(crate) mod uploads;
 pub(crate) mod user_menu_actions;
 pub(crate) mod verification;
 
-/// `value` as the JSON answer of a read that no cache keeps, such as an action's modal, which the
-/// record and the user's rights change.
 fn uncached(value: impl serde::Serialize) -> laravel::http::Response {
     use laravel::prelude::*;
 

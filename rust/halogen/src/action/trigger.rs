@@ -3,8 +3,6 @@ use crate::i18n::Label;
 use crate::schema::{self, ActionSize, ActionView, ContainerSize, IconPosition};
 use crate::{Badge, Color, Icon};
 
-/// How an action's or a group's trigger shows: its label, icon and color, as a button, a link, an
-/// icon or a badge, its tooltip, and the style of a panel's own triggers ([`trigger_style_methods`]).
 #[derive(Default)]
 pub(crate) struct Trigger {
     pub(crate) label: Option<Label>,
@@ -20,7 +18,6 @@ pub(crate) struct Trigger {
 }
 
 impl Trigger {
-    /// Sets the trigger's keys of an action's schema, with `label` as its label.
     pub(crate) fn apply(&self, action: &mut schema::Action, label: String) {
         action.label = label;
         action.icon = self.icon;
@@ -34,7 +31,6 @@ impl Trigger {
         action.badge = self.badge.clone().map(Badge::into_schema);
     }
 
-    /// The trigger's label and tooltip, which each request words in its locale.
     pub(crate) fn words(&self) -> Words {
         Words {
             label: self.label.clone(),
@@ -43,7 +39,6 @@ impl Trigger {
         }
     }
 
-    /// The schema of a group whose trigger this is, with no actions yet.
     pub(crate) fn to_group(&self) -> schema::ActionGroup {
         schema::ActionGroup {
             label: self.label.as_ref().map(Label::text),
@@ -61,7 +56,6 @@ impl Trigger {
     }
 }
 
-/// The builder methods of a trigger, on a builder whose `trigger` field holds it.
 macro_rules! trigger_methods {
     () => {
         /// The trigger's label, which names it for assistive technology when it shows only its
@@ -113,7 +107,6 @@ macro_rules! trigger_methods {
     };
 }
 
-/// The builder methods that style a trigger of the panel's own pages, beside [`trigger_methods`].
 macro_rules! trigger_style_methods {
     () => {
         /// Shows the trigger as a badge, tinted with its color, as a status that the user can act on.

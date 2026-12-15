@@ -156,7 +156,6 @@ impl<M> Tab<M> {
         self.name
     }
 
-    /// What the tab asks of the list query: its columns' constraints, then its closure's.
     pub(super) fn constraints(&self) -> Vec<Constraint> {
         let mut constraints = self.constraints.clone();
         if let Some(closure) = &self.closure {
@@ -165,7 +164,6 @@ impl<M> Tab<M> {
         constraints
     }
 
-    /// The closure that the tab's `query_with` gives it.
     pub(super) fn closure(&self) -> Option<&QueryClosure> {
         self.closure.as_ref()
     }

@@ -3,7 +3,6 @@ use proc_macro2::TokenStream;
 use quote::quote;
 use syn::{DeriveInput, Fields, GenericArgument, ItemStruct, Path, PathArguments, Type};
 
-/// The columns of the activity log's table, as `halogen:install --activity-log` writes its model.
 const COLUMNS: [&str; 11] = [
     "id",
     "user_id",
@@ -24,7 +23,6 @@ const FIELDS: &str = "`id: Ulid`, `user_id: Option<..>` of the user's key type, 
                       `origin: Option<Json<halogen::events::Origin>>`, \
                       `changes: Json<Vec<halogen::events::FieldChange>>` and `created_at: Timestamp`";
 
-/// The arguments of `#[activity_log(..)]`.
 #[derive(FromDeriveInput)]
 #[darling(attributes(activity_log), supports(struct_named))]
 struct Args {
@@ -32,7 +30,6 @@ struct Args {
     user: crate::args::UserArg,
 }
 
-/// `#[derive(halogen::ActivityLogStore)]` with its `#[activity_log(user = User)]`, on the model of the activity log's table.
 pub(crate) fn expand(item: TokenStream) -> syn::Result<TokenStream> {
     let input: DeriveInput = syn::parse2(item.clone())?;
     let user = Args::from_derive_input(&input)?.user.user();
@@ -136,9 +133,10 @@ pub(crate) fn expand(item: TokenStream) -> syn::Result<TokenStream> {
             entries: ::std::vec::Vec<#ident>,
         ) -> ::laravel::Result<::std::vec::Vec<#store::StoredActivity<#user>>> {
             let keys: ::std::vec::Vec<#user_key> = entries.iter().filter_map(|entry| entry.user_id.clone()).collect();
-            let users = match keys.is_empty() {
-                true => ::std::vec::Vec::new(),
-                false => #user::query().filter(#user_meta.key.is_in(keys)).get().await?,
+            let users = if keys.is_empty() {
+                ::std::vec::Vec::new()
+            } else {
+                #user::query().filter(#user_meta.key.is_in(keys)).get().await?
             };
             let mut sizes: ::std::collections::BTreeMap<::std::string::String, u64> =
                 ::std::collections::BTreeMap::new();
@@ -173,8 +171,6 @@ pub(crate) fn expand(item: TokenStream) -> syn::Result<TokenStream> {
     })
 }
 
-/// The items of a resource's expansion that answer `ResourceActivityLog::activity_subject`: the policy's
-/// `view_activity`, or `view` that stands for a missing one, as `share_views` is picked.
 pub(crate) fn resource_items(policy: &Path, user: &Path) -> TokenStream {
     quote! {
         mod view_activity_policy {
@@ -241,7 +237,6 @@ pub(crate) fn resource_items(policy: &Path, user: &Path) -> TokenStream {
     }
 }
 
-/// The methods of a resource's activity log capability, through which the log reads its records.
 pub(crate) fn resource_methods(user: &Path) -> TokenStream {
     quote! {
         fn activity_subject<'a>(
@@ -281,11 +276,12 @@ pub(crate) fn resource_methods(user: &Path) -> TokenStream {
                     .collect();
                 let mut reach = ::std::collections::BTreeMap::new();
                 for model in scoped(user, scope).filter(meta.key.is_in(parsed.clone())).get().await? {
-                    let state = match allows(scope, user, &model, ::halogen::RecordAbility::View).await?.allowed() {
-                        true => ActivityReach::Viewable {
+                    let state = if allows(scope, user, &model, ::halogen::RecordAbility::View).await?.allowed() {
+                        ActivityReach::Viewable {
                             route_key: route_key(&to_json(&model)?)?,
-                        },
-                        false => ActivityReach::Hidden,
+                        }
+                    } else {
+                        ActivityReach::Hidden
                     };
                     reach.insert(key_text(&key_value(&model)?), state);
                 }
@@ -305,8 +301,6 @@ pub(crate) fn resource_methods(user: &Path) -> TokenStream {
     }
 }
 
-/// The user's key type, which `user_id: Option<..>` holds, and the type of `created_at`, after
-/// checking that the model has every column of the table.
 fn column_types(model: &ItemStruct) -> syn::Result<(&Type, &Type)> {
     let Fields::Named(fields) = &model.fields else {
         return Err(syn::Error::new_spanned(
@@ -342,7 +336,6 @@ fn column_types(model: &ItemStruct) -> syn::Result<(&Type, &Type)> {
     Ok((user_key, &created_at.ty))
 }
 
-/// `T` of `Option<T>`.
 fn option_of(ty: &Type) -> Option<&Type> {
     let Type::Path(path) = ty else {
         return None;

@@ -172,7 +172,6 @@ impl Mcp {
     }
 }
 
-/// An origin as browsers serialize it: its scheme and host in lowercase, without a trailing slash.
 fn normalized(origin: &str) -> String {
     origin.trim().trim_end_matches('/').to_ascii_lowercase()
 }

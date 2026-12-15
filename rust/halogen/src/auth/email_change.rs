@@ -1,12 +1,5 @@
-//! Email change verification, which [`Panel::email_change_verification`](crate::Panel::email_change_verification)
-//! turns on: a new address waits aside, in a signed link mailed to it, until its owner opens the link,
-//! and the old address gets a notice with a signed link that reverts the change.
-//!
-//! Nothing is stored while a change waits: the verification link names the user, the new address and
-//! the address it replaces, and works for 60 minutes while the user's address is still the one it
-//! replaces, so it works once. The notice's link works for a day: it puts the old address back when
-//! the change went through, and blocks the verification link either way, through a cache entry that
-//! lasts as long as that link.
+// Nothing is stored while a change waits: the link names both addresses and works while the user's is still the old
+// one, so it works once.
 
 use std::future::Future;
 
@@ -18,17 +11,14 @@ use laravel::rate_limit::Limit;
 
 use crate::auth::user_param;
 use crate::events::{EmailChangeRequested, dispatch_security};
-use crate::http::{PanelUser, throttle};
+use crate::http::throttle;
 use crate::mail::{EmailChangeNotice, EmailChangeVerification};
-use crate::{Notification, Status};
+use crate::{Notification, PanelUser, Status};
 
-/// How long the link to the new address works.
 pub(crate) const VERIFICATION_MINUTES: i64 = 60;
 
-/// How long the old address's link works.
 pub(crate) const REVERT_HOURS: i64 = 24;
 
-/// Changes that one user may ask for.
 const REQUEST_LIMIT: Limit = Limit::per_minute(2);
 
 /// A user whose email address changes only once the new one is verified, as Filament's email change
@@ -136,36 +126,25 @@ where
         .send()
 }
 
-/// The cache key that blocks the verification link of `user`'s change to `email`.
 pub(crate) fn blocked_key(panel: &str, user: &str, email: &str) -> String {
     format!("halogen.email_change.blocked:{panel}|{user}|{}", email.to_lowercase())
 }
 
-/// Blocks the verification link of `user`'s change to `email`, for as long as it works.
 pub(crate) async fn block(panel: &str, user: &str, email: &str) -> laravel::Result<()> {
     cache::put(&blocked_key(panel, user, email), true, VERIFICATION_MINUTES.minutes()).await
 }
 
-/// Whether the old address's link blocked `user`'s change to `email`.
 pub(crate) async fn is_blocked(panel: &str, user: &str, email: &str) -> laravel::Result<bool> {
     Ok(cache::get::<bool>(&blocked_key(panel, user, email))
         .await?
         .unwrap_or_default())
 }
 
-/// The routes of a panel's email change verification, which
-/// [`Panel::email_change_verification`](crate::Panel::email_change_verification) captures where the
-/// user type's bounds hold.
 #[derive(Clone, Copy)]
 pub(crate) struct EmailChangeRoutes {
-    /// The new address's link, among the logged-in routes.
     pub(crate) verify: fn(&mut Router),
-    /// The old address's link, which works without a login.
     pub(crate) revert: fn(&mut Router),
-    /// The signed links of a change, the new address's and the old one's, in the panel that
-    /// registered the routes.
     pub(crate) links: fn(Link, Link) -> laravel::Result<(String, String)>,
 }
 
-/// The parameters of a change's link: its user, the address it sets and the one it replaces.
 pub(crate) type Link = [(&'static str, String); 3];

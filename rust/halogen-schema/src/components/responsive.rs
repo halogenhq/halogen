@@ -83,34 +83,22 @@ impl ContainerSize {
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(bound(deserialize = "T: Deserialize<'de>"))]
 pub struct Responsive<T> {
-    /// The value below the first size that sets one, and at every size when none does.
     default: Option<T>,
-    /// The value from `xs` (20rem) up.
     xs: Option<T>,
-    /// The value from `sm` (24rem) up.
     sm: Option<T>,
-    /// The value from `md` (28rem) up.
     md: Option<T>,
-    /// The value from `lg` (32rem) up.
     lg: Option<T>,
-    /// The value from `xl` (36rem) up.
     xl: Option<T>,
-    /// The value from `2xl` (42rem) up.
     #[serde(rename = "2xl")]
     xl2: Option<T>,
-    /// The value from `3xl` (48rem) up.
     #[serde(rename = "3xl")]
     xl3: Option<T>,
-    /// The value from `4xl` (56rem) up.
     #[serde(rename = "4xl")]
     xl4: Option<T>,
-    /// The value from `5xl` (64rem) up.
     #[serde(rename = "5xl")]
     xl5: Option<T>,
-    /// The value from `6xl` (72rem) up.
     #[serde(rename = "6xl")]
     xl6: Option<T>,
-    /// The value from `7xl` (80rem) up.
     #[serde(rename = "7xl")]
     xl7: Option<T>,
 }

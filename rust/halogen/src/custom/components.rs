@@ -1,6 +1,3 @@
-//! The host's own fields, columns, entries, filters and layouts, which a component of its asset
-//! module draws.
-
 use std::marker::PhantomData;
 
 use serde::Serialize;
@@ -455,11 +452,6 @@ entry!([] HostEntry<M>);
 entry_component!([] HostEntry<M>);
 form_entry!([] HostEntry<M>);
 
-/// `component`, which names a registered component.
-///
-/// # Panics
-///
-/// When it is blank, which no registered component is named.
 #[track_caller]
 fn component_name(component: &'static str) -> &'static str {
     assert!(

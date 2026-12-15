@@ -1,17 +1,14 @@
-//! The user's current password, which the profile's "Update password" form checks before it changes
-//! it, and a host's profile before it saves a new email address, through [`check_current_password`].
-
 use std::sync::Arc;
 
 use laravel::rate_limit::Limit;
 use laravel::validation::InvalidInput;
 
-use crate::http::{PanelUser, throttle};
+use crate::PanelUser;
+use crate::http::throttle;
 use crate::panel::AnyPanel;
 use crate::resource::BoxFuture;
 
-/// Checks of one user's current password, as in Filament's `EditProfile`, which the password's update
-/// and the profile's save share. A wrong guess counts, so that neither form can be used to guess it.
+// A wrong guess counts, so that neither form can be used to guess it.
 const CURRENT_PASSWORD_LIMIT: Limit = Limit::per_minute(5);
 
 /// Checks `password` against the user's current one, as a profile's `submit` does before it saves a
@@ -35,9 +32,7 @@ pub async fn check_current_password<U: PanelUser>(user: &U, password: &str) -> l
     Err(errors.into())
 }
 
-/// The check of a form field's [`current_password`](crate::form::TextInput::current_password) for
-/// the users of `U`, which the panel registers, since a form's validation knows its user only as a
-/// type without the panel's bounds.
+// A form's validation knows its user only as a type without the panel's bounds, so the panel registers the check.
 pub(crate) struct CurrentPasswordCheck<U>(BoxPasswordCheck<U>);
 
 type BoxPasswordCheck<U> = Arc<dyn for<'a> Fn(&'a U, &'a str) -> BoxFuture<'a, bool> + Send + Sync>;
@@ -55,7 +50,6 @@ impl<U: PanelUser> CurrentPasswordCheck<U> {
 }
 
 impl<U> CurrentPasswordCheck<U> {
-    /// Whether `password` is the user's current one, which counts against their budget of guesses.
     pub(crate) async fn check(&self, user: &U, password: &str) -> laravel::Result<bool> {
         (self.0)(user, password).await
     }
@@ -70,7 +64,6 @@ async fn is_current_password<U: PanelUser>(user: &U, password: &str) -> laravel:
     })
 }
 
-/// Counts a check of the user's current password against their budget of guesses.
 pub(crate) async fn throttle_current_password<U: PanelUser>(panel: &AnyPanel<U>, user: &U) -> laravel::Result<()> {
     let id = serde_json::to_value(user.auth_id())?;
     throttle(

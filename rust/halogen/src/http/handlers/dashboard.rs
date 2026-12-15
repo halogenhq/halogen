@@ -2,20 +2,12 @@ use laravel::inertia::{self, Props};
 use laravel::prelude::*;
 
 use super::field_options::{parent, search};
-use crate::Panel;
 use crate::PanelId;
 use crate::dashboard::{self, AnyDashboard, Dashboard};
-use crate::http::PanelUser;
 use crate::schema::{PageComponent, SelectOption};
 use crate::tenancy::Segments;
+use crate::{Panel, PanelUser};
 
-/// The panel's own path, `GET {panel}`: its home page, or in a panel with
-/// [`tenant`](Panel::tenant)s, a redirect to the user's default tenant's home, as Filament's
-/// `RedirectToTenantController`. A user without a tenant goes to the page that registers one when the
-/// panel has it and they may open it, or else waits for someone to add them to one: a `403` whose
-/// page says so. With a [tenant domain](Panel::tenant_domain), the tenant's home is on another
-/// host, which an Inertia visit, such as the login's, reaches through a full page load
-/// (`inertia::location`).
 pub(crate) async fn show<U: PanelUser, I: PanelId>(
     panel: Inject<Panel<U, I>>,
     Authenticated(user): Authenticated<U>,
@@ -29,9 +21,10 @@ pub(crate) async fn show<U: PanelUser, I: PanelId>(
         .await?
         .and_then(|segment| panel.tenant_url(&segment, ""))
     {
-        return match panel.tenancy.domain.is_some() && request.header("x-inertia").is_some() {
-            true => Ok(inertia::location(home)?.into_response()),
-            false => Ok(Redirect::to(home).into_response()),
+        return if panel.tenancy.domain.is_some() && request.header("x-inertia").is_some() {
+            Ok(inertia::location(home)?.into_response())
+        } else {
+            Ok(Redirect::to(home).into_response())
         };
     }
     let registration = panel
@@ -46,8 +39,6 @@ pub(crate) async fn show<U: PanelUser, I: PanelId>(
     }
 }
 
-/// A tenant's home page, `GET {panel}/{tenant}` in a panel with [`tenant`](Panel::tenant)s: the home
-/// page of the panel under that tenant.
 pub(crate) async fn home<U: PanelUser, I: PanelId>(
     panel: Inject<Panel<U, I>>,
     Authenticated(user): Authenticated<U>,
@@ -56,9 +47,6 @@ pub(crate) async fn home<U: PanelUser, I: PanelId>(
     home_page(&panel, &user, &request).await
 }
 
-/// The panel's home page: its home dashboard, the one whose slug is empty, under its policy, with the
-/// widgets that the user may see and the filters that the query string sets, validated. A panel
-/// without one sends the user to its [`home_url`](Panel::home_url), or else links to its pages.
 async fn home_page<U: PanelUser, I: PanelId>(
     panel: &Panel<U, I>,
     user: &U,
@@ -81,8 +69,6 @@ async fn home_page<U: PanelUser, I: PanelId>(
         .into_response())
 }
 
-/// A dashboard at a slug of its own, `GET {panel}/{slug}`, under its policy, as the home page shows
-/// its own.
 pub(crate) async fn page<D: Dashboard, I: PanelId>(
     panel: Inject<Panel<D::User, I>>,
     Authenticated(user): Authenticated<D::User>,
@@ -96,16 +82,6 @@ pub(crate) async fn page<D: Dashboard, I: PanelId>(
     Ok(inertia::render(PageComponent::Dashboard, props).without_ssr())
 }
 
-/// The options of a dashboard's filter that loads them, `GET {dashboard}/fields/{field}/options`,
-/// under the dashboard's policy, which answers `[{ "value", "label" }]`, as a resource's field does:
-///
-/// - a relationship select's are the records of its related model's resource that its search finds,
-///   `?search=ann`, within that resource's query scope, for a user whom it allows to `view_any`;
-/// - a select whose options follow other filters gets them for their values: `?parent=3`, or
-///   `?parent[]=3&parent[]=en` for several, in order.
-///
-/// A filter hidden from the user, or one they may not change, is a `403`, and any other field a
-/// `404`.
 pub(crate) async fn options<D: Dashboard, I: PanelId>(
     panel: Inject<Panel<D::User, I>>,
     Authenticated(user): Authenticated<D::User>,

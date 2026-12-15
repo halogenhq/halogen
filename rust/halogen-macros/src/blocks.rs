@@ -10,8 +10,6 @@ use crate::serde_names::snake_case;
 
 const TAGGING: &str = "`halogen::Blocks` needs `#[serde(tag = \"type\", content = \"data\")]`, as a builder reads and writes `{ \"type\": .., \"data\": .. }` blocks";
 
-/// `#[derive(halogen::Blocks)]`: a typed `Block` per variant, which a builder's `block` takes, and the
-/// decoding of a block through the `FormValue` of the struct its variant holds.
 pub(crate) fn expand(item: TokenStream) -> syn::Result<TokenStream> {
     let input: DeriveInput = syn::parse2(item)?;
     let ident = &input.ident;
@@ -128,7 +126,6 @@ fn variant_error(variant: &syn::Variant) -> syn::Error {
     )
 }
 
-/// The variant's name in snake case, as `two_columns` for `TwoColumns`, raw when it is a keyword.
 fn key_ident(variant: &Ident) -> Ident {
     let name = snake_case(&variant.unraw().to_string());
     syn::parse_str::<Ident>(&name).unwrap_or_else(|_| format_ident!("r#{name}"))

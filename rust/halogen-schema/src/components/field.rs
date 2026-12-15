@@ -252,7 +252,6 @@ impl<'de> Deserialize<'de> for ColumnSpan {
     }
 }
 
-/// A field named `name` and labelled `Label`, for the component tests.
 #[cfg(test)]
 pub(crate) fn field(name: &str) -> FieldBase {
     FieldBase {

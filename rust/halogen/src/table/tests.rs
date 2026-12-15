@@ -1,5 +1,3 @@
-//! The tests of the table's builder, its schema and the list queries it answers.
-
 use std::collections::BTreeMap;
 
 use serde_json::{Map, json};
@@ -26,7 +24,6 @@ fn table() -> Table<Post> {
         ))
 }
 
-/// The `filter[..]` values of a query string, one per filter.
 fn on<const N: usize>(values: [(&'static str, &'static str); N]) -> BTreeMap<&'static str, FilterValue> {
     values.into_iter().map(|(name, value)| (name, value.into())).collect()
 }
@@ -44,7 +41,6 @@ fn relation_model_labels_are_independent_of_the_tab_title() {
     assert_eq!(labels.slug, "posts");
 }
 
-/// What a `Constraint::Query` gives a query of `Post`s for the user `ann`.
 fn queried(constraint: &Constraint) -> Vec<String> {
     let Constraint::Query(callback) = constraint else {
         panic!("{constraint:?} isn't a closure's");
@@ -420,7 +416,6 @@ fn a_nullable_bool_is_filtered_on_its_value() {
     );
 }
 
-/// The output of a future that is ready at once, as a sync policy method's check is.
 fn ready<T>(future: impl Future<Output = T>) -> T {
     let mut context = std::task::Context::from_waker(std::task::Waker::noop());
     match std::pin::pin!(future).poll(&mut context) {

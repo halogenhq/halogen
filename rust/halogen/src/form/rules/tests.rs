@@ -1,5 +1,3 @@
-//! The tests of the fields' rules, the forms' validation and their boot check.
-
 use std::pin::pin;
 use std::task::{Context, Poll, Waker};
 
@@ -14,7 +12,6 @@ use crate::i18n::TestCatalog;
 use crate::model_column::ModelColumn;
 use crate::model_column::fixtures::Post;
 
-/// Runs a future that never waits, as validation without database rules doesn't.
 fn ready<F: Future>(future: F) -> F::Output {
     let mut future = pin!(future);
     match future.as_mut().poll(&mut Context::from_waker(Waker::noop())) {
@@ -590,7 +587,6 @@ fn client_hints_are_in_the_schema() {
     assert_eq!(components[5]["default"], json!(true));
 }
 
-/// The messages of `value`'s errors on `operation`, by field.
 fn messages(form: &Form<Post>, operation: Operation, value: Value) -> Vec<(String, Vec<String>)> {
     match ready(form.validate(operation, input(value), None, no_unique)) {
         Ok(_) => Vec::new(),
@@ -604,7 +600,6 @@ fn messages(form: &Form<Post>, operation: Operation, value: Value) -> Vec<(Strin
     }
 }
 
-/// An extra input of the post's resource, as `#[halogen::resource(.., input = ..)]` implements it.
 struct SecretConfirmation;
 
 impl ModelColumn<Post> for SecretConfirmation {
@@ -1073,7 +1068,6 @@ fn validation_messages_and_attributes_may_be_a_catalogs_keys() {
     );
 }
 
-/// A `unique` rule that every value fails, as one that finds the value taken.
 #[derive(Debug, Clone, Copy)]
 struct Taken;
 

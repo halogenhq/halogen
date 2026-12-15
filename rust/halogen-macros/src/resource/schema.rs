@@ -1,14 +1,9 @@
-//! The schema of the resource's pages, which the panel sends to the renderer.
-
 use proc_macro2::TokenStream;
 use quote::quote;
 
 use super::Declaration;
 use super::navigation::{autosave, max_content_width};
 
-/// The schema of the resource's pages, with every field, column and action: `table_actions_schema`
-/// holds the fields of the table's actions, and `title_column` names the column of the records'
-/// titles, which `record_title_attribute` gives as an attribute.
 pub(super) fn resource_schema(
     declaration: &Declaration,
     record_title_attribute: &TokenStream,

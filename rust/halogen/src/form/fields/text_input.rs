@@ -75,16 +75,14 @@ pub enum Unmasked {}
 #[derive(Debug)]
 pub enum Masked {}
 
-/// The rule that checks the input is a number.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum NumberRule {
     Decimal,
     Integer,
 }
 
-/// Filament's pattern for a phone number.
+// Filament's pattern.
 const TEL: &str = r"^[+]*[(]{0,1}[0-9]{1,4}[)]{0,1}[-\s\./0-9]*$";
-/// [`TEL`] without its anchors, as a JSON Schema's pattern, which the field anchors.
 const TEL_PATTERN: &str = r"[+]*[(]{0,1}[0-9]{1,4}[)]{0,1}[-\s\./0-9]*";
 
 impl<M, V> TextInput<M, V> {
@@ -259,8 +257,6 @@ impl<V: Text> InputMask<V> for Pattern {
     }
 }
 
-/// The regular expression that a value of `pattern` matches, with each literal character written as
-/// a code point, which both the server's and the browser's regular expressions read.
 fn pattern_regex(pattern: &str) -> String {
     let body: String = pattern
         .chars()
@@ -602,8 +598,6 @@ impl<T: Into<String>> TextInputDefault<Option<String>> for T {
     }
 }
 
-/// Defaults sent as the browser receives the column's values: a number, as text past what a
-/// JavaScript number holds exactly, a `Decimal`'s exact digits, or an IP address.
 macro_rules! value_defaults {
     ($($ty:ty),*) => {
         $(
@@ -626,7 +620,7 @@ value_defaults!(
     i8, i16, i32, i64, u8, u16, u32, u64, usize, f32, f64, Decimal, IpAddr, Ipv4Addr, Ipv6Addr
 );
 
-/// A NaN or infinite float has no JSON number, so it gives no hint.
+// A NaN or infinite float has no JSON number, so it gives no hint.
 fn json_number(value: impl Into<Value>) -> Option<Number> {
     match value.into() {
         Value::Number(number) => Some(number),
@@ -653,7 +647,6 @@ mod tests {
         input.field.rules().iter().map(|rule| format!("{rule:?}")).collect()
     }
 
-    /// Whether `form` accepts `value` for `name`, as validation without database rules runs at once.
     fn accepts(form: &Form<Post>, name: &str, value: Value) -> bool {
         let Value::Object(input) = json!({ name: value }) else {
             unreachable!()

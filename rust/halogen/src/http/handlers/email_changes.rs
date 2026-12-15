@@ -1,27 +1,19 @@
-//! The links of the panel's email change verification, which
-//! [`Panel::email_change_verification`] adds and
-//! [`request_email_change`](crate::auth::request_email_change) mails: the new address's, which makes
-//! it the user's, and the old address's, which reverts the change. Both are signed, behind
-//! `ValidateSignature`.
-
 use laravel::http::middleware::ValidateSignature;
 use laravel::mail::Address;
 use laravel::prelude::*;
 use laravel::rate_limit::Limit;
 
-use crate::PanelId;
 use crate::auth::email_change::{Link, REVERT_HOURS, VERIFICATION_MINUTES, block, is_blocked};
 use crate::auth::{HasEmailChangeVerification, user_param};
 use crate::events::{EmailChangeReverted, EmailChanged, dispatch_security};
 use crate::http::handlers::dashboard;
-use crate::http::{PanelUser, throttle};
+use crate::http::throttle;
 use crate::panel::AnyPanel;
 use crate::{Notification, Panel, Status};
+use crate::{PanelId, PanelUser};
 
-/// Openings of the links from one IP address, and for one user.
 const LIMIT: Limit = Limit::per_minute(6);
 
-/// The new address's link, which the panel's logged-in routes add.
 pub(crate) fn verify_routes<U, I: PanelId>(route: &mut Router)
 where
     U: PanelUser + HasEmailChangeVerification,
@@ -32,7 +24,6 @@ where
         .middleware(ValidateSignature);
 }
 
-/// The old address's link, which works without a login.
 pub(crate) fn revert_routes<U, I: PanelId>(route: &mut Router)
 where
     U: PanelUser + HasEmailChangeVerification,
@@ -43,8 +34,6 @@ where
         .middleware(ValidateSignature);
 }
 
-/// The signed links of a change in the panel `I`: `verify`'s for the new address, which works for 60
-/// minutes, and `revert`'s for the old one, which works for a day.
 pub(crate) fn links<U, I: PanelId>(verify_link: Link, revert_link: Link) -> laravel::Result<(String, String)>
 where
     U: PanelUser + HasEmailChangeVerification,
@@ -56,7 +45,6 @@ where
     ))
 }
 
-/// What a link names: the user, the address it makes theirs, and the one that it replaces.
 #[laravel::query]
 pub(crate) struct EmailChangeLink {
     user: String,
@@ -64,10 +52,8 @@ pub(crate) struct EmailChangeLink {
     from: String,
 }
 
-/// Makes the new address the user's, `GET {panel}/email-change/verify`, which the link mailed to it
-/// opens: for the user it was sent to, logged in, while their address is still the one it replaces
-/// and the old address's link hasn't blocked it. It dispatches [`EmailChanged`]. A link that no
-/// longer works leads home with a toast that says so, and a link for another user is a `403`.
+// Only for the user it was sent to, logged in, while their address is still the one it replaces and the old address's
+// link hasn't blocked it.
 pub(crate) async fn verify<U, I: PanelId>(
     panel: Inject<Panel<U, I>>,
     Authenticated(mut user): Authenticated<U>,
@@ -99,10 +85,7 @@ where
     Ok(Redirect::to(home))
 }
 
-/// Keeps the old address, `GET {panel}/email-change/revert`, which the notice mailed to it opens,
-/// whoever is logged in: it puts the address back when the change went through, and blocks the new
-/// address's link otherwise. It dispatches [`EmailChangeReverted`]. A link whose change was replaced
-/// by another leads to the login page with a toast that says it no longer works.
+// Whoever is logged in, and it blocks the new address's link when the change hasn't gone through.
 pub(crate) async fn revert<U, I: PanelId>(
     panel: Inject<Panel<U, I>>,
     Query(link): Query<EmailChangeLink>,
@@ -140,7 +123,6 @@ where
     Ok(Redirect::to(to))
 }
 
-/// Counts an opening against the address's and the user's limits.
 async fn throttle_link<U: PanelUser>(panel: &AnyPanel<U>, request: &Request, user: &str) -> laravel::Result<()> {
     throttle(
         panel,
@@ -151,7 +133,6 @@ async fn throttle_link<U: PanelUser>(panel: &AnyPanel<U>, request: &Request, use
     throttle(panel, &format!("halogen.email_change:{}|{user}", panel.path), LIMIT).await
 }
 
-/// Says that the link no longer works.
 fn expired<U: PanelUser>(panel: &AnyPanel<U>) -> laravel::Result<()> {
     Notification::new(panel.trans("auth.email_change.expired", &[]))
         .status(Status::Danger)

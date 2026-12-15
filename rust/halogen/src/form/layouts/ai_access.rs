@@ -59,7 +59,6 @@ impl<M> Default for AiAccess<M> {
 
 content!(AiAccess, "section");
 
-/// Whether `form` places the user's AI access, at any depth of its layouts.
 pub(crate) fn places_ai_access(form: &schema::Form) -> bool {
     fn holds(value: &serde_json::Value) -> bool {
         match value {

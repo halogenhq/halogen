@@ -1,21 +1,15 @@
-//! The derives of the second factors' user traits: `HasAppAuthentication`,
-//! `HasAppAuthenticationRecovery`, `HasEmailAuthentication` and `HasPasskeys`. Each implements its
-//! `halogen::auth` trait on a `#[model]` user, with typed queries of the model and its columns.
-
 use proc_macro2::TokenStream;
 use quote::quote;
 use syn::punctuated::Punctuated;
 use syn::{Data, DeriveInput, Field, Fields, Meta, Token};
 
-/// A column that a derive reads, by its name, with the type that the derive needs it to hold.
 struct Column {
     name: &'static str,
     ty: &'static str,
-    /// Whether the value stays on the server, so that the field must be `#[serde(skip)]`.
+    // On the server alone, so the field must be `#[serde(skip)]`.
     secret: bool,
 }
 
-/// The user struct's fields, as one derive reads them.
 struct User<'a> {
     derive: &'static str,
     input: &'a DeriveInput,
@@ -46,7 +40,6 @@ impl<'a> User<'a> {
         Ok(Self { derive, input, fields })
     }
 
-    /// The field that holds `column`, or an error that names the field or the attribute it lacks.
     fn require(&self, column: &Column) -> syn::Result<&'a Field> {
         let Some(field) = self.find(column.name) else {
             return Err(syn::Error::new_spanned(
@@ -73,7 +66,6 @@ impl<'a> User<'a> {
         Ok(field)
     }
 
-    /// The user's `email` field, which names the account in `place`.
     fn email(&self, place: &str) -> syn::Result<&'a syn::Ident> {
         self.find("email")
             .and_then(|field| field.ident.as_ref())
@@ -95,7 +87,6 @@ impl<'a> User<'a> {
     }
 }
 
-/// Whether serde leaves the field out of the struct's JSON.
 fn is_skipped(field: &Field) -> bool {
     field
         .attrs
@@ -112,7 +103,6 @@ fn is_skipped(field: &Field) -> bool {
         })
 }
 
-/// The model's own key and a query of the user's row, which every derive filters its writes by.
 fn row() -> TokenStream {
     quote! {
         let meta = <Self as ::laravel::model::Model>::META;
@@ -121,8 +111,7 @@ fn row() -> TokenStream {
     }
 }
 
-/// `find_for_multi_factor_authentication`, which loads a user that the challenge only knows by ID:
-/// `Auth` loads none by ID (U18).
+// `Auth` loads no user by ID (U18).
 fn find() -> TokenStream {
     quote! {
         fn find_for_multi_factor_authentication(
@@ -133,9 +122,7 @@ fn find() -> TokenStream {
     }
 }
 
-/// Runs `write` in a transaction on the model's connection, which reads the user's row again with
-/// `lock_for_update`, so that two requests that change the same list take turns. On SQLite, which
-/// drops `FOR UPDATE`, Halogen's `transaction` takes the write lock first (U24).
+// SQLite drops `FOR UPDATE`, so Halogen's `transaction` takes the write lock first (U24).
 fn locked(write: TokenStream) -> TokenStream {
     quote! {
         ::halogen::macro_support::transaction::<Self, _>(true, async || {
@@ -178,7 +165,6 @@ const PASSKEYS: Column = Column {
     secret: true,
 };
 
-/// `#[derive(halogen::auth::HasAppAuthentication)]`.
 pub(crate) fn expand_app(input: DeriveInput) -> syn::Result<TokenStream> {
     let user = User::of(&input, "HasAppAuthentication")?;
     user.require(&APP_SECRET)?;
@@ -239,7 +225,6 @@ pub(crate) fn expand_app(input: DeriveInput) -> syn::Result<TokenStream> {
     })
 }
 
-/// `#[derive(halogen::auth::HasAppAuthenticationRecovery)]`.
 pub(crate) fn expand_recovery(input: DeriveInput) -> syn::Result<TokenStream> {
     let user = User::of(&input, "HasAppAuthenticationRecovery")?;
     user.require(&RECOVERY_CODES)?;
@@ -292,7 +277,6 @@ pub(crate) fn expand_recovery(input: DeriveInput) -> syn::Result<TokenStream> {
     })
 }
 
-/// `#[derive(halogen::auth::HasEmailAuthentication)]`.
 pub(crate) fn expand_email(input: DeriveInput) -> syn::Result<TokenStream> {
     let user = User::of(&input, "HasEmailAuthentication")?;
     user.require(&EMAIL_AUTHENTICATION)?;
@@ -321,7 +305,6 @@ pub(crate) fn expand_email(input: DeriveInput) -> syn::Result<TokenStream> {
     })
 }
 
-/// `#[derive(halogen::auth::HasPasskeys)]`.
 pub(crate) fn expand_passkeys(input: DeriveInput) -> syn::Result<TokenStream> {
     let user = User::of(&input, "HasPasskeys")?;
     user.require(&PASSKEYS)?;

@@ -1,8 +1,3 @@
-//! The actions that [`Panel::resources_with`](crate::Panel::resources_with) adds to every resource of
-//! a panel, such as a plugin's "Translate" or "Pin": typed by the panel's user rather than by one
-//! resource, each over the [`ResourceIdentity`] of the resource it runs on, under that resource's
-//! policy.
-
 use std::any::type_name;
 use std::future::Future;
 use std::marker::PhantomData;
@@ -138,34 +133,22 @@ pub trait PanelBulkAction<U>: ActionName + Send + Sync + 'static {
     ) -> impl Future<Output = laravel::Result<bool>> + Send;
 }
 
-/// Where an added action shows, and the ability of the resource's policy that it needs.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum Placement {
-    /// The list's header.
     Header(ResourceAbility),
-    /// Each row.
     Record(RecordAbility),
-    /// The header of the record's edit and View pages.
     RecordHeader(RecordAbility),
-    /// The table's toolbar, over the selected rows.
     Bulk(RecordAbility),
 }
 
-/// A bulk action whose input is validated, which runs on each selected record that the resource's
-/// policy allows it on.
 pub(crate) trait PreparedBulk<U>: Send + Sync {
-    /// Runs the action on the record of `resource` whose route key is `key`.
     fn handle<'a>(&'a self, user: &'a U, resource: &'a dyn ResourceIdentity<U>, key: &'a str) -> BoxFuture<'a, bool>;
 }
 
-/// An action that [`Panel::resources_with`](crate::Panel::resources_with) adds to a resource, its type
-/// erased: what it shows as, where, and its typed run.
 pub(crate) struct AddedAction<U> {
     pub(crate) action: RecordLessAction<U>,
     pub(crate) placement: Placement,
-    /// Whether a bulk action runs on every selected record or on none.
     atomic: bool,
-    /// A bulk action's toast titles.
     titles: Titles,
     runner: Box<dyn AddedRunner<U>>,
 }
@@ -180,7 +163,6 @@ impl<U> std::fmt::Debug for AddedAction<U> {
 }
 
 impl<U: Send + Sync + 'static> AddedAction<U> {
-    /// The header action `A`.
     pub(crate) fn header<A: PanelResourceAction<U>>() -> Self {
         let definition = A::definition(ActionDefinition::new());
         assert_not_bulk(A::NAME, &definition);
@@ -198,7 +180,6 @@ impl<U: Send + Sync + 'static> AddedAction<U> {
         }
     }
 
-    /// The record action `A`.
     pub(crate) fn record<A: PanelRecordAction<U>>() -> Self {
         let definition = A::definition(ActionDefinition::new());
         assert_not_bulk(A::NAME, &definition);
@@ -215,7 +196,6 @@ impl<U: Send + Sync + 'static> AddedAction<U> {
         }
     }
 
-    /// The record action `A` in the header of the record's edit and View pages.
     pub(crate) fn record_header<A: PanelRecordAction<U>>() -> Self {
         Self {
             placement: Placement::RecordHeader(A::ABILITY),
@@ -223,7 +203,6 @@ impl<U: Send + Sync + 'static> AddedAction<U> {
         }
     }
 
-    /// The bulk action `A`.
     pub(crate) fn bulk<A: PanelBulkAction<U>>() -> Self {
         let definition = A::definition(ActionDefinition::new());
         let (atomic, titles) = (definition.atomic, definition.titles.clone());
@@ -240,63 +219,46 @@ impl<U: Send + Sync + 'static> AddedAction<U> {
         }
     }
 
-    /// The action's wire name.
     pub(crate) fn name(&self) -> &str {
         self.action.name()
     }
 
-    /// The action's schema, its label in the request's locale.
     pub(crate) fn localized_schema(&self) -> schema::Action {
         self.action.localized_schema()
     }
 
-    /// The action's schema, its label in the request's locale and its modal as `user` may see it.
     pub(crate) async fn schema_for(&self, user: &U) -> laravel::Result<schema::Action> {
         let mut schema = self.action.localized_schema();
         schema.schema = self.runner.modal_for(user).await?;
         Ok(schema)
     }
 
-    /// What the action is for a user whom the policy allows or denies it with `access`, as the page
-    /// receives it: `None` when the page hides it.
     pub(crate) fn page_state(&self, access: Access) -> Option<schema::RecordActionState> {
         super::record_less::page_state_of(self.action.state_with(access))
     }
 
-    /// Checks that the page offers the action to a user whom the policy allows or denies it with
-    /// `access`: a `403` otherwise.
     pub(crate) fn authorize(&self, access: Access) -> laravel::Result<()> {
         self.action.authorize_with(access)
     }
 
-    /// Refuses a run of an action that
-    /// [requires a password confirmation](ActionDefinition::requires_password_confirmation) by a user
-    /// who hasn't given one recently, with a `423`, as a resource's own action's run does: a record
-    /// action names its resource's slug and the record's route key in `record`.
     pub(crate) async fn require_confirmation(&self, record: Option<(&str, &str)>) -> laravel::Result<()> {
         crate::auth::confirmation::require::<U>(&self.action.schema, record).await
     }
 
-    /// Whether the bulk action runs on every selected record or on none
-    /// ([`ActionDefinition::atomic`]).
     pub(crate) fn is_atomic(&self) -> bool {
         self.atomic
     }
 
-    /// The outcome of the bulk action's run on the selected route keys `keys`, before it runs on any,
-    /// with its toast's titles.
     pub(crate) fn outcome(&self, keys: &[String]) -> BulkOutcome {
         let mut outcome = BulkOutcome::new(keys);
         outcome.titles = self.titles.clone();
         outcome
     }
 
-    /// Whether the action's own `authorize` lets `user` run it on `resource`, for a header action.
     pub(crate) fn allows<'a>(&'a self, user: &'a U, resource: &'a dyn ResourceIdentity<U>) -> BoxFuture<'a, Access> {
         self.runner.authorize(user, resource)
     }
 
-    /// Validates `input` and runs the action on `resource`, on the record `key` for a record action.
     pub(crate) fn run<'a>(
         &'a self,
         user: &'a U,
@@ -308,7 +270,6 @@ impl<U: Send + Sync + 'static> AddedAction<U> {
         self.runner.run(user, resource, key, input, relationships)
     }
 
-    /// Validates `input` for the bulk action, which then runs on each selected record.
     pub(crate) fn prepare_bulk<'a>(
         &'a self,
         user: &'a U,
@@ -319,8 +280,7 @@ impl<U: Send + Sync + 'static> AddedAction<U> {
     }
 }
 
-/// The action `A` named `name` as `definition` shows it, and its modal, which takes no uploads,
-/// since it runs where the resource's own uploads don't reach.
+// It takes no uploads, since it runs where the resource's own uploads don't reach.
 fn defined<A: 'static, U: Send + Sync + 'static, I: Input>(
     name: &str,
     definition: ActionDefinition<(), I>,
@@ -340,7 +300,6 @@ fn defined<A: 'static, U: Send + Sync + 'static, I: Input>(
     (action, form)
 }
 
-/// Refuses what only a bulk action has, for the header or record action named `name`.
 fn assert_not_bulk<I>(name: &str, definition: &ActionDefinition<(), I>) {
     assert!(
         !definition.atomic && definition.titles.is_empty(),
@@ -349,7 +308,6 @@ fn assert_not_bulk<I>(name: &str, definition: &ActionDefinition<(), I>) {
     );
 }
 
-/// The typed half of an [`AddedAction`]: its modal and its run.
 trait AddedRunner<U>: Send + Sync {
     fn modal_for<'a>(&'a self, user: &'a U) -> BoxFuture<'a, Option<Vec<schema::Component>>>;
 
@@ -466,7 +424,6 @@ impl<A: PanelBulkAction<U>, U: Send + Sync + 'static> AddedRunner<U> for Bulk<A,
     }
 }
 
-/// The validated input of the bulk action `A`.
 struct Validated<A: PanelBulkAction<U>, U> {
     input: A::Input,
     action: PhantomData<fn() -> (A, U)>,

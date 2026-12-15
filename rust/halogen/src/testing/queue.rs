@@ -112,7 +112,6 @@ impl AssertsQueuedActions for QueueFake {
     }
 }
 
-/// The jobs and the callback of the last batch named under `prefix` whose jobs are `Q`'s.
 #[track_caller]
 fn queued_batch<Q: QueuedActions>(queue: &QueueFake, prefix: &str, of: &str) -> (Vec<Q::Job>, Q::Finished) {
     let batch = queue
@@ -136,7 +135,6 @@ fn queued_batch<Q: QueuedActions>(queue: &QueueFake, prefix: &str, of: &str) -> 
     (runs, Q::Finished::clone(&finished))
 }
 
-/// The name and the number of jobs of each queued action's batch that `queue` recorded.
 fn action_batches(queue: &QueueFake) -> Vec<(String, usize)> {
     queue
         .batches()

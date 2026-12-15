@@ -1,14 +1,10 @@
-//! `delete-record`: a record, deleted as the panel's `DeleteAction` deletes it, into the trash when
-//! the resource soft-deletes its records, with its policy, hooks, events and log, once the user
-//! confirms it (D49).
-
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 
 use super::{Answer, Call, Failure, Key, Tool};
+use crate::PanelUser;
 use crate::action::{ActionName, DeleteAction};
 use crate::ai::Operation;
-use crate::http::PanelUser;
 use crate::mcp::confirmation::{self, Ask};
 use crate::schema::ActionItem;
 

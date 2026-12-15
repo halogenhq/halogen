@@ -1,6 +1,3 @@
-//! The records that the edit and View pages and a guest's form read: projected, with the record's
-//! version, its related records, its lock and its page's header actions.
-
 use proc_macro2::TokenStream;
 use quote::quote;
 use syn::Ident;
@@ -10,7 +7,6 @@ use super::lifecycle::Lifecycle;
 use super::links::Links;
 use super::version::Version;
 
-/// What the readers of a form's record read: the hooks and the projections of the record.
 pub(super) struct FormRecords<'a> {
     pub(super) resource: &'a Ident,
     pub(super) user: &'a syn::Path,
@@ -18,12 +14,10 @@ pub(super) struct FormRecords<'a> {
     pub(super) version: &'a Version,
     pub(super) links: &'a Links,
     pub(super) children: &'a HasManyCode,
-    /// The end of `form_record`, which returns the record with its page's header actions.
     pub(super) form_record_actions: &'a TokenStream,
     pub(super) record_title_attribute: &'a TokenStream,
 }
 
-/// The records that the edit and View pages and a guest's form read.
 pub(super) fn form_records(parts: FormRecords) -> TokenStream {
     let FormRecords {
         resource,
@@ -154,8 +148,6 @@ pub(super) fn form_records(parts: FormRecords) -> TokenStream {
     }
 }
 
-/// `edit_record`, the record projected to the attributes that the edit and View pages show, by
-/// `edit_record_of`.
 pub(super) fn edit_record(resource: &Ident, edit_record_of: &TokenStream) -> TokenStream {
     quote! {
         /// The record, projected to the attributes that the edit and View pages show.

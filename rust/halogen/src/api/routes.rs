@@ -1,17 +1,5 @@
-//! The routes of the panel's API, outside the panel's `web` stack: no session, no CSRF check and no
-//! Inertia, as the MCP server's routes. They answer at `{panel}/api`, or in a panel with tenants
-//! under each tenant alone, at `{panel}/{tenant}/api` or at `{panel}/api` on the tenant's host.
-//!
-//! Every path under the API is the API's: one that no route takes answers the catch-all's `404`
-//! past the credential's check, whatever the method. Without it the router, which backtracks to a
-//! parameter that it skipped, would hand such a path to the pages' `/{resource}` routes, whose
-//! guest answer is the login page. The router holds no parameter beside a catch-all at one depth,
-//! and a framework fallback can't sit under a tenant's parameter beside the pages' own, so the
-//! catch-all is a route, and a resource's routes go under its own fixed path, not a `{resource}`
-//! parameter: `/{slug}`, `/{slug}/{key}`, `/{slug}/actions/{action}` and
-//! `/{slug}/{key}/relationships/{relation}`, or a nested resource's under its parent's records,
-//! `/{parent}/{parent_key}/{slug}`. Each takes every method, so that an operation that the resource
-//! doesn't open is a `404` past the credential's check too (see [`handlers`](super::handlers)).
+// Without the catch-all, the router would hand an unknown API path to the pages' `/{resource}`, whose guest answer is
+// the login page. No parameter fits beside a catch-all, so each resource's path is fixed.
 
 use laravel::http::MiddlewareGroup;
 use laravel::http::middleware::{LimitBody, Throttle};
@@ -20,24 +8,18 @@ use laravel::prelude::*;
 use super::auth::{AuthenticateApi, METADATA_PATH, metadata};
 use super::handlers::{self, Place, RouteParams, panel_actions, runs, search};
 use super::openapi;
-use crate::http::PanelUser;
 use crate::http::middleware::ReportMaintenance;
 use crate::panel::AnyPanel;
-use crate::{Panel, PanelId};
+use crate::{Panel, PanelId, PanelUser};
 
-/// The calls that one address makes a minute before its credential is read (D49), which the limits
-/// per credential and per user then narrow.
+// The limits per credential and per user narrow it once the credential is read (D49).
 const PER_ADDRESS: u32 = 600;
 
-/// The largest body that the API reads, as the MCP server's.
 const MAX_BODY: usize = 4 << 20;
 
-/// The API's own first segments, whose fixed paths beat a resource's `/{resource}`, so that a
-/// resource that the API opens takes none of them as its slug.
+// Their fixed paths beat `/{resource}`, so a resource that the API opens takes none of them as its slug.
 pub(crate) const SEGMENTS: [&str; 3] = ["actions", "runs", "search"];
 
-/// Registers the API of `panel`, which [`Panel::api`] turned on, and its protected resource's
-/// metadata.
 pub(crate) fn routes<U: PanelUser, I: PanelId>(route: &mut Router, panel: &Panel<U, I>) {
     let Some(api) = &panel.ai.api else {
         return;
@@ -86,15 +68,12 @@ pub(crate) fn routes<U: PanelUser, I: PanelId>(route: &mut Router, panel: &Panel
     }
 }
 
-/// What a resource that the API serves opens beyond its records' paths.
 #[derive(Debug, Clone, Copy)]
 struct Opens {
     actions: bool,
     relationships: bool,
 }
 
-/// The resources whose `ApiAccess` opens anything, each at its place: the first registration of each
-/// type, as the global search reaches them, and a nested resource under its parent's records alone.
 fn served<U: PanelUser>(panel: &AnyPanel<U>) -> Vec<(Place, Opens)> {
     panel
         .resources
@@ -119,7 +98,6 @@ fn served<U: PanelUser>(panel: &AnyPanel<U>) -> Vec<(Place, Opens)> {
         .collect()
 }
 
-/// Registers the paths of the resource at `place`, each for every method.
 fn resource_routes<U: PanelUser, I: PanelId>(route: &mut Router, place: &Place, opens: &Opens) {
     let base = place.path();
     let at = place.clone();
@@ -160,7 +138,6 @@ fn resource_routes<U: PanelUser, I: PanelId>(route: &mut Router, place: &Place, 
     }
 }
 
-/// The answer to a path that the API has no route for.
 async fn missing() -> laravel::Error {
     laravel::abort(404)
 }

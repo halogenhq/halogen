@@ -5,15 +5,12 @@ use syn::{DeriveInput, LitStr};
 
 use crate::action::declared_id;
 
-/// The arguments of `#[widget(..)]`.
 #[derive(FromDeriveInput)]
 #[darling(attributes(widget))]
 struct WidgetArgs {
     name: Option<LitStr>,
 }
 
-/// `#[derive(halogen::widgets::Widget)]`: the widget's name, its type's name in the contract's kebab
-/// case unless `#[widget(name = "..")]` declares it.
 pub(crate) fn expand(item: TokenStream) -> syn::Result<TokenStream> {
     let input: DeriveInput = syn::parse2(item)?;
     let ident = &input.ident;

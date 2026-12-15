@@ -1,15 +1,5 @@
-//! Passkeys as a second factor, on WebAuthn (`webauthn-rs`).
-//!
-//! The user registers passkeys on their profile, and the challenge asks the browser for an assertion
-//! of one of them, which the authenticator makes once the user verifies themselves, with a fingerprint
-//! or a PIN. Each ceremony takes two requests: the first stores its state in the cache under a key of
-//! the panel, the user's ID and the session's ID for five minutes, and the second takes it, so that a
-//! ceremony passes once and only in the browser that started it. The relying party is the
-//! application's URL, `APP_URL`: its host is the passkeys' domain.
-//!
-//! An assertion passes only for a passkey of the user, and its signature counter must grow, which
-//! rejects a cloned authenticator. As the password comes first, a passkey that another account also
-//! registered can't open this one.
+// The second request takes the state that the first stored, so that a ceremony passes once and only in the browser that
+// started it.
 
 use std::marker::PhantomData;
 
@@ -28,10 +18,9 @@ use webauthn_rs::prelude::{
 use crate::auth::{Challenge, ChallengeInput, MultiFactorAuthenticationProvider, Prepared};
 use crate::resource::BoxFuture;
 
-/// The minutes that a ceremony's state lasts, as WebAuthn's recommended timeout.
+// WebAuthn's recommended timeout.
 const CEREMONY_MINUTES: i64 = 5;
 
-/// The namespace of the users' handles, which [`Uuid::new_v5`] derives from their IDs.
 const USER_HANDLES: Uuid = Uuid::from_u128(0x6a7c_1f0e_4d2b_5e83_9c41_0b6f_2d8a_73e5);
 
 /// A passkey that a user registered, as their row stores it.
@@ -280,7 +269,6 @@ impl<U: HasPasskeys> MultiFactorAuthenticationProvider<U> for PasskeyAuthenticat
     }
 }
 
-/// The relying party: the application's URL, whose host is the passkeys' domain.
 fn relying_party() -> laravel::Result<Webauthn> {
     let origin = Url::parse(&laravel::url::to("/")).map_err(|error| laravel::Error::msg(error.to_string()))?;
     let id = origin
@@ -301,16 +289,12 @@ async fn put_state<U: Authenticatable>(
     cache::put(&key, state, CEREMONY_MINUTES.minutes()).await
 }
 
-/// The state that started the challenge's `ceremony`, which it takes, so that a ceremony finishes
-/// once.
+// Takes the state, so that a ceremony finishes once.
 async fn take_state<T: DeserializeOwned, U: Authenticatable>(
     challenge: Challenge<'_, U>,
     ceremony: &str,
 ) -> laravel::Result<Option<T>> {
     let key = challenge.cache_key(&format!("passkey.{ceremony}"))?;
     let state = cache::get::<T>(&key).await?;
-    Ok(match cache::forget(&key).await? {
-        true => state,
-        false => None,
-    })
+    Ok(if cache::forget(&key).await? { state } else { None })
 }

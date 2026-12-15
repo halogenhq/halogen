@@ -1,6 +1,3 @@
-//! The relation columns of a table and the relationship entries of an infolist: the relations
-//! that a list and a View page load, and the values that their rows carry.
-
 use proc_macro2::{Span, TokenStream};
 use quote::{quote, quote_spanned};
 use syn::ext::IdentExt;
@@ -9,9 +6,6 @@ use syn::{Ident, LitStr};
 
 use crate::columns::{EntryRelation, RelatedColumn, RelationColumn, RelationValue};
 
-/// The `EntryRelation` that an infolist's relationship or aggregate entry shows: a column of its
-/// related records, read from their JSON as a relation column's is, the records themselves, or an
-/// aggregate of them, which the record holds once `find_viewed` computes it.
 pub(super) fn entry_relation(entry: &EntryRelation) -> TokenStream {
     let span = entry.relation.span();
     let relation = &entry.relation;
@@ -42,18 +36,13 @@ pub(super) fn entry_relation(entry: &EntryRelation) -> TokenStream {
     }
 }
 
-/// What an aggregate entry computes of its relation's records.
 pub(super) struct Aggregate<'a> {
-    /// The query builder's method that computes it, as `with_count`.
     pub(super) method: TokenStream,
-    /// The related model's column that it sums or averages.
     pub(super) column: Option<&'a RelatedColumn>,
-    /// The `RelationValue` that names it, as the entry's constructor does.
     pub(super) value: TokenStream,
 }
 
 impl<'a> Aggregate<'a> {
-    /// The aggregate of `value`, or none for a related record's column.
     pub(super) fn of(value: &'a RelationValue, span: Span) -> Option<Self> {
         let name = |RelatedColumn { model, column }: &RelatedColumn| quote_spanned!(span=> ::laravel::model::Column::name(&#model::#column));
         let (method, column, value) = match value {
@@ -77,12 +66,6 @@ impl<'a> Aggregate<'a> {
     }
 }
 
-/// `load_entry_relations`, which loads the relations that the infolist's relationship entries show
-/// into the record of the View page, one query each, when the page shows them, and `entry_relations`,
-/// which names them, and those of its aggregate entries, with their related models. A relation whose
-/// related model has a resource in the panel loads through it, as a relationship column or select
-/// does: only the records of its `query` scope, and none for a user whom its policy doesn't allow to
-/// `view_any`.
 pub(super) fn load_entry_relations(user: &syn::Path, entries: &[EntryRelation]) -> TokenStream {
     fn distinct<'a>(entries: impl Iterator<Item = &'a EntryRelation>) -> Vec<&'a Ident> {
         let mut relations: Vec<&Ident> = Vec::new();
@@ -155,44 +138,23 @@ pub(super) fn load_entry_relations(user: &syn::Path, entries: &[EntryRelation]) 
     }
 }
 
-/// The name of `relation` as the resources of the related models are found by it.
 pub(super) fn relation_name(relation: &Ident) -> LitStr {
     LitStr::new(&relation.unraw().to_string(), relation.span())
 }
 
-/// The code of a table's relation columns.
 pub(super) struct Relations {
-    /// The `RelationKey`s that name the columns, which `new` builds the table with.
     pub(super) keys: Vec<TokenStream>,
-    /// `related_trash`, `eager`, `relation_values`, `order`, `joined`, `sort_target` and
-    /// `foreign_key`, and the helpers they and `search_condition` call.
     pub(super) fns: TokenStream,
-    /// The branches of `sort_value` for the relationships' columns and the counts.
     pub(super) sort_values: TokenStream,
-    /// The checks that `new` runs on the built table: that a relationship's sortable column, and a
-    /// group by a related record, has a `#[belongs_to]` relation, whose foreign key the record holds.
     pub(super) boot_checks: TokenStream,
-    /// The branches of `is_nullable` for the relationships' columns.
     pub(super) nullable: TokenStream,
-    /// The branches of `is_text` for the relationships' columns.
     pub(super) texts: TokenStream,
-    /// The names of the count columns, which a cursor can't hold.
     pub(super) counts: Vec<LitStr>,
-    /// The branches of `search_condition` for the relationships' columns.
     pub(super) searches: Vec<TokenStream>,
-    /// The names of the relationships' columns, which a search can look in.
     pub(super) search_keys: Vec<LitStr>,
 }
 
-/// The code that loads, reads, searches and sorts the table's relation columns, and loads and reads
-/// the export's `exported` ones, which the table doesn't show. An aggregate's value comes from its
-/// relation field, as in `post.comments.count()`, so a model's `serde(rename_all)` doesn't change its
-/// key, and leaves out the related records in the trash when the panel's resource of the related
-/// model soft-deletes them. A related record's column through a `#[belongs_to]` relation is read as
-/// a subquery of the list's own query, through the relation with its owner key and its `filter`,
-/// when the column's type orders, and through any other relation, or of a type that doesn't, from
-/// the related records that the relation loads. A column's relation is the field and the relation
-/// method of its name.
+// The value comes from the relation field, so a model's `serde(rename_all)` doesn't change its key.
 pub(super) fn relations(
     resource: &Ident,
     user: &syn::Path,
@@ -604,31 +566,30 @@ pub(super) fn relations(
             }
         }
     });
-    let trash = match trashed.is_empty() {
-        true => quote! {
+    let trash = if trashed.is_empty() {
+        quote! {
             let _ = user;
             ::core::result::Result::Ok(RelatedTrash::default())
-        },
-        false => {
-            let names = trashed
-                .iter()
-                .map(|relation| LitStr::new(&relation.unraw().to_string(), relation.span()));
-            quote! {
-                fn related_model<R: ::laravel::model::Relation<ResourceModel>>(_: R) -> ::core::any::TypeId {
-                    ::core::any::TypeId::of::<R::Related>()
-                }
-                let _ = user;
-                let mut trash = RelatedTrash::default();
-                #(
-                    let related = related_model(ResourceModel::#trashed);
-                    if let ::core::option::Option::Some(untrashed) =
-                        ::halogen::macro_support::untrashed_condition::<#user>(related).await?
-                    {
-                        trash.0.push((#names, untrashed));
-                    }
-                )*
-                ::core::result::Result::Ok(trash)
+        }
+    } else {
+        let names = trashed
+            .iter()
+            .map(|relation| LitStr::new(&relation.unraw().to_string(), relation.span()));
+        quote! {
+            fn related_model<R: ::laravel::model::Relation<ResourceModel>>(_: R) -> ::core::any::TypeId {
+                ::core::any::TypeId::of::<R::Related>()
             }
+            let _ = user;
+            let mut trash = RelatedTrash::default();
+            #(
+                let related = related_model(ResourceModel::#trashed);
+                if let ::core::option::Option::Some(untrashed) =
+                    ::halogen::macro_support::untrashed_condition::<#user>(related).await?
+                {
+                    trash.0.push((#names, untrashed));
+                }
+            )*
+            ::core::result::Result::Ok(trash)
         }
     };
     let fns = quote! {

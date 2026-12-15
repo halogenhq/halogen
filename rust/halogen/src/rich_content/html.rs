@@ -1,13 +1,8 @@
-//! TipTap's JSON document as the HTML that the editor writes for it, which the renderer then
-//! sanitizes as it sanitizes stored HTML.
-
 use serde_json::Value;
 
 use crate::form::TextColor;
 use crate::form::fields::rich_editor::{escape, opening_tag};
 
-/// The HTML of `document`, a TipTap JSON document, as the editor's `getHTML` writes it. A node that
-/// the editor doesn't write, such as a plugin's, keeps only its content.
 pub(super) fn document(document: &Value, colors: &[TextColor]) -> String {
     let mut html = String::new();
     node(document, colors, &mut html);
@@ -156,7 +151,6 @@ fn data_type(kind: &str) -> (String, String) {
     ("data-type".to_owned(), kind.to_owned())
 }
 
-/// A text node, inside the elements of its marks, the first outermost.
 fn marked_text(node: &Value, colors: &[TextColor], html: &mut String) {
     let marks: Vec<(String, Vec<(String, String)>)> = node
         .get("marks")

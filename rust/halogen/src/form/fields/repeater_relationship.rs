@@ -198,8 +198,6 @@ impl ChildMoment {
 type ErasedHookFn =
     dyn for<'a> Fn(&'a (dyn Any + Send + Sync), &'a (dyn Any + Send + Sync)) -> BoxFuture<'a, ()> + Send + Sync;
 
-/// A [`ChildHook`] with the record's and the user's types erased, and the user's type kept, which the
-/// panel checks at boot.
 #[derive(Clone)]
 struct ErasedHook {
     user: TypeId,
@@ -238,7 +236,6 @@ impl ErasedHook {
     }
 }
 
-/// The hooks of a has-many repeater, by moment.
 #[derive(Clone, Default)]
 struct ChildHooks {
     after_create: Option<ErasedHook>,
@@ -278,8 +275,6 @@ impl fmt::Debug for ChildHooks {
     }
 }
 
-/// The relation of a has-many repeater: its related model, the name of that model's key column,
-/// the column that orders its records, and the hooks of its writes.
 #[derive(Debug, Clone)]
 pub(crate) struct Relation {
     related: TypeId,
@@ -293,13 +288,10 @@ pub(crate) struct Relation {
 #[derive(Debug, Clone)]
 pub struct HasMany {
     pub(super) relation: Relation,
-    /// The item form's fields that are columns of the related model: all but its has-many repeaters.
     pub(super) fields: Vec<&'static str>,
-    /// The attributes that an item shows: its columns other than passwords, and its entries.
     pub(super) shown: Vec<&'static str>,
     pub(super) is_deletable: bool,
     pub(super) max_items_for_processing: Option<usize>,
-    /// The has-many repeaters of the item form, by name.
     pub(super) nested: Vec<(&'static str, HasMany)>,
 }
 
@@ -392,8 +384,6 @@ impl HasMany {
         problems
     }
 
-    /// The keys that the items of `list`, the repeater's value in a save's input, carry, and those of
-    /// the items of the repeaters inside them.
     fn keys(&self, list: Option<&Value>) -> Vec<ItemKeys> {
         let Some(Value::Array(items)) = list else {
             return Vec::new();
@@ -481,7 +471,6 @@ impl Children {
         Some(Self::of(field, items, has_many, keys.list(field)))
     }
 
-    /// The items at `path`, each with its key of `keys` and the items of the repeaters inside it.
     fn of(path: &str, items: Vec<Map<String, Value>>, has_many: &HasMany, keys: &[ItemKeys]) -> Self {
         Self {
             items: items
@@ -637,8 +626,6 @@ impl Child {
         }
     }
 
-    /// Whether `record`, a stored record's JSON, holds each value of the item already, and its
-    /// position in `order_column`.
     fn is_unchanged(&self, record: &Value, order_column: Option<&str>) -> bool {
         self.values.iter().all(|(name, value)| record.get(name) == Some(value))
             && order_column.is_none_or(|column| record.get(column) == Some(&Value::from(self.index + 1)))
@@ -720,7 +707,6 @@ fn object(value: Value) -> Option<Map<String, Value>> {
     }
 }
 
-/// The items of a has-many repeater, as validation keeps them: an object of each item's values.
 struct ItemValues;
 
 impl FormValue for ItemValues {
@@ -773,7 +759,6 @@ mod tests {
         type Related = N;
     }
 
-    /// Runs a future that never waits, as validation without database rules doesn't.
     fn ready<F: Future>(future: F) -> F::Output {
         let mut future = pin!(future);
         match future.as_mut().poll(&mut Context::from_waker(Waker::noop())) {
@@ -791,7 +776,6 @@ mod tests {
         })
     }
 
-    /// Comments that each repeat their replies, which are posts.
     fn threads() -> Repeater<Post, Comment> {
         Repeater::has_many(Post::comments).schema(|item| {
             item.components((
@@ -831,8 +815,6 @@ mod tests {
         }
     }
 
-    /// What each write is: the item's index, the stored record it updates or keeps, and whether it
-    /// keeps it.
     fn shapes(writes: &[ChildWrite<&'static str>]) -> Vec<(usize, Option<&'static str>, bool)> {
         writes
             .iter()

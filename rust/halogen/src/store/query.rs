@@ -1,6 +1,3 @@
-//! What a store's reads and writes return beside its records: the key that names a record in the
-//! resource's URLs, and the outcome of a save that a newer version may have overtaken.
-
 use serde_json::Value;
 
 use crate::table::Row;

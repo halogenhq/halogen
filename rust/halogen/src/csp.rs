@@ -33,13 +33,10 @@ use laravel::http::{Middleware, Next, StatusCode};
 use laravel::prelude::*;
 use serde_json::Value;
 
-/// The path under the panel that the reports go to, with `content_security_policy_report_to_panel`.
 pub(crate) const REPORTS_PATH: &str = "/csp-reports";
 
-/// The Reporting API's name of the endpoint that receives the reports.
 const REPORT_GROUP: &str = "halogen-csp";
 
-/// The most violations of one report request that the panel logs.
 const MAX_LOGGED: usize = 20;
 
 /// A directive of the panel's Content Security Policy that the host may add sources to, with
@@ -85,18 +82,12 @@ impl Directive {
     }
 }
 
-/// Where the browsers send the reports of what the policy refused.
 #[derive(Debug, Clone, PartialEq, Eq)]
 enum Reports {
-    /// `POST {panel}/csp-reports`, which logs them.
     Panel,
-    /// A URL of the host's, such as a reporting service's.
     Url(String),
 }
 
-/// The `Content-Security-Policy` header that the panel sends with each response, with the sources
-/// that the host and its plugins added. Its scripts and `<style>` elements run only with the request's
-/// nonce, which the framework's view nonce (`laravel::view::csp_nonce`) gives the page's tags.
 #[derive(Debug, Clone, Default)]
 pub(crate) struct ContentSecurityPolicy {
     sources: BTreeMap<Directive, Vec<String>>,
@@ -105,15 +96,6 @@ pub(crate) struct ContentSecurityPolicy {
 }
 
 impl ContentSecurityPolicy {
-    /// Allows `sources`, such as `https://cdn.example.com` or `https:`, in `directive` besides the
-    /// panel's own.
-    ///
-    /// # Panics
-    ///
-    /// When a source is empty, or holds whitespace, `;` or `,`, which would end the directive or the
-    /// policy, and when it adds `'unsafe-eval'`, `'unsafe-inline'`, `'unsafe-hashes'` or `*` to
-    /// `script-src`, which the panel's strict script policy never allows, or `'unsafe-inline'` to
-    /// `style-src`, whose elements need the nonce.
     #[track_caller]
     pub(crate) fn add(mut self, directive: Directive, sources: impl IntoIterator<Item = impl Into<String>>) -> Self {
         for source in sources {
@@ -135,13 +117,6 @@ impl ContentSecurityPolicy {
         self
     }
 
-    /// Asks browsers to report each violation to `url`, such as a reporting service's endpoint, with
-    /// the policy's `report-to`, which the `Reporting-Endpoints` header names, and the older
-    /// `report-uri`, which the browsers without the Reporting API read.
-    ///
-    /// # Panics
-    ///
-    /// When `url` is empty, or holds whitespace, `;` or `,`.
     #[track_caller]
     pub(crate) fn report_to(mut self, url: impl Into<String>) -> Self {
         let url = url.into();
@@ -150,24 +125,17 @@ impl ContentSecurityPolicy {
         self
     }
 
-    /// Asks browsers to report each violation to the panel's own `POST {panel}/csp-reports`, which
-    /// logs it at the `warn` level, with the page's path, the directive, the refused source's origin
-    /// and where in which script it happened, and never the page's query or a sample of the refused
-    /// code. Each address sends at most 60 reports a minute, of at most 64 KB.
+    // The log never holds the page's query or a sample of the refused code.
     pub(crate) fn report_to_panel(mut self) -> Self {
         self.reports = Some(Reports::Panel);
         self
     }
 
-    /// Sends the policy as `Content-Security-Policy-Report-Only`: browsers report what it would refuse,
-    /// and refuse nothing.
     pub(crate) fn report_only(mut self) -> Self {
         self.is_report_only = true;
         self
     }
 
-    /// Whether `directive` lets the page load `url`: a path of the panel's own origin, or a URL
-    /// whose origin, scheme or the whole of it a source that the host added names.
     pub(crate) fn allows(&self, directive: Directive, url: &str) -> bool {
         if url.starts_with('/') && !url.starts_with("//") {
             return true;
@@ -184,12 +152,10 @@ impl ContentSecurityPolicy {
         })
     }
 
-    /// Whether the policy reports to the panel's own route, which the panel then registers.
     pub(crate) fn reports_to_panel(&self) -> bool {
         self.reports == Some(Reports::Panel)
     }
 
-    /// The URL that the reports go to, for the panel at `path`.
     fn report_url(&self, path: &str) -> Option<String> {
         match self.reports.as_ref()? {
             Reports::Panel => Some(laravel::url::to(&format!("{path}{REPORTS_PATH}"))),
@@ -197,15 +163,14 @@ impl ContentSecurityPolicy {
         }
     }
 
-    /// The name of the policy's header.
     fn header_name(&self) -> HeaderName {
-        match self.is_report_only {
-            true => CONTENT_SECURITY_POLICY_REPORT_ONLY,
-            false => CONTENT_SECURITY_POLICY,
+        if self.is_report_only {
+            CONTENT_SECURITY_POLICY_REPORT_ONLY
+        } else {
+            CONTENT_SECURITY_POLICY
         }
     }
 
-    /// The header's value, with the request's `nonce` and the URL that the reports go to, if any.
     pub(crate) fn header(&self, nonce: &str, report_url: Option<&str>) -> String {
         let nonce = format!("'nonce-{nonce}'");
         let styles = ["'self'", nonce.as_str()];
@@ -257,7 +222,6 @@ impl ContentSecurityPolicy {
     }
 }
 
-/// Panics unless `source` is one source of the directive `name`.
 #[track_caller]
 fn assert_source(source: &str, name: &str) {
     assert!(
@@ -266,8 +230,6 @@ fn assert_source(source: &str, name: &str) {
     );
 }
 
-/// Gives each request a nonce, which the panel's page puts on its tags through the framework's view
-/// nonce, and sends the [`ContentSecurityPolicy`] of the panel at its path with it.
 pub(crate) struct SendContentSecurityPolicy(pub(crate) Arc<ContentSecurityPolicy>, pub(crate) Cow<'static, str>);
 
 impl Middleware for SendContentSecurityPolicy {
@@ -288,11 +250,7 @@ impl Middleware for SendContentSecurityPolicy {
     }
 }
 
-/// Logs the browsers' reports of what the panel's policy refused: `POST {panel}/csp-reports`, which
-/// `content_security_policy_report_to_panel` adds, outside the session, since browsers send the
-/// reports without the page's cookies and CSRF token. It takes both the Reporting API's
-/// `application/reports+json` list and `report-uri`'s `application/csp-report` object, logs up to 20
-/// violations of each, and answers `204`, or `400` to a body that is neither.
+// Outside the session, since browsers send the reports without the page's cookies and CSRF token.
 pub(crate) async fn store_report(request: Request) -> laravel::Result<StatusCode> {
     let body: Value = request
         .content()
@@ -312,8 +270,7 @@ pub(crate) async fn store_report(request: Request) -> laravel::Result<StatusCode
     Ok(StatusCode::NO_CONTENT)
 }
 
-/// What the panel logs of one violation: never a query string, which may hold what a user searched
-/// for, nor the sample of the refused code.
+// Never a query string, which may hold what a user searched for, nor a sample of the refused code.
 #[derive(Debug, PartialEq, Eq)]
 struct Violation {
     page: String,
@@ -323,8 +280,6 @@ struct Violation {
     disposition: String,
 }
 
-/// The violations of a report `body`: a Reporting API list of `csp-violation` reports, or a
-/// `report-uri` object. None for anything else.
 fn violations(body: &Value) -> Option<Vec<Violation>> {
     let text = |report: &Value, keys: &[&str]| {
         keys.iter()
@@ -342,9 +297,10 @@ fn violations(body: &Value) -> Option<Vec<Violation>> {
             page: without_query(&text(report, &["documentURL", "document-uri"])),
             directive: text(report, &["effectiveDirective", "effective-directive"]),
             blocked: without_query(&text(report, &["blockedURL", "blocked-uri"])),
-            source: match line.is_empty() {
-                true => file,
-                false => format!("{file}:{line}"),
+            source: if line.is_empty() {
+                file
+            } else {
+                format!("{file}:{line}")
             },
             disposition: text(report, &["disposition"]),
         }
@@ -362,7 +318,6 @@ fn violations(body: &Value) -> Option<Vec<Violation>> {
     }
 }
 
-/// `url` without its query and fragment.
 fn without_query(url: &str) -> String {
     url.split(['?', '#']).next().unwrap_or_default().to_owned()
 }

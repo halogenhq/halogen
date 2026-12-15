@@ -1,22 +1,12 @@
-//! The actions that belong to no resource, `POST {panel}/api/actions/{action}`, which
-//! [`Api::action`](crate::api::Api::action) serves: a header action of one of the panel's pages.
-
 use laravel::http::header;
 use laravel::prelude::*;
 use serde_json::{Map, Value, json};
 
 use crate::ai::{Decision, ResourceScope, Scope};
 use crate::api::{auth, problem};
-use crate::http::PanelUser;
 use crate::tenancy::Segments;
-use crate::{Panel, PanelId};
+use crate::{Panel, PanelId, PanelUser};
 
-/// Runs the action that the path names, with the body's `input`, as the page's header runs it: under
-/// the page's access check, the action's `authorize`, its rate limit and its input's rules, in the
-/// page's transaction, with the writes' origin the API. It answers the action's data, as
-/// `{ "data": .. }`, and a problem otherwise: a `404` for an action that the API doesn't serve, a
-/// `403` for a credential without `actions` over every resource or a user whom a check denies, a
-/// `422` whose pointers are under `/input`, and a `406` for an action that answers with a file.
 pub(crate) async fn store<U: PanelUser, I: PanelId>(
     panel: Inject<Panel<U, I>>,
     Params(Segments(action)): Params<Segments<String>>,

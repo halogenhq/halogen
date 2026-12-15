@@ -155,8 +155,6 @@ impl Stat {
         self
     }
 
-    /// Formats the value as a number, which an aggregate's text, an exact decimal or an integer past
-    /// what a JavaScript number holds, needs to show as one, unless a format is set already.
     pub(crate) fn numeric(mut self) -> Self {
         self.0.numeric.get_or_insert_with(schema::NumberFormat::default);
         self
@@ -218,9 +216,10 @@ impl<R: ModelResource> ListUrl<R> {
     pub fn url(mut self) -> laravel::Result<String> {
         let index = R::page_url(crate::ResourcePage::Index)?;
         let query = self.query.finish();
-        Ok(match query.is_empty() {
-            true => index,
-            false => format!("{index}?{query}"),
+        Ok(if query.is_empty() {
+            index
+        } else {
+            format!("{index}?{query}")
         })
     }
 }

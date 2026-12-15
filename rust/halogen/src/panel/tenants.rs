@@ -1,22 +1,17 @@
-//! The panel's tenancy: its tenant model, its routes or domain, its menu, registration and profile,
-//! and its billing.
-
 use std::any::TypeId;
 use std::borrow::Cow;
 
-use laravel::auth::Authenticatable;
 use laravel::http::IntoMiddleware;
-use serde::Serialize;
 
 use super::Panel;
-use crate::ModelColumn;
 use crate::boot::short_name;
 use crate::navigation::MenuItem;
 use crate::page::Page;
 use crate::panel_id::PanelId;
 use crate::tenancy::{self, HasTenants, SlugAttribute, Tenant, TenantPage};
+use crate::{ModelColumn, PanelUser};
 
-impl<U: Authenticatable + Serialize, I: PanelId> Panel<U, I> {
+impl<U: PanelUser, I: PanelId> Panel<U, I> {
     /// Gives the panel tenants of the type `T`, such as the publications that a magazine's staff write
     /// for, as Filament's `tenant(Team::class)`: each user belongs to several, through
     /// [`HasTenants<T>`], and switches between them in the tenant menu at the top of the sidebar.
@@ -235,7 +230,6 @@ impl<U: Authenticatable + Serialize, I: PanelId> Panel<U, I> {
     }
 }
 
-/// Whether `segment` is one path segment of letters, digits, `-` and `_`.
 pub(super) fn is_segment(segment: &str) -> bool {
     !segment.is_empty()
         && segment

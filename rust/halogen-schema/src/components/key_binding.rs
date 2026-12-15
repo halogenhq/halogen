@@ -219,9 +219,8 @@ impl KeyBinding {
         self.primary || self.alt
     }
 
-    /// Whether the shortcut is Shift with `/` and no Alt, which the schema writes as `?`. Alt changes
-    /// the character, as ⌥ with Shift and `/` types `¿` on a Mac, so with Alt it stays `alt+shift+/`,
-    /// which UI SDK matches by the key's place.
+    // With Shift, Alt and `/` type `¿` on a Mac, so with Alt it stays `alt+shift+/`, which UI SDK matches by the key's
+    // place.
     const fn is_question_mark(self) -> bool {
         self.shift && !self.alt && matches!(self.key, Key::Slash)
     }
@@ -286,8 +285,6 @@ impl FromStr for KeyBinding {
     }
 }
 
-/// The wire form of an action's bindings: one string, each binding apart by a space, as UI SDK
-/// takes the keys of one action, such as `p mod+shift+p`.
 pub(crate) mod spaced {
     use serde::{Deserialize, Deserializer, Serializer, de};
 
@@ -315,7 +312,6 @@ mod tests {
     use super::*;
     use crate::tests::round_trip;
 
-    /// An action's bindings, as the schema carries them.
     #[derive(Debug, PartialEq, Serialize, Deserialize)]
     struct Bindings(#[serde(with = "spaced")] Vec<KeyBinding>);
 

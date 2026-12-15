@@ -1,6 +1,3 @@
-//! What every resource's writes run on its model's database: the model's connection, the
-//! transaction of a write and the settling of the files that it stored.
-
 use laravel::db::{self, AssertSqlSafe, Condition, Connection, Driver, Expr, Value, Values, col, raw};
 use laravel::model::Model;
 

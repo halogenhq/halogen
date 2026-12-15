@@ -1,28 +1,21 @@
-//! A record's version token (D24) as an entity tag (RFC 9110, section 8.8.3): a strong, opaque tag of
-//! the record's route key and its version, so that one `If-Match` can name several records, as a bulk
-//! action that requires their versions takes them, and a tag of another record never matches.
+// A tag holds the route key beside the version, so that one `If-Match` can name several records and a tag of another
+// record never matches (RFC 9110, section 8.8.3).
 
 use base64::Engine;
 use base64::engine::general_purpose::URL_SAFE_NO_PAD;
 use serde_json::{Value, json};
 
-/// The entity tag of the record whose route key is `key` at `version`, quoted.
 pub(crate) fn etag(key: &str, version: &Value) -> String {
     format!("\"{}\"", URL_SAFE_NO_PAD.encode(json!([key, version]).to_string()))
 }
 
-/// What an `If-Match` header asks for.
 #[derive(Debug, Clone, PartialEq)]
 pub(crate) enum IfMatch {
-    /// `*`: any current representation.
     Any,
-    /// The records' versions that its strong tags name, by route key. A weak tag, or one that isn't
-    /// Halogen's, names none.
     Versions(Vec<(String, Value)>),
 }
 
 impl IfMatch {
-    /// The `If-Match` of `header`.
     pub(crate) fn parse(header: &str) -> Self {
         if header.trim() == "*" {
             return Self::Any;
@@ -35,8 +28,6 @@ impl IfMatch {
         Self::Versions(versions)
     }
 
-    /// The version that it names of the record whose route key is `key`: `current`, its version now,
-    /// for `*`, or none when no tag names the record.
     pub(crate) fn version_of(&self, key: &str, current: &Value) -> Option<Value> {
         match self {
             Self::Any => Some(current.clone()),
@@ -48,8 +39,7 @@ impl IfMatch {
     }
 }
 
-/// Whether `If-None-Match`'s `header` names `etag`, by the weak comparison that RFC 9110 asks of it
-/// (section 13.1.2): `*`, or a tag whose opaque part is the same, weak or not.
+// The weak comparison (RFC 9110, section 13.1.2).
 pub(crate) fn none_match_fails(header: &str, etag: &str) -> bool {
     if header.trim() == "*" {
         return true;
@@ -58,14 +48,11 @@ pub(crate) fn none_match_fails(header: &str, etag: &str) -> bool {
     tags(header).iter().any(|tag| tag.opaque == opaque)
 }
 
-/// One entity tag of a header's list.
 struct Tag<'a> {
     is_weak: bool,
     opaque: &'a str,
 }
 
-/// The entity tags of a comma-separated list, each `"opaque"` or `W/"opaque"`; text that isn't one is
-/// skipped.
 fn tags(header: &str) -> Vec<Tag<'_>> {
     let mut tags = Vec::new();
     let mut rest = header;
@@ -93,7 +80,6 @@ fn tags(header: &str) -> Vec<Tag<'_>> {
     }
 }
 
-/// The route key and the version that an opaque tag of [`etag`]'s holds.
 fn decode(opaque: &str) -> Option<(String, Value)> {
     let bytes = URL_SAFE_NO_PAD.decode(opaque).ok()?;
     match serde_json::from_slice(&bytes).ok()? {

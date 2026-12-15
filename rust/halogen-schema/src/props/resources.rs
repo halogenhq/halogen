@@ -1,5 +1,3 @@
-//! The props of a resource's pages, and of its records' relation managers.
-
 use std::collections::BTreeMap;
 use std::fmt;
 

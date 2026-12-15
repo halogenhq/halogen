@@ -1,6 +1,3 @@
-//! [`FieldRules`]: what validates one field, its rules with their kinds, messages and client hints,
-//! and the rules of its own that `laravel::validation` doesn't have.
-
 use laravel::validation::{self, InputValue, Message, Rule, RuleError, ValidationRule};
 use schemars::Schema;
 use serde_json::{Map, Value};
@@ -11,16 +8,12 @@ use crate::form::json_schema::{ULID, anchored, array_of, one_of, type_of, typed}
 use crate::i18n::Label;
 use crate::schema::InputMode;
 
-/// What validates one field: whether it is required and unique, its rules in the order they were
-/// declared with their kinds, the messages and the name that replace the rules' own, and the client
-/// hints for the rules, which the field's schema and its JSON Schema carry. `Rules` can't be read
-/// back or serialized (laravel/rust-framework#369), so the hints are kept beside the rules they
-/// mirror.
+// `Rules` can't be read back or serialized (laravel/rust-framework#369), so the hints are kept beside the rules they
+// mirror.
 #[derive(Debug, Clone, Default)]
 pub(crate) struct FieldRules {
     required_on: Vec<Operation>,
     unique: bool,
-    /// Whether each item of the list that holds the field must hold a value of its own.
     distinct: bool,
     rules: Vec<(Option<RuleKind>, Rule)>,
     messages: Vec<(RuleKind, Label)>,
@@ -29,25 +22,15 @@ pub(crate) struct FieldRules {
     min_length: Option<usize>,
     patterns: Vec<String>,
     input_mode: Option<InputMode>,
-    /// Where `rules` holds the options' rule, which new options replace.
     options: Option<usize>,
-    /// The options that the field allows, by the text the browser sends, with their labels, and
-    /// whether the field holds a list of them.
     choices: Option<(Vec<(String, String)>, bool)>,
-    /// The keywords of the field's JSON Schema that its rules give and its browser hints don't, such
-    /// as `format` or `minimum`.
     keywords: Map<String, Value>,
-    /// The patterns of the field's JSON Schema that its browser hints don't carry, such as a phone
-    /// number's.
     json_patterns: Vec<String>,
-    /// The rules of each item of a list, such as a tags input's `tag_rules`.
     pub(super) each: Vec<Rule>,
-    /// The `regex` patterns that don't compile, with why, which [`Form::check`] reports.
     invalid_patterns: Vec<(String, String)>,
 }
 
-/// The patterns that the browser checks a value against for the text rules that have one. Each
-/// matches the whole value, as the `regex` rule's check does.
+// Each matches the whole value, as the `regex` rule's check does.
 const ALPHA: &str = r"[\p{L}\p{M}]+";
 const ALPHA_NUM: &str = r"[\p{L}\p{M}\p{N}]+";
 const ALPHA_DASH: &str = r"[\p{L}\p{M}\p{N}_\-]+";
@@ -73,8 +56,6 @@ impl FieldRules {
         self.min_length
     }
 
-    /// The pattern of the field's text rules: theirs when it has one, or else one that matches a
-    /// value that matches all of theirs.
     pub(crate) fn pattern_hint(&self) -> Option<String> {
         match &self.patterns[..] {
             [] => None,
@@ -109,8 +90,6 @@ impl FieldRules {
         self.distinct = true;
     }
 
-    /// Adds a rule of the kind `kind`, with the format or the pattern that its kind gives the field's
-    /// JSON Schema.
     pub(crate) fn add(&mut self, kind: RuleKind, rule: Rule) {
         let format = match kind {
             RuleKind::Email => Some("email"),
@@ -129,38 +108,28 @@ impl FieldRules {
         self.rules.push((Some(kind), rule));
     }
 
-    /// Adds a rule of the kind `kind` that gives the field's JSON Schema `keyword`, such as a
-    /// `max_value`'s `maximum`, in place of an earlier one.
     pub(crate) fn add_with_keyword(&mut self, kind: RuleKind, rule: Rule, keyword: &str, value: Value) {
         self.json_keyword(keyword, value);
         self.add(kind, rule);
     }
 
-    /// Gives the field's JSON Schema `keyword`, in place of an earlier one, for a rule that its
-    /// field checks on its own, such as a slider's bounds.
     pub(crate) fn json_keyword(&mut self, keyword: &str, value: Value) {
         self.keywords.insert(keyword.to_owned(), value);
     }
 
-    /// Adds a rule of the kind `kind` whose value its JSON Schema matches whole against `pattern`,
-    /// which the browser doesn't check, as a phone number's.
     pub(crate) fn add_with_json_pattern(&mut self, kind: RuleKind, rule: Rule, pattern: &str) {
         self.json_patterns.push(pattern.to_owned());
         self.add(kind, rule);
     }
 
-    /// Adds a rule of the field's `rule(..)`, which has no kind.
     pub(crate) fn add_custom(&mut self, rule: Rule) {
         self.rules.push((None, rule));
     }
 
-    /// Adds rules that each item of the field's list must pass, whose errors name the item, as
-    /// `tags.1`.
     pub(crate) fn add_each(&mut self, rules: impl IntoIterator<Item = Rule>) {
         self.each.extend(rules);
     }
 
-    /// Adds a rule of the kind `kind` that the browser checks with `pattern` too.
     fn add_with_pattern(&mut self, kind: RuleKind, rule: Rule, pattern: &str) {
         self.patterns.push(pattern.to_owned());
         self.add(kind, rule);
@@ -175,13 +144,10 @@ impl FieldRules {
         self.attribute = Some(attribute);
     }
 
-    /// The name that messages give the field labelled `label`: its `validation_attribute`, or else
-    /// the label as [`attribute`] words it.
     pub(crate) fn attribute(&self, label: &str) -> String {
         self.attribute.as_ref().map_or_else(|| attribute(label), Label::text)
     }
 
-    /// `rule`, of the kind `kind`, with the message that `validation_message` gave the kind.
     pub(crate) fn with_message(&self, kind: RuleKind, rule: Rule) -> Rule {
         match self.messages.iter().find(|(known, _)| *known == kind) {
             Some((_, message)) => rule.message(message.text()),
@@ -217,7 +183,6 @@ impl FieldRules {
         }
     }
 
-    /// The first `regex` or `not_regex` pattern that doesn't compile, with why.
     pub(crate) fn invalid_pattern(&self) -> Option<&(String, String)> {
         self.invalid_patterns.first()
     }
@@ -242,8 +207,6 @@ impl FieldRules {
         self.add_with_pattern(RuleKind::HexColor, Rule::hex_color(), HEX_COLOR);
     }
 
-    /// Replaces a color picker's rule of its notation: `hex_color` with its pattern for `None`, or
-    /// `rule`, of the kind [`RuleKind::Color`], for another notation.
     pub(crate) fn color(&mut self, rule: Option<Rule>) {
         self.rules
             .retain(|(kind, _)| !matches!(kind, Some(RuleKind::HexColor | RuleKind::Color)));
@@ -254,7 +217,6 @@ impl FieldRules {
         }
     }
 
-    /// Replaces the rule of the kind `kind`, if the field has one, with `rule`.
     pub(crate) fn replace(&mut self, kind: RuleKind, rule: Rule) {
         self.rules.retain(|(known, _)| *known != Some(kind));
         self.add(kind, rule);
@@ -274,9 +236,6 @@ impl FieldRules {
         self.add(RuleKind::Integer, Rule::custom(Numeric::Integer));
     }
 
-    /// Allows only the options, each a value as the browser sends it and its label, or with `list`,
-    /// only lists of them, for a `Select` or a `Radio`, in place of the options that an earlier call
-    /// allowed.
     pub(crate) fn one_of_options(&mut self, options: Vec<(String, String)>, list: bool) {
         let values = options.iter().map(|(value, _)| value.clone()).collect();
         self.choices = Some((options, list));
@@ -290,32 +249,28 @@ impl FieldRules {
         }
     }
 
-    /// `base`, the JSON Schema of the field's value, with what its rules allow of it: their options in
-    /// place of its values, each by its JSON value, then their lengths, patterns, formats and
-    /// bounds. A pattern matches the whole value, as the rules' checks do.
     pub(crate) fn json_schema(&self, base: Schema) -> Schema {
         let mut schema = match &self.choices {
             Some((choices, list)) => {
-                let kind = match list {
-                    true => base.get("items").and_then(|items| Schema::try_from(items.clone()).ok()),
-                    false => Some(base.clone()),
+                let kind = if *list {
+                    base.get("items").and_then(|items| Schema::try_from(items.clone()).ok())
+                } else {
+                    Some(base.clone())
                 };
                 let kind = kind.as_ref().and_then(type_of).map(str::to_owned);
-                let mut options = match choices.is_empty() {
-                    true => Schema::try_from(serde_json::json!({ "enum": [] })).expect("an enum is a schema"),
-                    false => one_of(
+                let mut options = if choices.is_empty() {
+                    Schema::try_from(serde_json::json!({ "enum": [] })).expect("an enum is a schema")
+                } else {
+                    one_of(
                         choices
                             .iter()
                             .map(|(text, label)| (typed(text, kind.as_deref()), label.clone())),
-                    ),
+                    )
                 };
                 if let Some(kind) = kind {
                     options.insert("type".into(), kind.into());
                 }
-                match list {
-                    true => array_of(options),
-                    false => options,
-                }
+                if *list { array_of(options) } else { options }
             }
             None => base,
         };
@@ -345,9 +300,7 @@ impl FieldRules {
         schema
     }
 
-    /// `required` when `required` is set, then the declared rules, each with the message that
-    /// `validation_message` gave its kind. `unique` isn't one of them: only the resource can build
-    /// it, because it queries the model's table.
+    // `unique` isn't one of them: only the resource can build it, because it queries the model's table.
     pub(crate) fn rules(&self, required: bool) -> Vec<Rule> {
         required
             .then(|| self.required())
@@ -360,8 +313,7 @@ impl FieldRules {
     }
 }
 
-/// Text that reads as a number, as Laravel's `numeric` and `integer` rules check it. laravel-rust
-/// has no such constructors, and a text column keeps the input as text.
+// laravel-rust has no constructors of Laravel's `numeric` and `integer`, and a text column keeps the input as text.
 #[derive(Debug, Clone, Copy)]
 pub(super) enum Numeric {
     Decimal,
@@ -386,13 +338,10 @@ impl ValidationRule for Numeric {
     }
 }
 
-/// An IPv4 or an IPv6 address, as Laravel's `ipv4` and `ipv6` rules check it. laravel-rust's `ip`
-/// takes either.
+// laravel-rust's `ip` takes either version.
 #[derive(Debug, Clone, Copy)]
 pub(crate) enum IpVersion {
-    /// An IPv4 address.
     V4,
-    /// An IPv6 address.
     V6,
 }
 
@@ -413,9 +362,6 @@ impl ValidationRule for IpVersion {
     }
 }
 
-/// Allows only the options' values, or on a list column, only lists of them, with Laravel's `in`
-/// message. `Rule::one_of` checks a single value only. The input compares as text, as the browser
-/// sends it: `1` and `"1"` both choose the option `1`, and `true` the option `true`.
 #[derive(Debug, Clone)]
 struct OneOfOptions {
     values: Vec<String>,

@@ -1,7 +1,3 @@
-//! Tables whose rows come from elsewhere than a model's query, such as an API: a [`TableSource`]
-//! fills a [`Table`] of the rows of a `#[derive(halogen::Row)]` struct, and says what it can sort,
-//! search and filter, which the panel checks at boot against the columns that claim it.
-
 use std::collections::BTreeMap;
 use std::future::Future;
 use std::marker::PhantomData;
@@ -255,8 +251,7 @@ mod tests {
         const KEY: &'static str = "url";
     }
 
-    /// A search engine's report, which returns rows whose sorted values tie in whatever order it
-    /// happens to hold them, as an API or a database does without a sort that tells them apart.
+    // Tied rows come in whatever order, as an API or a database returns them without a sort that tells them apart.
     struct Report {
         rows: Mutex<Vec<CrawlError>>,
     }

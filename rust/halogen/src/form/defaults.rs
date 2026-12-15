@@ -1,8 +1,5 @@
-//! The defaults that a panel gives the fields of its forms.
-
 use serde::{Deserialize, Serialize};
 
-/// The request context's key of the defaults of the panel that serves the request.
 const FORM_DEFAULTS: &str = "halogen.form_defaults";
 
 /// The defaults that a panel gives the fields of its forms, which a field's own modifiers override,
@@ -57,28 +54,22 @@ impl FormDefaults {
         self
     }
 
-    /// Whether a text field trims its value unless it says otherwise.
     pub(crate) fn is_trimmed(self) -> bool {
         self.trim
     }
 
-    /// Whether a picker shows its seconds unless it says otherwise.
     pub(crate) fn has_seconds(self) -> bool {
         self.seconds
     }
 
-    /// Whether a field validates on the server as the user leaves it unless it says otherwise.
     pub(crate) fn has_live_validation(self) -> bool {
         self.live_validation
     }
 
-    /// Makes these the defaults of the forms that the current request builds.
     pub(crate) fn share(self) {
         laravel::context::add_hidden(FORM_DEFAULTS, self);
     }
 
-    /// The defaults of the panel that serves the current request, or the ones a panel has unless it
-    /// sets others, outside a request, such as when the panel boots.
     pub(crate) fn current() -> Self {
         laravel::context::Context::current()
             .and_then(|_| laravel::context::get_hidden(FORM_DEFAULTS))

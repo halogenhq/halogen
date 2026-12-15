@@ -1,7 +1,3 @@
-//! `#[halogen::resource]`, and through [`generate`], `#[halogen::relation_manager]`: the expansion
-//! of an `impl` block into a resource, which each feature's emitter under `resource/` adds its part
-//! to.
-
 use proc_macro2::TokenStream;
 use quote::{quote, quote_spanned};
 use syn::spanned::Spanned;
@@ -99,9 +95,6 @@ pub(crate) fn expand(args: TokenStream, item: TokenStream) -> syn::Result<TokenS
     }
 }
 
-/// The name of the type whose `impl` of the trait `hooks` an attribute goes on, such as
-/// `PostResource` in `impl halogen::ResourceHooks for PostResource`, which takes no generic
-/// parameters.
 pub(crate) fn self_type<'a>(
     block: &'a ItemImpl,
     attribute: &str,
@@ -118,9 +111,6 @@ pub(crate) fn self_type<'a>(
     Ok(ident)
 }
 
-/// The name of the type whose `impl` of the trait `hooks` an attribute goes on, and its user
-/// parameter when it is generic over the host's user, as
-/// `impl<U: AnnouncementsUser> halogen::ResourceHooks for AnnouncementResource<U>` is.
 pub(crate) fn generic_self_type<'a>(
     block: &'a ItemImpl,
     attribute: &str,
@@ -132,17 +122,12 @@ pub(crate) fn generic_self_type<'a>(
     Ok((ident, user))
 }
 
-/// The type that `block` implements a trait for, and its user parameter, whichever the trait, for
-/// the expansion of a block that an attribute rejected.
 pub(crate) fn implemented_type(block: &ItemImpl) -> Option<(&Ident, Option<UserParameter>)> {
     let ident = named_type(block)?;
     let user = UserParameter::of(block, ident, "").ok()?;
     Some((ident, user))
 }
 
-/// The name of the type that `block` implements `hooks` for, a trait of `halogen` that it names by
-/// its last segment, as `halogen::ResourceHooks` or `ResourceHooks`, so that the compiler checks each
-/// of the block's items against the trait.
 fn type_name<'a>(block: &'a ItemImpl, attribute: &str, hooks: &str, example: &str) -> syn::Result<&'a Ident> {
     let usage =
         format!("`{attribute}` goes on an `impl` of `halogen::{hooks}`, as `impl halogen::{hooks} for {example}`");
@@ -160,7 +145,6 @@ fn type_name<'a>(block: &'a ItemImpl, attribute: &str, hooks: &str, example: &st
         .ok_or_else(|| syn::Error::new_spanned(&block.self_ty, format!("expected a type name, such as `{example}`")))
 }
 
-/// The name of `block`'s self type, a plain type with or without generic arguments.
 fn named_type(block: &ItemImpl) -> Option<&Ident> {
     match &*block.self_ty {
         Type::Path(self_ty) if self_ty.qself.is_none() && self_ty.path.leading_colon.is_none() => {
@@ -173,7 +157,6 @@ fn named_type(block: &ItemImpl) -> Option<&Ident> {
     }
 }
 
-/// Whether the self type of `block` takes generic arguments.
 fn takes_arguments(block: &ItemImpl) -> bool {
     match &*block.self_ty {
         Type::Path(self_ty) => self_ty
@@ -185,24 +168,19 @@ fn takes_arguments(block: &ItemImpl) -> bool {
     }
 }
 
-/// The `impl` block of a resource or a relation manager, which each feature's emitter reads.
 pub(crate) struct Declaration<'a> {
     pub args: &'a Args,
     pub resource: &'a Ident,
     pub model: &'a syn::Path,
-    /// The model's name, `Post`, for the errors.
     pub model_name: &'a Ident,
     pub user: &'a syn::Path,
-    /// The block's user parameter, when it is generic over the host's user.
     pub user_parameter: Option<&'a UserParameter>,
     pub manager: Option<&'a Manager>,
-    /// The attribute, `#[halogen::resource]` or `#[halogen::relation_manager]`, for the errors.
     pub attribute: &'static str,
     pub items: &'a [ImplItem],
 }
 
 impl<'a> Declaration<'a> {
-    /// The `impl`'s function `name`, such as the hook `before_create`.
     pub(crate) fn function(&self, name: &str) -> Option<&'a ImplItemFn> {
         self.items.iter().find_map(|item| match item {
             ImplItem::Fn(function) if function.sig.ident == name => Some(function),
@@ -210,8 +188,6 @@ impl<'a> Declaration<'a> {
         })
     }
 
-    /// The trait that the `impl` implements: `halogen::ResourceHooks`, or a relation manager's
-    /// `halogen::RelationManagerHooks`.
     pub(crate) fn hooks(&self) -> TokenStream {
         match self.manager {
             None => quote!(::halogen::ResourceHooks),
@@ -219,14 +195,11 @@ impl<'a> Declaration<'a> {
         }
     }
 
-    /// The path of `hook`, one of the `impl`'s functions, through the trait, as
-    /// `<PostResource as ::halogen::ResourceHooks>::before_save`.
     pub(crate) fn call(&self, hook: &ImplItemFn) -> TokenStream {
         let (resource, hooks, name) = (self.resource, self.hooks(), &hook.sig.ident);
         quote_spanned!(name.span()=> <#resource as #hooks>::#name)
     }
 
-    /// The function `name` that the resource needs, which takes and returns a `kind` of its model.
     fn required(&self, name: &str, kind: &str) -> syn::Result<&'a ImplItemFn> {
         let (attribute, model_name) = (self.attribute, self.model_name);
         self.function(name).ok_or_else(|| {
@@ -241,8 +214,6 @@ impl<'a> Declaration<'a> {
     }
 }
 
-/// Expands a resource, or with `manager`, a relation manager: a resource of the records related to an
-/// owner record, which `#[halogen::relation_manager]` declares.
 pub(crate) fn generate(args: Args, block: ItemImpl, manager: Option<Manager>) -> syn::Result<TokenStream> {
     let (attribute, hooks, example) = match manager {
         Some(_) => (
@@ -573,9 +544,6 @@ pub(crate) fn generate(args: Args, block: ItemImpl, manager: Option<Manager>) ->
     expansion(declaration, &emitted, &fields, &items)
 }
 
-/// The associated types of the hooks' trait, which the attribute declares from its arguments, each
-/// `()` without its argument: a resource's `Input`, `Configuration` and `Parent`, and a relation
-/// manager's `Input`, `Owner` and `JoinRow`.
 fn associated_types(args: &Args, manager: Option<&Manager>) -> Vec<ImplItem> {
     let unit = || quote!(());
     let input = args.input.as_ref().map_or_else(unit, |input| quote!(#input));
@@ -613,10 +581,6 @@ fn associated_types(args: &Args, manager: Option<&Manager>) -> Vec<ImplItem> {
         .items
 }
 
-/// The resource's struct, of the fields of `new`'s parts with `fields`, and its `items` in a `const`
-/// block that names its model `ResourceModel`, beside `block`, the `impl` of its hooks. A resource
-/// generic over the user declares its struct with the block's generics, and each of its items that
-/// names the user declares the parameter.
 fn expansion(
     declaration: &Declaration,
     block: &ItemImpl,
@@ -701,24 +665,16 @@ fn expansion(
     })
 }
 
-/// What the expansion of a resource and of a relation manager share, which their own parts take.
 pub(crate) struct Context<'a> {
     pub resource: &'a Ident,
     pub model: &'a syn::Path,
     pub user: &'a syn::Path,
-    /// The `Labels` the resource is built with.
     pub labels: &'a TokenStream,
-    /// Whether the writes run in a transaction: the panel's setting, read at write time, or the
-    /// resource's own.
     pub database_transactions: &'a TokenStream,
     pub navigation_icon: &'a TokenStream,
-    /// The resource's `delete_record`, called with `record` and `user`, which deletes in place of the
-    /// model.
     pub replaced_delete: Option<&'a TokenStream>,
 }
 
-/// Parses `args` and `block` as `#[halogen::resource(args)]` does, and runs `test` on what it
-/// declares.
 #[cfg(test)]
 pub(crate) fn declared(args: TokenStream, block: TokenStream, test: impl FnOnce(&Declaration)) {
     let args = Args::parse(args).expect("the arguments parse");

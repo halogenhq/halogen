@@ -1,5 +1,3 @@
-//! The actions of the user menu, which run for the logged-in user on no record.
-
 use std::future::Future;
 use std::marker::PhantomData;
 
@@ -9,8 +7,8 @@ use serde_json::{Map, Value};
 use super::definition::{self, RecordFn, Words};
 use super::run::{assert_no_uploads, check_modal};
 use super::{ActionDefinition, ActionName, ActionResult, Input, RateLimit, Relationships, assert_not_builtin};
+use crate::PanelUser;
 use crate::form::Form;
-use crate::http::PanelUser;
 use crate::resource::BoxFuture;
 use crate::schema;
 
@@ -62,10 +60,8 @@ pub trait UserMenuAction<U: PanelUser>: ActionName + Send + Sync + 'static {
     fn handle(user: &U, input: Self::Input) -> impl Future<Output = laravel::Result<ActionResult>> + Send;
 }
 
-/// An action of the user menu with its type erased, which `MenuItem::action` made.
 pub(crate) struct MenuAction<U> {
     schema: schema::Action,
-    /// The action's words, which each request words in its locale.
     words: Words,
     visible: Option<Box<RecordFn<()>>>,
     disabled: Option<Box<RecordFn<()>>>,
@@ -74,13 +70,6 @@ pub(crate) struct MenuAction<U> {
 }
 
 impl<U: PanelUser> MenuAction<U> {
-    /// The action `A`.
-    ///
-    /// # Panics
-    ///
-    /// When `A` takes the name of a built-in action, or its modal can't be submitted: its fields'
-    /// conditions read one another in a cycle, or a field is `unique`, or a relationship select,
-    /// which needs a resource of its records.
     pub(crate) fn new<A: UserMenuAction<U>>() -> Self {
         assert_not_builtin::<A>(A::NAME);
         let definition = A::definition(ActionDefinition::new());
@@ -131,13 +120,10 @@ impl<U: PanelUser> MenuAction<U> {
         }
     }
 
-    /// The action's name on the wire.
     pub(crate) fn name(&self) -> &str {
         &self.schema.name
     }
 
-    /// The action as `user` receives it in the menu, with its modal as they may see it, or `None` when
-    /// it is hidden from them or its `authorize` denies them.
     pub(crate) async fn to_schema_for(&self, user: &U) -> laravel::Result<Option<schema::Action>> {
         if !self.is_visible() || !self.runner.authorize(user).await?.allowed() {
             return Ok(None);
@@ -147,8 +133,6 @@ impl<U: PanelUser> MenuAction<U> {
         Ok(Some(action))
     }
 
-    /// Runs the action for `user` with the modal's `input`, once it checks that the menu offers it to
-    /// them: a hidden, disabled or denied action is a `403`, and a run over its rate limit a `429`.
     pub(crate) async fn run(&self, user: &U, input: Map<String, Value>) -> laravel::Result<ActionResult> {
         if !self.is_visible() || self.disabled.as_ref().is_some_and(|disabled| disabled(&())) {
             return Err(laravel::abort(403));
@@ -164,7 +148,6 @@ impl<U: PanelUser> MenuAction<U> {
     }
 }
 
-/// The typed half of a [`MenuAction`]: the action's own `authorize` and `handle`.
 trait Runner<U>: Send + Sync {
     fn authorize<'a>(&'a self, user: &'a U) -> BoxFuture<'a, Access>;
 

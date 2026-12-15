@@ -1,5 +1,3 @@
-//! The assertions on a page's widgets, and the data that a widget's own request loads.
-
 use super::AssertableHalogenPage;
 use crate::testing::WidgetData;
 use crate::widgets::{self, Widget};

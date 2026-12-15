@@ -1,40 +1,30 @@
-//! How the panel meets the application: its own routes, boot hook, broadcasting and plugins, its
-//! middleware, content security policy, session lock and readiness route.
-
 use std::sync::Arc;
 use std::time::Duration;
 
-use laravel::auth::Authenticatable;
 use laravel::config::Config;
 use laravel::http::{IntoMiddleware, MiddlewareGroup};
 use laravel::routing::Router;
 use laravel::time::ZonedDateTimeArithmetic;
-use serde::Serialize;
 
 use super::{AnyPanel, Panel};
+use crate::PanelUser;
 use crate::csp::{ContentSecurityPolicy, Directive};
 use crate::http::middleware::BlockSession;
 use crate::panel_id::PanelId;
 use crate::plugin::Plugin;
 use crate::resource::BoxFuture;
 
-/// Registers the host's routes inside the panel's route group.
 pub(crate) type BoxRoutes = Arc<dyn Fn(&mut Router) + Send + Sync>;
 
 #[derive(Clone)]
 pub(crate) struct Http {
-    /// The host's routes under the panel's middleware.
     pub(crate) routes: Vec<BoxRoutes>,
-    /// The host's routes of the panel's logged-in users.
     pub(crate) authenticated_routes: Vec<BoxRoutes>,
     pub(crate) middleware: MiddlewareGroup,
     pub(crate) auth_middleware: MiddlewareGroup,
     pub(crate) content_security_policy: Arc<ContentSecurityPolicy>,
-    /// The lock that runs one request of a session at a time, or none.
     pub(crate) session_lock: Option<BlockSession>,
-    /// Whether the panel answers `GET {path}/ready` with the outcome of `halogen:doctor`.
     pub(crate) has_readiness_route: bool,
-    /// Whether the panel broadcasts its writes.
     pub(crate) broadcasting: bool,
 }
 
@@ -53,7 +43,7 @@ impl Default for Http {
     }
 }
 
-impl<U: Authenticatable + Serialize, I: PanelId> Panel<U, I> {
+impl<U: PanelUser, I: PanelId> Panel<U, I> {
     /// Mounts the routes that `register` adds under the panel's path and its middleware, the
     /// session, the locale, Inertia, the CSRF check and the Content Security Policy, for guests and
     /// users alike, as Filament's `Panel::routes`:
@@ -142,10 +132,6 @@ impl<U: Authenticatable + Serialize, I: PanelId> Panel<U, I> {
 }
 
 impl<U: Send + Sync + 'static, I: PanelId> Panel<U, I> {
-    /// The panel with its plugins registered, in the order they were added, with their sections of
-    /// `config`, or their default sections without one. A plugin may add another, which registers
-    /// after it. Then what [`resources_with`](Panel::resources_with) adds goes to every resource,
-    /// the plugins' among them.
     pub(crate) fn with_plugins(&self, config: Option<&Config>) -> Self {
         let mut panel = self.clone();
         loop {
@@ -168,7 +154,7 @@ impl<U: Send + Sync + 'static, I: PanelId> Panel<U, I> {
     }
 }
 
-impl<U: Authenticatable + Serialize, I: PanelId> Panel<U, I> {
+impl<U: PanelUser, I: PanelId> Panel<U, I> {
     /// Adds middleware to every route of the panel, its login page included. It runs after
     /// Halogen's own, inside the session, the locale, Inertia, the CSRF check and the Content Security
     /// Policy, so it can read the request's nonce with `laravel::view::csp_nonce()`.
@@ -309,8 +295,6 @@ impl<U: Authenticatable + Serialize, I: PanelId> Panel<U, I> {
     }
 }
 
-/// The channels of the host's events that the resources' lists follow and that the panel can't
-/// listen on.
 pub(crate) fn problems<U>(panel: &AnyPanel<U>) -> Vec<String> {
     let has_tenants = panel.tenancy.is_enabled();
     panel

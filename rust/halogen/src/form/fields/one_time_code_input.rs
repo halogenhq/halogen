@@ -6,8 +6,6 @@ use crate::form::{Field, FormValue, RuleKind, field};
 use crate::model_column::{ModelColumn, Text};
 use crate::schema;
 
-/// The digits of a code unless [`length`](OneTimeCodeInput::length) says otherwise, as an
-/// authenticator app's and an emailed sign-in code's.
 const DEFAULT_LENGTH: u8 = 6;
 
 /// A one-time code of digits, one box per digit, bound to a text column: a sign-in code from an
@@ -91,8 +89,6 @@ impl<M> OneTimeCodeInput<M> {
 
 field!(OneTimeCodeInput);
 
-/// Exactly as many digits as the code has, as Laravel's `digits` rule checks them: no sign, space or
-/// separator, and leading zeros kept.
 #[derive(Debug, Clone, Copy)]
 struct Digits(usize);
 

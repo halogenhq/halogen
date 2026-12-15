@@ -1,21 +1,12 @@
-//! The resource's hooks around its writes: those that run before and after a create, a save and a
-//! delete, those that change the form's values, the writes that replace the model's, the lock of
-//! the record's form, and where the page goes and what it toasts once it saves. Each is called
-//! through the hooks' trait, which fixes its signature.
-
 use proc_macro2::TokenStream;
 use quote::{quote, quote_spanned};
 use syn::spanned::Spanned;
 
 use super::Declaration;
 
-/// The calls of the resource's write hooks, each empty, or `None`, when the resource has no such hook.
 pub(super) struct Lifecycle {
-    /// Takes the resource's extra input, as `input = ..` declares it, from the form.
     pub(super) take_extra_input: Option<TokenStream>,
-    /// The extra input's keys as columns of the form's model, so that its fields take them.
     pub(super) extra_input_columns: Option<TokenStream>,
-    /// The reason that locks the record's form, which the edit page shows and an update answers with.
     pub(super) form_locked: TokenStream,
     pub(super) has_form_locked: bool,
     pub(super) before_create: TokenStream,
@@ -24,7 +15,7 @@ pub(super) struct Lifecycle {
     pub(super) after_save: TokenStream,
     pub(super) before_delete: TokenStream,
     pub(super) after_delete: TokenStream,
-    /// Keeps a copy of the record that `after_delete` sees, since the model's `delete` takes it.
+    // The model's `delete` takes the record, so `after_delete` gets a copy.
     pub(super) keep_deleted: Option<TokenStream>,
     pub(super) replaced_create: Option<TokenStream>,
     pub(super) replaced_save: Option<TokenStream>,
@@ -142,8 +133,6 @@ impl Lifecycle {
     }
 }
 
-/// What the page does once it saves: where it goes, which a relation manager's modal doesn't
-/// choose, and the toast.
 pub(super) struct AfterSave {
     pub(super) create_page_redirect: TokenStream,
     pub(super) edit_page_redirect: TokenStream,
@@ -152,8 +141,7 @@ pub(super) struct AfterSave {
 }
 
 impl AfterSave {
-    /// The resource's redirects and toasts, under the slug of its `labels`. A relation manager saves
-    /// in a modal that stays on its page, so it has the toasts and no redirect.
+    // A relation manager saves in a modal that stays on its page, so it has no redirect.
     pub(super) fn of(declaration: &Declaration, labels: &TokenStream) -> syn::Result<Self> {
         let Declaration { user, manager, .. } = *declaration;
         let function = |name: &str| declaration.function(name);

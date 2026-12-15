@@ -1,6 +1,3 @@
-//! [`Field`]: what every form field shares, the column it writes, its label, visibility, expressions
-//! and rules, with the closures it keeps for them.
-
 mod macros;
 
 use std::any::{Any, type_name};
@@ -31,7 +28,6 @@ use crate::model_column::{HasUniqueInRule, ModelColumn, label_for};
 use crate::resource::{BoxFuture, RecordOptions};
 use crate::schema::{Color, ColumnSpan, Derive, DeriveFrom, Expr, FieldBase, Icon, LiveField, Responsive, Visibility};
 
-/// The pages a field can be on.
 pub(crate) const OPERATIONS: [Operation; 3] = [Operation::Create, Operation::Edit, Operation::View];
 
 /// What every form field shares: the column it writes, its label, visibility and expressions, and
@@ -99,7 +95,6 @@ pub struct Field {
     actions: FieldActions,
 }
 
-/// Where a field shows an action: beside its hint, or before or after its input.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum ActionPlace {
     Hint,
@@ -107,7 +102,6 @@ pub(crate) enum ActionPlace {
     Suffix,
 }
 
-/// The actions a field shows, by place.
 #[derive(Debug, Clone, Default)]
 struct FieldActions {
     hint: Vec<FormActionEntry>,
@@ -116,7 +110,6 @@ struct FieldActions {
 }
 
 impl Field {
-    /// A field for the column `name`, which takes `null` when it is `nullable`.
     pub(crate) fn new(name: &'static str, nullable: bool) -> Self {
         Self {
             name,
@@ -181,8 +174,6 @@ impl Field {
         }
     }
 
-    /// A field for `column`, which takes `null` when it is `nullable`. A resource's extra input,
-    /// which no column of the model holds, is left out of the View page, which shows the record.
     pub(crate) fn of<M, C: ModelColumn<M>>(column: &C, nullable: bool) -> Self {
         let mut field = Self::new(column.name(), nullable);
         field.value_type = Some(type_name::<C::Value>());
@@ -231,8 +222,6 @@ impl Field {
         self.rules.is_distinct()
     }
 
-    /// Whether the column is unique among the records that a `unique_where` selects, as a partial
-    /// or a composite unique index enforces it, rather than a unique index on the column alone.
     pub(crate) fn is_unique_where(&self) -> bool {
         self.unique_where.is_some()
     }
@@ -291,9 +280,6 @@ impl Field {
         !self.is_hidden_on(operation) && !self.is_disabled_on(operation) && !self.read_only
     }
 
-    /// Whether a create can leave the field out: it is hidden, disabled or read-only on the create
-    /// page, an expression can hide or disable it, or a policy method can keep a user from seeing or
-    /// changing it.
     pub(crate) fn can_be_left_out(&self) -> bool {
         !self.is_writable_on(Operation::Create)
             || self.visible_when.is_some()
@@ -309,25 +295,18 @@ impl Field {
         self.default.as_ref()
     }
 
-    /// Whether a create gives the column a value without the user: a `default`, one per user, or one
-    /// that the server fills in.
     pub(crate) fn has_default(&self) -> bool {
         self.default.is_some() || self.default_with.is_some() || self.fill_on_create.is_some()
     }
 
-    /// The value the create page starts with for `user`, when a `default_with` gives one.
     pub(crate) fn default_with(&self, user: &(dyn Any + Send + Sync)) -> laravel::Result<Option<Value>> {
         self.default_with.as_ref().map(|default| (default.0)(user)).transpose()
     }
 
-    /// Whether the server alone sets the field, as a
-    /// [`Hidden::fill_on_create`](crate::form::Hidden::fill_on_create), which no page shows.
     pub(crate) fn is_filled_on_create(&self) -> bool {
         self.fill_on_create.is_some()
     }
 
-    /// The value that a create by `user` writes whatever the input holds, when the field is a
-    /// [`Hidden::fill_on_create`](crate::form::Hidden::fill_on_create).
     pub(crate) fn fill_on_create(&self, user: &(dyn Any + Send + Sync)) -> laravel::Result<Option<Value>> {
         self.fill_on_create.as_ref().map(|fill| (fill.0)(user)).transpose()
     }
@@ -347,8 +326,6 @@ impl Field {
         self.json_schema_for(Operation::Create, &FieldAccess::default())
     }
 
-    /// [`json_schema`](Self::json_schema) on `operation`'s page, for a user with `access` to its
-    /// form, which narrows a list's items.
     pub(crate) fn json_schema_for(&self, operation: Operation, access: &FieldAccess) -> Schema {
         let base = match &self.items {
             Some(items) => items.json_schema(self.name, operation, access),
@@ -381,7 +358,6 @@ impl Field {
         self.upload.as_ref().is_some_and(|upload| upload.content().is_none())
     }
 
-    /// Gives the field the JSON Schema of the value it takes, its column's by default.
     pub(crate) fn set_json_schema(&mut self, json_schema: fn() -> Schema) {
         self.value_json_schema = Some(json_schema);
     }
@@ -412,9 +388,6 @@ impl Field {
         self.trims && !self.password && self.trim.unwrap_or_else(|| FormDefaults::current().is_trimmed())
     }
 
-    /// `value`, or each text of a list, without the characters that `strip_characters` lists and,
-    /// when the field trims, the whitespace at its start and end. A nullable column's text that
-    /// nothing is left of is `null`, as the browser sends an empty one.
     fn clean(&self, value: Value) -> Value {
         let trim = self.is_trimmed();
         if !trim && self.strip_characters.is_empty() {
@@ -462,13 +435,6 @@ impl Field {
         Ok(self.format_state(value))
     }
 
-    /// The value the create page starts with for `user`, from `default_with` or `default`, after
-    /// the field's `after_state_hydrated` hooks, when it has any: a value that the hooks leave as it
-    /// is needs no entry beside the schema's `default`.
-    ///
-    /// # Errors
-    ///
-    /// A `500` when `default_with` or a hook can't give or read the value as its column's.
     pub(crate) fn hydrated_default(&self, user: &(dyn Any + Send + Sync)) -> laravel::Result<Option<Value>> {
         let default = match self.default_with(user)? {
             Some(default) => default,
@@ -502,12 +468,10 @@ impl Field {
         self.dehydrated_when_hidden
     }
 
-    /// Whether `user` may see the field, as its `visible_for` decides.
     pub(crate) async fn is_visible_for(&self, user: &(dyn Any + Send + Sync)) -> laravel::Result<bool> {
         allows(self.visible_for.as_ref(), user).await
     }
 
-    /// Whether `user` may change the field, as its `editable_for` decides.
     pub(crate) async fn is_editable_by(&self, user: &(dyn Any + Send + Sync)) -> laravel::Result<bool> {
         allows(self.editable_for.as_ref(), user).await
     }
@@ -524,7 +488,6 @@ impl Field {
         self.rules.rules(self.is_required_on(operation))
     }
 
-    /// The props every built-in field has.
     pub(crate) fn base(&self) -> FieldBase {
         let required = self.is_required();
         let disabled = OPERATIONS.iter().all(|operation| self.is_disabled_on(*operation));
@@ -584,7 +547,6 @@ impl Field {
         }
     }
 
-    /// Whether the field has any expression, which the server then evaluates on the input.
     pub(crate) fn has_expressions(&self) -> bool {
         self.visible_when.is_some()
             || self.hidden_when.is_some()
@@ -592,7 +554,6 @@ impl Field {
             || self.required_when.is_some()
     }
 
-    /// The fields whose values the expressions that can hide or disable this field read.
     pub(crate) fn excluded_by(&self) -> Vec<&str> {
         let mut names = Vec::new();
         for expr in [&self.visible_when, &self.hidden_when, &self.disabled_when]
@@ -604,7 +565,6 @@ impl Field {
         names
     }
 
-    /// What the field's expressions make of it over the form's `values`.
     pub(crate) fn state(&self, values: &Map<String, Value>) -> FieldState {
         let holds = |expr: &Option<Expr>| expr.as_ref().map(|expr| expr.evaluate(values));
         FieldState {
@@ -614,7 +574,6 @@ impl Field {
         }
     }
 
-    /// The rules, for the client hints of a field's schema.
     pub(crate) fn field_rules(&self) -> &FieldRules {
         &self.rules
     }
@@ -730,8 +689,6 @@ impl Field {
         self.default = Some(value);
     }
 
-    /// Starts the create page with the value that `default` gives the user who opens it, as `value`
-    /// turns it into the field's JSON, or `None` when it isn't one that the column takes.
     pub(crate) fn set_default_with<U: Send + Sync + 'static, O>(
         &mut self,
         default: impl Fn(&U) -> O + Send + Sync + 'static,
@@ -744,7 +701,6 @@ impl Field {
         self.fill_on_create = Some(fill);
     }
 
-    /// Marks the column as one that an empty input can't write, which the field then requires.
     pub(crate) fn set_needs_value(&mut self) {
         self.needs_value = true;
     }
@@ -765,7 +721,6 @@ impl Field {
         self.dehydrate.push(StateFn(Arc::new(dehydrate)));
     }
 
-    /// Makes the field a text field, which trims its text unless told otherwise.
     pub(crate) fn set_trims(&mut self) {
         self.trims = true;
     }
@@ -801,11 +756,6 @@ impl Field {
         self.mutate_dehydrated.push(hook);
     }
 
-    /// `hook` on the field's JSON value, which it reads and writes as its column's type `T`.
-    ///
-    /// # Panics
-    ///
-    /// When `T` isn't the type of the field's column, so that the panel fails to boot.
     #[track_caller]
     fn typed_hook<T: FormValue<Input = T>>(
         &self,
@@ -839,7 +789,6 @@ impl Field {
         self.required_when = Some(expr);
     }
 
-    /// Requires the field while `expr` holds too, besides while its `required_when` does.
     pub(crate) fn add_required_when(&mut self, expr: Expr) {
         self.required_when = Some(any_of(self.required_when.take().into_iter().chain([expr])));
     }
@@ -861,8 +810,6 @@ impl Field {
         self.unique_where = Some(UniqueWhere(Arc::new(modify)));
     }
 
-    /// Hides the field wherever `layout` hides the layout that holds it: on its pages, while its
-    /// `visible_when` doesn't hold, and while its `hidden_when` does.
     pub(crate) fn hide_with(&mut self, layout: &Visibility) {
         hide_within(
             &mut self.hidden_on,
@@ -889,11 +836,6 @@ impl Field {
         });
     }
 
-    /// Derives the field from `template`, whose `{}` take the values of the fields `fields` in order.
-    ///
-    /// # Panics
-    ///
-    /// When the template's `{}` don't match `fields` one for one, or it holds a lone brace.
     #[track_caller]
     pub(crate) fn set_derive_template(&mut self, fields: Vec<&'static str>, template: &str) {
         let name = self.name;
@@ -940,7 +882,6 @@ impl Field {
         self.editable_for = Some(ability);
     }
 
-    /// The options of a select that depend on another field's value.
     pub(crate) fn options_from(&self) -> Option<&OptionsFrom> {
         self.options_from.as_ref()
     }
@@ -949,7 +890,6 @@ impl Field {
         self.options_from = Some(options);
     }
 
-    /// The options of a select that the server finds as the user types.
     pub(crate) fn search_options(&self) -> Option<&SearchOptions> {
         self.search_options.as_ref()
     }
@@ -971,7 +911,6 @@ impl Field {
         self.relationship = Some(options);
     }
 
-    /// What a file field uploads and where it stores the files.
     pub(crate) fn upload(&self) -> Option<&Upload> {
         self.upload.as_ref()
     }
@@ -988,7 +927,6 @@ impl Field {
         self.upload.take()
     }
 
-    /// The items of a list of items, such as a repeater's, that each fill a form of their own.
     pub(crate) fn items(&self) -> Option<&Items> {
         self.items.as_ref()
     }
@@ -997,8 +935,6 @@ impl Field {
         self.items = Some(items);
     }
 
-    /// How many values a list input, such as a multiple select's, holds at most before anything
-    /// reads them (see [`Form::check_lists_for_processing`](crate::form::Form)).
     pub(crate) fn max_items_for_processing(&self) -> Option<usize> {
         self.max_items_for_processing
     }
@@ -1007,7 +943,6 @@ impl Field {
         self.max_items_for_processing = items;
     }
 
-    /// The field's `after_state_updated`, which its changes run on the server.
     pub(crate) fn state_hook(&self) -> Option<&StateHook> {
         self.after_state_updated.as_ref()
     }
@@ -1016,13 +951,11 @@ impl Field {
         self.live = Some(live);
     }
 
-    /// The actions the field shows, wherever it shows them.
     pub(crate) fn actions(&self) -> impl Iterator<Item = &FormActionEntry> {
         let actions = &self.actions;
         actions.hint.iter().chain(&actions.prefix).chain(&actions.suffix)
     }
 
-    /// Shows `action` at `place`.
     pub(crate) fn add_action(&mut self, place: ActionPlace, action: FormActionEntry) {
         match place {
             ActionPlace::Hint => self.actions.hint.push(action),
@@ -1035,7 +968,6 @@ impl Field {
         self.after_state_updated = Some(hook);
     }
 
-    /// Whether a policy method decides who may see or change the field.
     pub(crate) fn has_policy(&self) -> bool {
         self.visible_for.is_some() || self.editable_for.is_some()
     }
@@ -1047,7 +979,6 @@ fn push_once(operations: &mut Vec<Operation>, operation: Operation) {
     }
 }
 
-/// `null`, a string of only whitespace, or an empty list, as Laravel's `blank()` sees it.
 fn is_blank(value: &Value) -> bool {
     match value {
         Value::Null => true,
@@ -1057,8 +988,6 @@ fn is_blank(value: &Value) -> bool {
     }
 }
 
-/// The closure of `unique_where`, a [`ModifyUnique`] over laravel-rust's `Unique` builder, which
-/// `#[halogen::resource]` builds for the column and [`Field::modify_unique`] passes through it.
 #[derive(Clone)]
 struct UniqueWhere(Arc<dyn Any + Send + Sync>);
 
@@ -1070,7 +999,6 @@ impl fmt::Debug for UniqueWhere {
     }
 }
 
-/// The rule of `unique_in`, for the record that the form edits, if any.
 #[derive(Clone)]
 struct UniqueIn(Arc<UniqueInRule>);
 
@@ -1082,14 +1010,12 @@ impl fmt::Debug for UniqueIn {
     }
 }
 
-/// A column's value as the JSON that a rule compares the input with.
 #[track_caller]
 pub(crate) fn rule_value(value: impl serde::Serialize) -> Value {
     serde_json::to_value(value)
         .unwrap_or_else(|error| panic!("a rule can't compare with a value that isn't JSON: {error}"))
 }
 
-/// A hook on a field's JSON value, from `format_state` or `dehydrate_state`.
 #[derive(Clone)]
 struct StateFn(Arc<dyn Fn(Value) -> Value + Send + Sync>);
 
@@ -1099,8 +1025,6 @@ impl fmt::Debug for StateFn {
     }
 }
 
-/// A hook on a field's value as its column's type, from `after_state_hydrated` or
-/// `mutate_dehydrated_state`.
 #[derive(Clone)]
 struct TypedStateFn(Arc<dyn Fn(Value) -> laravel::Result<Value> + Send + Sync>);
 
@@ -1112,15 +1036,10 @@ impl fmt::Debug for TypedStateFn {
 
 type DefaultFn = dyn Fn(&(dyn Any + Send + Sync)) -> laravel::Result<Value> + Send + Sync;
 
-/// A field's default that depends on the user who opens the create page, from a field's
-/// `default_with`. Like a [`FieldAbility`], it is boxed over any user: a user of another type than
-/// the one it takes is a server error.
 #[derive(Clone)]
 pub(crate) struct UserDefault(Arc<DefaultFn>);
 
 impl UserDefault {
-    /// The default that `default` gives for a user of type `U`, as `value` turns it into the field's
-    /// JSON value, or `None` when it isn't one the field takes.
     pub(crate) fn new<U: Send + Sync + 'static, O>(
         name: &'static str,
         default: impl Fn(&U) -> O + Send + Sync + 'static,
@@ -1151,10 +1070,8 @@ impl fmt::Debug for UserDefault {
 
 type CheckFn = dyn for<'a> Fn(Option<&'a (dyn Any + Send + Sync)>) -> BoxFuture<'a, Access> + Send + Sync;
 
-/// A `#[policy]` method without a record, such as `PostPolicy::publish`, that decides whether a
-/// user may see or change a field. A form doesn't name the panel's user type, so the method is
-/// boxed over any user: a user of another type than the one it checks is a server error. A guest,
-/// `None`, is checked as the method takes one: denied by a method that takes `&User`.
+// A form doesn't name the panel's user type, so the method is boxed over any user: another type than the one it checks
+// is a server error.
 #[derive(Clone)]
 pub(crate) struct FieldAbility(Arc<CheckFn>);
 
@@ -1183,14 +1100,12 @@ impl FieldAbility {
         }))
     }
 
-    /// Whether the ability allows `user`, or a guest when `user` is `None`.
     pub(crate) async fn allows(&self, user: Option<&(dyn Any + Send + Sync)>) -> laravel::Result<bool> {
         Ok((self.0)(user).await?.allowed())
     }
 }
 
-/// An ability equals itself alone, and not another made of the same policy method, so that a page
-/// tells apart the layouts that it hides.
+// Equal to itself alone, so that a page tells apart the layouts that it hides.
 impl PartialEq for FieldAbility {
     fn eq(&self, other: &Self) -> bool {
         Arc::ptr_eq(&self.0, &other.0)
@@ -1205,7 +1120,6 @@ impl fmt::Debug for FieldAbility {
     }
 }
 
-/// Whether `ability` allows `user`, or there is none.
 async fn allows(ability: Option<&FieldAbility>, user: &(dyn Any + Send + Sync)) -> laravel::Result<bool> {
     match ability {
         Some(ability) => ability.allows(Some(user)).await,

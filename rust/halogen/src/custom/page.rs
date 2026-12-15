@@ -1,6 +1,3 @@
-//! Custom pages: the [`CustomPage`] trait, the registered page that the panel routes to, and its
-//! `GET`.
-
 use std::any::{Any, TypeId};
 use std::future::Future;
 
@@ -181,21 +178,15 @@ impl<T: DeserializeOwned + QueryInput + Send + 'static> PageQuery for Query<T> {
     }
 }
 
-/// The custom page `P`, which [`Panel::custom_page`](crate::Panel::custom_page) registered, with the
-/// actions in its header and its handlers built once.
 pub(crate) struct RegisteredPage<P: CustomPage> {
-    /// The page's path under the panel.
     path: String,
-    /// How the panel shows it.
     options: PageOptions<P::User>,
-    /// Adds its routes, as the panel's handlers that it was registered with.
     routes: fn(&Self, &mut Router),
     actions: PageActions<P>,
     handlers: PageHandlers<P>,
 }
 
 impl<P: CustomPage> RegisteredPage<P> {
-    /// The page for the panel `I`, which shows it as `options` say.
     pub(crate) fn new<I: PanelId>(options: PageOptions<P::User>) -> Self {
         Self {
             path: options.path(P::SLUG, P::CLUSTER),
@@ -206,36 +197,28 @@ impl<P: CustomPage> RegisteredPage<P> {
         }
     }
 
-    /// Adds the page's routes, to the handlers of the panel `I`.
     fn add_routes<I: PanelId>(&self, route: &mut Router) {
         let path = format!("/{}", self.path);
         crate::http::routes::custom_page_routes::<P, I>(route, &path, !self.handlers.is_empty());
     }
 
-    /// The actions in the page's header as the schema has them, with every field of their modals.
     pub(crate) fn header_actions_schema(&self) -> Vec<schema::ActionItem> {
         self.actions.to_schema()
     }
 
-    /// The handler of the page named `name`, if it has one.
     pub(super) fn handler(&self, name: &str) -> Option<Run<P::User>> {
         self.handlers.find(name)
     }
 
-    /// The page's title in this panel: the panel's for it, or else the page's own.
     fn title(&self) -> Label {
         self.options.title_or(P::title)
     }
 }
 
-/// The ability that `P`'s own [`authorize`](CustomPage::authorize) decides, which a permissions
-/// editor lists as `ReportsPage::authorize`, by the page's type.
 fn ability<P: CustomPage>() -> crate::PolicyAbility {
     crate::PolicyAbility::new(crate::boot::short_name::<P>(), "authorize")
 }
 
-/// Whether `user` may open `P`: what the panel's [`authorize_with`](crate::Panel::authorize_with)
-/// hooks answer for its [`ability`], or else its own `authorize`.
 pub(super) fn authorize<P: CustomPage>(user: &P::User) -> BoxFuture<'_, Access> {
     crate::macro_support::hooked(ability::<P>(), Some(user), Box::pin(P::authorize(user)))
 }

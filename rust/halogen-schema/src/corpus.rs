@@ -1,14 +1,4 @@
-//! The rules of the schema corpus (D31), `conformance/corpus/v{n}/*.json` at the repository's root, which every
-//! backend's builders reproduce (builder parity, `conformance/parity`) and every renderer runs through the `runCorpus`
-//! of `@halogenhq/conformance`, and the `Expr` cases that proptest appends to `conformance/vectors/expr-cases.json`.
-//!
-//! A released schema version's corpus is frozen: `conformance/corpus/v{n}.sha256` holds the checksum of each of its
-//! files, which never change, so that every later renderer is proved to render it. A feature added within the version
-//! adds its cases in a new file, with its checksum. To freeze a version, in `conformance/corpus/v{n}`:
-//!
-//! ```text
-//! shasum -a 256 *.json > ../v{n}.sha256
-//! ```
+// A released version's files never change, so that every later renderer is proved to render it.
 
 use std::collections::BTreeSet;
 use std::fs;
@@ -24,8 +14,7 @@ use proptest::test_runner::{Config, RngAlgorithm, TestRng, TestRunner};
 use serde_json::{Map, Value, json};
 use sha2::{Digest, Sha256};
 
-/// The newest frozen schema version: every version up to it is frozen. The renderer accepts schema N-1, so the
-/// version before the current one is frozen by the time the current one ships.
+// The renderer accepts schema N-1, so the version before the current one is frozen by the time the current one ships.
 const FROZEN: u32 = 1;
 
 const _: () = assert!(
@@ -33,7 +22,6 @@ const _: () = assert!(
     "the frozen schema version is the current one or the one before it"
 );
 
-/// The conformance tree at the repository's root, the neutral data that every language's tests read.
 fn conformance() -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR")).join("../../conformance")
 }
@@ -46,7 +34,6 @@ fn corpus_dir(version: u32) -> PathBuf {
     corpus_root().join(format!("v{version}"))
 }
 
-/// The corpus of `version`: its files, by name, with their bytes.
 fn corpus_files(version: u32) -> Vec<(String, Vec<u8>)> {
     let mut files: Vec<_> = fs::read_dir(corpus_dir(version))
         .unwrap_or_else(|error| panic!("schema v{version} has no corpus: {error}"))
@@ -62,7 +49,6 @@ fn corpus_files(version: u32) -> Vec<(String, Vec<u8>)> {
     files
 }
 
-/// The versions that have a corpus, which the renderer renders: the current one and the one before it, at least.
 fn versions() -> Vec<u32> {
     let mut versions: Vec<u32> = fs::read_dir(corpus_root())
         .unwrap()
@@ -121,7 +107,6 @@ fn a_frozen_corpus_is_read_only() {
     }
 }
 
-/// A case of the corpus: what it renders, with the page's props, and what the page must show.
 fn cases(version: u32) -> Vec<(String, Map<String, Value>)> {
     let mut cases = Vec::new();
     for (file, bytes) in corpus_files(version) {
@@ -183,10 +168,6 @@ fn every_corpus_renders_one_page_and_expects_what_it_shows() {
     }
 }
 
-/// Whether `query` finds what a page shows: an element of a `role`, named or not, a control by its `label`, a `text`,
-/// or an element with its `text` that carries a `data-halogen-*` `hook` of the renderer contract. A name, and a text
-/// that no hook carries, is what the page shows, or in the panel's own words the key of its `message`, which hosts
-/// translate by that key.
 fn is_query(query: &Value) -> bool {
     let Some(query) = query.as_object() else {
         return false;
@@ -215,7 +196,6 @@ fn is_query(query: &Value) -> bool {
     }
 }
 
-/// The names that the contract's union `definition` of built-ins, tagged by `component`, takes.
 fn tags(definition: &str) -> BTreeSet<String> {
     let contract: Value = serde_json::from_str(crate::contract::file("schema.schema.json")).unwrap();
     let mut found = Vec::new();
@@ -227,7 +207,6 @@ fn tags(definition: &str) -> BTreeSet<String> {
         .collect()
 }
 
-/// Every object in `value`, nested ones included.
 fn objects<'a>(value: &'a Value, found: &mut Vec<&'a Map<String, Value>>) {
     match value {
         Value::Object(map) => {
@@ -305,13 +284,10 @@ fn the_current_corpus_holds_the_schema_and_covers_every_built_in() {
     );
 }
 
-/// How many `Expr` cases proptest appends to `conformance/vectors/expr-cases.json`.
 const GENERATED_EXPR_CASES: usize = 64;
 
-/// The name of a generated `Expr` case, which marks where the generated cases start.
 const GENERATED: &str = "generated case ";
 
-/// The fields that the generated cases read.
 fn field_strategy() -> impl Strategy<Value = &'static str> {
     prop::sample::select(vec!["status", "published", "priority", "tags"])
 }
@@ -347,8 +323,6 @@ fn expr_strategy() -> impl Strategy<Value = Expr> {
     })
 }
 
-/// The values the evaluators most often disagree on: numbers against their text, dates in each of their shapes, blank
-/// text, and empty lists and objects.
 fn value_strategy() -> impl Strategy<Value = Value> {
     prop::sample::select(vec![
         json!(null),
@@ -374,7 +348,6 @@ fn value_strategy() -> impl Strategy<Value = Value> {
     ])
 }
 
-/// `value` on one line, as the hand-written cases are: `{ "op": .., "field": .. }`, with an object's `op` first.
 fn inline(value: &Value) -> String {
     match value {
         Value::Array(items) if items.is_empty() => "[]".into(),

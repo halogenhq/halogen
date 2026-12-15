@@ -1,6 +1,3 @@
-//! The typed keys that the kit's helpers take in place of a field's or an entry's name: a column, a
-//! key of an input, or a path that names a field in a list's items or a relationship.
-
 use std::borrow::Cow;
 use std::fmt;
 use std::marker::PhantomData;
@@ -283,7 +280,6 @@ mod tests {
         }
     }
 
-    /// Every relation of a post relates tags, as `#[belongs_to_many]` gives a model's.
     impl<R> HasRelation<R> for Post {
         type Related = Tag;
     }

@@ -46,7 +46,6 @@ pub struct Section<C: LayoutChild + ?Sized> {
     column_order: Responsive<i16>,
     inline_label: bool,
     grow: Option<bool>,
-    /// The key of a lazy section's prop: its heading in kebab case.
     lazy: Option<String>,
     header_actions: C::HeaderActions,
     footer_actions: Vec<Footer>,
@@ -73,7 +72,6 @@ impl<C: LayoutChild + ?Sized> std::fmt::Debug for Section<C> {
     }
 }
 
-/// An action in a section's footer.
 enum Footer {
     SaveSection,
     Form(Box<FormActionEntry>),
@@ -427,7 +425,6 @@ impl<M: 'static> FormComponent<M> for Section<dyn FormComponent<M>> {
     }
 }
 
-/// Leaves a layout's own action out on the pages that hide the layout.
 pub(super) fn hide_action(action: &mut FormActionEntry, layout: &Visibility) {
     for operation in &layout.hidden_on {
         action.hide_on(*operation);

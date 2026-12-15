@@ -1,7 +1,4 @@
-//! What a message notifies: the users it mentions, and a reply its thread's participants, each only
-//! while they may read the discussion, which the delivery checks again before it stores the
-//! notification, and the email's job checks again before it sends the email where the panel asks
-//! for one.
+// The delivery checks again that each user may read the discussion, and the email's job checks it once more.
 
 use std::sync::Arc;
 
@@ -12,8 +9,8 @@ use serde_json::Value;
 
 use super::context;
 use super::store::UserDiscussions;
+use crate::PanelUser;
 use crate::database_notifications::NotifiableKey;
-use crate::http::PanelUser;
 use crate::mail::DiscussionEmail;
 use crate::panel::{AnyPanel, Panels};
 use crate::resource::BoxFuture;
@@ -111,24 +108,19 @@ impl SendDiscussionEmail {
     }
 }
 
-/// What the channel and the email's job deliver through: the panel, which knows its users.
 trait Deliver: Send + Sync {
     fn deliver(&self, user: NotifiableKey, delivery: DiscussionDelivery) -> BoxFuture<'static, ()>;
 
     fn mail(&self, user: NotifiableKey, delivery: DiscussionDelivery) -> BoxFuture<'static, ()>;
 }
 
-/// What delivers the notifications of one panel's discussions, which the application keeps for each
-/// panel that has them, so that in an application of several panels each delivers its own.
 #[derive(Clone)]
 pub(crate) struct PanelDiscussions {
-    /// The panel, as a delivery names it.
     name: String,
     deliver: Arc<dyn Deliver>,
 }
 
 impl PanelDiscussions {
-    /// What delivers `panel`'s discussions' notifications, when it has discussions.
     pub(crate) fn of<U: PanelUser>(panel: &Arc<AnyPanel<U>>) -> Option<Self> {
         let discussions = panel.features.discussions.as_ref()?;
         Some(Self {
@@ -140,13 +132,11 @@ impl PanelDiscussions {
         })
     }
 
-    /// Whether it delivers the notifications of the panel that a delivery names `name`.
     pub(crate) fn is(&self, name: &str) -> bool {
         self.name == name
     }
 }
 
-/// What delivers the notifications of the panel named `name`.
 async fn deliverer(name: &str) -> laravel::Result<Arc<dyn Deliver>> {
     laravel::resolve::<Panels>()
         .await?
@@ -196,7 +186,6 @@ impl<U: PanelUser> Deliver for PanelDelivery<U> {
     }
 }
 
-/// How the panel mails the notifications of `reason`, when it does.
 fn mailed<U>(panel: &AnyPanel<U>, reason: DiscussionReason) -> Option<&super::DiscussionMail<U>> {
     panel
         .features
@@ -206,9 +195,7 @@ fn mailed<U>(panel: &AnyPanel<U>, reason: DiscussionReason) -> Option<&super::Di
         .filter(|mail| mail.reasons.contains(&reason))
 }
 
-/// The user of `key`, and the notification of `delivery` as they receive it now, with its actions
-/// leading to the page they reach the discussion through, under the delivery's tenant, when the user
-/// still exists, may open the panel, still belongs to the tenant and may read the discussion.
+// Checked again as it is delivered: the user may have lost the panel, the tenant or the discussion since.
 async fn reached<U: PanelUser>(
     panel: &AnyPanel<U>,
     store: &dyn UserDiscussions<U>,
@@ -242,7 +229,6 @@ async fn reached<U: PanelUser>(
     Ok(Some((recipient, notification)))
 }
 
-/// The email of `notification`, whose first action leads to the discussion.
 fn email(notification: &schema::Notification) -> DiscussionEmail {
     let action = notification.actions.first();
     DiscussionEmail {
@@ -253,8 +239,6 @@ fn email(notification: &schema::Notification) -> DiscussionEmail {
     }
 }
 
-/// Whether `user` may open the panel, belongs to the discussion's tenant and may read `context`,
-/// which a mention and a reply ask.
 pub(crate) async fn may_read<U: PanelUser>(
     panel: &AnyPanel<U>,
     user: &U,
@@ -271,10 +255,6 @@ pub(crate) async fn may_read<U: PanelUser>(
     Ok(reach.is_some())
 }
 
-/// The discussion that the table keys as `context_type` and `key` under the tenant whose key is
-/// `tenant`, as `user` reaches it now, and the tenant's segment, when they may open the panel, belong
-/// to the tenant in a panel with tenants, and may read the discussion. A panel with tenants reaches
-/// nobody with a discussion under no tenant.
 async fn reachable<U: PanelUser>(
     panel: &AnyPanel<U>,
     user: &U,
@@ -363,8 +343,6 @@ mod tests {
         }
     }
 
-    /// A table whose only users are members 1 and 2, and which holds no message, a model only to name
-    /// its table to `halogen:doctor`.
     #[laravel::model::model(table = "halogen_discussion_messages")]
     struct Members {
         id: i64,
@@ -444,13 +422,11 @@ mod tests {
         }
     }
 
-    /// Member 1 may open the panel, and member 2 no longer may.
     fn is_staff(member: &Member) -> bool {
         member.0 == 1
     }
 
-    /// Delivers to `key` through a panel that has no context of the type `posts`, without the
-    /// notifications' store, which a delivery that the recheck didn't drop would fail to resolve.
+    // Without the notifications' store, which a delivery that the recheck didn't drop would fail to resolve.
     fn deliver(key: i64) -> laravel::Result<()> {
         let panel = Panel::new(is_staff);
         let store = crate::discussions::store::of::<Members, Member>();
@@ -488,9 +464,7 @@ mod tests {
         }
     }
 
-    /// Runs the email's job for `key` through a panel that mails mentions and has no context of the
-    /// type `posts`, without a mailer, which an email that the recheck didn't drop would fail to
-    /// resolve.
+    // Without a mailer, which an email that the recheck didn't drop would fail to resolve.
     fn mail(key: i64) -> laravel::Result<()> {
         let panel = Panel::new(is_staff)
             .discussions::<Members>()

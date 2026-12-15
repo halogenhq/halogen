@@ -132,7 +132,6 @@ impl<C: ?Sized> Tabs<C> {
         self
     }
 
-    /// The schema, with `tabs` being the tabs as the user sees them, by their position.
     fn with_children(&self, tabs: Vec<(usize, schema::Tab)>) -> schema::Component {
         let active = self.active_tab.and_then(|position| {
             tabs.iter()
@@ -298,8 +297,6 @@ impl<M: 'static> Tab<dyn FormComponent<M>> {
         self
     }
 
-    /// The tab as one user may see it, by their `access`. `None` when it hides the tab or every
-    /// component of it, so that no empty tab is shown.
     fn to_schema_for(&self, access: &FieldAccess) -> Option<schema::Tab> {
         if self.shown.is_denied(access) {
             return None;

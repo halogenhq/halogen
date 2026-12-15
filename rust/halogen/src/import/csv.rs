@@ -1,21 +1,13 @@
-//! CSV as RFC 4180 reads it, as spreadsheets save it: cells separated by commas, or by the semicolons,
-//! tabs or bars of a spreadsheet in another locale, quoted when they hold the separator, a quote or a
-//! line break, with lines ended by CRLF or LF, in UTF-8, UTF-16 or Windows-1252.
+// RFC 4180, as spreadsheets in any locale save it: other separators, UTF-16 and Windows-1252.
 
 use encoding_rs::{Encoding, UTF_8, WINDOWS_1252};
 
 use super::{Caps, Refused};
 
-/// The separators that a spreadsheet saves between cells, which the header line tells apart.
 const SEPARATORS: [char; 4] = [',', ';', '\t', '|'];
 
-/// The rows of the file `bytes`, each a list of its cells, without the blank lines, within `caps`.
-///
-/// A byte order mark tells UTF-8 and UTF-16 apart; a file without one is UTF-8 when it decodes as
-/// UTF-8, and otherwise Windows-1252, as Excel saves a CSV file on Windows. The separator is the one
-/// of [`SEPARATORS`] that the header holds most often, outside quotes: the line after the first
-/// `header_offset` lines that aren't blank. Fails at the first cap that a row reaches, before it
-/// reads the rest, and when a quoted cell never ends, as in a file that was cut short.
+// Without a byte order mark, a file that doesn't decode as UTF-8 is Windows-1252, as Excel saves a CSV file on Windows.
+// A cap fails before the rest is read.
 pub(crate) fn read(bytes: &[u8], header_offset: usize, caps: Caps) -> Result<Vec<Vec<String>>, Refused> {
     let text = decode(bytes);
     let separator = separator(&text, header_offset);
@@ -51,7 +43,6 @@ pub(crate) fn read(bytes: &[u8], header_offset: usize, caps: Caps) -> Result<Vec
     Ok(rows)
 }
 
-/// Ends `row` with `cell`, and keeps it among `rows` unless all its cells are blank.
 fn end_row(rows: &mut Vec<Vec<String>>, row: &mut Vec<String>, cell: &mut String, caps: Caps) -> Result<(), Refused> {
     row.push(std::mem::take(cell));
     let row = std::mem::take(row);
@@ -62,7 +53,6 @@ fn end_row(rows: &mut Vec<Vec<String>>, row: &mut Vec<String>, cell: &mut String
     Ok(())
 }
 
-/// The text of `bytes`, decoded as its byte order mark says, or else as UTF-8 or Windows-1252.
 fn decode(bytes: &[u8]) -> std::borrow::Cow<'_, str> {
     let (encoding, mark) = match Encoding::for_bom(bytes) {
         Some(found) => found,
@@ -72,8 +62,6 @@ fn decode(bytes: &[u8]) -> std::borrow::Cow<'_, str> {
     encoding.decode_without_bom_handling(&bytes[mark..]).0
 }
 
-/// The separator that the header of `text`, below its first `header_offset` lines that aren't blank,
-/// holds most often outside quotes, or a comma.
 fn separator(text: &str, header_offset: usize) -> char {
     let mut counts = [0usize; SEPARATORS.len()];
     let (mut line, mut is_blank, mut quoted) = (0, true, false);

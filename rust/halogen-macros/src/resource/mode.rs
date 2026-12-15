@@ -1,7 +1,3 @@
-//! The parts of a model resource's expansion that a relation manager's differ from: how it reaches
-//! its records, whose policy decides what a user may do, its actions and the `Resource` methods that
-//! depend on them.
-
 use proc_macro2::TokenStream;
 use quote::{format_ident, quote, quote_spanned};
 use syn::spanned::Spanned;
@@ -14,28 +10,15 @@ use super::nesting::{NestedImpl, Nesting, nesting};
 use super::soft_deleting::{SoftDeleting, soft_deleting};
 use crate::args::Args;
 
-/// The parts of the expansion that differ between a resource and a relation manager: how they reach
-/// their records (`Scope`, `scoped`), whose policy decides what a user may do (`allows`), their
-/// actions, and the bodies of the `Resource` methods that depend on them. Each statement of a
-/// `Resource` method runs with `scope`, the `Scope` of `self`, in hand.
 pub(crate) struct Mode {
-    /// The items of the expansion's `const` block that only this kind has.
     pub items: TokenStream,
-    /// The methods of `impl Resource` that only this kind has, such as a resource's `url`.
     pub resource_items: TokenStream,
-    /// The fields of the struct that hold its actions, and their names, which `new` builds it from.
     pub action_fields: TokenStream,
     pub construct_fields: TokenStream,
-    /// The fields of `schema::Table` that hold its actions.
     pub table_actions_schema: TokenStream,
-    /// The statements of `rows` that add what the record's actions are, to `states` and `bulk`.
     pub row_states: TokenStream,
-    /// The end of `form_record`, which returns the record with its page's header actions.
     pub form_record_actions: TokenStream,
-    /// Whether the policy lets `user` view `record`, in `abilities`, where `update` holds whether it
-    /// lets them update it.
     pub can_view: TokenStream,
-    /// The type that implements the capabilities.
     pub target: TokenStream,
     pub slug: TokenStream,
     pub schema: TokenStream,
@@ -48,25 +31,16 @@ pub(crate) struct Mode {
     pub run_action: TokenStream,
     pub relation_managers: TokenStream,
     pub owner: TokenStream,
-    /// The bodies of `record` and `locked_record`: the record of `key` within the user's scope, which
-    /// the policy isn't asked about, as it is and locked.
     pub record: TokenStream,
     pub locked_record: TokenStream,
     pub scope: TokenStream,
     pub access: TokenStream,
-    /// The checks that `new` runs on the built resource.
     pub boot_checks: TokenStream,
-    /// The body of `doctor`, which inspects the model's table for `halogen:doctor`.
     pub doctor: TokenStream,
-    /// The methods of the `impl Resource` of the resource itself that only it has, as a nested
-    /// resource's `nest`.
     pub resource_methods: TokenStream,
-    /// A nested resource's `impl Resource` of the resource bound to its parent record.
     pub nested: Option<NestedImpl>,
 }
 
-/// A resource reaches the records of its `query`, under its policy, whose methods the macro calls
-/// directly.
 pub(super) fn resource_mode(args: &Args, context: &Context, narrow: &TokenStream) -> Mode {
     let Context {
         resource,
@@ -785,9 +759,6 @@ pub(super) fn resource_mode(args: &Args, context: &Context, narrow: &TokenStream
     }
 }
 
-/// `narrow`, which narrows a query to the records that the user, or a guest with `None`, may reach
-/// through the resource: the request's tenant's, when a tenant owns them, of its `query`, which
-/// `narrow_hook` calls. A configurable resource uses its registration's configuration or its default.
 fn narrow_items(args: &Args, user: &syn::Path, narrow_hook: &TokenStream) -> TokenStream {
     match &args.configuration {
         None => quote! {
@@ -822,12 +793,8 @@ fn narrow_items(args: &Args, user: &syn::Path, narrow_hook: &TokenStream) -> Tok
     }
 }
 
-/// What a resource's `configuration` adds: the URLs of a registration's pages, whether the
-/// registration creates records, and its `has_create_page`, which a simple resource's says no to
-/// already.
 struct Configured {
     urls: TokenStream,
-    /// Whether the registration of `self` creates records, for a configurable resource.
     creates: Option<TokenStream>,
     methods: TokenStream,
 }
@@ -842,10 +809,7 @@ impl Configured {
                 methods: TokenStream::new(),
             };
         };
-        let page_url = match args.simple {
-            true => quote!(simple_url),
-            false => quote!(url),
-        };
+        let page_url = if args.simple { quote!(simple_url) } else { quote!(url) };
         let has_create_page = (!args.simple).then(|| {
             quote! {
                 fn has_create_page(&self) -> bool {
@@ -888,8 +852,6 @@ impl Configured {
     }
 }
 
-/// The name of `policy`, a path to its type as the resource names it, by which
-/// `halogen::PolicyAbility` tells its abilities apart: `PostPolicy` for `crate::models::PostPolicy`.
 pub(super) fn policy_name(policy: &syn::Path) -> String {
     policy
         .segments

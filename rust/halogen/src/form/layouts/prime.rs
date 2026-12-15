@@ -1,7 +1,3 @@
-//! Primes: the plainest content a form can show among its components, which writes nothing. A
-//! [`Text`] says something, an [`Icon`] marks something, an [`Image`] shows a picture and an
-//! [`UnorderedList`] lists lines, each laid out, shown and hidden as any other component.
-
 use std::marker::PhantomData;
 
 use super::content;

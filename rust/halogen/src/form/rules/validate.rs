@@ -1,6 +1,3 @@
-//! How a form validates a request's input: the rules of the fields that its page shows over their
-//! expressions' states, and the input it writes.
-
 use laravel::validation::{self, InvalidInput, Rule, Rules};
 use serde_json::{Map, Value};
 
@@ -9,18 +6,12 @@ use crate::form::expr::FieldStates;
 use crate::form::{Field, FieldAccess, Form, Operation};
 
 impl<M: 'static> Form<M> {
-    /// `operation`'s rules without the fields' expressions.
     #[cfg(test)]
     pub(crate) fn rules<R: Into<Rule>>(&self, operation: Operation, unique: impl FnMut(&'static str) -> R) -> Rules {
         self.extend_rules(Rules::new(), operation, &FieldStates::default(), unique)
     }
 
-    /// `rules`, followed by the rules of every field that `operation`'s page shows, labelled as the
-    /// form labels the field, over the fields' `states`: a field that an expression hides or disables
-    /// has none, and one that `required_when` requires is required. `unique` builds the `unique`
-    /// rule of a column, such as `Rule::unique(Post::slug).ignore(post.id)` for `"slug"`, which the
-    /// resource builds over its model's typed column. On edit it must ignore the record being
-    /// edited, so that the record can keep its own value.
+    // On edit it must ignore the record being edited, so that the record can keep its own value.
     pub(crate) fn extend_rules<R: Into<Rule>>(
         &self,
         rules: Rules,
@@ -55,8 +46,6 @@ impl<M: 'static> Form<M> {
             })
     }
 
-    /// Validates `operation`'s input, with the fields' expressions and each repeater item's own rules,
-    /// and returns what it writes.
     #[cfg(test)]
     pub(crate) async fn validate<R: Into<Rule>>(
         &self,
@@ -72,9 +61,6 @@ impl<M: 'static> Form<M> {
         Ok(input)
     }
 
-    /// Validates `input`, which [`resolve`](Self::resolve) resolved to `states`, with `rules` and
-    /// the fields' own, then resolves and validates the items of its repeaters and builders in
-    /// place, each with its own form's rules, as a user with `access` to the form may write them.
     pub(crate) async fn validate_resolved<R: Into<Rule>>(
         &self,
         operation: Operation,
@@ -97,18 +83,8 @@ impl<M: 'static> Form<M> {
         if errors.is_empty() { Ok(()) } else { Err(errors.into()) }
     }
 
-    /// The states of the fields that `operation`'s page shows, and the values it writes, over
-    /// `input`. The expressions see the values the page starts with for the fields that the input
-    /// leaves out: on create, their `default`, which the create also writes, and on edit, their
-    /// value in `record`, which the edit doesn't write back. A field that the page shows disabled
-    /// or read-only, or that the user's `access` locks, submits nothing, whatever the input holds.
-    /// `imported` is empty, except for a row of an import, which names the columns it writes: an
-    /// import writes them even when the page shows them disabled or read-only, as a column that only
-    /// an import sets, and its update writes nothing else, so that the record keeps what the file
-    /// lacks.
-    /// Fails with a `422` on the fields whose expressions never settle, and before anything, with a
-    /// `413` when a repeater's input holds more items than it processes, or a `422` when another list
-    /// input holds more values than its field processes.
+    // A locked field submits nothing, whatever the input holds, but an import writes the columns that it names, which
+    // the page may show disabled or read-only.
     pub(crate) fn resolve(
         &self,
         operation: Operation,

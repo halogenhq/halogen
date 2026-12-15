@@ -1,14 +1,5 @@
-//! Where queued work happens: the panel and the tenant of the request that queued it, and the origin
-//! of its writes, which the request keeps in its hidden context.
-//!
-//! laravel-rust's queue hands a job the hidden context of the code that dispatched it, and a batch's
-//! callback and a workflow's steps theirs, so in production a job of Halogen's reads its request's
-//! panel, tenant and origin as the request did. Halogen's queued work carries its [`Workplace`]
-//! besides and enters it as it starts, so that it reads them however it runs: a test runs a job, a
-//! callback or a workflow in a context of its own (`app.job(..)`, `app.callback(..)`,
-//! `app.workflow(..)`), which holds nothing of the request's. A tenant-owned resource's queries then
-//! keep to the tenant that the request was under, the URLs that the work builds lead under it, and
-//! its writes carry the request's [`Origin`].
+// laravel-rust hands a job the context of the code that dispatched it, but a test runs one in a context of its own, so
+// queued work carries its `Workplace` besides.
 
 use std::future::Future;
 use std::sync::Arc;
@@ -16,32 +7,24 @@ use std::sync::Arc;
 use laravel::context::{self, Context};
 use serde::{Deserialize, Serialize};
 
+use crate::PanelUser;
 use crate::events::{ORIGIN, Origin};
-use crate::http::PanelUser;
 use crate::panel::{AnyPanel, CURRENT, CURRENT_URL};
 use crate::tenancy::{Identified, Routing};
 
-/// The panel and the tenant of a request, and the origin of its writes, as its hidden context holds
-/// them. The tenant and its routing are boxed, since the `sync` queue runs a whole import or bulk run
-/// inside the request that starts it, and the stack holds each future that carries them.
+// Boxed, since the `sync` queue runs a whole import or bulk run inside the request that starts it, and the stack holds
+// each future that carries them.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub(crate) struct Workplace {
-    /// The panel's [name](AnyPanel::name).
     panel: Option<String>,
-    /// The panel's own URL.
     panel_url: Option<String>,
-    /// How the panel routes its tenants, in a panel with tenants.
     routing: Option<Box<Routing>>,
-    /// The tenant that the request was under.
     tenant: Option<Box<Identified>>,
-    /// Where the request's writes come from.
     #[serde(default)]
     origin: Origin,
 }
 
 impl Workplace {
-    /// The workplace of the current request, or of the job that a request dispatched: none outside
-    /// one.
     pub(crate) fn current() -> Self {
         if Context::current().is_none() {
             return Self::default();
@@ -55,12 +38,7 @@ impl Workplace {
         }
     }
 
-    /// The workplace of a request of `panel`, under `tenant` when it has one, whose writes come from
-    /// the current request's origin.
-    pub(crate) fn of<U: laravel::auth::Authenticatable + Serialize>(
-        panel: &AnyPanel<U>,
-        tenant: Option<Identified>,
-    ) -> Self {
+    pub(crate) fn of<U: PanelUser>(panel: &AnyPanel<U>, tenant: Option<Identified>) -> Self {
         let root = panel.root_url("");
         Self {
             panel: Some(panel.name()),
@@ -74,8 +52,6 @@ impl Workplace {
         }
     }
 
-    /// The panel's URL and the tenant's key, as one text, which names the workplace among the
-    /// panels and their tenants, whatever the origin of its writes.
     pub(crate) fn key(&self) -> String {
         let tenant = self
             .tenant
@@ -88,8 +64,6 @@ impl Workplace {
         )
     }
 
-    /// Keeps the workplace in the current context's hidden values, as its request did: what a job
-    /// does first, in the context that the queue gave it.
     pub(crate) fn enter(&self) {
         if let Some(panel) = &self.panel {
             context::add_hidden(CURRENT, panel);
@@ -108,10 +82,8 @@ impl Workplace {
         }
     }
 
-    /// Enters the workplace, then checks that `user` may still work in it, as a request would: the
-    /// panel's access rule, and under a tenant, that they still belong to the tenant and may open it.
-    /// A queued run's, an import's or an export's job checks it before it reads or writes anything,
-    /// since the user may have lost either since the request queued it; a `403` otherwise.
+    // A job checks it before it reads or writes anything, since the user may have lost either since the request queued
+    // it.
     pub(crate) async fn authorize<U: PanelUser>(&self, user: &U) -> laravel::Result<Arc<AnyPanel<U>>> {
         self.enter();
         let panel = crate::panel::current::<U>().await?;
@@ -130,9 +102,7 @@ impl Workplace {
         Ok(panel)
     }
 
-    /// Runs `work` with the workplace in the current context's hidden values, then puts back the
-    /// workplace that the context held before, for work that shares the context of its caller, as a
-    /// delivery that a test runs in its own.
+    // Then puts back the workplace that the context held, for work that shares its caller's context.
     pub(crate) async fn scope<F: Future>(&self, work: F) -> F::Output {
         let before = Self::current();
         self.enter();
@@ -141,7 +111,6 @@ impl Workplace {
         output
     }
 
-    /// Puts the context's hidden values back as they were when the workplace was taken.
     fn restore(&self) {
         match &self.panel {
             Some(panel) => context::add_hidden(CURRENT, panel),

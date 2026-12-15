@@ -5,54 +5,33 @@ use syn::{Expr, LitInt, LitStr, Path, Type};
 
 use super::{Labels, Navigation, check_labels, expr, navigation_structure, read};
 
-/// The arguments of `#[halogen::resource(store = MediaStore, ..)]`, a resource over a record store
-/// rather than a model.
 pub(crate) struct StoreArgs {
     pub store: Path,
     pub policy: Path,
     pub user: Path,
     pub slug: Option<LitStr>,
-    /// A string or a catalog's key, as each label below.
     pub model_label: Option<Expr>,
     pub plural_model_label: Option<Expr>,
     pub navigation_label: Option<Expr>,
-    /// An `Icon`, such as `Icon::Image`.
     pub navigation_icon: Option<Expr>,
-    /// A value of the host's type of groups, such as `Desk::Newsroom`.
     pub navigation_group: Option<Expr>,
-    /// The item's place in its group, an `i32`.
     pub navigation_sort: Option<LitInt>,
-    /// The resource or the page whose item the resource's item nests under.
     pub navigation_parent_item: Option<Type>,
-    /// An `Icon` in place of the item's icon while one of the resource's pages is open.
     pub navigation_active_icon: Option<Expr>,
-    /// Whether the sidebar has an item for the resource.
     pub navigation: bool,
-    /// The record's field that titles it, as `MediaFile::name`.
     pub record_title_attribute: Option<Expr>,
-    /// Saves without checking that the record is still at the version the edit page showed.
     pub without_version_check: bool,
-    /// Leaves the resource's writes out of the panel's activity log.
     pub without_activity_log: bool,
-    /// A `Width` that bounds the content of the resource's pages.
     pub max_content_width: Option<Expr>,
-    /// Keeps the create and edit forms' buttons below the forms.
     pub without_sticky_form_actions: bool,
-    /// A `std::time::Duration` after which the edit page saves the form on its own.
     pub autosave: Option<Expr>,
-    /// The `halogen::Cluster` that the resource joins.
     pub cluster: Option<Path>,
-    /// Leaves the Create page out, for a store that doesn't create.
     pub without_create_page: bool,
-    /// Leaves the Edit page out, for a store that doesn't update.
     pub without_edit_page: bool,
-    /// Leaves the View page out.
     pub without_view_page: bool,
-    /// Whether the resource needs the tenant's subscription, or else what the panel says.
     pub requires_tenant_subscription: Option<bool>,
 }
 
-/// `#[halogen::resource(store = .., ..)]`, as darling reads it.
 #[derive(FromMeta)]
 struct StoreResourceArgs {
     store: Path,
@@ -74,8 +53,6 @@ struct StoreResourceArgs {
     labels: Labels<Navigation<()>>,
 }
 
-/// The arguments of a resource over a model that a store-backed resource has no use for, with what
-/// each needs.
 const MODEL_ARGUMENTS: [(&str, &str); 14] = [
     ("version", "a model's version column"),
     ("input", "a model's write hooks"),
@@ -94,8 +71,7 @@ const MODEL_ARGUMENTS: [(&str, &str); 14] = [
 ];
 
 impl StoreArgs {
-    /// The arguments `items` of a resource over a store, which refuse a model's own with what each
-    /// needs, before darling reads them.
+    // Before darling reads them, so that a model's own argument is refused with what a store needs instead.
     pub(crate) fn from_items(items: &[NestedMeta]) -> syn::Result<Self> {
         for item in items {
             let NestedMeta::Meta(meta) = item else {

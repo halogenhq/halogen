@@ -11,8 +11,6 @@ use crate::model_column::{ModelColumn, Text};
 use crate::panel::css_length;
 use crate::schema::{self, MarkdownEditorTool};
 
-/// The toolbar of a Markdown editor that sets none, as Filament's without its attachments, which a
-/// toolbar takes by holding [`MarkdownEditorTool::AttachFiles`].
 const DEFAULT_TOOLBAR: &[&[MarkdownEditorTool]] = {
     use MarkdownEditorTool::*;
     &[
@@ -24,7 +22,6 @@ const DEFAULT_TOOLBAR: &[&[MarkdownEditorTool]] = {
     ]
 };
 
-/// The images a Markdown editor attaches by default, as Filament's.
 const ACCEPTED_FILE_TYPES: [&str; 4] = ["image/png", "image/jpeg", "image/gif", "image/webp"];
 const MAX_SIZE_KB: u32 = 12_288;
 
@@ -190,11 +187,11 @@ impl<M> MarkdownEditor<M> {
             .any(|tool| *tool == MarkdownEditorTool::AttachFiles)
     }
 
-    /// Gives the field its attachments' upload while the toolbar attaches files, and none otherwise.
     fn settle_attachments(&mut self) {
-        match self.attaches_files() {
-            true => self.field.set_upload(self.attachments.clone()),
-            false => _ = self.field.take_upload(),
+        if self.attaches_files() {
+            self.field.set_upload(self.attachments.clone());
+        } else {
+            _ = self.field.take_upload();
         }
     }
 

@@ -6,11 +6,9 @@ use laravel::validation::{ValidRequest, Validate};
 use serde::Deserialize;
 use serde_json::{Map, Value};
 
-use crate::PanelId;
 use crate::action::{
     BulkOutcome, BulkReason, MAX_QUEUED_RECORDS, Outcome, QueuedRun, RecordOutcome, Selection, undo, version_text,
 };
-use crate::http::PanelUser;
 use crate::http::precognition::{self, Precognition};
 use crate::i18n::Label;
 use crate::panel::AnyPanel;
@@ -18,12 +16,8 @@ use crate::resource::TableQuery;
 use crate::schema::{ActionItem, BuiltinActionName, Status};
 use crate::tenancy::Segments;
 use crate::{ActionResult, Notification, NotificationAction, Panel, Resource};
+use crate::{PanelId, PanelUser};
 
-/// A run of a bulk action: on the route keys in `keys`, or with `all`, on every record that the
-/// table's search, filters and tab in the query string match but those in `except`, as the "select
-/// all" banner offers, with the modal's `input`. `versions` holds the selected rows' versions as
-/// the list showed them, by route key, for an action that requires them. [`selection`](Self::selection)
-/// refuses a body that mixes the two.
 #[derive(Deserialize, Validate)]
 #[validate(anyone)]
 pub(crate) struct BulkActionRun {
@@ -40,8 +34,6 @@ pub(crate) struct BulkActionRun {
 }
 
 impl BulkActionRun {
-    /// The records that the run selects: a `400` for a body that names some records and every one,
-    /// which says nothing sure about what to run on.
     pub(super) fn selection(&self) -> laravel::Result<Selection> {
         match (self.all, &self.keys, &self.except, &self.versions) {
             (true, None, except, None) => Ok(Selection::All {
@@ -52,7 +44,6 @@ impl BulkActionRun {
         }
     }
 
-    /// The selected rows' versions, as text.
     pub(super) fn versions(&self) -> BTreeMap<String, String> {
         self.versions
             .iter()
@@ -62,10 +53,6 @@ impl BulkActionRun {
     }
 }
 
-/// The route keys of the records of `resource` that `selection` resolves to with the table's search,
-/// filters and tab in `query`. None when they are more than `max`, the table's
-/// `max_selectable_records` or [`MAX_QUEUED_RECORDS`] for a queued action's run, which a danger toast
-/// then tells (D12).
 pub(super) async fn selected_up_to<U: PanelUser>(
     panel: &AnyPanel<U>,
     user: &U,
@@ -84,22 +71,8 @@ pub(super) async fn selected_up_to<U: PanelUser>(
     Ok(keys)
 }
 
-/// Runs a bulk action, `POST {panel}/{resource}/bulk-actions/{action}`, on the selected records,
-/// then goes back with a toast that sums up the run, and the run's outcome on each selected record
-/// in the flash's `bulkOutcome`. The panel's middleware authenticates the request, and the resource
-/// authorizes each record, rejecting those the action doesn't allow rather than failing the whole
-/// selection. A bulk collection action's own result, its toast and the page it leads to, stands in
-/// for the summary. A selection of more records than the table's `max_selectable_records` runs on
-/// none, and goes back with a danger toast (D12), as does `all` for an action that requires the
-/// rows' versions, which only the rows on the page carry. An unknown action is a `404`, a selection
-/// of some records and every one a `400`, and invalid input a `422` with the fields' errors.
-///
-/// A [queued](crate::ActionDefinition::queued) action validates the input and counts the run here,
-/// then queues its run on the selected keys, frozen as they resolve now, and goes back at once with
-/// a toast that says so (see [`crate::action::QueuedRun`]).
-///
-/// A Precognition request (D29), from a wizard's "Next", validates the input once, whatever the
-/// selection, and runs nothing: it answers `204` when the input is valid.
+// Each record is authorized on its own, and one that the action doesn't allow is rejected without failing the
+// selection. A Precognition request (D29) runs nothing.
 pub(crate) async fn store<U: PanelUser, I: PanelId>(
     panel: Inject<Panel<U, I>>,
     Authenticated(user): Authenticated<U>,
@@ -133,9 +106,10 @@ pub(crate) async fn store<U: PanelUser, I: PanelId>(
         return Ok(Redirect::back().into_response());
     }
     let query = request.uri().query().unwrap_or_default();
-    let max = match definition.queued {
-        true => MAX_QUEUED_RECORDS,
-        false => table.max_selectable_records,
+    let max = if definition.queued {
+        MAX_QUEUED_RECORDS
+    } else {
+        table.max_selectable_records
     };
     let Some(keys) = selected_up_to(&panel, &user, &**resource, (&selection, max), query).await? else {
         return Ok(Redirect::back().into_response());
@@ -167,7 +141,6 @@ pub(crate) async fn store<U: PanelUser, I: PanelId>(
     )
 }
 
-/// The route keys of the records that a bulk action's run ran on.
 pub(super) fn succeeded(outcome: &BulkOutcome) -> Vec<String> {
     outcome
         .records()
@@ -177,11 +150,6 @@ pub(super) fn succeeded(outcome: &BulkOutcome) -> Vec<String> {
         .collect()
 }
 
-/// What the toast of a run of the bulk action named `action` on the records of `resource` whose
-/// route keys are `ran` offers under it, and whether it keeps the toast until the user closes it: a
-/// delete on a resource that soft-deletes its records is undone by restoring them, and an undoable
-/// action's run by putting back what it changed. The undo names the resource by its whole slug,
-/// under its cluster's path too, as its write events do.
 pub(super) async fn bulk_undo<U: PanelUser>(
     panel: &AnyPanel<U>,
     user: &U,
@@ -190,21 +158,18 @@ pub(super) async fn bulk_undo<U: PanelUser>(
     ran: &[String],
 ) -> laravel::Result<Option<(NotificationAction, bool)>> {
     let slug = resource.identity().slug();
-    Ok(match action == BuiltinActionName::Delete.as_str() {
-        true => undo::offer_restore(panel, user, resource, slug, ran)
+    Ok(if action == BuiltinActionName::Delete.as_str() {
+        undo::offer_restore(panel, user, resource, slug, ran)
             .await?
-            .map(|action| (action, true)),
-        false => {
-            let ran: BTreeSet<&str> = ran.iter().map(String::as_str).collect();
-            undo::offer(panel, user, resource, slug, |key| ran.contains(key))
-                .await?
-                .map(|action| (action, false))
-        }
+            .map(|action| (action, true))
+    } else {
+        let ran: BTreeSet<&str> = ran.iter().map(String::as_str).collect();
+        undo::offer(panel, user, resource, slug, |key| ran.contains(key))
+            .await?
+            .map(|action| (action, false))
     })
 }
 
-/// Goes back from a request that queued the action labelled `label`, with a toast that says it runs
-/// in the background and that a notification follows. The pages show its progress from then on.
 pub(super) fn queued_response<U: PanelUser>(
     panel: &AnyPanel<U>,
     label: &str,
@@ -218,8 +183,6 @@ pub(super) fn queued_response<U: PanelUser>(
     .respond(panel, referer)
 }
 
-/// Refuses a run on every record of an action that requires the rows' versions, `definition`, with a
-/// danger toast: the records that the selection matches beyond the page carry none.
 pub(super) fn refuses_all<U: PanelUser>(
     panel: &AnyPanel<U>,
     selection: &Selection,
@@ -234,9 +197,6 @@ pub(super) fn refuses_all<U: PanelUser>(
     Ok(true)
 }
 
-/// Goes back from a run of the bulk action named `action`, labelled `label`, with its toast, the
-/// action's own result or else the summary of `outcome`, with `undo` under it, which keeps the toast
-/// until the user closes it when it says so, and `outcome` itself in the flash.
 pub(super) fn bulk_response<U: PanelUser>(
     panel: &AnyPanel<U>,
     action: &str,
@@ -260,13 +220,8 @@ pub(super) fn bulk_response<U: PanelUser>(
     .respond(panel, referer)
 }
 
-/// How many titles the toast's body names in one of its groups, before "and 2 more".
 const NAMED_RECORDS: usize = 3;
 
-/// The toast of a run of the bulk action named `action`: how many records it ran on, and how many it
-/// didn't, or the action's own title for either, with the records that it rejected, failed on or
-/// didn't attempt in its body, grouped by reason and named by their titles. It is a success when it
-/// ran on every record, a warning when it ran on some, and a danger when it ran on none.
 pub(crate) fn summary<U: PanelUser>(
     panel: &AnyPanel<U>,
     action: &str,
@@ -314,14 +269,13 @@ pub(crate) fn summary<U: PanelUser>(
         })
         .collect();
     let notification = Notification::new(message).status(status);
-    match reasons.is_empty() {
-        true => notification,
-        false => notification.body(reasons.join(" ")),
+    if reasons.is_empty() {
+        notification
+    } else {
+        notification.body(reasons.join(" "))
     }
 }
 
-/// The records of `group`, as its line of the toast names them: their titles, up to
-/// [`NAMED_RECORDS`] and how many more, or their count when the run didn't find each one's title.
 fn records<U: PanelUser>(panel: &AnyPanel<U>, group: &BulkReason) -> String {
     if group.titles.len() as u64 != group.count {
         return group.count.to_string();

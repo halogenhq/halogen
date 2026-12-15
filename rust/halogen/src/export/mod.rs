@@ -45,7 +45,7 @@ pub use format::{Csv, ExportFormat, ExportedColumn, IntoExportFormats};
 pub(crate) use queued::{DIRECTORY, file_path, owner, place, work_directory, workplace_owner};
 pub use queued::{ExportJobs, PLAN_TIMEOUT, QueuedExport, RANGE_ROWS};
 
-use crate::http::PanelUser;
+use crate::PanelUser;
 use crate::model_column::RelationKey;
 use crate::resource::TableQuery;
 use crate::schema;
@@ -264,7 +264,6 @@ impl<M: Send + Sync + 'static> ExportAction<M> {
         Sheet::new(table, &self.columns, self.is_selected)
     }
 
-    /// The format whose ID is `id`, among those that the export offers.
     pub(crate) fn format(&self, id: &str) -> Option<&dyn ExportFormat> {
         self.formats
             .iter()
@@ -438,14 +437,10 @@ impl Export {
         Download::try_stream(name, self.body).content_type(self.format.content_type())
     }
 
-    /// The file's bytes, as its download streams them, which `halogen::testing` reads whole.
     pub(crate) fn into_body(self) -> BoxStream<'static, laravel::Result<Bytes>> {
         self.body
     }
 
-    /// The export as the jobs of the resource `resource`, or of its relation manager `manager`, write
-    /// it for `user`, into a file of their own on the action's file disk, or else on `files_disk`, the
-    /// panel's.
     pub(crate) fn into_queued<U: laravel::auth::Authenticatable>(
         self,
         resource: &str,

@@ -1,6 +1,3 @@
-//! The API's search, `GET {panel}/api/search?search=…`, which [`Api::search`](crate::api::Api::search)
-//! serves: the panel's global search over the resources that the API lets the caller read.
-
 use laravel::http::header;
 use laravel::prelude::*;
 use laravel::rate_limit::{self, Limit};
@@ -8,23 +5,11 @@ use laravel::rate_limit::{self, Limit};
 use crate::ai::{self, Operation};
 use crate::api::auth;
 use crate::global_search;
-use crate::http::PanelUser;
-use crate::{Panel, PanelId};
+use crate::{Panel, PanelId, PanelUser};
 
-/// The searches that one user makes a minute through the API, as the palette's.
 const LIMIT: Limit = Limit::per_minute(60);
 
-/// The records that `?search=` finds, as the palette's groups, one per resource with results under
-/// its plural label, each result linked to its page. A resource is searched when its `ApiAccess`
-/// opens its reads, the credential grants `read` on it and its policy lets the user `view_any`, and
-/// each record as its global search keeps it for the user. A resource that keeps fields out of the
-/// API is left out, since a match in one of them would tell its value, and so are the panel's
-/// global search providers, which open nothing to the API. The search is trimmed and cut as the
-/// palette's, an empty one answers `[]`, and the answer is never cached.
-///
-/// # Errors
-///
-/// A `429` past [`LIMIT`] searches a minute for the user.
+// A resource that keeps fields out of the API is left out, since a match in one of them would tell its value.
 pub(crate) async fn index<U: PanelUser, I: PanelId>(
     panel: Inject<Panel<U, I>>,
     request: Request,

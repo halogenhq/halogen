@@ -1,5 +1,4 @@
 use std::collections::BTreeMap;
-use std::hash::{DefaultHasher, Hash, Hasher};
 use std::sync::Arc;
 
 use laravel::inertia::{self, Page, Prop, Props, props};
@@ -9,16 +8,16 @@ use serde_json::{Map, Value};
 
 use super::relation_managers::manager_props;
 use super::{form_action_runs, saved_views};
-use crate::PanelId;
 use crate::cluster::member_props;
 use crate::errors::debug_detail;
 use crate::form::{
     FieldAccess, file_urls, hydrate_extra_inputs, item_fields, item_search_result_labels, save_alone,
     search_result_labels,
 };
+use crate::hash::content_hash;
+use crate::http::memo;
 use crate::http::middleware::{deny_guest, note_denial};
 use crate::http::precognition::{self, Precognition};
-use crate::http::{PanelUser, memo};
 use crate::page::{ActivePage, record_page_path, sub_navigation, sub_navigation_badges};
 use crate::panel::AnyPanel;
 use crate::render_hook::{self, HookPage};
@@ -31,21 +30,10 @@ use crate::schema::{self, Operation, PageComponent, Status};
 use crate::table::LazyStates;
 use crate::tenancy::Segments;
 use crate::widgets::{Location, WidgetPage, resource_props};
-use crate::{Notification, Panel, RedirectPage, Resource, ResourcePage};
+use crate::{Notification, Panel, PanelId, PanelUser, RedirectPage, Resource, ResourcePage};
 
-/// The list: the resource's schema, its filters with their related records, a page of its records
-/// with what the user may do to each, its header's actions with what each is for the user, its
-/// widgets and its tabs' counts. Each prop that reads more than the schema is a closure, which runs
-/// only when the visit asks for its prop, so that a partial reload, such as the bell's or a widget's,
-/// lists no records. A partial reload of a list that scrolls infinitely reads the row of the record
-/// that the query string's [`ROW`] names alone, which the list matches to the row it holds by its
-/// route key (see [`row_query`]). The values of the table's lazy columns load as an optional prop, for
-/// the records that the query string's [`LAZY`] list names, or else for the page's. A row's expansion
-/// loads apart from the page (see [`expansion`]).
-///
-/// A table that is read-only for the user lists its records without their record actions, bulk
-/// actions and versions, so that no row offers an action or a selection. A panel with
-/// [`guest_access`](Panel::guest_access) lists them to guests as well (see [`guest_list`]).
+// Each prop that reads more than the schema is a closure, so that a partial reload, such as the bell's, lists no
+// records.
 pub(crate) async fn index<U: PanelUser, I: PanelId>(
     panel: Inject<Panel<U, I>>,
     Params(Segments(slug)): Params<Segments<String>>,
@@ -59,8 +47,6 @@ pub(crate) async fn index<U: PanelUser, I: PanelId>(
     }
 }
 
-/// `resource`'s list for `user`, as [`index`] describes it, with `sub_navigation`, the props of the
-/// sub-navigation of the parent record that a nested resource's list is a page of.
 pub(super) async fn list<U: PanelUser>(
     panel: &AnyPanel<U>,
     user: U,
@@ -94,21 +80,21 @@ pub(super) async fn list<U: PanelUser>(
         .map(|tab| tab.name.clone())
         .collect();
     let has_tab_counts = !counted.is_empty();
-    let tab_counts = match counted.is_empty() {
-        true => inertia::null(),
-        false => {
-            let (resource, user) = (Arc::clone(&resource), user.clone());
-            inertia::defer(async move || tab_counts(&*resource, Some(&user), counted).await)
-        }
+    let tab_counts = if counted.is_empty() {
+        inertia::null()
+    } else {
+        let (resource, user) = (Arc::clone(&resource), user.clone());
+        inertia::defer(async move || tab_counts(&*resource, Some(&user), counted).await)
     };
     let widgets = resource_props(panel, &user, &resource, Location::Index(query.clone()), query_string).await?;
     let filters = filters_prop(panel, &user, &resource, &schema);
     let (header_actions, action_states) = header_props(&resource, &user, RecordLessPage::Index);
     let saved_views = saved_views::prop(panel, &user, &resource, &schema.table);
     let simple = resource.identity().is_simple();
-    let record_modal = match simple {
-        true => record_modal_prop(panel, &user, &resource, query_string),
-        false => inertia::null(),
+    let record_modal = if simple {
+        record_modal_prop(panel, &user, &resource, query_string)
+    } else {
+        inertia::null()
     };
     let heading = heading_prop(&user, &resource, ResourcePage::Index);
     let cluster_navigation = cluster_navigation_props(panel, &user, &resource, sub_navigation.is_empty()).await?;
@@ -120,43 +106,49 @@ pub(super) async fn list<U: PanelUser>(
     // reloads the rows of a list that pages. A list that scrolls infinitely merges its rows, which a live prop
     // can't, so its counts alone are live, and the page reloads its rows from the first page on the event they
     // bring.
-    let listeners = match crate::broadcast::is_connected(panel) {
-        true => crate::broadcast::resource_listeners(
+    let listeners = if crate::broadcast::is_connected(panel) {
+        crate::broadcast::resource_listeners(
             &panel.channel_path(),
             crate::tenancy::current_segment().as_deref(),
             &*resource,
-        )?,
-        false => Vec::new(),
+        )?
+    } else {
+        Vec::new()
     };
     let after_page = loaded_after_page(schema.table.lazy_loaded);
     // A list that scrolls infinitely appends each page's records, and what goes with them, to the
     // pages it shows.
     let row_prop = |pick| {
-        after_page(match infinite {
-            true => records_prop(page, pick).merge(),
-            false => live(records_prop(page, pick), &listeners),
+        after_page(if infinite {
+            records_prop(page, pick).merge()
+        } else {
+            live(records_prop(page, pick), &listeners)
         })
     };
     let props = props! {
             resource => schema_prop,
             filters => filters,
-            records => after_page(match infinite {
-                true => scrolled(records(&resource, Some(&user), &query, row), &route_key),
-                false => live(records_prop(page, |page| page.records.clone()), &listeners),
+            records => after_page(if infinite {
+                scrolled(records(&resource, Some(&user), &query, row), &route_key)
+            } else {
+                live(records_prop(page, |page| page.records.clone()), &listeners)
             }),
             can => row_prop(|page| json(&page.can)),
             recordUrls => row_prop(|page| json(&page.record_urls)),
-            recordActions => match read_only {
-                true => inertia::null(),
-                false => row_prop(|page| json(&page.record_actions)),
+            recordActions => if read_only {
+                inertia::null()
+            } else {
+                row_prop(|page| json(&page.record_actions))
             },
-            bulkActions => match read_only {
-                true => inertia::null(),
-                false => row_prop(|page| json(&page.bulk_actions)),
+            bulkActions => if read_only {
+                inertia::null()
+            } else {
+                row_prop(|page| json(&page.bulk_actions))
             },
-            recordVersions => match read_only {
-                true => inertia::null(),
-                false => row_prop(|page| json(&page.record_versions)),
+            recordVersions => if read_only {
+                inertia::null()
+            } else {
+                row_prop(|page| json(&page.record_versions))
             },
             groups => row_prop(|page| json(&page.groups)),
             summaries => after_page(live(records_prop(page, |page| json(&page.summaries)), &listeners)),
@@ -167,9 +159,10 @@ pub(super) async fn list<U: PanelUser>(
             })),
             filterIndicators => after_page(records_prop(page, |page| page.filter_indicators.clone())),
             searchCapped => after_page(live(records_prop(page, |page| page.search_capped), &listeners)),
-            tabCounts => match has_tab_counts {
-                true => live(tab_counts, &listeners),
-                false => tab_counts,
+            tabCounts => if has_tab_counts {
+                live(tab_counts, &listeners)
+            } else {
+                tab_counts
             },
             canCreate => inertia::lazy(async move || resource.authorization().can_create(&user).await),
             headerActions => header_actions,
@@ -186,11 +179,6 @@ pub(super) async fn list<U: PanelUser>(
         .into_response())
 }
 
-/// `resource`'s list for a guest, on a panel with [`guest_access`](Panel::guest_access), under the
-/// policy's `view_any` for a guest: the table as a guest may see it, without the form, the actions,
-/// the relationship filters, whose options are records, and the cluster's sub-navigation, and the
-/// records of the resource's query for a guest, with what a guest may do to each. A guest whom the
-/// policy denies goes to the login page (see [`deny_guest`]).
 async fn guest_list<U: PanelUser>(
     panel: &AnyPanel<U>,
     resource: Arc<dyn Resource<U>>,
@@ -213,12 +201,11 @@ async fn guest_list<U: PanelUser>(
         .filter(|tab| tab.badge_count)
         .map(|tab| tab.name.clone())
         .collect();
-    let tab_counts = match counted.is_empty() {
-        true => inertia::null(),
-        false => {
-            let resource = Arc::clone(&resource);
-            inertia::defer(async move || tab_counts(&*resource, None, counted).await)
-        }
+    let tab_counts = if counted.is_empty() {
+        inertia::null()
+    } else {
+        let resource = Arc::clone(&resource);
+        inertia::defer(async move || tab_counts(&*resource, None, counted).await)
     };
     let page = (&resource, None, &query, None);
     // A guest's list is the same table as a member's, and loads its records after its page as theirs does.
@@ -226,9 +213,10 @@ async fn guest_list<U: PanelUser>(
     let props = props! {
         resource => schema_prop,
         filters => inertia::null(),
-        records => after_page(match schema.table.infinite_scroll {
-            true => scrolled(records(&resource, None, &query, None), &schema.record_route_key_name),
-            false => records_prop(page, |page| page.records.clone()),
+        records => after_page(if schema.table.infinite_scroll {
+            scrolled(records(&resource, None, &query, None), &schema.record_route_key_name)
+        } else {
+            records_prop(page, |page| page.records.clone())
         }),
         can => after_page(records_prop(page, |page| json(&page.can))),
         recordUrls => after_page(records_prop(page, |page| json(&page.record_urls))),
@@ -258,9 +246,7 @@ async fn guest_list<U: PanelUser>(
         .into_response())
 }
 
-/// The resource's schema as a guest may see it on its list and View pages: the list's table and the
-/// infolist without what a guest may not see, with no form, which a guest has no use for, no action
-/// and no relationship filter, whose options would be records.
+// No form, action or relationship filter, whose options would be records.
 async fn guest_schema<U: PanelUser>(resource: &dyn Resource<U>) -> laravel::Result<schema::Resource> {
     let mut schema = schema::Resource {
         form: schema::Form::default(),
@@ -274,8 +260,6 @@ async fn guest_schema<U: PanelUser>(resource: &dyn Resource<U>) -> laravel::Resu
     Ok(schema)
 }
 
-/// `query` with the page that the list's records show, which a page past the last one leaves for
-/// the last, unless the request asks for none.
 fn with_current_page(mut query: TableQuery, page: &IndexRecords) -> TableQuery {
     if query.page.is_some() {
         query.page = page.records.get("current_page").and_then(Value::as_u64).or(query.page);
@@ -283,9 +267,7 @@ fn with_current_page(mut query: TableQuery, page: &IndexRecords) -> TableQuery {
     query
 }
 
-/// The page of the list's records that `query` asks for, for `user` or a guest, or the row of the
-/// record whose route key is `row` alone, which a request lists once however many of the list's
-/// props read it.
+// Read once a request, however many of the list's props ask for it.
 fn records<U: PanelUser>(
     resource: &Arc<dyn Resource<U>>,
     user: Option<&U>,
@@ -315,11 +297,8 @@ fn records<U: PanelUser>(
     )
 }
 
-/// The query-string key that names the record whose row a partial reload of a list that scrolls
-/// infinitely reads alone, as the write of one of its cells goes back to the list with it.
 pub(crate) const ROW: &str = "row";
 
-/// The route key that the query string's [`ROW`] names, if any.
 fn row_key(query: &str) -> Option<String> {
     form_urlencoded::parse(query.as_bytes())
         .filter(|(name, _)| name == ROW)
@@ -328,10 +307,8 @@ fn row_key(query: &str) -> Option<String> {
         .filter(|key| !key.is_empty())
 }
 
-/// `query` as the row of one record reads it: from the first of its records, which the query's
-/// cursor would skip. The read keeps the trash filter's choice alone of the search, the filters and
-/// the tab, so that a record that a cell's write moved out of the list's query comes back with its
-/// fresh values and version.
+// From the first of its records, which the query's cursor would skip, with the trash filter alone, so that a record
+// that a write moved out of the list's query comes back with its fresh values.
 fn row_query(query: TableQuery) -> TableQuery {
     TableQuery {
         cursor: None,
@@ -341,15 +318,10 @@ fn row_query(query: TableQuery) -> TableQuery {
     }
 }
 
-/// The records of a list that scrolls infinitely, as an infinite scroll prop over `page`, whose rows
-/// the browser matches by their route key, `route_key`: a reload of one row replaces it where it is,
-/// and a next page appends the rows it doesn't hold.
 fn scrolled(page: impl Future<Output = laravel::Result<Arc<IndexRecords>>> + Send + 'static, route_key: &str) -> Prop {
     inertia::scroll_with(async move || page.await.map(ScrollPage)).match_on(format!("data.{route_key}"))
 }
 
-/// A page of the list's records with the cursors of the pages around it, as the records prop of a
-/// list that scrolls infinitely holds it.
 struct ScrollPage(Arc<IndexRecords>);
 
 impl Serialize for ScrollPage {
@@ -369,31 +341,22 @@ impl inertia::ProvidesScrollMetadata for ScrollPage {
     }
 }
 
-/// A value of the page of the list's records as JSON, which the props that a list merges share.
 fn json(value: &impl Serialize) -> Value {
     serde_json::to_value(value).unwrap_or_default()
 }
 
-/// What a list makes of each prop that its records give: a deferred prop, which the page asks for
-/// with the others right after it paints, for a table that is
-/// [`lazy_loaded`](crate::table::Table::lazy_loaded), or else the prop as it is.
 fn loaded_after_page(lazy: bool) -> impl Fn(Prop) -> Prop + Copy {
-    move |prop| match lazy {
-        true => prop.deferred(),
-        false => prop,
-    }
+    move |prop| if lazy { prop.deferred() } else { prop }
 }
 
-/// `prop` made live on `listeners`, or as it is without any.
 fn live(prop: Prop, listeners: &[inertia::LiveListener]) -> Prop {
-    match listeners.is_empty() {
-        true => prop,
-        false => crate::broadcast::live(prop, listeners),
+    if listeners.is_empty() {
+        prop
+    } else {
+        crate::broadcast::live(prop, listeners)
     }
 }
 
-/// A prop of the list that `pick` reads from the page of its records, or the row of one of them
-/// (see [`records`]).
 fn records_prop<U: PanelUser, T: Serialize + Send + 'static>(
     (resource, user, query, row): (&Arc<dyn Resource<U>>, Option<&U>, &TableQuery, Option<&str>),
     pick: fn(&IndexRecords) -> T,
@@ -402,13 +365,9 @@ fn records_prop<U: PanelUser, T: Serialize + Send + 'static>(
     inertia::lazy(async move || page.await.map(|page| pick(&page)))
 }
 
-/// The query-string key that names, as a list, the records whose lazy columns' values a page asks
-/// for: the rows it shows that await them, which a list that scrolls infinitely appends past the
-/// page that its URL names.
+// A list that scrolls infinitely appends rows past the page that its URL names.
 const LAZY: &str = "lazy";
 
-/// The route keys that the query string's [`LAZY`] list names, as `lazy[]=a` or `lazy[0]=a`, at most
-/// [`MAX_SELECTABLE_RECORDS`](crate::table::MAX_SELECTABLE_RECORDS) of them, if it names any.
 fn lazy_keys(query: &str) -> Option<Vec<String>> {
     let keys: Vec<String> = form_urlencoded::parse(query.as_bytes())
         .filter(|(name, _)| {
@@ -423,10 +382,6 @@ fn lazy_keys(query: &str) -> Option<Vec<String>> {
     (!keys.is_empty()).then_some(keys)
 }
 
-/// The values of the table's lazy columns on the page's records, or on the records whose route keys
-/// `keys` names, by route key, as an optional prop, which the page asks for as its rows show. Each
-/// answer adds the values of its rows to those that the page holds, as a list that scrolls infinitely
-/// appends its rows.
 fn lazy_states_prop<U: PanelUser>(
     user: Option<&U>,
     resource: &Arc<dyn Resource<U>>,
@@ -448,11 +403,6 @@ fn lazy_states_prop<U: PanelUser>(
     .merge()
 }
 
-/// The states of the table's expansion's entries on one record, `GET
-/// {panel}/{resource}/{key}/expansion`, as [`schema::EntryStates`] in JSON, which a row asks for as it
-/// expands. The record is found within the list's query, under the policy's `view_any`, for a guest
-/// too on a panel with [`guest_access`](Panel::guest_access). A request for a record outside the
-/// query, or for a table that doesn't expand, is a `404`. The answer is never cached.
 pub(crate) async fn expansion<U: PanelUser, I: PanelId>(
     panel: Inject<Panel<U, I>>,
     Params(Segments((slug, key))): Params<Segments<(String, String)>>,
@@ -472,8 +422,6 @@ pub(crate) async fn expansion<U: PanelUser, I: PanelId>(
     Ok(super::uncached(states))
 }
 
-/// The props of the header of the list or the create page, `page`: its actions, and what each is for
-/// the user, which a request reads once for both.
 fn header_props<U: PanelUser>(resource: &Arc<dyn Resource<U>>, user: &U, page: RecordLessPage) -> (Prop, Prop) {
     let header = || {
         let inputs = (Arc::clone(resource), user.clone());
@@ -490,8 +438,6 @@ fn header_props<U: PanelUser>(resource: &Arc<dyn Resource<U>>, user: &U, page: R
     )
 }
 
-/// What the page `page` of `resource` shows above its content in place of its defaults for `user`,
-/// as the resource's `page_heading` sets it.
 fn heading_prop<U: PanelUser>(
     user: &U,
     resource: &Arc<dyn Resource<U>>,
@@ -501,8 +447,6 @@ fn heading_prop<U: PanelUser>(
     inertia::lazy(async move || resource.navigation().page_heading(&user, page).await)
 }
 
-/// The sub-navigation of the cluster that `resource` joins, with its badges, on its page, when the
-/// page shows no sub-navigation of its own (`free`): none for a resource outside a cluster.
 async fn cluster_navigation_props<U: PanelUser>(
     panel: &AnyPanel<U>,
     user: &U,
@@ -517,10 +461,6 @@ async fn cluster_navigation_props<U: PanelUser>(
     ))
 }
 
-/// What the modal of a simple resource's list starts from: the record that the query string's `edit`
-/// names, under the policy's `update`, or else a blank create, under its `create`. A visit to a URL
-/// that opens the modal, with `edit` or `create`, sends it with the list, and a partial reload asks
-/// for it alone as the modal opens; any other visit leaves it out.
 fn record_modal_prop<U: PanelUser>(
     panel: &AnyPanel<U>,
     user: &U,
@@ -575,8 +515,6 @@ fn record_modal_prop<U: PanelUser>(
     }
 }
 
-/// How many records each of `tabs` keeps for `user` or a guest, by name, which their badges show:
-/// one count query each, which lists no records, however the table pages.
 async fn tab_counts<U: PanelUser>(
     resource: &dyn Resource<U>,
     user: Option<&U>,
@@ -593,9 +531,6 @@ async fn tab_counts<U: PanelUser>(
     Ok(counts)
 }
 
-/// The create page, under the policy's `create`, with its header's actions. Its URL's `fill[..]`
-/// starts fields with values, as `?fill[post_id]=12`, which `ResourceSchema::create_form_for` keeps or
-/// leaves out.
 pub(crate) async fn create<U: PanelUser, I: PanelId>(
     panel: Inject<Panel<U, I>>,
     Authenticated(user): Authenticated<U>,
@@ -606,7 +541,6 @@ pub(crate) async fn create<U: PanelUser, I: PanelId>(
     create_page(&panel, user, resource, &request).await
 }
 
-/// `resource`'s create page for `user`, as [`create`] describes it.
 async fn create_page<U: PanelUser>(
     panel: &AnyPanel<U>,
     user: U,
@@ -641,8 +575,6 @@ async fn create_page<U: PanelUser>(
     Ok(inertia::render(PageComponent::ResourcesCreate, props).without_ssr())
 }
 
-/// The query string of a create: `_another=1` returns to a blank create form, as "Create & create
-/// another" asks.
 #[laravel::query]
 pub(crate) struct StoreQuery {
     #[serde(rename = "_another")]
@@ -650,8 +582,6 @@ pub(crate) struct StoreQuery {
     another: bool,
 }
 
-/// Creates a record, or answers a Precognition request, which validates the create's input and
-/// writes nothing (D29).
 pub(crate) async fn store<U: PanelUser, I: PanelId>(
     panel: Inject<Panel<U, I>>,
     Authenticated(user): Authenticated<U>,
@@ -663,8 +593,6 @@ pub(crate) async fn store<U: PanelUser, I: PanelId>(
     store_record(&panel, &user, &*resource, query, input).await
 }
 
-/// Creates a record of the resource nested under a parent record, `POST {panel}/{parent}/{parent_key}/{resource}`,
-/// as [`store`] does. The path has a record page's shape, whose parameter names its route takes.
 pub(crate) async fn store_nested<U: PanelUser, I: PanelId>(
     panel: Inject<Panel<U, I>>,
     Authenticated(user): Authenticated<U>,
@@ -678,8 +606,6 @@ pub(crate) async fn store_nested<U: PanelUser, I: PanelId>(
     store_record(&panel, &user, &*resource, query, input).await
 }
 
-/// Creates a record of `resource` from `input`, as [`store`] describes it, then goes to its page
-/// under the resource's slug.
 async fn store_record<U: PanelUser>(
     panel: &AnyPanel<U>,
     user: &U,
@@ -711,10 +637,6 @@ async fn store_record<U: PanelUser>(
     })
 }
 
-/// The View page: the record's infolist, or else its form read-only, under the policy's `view`, or
-/// its `update` when the resource declares no `view`, with its header's actions, `EditAction` by
-/// default, and its relation managers, read-only. Each lazy section of the infolist loads its entries as the optional
-/// prop `lazyEntries.<key>`.
 pub(crate) async fn show<U: PanelUser, I: PanelId>(
     panel: Inject<Panel<U, I>>,
     Params(Segments((slug, key))): Params<Segments<(String, String)>>,
@@ -734,12 +656,6 @@ pub(crate) async fn show<U: PanelUser, I: PanelId>(
     Ok(page.into_response())
 }
 
-/// The View page of the record whose key is `key` for a guest, on a panel with
-/// [`guest_access`](Panel::guest_access), under the policy's `view` for a guest: the resource's
-/// infolist as a guest may see it on the record, with its lazy sections, and no action, relation
-/// manager, widget, sub-navigation, activity or discussion. A resource without an infolist shows a
-/// guest none of its records. A guest whom the policy denies goes to the login page (see
-/// [`deny_guest`]).
 async fn guest_record_page<U: PanelUser>(
     panel: &AnyPanel<U>,
     resource: &Arc<dyn Resource<U>>,
@@ -789,13 +705,6 @@ async fn guest_record_page<U: PanelUser>(
         .into_response())
 }
 
-/// What the record's View page shows of it in a modal, `GET {panel}/{resource}/{key}/record-view`,
-/// as a [`RecordView`](schema::props::RecordView) in JSON, which a `ViewAction` that opens in one and
-/// a row that previews its record read: its infolist with every lazy section's entries, or else its
-/// form read-only with the labels of its relationship selects' records and its files' URLs, under the
-/// policy's `view`, as the View page shows them, and as a guest may see them on a panel with
-/// [`guest_access`](Panel::guest_access). A request for a record outside the user's query scope is a
-/// `404`. The answer is never cached.
 pub(crate) async fn record_view<U: PanelUser, I: PanelId>(
     panel: Inject<Panel<U, I>>,
     Params(Segments((slug, key))): Params<Segments<(String, String)>>,
@@ -809,7 +718,6 @@ pub(crate) async fn record_view<U: PanelUser, I: PanelId>(
     Ok(super::uncached(view))
 }
 
-/// What the View page of the record whose key is `key` shows `user`, as [`record_view`] answers it.
 async fn member_record_view<U: PanelUser>(
     panel: &AnyPanel<U>,
     user: &U,
@@ -858,8 +766,6 @@ async fn member_record_view<U: PanelUser>(
     Ok(view)
 }
 
-/// What the View page of the record whose key is `key` shows a guest, as [`guest_record_page`] shows
-/// it, with every lazy section's entries.
 async fn guest_record_view<U: PanelUser>(
     panel: &AnyPanel<U>,
     resource: &Arc<dyn Resource<U>>,
@@ -890,8 +796,6 @@ async fn guest_record_view<U: PanelUser>(
     })
 }
 
-/// The edit page, under the policy's `update`, with its header's actions, `ViewAction` and
-/// `DeleteAction` by default, and its relation managers.
 pub(crate) async fn edit<U: PanelUser, I: PanelId>(
     panel: Inject<Panel<U, I>>,
     Authenticated(user): Authenticated<U>,
@@ -903,12 +807,6 @@ pub(crate) async fn edit<U: PanelUser, I: PanelId>(
     record_page(&panel, &user, resource, &key, &request, record, Operation::Edit).await
 }
 
-/// The edit or View page of `record`: its form as the user may see it, the record without the
-/// fields they may not see, the labels of its relationship selects' records, the URLs of its
-/// entries, its header's actions with what each is on the record, and the tabs of its relation
-/// managers with their tables (see `relation_managers::manager_props`). A View page that shows an
-/// infolist receives the states of its lazy sections' entries as optional props instead of option
-/// labels.
 async fn record_page<U: PanelUser>(
     panel: &AnyPanel<U>,
     user: &U,
@@ -1059,8 +957,6 @@ async fn record_page<U: PanelUser>(
     .without_ssr())
 }
 
-/// The resource's schema, with its form and its table's actions as `user` may see them, and what
-/// they may do with its fields.
 pub(super) async fn form_schema<U: PanelUser>(
     resource: &dyn Resource<U>,
     user: &U,
@@ -1076,15 +972,12 @@ pub(super) async fn form_schema<U: PanelUser>(
     Ok((schema, access))
 }
 
-/// Leaves the values of the fields that the user may not see out of `record`.
 pub(super) fn hide_fields(access: &FieldAccess, record: &mut Value) {
     if let Value::Object(record) = record {
         access.hide_in(record);
     }
 }
 
-/// The resource's [`visible_schema`] for `user`, with what they may do with its fields, and the
-/// schema as a `once` prop (see [`once_schema`]).
 pub(super) async fn page_schema<U: PanelUser>(
     panel: &AnyPanel<U>,
     user: &U,
@@ -1093,12 +986,7 @@ pub(super) async fn page_schema<U: PanelUser>(
     once_schema(panel, &**resource, visible_schema(&**resource, user).await?)
 }
 
-/// The schema, with what the user may do with its fields, and the schema as a `once` prop that the
-/// browser keeps from page to page, under a key that tells apart what each user may see in each
-/// locale with no query: a hash of the visible schema. The list, the create and the record pages
-/// send the same schema, so that a visit between them sends it once. The breadcrumbs of a resource
-/// of a cluster start with the cluster's, and the table of a panel that broadcasts is live, with no
-/// poll while a Reverb connection reaches the browser.
+// The list, the create and the record pages send the same schema, so that a visit between them sends it once.
 fn once_schema<U: PanelUser>(
     panel: &AnyPanel<U>,
     resource: &dyn Resource<U>,
@@ -1107,27 +995,22 @@ fn once_schema<U: PanelUser>(
     if let Some(cluster) = resource.identity().cluster() {
         schema.breadcrumbs.insert(0, cluster.breadcrumb(panel));
     }
-    schema.table.live = match panel.http.broadcasting {
-        true => Some(schema.table.live.unwrap_or_default()),
-        false => None,
-    };
+    schema.table.live = panel.http.broadcasting.then(|| schema.table.live.unwrap_or_default());
     // A live list reloads on the writes it follows rather than on an interval, as a live widget does.
     if schema.table.live.is_some() && crate::broadcast::is_connected(panel) {
         schema.table.polling_interval = None;
         schema.table.polling_toggle = false;
     }
-    let mut hasher = DefaultHasher::new();
-    serde_json::to_string(&schema)?.hash(&mut hasher);
-    let key = format!("halogen.schema.{}.{:016x}", schema.slug, hasher.finish());
+    let key = format!(
+        "halogen.schema.{}.{}",
+        schema.slug,
+        content_hash(serde_json::to_string(&schema)?)
+    );
     let sent = schema.clone();
     Ok((schema, access, inertia::lazy(async move || sent).once_as(key)))
 }
 
-/// The list's filters with the options of its relationship filters, which are related records the
-/// user may see, rather than the schema the browser keeps: each visit to the list reads them again,
-/// so that a related record created, renamed or deleted since shows, and a filter that has grown
-/// past its options' limit turns searchable. A table without relationship filters has none, and a
-/// partial reload of the list's records doesn't ask for them.
+// Read on each visit, so that a related record created, renamed or deleted since shows.
 fn filters_prop<U: PanelUser>(
     panel: &AnyPanel<U>,
     user: &U,
@@ -1161,12 +1044,6 @@ fn filters_prop<U: PanelUser>(
     })
 }
 
-/// The labels of the related records that the record's relationship selects have chosen, keyed by
-/// field, so that `operation`'s page shows them before any search: a `#[belongs_to_many]` field's
-/// as a list of options. A field the page hides or leaves out, or whose related records the user may
-/// not see, has none. A relationship select in a list's items has the options that its items chose,
-/// as a list too, under its path, as `sections.story.post_id`, which each item picks its own from,
-/// and so has a select whose options the server finds as the user types.
 pub(super) async fn option_labels<U: PanelUser>(
     panel: &AnyPanel<U>,
     user: &U,
@@ -1256,8 +1133,6 @@ pub(super) async fn option_labels<U: PanelUser>(
     Ok(labels)
 }
 
-/// The labels of the related records that the user's create page starts its relationship selects
-/// with, which their `default_with` chooses (see [`option_labels`]).
 pub(super) async fn default_labels<U: PanelUser>(
     panel: &AnyPanel<U>,
     user: &U,
@@ -1269,9 +1144,6 @@ pub(super) async fn default_labels<U: PanelUser>(
     option_labels(panel, user, resource, schema, &defaults, Operation::Create).await
 }
 
-/// The query string of an update: `_section=1` saves a section alone, as its
-/// [`SaveSectionAction`](crate::action::SaveSectionAction) asks, and `_autosave=1` is the save
-/// that the edit page makes on its own when its resource autosaves. Both stay on the edit page.
 #[laravel::query]
 pub(crate) struct UpdateQuery {
     #[serde(rename = "_section")]
@@ -1282,10 +1154,7 @@ pub(crate) struct UpdateQuery {
     autosave: bool,
 }
 
-/// Updates a record, or answers a Precognition request, which validates the update's input and
-/// writes nothing (D29). A section's save validates and writes the fields of its input alone, and
-/// leaves the others as they are. An autosave shows no toast, since the form's bar says it saved,
-/// and neither hook nor panel sends it elsewhere.
+// An autosave shows no toast, since the form's bar says it saved.
 pub(crate) async fn update<U: PanelUser, I: PanelId>(
     panel: Inject<Panel<U, I>>,
     Authenticated(user): Authenticated<U>,
@@ -1297,8 +1166,6 @@ pub(crate) async fn update<U: PanelUser, I: PanelId>(
     update_record(&panel, &user, &*resource, &key, query, input).await
 }
 
-/// Updates the record of `resource` whose route key is `key` from `input`, as [`update`] describes
-/// it, then goes to its page under the resource's slug.
 async fn update_record<U: PanelUser>(
     panel: &AnyPanel<U>,
     user: &U,
@@ -1341,9 +1208,12 @@ async fn update_record<U: PanelUser>(
         }
         Err(error) => Err(error),
     };
-    let toast = |saved: &SavedRecord| match query.autosave {
-        true => None,
-        false => saved_toast(panel, resource, saved, "resources.notifications.saved"),
+    let toast = |saved: &SavedRecord| {
+        if query.autosave {
+            None
+        } else {
+            saved_toast(panel, resource, saved, "resources.notifications.saved")
+        }
     };
     if resource.identity().is_simple() {
         return respond_with(panel, saved, toast, |_| Redirect::back());
@@ -1357,15 +1227,7 @@ async fn update_record<U: PanelUser>(
     })
 }
 
-/// A write redirects to the URL that `to` gives its result, with `message` as a toast. A write that
-/// fails goes back to the previous page with an error toast rather than replacing it with an error
-/// page, so that its form keeps what the user typed: a write that the policy denies, or that a
-/// resource hook halts with a client error such as `laravel::abort_with(409, "..")`, with the error's
-/// message; a missing record, or a server error, which is reported, with Halogen's message or the
-/// panel's wording of the status from [`error_notification`](Panel::error_notification). A panel
-/// [`without_error_notifications`](Panel::without_error_notifications) renders the error page
-/// instead. Invalid input stays a `422` with the fields' errors. With `APP_DEBUG`, a server error's
-/// toast tells its message and where it originated.
+// A failed write goes back with a toast rather than an error page, so that its form keeps what the user typed.
 pub(super) fn respond<U: PanelUser, T>(
     panel: &AnyPanel<U>,
     result: laravel::Result<T>,
@@ -1380,7 +1242,6 @@ pub(super) fn respond<U: PanelUser, T>(
     )
 }
 
-/// A write responds as [`respond`] does, with the toast that `toast` gives its result, if any.
 pub(super) fn respond_with<U: PanelUser, T>(
     panel: &AnyPanel<U>,
     result: laravel::Result<T>,

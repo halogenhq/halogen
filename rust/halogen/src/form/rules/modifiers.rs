@@ -1,7 +1,3 @@
-//! The rule modifiers that text and date fields share, as macros that each field's type expands.
-
-/// Gives a text field the rules on its length and format, each with its client hint. A field over
-/// more than text, written `text_rules!($ty<V, ..> where V: Text)`, gets them for text columns only.
 macro_rules! text_rules {
     ($ty:ident $(<$($p:ident),+> where $v:ident: $bound:path)?) => {
         impl<M $($(, $p)+)?> $ty<M $($(, $p)+)?> {
@@ -231,9 +227,7 @@ macro_rules! text_rules {
 
 pub(crate) use text_rules;
 
-/// Gives a date field the rules that compare its date with another date field's, written
-/// `date_rules!($ty<V, ..> where V: DateTime)`. The other field must be on the form, for the input
-/// to hold its value.
+// The other field must be on the form, for the input to hold its value.
 macro_rules! date_rules {
     ($ty:ident <$($p:ident),+> where $v:ident: $bound:path) => {
         impl<M, $($p),+> $ty<M, $($p),+> where $v: $bound {

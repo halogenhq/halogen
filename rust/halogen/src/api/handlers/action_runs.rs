@@ -1,6 +1,3 @@
-//! A resource's actions, `POST {api}/{resource}/actions/{action}`, which its `ApiAccess` opens with
-//! `action::<A>()` and `bulk_action::<A>()`.
-
 use std::collections::BTreeMap;
 
 use laravel::http::{StatusCode, header};
@@ -9,39 +6,16 @@ use laravel::validation::InvalidInput;
 use serde_json::{Map, Value, json};
 
 use super::{Call, Place, RouteParams, body};
+use crate::PanelUser;
 use crate::action::{BulkOutcome, RecordOutcome, version_text};
 use crate::ai::Operation;
 use crate::api::etag::IfMatch;
 use crate::api::problem;
-use crate::http::PanelUser;
 use crate::panel::AnyPanel;
 use crate::resource::exposed::{ClientSelection, ExposedAction, Ran, RunOn};
 use crate::table::option_text;
 
-/// Runs the action that the path names with the body's `selection` and `input`, through the same
-/// run as the MCP server's (see [`Exposed::run_action`](crate::resource::exposed::Exposed::run_action)):
-/// the action's `authorize` on each record, its input's rules, its rate limit, its transaction, and
-/// its write events with the API as their origin. It answers `200` with what it did with each
-/// selected record and the action's data: `{ "records": [{ "key", "title", "outcome", "reason" }],
-/// "data": .. }`.
-///
-/// - **An action of one record** takes `{ "keys": [key] }`, and an action of the resource as a whole
-///   no key. One that [requires the version](crate::ActionDefinition::requires_version) needs
-///   `If-Match`, as an update does: a `428` without it, and a `412` with the record as it is now for
-///   a version that it no longer has.
-/// - **A bulk action** takes `{ "keys": [..] }`, or `{ "all": true, "filters", "search", "read",
-///   "except": [..] }` for every record that the list's filters, search and tab find but those that
-///   `except` names, as the list's "select all" resolves it. One that requires the versions takes
-///   each selected record's `ETag` in `If-Match`, so it takes keys alone, and a record changed since
-///   is a `412` before any runs.
-/// - **A queued action** answers `202` once the run is checked, with the URL of its run in
-///   `Location`, which reads how it goes and, once it ends, its outcomes.
-///
-/// An action that the resource's `ApiAccess` doesn't open is a `404`. Invalid input is a `422` whose
-/// pointers are under `/input`, and a selection that the action can't take a `422` under
-/// `/selection`. The action's confirmation is the client's own to ask for: a call runs it. An action
-/// that answers with a file is a `406`, one that asks for the user's password a `423`, and no run
-/// offers an undo or a toast.
+// With `If-Match`, the selection takes keys alone, and a record changed since is a `412` before any runs.
 pub(crate) async fn store<U: PanelUser>(
     panel: &AnyPanel<U>,
     place: &Place,
@@ -50,9 +24,10 @@ pub(crate) async fn store<U: PanelUser>(
 ) -> laravel::Result<Response> {
     let name = params.action.clone().ok_or_else(|| laravel::abort(404))?;
     let call = Call::with(panel, &request, place, &params, |exposure| {
-        match exposure.bulk_actions().contains(&name.as_str()) {
-            true => Operation::BulkAction(&name),
-            false => Operation::Action(&name),
+        if exposure.bulk_actions().contains(&name.as_str()) {
+            Operation::BulkAction(&name)
+        } else {
+            Operation::Action(&name)
         }
     })
     .await?;
@@ -89,9 +64,10 @@ pub(crate) async fn store<U: PanelUser>(
         },
         RunOn::Records { selection, .. } => RunOn::Records {
             selection,
-            versions: match action.requires_version {
-                true => versions(&request, &keys)?,
-                false => BTreeMap::new(),
+            versions: if action.requires_version {
+                versions(&request, &keys)?
+            } else {
+                BTreeMap::new()
             },
         },
         RunOn::Resource => RunOn::Resource,
@@ -139,7 +115,6 @@ pub(crate) async fn store<U: PanelUser>(
     }
 }
 
-/// The body's `input`, an object, or an empty one without it.
 fn input(body: &Map<String, Value>) -> laravel::Result<Map<String, Value>> {
     match body.get("input") {
         None | Some(Value::Null) => Ok(Map::new()),
@@ -148,7 +123,6 @@ fn input(body: &Map<String, Value>) -> laravel::Result<Map<String, Value>> {
     }
 }
 
-/// The records that the body's `selection` names.
 #[derive(Debug, Clone, Default, PartialEq)]
 struct Selected {
     keys: Vec<String>,
@@ -198,14 +172,14 @@ impl Selected {
                 }
             }
         }
-        match invalid.is_empty() {
-            true => Ok(selected),
-            false => Err(invalid.into()),
+        if invalid.is_empty() {
+            Ok(selected)
+        } else {
+            Err(invalid.into())
         }
     }
 }
 
-/// What a run of a bulk action, when `is_bulk`, or of another action runs on, as `selected` names it.
 fn run_on(is_bulk: bool, selected: Selected) -> laravel::Result<RunOn> {
     if is_bulk {
         let narrows = selected.read.is_some()
@@ -245,20 +219,11 @@ fn run_on(is_bulk: bool, selected: Selected) -> laravel::Result<RunOn> {
     })
 }
 
-/// The version that a run on one record sends.
 enum Versioned {
-    /// The record's version, for an action that requires it, as `If-Match` names it.
     Version(Option<String>),
-    /// `If-Match` names another version.
     Stale,
 }
 
-/// The version that a run of `action` on the record whose route key is `key` sends: none for an
-/// action that requires none or a resource that checks none.
-///
-/// # Errors
-///
-/// A `428` without `If-Match` for an action that requires the version.
 async fn versioned<U: PanelUser>(
     call: &Call<'_, U>,
     request: &Request,
@@ -275,12 +240,7 @@ async fn versioned<U: PanelUser>(
     })
 }
 
-/// The versions that `If-Match` sends of the records whose route keys are `keys`, as text: none
-/// for `*`, which runs whatever their versions.
-///
-/// # Errors
-///
-/// A `428` without `If-Match`, or with no tag for one of the records.
+// None for `*`, which runs whatever their versions.
 fn versions(request: &Request, keys: &[String]) -> laravel::Result<BTreeMap<String, String>> {
     let header = request.header("if-match").ok_or_else(problem::precondition_required)?;
     let asked = IfMatch::parse(header);
@@ -297,8 +257,6 @@ fn versions(request: &Request, keys: &[String]) -> laravel::Result<BTreeMap<Stri
         .collect()
 }
 
-/// `error`, of a selection that the run can't resolve, with its failed parts under the body's
-/// `selection`.
 fn in_selection(error: laravel::Error) -> laravel::Error {
     let Some(invalid) = error.downcast_ref::<InvalidInput>() else {
         return error;
@@ -316,7 +274,6 @@ fn in_selection(error: laravel::Error) -> laravel::Error {
     moved.into()
 }
 
-/// The answer of a run that ended during the request: what it did with each record, and its data.
 fn answered(outcome: &BulkOutcome, data: Option<Value>) -> laravel::Result<Response> {
     let records = outcome.to_schema().records;
     Ok((

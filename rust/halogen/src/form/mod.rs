@@ -292,7 +292,6 @@ impl<M: 'static> Form<M> {
         self.components.iter().flat_map(|component| component.form_actions())
     }
 
-    /// Every step of the form's wizards, in order.
     pub(crate) fn steps(&self) -> impl Iterator<Item = &Step<dyn FormComponent<M>>> {
         self.components.iter().flat_map(|component| component.steps())
     }
@@ -313,7 +312,6 @@ impl<M: 'static> Form<M> {
         entry_states(entries, operation, record, attributes)
     }
 
-    /// The names of the form's entries, including those inside layouts.
     pub(crate) fn entry_names(&self) -> impl Iterator<Item = &'static str> {
         self.components
             .iter()
@@ -344,8 +342,7 @@ impl<M: 'static> Form<M> {
         self.object_json_schema(operation, access, true)
     }
 
-    /// [`json_schema`](Self::json_schema), closed to other keys when `closed`, which a list's item
-    /// isn't, since a has-many repeater's item holds its record's key too.
+    // A has-many repeater's item holds its record's key too, so a list's item isn't closed to other keys.
     pub(crate) fn object_json_schema(&self, operation: Operation, access: &FieldAccess, closed: bool) -> Schema {
         fields_json_schema(self.fields(), operation, access, closed)
     }
@@ -360,13 +357,10 @@ impl<M: 'static> Form<M> {
             .collect()
     }
 
-    /// The fields that `operation`'s page lets a user with `access` change, but a current password
-    /// and a field that the server fills on create.
     fn fillable<'a>(&'a self, operation: Operation, access: &'a FieldAccess) -> impl Iterator<Item = &'a Field> {
         fillable(self.fields(), operation, access)
     }
 
-    /// The input that `operation` writes, as [`resolve`](Self::resolve) keeps it.
     #[cfg(test)]
     pub(crate) fn dehydrate(
         &self,
@@ -384,8 +378,6 @@ impl<M: 'static> Form<M> {
         self.access_of(user).await
     }
 
-    /// [`access`](Self::access) for a user of any type, with what they may do with the fields of each
-    /// list's items.
     pub(crate) async fn access_of(&self, user: &(dyn Any + Send + Sync)) -> laravel::Result<FieldAccess> {
         let mut access = FieldAccess::default();
         for restriction in self.components.iter().flat_map(|component| component.restrictions()) {
@@ -467,8 +459,6 @@ impl<M: 'static> Form<M> {
     }
 }
 
-/// [`Form::json_schema`] of the form whose fields are `fields`, as a resource's schema hands them
-/// out without the form's type, closed to other keys when `closed`.
 pub(crate) fn fields_json_schema<'a>(
     fields: impl Iterator<Item = &'a Field>,
     operation: Operation,
@@ -486,8 +476,6 @@ pub(crate) fn fields_json_schema<'a>(
     json_schema::object(properties, required, closed)
 }
 
-/// Those of `fields` that `operation`'s page lets a user with `access` change, but a current
-/// password and a field that the server fills on create.
 fn fillable<'a>(
     fields: impl Iterator<Item = &'a Field>,
     operation: Operation,
@@ -512,13 +500,8 @@ pub struct FieldAccess {
     hidden: Vec<&'static str>,
     read_only: Vec<&'static str>,
     defaults: BTreeMap<&'static str, Value>,
-    /// The `visible_for` of the layouts that the user may not see.
     denied: Vec<FieldAbility>,
-    /// The relationship selects whose option forms the user may open, with whether they may create
-    /// a related record and edit the chosen one, which the related model's resource allows.
     option_forms: BTreeMap<&'static str, OptionFormGrant>,
-    /// What the user may do with the fields of each list's items, by the list's name, or for a
-    /// builder's blocks of a type, the list's name and the type, as `sections.sponsor`.
     items: BTreeMap<String, FieldAccess>,
 }
 
@@ -533,7 +516,6 @@ pub struct OptionFormGrant {
 }
 
 impl FieldAccess {
-    /// Whether the layout `visible_for` this ability is hidden from the user.
     fn is_denied(&self, ability: &FieldAbility) -> bool {
         self.denied.contains(ability)
     }
@@ -572,12 +554,10 @@ impl FieldAccess {
         self.option_forms.get(field).copied().unwrap_or_default()
     }
 
-    /// Lets the user open the option forms of the relationship select `field` as `grant` says.
     pub(crate) fn grant_option_form(&mut self, field: &'static str, grant: OptionFormGrant) {
         self.option_forms.insert(field, grant);
     }
 
-    /// Marks the option forms that the user may open on the props of the field `field`.
     pub(crate) fn show_option_forms(&self, field: &str, props: &mut Map<String, Value>) {
         let grant = self.option_form(field);
         for (key, granted) in [("createOptionForm", grant.create), ("editOptionForm", grant.edit)] {
@@ -587,8 +567,6 @@ impl FieldAccess {
         }
     }
 
-    /// Starts the user's create page with `value` for the field `field`, which the create page's URL
-    /// asks for.
     pub(crate) fn fill(&mut self, field: &'static str, value: Value) {
         self.defaults.insert(field, value);
     }
@@ -602,8 +580,6 @@ impl FieldAccess {
             .collect()
     }
 
-    /// Keeps the user from writing any field of `form` other than `fields`, as a section's save
-    /// writes its own alone.
     pub(crate) fn lock_others<M: 'static>(&mut self, form: &Form<M>, fields: &[String]) {
         for field in form.fields() {
             if !fields.iter().any(|name| name == field.name()) && !self.read_only.contains(&field.name()) {
@@ -612,8 +588,6 @@ impl FieldAccess {
         }
     }
 
-    /// `value`, a value of the field `field`, without the values of its items' fields that the user
-    /// may not see, or null when the field itself is hidden from them.
     pub(crate) fn shown_value(&self, field: &str, value: Value) -> Value {
         let mut record = Map::from_iter([(field.to_owned(), value)]);
         self.hide_in(&mut record);
@@ -651,8 +625,6 @@ impl FieldAccess {
 
 #[cfg(test)]
 impl FieldAccess {
-    /// What a user may do who may not see `fields` within the items of each list of `items`, such
-    /// as `members`, or of a builder's blocks of one type, as `sections.sponsor`.
     pub(crate) fn hiding_item_fields(items: &[&str], fields: &[&'static str]) -> Self {
         let hidden = || Self {
             hidden: fields.to_vec(),
@@ -715,7 +687,6 @@ macro_rules! tuple_components {
     };
 }
 
-/// Calls `$m!` for every tuple arity from 1 to 32, with the type parameters `T1` to `T32`.
 macro_rules! tuples {
     ($m:ident) => {
         $crate::form::tuples!(@ $m [T1] [

@@ -3,32 +3,20 @@ use laravel::http::{Method, Middleware, Next, StatusCode};
 use laravel::prelude::*;
 
 use crate::events::{ACTOR, AuthorizationDenied, Origin, PANEL, dispatch_security};
-use crate::http::{PanelUser, memo};
+use crate::http::memo;
 use crate::panel::AnyPanel;
-use crate::{Admin, Panel, PanelId};
+use crate::{Admin, Panel, PanelId, PanelUser};
 
-/// Lets in only logged-in users that the panel's access rule allows. Guests go to the panel's
-/// login page, or to the application's when the panel has none.
-///
-/// The request's context then holds the user's key and the panel's path as the hidden values
-/// [`ACTOR`] and [`PANEL`], which the jobs and workflows that the request starts inherit. A `403` to
-/// the user, from the access rule or from the route, dispatches [`AuthorizationDenied`], as does a
-/// denied write that goes back to its form with the denial as a toast.
 pub(crate) struct Authenticate<U, P: PanelId = Admin>(pub Panel<U, P>);
 
-/// The hidden context value that marks a request whose `403` a handler answered otherwise, such as a
-/// denied write that goes back to its page with a toast.
 const DENIED: &str = "halogen.denied";
 
-/// Marks the request as denied, for a handler that answers its `403` with something else, so that
-/// [`Authenticate`] still dispatches [`AuthorizationDenied`].
+// For a handler that answers its `403` with something else, so that `Authenticate` still dispatches
+// `AuthorizationDenied`.
 pub(crate) fn note_denial() {
     laravel::context::add_hidden(DENIED, true);
 }
 
-/// What the panel's access rule says of `user`, which a request decides once: the props that
-/// [`HandleInertiaRequests`](super::HandleInertiaRequests) shares ask first, and [`Authenticate`]
-/// reuses the answer.
 pub(crate) async fn panel_access<U: PanelUser>(panel: &AnyPanel<U>, user: &U) -> laravel::Result<Access> {
     let id = (panel.path.to_string(), serde_json::to_string(&user.auth_id())?);
     memo::once(
@@ -83,10 +71,6 @@ impl<U: PanelUser, P: PanelId> Middleware for Authenticate<U, P> {
     }
 }
 
-/// Lets in guests besides the users that [`Authenticate`] lets in, on the routes that a panel with
-/// [`guest_access`](Panel::guest_access) opens to guests: the resources' lists and View pages, whose
-/// handlers authorize a guest under the resource's policy. A logged-in user goes through
-/// [`Authenticate`], the panel's access rule included.
 pub(crate) struct AllowGuests<U, P: PanelId = Admin>(pub Authenticate<U, P>);
 
 impl<U: PanelUser, P: PanelId> Middleware for AllowGuests<U, P> {
@@ -101,8 +85,6 @@ impl<U: PanelUser, P: PanelId> Middleware for AllowGuests<U, P> {
     }
 }
 
-/// What a guest whom a resource's policy denies receives: on a visit to a page, the panel's login
-/// page, which returns them to the page once they log in, or else `denial`, the policy's answer.
 pub(crate) fn deny_guest<U: PanelUser>(
     panel: &AnyPanel<U>,
     request: &Request,

@@ -1,5 +1,3 @@
-//! Dashboards: pages of widgets, which read the typed filters that each dashboard's form sets.
-
 use std::any::{Any, TypeId};
 use std::future::Future;
 use std::sync::Arc;
@@ -126,22 +124,13 @@ pub trait Dashboard: PanelPage {
     }
 }
 
-/// A dashboard that [`Panel::dashboard`](crate::Panel::dashboard) registered, with its type erased.
 pub(crate) trait AnyDashboard<U>: Send + Sync + 'static {
-    /// Whether `user` may open the dashboard, with the denial's message.
     fn authorize<'a>(&'a self, user: &'a U) -> BoxFuture<'a, Access>;
 
-    /// The props of the dashboard for `user` at `query_string`: its schema, its filters' values,
-    /// errors and chosen records' labels, and its widgets' data.
     fn props<'a>(&'a self, panel: &'a AnyPanel<U>, user: &'a U, query_string: &'a str) -> BoxFuture<'a, Props>;
 
-    /// What keeps the panel's `widgets`, which the home dashboard shows after its own, from showing
-    /// on it: one that shares a name with another of the dashboard's own, and a widget that the
-    /// dashboard leaves out and the panel doesn't add.
     fn panel_widget_problems(&self, widgets: &[WidgetConfiguration<U>]) -> Vec<String>;
 
-    /// The options of the filter `field` for `user`: a relationship select's records that `search`
-    /// finds, or the options of a select that follows another filter for `parent`.
     fn options<'a>(
         &'a self,
         panel: &'a AnyPanel<U>,
@@ -153,20 +142,15 @@ pub(crate) trait AnyDashboard<U>: Send + Sync + 'static {
 }
 
 pub(crate) struct RegisteredDashboard<D: Dashboard> {
-    /// The dashboard's path under the panel, after its cluster's when it joins one: empty for the
-    /// home dashboard.
     path: String,
-    /// Adds its routes, as the panel's handlers that it was registered with.
     routes: fn(&Self, &mut Router),
     filters: Form<D::Filters>,
     widgets: Vec<WidgetConfiguration<D::User, D::Filters>>,
-    /// The names of the panel's widgets that it leaves out.
     without: Vec<&'static str>,
     actions: PageActions<D>,
 }
 
 impl<D: Dashboard> RegisteredDashboard<D> {
-    /// Builds the dashboard's filters form, its widgets and its header actions, for the panel `I`.
     pub(crate) fn new<I: PanelId>() -> Self {
         let (widgets, without) = D::widgets(Widgets::new()).into_parts();
         let path = match D::CLUSTER {
@@ -183,22 +167,14 @@ impl<D: Dashboard> RegisteredDashboard<D> {
         }
     }
 
-    /// The dashboard's widgets, in order.
     pub(crate) fn widgets(&self) -> &[WidgetConfiguration<D::User, D::Filters>] {
         &self.widgets
     }
 
-    /// Whether the dashboard is the panel's home page, at the panel's own path.
     pub(crate) fn is_home() -> bool {
         D::SLUG.is_empty()
     }
 
-    /// What keeps the dashboard from booting, each naming the dashboard `name`: the home dashboard in
-    /// a cluster, whose path is the panel's own, a dashboard at a slug of its own without a title, or
-    /// that leaves out the panel's widgets, which only the home dashboard shows, a widget placed on a
-    /// resource's page, or filters whose fields read one another in a cycle, or need what only a
-    /// resource has: a `unique` rule, which needs a table, a relationship select whose related model
-    /// the builder can't tell, or an `after_state_updated`, which only a resource's form runs.
     pub(crate) fn problems(&self, name: &str) -> Vec<String> {
         let mut problems = Vec::new();
         if let (true, Some(cluster)) = (Self::is_home(), D::CLUSTER) {
@@ -249,7 +225,6 @@ impl<D: Dashboard> RegisteredDashboard<D> {
         problems
     }
 
-    /// The dashboard's schema, with every field of its filters and every header action.
     pub(crate) fn schema(&self) -> schema::Dashboard {
         let form = self.filters.to_schema();
         schema::Dashboard {
@@ -265,8 +240,6 @@ impl<D: Dashboard> RegisteredDashboard<D> {
         }
     }
 
-    /// Whether the home dashboard shows the panel's `widget` after its own: one that it neither lists
-    /// itself nor leaves out.
     fn shows_panel_widget(&self, widget: &WidgetConfiguration<D::User>) -> bool {
         !self.without.contains(&widget.name()) && self.widgets.iter().all(|own| own.name() != widget.name())
     }
@@ -445,13 +418,11 @@ impl<D: Dashboard> AnyPage<D::User> for RegisteredDashboard<D> {
 }
 
 impl<D: Dashboard> RegisteredDashboard<D> {
-    /// Adds the dashboard's routes, to the handlers of the panel `I`.
     fn add_routes<I: PanelId>(&self, route: &mut Router) {
         crate::http::routes::dashboard_routes::<D, I>(route, &page_path(&self.path), Self::is_home());
     }
 }
 
-/// The path of the dashboard at `path` under the panel: the panel's own for the home dashboard.
 fn page_path(path: &str) -> String {
     match path {
         "" => String::new(),
@@ -459,7 +430,6 @@ fn page_path(path: &str) -> String {
     }
 }
 
-/// The panel's registered dashboard `D`.
 pub(crate) fn find<D: Dashboard>(panel: &AnyPanel<D::User>) -> laravel::Result<&RegisteredDashboard<D>> {
     panel
         .pages

@@ -1,46 +1,35 @@
-//! The JSON Schemas 2020-12 of what a write takes, for the clients that write without the panel's
-//! pages, as MCP's tools and the HTTP API do. Each one is inline and self-contained: no `$schema`,
-//! which 2020-12 is by default for both, and no `$ref`.
-
 use schemars::Schema;
 use serde_json::{Map, Value, json};
 
-/// A ULID: 26 letters of Crockford's base 32, in either case, the first of them `0` to `7` so that
-/// it fits 128 bits, as laravel-rust's `ulid` rule checks it.
+// Crockford's base 32, in either case, the first letter `0` to `7` so that it fits 128 bits, as laravel-rust's `ulid`
+// rule checks it.
 pub(crate) const ULID: &str = "[0-7][0-9A-HJKMNP-TV-Za-hjkmnp-tv-z]{25}";
 
-/// `value`, an object or a boolean, as a schema.
 #[track_caller]
 pub(crate) fn schema(value: Value) -> Schema {
     Schema::try_from(value).expect("a JSON Schema is an object or a boolean")
 }
 
-/// The schema that every value passes.
 pub(crate) fn any() -> Schema {
     Schema::from(true)
 }
 
-/// A string of `format`, such as `date-time`.
 pub(crate) fn string_of(format: &str) -> Schema {
     schema(json!({ "type": "string", "format": format }))
 }
 
-/// A string that `pattern` matches whole.
 pub(crate) fn string_matching(pattern: &str) -> Schema {
     schema(json!({ "type": "string", "pattern": anchored(pattern) }))
 }
 
-/// `pattern`, which matches a whole value, as JSON Schema's `pattern`, which matches anywhere.
 pub(crate) fn anchored(pattern: &str) -> String {
     format!("^(?:{pattern})$")
 }
 
-/// An array whose items are `items`.
 pub(crate) fn array_of(items: Schema) -> Schema {
     schema(json!({ "type": "array", "items": items }))
 }
 
-/// An object of `properties`, of which `required` must be given, closed to any other when `closed`.
 pub(crate) fn object(properties: Map<String, Value>, required: Vec<&str>, closed: bool) -> Schema {
     let mut object = Map::new();
     object.insert("type".into(), "object".into());
@@ -54,20 +43,20 @@ pub(crate) fn object(properties: Map<String, Value>, required: Vec<&str>, closed
     Schema::from(object)
 }
 
-/// One of `choices`, each a value and its label, as titled constants.
 pub(crate) fn one_of(choices: impl IntoIterator<Item = (Value, String)>) -> Schema {
     let choices: Vec<Value> = choices
         .into_iter()
-        .map(|(value, label)| match label.is_empty() {
-            true => json!({ "const": value }),
-            false => json!({ "const": value, "title": label }),
+        .map(|(value, label)| {
+            if label.is_empty() {
+                json!({ "const": value })
+            } else {
+                json!({ "const": value, "title": label })
+            }
         })
         .collect();
     schema(json!({ "oneOf": choices }))
 }
 
-/// `schema`, or `null`. A schema that names its types takes `null` among them, and its enum or its
-/// choices take it too; any other is one of itself and `null`.
 pub(crate) fn nullable(schema: Schema) -> Schema {
     let Some(object) = schema.as_object() else {
         return schema;
@@ -96,7 +85,6 @@ pub(crate) fn nullable(schema: Schema) -> Schema {
     Schema::from(object)
 }
 
-/// The first type that `schema` names, but `null`.
 pub(crate) fn type_of(schema: &Schema) -> Option<&str> {
     match schema.get("type")? {
         Value::String(name) => Some(name),
@@ -105,8 +93,6 @@ pub(crate) fn type_of(schema: &Schema) -> Option<&str> {
     }
 }
 
-/// An option's text, as a select sends it, as the JSON value of a schema of type `kind`: a number,
-/// a boolean or the text itself.
 pub(crate) fn typed(text: &str, kind: Option<&str>) -> Value {
     let parsed = match kind {
         Some("integer") => text.parse::<i64>().map(Value::from).ok(),
@@ -126,8 +112,6 @@ pub(crate) mod testing {
     use schemars::Schema;
     use serde_json::Value;
 
-    /// A validator of `schema`, which must itself be a valid 2020-12 schema, with its formats
-    /// checked.
     #[track_caller]
     pub(crate) fn validator(schema: &Schema) -> Validator {
         if let Err(error) = jsonschema::meta::validate(schema.as_value()) {
@@ -140,7 +124,6 @@ pub(crate) mod testing {
             .expect("the schema compiles")
     }
 
-    /// Asserts that `schema` takes each of `valid` and none of `invalid`.
     #[track_caller]
     pub(crate) fn assert_takes(schema: &Schema, valid: &[Value], invalid: &[Value]) {
         let validator = validator(schema);
@@ -203,7 +186,6 @@ mod tests {
         assert_eq!(typed("draft", Some("integer")), json!("draft"));
     }
 
-    /// Asserts that `T`'s schema takes each of `valid`, which `T` decodes too, and none of `invalid`.
     #[track_caller]
     fn assert_column<T: FormValue>(valid: &[Value], invalid: &[Value]) {
         assert_takes(&T::json_schema(), valid, invalid);
@@ -265,7 +247,6 @@ mod tests {
         assert_column::<Value>(&[json!({ "any": ["thing"] })], &[]);
     }
 
-    /// The JSON Schema of `component`'s field.
     fn schema_of(component: impl FormComponent<Post>) -> Schema {
         component.fields()[0].json_schema()
     }
@@ -354,7 +335,6 @@ mod tests {
         assert_takes(&schema, &[json!(12)], &[json!("Ada"), json!(1.5)]);
     }
 
-    /// A speaker of a talk, an item of `Post::speakers`.
     #[derive(Debug, Serialize, Deserialize)]
     struct Speaker {
         name: String,

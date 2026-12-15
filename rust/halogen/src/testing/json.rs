@@ -131,8 +131,6 @@ impl AssertsHalogenJson for TestResponse {
     }
 }
 
-/// Asserts that `response` is a `422` of the contract's `ValidationErrorResponse`, with an error on
-/// each of `fields`.
 #[track_caller]
 fn assert_invalid<'a>(response: &'a TestResponse, fields: &[&str]) -> &'a TestResponse {
     let status = response.status();
@@ -173,7 +171,6 @@ pub struct OptionPage {
     pub total: u64,
 }
 
-/// The successful answer of `response` as `T`, once the contract has checked it as `wire`.
 #[track_caller]
 fn read<T: DeserializeOwned>(response: &TestResponse, wire: Wire, what: &str) -> T {
     let status = response.status();

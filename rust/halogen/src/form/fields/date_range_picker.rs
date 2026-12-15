@@ -9,7 +9,6 @@ use crate::i18n::Label;
 use crate::model_column::{DateTime, ModelColumn};
 use crate::schema::{self, ColumnSpan, Responsive, Visibility};
 
-/// Calls a picker's modifier on both ends of `$range`.
 macro_rules! both {
     ($range:ident, $($call:tt)+) => {{
         let mut range = $range;
@@ -275,7 +274,6 @@ impl<M, S, E> DateRangePicker<M, S, E> {
         self
     }
 
-    /// Hides the range and both its ends wherever `layout` hides.
     fn add_visibility(&mut self, layout: &Visibility) {
         let visibility = &mut self.visibility;
         hide_within(
@@ -326,7 +324,6 @@ impl<M: 'static, S: 'static, E: 'static> FormComponent<M> for DateRangePicker<M,
     }
 }
 
-/// A moment that a range's end holds, as its picker sends it: both ends hold the same kind.
 #[derive(Debug, Clone, Copy, PartialEq)]
 enum Moment {
     Instant(Timestamp),
@@ -354,8 +351,8 @@ impl Moment {
     }
 }
 
-/// The end of a range, which is on or after its start. An end or a start that is no date is left for
-/// its own field to reject, so that a start that isn't one names only the start.
+// An end or a start that is no date is left for its own field to reject, so that a start that isn't one names only the
+// start.
 #[derive(Debug, Clone, Copy)]
 struct EndsFromStart {
     start: &'static str,
@@ -388,7 +385,6 @@ mod tests {
     use crate::form::Form;
     use crate::model_column::fixtures::Post;
 
-    /// The errors of `input`, validated without waiting.
     fn errors(form: &Form<Post>, input: Value) -> Vec<String> {
         let Value::Object(input) = input else { unreachable!() };
         let rules = form.rules(Operation::Edit, |_| -> Rule { unreachable!("no field is unique") });

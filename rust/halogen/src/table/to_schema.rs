@@ -1,5 +1,3 @@
-//! The table's schema, and the problems that fail its resource's boot.
-
 use serde_json::Value;
 
 use super::group::GroupSpec;
@@ -18,8 +16,6 @@ impl<M: 'static> Table<M> {
         self.to_titled_schema(None)
     }
 
-    /// The table's schema, for records whose title is the column `title`, which the record's card
-    /// takes as its heading unless a column of the table takes a place on the card itself.
     pub(crate) fn to_titled_schema(&self, title: Option<&str>) -> schema::Table {
         let layout = self.filters_layout.unwrap_or_default();
         let mut table =
@@ -142,16 +138,11 @@ impl<M: 'static> Table<M> {
         problems
     }
 
-    /// Whether the table shows a column named `name`.
     fn is_shown(&self, name: &str) -> bool {
         self.iter_columns().any(|column| column.name() == name)
     }
 }
 
-/// What the table of `owner`, a resource, whose schema is `table`, names that the resource
-/// lacks: a column's `action` that isn't among its record actions, and an empty state's action
-/// that isn't among the list page's header actions, `headers.index`. The panel fails to boot on
-/// them.
 pub(crate) fn action_problems(owner: &str, table: &schema::Table, headers: &PageHeaders) -> Vec<String> {
     let has = |items: &[ActionItem], name: &str| {
         items
@@ -181,8 +172,6 @@ pub(crate) fn action_problems(owner: &str, table: &schema::Table, headers: &Page
     problems
 }
 
-/// The width of a popover whose filters show in `columns`: a size wider than the container size
-/// from which the most of them show, which leaves room for the popover's padding.
 fn fitting_width(columns: &Responsive<u8>) -> Width {
     let mut widest = (columns.get(None).copied().unwrap_or(1), None);
     for size in ContainerSize::ALL {

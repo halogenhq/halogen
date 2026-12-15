@@ -1,5 +1,3 @@
-//! A row of actions among a form's components.
-
 use std::marker::PhantomData;
 
 use super::{Field, FormComponent};
@@ -81,7 +79,6 @@ impl<M: Send + Sync + 'static> FormActions<M> {
         self
     }
 
-    /// The row's actions, which a layout shows in a place of its own, such as a section's header.
     pub(crate) fn into_entries(self) -> Vec<FormActionEntry> {
         self.actions
     }

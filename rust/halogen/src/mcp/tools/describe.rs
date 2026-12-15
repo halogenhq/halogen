@@ -1,15 +1,11 @@
-//! `describe-resources`: the resources that the client reaches, or one of them, with what it may
-//! read and write of each, which the model reads before it lists, reads or writes their records.
-
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 
 use super::{Answer, Call, Failure, Tool, allowed, can, reachable, run_action, unknown_resource};
-use crate::Resource;
 use crate::ai::Operation;
-use crate::http::PanelUser;
 use crate::resource::exposed::Interface;
+use crate::{PanelUser, Resource};
 
 #[derive(Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
@@ -81,7 +77,6 @@ pub(super) async fn call<U: PanelUser>(call: &Call<'_, U>, arguments: Arguments)
     })
 }
 
-/// What the client may read and write of `resource`.
 async fn describe<U: PanelUser>(call: &Call<'_, U>, resource: &dyn Resource<U>) -> Result<Value, Failure> {
     let schema = call.exposed(resource).schema().await?;
     let exposure = Interface::Mcp.exposure(resource);
@@ -120,22 +115,23 @@ async fn describe<U: PanelUser>(call: &Call<'_, U>, resource: &dyn Resource<U>) 
         .panel
         .parent_of(resource)
         .map(|parent| json!({ "resource": parent.identity().slug(), "required": true }));
-    let create = match tools.contains(&Tool::CreateRecord.name()) {
-        false => Value::Null,
-        true if !schema.create_requires.is_empty() => {
-            tools.retain(|&tool| tool != Tool::CreateRecord.name());
-            json!({
-                "unavailable": format!(
-                    "A record can't be created here: it requires {}, which only the panel's pages fill.",
-                    schema.create_requires.join(", ")
-                ),
-            })
-        }
-        true => schema.create,
+    let create = if !tools.contains(&Tool::CreateRecord.name()) {
+        Value::Null
+    } else if schema.create_requires.is_empty() {
+        schema.create
+    } else {
+        tools.retain(|&tool| tool != Tool::CreateRecord.name());
+        json!({
+            "unavailable": format!(
+                "A record can't be created here: it requires {}, which only the panel's pages fill.",
+                schema.create_requires.join(", ")
+            ),
+        })
     };
-    let update = match tools.contains(&Tool::UpdateRecord.name()) {
-        true => schema.update,
-        false => Value::Null,
+    let update = if tools.contains(&Tool::UpdateRecord.name()) {
+        schema.update
+    } else {
+        Value::Null
     };
     let actions: Vec<Value> = schema
         .actions

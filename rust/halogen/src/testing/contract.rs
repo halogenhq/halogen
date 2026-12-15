@@ -1,49 +1,23 @@
-//! The contract's checks of what a feature test receives, with the `contract-checks` feature: every
-//! page's props, its flash and its errors, and the JSON that the test kit reads (the global search,
-//! a form's state, a select's options and option form, an action's modal, an upload's token, a JSON
-//! request's validation errors and the HTTP API's problems), each validated against Halogen's contract
-//! (`halogen_schema::contract`), so that a backend that drifts from the wire fails its host's tests.
-//! Without the feature, nothing is checked.
-
 use serde_json::Value;
 
-/// A part of the wire, by its definition in the contract.
 #[derive(Debug, Clone)]
 #[cfg_attr(not(feature = "contract-checks"), allow(dead_code))]
 pub(crate) enum Wire {
-    /// The props of the Inertia page whose component this is: a page of Halogen's has the props that
-    /// the contract's `InertiaPage` gives its component, and a host's page `HostPageProps`.
     PageProps(String),
-    /// The props that a partial reload of a page of Halogen's, whose component this is, carries: each
-    /// one as the page's props describe it, with none that they don't.
     PartialPageProps(String),
-    /// The flash data that a page receives.
     Flash,
-    /// The validation errors of a page.
     ValidationErrors,
-    /// The global search's groups of results.
     GlobalSearch,
-    /// What a form's hook or action changed in the form.
     FormStatePatch,
-    /// The options that a relationship select's option search answers.
     Options,
-    /// A page of a relationship select's options, which its option search answers with `?page=`.
     OptionPage,
-    /// The modal of a relationship select's option form.
     OptionForm,
-    /// What an action's modal shows of one record.
     ActionModal,
-    /// The token that an upload answers.
     UploadToken,
-    /// The errors of a `422` to a JSON request.
     ValidationErrorResponse,
-    /// An error of the panel's HTTP API.
     Problem,
 }
 
-/// Panics when `value` isn't what the contract describes as `wire`, naming the test, `what` the value
-/// is (such as the props of the page `Halogen/Resources/Index`), and each error's JSON pointer and
-/// rule.
 #[track_caller]
 pub(crate) fn assert_contract(wire: Wire, what: &str, value: &Value) {
     if let Err((definition, problems)) = check(&wire, value) {
@@ -142,15 +116,13 @@ fn check(wire: &Wire, value: &Value) -> Result<(), (String, Vec<String>)> {
             format!("  at `{pointer}`: {error} (rule `{}`)", error.schema_path())
         })
         .collect();
-    match problems.is_empty() {
-        true => Ok(()),
-        false => Err((definition, problems)),
+    if problems.is_empty() {
+        Ok(())
+    } else {
+        Err((definition, problems))
     }
 }
 
-/// The schema of a partial reload of the page props at `definition`, such as
-/// `pages.schema.json#/$defs/ResourcesIndexProps`: the props that every page shares and the page's
-/// own, each optional, and no other.
 #[cfg(feature = "contract-checks")]
 fn partial(definition: &str) -> Value {
     use halogen_schema::contract::{BASE, file};

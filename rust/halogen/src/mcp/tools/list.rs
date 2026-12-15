@@ -1,13 +1,10 @@
-//! `list-records`: a page of a resource's records, through its scope and its list's own filters,
-//! sorts and search, each row the table's projection without what the user may not see.
-
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value};
 
 use super::{Answer, Call, Failure, Key, truncated};
+use crate::PanelUser;
 use crate::ai::Operation;
-use crate::http::PanelUser;
 use crate::resource::exposed::{ListRequest, MAX_PER_PAGE};
 
 #[derive(Deserialize, JsonSchema)]

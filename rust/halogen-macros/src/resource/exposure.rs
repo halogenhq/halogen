@@ -1,19 +1,10 @@
-//! What a resource opens to the panel's MCP server and its HTTP API: its `fn mcp`, its reads unless
-//! it declares one, and its `fn api`, nothing unless it declares one, each read once by the
-//! constructor, with the boot check that every action, bulk action and relation manager that they
-//! open is one that the resource has.
-
 use proc_macro2::TokenStream;
 use quote::quote;
 
 use super::Declaration;
 
-/// The interfaces, each by its hook, which is also its module of `halogen`, and the type it returns.
 const INTERFACES: [(&str, &str); 2] = [("mcp", "McpAccess"), ("api", "ApiAccess")];
 
-/// The constructor's code that reads the hooks into `mcp` and `api`, whose trait defaults read the
-/// records under the policies and open nothing to the API, and checks them against the action lists
-/// and the relation managers, which it runs after.
 pub(super) fn exposures(declaration: &Declaration) -> syn::Result<TokenStream> {
     let resource = declaration.resource;
     let mut code = TokenStream::new();
@@ -73,9 +64,6 @@ pub(super) fn exposures(declaration: &Declaration) -> syn::Result<TokenStream> {
     Ok(code)
 }
 
-/// The methods that hand out what the resource opens, and what a client outside the panel's pages
-/// reads of it: its schema from the typed form, table and actions, and its records' attributes that
-/// link to related records.
 pub(super) fn methods(user: &syn::Path) -> TokenStream {
     quote! {
         fn mcp_access(&self) -> &::halogen::Exposure {

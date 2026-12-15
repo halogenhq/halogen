@@ -1,28 +1,16 @@
-//! A resource over a model with soft deletes: its trash, restore and force delete.
-
 use proc_macro2::TokenStream;
 use quote::{quote, quote_spanned};
 
 use super::Context;
 use crate::args::Args;
 
-/// What a resource that soft-deletes its records (`soft_deletes = Comment::deleted_at`) generates,
-/// and what stands for it in one that doesn't.
 pub(super) struct SoftDeleting {
-    /// `untrashed` and `trashed_scope`, which every resource and relation manager has.
     pub(super) items: TokenStream,
-    /// The write that deletes a record: an update of its deletion time, or the model's delete.
     pub(super) delete: TokenStream,
-    /// The items of `impl ModelResource` that say whether a record is in the trash.
     pub(super) model_resource: TokenStream,
-    /// `impl SoftDeletes`, with the writes that restore a record and delete it for good.
     pub(super) soft_deletes_impl: TokenStream,
-    /// The methods of the resource's `impl Resource` that restore its records.
     pub(super) resource_methods: TokenStream,
-    /// The arms of `allows` for `restore` and `force_delete`.
     pub(super) abilities: TokenStream,
-    /// The built-in actions that the resource runs without listing them: the `RestoreAction` that a
-    /// delete's toast offers.
     pub(super) hidden_actions: TokenStream,
 }
 

@@ -42,7 +42,6 @@ pub const MAX_ITEMS_FOR_PROCESSING: usize = 1_000;
 pub struct RepeatableEntry<M, N> {
     entry: EntryBase<M>,
     source: Source<M, N>,
-    /// Serializes an item, which its entries read their attributes from.
     serialize: fn(&N) -> serde_json::Result<Value>,
     components: Vec<Box<dyn InfolistComponent<N>>>,
     columns: Responsive<u8>,
@@ -58,11 +57,8 @@ impl<M, N> std::fmt::Debug for RepeatableEntry<M, N> {
     }
 }
 
-/// Where a [`RepeatableEntry`]'s items come from.
 enum Source<M, N> {
-    /// The records of the relation whose type this is, once the infolist binds it.
     Relation(TypeId, Option<RelatedRecords<M, N>>),
-    /// The items of the list in the record's attribute of the entry's name.
     Column(fn(Value) -> serde_json::Result<Vec<N>>),
 }
 
@@ -238,7 +234,6 @@ impl<M, N: 'static> RepeatableEntry<M, N> {
         self
     }
 
-    /// The entries that each item shows.
     fn item_entries(&self) -> Vec<&dyn Entry<N>> {
         self.components
             .iter()
@@ -247,7 +242,6 @@ impl<M, N: 'static> RepeatableEntry<M, N> {
             .collect()
     }
 
-    /// The states of the items' entries, one [`EntryStates`](schema::EntryStates) per item.
     fn states(&self, items: &[N]) -> laravel::Result<Value> {
         if self.max_items.is_some_and(|max| items.len() > max) {
             return Err(laravel::abort_with(
@@ -435,7 +429,6 @@ mod tests {
         minutes: u32,
     }
 
-    /// A column of the model `M` whose values are `T`s.
     struct Column<T, M>(&'static str, PhantomData<fn() -> (T, M)>);
 
     impl<T, M> ModelColumn<M> for Column<T, M> {

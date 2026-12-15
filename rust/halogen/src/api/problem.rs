@@ -1,12 +1,4 @@
-//! The API's errors as RFC 9457's problem details, `application/problem+json`, which the contract
-//! describes as `Problem`: the status's reason phrase as the `title`, since the `type` is left out
-//! and so is `about:blank` (RFC 9457, section 4.2.1), the error's message as the `detail` of a
-//! client error, one entry of `errors` per failed input with its JSON Pointer (RFC 6901), and, for a
-//! `412`, the record as it is now, which [`precondition_failed`] answers.
-//!
-//! The panel's provider registers [`respond`] with the application's error handler, so every error
-//! of a request under the API's path becomes a problem: a handler's, a middleware's such as the
-//! throttle's `429` or the body limit's `413`, and the router's `404` and `405`.
+// RFC 9457. The `type` is left out, as `about:blank` may be (section 4.2.1).
 
 use laravel::http::{HeaderMap, HeaderValue, StatusCode, header};
 use laravel::prelude::*;
@@ -17,10 +9,9 @@ use serde_json::Value;
 
 use crate::panel::AnyPanel;
 
-/// The media type of a problem (RFC 9457, section 3).
+// RFC 9457, section 3.
 pub(crate) const CONTENT_TYPE: &str = "application/problem+json";
 
-/// A problem's body.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub(crate) struct Problem {
     pub(crate) title: String,
@@ -33,7 +24,6 @@ pub(crate) struct Problem {
     pub(crate) record: Option<Value>,
 }
 
-/// An input that failed, or a failure that no input fits when it has no pointer.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub(crate) struct ProblemError {
     pub(crate) detail: String,
@@ -42,16 +32,16 @@ pub(crate) struct ProblemError {
 }
 
 impl Problem {
-    /// The problem of `error`, which the response that the application rendered for it answers
-    /// with `status`.
     pub(crate) fn of(error: &laravel::Error, status: StatusCode) -> Self {
         if let Some(invalid) = error.downcast_ref::<InvalidInput>() {
             return Self::invalid(invalid);
         }
-        let status = match error.is::<TooManyAttempts>() {
-            true => StatusCode::TOO_MANY_REQUESTS,
-            false if status.is_client_error() || status.is_server_error() => status,
-            false => error.status(),
+        let status = if error.is::<TooManyAttempts>() {
+            StatusCode::TOO_MANY_REQUESTS
+        } else if status.is_client_error() || status.is_server_error() {
+            status
+        } else {
+            error.status()
         };
         let mut problem = Self::status(status);
         if status.is_client_error() {
@@ -61,7 +51,6 @@ impl Problem {
         problem
     }
 
-    /// The problem of `status` alone.
     fn status(status: StatusCode) -> Self {
         Self {
             title: status.canonical_reason().unwrap_or("Error").to_owned(),
@@ -72,7 +61,6 @@ impl Problem {
         }
     }
 
-    /// A `422` with the first message of each failed input, and its pointer.
     fn invalid(invalid: &InvalidInput) -> Self {
         let mut problem = Self::status(StatusCode::UNPROCESSABLE_ENTITY);
         problem.detail = Some(invalid.to_string());
@@ -89,8 +77,6 @@ impl Problem {
         problem
     }
 
-    /// The response, with `headers` but those of a body that it replaces and those that lead the
-    /// client elsewhere.
     pub(crate) fn into_response_with(self, headers: &HeaderMap) -> laravel::Result<Response> {
         let status = StatusCode::from_u16(self.status)?;
         let mut response = (status, serde_json::to_vec(&self)?).into_response();
@@ -114,13 +100,6 @@ impl Problem {
     }
 }
 
-/// A `412`: the record changed since the version that the request's `If-Match` names, so nothing
-/// was written. The problem holds `record` as it is now, and the response its `etag`, which the
-/// client sends again once it has read the record.
-///
-/// # Errors
-///
-/// Fails when the problem doesn't serialize.
 pub(crate) fn precondition_failed(record: Value, etag: Option<&str>) -> laravel::Result<Response> {
     let mut problem = Problem::status(StatusCode::PRECONDITION_FAILED);
     problem.detail = Some(
@@ -136,13 +115,7 @@ pub(crate) fn precondition_failed(record: Value, etag: Option<&str>) -> laravel:
     problem.into_response_with(&headers)
 }
 
-/// The `422` of `error`, invalid input of a query string, which no JSON Pointer locates (RFC 6901
-/// points into the body): one entry for each failure, with no pointer, whose detail names the
-/// parameter, as `filter[fee]`.
-///
-/// # Errors
-///
-/// Fails when the problem doesn't serialize.
+// No JSON Pointer locates a query string (RFC 6901), so the detail names the parameter.
 pub(crate) fn invalid_query(error: &laravel::Error) -> laravel::Result<Response> {
     let mut problem = Problem::status(StatusCode::UNPROCESSABLE_ENTITY);
     problem.detail = Some(error.to_string());
@@ -165,8 +138,7 @@ pub(crate) fn invalid_query(error: &laravel::Error) -> laravel::Result<Response>
     problem.into_response_with(&HeaderMap::new())
 }
 
-/// A `428`: the write needs the record's version (RFC 6585, section 3), which the client reads as
-/// the record's `ETag` and sends in `If-Match`.
+// RFC 6585, section 3.
 pub(crate) fn precondition_required() -> laravel::Error {
     laravel::abort_with(
         428,
@@ -175,8 +147,6 @@ pub(crate) fn precondition_required() -> laravel::Error {
     )
 }
 
-/// `error`, whose failure under the dotted `key` is one of the request as a whole, such as a create
-/// that the resource refuses, as a general entry with no pointer.
 pub(crate) fn general(key: &str, error: laravel::Error) -> laravel::Error {
     let Some(invalid) = error.downcast_ref::<InvalidInput>() else {
         return error;
@@ -185,10 +155,7 @@ pub(crate) fn general(key: &str, error: laravel::Error) -> laravel::Error {
         .errors()
         .iter()
         .flat_map(|(name, messages)| {
-            let name = match name == key {
-                true => String::new(),
-                false => name.clone(),
-            };
+            let name = if name == key { String::new() } else { name.clone() };
             messages.iter().map(move |message| (name.clone(), message.clone()))
         })
         .fold(InvalidInput::new(), |general, (name, message)| {
@@ -197,9 +164,7 @@ pub(crate) fn general(key: &str, error: laravel::Error) -> laravel::Error {
         .into()
 }
 
-/// The JSON Pointer (RFC 6901) of the input at the dotted `key`, such as `/items/0/name` for
-/// `items.0.name`, with `~` and `/` escaped in each segment. None for an empty key, a failure of the
-/// input as a whole.
+// RFC 6901 escapes `~` and `/` in each segment.
 pub(crate) fn pointer(key: &str) -> Option<String> {
     (!key.is_empty()).then(|| {
         key.split('.')
@@ -208,8 +173,6 @@ pub(crate) fn pointer(key: &str) -> Option<String> {
     })
 }
 
-/// `error`, whose failed inputs are under `base` of the request's body, as an action's are under
-/// `input`, so that their pointers name them there.
 pub(crate) fn under(base: &str, error: laravel::Error) -> laravel::Error {
     let Some(invalid) = error.downcast_ref::<InvalidInput>() else {
         return error;
@@ -218,9 +181,10 @@ pub(crate) fn under(base: &str, error: laravel::Error) -> laravel::Error {
         .errors()
         .iter()
         .flat_map(|(key, messages)| {
-            let key = match key.is_empty() {
-                true => base.to_owned(),
-                false => format!("{base}.{key}"),
+            let key = if key.is_empty() {
+                base.to_owned()
+            } else {
+                format!("{base}.{key}")
             };
             messages.iter().map(move |message| (key.clone(), message.clone()))
         })
@@ -228,12 +192,9 @@ pub(crate) fn under(base: &str, error: laravel::Error) -> laravel::Error {
     nested.into()
 }
 
-/// The paths that a panel's API answers under, whose errors are problems: `{panel}/api`, or with
-/// tenants, the tenant's segment and its route prefix between the two.
 #[derive(Debug, Clone)]
 pub(crate) struct ApiPaths {
     panel: String,
-    /// The route prefix before the tenant's segment, when the panel's tenants have one.
     prefix: Option<String>,
     has_tenant_segment: bool,
 }
@@ -247,16 +208,12 @@ impl ApiPaths {
         }
     }
 
-    /// The paths of `panel`'s API: under its tenant's segment when its tenants have one, rather
-    /// than a host of their own.
     pub(crate) fn of<U>(panel: &AnyPanel<U>) -> Self {
         let tenancy = &panel.tenancy;
         let has_tenant_segment = tenancy.is_enabled() && tenancy.domain.is_none();
         Self::new(&panel.path, tenancy.route_prefix.as_deref(), has_tenant_segment)
     }
 
-    /// The path of the API that `path` is under, up to its `/api`, or none when it is none of the
-    /// API's.
     pub(crate) fn resource<'a>(&self, path: &'a str) -> Option<&'a str> {
         let mut rest = path.strip_prefix(self.panel.as_str())?;
         if self.has_tenant_segment {
@@ -270,14 +227,11 @@ impl ApiPaths {
         (after.is_empty() || after.starts_with('/')).then(|| &path[..path.len() - after.len()])
     }
 
-    /// Whether `path` is one of the API's.
     pub(crate) fn contains(&self, path: &str) -> bool {
         self.resource(path).is_some()
     }
 }
 
-/// The application's response to `error` for `request`, as a problem when the request is one of the
-/// API's at `paths`.
 pub(crate) fn respond(paths: &ApiPaths, response: Response, error: &laravel::Error, request: &Request) -> Response {
     if !paths.contains(request.path()) {
         return response;

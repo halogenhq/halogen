@@ -1,31 +1,17 @@
-//! The rate limits of the calls that a credential makes, which the panel's MCP server and its HTTP API
-//! share, each under its own prefix: every call counts against its credential's limit and its user's,
-//! which the user's credentials share, and a call that writes counts against the writes' limits too.
-//! A call over any of them counts against none, unless calls at the same moment took the last of a
-//! limit between its check and its count.
-
 use laravel::rate_limit::{self, Limit, TooManyAttempts};
 
 use super::resource_server::AiCaller;
-use crate::http::PanelUser;
+use crate::PanelUser;
 use crate::panel::AnyPanel;
 
-/// The limits of an interface's calls: those that every call counts against, and those that a call
-/// that writes counts against besides.
 #[derive(Debug, Clone, Copy)]
 pub(crate) struct Limits {
     pub(crate) calls: Limit,
     pub(crate) writes: Limit,
 }
 
-/// Counts a call of `caller` to `panel` through the interface whose keys start with `prefix`, a write
-/// when `writes`, against each of `limits` that it falls under, or else the refusal of the limit that
-/// asks to wait longest. It checks every limit first, then takes the call from each with the limiter's
-/// atomic attempt, so calls at the same moment never pass a limit together.
-///
-/// # Errors
-///
-/// Fails when the limiter's cache store can't be read or written.
+// Checks every limit, then takes the call from each with the limiter's atomic attempt, so that calls at the same moment
+// never pass one together.
 pub(crate) async fn admit<U: PanelUser>(
     panel: &AnyPanel<U>,
     caller: &AiCaller<U>,
@@ -66,8 +52,6 @@ pub(crate) async fn admit<U: PanelUser>(
     Ok(Ok(()))
 }
 
-/// The limiter's key of `subject`'s `counter` in the panel at `channel`, as
-/// `halogen.api|/admin|calls|user:7`.
 fn key(prefix: &str, channel: &str, counter: &str, subject: &str) -> String {
     format!("{prefix}|{channel}|{counter}|{subject}")
 }

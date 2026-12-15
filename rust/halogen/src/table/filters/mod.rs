@@ -1,5 +1,3 @@
-//! Table filters, one module per filter type.
-
 pub(crate) mod custom;
 pub(super) mod date_filter;
 pub(super) mod query_builder;

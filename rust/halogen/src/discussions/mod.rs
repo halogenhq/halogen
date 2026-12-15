@@ -90,8 +90,6 @@ use self::store::UserDiscussions;
 pub use self::store::{ContextRef, NewMessage, StoredMessage};
 use crate::panel::AnyPanel;
 
-/// The panel's discussions: their store, how a message notifies its users, which the panel's user
-/// type knows how to receive, and which of its notifications go by email too.
 pub(crate) struct Discussions<U> {
     pub(crate) store: Arc<dyn UserDiscussions<U>>,
     pub(crate) notify: Arc<dyn Fn(Vec<U>, DiscussionDelivery) -> crate::resource::BoxFuture<'static, ()> + Send + Sync>,
@@ -108,8 +106,6 @@ impl<U> Clone for Discussions<U> {
     }
 }
 
-/// The discussions' notifications that go by email too: those of the `reasons`, to each user's
-/// `address`.
 pub(crate) struct DiscussionMail<U> {
     pub(crate) reasons: Vec<DiscussionReason>,
     pub(crate) address: Arc<dyn Fn(&U) -> Address + Send + Sync>,
@@ -130,7 +126,6 @@ impl<U> Clone for DiscussionMail<U> {
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, laravel::event::Event)]
 #[event(broadcast)]
 pub struct DiscussionChanged {
-    /// The name of the context's channel, without its `private-` prefix.
     #[serde(skip)]
     pub(crate) channel: String,
     /// The message's ID.
@@ -143,9 +138,6 @@ impl Broadcast for DiscussionChanged {
     }
 }
 
-/// Tells the other browsers on the context's channel that `message` changed, in a panel that
-/// broadcasts, unless the context has no channel. A broadcast that fails is reported, and the write,
-/// which committed, stands.
 pub(crate) async fn announce<U>(panel: &AnyPanel<U>, channel: Option<&str>, message: &str) {
     let Some(channel) = channel.filter(|_| panel.http.broadcasting) else {
         return;
@@ -159,8 +151,6 @@ pub(crate) async fn announce<U>(panel: &AnyPanel<U>, channel: Option<&str>, mess
     }
 }
 
-/// What `halogen:prune` deletes of the panel's discussions: the messages of the records that no
-/// longer exist, which each resource with discussions finds among the contexts that have messages.
 #[derive(Clone)]
 pub(crate) struct PruneDiscussions {
     panel: String,
@@ -168,7 +158,6 @@ pub(crate) struct PruneDiscussions {
     resources: Vec<(String, Arc<dyn ExistingKeys>)>,
 }
 
-/// A resource's [`ResourceReads::existing_keys`](crate::ResourceReads::existing_keys), for any panel's user.
 trait ExistingKeys: Send + Sync {
     fn existing<'a>(&'a self, keys: &'a [String]) -> crate::resource::BoxFuture<'a, Vec<String>>;
 }
@@ -179,11 +168,9 @@ impl<U: 'static> ExistingKeys for Arc<dyn crate::Resource<U>> {
     }
 }
 
-/// How many records' keys one query of `halogen:prune` checks.
 const PRUNE_CHUNK: usize = 500;
 
 impl PruneDiscussions {
-    /// The panel's discussions, when it has them.
     pub(crate) fn of<U: 'static>(panel: &AnyPanel<U>) -> Option<Self> {
         let discussions = panel.features.discussions.as_ref()?;
         let store: Arc<dyn store::KeepDiscussions> = discussions.store.clone();
@@ -203,7 +190,6 @@ impl PruneDiscussions {
         })
     }
 
-    /// Deletes the messages of the records that no longer exist, and returns how many it deleted.
     pub(crate) async fn prune(&self) -> laravel::Result<u64> {
         let mut deleted = 0;
         for (slug, resource) in &self.resources {

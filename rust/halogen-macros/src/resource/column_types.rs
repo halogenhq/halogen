@@ -1,7 +1,6 @@
 use proc_macro2::TokenStream;
 use quote::{ToTokens, quote};
 
-/// What the type of each of the model's columns makes of it: a lookup, a nullable or a text column.
 pub(super) fn column_types(
     nullable_relations: &impl ToTokens,
     sort_columns: &[impl ToTokens],

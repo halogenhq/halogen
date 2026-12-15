@@ -11,30 +11,16 @@ use crate::args::Args;
 use crate::resource::mode::Mode;
 use crate::resource::{self, Context};
 
-/// What a relation manager adds to a resource of its related model: the relation it manages, and
-/// the built-in actions whose code depends on the relation's kind.
 pub(crate) struct Manager {
-    /// The model that owns the related records: `User` in `User::posts`.
     pub owner: Path,
-    /// The relation: `posts`.
     pub relation: Ident,
-    /// The related model's column that holds the owner's key, which associating and dissociating
-    /// write: `user_id` in `foreign_key = Post::user_id`.
     pub foreign_key: Option<Ident>,
-    /// Where `header_actions`, `record_actions` and `toolbar_actions` name `AttachAction`,
-    /// `DetachAction`, `AssociateAction` and `DissociateAction`, or their bulk variants, whose code
-    /// only a relation of their kind compiles.
     pub uses: Uses,
-    /// The tab's `badge` function.
     pub badge: Option<Ident>,
-    /// The `is_visible` function, which shows the tab for some owners only.
     pub is_visible: Option<Ident>,
-    /// The `join_row_form` function, whose fields `AttachAction`'s modal adds to fill each join row.
     pub join_row: Option<JoinRowForm>,
 }
 
-/// A manager's `fn join_row_form(form: Form<Beat>) -> Form<Beat>`: the join row, its model's name and
-/// the columns that its body names, whose setters write the attached rows.
 pub(crate) struct JoinRowForm {
     pub row: Type,
     pub name: Ident,
@@ -62,7 +48,6 @@ pub(crate) fn expand(args: TokenStream, item: TokenStream) -> syn::Result<TokenS
     resource::generate(args, block, Some(manager))
 }
 
-/// The related model, which `table(table: Table<Post>)` names.
 fn table_model(block: &ItemImpl, manager: &Ident) -> syn::Result<Path> {
     let table = block.items.iter().find_map(|item| match item {
         ImplItem::Fn(function) if function.sig.ident == "table" => Some(function),
@@ -92,7 +77,6 @@ fn table_model(block: &ItemImpl, manager: &Ident) -> syn::Result<Path> {
     }
 }
 
-/// `#[halogen::relation_manager(..)]`, as darling reads it.
 #[derive(FromMeta)]
 struct ManagerArgs {
     relationship: Path,
@@ -256,8 +240,6 @@ fn parse(tokens: TokenStream, model: Path, block: &ItemImpl) -> syn::Result<(Arg
     ))
 }
 
-/// Reads `fn join_row_form(form: Form<Beat>) -> Form<Beat>`: its join row, and the columns of the
-/// join row that its body names as `Beat::since`.
 fn join_row_form(function: &syn::ImplItemFn) -> syn::Result<JoinRowForm> {
     struct Columns<'a>(&'a Ident, Vec<Ident>);
 
@@ -302,8 +284,6 @@ fn join_row_form(function: &syn::ImplItemFn) -> syn::Result<JoinRowForm> {
     Ok(JoinRowForm { row, name, columns })
 }
 
-/// Where `header_actions`, `record_actions` and `toolbar_actions` name the actions that depend on the
-/// relation's kind.
 fn uses(block: &ItemImpl) -> Uses {
     struct Finder(Uses);
 
@@ -335,8 +315,6 @@ fn uses(block: &ItemImpl) -> Uses {
     finder.0
 }
 
-/// A relation manager reaches the owner's related records that its related resource gives the user,
-/// under that resource's policy, which the panel finds by the related model.
 pub(crate) fn mode(args: &Args, context: &Context, manager: &Manager) -> syn::Result<Mode> {
     let Context {
         resource,

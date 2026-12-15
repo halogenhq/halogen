@@ -1,8 +1,6 @@
 use proc_macro2::TokenStream;
 use quote::quote;
 
-/// The model's connection and the transaction that a write runs in, which halogen runs for the
-/// model, under the names that the rest of the expansion calls.
 pub(super) fn database() -> TokenStream {
     quote! {
         use ::halogen::macro_support::{is_null, settle};

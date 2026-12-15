@@ -1,19 +1,16 @@
-//! The table under a schema page's form, of a resource's records or a [`TableSource`]'s rows.
-
 use std::any::TypeId;
 use std::marker::PhantomData;
 
 use laravel::pagination::Paginator;
 use serde_json::{Value, json};
 
-use crate::ModelResource;
-use crate::http::PanelUser;
 use crate::panel::AnyPanel;
 use crate::relation_manager::scoped_query;
 use crate::resource::{BoxFuture, Labels, TableQuery};
 use crate::schema::{self, Version};
 use crate::table::{Row, SourceQuery, Table, TableSource, source_problems};
 use crate::widgets::{TableDefaults, TableWidget, can_list, table_page};
+use crate::{ModelResource, PanelUser};
 
 /// The table under a schema page's form, which [`Page::table`](super::Page::table) gives: a
 /// resource's records or a [`TableSource`]'s rows. Its state lives under `table` in the page's query
@@ -56,7 +53,6 @@ impl<U: PanelUser> PageTable<U> {
         }
     }
 
-    /// What `owner`'s table claims that its source can't do.
     pub(super) fn problems(&self, owner: &str) -> Vec<String> {
         match &self.content {
             TableContent::Resource(_) => Vec::new(),
@@ -64,7 +60,6 @@ impl<U: PanelUser> PageTable<U> {
         }
     }
 
-    /// The model whose resource lists the table's records, for a resource's table.
     pub(super) fn model(&self) -> Option<TypeId> {
         match &self.content {
             TableContent::Resource(defaults) => Some(defaults.model()),
@@ -72,8 +67,6 @@ impl<U: PanelUser> PageTable<U> {
         }
     }
 
-    /// Whether `user` sees the table: a resource's table shows to the users whom the resource lets
-    /// list its records, as a table widget does, and a source's to everyone who opens the page.
     pub(crate) async fn can_view(&self, panel: &AnyPanel<U>, user: &U) -> laravel::Result<bool> {
         match &self.content {
             TableContent::Resource(defaults) => can_list(panel, user, defaults.model()).await,
@@ -81,7 +74,6 @@ impl<U: PanelUser> PageTable<U> {
         }
     }
 
-    /// The table's data for `user` on the page at `slug`, from its own query in `query_string`.
     pub(crate) async fn data(
         self,
         panel: &AnyPanel<U>,
@@ -99,10 +91,8 @@ impl<U: PanelUser> PageTable<U> {
     }
 }
 
-/// The namespace of a page's table in the query string, and its prop.
 pub(crate) const TABLE: &str = "table";
 
-/// A [`TableSource`] with its table, its type erased.
 trait SourceTable<U>: Send + Sync {
     fn problems(&self, owner: &str) -> Vec<String>;
 

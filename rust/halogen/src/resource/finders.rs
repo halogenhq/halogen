@@ -1,7 +1,3 @@
-//! What a resource reads of its model's records whatever the model: their JSON, their route keys,
-//! their keys, the record of a key, the page of a relationship's options and whether a query finds
-//! each of some keys.
-
 use std::any::type_name;
 use std::collections::HashSet;
 

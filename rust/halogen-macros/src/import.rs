@@ -1,20 +1,12 @@
-//! The code of a resource's import (P17, P39): its durable workflow, the workflow's jobs and batch
-//! callback, and its methods of `Resource`, which write a row, record it with its write, and start
-//! the workflow.
-
 use proc_macro2::TokenStream;
 use quote::{format_ident, quote};
 use syn::{Ident, Path};
 
-/// An import's code: the items beside the resource, and its methods of `Resource`.
 pub(crate) struct ImportCode {
     pub items: TokenStream,
     pub methods: TokenStream,
 }
 
-/// The import's code of `resource`, whose panel's user is `user`. It names the helpers that
-/// `#[halogen::resource]` generates beside the resource: `connection`, `transaction`, `scoped`,
-/// `first`, `lookup_literal`, `route_key`, `to_json` and `Notifies`.
 pub(crate) fn import_code(resource: &Ident, user: &Path) -> ImportCode {
     let workflow = format_ident!("{resource}Import");
     let chunk = format_ident!("{resource}ImportChunk");

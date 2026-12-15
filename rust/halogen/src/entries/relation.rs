@@ -21,27 +21,24 @@ impl<M> std::fmt::Debug for EntryRelation<M> {
     }
 }
 
-/// What gives a record's related record, or its list of them, as JSON.
 pub(crate) type RelatedJson<M> = fn(&M) -> Value;
 
-/// What gives a record's related records.
 pub(crate) type RelatedRecords<M, N> = for<'a> fn(&'a M) -> &'a [N];
 
 enum Kind<M> {
-    /// A column of the related records, which the entry's value is named `key` after.
     Column {
         column: &'static str,
         key: &'static str,
         related: RelatedJson<M>,
     },
-    /// The related records, which a repeatable entry named `key` repeats its children for: a
-    /// [`RelatedRecords`].
     Records {
         key: &'static str,
         records: Box<dyn Any + Send + Sync>,
     },
-    /// An aggregate of the related records, such as their count, which the record holds under `key`.
-    Aggregate { value: RelationValue, key: &'static str },
+    Aggregate {
+        value: RelationValue,
+        key: &'static str,
+    },
 }
 
 impl<M: 'static> EntryRelation<M> {
@@ -95,8 +92,6 @@ impl<M: 'static> EntryRelation<M> {
     }
 }
 
-/// The name and the JSON of the related records of the relation `relation`'s `column` in
-/// `relations`.
 pub(crate) fn related_column<M>(
     relations: &[EntryRelation<M>],
     relation: TypeId,
@@ -112,7 +107,6 @@ pub(crate) fn related_column<M>(
     })
 }
 
-/// The name and the records of the relation `relation` in `relations`.
 pub(crate) fn related_records<M: 'static, N: 'static>(
     relations: &[EntryRelation<M>],
     relation: TypeId,
@@ -126,7 +120,6 @@ pub(crate) fn related_records<M: 'static, N: 'static>(
     })
 }
 
-/// The name of the aggregate `value` of the relation `relation` in `relations`.
 pub(crate) fn aggregate_key<M>(
     relations: &[EntryRelation<M>],
     relation: TypeId,
@@ -141,7 +134,6 @@ pub(crate) fn aggregate_key<M>(
     })
 }
 
-/// The value of `column` in `related`, a related record's JSON, or in each of a list of them.
 pub(crate) fn column_of(related: Value, column: &str) -> Value {
     match related {
         Value::Array(records) => records
