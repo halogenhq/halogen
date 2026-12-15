@@ -15,10 +15,7 @@ import { requestJson } from './writes';
 // The sheet's reads and writes wait for a save in flight rather than race it for the session.
 const BACKGROUND = { background: true };
 
-/**
- * The page of the discussion at `url` that ends with its newest message, or with the message before `before`, and how
- * many of the others' messages came after `seen`.
- */
+// The page that ends with the newest message, or with the one before `before`. `seen` asks how many came after it.
 export async function fetchThread(
     url: string,
     options: { before?: string | null; seen?: string | null } = {},
@@ -30,11 +27,8 @@ export async function fetchThread(
     return requestJson<DiscussionThread>({ method: 'get', url, params, signal }, BACKGROUND);
 }
 
-/**
- * The discussion at `url` from its newest message back to `oldest`, the oldest message that the sheet shows, page by
- * page, as one page: an edit or a delete of a message that an older page brought shows as well as one of the newest.
- * Its `before` is the cursor of the messages older than those.
- */
+// From the newest message back to `oldest`, the oldest that the sheet shows, so that an edit or a delete of a message
+// that an older page brought shows too. `before` is the cursor of the messages older than those.
 export async function fetchLoaded(url: string, oldest: string | null, signal?: AbortSignal): Promise<DiscussionThread> {
     const newest = await fetchThread(url, {}, signal);
     let page = newest;
@@ -46,12 +40,10 @@ export async function fetchLoaded(url: string, oldest: string | null, signal?: A
     return { ...newest, messages, before: page.before };
 }
 
-/** Posts a message in the discussion at `url`. */
 export function postMessage(url: string, input: DiscussionMessageWrite): Promise<DiscussionPosted> {
     return requestJson<DiscussionPosted>({ method: 'post', url, data: input }, BACKGROUND);
 }
 
-/** Edits the message `id` of the discussion at `url`. */
 export function editMessage(
     url: string,
     id: string,
@@ -60,12 +52,12 @@ export function editMessage(
     return requestJson<DiscussionPosted>({ method: 'patch', url: messageUrl(url, id), data: input }, BACKGROUND);
 }
 
-/** Deletes the message `id` of the discussion at `url`, which keeps its place among its replies. */
+// The message keeps its place among its replies.
 export async function deleteMessage(url: string, id: string): Promise<void> {
     await requestJson<undefined>({ method: 'delete', url: messageUrl(url, id) }, BACKGROUND);
 }
 
-/** The users who may read the discussion at `url` and whose name matches what the user typed after `@`. */
+// `search` is what the user typed after `@`. Only the users who may read the discussion match.
 export async function searchMentionUsers(url: string, search: string, signal?: AbortSignal): Promise<DiscussionUser[]> {
     const params: Record<string, string> = search ? { search } : {};
     return (
@@ -80,16 +72,14 @@ function messageUrl(url: string, id: string): string {
     return `${url}/${encodeURIComponent(id)}`;
 }
 
-/** A message that starts a thread, with its replies, oldest first. */
+// The replies are oldest first.
 export interface DiscussionThreadItem {
     message: DiscussionMessage;
     replies: DiscussionMessage[];
 }
 
-/**
- * `messages`, oldest first, as threads one reply deep: each reply under the message it replies to, and a reply whose
- * message isn't loaded yet as a thread of its own, until an older page brings that message.
- */
+// One reply deep. A reply whose message isn't loaded yet is a thread of its own, until an older page brings that
+// message.
 export function threads(messages: readonly DiscussionMessage[]): DiscussionThreadItem[] {
     const items: DiscussionThreadItem[] = [];
     const byId = new Map<string, DiscussionThreadItem>();
@@ -109,10 +99,7 @@ export function threads(messages: readonly DiscussionMessage[]): DiscussionThrea
     return items.sort((a, b) => compareIds(a.message.id, b.message.id));
 }
 
-/**
- * The messages of `current` and `incoming` together, oldest first, each once, an incoming message replacing the one
- * with its ID, as an edit or a delete changes it.
- */
+// Oldest first, an incoming message replacing the one with its ID, as an edit or a delete changes it.
 export function mergeMessages(
     current: readonly DiscussionMessage[],
     incoming: readonly DiscussionMessage[],
@@ -122,33 +109,31 @@ export function mergeMessages(
     return [...byId.values()].sort((a, b) => compareIds(a.id, b.id));
 }
 
-/** Messages' IDs are ULIDs, whose text sorts by the time that they were posted. */
+// Messages' IDs are ULIDs, whose text sorts by the time that they were posted.
 function compareIds(a: string, b: string): number {
     return a < b ? -1 : a > b ? 1 : 0;
 }
 
-/** The key under which the browser keeps the newest message of the discussion at `url` that the user of `owner` saw. */
 export function lastSeenKey(owner: StorageOwner, url: string): string {
     return userStorageKey('discussion-seen', owner, url);
 }
 
-/** The newest message that the user saw, under `key`. */
 export function readLastSeen(key: string): string | null {
     return readJson(key, 'text');
 }
 
-/** Notes that the user saw `id`, unless they saw a newer message already. */
+// Keeps a newer message that the user saw already.
 export function writeLastSeen(key: string, id: string | null | undefined): void {
     const seen = readLastSeen(key);
     if (id && (!seen || compareIds(id, seen) > 0)) writeJson(key, id, 'text');
 }
 
-/** The key of the draft of the discussion at `url`, which Inertia's remembered state keeps per context. */
+// Inertia's remembered state keeps a draft per context.
 export function discussionDraftKey(url: string): string {
     return `halogen:discussion:${url}`;
 }
 
-/** The keys of the users among `picked` whose `@name` is still in `text`, each once. */
+// The picked users whose `@name` is still in `text`.
 export function mentionedKeys(text: string, picked: readonly DiscussionUser[]): Array<number | string> {
     const keys: Array<number | string> = [];
     for (const user of picked) {

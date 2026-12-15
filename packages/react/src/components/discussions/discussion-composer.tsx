@@ -15,11 +15,8 @@ import { useTranslator } from '@/lib/i18n';
 import { fieldSurface } from '@/components/fields/control-state';
 import { cn } from '@/lib/cn';
 
-/**
- * A message's text box, whose `@` opens UI SDK's Trigger Menu of the users who may read the discussion, which the
- * server searches and narrows once typing pauses, and whose Enter with Cmd or Ctrl sends. The text stays in `value`,
- * which the caller keeps, and the box keeps the focus once the message is sent.
- */
+// `@` opens the menu of the users who may read the discussion, which the server searches, and Enter with Cmd or Ctrl
+// sends. The box keeps the focus once the message is sent.
 export function DiscussionComposer({
     url,
     value,

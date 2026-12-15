@@ -10,13 +10,13 @@ import { RECORDS_CHANGED } from '@halogenhq/core';
 const store = { values: {}, processing: false, mergeRecord: () => {} } as unknown as FormStore;
 const presence = { members: [], member: () => undefined, focusedOn: () => [], focus: () => {} } satisfies Presence;
 
-/** Whether the visit to `url` that reloads `only` of its props goes ahead. */
+// Answers whether the partial reload goes ahead.
 function reloads(url: string, only: string[]) {
     const visit = { url: new URL(url, window.location.href), only, except: [] };
     return document.dispatchEvent(new CustomEvent('inertia:before', { cancelable: true, detail: { visit } }));
 }
 
-/** Another user's write of post 7, as its record's channel tells the page. */
+// As the channel of post 7's record tells it.
 function written(deleted: boolean) {
     const payload = { panel: '/admin', resource: 'posts', key: 7, actor: 2, deleted };
     const detail = { props: ['record'], event: RECORDS_CHANGED, payload };

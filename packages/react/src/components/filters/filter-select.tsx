@@ -8,25 +8,21 @@ import { fieldSurface } from '@/components/fields/control-state';
 
 export type FilterProps<F extends Filter = Filter> = {
     filter: F;
-    /**
-     * The filter's `filter[name]` value, its `filter[name][]` values, or `undefined` when the table isn't filtered by
-     * it.
-     */
+    // `undefined` when the table isn't filtered by it.
     value: FilterValue | undefined;
     onChange: (value: FilterValue | undefined) => void;
-    /** The labels of the filter's values, by value: its options', and those of the related records it has chosen. */
+    // By value, with those of the related records that the filter has chosen.
     labels: Record<string, string>;
-    /** The URL of the resource, under which a relationship filter searches its options. */
+    // A relationship filter searches its options under the resource's URL.
     optionsUrl: string;
-    /** The `id` of the filter's label above its control, which names the control. */
+    // The label above the control names it.
     labelId: string;
 };
 
-/** The classes of an option of a `multiple` filter, whose checkbox at its start takes the place of the check at its end. */
+// The checkbox at the option's start takes the place of the check at its end.
 export const CHECKBOX_ITEM =
     'ps-2 pe-2 [&>[data-slot=combobox-item-indicator]]:hidden [&>[data-slot=select-item-indicator]]:hidden';
 
-/** The checkbox of an option of a `multiple` filter, checked while its option is selected. */
 export function CheckboxMark() {
     return (
         <span
@@ -38,11 +34,7 @@ export function CheckboxMark() {
     );
 }
 
-/**
- * A select over a filter's few options, named by the filter's label above it, with a first choice that doesn't filter.
- * A `multiple` one chooses several with a checkbox each, and its trigger shows the one chosen or how many; choosing
- * none doesn't filter.
- */
+// The first choice doesn't filter, and neither does a `multiple` filter without a choice.
 export function FilterSelect({
     filter,
     value,

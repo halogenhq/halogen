@@ -22,7 +22,7 @@ afterEach(() => {
 
 const only = ['records', 'tabCounts'];
 
-/** An event on a channel that the page's live props listen on, and whether Inertia goes on to reload them. */
+// The page's live props listen on the event's channel. Answers whether Inertia goes on to reload them.
 function hear(event: string, props: string[], payload: Record<string, unknown> = {}) {
     const channel = { name: 'comments.forge', type: 'private' };
     let reloads = true;

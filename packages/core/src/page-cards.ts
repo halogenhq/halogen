@@ -1,15 +1,12 @@
 import { isBuiltin, isLayout, shownComponents } from './components';
 import type { Component, Operation } from './contract.gen';
 
-/** A run of a page's components: one that draws its own card, or components that share a card of their own. */
+// `framed` marks a component that draws its own card; the others share one.
 export type PageCard = { framed: boolean; components: Component[] };
 
-/**
- * The components of a page's form or infolist, as `operation`'s page shows them, in cards: a section, tabs in their
- * container, the AI access card, and a flex or a group every component of which draws its own card, as a main column
- * of sections beside an aside, each stand alone, and each run of the components between them shares a card, so that
- * nothing stands loose on the page.
- */
+// So that nothing stands loose on the page: each component that draws its own card stands alone, and each run of the
+// components between them shares one. A flex or a group stands alone when every component in it does, as a main column
+// of sections beside an aside.
 export function pageCards(components: Component[], operation: Operation): PageCard[] {
     const cards: PageCard[] = [];
     for (const component of shownComponents(components, operation)) {
@@ -21,7 +18,6 @@ export function pageCards(components: Component[], operation: Operation): PageCa
     return cards;
 }
 
-/** Whether `component` draws its own card on a page (see `pageCards`): a layout that is one, or the AI access card. */
 function isFramed(component: Component, operation: Operation): boolean {
     if (isBuiltin(component) && component.component === 'AiAccess') return true;
     if (!isBuiltin(component) || !isLayout(component)) return false;

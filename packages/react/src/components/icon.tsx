@@ -8,15 +8,15 @@ import { lazyExport } from '@/lib/lazy';
 // Loaded on first use, since `DynamicIcon` brings the map of every icon to its chunk.
 const DynamicIcon = lazyExport(() => import('lucide-react/dynamic'), 'DynamicIcon');
 
-/** What the name of an icon of the host's asset module starts with (`Icon::custom`). */
+// Starts the name of an icon of the host's asset module.
 const CUSTOM = 'custom:';
 
-/** Holds the icon's place while its chunk loads, sized like the icon by the same styles. */
+// Sized like the icon by the same styles.
 function Placeholder() {
     return <svg aria-hidden="true" width={24} height={24} />;
 }
 
-/** The placeholder of an icon whose drawing loads after its chunk, which counts as loading meanwhile. */
+// The icon's drawing loads after its chunk, and counts as loading meanwhile.
 function LoadingPlaceholder() {
     return (
         <>
@@ -26,11 +26,8 @@ function LoadingPlaceholder() {
     );
 }
 
-/**
- * An icon by the name the schema gives: a lucide icon, loaded in its own chunk the first time a page shows it, or the
- * icon node that the host's asset module registers (`registerHalogenIcon`), drawn as lucide draws its own, whose place
- * stays empty when none does.
- */
+// A lucide icon loads in its own chunk, and a host's icon is drawn as lucide draws its own, with its place empty when
+// no asset module registers it.
 export function Icon({ name, ...props }: LucideProps & { name: IconName }) {
     if (name.startsWith(CUSTOM)) {
         const node = registeredIcon(name.slice(CUSTOM.length));
@@ -47,7 +44,7 @@ export function Icon({ name, ...props }: LucideProps & { name: IconName }) {
     );
 }
 
-/** The icon of a place where the panel shows one of its own: the one that `Panel::icons` gives it, or `fallback`. */
+// The icon that the panel's `icons` gives the place, or `fallback`.
 export function AliasedIcon({
     alias,
     fallback: Fallback,

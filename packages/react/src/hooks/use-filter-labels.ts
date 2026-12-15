@@ -11,14 +11,11 @@ import { useEffect, useState } from 'react';
 import { getJson } from '@/lib/http';
 import { useTranslator } from '@/lib/i18n';
 
-/** Labels by filter name, then by value. */
+// By filter name, then by value.
 export type FilterLabels = Record<string, Record<string, string>>;
 
-/**
- * The labels of the filters' values: the options that the page carries, and the related records that a relationship
- * filter searching the server has chosen, which it asks the filter-options endpoint under `optionsUrl` for once no save
- * is in flight (see `afterWrites`).
- */
+// The page carries an option's label, and the filter-options endpoint under `optionsUrl` gives those of the related
+// records that a filter searching the server has chosen, once no save is in flight (see `afterWrites`).
 export function useFilterLabels(filters: Filter[], values: Record<string, FilterValue>, optionsUrl: string) {
     const t = useTranslator();
     const [fetched, setFetched] = useState<FilterLabels>({});
@@ -54,7 +51,7 @@ export function useFilterLabels(filters: Filter[], values: Record<string, Filter
     return labels;
 }
 
-/** The choices that the page carries of a ternary, trashed or select filter. */
+// Of a ternary, trashed or select filter.
 function optionsOf(filter: Filter, t: Translator): FilterOption[] {
     if (!isBuiltinFilter(filter)) return [];
     switch (filter.component) {

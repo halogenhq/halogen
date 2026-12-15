@@ -15,25 +15,24 @@ import { useEffect, useId, useRef, useSyncExternalStore, type RefObject } from '
 import { actionLabel, builtinName } from '@/components/actions/builtin-actions';
 import { useTranslator } from '@/lib/i18n';
 
-/** A keyboard shortcut that the page offers while the component that declares it is mounted. */
+// The page offers it while the component that declares it is mounted.
 export type KeyBinding = {
-    /** What it runs, such as an action's name: the shortcut sheet lists it once, however many rows bind it. */
+    // Such as an action's name. The shortcut sheet lists it once, however many rows bind it.
     id: string;
-    /** What it does, as the shortcut sheet and the command palette name it. */
+    // As the shortcut sheet and the command palette name it.
     label: string;
-    /** Its keys in UI SDK's syntax, as the schema writes them: `mod+shift+p`, or several apart by spaces, `p mod+p`. */
+    // In UI SDK's syntax, as the schema writes them: `mod+shift+p`, or several apart by spaces, `p mod+p`.
     keys: string;
-    /** Runs it. */
     run: () => void;
-    /** Whether it may run now, such as an action that isn't running already. */
+    // Not while an action runs already, for example.
     isEnabled?: () => boolean;
-    /** The element that declares it. Inside a table's row, it runs only while the focus is in that row. */
+    // Inside a table's row, the binding runs only while the focus is in that row.
     scope?: RefObject<HTMLElement | null>;
-    /** Whether it is the panel's own, such as the command palette's, rather than the page's. */
+    // The panel's own, such as the command palette's, rather than the page's.
     isPanel?: boolean;
 };
 
-/** A binding as the page holds it: with the row it runs on, if any, once its element has mounted. */
+// `row` is the one that the binding runs on, once its element has mounted.
 export type RegisteredKeyBinding = KeyBinding & { row: Element | null };
 
 const registered = new Map<string, RegisteredKeyBinding[]>();
@@ -50,10 +49,7 @@ function subscribe(listener: () => void) {
     return () => listeners.delete(listener);
 }
 
-/**
- * Turns the scope of a row's shortcuts on while the focus is in the row, as UI SDK's scopes are switched, so that a
- * table whose every row binds the same keys runs the focused row's.
- */
+// A table whose every row binds the same keys then runs the focused row's.
 function followFocus(row: Element, scope: string) {
     const enter = () => shortcuts.setScope(scope, true);
     const leave = (event: Event) =>
@@ -68,11 +64,7 @@ function followFocus(row: Element, scope: string) {
     };
 }
 
-/**
- * Offers `bindings` on the page while the calling component is mounted, through UI SDK's shortcuts: a binding inside a
- * table's row runs while the focus is in that row, one that may not run now waits through `when`, and the single-key
- * bindings drop out of its keys while the user has turned them off. Each runs its latest `run`.
- */
+// The single-key bindings drop out of a binding's keys while the user has turned them off. Each runs its latest `run`.
 export function useKeyBindings(bindings: KeyBinding[]) {
     const id = useId();
     const latest = useRef(bindings);
@@ -112,21 +104,18 @@ export function useKeyBindings(bindings: KeyBinding[]) {
     }, [id, signature]);
 }
 
-/** Every binding that the page offers, in the order the components declared them. */
+// In the order that the components declared them.
 export function useRegisteredKeyBindings(): RegisteredKeyBinding[] {
     return useSyncExternalStore(subscribe, () => snapshot);
 }
 
-/** The bindings of the page's own, without the panel's, each once, though every row of a table declares its own. */
+// Each once, though every row of a table declares its own.
 export function pageKeyBindings(bindings: RegisteredKeyBinding[]) {
     const seen = new Set<string>();
     return bindings.filter((binding) => !binding.isPanel && !seen.has(binding.id) && seen.add(binding.id));
 }
 
-/**
- * The actions' shortcuts: each action that `states` shows and that declares key bindings runs as its trigger would,
- * opening its modal first or following its URL. Inside a table's row, they run on the row that holds the focus.
- */
+// Each action runs as its trigger would, opening its modal first or following its URL.
 export function useActionKeyBindings(
     actions: Action[],
     states: Record<string, RecordActionState>,
@@ -154,7 +143,7 @@ export function useActionKeyBindings(
     );
 }
 
-/** Opens a URL action's `url`, as its trigger's link would. */
+// As the action's trigger would, as a link.
 function follow(action: Action, url: string, panelPath: string) {
     if (!isSafeUrl(url)) return;
     if (action.openUrlInNewTab) window.open(url, '_blank', 'noopener,noreferrer');
@@ -162,15 +151,13 @@ function follow(action: Action, url: string, panelPath: string) {
     else window.location.assign(url);
 }
 
-/** The element that has the focus, where it returns once a modal that a shortcut opened closes. */
+// The focus returns to it once a modal that a shortcut opened closes.
 function focused() {
     return document.activeElement instanceof HTMLElement ? document.activeElement : null;
 }
 
-/**
- * Whether the user's browser runs single-key shortcuts, such as `a`: a user who speaks to the page or types by
- * mistake turns them off (WCAG 2.1.4). It is a preference of the browser's user, as the theme is, which a logout keeps.
- */
+// A user who speaks to the page or types by mistake turns the single-key shortcuts off (WCAG 2.1.4). It is a preference
+// of the browser's user, as the theme is, which a logout keeps.
 const preferenceListeners = new Set<() => void>();
 
 function readSingleKeys() {
@@ -186,7 +173,6 @@ function subscribeSingleKeys(listener: () => void) {
     };
 }
 
-/** Whether single-key shortcuts run, and the switch that turns them on or off. */
 export function useSingleKeyShortcuts(): [boolean, (enabled: boolean) => void] {
     const enabled = useSyncExternalStore(subscribeSingleKeys, readSingleKeys);
     const set = (enabled: boolean) => {
@@ -197,14 +183,14 @@ export function useSingleKeyShortcuts(): [boolean, (enabled: boolean) => void] {
     return [enabled, set];
 }
 
-/** Whether `binding` presses one character key without ⌘, Ctrl or Alt, which the user may turn off. */
+// One character key without ⌘, Ctrl or Alt.
 export function isSingleKey(binding: string) {
     const parts = binding.split('+');
     const key = parts.at(-1) ?? '';
     return !parts.includes('mod') && !parts.includes('alt') && !['enter', 'backspace', 'delete'].includes(key);
 }
 
-/** The bindings of `keys` that run: without its single-key ones while the user has turned them off. */
+// Without the single-key ones while the user has turned them off.
 export function availableKeys(keys: string) {
     if (readSingleKeys()) return keys;
     return keys

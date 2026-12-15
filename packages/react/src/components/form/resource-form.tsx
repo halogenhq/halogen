@@ -46,42 +46,21 @@ type Props = {
     record?: ResourceRecord;
     optionLabels?: OptionLabels;
     fileUrls?: FileUrls;
-    /** The URLs that the record's entries link to, by name. */
+    // By the entry's name.
     entryUrls?: Record<string, string>;
-    /** What each of the form's actions that run on the server is for the user, by name. */
+    // What each action that runs on the server is for the user, by name.
     formActions?: Record<string, RecordActionState>;
 };
 
-/** The name of the submit button that creates the record and returns to a blank create form. */
+// The submit button that creates the record and returns to a blank create form.
 const ANOTHER = 'another';
 
-/**
- * The create form, or with a `record`, the edit form, which submits the form store's values as JSON, once its file
- * fields have uploaded their files. An edit that another save overtook asks which values to keep where both changed a
- * field, in a dialog that opens in the top layer from inside the form and holds no form of its own. A form with a wizard
- * shows its buttons in the wizard, and its submit buttons on the last step only. Any other keeps them in the sticky
- * action bar at the bottom of the window, unless its resource opts out, and ⌘S or Ctrl+S saves it. A locked form, whose
- * record the server refuses to save, shows no save button, binds no shortcut, never autosaves and validates nothing, so
- * that its wizard moves between steps freely.
- *
- * The edit form of a resource that autosaves saves on its own once the user has stopped changing it for the resource's
- * delay, as one save of every change since the last, version-guarded as a save is and quiet unless it fails: the bar
- * says whether it is saving, saved or not saved, and a save that another overtook opens the conflict dialog. A failed
- * autosave waits for the user's next change before it tries again. A collaborative field's edits, the user's and the
- * others', start no autosave: its shared draft keeps them, and only a save publishes them.
- *
- * The form remembers its unsaved values, its secrets aside, in the page's entry in the browser's history
- * (`rememberDraft`), so that coming back to the page through the history restores them, under a bar that offers to
- * discard them. A save forgets them unless it fails, and so does a change of the record's version. A save that the
- * network fails keeps the form, says that nothing was saved with a Retry button, and goes again once when the browser
- * is back online, which the record's version keeps from overwriting a later save.
- *
- * On an edit page whose `presence` channel the panel gives, as a panel that broadcasts does, the form is live (D55): it
- * shows the others who have the record open, at its top and on the field each of them is in, and tells them the field
- * its user is in, never its value. A save that another user makes reloads the record alone, whose changes go into the
- * fields the user left alone; a field that both changed keeps the user's value, with who saved theirs, and a banner
- * offers the choice of the values to keep. A banner also tells the user that another deleted the record.
- */
+// A locked form, whose record the server refuses to save, shows no save button, binds no shortcut, never autosaves and
+// validates nothing, so that its wizard moves between steps freely. A failed autosave waits for the user's next change
+// before it tries again. A collaborative field's edits start no autosave: its shared draft keeps them, and only a save
+// publishes them. A save that the network fails goes again once when the browser is back online, which the record's
+// version keeps from overwriting a later save. A live form tells the others the field that its user is in, never its
+// value, and another user's save reloads the record alone, whose changes go into the fields that the user left alone.
 export function ResourceForm(props: Props) {
     // Discarding a draft starts the form over, from the record's values.
     const [restarts, setRestarts] = useState(0);
@@ -405,16 +384,13 @@ function DraftedForm({
     );
 }
 
-/**
- * The width of a page's form: the page's content width, which it shares with the relation managers under it, or the
- * narrower `maxWidth` that the form sets. The form draws no card around its components: its sections are the cards,
- * and the components that no section holds share one.
- */
+// The page's content width, which the form shares with the relation managers under it, or the narrower `maxWidth` that
+// the form sets.
 export function formWidth(form: Form) {
     return cn('w-full min-w-0', form.maxWidth && MAX_WIDTHS[form.maxWidth]);
 }
 
-/** Whether a wizard is among `components`, inside layouts or not, which then shows the form's buttons. */
+// The wizard shows the form's buttons, inside layouts or not.
 export function hasWizard(components: Component[]): boolean {
     return components.some(
         (component) =>

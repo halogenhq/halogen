@@ -61,27 +61,22 @@ import { lazyExport } from '@/lib/lazy';
 
 type Props = {
     store: FormStore;
-    /** The resource's URL, under which relationship selects search their options. */
+    // Relationship selects search their options under it.
     resourceUrl: string;
-    /** The labels of the records that the record's relationship fields have chosen, by field. */
+    // The records that the relationship fields have chosen, by field.
     optionLabels?: OptionLabels;
-    /** The URLs that the record's entries link to, by name. */
+    // By the entry's name.
     entryUrls?: Record<string, string>;
-    /** The form's `columns`, or for components without a form's schema, as an action's modal, `formColumns`. */
+    // `formColumns` for components without a form's schema, as an action's modal.
     columns?: ResponsiveCount;
-    /** The route key of the record being edited, which a relationship select that ignores it leaves out. */
+    // A relationship select that ignores the record being edited leaves it out.
     recordKey?: string;
-    /**
-     * What the form's file fields upload for: a resource's form or a schema page's, or an action's modal; and the URLs
-     * of the files that the record holds, by field path. A form without it, such as a relation manager's, can't upload.
-     */
+    // A form without it, such as a relation manager's, can't upload.
     files?: FormFiles;
-    /** Whether the form lists its sections above its components, with a link to each (`Form::table_of_contents`). */
+    // Lists the form's sections above its components, with a link to each.
     tableOfContents?: boolean;
-    /**
-     * Whether the form is a page's, which shows its components in cards: its sections are cards, and the components
-     * between them sit in a card of their own, so that nothing stands loose on the page.
-     */
+    // A page's form shows its components in cards: its sections are cards, and the components between them sit in a
+    // card of their own.
     fillsPage?: boolean;
     // Focused in place of the schema's `autofocus` field, as the field the user was in before the bundle ran.
     autofocus?: string;
@@ -89,10 +84,7 @@ type Props = {
     row?: boolean;
 };
 
-/**
- * The columns of components that come without a form's schema, as an action's modal does: those that a bare
- * `columns(2)` gives a form, as many of two as keep 14rem each.
- */
+// Those that a bare `columns(2)` gives a form, as many of two as keep 14rem each.
 const formColumns: ResponsiveCount = { default: 1, md: 2 };
 
 const AiAccessContent = lazyExport(chunks.AiAccess, 'AiAccessContent');
@@ -100,18 +92,9 @@ const TabsLayout = lazyExport(chunks.Tabs, 'TabsLayout');
 const WizardLayout = lazyExport(chunks.Wizard, 'WizardLayout');
 const EntryView = lazyExport(entryChunk, 'EntryView');
 
-/**
- * Renders the store's form. Each field shows its value in the store and writes it back, and the store evaluates the
- * fields' `visibleWhen`, `hiddenWhen`, `requiredWhen` and `disabledWhen` as the user edits it, without a request. A
- * conditionally hidden field stays mounted, and is disabled, so that it keeps its value and the browser doesn't
- * validate it. Layouts nest components in their `children`, whose fields the form submits as its own, and a layout
- * hides while its conditions hide it or every one of its components hides. Entries show the record's value under
- * their name, and submit nothing. The host's fields and entries render the components that its asset modules
- * register. The first field with `autofocus` takes the focus when the page opens, and a submit that fails validation
- * focuses the first invalid field. A live field sends the form's state to the server as it changes, and shows what its
- * `after_state_updated` answers: the values it set, and the options of a select it replaced. A field's actions, a row
- * of actions, and a section's and a callout's actions run on the store's state (see `FormStore.runAction`).
- */
+// A conditionally hidden field stays mounted, and is disabled, so that it keeps its value and the browser doesn't
+// validate it. A layout hides while its conditions hide it or every one of its components hides. Entries submit
+// nothing.
 export function FormRenderer({
     store,
     resourceUrl,
@@ -168,7 +151,7 @@ export function FormRenderer({
     );
 }
 
-/** The components of a repeater's item or a builder's block, in a grid of their own columns, one column each. */
+// In a grid of their own columns, one column each.
 function renderItems(components: Component[], columns: PerSize<number>, context: FormContext) {
     return (
         <GridLayout columns={columns}>
@@ -339,11 +322,8 @@ function Items({
     });
 }
 
-/**
- * The components of a page's form in cards (core's `pageCards`): the components that draw their own card show as they
- * are, and each run of the components between them sits in a card of its own, in the form's columns, where a section
- * is drawn flat.
- */
+// Core's `pageCards`: a component that draws its own card shows as it is, and each run of the others sits in a card of
+// its own, where a section is drawn flat.
 function Cards({ components, context }: { components: Component[]; context: FormContext }) {
     return pageCards(components, context.store.operation).map((card, index) =>
         card.framed ? (
@@ -377,11 +357,8 @@ function Cards({ components, context }: { components: Component[]; context: Form
     );
 }
 
-/**
- * A section's, a tab's and a wizard step's components are laid out in the form's columns unless they set their own,
- * and those of a grid, a group, a fieldset or fused fields in their own, taking one column each by default. A flex
- * puts its components in a row, a group has no chrome, and a section inside a card is drawn flat.
- */
+// A section's, a tab's and a wizard step's components are laid out in the form's columns unless they set their own, and
+// those of a grid, a group, a fieldset or fused fields in their own.
 function Layout({ component, context }: { component: LayoutComponent; context: FormContext }) {
     const { operation, errors } = context.store;
     const laidOut = (
@@ -520,7 +497,6 @@ function Layout({ component, context }: { component: LayoutComponent; context: F
     }
 }
 
-/** A content component: a callout, a row of actions, a placeholder, a prime, or the user's AI access. */
 function Content({ component }: { component: ContentComponent }) {
     switch (component.component) {
         case 'Callout':
@@ -548,18 +524,14 @@ function Content({ component }: { component: ContentComponent }) {
     }
 }
 
-/** What decides whether the page shows a component now: the fields' states, the values submitted, and the page. */
 type Shown = Pick<FormStore, 'states' | 'submitted' | 'operation'>;
 
-/** Whether the conditions of a layout or a content component hide it over the values that the form submits. */
+// Over the values that the form submits.
 function isHiddenByConditions(component: LayoutComponent | CustomLayout | ContentComponent, values: FormValues) {
     return 'visibleWhen' in component || 'hiddenWhen' in component ? fieldState(component, values).hidden : false;
 }
 
-/**
- * Whether the page hides `component` now: a field that its state hides, a layout or a content component that its
- * conditions hide, and a layout every one of whose components hides, so that no empty layout shows.
- */
+// A layout every one of whose components hides is hidden too, so that no empty layout shows.
 function isHidden(component: Component, store: Shown): boolean {
     const { states, submitted, operation } = store;
     if (isCustomField(component)) return states.get(component.name)?.hidden ?? false;
@@ -574,7 +546,7 @@ function isHidden(component: Component, store: Shown): boolean {
     return states.get(component.name)?.hidden ?? false;
 }
 
-/** The headings of the sections that show, in the form's order, inside layouts or not. */
+// In the form's order, inside layouts or not.
 function sectionHeadings(components: Component[], store: Shown): string[] {
     return shownComponents(components, store.operation).flatMap((component) => {
         if (!isBuiltin(component) || !isLayout(component) || isHidden(component, store)) return [];
@@ -583,17 +555,14 @@ function sectionHeadings(components: Component[], store: Shown): string[] {
     });
 }
 
-/** How many items the relationship field that a tab's `badgeCount` names holds now, as the user picks them. */
+// The relationship field that the tab's `badgeCount` names holds them, as the user picks them.
 function badgeCount(tab: Tab, values: FormValues) {
     if (!tab.badgeCount) return undefined;
     const value = values[tab.badgeCount];
     return Array.isArray(value) ? value.length : 0;
 }
 
-/**
- * Focuses the control of the field `name` when the page opens: on a full load, and after a visit to the page, which
- * otherwise focuses the page's heading.
- */
+// On a full load, and after a visit to the page, which otherwise focuses the page's heading.
 function useAutofocus(name: string | undefined) {
     useEffect(() => {
         if (!name) return;
@@ -603,7 +572,6 @@ function useAutofocus(name: string | undefined) {
     }, [name]);
 }
 
-/** Holds the place of tabs or a wizard while its chunk loads: the row of its tabs or steps, and a box below. */
 function LayoutPlaceholder() {
     return (
         <div aria-hidden="true" className="flex flex-col gap-4">

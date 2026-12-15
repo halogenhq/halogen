@@ -21,12 +21,9 @@ import { useTranslator } from '@/lib/i18n';
 
 type Props = {
     component: FieldBase;
-    /** The id of the control that the label names. */
     id: string;
-    /**
-     * The id of the legend that names a group of controls, such as a radio's, which it renders instead of a label. A
-     * legend stays its fieldset's first child, so the hint follows it rather than sharing its row.
-     */
+    // Names a group of controls, such as a radio's, with a legend instead of a label. A legend stays its fieldset's
+    // first child, so the hint follows it rather than sharing its row.
     legendId?: string;
     className?: string;
 };
@@ -127,11 +124,8 @@ export function FieldHeading({ component, id, legendId, className }: Props) {
     );
 }
 
-/**
- * In a live record form, the others in the field whose control's id is `id`, in a group that its `label` names, and,
- * when another user saved a value of it that conflicts with the user's, who did, as a button that opens the choice of
- * the value to keep; nothing when neither is.
- */
+// `label` names the group. When another user saved a value that conflicts with the user's, a button opens the choice of
+// the value to keep.
 function useLiveIndicators(id: string, label: string) {
     const live = useLiveFields();
     const t = useTranslator();
@@ -156,10 +150,9 @@ const ROW = 'flex min-h-5 flex-wrap items-center justify-between gap-x-2 gap-y-1
 
 const ASTERISK = '*';
 
-/** The asterisk's look, in a label's row and in a legend alike. */
 const MARK = 'text-sm leading-none font-medium text-danger-text';
 
-/** The mark of a required field: an asterisk that assistive technology skips, and "required" for it alone. */
+// Assistive technology skips the asterisk and reads "required".
 export function RequiredMark() {
     const t = useTranslator();
     return (
@@ -172,11 +165,7 @@ export function RequiredMark() {
     );
 }
 
-/**
- * What a field shows under its control: its helper text, words or the server's sanitized HTML, with the id that
- * `descriptionId` gives so that the control is described by it, then its `belowContent` slots, such as a count of the
- * characters that `value` holds.
- */
+// Under the id that `descriptionId` gives, so that the control is described by it.
 export function FieldHelperText({
     component,
     id,
@@ -209,17 +198,14 @@ export function FieldHelperText({
     );
 }
 
-/** Whether the field shows a helper text, words or HTML, which describes its control. */
 export function hasHelperText(component: FieldBase) {
     return !!(component.helperText || component.helperTextHtml);
 }
 
-/** Whether the field shows a hint, words, HTML or an icon, which describes its control. */
 export function hasHint(component: FieldBase) {
     return !!(component.hint || component.hintHtml || component.hintIcon);
 }
 
-/** A text or an icon slot, in its color. */
 function Slot({ slot }: { slot: Exclude<FieldSlot, { type: 'characterCount' }> }) {
     return (
         <span
@@ -234,7 +220,7 @@ function Slot({ slot }: { slot: Exclude<FieldSlot, { type: 'characterCount' }> }
     );
 }
 
-/** How many characters the value holds, out of the field's `maxLength`, past which it turns red. */
+// Turns red past `max`.
 function CharacterCount({ value, max }: { value?: FormDataConvertible; max?: number | null }) {
     const t = useTranslator();
     const count = characterCount(value);
@@ -247,7 +233,7 @@ function CharacterCount({ value, max }: { value?: FormDataConvertible; max?: num
     );
 }
 
-/** HTML that the server rendered from Markdown and sanitized. */
+// The server rendered it from Markdown and sanitized it.
 function Html({ html }: { html: string }) {
     return (
         <span

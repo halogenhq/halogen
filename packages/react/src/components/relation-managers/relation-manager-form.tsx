@@ -34,42 +34,33 @@ import { cn } from '@/lib/cn';
 import { useTranslator } from '@/lib/i18n';
 import { modalWidth } from '@/lib/modal-width';
 
-/** The name of the submit button that saves the record and starts the form over for the next. */
+// The submit button that saves the record and starts the form over for the next.
 const ANOTHER = 'another';
 
 type Props = {
-    /** The manager's or the simple resource's schema, whose form the modal shows. */
+    // The manager's or the simple resource's.
     resource: Resource;
-    /** The URL under which the modal creates and updates records and its relationship selects search. */
+    // The modal's records and its relationship selects' searches are under it.
     managerUrl: string;
-    /** The record to edit or view, with its version, or none to create one. */
+    // None to create one.
     record?: ResourceRecord;
     optionLabels?: OptionLabels;
-    /** The URLs of the files that the record's file fields hold, which a simple resource's form uploads. */
+    // A simple resource's form uploads files.
     fileUrls?: FileUrls;
-    /** The page props of the table, which a save reloads alone. */
+    // The table's, which a save reloads alone.
     only: string[];
-    /** The action that opened the modal, Create or a row's Edit or View, whose slide-over and width it takes. */
+    // Create or a row's Edit or View, whose slide-over and width the modal takes.
     action?: Action;
-    /** Whether the modal shows the record without saving it, as `ViewAction` opens it. */
     readOnly?: boolean;
-    /**
-     * The form of a record that the manager's `form_locked` locks: every field read-only, under the reason, which the
-     * edit modal shows in place of the manager's form, without saving.
-     */
+    // The edit modal of a locked record shows it in place of the manager's form: every field read-only, under the
+    // reason.
     lockedForm?: Form;
-    /** Runs once the modal has closed and its animation has ended. */
+    // Runs once the modal's closing animation has ended.
     onClosed: () => void;
 };
 
-/**
- * A relation manager's or a simple resource's create, edit or View modal: its form on a store of its own, in a dialog
- * or, when its action slides over, in a sheet at the side of the page. A save goes to the manager or the resource and
- * comes back to the page with the table alone. The modal stays open with the fields' errors when the save fails, and a save that another
- * overtook asks which values to keep, as the edit page does. A create offers "Create & create another" unless the
- * manager's table turns it off, which starts the form over, blank, once the record is saved. The View modal shows the
- * form read-only, and so does the edit modal of a locked record, with the reason above its fields.
- */
+// The modal stays open with the fields' errors when the save fails, and a save that another overtook asks which values
+// to keep, as the edit page does.
 export function RelationManagerForm({ action, readOnly = false, onClosed, ...props }: Props) {
     const { resource, record } = props;
     const t = useTranslator();
@@ -134,14 +125,13 @@ type FormProps = Omit<Props, 'action' | 'onClosed'> & {
     readOnly: boolean;
     className: string;
     footer: (buttons: ReactNode) => ReactNode;
-    /** Tells the modal whether a save runs, which keeps it open meanwhile. */
+    // The modal stays open while a save runs.
     onBusy: (busy: boolean) => void;
-    /** Runs once the record is saved, with whether the user asked to create another. */
+    // `another` says that the user asked to create another.
     onSaved: (another: boolean) => void;
     onCancel: () => void;
 };
 
-/** The modal's form and its buttons, on a store that starts from the record, or blank for a create. */
 function ManagerForm({
     resource,
     managerUrl,

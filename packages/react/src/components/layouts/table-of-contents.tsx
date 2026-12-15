@@ -3,17 +3,12 @@ import { useEffect, useState } from 'react';
 import { cn } from '@/lib/cn';
 import { useTranslator } from '@/lib/i18n';
 
-/** The id of the section headed `heading`, which the form's table of contents links to. */
 export function sectionId(heading: string) {
     return `section-${slug(heading)}`;
 }
 
-/**
- * The form's table of contents: a link to each of its sections that shows, in order, held under the top bar as the page
- * scrolls, which marks the section in view as the current location. It is `--section-links-height` high, which the
- * page's sticky offset adds while it shows, so that the next sticky layer sticks under it and the focus scrolls clear
- * of it, and its links reach that height on a coarse pointer.
- */
+// `--section-links-height` high, which the page's sticky offset adds while the table of contents shows, so that the
+// next sticky layer sticks under it and the focus scrolls clear of it.
 export function TableOfContents({ headings }: { headings: string[] }) {
     const t = useTranslator();
     const current = useSectionInView(headings);
@@ -44,10 +39,7 @@ export function TableOfContents({ headings }: { headings: string[] }) {
     );
 }
 
-/**
- * The heading of the first section, in the form's order, that crosses the top half of the window, or the last one to
- * have done so, which an `IntersectionObserver` follows as the page scrolls.
- */
+// The first section, in the form's order, that crosses the top half of the window, or the last one to have done so.
 function useSectionInView(headings: string[]) {
     const [current, setCurrent] = useState<string | undefined>(headings[0]);
     const key = headings.join('\n');

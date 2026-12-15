@@ -25,18 +25,13 @@ import { useListAnnouncement } from '@/hooks/use-list-announcement';
 import { getJson } from '@/lib/http';
 import { useTranslator } from '@/lib/i18n';
 
-/**
- * The props of a select beside the field contract: the resource's URL, under which a relationship select searches its
- * options and a dependent select loads them, the label of the record that a relationship select starts with, or the
- * options of the records that a `belongs_to_many` select starts with, which the edit page preloads, the value of the
- * field that a dependent select's options depend on, or a list of the values of the fields its `optionsFrom` names,
- * and the route key of the record being edited, which a relationship select that ignores it sends with its searches.
- */
+// `optionsUrl` is the resource's URL, under which a relationship or dependent select loads its options. `optionLabel`
+// names the records that the value starts with, which the edit page preloads. `parentValue` is the value that a
+// dependent select's options depend on, or the list of those that its `optionsFrom` names. `recordKey` goes with the
+// searches of a relationship select that ignores the record being edited.
 type Props = FieldProps<Select> & {
-    /**
-     * The field's path in the form's schema, which its option searches name it by: its name, or in a list's items, a
-     * path such as `sections.story.post_id`, which every item shares.
-     */
+    // The field's path in the form's schema, which its option searches name it by: its name, or in a list's items, a
+    // path such as `sections.story.post_id`, which every item shares.
     path?: string;
     optionsUrl: string;
     optionLabel?: OptionLabels[string];
@@ -44,10 +39,10 @@ type Props = FieldProps<Select> & {
     recordKey?: string;
 };
 
-/** Options shown under a heading, or without one when `label` is empty. */
+// `label` is empty for options without a heading.
 export type Group = { label: string; items: SelectOption[] };
 
-/** The texts that a select's list shows in place of options: the field's own, or else the catalog's. */
+// The field's own, or else the catalog's.
 type Messages = {
     loading: string;
     searching: string;
@@ -57,17 +52,16 @@ type Messages = {
     searchPrompt?: string;
 };
 
-/** What every kind of select renders with. */
 export type Choice = {
     name: string;
     id: string;
-    /** Every option, in the order shown. */
+    // In the order shown.
     options: SelectOption[];
-    /** The options by heading, when some have one. */
+    // When some options have a heading.
     groups: Group[] | null;
-    /** The options that are shown but can't be chosen. */
+    // They show but can't be chosen.
     disabledOptions: string[];
-    /** How many options a multiple select holds at most. */
+    // What a multiple select holds at most.
     maxItems: number | null;
     required: boolean;
     clearable: boolean;
@@ -78,16 +72,13 @@ export type Choice = {
     describedBy?: string;
     onBlur?: () => void;
     messages: Messages;
-    /** Whether an option's label wraps, rather than being cut short. */
+    // Wraps an option's label rather than cut it short.
     wrap: boolean;
-    /** The side that the list opens on, when the field sets one. */
+    // When the field sets one.
     side?: 'top' | 'bottom';
 };
 
-/**
- * A select whose value is the chosen option's, or `null` for no choice. A multiple select's value is a list, so
- * that clearing it writes `[]`. A select whose options depend on other fields loads them for those fields' values.
- */
+// `null` stands for no choice, and a multiple select writes `[]` once it is cleared.
 export function SelectField(props: Props) {
     const { component, value, onBlur, id, ariaDescribedBy, error, disabled, optionLabel, parentValue } = props;
     const { name, required, placeholder, searchable, multiple, relationship, optionsFrom, boolean } = component;
@@ -200,19 +191,15 @@ export function SelectField(props: Props) {
     );
 }
 
-/** How long a dependent select waits for its parents' values to settle before it loads the options. */
+// How long a dependent select waits for its parents' values to settle.
 export const DEBOUNCE_MS = 250;
 
 type DependentOptions = { options: SelectOption[]; loading: boolean; loaded: boolean; failed: boolean };
 
-/**
- * The options of a dependent select, from the field-options endpoint at `url` for the value of its parent, which it
- * sends as `?parent=3`, or for the values of its parents, which it sends as `?parent[]=3&parent[]=en`: at once for the
- * values the form starts with, and once a parent's changes pause, which drops the choices that the new options don't
- * include. While a parent has no value, `parents` is `null` and there are no options. `null` for a select whose
- * options don't depend on a field. UI SDK's async options wait for the pause and abort the load that a newer one
- * replaces, and each load waits for a save in flight (see `getJson`).
- */
+// Sends one parent's value as `?parent=3`, and several as `?parent[]=3&parent[]=en`: at once for the values the form
+// starts with, and once a parent's changes pause, which drops the choices that the new options don't include. `parents`
+// is `null` while a parent has no value. The result is `null` for a select whose options don't depend on a field. Each
+// load waits for a save in flight (see `getJson`).
 function useDependentOptions(
     url: string | null,
     parents: string | string[] | null,
@@ -257,7 +244,7 @@ function useDependentOptions(
     return { options: failed ? [] : items, loading: status === 'loading', loaded, failed };
 }
 
-/** The choices of `value` among `options`: the value itself when it chooses none other, or else without the others. */
+// The value itself when every choice is among the options, or else without the others.
 function offered(value: FormDataConvertible, options: SelectOption[]): FormDataConvertible {
     const isOffered = (key: string) => options.some((option) => option.value === key);
     if (Array.isArray(value)) {
@@ -268,12 +255,11 @@ function offered(value: FormDataConvertible, options: SelectOption[]): FormDataC
     return key === null || isOffered(key) ? value : null;
 }
 
-/** The option key of a value: its string, or `null` for none. */
 export function toKey(value: unknown) {
     return value === null || value === undefined || value === '' ? null : String(value);
 }
 
-/** The option keys of a list of values, or `null` when one of them has none. */
+// `null` when one of the values has no key.
 export function toKeys(values: unknown): string[] | null {
     const keys = Array.isArray(values) ? values.map(toKey) : [];
     return keys.length > 0 && keys.every((key) => key !== null) ? (keys as string[]) : null;

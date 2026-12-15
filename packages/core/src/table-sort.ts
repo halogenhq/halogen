@@ -1,20 +1,20 @@
 import type { Translator } from './i18n';
 import type { Column, DefaultSort, SortLevel } from './contract.gen';
 
-/** The most levels that a list sorts by, as the server keeps them (`halogen::table::MAX_SORT_LEVELS`). */
+// The server keeps no more levels of a sort.
 export const MAX_SORT_LEVELS = 5;
 
-/** A level of a sort or a group as the query string writes it: its name, after a `-` when it runs from the highest value down. */
+// A `-` before the name runs from the highest value down.
 export function levelParam(level: SortLevel): string {
     return `${level.descending ? '-' : ''}${level.name}`;
 }
 
-/** The levels of a sort as `sort=` writes them, in turn, as `-published_at,title`, or none for no level. */
+// Such as `-published_at,title`.
 export function sortParam(levels: SortLevel[]): string | undefined {
     return levels.length ? levels.slice(0, MAX_SORT_LEVELS).map(levelParam).join(',') : undefined;
 }
 
-/** The levels of a sort that `sort=` writes, the reverse of `sortParam`, as a table sorted in the browser keeps them. */
+// For a table sorted in the browser.
 export function sortLevels(param: string | undefined): SortLevel[] {
     return (param ?? '')
         .split(',')
@@ -25,7 +25,6 @@ export function sortLevels(param: string | undefined): SortLevel[] {
         );
 }
 
-/** The levels of a table's default sort, in turn, as its schema's `defaultSort` and `defaultSortThen` give them. */
 export function defaultLevels(table: {
     defaultSort?: DefaultSort | null;
     defaultSortThen?: DefaultSort[];
@@ -36,16 +35,11 @@ export function defaultLevels(table: {
     }));
 }
 
-/** A choice of a list's "Sort by" select: its sort as the query string writes it, `''` for the default order. */
+// `value` is `''` for the default order.
 export type SortChoice = { value: string; label: string };
 
-/**
- * The choices of a list's "Sort by" select, and the one that shows the list's sort, `sort`: the default order, then
- * each sortable column of `columns` ascending and descending. The select always shows the sort: a sort by one sortable
- * column is that column's choice, the table's `defaults` (or no sort) is the default order, and any other sort, such
- * as one of several levels that a shift-click on the headers or a saved view gave, is a choice of its own that names
- * its levels in turn.
- */
+// The select always shows the sort: one that no sortable column's choice gives, such as the several levels of a
+// shift-click on the headers or of a saved view, is a choice of its own that names its levels in turn.
 export function sortChoices(
     columns: Pick<Column, 'name' | 'label' | 'sortable'>[],
     sort: SortLevel[],

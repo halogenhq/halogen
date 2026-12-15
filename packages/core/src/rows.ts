@@ -1,20 +1,10 @@
-/**
- * The entry `@halogenhq/core/rows`: how the keyboard moves along a table's rows, on UI SDK's `createRovingFocus` and
- * `createFocusRecovery`. The rows are one tab stop, the row that last held the focus, keyed by its record's key. ↑ and
- * ↓ move along them, Home and End to the first and the last; on the row itself, Enter follows its link and Space
- * selects it, and `x` selects it from anywhere in the row. The keys leave a field, which types them, and an open popup,
- * which moves along its own items, alone. A row that leaves with the focus, as a deleted record's, hands it to the row
- * that takes its place, or the last. A renderer draws its parts: the rows' body and each row. Only the table's chunk
- * imports it, so the shell leaves it out.
- */
+// `@halogenhq/core/rows`: how the keyboard moves along a table's rows, on UI SDK's `createRovingFocus` and
+// `createFocusRecovery`. Only the table's chunk imports it, so the shell leaves it out.
 
 import { createFocusRecovery, createRovingFocus, definePrimitive } from '@ui-sdk/core';
 import { matchesShortcut } from '@ui-sdk/core/shortcuts';
 
-/**
- * The keys that move along a table's rows, open one and select it, in UI SDK's shortcut syntax, several apart by
- * spaces, as the shortcut sheet lists them.
- */
+// In UI SDK's shortcut syntax, several apart by spaces, as the shortcut sheet lists them.
 export const ROW_KEYS = {
     previous: 'up',
     next: 'down',
@@ -24,25 +14,22 @@ export const ROW_KEYS = {
     select: 'space x',
 } as const;
 
-/** The options of a table's rows. */
 export type RowsOptions = {
-    /** Selects the row of the record `key`, or deselects it, when it can be selected. */
+    // Selects or deselects the row, when it can be selected.
     onRowToggle?: (key: string) => void;
 };
 
 type RowsState = { focused: string | null };
 
 type RowProps = {
-    /** The key of the row's record. */
+    // The key of the row's record.
     value: string;
-    /** Where the row is among those the table shows, which a row that leaves hands the focus by. */
+    // A row that leaves with the focus hands it to the row that takes its index, or to the last.
     index: number;
 };
 
-/**
- * A table's rows. The focus stays out of a field and an open popup in a row: UI SDK renders a row's popups, such as
- * its action menu, in place, so their keys bubble up through the row.
- */
+// The rows are one tab stop, the row that last held the focus. The keys leave a field and an open popup alone: UI SDK
+// renders a row's popups, such as its action menu, in place, so their keys bubble up through the row.
 export const rows = definePrimitive({
     name: 'rows',
     options: { onRowToggle: 'callback' },

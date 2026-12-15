@@ -42,7 +42,7 @@ type Opened = {
     record?: ResourceRecord;
     optionLabels?: OptionLabels;
     readOnly?: boolean;
-    // The read-only form of a record that the manager's `form_locked` locks.
+    // The read-only form of a record that the manager locks.
     lockedForm?: Form;
 };
 

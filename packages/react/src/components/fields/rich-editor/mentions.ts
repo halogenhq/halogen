@@ -6,10 +6,10 @@ import { Plugin } from '@tiptap/pm/state';
 import { ReplaceStep } from '@tiptap/pm/transform';
 import type { EditorChange, TextEditorAdapter, TriggerDefinition } from '@ui-sdk/react/trigger-menu';
 
-/** U+FFFC, which a Trigger Menu reads an inline node, such as a mention, as: one offset, as the node is one position. */
+// U+FFFC, which a Trigger Menu reads an inline node, such as a mention, as: one offset, as the node is one position.
 const TOKEN = '￼';
 
-/** Whether UI SDK's Trigger Menu takes the key while it is open. */
+// UI SDK's Trigger Menu takes these while it is open.
 const isMenuKey = (key: string) =>
     key === 'ArrowDown' || key === 'ArrowUp' || key === 'Enter' || key === 'Tab' || key === 'Escape';
 
@@ -30,20 +30,16 @@ export function triggerMenuKeys(isOpen: () => boolean) {
     });
 }
 
-/**
- * The editor's `@` mentions: TipTap's mention node, as `<span data-type="mention" data-id data-label>`, which the
- * editor's Trigger Menu inserts as a token. Its own suggestion plugin is left out, since the menu suggests.
- */
+// `<span data-type="mention" data-id data-label>`. TipTap's own suggestion plugin is left out, since the Trigger Menu
+// suggests.
 export const MentionNode = Mention.extend({
     addProseMirrorPlugins() {
         return [];
     },
 });
 
-/**
- * The editor's merge tags, typed after `{{`: a `<span data-type="mergeTag" data-id="{name}">`, which shows its label in
- * braces, and which the application fills as it renders the content.
- */
+// `<span data-type="mergeTag" data-id="{name}">`, which shows its label in braces, and which the application fills as
+// it renders the content.
 export function mergeTagNode(tags: MergeTag[]) {
     const label = (name: string) => tags.find((tag) => tag.name === name)?.label ?? name;
     return MentionNode.extend({ name: 'mergeTag' }).configure({
@@ -56,10 +52,7 @@ export function mergeTagNode(tags: MergeTag[]) {
     });
 }
 
-/**
- * What the editor's Trigger Menu suggests: after `@`, the records that the server searches at the editor's `url`, and
- * after `{{`, the merge tags, matched by their label or name. Each inserts its node as a token.
- */
+// After `@`, the records that the server searches at the editor's `url`, and after `{{`, the merge tags.
 export function editorTriggers({
     url,
     mentions,
@@ -90,13 +83,10 @@ export function editorTriggers({
     return triggers;
 }
 
-/**
- * A Trigger Menu's adapter for a TipTap editor, whose text offsets are ProseMirror's positions within the paragraph
- * that holds the caret, an inline node such as a mention reading as one token character and the paragraph's start as a
- * line break. A replacement is one
- * transaction, so one step of the editor's undo, and a token becomes the node of its type. A transaction that the
- * editor didn't take from the user, such as a collaborator's or a value set from elsewhere, opens nothing.
- */
+// The text offsets are ProseMirror's positions within the paragraph that holds the caret, an inline node such as a
+// mention reading as one token character and the paragraph's start as a line break. A replacement is one transaction,
+// so one step of the editor's undo. A transaction that the editor didn't take from the user, such as a collaborator's
+// or a value set from elsewhere, opens nothing.
 export function tiptapAdapter(editor: Editor): TextEditorAdapter {
     return {
         get element() {

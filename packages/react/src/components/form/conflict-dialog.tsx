@@ -19,14 +19,11 @@ import { useTranslator } from '@/lib/i18n';
 
 type Props = {
     conflicts: FieldConflict[];
-    /**
-     * Takes their values of the fields that `theirs` names, and this form's of the others, and saves unless the
-     * conflicts are with a save that another user made while the form was open (`saves`).
-     */
+    // Takes their values of the fields that `theirs` names, and this form's of the others.
     onResolve: (theirs: string[]) => void;
-    /** Keeps this form's values, without saving. */
+    // Keeps this form's values, without saving.
     onDismiss: () => void;
-    /** Whether choosing saves the form, as it does after a save that another overtook, or only applies the choice. */
+    // Choosing saves the form after a save that another overtook, and otherwise only applies the choice.
     saves?: boolean;
 };
 
@@ -104,7 +101,6 @@ export function ConflictDialog({ conflicts, onResolve, onDismiss, saves = true }
     );
 }
 
-/** A field's value as text: an option's label, yes or no, or the value itself. */
 function display(field: FormField, value: FormDataConvertible, t: Translator): string {
     if (value === null || value === undefined || value === '' || (Array.isArray(value) && value.length === 0)) {
         return t('values.empty');

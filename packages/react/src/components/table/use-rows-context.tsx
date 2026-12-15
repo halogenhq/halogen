@@ -100,7 +100,7 @@ export function useRowsContext({
         [resource.table.recordActions],
     );
     // The rows' actions take the same slots on every row, which a slot keeps that any row of the page fills. Edit and
-    // View only show inline where no row opens its record, as in a table `without_record_url`.
+    // View only show inline where no row opens its record, as in a table without a record URL.
     const rowsOpenRecords = useMemo(
         () => records.data.some((record) => rules.rowTarget(record) !== null),
         [records, rules],

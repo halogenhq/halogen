@@ -12,12 +12,9 @@ import { lazyExport } from '@/lib/lazy';
 
 const DiscussionSheet = lazyExport(() => import('@/components/discussions/discussion-sheet'), 'DiscussionSheet');
 
-/**
- * The Discussion button of a page's header, with how many of the others' messages the user hasn't seen, which opens
- * the discussion's sheet beside the page. The count starts after the newest message that the user saw in this browser,
- * and the server counts it only once the discussion's newest message is one the user hasn't seen. Below `sm` it keeps
- * its icon and its count alone, named by its label, so that the page's own actions keep their room on a phone.
- */
+// The count starts after the newest message that the user saw in this browser, and the server counts it only once the
+// discussion's newest message is one the user hasn't seen. Below `sm` the button keeps its icon and its count alone, so
+// that the page's own actions keep their room on a phone.
 export function DiscussionButton({ discussion }: { discussion: Discussion }) {
     const t = useTranslator();
     const { props } = usePage();

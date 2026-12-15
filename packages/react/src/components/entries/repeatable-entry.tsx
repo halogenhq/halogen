@@ -5,7 +5,7 @@ import { GridLayout } from '@/components/fields/grid';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { cn } from '@/lib/cn';
 
-/** Renders the components of a schema in a grid of `columns` columns, with the values and URLs of `states`. */
+// `states` holds the components' values and URLs.
 export type RenderSchema = (components: Component[], columns: PerSize<number>, states: EntryStates) => ReactNode;
 
 const ALIGNMENTS: Record<Alignment, string> = { start: 'text-start', center: 'text-center', end: 'text-end' };

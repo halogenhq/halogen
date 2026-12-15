@@ -16,10 +16,8 @@ export const options = [
 
 export type Contract = Omit<FieldProps<unknown>, 'component'>;
 
-/**
- * Renders a field over a value in React state, as the form store holds it. `onChange` records what the field
- * writes, and `set` writes a value from elsewhere, as a reset does.
- */
+// Holds the value in state, as the form store does. `onChange` records what the field writes, and `set` writes a value
+// from elsewhere, as a reset does.
 export function controlled(
     initial: FormDataConvertible,
     field: (props: Contract) => ReactElement,

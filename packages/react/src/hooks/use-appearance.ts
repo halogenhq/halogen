@@ -1,17 +1,12 @@
 import { useSyncExternalStore } from 'react';
 
-/** The user menu's theme choice. */
 export type Appearance = 'light' | 'dark' | 'system';
 
-/**
- * The cookie that keeps the choice, which the server reads to render the first page in its theme (D30). It is the
- * Laravel starter kits' cookie, so that the panel and an application built on one share the choice.
- */
+// The server reads the cookie to render the first page in its theme. It is the Laravel starter kits' cookie, so that
+// the panel and an application built on one share the choice.
 const COOKIE = 'appearance';
-/**
- * The cookie of the system's color scheme, `dark` or `light`, which the server reads for the System choice where the
- * browser sends no client hint, as Firefox and Safari don't, so that the next first paint is in the scheme too.
- */
+// The system's color scheme, `dark` or `light`, which the server reads for the System choice where the browser sends no
+// client hint, as Firefox and Safari don't.
 const SCHEME_COOKIE = 'prefers_color_scheme';
 const YEAR = 60 * 60 * 24 * 365;
 
@@ -27,10 +22,7 @@ function setCookie(name: string, value: string) {
     document.cookie = `${name}=${value}; path=/; max-age=${YEAR}; samesite=lax`;
 }
 
-/**
- * Puts the page in the current theme, System following the system's color scheme, with the browser's chrome in the
- * panel's theme color of it, and keeps the system's scheme for the server.
- */
+// The browser's chrome takes the panel's theme color.
 function apply() {
     const system = systemDark().matches;
     const dark = current === 'dark' || (current === 'system' && system);
@@ -41,11 +33,8 @@ function apply() {
     if (themeColor && color) themeColor.content = color;
 }
 
-/**
- * Starts from the choice that the server rendered the page in, the cookie's or the panel's default, and keeps the page
- * in its theme, before the first render. The server already rendered the page dark or light, unless it couldn't tell
- * the system's color scheme, as on a first visit without a client hint.
- */
+// Runs before the first render. The server already rendered the page dark or light, unless it couldn't tell the
+// system's color scheme, as on a first visit without a client hint.
 export function initializeAppearance() {
     const rendered = document.documentElement.dataset.appearance;
     current = isAppearance(rendered) ? rendered : 'system';
@@ -65,7 +54,6 @@ function updateAppearance(appearance: Appearance) {
     listeners.forEach((listener) => listener());
 }
 
-/** The theme choice, and the function that changes it and keeps it in its cookie. */
 export function useAppearance() {
     const appearance = useSyncExternalStore(subscribe, () => current);
 

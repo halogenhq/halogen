@@ -19,7 +19,7 @@ afterEach(() => {
     vi.mocked(usePage).mockReset();
 });
 
-/** The page at `url` that the palette opens on, as `user`, with the sidebar and the rest of `panel` the server gave them. */
+// `panel` adds to what the server gives the page, such as its sidebar.
 function page(props: Record<string, unknown> = {}, user = 1, panel: Record<string, unknown> = {}, url = '/admin') {
     vi.mocked(usePage).mockReturnValue({
         url,
@@ -191,7 +191,7 @@ describe('CommandPalette', () => {
         ];
         const searchable = { globalSearch: { debounce: 300, keyBindings: 'mod+k' } };
 
-        /** The page of a panel with a global search, whose endpoint answers each search with `answer`. */
+        // The global search's endpoint answers each search with `answer`.
         function searching(answer: () => Promise<unknown>) {
             vi.mocked(usePage).mockReturnValue({
                 props: {

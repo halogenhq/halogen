@@ -20,7 +20,7 @@ describe('DateRangePickerField', () => {
     };
     const ends = { ...starts, name: 'ends_at', label: 'Ends at', defaultFocusedDate: undefined };
 
-    /** Renders a range over a value for each end in React state, and records what each end writes. */
+    // Records what each end writes.
     function rangeOf(start: string | null, end: string | null, component = range) {
         const writes = { start: vi.fn(), end: vi.fn() };
         function Store() {
@@ -136,7 +136,7 @@ describe('a date range', () => {
     const starts = { ...picker, name: 'starts_at', label: 'Starts at', timezone: 'Asia/Ho_Chi_Minh' };
     const ends = { ...starts, name: 'ends_at', label: 'Ends at' };
 
-    /** Renders a range over a value for each end in React state, and records what each end writes. */
+    // Holds each end's value in state.
     function Range({ errors = {} }: { errors?: { start?: string; end?: string } }) {
         const [from, setFrom] = useState<FormDataConvertible>(null);
         const [to, setTo] = useState<FormDataConvertible>(null);

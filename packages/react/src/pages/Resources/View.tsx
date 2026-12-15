@@ -27,13 +27,9 @@ type Props = WithOnceProps<ResourcesViewProps, 'resource'>;
 // Only a user's View page, for an admin who may revoke their AI access, draws it.
 const AiAccess = lazyExport(() => import('@/components/ai-access'), 'AiAccess');
 
-/**
- * The record's infolist, or its form read-only, above its relation managers, or as the first of their tabs when the
- * resource combines them, beside the record's sub-navigation when it has one. A lazy section of the infolist loads
- * its entries into `lazyEntries` once it shows. Below them, the record's timeline of the panel's activity log loads
- * into `activity` as its section scrolls into view, for a user who may see it, after the AI access of the user whom
- * the record is, for an admin whom the resource's policy lets revoke it.
- */
+// A lazy section of the infolist loads its entries into `lazyEntries` once it shows, and the record's timeline into
+// `activity` as its section scrolls into view. An admin whom the resource's policy lets revoke it sees the AI access of
+// the user whom the record is.
 export default function View({
     resource,
     record,

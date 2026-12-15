@@ -43,13 +43,10 @@ import { toast } from '@/lib/toast';
 import { controlSurface, fieldSurface } from '@/components/fields/control-state';
 import { cn } from '@/lib/cn';
 
-/** Where the user's multi-factor authentication is managed, under the panel's path. */
+// Under the panel's path.
 const BASE = 'multi-factor-authentication';
 
-/**
- * The visits of the section's forms: they keep the page's state, so that a wrong code leaves the dialog open, and the
- * page's props then show the new state of each factor.
- */
+// A wrong code leaves the dialog open, and the page's props then show the new state of each factor.
 const VISIT = { preserveScroll: true, preserveState: true } as const;
 
 // Each change asks for proof of the factor: a code from the app or the email, the passkey itself, or a recovery code.
@@ -122,10 +119,8 @@ function Factor(props: {
     );
 }
 
-/**
- * A provider of the host's or a plugin's own, such as codes by text message: whether it is on, and the actions that
- * the server offers the user on it, such as setting it up or turning it off, each of which may open its modal.
- */
+// Of the host's or a plugin's own, such as codes by text message. The server offers the user its actions, such as
+// setting it up.
 function HostedProvider({ base, provider }: { base: string; provider: MultiFactorAuthenticationProviderState }) {
     const url = `${base}/${encodeURIComponent(provider.id)}`;
     const runner = useActionRunner({ slug: provider.id, resourceUrl: url });
@@ -157,7 +152,6 @@ function HostedProvider({ base, provider }: { base: string; provider: MultiFacto
     );
 }
 
-/** The authenticator app: its set-up with a QR code, its recovery codes, and turning it off. */
 function AppAuthentication({ base, app }: { base: string; app: AppAuthenticationState }) {
     const t = useTranslator();
     const [dialog, setDialog] = useState<'set-up' | 'regenerate' | 'disable' | null>(null);
@@ -233,10 +227,7 @@ function AppAuthentication({ base, app }: { base: string; app: AppAuthentication
     );
 }
 
-/**
- * The app's set-up: a new secret, which it asks for as it opens and which never enters the page's props, as a QR code
- * and as text, and the code that confirms it.
- */
+// The dialog asks for the new secret as it opens, which never enters the page's props.
 function AppSetUp({ base, length, onDone }: { base: string; length: number; onDone: () => void }) {
     const t = useTranslator();
     const { data: secret, error } = useJson<AppAuthenticationSecret>(`${base}/app/create`, { background: false });
@@ -302,7 +293,7 @@ function AppSetUp({ base, length, onDone }: { base: string; length: number; onDo
     );
 }
 
-/** The QR code of `text`, drawn in the page's colours on a light ground that every camera reads. */
+// On a light ground that every camera reads.
 function QrCode({ text, label }: { text: string; label: string }) {
     const { size, path } = qrCode(text);
     return (
@@ -318,7 +309,7 @@ function QrCode({ text, label }: { text: string; label: string }) {
     );
 }
 
-/** Codes by email: turning them on or off takes a code mailed for it, which the dialog asks for as it opens. */
+// Turning them on or off takes a code mailed for it, which the dialog asks for as it opens.
 function EmailAuthentication({ base, email }: { base: string; email: EmailAuthenticationState }) {
     const t = useTranslator();
     const [open, setOpen] = useState(false);
@@ -440,7 +431,7 @@ function Passkeys({ base, passkeys }: { base: string; passkeys: RegisteredPasske
     );
 }
 
-/** A new passkey: its name, then the browser's ceremony with the server's options, whose credential it registers. */
+// Registers the credential that the browser's ceremony answers.
 function AddPasskey({ base, onDone }: { base: string; onDone: () => void }) {
     const t = useTranslator();
     const [name, setName] = useState('');
@@ -518,10 +509,7 @@ function AddPasskey({ base, onDone }: { base: string; onDone: () => void }) {
     );
 }
 
-/**
- * A dialog that asks for a code, or a recovery code instead when `withRecoveryCode`, before it sends `method` to
- * `action`, and closes once the server takes it.
- */
+// Sends `method` to `action` with the code, and closes once the server takes it.
 function ConfirmDialog(props: {
     open: boolean;
     onClose: () => void;
@@ -583,10 +571,7 @@ function ConfirmDialog(props: {
     );
 }
 
-/**
- * A one-time code's digits, `code` in the form, which phones and password managers fill and which submits the form
- * once the last digit is in.
- */
+// `code` in the form, which phones and password managers fill, and which submits the form once the last digit is in.
 export function CodeField({ length, error, disabled }: { length: number; error?: string; disabled: boolean }) {
     const t = useTranslator();
     const [code, setCode] = useState('');
@@ -610,7 +595,6 @@ export function CodeField({ length, error, disabled }: { length: number; error?:
     );
 }
 
-/** One of the user's recovery codes, `recovery_code` in the form. */
 export function RecoveryCodeField({ error, disabled }: { error?: string; disabled: boolean }) {
     const t = useTranslator();
     return (

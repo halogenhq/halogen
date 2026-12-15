@@ -6,14 +6,10 @@ import { FieldHeading, FieldHelperText } from '@/components/fields/field-label';
 import { Field, FieldError } from '@/components/ui/field';
 import { cn } from '@/lib/cn';
 
-/**
- * A one-time code of digits, one slot each, on UI SDK's OTP input: one native input under the slots, which takes a
- * typed, pasted or autofilled code whole and asks phones and password managers for a code they received. With
- * `submitOnCompletion` the form submits once the last digit is in, after the store holds the whole code.
- *
- * The slots take the look of shadcn's `input-otp`. Its registry file isn't in `components/ui`, because adding it to
- * the set that `ui:check` compares flips the CLI's `"use client"` on the files after it.
- */
+// On UI SDK's OTP input: one native input under the slots, which takes a typed, pasted or autofilled code whole. With
+// `submitOnCompletion` the form submits after the store holds the whole code. The slots take the look of shadcn's
+// `input-otp`, whose registry file isn't in `components/ui`, because adding it to the set that `ui:check` compares
+// flips the CLI's `"use client"` on the files after it.
 export function OneTimeCodeInputField(props: FieldProps<OneTimeCodeInput>) {
     const { component, value, onChange, onBlur, id, ariaDescribedBy, error, disabled } = props;
     const { name, required, readOnly, length, submitOnCompletion } = component;

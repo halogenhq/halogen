@@ -1,13 +1,13 @@
 import type { PageComponent } from '@halogenhq/core';
 import type { ComponentType } from 'react';
 
-/** Loads one of Halogen's pages, whose props are its `PageComponent`'s props type. */
+// The page's props are its `PageComponent`'s props type.
 type PageLoader = () => Promise<{ default: ComponentType<never> }>;
 
-/** A loader for every page that the server renders: a page that `PageComponent` names and the map lacks fails `tsc`. */
+// A page that `PageComponent` names and the map lacks fails `tsc`.
 export type PageMap = Record<PageComponent, PageLoader>;
 
-/** Halogen's own pages, by the name that the server renders each one under. Each loads as a chunk of its own. */
+// By the name that the server renders each page under, each a chunk of its own.
 export const pages = {
     'Halogen/Auth/Login': () => import('@/pages/Auth/Login'),
     'Halogen/Auth/RequestPasswordReset': () => import('@/pages/Auth/RequestPasswordReset'),
@@ -30,7 +30,6 @@ export const pages = {
     'Halogen/OAuth/Authorize': () => import('@/pages/OAuth/Authorize'),
 } satisfies PageMap;
 
-/** Whether `name` is one of Halogen's own pages. */
 export function isHalogenPage(name: string): name is PageComponent {
     return Object.hasOwn(pages, name);
 }

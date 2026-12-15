@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { derive, derivedFrom, initials, slug } from './derive';
 
 describe('slug', () => {
-    // The cases of laravel-rust's `slugs_keep_letters_and_digits_in_separated_words` with the `-` separator.
+    // The cases that the server's slugs are tested on, with the `-` separator.
     it.each([
         ['user@host', 'user-at-host'],
         ['سلام دنیا', 'سلام-دنیا'],

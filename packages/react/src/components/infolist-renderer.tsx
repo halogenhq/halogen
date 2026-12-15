@@ -35,24 +35,21 @@ import { useIsWriting } from '@/lib/writes';
 
 type Props = {
     infolist: Infolist;
-    /** The record, with the states of the entries outside lazy sections. */
+    // With the states of the entries outside lazy sections.
     record: ResourceRecord;
-    /** The URLs that the record's entries link to, by name. */
+    // By the entry's name.
     entryUrls: Record<string, string>;
-    /** The states of the entries of each lazy section that has loaded, by the section's key. */
+    // The states of each lazy section that has loaded, by the section's key.
     lazyEntries?: Record<string, EntryStates>;
-    /** Renders an entry's suffix action on the record, which only a record's View page runs. */
+    // Only a record's View page runs an entry's suffix action.
     renderSuffixAction?: RenderSuffixAction;
-    /** Renders a record action of a section's header on the record, which only a record's View page runs. */
+    // Only a record's View page runs a section's record actions.
     renderHeaderAction?: RenderSuffixAction;
-    /**
-     * Whether the infolist is a page's, which shows its entries in cards: its sections are cards, and the entries
-     * between them sit in a card of their own, so that no entry stands loose on the page.
-     */
+    // A page's infolist shows its entries in cards: its sections are cards, and the entries between them sit in a card
+    // of their own.
     fillsPage?: boolean;
 };
 
-/** What every component of the infolist renders with: the entries' values and URLs, and the infolist's columns. */
 type Context = {
     values: Record<string, unknown>;
     urls: Record<string, string>;
@@ -60,17 +57,11 @@ type Context = {
     columns: PerSize<number>;
     renderSuffixAction?: RenderSuffixAction;
     renderHeaderAction?: RenderSuffixAction;
-    /** Whether the components are inside a card, where a section is drawn flat rather than as a card of its own. */
+    // Inside a card, a section is drawn flat rather than as a card of its own.
     nested?: boolean;
 };
 
-/**
- * Renders a resource's infolist on the View page: its entries, each with its value in the record, inside the same
- * sections, grids, groups, fieldsets and tabs as a form's. A lazy section shows placeholders until its entries' states
- * load, which it asks for as the prop `lazyEntries.<key>` once it scrolls into view (`<WhenVisible>`, D33). An entry's
- * suffix action follows its value as `renderSuffixAction` draws it, and a section's record actions sit in its header as
- * `renderHeaderAction` draws them.
- */
+// A lazy section asks for its entries' states as the prop `lazyEntries.<key>` once it scrolls into view.
 export function InfolistRenderer({
     infolist,
     record,
@@ -122,10 +113,7 @@ export function InfolistRenderer({
     );
 }
 
-/**
- * The components of a grid of `columns` columns at each container size. Each spans its `columnSpan`, or else `fallback`,
- * from its `columnStart`. An infolist holds no fields, so a field shows nothing.
- */
+// `fallback` is the span of a component without a `columnSpan`. An infolist holds no fields, so a field shows nothing.
 function Items({
     components,
     columns,
@@ -228,10 +216,8 @@ function Items({
     });
 }
 
-/**
- * A section's and a tab's components are laid out in the infolist's columns, and those of a grid, a group or a
- * fieldset in its own, taking one column each by default.
- */
+// A section's and a tab's components are laid out in the infolist's columns, and those of a grid, a group or a fieldset
+// in its own.
 function Layout({ component, context }: { component: LayoutComponent; context: Context }) {
     const infolistColumns = (children: Component[], context: Context) => (
         <GridLayout columns={context.columns}>
@@ -313,10 +299,7 @@ function Layout({ component, context }: { component: LayoutComponent; context: C
     }
 }
 
-/**
- * The components of the lazy section `section` once their states have loaded, and placeholders until then, which ask
- * for them when they scroll into view. A write in flight holds the request back (see `isWriting`).
- */
+// A write in flight holds the request for the entries' states back (see `isWriting`).
 function LazySection({
     section,
     heading,
@@ -347,7 +330,6 @@ function LazySection({
     );
 }
 
-/** Placeholders in the place of a lazy section's entries, until they load. */
 function EntriesSkeleton({ label }: { label: string }) {
     const t = useTranslator();
     return (

@@ -4,10 +4,10 @@ import { CHART_LABELS_HOOK, CSS_HOOKS, HOOK_STATE, type CssHook } from './css-ho
 
 const page = readFileSync(new URL('../../../docs/shared/css-hooks.md', import.meta.url), 'utf8');
 
-/** The words in backticks of a cell of the reference page's tables. */
+// The words in backticks of a table's cell on the reference page.
 const words = (cell = '') => [...cell.matchAll(/`([^`]+)`/g)].map(([, word]) => word);
 
-/** Each row of the reference page's tables: the hook, the value its part takes, and its part's states. */
+// The hook, the value that its part takes, and the part's states.
 const rows = page
     .split('\n')
     .filter((line) => line.startsWith('| `data-halogen-'))

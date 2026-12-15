@@ -10,11 +10,8 @@ import { copyText } from '@/lib/clipboard';
 import { cn } from '@/lib/cn';
 import { useTranslator } from '@/lib/i18n';
 
-/**
- * The recovery codes that turning the authenticator app on, or replacing them, flashes as `recoveryCodes`: they show
- * once, here, with buttons that copy them and download them as a text file, until the user says they saved them.
- * Clicking away doesn't close it, since the server never shows them again.
- */
+// Turning the authenticator app on, or replacing the codes, flashes them as `recoveryCodes`. Clicking away doesn't
+// close the dialog, since the server never shows them again.
 export function RecoveryCodesDialog() {
     const codes = usePage().flash.recoveryCodes;
     const t = useTranslator();
@@ -60,7 +57,6 @@ export function RecoveryCodesDialog() {
     );
 }
 
-/** Downloads `text` as `recovery-codes.txt`. */
 function download(text: string) {
     const url = URL.createObjectURL(new Blob([`${text}\n`], { type: 'text/plain' }));
     const link = document.createElement('a');

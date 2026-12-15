@@ -37,20 +37,9 @@ import { useTranslator } from '@/lib/i18n';
 const MUTED_PREFIX = 'self-stretch rounded-s-inherit border-e border-input bg-inset pe-2.5';
 const MUTED_SUFFIX = 'self-stretch rounded-e-inherit border-s border-input bg-inset ps-2.5';
 
-/**
- * A single-line input of text, a number or a password. A number input reads what is typed in the page's formatting
- * locale, with its decimal and grouping separators, as "1,5" in Vietnamese, and writes a JSON number, `null` when it
- * is empty, or the text as typed when the locale can't read it, which the server refuses as a field error; it keeps the
- * text as typed until a value that it didn't write replaces it, and as a spinbutton its Up and Down keys step it by the
- * field's step, or by 1, within its bounds.
- * An amount of money also shows its currency's symbol where the locale writes it, and groups the amount at the
- * currency's decimal places once the input loses focus, as a money mask groups it with its own separators whatever the
- * locale; a pattern mask types its fixed characters for the user. A
- * password always starts empty, since the record never sends it, and with `revealable` it is UI SDK's Password Input,
- * whose toggle shows and hides what the user typed, keeps the caret, and hides it again as its form submits. The
- * prefix, its icon and the prefix actions show before the input, and the suffix's icon, the suffix, the copy button and
- * the suffix actions after it, the prefix and the suffix as muted add-ons.
- */
+// A number input reads what is typed in the page's formatting locale, as "1,5" in Vietnamese, and writes a JSON number,
+// or the text as typed when the locale can't read it, which the server refuses as a field error. A money mask groups
+// with its own separators whatever the locale. A password always starts empty, since the record never sends it.
 export function TextInputField(props: FieldProps<TextInput>) {
     const { component, value, onChange, onBlur, id, ariaDescribedBy, error, disabled } = props;
     const { name, required, placeholder, maxLength, minLength, pattern, inputMode } = component;
@@ -220,10 +209,8 @@ function textOf(value: FormDataConvertible) {
     return value == null ? '' : String(value);
 }
 
-/**
- * The text a number input shows: as the user typed it, until a value that the input didn't write, such as a reset
- * one, replaces it, which shows as `shownOf` writes it.
- */
+// As the user typed it, until a value that the input didn't write, such as a reset one, replaces it, which shows as
+// `shownOf` writes it.
 function useNumberText(value: FormDataConvertible, shownOf: (written: FormDataConvertible) => string) {
     const [text, setText] = useState(() => shownOf(value));
     const [shown, setShown] = useState(value);

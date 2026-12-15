@@ -13,7 +13,7 @@ const statusIcons: Record<Status, LucideIcon> = {
     info: InfoIcon,
 };
 
-/** What screen readers hear before the heading. */
+// What screen readers hear before the heading.
 const statusLabels: Record<Status, MessageKey> = {
     success: 'forms.callout.statuses.success',
     warning: 'forms.callout.statuses.warning',
@@ -21,12 +21,7 @@ const statusLabels: Record<Status, MessageKey> = {
     info: 'forms.callout.statuses.info',
 };
 
-/**
- * A notice with the callout's icon, heading and description on the colour's surface (core's colour map), which its
- * icon takes too: the status's colour unless it sets its own, or else gray. Screen readers hear the status before the heading. It is a note, not an alert, so that showing it as the
- * user edits the form doesn't interrupt them. Its control actions sit at the end of the heading's row and its footer
- * actions under the description, and both run on the form's state.
- */
+// A note, not an alert, so that showing it as the user edits the form doesn't interrupt them.
 export function CalloutView({ component }: { component: Callout }) {
     const { heading, description, status } = component;
     const t = useTranslator();

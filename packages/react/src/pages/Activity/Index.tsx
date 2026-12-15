@@ -6,11 +6,8 @@ import type { LayoutProps } from '@/types';
 
 type Props = ActivityIndexProps;
 
-/**
- * The panel's activity log: its entries in a table, newest first, which filters them by user, resource, event and
- * date, and searches them by record key. A row leads to its record's View page, or nowhere once the record is gone,
- * and expands to the fields that its entry changed.
- */
+// A row leads to its record's View page, or nowhere once the record is gone, and expands to the fields that its entry
+// changed.
 export default function Index({ resource, records, can, recordUrls, query }: Props) {
     return (
         <DataTable

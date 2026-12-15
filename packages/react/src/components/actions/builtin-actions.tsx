@@ -13,7 +13,7 @@ import {
 } from 'lucide-react';
 import { AliasedIcon, Icon } from '@/components/icon';
 
-/** The built-in actions' labels, in the panel's words, on a record, on the selected records and on none. */
+// On a record, on the selected records and on none.
 const LABELS: Record<BuiltinActionName, MessageKey> = {
     edit: 'actions.edit',
     view: 'actions.view',
@@ -34,10 +34,7 @@ const BULK_LABELS: Partial<Record<BuiltinActionName, MessageKey>> = {
     'force-delete': 'table.selection.force_delete',
 };
 
-/**
- * The built-in actions' icons, which are bundled rather than loaded as icon chunks, with the place whose icon
- * `Panel::icons` replaces.
- */
+// Bundled rather than loaded as icon chunks, with the place whose icon the panel's `icons` replaces.
 const ICONS: Record<BuiltinActionName, [IconAlias, LucideIcon]> = {
     edit: ['editAction', PencilIcon],
     view: ['viewAction', EyeIcon],
@@ -53,12 +50,12 @@ const ICONS: Record<BuiltinActionName, [IconAlias, LucideIcon]> = {
     'force-delete': ['forceDeleteAction', Trash2Icon],
 };
 
-/** The name of a built-in action, such as `delete`, or `undefined` for one of the host's. */
+// `undefined` for one of the host's.
 export function builtinName(action: Action): BuiltinActionName | undefined {
     return Object.hasOwn(LABELS, action.name) ? (action.name as BuiltinActionName) : undefined;
 }
 
-/** An action's label: the server's, or a built-in action's in the panel's own words, a create's with `modelLabel`. */
+// A built-in action's label is in the panel's own words, a create's with `modelLabel`.
 export function actionLabel(action: Action, t: Translator, bulk = false, modelLabel?: string) {
     const builtin = builtinName(action);
     if (!builtin) return action.label;

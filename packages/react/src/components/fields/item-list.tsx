@@ -36,7 +36,7 @@ import { cn } from '@/lib/cn';
 import { useTranslator } from '@/lib/i18n';
 import { toast } from '@/lib/toast';
 
-/** What the user may do with a list's items, by the list's options, its lock and whether it is full. */
+// By the list's options, its lock and whether it is full.
 export type ListAbilities = {
     add: boolean;
     delete: boolean;
@@ -66,13 +66,13 @@ export function listAbilities(
     };
 }
 
-/** The changes a list's items take, each written with the items' keys, which follow them. */
+// Each change is written with the items' keys, which follow them.
 export type ListEdits<T> = {
     move: (index: number, to: number) => void;
-    /** Puts `item` at `index`, and gives back its key. */
+    // Answers the item's key.
     insert: (index: number, item: T) => string;
     remove: (index: number) => void;
-    /** Puts the items in `order`, a move's order of their keys. */
+    // `order` is a move's order of the items' keys.
     reorder: (order: string[]) => void;
 };
 
@@ -91,25 +91,21 @@ export function listEdits<T>(items: T[], keys: string[], write: (items: T[], key
 
 type ItemListProps = {
     keys: string[];
-    /** The id of the `SortableInstructions` that the list's handles point to. */
+    // The `SortableInstructions` that the list's handles point to.
     instructions: string;
     reorderable: boolean;
     onReorder: (order: string[]) => void;
-    /** What screen readers call the item at an index. */
+    // What screen readers call the item.
     labelOf: (index: number) => string;
     orientation?: 'vertical' | 'grid';
     className?: string;
     style?: CSSProperties;
-    /** Renders the list as another element, such as a table's body. */
+    // Renders the list as another element, such as a table's body.
     render?: ReactElement;
-    /** Draws the item at `index`, whose key is `key`, with its handle when the list is `sortable`. */
     children: (index: number, key: string, handle: ReactNode, sortable: boolean) => ReactNode;
 };
 
-/**
- * A list's items in their order: a `SortableList` whose items the user moves by their handles, in the order a move
- * shows, or the items alone when the list doesn't reorder.
- */
+// In the order that a move shows.
 export function ItemList({
     keys,
     instructions,
@@ -146,7 +142,7 @@ export function ItemList({
     );
 }
 
-/** An item of an `ItemList`: a `SortableItem` in a list that reorders, or a plain element. */
+// A `SortableItem` in a list that reorders, or a plain element.
 export function ListItem({ value, sortable, ...props }: { value: string; sortable: boolean } & PartProps<'div'>) {
     if (sortable) return <SortableItem value={value} {...props} />;
     const { render, className, children, ...rest } = props;
@@ -161,10 +157,7 @@ export function ListItem({ value, sortable, ...props }: { value: string; sortabl
     );
 }
 
-/**
- * An item's own buttons: up and down with `buttons`, clone, delete, after a confirmation when `confirm` asks for one,
- * and the list's `extra` actions, which run on the item's `store`.
- */
+// The `extra` actions run on the item's `store`.
 export function ItemActions({
     index,
     count,
@@ -182,12 +175,12 @@ export function ItemActions({
     heading: string;
     can: ListAbilities;
     edit: Pick<ListEdits<never>, 'move' | 'remove'>;
-    /** Adds the item's copy after it, or nothing when the list takes none. */
+    // Nothing when the list takes no copy.
     clone?: () => void;
     confirm: boolean;
     extra?: FormAction[] | null;
     store?: FormStore;
-    /** Buttons that come first, such as a block's Edit. */
+    // Such as a block's Edit.
     before?: ReactNode;
 }) {
     const t = useTranslator();
@@ -290,12 +283,10 @@ const ADD_ALIGNMENTS: Record<Alignment, string> = {
     end: 'justify-self-end',
 };
 
-/** Where a list's add button sits under it: at its `alignment`, or at its start. */
 export function addAlignment(alignment?: Alignment | null) {
     return ADD_ALIGNMENTS[alignment ?? 'start'];
 }
 
-/** The button under a list that adds an item, at the list's `alignment`. */
 export function AddButton({
     id,
     alignment,
@@ -322,7 +313,7 @@ export function AddButton({
     );
 }
 
-/** A button between two items that adds one there, named after the item it follows. */
+// Named after the item that it follows.
 export function AddBetween({ label, onClick }: { label: string; onClick: () => void }) {
     return (
         <div className="flex justify-center pt-3">
@@ -359,16 +350,9 @@ export function ItemButton({
     );
 }
 
-/**
- * The store of the item at `path`, such as `members.0`, whose `children` fill it: its values, which its entries show
- * as its record, what its fields' conditions and the live fields' patches under its path make of them, and the errors
- * under its path. Its fields `write` the item back into the list, with the values of the fields that derive theirs
- * from the one written and still follow it, as those whose value is the one they would derive. A disabled list
- * disables them all. A wizard among the children validates its steps' fields under their paths, such as
- * `members.0.name`, and a live field sends the form's state under its own, which the server answers by that path, as
- * a list among the children moves its items' patches under it. The list's extra item actions run on the item: they
- * set its fields, or copy one of its values.
- */
+// Narrows the list's store to the item at `path`, such as `members.0`. Its fields `write` the item back with the values
+// of the fields that derive theirs from the one written and still follow it, as those whose value is the one they would
+// derive. A wizard, a live field and a list among the children work under the item's path.
 export function itemStore(
     store: FormStore,
     children: Component[],
@@ -444,10 +428,8 @@ function newKey() {
     return `item-${lastKey}`;
 }
 
-/**
- * A key per item, which follows it as items move, and the keys of the items the field started with. A list that
- * changes length without the field, such as a reset one, takes new keys.
- */
+// An item's key follows it as items move. A list that changes length without the field, such as a reset one, takes new
+// keys.
 export function useItemKeys(count: number) {
     const [keys, setKeys] = useState(() => Array.from({ length: count }, newKey));
     const [initial] = useState(() => new Set(keys));

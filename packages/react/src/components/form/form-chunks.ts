@@ -43,10 +43,7 @@ export const chunks = {
 export const entryChunk = () => import('@/components/entries/entry');
 export const valueChunk = () => import('@/components/entries/field-value');
 
-/**
- * Starts loading the chunk of each component among `components` and their children that renders from a chunk of its
- * own: on a View page, a field that shows its value loads the values' chunk rather than its control's.
- */
+// On a View page, a field that shows its value loads the values' chunk rather than its control's.
 export function preload(components: Component[], operation: Operation) {
     for (const component of components) {
         if (!isBuiltin(component)) continue;

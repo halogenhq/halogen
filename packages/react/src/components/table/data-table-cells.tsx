@@ -59,7 +59,7 @@ export type RowsContextValue = {
     row: (record: ResourceRecord) => SelectableRow | undefined;
     tint: (record: ResourceRecord, index: number) => string | undefined;
     clicks: (record: ResourceRecord, canSelect: boolean) => boolean;
-    // As the table's `record_click` says: it follows the row's link by default.
+    // As the table's `recordClick` says: it follows the row's link by default.
     click: (event: ReactMouseEvent<HTMLElement>, record: ResourceRecord, toggleSelected: () => void) => void;
 };
 export const RowsContext = createContext<RowsContextValue | null>(null);

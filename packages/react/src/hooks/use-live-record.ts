@@ -8,21 +8,16 @@ import type { Presence } from '@/hooks/use-field-focus';
 import { RECORDS_CHANGED, type RecordsChanged } from '@halogenhq/core';
 import { useIsRequesting } from '@/lib/writes';
 
-/** The last write that another user made of the record, as the form tells the user of it. */
+// The last write that another user made of the record.
 export type RecordChange = {
-    /** Who wrote it, when they are on the record's presence channel. */
+    // When the writer is on the record's presence channel.
     by?: PresenceMember;
-    /** Whether they deleted the record. */
     deleted: boolean;
 };
 
-/**
- * Follows the saves that other browsers make of the record that `store` edits, of the resource `resource`. The form
- * holds back the reload that Inertia would make, and reloads the record itself once no request of the page's is in
- * flight, from the values it has as the reload begins: `mergeRecord` takes their changes into the fields the user left
- * alone and lists the conflicts, and the text typed while the reload runs stays. A deleted record isn't reloaded, nor
- * is any other prop of its page from then on, and the change that deleted it stays the last. It returns the last change, with its writer among `presence`'s members.
- */
+// The form holds back the reload that Inertia would make, and reloads the record itself once no request of the page's
+// is in flight, from the values it has as the reload begins, so that the text typed while it runs stays. A deleted
+// record isn't reloaded, nor is any other prop of its page from then on.
 export function useLiveRecord(store: FormStore, resource: string, presence: Presence): RecordChange | null {
     const [change, setChange] = useState<RecordChange | null>(null);
     const [stale, setStale] = useState(false);

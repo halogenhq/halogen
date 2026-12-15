@@ -15,7 +15,7 @@ const SIZES: Record<ContainerSize, true> = {
     '7xl': true,
 };
 
-/** The keys whose values follow the width of the component's container, by `Responsive` steps. */
+// Their values follow the width of the component's container, by `Responsive` steps.
 const RESPONSIVE = new Set([
     'columns',
     'columnSpan',
@@ -27,18 +27,15 @@ const RESPONSIVE = new Set([
     'filtersFormColumns',
 ]);
 
-/** The keys that name the container size from which something shows. */
+// They name the container size from which something shows.
 const FROM = new Set(['visibleFrom', 'labeledFrom']);
 
 function isObject(value: unknown): value is Record<string, unknown> {
     return typeof value === 'object' && value !== null && !Array.isArray(value);
 }
 
-/**
- * The problems of the layout that `schema` holds, at `path`: a step that isn't a container size, as a window's
- * breakpoint would be, a form or an infolist of components whose columns aren't set, and a table without the filters' layout, columns
- * and width that the schema sets for every renderer (D57).
- */
+// A step that isn't a container size, as a window's breakpoint would be, a form or an infolist whose columns aren't
+// set, or a table without the filters' layout, columns and width, which the schema sets for every renderer.
 export function layoutProblems(schema: unknown, path = '$'): string[] {
     if (Array.isArray(schema)) return schema.flatMap((item, index) => layoutProblems(item, `${path}[${index}]`));
     if (!isObject(schema)) return [];

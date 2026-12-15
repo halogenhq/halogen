@@ -7,36 +7,32 @@ import { cn } from '@/lib/cn';
 import { useTranslator } from '@/lib/i18n';
 
 type DropZoneProps = {
-    /** The id of the browse button, which the field's label names, so a press on the label opens the picker. */
+    // The browse button's, which the field's label names, so a press on the label opens the picker.
     id: string;
     multiple: boolean;
-    /** The types the field takes (see `accepted`), which File Input checks each file against. */
+    // The types that the field takes (see `accepted`).
     accept?: string;
-    /** How many more files the field takes: File Input takes the first ones and refuses the rest. */
+    // How many more files the field takes: File Input takes the first ones and refuses the rest.
     room: number;
-    /** Whether a file the zone takes replaces the one the field holds, which a smaller zone with its own button says. */
+    // A smaller zone says so with its own button.
     replacing?: boolean;
     invalid?: boolean;
     ariaDescribedBy?: string;
-    /** Whether a file pasted while the focus is in the zone counts as dropped. */
+    // A file pasted while the focus is in the zone counts as dropped.
     pastes?: boolean;
     onBlur?: () => void;
-    /** Called with the files that the user dropped, pasted or picked and that File Input accepted. */
+    // The files that File Input accepted.
     onFiles: (files: File[]) => void;
     className?: string;
-    /** What the zone says below its call to drop, such as the largest size. */
+    // Shows below the call to drop, such as the largest size.
     children?: ReactNode;
 };
 
-/** File Input holds no file of its own: the field keeps tokens, so each accepted file goes to `onFiles` at once. */
+// File Input holds no file of its own: the field keeps tokens, so each accepted file goes to `onFiles` at once.
 const NO_FILES: File[] = [];
 
-/**
- * UI SDK's File Input as a zone that takes files: dropped on it, pasted while the focus is in it, or picked through its
- * browse button, which the field's label names. File Input checks their types and count and announces what it took,
- * in the panel's language; the zone says why it refused a file, and hands the rest to `onFiles`. It uploads nothing
- * itself, which File Input leaves to the application, so any field that takes files can use it.
- */
+// File Input checks the files' types and count, and announces what it took. It uploads nothing itself, so any field
+// that takes files can use the zone.
 export function FileDropZone({
     id,
     multiple,
@@ -130,7 +126,7 @@ export function FileDropZone({
     );
 }
 
-/** The picker's `accept`: the field's MIME types, and its extensions with their dot, or any image. */
+// MIME types, and extensions with their dot.
 export function accepted(types: string[], image: boolean) {
     if (types.length === 0) return image ? 'image/*' : undefined;
     return types.map((type) => (type.includes('/') || type.startsWith('.') ? type : `.${type}`)).join(',');

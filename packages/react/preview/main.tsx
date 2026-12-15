@@ -51,7 +51,7 @@ const { url, props } = scenePage(scene);
 let markRendered = () => {};
 const rendered = new Promise<void>((resolve) => (markRendered = resolve));
 
-/** Marks the scene's first render as committed, which runs a component's effects. */
+// The effect runs once the scene's first render is committed.
 function Rendered({ children }: { children: ReactNode }) {
     useEffect(() => markRendered(), []);
     return children;

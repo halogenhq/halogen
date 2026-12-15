@@ -16,36 +16,29 @@ import { WhenShown } from '@/components/when-shown';
 import { cn } from '@/lib/cn';
 import { useTranslator } from '@/lib/i18n';
 
-/** The query string key that names the open manager's tab, whose table the server sends with the page. */
+// The query string key that names the open manager's tab, whose table the server sends with the page.
 const RELATION = 'relation';
 
-/** The key of the tab of the record's own form or infolist, when the managers' tabs follow it. */
+// The tab of the record's own form or infolist, when the managers' tabs follow it.
 const CONTENT = '';
 
-/** The skeleton rows that stand in for a table while it loads. */
+// They stand in for a table while it loads.
 const SKELETON_ROWS = 3;
 
 type Props = {
     tabs: RelationManagerTab[];
-    /** The owner record's resource and record, under whose URL the managers' endpoints are. */
+    // The managers' endpoints are under the owner record's URL.
     resource: Resource;
     record: ResourceRecord;
-    /** Whether the managers only show their records, as on the View page. */
+    // As on the View page.
     readOnly?: boolean;
-    /** The record's own form or infolist, as the first tab, with its label, when the managers' tabs follow it. */
+    // The record's own form or infolist, as the first tab.
     content?: { label: string; children: ReactNode };
 };
 
-/**
- * The record's relation managers, under its form: a tab for each manager or group of managers, as the form's tabs
- * are, of which the URL's `relation` names the open one, with the badges that load after the page. A manager's table
- * loads when it first shows (D33), asking for its prop alone, with skeleton rows in its place meanwhile. A tab that the
- * user opens loads its tables at once, wherever the page is scrolled, as a link to the page that names the tab gets
- * them with the page: a short tab that replaces a long one at the bottom of the page shortens it, which can leave the
- * tab's panel below the fold. A group's tab holds its managers one under the other, each under its heading, and a page
- * with a single manager shows it as a section under its heading. With `content`, the record's own form or infolist is
- * the first tab.
- */
+// A manager's table loads when it first shows, and one in a tab that the user opens at once, wherever the page is
+// scrolled: a short tab that replaces a long one at the bottom of the page shortens it, which can leave the tab's panel
+// below the fold.
 export function RelationManagers({ tabs, resource, record, readOnly = false, content }: Props) {
     const t = useTranslator();
     const badges = usePage().props.relationManagerBadges as Record<string, NavigationBadge> | null | undefined;
@@ -129,9 +122,9 @@ export function RelationManagers({ tabs, resource, record, readOnly = false, con
 type SectionProps = {
     tab: RelationManagerTab;
     badge?: NavigationBadge;
-    /** Whether the manager shows under its own heading, rather than under its tab's. */
+    // Shows the manager under its own heading, rather than under its tab's.
     heading?: boolean;
-    /** Whether the table loads as it mounts, in a tab that the user opened, rather than once it shows. */
+    // Loads the table as it mounts, rather than once it shows.
     eager?: boolean;
     // While the open tab's URL is still being written.
     wait: boolean;
@@ -140,7 +133,6 @@ type SectionProps = {
     readOnly: boolean;
 };
 
-/** One manager's table, under its heading when it has one, which loads when it first shows. */
 function ManagerSection({ tab, badge, heading, eager = false, wait, resource, record, readOnly }: SectionProps) {
     const id = useId();
     const title = heading && (
@@ -180,7 +172,7 @@ function ManagerSection({ tab, badge, heading, eager = false, wait, resource, re
     );
 }
 
-/** A tab's or a heading's badge, in its color, with what it counts for assistive technology. */
+// Says what the badge counts for assistive technology.
 function TabBadge({ badge }: { badge: NavigationBadge }) {
     return (
         <span
@@ -195,7 +187,6 @@ function TabBadge({ badge }: { badge: NavigationBadge }) {
     );
 }
 
-/** Placeholders in the place of a manager's table, until it loads. */
 function TableSkeleton({ label }: { label: string }) {
     const t = useTranslator();
     return (

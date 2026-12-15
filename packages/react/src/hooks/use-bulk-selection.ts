@@ -5,11 +5,9 @@ import { useEffect, useEffectEvent, useRef, useState } from 'react';
 
 export type BulkSelection = ReturnType<typeof useBulkSelection>;
 
-/**
- * The selected rows, kept across pages, and whether every record the search and filters match is selected, but the
- * rows deselected since, which `except` keeps. A new search, column search, filter or tab clears them. `keys` are the rows of the page
- * that may be selected, in the order they show, from which a shift-click selects a range.
- */
+// The selection is kept across pages, and a new search, column search, filter or tab clears it. `except` keeps the rows
+// deselected since every matching record was selected. `keys` are the rows of the page that may be selected, in the
+// order they show.
 export function useBulkSelection(query: TableQuery, keys: string[]) {
     const [rowSelection, setRowSelection] = useState<RowSelectionState>({});
     const [allMatching, setAllMatching] = useState(false);
@@ -44,10 +42,7 @@ export function useBulkSelection(query: TableQuery, keys: string[]) {
     const onRowSelectionChange = (updater: Updater<RowSelectionState>) =>
         select(functionalUpdate(updater, rowSelection));
 
-    /**
-     * Selects or deselects the row `key`, or with `range`, every row from the row clicked last to it, in `order`, the
-     * order that the rows show in.
-     */
+    // `range` covers every row from the one clicked last to `key`, in `order`.
     const toggle = (key: string, selected: boolean, range: boolean, order = keys) => {
         const rows = range ? rangeKeys(order, anchor.current, key) : [key];
         anchor.current = key;
@@ -66,7 +61,7 @@ export function useBulkSelection(query: TableQuery, keys: string[]) {
     return { rowSelection, onRowSelectionChange, toggle, allMatching, selectAll, except, selection, clear };
 }
 
-/** Whether each row is selected, by key, including the rows deselected. */
+// By key, with the rows deselected as `false`.
 type Selected = Record<string, boolean>;
 
 function states(keys: string[], selected: (key: string) => boolean): Selected {

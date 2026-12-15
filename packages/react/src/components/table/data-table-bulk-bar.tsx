@@ -24,7 +24,7 @@ import { useTranslator } from '@/lib/i18n';
 import { optimisticRows } from '@/lib/optimistic-rows';
 import { toast } from '@/lib/toast';
 
-/** The parts of a TanStack table with `rowSelectionFeature` that the bar needs. */
+// The parts of a TanStack table with `rowSelectionFeature` that the bar needs.
 type SelectableTable = {
     getSelectedRowIds: () => string[];
     getIsAllPageRowsSelected: () => boolean;
@@ -38,43 +38,25 @@ type Props = {
     query: TableQuery;
     base: string;
     runner: ActionRunner;
-    /** What each of the toolbar's actions that run on no record is for the user, by name. */
+    // By the name of each toolbar action that runs on no record.
     states: Record<string, RecordActionState>;
-    /** The version of each record of the page that a bulk action requiring versions may select. */
+    // Of the page's records that a bulk action requiring versions may select.
     versions: RecordVersions;
-    /** The names of the bulk actions that each record of the page allows, by route key. */
+    // By the record's route key.
     allowed: BulkActionNames;
-    /**
-     * The page prop that holds the table when another page embeds it, such as a relation manager's, whose rows an
-     * optimistic bulk action shows its outcome in. A list's rows are the page's own `records`.
-     */
+    // The page prop of a table that another page embeds, such as a relation manager's, whose rows show an optimistic
+    // bulk action's outcome. A list's rows are the page's own `records`.
     tableProp?: string;
-    /** Moves the focus once the selection is cleared, since the selection bar, with its count and Clear, is gone. */
+    // Moves the focus, since the selection bar, with its count and Clear, is gone.
     onDeselected: () => void;
 };
 
 const NO_STATE: RecordActionState = {};
 
-/**
- * The toolbar's actions, in the list's toolbar, or while records are selected, the selection bar in its place.
- *
- * The toolbar's actions that run on no record, such as the export, run as they do in a page's header, in a toolbar that
- * moves those that don't fit into its "More" menu. The bulk actions show only once records are selected, in the
- * selection bar, which takes the toolbar's row, as tall as it is, so that selecting a row never moves the rows. It
- * counts the selection, offers to extend a selected page to every matching record, unless the table selects the
- * current page only or more records match than it may select, and holds the bulk actions in a toolbar of its own. A
- * row deselected once every matching record is selected stays out of the run, which sends the deselected rows' keys as
- * `except`. The server runs a bulk action record by record, rejecting those it doesn't allow, and flashes how many it
- * ran on and which it didn't.
- *
- * A bulk action that requires versions sends each selected row's version as its page showed it, so that the server
- * rejects a record changed since. Every matching record carries none, so such an action stays disabled, with a hint,
- * while every matching record is selected.
- *
- * A bulk action with an `optimistic` patch shows it at once over each selected row of the page that allows the action,
- * every row of the page but those deselected when every matching record is selected, until the server answers with the
- * records as saved.
- */
+// The selection bar takes the toolbar's row, as tall as it is, so that selecting a row never moves the rows. A row
+// deselected once every matching record is selected goes in the run's `except`. A bulk action that requires versions
+// sends each selected row's version as its page showed it, so that the server rejects a record changed since; every
+// matching record carries none, so such an action stays disabled while they are all selected.
 export function DataTableBulkBar({
     table,
     selection,
@@ -292,7 +274,7 @@ export function DataTableBulkBar({
     );
 }
 
-/** The version of the record `key`, as an entry, when its row showed one. */
+// As an entry, when the record's row showed a version.
 function versionOf(versions: RecordVersions, key: string): [string, number | string][] {
     return Object.hasOwn(versions, key) ? [[key, versions[key]]] : [];
 }

@@ -1,7 +1,6 @@
 import { type Panel, initials } from '@halogenhq/core';
 import { cn } from '@/lib/cn';
 
-/** The panel's `brandLogo`, or its `darkModeBrandLogo` in dark mode, named by the brand name. */
 export function BrandLogo({ panel, className }: { panel: Panel; className?: string }) {
     const style = { height: panel.brandLogoHeight ?? '1.5rem' };
     const dark = panel.darkModeBrandLogo;
@@ -26,10 +25,7 @@ export function BrandLogo({ panel, className }: { panel: Panel; className?: stri
     );
 }
 
-/**
- * The mark of a panel without a logo: a graphite tile with the initials of its brand name (DS-07), which the name
- * beside it already says, so it is hidden from assistive technology.
- */
+// Hidden from assistive technology, as the name beside it says what its initials do.
 export function BrandMonogram({ panel, className }: { panel: Panel; className?: string }) {
     return (
         <span

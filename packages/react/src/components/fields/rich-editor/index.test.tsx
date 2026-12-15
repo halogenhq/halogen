@@ -211,7 +211,7 @@ describe('RichEditorField', () => {
         ]);
     });
 
-    /** Types `text` into the rich editor at its caret, as a person's typing reaches TipTap: as one transaction. */
+    // As a person's typing reaches TipTap: as one transaction.
     function typeInEditor(editor: HTMLElement, text: string) {
         act(() => {
             editor.focus();

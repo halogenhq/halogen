@@ -38,10 +38,7 @@ const repeater = {
     ],
 };
 
-/**
- * Renders the form over its store with `errors` as the server's once the field's chunk has loaded, and keeps the latest
- * store in `store.current`.
- */
+// Keeps the latest store in `store.current`.
 async function renderForm(
     record?: ResourceRecord,
     errors: Record<string, string> = {},

@@ -9,17 +9,13 @@ type Props = {
     data: TableWidgetData;
     name: string;
     prop: string;
-    /** The widget's heading and description, which head its table in the place of the table's own. */
+    // In the place of the table's own.
     heading?: string | null;
     description?: string | null;
 };
 
-/**
- * A table widget: its resource's table under the widget's heading, with the record actions that the widget offers,
- * whose state lives under the widget's `name` in the page's query string, as `latest-posts[page]=2`, and whose visits
- * reload the widget's prop alone, between the `tableWidgetStart` and `tableWidgetEnd` render hooks. A table without
- * pagination shows its first records, with no pager.
- */
+// The table's state lives under the widget's `name` in the page's query string, as `latest-posts[page]=2`, and its
+// visits reload the widget's prop alone.
 export function TableWidget({ data, name, prop, heading, description }: Props) {
     const { panel } = usePage().props;
     const resource = useMemo(

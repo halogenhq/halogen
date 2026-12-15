@@ -42,7 +42,7 @@ describe("a discussion's threads", () => {
 describe('reloading a discussion', () => {
     afterEach(() => vi.restoreAllMocks());
 
-    /** A discussion of the messages `ids`, oldest first, which answers pages of two. */
+    // A discussion of the messages `ids`, oldest first, in pages of two.
     function serve(ids: string[]) {
         const asked: Array<string | undefined> = [];
         vi.spyOn(http, 'getClient').mockReturnValue({

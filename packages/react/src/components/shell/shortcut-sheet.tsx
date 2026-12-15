@@ -17,10 +17,8 @@ import {
 import { useHasRowNavigation } from '@/hooks/use-row-navigation';
 import { useTranslator } from '@/lib/i18n';
 
-/**
- * One binding's keys as UI SDK writes them for the platform, `⇧⌘P` on a Mac and `Ctrl+Shift+P` elsewhere, with the
- * names that `aria-keyshortcuts` gives them for a screen reader.
- */
+// As UI SDK writes the keys for the platform, `⇧⌘P` on a Mac and `Ctrl+Shift+P` elsewhere, with the names that
+// `aria-keyshortcuts` gives them for a screen reader.
 function Shortcut({ binding }: { binding: string }) {
     const hint = useShortcutHint(binding);
     return (
@@ -31,7 +29,6 @@ function Shortcut({ binding }: { binding: string }) {
     );
 }
 
-/** The keys of a shortcut, each of its bindings apart. */
 function Shortcuts({ keys }: { keys: string }) {
     return (
         <span className="flex flex-wrap justify-end gap-2">
@@ -42,10 +39,9 @@ function Shortcuts({ keys }: { keys: string }) {
     );
 }
 
-/** A shortcut as the sheet lists it: what it does, its keys, and the row it runs on, if any. */
+// `row` is the one that the shortcut runs on.
 type Listed = Pick<RegisteredKeyBinding, 'id' | 'label' | 'keys'> & { row?: Element | null };
 
-/** A section of the sheet: its heading and its shortcuts, each beside its keys. */
 function ShortcutList({ heading, bindings }: { heading: string; bindings: Listed[] }) {
     const t = useTranslator();
     const id = useId();
@@ -76,7 +72,6 @@ function ShortcutList({ heading, bindings }: { heading: string; bindings: Listed
     );
 }
 
-/** The keys that move along a table's rows, open a row's record and select the row. */
 function rowKeys(t: Translator): Listed[] {
     return [
         { id: 'previous', label: t('shortcuts.row.previous'), keys: ROW_KEYS.previous },

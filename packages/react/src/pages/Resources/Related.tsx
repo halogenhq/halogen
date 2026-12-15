@@ -5,12 +5,8 @@ import type { LayoutProps } from '@/types';
 
 type Props = WithOnceProps<ResourcesRelatedProps, 'resource'>;
 
-/**
- * A record's page of its related records: one relation manager of the record on a page of its own, beside the record's
- * sub-navigation, as Filament's `ManageRelatedRecords` page shows it. Its table, its header's actions and its rows'
- * actions run as the manager's do in a tab of the edit page, under the manager's URL, and each write reloads the table
- * alone. The page's title is the manager's label, which its heading already shows, so the table has none of its own.
- */
+// One relation manager of the record on a page of its own, whose actions run under the manager's URL. The page's title
+// is the manager's label, so the table has none of its own.
 export default function Related({ resource, record, relation, subNavigation }: Props) {
     return (
         <SubNavigation items={subNavigation}>

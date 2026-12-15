@@ -2,14 +2,11 @@ import { isObject } from './json';
 import { readJson } from './user-storage';
 import type { Column, TableDensity, TableLayout } from './contract.gen';
 
-/** The narrowest and widest a viewer may make a column, in pixels. */
+// In pixels.
 export const MIN_COLUMN_WIDTH = 48;
 export const MAX_COLUMN_WIDTH = 960;
 
-/**
- * The layout of a table that the viewer hasn't changed: the columns the schema hides start hidden, and the rows have
- * the table's `density`.
- */
+// The columns that the schema hides start hidden.
 export function defaultLayout(columns: Column[], density: TableDensity = 'compact'): TableLayout {
     return {
         columnVisibility: Object.fromEntries(
@@ -22,11 +19,8 @@ export function defaultLayout(columns: Column[], density: TableDensity = 'compac
     };
 }
 
-/**
- * The layout that the browser keeps under `key`, over the default one. Storage may be unavailable, as in a private
- * window, or hold anything, such as a column the resource no longer has: only well-formed values of the table's
- * columns are read, and everything else is dropped.
- */
+// Storage may be unavailable, as in a private window, or hold anything, such as a column that the resource dropped:
+// only well-formed values of the table's columns are read.
 export function readLayout(key: string, columns: Column[], density?: TableDensity): TableLayout {
     const layout = defaultLayout(columns, density);
     const stored = readJson(key);
@@ -51,7 +45,7 @@ export function readLayout(key: string, columns: Column[], density?: TableDensit
     return layout;
 }
 
-/** The table's columns, by name, in the order `layout` shows them: the pinned ones first, then the rest in its order. */
+// The pinned columns come first.
 export function orderedColumns(layout: TableLayout, names: string[]) {
     const rest = [...layout.columnOrder, ...names.filter((name) => !layout.columnOrder.includes(name))];
     return [...layout.pinned, ...rest.filter((name) => !layout.pinned.includes(name))].filter((name) =>
@@ -59,21 +53,18 @@ export function orderedColumns(layout: TableLayout, names: string[]) {
     );
 }
 
-/** `layout` with the column `id` shown or hidden. */
 export function withVisibility(layout: TableLayout, id: string, visible: boolean): TableLayout {
     return { ...layout, columnVisibility: { ...layout.columnVisibility, [id]: visible } };
 }
 
-/** `layout` with the column `id` at `width` pixels, or at its own width again. */
+// `undefined` gives the column its own width again.
 export function withWidth(layout: TableLayout, id: string, width: number | undefined): TableLayout {
     const { [id]: _, ...sizing } = layout.columnSizing;
     return { ...layout, columnSizing: width === undefined ? sizing : { ...sizing, [id]: clampWidth(width) } };
 }
 
-/**
- * `layout` with the column `id` pinned at the start, after the columns pinned before it, or no longer pinned. A column
- * keeps the `width` it renders at once pinned, so that the columns that scroll under it don't move it.
- */
+// A pinned column goes after those pinned before it, and keeps the `width` it renders at, so that the columns that
+// scroll under it don't move it.
 export function withPinned(layout: TableLayout, id: string, pinned: boolean, width?: number): TableLayout {
     const others = layout.pinned.filter((other) => other !== id);
     const kept = layout.columnSizing[id] ?? width;
@@ -85,11 +76,8 @@ export function withPinned(layout: TableLayout, id: string, pinned: boolean, wid
     };
 }
 
-/**
- * `layout` with the column `id` swapped with its neighbour `offset` away: among the pinned ones, or among the rest of
- * `names`, the columns that move. A column left out of `names`, such as a title that the table keeps in place, is never
- * the neighbour.
- */
+// `names` are the columns that move. One left out of them, such as a title that the table keeps in place, is never the
+// neighbour.
 export function withMoved(layout: TableLayout, names: string[], id: string, offset: -1 | 1): TableLayout {
     if (layout.pinned.includes(id)) return { ...layout, pinned: swapped(layout.pinned, id, offset) };
     const order = [...layout.columnOrder, ...names.filter((name) => !layout.columnOrder.includes(name))];
@@ -97,7 +85,7 @@ export function withMoved(layout: TableLayout, names: string[], id: string, offs
     return { ...layout, columnOrder: swapped(order, id, offset, among) };
 }
 
-/** `order` with `id` swapped with its neighbour `offset` away among the names that `among` keeps. */
+// `among` keeps the names that count as neighbours.
 function swapped(order: string[], id: string, offset: -1 | 1, among: (name: string) => boolean = () => true) {
     const group = order.filter(among);
     const index = group.indexOf(id);

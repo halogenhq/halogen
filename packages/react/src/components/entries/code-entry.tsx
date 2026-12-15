@@ -6,11 +6,8 @@ import { minimalSetup } from 'codemirror';
 import { useEffect, useRef } from 'react';
 import { codeHighlighting } from '@/lib/code-highlight';
 
-/**
- * The value as code in the panel's monospace font, highlighted as its `language` by the same CodeMirror that the code
- * editor runs, read-only: a text value as it is, and any other JSON indented. The entry renderer loads it in a chunk
- * of its own on first use. Without a value it shows its `placeholder`, or a dash.
- */
+// A text value shows as it is, and any other JSON indented. A chunk of its own, with the CodeMirror that the code
+// editor runs.
 export function CodeEntryContent({ component, value }: { component: CodeEntry; value: unknown }) {
     const host = useRef<HTMLDivElement>(null);
     const code =
@@ -42,7 +39,6 @@ export function CodeEntryContent({ component, value }: { component: CodeEntry; v
     return <div ref={host} className="min-w-0 overflow-hidden rounded-lg border bg-muted/40 text-sm" />;
 }
 
-/** The design tokens' type and colors for the code, in light and dark alike. */
 const theme = EditorView.theme({
     '&': { backgroundColor: 'transparent', color: 'var(--color-foreground)' },
     '&.cm-focused': { outline: 'none' },

@@ -1,6 +1,6 @@
 import type { Width } from '@halogenhq/core';
 
-/** The classes of each modal width, which override the dialog's and the sheet's own from the `sm` breakpoint up. */
+// They override the dialog's and the sheet's own from the `sm` breakpoint up.
 const WIDTHS: Record<Width, string> = {
     sm: 'sm:max-w-sm!',
     md: 'sm:max-w-md!',
@@ -15,7 +15,6 @@ const WIDTHS: Record<Width, string> = {
     full: 'sm:max-w-full-inset!',
 };
 
-/** The classes of a modal `width` wide at most, or `fallback` wide without one. */
 export function modalWidth(width: Width | null | undefined, fallback: Width) {
     return WIDTHS[width ?? fallback];
 }

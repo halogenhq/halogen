@@ -11,12 +11,9 @@ import { FieldHeading, FieldHelperText } from '@/components/fields/field-label';
 import { Field, FieldError } from '@/components/ui/field';
 import { useTranslator } from '@/lib/i18n';
 
-/**
- * A number between `minValue` and `maxValue` that a thumb moves by `step`, or with `range`, a pair from a low end to a
- * high end, each with a thumb of its own, which it writes as an array. The value shows beside the label. A nullable
- * column's empty value shows the thumbs at the ends until one moves. It composes UI SDK's slider parts in the registry
- * slider's look, since each thumb's range input needs a name of its own and the label sits above the track.
- */
+// A nullable column's empty value shows the thumbs at the ends until one moves. It composes UI SDK's slider parts in
+// the registry slider's look, since each thumb's range input needs a name of its own and the label sits above the
+// track.
 export function SliderField(props: FieldProps<Slider>) {
     const { component, value, onChange, onBlur, id, ariaDescribedBy, error, disabled } = props;
     const { label, minValue, maxValue, step, range } = component;

@@ -10,21 +10,14 @@ import { Input } from '@/components/ui/input';
 import { cn } from '@/lib/cn';
 import { useTranslator } from '@/lib/i18n';
 
-/**
- * A pair as the field shows it: `stored` when the value held it, whose key `withoutEditingKeys: true` keeps, under an `id`
- * of its own, so that a row keeps its inputs and their focus as the rows before it go.
- */
+// `stored` marks a pair that the value held, whose key `withoutEditingKeys` keeps. Its own `id` keeps the row's inputs
+// and their focus as the rows before it go.
 type Row = { id: number; key: string; value: string; stored?: boolean };
 
 let lastRow = 0;
 
-/**
- * A row per pair, with an input for its key and one for its value and a button that deletes it, under headings that
- * name the two columns, and a button that adds an empty row. The value is the JSON object of the rows that have a
- * key, the last one winning when two share it. A row being typed keeps its place while its key is empty or repeats
- * another. The field's locks leave out the add and delete buttons, and keep the stored keys or every value as they
- * are.
- */
+// The value is the JSON object of the rows that have a key, the last one winning when two share it. A row being typed
+// keeps its place while its key is empty or repeats another.
 export function KeyValueField(props: FieldProps<KeyValue>) {
     const { component, value, onChange, onBlur, id, ariaDescribedBy, error, disabled } = props;
     const { keyPlaceholder, valuePlaceholder, readOnly } = component;
@@ -124,7 +117,6 @@ function replace(rows: Row[], index: number, row: Row) {
     return rows.map((other, at) => (at === index ? row : other));
 }
 
-/** The pairs of the rows that have a key. */
 function toObject(rows: Row[]): Record<string, string> {
     return Object.fromEntries(rows.filter((row) => !isBlankText(row.key)).map((row) => [row.key, row.value]));
 }
@@ -139,10 +131,7 @@ function toRows(value: FormDataConvertible): Row[] {
     }));
 }
 
-/**
- * The rows the field shows: as the user edits them, until a value that they don't write, such as a reset one,
- * replaces them.
- */
+// As the user edits them, until a value that they don't write, such as a reset one, replaces them.
 function useRows(value: FormDataConvertible) {
     const [rows, setRows] = useState(() => toRows(value));
     const [shown, setShown] = useState<FormDataConvertible>(() => toObject(rows));

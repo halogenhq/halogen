@@ -45,7 +45,7 @@ const live: LiveFields = {
 // The body of a write to the draft, which Inertia's client sends as JSON.
 type DraftWrite = { update: string; initial: boolean };
 
-/** A draft that holds `text` in one paragraph, as another browser started it. */
+// As another browser started it.
 function draft(text: string): string {
     const doc = new Y.Doc();
     const json = { type: 'doc', content: [{ type: 'paragraph', content: [{ type: 'text', text }] }] };
@@ -53,11 +53,8 @@ function draft(text: string): string {
     return toBase64(Y.encodeStateAsUpdate(doc));
 }
 
-/**
- * Renders a collaborative editor of `value`, whose images show from `urls`, in a record's live form, with the draft that
- * the sync route holds, or with `refused`, a sync route that refuses to let the user join the document. A `disabled`
- * editor is one that a condition disables.
- */
+// `refused` is a sync route that doesn't let the user join the document. A `disabled` editor is one that a condition
+// disables.
 function collaborative(
     stored: string | null,
     {
@@ -175,7 +172,7 @@ describe('a collaborative RichEditor', () => {
 
 type Handlers = Map<string, Set<(data: unknown) => void>>;
 
-/** A record's draft as the sync route keeps it, and the document's channel, which relays each update it takes. */
+// Keeps a record's draft as the sync route does, and relays each update that it takes on the document's channel.
 class DraftServer {
     draft: Uint8Array | null = null;
     private readonly browsers: Handlers[] = [];
@@ -198,7 +195,7 @@ class DraftServer {
         },
     );
 
-    /** A browser's connection, whose channel hears what the others send. */
+    // Its channel hears what the others send.
     client() {
         const handlers: Handlers = new Map();
         this.browsers.push(handlers);
@@ -217,7 +214,7 @@ class DraftServer {
         return { subscribe: () => channel, unsubscribe: vi.fn(), connection: { bind: vi.fn(), unbind: vi.fn() } };
     }
 
-    /** The draft's document as XML. */
+    // As XML.
     text() {
         const doc = new Y.Doc();
         Y.applyUpdate(doc, this.draft!);

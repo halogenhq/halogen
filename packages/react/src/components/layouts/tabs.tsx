@@ -10,24 +10,14 @@ import { useTranslator } from '@/lib/i18n';
 
 type Props = {
     component: TabsComponent;
-    /**
-     * The tabs that show, each with how many of its fields have an error and, for one with a `badgeCount`, how many
-     * items its relationship field holds.
-     */
+    // `count` is how many items the relationship field of a `badgeCount` holds.
     tabs: { tab: Tab; errors: number; count?: number }[];
-    /** Renders a tab's components. */
     renderTab: (tab: Tab) => ReactNode;
 };
 
-/**
- * Tabs that show one tab's components at a time, listed above them, or beside them when `vertical` from the `md`
- * breakpoint up, where the arrow keys follow the list's orientation. Below `md`, the list is a strip that scrolls
- * sideways. They open the tab that the URL's `tab` names, or else the one the user last opened when they `persistTab`,
- * or else the `activeTab`. A tab shows its badge, or the count of its relationship field's items, and a tab whose
- * fields have errors shows how many, so that a failed save shows where its errors are. Every tab stays mounted, so
- * that its fields still submit, and the tab of the first control that fails the browser's validation opens, so that
- * the browser can show it. Unless they are without a container, the tabs sit in a card.
- */
+// The URL's `tab` wins over the tab that the user last opened, which a tab set that `persistTab`s keeps, and that one
+// over the `activeTab`. Every tab stays mounted, so that its fields still submit, and the tab of the first control that
+// fails the browser's validation opens, so that the browser can show it.
 export function TabsLayout({ component, tabs, renderTab }: Props) {
     const t = useTranslator();
     const keys = tabs.map(({ tab }) => tab.key);

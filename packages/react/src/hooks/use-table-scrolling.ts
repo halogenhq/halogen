@@ -3,13 +3,9 @@ import { useEffect, useLayoutEffect, type RefObject } from 'react';
 // How a list's table scrolls: sideways in its box, under its pinned columns and their shadows, and down the page under
 // its header, which stays in view.
 
-/**
- * Measures where each pinned column of the table in `box` sticks, the widths of the pinned columns before it on its
- * side, into the box's `--pin-start-<index>` and `--pin-end-<index>` properties. The columns size to their content, so
- * their widths are only known once they render: a `ResizeObserver` on the box, its table and the pinned headers
- * measures them again as any of them changes, and a box mounted anew, as the table is after a lazy part above it
- * loads, is measured as it mounts. `key` names the pinned columns, whose change measures them anew.
- */
+// Each pinned column sticks after the widths of those before it, which the box's `--pin-start-<index>` and
+// `--pin-end-<index>` hold. The columns size to their content, so their widths are only known once they render. `key`
+// names the pinned columns, whose change measures them anew.
 export function usePinnedOffsets(box: HTMLDivElement | null, key: string) {
     useLayoutEffect(() => {
         if (!box) return;
@@ -36,12 +32,8 @@ export function usePinnedOffsets(box: HTMLDivElement | null, key: string) {
     }, [box, key]);
 }
 
-/**
- * Keeps the header of the table in `box` in view as the page scrolls past the table, under the page's sticky top bar,
- * while the table scrolls sideways in the box, which a sticky header can't do: a sticky element sticks within its
- * nearest scrolling box, which the box is. The header moves down by as much as the table's top has gone under the
- * bar, and no further than the table's last row.
- */
+// A sticky header sticks within its nearest scrolling box, which the box is, so the header moves down by as much as the
+// table's top has gone under the page's top bar, and no further than the table's last row.
 export function useStickyHeader(box: HTMLDivElement | null, head: RefObject<HTMLTableSectionElement | null>) {
     useEffect(() => {
         const header = head.current;
@@ -73,12 +65,8 @@ export function useStickyHeader(box: HTMLDivElement | null, head: RefObject<HTML
     }, [box, head]);
 }
 
-/**
- * Marks `frame` with `data-scrolled-start` while the table in `box` has columns scrolled out of view at its start, and
- * `data-scrolled-end` at its end, which show the shadows over the columns that scroll. A `ResizeObserver` on the box
- * and its table updates them as either changes, and a box mounted anew is measured as it mounts. The scroll position
- * is negative from the start in a right-to-left page.
- */
+// `data-scrolled-start` and `data-scrolled-end` show the shadows over the columns that scroll. The scroll position is
+// negative from the start in a right-to-left page.
 export function useScrollEdges(frame: RefObject<HTMLDivElement | null>, box: HTMLDivElement | null) {
     useEffect(() => {
         const edges = frame.current;

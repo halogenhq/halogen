@@ -13,13 +13,10 @@ import { FormRenderer } from '@/components/form/form-renderer';
 import { InfolistRenderer } from '@/components/infolist-renderer';
 import { useFormStore } from '@/hooks/use-form-store';
 
-/** Where a record view shows: on its page, which holds every entry in a card, or in a modal, which holds them itself. */
+// The record's page holds every entry in a card, and a modal holds them itself.
 type Place = { fillsPage?: boolean };
 
-/**
- * What the View page shows of a record: the resource's infolist, or without one, its form read-only, where each field
- * shows its value as an entry would, and nothing submits.
- */
+// Without an infolist, the form shows read-only, each field's value as an entry would, and nothing submits.
 export function RecordView({ resource, fillsPage = true, ...props }: View & Place) {
     if (resource.infolist) {
         return <RecordInfolist resource={resource} infolist={resource.infolist} fillsPage={fillsPage} {...props} />;
@@ -27,10 +24,7 @@ export function RecordView({ resource, fillsPage = true, ...props }: View & Plac
     return <ReadOnlyForm resource={resource} fillsPage={fillsPage} {...props} />;
 }
 
-/**
- * The infolist of the record, whose entries' suffix actions and sections' header actions run on the record as its
- * page's header actions do, with the modal that they open.
- */
+// The entries' suffix actions and the sections' header actions run on the record as its page's header actions do.
 function RecordInfolist({
     resource,
     infolist,

@@ -9,21 +9,18 @@ import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
 import { useTranslator } from '@/lib/i18n';
 
-/** A custom block to insert, or one of the content's to edit, at `pos`, with its config. */
+// At `pos` when it edits one of the content's.
 export type BlockEdit = { block: RichEditorBlock; config?: Record<string, unknown>; pos?: number };
 
 type Options = {
-    /** The editor's own routes, under which the server previews its blocks. */
+    // The server previews the blocks under it.
     url: string;
     blocks: RichEditorBlock[];
-    /** Opens the block's modal. */
     edit: (edit: BlockEdit) => void;
 };
 
-/**
- * A custom block: a `<div data-type="customBlock" data-id data-config>`, as the server's sanitizer keeps it, which the
- * editor shows as the server previews it, in a frame that names it and edits or removes it.
- */
+// A `<div data-type="customBlock" data-id data-config>`, as the server's sanitizer keeps it, which the editor shows as
+// the server previews it.
 export const CustomBlock = Node.create<Options>({
     name: 'customBlock',
     group: 'block',

@@ -2,19 +2,15 @@ import type { FusedGroup, ResponsiveCount } from '@halogenhq/core';
 import type { ReactNode } from 'react';
 import { FieldLegend, FieldSet } from '@/components/ui/field';
 
-/**
- * Fields fused into one control under the group's label: their controls join into one box on one row, each named by
- * its own label for screen readers alone, and their errors show under the box together (the `fused-group` pattern).
- * Each field still reads its own error from its control, through `aria-describedby`, so the list under the box is for
- * sighted users.
- */
+// Each field reads its own error from its control, through `aria-describedby`, so the list of errors under the box is
+// for sighted users.
 export function FusedGroupLayout({
     component,
     errors,
     children,
 }: {
     component: FusedGroup;
-    /** The errors of the group's fields, in their order. */
+    // In the fields' order.
     errors: string[];
     children: ReactNode;
 }) {
@@ -39,10 +35,8 @@ export function FusedGroupLayout({
     );
 }
 
-/**
- * The columns of a fused group's one row at every width: the most that its `columns` names at any size, or one per
- * field. A fused control never steps down with its container; it stacks instead where one row can't hold it.
- */
+// The most columns that the group's `columns` names at any size, or one per field. A fused control never steps down
+// with its container; it stacks instead where one row can't hold it.
 export function rowColumns(group: FusedGroup): ResponsiveCount {
     const counts = Object.values(group.columns ?? {}).filter((count): count is number => typeof count === 'number');
     return { default: counts.length > 0 ? Math.max(...counts) : group.children.length };

@@ -29,18 +29,15 @@ import { useIsWriting } from '@/lib/writes';
 // Loaded on first use, since Recharts brings its weight to its chunk.
 const ChartWidget = lazyExport(() => import('@/components/widgets/chart'), 'ChartWidget');
 
-/** The page prop that holds the data of the widget named `name`. */
 export function widgetProp(name: string) {
     return `widget:${name}`;
 }
 
-/**
- * The grid of a page's header or footer widgets, whose schema carries no columns of its own: as many of two columns as
- * keep 14rem each, as the dashboard's are unless it sets them.
- */
+// A page's header or footer widgets carry no columns of their own: as many of two as keep 14rem each, as the
+// dashboard's are unless it sets them.
 const pageColumns: ResponsiveCount = { default: 1, md: 2 };
 
-/** What hides a widget in a grid narrower than the container size from which it shows. */
+// Hides a widget in a grid narrower than the container size from which it shows.
 const HIDDEN_BELOW: Record<ContainerSize, string> = {
     xs: '@max-xs:hidden',
     sm: '@max-sm:hidden',
@@ -55,13 +52,9 @@ const HIDDEN_BELOW: Record<ContainerSize, string> = {
     '7xl': '@max-7xl:hidden',
 };
 
-/**
- * The widgets of a page in a grid of `columns`, each spanning its `columnSpan`, and each once the grid is as wide as its
- * `visibleFrom` container size. Each widget's data is a prop of the page that loads right after it, in a group of its
- * own, or once the widget scrolls into view for a chart, unless the widget is eager: a skeleton holds its place until
- * then, and a widget that failed to load says so and offers to load it again, while the others show. A widget that a
- * narrow grid leaves out never scrolls into view there, so its chart's data doesn't load.
- */
+// Each widget's data is a prop of the page that loads right after it, in a group of its own, or once the widget scrolls
+// into view for a chart, unless the widget is eager. A widget that a narrow grid leaves out never scrolls into view
+// there, so its chart's data doesn't load.
 export function Widgets({ widgets, columns = pageColumns }: { widgets: Widget[]; columns?: ResponsiveCount }) {
     if (widgets.length === 0) return null;
     const tracks = gridColumns(columns);

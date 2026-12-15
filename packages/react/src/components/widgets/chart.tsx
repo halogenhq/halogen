@@ -54,18 +54,14 @@ import { cn } from '@/lib/cn';
 
 type Props = {
     data: Chart;
-    /** The widget's name, under which the query string carries the chart's filter, as `growth[filter]=yearly`. */
+    // The query string carries the chart's filter under it, as `growth[filter]=yearly`.
     name: string;
-    /** The page prop that holds the chart, which picking another filter reloads alone. */
+    // Picking another filter reloads it alone.
     prop: string;
     heading?: string | null;
 };
 
-/**
- * A chart widget's chart, drawn with Recharts through shadcn's chart, with its filter and its collapse, and its values
- * as a table under a disclosure, which is what assistive technology reads: the drawing itself is hidden from it. A
- * chart without values shows its empty state.
- */
+// Assistive technology reads the table of the values, as the drawing itself is hidden from it.
 export function ChartWidget({ data, name, prop, heading }: Props) {
     const t = useTranslator();
     const [open, setOpen] = useState(true);
@@ -124,10 +120,7 @@ function Body({ data, heading }: { data: Chart; heading?: string | null }) {
     );
 }
 
-/**
- * The chart's filter, whose options the server lists: picking one reloads the chart's prop alone with the option in
- * the query string, once no save is in flight, so that the reload never races a save for its toast.
- */
+// Waits for a save in flight, so that the reload never races it for its toast.
 function Filter({ data, name, prop, heading }: Props) {
     const t = useTranslator();
     const filter = data.filter!;
@@ -172,7 +165,7 @@ function useFormats(data: Chart) {
     };
 }
 
-/** An entry of a tooltip, as Recharts hands it to the formatter. */
+// As Recharts hands it to the formatter.
 type TooltipEntry = {
     value?: unknown;
     dataKey?: unknown;
@@ -180,10 +173,7 @@ type TooltipEntry = {
     payload?: { fill?: string; value?: unknown };
 };
 
-/**
- * The formatter of a chart's tooltip, as shadcn's chart documents one: each entry's color, its series' name from
- * `config`, and `value(entry)`, in the chart's format rather than the browser's.
- */
+// Writes the value in the chart's format rather than the browser's.
 function tooltipEntry(config: ChartConfig, value: (entry: TooltipEntry) => string) {
     return function TooltipEntry(_value: unknown, name: unknown, entry: TooltipEntry) {
         const color = entry.payload?.fill ?? entry.color;
@@ -202,17 +192,14 @@ function tooltipEntry(config: ChartConfig, value: (entry: TooltipEntry) => strin
     };
 }
 
-/** The curve between a line's or an area's points: straight unless the chart says otherwise. */
+// Straight unless the chart says otherwise.
 const curves: Record<Curve, 'linear' | 'monotone' | 'step'> = { linear: 'linear', smooth: 'monotone', step: 'step' };
 
-/** The props of the category axis's labels: the renderer contract's hook on each, which Recharts puts on the label. */
+// Recharts puts the hook on each label.
 const categoryTick: TextProps & { [CHART_LABELS_HOOK]: string } = { [CHART_LABELS_HOOK]: '' };
 
-/** The drawing's box: as tall as the chart's `maxHeight`, or its kind's own height. */
-/**
- * Where a chart's axes sit in the page's direction: the value axis at the inline start, and the other axis read from
- * it, so a right-to-left page draws its first bucket on the right. Recharts takes physical sides.
- */
+// The value axis sits at the inline start, so a right-to-left page draws its first bucket on the right. Recharts takes
+// physical sides.
 function useAxisSides() {
     const rtl = useDirection() === 'rtl';
     return {
@@ -347,11 +334,8 @@ function Drawing({ data }: { data: Chart }) {
     );
 }
 
-/**
- * The corners of the bar of the series at `index`: every corner apart, and in a stack only the stack's two ends, as
- * shadcn's stacked bar chart rounds them, so that the joins between the series stay square. Recharts takes the
- * corners from the top left, clockwise.
- */
+// In a stack only the stack's two ends are rounded, so that the joins between the series stay square. Recharts takes
+// the corners from the top left, clockwise.
 export function barRadius(data: Chart, index: number): number | [number, number, number, number] {
     const last = data.datasets.length - 1;
     if (!data.stacked || last === 0) return 4;
@@ -361,7 +345,7 @@ export function barRadius(data: Chart, index: number): number | [number, number,
     return first ? [0, 0, 4, 4] : [4, 4, 0, 0];
 }
 
-/** The dot of a line or an area: only the bucket still in progress has one, hollow, as its figure isn't final. */
+// Only the bucket still in progress has a dot, hollow, as its figure isn't final.
 function PartialDot({
     data,
     color,
@@ -379,20 +363,18 @@ function PartialDot({
     return <circle cx={cx} cy={cy} r={4} fill="var(--card)" stroke={color} strokeWidth={2} />;
 }
 
-/** The names of the datasets, which the tooltip and the legend show. */
+// The tooltip and the legend show them.
 function seriesConfig(datasets: ChartDataset[]): ChartConfig {
     return Object.fromEntries(datasets.map((dataset, index) => [`d${index}`, { label: dataset.label }]));
 }
 
-/**
- * The marks' colours as the chart's `--color-*` properties, set on its container rather than in the config, whose
- * colours the registry's chart writes into a `<style>` element that a strict Content Security Policy blocks.
- */
+// Set as `--color-*` properties on the chart's container rather than in the config, whose colours the registry's chart
+// writes into a `<style>` element that a strict Content Security Policy blocks.
 function markColors(colors: string[], prefix: string): CSSProperties {
     return Object.fromEntries(colors.map((color, index) => [`--color-${prefix}${index}`, color]));
 }
 
-/** The colors of the datasets, each its own or the palette's next. */
+// Each its own or the palette's next.
 function seriesColors(datasets: ChartDataset[]): CSSProperties {
     return markColors(
         datasets.map((dataset, index) => chartColor(dataset.color, index)),
@@ -400,10 +382,7 @@ function seriesColors(datasets: ChartDataset[]): CSSProperties {
     );
 }
 
-/**
- * A pie, a doughnut or a polar area of the first dataset, a slice per label: a pie's and a doughnut's slices are as
- * wide as their share, and a polar area's are as wide as each other and as long as their value.
- */
+// A polar area's slices are as wide as each other and as long as their value.
 function Slices({ data }: { data: Chart }) {
     const format = useFormats(data);
     const dataset = data.datasets[0];
@@ -457,7 +436,6 @@ function Slices({ data }: { data: Chart }) {
     );
 }
 
-/** A radar: a spoke per label, and a polygon per dataset. */
 function RadarDrawing({ data }: { data: Chart }) {
     const format = useFormats(data);
     const config = seriesConfig(data.datasets);
@@ -500,7 +478,7 @@ function RadarDrawing({ data }: { data: Chart }) {
     );
 }
 
-/** A scatter chart of each dataset's points, or a bubble chart, whose points are as large as their size. */
+// A bubble's points are as large as their size.
 function Points({ data }: { data: Chart }) {
     const format = useFormats(data);
     const sides = useAxisSides();
@@ -545,10 +523,7 @@ function Points({ data }: { data: Chart }) {
     );
 }
 
-/**
- * The chart's values: a row per label, and a column per dataset, with the bucket still in progress said so. A pie,
- * a doughnut and a polar area show their first dataset alone.
- */
+// The bucket still in progress is said so. A pie, a doughnut and a polar area show their first dataset alone.
 function DataTable({ data, caption }: { data: Chart; caption?: string | null }) {
     const t = useTranslator();
     const format = useFormats(data);
@@ -587,7 +562,6 @@ function DataTable({ data, caption }: { data: Chart; caption?: string | null }) 
     );
 }
 
-/** A scatter or a bubble chart's points: a row per point, with its dataset, its coordinates and its size. */
 function PointsTable({ data, caption }: { data: Chart; caption?: string | null }) {
     const t = useTranslator();
     const format = useFormats(data);

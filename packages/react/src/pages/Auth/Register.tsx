@@ -10,12 +10,7 @@ import type { LayoutProps } from '@/types';
 
 type Props = AuthRegisterProps;
 
-/**
- * The sign-up form that the panel's registration page builds: the name, the login, and the password twice, which the
- * user may reveal unless the panel says otherwise, around whatever else the page sets. A refused sign-up keeps the
- * form with its errors; a sign-up that goes through leads to the email verification prompt or to the panel. "Log in"
- * leads back to the login page for those who have an account.
- */
+// A sign-up that goes through leads to the email verification prompt or to the panel.
 export default function Register({ form, url, loginUrl }: Props) {
     const t = useTranslator();
     const store = useFormStore({ components: form.components, operation: 'create' });

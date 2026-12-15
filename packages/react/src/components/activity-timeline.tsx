@@ -21,14 +21,10 @@ import { useFormattingLocale, useTimeZone } from '@/lib/format';
 import { useTranslator } from '@/lib/i18n';
 import { useIsWriting } from '@/lib/writes';
 
-/** A value longer than this many characters shows behind a toggle too. */
+// In characters. A longer value shows behind a toggle.
 const LONG_TEXT = 120;
 
-/**
- * The View page's Activity section: the record's timeline, newest first, which loads as the section scrolls into view
- * and then a page at a time, with a link to the panel's Activity page filtered by the record when the user may open
- * it.
- */
+// Loads as the section scrolls into view, and then a page at a time.
 export function ActivitySection({ url }: { url?: string | null }) {
     const t = useTranslator();
     return (
@@ -99,7 +95,7 @@ function ActivityItem({ entry }: { entry: ActivityEntry }) {
     );
 }
 
-/** Who did it, with the client that acted as them: "Minh Nguyen via Claude". */
+// With the client that acted as them: "Minh Nguyen via Claude".
 export function actorName(entry: ActivityEntry, t: ReturnType<typeof useTranslator>): string {
     const name = entry.actor?.name ?? t('activity.system');
     switch (entry.origin?.kind) {
@@ -114,7 +110,7 @@ export function actorName(entry: ActivityEntry, t: ReturnType<typeof useTranslat
     }
 }
 
-/** What happened, in the panel's words: an event's or an action's label, with a bulk run's record count. */
+// With a bulk run's record count.
 export function activityLabel(entry: ActivityEntry, t: ReturnType<typeof useTranslator>): string {
     return entry.batchSize == null ? entry.label : t('activity.batch', { label: entry.label, count: entry.batchSize });
 }
@@ -128,11 +124,7 @@ function ActorAvatar({ actor }: { actor?: PanelUser | null }) {
     );
 }
 
-/**
- * The fields that an entry changed, each under its label with its old value and its new one, formatted as the record's
- * View page formats the field. A value that the model keeps secret reads "changed", and a long or rich one shows behind
- * "Show the change".
- */
+// Each value is formatted as the record's View page formats the field. One that the model keeps secret reads "changed".
 export function ActivityChanges({ changes, className }: { changes: ActivityChange[]; className?: string }) {
     const t = useTranslator();
     if (changes.length === 0) return null;
@@ -171,7 +163,6 @@ export function ActivityChanges({ changes, className }: { changes: ActivityChang
     );
 }
 
-/** Whether the change's values are long or rich, so that it shows behind a toggle. */
 function isLong(change: ActivityChange): boolean {
     switch (change.component?.component) {
         case 'Textarea':
@@ -185,7 +176,6 @@ function isLong(change: ActivityChange): boolean {
     }
 }
 
-/** One side of a change: the value as the field formats it, struck through when it is the old one. */
 function Value({ change, value, old = false }: { change: ActivityChange; value: unknown; old?: boolean }) {
     const t = useTranslator();
     const field = change.component as FieldComponent | undefined;

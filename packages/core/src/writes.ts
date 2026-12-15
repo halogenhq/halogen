@@ -2,10 +2,10 @@ import { http, HttpResponseError, router, type HttpClient, type HttpRequestConfi
 import type { ErrorResponse, Flash, ResourceRecord, ValidationErrorResponse } from './contract.gen';
 import { isObject } from './json';
 
-// laravel-rust saves the whole session at the end of each request. The panel's session lock runs one request of a
-// session at a time, so that none writes back a session that another changed meanwhile, but a flashed toast or errors
-// still go to whichever request of the session comes next, such as a poll that slipped in between a save and the page
-// it leads to. The panel keeps its requests apart in the browser as well. A background request (a lazy prop, a poll, a
+// The server saves the whole session at the end of each request. The panel's session lock runs one request of a session
+// at a time, so that none writes back a session that another changed meanwhile, but a flashed toast or errors still go
+// to whichever request of the session comes next, such as a poll that slipped in between a save and the page it leads
+// to. The panel keeps its requests apart in the browser as well. A background request (a lazy prop, a poll, a
 // field's options) waits until no write visit is in flight, and a save waits until no other request is, such as the
 // badges that each page reloads as it lands, just as a save that another overtook sends itself again.
 interface Counts {

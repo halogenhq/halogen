@@ -6,13 +6,10 @@ import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip
 import { cn } from '@/lib/cn';
 import { useTranslator } from '@/lib/i18n';
 
-/** How many avatars a group shows before it counts the rest. */
+// A group counts the members past it.
 const SHOWN = 3;
 
-/**
- * The avatars of `members`, the others who have the record open or who are in one field, each an image named by its
- * tooltip, up to three and then a count of the rest, in a group that `label` names.
- */
+// `label` names the group, and each member's tooltip their avatar.
 export function PresenceAvatars({
     members,
     size = 'default',
@@ -43,7 +40,6 @@ export function PresenceAvatars({
     );
 }
 
-/** The others who have the record open, at the top of its edit form. */
 export function RecordPresence({ presence }: { presence: Presence }) {
     const t = useTranslator();
     if (presence.members.length === 0) return null;
@@ -55,11 +51,9 @@ export function RecordPresence({ presence }: { presence: Presence }) {
     );
 }
 
-/**
- * What a live record form tells each field's heading: the others in the field whose control's id is `id`, and who saved
- * a value of it that conflicts with the user's, whose choice `review` opens; and its collaborative fields, the record's
- * URL and presence channel, which their documents sync under.
- */
+// What a live record form tells each field's heading, by the control's `id`. `review` opens the choice between the
+// user's value and the one that another user saved. The collaborative fields' documents sync under the record's URL and
+// presence channel.
 export type LiveFields = {
     focusedOn: (id: string) => PresenceMember[];
     conflictOf: (id: string) => { by?: PresenceMember } | undefined;
@@ -69,7 +63,7 @@ export type LiveFields = {
 
 export const LiveFieldsContext = createContext<LiveFields | null>(null);
 
-/** The live record form's word on its fields, or none outside one. */
+// None outside a live record form.
 export function useLiveFields() {
     return useContext(LiveFieldsContext);
 }

@@ -4,10 +4,8 @@ import { Checkbox as CheckboxControl } from '@/components/ui/checkbox';
 import { FieldHeading, FieldHelperText } from '@/components/fields/field-label';
 import { Field, FieldContent, FieldError } from '@/components/ui/field';
 
-/**
- * A checkbox with its label beside it, whose value is always a boolean. Only an `accepted` checkbox is required in
- * the browser: a required one may still be left unchecked, since `false` is a value.
- */
+// Only an `accepted` checkbox is required in the browser: a required one may still be left unchecked, since `false` is
+// a value.
 export function CheckboxField(props: FieldProps<Checkbox>) {
     const { component, value, onChange, onBlur, id, ariaDescribedBy, error, disabled } = props;
     const { name, accepted } = component;

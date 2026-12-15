@@ -26,15 +26,12 @@ import { SelectGroup, SelectItem, SelectLabel, SelectTrigger } from '@/component
 import { cn } from '@/lib/cn';
 import { useTranslator } from '@/lib/i18n';
 
-/** The label of the option `key` among `options`, or the key itself when none has it. */
+// The key itself when no option has it.
 export function labelOf(options: SelectOption[], key: string) {
     return options.find((option) => option.value === key)?.label ?? key;
 }
 
-/**
- * The choice's options as UI SDK's list data, under their headings when they have some, each that can't be chosen
- * disabled, so that the list knows every label before it first opens.
- */
+// UI SDK's list knows every label from it before it first opens.
 export function listData(choice: Choice, isDisabled: (key: string) => boolean): ListData {
     const item = ({ value, label }: SelectOption) => ({ value, label, disabled: isDisabled(value) });
     if (choice.groups === null) return choice.options.map(item);
@@ -133,7 +130,6 @@ export function SearchInput({
     );
 }
 
-/** The chosen options of a multiple combobox as chips, each with its button that removes it, before its input. */
 export function Chips({
     choice,
     anchor,
@@ -172,7 +168,6 @@ export function Chips({
     );
 }
 
-/** The items of a plain select's options, under their headings when they have some. */
 export function SelectOptions({ choice, isDisabled }: { choice: Choice; isDisabled: (key: string) => boolean }) {
     const item = (option: SelectOption) => (
         <SelectItem key={option.value} value={option.value} disabled={isDisabled(option.value)}>
@@ -265,7 +260,6 @@ export function Options({
     );
 }
 
-/** An option's label, after its image or icon, over its description, as the list shows it. */
 function OptionContent({ option, wrap }: { option: SelectOption; wrap: boolean }) {
     if (!option.image && !option.icon && !option.description) {
         return wrap ? option.label : <span className="truncate">{option.label}</span>;
@@ -282,7 +276,7 @@ function OptionContent({ option, wrap }: { option: SelectOption; wrap: boolean }
     );
 }
 
-/** The select between its prefix and its suffix, text or icons, which aren't part of its value. */
+// The prefix and the suffix aren't part of the select's value.
 export function Affixes({ component, children }: { component: Select; children: ReactNode }) {
     const { prefix, suffix, prefixIcon, suffixIcon } = component;
     if (!prefix && !suffix && !prefixIcon && !suffixIcon) return children;
@@ -305,10 +299,7 @@ export function Affixes({ component, children }: { component: Select; children: 
     );
 }
 
-/**
- * The chosen options of a reorderable multiple select, in the order that the field writes, each with the buttons that
- * move it up and down.
- */
+// In the order that the field writes.
 export function Reorder({ choice, value, onChange }: ListProps) {
     const t = useTranslator();
     if (isLocked(choice) || value.length < 2) return null;

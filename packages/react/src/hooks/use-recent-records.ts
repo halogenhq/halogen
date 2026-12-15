@@ -10,39 +10,37 @@ import {
 import { usePage } from '@inertiajs/react';
 import { useEffect, useEffectEvent } from 'react';
 
-/** A record that the user opened: its resource, its key and its title, and none of its values. */
+// Keeps the record's title, and none of its values.
 export type RecentRecord = {
-    /** The resource's slug. */
+    // The resource's.
     slug: string;
-    /** The resource's model label, such as "Post". */
+    // The resource's model label, such as "Post".
     label: string;
     key: string;
     title: string;
-    /** Whether the user opened its edit page, rather than its View page. */
+    // The user opened its edit page, rather than its View page.
     edit: boolean;
 };
 
-/** The records that the user opened last, newest first, with the user and the tenant they belong to (`storageOwnerKey`). */
+// Newest first. `owner` is the user and the tenant that they belong to (`storageOwnerKey`).
 type Stored = { owner: string; records: RecentRecord[] };
 
 const STORAGE = 'halogen:recent-records';
 const LIMIT = 5;
 
-/**
- * The records that `owner` opened last, newest first: none when the browser's last user was another, or the same user
- * under another tenant, whose records the panel's URLs don't reach.
- */
+// None when the browser's last user was another, or the same user under another tenant, whose records the panel's URLs
+// don't reach.
 export function recentRecords(owner: string | undefined): RecentRecord[] {
     const stored = readJson<Stored>(STORAGE);
     return owner !== undefined && stored?.owner === owner && Array.isArray(stored.records) ? stored.records : [];
 }
 
-/** The URL of a recent record's page under the panel's `path`. */
+// `path` is the panel's.
 export function recentRecordUrl(path: string, record: RecentRecord) {
     return `${path}/${record.slug}/${encodeURIComponent(record.key)}${record.edit ? '/edit' : ''}`;
 }
 
-/** Remembers the record of each edit or View page that the user opens, for the command palette. */
+// For the command palette.
 export function useRecentRecordTracking() {
     const page = usePage<{ resource?: Resource; record?: ResourceRecord }>();
     const { component, url } = page;

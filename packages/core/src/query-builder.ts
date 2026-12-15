@@ -1,27 +1,25 @@
 import { isBlankText } from './whitespace';
 import type { FilterValue, QueryBuilderProps, QueryConstraint, QueryOperator } from './contract.gen';
 
-/** The suffix of an operator that keeps the records its operator doesn't, as `contains.inverse`. */
+// Marks an operator that keeps the records its operator doesn't, as `contains.inverse`.
 export const INVERSE = '.inverse';
 
-/** A rule of a query builder: a constraint, its operator, inverted or not, and the value the operator reads. */
 export type Rule = { constraint: string; operator: string; value?: string | string[] };
 
-/** Groups of rules of which any must hold. */
+// Any of the groups must hold.
 export type OrGroups = { or: Group[] };
 
-/** Rules and Or groups, all of which must hold. */
+// All of the rules and Or groups must hold.
 export type Group = (Rule | OrGroups)[];
 
-/** What a rule's value is: none, text, a number, a day, a month (`YYYY-MM`), a year, or some of the options. */
+// A month is `YYYY-MM`.
 export type ValueKind = 'none' | 'text' | 'number' | 'date' | 'month' | 'year' | 'options';
 
-/** Whether `item` is a group's Or groups rather than a rule. */
 export function isOr(item: Rule | OrGroups): item is OrGroups {
     return 'or' in item;
 }
 
-/** The values of `value`'s fields in the order of their positions, which the query string keys them by. */
+// The query string keys a list's items by their positions.
 function positions(value: FilterValue | undefined): FilterValue[] {
     if (!value || typeof value === 'string' || Array.isArray(value)) return [];
     return Object.entries(value)
@@ -30,7 +28,7 @@ function positions(value: FilterValue | undefined): FilterValue[] {
         .map(([, item]) => item);
 }
 
-/** The rules that a query builder's value holds, as the server sent them back. Anything else reads as no rule. */
+// Anything but the rules that the server sent back reads as no rule.
 export function readGroup(value: FilterValue | undefined): Group {
     return positions(value).flatMap((item): Group => {
         if (!item || typeof item === 'string' || Array.isArray(item)) return [];
@@ -43,10 +41,7 @@ export function readGroup(value: FilterValue | undefined): Group {
     });
 }
 
-/**
- * The value that sends `group` in the query string: its rules and groups keyed by their positions, as the server
- * reads them, or `undefined` when the group holds no rule, so that the builder doesn't filter.
- */
+// `undefined` when the group holds no rule, so that the builder doesn't filter.
 export function writeGroup(group: Group): FilterValue | undefined {
     const items = group.flatMap((item): FilterValue[] => {
         if (isOr(item)) {
@@ -64,7 +59,7 @@ function keyed(items: FilterValue[]): FilterValue {
     return Object.fromEntries(items.map((item, position) => [String(position), item]));
 }
 
-/** How many rules `group` holds, in its Or groups too, which the builder's `maxRules` caps. */
+// With the rules in its Or groups, as `maxRules` caps them.
 export function countRules(group: Group): number {
     return group.reduce(
         (count, item) => count + (isOr(item) ? item.or.reduce((sum, inner) => sum + countRules(inner), 0) : 1),
@@ -72,28 +67,25 @@ export function countRules(group: Group): number {
     );
 }
 
-/** Whether a group at `depth`, the top one being 1, may hold Or groups under the builder's `maxDepth`. */
+// The top group is at depth 1.
 export function canNest(builder: QueryBuilderProps, depth: number): boolean {
     return depth < builder.maxDepth;
 }
 
-/** Whether `group` may take another rule under the builder's `maxRules`. */
 export function canAddRule(builder: QueryBuilderProps, group: Group): boolean {
     return countRules(group) < builder.maxRules;
 }
 
-/** An operator without its inverse suffix, and whether it is inverted. */
 export function splitOperator(operator: string): { operator: QueryOperator; inverse: boolean } {
     const inverse = operator.endsWith(INVERSE);
     return { operator: (inverse ? operator.slice(0, -INVERSE.length) : operator) as QueryOperator, inverse };
 }
 
-/** The operators that a rule on `constraint` offers, each followed by its inverse, as `contains` and `contains.inverse`. */
+// Each operator is followed by its inverse, as `contains` and `contains.inverse`.
 export function operatorsOf(constraint: QueryConstraint): string[] {
     return constraint.operators.flatMap((operator) => [operator, `${operator}${INVERSE}`]);
 }
 
-/** What the value of a rule on `constraint` with `operator` is. */
 export function valueKind(constraint: QueryConstraint, operator: string): ValueKind {
     switch (splitOperator(operator).operator) {
         case 'is_true':
@@ -119,19 +111,18 @@ export function valueKind(constraint: QueryConstraint, operator: string): ValueK
     }
 }
 
-/** A new rule on `constraint`, with its first operator and no value. */
 export function newRule(constraint: QueryConstraint): Rule {
     return { constraint: constraint.name, operator: constraint.operators[0] ?? '' };
 }
 
-/** Whether a rule says enough to filter: an operator that reads no value, or a value. */
+// The rule says enough to filter: an operator that reads no value, or a value.
 export function isComplete(rule: Rule, constraint: QueryConstraint | undefined): boolean {
     if (!constraint || !operatorsOf(constraint).includes(rule.operator)) return false;
     if (valueKind(constraint, rule.operator) === 'none') return true;
     return Array.isArray(rule.value) ? rule.value.length > 0 : !isBlankText(rule.value ?? '');
 }
 
-/** `group` without its rules that say too little to filter, and the Or groups that they empty. */
+// Drops the rules that say too little to filter, and the Or groups that they empty.
 export function completeRules(group: Group, constraints: QueryConstraint[]): Group {
     return group.flatMap((item): Group => {
         if (isOr(item)) {

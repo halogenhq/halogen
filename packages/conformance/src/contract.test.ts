@@ -6,11 +6,8 @@ import addFormats from 'ajv-formats';
 import { describe, expect, it } from 'vitest';
 import type { CorpusCase } from './case.gen';
 
-/**
- * The contract's suite in TypeScript (D62): Ajv compiles every file of `contract/v1` in strict mode, offline, and the
- * corpus's case schema beside them, each added under its file's URL so that their relative references resolve between
- * them, and validates every case of the schema corpus and every presence case against them.
- */
+// Ajv compiles every file of `contract/v1` and the corpus's case schema in strict mode, offline, each added under its
+// file's URL so that their relative references resolve.
 
 const contract = join(import.meta.dirname, '../../../contract/v1');
 const corpus = join(import.meta.dirname, '../../../conformance/corpus');
@@ -30,10 +27,7 @@ function problems(errors: ErrorObject[] | null | undefined): string[] {
     return (errors ?? []).map((error) => `${error.instancePath || '/'} ${error.message} (${error.schemaPath})`);
 }
 
-/**
- * The errors of `value` against the definition at `ref`, a contract file's, such as `schema.schema.json#/$defs/Form`,
- * or the case schema's, as its URL gives it.
- */
+// `ref` is a contract file's definition, such as `schema.schema.json#/$defs/Form`, or the case schema's URL.
 function validate(ref: string, value: unknown): string[] {
     const validator = ajv.getSchema(new URL(ref, pathToFileURL(`${contract}/`)).href);
     if (!validator) throw new Error(`no schema has ${ref}`);
@@ -76,14 +70,10 @@ describe('the contract', () => {
     }
 });
 
-/**
- * A file of presence cases: a document of the definition `ref`, and the states of its fields that the contract allows
- * to be absent or `null`, each of which is the document with the field left out, set to `null` or set to `value`.
- */
+// A document of the definition `ref`, and the states of its fields that the contract allows to be absent or `null`.
 type PresenceCase = { field: string; state: 'absent' | 'null' | 'value'; value?: unknown };
 type PresenceFile = { description: string; ref: string; document: Record<string, unknown>; cases: PresenceCase[] };
 
-/** The document of a presence case: the file's document with the case's field in its state. */
 function presenceDocument(document: Record<string, unknown>, testCase: PresenceCase): Record<string, unknown> {
     const { [testCase.field]: _, ...rest } = document;
     if (testCase.state === 'absent') return rest;

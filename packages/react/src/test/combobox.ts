@@ -4,7 +4,7 @@ import { act, screen } from '@testing-library/react';
 import { checkPattern } from '@ui-sdk/core/testing';
 import { vi } from 'vitest';
 
-/** Answers every request of Inertia's client with `options`. */
+// Answers every request of Inertia's client.
 export function serveOptions(options: unknown) {
     const request = vi.fn(async () => ({ data: JSON.stringify(options) }));
     vi.spyOn(http, 'getClient').mockReturnValue({ request } as unknown as ReturnType<typeof http.getClient>);

@@ -6,16 +6,12 @@ import { SelectColumnCell } from '@/components/columns/select-column';
 import { TextInputColumnCell } from '@/components/columns/text-input-column';
 import { ToggleColumnCell } from '@/components/columns/toggle-column';
 
-/** A column whose cells write their record. */
 export type EditableColumn = Extract<
     BuiltinColumn,
     { component: 'ToggleColumn' | 'CheckboxColumn' | 'SelectColumn' | 'TextInputColumn' }
 >;
 
-/**
- * The cell of an editable column, which writes to `edit`, or only shows its value without one: a chunk of its own that
- * only a table with one loads, so that a list whose cells only show their values loads none of the controls.
- */
+// A chunk of its own, so that a list whose cells only show their values loads none of the controls.
 export function EditableCell({
     column,
     edit,

@@ -12,7 +12,7 @@ import {
     type CollaborationTransport,
 } from './collaboration';
 
-/** The sync route and the document's channel, as the server keeps the draft and relays to the others. */
+// Keeps the draft and relays to the others, as the sync route and the document's channel do.
 class Server {
     draft: Uint8Array | null = null;
     channels: Channel[] = [];

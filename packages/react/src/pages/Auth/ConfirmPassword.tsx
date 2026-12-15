@@ -16,18 +16,15 @@ import { controlSurface, fieldSurface } from '@/components/fields/control-state'
 
 type Props = AuthConfirmPasswordProps;
 
-/** What the page asks of each built-in second factor; a host's provider gets the general wording. */
+// Of each built-in second factor. A host's provider gets the general wording.
 const DESCRIPTIONS: Record<string, MessageKey> = {
     app: 'auth.multi_factor.challenge.app',
     email: 'auth.multi_factor.challenge.email',
     passkey: 'auth.multi_factor.challenge.passkey',
 };
 
-/**
- * Where a logged-in user confirms it's them before an action that requires it: their password, or the code or passkey
- * of the second factor they chose when they turned one on, with a way to switch between those and to have a new code
- * mailed. Once it passes, the server returns to the page the action ran from; "Cancel" goes back there without it.
- */
+// A logged-in user confirms it's them before an action that requires it. The server then returns to the page that the
+// action ran from, as "Cancel" does.
 export default function ConfirmPassword({
     url,
     providers,
@@ -110,7 +107,6 @@ export default function ConfirmPassword({
     );
 }
 
-/** The button that asks the browser for one of the user's passkeys with the page's options, and posts its answer. */
 function PasskeyConfirmation({ url, provider, options }: { url: string; provider: string; options: unknown }) {
     const t = useTranslator();
     const [pending, setPending] = useState(false);

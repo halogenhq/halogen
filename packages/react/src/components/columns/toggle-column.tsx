@@ -3,7 +3,6 @@ import { CellControl, useCellWrite } from '@/components/columns/cell-write';
 import type { ColumnCellProps } from '@/components/columns/column-cell';
 import { ToggleSwitch } from '@/components/fields/toggle';
 
-/** A switch named by the column's header, which writes the record's boolean as it is flipped. */
 export function ToggleColumnCell({ column, value, write }: ColumnCellProps<ToggleColumn>) {
     const { error, save, disabled } = useCellWrite(write);
     return (

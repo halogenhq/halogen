@@ -8,12 +8,7 @@ import { Field, FieldContent, FieldDescription, FieldError, FieldLabel, FieldSet
 import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group';
 import { useTranslator } from '@/lib/i18n';
 
-/**
- * Radio buttons under the field's label, stacked, in a row when `inline`, or in the field's `columns`, filled across
- * or, with the `column` direction, down, each with its option's description under its label. A disabled option shows
- * dimmed, its label with its radio, and can't be checked. The value is the checked option's, a boolean for a `boolean` radio, or `null`, as a select
- * with no choice has. A `boolean` radio without options offers `true` and `false` in the locale's words.
- */
+// The value is the checked option's, a boolean for a `boolean` radio, or `null`, as a select with no choice has.
 export function RadioField(props: FieldProps<Radio>) {
     const { component, value, onChange, onBlur, id, ariaDescribedBy, error, disabled } = props;
     const { name, required, inline, boolean, columns, gridDirection } = component;

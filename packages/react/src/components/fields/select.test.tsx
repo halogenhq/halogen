@@ -441,7 +441,7 @@ describe('SelectField with options from another field', () => {
     };
     const component = { ...base, name: 'city_id', nullable: true, optionsFrom: 'country_id' };
 
-    /** Renders the city select under a country of `initial`, which `setParent` changes, over the endpoint's cities. */
+    // `setParent` changes the country that the city select depends on.
     function dependent(initial: FormDataConvertible) {
         const request = vi.fn(async ({ params }: { params: { parent: string } }) => ({
             data: JSON.stringify(cities[params.parent] ?? []),

@@ -2,14 +2,10 @@ import type { GlobalSearchResultGroup } from '@halogenhq/core';
 import { CornerDownRightIcon, ExternalLinkIcon, FileSearchIcon } from 'lucide-react';
 import { CommandGroup, CommandItem } from '@/components/ui/command';
 
-/** The value of a record's command, which the palette's filter keeps whatever the user typed. */
+// The palette's filter keeps a record's command whatever the user typed.
 export const RECORD_VALUE = 'record:';
 
-/**
- * The records that the global search found, a Command group per resource under its navigation label, in the server's
- * order: each record's title, its details as `label: value` under it, and after it a command for each of its URL
- * actions, which a screen reader names with the record's title. Choosing a record or an action visits its URL.
- */
+// A group per resource, in the server's order. A screen reader names an action with the record's title.
 export function GlobalSearchResults({
     groups,
     visit,

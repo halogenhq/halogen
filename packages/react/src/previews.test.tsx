@@ -15,7 +15,7 @@ const scenes = import.meta.glob<DocsPreview>('../../../conformance/previews/**/*
     import: 'default',
 });
 
-/** The page that the scene renders on, which the components read through `usePage`. */
+// The components read the scene's page through `usePage`.
 const page: ScenePage = { url: '/admin', props: {} };
 
 // As the conformance binding (`corpus.test.tsx`) mounts a scene: on a page without a server or a document title.
@@ -93,10 +93,8 @@ it('opens the restock preview with the footer action its record allows', async (
     unmount();
 });
 
-/**
- * Stubs `ResizeObserver` with one that reports a target as soon as it watches it, as the browser reports one that it
- * draws, and returns what reports each watched target again, as the browser does when the target changes size.
- */
+// Reports a target as soon as it is watched, as the browser does for one that it draws, and returns what reports each
+// again, as when it changes size.
 function watchResizes(): Map<Element, () => void> {
     const watched = new Map<Element, () => void>();
     vi.stubGlobal(
@@ -147,7 +145,7 @@ it('sizes a toast scene to its toasts again when their content changes size afte
 });
 
 describe('atRest', () => {
-    /** An animation of the document's, `running` until its `end`, which an endless one never reaches. */
+    // `running` until its `end`, which an endless animation never reaches.
     function animation(endTime: number) {
         let end = () => {};
         const playing = {

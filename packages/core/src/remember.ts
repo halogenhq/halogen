@@ -3,32 +3,23 @@ import { isCustomField, shownFields, type FormField } from './components';
 import type { FormValues } from './form-values';
 import { sameJson } from './json';
 
-/** A form's unsaved values, and the version of the record they were edited from. */
+// `version` is the record's when the edit began.
 type Draft = { version: unknown; values: FormValues };
 
-/**
- * The key that the resource `slug`'s form remembers its draft under: the record's route `key` on the edit page, and
- * `new` on the create page.
- */
+// The record's route `key` on the edit page, and `new` on the create page.
 export function formDraftKey(slug: string, key?: string): string {
     return `halogen:${slug}:${key ?? 'new'}`;
 }
 
-/**
- * The draft that the page's entry in the browser's history remembers under `key`, unless the record has changed since
- * it was edited, as its `version` tells. Inertia restores a page's remembered state when the user comes back to it
- * through the history, and never after a reload. With the panel's history encryption (D12), the browser keeps it
- * encrypted with a key that lives in the tab's session.
- */
+// Drops a draft whose record has changed since. Inertia restores a page's remembered state when the user comes back to
+// it through the history, and never after a reload. With the panel's history encryption, the browser keeps it encrypted
+// with a key that lives in the tab's session.
 export function restoreDraft(key: string, version: unknown): FormValues | undefined {
     const draft = router.restore<Draft | null>(key);
     return draft && sameJson(draft.version, version ?? null) ? draft.values : undefined;
 }
 
-/**
- * Remembers `values` as the draft under `key`, edited from the record's `version`, in the page's entry in the browser's
- * history, without the values of `fields` that hold a secret; or with no `values`, forgets the draft.
- */
+// Leaves out the values of the fields that hold a secret, and forgets the draft with no `values`.
 export function rememberDraft(key: string, fields: FormField[], values: FormValues | null, version: unknown) {
     if (!values) {
         router.remember(null, key);
@@ -39,10 +30,8 @@ export function rememberDraft(key: string, fields: FormField[], values: FormValu
     router.remember({ version: version ?? null, values: kept } satisfies Draft, key);
 }
 
-/**
- * Whether a field's value is never remembered: a password, a file field's upload, whose token stands for a file that
- * the user chose, and a repeater or builder that holds one. A host's field keeps its value, as its JSON is its own.
- */
+// A password, an upload, whose token stands for a file that the user chose, and a repeater or builder that holds one. A
+// host's field keeps its value, as its JSON is its own.
 export function isSecret(field: FormField): boolean {
     if (isCustomField(field)) return false;
     switch (field.component) {

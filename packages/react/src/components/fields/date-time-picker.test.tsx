@@ -116,7 +116,7 @@ describe('DateTimePickerField', () => {
 });
 
 describe('DateTimePickerField, designed', () => {
-    /** Types `text` into the date's input and commits it with Enter. */
+    // Commits the date with Enter.
     function typeDate(text: string) {
         const input = screen.getByLabelText('Title');
         fireEvent.change(input, { target: { value: text } });
@@ -199,7 +199,6 @@ const startPicker: FieldBase & { inputWidth: string } = {
     inputWidth: '10rem',
 };
 
-/** Renders a date and time picker over a value in React state. */
 function DatePicker({ component, error }: { component: typeof startPicker; error?: string }) {
     const [value, setValue] = useState<FormDataConvertible>(null);
     return (

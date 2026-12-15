@@ -13,10 +13,7 @@ import {
 } from '@tanstack/react-table';
 import { listFeatures, type ClientTable, type ListFeatures } from '@/lib/table-features';
 
-/**
- * Keeps the rows whose value holds the searched text, whatever their case and accents, as the server's search folds
- * them: TanStack's `includesString`, over folded text.
- */
+// TanStack's `includesString` over text folded as the server's search folds it, whatever its case and accents.
 const includesFolded = constructFilterFn({
     filter: (dataValue: string | undefined, filterValue: string) => Boolean(dataValue?.includes(filterValue)),
     autoRemove: (value: unknown) => !value,
@@ -24,10 +21,7 @@ const includesFolded = constructFilterFn({
     resolveDataValue: (value: unknown) => (value == null ? undefined : foldSearch(String(value))),
 });
 
-/**
- * The TanStack features of a client-side table: those of every list, with the row models that sort its records and
- * search them in the browser.
- */
+// Every list's features, with the row models that sort and search the records in the browser.
 const features = tableFeatures({
     ...listFeatures,
     columnFilteringFeature,
@@ -39,10 +33,7 @@ const features = tableFeatures({
     filterFns: { includesString: includesFolded },
 });
 
-/**
- * What a client-side table, `clientSide` in its schema, adds to every list's table, in a chunk of its own: its
- * features, and the options and state that search its searchable columns for the query's search and each column's.
- */
+// A chunk of its own, for a table that is `clientSide` in its schema.
 export const clientTable: ClientTable = {
     // A superset of every list's features, which the columns and the options of every list fit.
     features: features as unknown as ListFeatures,

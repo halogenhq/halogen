@@ -6,20 +6,14 @@ import { cn } from '@/lib/cn';
 
 const parts = createParts(rows, { root: 'tbody', row: 'tr' });
 
-/**
- * The body of a table whose rows the keyboard moves along, on core's `rows`: one tab stop, ↑ and ↓ along the rows,
- * Home and End to the first and the last, Enter to follow a row's link, and Space or `x` to select it through
- * `onRowToggle`. The shortcut sheet lists the keys while it shows.
- */
+// Core's `rows` moves the keyboard along the rows. The shortcut sheet lists its keys while the table shows.
 export function RecordRows(props: RowsOptions & PartProps<'tbody'>) {
     useRowNavigation();
     return <parts.Root render={<TableBody />} {...props} />;
 }
 
-/**
- * A record's row in `RecordRows`, keyed by the record's `value`, at `index` among the rows the table shows, whose
- * focus ring core's `record-row` pattern draws on its cells, above the pinned ones (UX-008).
- */
+// `index` is the row's among those that the table shows. Core's `record-row` pattern draws the focus ring on the cells,
+// above the pinned ones.
 export function RecordRow({ value, index, className, ...props }: { value: string; index: number } & PartProps<'tr'>) {
     return (
         <parts.Row

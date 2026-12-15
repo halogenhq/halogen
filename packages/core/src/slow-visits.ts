@@ -1,13 +1,10 @@
 import { router, type PendingVisit } from '@inertiajs/core';
 
-/** How long a visit to another page runs before the layout swaps the page it leaves for a skeleton, in milliseconds. */
+// In milliseconds, before the layout swaps the page that the visit leaves for a skeleton.
 export const SLOW_VISIT_DELAY = 300;
 
-/**
- * Whether `visit` leaves the page at `location` for another one that Inertia can't render until the server answers: a
- * `GET` to another path that is no prefetch, async or partial reload, and no instant visit, which renders its page at
- * once. A write, whose form shows its own progress, isn't one.
- */
+// A write shows its own progress, a prefetch, async or partial reload stays on the page, and an instant visit renders
+// its page at once.
 export function awaitsAnotherPage(visit: PendingVisit, location: Pick<Location, 'pathname'>): boolean {
     return (
         visit.method === 'get' &&
@@ -19,10 +16,7 @@ export function awaitsAnotherPage(visit: PendingVisit, location: Pick<Location, 
     );
 }
 
-/**
- * Calls `onSlow(true)` once a visit to another page has run for `delay` milliseconds, and `onSlow(false)` as it
- * finishes, lands or fails. A visit that another one supersedes is forgotten for it. Returns the function that stops.
- */
+// A visit that another one supersedes is forgotten for it. Returns the function that stops.
 export function watchSlowVisits(onSlow: (slow: boolean) => void, delay = SLOW_VISIT_DELAY): () => void {
     let pending: PendingVisit | undefined;
     let timer: ReturnType<typeof setTimeout> | undefined;
