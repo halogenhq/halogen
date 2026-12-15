@@ -9,10 +9,9 @@ name: release
 #    push runs ci.yml with the full matrix and the `pack` job below.
 # 2. `publish` with the same version, once that CI is green. The job runs in the `release` environment, which waits for
 #    a maintainer's approval and admits main alone, with no bypass for administrators. Cargo packages and verifies the
-#    published crates, then publishes each one whose version crates.io doesn't have yet. `craft publish` then waits for
-#    the release commit's `ci` and `pack` checks (.craft.yml), publishes the npm packages from the `pack` job's
-#    tarballs, tags the commit vX.Y.Z, writes the GitHub release from the changelog, merges the branch into main and
-#    deletes it.
+#    published crates once the release commit's `ci` and `pack` checks have passed, then publishes each crate whose
+#    version crates.io doesn't have yet. `craft publish` then publishes the npm packages from the `pack` job's tarballs,
+#    tags the commit vX.Y.Z, writes the GitHub release from the changelog, merges the branch into main and deletes it.
 #
 # Both stages commit and push as halogen-bot[bot], with an installation token of Halogen Bot, the organization's GitHub
 # App: a push made with the GITHUB_TOKEN starts no workflow, and CI must run on the release branch and the build
@@ -126,6 +125,7 @@ jobs:
     environment: release
     permissions:
       contents: read
+      checks: read
       id-token: write
     steps:
       # Git authenticates through the GitHub CLI below, with the token that the step that pushes mints.
@@ -134,6 +134,20 @@ jobs:
           ref: release/${{ inputs.version }}
           fetch-depth: 0
           persist-credentials: false
+      # Craft's status check reads only the first page of a commit's check runs, which the full matrix outgrows, so the
+      # job checks the release commit's `ci` and `pack` by name and runs Craft with --no-status-check.
+      - name: Check that the release commit passed ci and pack
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          sha=$(git rev-parse HEAD)
+          for check in ci pack; do
+            conclusion=$(gh api "repos/$GITHUB_REPOSITORY/commits/$sha/check-runs?check_name=$check" --jq '.check_runs[0].conclusion')
+            if [ "$conclusion" != success ]; then
+              echo "::error::$check on $sha is ${conclusion:-missing}"
+              exit 1
+            fi
+          done
       - uses: ./.github/actions/setup-node
         with:
           cache: ''
@@ -183,4 +197,4 @@ jobs:
           VERSION: ${{ inputs.version }}
         run: |
           gh auth setup-git
-          npm exec --yes -- "$CRAFT" publish "$VERSION"
+          npm exec --yes -- "$CRAFT" publish "$VERSION" --no-status-check
