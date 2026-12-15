@@ -1,4 +1,3 @@
-//#region upgrade/0-3/33
 use laravel::db::Transaction;
 
 pub async fn migrate(tx: &mut Transaction<'_>) -> laravel::Result<()> {
@@ -8,4 +7,3 @@ pub async fn migrate(tx: &mut Transaction<'_>) -> laravel::Result<()> {
         })
         .await
 }
-//#endregion upgrade/0-3/33
