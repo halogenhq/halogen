@@ -76,7 +76,7 @@ func (t *TagsInput) Suggestions(suggestions ...string) *TagsInput {
 func (t *TagsInput) TagPrefix[T i18n.Words](prefix T) *TagsInput {
 	var key *i18n.Label
 	t.tagPrefix, key = wordsOf(prefix)
-	t.textKeys.set("tagPrefix", key)
+	t.set("tagPrefix", key)
 
 	return t
 }
@@ -86,7 +86,7 @@ func (t *TagsInput) TagPrefix[T i18n.Words](prefix T) *TagsInput {
 func (t *TagsInput) TagSuffix[T i18n.Words](suffix T) *TagsInput {
 	var key *i18n.Label
 	t.tagSuffix, key = wordsOf(suffix)
-	t.textKeys.set("tagSuffix", key)
+	t.set("tagSuffix", key)
 
 	return t
 }

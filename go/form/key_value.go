@@ -42,7 +42,7 @@ func NewKeyValue[V any](field *V) *KeyValue {
 func (k *KeyValue) KeyLabel[T i18n.Words](label T) *KeyValue {
 	var key *i18n.Label
 	k.keyLabel, key = wordsOf(label)
-	k.textKeys.set("keyLabel", key)
+	k.set("keyLabel", key)
 
 	return k
 }
@@ -52,7 +52,7 @@ func (k *KeyValue) KeyLabel[T i18n.Words](label T) *KeyValue {
 func (k *KeyValue) ValueLabel[T i18n.Words](label T) *KeyValue {
 	var key *i18n.Label
 	k.valueLabel, key = wordsOf(label)
-	k.textKeys.set("valueLabel", key)
+	k.set("valueLabel", key)
 
 	return k
 }
@@ -61,7 +61,7 @@ func (k *KeyValue) ValueLabel[T i18n.Words](label T) *KeyValue {
 func (k *KeyValue) KeyPlaceholder[T i18n.Words](placeholder T) *KeyValue {
 	var key *i18n.Label
 	k.keyPlaceholder, key = wordsOf(placeholder)
-	k.textKeys.set("keyPlaceholder", key)
+	k.set("keyPlaceholder", key)
 
 	return k
 }
@@ -70,7 +70,7 @@ func (k *KeyValue) KeyPlaceholder[T i18n.Words](placeholder T) *KeyValue {
 func (k *KeyValue) ValuePlaceholder[T i18n.Words](placeholder T) *KeyValue {
 	var key *i18n.Label
 	k.valuePlaceholder, key = wordsOf(placeholder)
-	k.textKeys.set("valuePlaceholder", key)
+	k.set("valuePlaceholder", key)
 
 	return k
 }

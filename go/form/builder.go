@@ -100,7 +100,7 @@ func (b *Builder) WithoutMaxItemsForProcessing() *Builder {
 func (b *Builder) AddActionLabel[T i18n.Words](label T) *Builder {
 	var key *i18n.Label
 	b.addActionLabel, key = wordsOf(label)
-	b.textKeys.set("addActionLabel", key)
+	b.set("addActionLabel", key)
 
 	return b
 }

@@ -364,7 +364,7 @@ pub(super) fn global_search(
             let mut results = ::std::vec::Vec::new();
             for record in &records {
                 #parent_check
-                let can_view = declares_view()
+                let can_view = declares_view(::core::marker::PhantomData::<#user>)
                     && allows(scope, user, record, ::halogen::RecordAbility::View).await?.allowed();
                 let page = if can_view {
                     ::halogen::ResourcePage::View(record)
@@ -442,7 +442,7 @@ pub(super) fn global_search(
                     let records = trace.query(builder.get()).await?;
                     let mut found = ::std::vec::Vec::new();
                     for record in &records {
-                        let reaches = (declares_view()
+                        let reaches = (declares_view(::core::marker::PhantomData::<#user>)
                             && allows(scope, user, record, ::halogen::RecordAbility::View).await?.allowed())
                             || allows(scope, user, record, ::halogen::RecordAbility::Update).await?.allowed();
                         if !reaches {

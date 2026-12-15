@@ -134,7 +134,7 @@ pub(super) fn resource_mode(args: &Args, context: &Context, narrow: &TokenStream
         quote! {
             fn abilities(&self) -> ::std::vec::Vec<::halogen::PolicyAbility> {
                 let mut abilities = ::std::vec![#view_any, #create];
-                if declares_view() {
+                if declares_view(::core::marker::PhantomData::<#user>) {
                     abilities.push(#view_policy_ability);
                 }
                 abilities.extend([#update, #delete #(, #trash)*]);
@@ -178,7 +178,7 @@ pub(super) fn resource_mode(args: &Args, context: &Context, narrow: &TokenStream
     };
     // A policy without a `view` of its own lets `update` authorize the View page.
     let can_view = quote!(
-        (if declares_view() {
+        (if declares_view(::core::marker::PhantomData::<#user>) {
             allows(scope, user, record, ::halogen::RecordAbility::View)
                 .await?
                 .allowed()
@@ -781,7 +781,7 @@ pub(super) fn resource_mode(args: &Args, context: &Context, narrow: &TokenStream
             }
         },
         nested: bound,
-        doctor: doctor(args),
+        doctor: doctor(args, user),
     }
 }
 
