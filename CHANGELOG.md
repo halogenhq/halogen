@@ -7,16 +7,27 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 ### Added
 
 - `@halogenhq/core` exports `keepSame`, which keeps the identity of the values that a response brings unchanged.
+- `@halogenhq/core` exports `yieldToWrites`, the options of a reload that a write cancels.
+- `halogen::is_session_read_only`, and Go's `halogen.IsSessionReadOnly`, tell a panel's middleware that what the request writes to the session is lost.
 
 ### Changed
 
 - A form's draft is kept when typing pauses, before a visit and when the page becomes hidden, where each keystroke wrote it.
 - A list renders a row, with the host's columns in it, when its record, its actions or its columns change, and not with every response.
 - The form session keeps the draft under `draftKey` and autosaves after `autosave.delay`, options that `useFormStore` takes too. `FormStore.autosave` is the last autosave's status, where it was a function.
+- A panel's requests that only read the session run side by side: partial reloads, Precognition, reads that answer JSON, uploads, a discussion's messages and channel authorizations. The session lock holds for page visits and writes alone.
+- A request that only reads the session doesn't extend it, so a tab with a live list or the bell logs out `SESSION_LIFETIME` minutes after its last write or page visit.
+- A handler that writes the session in a request that only reads it fails the request under `APP_DEBUG` and in tests.
+- A renderer sends `X-Halogen-Write: true` with each write visit, which core's `trackVisits` does.
+- `@halogenhq/core`'s `trackRequests`, `isRequesting`, `subscribeToRequests` and `afterRequests` are `trackVisits`, `isVisiting`, `subscribeToVisits` and `afterVisits`, which follow the router's visits alone.
+- `requestJson` sends every request at once and has no `background` option, and `retryingLockedSession` is gone: a `423` shows its toast without a second try.
+- `@halogenhq/react`'s `useIsRequesting` is `useIsWriting`.
+- A step of an HTTP case sends the cookies that every step of its persona before it set.
 
 ### Fixed
 
 - A search, a filter or a tab that follows "select every matching record" leaves none of its rows selected.
+- A poll or a prefetch never takes the toast of a save.
 
 ## [0.4.0] - 2026-12-16
 
