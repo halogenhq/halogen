@@ -19,12 +19,7 @@ pub(crate) mod current_password;
 mod email_authentication;
 pub(crate) mod email_change;
 pub(crate) mod impersonation;
-mod mfa {
-    pub(super) mod provider;
-
-    #[cfg(feature = "passkeys")]
-    pub(super) mod passkey;
-}
+mod mfa;
 pub(crate) mod multi_factor_authentication;
 mod pages;
 pub(crate) mod registration;
