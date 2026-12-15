@@ -28,7 +28,8 @@ describe('DateTimePickerField', () => {
 
     it('draws a disabled date and time as a disabled text input, muted on the surface under them', () => {
         controlled(null, (props) => <DateTimePickerField component={picker} {...props} />, { disabled: true });
-        for (const control of [screen.getByLabelText('Title'), screen.getByRole('group', { name: 'Time of Title' })]) {
+        const date = screen.getByLabelText('Title').closest('[data-slot="input-group"]')!;
+        for (const control of [date, screen.getByRole('group', { name: 'Time of Title' })]) {
             expect(control.className.split(' ')).toEqual(
                 expect.arrayContaining(['bg-transparent!', 'text-muted-foreground', 'opacity-100!']),
             );
