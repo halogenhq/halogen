@@ -1,9 +1,9 @@
 // Package admin is The Forge's admin panel, where the magazine's staff run
 // its titles: the newsroom's posts, sections and tags, the meetups and their
 // venues, the newsletter's readers and issues, and the staff, as far as
-// Halogen's Go edition declares them. The coverage map in the module's README
-// names what the Rust edition's panel has that this one doesn't yet, with the
-// task that brings it.
+// Halogen's Go edition declares them. The coverage map of both editions, in
+// rust/examples/demo/README.md, names what this panel doesn't have yet, with
+// the task that brings it.
 package admin
 
 import (
