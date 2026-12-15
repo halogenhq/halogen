@@ -9,6 +9,6 @@ DEMO=$(cd "$HERE/../../.." && pwd)
 rm -rf "$HERE/app" && mkdir -p "$HERE/app"
 git -C "$DEMO" archive --format=tar HEAD public resources storage | tar -x -C "$HERE/app"
 cp "$1" "$HERE/app/halogen-demo"
-cp "$HERE/start.sh" "$HERE/app/start.sh"
-chmod +x "$HERE/app/halogen-demo" "$HERE/app/start.sh"
+cp "$HERE/seed.sh" "$HERE/start.sh" "$HERE/app/"
+chmod +x "$HERE/app/halogen-demo" "$HERE/app/seed.sh" "$HERE/app/start.sh"
 du -sh "$HERE/app"

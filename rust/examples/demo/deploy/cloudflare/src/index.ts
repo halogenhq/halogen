@@ -1,10 +1,10 @@
 import { DurableObject } from "cloudflare:workers";
 
 const PORT = 8080;
-// The container sleeps after ten minutes without a request; the next one starts a fresh, freshly seeded demo.
-const INACTIVITY_TIMEOUT_MS = 10 * 60 * 1000;
-// A demo in steady use never sleeps, so it is also reset an hour after it starts, for the next visitors.
-const RESET_INTERVAL_MS = 60 * 60 * 1000;
+// The container sleeps after ten minutes without a request, once its disk is in a snapshot.
+const SLEEP_AFTER_MS = 10 * 60 * 1000;
+// Cloudflare's own stop takes no snapshot, so it comes well after the alarm's.
+const INACTIVITY_TIMEOUT_MS = 60 * 60 * 1000;
 // Migrating and seeding run before the server listens, so readiness can take a while.
 const READY_ATTEMPTS = 300;
 const FORWARDED_HEADERS = ["forwarded", "x-forwarded-for", "x-forwarded-host", "x-forwarded-port", "x-forwarded-prefix", "x-forwarded-proto"];
@@ -14,8 +14,16 @@ interface Env {
 	FORGE: DurableObjectNamespace<Forge>;
 }
 
+// The demo's disk as it fell asleep, which starts only on the image that it was taken from.
+interface Sleep {
+	image: string;
+	snapshot: ContainerSnapshot;
+}
+
 export class Forge extends DurableObject<Env> {
+	private lastRequestAt = 0;
 	private starting: Promise<void> | undefined;
+	private sleeping: Promise<void> | undefined;
 	private monitoring: Promise<void> | undefined;
 
 	constructor(ctx: DurableObjectState, env: Env) {
@@ -24,13 +32,16 @@ export class Forge extends DurableObject<Env> {
 		if (container?.running) {
 			void ctx.blockConcurrencyWhile(async () => {
 				await container.setInactivityTimeout(INACTIVITY_TIMEOUT_MS);
-				if ((await ctx.storage.getAlarm()) === null) await ctx.storage.setAlarm(Date.now() + RESET_INTERVAL_MS);
+				if ((await ctx.storage.getAlarm()) === null) await ctx.storage.setAlarm(Date.now() + SLEEP_AFTER_MS);
 			});
 			this.observeExit();
 		}
 	}
 
 	async fetch(request: Request): Promise<Response> {
+		this.lastRequestAt = Date.now();
+		// The alarm reports a failed sleep and tries again; the demo is still up for this request.
+		await this.sleeping?.catch(() => {});
 		const origin = new URL(request.url).origin;
 		this.starting ??= this.startAndWaitForPort(origin).finally(() => {
 			this.starting = undefined;
@@ -49,23 +60,42 @@ export class Forge extends DurableObject<Env> {
 		return this.ctx.container!.getTcpPort(PORT).fetch(forwarded);
 	}
 
-	// The next request starts a fresh, freshly seeded demo.
 	async alarm(): Promise<void> {
+		const sleepAt = this.lastRequestAt + SLEEP_AFTER_MS;
+		if (Date.now() < sleepAt) {
+			await this.ctx.storage.setAlarm(sleepAt);
+			return;
+		}
+		this.sleeping = this.sleep().finally(() => {
+			this.sleeping = undefined;
+		});
+		await this.sleeping;
+	}
+
+	private async sleep(): Promise<void> {
 		const container = this.ctx.container!;
-		if (container.running) await container.destroy();
+		if (!container.running) return;
+		const image = await this.ctx.storage.get<string>("image");
+		if (image) await this.ctx.storage.put<Sleep>("sleep", { image, snapshot: await container.snapshotContainer() });
+		await container.destroy();
 	}
 
 	private async startAndWaitForPort(origin: string): Promise<void> {
 		const container = this.ctx.container!;
-		// A deploy doesn't restart a running container, so one still on an older image is replaced by the current one.
+		const { storage } = this.ctx;
 		const image = container.images.base;
-		const info = await container.inspect();
-		if (info && info.image !== "" && info.image !== image) {
-			await container.destroy();
-		}
+		// A deploy doesn't restart a running container, so one still on an older image is replaced by the current one.
+		if (container.running && (await storage.get<string>("image")) !== image) await container.destroy();
+		let restored: Sleep | undefined;
 		if (!container.running) {
+			const sleep = await storage.get<Sleep>("sleep");
+			if (sleep?.image === image) restored = sleep;
+			// Put back once the demo answers, so a snapshot that doesn't start isn't tried twice.
+			await storage.delete("sleep");
+			await storage.put("image", image);
+			await storage.setAlarm(Date.now() + SLEEP_AFTER_MS);
 			container.start({
-				image,
+				...(restored ? { containerSnapshot: restored.snapshot } : { image }),
 				instance: "basic",
 				enableInternet: false,
 				env: {
@@ -76,18 +106,22 @@ export class Forge extends DurableObject<Env> {
 					DEMO_LOGIN_EMAIL: "test@example.com",
 					DEMO_LOGIN_PASSWORD: "password",
 					DEMO_NOTICE:
-						"Everyone signs in with this account, so others see your changes. The data resets every hour.",
+						"Everyone signs in with this account, so others see your changes. To start over, choose “Reset the demo” in the user menu.",
 				},
 			});
-			await this.ctx.storage.setAlarm(Date.now() + RESET_INTERVAL_MS);
 		}
 		this.observeExit();
 		await container.setInactivityTimeout(INACTIVITY_TIMEOUT_MS);
 
+		await this.waitForPort(container);
+		if (restored) await storage.put<Sleep>("sleep", restored);
+	}
+
+	private async waitForPort(container: Container): Promise<void> {
 		const port = container.getTcpPort(PORT);
-		for (let attempt = 0; attempt < READY_ATTEMPTS; attempt++) {
+		for (let attempt = 0; attempt < READY_ATTEMPTS && container.running; attempt++) {
 			try {
-				const response = await port.fetch("http://container/admin/login", { signal: AbortSignal.timeout(1000) });
+				const response = await port.fetch("http://container/up", { signal: AbortSignal.timeout(1000) });
 				await response.body?.cancel();
 				return;
 			} catch {
