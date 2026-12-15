@@ -1,6 +1,7 @@
-use laravel::http::{Method, Middleware, Next};
+use laravel::http::{Middleware, Next};
 use laravel::prelude::*;
 
+use super::detour;
 use crate::auth::multi_factor_authentication as mfa;
 use crate::http::handlers::multi_factor_challenge::PATH;
 use crate::{Admin, Panel, PanelId, PanelUser};
@@ -17,8 +18,7 @@ impl<U: PanelUser, P: PanelId> Middleware for RequireMultiFactorChallenge<U, P> 
         let Some(user) = request.user::<U>().await? else {
             return Ok(next.run(request).await);
         };
-        let session = request.session()?;
-        if !multi_factor_authentication.is_enabled(&user) || mfa::has_passed(session, &user)? {
+        if !multi_factor_authentication.is_enabled(&user) || mfa::has_passed(request.session()?, &user)? {
             return Ok(next.run(request).await);
         }
         if request.expects_json() {
@@ -27,9 +27,6 @@ impl<U: PanelUser, P: PanelId> Middleware for RequireMultiFactorChallenge<U, P> 
                 self.0.trans("auth.multi_factor.challenge.required", &[]),
             ));
         }
-        if *request.method() == Method::GET && !request.prefetch() {
-            session.put("url.intended", request.full_url());
-        }
-        Ok(Redirect::to(self.0.url(PATH)).into_response())
+        detour(&request, Redirect::to(self.0.url(PATH)).into_response())
     }
 }

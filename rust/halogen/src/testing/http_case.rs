@@ -1,4 +1,4 @@
-// A step sends the cookies of its persona's step before it, so a login or a flash carries over.
+// A step sends the cookies that its persona's steps before it set, so a login or a flash carries over.
 
 use std::collections::BTreeMap;
 use std::fmt;
@@ -369,12 +369,13 @@ impl HttpCase {
 
     // Each persona has a browser of its own.
     async fn check(&self, app: &Application, login: Option<&Login>) -> Result<(), String> {
-        let mut previous: BTreeMap<Option<&str>, TestResponse> = BTreeMap::new();
+        let mut previous: BTreeMap<Option<&str>, Vec<TestResponse>> = BTreeMap::new();
         let mut version: Option<String> = None;
         for (index, step) in self.case.steps.iter().enumerate() {
             let at = format!("the case {}, step {}", self.name, index + 1);
             let persona = step.request.persona.as_deref().or(self.case.persona.as_deref());
-            let mut request = step.request.build(app, previous.get(&persona), version.as_deref(), &at);
+            let before = previous.entry(persona).or_default();
+            let mut request = step.request.build(app, before, version.as_deref(), &at);
             if let Some(persona) = persona {
                 let login = login.ok_or_else(|| {
                     format!("{at} acts as {persona}: name the users that personas stand for with `acting_as_first`")
@@ -391,7 +392,7 @@ impl HttpCase {
                 return Err(message);
             }
             version = page_version.or(version);
-            previous.insert(persona, response);
+            before.push(response);
         }
         Ok(())
     }
@@ -459,13 +460,7 @@ struct File {
 }
 
 impl Request {
-    fn build(
-        &self,
-        app: &Application,
-        previous: Option<&TestResponse>,
-        version: Option<&str>,
-        at: &str,
-    ) -> TestRequest {
+    fn build(&self, app: &Application, previous: &[TestResponse], version: Option<&str>, at: &str) -> TestRequest {
         let mut path = self.path.clone();
         if !self.query.is_empty() {
             let mut query = form_urlencoded::Serializer::new(String::new());
@@ -485,8 +480,8 @@ impl Request {
             "DELETE" => app.delete(&path),
             method => panic!("{at} sends {method}, which the runner doesn't"),
         };
-        if let Some(previous) = previous {
-            request = request.with_cookies_from(previous);
+        for response in previous {
+            request = request.with_cookies_from(response);
         }
         if let Some(from) = &self.from {
             request = request.from(from);

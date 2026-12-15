@@ -1,0 +1,124 @@
+//! The panel's session: the writes of a staff member's session run one at a time, while a poll only
+//! reads it. So a post's save and the poll of the posts list overlap with neither writing back a
+//! session that the other changed, the save's toast waits for the page, and the bell's polls keep no
+//! idle tab logged in.
+
+use app::admin::resources::PostResource;
+use app::models::{Post, Role, User};
+use halogen::testing::prelude::*;
+use halogen::testing::{FormData, app_authentication_code};
+use laravel::task;
+use laravel::testing::prelude::*;
+use laravel::testing::{TestRequest, TestResponse};
+use serde_json::Value;
+
+use crate::support::{draft, forge, staff};
+
+/// The times that the page of `response` shows the toast `title`.
+fn toasts(response: &TestResponse, title: &str) -> usize {
+    let page = response.assert_inertia();
+    let toasts = page.page().flash.get("toasts").and_then(Value::as_array);
+    toasts.map_or(0, |toasts| {
+        toasts.iter().filter(|toast| toast["title"] == title).count()
+    })
+}
+
+/// `request` as a partial reload of `component`'s `props`, as a poll sends it.
+async fn poll(app: &Application, request: TestRequest, component: &str, props: &str) -> TestRequest {
+    request
+        .header("x-inertia", "true")
+        .header("x-inertia-version", app.halogen::<User>().asset_version().await)
+        .header("x-inertia-partial-component", component)
+        .header("x-inertia-partial-data", props)
+}
+
+#[laravel::test]
+async fn a_post_saved_while_its_list_polls_shows_its_toast_on_its_page(app: Application) -> laravel::Result<()> {
+    let forge = forge().await?;
+    let editor = staff(Role::Editor).await?;
+    let post = draft(&editor, "Borrowing in async Rust").await?;
+    let session = app.get("/admin/forge").acting_as_past_challenge(&editor).await;
+    session.assert_ok();
+    let posts = app.halogen().tenant(&forge);
+    let edit = posts.edit_url::<PostResource>(post.id);
+
+    let save = posts
+        .update::<PostResource>(
+            post.id,
+            FormData::new()
+                .set(Post::title, "Borrowing in async Rust, revised")
+                .set(Post::excerpt, post.excerpt.clone())
+                .set(Post::cover_licensed, post.cover_licensed),
+        )
+        .acting_as_past_challenge(&editor)
+        .with_cookies_from(&session)
+        .from(&edit)
+        .into_future();
+    let list = async || {
+        let list = posts
+            .index::<PostResource>()
+            .acting_as_past_challenge(&editor)
+            .with_cookies_from(&session);
+        poll(&app, list, "Halogen/Resources/Index", "records").await
+    };
+    let during = list().await.into_future();
+    let (saved, polled) = task::join!(save, during);
+    saved.assert_redirect_to(&edit);
+    polled.assert_ok();
+    let after = list().await.await;
+    after.assert_ok();
+
+    let landed = app
+        .get(&edit)
+        .acting_as_past_challenge(&editor)
+        .with_cookies_from(&session)
+        .await;
+    landed.assert_ok();
+    assert_eq!(
+        [&polled, &after, &landed].map(|response| toasts(response, "Post saved")),
+        [0, 0, 1]
+    );
+    assert_eq!(
+        Post::find_or_fail(post.id).await?.title,
+        "Borrowing in async Rust, revised"
+    );
+    Ok(())
+}
+
+#[laravel::test]
+async fn the_bells_polls_keep_no_idle_tab_logged_in(app: Application) -> laravel::Result<()> {
+    let editor = staff(Role::Editor).await?;
+    let login = app
+        .post("/admin/login")
+        .json(json!({ "email": editor.email, "password": "password" }))
+        .await;
+    let session = app
+        .post("/admin/multi-factor-authentication/challenge")
+        .with_cookies_from(&login)
+        .json(json!({ "provider": "app", "code": app_authentication_code(&editor) }))
+        .await;
+    let page = app.get("/admin/forge").with_cookies_from(&session).await;
+    page.assert_ok();
+    let bell = async || {
+        let dashboard = app.get("/admin/forge").with_cookies_from(&page);
+        poll(&app, dashboard, "Halogen/Dashboard", "unreadDatabaseNotificationsCount")
+            .await
+            .await
+    };
+
+    app.travel(70.minutes());
+    bell().await.assert_ok();
+    app.travel(70.minutes());
+    // The page loads whole, so that the login leads back to it.
+    let ended = bell().await;
+    ended
+        .assert_status(409)
+        .assert_header("x-inertia-location", "http://localhost/admin/forge");
+    app.get("/admin/forge")
+        .with_cookies_from(&page)
+        .with_cookies_from(&ended)
+        .await
+        .assert_redirect_to("/admin/login")
+        .assert_session_has("url.intended", "http://localhost/admin/forge");
+    Ok(())
+}
