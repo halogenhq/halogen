@@ -17,18 +17,19 @@ import (
 	"go.laravel.com/web"
 )
 
-// The renderer sends it with a write. The browser copies a request's headers
-// to the page that its redirect leads to, which shows the write's toast and
-// so takes it out of the session.
-const writeHeader = "X-Halogen-Write"
+// The renderer sends it with a write and with a visit that the user starts on
+// the page, such as a filter's. The browser copies a write's headers to the
+// page that its redirect leads to, which shows the write's toast and so takes
+// it out of the session.
+const saveSessionHeader = "X-Halogen-Save-Session"
 
 type writeKey struct{}
 
 // Write marks a request that writes the session and runs it through Lock,
 // unless that is nil. A route that only reads the session leaves Write out,
-// with Without. On any other route, what Reads names, a partial reload, as a
-// poll and a deferred prop's request are, and a Precognition request, which
-// stops before the handler writes, read too.
+// with Without. On any other route, what Reads names, a reload that the page
+// sends by itself, as a poll and a deferred prop's request are, and a
+// Precognition request, which stops before the handler writes, read too.
 type Write struct {
 	Lock  web.MiddlewareFunc
 	Reads func(r *web.Request) bool
@@ -36,7 +37,7 @@ type Write struct {
 
 // Handle calls next, one request of a session at a time for those that write.
 func (m Write) Handle(r *web.Request, next web.Next) *web.Response {
-	if isPartialReload(r) || r.Header.Get("Precognition") == "true" || m.Reads != nil && m.Reads(r) {
+	if isReload(r) || r.Header.Get("Precognition") == "true" || m.Reads != nil && m.Reads(r) {
 		return next(r)
 	}
 	r = r.WithContext(context.WithValue(r.Context(), writeKey{}, true))
@@ -47,9 +48,9 @@ func (m Write) Handle(r *web.Request, next web.Next) *web.Response {
 	return m.Lock(r, next)
 }
 
-func isPartialReload(r *web.Request) bool {
+func isReload(r *web.Request) bool {
 	return r.Method == http.MethodGet && isVisit(r) &&
-		r.Header.Get("X-Inertia-Partial-Component") != "" && r.Header.Get(writeHeader) == ""
+		r.Header.Get("X-Inertia-Partial-Component") != "" && r.Header.Get(saveSessionHeader) == ""
 }
 
 func isVisit(r *web.Request) bool {

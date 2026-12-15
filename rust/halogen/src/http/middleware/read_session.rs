@@ -14,15 +14,17 @@ use serde_json::{Map, Value};
 use super::{BlockSession, request_user};
 use crate::PanelUser;
 
-// The renderer sends it with a write. The browser copies a request's headers to the page that its redirect leads to,
-// which shows the write's toast and so takes it out of the session.
-const WRITE: &str = "x-halogen-write";
+// The renderer sends it with a write and with a visit that the user starts on the page, such as a filter's. The browser
+// copies a write's headers to the page that its redirect leads to, which shows the write's toast and so takes it out of
+// the session.
+const SAVE_SESSION: &str = "x-halogen-save-session";
 
 // What a page shows once: Inertia's flash data, errors and history flags, and the errors that a validation flashed.
 const FLASHED: [&str; 2] = ["inertia", "errors"];
 
-// A route that only reads the session leaves it out, with `without_middleware`. On any other route, a partial reload, as
-// a poll and a deferred prop's request are, and a Precognition request, which stops before the handler writes, read too.
+// A route that only reads the session leaves it out, with `without_middleware`. On any other route, a reload that the
+// page sends by itself, as a poll and a deferred prop's request are, and a Precognition request, which stops before the
+// handler writes, read too.
 pub(crate) struct WriteSession(pub(crate) Option<BlockSession>);
 
 #[derive(Clone)]
@@ -30,7 +32,7 @@ struct Writes;
 
 impl Middleware for WriteSession {
     async fn handle(&self, mut request: Request, next: Next) -> laravel::Result<Response> {
-        if is_partial_reload(&request) || request.header("precognition") == Some("true") {
+        if is_reload(&request) || request.header("precognition") == Some("true") {
             return Ok(next.run(request).await);
         }
         request.extensions_mut().insert(Writes);
@@ -41,11 +43,11 @@ impl Middleware for WriteSession {
     }
 }
 
-fn is_partial_reload(request: &Request) -> bool {
+fn is_reload(request: &Request) -> bool {
     *request.method() == Method::GET
         && request.header("x-inertia").is_some()
         && request.header("x-inertia-partial-component").is_some()
-        && request.header(WRITE).is_none()
+        && request.header(SAVE_SESSION).is_none()
 }
 
 // `StartSession` writes the whole session back after each request, which would undo what a write saved meanwhile and
@@ -57,9 +59,9 @@ pub(crate) struct ReadSession;
 struct ReadOnly;
 
 /// Whether the panel's request only reads its session, so that what it would write there is lost: a
-/// partial reload, such as a poll or a deferred prop's, a Precognition request, a read that answers
-/// JSON, an upload or a broadcast channel's authorization. A panel's own middleware that writes the
-/// session asks first:
+/// reload that the page sends by itself, such as a poll or a deferred prop's, a Precognition request,
+/// a read that answers JSON, an upload or a broadcast channel's authorization. A visit that the user
+/// starts, such as a filter's, writes it. A panel's own middleware that writes the session asks first:
 ///
 /// ```
 /// # use laravel::prelude::*;

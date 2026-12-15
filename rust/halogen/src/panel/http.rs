@@ -255,12 +255,12 @@ impl<U: PanelUser, I: PanelId> Panel<U, I> {
     /// seconds, as in `.session_lock(30.seconds())`: a write that runs longer lets the next one of its
     /// session in.
     ///
-    /// The panel's writes and full visits hold the lock as Laravel's `Route::block()` does, from before
-    /// the session is read until after it is written back, so that of two that overlap, the second
-    /// reads what the first wrote rather than writing back what it read before. A request that only
-    /// reads the session, such as a poll or a deferred prop's, takes no lock and writes nothing back, so
-    /// it neither waits nor extends the session's lifetime
-    /// ([`is_session_read_only`](crate::is_session_read_only)).
+    /// The panel's writes and the visits that the user makes, to a page or on it, as a filter's is, hold
+    /// the lock as Laravel's `Route::block()` does, from before the session is read until after it is
+    /// written back, so that of two that overlap, the second reads what the first wrote rather than
+    /// writing back what it read before. A request that only reads the session, such as a poll or a
+    /// deferred prop's, takes no lock and writes nothing back, so it neither waits nor extends the
+    /// session's lifetime ([`is_session_read_only`](crate::is_session_read_only)).
     ///
     /// The lock lives in the default cache store, which every process of the application must share:
     /// the `memory` store's locks hold within one process, and the `discard` store's never do. The

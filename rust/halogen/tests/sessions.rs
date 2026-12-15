@@ -1,7 +1,7 @@
-//! A panel's session under requests that overlap: its writes and visits take turns and keep each
-//! other's changes, while a request that only reads the session waits for none, undoes none, sets no
-//! cookie, keeps no idle session alive, and fails when its handler writes. The notes are a fixture
-//! of these races, on routes of the host's own.
+//! A panel's session under requests that overlap: its writes and the user's visits, to a page or on
+//! it, take turns and keep each other's changes, while a request that only reads the session waits
+//! for none, undoes none, sets no cookie, keeps no idle session alive, and fails when its handler
+//! writes. The notes are a fixture of these races, on routes of the host's own.
 
 use halogen::testing::prelude::*;
 use halogen::{Panel, any_user};
@@ -67,6 +67,11 @@ async fn partial_reload(app: &Application, path: &str) -> TestRequest {
         .header("x-inertia-version", app.halogen::<User>().asset_version().await)
         .header("x-inertia-partial-component", "Notes")
         .header("x-inertia-partial-data", "notes")
+}
+
+// As a filter's visit, which the user starts on the page.
+async fn visit_on_the_page(app: &Application, path: &str) -> TestRequest {
+    partial_reload(app, path).await.header("x-halogen-save-session", "true")
 }
 
 fn assert_sets_no_session(response: &TestResponse) {
@@ -147,7 +152,12 @@ async fn visits_keep_the_session_alive(app: Application) {
     app.travel(90.minutes());
     let visited = visit(&app, "/admin/notes").with_cookies_from(&first).await;
     app.travel(90.minutes());
-    let later = visit(&app, "/admin/notes").with_cookies_from(&visited).await;
+    let filtered = visit_on_the_page(&app, "/admin/notes")
+        .await
+        .with_cookies_from(&visited)
+        .await;
+    app.travel(90.minutes());
+    let later = visit(&app, "/admin/notes").with_cookies_from(&filtered).await;
     assert_eq!(later.assert_ok().text(), "one");
 }
 

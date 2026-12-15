@@ -99,10 +99,11 @@ func reading(route *routing.Router) *routing.Router {
 }
 
 // IsSessionReadOnly reports whether the panel's request of ctx only reads
-// its session, so that what it would write there is lost: a partial reload,
-// such as a poll or a deferred prop's, a Precognition request, a read that
-// answers JSON, an upload or a broadcast channel's authorization. A panel's
-// own middleware that writes the session asks first:
+// its session, so that what it would write there is lost: a reload that the
+// page sends by itself, such as a poll or a deferred prop's, a Precognition
+// request, a read that answers JSON, an upload or a broadcast channel's
+// authorization. A visit that the user starts, such as a filter's, writes
+// it. A panel's own middleware that writes the session asks first:
 //
 //	if !halogen.IsSessionReadOnly(r) {
 //		r.Session().Put("last_page", r.FullURL())

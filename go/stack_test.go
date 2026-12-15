@@ -163,7 +163,16 @@ func (n notebook) newBrowser() *webtest.Client {
 
 // reload sends a partial reload, as a poll does.
 func (n notebook) reload(path string) *webtest.Response {
-	return n.browser.WithHeader("X-Inertia", "true").WithHeader("X-Inertia-Version", n.version).
+	return n.partial(n.browser, path)
+}
+
+// filter sends a visit that the user starts on the page, as a list's filter does.
+func (n notebook) filter(path string) *webtest.Response {
+	return n.partial(n.browser.WithHeader("X-Halogen-Save-Session", "true"), path)
+}
+
+func (n notebook) partial(browser *webtest.Client, path string) *webtest.Response {
+	return browser.WithHeader("X-Inertia", "true").WithHeader("X-Inertia-Version", n.version).
 		WithHeader("X-Inertia-Partial-Component", "Notes").WithHeader("X-Inertia-Partial-Data", "notes").Get(path)
 }
 
@@ -214,6 +223,20 @@ func TestAReloadWaitsForNoWrite(t *testing.T) {
 	written.AssertOK().AssertExactJSON([]string{"one", "two"})
 }
 
+func TestAFilterWaitsForAWriteAndForNoReload(t *testing.T) {
+	n := openNotebook(t, 0)
+	written, filtered := n.held(t, func() *webtest.Response { return n.browser.Post("/admin/notes/two?hold=1", nil) },
+		func() *webtest.Response { return n.filter("/admin/notes") })
+	filtered.AssertStatus(http.StatusLocked)
+	written.AssertOK()
+
+	n = openNotebook(t, 0)
+	reloaded, filtered := n.held(t, func() *webtest.Response { return n.reload("/admin/notes?hold=1") },
+		func() *webtest.Response { return n.filter("/admin/notes") })
+	filtered.AssertOK().AssertExactJSON([]string{"one"})
+	reloaded.AssertOK()
+}
+
 func TestAReloadThatEndsAfterAWriteUndoesNothing(t *testing.T) {
 	n := openNotebook(t, 0)
 	reloaded, written := n.held(t, func() *webtest.Response { return n.reload("/admin/notes?hold=1") },
@@ -238,6 +261,8 @@ func TestVisitsKeepTheSessionAlive(t *testing.T) {
 	n := openNotebook(t, 0)
 	n.client.Travel(90 * time.Minute)
 	n.browser.Get("/admin/notes").AssertOK()
+	n.client.Travel(90 * time.Minute)
+	n.filter("/admin/notes").AssertOK()
 	n.client.Travel(90 * time.Minute)
 
 	n.browser.GetJSON("/admin/notes").AssertExactJSON([]string{"one"})
