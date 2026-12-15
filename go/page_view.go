@@ -6,6 +6,7 @@ import (
 	"encoding/json/v2"
 	"fmt"
 	"maps"
+	"net/http"
 	"reflect"
 	"slices"
 
@@ -501,6 +502,116 @@ func (pg *resourcePages[U]) viewEntries(r *web.Request, record any, page *pages.
 	}
 
 	return nil
+}
+
+// recordView answers GET {resource}/record-view?record={key} with what the
+// record's View page shows of it in a modal, which a ViewAction that opens in
+// one and a row that previews its record read, under the policy's view, for
+// a user or a guest whom the panel lets in: its infolist with every lazy
+// section's entries, or else its form read-only with the labels of its
+// relationship selects' records and its files' URLs. A request without a
+// record, or for one outside the user's reach, is a 404. The answer is never
+// cached.
+func (pg *resourcePages[U]) recordView(r *web.Request) *web.Response {
+	key := r.URL.Query().Get("record")
+	if key == "" {
+		return web.Abort(http.StatusNotFound)
+	}
+	trace := newTrace(pg.resource, "view")
+	record, err := trace.query(r, func(r *web.Request) (any, error) { return pg.resource.find(r, key) })
+	if err != nil {
+		return web.Fail(err)
+	}
+	if err := trace.authorize(r, func(r *web.Request) error { return pg.resource.authorize(r, schema.RecordAbilityView, record) }); err != nil {
+		return web.Fail(err)
+	}
+	view, err := pg.recordViewOf(r, record)
+	if err != nil {
+		return web.Fail(err)
+	}
+
+	return web.JSON(view).WithHeader("Cache-Control", "no-store")
+}
+
+// recordViewOf returns what recordView answers of record: what viewEntries
+// gives the View page, with the lazy sections' entries read at once, or the
+// form that the View page shows read-only, as a guest's in guestForm.
+func (pg *resourcePages[U]) recordViewOf(r *web.Request, record any) (schema.RecordView, error) {
+	attributes, err := pg.resource.attributes(r, record)
+	if err != nil {
+		return schema.RecordView{}, err
+	}
+	view := schema.RecordView{Record: attributes, EntryURLs: map[string]string{}}
+	if reads, ok := pg.resource.(entryReads); ok {
+		shown, err := reads.recordEntries(r, record, schema.OperationView, func(_ context.Context, what string, named reflect.Type, url *bind.Action, record any) (*schema.EntryAction, error) {
+			return pg.shownRecordAction(r, what, named, url, record)
+		})
+		if err != nil {
+			return view, err
+		}
+		view.EntryURLs = shown.urls
+		if shown.infolist != nil {
+			return pg.infolistView(r, record, reads, shown, view)
+		}
+		maps.Copy(view.Record, shown.values)
+	}
+	if pg.panel.accounts.IsGuestRead(r) {
+		if view.Resource, err = pg.resource.declaredFor(r); err != nil {
+			return view, err
+		}
+		if view.Resource.Form, err = pg.resource.guestForm(r); err != nil {
+			return view, err
+		}
+		view.OptionLabels, err = pg.resource.guestOptionLabels(r, record, func(model reflect.Type) (bool, error) {
+			related, ok := pg.panel.resourceOf(model)
+			if !ok {
+				return false, nil
+			}
+			return isAllowed(related.authorizeViewAny(r))
+		})
+	} else {
+		if view.Resource, err = pg.declared(r); err != nil {
+			return view, err
+		}
+		view.OptionLabels, err = pg.optionLabels(r, record)
+	}
+	if err != nil {
+		return view, err
+	}
+	view.FileURLs, err = pg.fileURLs(r, attributes, true)
+
+	return view, err
+}
+
+// infolistView gives view the infolist that shown holds, the record's route
+// key, title attribute and entries' states, and every lazy section's
+// entries.
+func (pg *resourcePages[U]) infolistView(r *web.Request, record any, reads entryReads, shown recordEntries, view schema.RecordView) (schema.RecordView, error) {
+	declared, err := pg.resource.declaredFor(r)
+	if err != nil {
+		return view, err
+	}
+	declared.Infolist = shown.infolist
+	kept := schema.ResourceRecord{}
+	for _, column := range []string{declared.RecordRouteKeyName, deref(declared.RecordTitleAttribute)} {
+		if value, ok := view.Record[column]; ok && column != "" {
+			kept[column] = value
+		}
+	}
+	maps.Copy(kept, shown.values)
+	view.Resource, view.Record = declared, kept
+	for _, section := range shown.lazy {
+		states, err := reads.lazyEntries(r, record, section)
+		if err != nil {
+			return view, err
+		}
+		if view.LazyEntries == nil {
+			view.LazyEntries = map[string]schema.EntryStates{}
+		}
+		view.LazyEntries[section] = states
+	}
+
+	return view, nil
 }
 
 // formEntries adds the states of the form's entries on record's page of

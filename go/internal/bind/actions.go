@@ -206,7 +206,7 @@ type Action struct {
 	// with the input that Prepare returned.
 	Handle func(ctx context.Context, record any, input any) (*Result, error)
 	// Modal, when set, returns what the action's modal shows of record for
-	// the user on ctx, which the page loads as its actionModal prop.
+	// the user on ctx, which the modal reads as it opens.
 	Modal func(ctx context.Context, record any) (schema.ActionModal, error)
 	// Content is the infolist that the action's modal shows of its record,
 	// above its fields, nil for none.
@@ -370,7 +370,7 @@ type FormAction struct {
 	// what it changed of the state and its result.
 	Handle func(ctx context.Context, operation schema.Operation, values map[string]jsontext.Value) (schema.FormStatePatch, *Result, error)
 	// Modal, when set, returns what the action's modal shows of record for
-	// the user on ctx, which the page loads as its actionModal prop.
+	// the user on ctx, which the modal reads as it opens.
 	Modal func(ctx context.Context, record any) (schema.ActionModal, error)
 	// RateLimit is how often one user may run the action, nil for always.
 	RateLimit *RateLimit

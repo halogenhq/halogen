@@ -1,0 +1,29 @@
+{
+    "$schema": "../case.schema.json",
+    "description": "The modal of a relation manager's row action reads its related record as JSON, with the manager bound to its owner as a run binds it: an editor opens Publish on a writer's draft under the writer's Posts, and is refused with the owner policy's status and message under an admin's.",
+    "persona": "editor",
+    "steps": [
+        {
+            "request": {
+                "method": "GET",
+                "path": "/admin/forge/staff/3/relations/posts/action-modal",
+                "query": { "action": "publish", "record": "5" },
+                "headers": { "Accept": "application/json" }
+            },
+            "response": {
+                "status": 200,
+                "headers": { "Cache-Control": "no-store" },
+                "json": { "description": "Readers see “TypeScript 6 in practice” on the website.", "$etc": true }
+            }
+        },
+        {
+            "request": {
+                "method": "GET",
+                "path": "/admin/forge/staff/1/relations/posts/action-modal",
+                "query": { "action": "publish", "record": "5" },
+                "headers": { "Accept": "application/json" }
+            },
+            "response": { "status": 403, "json": { "message": "Only admins edit another admin." } }
+        }
+    ]
+}

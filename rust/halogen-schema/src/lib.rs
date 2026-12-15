@@ -51,6 +51,7 @@ mod resource;
 mod table;
 #[cfg(test)]
 mod tests;
+mod upload;
 mod width;
 
 pub use action::*;
@@ -58,7 +59,9 @@ pub use activity::{ActivityChange, ActivityEntry, ActivityKind, ActivityOrigin, 
 pub use ai::{AiScope, ConsentResource, ConsentScope, OauthAuthorizeProps, OauthClientInfo};
 pub use color::Color;
 pub use components::*;
-pub use discussion::{Discussion, DiscussionMessage, DiscussionPosted, DiscussionThread, DiscussionUser};
+pub use discussion::{
+    Discussion, DiscussionMessage, DiscussionMessageWrite, DiscussionPosted, DiscussionThread, DiscussionUser,
+};
 pub use expr::{Expr, Operand};
 pub use filter::*;
 pub use flash::{Conflict, Flash};
@@ -72,6 +75,7 @@ pub use panel::*;
 pub use render_hook::{RenderHook, RenderHookComponent};
 pub use resource::*;
 pub use table::*;
+pub use upload::{UploadRequest, UploadTarget, UploadToken};
 pub use width::Width;
 
 /// The schema version carried by every [`Resource`] and [`Page`] as `v`.

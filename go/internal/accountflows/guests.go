@@ -18,7 +18,8 @@ import (
 
 // RegisterGuestReads opens the list and the View page of the resource whose
 // routes' names start with prefix to guests, when the panel has
-// GuestAccess.
+// GuestAccess, with what they read apart from the page: a row's expansion
+// and a record's View in a modal.
 func (a *Accounts[U]) RegisterGuestReads(prefix string) {
 	if !a.GuestAccess {
 		return
@@ -26,12 +27,13 @@ func (a *Accounts[U]) RegisterGuestReads(prefix string) {
 	if a.reads == nil {
 		a.reads = map[string]bool{}
 	}
-	a.reads[prefix+".index"] = true
-	a.reads[prefix+".show"] = true
+	for _, name := range []string{"index", "show", "expansion", "record-view"} {
+		a.reads[prefix+"."+name] = true
+	}
 }
 
 // IsGuestRead reports whether r is a guest's read of a resource's list or
-// View page.
+// View page, or of what they read apart from the page.
 func (a *Accounts[U]) IsGuestRead(r *web.Request) bool {
 	return a.GuestAccess && (r.Method == http.MethodGet || r.Method == http.MethodHead) && a.reads[r.Route().Name] && !auth.Check(r)
 }

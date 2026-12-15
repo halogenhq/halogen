@@ -115,7 +115,7 @@
                     "type": "boolean"
                 },
                 "recordModal": {
-                    "description": "Whether the modal opens with what the page loads for its record, as the `actionModal` prop: the\ninput it starts from, its heading and description, or its content's entries.",
+                    "description": "Whether the modal opens with what `GET {resource}/action-modal` answers for its record: the input\nit starts from, its heading and description, or its content's entries.",
                     "type": "boolean"
                 },
                 "requiresConfirmation": {
@@ -281,7 +281,7 @@
             "description": "An entry of a list of actions: an action, or a group of them."
         },
         "ActionModal": {
-            "description": "What an action's modal shows of one record, which the page loads as its `actionModal` prop when\nthe modal opens, under the run's authorization.",
+            "description": "What an action's modal shows of one record, which the modal reads as it opens, under the run's\nauthorization: `GET {resource}/action-modal?action={name}&record={key}`, or a relation manager's\n`GET {resource}/{key}/relations/{relation}/action-modal`, with a footer action's parent input as\nJSON in `input`. A refusal is a `403` with an `ErrorResponse`, a footer action's invalid parent\ninput a `422` with a `ValidationErrorResponse`, and an unknown action or record a `404`.",
             "properties": {
                 "content": {
                     "$ref": "#/$defs/EntryStates",
@@ -2245,7 +2245,7 @@
             ]
         },
         "CellState": {
-            "description": "What a column's closures, such as `tooltip_with` or an editable column's `disabled_with`, give one\nrecord's cell. The list's row carries it under `CELL_STATES`, and it wins over the column's own\nprops.",
+            "description": "What a column's closures, such as `tooltip_with` or an editable column's `disabled_with`, give one\nrecord's cell. The list's row carries it under `$cells`, and it wins over the column's own\nprops.",
             "properties": {
                 "color": {
                     "$ref": "#/$defs/Color",

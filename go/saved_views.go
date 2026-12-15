@@ -103,16 +103,30 @@ func (r *Resource[M, U]) viewState(ctx context.Context, state schema.TableState)
 	return kept, nil
 }
 
+// storedView is the body of a view's save, as the contract's
+// SavedViewWrite describes it.
+type storedView struct {
+	Name      string `json:"name"`
+	Query     string `json:"query"`
+	Layout    any    `json:"layout"`
+	Shared    bool   `json:"shared"`
+	IsDefault bool   `json:"isDefault"`
+}
+
+// changedView is the body of a view's change, as the contract's
+// SavedViewWrite describes it, with the members it changes.
+type changedView struct {
+	Name      validation.Sometimes[string]  `json:"name"`
+	Query     validation.Sometimes[*string] `json:"query"`
+	Layout    validation.Sometimes[any]     `json:"layout"`
+	Shared    validation.Sometimes[bool]    `json:"shared"`
+	IsDefault validation.Sometimes[bool]    `json:"isDefault"`
+}
+
 // storeView saves the list's state as a view of the user's:
 // POST {resource}/saved-views with { name, query, layout, shared, isDefault }.
 func (pg *resourcePages[U]) storeView(r *web.Request) *web.Response {
-	var input struct {
-		Name      string `json:"name"`
-		Query     string `json:"query"`
-		Layout    any    `json:"layout"`
-		Shared    bool   `json:"shared"`
-		IsDefault bool   `json:"isDefault"`
-	}
+	var input storedView
 	if err := r.ValidateInto(&input,
 		rule.Field(&input.Name, rule.Required, rule.Max(255)),
 		rule.Field(&input.Query, rule.Max(8000)),
@@ -147,13 +161,7 @@ func (pg *resourcePages[U]) storeView(r *web.Request) *web.Response {
 // updateView changes one of the user's views: PATCH
 // {resource}/saved-views/{view} with the members it changes.
 func (pg *resourcePages[U]) updateView(r *web.Request) *web.Response {
-	var input struct {
-		Name      validation.Sometimes[string]  `json:"name"`
-		Query     validation.Sometimes[*string] `json:"query"`
-		Layout    validation.Sometimes[any]     `json:"layout"`
-		Shared    validation.Sometimes[bool]    `json:"shared"`
-		IsDefault validation.Sometimes[bool]    `json:"isDefault"`
-	}
+	var input changedView
 	if err := r.ValidateInto(&input,
 		rule.Field(&input.Name, rule.Required, rule.Max(255)),
 		rule.Field(&input.Query, rule.Max(8000)),

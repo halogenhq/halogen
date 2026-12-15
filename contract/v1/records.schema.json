@@ -13,6 +13,73 @@
             "description": "The names of the bulk actions that each record of the list's page allows, by route key. A\nrecord without any can't be selected.",
             "type": "object"
         },
+        "BulkActionRun": {
+            "description": "The JSON body of a bulk action's run, `POST {resource}/bulk-actions/{action}` and a relation manager's: the records that it runs on, beside the modal's input.",
+            "type": "object",
+            "allOf": [
+                {
+                    "$ref": "#/$defs/BulkSelection"
+                },
+                {
+                    "type": "object",
+                    "properties": {
+                        "input": {
+                            "description": "The modal's input, by field.",
+                            "type": "object",
+                            "additionalProperties": true
+                        }
+                    },
+                    "required": [
+                        "input"
+                    ]
+                }
+            ],
+            "unevaluatedProperties": false
+        },
+        "BulkSelection": {
+            "description": "The records that a bulk action runs on: the selected ones by route key, with their versions for an action that requires them, or every record that the list's search, filters and tab match but those deselected since. Its parts stay open, so that `BulkActionRun` closes them with its `input`.",
+            "oneOf": [
+                {
+                    "type": "object",
+                    "properties": {
+                        "keys": {
+                            "description": "The route keys of the selected records.",
+                            "type": "array",
+                            "items": {
+                                "type": "string"
+                            }
+                        },
+                        "versions": {
+                            "$ref": "#/$defs/RecordVersions",
+                            "description": "The selected records' versions as the page showed them, for an action that requires them."
+                        }
+                    },
+                    "required": [
+                        "keys"
+                    ]
+                },
+                {
+                    "type": "object",
+                    "properties": {
+                        "all": {
+                            "description": "Every record that the list's query matches.",
+                            "const": true
+                        },
+                        "except": {
+                            "description": "The route keys of the records deselected since.",
+                            "type": "array",
+                            "items": {
+                                "type": "string"
+                            }
+                        }
+                    },
+                    "required": [
+                        "all",
+                        "except"
+                    ]
+                }
+            ]
+        },
         "ColumnSummaries": {
             "description": "The values of a table's summaries, by column name and then by the summarizer's kind: a sum, an\naverage or a count as a number, or as text for a `Decimal` or a whole number past what a\nJavaScript number holds, and a range as its `min` and `max`. A summary of no values is `null`.",
             "type": "object",
@@ -196,7 +263,20 @@
         },
         "ResourceRecord": {
             "additionalProperties": true,
-            "description": "A record's attributes, by column name, as the record's pages and tables receive them (D11). The columns are the host's, so the object is open: an extension point. A key past `2^53 - 1` arrives as a string.",
+            "description": "A record's attributes, by column name, as the record's pages and tables receive them (D11), beside what the server adds under keys that start with `$`. The columns are the host's, so the object is open: an extension point. A key past `2^53 - 1` arrives as a string.",
+            "properties": {
+                "$cells": {
+                    "additionalProperties": {
+                        "$ref": "./schema.schema.json#/$defs/CellState"
+                    },
+                    "description": "What the columns' closures, such as `TextColumn::tooltip_with`, give the record's cells, by column name, on a list's row.",
+                    "type": "object"
+                },
+                "$title": {
+                    "description": "What the resource's `record_title` gives the record, which its pages and toasts show in place of its title attribute.",
+                    "type": "string"
+                }
+            },
             "type": "object"
         },
         "TableSummaries": {

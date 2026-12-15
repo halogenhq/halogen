@@ -59,19 +59,6 @@
     },
     "cases": [
         {
-            "field": "actionModal",
-            "state": "absent"
-        },
-        {
-            "field": "actionModal",
-            "state": "null"
-        },
-        {
-            "field": "actionModal",
-            "state": "value",
-            "value": {}
-        },
-        {
             "field": "discussion",
             "state": "absent"
         },

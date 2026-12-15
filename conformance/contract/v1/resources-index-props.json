@@ -83,26 +83,6 @@
     },
     "cases": [
         {
-            "field": "actionModal",
-            "state": "absent"
-        },
-        {
-            "field": "actionModal",
-            "state": "null"
-        },
-        {
-            "field": "actionModal",
-            "state": "value",
-            "value": {
-                "footerActions": {
-                    "schedule": {
-                        "disabled": true,
-                        "tooltip": "Only editors schedule."
-                    }
-                }
-            }
-        },
-        {
             "field": "bulkActions",
             "state": "absent"
         },
@@ -114,22 +94,6 @@
             "field": "bulkActions",
             "state": "value",
             "value": {}
-        },
-        {
-            "field": "expansion",
-            "state": "absent"
-        },
-        {
-            "field": "expansion",
-            "state": "null"
-        },
-        {
-            "field": "expansion",
-            "state": "value",
-            "value": {
-                "values": {},
-                "urls": {}
-            }
         },
         {
             "field": "filters",
