@@ -288,7 +288,7 @@ func (r *Repeater) WithoutItemLabelTruncation() *Repeater {
 func (r *Repeater) AddActionLabel[T i18n.Words](label T) *Repeater {
 	var key *i18n.Label
 	r.addActionLabel, key = wordsOf(label)
-	r.textKeys.set("addActionLabel", key)
+	r.set("addActionLabel", key)
 
 	return r
 }
