@@ -1,7 +1,7 @@
 use darling::FromMeta;
 use darling::ast::NestedMeta;
 use darling::util::{Flag, PreservedStrExpr};
-use syn::{Expr, LitInt, LitStr, Path};
+use syn::{Expr, LitInt, LitStr, Path, Type};
 
 use super::{Labels, Navigation, check_labels, expr, navigation_structure, read};
 
@@ -23,7 +23,7 @@ pub(crate) struct StoreArgs {
     /// The item's place in its group, an `i32`.
     pub navigation_sort: Option<LitInt>,
     /// The resource or the page whose item the resource's item nests under.
-    pub navigation_parent_item: Option<Path>,
+    pub navigation_parent_item: Option<Type>,
     /// An `Icon` in place of the item's icon while one of the resource's pages is open.
     pub navigation_active_icon: Option<Expr>,
     /// Whether the sidebar has an item for the resource.
@@ -183,7 +183,6 @@ mod tests {
     use proc_macro2::TokenStream;
     use quote::quote;
 
-    use super::*;
     use crate::args::Declared;
 
     fn declared(tokens: TokenStream) -> syn::Result<Declared> {

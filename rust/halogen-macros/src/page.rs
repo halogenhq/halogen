@@ -30,7 +30,7 @@ struct Args {
     /// The `user` argument, which a page generic over the user takes from its parameter.
     user: Option<Path>,
     /// The resource whose records a record page shows.
-    resource: Option<Path>,
+    resource: Option<Type>,
     slug: Option<LitStr>,
     /// Words or a catalog's key, as `navigation_label`.
     title: Option<Expr>,
@@ -41,7 +41,7 @@ struct Args {
     navigation_group: Option<Expr>,
     navigation_sort: Option<LitInt>,
     /// The resource or the page whose item the page's item nests under, such as `PostResource`.
-    navigation_parent_item: Option<Path>,
+    navigation_parent_item: Option<Type>,
     /// An `Icon` in place of the item's icon while the page is open.
     navigation_active_icon: Option<Expr>,
     /// Whether the sidebar has an item for the page.
@@ -61,7 +61,7 @@ struct Args {
 struct PageArgs {
     policy: Option<Path>,
     user: Option<Path>,
-    resource: Option<Path>,
+    resource: Option<Type>,
     slug: Option<LitStr>,
     title: Option<PreservedStrExpr>,
     navigation_label: Option<PreservedStrExpr>,

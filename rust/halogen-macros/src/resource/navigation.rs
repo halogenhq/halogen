@@ -131,7 +131,7 @@ pub(crate) fn icon(icon: Option<&Expr>) -> TokenStream {
 }
 
 /// The resource or the page whose item the item nests under, as a `NavigationParent`, or `None`.
-pub(crate) fn parent(parent: Option<&syn::Path>) -> TokenStream {
+pub(crate) fn parent(parent: Option<&syn::Type>) -> TokenStream {
     match parent {
         Some(parent) => quote_spanned!(parent.span()=>
             ::core::option::Option::Some(::halogen::NavigationParent::of::<#parent>())

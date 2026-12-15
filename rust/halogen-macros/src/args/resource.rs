@@ -2,7 +2,7 @@ use darling::FromMeta;
 use darling::ast::NestedMeta;
 use darling::util::{Flag, PreservedStrExpr};
 use proc_macro2::Span;
-use syn::{Expr, Ident, LitInt, LitStr, Path};
+use syn::{Expr, Ident, LitInt, LitStr, Path, Type};
 
 use super::{Labels, Navigation, Tenancy, check_labels, expr, navigation_structure, read};
 use crate::columns::RelatedColumn;
@@ -28,7 +28,7 @@ pub(crate) struct Args {
     pub navigation_sort: Option<LitInt>,
     /// The resource or the page whose item the resource's item nests under, `PostResource` in
     /// `navigation_parent_item = PostResource`.
-    pub navigation_parent_item: Option<Path>,
+    pub navigation_parent_item: Option<Type>,
     /// An `Icon` in place of the item's icon while one of the resource's pages is open.
     pub navigation_active_icon: Option<Expr>,
     /// Whether the sidebar has an item for the resource.
@@ -60,7 +60,7 @@ pub(crate) struct Args {
     /// which the write hooks that take it receive, typed.
     pub input: Option<Path>,
     /// The resource that the resource is nested under, `MeetupResource` in `parent = MeetupResource`.
-    pub parent: Option<Path>,
+    pub parent: Option<Type>,
     /// The model's `#[belongs_to]` relation to the parent's model, `meetup` in
     /// `parent_relationship = AgendaItem::meetup`.
     pub parent_relationship: Option<Ident>,
@@ -130,7 +130,7 @@ struct ResourceArgs {
     record_title_attribute: Option<PreservedStrExpr>,
     version: Option<Path>,
     input: Option<Path>,
-    parent: Option<Path>,
+    parent: Option<Type>,
     parent_relationship: Option<PreservedStrExpr>,
     cluster: Option<Path>,
     configuration: Option<Path>,
@@ -564,7 +564,7 @@ pub(crate) fn model_column(column: Expr, model: &Path, argument: &str, example: 
 #[cfg(test)]
 mod tests {
     use proc_macro2::TokenStream;
-    use quote::quote;
+    use quote::{ToTokens, quote};
 
     use super::*;
 
@@ -585,11 +585,28 @@ mod tests {
             navigation_active_icon = Icon::FolderOpen
         ))
         .unwrap();
-        assert!(
-            args.navigation_parent_item
-                .is_some_and(|parent| parent.is_ident("PostResource"))
+        assert_eq!(
+            args.navigation_parent_item.to_token_stream().to_string(),
+            "PostResource"
         );
         assert!(args.navigation_active_icon.is_some());
+    }
+
+    #[test]
+    fn an_argument_that_names_a_resource_takes_one_that_is_generic_over_the_user() {
+        let args = parse(quote!(
+            model = Slot,
+            policy = SlotPolicy,
+            parent = BoardResource<U>,
+            parent_relationship = Slot::board
+        ))
+        .unwrap();
+        assert_eq!(args.parent.to_token_stream().to_string(), "BoardResource < U >");
+        let args = parse(quote!(model = Slot, policy = SlotPolicy, navigation_parent_item = BoardResource<U>)).unwrap();
+        assert_eq!(
+            args.navigation_parent_item.to_token_stream().to_string(),
+            "BoardResource < U >"
+        );
     }
 
     #[test]
