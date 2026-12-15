@@ -7,7 +7,7 @@ error[E0277]: a stat or a trend can't add up a column of type `String`
   |                                            required by a bound introduced by this call
   |
   = help: the trait `Summable` is not implemented for `String`
-  = note: `sum`, `avg`, `min` and `max` take an integer, `f32`, `f64` or `Decimal` column, or an `Option` of one; `count` counts the rows of any query
+  = note: `sum`, `avg`, `min` and `max` take an integer, `f32`, `f64` or `Decimal` column, or an `Option` of one; `count` counts the rows of the query
   = help: the following other types implement trait `Summable`:
             Option<T>
             f32
