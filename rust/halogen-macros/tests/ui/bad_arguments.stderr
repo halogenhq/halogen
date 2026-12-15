@@ -10,7 +10,7 @@ error: Unknown field: `label`
   --> tests/ui/bad_arguments.rs:18:56
    |
 18 | #[halogen::resource(model = Post, policy = PostPolicy, label = "Post")]
-   |                                                        ^^^^^^^^^^^^^^
+   |                                                        ^^^^^
 
 error: Unexpected type `bool`
   --> tests/ui/bad_arguments.rs:29:77
@@ -22,7 +22,7 @@ error: Unknown field: `navigation_icno`. Did you mean `navigation_icon`?
   --> tests/ui/bad_arguments.rs:40:56
    |
 40 | #[halogen::resource(model = Post, policy = PostPolicy, navigation_icno = halogen::Icon::Newspaper)]
-   |                                                        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+   |                                                        ^^^^^^^^^^^^^^^
 
 error: `version` names the column that versions the records, which `without_version_check` doesn't check: remove one of them
   --> tests/ui/bad_arguments.rs:51:66

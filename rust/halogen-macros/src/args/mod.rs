@@ -10,7 +10,7 @@ use darling::FromMeta;
 use darling::ast::NestedMeta;
 use darling::util::{Flag, PreservedStrExpr};
 use proc_macro2::TokenStream;
-use syn::{Expr, ExprLit, Lit, LitInt, Path};
+use syn::{Expr, ExprLit, Lit, LitInt, Path, Type};
 
 pub(crate) use self::resource::{Args, GlobalColumn, title_column};
 pub(crate) use self::store::StoreArgs;
@@ -57,7 +57,7 @@ pub(crate) struct Navigation<R> {
     /// The item's place in its group, an `i32`.
     pub navigation_sort: Option<LitInt>,
     /// The resource or the page whose item the item nests under, such as `PostResource`.
-    pub navigation_parent_item: Option<Path>,
+    pub navigation_parent_item: Option<Type>,
     /// Whether the sidebar has the item.
     pub navigation: Option<bool>,
     #[darling(flatten)]
@@ -98,7 +98,7 @@ pub(crate) struct NavigationItem {
     pub active_icon: Option<Expr>,
     pub group: Option<Expr>,
     pub sort: Option<LitInt>,
-    pub parent_item: Option<Path>,
+    pub parent_item: Option<Type>,
     pub shown: Option<bool>,
 }
 
@@ -168,7 +168,7 @@ pub(crate) fn navigation_group(group: Expr) -> syn::Result<Expr> {
 /// takes neither, and neither does a member of `cluster`, whose sub-navigation neither nests nor
 /// changes its icons.
 pub(crate) fn navigation_structure(
-    parent: Option<&Path>,
+    parent: Option<&Type>,
     active_icon: Option<&Expr>,
     hidden: Option<&str>,
     cluster: Option<&Path>,

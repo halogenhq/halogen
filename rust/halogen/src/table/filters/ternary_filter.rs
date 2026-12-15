@@ -164,10 +164,10 @@ impl<M: 'static> TableFilter<M> for TernaryFilter<M> {
 
     /// `true` or `false`, titled by the labels that the filter sets.
     fn json_schema(&self) -> Schema {
-        let label = |label: &Option<String>| label.clone().unwrap_or_default();
+        let label = |label: &Option<Label>| label.as_ref().map(Label::text).unwrap_or_default();
         one_of([
-            (true.into(), label(&self.schema.true_label)),
-            (false.into(), label(&self.schema.false_label)),
+            (true.into(), label(&self.true_label)),
+            (false.into(), label(&self.false_label)),
         ])
     }
 }

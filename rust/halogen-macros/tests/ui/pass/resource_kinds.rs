@@ -10,9 +10,7 @@ mod models {
 
 use halogen::form::{Form, TextInput};
 use halogen::table::{Table, TextColumn};
-use halogen::{
-    Badge, NestedResource, Resource, ResourceAuthorization, ResourceConfiguration, ResourceGlobalSearch, ResourceIdentity,
-};
+use halogen::{Badge, NestedResource, Resource, ResourceAuthorization, ResourceConfiguration, ResourceIdentity};
 use support::{Category, CategoryPolicy, Post, PostPolicy, User, UserPolicy};
 
 /// The authors, under whose records their posts nest.
