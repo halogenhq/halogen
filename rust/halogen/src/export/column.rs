@@ -379,10 +379,7 @@ impl<M: 'static> Sheet<M> {
             }
             None => self.columns.retain(|column| column.selected),
         }
-        match self.columns.is_empty() {
-            true => Err(None),
-            false => Ok(self),
-        }
+        if self.columns.is_empty() { Err(None) } else { Ok(self) }
     }
 
     /// The names of the columns, which name the relations whose values a row needs loaded.

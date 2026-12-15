@@ -397,8 +397,8 @@ impl Described<'_> {
 
     fn action(&self, name: &str, is_bulk: bool) -> Operation {
         let mut operation = self.operation(&format!("actions.{name}"), format!("Run `{name}`"));
-        let selection = match is_bulk {
-            true => json!({
+        let selection = if is_bulk {
+            json!({
                 "description": "The records to run on: their keys, or all those that the filters and the search \
                                 find but the excepted keys.",
                 "oneOf": [
@@ -421,13 +421,14 @@ impl Described<'_> {
                         "additionalProperties": false,
                     },
                 ],
-            }),
-            false => json!({
+            })
+        } else {
+            json!({
                 "description": "The record to run on, or none for an action of the resource as a whole.",
                 "type": "object",
                 "properties": { "keys": { "type": "array", "items": { "type": "string" }, "maxItems": 1 } },
                 "additionalProperties": false,
-            }),
+            })
         };
         operation.request_body = Some(request_body(json!({
             "type": "object",

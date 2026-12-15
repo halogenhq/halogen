@@ -142,9 +142,10 @@ fn check(wire: &Wire, value: &Value) -> Result<(), (String, Vec<String>)> {
             format!("  at `{pointer}`: {error} (rule `{}`)", error.schema_path())
         })
         .collect();
-    match problems.is_empty() {
-        true => Ok(()),
-        false => Err((definition, problems)),
+    if problems.is_empty() {
+        Ok(())
+    } else {
+        Err((definition, problems))
     }
 }
 

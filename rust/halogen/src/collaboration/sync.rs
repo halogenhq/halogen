@@ -104,9 +104,10 @@ pub(crate) async fn update<U: PanelUser, I: PanelId>(
         key: &key,
         field: &field,
     };
-    let accepted = match sent.initial {
-        true => drafts.create(&document, update.clone()).await?,
-        false => merge(drafts, &document, &update).await?,
+    let accepted = if sent.initial {
+        drafts.create(&document, update.clone()).await?
+    } else {
+        merge(drafts, &document, &update).await?
     };
     if accepted && is_connected(&panel) {
         relay(&panel.channel_path(), &document, &update, true).await;
@@ -153,9 +154,10 @@ async fn relay(channel_path: &str, document: &Document<'_>, update: &[u8], to_ot
         document.field,
     );
     let pending = broadcast::private(channel).send_now(UPDATED, relayed);
-    let sent = match to_others {
-        true => pending.to_others().await,
-        false => pending.await,
+    let sent = if to_others {
+        pending.to_others().await
+    } else {
+        pending.await
     };
     if let Err(error) = sent {
         laravel::report(error);
@@ -447,11 +449,12 @@ mod tests {
         let paragraph = fragment.push_back(&mut txn, XmlElementPrelim::empty("paragraph"));
         paragraph.push_back(&mut txn, XmlTextPrelim::new("Begin small."));
         for (index, id) in ids.iter().enumerate() {
-            let parent = match index + 1 == ids.len() && ids.len() > 1 {
-                true => fragment
+            let parent = if index + 1 == ids.len() && ids.len() > 1 {
+                fragment
                     .push_back(&mut txn, XmlElementPrelim::empty("grid"))
-                    .push_back(&mut txn, XmlElementPrelim::empty("gridColumn")),
-                false => fragment.push_back(&mut txn, XmlElementPrelim::empty("paragraph")),
+                    .push_back(&mut txn, XmlElementPrelim::empty("gridColumn"))
+            } else {
+                fragment.push_back(&mut txn, XmlElementPrelim::empty("paragraph"))
             };
             let image = parent.push_back(&mut txn, XmlElementPrelim::empty("image"));
             image.insert_attribute(&mut txn, "id", *id);

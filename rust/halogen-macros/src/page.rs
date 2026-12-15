@@ -372,19 +372,18 @@ fn added_items(args: &Args, block: &ItemImpl, page: &syn::Ident, record: bool) -
             .iter()
             .any(|item| matches!(item, ImplItem::Type(declared) if declared.ident == name))
     };
-    let data = match declares_type("Data") {
-        true => None,
-        false => {
-            let components = function("components").ok_or_else(|| {
-                syn::Error::new_spanned(
-                    page,
-                    "`#[halogen::page]` needs `fn components(form: Form<Data>) -> Form<Data>` in this `impl`, where \
-                     `Data` derives `halogen::Input`, or is `()` for a page without fields",
-                )
-            })?;
-            let data = form_data(components)?;
-            Some(quote!(type Data = #data;))
-        }
+    let data = if declares_type("Data") {
+        None
+    } else {
+        let components = function("components").ok_or_else(|| {
+            syn::Error::new_spanned(
+                page,
+                "`#[halogen::page]` needs `fn components(form: Form<Data>) -> Form<Data>` in this `impl`, where \
+                 `Data` derives `halogen::Input`, or is `()` for a page without fields",
+            )
+        })?;
+        let data = form_data(components)?;
+        Some(quote!(type Data = #data;))
     };
     let max_content_width = args.max_content_width.as_ref().map(|width| {
         quote_spanned!(width.span()=>

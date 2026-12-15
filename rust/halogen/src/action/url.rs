@@ -370,9 +370,10 @@ mod tests {
     }
 
     fn moderates(reader: &Reader) -> Access {
-        match reader.moderates {
-            true => Access::allow(),
-            false => Access::deny("Only moderators add comments."),
+        if reader.moderates {
+            Access::allow()
+        } else {
+            Access::deny("Only moderators add comments.")
         }
     }
 

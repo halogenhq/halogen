@@ -217,9 +217,10 @@ impl<M: 'static, V> EntryKind<M> for ImageEntry<M, V, Described> {
             };
             match state {
                 Value::String(path) => {
-                    *state = match self.checks_file_existence && !storage.exists(path).await? {
-                        true => Value::Null,
-                        false => Value::String(storage.url(path).await?),
+                    *state = if self.checks_file_existence && !storage.exists(path).await? {
+                        Value::Null
+                    } else {
+                        Value::String(storage.url(path).await?)
                     };
                 }
                 Value::Array(paths) => {

@@ -94,21 +94,21 @@ pub(super) async fn list<U: PanelUser>(
         .map(|tab| tab.name.clone())
         .collect();
     let has_tab_counts = !counted.is_empty();
-    let tab_counts = match counted.is_empty() {
-        true => inertia::null(),
-        false => {
-            let (resource, user) = (Arc::clone(&resource), user.clone());
-            inertia::defer(async move || tab_counts(&*resource, Some(&user), counted).await)
-        }
+    let tab_counts = if counted.is_empty() {
+        inertia::null()
+    } else {
+        let (resource, user) = (Arc::clone(&resource), user.clone());
+        inertia::defer(async move || tab_counts(&*resource, Some(&user), counted).await)
     };
     let widgets = resource_props(panel, &user, &resource, Location::Index(query.clone()), query_string).await?;
     let filters = filters_prop(panel, &user, &resource, &schema);
     let (header_actions, action_states) = header_props(&resource, &user, RecordLessPage::Index);
     let saved_views = saved_views::prop(panel, &user, &resource, &schema.table);
     let simple = resource.identity().is_simple();
-    let record_modal = match simple {
-        true => record_modal_prop(panel, &user, &resource, query_string),
-        false => inertia::null(),
+    let record_modal = if simple {
+        record_modal_prop(panel, &user, &resource, query_string)
+    } else {
+        inertia::null()
     };
     let heading = heading_prop(&user, &resource, ResourcePage::Index);
     let cluster_navigation = cluster_navigation_props(panel, &user, &resource, sub_navigation.is_empty()).await?;
@@ -120,43 +120,49 @@ pub(super) async fn list<U: PanelUser>(
     // reloads the rows of a list that pages. A list that scrolls infinitely merges its rows, which a live prop
     // can't, so its counts alone are live, and the page reloads its rows from the first page on the event they
     // bring.
-    let listeners = match crate::broadcast::is_connected(panel) {
-        true => crate::broadcast::resource_listeners(
+    let listeners = if crate::broadcast::is_connected(panel) {
+        crate::broadcast::resource_listeners(
             &panel.channel_path(),
             crate::tenancy::current_segment().as_deref(),
             &*resource,
-        )?,
-        false => Vec::new(),
+        )?
+    } else {
+        Vec::new()
     };
     let after_page = loaded_after_page(schema.table.lazy_loaded);
     // A list that scrolls infinitely appends each page's records, and what goes with them, to the
     // pages it shows.
     let row_prop = |pick| {
-        after_page(match infinite {
-            true => records_prop(page, pick).merge(),
-            false => live(records_prop(page, pick), &listeners),
+        after_page(if infinite {
+            records_prop(page, pick).merge()
+        } else {
+            live(records_prop(page, pick), &listeners)
         })
     };
     let props = props! {
             resource => schema_prop,
             filters => filters,
-            records => after_page(match infinite {
-                true => scrolled(records(&resource, Some(&user), &query, row), &route_key),
-                false => live(records_prop(page, |page| page.records.clone()), &listeners),
+            records => after_page(if infinite {
+                scrolled(records(&resource, Some(&user), &query, row), &route_key)
+            } else {
+                live(records_prop(page, |page| page.records.clone()), &listeners)
             }),
             can => row_prop(|page| json(&page.can)),
             recordUrls => row_prop(|page| json(&page.record_urls)),
-            recordActions => match read_only {
-                true => inertia::null(),
-                false => row_prop(|page| json(&page.record_actions)),
+            recordActions => if read_only {
+                inertia::null()
+            } else {
+                row_prop(|page| json(&page.record_actions))
             },
-            bulkActions => match read_only {
-                true => inertia::null(),
-                false => row_prop(|page| json(&page.bulk_actions)),
+            bulkActions => if read_only {
+                inertia::null()
+            } else {
+                row_prop(|page| json(&page.bulk_actions))
             },
-            recordVersions => match read_only {
-                true => inertia::null(),
-                false => row_prop(|page| json(&page.record_versions)),
+            recordVersions => if read_only {
+                inertia::null()
+            } else {
+                row_prop(|page| json(&page.record_versions))
             },
             groups => row_prop(|page| json(&page.groups)),
             summaries => after_page(live(records_prop(page, |page| json(&page.summaries)), &listeners)),
@@ -167,9 +173,10 @@ pub(super) async fn list<U: PanelUser>(
             })),
             filterIndicators => after_page(records_prop(page, |page| page.filter_indicators.clone())),
             searchCapped => after_page(live(records_prop(page, |page| page.search_capped), &listeners)),
-            tabCounts => match has_tab_counts {
-                true => live(tab_counts, &listeners),
-                false => tab_counts,
+            tabCounts => if has_tab_counts {
+                live(tab_counts, &listeners)
+            } else {
+                tab_counts
             },
             canCreate => inertia::lazy(async move || resource.authorization().can_create(&user).await),
             headerActions => header_actions,
@@ -213,12 +220,11 @@ async fn guest_list<U: PanelUser>(
         .filter(|tab| tab.badge_count)
         .map(|tab| tab.name.clone())
         .collect();
-    let tab_counts = match counted.is_empty() {
-        true => inertia::null(),
-        false => {
-            let resource = Arc::clone(&resource);
-            inertia::defer(async move || tab_counts(&*resource, None, counted).await)
-        }
+    let tab_counts = if counted.is_empty() {
+        inertia::null()
+    } else {
+        let resource = Arc::clone(&resource);
+        inertia::defer(async move || tab_counts(&*resource, None, counted).await)
     };
     let page = (&resource, None, &query, None);
     // A guest's list is the same table as a member's, and loads its records after its page as theirs does.
@@ -226,9 +232,10 @@ async fn guest_list<U: PanelUser>(
     let props = props! {
         resource => schema_prop,
         filters => inertia::null(),
-        records => after_page(match schema.table.infinite_scroll {
-            true => scrolled(records(&resource, None, &query, None), &schema.record_route_key_name),
-            false => records_prop(page, |page| page.records.clone()),
+        records => after_page(if schema.table.infinite_scroll {
+            scrolled(records(&resource, None, &query, None), &schema.record_route_key_name)
+        } else {
+            records_prop(page, |page| page.records.clone())
         }),
         can => after_page(records_prop(page, |page| json(&page.can))),
         recordUrls => after_page(records_prop(page, |page| json(&page.record_urls))),
@@ -378,17 +385,15 @@ fn json(value: &impl Serialize) -> Value {
 /// with the others right after it paints, for a table that is
 /// [`lazy_loaded`](crate::table::Table::lazy_loaded), or else the prop as it is.
 fn loaded_after_page(lazy: bool) -> impl Fn(Prop) -> Prop + Copy {
-    move |prop| match lazy {
-        true => prop.deferred(),
-        false => prop,
-    }
+    move |prop| if lazy { prop.deferred() } else { prop }
 }
 
 /// `prop` made live on `listeners`, or as it is without any.
 fn live(prop: Prop, listeners: &[inertia::LiveListener]) -> Prop {
-    match listeners.is_empty() {
-        true => prop,
-        false => crate::broadcast::live(prop, listeners),
+    if listeners.is_empty() {
+        prop
+    } else {
+        crate::broadcast::live(prop, listeners)
     }
 }
 
@@ -1107,10 +1112,7 @@ fn once_schema<U: PanelUser>(
     if let Some(cluster) = resource.identity().cluster() {
         schema.breadcrumbs.insert(0, cluster.breadcrumb(panel));
     }
-    schema.table.live = match panel.http.broadcasting {
-        true => Some(schema.table.live.unwrap_or_default()),
-        false => None,
-    };
+    schema.table.live = panel.http.broadcasting.then(|| schema.table.live.unwrap_or_default());
     // A live list reloads on the writes it follows rather than on an interval, as a live widget does.
     if schema.table.live.is_some() && crate::broadcast::is_connected(panel) {
         schema.table.polling_interval = None;
@@ -1343,9 +1345,12 @@ async fn update_record<U: PanelUser>(
         }
         Err(error) => Err(error),
     };
-    let toast = |saved: &SavedRecord| match query.autosave {
-        true => None,
-        false => saved_toast(panel, resource, saved, "resources.notifications.saved"),
+    let toast = |saved: &SavedRecord| {
+        if query.autosave {
+            None
+        } else {
+            saved_toast(panel, resource, saved, "resources.notifications.saved")
+        }
     };
     if resource.identity().is_simple() {
         return respond_with(panel, saved, toast, |_| Redirect::back());

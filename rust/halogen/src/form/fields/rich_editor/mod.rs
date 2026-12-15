@@ -648,9 +648,10 @@ impl<M, V> RichEditor<M, V> {
         };
         let rules = Arc::new(RwLock::new(Rules::default()));
         let mut field = Field::of(&column, V::NULLABLE);
-        field.set_json_schema(match V::JSON {
-            true => || json_schema::schema(json!({ "type": "object" })),
-            false => || json_schema::schema(json!({ "type": "string", "contentMediaType": "text/html" })),
+        field.set_json_schema(if V::JSON {
+            || json_schema::schema(json!({ "type": "object" }))
+        } else {
+            || json_schema::schema(json!({ "type": "string", "contentMediaType": "text/html" }))
         });
         field.set_upload(Upload {
             storage: FileStorage::default(),
@@ -885,9 +886,10 @@ impl<M, V> RichEditor<M, V> {
 
     /// The colors that the text color tool offers: none without the tool.
     fn colors(&self) -> Vec<TextColor> {
-        match self.has_tool(RichEditorTool::TextColor) {
-            true => self.text_colors.clone().unwrap_or_else(TextColor::defaults),
-            false => Vec::new(),
+        if self.has_tool(RichEditorTool::TextColor) {
+            self.text_colors.clone().unwrap_or_else(TextColor::defaults)
+        } else {
+            Vec::new()
         }
     }
 

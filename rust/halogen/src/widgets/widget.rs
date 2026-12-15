@@ -908,9 +908,10 @@ pub(crate) async fn props<U: PanelUser, F: Input + Sync>(
             (false, true) => prop.optional(),
             (false, false) => prop.group(widget.name.clone()),
         };
-        let prop = match listeners.is_empty() {
-            true => prop,
-            false => crate::broadcast::live(prop, &listeners),
+        let prop = if listeners.is_empty() {
+            prop
+        } else {
+            crate::broadcast::live(prop, &listeners)
         };
         props.insert(prop_name(&widget.name), prop.rescue());
     }

@@ -842,10 +842,7 @@ impl Configured {
                 methods: TokenStream::new(),
             };
         };
-        let page_url = match args.simple {
-            true => quote!(simple_url),
-            false => quote!(url),
-        };
+        let page_url = if args.simple { quote!(simple_url) } else { quote!(url) };
         let has_create_page = (!args.simple).then(|| {
             quote! {
                 fn has_create_page(&self) -> bool {

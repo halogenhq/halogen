@@ -288,14 +288,11 @@ pub(crate) async fn page<U: PanelUser>(
         }
     }
     query.filters.extend(unasked_filters(defaults.filters, query_string));
-    let limit = match defaults.paginated {
-        true => None,
-        false => Some(
-            defaults
-                .limit
-                .unwrap_or_else(|| query.per_page.unwrap_or(schema.table.default_pagination_page_option)),
-        ),
-    };
+    let limit = (!defaults.paginated).then(|| {
+        defaults
+            .limit
+            .unwrap_or_else(|| query.per_page.unwrap_or(schema.table.default_pagination_page_option))
+    });
     let narrowing = Narrowing::new(defaults.query, limit);
     let IndexRecords {
         records,
@@ -307,9 +304,10 @@ pub(crate) async fn page<U: PanelUser>(
         resource: schema,
         records,
         can,
-        record_actions: match defaults.with_actions {
-            true => record_actions,
-            false => BTreeMap::new(),
+        record_actions: if defaults.with_actions {
+            record_actions
+        } else {
+            BTreeMap::new()
         },
         query,
         paginated: defaults.paginated,
@@ -319,9 +317,10 @@ pub(crate) async fn page<U: PanelUser>(
 /// The widget's `filters` that `query_string`, its own query string, leaves to them: all of them,
 /// unless it sets any of the table's filters.
 fn unasked_filters(filters: BTreeMap<String, FilterValue>, query_string: &str) -> BTreeMap<String, FilterValue> {
-    match form_urlencoded::parse(query_string.as_bytes()).any(|(key, _)| key.starts_with("filter[")) {
-        true => BTreeMap::new(),
-        false => filters,
+    if form_urlencoded::parse(query_string.as_bytes()).any(|(key, _)| key.starts_with("filter[")) {
+        BTreeMap::new()
+    } else {
+        filters
     }
 }
 

@@ -192,9 +192,10 @@ impl<M> MarkdownEditor<M> {
 
     /// Gives the field its attachments' upload while the toolbar attaches files, and none otherwise.
     fn settle_attachments(&mut self) {
-        match self.attaches_files() {
-            true => self.field.set_upload(self.attachments.clone()),
-            false => _ = self.field.take_upload(),
+        if self.attaches_files() {
+            self.field.set_upload(self.attachments.clone());
+        } else {
+            _ = self.field.take_upload();
         }
     }
 

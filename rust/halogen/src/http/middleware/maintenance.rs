@@ -142,9 +142,10 @@ pub(crate) fn is_held(request: &Request) -> bool {
 /// The user of `request`, or none while maintenance holds it: its `503` shows no user, so that it
 /// answers while a migration changes the users' table.
 pub(crate) async fn request_user<U: Authenticatable>(request: &Request) -> laravel::Result<Option<U>> {
-    match is_held(request) {
-        true => Ok(None),
-        false => request.user::<U>().await,
+    if is_held(request) {
+        Ok(None)
+    } else {
+        request.user::<U>().await
     }
 }
 
@@ -160,8 +161,8 @@ impl<U: PanelUser, P: PanelId> Middleware for RenderMaintenance<U, P> {
         let Some(Held(maintenance)) = request.extension::<Held>().cloned() else {
             return Ok(next.run(request).await);
         };
-        let response = match request.header("x-inertia").is_some() || !request.expects_json() {
-            true => inertia::render(
+        let response = if request.header("x-inertia").is_some() || !request.expects_json() {
+            inertia::render(
                 PageComponent::Error,
                 Props::new().with(
                     "error",
@@ -173,12 +174,13 @@ impl<U: PanelUser, P: PanelId> Middleware for RenderMaintenance<U, P> {
             )
             .with_status(503)
             .without_ssr()
-            .into_response(),
-            false => (
+            .into_response()
+        } else {
+            (
                 StatusCode::SERVICE_UNAVAILABLE,
                 Json(serde_json::json!({ "message": self.0.trans("errors.service_unavailable", &[]) })),
             )
-                .into_response(),
+                .into_response()
         };
         Ok(maintenance.headers(response))
     }

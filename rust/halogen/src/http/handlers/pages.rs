@@ -46,9 +46,10 @@ pub(crate) async fn show<P: Page, I: PanelId>(
     let query_string = request.uri().query().unwrap_or_default().to_owned();
     let (form, access) = page.form().schema_for(&user).await?;
     let mounted = P::mount(&user).await?;
-    let submit_denial = match P::HAS_SUBMIT {
-        true => denial(P::authorize_submit(&user).await?),
-        false => None,
+    let submit_denial = if P::HAS_SUBMIT {
+        denial(P::authorize_submit(&user).await?)
+    } else {
+        None
     };
     let operation = Registered::<P>::operation(mounted.is_some(), submit_denial.is_none());
     let form_actions = form_action_runs::pages::states(page, &user, &access, operation).await?;

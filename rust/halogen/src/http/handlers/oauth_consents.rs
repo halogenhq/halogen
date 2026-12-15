@@ -189,10 +189,7 @@ fn key(panel: &str, user: &impl Authenticatable, session: &str, id: &str) -> lar
 /// The pending request under `key`, which it takes, so that a request is answered once.
 async fn take(key: &str) -> laravel::Result<Option<PendingAuthorization>> {
     let pending = cache::get::<PendingAuthorization>(key).await?;
-    Ok(match cache::forget(key).await? {
-        true => pending,
-        false => None,
-    })
+    Ok(if cache::forget(key).await? { pending } else { None })
 }
 
 /// The redirect URI with the answer: the code, or the error, then the client's `state` and the
@@ -225,9 +222,10 @@ fn chosen(asked: &Grant, scopes: &[String], resources: &[String], allowed: &[Str
         .cloned()
         .collect();
     let resources: Vec<&String> = resources.iter().filter(|slug| allowed.contains(slug)).collect();
-    match resources.is_empty() {
-        true => ticked,
-        false => ticked.only(resources.into_iter().cloned()),
+    if resources.is_empty() {
+        ticked
+    } else {
+        ticked.only(resources.into_iter().cloned())
     }
 }
 

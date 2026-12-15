@@ -312,9 +312,10 @@ impl<M: 'static, V: 'static, R: 'static> TableFilter<M> for SelectFilter<M, V, R
         let column = self.filter.column()?;
         let is_relationship = self.relationship.is_some();
         if self.schema.empty_option && value.as_str() == Some(EMPTY_OPTION) {
-            return Some(match is_relationship {
-                true => Constraint::Unrelated(column),
-                false => Constraint::IsNull(column),
+            return Some(if is_relationship {
+                Constraint::Unrelated(column)
+            } else {
+                Constraint::IsNull(column)
             });
         }
         let decode = |value: &String| {
@@ -364,10 +365,7 @@ impl<M: 'static, V: 'static, R: 'static> TableFilter<M> for SelectFilter<M, V, R
                 one_of(choices)
             }
         };
-        match self.schema.multiple {
-            true => array_of(value),
-            false => value,
-        }
+        if self.schema.multiple { array_of(value) } else { value }
     }
 }
 

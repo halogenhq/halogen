@@ -143,24 +143,27 @@ impl Offer {
             return Ok(grant);
         }
         let reached = |slug: &String| self.resources.iter().any(|resource| &resource.value == slug);
-        match resources.iter().all(reached) {
-            true => Ok(grant.only(resources.iter().cloned())),
-            false => Err(Refusal::Resource),
+        if resources.iter().all(reached) {
+            Ok(grant.only(resources.iter().cloned()))
+        } else {
+            Err(Refusal::Resource)
         }
     }
 
     /// The lifetime of `days` days, when the panel offers it, or else [`Refusal::Lifetime`].
     pub(crate) fn lifetime(&self, days: u16) -> Result<laravel::time::Span, Refusal> {
-        match self.lifetimes.contains(&days) {
-            true => Ok(i64::from(days).days()),
-            false => Err(Refusal::Lifetime),
+        if self.lifetimes.contains(&days) {
+            Ok(i64::from(days).days())
+        } else {
+            Err(Refusal::Lifetime)
         }
     }
 
     fn options(self, confirm_url: String) -> NewAccessTokenOptions {
-        let default_expires_in_days = match self.lifetimes.contains(&DEFAULT_LIFETIME) {
-            true => DEFAULT_LIFETIME,
-            false => self.lifetimes.last().copied().unwrap_or_default(),
+        let default_expires_in_days = if self.lifetimes.contains(&DEFAULT_LIFETIME) {
+            DEFAULT_LIFETIME
+        } else {
+            self.lifetimes.last().copied().unwrap_or_default()
         };
         NewAccessTokenOptions {
             scopes: self.scopes.iter().map(|scope| scope.as_str().to_owned()).collect(),

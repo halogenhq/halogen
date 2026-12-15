@@ -85,9 +85,10 @@ pub(crate) async fn update<U: PanelUser, I: PanelId>(
         Err(error) => return Err(error),
     };
     toast.send()?;
-    Ok(match infinite {
-        true => Redirect::back().with_query([(ROW, key)]),
-        false => Redirect::back(),
+    Ok(if infinite {
+        Redirect::back().with_query([(ROW, key)])
+    } else {
+        Redirect::back()
     }
     .into_response())
 }

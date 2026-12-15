@@ -58,9 +58,12 @@ pub(crate) fn object(properties: Map<String, Value>, required: Vec<&str>, closed
 pub(crate) fn one_of(choices: impl IntoIterator<Item = (Value, String)>) -> Schema {
     let choices: Vec<Value> = choices
         .into_iter()
-        .map(|(value, label)| match label.is_empty() {
-            true => json!({ "const": value }),
-            false => json!({ "const": value, "title": label }),
+        .map(|(value, label)| {
+            if label.is_empty() {
+                json!({ "const": value })
+            } else {
+                json!({ "const": value, "title": label })
+            }
         })
         .collect();
     schema(json!({ "oneOf": choices }))

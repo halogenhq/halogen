@@ -25,9 +25,10 @@ pub(crate) async fn update<U: PanelUser, I: PanelId>(
     Valid(input): Valid<UpdateNotification>,
 ) -> laravel::Result<Redirect> {
     let store = store(&panel)?;
-    match input.read {
-        true => store.mark_as_read(&user, &id).await?,
-        false => store.mark_as_unread(&user, &id).await?,
+    if input.read {
+        store.mark_as_read(&user, &id).await?
+    } else {
+        store.mark_as_unread(&user, &id).await?
     }
     Ok(Redirect::back())
 }

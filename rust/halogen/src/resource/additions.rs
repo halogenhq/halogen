@@ -383,9 +383,10 @@ impl<U: Send + Sync + 'static> Added<U> {
         locked: bool,
     ) -> laravel::Result<Access> {
         let authorization = self.inner.authorization();
-        let record = match locked {
-            true => authorization.locked_record(user, key).await?,
-            false => authorization.record(user, key).await?,
+        let record = if locked {
+            authorization.locked_record(user, key).await?
+        } else {
+            authorization.record(user, key).await?
         };
         authorization.access(user, &record, ability).await
     }

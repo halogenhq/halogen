@@ -339,17 +339,18 @@ fn capability_impls(user: &syn::Path, target: &TokenStream, items: TokenStream) 
                 #(#items)*
             }
         });
-        accessors.push(match capability.is_optional {
-            true => quote! {
+        accessors.push(if capability.is_optional {
+            quote! {
                 fn #accessor(&self) -> ::core::option::Option<&dyn ::halogen::#name #by_user> {
                     ::core::option::Option::Some(self)
                 }
-            },
-            false => quote! {
+            }
+        } else {
+            quote! {
                 fn #accessor(&self) -> &dyn ::halogen::#name #by_user {
                     self
                 }
-            },
+            }
         });
     }
     quote! {

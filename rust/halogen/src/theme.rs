@@ -436,9 +436,10 @@ impl<'i> DeclarationParser<'i> for Reader<'_> {
         _start: &ParserState,
     ) -> Result<(), ParseError<()>> {
         let start = input.position();
-        let directive = match self.font_face && name.eq_ignore_ascii_case("src") {
-            true => Directive::FontSrc,
-            false => Directive::ImgSrc,
+        let directive = if self.font_face && name.eq_ignore_ascii_case("src") {
+            Directive::FontSrc
+        } else {
+            Directive::ImgSrc
         };
         let mut urls = Vec::new();
         collect_urls(input, &mut urls);

@@ -104,9 +104,12 @@ pub(super) fn global_search(
         .as_ref()
         .map(|limit| quote!(.results_limit(#limit)));
     let sort = global.sort.as_ref().map(|sort| quote!(.sort(#sort)));
-    let split = global.split_terms.map(|split| match split {
-        true => quote!(.split_search_terms()),
-        false => quote!(.without_split_search_terms()),
+    let split = global.split_terms.map(|split| {
+        if split {
+            quote!(.split_search_terms())
+        } else {
+            quote!(.without_split_search_terms())
+        }
     });
     let modify = call(
         "modify_global_search_query",

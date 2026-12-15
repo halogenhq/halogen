@@ -179,9 +179,12 @@ impl Narrowing {
                 let masked = [&change.old, &change.new]
                     .into_iter()
                     .any(|value| value.as_str() == Some(MASKED));
-                let value = |value: &Value| match masked {
-                    true => Value::Null,
-                    false => self.access.shown_value(&shown.name, value.clone()),
+                let value = |value: &Value| {
+                    if masked {
+                        Value::Null
+                    } else {
+                        self.access.shown_value(&shown.name, value.clone())
+                    }
                 };
                 Some(schema::ActivityChange {
                     field: shown.name.clone(),

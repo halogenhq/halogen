@@ -309,8 +309,5 @@ async fn take_state<T: DeserializeOwned, U: Authenticatable>(
 ) -> laravel::Result<Option<T>> {
     let key = challenge.cache_key(&format!("passkey.{ceremony}"))?;
     let state = cache::get::<T>(&key).await?;
-    Ok(match cache::forget(&key).await? {
-        true => state,
-        false => None,
-    })
+    Ok(if cache::forget(&key).await? { state } else { None })
 }

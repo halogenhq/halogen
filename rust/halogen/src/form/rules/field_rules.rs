@@ -296,26 +296,25 @@ impl FieldRules {
     pub(crate) fn json_schema(&self, base: Schema) -> Schema {
         let mut schema = match &self.choices {
             Some((choices, list)) => {
-                let kind = match list {
-                    true => base.get("items").and_then(|items| Schema::try_from(items.clone()).ok()),
-                    false => Some(base.clone()),
+                let kind = if *list {
+                    base.get("items").and_then(|items| Schema::try_from(items.clone()).ok())
+                } else {
+                    Some(base.clone())
                 };
                 let kind = kind.as_ref().and_then(type_of).map(str::to_owned);
-                let mut options = match choices.is_empty() {
-                    true => Schema::try_from(serde_json::json!({ "enum": [] })).expect("an enum is a schema"),
-                    false => one_of(
+                let mut options = if choices.is_empty() {
+                    Schema::try_from(serde_json::json!({ "enum": [] })).expect("an enum is a schema")
+                } else {
+                    one_of(
                         choices
                             .iter()
                             .map(|(text, label)| (typed(text, kind.as_deref()), label.clone())),
-                    ),
+                    )
                 };
                 if let Some(kind) = kind {
                     options.insert("type".into(), kind.into());
                 }
-                match list {
-                    true => array_of(options),
-                    false => options,
-                }
+                if *list { array_of(options) } else { options }
             }
             None => base,
         };

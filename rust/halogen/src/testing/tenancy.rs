@@ -407,12 +407,12 @@ where
                     .collect()
             })
             .unwrap_or_default();
-        let queries: Vec<Vec<(&str, &str)>> = match tabs.is_empty() {
-            true => vec![vec![("filter[]", "")]],
-            false => tabs
-                .iter()
+        let queries: Vec<Vec<(&str, &str)>> = if tabs.is_empty() {
+            vec![vec![("filter[]", "")]]
+        } else {
+            tabs.iter()
                 .map(|tab| vec![("filter[]", ""), ("tab", tab.as_str())])
-                .collect(),
+                .collect()
         };
         let mut counts = Vec::with_capacity(queries.len());
         for query in queries {

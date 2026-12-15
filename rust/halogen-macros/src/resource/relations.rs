@@ -604,31 +604,30 @@ pub(super) fn relations(
             }
         }
     });
-    let trash = match trashed.is_empty() {
-        true => quote! {
+    let trash = if trashed.is_empty() {
+        quote! {
             let _ = user;
             ::core::result::Result::Ok(RelatedTrash::default())
-        },
-        false => {
-            let names = trashed
-                .iter()
-                .map(|relation| LitStr::new(&relation.unraw().to_string(), relation.span()));
-            quote! {
-                fn related_model<R: ::laravel::model::Relation<ResourceModel>>(_: R) -> ::core::any::TypeId {
-                    ::core::any::TypeId::of::<R::Related>()
-                }
-                let _ = user;
-                let mut trash = RelatedTrash::default();
-                #(
-                    let related = related_model(ResourceModel::#trashed);
-                    if let ::core::option::Option::Some(untrashed) =
-                        ::halogen::macro_support::untrashed_condition::<#user>(related).await?
-                    {
-                        trash.0.push((#names, untrashed));
-                    }
-                )*
-                ::core::result::Result::Ok(trash)
+        }
+    } else {
+        let names = trashed
+            .iter()
+            .map(|relation| LitStr::new(&relation.unraw().to_string(), relation.span()));
+        quote! {
+            fn related_model<R: ::laravel::model::Relation<ResourceModel>>(_: R) -> ::core::any::TypeId {
+                ::core::any::TypeId::of::<R::Related>()
             }
+            let _ = user;
+            let mut trash = RelatedTrash::default();
+            #(
+                let related = related_model(ResourceModel::#trashed);
+                if let ::core::option::Option::Some(untrashed) =
+                    ::halogen::macro_support::untrashed_condition::<#user>(related).await?
+                {
+                    trash.0.push((#names, untrashed));
+                }
+            )*
+            ::core::result::Result::Ok(trash)
         }
     };
     let fns = quote! {

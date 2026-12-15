@@ -85,11 +85,12 @@ impl AuthorizationRequest {
         let redirect_uri = self
             .get("redirect_uri")
             .ok_or_else(|| AuthorizationError::Invalid("the request has no `redirect_uri`".to_owned()))?;
-        match registered.iter().any(|candidate| candidate == redirect_uri) {
-            true => Ok(redirect_uri),
-            false => Err(AuthorizationError::Invalid(
+        if registered.iter().any(|candidate| candidate == redirect_uri) {
+            Ok(redirect_uri)
+        } else {
+            Err(AuthorizationError::Invalid(
                 "the `redirect_uri` isn't one that the client registered".to_owned(),
-            )),
+            ))
         }
     }
 
@@ -182,10 +183,7 @@ pub(crate) fn redirect_with(redirect_uri: &str, params: &[(&str, &str)]) -> Stri
     for (name, value) in params {
         query.append_pair(name, value);
     }
-    let separator = match redirect_uri.contains('?') {
-        true => '&',
-        false => '?',
-    };
+    let separator = if redirect_uri.contains('?') { '&' } else { '?' };
     format!("{redirect_uri}{separator}{}", query.finish())
 }
 

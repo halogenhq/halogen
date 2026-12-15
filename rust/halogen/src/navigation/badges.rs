@@ -139,9 +139,10 @@ pub(crate) async fn badges_prop<U: PanelUser>(
         }
     }
     let prop = inertia::optional(async move || badges(&panel, &user).await);
-    Ok(match listeners.is_empty() {
-        true => prop,
-        false => crate::broadcast::live(prop, &listeners),
+    Ok(if listeners.is_empty() {
+        prop
+    } else {
+        crate::broadcast::live(prop, &listeners)
     })
 }
 

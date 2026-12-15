@@ -260,9 +260,10 @@ impl<M: 'static, I: Input + Sync> TableFilter<M> for HostFilter<M, I> {
     }
 
     fn constraint(&self, value: &FilterValue) -> Option<Constraint> {
-        match value.fields().is_some() && self.decodes(value) {
-            true => self.filter.queried(Argument::Value(value.clone())),
-            false => None,
+        if value.fields().is_some() && self.decodes(value) {
+            self.filter.queried(Argument::Value(value.clone()))
+        } else {
+            None
         }
     }
 

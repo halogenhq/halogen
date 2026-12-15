@@ -191,9 +191,10 @@ impl DeleteAction {
         let panel = crate::panel::current::<R::User>().await?;
         let result =
             ActionResult::success(panel.trans("resources.deleted", &[])).redirect(R::page_url(ResourcePage::Index)?);
-        Ok(match R::SOFT_DELETES {
-            true => result.undo::<super::RestoreAction>(),
-            false => result,
+        Ok(if R::SOFT_DELETES {
+            result.undo::<super::RestoreAction>()
+        } else {
+            result
         })
     }
 }
@@ -308,9 +309,10 @@ impl<R: ModelResource<User: PanelUser>> Action<R> for DeleteAction {
     fn definition(definition: ActionDefinition<R::Model>) -> ActionDefinition<R::Model> {
         let definition = definition.icon(Icon::Trash).color(Color::Danger).destructive();
         // A delete that the trash keeps is undone from its toast, so it doesn't ask first (D40).
-        match R::SOFT_DELETES {
-            true => definition.visible_with(|record| !R::is_trashed(record)),
-            false => definition.requires_confirmation(),
+        if R::SOFT_DELETES {
+            definition.visible_with(|record| !R::is_trashed(record))
+        } else {
+            definition.requires_confirmation()
         }
     }
 
@@ -355,9 +357,10 @@ impl<R: ModelResource> BulkAction<R> for DeleteBulkAction {
             .color(Color::Danger)
             .destructive()
             .deselect_records_after_completion();
-        match R::SOFT_DELETES {
-            true => definition,
-            false => definition.requires_confirmation(),
+        if R::SOFT_DELETES {
+            definition
+        } else {
+            definition.requires_confirmation()
         }
     }
 

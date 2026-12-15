@@ -100,9 +100,10 @@ impl Moments {
 
     /// The column's value at the last moment that `end` keeps.
     pub(crate) fn last(self, end: End) -> Option<Value> {
-        match self.without_time {
-            true => self.at(end.first()),
-            false => self.at(end.last()?),
+        if self.without_time {
+            self.at(end.first())
+        } else {
+            self.at(end.last()?)
         }
     }
 
@@ -136,9 +137,10 @@ impl End {
         };
         let day = day.parse::<Date>().map_err(drop)?;
         let time = time.parse::<Time>().map_err(drop)?;
-        match with_time && time.second() == 0 && time.subsec_nanosecond() == 0 {
-            true => Ok(Some(Self::Minute(day.to_datetime(time)))),
-            false => Err(()),
+        if with_time && time.second() == 0 && time.subsec_nanosecond() == 0 {
+            Ok(Some(Self::Minute(day.to_datetime(time))))
+        } else {
+            Err(())
         }
     }
 
@@ -179,9 +181,10 @@ impl<M: 'static> TableFilter<M> for DateFilter<M> {
     /// `from..until`, either of which may be left out, each a day such as `2026-01-31`, with a
     /// filter that takes [`time`](DateFilter::time)s, or a minute such as `2026-01-31T17:30`.
     fn json_schema(&self) -> Schema {
-        let end = match self.time {
-            true => "[0-9]{4}-[0-9]{2}-[0-9]{2}(?:T[0-9]{2}:[0-9]{2})?",
-            false => "[0-9]{4}-[0-9]{2}-[0-9]{2}",
+        let end = if self.time {
+            "[0-9]{4}-[0-9]{2}-[0-9]{2}(?:T[0-9]{2}:[0-9]{2})?"
+        } else {
+            "[0-9]{4}-[0-9]{2}-[0-9]{2}"
         };
         let mut range = string_matching(&format!("(?:{end})?\\.\\.(?:{end})?"));
         range.insert(

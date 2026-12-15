@@ -112,9 +112,10 @@ pub(crate) fn expand(args: StoreArgs, block: ItemImpl) -> syn::Result<TokenStrea
     // Spanned at the policy, so that a policy that lacks a method is one error there.
     let policy_check = |method: &str, takes_record: bool| {
         let method = format_ident!("{method}", span = policy.span());
-        let check = match takes_record {
-            true => quote_spanned!(policy.span()=> check_record),
-            false => quote_spanned!(policy.span()=> check),
+        let check = if takes_record {
+            quote_spanned!(policy.span()=> check_record)
+        } else {
+            quote_spanned!(policy.span()=> check)
         };
         let record = takes_record.then(|| quote!(, record));
         quote_spanned!(policy.span()=> #check({

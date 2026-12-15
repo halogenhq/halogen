@@ -140,14 +140,15 @@ impl Saving {
             },
             None => quote!(::core::option::Option::None),
         };
-        let edit_action_write = match edits_in_modal {
-            true => quote! {
+        let edit_action_write = if edits_in_modal {
+            quote! {
                 self.record_actions
                     .find(::halogen::schema::BuiltinActionName::Edit.as_str())
                     .ok()
                     .and_then(|action| action.replaced_save())
-            },
-            false => quote!(::core::option::Option::None),
+            }
+        } else {
+            quote!(::core::option::Option::None)
         };
         let edit_write_check = (!edits_in_modal).then(|| {
             quote! {

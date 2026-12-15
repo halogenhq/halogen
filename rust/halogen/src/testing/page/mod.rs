@@ -561,9 +561,10 @@ impl<R> AssertableHalogenPage<R> {
             (false, _) => None,
         };
         if let Some(wire) = wire {
-            let visit = match self.is_partial {
-                true => "a partial reload",
-                false => "a full visit: read a partial reload's response with `assert_halogen_partial_reload()`",
+            let visit = if self.is_partial {
+                "a partial reload"
+            } else {
+                "a full visit: read a partial reload's response with `assert_halogen_partial_reload()`"
             };
             assert_contract(wire, &format!("the props of {what} ({visit})"), &Value::Object(props));
         }
@@ -729,8 +730,9 @@ fn read_props<P: DeserializeOwned>(props: Value) -> Result<(), String> {
 /// Whether `actual`, a page's `resource.slug`, is the resource whose own slug is `slug`, under any
 /// parent record for a nested resource.
 fn is_slug_of(actual: &str, slug: &str, is_nested: bool) -> bool {
-    match is_nested {
-        true => parse_record_page_path(actual).is_some_and(|(_, _, nested)| nested == slug),
-        false => actual == slug,
+    if is_nested {
+        parse_record_page_path(actual).is_some_and(|(_, _, nested)| nested == slug)
+    } else {
+        actual == slug
     }
 }

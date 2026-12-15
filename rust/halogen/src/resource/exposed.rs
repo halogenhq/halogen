@@ -551,10 +551,7 @@ impl<'a, U: PanelUser> Exposed<'a, U> {
         };
         let excluded = self.exposure().excluded_fields();
         let narrowing = Narrowing::of_client(self.interface, excluded.to_vec(), MAX_PER_PAGE);
-        let narrowing = match summaries {
-            true => narrowing.summarizing(),
-            false => narrowing,
-        };
+        let narrowing = if summaries { narrowing.summarizing() } else { narrowing };
         let index = self
             .resource
             .reads()
@@ -595,9 +592,10 @@ impl<'a, U: PanelUser> Exposed<'a, U> {
             .map(|query| self.cursor(query))
             .transpose()?;
         let groups = index.groups.map(serde_json::to_value).transpose()?;
-        let summaries = match summaries {
-            true => index.summaries.map(serde_json::to_value).transpose()?,
-            false => None,
+        let summaries = if summaries {
+            index.summaries.map(serde_json::to_value).transpose()?
+        } else {
+            None
         };
         Ok(ExposedPage {
             rows,
@@ -627,10 +625,7 @@ impl<'a, U: PanelUser> Exposed<'a, U> {
         (query.page, query.cursor) = (page, cursor);
         let excluded = self.exposure().excluded_fields();
         let narrowing = Narrowing::of_client(self.interface, excluded.to_vec(), MAX_PER_PAGE);
-        let narrowing = match summaries {
-            true => narrowing.summarizing(),
-            false => narrowing,
-        };
+        let narrowing = if summaries { narrowing.summarizing() } else { narrowing };
         let index = self.resource.reads().index(Some(self.user), query, narrowing).await?;
         let withheld = match self.exposure().representation {
             Some(_) => self.withheld().await?,
@@ -986,9 +981,10 @@ impl<'a, U: PanelUser> Exposed<'a, U> {
                 (Selection::All { except: except.clone() }, query)
             }
         };
-        let max = match action.is_queued {
-            true => MAX_QUEUED_RECORDS,
-            false => self.resource.schema().declared().table.max_selectable_records,
+        let max = if action.is_queued {
+            MAX_QUEUED_RECORDS
+        } else {
+            self.resource.schema().declared().table.max_selectable_records
         };
         selection
             .resolve_up_to(self.resource, self.user, query, max)
@@ -1190,9 +1186,10 @@ impl<'a, U: PanelUser> Exposed<'a, U> {
                 invalid.add(name.clone(), format!("`{name}` isn't a field that this write takes."));
             }
         }
-        match invalid.is_empty() {
-            true => Ok(values),
-            false => Err(invalid.into()),
+        if invalid.is_empty() {
+            Ok(values)
+        } else {
+            Err(invalid.into())
         }
     }
 }
@@ -1262,11 +1259,10 @@ fn client_query(
     let mut invalid = InvalidInput::new();
     let mut query = TableQuery::default();
     if let Some(read) = request.read {
-        match table.tabs.iter().any(|tab| tab.name == read) {
-            true => query.tab = Some(read),
-            false => {
-                invalid.add("read", format!("`{read}` isn't a tab of these records' list."));
-            }
+        if table.tabs.iter().any(|tab| tab.name == read) {
+            query.tab = Some(read);
+        } else {
+            invalid.add("read", format!("`{read}` isn't a tab of these records' list."));
         }
     }
     if let Some(group) = request.group {
@@ -1279,11 +1275,10 @@ fn client_query(
         }
     }
     if let Some(search) = request.search.filter(|search| !search.trim().is_empty()) {
-        match schema.is_searchable {
-            true => query.search = Some(search),
-            false => {
-                invalid.add("search", "These records can't be searched.");
-            }
+        if schema.is_searchable {
+            query.search = Some(search);
+        } else {
+            invalid.add("search", "These records can't be searched.");
         }
     }
     let offered = schema.filters.get("properties").and_then(Value::as_object);
@@ -1309,9 +1304,10 @@ fn client_query(
         query.sort = levels;
     }
     query.per_page = Some(page_size(schema, request.per_page));
-    match invalid.is_empty() {
-        true => Ok(query),
-        false => Err(invalid.into()),
+    if invalid.is_empty() {
+        Ok(query)
+    } else {
+        Err(invalid.into())
     }
 }
 
@@ -1449,12 +1445,13 @@ fn is_excluded(name: &str, excluded: &[&str]) -> bool {
 
 /// `result`, refused with a `406` when it is a download's, whose file only a page's link takes.
 fn refuse_download(result: ActionResult) -> laravel::Result<ActionResult> {
-    match result.is_pending_download() {
-        true => Err(laravel::abort_with(
+    if result.is_pending_download() {
+        Err(laravel::abort_with(
             406,
             "This action answers with a file, which only the panel's pages download: run it there.",
-        )),
-        false => Ok(result),
+        ))
+    } else {
+        Ok(result)
     }
 }
 

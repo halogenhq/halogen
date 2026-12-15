@@ -301,19 +301,22 @@ impl<M: Model> Aggregates for M {
                 Number::Integer | Number::Decimal => buckets::<Decimal>(query, interval, time, date, value, count)
                     .await?
                     .into_iter()
-                    .map(|(start, value, count)| match exact {
-                        true => TrendRow {
-                            start,
-                            value: to_f64(decimal_average(value.clone(), count)),
-                            count: count as f64,
-                            sum: Some(value.unwrap_or_default()),
-                        },
-                        false => TrendRow {
-                            start,
-                            value: to_f64(value),
-                            count: count as f64,
-                            sum: None,
-                        },
+                    .map(|(start, value, count)| {
+                        if exact {
+                            TrendRow {
+                                start,
+                                value: to_f64(decimal_average(value.clone(), count)),
+                                count: count as f64,
+                                sum: Some(value.unwrap_or_default()),
+                            }
+                        } else {
+                            TrendRow {
+                                start,
+                                value: to_f64(value),
+                                count: count as f64,
+                                sum: None,
+                            }
+                        }
                     })
                     .collect(),
             };
@@ -357,9 +360,12 @@ impl<M: Model> Aggregates for M {
                 Number::Integer | Number::Decimal => groups::<Decimal>(query, label, value, count)
                     .await?
                     .into_iter()
-                    .map(|(label, value, count)| match exact {
-                        true => (label, to_f64(decimal_average(value, count))),
-                        false => (label, to_f64(value)),
+                    .map(|(label, value, count)| {
+                        if exact {
+                            (label, to_f64(decimal_average(value, count)))
+                        } else {
+                            (label, to_f64(value))
+                        }
                     })
                     .collect(),
             };

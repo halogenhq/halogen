@@ -53,17 +53,19 @@ impl Shell {
 
     /// Where the user menu shows.
     pub(crate) fn user_menu_position(&self) -> UserMenuPosition {
-        match self.is_in_topbar(self.user_menu_position == UserMenuPosition::Topbar) {
-            true => UserMenuPosition::Topbar,
-            false => UserMenuPosition::Sidebar,
+        if self.is_in_topbar(self.user_menu_position == UserMenuPosition::Topbar) {
+            UserMenuPosition::Topbar
+        } else {
+            UserMenuPosition::Sidebar
         }
     }
 
     /// Where the bell shows, which the panel puts at `position`.
     pub(crate) fn bell_position(&self, position: DatabaseNotificationsPosition) -> DatabaseNotificationsPosition {
-        match self.is_in_topbar(position == DatabaseNotificationsPosition::Topbar) {
-            true => DatabaseNotificationsPosition::Topbar,
-            false => DatabaseNotificationsPosition::Sidebar,
+        if self.is_in_topbar(position == DatabaseNotificationsPosition::Topbar) {
+            DatabaseNotificationsPosition::Topbar
+        } else {
+            DatabaseNotificationsPosition::Sidebar
         }
     }
 

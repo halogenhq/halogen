@@ -120,9 +120,10 @@ fn json_bound(bound: f64) -> Value {
         clippy::cast_possible_truncation,
         reason = "a whole number that a JavaScript number holds"
     )]
-    match bound.fract() == 0.0 && bound.abs() < 2f64.powi(53) {
-        true => json!(bound as i64),
-        false => json!(bound),
+    if bound.fract() == 0.0 && bound.abs() < 2f64.powi(53) {
+        json!(bound as i64)
+    } else {
+        json!(bound)
     }
 }
 

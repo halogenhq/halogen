@@ -213,9 +213,10 @@ pub(crate) fn expand(item: TokenStream) -> syn::Result<TokenStream> {
         ) -> ::laravel::Result<::std::vec::Vec<#store::StoredMessage<#user>>> {
             let keys: ::std::vec::Vec<#user_key> =
                 messages.iter().filter_map(|message| message.user_id.clone()).collect();
-            let users = match keys.is_empty() {
-                true => ::std::vec::Vec::new(),
-                false => #user::query().filter(#user_meta.key.is_in(keys)).get().await?,
+            let users = if keys.is_empty() {
+                ::std::vec::Vec::new()
+            } else {
+                #user::query().filter(#user_meta.key.is_in(keys)).get().await?
             };
             ::core::result::Result::Ok(
                 messages

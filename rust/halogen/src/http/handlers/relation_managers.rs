@@ -106,10 +106,7 @@ pub(super) async fn manager_props<U: PanelUser>(
             let bound = manager.bind(owner, related)?;
             manager_page(&panel, &user, &*bound, &scoped_query(&query_string, name), page).await
         });
-        let table = match eager {
-            true => table,
-            false => table.optional(),
-        };
+        let table = if eager { table } else { table.optional() };
         props.insert(prop_name(name), table);
     }
     if !badged.is_empty() {
@@ -217,13 +214,15 @@ pub(super) async fn manager_page<U: PanelUser>(
         ..manager.schema().index_schema(Some(user), &related).await?
     };
     let read_only = page == Operation::View;
-    let option_labels = match read_only {
-        true => Map::new(),
-        false => default_labels(panel, user, manager, &schema, &access).await?,
+    let option_labels = if read_only {
+        Map::new()
+    } else {
+        default_labels(panel, user, manager, &schema, &access).await?
     };
-    schema.table.header_actions = match read_only {
-        true => Vec::new(),
-        false => manager.header_actions_for(user).await?,
+    schema.table.header_actions = if read_only {
+        Vec::new()
+    } else {
+        manager.header_actions_for(user).await?
     };
     let query = TableQuery::parse(query_string).apply_defaults(&schema.table, query_string);
     let IndexRecords {
@@ -256,25 +255,20 @@ pub(super) async fn manager_page<U: PanelUser>(
         option_labels,
         records,
         can,
-        record_actions: match read_only {
-            true => record_actions
+        record_actions: if read_only {
+            record_actions
                 .into_iter()
                 .map(|(key, mut states)| {
                     states.retain(|name, _| name == BuiltinActionName::View.as_str());
                     (key, states)
                 })
                 .filter(|(_, states)| !states.is_empty())
-                .collect(),
-            false => record_actions,
+                .collect()
+        } else {
+            record_actions
         },
-        bulk_actions: match read_only {
-            true => BTreeMap::new(),
-            false => bulk_actions,
-        },
-        record_versions: match read_only {
-            true => BTreeMap::new(),
-            false => record_versions,
-        },
+        bulk_actions: if read_only { BTreeMap::new() } else { bulk_actions },
+        record_versions: if read_only { BTreeMap::new() } else { record_versions },
         groups,
         summaries,
         query,
@@ -339,14 +333,12 @@ pub(crate) async fn edit<U: PanelUser, I: PanelId>(
     request: Request,
 ) -> laravel::Result<Json<Value>> {
     let viewing = query_value(&request, "operation").as_deref() == Some(Operation::View.as_str());
-    let page = match viewing {
-        true => Operation::View,
-        false => Operation::Edit,
-    };
+    let page = if viewing { Operation::View } else { Operation::Edit };
     let manager = bind_on(&panel, &user, &slug, &key, &relation, page).await?;
-    let action = match viewing {
-        true => BuiltinActionName::View,
-        false => BuiltinActionName::Edit,
+    let action = if viewing {
+        BuiltinActionName::View
+    } else {
+        BuiltinActionName::Edit
     };
     if !offers(
         &manager.schema().table_actions_for(&user).await?.record_actions,
@@ -354,8 +346,8 @@ pub(crate) async fn edit<U: PanelUser, I: PanelId>(
     ) {
         return Err(laravel::abort(403));
     }
-    let (mut record, operation, locked) = match viewing {
-        true => (
+    let (mut record, operation, locked) = if viewing {
+        (
             manager
                 .reads()
                 .view_record(Some(&user), &related_key, &[])
@@ -363,13 +355,12 @@ pub(crate) async fn edit<U: PanelUser, I: PanelId>(
                 .record,
             Operation::View,
             None,
-        ),
-        false => {
-            let FormRecord {
-                record, locked_form, ..
-            } = manager.reads().edit_record(&user, &related_key).await?;
-            (record, Operation::Edit, locked_form)
-        }
+        )
+    } else {
+        let FormRecord {
+            record, locked_form, ..
+        } = manager.reads().edit_record(&user, &related_key).await?;
+        (record, Operation::Edit, locked_form)
     };
     let (schema, access) = form_schema(&*manager, &user).await?;
     hide_fields(&access, &mut record);
@@ -578,9 +569,10 @@ pub(crate) mod bulk_actions {
             return Ok(Redirect::back().into_response());
         }
         let query = request.uri().query().unwrap_or_default();
-        let max = match definition.queued {
-            true => MAX_QUEUED_RECORDS,
-            false => manager.schema().declared().table.max_selectable_records,
+        let max = if definition.queued {
+            MAX_QUEUED_RECORDS
+        } else {
+            manager.schema().declared().table.max_selectable_records
         };
         let Some(keys) = selected_up_to(&panel, &user, &*manager, (&selection, max), query).await? else {
             return Ok(Redirect::back().into_response());

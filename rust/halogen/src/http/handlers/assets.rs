@@ -23,9 +23,10 @@ pub(crate) async fn show<R: Renderer>(Params(path): Params<String>, request: Req
             .is_some_and(|query| query.split('&').any(|pair| pair == id))
     };
     let content_type = mime_guess::from_path(&path).first_or_octet_stream();
-    let cache_control = match versioned {
-        true => "public, max-age=31536000, immutable",
-        false => "no-cache",
+    let cache_control = if versioned {
+        "public, max-age=31536000, immutable"
+    } else {
+        "no-cache"
     };
     let headers = [
         (header::CONTENT_TYPE, content_type.as_ref()),

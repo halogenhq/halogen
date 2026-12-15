@@ -131,16 +131,15 @@ impl<R: ModelResource> RecordAction<R> {
             A::NAME,
         );
         let replica = std::mem::take(&mut definition.replica);
-        let replica = match TypeId::of::<A>() == TypeId::of::<ReplicateAction>() {
-            true => Some(replica),
-            false => {
-                assert!(
-                    !replica.is_set(),
-                    "the action `{}` makes no copy: only `ReplicateAction` has excluded attributes or mutates its data",
-                    A::NAME,
-                );
-                None
-            }
+        let replica = if TypeId::of::<A>() == TypeId::of::<ReplicateAction>() {
+            Some(replica)
+        } else {
+            assert!(
+                !replica.is_set(),
+                "the action `{}` makes no copy: only `ReplicateAction` has excluded attributes or mutates its data",
+                A::NAME,
+            );
+            None
         };
         let selected_records = definition.selected_records.take();
         let write = definition.write.take().map(super::builtin::ReplacedWrite::new::<A>);
@@ -385,9 +384,10 @@ impl<R: ModelResource> RecordAction<R> {
                 _ => ActionState::Hidden,
             });
         }
-        Ok(match self.is_disabled(record) {
-            true => ActionState::Disabled { tooltip: None },
-            false => ActionState::Enabled,
+        Ok(if self.is_disabled(record) {
+            ActionState::Disabled { tooltip: None }
+        } else {
+            ActionState::Enabled
         })
     }
 

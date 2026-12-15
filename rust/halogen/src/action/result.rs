@@ -439,11 +439,12 @@ impl<U: PanelUser, I: PanelId> Translate for Panel<U, I> {
 /// `url`, when a run of an action may lead to it: relative, or with one of the schemes that the
 /// panel links to. Any other, such as `javascript:`, is a `500`.
 fn allowed_url(url: String) -> laravel::Result<String> {
-    match crate::url::is_safe_url(&url) {
-        true => Ok(url),
-        false => Err(laravel::Error::msg(format!(
+    if crate::url::is_safe_url(&url) {
+        Ok(url)
+    } else {
+        Err(laravel::Error::msg(format!(
             "an action can't lead to `{url}`: only to a relative URL, or one whose scheme is http, https, mailto or tel"
-        ))),
+        )))
     }
 }
 
@@ -468,10 +469,7 @@ fn keep_list_query(to: String, referer: Option<&str>) -> String {
         })
         .collect::<Vec<_>>()
         .join("&");
-    match query.is_empty() {
-        true => to,
-        false => format!("{to}?{query}"),
-    }
+    if query.is_empty() { to } else { format!("{to}?{query}") }
 }
 
 /// A URL's path and query, without its scheme, host and fragment.

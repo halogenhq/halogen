@@ -176,9 +176,10 @@ impl PanelRenderer {
     #[cfg(feature = "generators")]
     pub(crate) fn stubs(&self) -> impl Iterator<Item = (String, &'static str)> {
         self.stubs.iter().map(|(name, stub)| {
-            let file = match name.starts_with("component.") || name.starts_with("page.") {
-                true => format!("{name}.{}.stub", self.extension),
-                false => format!("{name}.stub"),
+            let file = if name.starts_with("component.") || name.starts_with("page.") {
+                format!("{name}.{}.stub", self.extension)
+            } else {
+                format!("{name}.stub")
             };
             (file, *stub)
         })

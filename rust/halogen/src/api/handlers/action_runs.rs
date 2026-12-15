@@ -50,9 +50,10 @@ pub(crate) async fn store<U: PanelUser>(
 ) -> laravel::Result<Response> {
     let name = params.action.clone().ok_or_else(|| laravel::abort(404))?;
     let call = Call::with(panel, &request, place, &params, |exposure| {
-        match exposure.bulk_actions().contains(&name.as_str()) {
-            true => Operation::BulkAction(&name),
-            false => Operation::Action(&name),
+        if exposure.bulk_actions().contains(&name.as_str()) {
+            Operation::BulkAction(&name)
+        } else {
+            Operation::Action(&name)
         }
     })
     .await?;
@@ -89,9 +90,10 @@ pub(crate) async fn store<U: PanelUser>(
         },
         RunOn::Records { selection, .. } => RunOn::Records {
             selection,
-            versions: match action.requires_version {
-                true => versions(&request, &keys)?,
-                false => BTreeMap::new(),
+            versions: if action.requires_version {
+                versions(&request, &keys)?
+            } else {
+                BTreeMap::new()
             },
         },
         RunOn::Resource => RunOn::Resource,
@@ -198,9 +200,10 @@ impl Selected {
                 }
             }
         }
-        match invalid.is_empty() {
-            true => Ok(selected),
-            false => Err(invalid.into()),
+        if invalid.is_empty() {
+            Ok(selected)
+        } else {
+            Err(invalid.into())
         }
     }
 }

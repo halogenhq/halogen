@@ -386,9 +386,10 @@ pub(crate) async fn sub_navigation_badges<U: PanelUser>(
         }
         Ok::<_, laravel::Error>(badges)
     });
-    Ok(Some(match listeners.is_empty() {
-        true => badges,
-        false => crate::broadcast::live(badges, &listeners),
+    Ok(Some(if listeners.is_empty() {
+        badges
+    } else {
+        crate::broadcast::live(badges, &listeners)
     }))
 }
 

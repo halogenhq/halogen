@@ -430,9 +430,10 @@ pub(super) fn assert_new<'a>(
         return;
     };
     assert!(other != source, "the {kind} `{id}` is added twice: add it once");
-    let advice = match [other, source].iter().any(|source| source.contains("UrlAction::new(")) {
-        true => "give the URL action another label, or declare another ID with `#[action(id = \"..\")]` on the other",
-        false => "declare another for one of them with `#[action(id = \"..\")]`",
+    let advice = if [other, source].iter().any(|source| source.contains("UrlAction::new(")) {
+        "give the URL action another label, or declare another ID with `#[action(id = \"..\")]` on the other"
+    } else {
+        "declare another for one of them with `#[action(id = \"..\")]`"
     };
     panic!("the {kind}s `{other}` and `{source}` share the ID `{id}`: {advice}");
 }

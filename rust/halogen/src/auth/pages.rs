@@ -355,8 +355,9 @@ pub(super) fn password_input<U: PanelUser, D: 'static>(
         .password()
         .label(label)
         .required();
-    match panel.auth.revealable_passwords {
-        true => input.revealable(),
-        false => input,
+    if panel.auth.revealable_passwords {
+        input.revealable()
+    } else {
+        input
     }
 }

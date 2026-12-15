@@ -367,9 +367,10 @@ fn segment<T: Tenant>(tenant: &T, attribute: Option<&str>) -> laravel::Result<St
 /// The route parameters that the request's tenant fills, `[("tenant", slug)]`, for a URL of a route
 /// under `{panel}/{tenant}` in the panel `P`, or none outside a tenant of `P`.
 pub(crate) fn route_params_in<P: crate::PanelId>() -> Vec<(&'static str, String)> {
-    match crate::is_panel::<P>() {
-        true => route_params(),
-        false => Vec::new(),
+    if crate::is_panel::<P>() {
+        route_params()
+    } else {
+        Vec::new()
     }
 }
 
@@ -724,9 +725,10 @@ impl<U: PanelUser + HasTenants<T>, T: Tenant> Members<U> for TenantsOf<T> {
             for tenant in user.tenants().await? {
                 let identified = Identified::of(&tenant, attribute)?;
                 if crate::activity_log::key_text(&identified.key) == key {
-                    return match user.can_access_tenant(&tenant).await? {
-                        true => Ok(Some(identified)),
-                        false => Ok(None),
+                    return if user.can_access_tenant(&tenant).await? {
+                        Ok(Some(identified))
+                    } else {
+                        Ok(None)
                     };
                 }
             }
@@ -762,12 +764,13 @@ fn tenancy_problems<U: 'static>(panel: &AnyPanel<U>) -> Vec<String> {
                 .then_some("`requires_tenant_subscription`"),
         ];
         let settings: Vec<&str> = settings.into_iter().flatten().collect();
-        return match settings.is_empty() {
-            true => Vec::new(),
-            false => vec![format!(
+        return if settings.is_empty() {
+            Vec::new()
+        } else {
+            vec![format!(
                 "it sets {} without tenants: name them with `.tenant::<T>()`",
                 and_list(&settings)
-            )],
+            )]
         };
     };
     let mut problems = Vec::new();

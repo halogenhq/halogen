@@ -44,12 +44,13 @@ pub(crate) fn applied(mut query: TableQuery, table: &schema::Table) -> TableQuer
             .iter()
             .any(|column| column.searchable_individually && column.name == *name)
     });
-    query.per_page = query
-        .per_page
-        .map(|size| match table.pagination_page_options.contains(&size) {
-            true => size,
-            false => table.default_pagination_page_option,
-        });
+    query.per_page = query.per_page.map(|size| {
+        if table.pagination_page_options.contains(&size) {
+            size
+        } else {
+            table.default_pagination_page_option
+        }
+    });
     if !table.searchable {
         query.search = None;
     }
@@ -151,10 +152,7 @@ pub(crate) async fn refuse_read_only<U: PanelUser>(
         .flatten()
         .flat_map(schema::ActionItem::actions)
         .any(|action| action.name == first);
-    match offered {
-        true => Ok(()),
-        false => Err(laravel::abort(403)),
-    }
+    if offered { Ok(()) } else { Err(laravel::abort(403)) }
 }
 
 /// Where a saved record's page goes when its resource has no hook that chooses (see [`saved_path`]).

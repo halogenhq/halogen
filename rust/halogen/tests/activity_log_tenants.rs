@@ -111,17 +111,15 @@ impl<R: halogen::ModelResource<Model = Image, User = User>> Action<R> for Featur
     }
 
     async fn authorize(user: &User, _image: &Image) -> laravel::Result<Access> {
-        Ok(match user.is_editor {
-            true => Access::allow(),
-            false => Access::deny("Only the staff features images."),
+        Ok(if user.is_editor {
+            Access::allow()
+        } else {
+            Access::deny("Only the staff features images.")
         })
     }
 
     async fn handle(_image: &mut Image, _user: &User, _input: ()) -> laravel::Result<ActionResult> {
-        let panel = match is_panel::<Write>() {
-            true => Write::ID,
-            false => Admin::ID,
-        };
+        let panel = if is_panel::<Write>() { Write::ID } else { Admin::ID };
         FEATURED.lock().unwrap().push(panel);
         Ok(ActionResult::success("Featured."))
     }

@@ -190,13 +190,13 @@ impl<R: StoreResource> StoreParts<R> {
             }
             Actions::new().group(group)
         });
-        let toolbar_actions = declaration
-            .toolbar_actions
-            .take()
-            .unwrap_or_else(|| match can(Capability::Delete) {
-                true => BulkActions::new().add::<DeleteBulkAction>(),
-                false => BulkActions::new(),
-            });
+        let toolbar_actions = declaration.toolbar_actions.take().unwrap_or_else(|| {
+            if can(Capability::Delete) {
+                BulkActions::new().add::<DeleteBulkAction>()
+            } else {
+                BulkActions::new()
+            }
+        });
         let edit_actions = declaration.edit_header_actions.take().unwrap_or_else(|| {
             let mut actions = Actions::new();
             if pages.view {
@@ -207,13 +207,13 @@ impl<R: StoreResource> StoreParts<R> {
             }
             actions
         });
-        let view_actions = declaration
-            .view_header_actions
-            .take()
-            .unwrap_or_else(|| match pages.edit {
-                true => Actions::new().add::<EditAction>(),
-                false => Actions::new(),
-            });
+        let view_actions = declaration.view_header_actions.take().unwrap_or_else(|| {
+            if pages.edit {
+                Actions::new().add::<EditAction>()
+            } else {
+                Actions::new()
+            }
+        });
         let mut parts = Self {
             labels: R::labels(),
             record_actions,
@@ -541,12 +541,13 @@ impl<R: StoreResource> StoreParts<R> {
                     index.record_urls.insert(key.clone(), None);
                 }
             }
-            let version = match self.record_actions.requires_version()
+            let version = if self.record_actions.requires_version()
                 || self.toolbar_actions.requires_version()
                 || table.has_editable_columns()
             {
-                true => self.version(store, record, &schema)?,
-                false => None,
+                self.version(store, record, &schema)?
+            } else {
+                None
             };
             let mut states = self.record_actions.states(user, record).await?;
             if let Some(version) = version.as_ref().filter(|_| self.record_actions.requires_version()) {
@@ -712,10 +713,7 @@ impl<R: StoreResource> Resource<R::User> for R {
     }
 
     fn activity_log(&self) -> Option<&dyn ResourceActivityLog<R::User>> {
-        match self.parts().declaration.activity_log {
-            true => Some(self),
-            false => None,
-        }
+        self.parts().declaration.activity_log.then_some(self)
     }
 }
 
@@ -1188,9 +1186,10 @@ impl<R: StoreResource> ResourceWrites<R::User> for R {
             }
             let mut input = input;
             // Without the version check, a field of the form may be named `version`.
-            let sent = match parts.declaration.version_check {
-                true => input.remove("version"),
-                false => None,
+            let sent = if parts.declaration.version_check {
+                input.remove("version")
+            } else {
+                None
             };
             let trace = Trace::new(self.slug(), "update");
             let store = laravel::resolve::<R::Store>().await?;
@@ -1641,13 +1640,14 @@ fn changes<M: Row>(before: Option<&M>, after: Option<&M>) -> laravel::Result<Vec
 /// `query` as the server reads it for `table`: without its search when the browser searches the
 /// records of a client-side table itself.
 fn client_query<M: 'static>(table: &Table<M>, query: TableQuery) -> TableQuery {
-    match table.is_client_side() {
-        true => TableQuery {
+    if table.is_client_side() {
+        TableQuery {
             search: None,
             search_columns: BTreeMap::default(),
             ..query
-        },
-        false => query,
+        }
+    } else {
+        query
     }
 }
 

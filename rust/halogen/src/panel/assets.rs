@@ -188,9 +188,12 @@ fn manifest_problems<U: PanelUser>(panel: &AnyPanel<U>) -> Vec<String> {
         problems.extend(listed_twice(&loaded));
     }
     for (owner, component, is_page) in &panel.checks.renders {
-        let listed = loaded.iter().any(|module| match is_page {
-            true => module.pages.contains(&component.as_str()),
-            false => module.components.contains(&component.as_str()),
+        let listed = loaded.iter().any(|module| {
+            if *is_page {
+                module.pages.contains(&component.as_str())
+            } else {
+                module.components.contains(&component.as_str())
+            }
         });
         if listed {
             continue;

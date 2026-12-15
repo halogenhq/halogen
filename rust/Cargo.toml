@@ -72,6 +72,9 @@ tracing-subscriber = "0.3.23"
 trybuild = "1"
 yrs = "0.28.2"
 
+[workspace.lints.clippy]
+match_bool = "warn"
+
 # CI's builds: the dev profile without debug info, which keeps the workspace's test binaries within a hosted runner's
 # memory and disk.
 [profile.ci]

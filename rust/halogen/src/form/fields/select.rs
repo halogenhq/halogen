@@ -741,14 +741,14 @@ impl<M, V, R> Select<M, V, R> {
 
     /// The values of the options, in groups or not, or `true` and `false`, as the browser sends them.
     fn values(&self) -> Vec<String> {
-        match self.boolean {
-            true => vec!["true".into(), "false".into()],
-            false => self
-                .options
+        if self.boolean {
+            vec!["true".into(), "false".into()]
+        } else {
+            self.options
                 .iter()
                 .chain(self.option_groups.iter().flat_map(|group| &group.options))
                 .map(|option| option.value.clone())
-                .collect(),
+                .collect()
         }
     }
 

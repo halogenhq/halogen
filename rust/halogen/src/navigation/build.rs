@@ -321,9 +321,10 @@ pub(crate) async fn creatable_resources<U: PanelUser>(
         let list = resource_url(panel, &**resource);
         creatable.push(schema::CreatableResource {
             model_label: resource.identity().labels().model_label.text(),
-            url: match simple {
-                true => format!("{list}?create=1"),
-                false => format!("{list}/create"),
+            url: if simple {
+                format!("{list}?create=1")
+            } else {
+                format!("{list}/create")
             },
         });
     }
@@ -664,16 +665,17 @@ fn member_cluster<U: 'static>(found: &Found<'_, U>) -> Option<ClusterInfo> {
 /// What a navigation item that names `registered` says when the panel doesn't register it: a cluster
 /// that none of its resources and pages joins, or a resource or a page that it doesn't add.
 fn unregistered(registered: Registered) -> String {
-    match registered.is_cluster {
-        true => format!(
+    if registered.is_cluster {
+        format!(
             "a navigation item names the cluster `{}`, which none of the panel's resources and pages joins: add one \
              with `cluster = {}`",
             registered.name, registered.name
-        ),
-        false => format!(
+        )
+    } else {
+        format!(
             "a navigation item names `{}`, which the panel doesn't register: add it with `resource` or `page`",
             registered.name
-        ),
+        )
     }
 }
 

@@ -186,15 +186,14 @@ pub(super) fn sorting(
                     (::halogen::json::to_value(page.map(|_| rows.next()))?, groups, false, states)
                 }
             };
-            let summaries = match narrowing.should_summarize() && table.has_summaries() {
-                true => {
-                    let page_keys: ::core::option::Option<::std::vec::Vec<&str>> =
-                        paged.then(|| can.keys().map(::std::string::String::as_str).collect());
-                    ::core::option::Option::Some(
-                        summaries(table, &query, &matching, page_keys, groups.as_mut(), group_values).await?,
-                    )
-                }
-                false => ::core::option::Option::None,
+            let summaries = if narrowing.should_summarize() && table.has_summaries() {
+                let page_keys: ::core::option::Option<::std::vec::Vec<&str>> =
+                    paged.then(|| can.keys().map(::std::string::String::as_str).collect());
+                ::core::option::Option::Some(
+                    summaries(table, &query, &matching, page_keys, groups.as_mut(), group_values).await?,
+                )
+            } else {
+                ::core::option::Option::None
             };
             let route_key = <ResourceModel as ::laravel::model::Model>::META.route_key;
             ::halogen::macro_support::resolve_image_urls(table, &mut records, route_key, &can).await?;
@@ -228,12 +227,11 @@ pub(super) fn sorting(
                 .take(limit as usize)
                 .filter_map(|key| ::halogen::macro_support::decode_key(&Value::from(key.as_str())))
                 .collect();
-            match keys.is_empty() {
-                true => matching,
-                false => {
-                    let route_key_name = <ResourceModel as ::laravel::model::Model>::META.route_key;
-                    matching.filter(column(route_key_name).is_not_in(keys))
-                }
+            if keys.is_empty() {
+                matching
+            } else {
+                let route_key_name = <ResourceModel as ::laravel::model::Model>::META.route_key;
+                matching.filter(column(route_key_name).is_not_in(keys))
             }
         }
 
@@ -256,13 +254,14 @@ pub(super) fn sorting(
             table: &::halogen::table::Table<ResourceModel>,
             query: ::halogen::macro_support::TableQuery,
         ) -> ::halogen::macro_support::TableQuery {
-            match table.is_client_side() {
-                true => ::halogen::macro_support::TableQuery {
+            if table.is_client_side() {
+                ::halogen::macro_support::TableQuery {
                     search: ::core::option::Option::None,
                     search_columns: ::core::default::Default::default(),
                     ..query
-                },
-                false => query,
+                }
+            } else {
+                query
             }
         }
 

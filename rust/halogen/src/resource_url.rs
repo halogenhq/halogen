@@ -187,9 +187,10 @@ impl<K: RouteParam + ?Sized> ResourcePage<'_, K> {
     /// [`simple_url`](Self::simple_url) for a `simple` resource.
     pub(crate) fn current_url<U: PanelUser>(&self, slug: &str, simple: bool) -> laravel::Result<String> {
         let Some(panel) = tenancy::current_url().or_else(current_panel_url) else {
-            return match simple {
-                true => self.simple_url::<U, crate::Admin>(slug),
-                false => self.url::<U, crate::Admin>(slug),
+            return if simple {
+                self.simple_url::<U, crate::Admin>(slug)
+            } else {
+                self.url::<U, crate::Admin>(slug)
             };
         };
         let modal = |name: &str, value: &str| {

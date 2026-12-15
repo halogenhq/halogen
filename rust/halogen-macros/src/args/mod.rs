@@ -28,9 +28,10 @@ impl Declared {
         let names_store = items
             .iter()
             .any(|item| matches!(item, NestedMeta::Meta(meta) if meta.path().is_ident("store")));
-        match names_store {
-            true => StoreArgs::from_items(&items).map(|args| Self::Store(Box::new(args))),
-            false => Args::from_items(&items).map(|args| Self::Model(Box::new(args))),
+        if names_store {
+            StoreArgs::from_items(&items).map(|args| Self::Store(Box::new(args)))
+        } else {
+            Args::from_items(&items).map(|args| Self::Model(Box::new(args)))
         }
     }
 }

@@ -100,29 +100,28 @@ pub(crate) async fn options<U: PanelUser>(
     if access.is_hidden(field) {
         return Err(laravel::abort(403));
     }
-    let item = match field.contains('.') {
-        true => {
-            let fields = resource.schema().form_fields();
-            let (item, locked) = located(fields, &access, field).ok_or_else(|| laravel::abort(404))?;
-            if item.relationship().is_none() && item.options_from().is_none() && item.search_options().is_none() {
-                return Err(laravel::abort(404));
-            }
-            if locked {
+    let item = if field.contains('.') {
+        let fields = resource.schema().form_fields();
+        let (item, locked) = located(fields, &access, field).ok_or_else(|| laravel::abort(404))?;
+        if item.relationship().is_none() && item.options_from().is_none() && item.search_options().is_none() {
+            return Err(laravel::abort(404));
+        }
+        if locked {
+            return Err(laravel::abort(403));
+        }
+        if let Some(options) = item.relationship() {
+            let related = options.model().and_then(|model| panel.resource_of(model));
+            let Some(related) = related else {
+                return Err(laravel::abort(403));
+            };
+            if !related.authorization().can_view_any(Some(user)).await? {
                 return Err(laravel::abort(403));
             }
-            if let Some(options) = item.relationship() {
-                let related = options.model().and_then(|model| panel.resource_of(model));
-                let Some(related) = related else {
-                    return Err(laravel::abort(403));
-                };
-                if !related.authorization().can_view_any(Some(user)).await? {
-                    return Err(laravel::abort(403));
-                }
-                return offered(&**related, options).await;
-            }
-            Some(item)
+            return offered(&**related, options).await;
         }
-        false => None,
+        Some(item)
+    } else {
+        None
     };
     if resource
         .identity()

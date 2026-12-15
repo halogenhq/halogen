@@ -199,9 +199,10 @@ impl ContentSecurityPolicy {
 
     /// The name of the policy's header.
     fn header_name(&self) -> HeaderName {
-        match self.is_report_only {
-            true => CONTENT_SECURITY_POLICY_REPORT_ONLY,
-            false => CONTENT_SECURITY_POLICY,
+        if self.is_report_only {
+            CONTENT_SECURITY_POLICY_REPORT_ONLY
+        } else {
+            CONTENT_SECURITY_POLICY
         }
     }
 
@@ -342,9 +343,10 @@ fn violations(body: &Value) -> Option<Vec<Violation>> {
             page: without_query(&text(report, &["documentURL", "document-uri"])),
             directive: text(report, &["effectiveDirective", "effective-directive"]),
             blocked: without_query(&text(report, &["blockedURL", "blocked-uri"])),
-            source: match line.is_empty() {
-                true => file,
-                false => format!("{file}:{line}"),
+            source: if line.is_empty() {
+                file
+            } else {
+                format!("{file}:{line}")
             },
             disposition: text(report, &["disposition"]),
         }

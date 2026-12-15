@@ -163,29 +163,26 @@ pub(crate) async fn store<U: PanelUser, I: PanelId>(
         }
     }
 
-    let confirmed = match enabled.is_empty() {
-        true => {
-            let password = answer.password.as_ref().map_or("", Password::as_str);
-            match user.auth_password() {
-                Some(hash) if !password.is_empty() => laravel::hash::check(password, hash).await,
-                _ => false,
-            }
+    let confirmed = if enabled.is_empty() {
+        let password = answer.password.as_ref().map_or("", Password::as_str);
+        match user.auth_password() {
+            Some(hash) if !password.is_empty() => laravel::hash::check(password, hash).await,
+            _ => false,
         }
-        false => {
-            let provider = match answer.provider.as_deref() {
-                Some(id) => enabled.iter().find(|provider| provider.id() == id),
-                None => enabled.first(),
-            };
-            let code = answer.code.as_deref().unwrap_or_default();
-            let session_id = session.id();
-            match provider {
-                Some(provider) if !code.is_empty() => {
-                    provider
-                        .verify(Challenge::new(&user, &panel.path, &session_id), code)
-                        .await?
-                }
-                _ => false,
+    } else {
+        let provider = match answer.provider.as_deref() {
+            Some(id) => enabled.iter().find(|provider| provider.id() == id),
+            None => enabled.first(),
+        };
+        let code = answer.code.as_deref().unwrap_or_default();
+        let session_id = session.id();
+        match provider {
+            Some(provider) if !code.is_empty() => {
+                provider
+                    .verify(Challenge::new(&user, &panel.path, &session_id), code)
+                    .await?
             }
+            _ => false,
         }
     };
     if !confirmed {

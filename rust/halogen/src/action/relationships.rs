@@ -165,12 +165,13 @@ impl<U: 'static> Relationships<'_, U> {
                 .await?
                 .into_iter()
                 .flatten();
-            let label = match value.is_array() {
-                true => Value::Array(options.map(serde_json::to_value).collect::<Result<_, _>>()?),
-                false => match options.map(|option| option.label).next() {
+            let label = if value.is_array() {
+                Value::Array(options.map(serde_json::to_value).collect::<Result<_, _>>()?)
+            } else {
+                match options.map(|option| option.label).next() {
                     Some(label) => Value::String(label),
                     None => continue,
-                },
+                }
             };
             labels.insert(select.name.to_owned(), label);
         }

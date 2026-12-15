@@ -136,9 +136,10 @@ pub(crate) fn expand(item: TokenStream) -> syn::Result<TokenStream> {
             entries: ::std::vec::Vec<#ident>,
         ) -> ::laravel::Result<::std::vec::Vec<#store::StoredActivity<#user>>> {
             let keys: ::std::vec::Vec<#user_key> = entries.iter().filter_map(|entry| entry.user_id.clone()).collect();
-            let users = match keys.is_empty() {
-                true => ::std::vec::Vec::new(),
-                false => #user::query().filter(#user_meta.key.is_in(keys)).get().await?,
+            let users = if keys.is_empty() {
+                ::std::vec::Vec::new()
+            } else {
+                #user::query().filter(#user_meta.key.is_in(keys)).get().await?
             };
             let mut sizes: ::std::collections::BTreeMap<::std::string::String, u64> =
                 ::std::collections::BTreeMap::new();
@@ -281,11 +282,12 @@ pub(crate) fn resource_methods(user: &Path) -> TokenStream {
                     .collect();
                 let mut reach = ::std::collections::BTreeMap::new();
                 for model in scoped(user, scope).filter(meta.key.is_in(parsed.clone())).get().await? {
-                    let state = match allows(scope, user, &model, ::halogen::RecordAbility::View).await?.allowed() {
-                        true => ActivityReach::Viewable {
+                    let state = if allows(scope, user, &model, ::halogen::RecordAbility::View).await?.allowed() {
+                        ActivityReach::Viewable {
                             route_key: route_key(&to_json(&model)?)?,
-                        },
-                        false => ActivityReach::Hidden,
+                        }
+                    } else {
+                        ActivityReach::Hidden
                     };
                     reach.insert(key_text(&key_value(&model)?), state);
                 }

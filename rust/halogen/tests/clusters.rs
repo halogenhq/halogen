@@ -62,9 +62,10 @@ impl Dashboard for Metrics {
     type Filters = ();
 
     fn authorize(user: &User) -> impl Future<Output = laravel::Result<Access>> + Send {
-        let access = match user.reads_metrics {
-            true => Access::allow(),
-            false => Access::deny("Only analysts read the metrics."),
+        let access = if user.reads_metrics {
+            Access::allow()
+        } else {
+            Access::deny("Only analysts read the metrics.")
         };
         async move { Ok(access) }
     }
@@ -95,9 +96,10 @@ impl CustomPage for ReportsPage {
     const COMPONENT: &'static str = "Reports";
 
     fn authorize(user: &User) -> impl Future<Output = laravel::Result<Access>> + Send {
-        let access = match user.reads_reports {
-            true => Access::allow(),
-            false => Access::deny("Only editors read the reports."),
+        let access = if user.reads_reports {
+            Access::allow()
+        } else {
+            Access::deny("Only editors read the reports.")
         };
         async move { Ok(access) }
     }

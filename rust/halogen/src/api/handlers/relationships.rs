@@ -77,26 +77,23 @@ pub(crate) async fn destroy<U: PanelUser>(
     let related = panel.related_resources(&*manager);
     let actions = manager.actions();
     let in_toolbar = toolbar.iter().any(|declared| declared == unlink);
-    let records = match in_toolbar {
-        true => {
-            let outcome = actions
-                .run_bulk_action(&user, unlink, &keys, BTreeMap::new(), Map::new(), &related)
-                .await?;
-            outcome.to_schema().records
+    let records = if in_toolbar {
+        let outcome = actions
+            .run_bulk_action(&user, unlink, &keys, BTreeMap::new(), Map::new(), &related)
+            .await?;
+        outcome.to_schema().records
+    } else {
+        let mut outcome = BulkOutcome::new(&keys);
+        for key in &keys {
+            let ran = actions.run_action(&user, key, unlink, Map::new(), None, &related).await;
+            let record = match ran {
+                Ok(_) => RecordOutcome::Succeeded,
+                Err(error) if error.status().is_client_error() => RecordOutcome::Rejected(Some(error.to_string())),
+                Err(error) => return Err(error),
+            };
+            outcome.set(key, None, record);
         }
-        false => {
-            let mut outcome = BulkOutcome::new(&keys);
-            for key in &keys {
-                let ran = actions.run_action(&user, key, unlink, Map::new(), None, &related).await;
-                let record = match ran {
-                    Ok(_) => RecordOutcome::Succeeded,
-                    Err(error) if error.status().is_client_error() => RecordOutcome::Rejected(Some(error.to_string())),
-                    Err(error) => return Err(error),
-                };
-                outcome.set(key, None, record);
-            }
-            outcome.to_schema().records
-        }
+        outcome.to_schema().records
     };
     Ok(Json(json!({ "records": records, "data": null })).into_response())
 }
@@ -145,11 +142,12 @@ fn keys(body: &Map<String, Value>) -> laravel::Result<Vec<String>> {
         Some(Value::Array(keys)) => keys.iter().filter_map(option_text).collect(),
         _ => Vec::new(),
     };
-    match keys.is_empty() {
-        true => Err(InvalidInput::new()
+    if keys.is_empty() {
+        Err(InvalidInput::new()
             .with("keys", "Name the records by their keys.")
-            .into()),
-        false => Ok(keys),
+            .into())
+    } else {
+        Ok(keys)
     }
 }
 

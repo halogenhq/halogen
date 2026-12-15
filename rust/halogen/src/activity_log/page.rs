@@ -217,9 +217,10 @@ impl<U: PanelUser> ActivityUrl<U> {
     pub fn url_in<W: PanelId>(self) -> laravel::Result<String> {
         let page = laravel::url::route(crate::http::routes::activity_page::<U, W>, route_params_in::<W>())?;
         let query = self.query()?;
-        Ok(match query.is_empty() {
-            true => page,
-            false => format!("{page}?{query}"),
+        Ok(if query.is_empty() {
+            page
+        } else {
+            format!("{page}?{query}")
         })
     }
 }

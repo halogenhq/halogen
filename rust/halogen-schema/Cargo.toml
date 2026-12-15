@@ -11,6 +11,9 @@ repository.workspace = true
 keywords = ["admin-panel", "laravel", "schema", "serde", "inertia"]
 categories.workspace = true
 
+[lints]
+workspace = true
+
 [dependencies]
 # The plurals of the contract's naming rule (`src/names.rs`): the English rules of the npm package `pluralize`.
 pluralizer = "0.6.0"

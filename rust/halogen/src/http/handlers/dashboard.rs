@@ -28,9 +28,10 @@ pub(crate) async fn show<U: PanelUser, I: PanelId>(
         .await?
         .and_then(|segment| panel.tenant_url(&segment, ""))
     {
-        return match panel.tenancy.domain.is_some() && request.header("x-inertia").is_some() {
-            true => Ok(inertia::location(home)?.into_response()),
-            false => Ok(Redirect::to(home).into_response()),
+        return if panel.tenancy.domain.is_some() && request.header("x-inertia").is_some() {
+            Ok(inertia::location(home)?.into_response())
+        } else {
+            Ok(Redirect::to(home).into_response())
         };
     }
     let registration = panel

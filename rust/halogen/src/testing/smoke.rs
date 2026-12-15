@@ -222,9 +222,10 @@ where
             .from(&create_url)
             .await;
         smoke.saved(&created, "a create of the deleted record's values", |to| {
-            match smoke.resource.identity().is_simple() {
-                true => to == create_url,
-                false => (to == index_url || to.starts_with(&format!("{index_url}/"))) && to != create_url,
+            if smoke.resource.identity().is_simple() {
+                to == create_url
+            } else {
+                (to == index_url || to.starts_with(&format!("{index_url}/"))) && to != create_url
             }
         });
 
@@ -378,9 +379,10 @@ where
                 let Some(first) = first else {
                     return Vec::new();
                 };
-                match filter.props.get("multiple") == Some(&Value::Bool(true)) {
-                    true => vec![(format!("filter[{name}][]"), first)],
-                    false => one(&first),
+                if filter.props.get("multiple") == Some(&Value::Bool(true)) {
+                    vec![(format!("filter[{name}][]"), first)]
+                } else {
+                    one(&first)
                 }
             }
             _ => one("1"),

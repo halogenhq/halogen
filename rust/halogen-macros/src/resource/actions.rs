@@ -78,9 +78,10 @@ fn resource_lists(declaration: &Declaration, exchange: &Exchange) -> syn::Result
     let place = |configured: bool, method: TokenStream, name: TokenStream| {
         configured.then(|| {
             quote! {
-                let actions = match toolbar_actions.has_builtin(::halogen::schema::BuiltinActionName::#name) {
-                    true => actions,
-                    false => actions.#method(),
+                let actions = if toolbar_actions.has_builtin(::halogen::schema::BuiltinActionName::#name) {
+                    actions
+                } else {
+                    actions.#method()
                 };
             }
         })
@@ -110,13 +111,14 @@ fn resource_lists(declaration: &Declaration, exchange: &Exchange) -> syn::Result
         "edit_header_actions",
         "Actions",
         "action",
-        match declaration.args.simple {
-            true => quote!(::halogen::action::Actions::new()),
-            false => quote!(
+        if declaration.args.simple {
+            quote!(::halogen::action::Actions::new())
+        } else {
+            quote!(
                 ::halogen::action::Actions::new()
                     .add::<::halogen::action::ViewAction>()
                     .add::<::halogen::action::DeleteAction>()
-            ),
+            )
         },
     )?;
     let view_header_actions = lists(

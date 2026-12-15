@@ -994,10 +994,7 @@ impl<R: ModelResource> BulkRecordAction<R> {
     /// `run`, a queued run of the action, planned for it: in chunks of [`BULK_CHUNK`] keys, one job
     /// each, or for a [`BulkCollectionAction`], in one job, with the titles of its notification.
     pub fn plan(&self, run: QueuedRun) -> QueuedRun {
-        let chunk = match self.is_all_records() {
-            true => usize::MAX,
-            false => BULK_CHUNK,
-        };
+        let chunk = if self.is_all_records() { usize::MAX } else { BULK_CHUNK };
         run.planned(chunk, self.titles.success.as_ref(), self.titles.failure.as_ref())
     }
 

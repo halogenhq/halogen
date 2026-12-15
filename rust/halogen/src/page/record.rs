@@ -262,15 +262,13 @@ where
         P::authorize(user, &record).await?.authorize()?;
         let (form, access) = self.form.schema_for(user).await?;
         let data = P::mount(user, &record).await?;
-        let submit_denial = match P::HAS_SUBMIT {
-            true => denial(P::authorize_submit(user, &record).await?),
-            false => None,
+        let submit_denial = if P::HAS_SUBMIT {
+            denial(P::authorize_submit(user, &record).await?)
+        } else {
+            None
         };
         let submit = P::HAS_SUBMIT && submit_denial.is_none();
-        let operation = match submit {
-            true => Operation::Edit,
-            false => Operation::View,
-        };
+        let operation = if submit { Operation::Edit } else { Operation::View };
         let schema = schema::Page {
             v: schema::Version,
             slug: frame.slug,
@@ -284,9 +282,10 @@ where
             max_content_width: P::MAX_CONTENT_WIDTH,
         };
         let (mut shown, file_urls, entry_urls) = mounted_record(&self.form, operation, data, &access).await?;
-        let option_labels = match related_models(&self.form).is_empty() {
-            true => None,
-            false => Some(form_option_labels(panel, user, &self.form, &shown).await?),
+        let option_labels = if related_models(&self.form).is_empty() {
+            None
+        } else {
+            Some(form_option_labels(panel, user, &self.form, &shown).await?)
         };
         if let (true, Some(version)) = (submit, version) {
             shown.insert("version".into(), version);

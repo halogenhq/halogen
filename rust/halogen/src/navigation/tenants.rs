@@ -16,9 +16,10 @@ pub(crate) async fn tenant<U: PanelUser>(
     let Some(current) = crate::tenancy::current().filter(|_| !panel.is_outside_tenant()) else {
         return Ok(None);
     };
-    let menu = match panel.tenancy.has_menu {
-        true => Some(tenant_menu(panel, user).await?),
-        false => None,
+    let menu = if panel.tenancy.has_menu {
+        Some(tenant_menu(panel, user).await?)
+    } else {
+        None
     };
     Ok(Some(schema::PanelTenant {
         name: current.name,
@@ -48,9 +49,10 @@ async fn tenant_menu<U: PanelUser>(panel: &AnyPanel<U>, user: &U) -> laravel::Re
         }
         Ok::<_, laravel::Error>(Some(schema::MenuItem {
             label: (tenant_page.label)().text(),
-            url: Some(match outside_tenant {
-                true => panel.root_url(&format!("/{}", page.slug())),
-                false => panel.url(&format!("/{}", page.slug())),
+            url: Some(if outside_tenant {
+                panel.root_url(&format!("/{}", page.slug()))
+            } else {
+                panel.url(&format!("/{}", page.slug()))
             }),
             icon: tenant_page.icon,
             ..schema::MenuItem::default()

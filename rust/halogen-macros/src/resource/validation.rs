@@ -76,9 +76,10 @@ pub(super) fn validation(parts: Validation) -> TokenStream {
     let links_mut = has_links.then(|| quote!(mut));
     // A Precognition request decodes the values as the write takes them, and stops before it.
     let decode_links = has_links.then(|| quote!(let _ = take_links(form);));
-    let decoded = match columns.is_empty() && !has_links {
-        true => quote!(_),
-        false => quote!(form),
+    let decoded = if columns.is_empty() && !has_links {
+        quote!(_)
+    } else {
+        quote!(form)
     };
     quote! {
         /// The `unique` rule of a form column, on the model's table and connection.

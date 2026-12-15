@@ -79,9 +79,10 @@ impl CustomPage for ReportsPage {
     const COMPONENT: &'static str = "Reports";
 
     fn authorize(user: &User) -> impl Future<Output = laravel::Result<Access>> + Send {
-        let access = match user.is_editor {
-            true => Access::allow(),
-            false => Access::deny("Only editors read the reports."),
+        let access = if user.is_editor {
+            Access::allow()
+        } else {
+            Access::deny("Only editors read the reports.")
         };
         async move { Ok(access) }
     }
@@ -187,9 +188,10 @@ impl<P: PanelPage<User = User>> PageAction<P> for Archive {
     }
 
     async fn authorize(user: &User) -> laravel::Result<Access> {
-        Ok(match user.is_editor {
-            true => Access::allow(),
-            false => Access::deny("Only editors archive."),
+        Ok(if user.is_editor {
+            Access::allow()
+        } else {
+            Access::deny("Only editors archive.")
         })
     }
 

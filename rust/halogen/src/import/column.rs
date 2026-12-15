@@ -183,15 +183,16 @@ impl Column {
         if self.related.is_some() {
             return Value::String(cell.to_owned());
         }
-        let value = match self.is_list {
-            true => Value::Array(
+        let value = if self.is_list {
+            Value::Array(
                 cell.split(self.separator)
                     .map(str::trim)
                     .filter(|item| !item.is_empty())
                     .map(|item| Value::String(item.to_owned()))
                     .collect(),
-            ),
-            false => Value::String(cell.to_owned()),
+            )
+        } else {
+            Value::String(cell.to_owned())
         };
         (self.decode)(value)
     }

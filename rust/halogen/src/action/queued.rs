@@ -420,9 +420,10 @@ pub async fn finish_run<U: PanelUser>(user: &U, run: &QueuedRun, batch: &Batch) 
     let panel = crate::panel::current::<U>().await?;
     let mut outcome = BulkOutcome::new(&run.keys);
     let mut toast = None;
-    let not_run = match batch.is_cancelled() {
-        true => panel.trans("actions.queued.cancelled", &[]),
-        false => panel.trans("actions.queued.not_run", &[]),
+    let not_run = if batch.is_cancelled() {
+        panel.trans("actions.queued.cancelled", &[])
+    } else {
+        panel.trans("actions.queued.not_run", &[])
     };
     for chunk in 0..run.chunks() {
         let outcomes: Option<Outcomes> = cache::pull(&run.outcome_key(chunk)).await?;

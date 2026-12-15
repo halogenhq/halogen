@@ -58,9 +58,10 @@ impl Transactions {
                 has_form_locked: #has_form_locked,
             }
         };
-        let sends_version = match version_check {
-            true => quote!(version.is_some()),
-            false => quote!(false),
+        let sends_version = if version_check {
+            quote!(version.is_some())
+        } else {
+            quote!(false)
         };
         // The keys of the related records that an update's version check saw and locked, which its
         // has-many repeaters' items pair with.

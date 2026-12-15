@@ -117,9 +117,10 @@ pub(super) fn record_writes(parts: RecordWrites) -> TokenStream {
         ) -> ::laravel::Result<::halogen::macro_support::SavedRecord> {
             let attributes = to_json(record)?;
             let title: ::core::option::Option<::std::string::String> = #record_title_attribute;
-            let (redirect, notification) = match created {
-                true => (#create_page_redirect, #created_notification),
-                false => (#edit_page_redirect, #saved_notification),
+            let (redirect, notification) = if created {
+                (#create_page_redirect, #created_notification)
+            } else {
+                (#edit_page_redirect, #saved_notification)
             };
             ::core::result::Result::Ok(::halogen::macro_support::SavedRecord {
                 key: route_key(&attributes)?,

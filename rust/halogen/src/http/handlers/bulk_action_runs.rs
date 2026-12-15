@@ -132,9 +132,10 @@ pub(crate) async fn store<U: PanelUser, I: PanelId>(
         return Ok(Redirect::back().into_response());
     }
     let query = request.uri().query().unwrap_or_default();
-    let max = match definition.queued {
-        true => MAX_QUEUED_RECORDS,
-        false => table.max_selectable_records,
+    let max = if definition.queued {
+        MAX_QUEUED_RECORDS
+    } else {
+        table.max_selectable_records
     };
     let Some(keys) = selected_up_to(&panel, &user, &**resource, (&selection, max), query).await? else {
         return Ok(Redirect::back().into_response());
@@ -189,16 +190,15 @@ pub(super) async fn bulk_undo<U: PanelUser>(
     ran: &[String],
 ) -> laravel::Result<Option<(NotificationAction, bool)>> {
     let slug = resource.identity().slug();
-    Ok(match action == BuiltinActionName::Delete.as_str() {
-        true => undo::offer_restore(panel, user, resource, slug, ran)
+    Ok(if action == BuiltinActionName::Delete.as_str() {
+        undo::offer_restore(panel, user, resource, slug, ran)
             .await?
-            .map(|action| (action, true)),
-        false => {
-            let ran: BTreeSet<&str> = ran.iter().map(String::as_str).collect();
-            undo::offer(panel, user, resource, slug, |key| ran.contains(key))
-                .await?
-                .map(|action| (action, false))
-        }
+            .map(|action| (action, true))
+    } else {
+        let ran: BTreeSet<&str> = ran.iter().map(String::as_str).collect();
+        undo::offer(panel, user, resource, slug, |key| ran.contains(key))
+            .await?
+            .map(|action| (action, false))
     })
 }
 
@@ -313,9 +313,10 @@ pub(crate) fn summary<U: PanelUser>(
         })
         .collect();
     let notification = Notification::new(message).status(status);
-    match reasons.is_empty() {
-        true => notification,
-        false => notification.body(reasons.join(" ")),
+    if reasons.is_empty() {
+        notification
+    } else {
+        notification.body(reasons.join(" "))
     }
 }
 

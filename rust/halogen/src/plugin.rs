@@ -697,12 +697,13 @@ pub(crate) enum Stylesheet {
 impl Stylesheet {
     /// The stylesheet at `url`: a path of the public directory, or a URL on another origin.
     pub(crate) fn new(url: Cow<'static, str>) -> Self {
-        match url.starts_with("https://") || url.starts_with("http://") {
-            true => Self::External(url),
-            false => Self::Public {
+        if url.starts_with("https://") || url.starts_with("http://") {
+            Self::External(url)
+        } else {
+            Self::Public {
                 url,
                 hash: Arc::default(),
-            },
+            }
         }
     }
 
@@ -759,9 +760,10 @@ impl Stylesheet {
                         .ok()
                         .map(content_hash)
                 };
-                match laravel::config().app.debug {
-                    true => read(),
-                    false => hash.get_or_init(read).clone(),
+                if laravel::config().app.debug {
+                    read()
+                } else {
+                    hash.get_or_init(read).clone()
                 }
             }
             Self::External(_) => None,
@@ -1691,10 +1693,7 @@ mod tests {
         }
 
         fn register(&self, panel: Panel<User>, config: &SuiteConfig) -> Panel<User> {
-            match config.audit {
-                true => panel.plugin::<Audit>(),
-                false => panel,
-            }
+            if config.audit { panel.plugin::<Audit>() } else { panel }
         }
     }
 

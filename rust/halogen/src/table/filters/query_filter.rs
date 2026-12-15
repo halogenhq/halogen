@@ -176,9 +176,10 @@ impl<M: 'static> TableFilter<M> for QueryFilter<M> {
     }
 
     fn constraint(&self, value: &FilterValue) -> Option<Constraint> {
-        match value.is_on() {
-            true => self.filter.queried(Argument::Value(value.clone())),
-            false => None,
+        if value.is_on() {
+            self.filter.queried(Argument::Value(value.clone()))
+        } else {
+            None
         }
     }
 
@@ -205,9 +206,10 @@ impl<M: 'static, I: Input + Sync> TableFilter<M> for QueryFilter<M, I> {
 
     fn constraint(&self, value: &FilterValue) -> Option<Constraint> {
         let form = self.form.as_ref()?;
-        match value.fields().is_some() && form.decodes(value) {
-            true => self.filter.queried(Argument::Value(value.clone())),
-            false => None,
+        if value.fields().is_some() && form.decodes(value) {
+            self.filter.queried(Argument::Value(value.clone()))
+        } else {
+            None
         }
     }
 

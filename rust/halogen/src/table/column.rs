@@ -173,9 +173,10 @@ impl Column {
     /// The model columns that a search of the column looks in: the column itself, or those that a
     /// computed column is `searchable_by`.
     pub fn search_columns(&self) -> Vec<&'static str> {
-        match self.search_columns.is_empty() {
-            true => vec![self.name],
-            false => self.search_columns.clone(),
+        if self.search_columns.is_empty() {
+            vec![self.name]
+        } else {
+            self.search_columns.clone()
         }
     }
 

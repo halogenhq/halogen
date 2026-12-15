@@ -328,9 +328,10 @@ pub fn fill_url<M>(url: String, data: FormData<M>) -> String {
         }
     }
     let query = query.finish();
-    match query.is_empty() {
-        true => url,
-        false => format!("{url}?{query}"),
+    if query.is_empty() {
+        url
+    } else {
+        format!("{url}?{query}")
     }
 }
 

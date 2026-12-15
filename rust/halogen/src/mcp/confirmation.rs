@@ -94,9 +94,10 @@ pub(super) async fn is_accepted<U: PanelUser>(call: &Call<'_, U>, tool: Tool) ->
         .into()),
         (ElicitationAction::Accept, Mode::Form) if confirmed => {
             let key = format!("halogen.mcp.confirmation:{}", state.id);
-            match cache::add(&key, true, LIFETIME_SECONDS.seconds()).await? {
-                true => Ok(true),
-                false => Err(invalid()),
+            if cache::add(&key, true, LIFETIME_SECONDS.seconds()).await? {
+                Ok(true)
+            } else {
+                Err(invalid())
             }
         }
         _ => Err(ToolError::new("cancelled", "Cancelled by the user: nothing ran.").into()),

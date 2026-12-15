@@ -48,15 +48,16 @@ pub(crate) fn declared_id(
 /// with `#[attribute(key = "..")]` when the name has letters outside ASCII.
 pub(crate) fn derived_id(ident: &Ident, attribute: &str, key: &str, name: &str) -> syn::Result<LitStr> {
     let id = names::kebab(name);
-    match names::is_kebab(&id) {
-        true => Ok(LitStr::new(&id, Span::call_site())),
-        false => Err(syn::Error::new_spanned(
+    if names::is_kebab(&id) {
+        Ok(LitStr::new(&id, Span::call_site()))
+    } else {
+        Err(syn::Error::new_spanned(
             ident,
             format!(
                 "`{name}` gives the ID `{id}`, which isn't in kebab case: declare one with \
                  `#[{attribute}({key} = \"..\")]`"
             ),
-        )),
+        ))
     }
 }
 

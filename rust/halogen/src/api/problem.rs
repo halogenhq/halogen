@@ -48,10 +48,12 @@ impl Problem {
         if let Some(invalid) = error.downcast_ref::<InvalidInput>() {
             return Self::invalid(invalid);
         }
-        let status = match error.is::<TooManyAttempts>() {
-            true => StatusCode::TOO_MANY_REQUESTS,
-            false if status.is_client_error() || status.is_server_error() => status,
-            false => error.status(),
+        let status = if error.is::<TooManyAttempts>() {
+            StatusCode::TOO_MANY_REQUESTS
+        } else if status.is_client_error() || status.is_server_error() {
+            status
+        } else {
+            error.status()
         };
         let mut problem = Self::status(status);
         if status.is_client_error() {
@@ -185,10 +187,7 @@ pub(crate) fn general(key: &str, error: laravel::Error) -> laravel::Error {
         .errors()
         .iter()
         .flat_map(|(name, messages)| {
-            let name = match name == key {
-                true => String::new(),
-                false => name.clone(),
-            };
+            let name = if name == key { String::new() } else { name.clone() };
             messages.iter().map(move |message| (name.clone(), message.clone()))
         })
         .fold(InvalidInput::new(), |general, (name, message)| {
@@ -218,9 +217,10 @@ pub(crate) fn under(base: &str, error: laravel::Error) -> laravel::Error {
         .errors()
         .iter()
         .flat_map(|(key, messages)| {
-            let key = match key.is_empty() {
-                true => base.to_owned(),
-                false => format!("{base}.{key}"),
+            let key = if key.is_empty() {
+                base.to_owned()
+            } else {
+                format!("{base}.{key}")
             };
             messages.iter().map(move |message| (key.clone(), message.clone()))
         })

@@ -12,6 +12,9 @@ keywords = ["admin-panel", "laravel", "react", "inertia", "renderer"]
 categories.workspace = true
 include = ["/src", "/dist", "/stubs", "/README.md", "/LICENSE.md"]
 
+[lints]
+workspace = true
+
 [dependencies]
 halogen = { path = "../halogen", version = "0.3.0", default-features = false }
 laravel-rust.workspace = true

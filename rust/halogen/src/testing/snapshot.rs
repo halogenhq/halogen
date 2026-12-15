@@ -94,9 +94,10 @@ fn redact_user_defaults(form: &mut Value, defaults: &Map<String, Value>) {
                 .and_then(Value::as_str)
                 .is_some_and(|name| defaults.contains_key(name));
             for (key, value) in object {
-                match is_user_default && key == "default" {
-                    true => *value = Value::String("[default_with]".into()),
-                    false => redact_user_defaults(value, defaults),
+                if is_user_default && key == "default" {
+                    *value = Value::String("[default_with]".into());
+                } else {
+                    redact_user_defaults(value, defaults);
                 }
             }
         }
@@ -113,9 +114,10 @@ fn redact(value: &mut Value, app_url: &str) {
     match value {
         Value::Object(object) => {
             for (key, value) in object {
-                match is_secret(key) {
-                    true => *value = Value::String(REDACTED.into()),
-                    false => redact(value, app_url),
+                if is_secret(key) {
+                    *value = Value::String(REDACTED.into());
+                } else {
+                    redact(value, app_url);
                 }
             }
         }

@@ -232,9 +232,10 @@ impl<U: PanelUser> AnyPage<U> for RegisteredCluster<U> {
 
     fn authorize<'a>(&'a self, user: &'a U) -> BoxFuture<'a, Access> {
         Box::pin(async move {
-            Ok(match self.can_access(user).await? {
-                true => Access::allow(),
-                false => Access::deny(""),
+            Ok(if self.can_access(user).await? {
+                Access::allow()
+            } else {
+                Access::deny("")
             })
         })
     }
@@ -419,9 +420,10 @@ pub(crate) async fn member_props<U: PanelUser>(
         let badges = inertia::defer(async move || sub_navigation_badges(&panel, &user, cluster.slug).await);
         props.insert(
             "subNavigationBadges",
-            match listeners.is_empty() {
-                true => badges,
-                false => crate::broadcast::live(badges, &listeners),
+            if listeners.is_empty() {
+                badges
+            } else {
+                crate::broadcast::live(badges, &listeners)
             },
         );
     }

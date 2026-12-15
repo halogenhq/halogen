@@ -198,11 +198,11 @@ impl BootChecks {
     pub(crate) fn dashboard<D: Dashboard>(&mut self, dashboard: &RegisteredDashboard<D>) {
         let name = short_name::<D>();
         let owner = self.owner(name);
-        match RegisteredDashboard::<D>::is_home() {
-            true => self
-                .slugs
-                .extend(["", "actions", "fields"].map(|slug| (owner.clone(), slug.to_owned()))),
-            false => self.slugs.push((owner, AnyPage::slug(dashboard).to_owned())),
+        if RegisteredDashboard::<D>::is_home() {
+            self.slugs
+                .extend(["", "actions", "fields"].map(|slug| (owner.clone(), slug.to_owned())));
+        } else {
+            self.slugs.push((owner, AnyPage::slug(dashboard).to_owned()));
         }
         self.custom_widgets(name, dashboard.widgets());
         let schema = dashboard.schema();
@@ -309,9 +309,10 @@ impl BootChecks {
     /// that it doesn't register.
     pub(crate) fn start_plugin(&mut self, id: &'static str, name: &'static str, schema: u32) -> bool {
         if let Some((_, other)) = self.plugins.iter().find(|(other, _)| *other == id) {
-            self.problems.push(match *other == name {
-                true => format!("the `{id}` plugin ({name}) is added twice: add it once"),
-                false => format!("the plugins {other} and {name} share the ID `{id}`: give each its own"),
+            self.problems.push(if *other == name {
+                format!("the `{id}` plugin ({name}) is added twice: add it once")
+            } else {
+                format!("the plugins {other} and {name} share the ID `{id}`: give each its own")
             });
             return false;
         }
@@ -375,9 +376,12 @@ impl BootChecks {
             })
             .collect();
         for (owner, component, is_page) in plugin.renders {
-            let listed = loaded.iter().any(|module| match is_page {
-                true => module.pages.contains(&component.as_str()),
-                false => module.components.contains(&component.as_str()),
+            let listed = loaded.iter().any(|module| {
+                if is_page {
+                    module.pages.contains(&component.as_str())
+                } else {
+                    module.components.contains(&component.as_str())
+                }
             });
             if listed {
                 continue;

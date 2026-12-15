@@ -35,9 +35,10 @@ pub(super) fn tenancy(args: &Args, resource: &Ident, user: &syn::Path, lists_its
         }
     };
     let (Some(tenant), Some(path)) = (&args.tenancy.tenant, &args.tenancy.ownership) else {
-        let ownership = match args.tenancy.without_tenant_scope {
-            true => quote!(::halogen::tenancy::TenantOwnership::Shared),
-            false => quote!(::halogen::tenancy::TenantOwnership::Undeclared),
+        let ownership = if args.tenancy.without_tenant_scope {
+            quote!(::halogen::tenancy::TenantOwnership::Shared)
+        } else {
+            quote!(::halogen::tenancy::TenantOwnership::Undeclared)
         };
         let scoped_query = lists_itself.then(|| {
             quote! {
@@ -366,9 +367,10 @@ pub(super) fn tenancy(args: &Args, resource: &Ident, user: &syn::Path, lists_its
                 .filter(::laravel::db::col(qualified(key)).eq(key_of(record)))
                 .exists()
                 .await?;
-            match owned {
-                true => ::core::result::Result::Ok(()),
-                false => ::core::result::Result::Err(::laravel::abort(403)),
+            if owned {
+                ::core::result::Result::Ok(())
+            } else {
+                ::core::result::Result::Err(::laravel::abort(403))
             }
         }
 

@@ -81,19 +81,20 @@ fn find_viewed(user: &syn::Path, entries: &[EntryRelation]) -> TokenStream {
             ))
         })
         .collect();
-    let body = match aggregates.is_empty() {
-        true => quote! {
+    let body = if aggregates.is_empty() {
+        quote! {
             let _ = (infolist, section, related);
             find(user, key, scope).await
-        },
-        false => quote! {
+        }
+    } else {
+        quote! {
             let key = ::halogen::macro_support::parse_key::<RouteKey>(key)?;
             let mut builder = by_route_key(user, key, scope);
             if let ::core::option::Option::Some(infolist) = infolist {
                 #(#aggregates)*
             }
             first(builder).await?.ok_or_else(|| ::laravel::abort(404))
-        },
+        }
     };
     quote! {
         /// The record that the View page shows, found as `find` finds it, with the aggregates that the

@@ -180,10 +180,7 @@ impl<M: 'static> QueryBuilder<M> {
                 .copied()
                 .find(|offered| offered.as_str() == operator)?;
             let applied = constraint.constraint(operator, fields.get("value"))?;
-            constraints.push(match inverse {
-                false => applied,
-                true => inverted(applied),
-            });
+            constraints.push(if inverse { inverted(applied) } else { applied });
         }
         Some(constraints)
     }

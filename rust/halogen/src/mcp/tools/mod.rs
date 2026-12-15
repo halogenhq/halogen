@@ -583,9 +583,10 @@ impl ToolError {
         let has_details = !self.details.is_empty();
         let message = self.message.clone();
         let value = json!(Payload::<()>::Error(self));
-        let text = match has_details {
-            true => format!("{message}\n\n{}", untrusted("the error's details", &value)),
-            false => message,
+        let text = if has_details {
+            format!("{message}\n\n{}", untrusted("the error's details", &value))
+        } else {
+            message
         };
         let mut result = CallToolResult::structured_error(value);
         result.content = vec![ContentBlock::text(text)];

@@ -324,9 +324,10 @@ impl Undone {
             lines.push(count("actions.undo.refused", self.refused));
         }
         let toast = Notification::new(title).status(self.status());
-        match lines.is_empty() {
-            true => toast,
-            false => toast.body(lines.join(" ")),
+        if lines.is_empty() {
+            toast
+        } else {
+            toast.body(lines.join(" "))
         }
     }
 }

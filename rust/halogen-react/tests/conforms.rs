@@ -19,12 +19,13 @@ fn the_stubs_are_the_packages() {
     files.sort_unstable();
     let mut copies: Vec<String> = React::STUBS
         .iter()
-        .map(
-            |(name, _)| match name.starts_with("component.") || name.starts_with("page.") {
-                true => format!("{name}.tsx.stub"),
-                false => format!("{name}.stub"),
-            },
-        )
+        .map(|(name, _)| {
+            if name.starts_with("component.") || name.starts_with("page.") {
+                format!("{name}.tsx.stub")
+            } else {
+                format!("{name}.stub")
+            }
+        })
         .collect();
     copies.sort_unstable();
     assert_eq!(copies, files, "each stub of packages/react/stubs, and no other");

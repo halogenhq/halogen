@@ -101,13 +101,15 @@ impl<U: PanelUser, T> TestAccessToken<'_, U, T> {
             resources,
             expires_in,
         } = self;
-        let scopes = match scopes.is_empty() {
-            true => BTreeSet::from([Scope::Read]),
-            false => scopes,
+        let scopes = if scopes.is_empty() {
+            BTreeSet::from([Scope::Read])
+        } else {
+            scopes
         };
-        let grant = match resources.is_empty() {
-            true => Grant::new(scopes),
-            false => Grant::new(scopes).only(resources),
+        let grant = if resources.is_empty() {
+            Grant::new(scopes)
+        } else {
+            Grant::new(scopes).only(resources)
         };
         panel
             .scope(async || {

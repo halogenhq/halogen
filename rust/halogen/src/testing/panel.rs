@@ -352,9 +352,10 @@ impl<'a, U, T> TestPanel<'a, U, T> {
     /// The URL of the resource's create page, such as `/admin/posts/create`, or, for a simple
     /// resource, of its list with the create modal open, such as `/admin/tags?create=1`.
     pub fn create_url<R: Resource<U> + Default>(&self) -> String {
-        match R::default().identity().is_simple() {
-            true => self.modal_url::<R>("create", "1"),
-            false => self.url::<R>("/create"),
+        if R::default().identity().is_simple() {
+            self.modal_url::<R>("create", "1")
+        } else {
+            self.url::<R>("/create")
         }
     }
 
@@ -367,9 +368,10 @@ impl<'a, U, T> TestPanel<'a, U, T> {
     /// or, for a simple resource, of its list with the record's edit modal open, such as
     /// `/admin/tags?edit=1`.
     pub fn edit_url<R: Resource<U> + Default>(&self, key: impl Display) -> String {
-        match R::default().identity().is_simple() {
-            true => self.modal_url::<R>("edit", &key.to_string()),
-            false => self.record_url::<R>(key, "/edit"),
+        if R::default().identity().is_simple() {
+            self.modal_url::<R>("edit", &key.to_string())
+        } else {
+            self.record_url::<R>(key, "/edit")
         }
     }
 
@@ -465,9 +467,10 @@ impl<'a, U, T> TestPanel<'a, U, T> {
             .into_pairs()
             .map(|(column, header)| (format!("mapping[{column}]"), header))
             .collect();
-        let name = match file.as_ref().starts_with(b"PK\x03\x04") {
-            true => "import.xlsx",
-            false => "import.csv",
+        let name = if file.as_ref().starts_with(b"PK\x03\x04") {
+            "import.xlsx"
+        } else {
+            "import.csv"
         };
         self.app
             .post(self.url::<R>("/imports"))
@@ -1342,9 +1345,10 @@ impl<U, M: ModelResource> TestRelationManager<'_, U, M> {
     /// `/admin/posts/1/comments`, or else the edit page with its tab open, `?relation=posts`. Either
     /// sends its table with the page.
     pub fn page_url(&self) -> String {
-        match self.is_page {
-            true => self.page_url_with(""),
-            false => self.page_url_with(&format!("{RELATION}={}", self.relation)),
+        if self.is_page {
+            self.page_url_with("")
+        } else {
+            self.page_url_with(&format!("{RELATION}={}", self.relation))
         }
     }
 
@@ -1360,9 +1364,10 @@ impl<U, M: ModelResource> TestRelationManager<'_, U, M> {
     /// [`assert_halogen_partial_reload`](super::AssertsHalogenPages::assert_halogen_partial_reload).
     #[track_caller]
     pub fn reload(&self, version: &str) -> TestRequest {
-        let component = match self.is_page {
-            true => PageComponent::ResourcesRelated,
-            false => PageComponent::ResourcesEdit,
+        let component = if self.is_page {
+            PageComponent::ResourcesRelated
+        } else {
+            PageComponent::ResourcesEdit
         };
         self.app
             .get(self.page_url_with(""))
@@ -1503,9 +1508,10 @@ impl<U, M: ModelResource> TestRelationManager<'_, U, M> {
             .into_pairs()
             .map(|(column, header)| (format!("mapping[{column}]"), header))
             .collect();
-        let name = match file.as_ref().starts_with(b"PK\x03\x04") {
-            true => "import.xlsx",
-            false => "import.csv",
+        let name = if file.as_ref().starts_with(b"PK\x03\x04") {
+            "import.xlsx"
+        } else {
+            "import.csv"
         };
         self.app
             .post(self.url("/imports"))
@@ -1523,13 +1529,15 @@ impl<U, M: ModelResource> TestRelationManager<'_, U, M> {
             .into_iter()
             .filter(|part| !part.is_empty())
             .collect();
-        let page = match self.is_page {
-            true => format!("{}/{}", self.record, relation_slug(self.relation)),
-            false => format!("{}/edit", self.record),
+        let page = if self.is_page {
+            format!("{}/{}", self.record, relation_slug(self.relation))
+        } else {
+            format!("{}/edit", self.record)
         };
-        match query.is_empty() {
-            true => page,
-            false => format!("{page}?{}", query.join("&")),
+        if query.is_empty() {
+            page
+        } else {
+            format!("{page}?{}", query.join("&"))
         }
     }
 }

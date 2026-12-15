@@ -524,9 +524,10 @@ pub(crate) fn is_connected<U>(panel: &AnyPanel<U>) -> bool {
 /// page to connect to.
 pub(crate) fn websocket_origin(connection: &schema::props::Broadcasting) -> String {
     let scheme = if connection.force_tls { "wss" } else { "ws" };
-    let host = match connection.ws_host.contains(':') {
-        true => format!("[{}]", connection.ws_host),
-        false => connection.ws_host.clone(),
+    let host = if connection.ws_host.contains(':') {
+        format!("[{}]", connection.ws_host)
+    } else {
+        connection.ws_host.clone()
     };
     format!("{scheme}://{host}:{}", connection.ws_port)
 }

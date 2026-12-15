@@ -303,9 +303,10 @@ impl<U: Send + Sync + 'static> RecordLessAction<U> {
                 _ => ActionState::Hidden,
             };
         }
-        match self.is_disabled() {
-            true => ActionState::Disabled { tooltip: None },
-            false => ActionState::Enabled,
+        if self.is_disabled() {
+            ActionState::Disabled { tooltip: None }
+        } else {
+            ActionState::Enabled
         }
     }
 

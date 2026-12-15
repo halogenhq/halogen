@@ -45,9 +45,10 @@ pub(super) fn nesting(args: &Args, context: &Context) -> Nesting {
     } = *context;
     let (Some(parent), Some(relation)) = (&args.parent, &args.parent_relationship) else {
         // A simple resource's list opens its create and edit modals.
-        let (page_url, simple) = match args.simple {
-            true => (quote!(simple_url), quote!(true)),
-            false => (quote!(url), quote!(false)),
+        let (page_url, simple) = if args.simple {
+            (quote!(simple_url), quote!(true))
+        } else {
+            (quote!(url), quote!(false))
         };
         // A built-in action's URL names the registration that the request reaches the resource through.
         let registration_slug = match &args.configuration {

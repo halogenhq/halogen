@@ -340,10 +340,7 @@ pub(crate) async fn bind_on<'a, U: PanelUser>(
         .find(|registered| registered.manager().relationship() == relation)
         .ok_or_else(|| laravel::abort(404))?;
     let manager = registered.manager();
-    let page = match registered.is_page() {
-        true => Operation::View,
-        false => page,
-    };
+    let page = if registered.is_page() { Operation::View } else { page };
     let owner = resource
         .authorization()
         .owner(user, ResourcePage::of_record(page, key))

@@ -22,10 +22,12 @@ pub(super) fn sanitize(format: ContentFormat, rules: &Rules, nullable: bool, val
         (_, Value::Null) => Value::Null,
         (ContentFormat::Html, Value::String(html)) => {
             let html = settle_nodes(&html_builder(rules).clean(&html).to_string(), rules);
-            match is_blank_html(&html) {
-                true if nullable => Value::Null,
-                true => Value::String(String::new()),
-                false => Value::String(html),
+            if !is_blank_html(&html) {
+                Value::String(html)
+            } else if nullable {
+                Value::Null
+            } else {
+                Value::String(String::new())
             }
         }
         (ContentFormat::Html | ContentFormat::Markdown, value) => value,
@@ -339,9 +341,10 @@ pub(crate) fn settle_nodes(html: &str, rules: &Rules) -> String {
             settled.push_str(tag);
             continue;
         };
-        match settle_node(name, &mut attributes, rules) {
-            true => settled.push_str(&opening_tag(name, &attributes)),
-            false => dropped = 1,
+        if settle_node(name, &mut attributes, rules) {
+            settled.push_str(&opening_tag(name, &attributes));
+        } else {
+            dropped = 1;
         }
     }
     settled
@@ -598,9 +601,10 @@ fn sanitize_mark(mark: &Value, rules: &Rules) -> Option<Value> {
         kind => {
             let allowed = Rules::plugin_attributes(&rules.marks, kind)?;
             let attrs = plugin_attrs(attrs, allowed);
-            Some(match attrs.is_empty() {
-                true => json!({ "type": kind }),
-                false => json!({ "type": kind, "attrs": attrs }),
+            Some(if attrs.is_empty() {
+                json!({ "type": kind })
+            } else {
+                json!({ "type": kind, "attrs": attrs })
             })
         }
     }

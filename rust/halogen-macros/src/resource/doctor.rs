@@ -46,9 +46,10 @@ pub(super) fn doctor(args: &Args, user: &syn::Path) -> TokenStream {
             let meta = <ResourceModel as ::laravel::model::Model>::META;
             let connection = ::halogen::macro_support::connection::<ResourceModel>()?;
             let columns = connection.schema().columns(meta.table).await?;
-            let rows = match columns.is_empty() {
-                true => 0,
-                false => ResourceModel::query().count().await?,
+            let rows = if columns.is_empty() {
+                0
+            } else {
+                ResourceModel::query().count().await?
             };
             ::core::result::Result::Ok(::halogen::macro_support::Inspection {
                 table: meta.table,

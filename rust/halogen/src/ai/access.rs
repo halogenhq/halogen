@@ -132,9 +132,10 @@ fn scoped(grant: &Grant, slug: &str, access: &dyn AiAccess, operation: &Operatio
 
 /// The decision of a policy's answer.
 fn policy(access: Access) -> Decision {
-    match access.allowed() {
-        true => Decision::Allowed,
-        false => Decision::Denied(access),
+    if access.allowed() {
+        Decision::Allowed
+    } else {
+        Decision::Denied(access)
     }
 }
 

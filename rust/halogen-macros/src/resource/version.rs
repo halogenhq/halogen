@@ -116,19 +116,20 @@ impl Version {
         });
         // An action that requires a version compares the record's own token, from its version column or
         // `updated_at`, or else from its edit record, which the row's state and the run read alike.
-        let current_version = match version_check {
-            true => quote! {
+        let current_version = if version_check {
+            quote! {
                 /// The record's version token (D24), which an action that requires one compares.
                 fn current_version(resource: &#resource, model: &ResourceModel) -> ::laravel::Result<::core::option::Option<Value>> {
                     ::core::result::Result::Ok(::core::option::Option::Some(version_of(model, &edit_record(resource, model)?)))
                 }
-            },
-            false => quote! {
+            }
+        } else {
+            quote! {
                 /// A resource without its version check has no version token for an action to compare.
                 fn current_version(_: &#resource, _: &ResourceModel) -> ::laravel::Result<::core::option::Option<Value>> {
                     ::core::result::Result::Ok(::core::option::Option::None)
                 }
-            },
+            }
         };
         let check_version_field = version_check.then(|| {
             quote! {

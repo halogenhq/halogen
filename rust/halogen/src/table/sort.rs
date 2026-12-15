@@ -173,9 +173,10 @@ pub fn sort_param(levels: &[SortLevel]) -> String {
 
 /// One level as the query string writes it: `name`, or `-name` from the highest value down.
 pub fn level_param(level: &SortLevel) -> String {
-    match level.descending {
-        true => format!("-{}", level.name),
-        false => level.name.clone(),
+    if level.descending {
+        format!("-{}", level.name)
+    } else {
+        level.name.clone()
     }
 }
 

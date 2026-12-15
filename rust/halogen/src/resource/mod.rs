@@ -187,9 +187,10 @@ impl RecordOptions {
 
     /// The columns that the search looks in: the title column unless `searchable_columns` sets them.
     pub fn search_columns(&self) -> &[&'static str] {
-        match self.search_columns.is_empty() {
-            true => std::slice::from_ref(&self.title),
-            false => &self.search_columns,
+        if self.search_columns.is_empty() {
+            std::slice::from_ref(&self.title)
+        } else {
+            &self.search_columns
         }
     }
 

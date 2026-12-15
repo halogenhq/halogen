@@ -350,9 +350,10 @@ pub(crate) async fn fetch<T: DeserializeOwned>(url: &str, max_bytes: usize) -> R
             .await
             .map_err(|error| classify(url, &error))?;
         if response.status() != 200 {
-            return Err(match response.server_error() {
-                true => FetchError::Unavailable(format!("`{url}` answered {}", response.status())),
-                false => FetchError::Refused(format!("`{url}` answered {}, not 200", response.status())),
+            return Err(if response.server_error() {
+                FetchError::Unavailable(format!("`{url}` answered {}", response.status()))
+            } else {
+                FetchError::Refused(format!("`{url}` answered {}, not 200", response.status()))
             });
         }
         let too_large = || FetchError::Refused(format!("`{url}` served more than {max_bytes} bytes"));

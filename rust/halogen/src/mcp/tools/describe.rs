@@ -119,22 +119,23 @@ async fn describe<U: PanelUser>(call: &Call<'_, U>, resource: &dyn Resource<U>) 
         .panel
         .parent_of(resource)
         .map(|parent| json!({ "resource": parent.identity().slug(), "required": true }));
-    let create = match tools.contains(&Tool::CreateRecord.name()) {
-        false => Value::Null,
-        true if !schema.create_requires.is_empty() => {
-            tools.retain(|&tool| tool != Tool::CreateRecord.name());
-            json!({
-                "unavailable": format!(
-                    "A record can't be created here: it requires {}, which only the panel's pages fill.",
-                    schema.create_requires.join(", ")
-                ),
-            })
-        }
-        true => schema.create,
+    let create = if !tools.contains(&Tool::CreateRecord.name()) {
+        Value::Null
+    } else if schema.create_requires.is_empty() {
+        schema.create
+    } else {
+        tools.retain(|&tool| tool != Tool::CreateRecord.name());
+        json!({
+            "unavailable": format!(
+                "A record can't be created here: it requires {}, which only the panel's pages fill.",
+                schema.create_requires.join(", ")
+            ),
+        })
     };
-    let update = match tools.contains(&Tool::UpdateRecord.name()) {
-        true => schema.update,
-        false => Value::Null,
+    let update = if tools.contains(&Tool::UpdateRecord.name()) {
+        schema.update
+    } else {
+        Value::Null
     };
     let actions: Vec<Value> = schema
         .actions
