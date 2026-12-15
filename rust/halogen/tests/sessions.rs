@@ -55,7 +55,7 @@ fn create() -> Application {
 }
 
 fn write(app: &Application, note: &str) -> TestRequest {
-    app.post(&format!("/admin/notes/{note}")).acting_as(&EDITOR)
+    app.post(format!("/admin/notes/{note}")).acting_as(&EDITOR)
 }
 
 fn visit(app: &Application, path: &str) -> TestRequest {
