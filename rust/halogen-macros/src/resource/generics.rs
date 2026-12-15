@@ -142,12 +142,6 @@ impl UserParameter {
     pub(crate) fn declared_names(&self, tokens: TokenStream) -> TokenStream {
         rename_tokens(tokens, &self.internal, &self.declared)
     }
-
-    /// `tokens` with the declared name to the internal one, for an argument of the macro's that the
-    /// generated code reads, such as a record page's `resource = BoardResource<U>`.
-    pub(crate) fn internal_names(&self, tokens: TokenStream) -> TokenStream {
-        rename_tokens(tokens, &self.declared, &self.internal)
-    }
 }
 
 /// The user's type: the block's user parameter, or else `user`, `crate::models::User` by default. A
