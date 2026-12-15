@@ -83,7 +83,7 @@ export default function StockLevel({ value }: CustomColumnProps<unknown, number>
 | `variant` | `card` by default, `compact` for tighter padding or `flat` without a card |
 | `secondary` | Puts a card on the inset surface |
 | `aside` | Sets the title beside the content once the section is wide enough for both |
-| `collapsible` | Adds a toggle at the header's end |
+| `collapsible` | Adds a toggle at the header's end. The `title` names it, so a collapsible section needs one. |
 | `open`, `defaultOpen`, `onOpenChange` | Control the toggle, or set how it starts |
 
 A collapsed section keeps its content mounted, so its fields still submit.

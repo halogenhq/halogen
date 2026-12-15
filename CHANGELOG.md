@@ -61,9 +61,9 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - Go: `Panel.SocialLogin` takes only providers, and the user type finds its account through `accounts.HasSocialLogin`'s `FindForSocialLogin`.
 - Go: `TextColumn.Description`, `FileUpload.StoreFileNamesIn`, the fields' `DeriveFrom`, the form `Tab.BadgeCount`, `Table.DefaultSort`, the table `Tab.Filter` and `Tab.Constraint`, `Indicator.Removing`, `action.NewCopyClientAction` and `action.NewSetClientAction` take typed field pointers.
 - Go: `TextColumn` and `TextEntry` share one formatter, so a text entry gets the column's boot checks, and `schema.TextColumn` and `schema.TextEntry` embed `schema.TextFormat` with the wire unchanged.
-- Every setter of shown words takes a label: `impl Into<Label>` in Rust, `i18n.Words` in Go, whose catalog key is read in the request's locale.
+- Every setter of shown words takes a label: `impl Into<Label>` in Rust, `i18n.Words` in Go, whose catalog key is read in the request's locale. An empty state's heading and, in Go, a repeater's table column are labels too.
 - A field's helper text, hint and text slot take a catalog's key beside words and Markdown: Rust's `form::Text` converts from any `Catalog` key, and Go's `form.NewTextSlot` takes an `i18n.Label`.
-- Navigation groups match by their label's key: the catalog's key for a catalog label, the words otherwise.
+- Navigation groups match by their label: the catalog and its key for a catalog label, the words otherwise.
 - `PanelPage`'s and `Cluster`'s navigation group is `fn navigation_group() -> Option<Label>`, and `NavigationGroup::new`, `NavigationItem::group`, `PageOptions::navigation_group` and `ResourceNavigation::navigation_group` use a `Label`.
 - `#[derive(HasLabel)]` converts the enum into a `Label`, so it names a group or any other label.
 - Every Rust setter of a length of time takes `impl Into<laravel::time::ZonedDateTimeArithmetic>`, a `Span` or a `std::time::Duration`; a month counts from now.
@@ -78,16 +78,17 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - The View page asks the policy's `view` when it has one, and its `update` when it doesn't.
 - Halogen's `search` feature enables laravel-rust's `search`, and `search_mode(SearchMode::Engine)` without `search_engine` is a boot problem.
 - `halogen-macros` builds on syn 3.
-- An action's modal, a row's expansion and a record's View in a modal are JSON endpoints: `GET {resource}/action-modal`, `/expansion` and `/record-view`, and a relation manager's `/action-modal`.
+- An action's modal, a row's expansion and a record's View in a modal are JSON endpoints under the record: `GET {resource}/{key}/action-modal`, `/{key}/expansion` and `/{key}/record-view`, and a relation manager's `/{related}/action-modal`. A record page or a nested resource can't take one of their names as its slug.
 - `ResourceRecord` declares `$title` and `$cells`.
 - `ActionButton` takes `view`, `size` and `outlined` in place of `appearance`, and a button without a color is neutral.
-- `Section` is the panel's own: a named `group` whose toggle is a button at the header's end, with `icon`, `headingLevel`, `secondary`, `footer`, `open` and `onOpenChange`.
+- `Section` is the panel's own: a named `group` whose toggle is a button at the header's end, named by the `title` that a `collapsible` section needs, with `icon`, `headingLevel`, `secondary`, `footer`, `open` and `onOpenChange`.
 - `@halogenhq/react`'s `DialogContent` and `SheetContent` name their close button in the panel's language.
 - Every schema color draws through the `--tone` variables, and `colorClass` returns the class that binds them.
 - The test kit's field helpers take a column, an input's key or a `FieldPath`: `form_field`, `assert_form_field_*`, `options`, `option_form`, `create_option`, `edit_option_form`, `update_option`, `upload`, `edit_upload`, `page_options`, `page_upload`, `record_page_options`, `record_page_upload` and `TestRelationManager::options`. `form_field` and `assert_form_field_*` need a page typed by `resource::<R>()`, and `page_options` serves a schema page's fields, where a dashboard's filters take `dashboard_options`.
 - `assert_infolist_entry_exists`, `assert_infolist_entry_hidden` and `assert_infolist_entry_state` take a column, an input's key or an `EntryName`; `column_options` takes a column, and `LoggedActivity::change` and `changed` a column or a `FieldPath`; `assert_halogen_invalid` and `assert_precognition_invalid` take columns, as `[Comment::status]`.
 - `TestPanel::action_modal::<R, A>(key)` and `footer_action_modal::<R, A, F>(key, parent)` read the modal's endpoint without an asset version, and `AssertsHalogenJson::assert_action_modal` returns its `ActionModal`.
 - Go: `halogentest.ActionModal` and `FooterActionModal` take the resource's list path and read the modal's endpoint, whose JSON holds `fill` at its root.
+- The kits find a field of a repeater's or a builder's items by its path, Rust's `FieldPath::item` and `FieldPath::block` and Go's `"speakers.name"`, and `submitted()` and `Submitted` send the items that the form starts with.
 - `acting_as_past_challenge(&user)` on `TestRequest`, `TestFormState` and `TestFormAction` acts as the user past the multi-factor challenge.
 - The test kit's traits on the framework's fakes and requests are named as verb phrases: `AssertsHalogenBroadcasts`, `AssertsCollaboration`, `AssertsQueuedExports`, `AssertsQueuedActions`, `AssertsDatabaseNotifications`, `AssertsDiscussionNotifications`, `AssertsDiscussionBroadcasts`, `AssertsDiscussionMail`, `ReadsEmailChangeLinks`, `ReadsEmailAuthenticationCodes` and `MakesPrecognitiveRequests`.
 - `assert_activity_logged` and `assert_activity_not_logged` are `TestPanel`'s own methods.
@@ -124,6 +125,9 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Fixed
 
+- A bulk run that sends `keys` beside `all`, or `except` without it, is refused: a `400` in the panel and a `422` on `selection` in the HTTP API.
+- A repeater's and a builder's fields read their labels in the request's locale, as does the error over a type of block's `max_items`.
+- A relation manager that takes `AttachAction`, `DetachAction` or their kin from another function is a boot problem rather than an action that writes nothing.
 - Go: a simple page of a table source or of the Activity page links its next and previous pages with the list's search, sort and filters.
 
 ## [0.3.0] - 2026-12-15

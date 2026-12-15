@@ -318,7 +318,7 @@ The tables below list the page-specific properties from `pages.schema.json`. Nul
 
 ### Record view
 
-A View action that opens in a modal, and a row that previews its record, read this object from `{resource}/record-view` rather than a page's props.
+A View action that opens in a modal, and a row that previews its record, read this object from [`{resource}/{key}/record-view`](routes.md#record-reads) rather than a page's props.
 
 | Property | Presence | Meaning |
 |---|---|---|
