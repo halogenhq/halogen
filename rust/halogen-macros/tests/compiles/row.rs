@@ -18,11 +18,15 @@ impl TableSource<()> for Report {
     const SORTABLE: &'static [&'static str] = &["clicks", "url"];
 
     async fn records(&self, _query: &SourceQuery, _user: &()) -> laravel::Result<SourcePage<CrawlError>> {
-        Ok(SourcePage { rows: Vec::new(), total: Some(0) })
+        Ok(SourcePage {
+            rows: Vec::new(),
+            total: Some(0),
+        })
     }
 }
 
-fn main() {
+#[test]
+fn a_row_is_keyed_by_its_field() {
     let table = Table::<CrawlError>::new().columns((
         TextColumn::new(CrawlError::url),
         TextColumn::new(CrawlError::clicks).sortable(),

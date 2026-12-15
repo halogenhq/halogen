@@ -19,7 +19,8 @@ pub struct SiteSettingsCluster;
 const _: &str = <WebsiteCluster as halogen::Cluster>::SLUG;
 const WEBSITE: ClusterInfo = ClusterInfo::of::<WebsiteCluster>();
 
-fn main() {
+#[test]
+fn a_cluster_names_itself() {
     assert_eq!(WebsiteCluster::title().text(), "Website");
     assert_eq!(WebsiteCluster::navigation_label().text(), "Website");
     assert_eq!(WebsiteCluster::breadcrumb().text(), "Site");

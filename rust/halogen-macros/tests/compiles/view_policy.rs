@@ -1,16 +1,9 @@
 //! The View page asks the policy's own `view`, and `update` when the policy has none, with no
 //! argument that says which.
 
-#[path = "../support/mod.rs"]
-mod support;
-
-mod models {
-    pub use super::support::User;
-}
-
+use crate::support::{Category, CategoryPolicy, Post, PostPolicy};
 use halogen::form::{Form, TextInput};
 use halogen::table::{Table, TextColumn};
-use support::{Category, CategoryPolicy, Post, PostPolicy};
 
 /// `PostPolicy::view` authorizes a post's View page.
 #[halogen::resource(model = Post, policy = PostPolicy)]
@@ -35,5 +28,3 @@ impl halogen::ResourceHooks for CategoryResource {
         table.columns((TextColumn::new(Category::name),))
     }
 }
-
-fn main() {}
