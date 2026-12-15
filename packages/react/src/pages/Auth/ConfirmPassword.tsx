@@ -1,4 +1,5 @@
 import { translator, type AuthConfirmPasswordProps, type MessageKey, type SharedProps } from '@halogenhq/core';
+import { getPasskey, isPasskeySupported } from '@halogenhq/core/multi-factor-authentication';
 import { Form, Link, router } from '@inertiajs/react';
 import { useState } from 'react';
 import { CodeField } from '@/components/multi-factor-authentication';
@@ -9,7 +10,6 @@ import { Field, FieldError, FieldGroup, FieldLabel, FieldSeparator } from '@/com
 import { Input } from '@/components/ui/input';
 import { cn } from '@/lib/cn';
 import { useTranslator } from '@/lib/i18n';
-import { getPasskey, isPasskeySupported } from '@/lib/passkeys';
 import { toast } from '@/lib/toast';
 import type { LayoutProps } from '@/types';
 import { controlSurface, fieldSurface } from '@/components/fields/control-state';

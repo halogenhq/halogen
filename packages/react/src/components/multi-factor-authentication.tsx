@@ -10,6 +10,7 @@ import {
     type OneTimeCodeInput,
     type RegisteredPasskey,
 } from '@halogenhq/core';
+import { createPasskey, isPasskeySupported, qrCode } from '@halogenhq/core/multi-factor-authentication';
 import { Form, router, usePage } from '@inertiajs/react';
 import { CopyIcon, KeyRoundIcon, LoaderCircleIcon, MailIcon, ShieldCheckIcon, SmartphoneIcon } from 'lucide-react';
 import { useRef, useState, type ReactNode } from 'react';
@@ -38,8 +39,6 @@ import { Input } from '@/components/ui/input';
 import { copyText } from '@/lib/clipboard';
 import { getJson, useJson } from '@/lib/http';
 import { useTranslator } from '@/lib/i18n';
-import { createPasskey, isPasskeySupported } from '@/lib/passkeys';
-import { qrCode } from '@/lib/qr-code';
 import { toast } from '@/lib/toast';
 import { controlSurface, fieldSurface } from '@/components/fields/control-state';
 import { cn } from '@/lib/cn';

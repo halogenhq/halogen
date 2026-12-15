@@ -1,9 +1,8 @@
-import type { PresenceMember } from '@halogenhq/core';
+import { type PresenceMember, initials } from '@halogenhq/core';
 import { createContext, useContext } from 'react';
 import type { Presence } from '@/hooks/use-field-focus';
 import { Avatar, AvatarFallback, AvatarGroup, AvatarGroupCount, AvatarImage } from '@/components/ui/avatar';
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
-import { useInitials } from '@/hooks/use-initials';
 import { cn } from '@/lib/cn';
 import { useTranslator } from '@/lib/i18n';
 
@@ -25,7 +24,6 @@ export function PresenceAvatars({
     label: string;
     className?: string;
 }) {
-    const initials = useInitials();
     if (members.length === 0) return null;
     const rest = members.length - SHOWN;
     return (

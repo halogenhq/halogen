@@ -25,6 +25,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - `TestPanel::dashboard_options` fetches a dashboard filter's options, and `AssertsPrecognition::assert_precognition_link_invalid` asserts a refused link of a relation manager.
 - `halogen`'s `testing` feature: `halogen::testing::FakeIdentityProvider` signs ID-JAGs and serves its JWK set, and with `passkeys`, `FakeAuthenticator` answers the panel's passkey ceremonies at `APP_URL`'s relying party.
 - `@halogenhq/core/date-time` and `@halogenhq/core/grid` hold the date, time and grid logic of the field controls, and core's `fields.css` has the `inline-label`, `editor-content` and `time-segments` utilities.
+- `@halogenhq/core` exports `isPanelUrl`, `pathOf` and `initials`, and `@halogenhq/core/multi-factor-authentication` holds `isPasskeySupported`, `createPasskey`, `getPasskey` and `qrCode`.
 
 ### Changed
 
@@ -94,6 +95,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - `assert_activity_logged` and `assert_activity_not_logged` are `TestPanel`'s own methods.
 - `halogen::testing::prelude` holds the kit's traits and `FormData`; `TestPanel`, the other types and the `assert_*` functions are imported from `halogen::testing`, `Outcome` from `halogen::action` and `SortDirection` from `halogen::table`.
 - The date and time fields and the date filter compose the registry's `InputGroup`, with the date picker's input as an `InputGroupInput`.
+- `@halogenhq/core`'s formatters take the value, then one options object: `formatNumber(value, { locale, ...format })`, `formatDate(value, { format, locale, timeZone })`, `formatBucket(label, { interval, locale, timeZone })` and `comparisonChange(comparison, { locale })`.
 
 ### Removed
 

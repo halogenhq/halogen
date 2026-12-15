@@ -7,6 +7,8 @@ import {
     type ContainerSize,
     type NavigationBadge,
     type RecordActionState,
+    isPanelUrl,
+    pathOf,
 } from '@halogenhq/core';
 import { Link, usePage } from '@inertiajs/react';
 import { LoaderCircleIcon } from 'lucide-react';
@@ -310,17 +312,4 @@ function link(url: string, action: Action, panelPath: string) {
     // A built-in action's page is the panel's, at the path of the URL that the application's own URL builds.
     if (builtinName(action)) return <Link href={pathOf(url)} />;
     return isPanelUrl(url, panelPath) ? <Link href={url} /> : <a href={url} />;
-}
-
-export function pathOf(url: string) {
-    const target = new URL(url, window.location.href);
-    return target.pathname + target.search;
-}
-
-export function isPanelUrl(url: string, panelPath: string) {
-    const target = new URL(url, window.location.href);
-    return (
-        target.origin === window.location.origin &&
-        (target.pathname === panelPath || target.pathname.startsWith(`${panelPath}/`))
-    );
 }

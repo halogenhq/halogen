@@ -1,5 +1,4 @@
-import type { Panel } from '@halogenhq/core';
-import { useInitials } from '@/hooks/use-initials';
+import { type Panel, initials } from '@halogenhq/core';
 import { cn } from '@/lib/cn';
 
 /** The panel's `brandLogo`, or its `darkModeBrandLogo` in dark mode, named by the brand name. */
@@ -32,7 +31,6 @@ export function BrandLogo({ panel, className }: { panel: Panel; className?: stri
  * beside it already says, so it is hidden from assistive technology.
  */
 export function BrandMonogram({ panel, className }: { panel: Panel; className?: string }) {
-    const initials = useInitials();
     return (
         <span
             aria-hidden

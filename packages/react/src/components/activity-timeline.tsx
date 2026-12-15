@@ -6,6 +6,7 @@ import {
     formatDate,
     isPresented,
     type PanelUser,
+    initials,
 } from '@halogenhq/core';
 import { InfiniteScroll, Link, usePage } from '@inertiajs/react';
 import { ArrowRightIcon } from 'lucide-react';
@@ -15,7 +16,6 @@ import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/components/ui/collapsible';
 import { Skeleton } from '@/components/ui/skeleton';
 import { WhenShown } from '@/components/when-shown';
-import { useInitials } from '@/hooks/use-initials';
 import { cn } from '@/lib/cn';
 import { useFormattingLocale, useTimeZone } from '@/lib/format';
 import { useTranslator } from '@/lib/i18n';
@@ -120,7 +120,6 @@ export function activityLabel(entry: ActivityEntry, t: ReturnType<typeof useTran
 }
 
 function ActorAvatar({ actor }: { actor?: PanelUser | null }) {
-    const initials = useInitials();
     return (
         <Avatar className="size-8 shrink-0 rounded-lg">
             {actor?.avatarUrl && <AvatarImage src={actor.avatarUrl} alt="" className="rounded-lg" />}

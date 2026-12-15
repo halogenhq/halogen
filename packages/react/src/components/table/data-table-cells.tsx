@@ -1,10 +1,17 @@
-import { cellState, isColor, type Alignment, type Color, type Column, type ResourceRecord } from '@halogenhq/core';
+import {
+    cellState,
+    isColor,
+    type Alignment,
+    type Color,
+    type Column,
+    type ResourceRecord,
+    isPanelUrl,
+} from '@halogenhq/core';
 import { isEditableColumn, type RowTarget } from '@halogenhq/core/table';
 import { config, Link } from '@inertiajs/react';
 import { CheckboxIndicator, Checkbox as CheckboxRoot } from '@ui-sdk/react/checkbox';
 import { ArrowDownIcon, ArrowUpDownIcon, ArrowUpIcon, CheckIcon, MinusIcon } from 'lucide-react';
 import { createContext, use, type MouseEvent as ReactMouseEvent, type ReactNode } from 'react';
-import { isPanelUrl } from '@/components/actions/action-trigger';
 import type { CellEdit } from '@/components/columns/cell-write';
 import { ColumnCell } from '@/components/columns/column-cell';
 import { fieldSurface } from '@/components/fields/control-state';

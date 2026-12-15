@@ -69,3 +69,13 @@ export function slug(text: string): string {
     }
     return slug;
 }
+
+// The first letters of a name's first two words, which an avatar without a picture shows.
+export function initials(name: string): string {
+    return name
+        .split(/\p{White_Space}+/u)
+        .filter(Boolean)
+        .slice(0, 2)
+        .map((part) => part[0].toUpperCase())
+        .join('');
+}

@@ -5,7 +5,6 @@ import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/re
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import translations from '@halogenhq/core/lang/en.json';
 import { MultiFactorAuthentication } from '@/components/multi-factor-authentication';
-import { qrCode } from '@/lib/qr-code';
 
 const page = vi.hoisted(() => ({ flash: {} as Record<string, unknown> }));
 
@@ -36,16 +35,6 @@ const state = (overrides: Partial<MultiFactorAuthenticationState> = {}): MultiFa
     passkeys: undefined,
     isRequired: false,
     ...overrides,
-});
-
-describe('qrCode', () => {
-    it('draws each dark module as one unit square, inside a quiet zone of four modules', () => {
-        const { size, path } = qrCode('otpauth://totp/Forge:ann?secret=JBSWY3DPEHPK3PXP');
-        // The smallest code is 21 modules wide, and the quiet zone adds 4 on each side.
-        expect(size).toBeGreaterThanOrEqual(21 + 8);
-        expect(path).toMatch(/^(M\d+ \d+h1v1h-1z)+$/);
-        expect(path.startsWith('M4 4h1v1h-1z')).toBe(true);
-    });
 });
 
 describe('MultiFactorAuthentication', () => {

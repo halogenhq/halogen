@@ -1,8 +1,7 @@
-import { isWriting, type Action, type DatabaseNotification } from '@halogenhq/core';
+import { isWriting, type Action, type DatabaseNotification, isPanelUrl } from '@halogenhq/core';
 import { router, usePage, usePoll } from '@inertiajs/react';
 import { useEffect, useRef, useState, type MouseEvent } from 'react';
 import { announce } from '@ui-sdk/core';
-import { isPanelUrl } from '@/components/actions/action-trigger';
 import { useTranslator } from '@/lib/i18n';
 import { toast } from '@/lib/toast';
 import { useIsWriting } from '@/lib/writes';

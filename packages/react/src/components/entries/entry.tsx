@@ -7,11 +7,11 @@ import {
     type CustomEntryProps,
     type EntryAction,
     type EntryComponent,
+    isPanelUrl,
 } from '@halogenhq/core';
 import { Link, usePage } from '@inertiajs/react';
 import { type ReactNode } from 'react';
 import { Suspense } from '@/components/suspense';
-import { isPanelUrl } from '@/components/actions/action-trigger';
 import { ColorEntryContent } from '@/components/entries/color-entry';
 import { IconEntryContent } from '@/components/entries/icon-entry';
 import { ImageEntryContent } from '@/components/entries/image-entry';
