@@ -1,6 +1,3 @@
-//! The resources of a panel: their capabilities (see [`capabilities`]), and the types that their
-//! pages, reads and writes exchange.
-
 mod additions;
 mod capabilities;
 pub(crate) mod conditions;
@@ -77,17 +74,11 @@ impl std::fmt::Debug for ParentRecord {
     }
 }
 
-/// The prefix of the keys of the request's context under which a nested resource's parent record is
-/// kept, by the nested resource's slug.
 const NESTED_PARENT: &str = "halogen.nested_parent.";
 
-/// The prefix of the keys of the request's context under which a nested resource's path under its
-/// parent record is kept, by the nested resource's slug.
 const NESTED_PATH: &str = "halogen.nested_path.";
 
-/// Keeps in the request's context that the nested resource at `slug` is bound to the parent record
-/// whose route key is `key`, at `path`, so that the URLs of its records' pages name that record and
-/// its writes are heard where its list listens.
+// The URLs of its records' pages name that record, and its writes are heard where its list listens.
 pub(crate) fn bind_parent(slug: &str, key: &str, path: &str) {
     laravel::context::add_hidden(&format!("{NESTED_PARENT}{slug}"), key);
     laravel::context::add_hidden(&format!("{NESTED_PATH}{slug}"), path);
@@ -147,8 +138,6 @@ pub struct RecordOptions {
     except: Option<String>,
     limit: u64,
     page: u64,
-    /// The related model, when the builder knows its type, as a dashboard's filters need to find its
-    /// resource without `#[halogen::resource]`.
     model: Option<TypeId>,
 }
 
@@ -232,7 +221,6 @@ impl RecordOptions {
         })
     }
 
-    /// Whether a `modify_query` narrows the records.
     pub(crate) fn modifies_query(&self) -> bool {
         self.modify_query.is_some()
     }
@@ -255,8 +243,6 @@ impl RecordOptions {
         self.search_columns.extend(columns);
     }
 
-    /// Narrows the records with `modify`, which takes a query of the related model, `Q`, and the
-    /// panel's user, `U`.
     pub(crate) fn set_modify_query<Q, U, F>(&mut self, modify: F)
     where
         Q: Send + 'static,
@@ -279,12 +265,10 @@ impl RecordOptions {
         }));
     }
 
-    /// Labels each record, a `R`, with `label`.
     pub(crate) fn set_option_label<R: 'static>(&mut self, label: impl Fn(&R) -> String + Send + Sync + 'static) {
         self.option_label = Some(Arc::new(move |record| record.downcast_ref::<R>().map(&label)));
     }
 
-    /// Describes each record, a `R`, with `describe`, in a line under its label.
     pub(crate) fn set_option_description<R: 'static>(
         &mut self,
         describe: impl Fn(&R) -> Option<String> + Send + Sync + 'static,
@@ -292,7 +276,6 @@ impl RecordOptions {
         self.option_description = Some(Arc::new(move |record| record.downcast_ref::<R>().and_then(&describe)));
     }
 
-    /// Shows the image at the URL that `image` gives each record, a `R`, before its label.
     pub(crate) fn set_option_image<R: 'static>(
         &mut self,
         image: impl Fn(&R) -> Option<String> + Send + Sync + 'static,
@@ -300,7 +283,6 @@ impl RecordOptions {
         self.option_image = Some(Arc::new(move |record| record.downcast_ref::<R>().and_then(&image)));
     }
 
-    /// Nests each record under the one whose key its column `parent` holds.
     pub(crate) fn set_parent(&mut self, parent: &'static str) {
         self.parent = Some(parent);
     }
@@ -321,9 +303,6 @@ impl RecordOptions {
         self.create_option_form = true;
     }
 
-    /// The `Form` of the related model that the create option form shows and saves in place of its
-    /// resource's, when the select sets one (see
-    /// [`Select::create_option_form_with`](crate::form::Select::create_option_form_with)).
     pub(crate) fn create_form(&self) -> Option<Arc<dyn Any + Send + Sync>> {
         self.create_form.clone()
     }
@@ -365,13 +344,11 @@ impl RecordOptions {
         self.page = page.max(1);
     }
 
-    /// The related model, `R`, whose resource serves the options.
     pub(crate) fn of_model<R: 'static>(mut self) -> Self {
         self.model = Some(TypeId::of::<R>());
         self
     }
 
-    /// The `TypeId` of the related model, when the builder knew it.
     pub(crate) fn model(&self) -> Option<TypeId> {
         self.model
     }
@@ -598,8 +575,6 @@ impl Narrowing {
         }
     }
 
-    /// The list's own narrowing, which leaves the lazy columns' values out of its rows, or reads them
-    /// alone when its page asks for them.
     pub(crate) fn of_list(lazy_states: LazyStates) -> Self {
         Self {
             lazy_states,
@@ -607,9 +582,8 @@ impl Narrowing {
         }
     }
 
-    /// The list's narrowing to the rows of the records whose route keys `keys` names, which a cell's
-    /// write reloads, or whose lazy columns' values a page asks for: within the resource's query
-    /// scope and the trash filter's choice, whatever the list's search, other filters and tab.
+    // Within the resource's query scope and the trash filter's choice, whatever the list's search, other filters and
+    // tab.
     pub(crate) fn of_rows(keys: Vec<String>, lazy_states: LazyStates) -> Self {
         Self {
             lazy_states,
@@ -618,10 +592,6 @@ impl Narrowing {
         }
     }
 
-    /// The list as a client outside the panel's pages reads it, such as an MCP client: at most
-    /// `max_per_page` records a page, without the model columns `withheld`, which its interface keeps
-    /// out (see [`Table::withholding`](crate::table::Table::withholding)), and without the
-    /// summaries unless it asks for them with [`summarizing`](Self::summarizing).
     pub(crate) fn of_client(interface: exposed::Interface, withheld: Vec<&'static str>, max_per_page: u64) -> Self {
         Self {
             withheld,
@@ -670,7 +640,6 @@ impl Narrowing {
         self.keys.as_deref()
     }
 
-    /// The client's list with its columns' summaries, of the columns that it reads.
     pub(crate) fn summarizing(mut self) -> Self {
         self.client_summaries = true;
         self
@@ -878,8 +847,7 @@ fn record_keys(schema: &schema::Resource) -> impl Iterator<Item = String> {
     .flatten()
 }
 
-/// The names of a form component's fields that the edit page shows a value of, and of its children's
-/// in a layout. A field's own children, such as a repeater's, fill its items rather than the record.
+// A repeater's children fill its items rather than the record.
 fn form_attributes(component: &str, props: &Map<String, Value>, names: &mut Vec<String>) {
     let is_entry = component == "TextEntry";
     let is_password = component == "TextInput" && props.get("type") == Some(&"password".into());
@@ -989,11 +957,10 @@ pub fn parse_key<K: DeserializeOwned>(key: &str) -> laravel::Result<K> {
         .map_err(|_| laravel::abort(404))
 }
 
-/// The characters a route key keeps in a URL path segment: RFC 3986's unreserved ones.
+// RFC 3986's unreserved characters.
 const UNRESERVED: &AsciiSet = &NON_ALPHANUMERIC.remove(b'-').remove(b'.').remove(b'_').remove(b'~');
 
-/// A record's route key as the URL path segment that [`parse_key`] reads back, so that a key such
-/// as `a/b?c` stays one segment rather than adding a path, a query or a fragment.
+// A key such as `a/b?c` stays one segment rather than adding a path, a query or a fragment.
 pub(crate) fn key_segment(key: &str) -> String {
     utf8_percent_encode(key, UNRESERVED).to_string()
 }
@@ -1231,9 +1198,8 @@ clone_replaced!(ReplacedCreate, ReplacedSave, ReplacedDelete);
 
 type CheckFn<U> = dyn for<'a> Fn(Option<&'a U>) -> BoxFuture<'a, Access> + Send + Sync;
 
-/// A boxed `#[policy]` method without a record, such as the panel's access rule. A method that takes
-/// `&User` denies a guest without running, and one that takes `Option<&User>` runs for a guest with
-/// `None`, as laravel-rust's `Ability` does.
+// A method that takes `&User` denies a guest without running, and one that takes `Option<&User>` runs for a guest with
+// `None`, as laravel-rust's `Ability` does.
 pub(crate) struct BoxAbility<U>(Arc<CheckFn<U>>);
 
 impl<U: Send + Sync + 'static> BoxAbility<U> {
@@ -1249,7 +1215,6 @@ impl<U: Send + Sync + 'static> BoxAbility<U> {
         (self.0)(Some(user))
     }
 
-    /// What the method says of `user`, or of a guest when `user` is `None`.
     pub(crate) fn check_viewer<'a>(&'a self, user: Option<&'a U>) -> BoxFuture<'a, Access> {
         (self.0)(user)
     }
@@ -1319,7 +1284,6 @@ mod tests {
         assert!(!check(BoxAbility::new(anyone), Some(&Reader)));
     }
 
-    /// Every case of the contract's naming rule, which every language passes.
     #[test]
     fn names_derive_by_the_contracts_rule() {
         let vectors: Value = serde_json::from_str(include_str!("../../../../conformance/vectors/names.json"))
@@ -1342,8 +1306,6 @@ mod tests {
         }
     }
 
-    /// Every label case of the contract's naming rule: the key of a tab, a wizard step and a lazy
-    /// section, a relation group's name and a URL, client or notification action's name.
     #[test]
     fn label_keys_derive_by_the_contracts_rule() {
         let vectors: Value = serde_json::from_str(include_str!("../../../../conformance/vectors/names.json"))

@@ -1,7 +1,3 @@
-//! What the pages of a resource share with the panel's other ways in, its API, its AI clients and its
-//! tests: the schema that a user sees of it, the query that its list applies, the refusal of an
-//! action that a read-only table doesn't offer, and where a saved record's page goes with its toast.
-
 use laravel::str::Str;
 use serde_json::Value;
 
@@ -12,12 +8,7 @@ use crate::schema::{self, Status};
 use crate::table::{EMPTY_OPTION, FilterValue};
 use crate::{ActionResult, Notification, NotificationAction, PanelUser, RedirectPage, Resource};
 
-/// What the list applies of the query that the request asks for, which the `query` prop returns,
-/// so that the list shows what its records hold rather than what the query string said: the levels
-/// of the sort by what the table sorts by, a group among the table's, a page size that the table
-/// offers or else its default, a search of a table that searches, the searches of the columns that
-/// search on their own, and the filters that the table has, a select filter with only the options
-/// it offers.
+// The list shows what its records hold rather than what the query string said.
 pub(crate) fn applied(mut query: TableQuery, table: &schema::Table) -> TableQuery {
     let sorts = |name: &str| {
         table
@@ -76,9 +67,7 @@ pub(crate) fn applied(mut query: TableQuery, table: &schema::Table) -> TableQuer
     query
 }
 
-/// The resource's schema as `user` may see it on every page of the resource, its list's table and
-/// its form without what they may not see, with no relationship filter's options, which are records
-/// rather than what the user may see; and what they may do with the form's fields.
+// Without a relationship filter's options, which are records rather than what the user may see.
 pub(crate) async fn visible_schema<U: PanelUser>(
     resource: &dyn Resource<U>,
     user: &U,
@@ -86,9 +75,6 @@ pub(crate) async fn visible_schema<U: PanelUser>(
     with_form(resource, user, resource.schema().form_for(user).await?).await
 }
 
-/// The resource's schema as [`visible_schema`] gives it, with `form` as the user may see it. A
-/// table that is read-only for the user offers no action, in its rows, its toolbar, its header or its
-/// columns.
 pub(crate) async fn with_form<U: PanelUser>(
     resource: &dyn Resource<U>,
     user: &U,
@@ -104,8 +90,6 @@ pub(crate) async fn with_form<U: PanelUser>(
     Ok((schema, access))
 }
 
-/// `table` without its actions: those of its rows, its toolbar, its header, its columns and its
-/// empty state.
 pub(crate) fn without_actions(table: &mut schema::Table) {
     table.record_actions.clear();
     table.toolbar_actions.clear();
@@ -116,21 +100,13 @@ pub(crate) fn without_actions(table: &mut schema::Table) {
     }
 }
 
-/// What an action that a request runs works on, which tells the pages besides the table that may
-/// offer it.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum Run {
-    /// One record, as a row's action or the record pages' header actions do.
     Record,
-    /// No record, as a toolbar's action or a page's header actions do.
     NoRecord,
-    /// The selected records, as a bulk action does.
     Selection,
 }
 
-/// Refuses with a `403` a run of `action`, which works on `run`, when the table of `resource` is
-/// read-only for `user` and no page besides the table offers the action: the record pages' headers
-/// for a record's action, and every page's header for one that runs on no record.
 pub(crate) async fn refuse_read_only<U: PanelUser>(
     resource: &dyn Resource<U>,
     user: &U,
@@ -155,7 +131,6 @@ pub(crate) async fn refuse_read_only<U: PanelUser>(
     if offered { Ok(()) } else { Err(laravel::abort(403)) }
 }
 
-/// Where a saved record's page goes when its resource has no hook that chooses (see [`saved_path`]).
 pub(crate) fn saved_url<U: PanelUser>(
     panel: &AnyPanel<U>,
     slug: &str,
@@ -165,8 +140,6 @@ pub(crate) fn saved_url<U: PanelUser>(
     panel.url(&saved_path(slug, saved, page))
 }
 
-/// The path in the panel of the panel's `page` for a saved record, at its key as saved. A record page
-/// that the user may not open falls back to the edit page, then the View page, then the list.
 pub(crate) fn saved_path(slug: &str, saved: &SavedRecord, page: RedirectPage) -> String {
     let key = key_segment(&saved.key);
     let (update, view) = (saved.can.contains(&"update"), saved.can.contains(&"view"));
@@ -196,8 +169,6 @@ pub async fn replicated<U: PanelUser>(resource: &dyn Resource<U>, saved: SavedRe
     )))
 }
 
-/// The toast of a saved record: the one that the resource's hook gives, or else `message`, which
-/// names the model, with the record's title and a link to its View page when the user may view it.
 pub(crate) fn saved_toast<U: PanelUser>(
     panel: &AnyPanel<U>,
     resource: &dyn Resource<U>,

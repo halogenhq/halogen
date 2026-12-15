@@ -1,12 +1,5 @@
-//! The resource over a [`RecordStore`], which `#[halogen::resource(store = MediaStore, ..)]` declares:
-//! its pages and actions run the checks of a model's resource, its policy, its form's validation,
-//! the version check and the write events, which the activity log records, with the store's calls in
-//! place of the model's queries and writes.
-//!
-//! The store is resolved from the application's container on each call, as
-//! [`assert_store_conforms`](crate::testing::assert_store_conforms) resolves it, so a store that
-//! holds a client or a disk registers once, as a `#[singleton]`. A store has no transaction: each of
-//! its calls is a write of its own, and a bulk action runs on the records one at a time.
+// The store is resolved from the container on each call, so a store that holds a client or a disk registers once, as a
+// `#[singleton]`.
 
 use std::any::TypeId;
 use std::collections::BTreeMap;
@@ -46,8 +39,6 @@ use crate::table::{LazyStates, RecordUrl, Row, SortDirection, SourceQuery, Table
 use crate::trace::Trace;
 use crate::{ModelResource, PanelUser, RecordAbility, Resource, ResourcePage};
 
-/// How many records a page of the store holds when the panel reads them all, as a selection of
-/// every matching record and a count without a total do.
 const READ_PAGE: u64 = 100;
 
 /// A resource whose records the store [`Store`](Self::Store) holds, which
@@ -227,7 +218,6 @@ impl<R: StoreResource> StoreParts<R> {
         parts
     }
 
-    /// What keeps the resource from booting.
     fn check(&self) -> Vec<String> {
         let name = self.declaration.name;
         let pages = self.declaration.pages;
@@ -317,8 +307,6 @@ impl<R: StoreResource> StoreParts<R> {
         <R::Store as RecordStore<R::User>>::CAPABILITIES.contains(&capability)
     }
 
-    /// The record action named `name`, of the rows or of the Edit or View page's header, which every
-    /// run and modal of a record action finds it among.
     fn record_action(&self, name: &str) -> laravel::Result<&RecordAction<R>> {
         self.record_actions
             .find(name)
@@ -326,7 +314,6 @@ impl<R: StoreResource> StoreParts<R> {
             .or_else(|_| self.view_actions.find(name))
     }
 
-    /// The list of record actions that holds the action named `name`, whose modals start from it.
     fn actions_of(&self, name: &str) -> laravel::Result<&Actions<R>> {
         [&self.record_actions, &self.edit_actions, &self.view_actions]
             .into_iter()
@@ -334,7 +321,6 @@ impl<R: StoreResource> StoreParts<R> {
             .ok_or_else(|| laravel::abort(404))
     }
 
-    /// The record's title: the value of its title field, when the resource names one.
     fn title_of(&self, record: &R::Model) -> laravel::Result<Option<String>> {
         let Some(name) = self.declaration.record_title_attribute else {
             return Ok(None);
@@ -342,16 +328,12 @@ impl<R: StoreResource> StoreParts<R> {
         Ok(crate::macro_support::option_text(&to_json(record)?[name]))
     }
 
-    /// The record as the edit and View pages receive it: its key, its title and the form's fields,
-    /// as their states hydrate them.
     fn edit_record(&self, record: &R::Model, schema: &schema::Resource) -> laravel::Result<Value> {
         let names = edit_attributes(schema);
         let projected = project(to_json(record)?, names.iter().map(String::as_str), &names);
         self.form().format_states(Value::Object(projected))
     }
 
-    /// The record's version token (D24): the store's own, or else a hash of its edit record. None
-    /// for a resource without its version check.
     fn version(
         &self,
         store: &R::Store,
@@ -367,8 +349,6 @@ impl<R: StoreResource> StoreParts<R> {
         }))
     }
 
-    /// What `user` may do to `record`: `view` and `update` on the pages that the resource has, and
-    /// `delete` when its store deletes, as the policy allows each.
     async fn abilities(&self, user: &R::User, record: &R::Model) -> laravel::Result<Abilities> {
         let pages = self.declaration.pages;
         let mut can = Vec::new();
@@ -384,7 +364,6 @@ impl<R: StoreResource> StoreParts<R> {
         Ok(can)
     }
 
-    /// The record that a create or an update saved.
     async fn saved(&self, user: &R::User, record: &R::Model) -> laravel::Result<SavedRecord> {
         Ok(SavedRecord {
             key: record_key(record)?,
@@ -396,8 +375,6 @@ impl<R: StoreResource> StoreParts<R> {
         })
     }
 
-    /// The record of the edit or View page, with the page's header actions and what each is on the
-    /// record for `user`, as a model's resource gives it.
     async fn form_record(
         &self,
         user: &R::User,
@@ -467,7 +444,6 @@ impl<R: StoreResource> StoreParts<R> {
         })
     }
 
-    /// The schema of the resource's pages, with every field, column and action.
     fn schema(&self) -> schema::Resource {
         let declaration = &self.declaration;
         schema::Resource {
@@ -492,9 +468,6 @@ impl<R: StoreResource> StoreParts<R> {
         }
     }
 
-    /// The page of records that the list's query asks the store for, with what the user may do to
-    /// each: a numbered page when the store counts its records, or else one that offers the next
-    /// page while this one is full.
     async fn list(
         &self,
         user: &R::User,
@@ -591,8 +564,6 @@ impl<R: StoreResource> StoreParts<R> {
         Ok(index)
     }
 
-    /// The keys of the records that the list's query matches, in key order, page after page of the
-    /// store's, each passed to `keep` until it says to stop.
     async fn each_key(
         &self,
         user: &R::User,
@@ -620,8 +591,6 @@ impl<R: StoreResource> StoreParts<R> {
         }
     }
 
-    /// The validated input of a create or an update by `user`, of `record` on an update, with the
-    /// uploads of its file fields stored, which the save then settles.
     async fn validate(
         &self,
         user: &R::User,
@@ -1592,29 +1561,22 @@ impl<R: StoreResource> ResourceActivityLog<R::User> for R {
     }
 }
 
-/// `user`, whom a store reads its records for: a guest, `None`, is a `403`, since the store has no
-/// user to read for.
 fn member<U>(user: Option<&U>) -> laravel::Result<&U> {
     user.ok_or_else(|| laravel::abort(403))
 }
 
-/// The record of the store whose key is `key`, as `user` may see it, or a `404`.
 async fn find<R: StoreResource>(store: &R::Store, user: &R::User, key: &str) -> laravel::Result<R::Model> {
     store.find(key, user).await?.ok_or_else(|| laravel::abort(404))
 }
 
-/// The record as the pages receive it.
 fn to_json<M: Row>(record: &M) -> laravel::Result<Value> {
     Ok(to_wire(serde_json::to_value(record)?))
 }
 
-/// The record's key, as the write events carry it.
 fn key_value<M: Row>(record: &M) -> laravel::Result<Value> {
     Ok(to_json(record)?.get(M::KEY).cloned().unwrap_or(Value::Null))
 }
 
-/// What a write changed in the record's fields, from `before` to `after`: every field on a create or
-/// a delete, and those whose value changed on an update.
 fn changes<M: Row>(before: Option<&M>, after: Option<&M>) -> laravel::Result<Vec<FieldChange>> {
     let fields = |record: Option<&M>| -> laravel::Result<Map<String, Value>> {
         Ok(match record.map(to_json).transpose()? {
@@ -1637,8 +1599,6 @@ fn changes<M: Row>(before: Option<&M>, after: Option<&M>) -> laravel::Result<Vec
         .collect())
 }
 
-/// `query` as the server reads it for `table`: without its search when the browser searches the
-/// records of a client-side table itself.
 fn client_query<M: 'static>(table: &Table<M>, query: TableQuery) -> TableQuery {
     if table.is_client_side() {
         TableQuery {
@@ -1651,8 +1611,6 @@ fn client_query<M: 'static>(table: &Table<M>, query: TableQuery) -> TableQuery {
     }
 }
 
-/// Dispatches `BulkActionRan` with what the bulk action named `action` changed in `record`, which
-/// was `before`.
 async fn bulk_action_ran<R: StoreResource>(
     slug: &str,
     user: &R::User,

@@ -1,9 +1,3 @@
-//! What [`Panel::resources_with`](crate::Panel::resources_with) adds to every resource of a panel:
-//! header, record and bulk actions and columns over the [`ResourceIdentity`] of each, which a
-//! plugin adds without knowing the host's resources, and which each resource's policy still
-//! decides. The panel wraps each resource that gains one in [`Added`], which shows them beside the
-//! resource's own and runs them.
-
 use std::any::Any;
 use std::collections::BTreeMap;
 use std::future::Future;
@@ -221,13 +215,9 @@ impl<U: Send + Sync + 'static> ResourceAdditions<U> {
     }
 }
 
-/// A closure of [`Panel::resources_with`](crate::Panel::resources_with), its type erased.
 pub(crate) type BoxResourcesWith<U> =
     Arc<dyn Fn(&dyn ResourceIdentity<U>, ResourceAdditions<U>) -> ResourceAdditions<U> + Send + Sync>;
 
-/// `resources` with what `hooks` add to each, and the problems of the additions, as the boot
-/// reports them: a name that the resource's own actions or columns use, and a record or bulk
-/// action that needs an ability that a list's rows don't tell.
 pub(crate) fn add<U: Send + Sync + 'static>(
     resources: &mut [Arc<dyn Resource<U>>],
     hooks: &[BoxResourcesWith<U>],
@@ -315,7 +305,6 @@ fn collect_names(items: &[schema::ActionItem], names: &mut Vec<String>) {
     }
 }
 
-/// The name of `ability` in a list's rows' `can`, for the abilities that rows tell.
 fn row_ability(ability: RecordAbility) -> Option<&'static str> {
     match ability {
         RecordAbility::View => Some("view"),
@@ -325,12 +314,8 @@ fn row_ability(ability: RecordAbility) -> Option<&'static str> {
     }
 }
 
-/// A resource with what [`Panel::resources_with`](crate::Panel::resources_with) added to it: its
-/// own capabilities, with the added actions beside its own in the list's header, rows and toolbar,
-/// and the added columns after its own.
 pub(crate) struct Added<U> {
     inner: Arc<dyn Resource<U>>,
-    /// The attribute of each list record that holds its route key, by which the added columns' values come.
     route_key: String,
     actions: Vec<Arc<AddedAction<U>>>,
     columns: Vec<PanelColumn<U>>,
@@ -360,7 +345,6 @@ impl<U: Send + Sync + 'static> Added<U> {
         Ok(schemas)
     }
 
-    /// What the policy and the header action's own `authorize` say of `user` running `action`.
     async fn header_access(&self, user: &U, action: &AddedAction<U>) -> laravel::Result<Access> {
         let Placement::Header(ability) = action.placement else {
             return Ok(Access::from(false));
@@ -371,10 +355,6 @@ impl<U: Send + Sync + 'static> Added<U> {
         action.allows(user, self.inner.identity()).await
     }
 
-    /// What the policy says of `user` running a record or bulk action under `ability` on the
-    /// record whose route key is `key`, within the user's reach: a `404` outside it. The policy is
-    /// asked `ability` alone, as the list's rows tell it. Inside a transaction the record is read
-    /// again and locked until it ends, as a run of the resource's own action reads it.
     async fn record_access(
         &self,
         user: &U,
@@ -391,9 +371,6 @@ impl<U: Send + Sync + 'static> Added<U> {
         authorization.access(user, &record, ability).await
     }
 
-    /// Runs `run` with what the policy says of `user` running an added record or bulk action under
-    /// `ability` on the record whose route key is `key`: in one transaction, on the record read
-    /// again and locked, when `transactions` is on, which an error of `run` rolls back.
     async fn on_record<T, F, Fut>(
         &self,
         user: &U,
@@ -421,10 +398,6 @@ impl<U: Send + Sync + 'static> Added<U> {
         Ok(result)
     }
 
-    /// Runs `prepared`, an added bulk action, on the record whose route key is `key`, as
-    /// [`on_record`](Self::on_record) runs it: `None` for a record that the policy doesn't let `user`
-    /// run it on under `ability`, or that is outside the user's reach, which the run rejects, as a
-    /// resource's own bulk run rejects it.
     async fn run_bulk_on(
         &self,
         user: &U,
@@ -443,8 +416,6 @@ impl<U: Send + Sync + 'static> Added<U> {
         .await
     }
 
-    /// `record` with the added record header actions that the policy shows `user` on it after the
-    /// page's own, each with its state.
     async fn with_record_header(&self, user: &U, key: &str, mut record: FormRecord) -> laravel::Result<FormRecord> {
         for action in self.placed(is_record_header) {
             let Placement::RecordHeader(ability) = action.placement else {
@@ -472,7 +443,6 @@ fn is_row(placement: Placement) -> bool {
     matches!(placement, Placement::Record(_))
 }
 
-/// An action that runs on one record: a row's, or the record pages' header's.
 fn is_record(placement: Placement) -> bool {
     matches!(placement, Placement::Record(_) | Placement::RecordHeader(_))
 }
@@ -1032,8 +1002,6 @@ impl<U: Send + Sync + 'static> ResourceActions<U> for Added<U> {
     }
 }
 
-/// Counts what an added bulk action's run did with the record whose route key is `key`: nothing for
-/// a record that it rejected, which stays so.
 fn counts(outcome: &mut BulkOutcome, key: &str, ran: laravel::Result<Option<bool>>) {
     match ran {
         Ok(None) => {}

@@ -1,8 +1,3 @@
-//! The panel's pages: the [`PanelPage`] that a schema [`Page`], a custom page and a dashboard share,
-//! with the one set of navigation items that their sidebar items read, the pages of a resource's
-//! records ([`RecordPage`]) and the record's [`SubNavigation`], and the registered pages that the
-//! panel routes to.
-
 mod breadcrumbs;
 mod form;
 mod options;
@@ -118,7 +113,6 @@ pub trait PanelPage: Send + Sync + 'static {
     const SHOULD_REGISTER_NAVIGATION: bool = true;
 }
 
-/// What the sidebar shows of a page.
 pub(crate) struct Navigation {
     pub label: Label,
     pub icon: Option<Icon>,
@@ -128,7 +122,6 @@ pub(crate) struct Navigation {
     pub active_icon: Option<Icon>,
 }
 
-/// The sidebar item of the page `P`, from its [`PanelPage`] items, unless it has none.
 pub(crate) fn navigation<P: PanelPage>() -> Option<Navigation> {
     P::SHOULD_REGISTER_NAVIGATION.then(|| Navigation {
         label: P::navigation_label(),
@@ -140,10 +133,6 @@ pub(crate) fn navigation<P: PanelPage>() -> Option<Navigation> {
     })
 }
 
-/// Runs `write`, a page's submit or one of its actions, in a database transaction on the default
-/// connection when `enabled`, which the panel's
-/// [`database_transactions`](crate::Panel::database_transactions) sets, so that an error rolls back
-/// every query that it ran, or else alone.
 pub(crate) fn transaction<'a, T: Send + 'a>(enabled: bool, write: BoxFuture<'a, T>) -> BoxFuture<'a, T> {
     if !enabled {
         return write;
@@ -151,83 +140,59 @@ pub(crate) fn transaction<'a, T: Send + 'a>(enabled: bool, write: BoxFuture<'a, 
     Box::pin(laravel::db::transaction(async move |_| write.await))
 }
 
-/// A page that [`Panel::page`](crate::Panel::page) registered, with its form built once and its type
-/// erased.
 pub(crate) trait AnyPage<U>: Send + Sync + 'static {
-    /// The `TypeId` of the page's type, which its handlers find it by.
     fn page_type(&self) -> TypeId;
 
     fn as_any(&self) -> &dyn Any;
 
-    /// The page's path under the panel: its slug, after its cluster's when it joins one.
     fn slug(&self) -> &str;
 
-    /// Its sidebar item, when it has one, before its group and visibility.
     fn navigation(&self) -> Option<Navigation>;
 
-    /// The badge of its sidebar item for `user`, when the page has one.
     fn navigation_badge<'a>(&'a self, user: &'a U) -> Option<BoxFuture<'a, Option<Badge>>>;
 
-    /// Whether `user` may open the page.
     fn can_access<'a>(&'a self, user: &'a U) -> BoxFuture<'a, bool>;
 
-    /// Whether `user` may open the page, with the denial's message.
     fn authorize<'a>(&'a self, user: &'a U) -> BoxFuture<'a, Access>;
 
-    /// The policy method that [`authorize`](Self::authorize) checks, which
-    /// [`AnyPanel::abilities`](crate::AnyPanel::abilities) lists: a schema page's, as its macro names it.
     fn ability(&self) -> Option<crate::PolicyAbility> {
         None
     }
 
-    /// Whether the page has a discussion.
     fn has_discussions(&self) -> bool {
         false
     }
 
-    /// Whether `user` may edit and delete the others' messages in the page's discussion.
     fn can_moderate_discussion<'a>(&'a self, user: &'a U) -> BoxFuture<'a, bool> {
         let _ = user;
         Box::pin(async { Ok(false) })
     }
 
-    /// The actions in the page's header: the [`PageActions`](crate::action::PageActions) of the
-    /// page's type.
     fn header_actions(&self) -> &dyn Any;
 
-    /// The rules of the file field at `path` for which `user` uploads a file: one of the page's form,
-    /// or with `action`, one of the modal of the action of that name in its header. The user must be
-    /// allowed to open the page, to run the action and to change the field: a `403` otherwise, and a
-    /// `404` for a path that names no file field.
+    // The user must be allowed to open the page, run the action and change the field: a `403` otherwise.
     fn upload_rules<'a>(&'a self, user: &'a U, action: Option<&'a str>, path: &'a str) -> BoxFuture<'a, FileRules>;
 
-    /// The related models of the page's relationship selects, by field, whose resources serve their
-    /// options: a dashboard's filters' or a schema page's form's.
     fn related_models(&self) -> Vec<(&'static str, TypeId)> {
         Vec::new()
     }
 
-    /// The model whose resource lists the records of the page's table, when it shows a resource's.
     fn table_model(&self) -> Option<TypeId> {
         None
     }
 
-    /// The cluster that the page joins, if any.
     fn cluster(&self) -> Option<ClusterInfo> {
         None
     }
 
-    /// The cluster that the page is the own page of, which leads to its members, if it is one.
     fn as_cluster(&self) -> Option<ClusterInfo> {
         None
     }
 
-    /// Whether the page needs the tenant's subscription, or none to follow the panel.
     fn requires_tenant_subscription(&self) -> Option<bool> {
         None
     }
 
-    /// Adds the page's routes to the panel's group of logged-in users.
     fn routes(&self, route: &mut Router);
 }
 
@@ -264,10 +229,8 @@ mod tests {
         }
     }
 
-    /// The page whose item the others' items nest under.
     struct Agenda;
 
-    /// The one set of navigation items, which each kind of page declares on its `PanelPage`.
     macro_rules! calendar_item {
         ($slug:literal) => {
             type User = User;
@@ -340,7 +303,6 @@ mod tests {
         }
     }
 
-    /// The home dashboard, which is the panel's own Dashboard item.
     struct Home;
 
     impl PanelPage for Home {
@@ -355,7 +317,6 @@ mod tests {
         }
     }
 
-    /// A page without an item of its own.
     struct Hidden;
 
     impl PanelPage for Hidden {
@@ -364,7 +325,6 @@ mod tests {
         const SHOULD_REGISTER_NAVIGATION: bool = false;
     }
 
-    /// What the sidebar shows of `navigation`, in parts that compare.
     fn shown(navigation: Option<Navigation>) -> Option<[String; 6]> {
         navigation.map(|navigation| {
             [

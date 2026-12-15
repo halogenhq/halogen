@@ -1,5 +1,3 @@
-//! The conditions of a table's full-text search on a resource's model, whatever the model.
-
 use laravel::db::{self, AssertSqlSafe, Condition, Driver, Search, raw};
 use laravel::model::Model;
 

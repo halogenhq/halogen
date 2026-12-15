@@ -1,6 +1,3 @@
-//! Record pages: the [`RecordPage`] trait, the page of one record of a resource that the record's
-//! sub-navigation lists, with what it shows and how its save goes.
-
 use std::any::TypeId;
 use std::future::Future;
 
@@ -153,15 +150,11 @@ pub trait RecordPage: Send + Sync + 'static {
 type User<P> = <<P as RecordPage>::Resource as ModelResource>::User;
 type Model<P> = <<P as RecordPage>::Resource as ModelResource>::Model;
 
-/// How a record page's save went: its `submit` ran, or another save had changed the record since the
-/// page showed it, and nothing was written.
 pub(crate) enum Submitted {
     Saved(Box<ActionResult>),
     Conflict(schema::Conflict),
 }
 
-/// Where a record's page shows: its path under the panel, such as `posts/12/seo-preview`, its
-/// breadcrumbs and the record's sub-navigation, with its badges.
 pub(crate) struct RecordFrame {
     pub slug: String,
     pub breadcrumbs: Vec<schema::Breadcrumb>,
@@ -169,7 +162,6 @@ pub(crate) struct RecordFrame {
     pub sub_navigation_badges: Option<laravel::inertia::Prop>,
 }
 
-/// A record page, with its form built once and its type erased.
 pub(crate) trait AnyRecordPage<U>: Send + Sync {
     fn slug(&self) -> &'static str;
 
@@ -177,14 +169,10 @@ pub(crate) trait AnyRecordPage<U>: Send + Sync {
 
     fn icon(&self) -> Option<Icon>;
 
-    /// What keeps the page from booting, each naming the page under the resource `owner`.
     fn problems(&self, owner: &str) -> Vec<String>;
 
-    /// Whether `user` may open the page on `record`, a record of its resource's model.
     fn allows<'a>(&'a self, user: &'a U, record: &'a ErasedRecord<'a>) -> BoxFuture<'a, bool>;
 
-    /// The props of the page on `record`, whose version token is `version`, under `frame`'s path,
-    /// breadcrumbs and sub-navigation, which its handler renders as `Halogen/Pages/Show`.
     fn show<'a>(
         &'a self,
         panel: &'a AnyPanel<U>,
@@ -194,8 +182,6 @@ pub(crate) trait AnyRecordPage<U>: Send + Sync {
         frame: RecordFrame,
     ) -> BoxFuture<'a, Props>;
 
-    /// Submits the page's form on the record of `resource` whose route key is `key`: an error when
-    /// the user may not submit it, or else how the save went, which its handler answers.
     fn update<'a>(
         &'a self,
         panel: &'a AnyPanel<U>,
@@ -205,9 +191,6 @@ pub(crate) trait AnyRecordPage<U>: Send + Sync {
         input: Map<String, Value>,
     ) -> BoxFuture<'a, laravel::Result<Submitted>>;
 
-    /// The options of the select `field` of the page's form on `record` for `user`, which `search` and
-    /// `parent` narrow (see [`form_options`]), under the page's `authorize` and `authorize_submit`: a
-    /// page without `submit` is a `404`.
     fn options<'a>(
         &'a self,
         panel: &'a AnyPanel<U>,
@@ -218,19 +201,12 @@ pub(crate) trait AnyRecordPage<U>: Send + Sync {
         parent: Value,
     ) -> BoxFuture<'a, Vec<SelectOption>>;
 
-    /// The rules of the file field at `path` of the page's form on `record`, for which `user` uploads
-    /// a file, under the page's `authorize` and `authorize_submit`: a `403` when either denies them or
-    /// they may not change the field, and a `404` for a page without `submit` or a path that names no
-    /// file field.
     fn upload_rules<'a>(&'a self, user: &'a U, record: &'a ErasedRecord<'a>, path: &'a str)
     -> BoxFuture<'a, FileRules>;
 
-    /// The related models of the page's relationship selects, by field, whose resources serve their
-    /// options.
     fn related_models(&self) -> Vec<(&'static str, TypeId)>;
 }
 
-/// The record page `P` with its form, built once.
 pub(crate) struct RegisteredRecordPage<P: RecordPage> {
     form: Form<P::Data>,
 }
@@ -239,18 +215,12 @@ impl<P: RecordPage> RegisteredRecordPage<P>
 where
     User<P>: PanelUser,
 {
-    /// Builds the page's form.
     pub(super) fn new() -> Self {
         Self {
             form: P::components(Form::new()),
         }
     }
 
-    /// The page on `record`, `GET {panel}/{resource}/{key}/{slug}`, under its `authorize`: its form
-    /// as the user may see it, with the data that `mount` reads from `record`, read-only when it has
-    /// no `submit` or its `authorize_submit` denies the user, under the denial's message, and the
-    /// labels of the records that its relationship selects hold as `optionLabels`. A form that saves
-    /// carries the record's `version`, which its save sends back (D24).
     async fn props(
         &self,
         panel: &AnyPanel<User<P>>,
@@ -310,17 +280,7 @@ where
         Ok(props)
     }
 
-    /// Submits the form, `PATCH {panel}/{resource}/{key}/{slug}`, on the record of `resource` whose
-    /// route key is `key`, under the page's `authorize` and its `authorize_submit`, whose denial is
-    /// the outer error, in the panel's database transaction when it has one, or when the input
-    /// carries a version. The record is read again and locked there, and authorized again, as an
-    /// earlier save left it. When the input carries the `version` that the page showed and the record
-    /// changed since, as another save on this page or on the record's edit page left it, nothing is
-    /// written and the save is a [`Submitted::Conflict`] with the form's current values to merge, as
-    /// an edit page's is (D24). Otherwise the page's `submit` gets the record and the data that the
-    /// fields' rules validated, and the files that the form uploaded settle once the transaction has
-    /// committed or rolled back. A page without `submit` is a `404`, and a Precognition request
-    /// validates the input and submits nothing (D29).
+    // The form's uploads settle once the transaction has committed or rolled back.
     async fn submit(
         &self,
         panel: &AnyPanel<User<P>>,
@@ -373,12 +333,6 @@ where
         Ok(submitted)
     }
 
-    /// Validates `user`'s `input` against the form on `record`, the page at `path`, starting from
-    /// `mounted`, the data that the form started from, as a schema page's save does: its `unique_in`
-    /// rules ignore `record`, its relationship selects choose among the records that they offer
-    /// `user` in `panel`, and its file fields store the uploads for the page on that record. It
-    /// decodes the input into the page's data, with the files that settle once the submit's
-    /// transaction ends. A Precognition request stops once its fields are valid.
     async fn validate(
         &self,
         panel: &AnyPanel<User<P>>,
@@ -430,8 +384,6 @@ where
     }
 }
 
-/// Whether `user` may submit the record page `P` on `record`, or search and upload for its form: its
-/// `authorize`, then its `authorize_submit`. A page without `submit` is a `404`.
 async fn authorize_submit<P: RecordPage>(user: &User<P>, record: &Model<P>) -> laravel::Result<()> {
     P::authorize(user, record).await?.authorize()?;
     if !P::HAS_SUBMIT {

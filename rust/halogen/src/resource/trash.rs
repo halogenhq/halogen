@@ -1,7 +1,3 @@
-//! The trash of a resource whose model soft-deletes its records, as
-//! `#[halogen::resource(soft_deletes = Comment::deleted_at)]` declares it: the condition that keeps
-//! a record out of it, and a [`TrashedFilter`](crate::table::TrashedFilter)'s choice.
-
 use laravel::db::Builder;
 use laravel::model::Column;
 use laravel::time::Timestamp;

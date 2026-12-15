@@ -1,6 +1,3 @@
-//! A record's sub-navigation: the pages under one record of a resource, its [`RecordPage`]s, its
-//! relation pages and the lists of the resources nested under it, with their paths and badges.
-
 use std::any::TypeId;
 use std::marker::PhantomData;
 use std::sync::Arc;
@@ -15,15 +12,10 @@ use crate::resource::{ErasedRecord, key_segment};
 use crate::schema::{self, Icon};
 use crate::{ModelResource, PanelUser, RecordAbility, Resource};
 
-/// The path of the record page at `page` under the record whose route key is `key`, of the resource
-/// at `resource`, as the page's schema gives it: `posts/12/seo-preview`, or under a cluster's path,
-/// `website/redirects/3/preview`.
 pub(crate) fn record_page_path(resource: &str, key: &str, page: &str) -> String {
     format!("{resource}/{}/{page}", key_segment(key))
 }
 
-/// The resource's slug, the record's route key and the page's slug of a record page's path, as
-/// [`record_page_path`] writes it. None for a path that has no three of them.
 pub(crate) fn parse_record_page_path(path: &str) -> Option<(&str, String, &str)> {
     let (rest, page) = path.rsplit_once('/')?;
     let (resource, key) = rest.rsplit_once('/')?;
@@ -32,8 +24,6 @@ pub(crate) fn parse_record_page_path(path: &str) -> Option<(&str, String, &str)>
     found.then(|| (resource, key.into_owned(), page))
 }
 
-/// The path segment of the relation page of the relationship `relationship` under a record, in kebab
-/// case as every segment of the panel's URLs: `agenda-items` for `agenda_items`.
 pub(crate) fn relation_slug(relationship: &str) -> String {
     relationship.replace('_', "-")
 }
@@ -229,7 +219,6 @@ pub fn nested_problems(resource: &str, slug: &str) -> Vec<String> {
     problems
 }
 
-/// Which of a record's pages shows, which its sub-navigation marks.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum ActivePage<'a> {
     View,
@@ -237,8 +226,6 @@ pub(crate) enum ActivePage<'a> {
     Slug(&'a str),
 }
 
-/// The items of `resource`'s sub-navigation on `record`, whose route key is `key`, that `user` may
-/// open, with `active` marked.
 pub(crate) async fn sub_navigation<U: PanelUser>(
     panel: &AnyPanel<U>,
     user: &U,
@@ -322,12 +309,7 @@ pub(crate) async fn sub_navigation<U: PanelUser>(
     Ok(items)
 }
 
-/// The badges of `resource`'s sub-navigation on the record whose route key is `key`, by the items'
-/// URLs, as the deferred `subNavigationBadges`, which the page loads after it shows, so that counting
-/// doesn't hold up the visit: the `navigation_badge` of each resource nested under the record that
-/// has one, bound to the record, for a user who may list its records. In a panel that broadcasts, a
-/// write of those records reloads them, as it reloads the navigation's badges. None when no item
-/// has a badge.
+// Deferred, so that counting doesn't hold up the visit.
 pub(crate) async fn sub_navigation_badges<U: PanelUser>(
     panel: &AnyPanel<U>,
     user: &U,
