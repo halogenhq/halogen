@@ -17,7 +17,7 @@ Number fields are the documented exception to UI SDK's Number Input, which rever
 
 - Compose around a primitive in the component that uses it, or in `components/patterns/` when two do, with its CSS in core's `css/patterns/`.
 - Import a UI SDK part directly when the registry has none, as the image cropper's, the date parts', the OTP input's, the Trigger Menu's and the File Input's.
-- The registry's primitives use their own `cn`. A class with one of the preset's names may need its own check when it passes through `className`.
+- The registry's primitives import `cn` from its package, which the builds alias to `@/lib/cn`. So a class with one of the preset's names replaces the primitive's own when it passes through `className`.
 
 ## Compose
 

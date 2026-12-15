@@ -45,7 +45,7 @@ A live field sends the form's state on change, on blur or after its debounce, an
 ## Drawing
 
 - **`form-field.tsx`** gives a control its context, its label, its help and its placeholder. **`form-renderer.tsx`** draws the layouts, the content and the cards.
-- **`form-chunks.ts`** maps each control that isn't in the form's own chunk. `preload` starts every chunk that the schema draws as the form mounts, those in a lazy layout included.
+- **`form-chunks.ts`** maps each control that isn't in the form's own chunk. `preload` starts every chunk that the schema draws, those in a lazy layout included: as the page resolves, as the user reaches for an action, and as a form mounts that neither knew of.
 - **A placeholder** has the size of what it stands for.
 - **`pageCards`** puts each section on its own and the components between them in one card, on forms and infolists.
 - **`grid.ts`** turns a schema's columns into container-sized tracks.
