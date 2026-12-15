@@ -124,7 +124,7 @@ An asset module registers without importing a framework, and the import map give
 - **Files** split by concern near 600 lines. A module that one side loads lazily has no static import on the eager side.
 - **React Compiler** stays off.
 
-`src/index.ts` is the host's API: the layout, `FormRenderer`, `useFormStore`, the patterns, the primitives that a host composes, `toast` and the hooks for locale, time zone, translation and pending requests. Export what a host needs, not what exists. A component of the list stays internal.
+`src/index.ts` is the host's API: the layout, `FormRenderer`, `useFormStore` with `useFormSelector`, the patterns, the primitives that a host composes, `toast` and the hooks for locale, time zone, translation and pending requests. Export what a host needs, not what exists. A component of the list stays internal.
 
 ## Pages and the shell
 
