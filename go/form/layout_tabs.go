@@ -174,7 +174,7 @@ func (t *Tab) BadgeColor(color schema.Color) *Tab {
 // holds, as the user picks them, such as a writer's beats:
 //
 //	form.NewTab("Beats").BadgeCount(&u.Beats)
-func (t *Tab) BadgeCount(relation any) *Tab {
+func (t *Tab) BadgeCount[R any](relation *R) *Tab {
 	t.badgeCount = relation
 
 	return t
