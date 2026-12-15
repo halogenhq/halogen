@@ -57,6 +57,8 @@ pub(crate) struct Navigation<R> {
     /// The item's place in its group, an `i32`.
     pub navigation_sort: Option<LitInt>,
     /// The resource or the page whose item the item nests under, such as `PostResource`.
+    // `BoardResource<U>` isn't an expression, which darling's `Option` passes on to no `Type`, so `map` wraps one.
+    #[darling(map = Some)]
     pub navigation_parent_item: Option<Type>,
     /// Whether the sidebar has the item.
     pub navigation: Option<bool>,

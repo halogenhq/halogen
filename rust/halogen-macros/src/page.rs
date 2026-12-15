@@ -61,6 +61,7 @@ struct Args {
 struct PageArgs {
     policy: Option<Path>,
     user: Option<Path>,
+    #[darling(map = Some)]
     resource: Option<Type>,
     slug: Option<LitStr>,
     title: Option<PreservedStrExpr>,
