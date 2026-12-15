@@ -30,21 +30,17 @@ use crate::hash::sha256_hex;
 /// The most a Client ID Metadata Document may weigh, as the draft's section 10.11 recommends.
 pub const MAX_DOCUMENT_BYTES: usize = 5 * 1024;
 
-/// How long a fetch may take, from the connection to the last byte.
 const FETCH_SECONDS: i64 = 5;
 
-/// The shortest and the longest time the cache keeps a fetched document fresh, whatever its
-/// `Cache-Control` says, and how long without one (the draft's section 6.2).
+// Whatever the document's `Cache-Control` says (the draft's section 6.2).
 const MIN_FRESH_SECONDS: i64 = 5 * 60;
 const MAX_FRESH_SECONDS: i64 = 24 * 60 * 60;
 const DEFAULT_FRESH_SECONDS: i64 = 60 * 60;
 
-/// How long a document stays in the cache once it is stale, to stand in for it while its URL can't
-/// be reached (the draft's section 6.1).
+// A stale document stands in while its URL can't be reached (the draft's section 6.1).
 const STALE_SECONDS: i64 = 24 * 60 * 60;
 
-/// The token endpoint's client authentication methods that rest on a shared secret, which a public
-/// document can't hold (the draft's section 4.1).
+// A public document can't hold a shared secret (the draft's section 4.1).
 const SECRET_METHODS: [&str; 3] = ["client_secret_post", "client_secret_basic", "client_secret_jwt"];
 
 /// A client's metadata, as its Client ID Metadata Document holds it (RFC 7591's client metadata).
@@ -139,9 +135,7 @@ impl ClientMetadata {
         Url::parse(&self.client_id).ok()?.host_str().map(str::to_owned)
     }
 
-    /// Why a document fetched for `client_id` can't describe it, if it can't: its `client_id`
-    /// differs, it holds a shared secret or a method that rests on one, or both `jwks` and
-    /// `jwks_uri` (the draft's sections 4 and 4.1).
+    // The draft's sections 4 and 4.1.
     fn problem(&self, client_id: &str, document: &Value) -> Option<&'static str> {
         if self.client_id != client_id {
             return Some("the document's client_id isn't the URL it came from");
@@ -186,7 +180,6 @@ impl fmt::Display for ClientMetadataError {
 
 impl std::error::Error for ClientMetadataError {}
 
-/// What the cache keeps of a client's document: its metadata and when it goes stale.
 #[derive(Serialize, Deserialize)]
 struct Cached {
     metadata: ClientMetadata,
@@ -278,7 +271,6 @@ pub async fn client_metadata(client_id: &str) -> Result<ClientMetadata, ClientMe
     Ok(entry.metadata)
 }
 
-/// A JSON document that [`fetch`] read, with what its `Cache-Control` says.
 pub(crate) struct Fetched<T> {
     pub(crate) body: T,
     max_age: Option<i64>,
@@ -286,8 +278,6 @@ pub(crate) struct Fetched<T> {
 }
 
 impl<T> Fetched<T> {
-    /// How long the cache keeps the document fresh: its `max-age` between 5 minutes and a day, the
-    /// least for `no-store` or `no-cache`, and an hour without either.
     pub(crate) fn fresh_seconds(&self) -> i64 {
         match (self.no_store, self.max_age) {
             (true, _) => MIN_FRESH_SECONDS,
@@ -297,19 +287,13 @@ impl<T> Fetched<T> {
     }
 }
 
-/// Why [`fetch`] read nothing.
 #[derive(Debug)]
 pub(crate) enum FetchError {
-    /// The URL or its address isn't one the client may reach, or what it served isn't a document:
-    /// not a `200`, too large, or not JSON.
     Refused(String),
-    /// The URL couldn't be reached in time, or its server failed.
     Unavailable(String),
 }
 
-/// The hardened client: no redirects, no proxy, HTTPS alone, and a resolver that refuses
-/// special-use addresses. One client keeps one connection pool, as laravel-rust's dedicated clients
-/// do, and the application's HTTP fakes answer it in tests.
+// No redirects, no proxy, HTTPS alone, and a resolver that refuses special-use addresses.
 static CLIENT: LazyLock<Client> = LazyLock::new(|| {
     Client::new()
         .timeout(FETCH_SECONDS.seconds())
@@ -323,7 +307,6 @@ static CLIENT: LazyLock<Client> = LazyLock::new(|| {
         })
 });
 
-/// Reads the JSON document at `url` through the hardened client, `max_bytes` at most.
 pub(crate) async fn fetch<T: DeserializeOwned>(url: &str, max_bytes: usize) -> Result<Fetched<T>, FetchError> {
     let parsed = Url::parse(url).map_err(|_| FetchError::Refused(format!("`{url}` isn't a URL")))?;
     if parsed.scheme() != "https" {
@@ -390,8 +373,6 @@ pub(crate) async fn fetch<T: DeserializeOwned>(url: &str, max_bytes: usize) -> R
         })
 }
 
-/// A failed request as a refusal when the resolver refused the host's address, and as an
-/// unavailable URL otherwise.
 fn classify(url: &str, error: &client::Error) -> FetchError {
     let mut source: Option<&(dyn StdError + 'static)> = Some(error);
     while let Some(cause) = source {
@@ -403,7 +384,6 @@ fn classify(url: &str, error: &client::Error) -> FetchError {
     FetchError::Unavailable(format!("`{url}` couldn't be reached: {error}"))
 }
 
-/// The `max-age` of a `Cache-Control` header, and whether it says `no-store` or `no-cache`.
 fn cache_control(header: &str) -> (Option<i64>, bool) {
     let mut max_age = None;
     let mut no_store = false;
@@ -418,7 +398,6 @@ fn cache_control(header: &str) -> (Option<i64>, bool) {
     (max_age, no_store)
 }
 
-/// A host that resolved to a special-use address, which the hardened client never connects to.
 #[derive(Debug)]
 struct SpecialUseAddress(String);
 
@@ -430,8 +409,8 @@ impl fmt::Display for SpecialUseAddress {
 
 impl StdError for SpecialUseAddress {}
 
-/// The runtime's resolver, which refuses a host when any of its addresses is special-use, so that a
-/// DNS answer that mixes a public address with a private one can't reach the private one.
+// A host is refused when any of its addresses is special-use, so that an answer that mixes a public and a private one
+// can't reach the private one.
 struct PublicResolver;
 
 impl Resolve for PublicResolver {
@@ -447,9 +426,7 @@ impl Resolve for PublicResolver {
     }
 }
 
-/// Whether `ip` is one of RFC 6890's special-use addresses, or another that no public server has:
-/// private, shared, loopback, link-local, documentation, benchmarking, multicast, reserved, and
-/// the IPv6 ranges that embed an IPv4 address or translate to one.
+// RFC 6890's, and the IPv6 ranges that embed an IPv4 address or translate to one.
 pub(crate) fn is_special_use(ip: IpAddr) -> bool {
     match ip {
         IpAddr::V4(ip) => is_special_use_v4(ip),

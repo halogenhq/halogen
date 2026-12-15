@@ -1,5 +1,3 @@
-//! A resource's update, `PATCH {api}/{resource}/{key}`.
-
 use laravel::http::{NoContent, StatusCode};
 use laravel::prelude::*;
 use serde_json::Value;
@@ -11,16 +9,7 @@ use crate::ai::Operation;
 use crate::panel::AnyPanel;
 use crate::resource::exposed::Updated;
 
-/// Saves the body's fields alone on the record whose route key the path names, through the
-/// resource's own update, once the record is still at the version that `If-Match` names (D24):
-/// its policy's `update`, its form's validation or the API's own input, its hooks, its transaction,
-/// and its write events with the API as their origin. It answers the record as the caller reads it
-/// now, with its new `ETag`, or `204` when the save moved it out of what they may read.
-///
-/// Without `If-Match` it is a `428`. When no tag of `If-Match` names the record's version, or a save
-/// changed it since, nothing is written and the answer is a `412` with the record as it is now and
-/// its `ETag`. `If-Match: *` writes whatever the version, as RFC 9110 has it. A resource without its
-/// version check takes no `If-Match`. Invalid input is a `422` whose pointers name the body's fields.
+// `If-Match: *` writes whatever the version, as RFC 9110 has it.
 pub(crate) async fn update<U: PanelUser>(
     panel: &AnyPanel<U>,
     place: &Place,

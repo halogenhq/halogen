@@ -1,17 +1,4 @@
-//! The API's resource server: [`AuthenticateApi`] authenticates each request with a bearer
-//! credential, as the MCP server's does, and answers RFC 6750's challenges as problems.
-//!
-//! - **No credential, or one that doesn't work:** `401` with `WWW-Authenticate: Bearer
-//!   resource_metadata=.., scope="read"`, and `error="invalid_token"` when the request sent one. The
-//!   metadata (RFC 9728) answers at `/.well-known/oauth-protected-resource{panel}/api`, under the
-//!   tenant's segment in a panel with tenants.
-//! - **A scope that the credential lacks:** `403` with `error="insufficient_scope"` and the scope to
-//!   step up to, from [`authorize`].
-//! - **Origin:** none is checked. A bearer token is no credential that a browser sends on its own, and
-//!   the API answers no CORS preflight.
-//!
-//! The API takes the users' personal access tokens. The panel's authorization server issues OAuth
-//! tokens for its MCP server alone (RFC 8707), so none of them works here.
+// The panel's authorization server issues OAuth tokens for its MCP server alone (RFC 8707), so none of them works here.
 
 use std::sync::Arc;
 
@@ -27,14 +14,10 @@ use crate::http::middleware::panel_access;
 use crate::panel::AnyPanel;
 use crate::{Admin, Panel, PanelId, PanelUser};
 
-/// The path under a resource's URL of its protected resource's metadata (RFC 9728, section 3.1).
+// RFC 9728, section 3.1.
 pub(crate) const METADATA_PATH: &str = "/.well-known/oauth-protected-resource";
 
-/// Authenticates a request to the panel's API, then, in a panel with tenants, finds the tenant that
-/// its path names among the user's, and keeps the caller for the handlers, which
-/// [`caller`] reads. It runs inside the API's throttle per address and before its limits per
-/// credential and per user, and a `403` that the request ends with dispatches
-/// [`AuthorizationDenied`] with the origin [`Origin::Api`].
+// Runs after the API's throttle per address and before its limits per credential and per user.
 pub(crate) struct AuthenticateApi<U, P: PanelId = Admin>(pub Panel<U, P>);
 
 impl<U: PanelUser, P: PanelId> Middleware for AuthenticateApi<U, P> {
@@ -93,8 +76,6 @@ impl<U: PanelUser, P: PanelId> Middleware for AuthenticateApi<U, P> {
     }
 }
 
-/// The origin of the writes of a call with `credential`: the client is the token's name, or its
-/// OAuth client's ID, and the token is its ID.
 fn origin(credential: &Credential) -> Origin {
     match credential {
         Credential::AccessToken { id, name } => Origin::Api {
@@ -108,11 +89,6 @@ fn origin(credential: &Credential) -> Origin {
     }
 }
 
-/// The caller that [`AuthenticateApi`] authenticated for `request`.
-///
-/// # Errors
-///
-/// A `401` outside the API's routes, where nothing authenticated the request.
 pub(crate) fn caller<U: Send + Sync + 'static>(request: &Request) -> laravel::Result<Arc<AiCaller<U>>> {
     request
         .extension::<Arc<AiCaller<U>>>()
@@ -120,14 +96,7 @@ pub(crate) fn caller<U: Send + Sync + 'static>(request: &Request) -> laravel::Re
         .ok_or_else(|| laravel::abort(401))
 }
 
-/// What [`ai::can`](crate::ai::can) decided of a call, as the API answers it: a resource or an
-/// operation that the resource's `ApiAccess` doesn't open is a `404`, since it has no route; a scope
-/// that the credential lacks a `403` with the challenge that names it; and a policy's denial a `403`
-/// with its message.
-///
-/// # Errors
-///
-/// When the decision isn't [`Decision::Allowed`].
+// A resource or an operation that `ApiAccess` doesn't open has no route, so it is a `404`.
 pub(crate) fn authorize<U>(panel: &AnyPanel<U>, request: &Request, decision: Decision) -> laravel::Result<()> {
     match decision {
         Decision::Allowed => Ok(()),
@@ -147,8 +116,6 @@ pub(crate) fn authorize<U>(panel: &AnyPanel<U>, request: &Request, decision: Dec
     }
 }
 
-/// The `401` of a request to the API at `resource` without a working credential, which asks for
-/// one with the least scope, `read`, and says `error` when the request sent one.
 fn unauthorized(resource: &str, error: Option<&str>) -> laravel::Error {
     let mut challenge = format!(
         "Bearer resource_metadata=\"{}\", scope=\"{}\"",
@@ -165,25 +132,18 @@ fn unauthorized(resource: &str, error: Option<&str>) -> laravel::Error {
     laravel::abort_with(401, detail).with_header(header::WWW_AUTHENTICATE, challenge)
 }
 
-/// The URL of the panel's API that `request` calls, its origin and its path up to `/api`: the
-/// panel's, or under a tenant, the tenant's.
 fn resource_url<U>(panel: &AnyPanel<U>, request: &Request) -> String {
     let path = request.path();
     let resource = ApiPaths::of(panel).resource(path).unwrap_or(path);
     format!("{}{resource}", request.origin())
 }
 
-/// The URL of the metadata of the protected resource at `resource` (RFC 9728, section 3.1): the
-/// well-known path with the resource's path after it.
 pub(crate) fn metadata_url(resource: &str) -> String {
     let origin = resource_server::origin_of(resource);
     format!("{origin}{METADATA_PATH}{}", &resource[origin.len()..])
 }
 
-/// The metadata of the panel's API as a protected resource, `GET
-/// /.well-known/oauth-protected-resource{panel}/api`: the API's URL, the four scopes and the
-/// `Authorization` header as the one way to send a token. It names no authorization server, since
-/// the API takes personal access tokens alone.
+// It names no authorization server, since the API takes personal access tokens alone.
 pub(crate) async fn metadata<U: PanelUser, I: PanelId>(
     panel: Inject<Panel<U, I>>,
     request: Request,
@@ -197,8 +157,6 @@ pub(crate) async fn metadata<U: PanelUser, I: PanelId>(
     Ok(([(header::CACHE_CONTROL, "public, max-age=3600")], Json(metadata)).into_response())
 }
 
-/// Whether `panel` lets the API's callers in at all: an API that takes no credential is one that
-/// nobody calls, which the boot refuses.
 pub(crate) fn takes_credentials<U>(panel: &AnyPanel<U>) -> bool {
     panel.ai.access_tokens.is_some()
 }

@@ -1,5 +1,3 @@
-//! A resource's delete, `DELETE {api}/{resource}/{key}`.
-
 use laravel::http::{NoContent, StatusCode};
 use laravel::prelude::*;
 
@@ -10,13 +8,7 @@ use crate::ai::Operation;
 use crate::api::etag::IfMatch;
 use crate::panel::AnyPanel;
 
-/// Deletes the record whose route key the path names as the panel's `DeleteAction` does, once it is
-/// still at the version that `If-Match` names: in the resource's scope, under its policy's `delete`,
-/// into the trash when the resource soft-deletes, with its hooks, its write events with the API as
-/// their origin, and its log. It answers `204`. The preconditions are an update's (see
-/// [`update`](super::update::update)): a `428` without `If-Match` and a `412` with the record as it is
-/// now for another version, which the delete checks again on the record it locks, unless `If-Match`
-/// is `*`, which deletes whatever the version.
+// The delete checks `If-Match`'s version again on the record it locks, unless it is `*`.
 pub(crate) async fn destroy<U: PanelUser>(
     panel: &AnyPanel<U>,
     place: &Place,

@@ -1,6 +1,3 @@
-//! `create-record`: a record, created through the resource's own create, with its policy, its form's
-//! validation, hooks and transaction, and its write events, whose origin names the client.
-
 use schemars::JsonSchema;
 use serde::Deserialize;
 use serde_json::{Map, Value};

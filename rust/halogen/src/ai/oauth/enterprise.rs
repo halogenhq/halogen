@@ -62,24 +62,18 @@ pub const JWT_BEARER: &str = "urn:ietf:params:oauth:grant-type:jwt-bearer";
 /// `authorization_grant_profiles_supported` while the grant is on (the extension's section 6).
 pub const ID_JAG_PROFILE: &str = "urn:ietf:params:oauth:grant-profile:id-jag";
 
-/// The `typ` of an ID-JAG's header.
 const ID_JAG_TYPE: &str = "oauth-id-jag+jwt";
 
-/// The clock skew that `exp`, `nbf` and `iat` allow, in seconds.
 const LEEWAY_SECONDS: i64 = 60;
 
-/// The longest an ID-JAG may stay valid from now, in seconds: identity providers issue them for
-/// minutes, and the cache keeps each `jti` until its `exp`.
+// Identity providers issue them for minutes, and the cache keeps each `jti` until its `exp`.
 const MAX_LIFETIME_SECONDS: i64 = 60 * 60;
 
-/// The most an identity provider's JWK set may weigh.
 const MAX_JWKS_BYTES: usize = 64 * 1024;
 
-/// How often an assertion signed with an unknown key may fetch the JWK set again, in seconds, so
-/// that key rotation goes through and forged `kid`s can't hammer the identity provider.
+// Key rotation goes through, and forged `kid`s can't hammer the identity provider.
 const JWKS_REFRESH_SECONDS: i64 = 60;
 
-/// The longest an issuer named in a refused assertion is when its event records it.
 const MAX_LOGGED_ISSUER: usize = 255;
 
 /// The identity provider that the deploy trusts for enterprise-managed authorization: the
@@ -118,7 +112,6 @@ impl EnterpriseAuthorization {
         self.issuer.as_deref().is_some_and(|issuer| !issuer.trim().is_empty())
     }
 
-    /// The trusted issuer, or `None` while the grant is off.
     fn trusted(&self) -> laravel::Result<Option<TrustedIssuer>> {
         let Some(issuer) = self
             .issuer
@@ -162,7 +155,6 @@ impl EnterpriseAuthorization {
     }
 }
 
-/// The trusted issuer of a section whose grant is on.
 #[derive(Debug, Clone)]
 struct TrustedIssuer {
     issuer: String,
@@ -325,7 +317,6 @@ pub trait EnterpriseIdentityStore<U>: Send + Sync + 'static {
     fn link(identity: &EnterpriseIdentity, user: &U) -> impl Future<Output = laravel::Result<()>> + Send;
 }
 
-/// The store of one host model, typed by the panel's user but not by the model.
 trait UserIdentities<U>: Send + Sync {
     fn find<'a>(&self, identity: &'a EnterpriseIdentity) -> BoxFuture<'a, Option<U>>;
 
@@ -378,9 +369,7 @@ impl<U: Sync + 'static> EnterpriseIdentities<U> {
         }
     }
 
-    /// The user whom `assertion` signs in: its linked user, or the first time, the user whose
-    /// verified email address is its `email`, whom it links. `None` when it matches no user, who is
-    /// never created.
+    // An unknown user is never created.
     async fn user(&self, assertion: &IdentityAssertion) -> laravel::Result<Option<U>> {
         let identity = assertion.identity();
         if let Some(user) = self.store.find(&identity).await? {
@@ -513,7 +502,6 @@ pub async fn validate(request: &AssertionRequest<'_>) -> laravel::Result<Result<
     Ok(Ok(assertion))
 }
 
-/// The assertion's header, when its `typ` is an ID-JAG's and its algorithm one the issuer allows.
 fn header(trusted: &TrustedIssuer, assertion: &str) -> Result<Header, Refusal> {
     let header = jsonwebtoken::decode_header(assertion).map_err(|_| Refusal::invalid("the assertion isn't a JWT"))?;
     if !header.typ.as_deref().is_some_and(is_id_jag_type) {
@@ -528,15 +516,12 @@ fn header(trusted: &TrustedIssuer, assertion: &str) -> Result<Header, Refusal> {
     Ok(header)
 }
 
-/// Whether a header's `typ` names an ID-JAG, which RFC 7515 lets omit `application/` and compares
-/// without case.
+// RFC 7515 lets `typ` omit `application/` and compares it without case.
 fn is_id_jag_type(typ: &str) -> bool {
     let typ = typ.to_ascii_lowercase();
     typ.strip_prefix("application/").unwrap_or(&typ) == ID_JAG_TYPE
 }
 
-/// The issuer's JWK set, from the cache unless `refresh` asks to fetch it again, which it does at
-/// most once a minute.
 async fn jwks(trusted: &TrustedIssuer, refresh: bool) -> laravel::Result<Result<JwkSet, Refusal>> {
     let hash = sha256_hex(&trusted.jwks_uri);
     let key = format!("halogen.mcp.jwks:{hash}");
@@ -561,8 +546,6 @@ async fn jwks(trusted: &TrustedIssuer, refresh: bool) -> laravel::Result<Result<
     }
 }
 
-/// The keys of the set that may have signed an assertion with `header`: those with its `kid`, or
-/// every key when it names none, for signatures with its algorithm.
 fn candidates<'a>(keys: &'a JwkSet, header: &'a Header) -> impl Iterator<Item = &'a Jwk> {
     keys.keys.iter().filter(move |jwk| {
         let kid = match (&header.kid, &jwk.common.key_id) {
@@ -574,8 +557,6 @@ fn candidates<'a>(keys: &'a JwkSet, header: &'a Header) -> impl Iterator<Item = 
     })
 }
 
-/// Whether `jwk` verifies signatures with `algorithm`: a public key of the algorithm's family,
-/// meant for signatures, and for that algorithm when it names one.
 fn is_usable(jwk: &Jwk, algorithm: Algorithm) -> bool {
     let family = matches!(
         (&jwk.algorithm, algorithm.family()),
@@ -600,7 +581,7 @@ fn is_usable(jwk: &Jwk, algorithm: Algorithm) -> bool {
             .is_none_or(|key_algorithm| key_algorithm == KeyAlgorithm::from(algorithm))
 }
 
-/// An ID-JAG's claims (the draft's section 3.1).
+// The draft's section 3.1.
 #[derive(Deserialize)]
 struct Claims {
     iss: String,
@@ -622,7 +603,6 @@ struct Claims {
     email: Option<String>,
 }
 
-/// A claim that is a string or an array of strings.
 #[derive(Deserialize)]
 #[serde(untagged)]
 enum OneOrMany {
@@ -631,7 +611,6 @@ enum OneOrMany {
 }
 
 impl OneOrMany {
-    /// The one value, unless the array holds more or fewer.
     fn single(&self) -> Option<&str> {
         match self {
             Self::One(value) => Some(value),
@@ -641,14 +620,12 @@ impl OneOrMany {
     }
 }
 
-/// A verified assertion with its `jti`, which [`validate`] then accepts once.
 struct Verified {
     assertion: IdentityAssertion,
     jti: String,
 }
 
-/// Verifies an ID-JAG whose header is `header` against the issuer's `keys` at `now`, by every rule of
-/// the draft's section 4.4.1 but the `jti`'s single use.
+// Every rule of the draft's section 4.4.1 but the `jti`'s single use.
 fn verify(
     trusted: &TrustedIssuer,
     keys: &JwkSet,
@@ -725,8 +702,7 @@ fn verify(
     })
 }
 
-/// Whether a decoding error says that the key didn't verify the signature, so that another key of
-/// the set may.
+// Another key of the set may verify it.
 fn is_key_mismatch(kind: &ErrorKind) -> bool {
     matches!(
         kind,
@@ -739,7 +715,6 @@ fn is_key_mismatch(kind: &ErrorKind) -> bool {
     )
 }
 
-/// The refusal of an assertion that the key verified but whose claims failed.
 fn refusal(kind: &ErrorKind) -> Refusal {
     Refusal::invalid(match kind {
         ErrorKind::InvalidIssuer => "the assertion's issuer isn't the trusted one".to_owned(),
@@ -750,8 +725,6 @@ fn refusal(kind: &ErrorKind) -> Refusal {
     })
 }
 
-/// The grant of an assertion's `scope`: its scopes that are [`Scope`]s, each over every resource or
-/// narrowed to one, the others dropped, and `read` when it names none.
 fn granted(scope: Option<&str>) -> Result<Grant, Refusal> {
     let Some(scope) = scope else {
         return Ok(Grant::new([Scope::Read]));
@@ -769,7 +742,7 @@ fn granted(scope: Option<&str>) -> Result<Grant, Refusal> {
     Ok(grant)
 }
 
-/// The issuer that a refused assertion named, unverified, for its event alone.
+// Unverified, for the refusal's event alone.
 fn named_issuer(assertion: &str) -> Option<String> {
     #[derive(Deserialize)]
     struct Named {
@@ -798,7 +771,6 @@ mod tests {
     const CLIENT: &str = "https://claude.ai/oauth/mcp-oauth-client-metadata";
     const NOW: i64 = 1_796_000_000;
 
-    /// An identity provider's ES256 signing key, generated for the test, with its JWK.
     struct SigningKey {
         encoding: EncodingKey,
         jwk: Jwk,
@@ -867,14 +839,12 @@ mod tests {
         }
     }
 
-    /// Verifies `assertion` against `keys` as the issuer `trusted` at the test's time.
     fn check(trusted: &TrustedIssuer, keys: &JwkSet, assertion: &str) -> Result<IdentityAssertion, Refusal> {
         let header = header(trusted, assertion)?;
         let now = Timestamp::from_second(NOW).unwrap();
         verify(trusted, keys, &header, &request(assertion), now).map(|verified| verified.assertion)
     }
 
-    /// The reason that an assertion signed by `key` with `header` and `claims` is refused.
     fn refused(key: &SigningKey, header: Header, claims: &Value) -> String {
         let keys = JwkSet {
             keys: vec![key.jwk.clone()],
@@ -1173,7 +1143,6 @@ mod tests {
             .create()
     }
 
-    /// The claims of an assertion issued now with the ID `jti`.
     fn issued_now(jti: &str) -> Value {
         let now = laravel::now().timestamp().as_second();
         with(json!({ "jti": jti, "exp": now + 300, "iat": now }))

@@ -120,8 +120,6 @@ pub async fn can<U: Send + Sync + 'static>(
     }
 }
 
-/// What the resource's AI access and the grant say of `operation` on the resource `slug`, before any
-/// policy: none when both allow it.
 fn scoped(grant: &Grant, slug: &str, access: &dyn AiAccess, operation: &Operation<'_>) -> Option<Decision> {
     if !access.allows(operation) {
         return Some(Decision::Closed);
@@ -130,7 +128,6 @@ fn scoped(grant: &Grant, slug: &str, access: &dyn AiAccess, operation: &Operatio
     (!grant.allows(scope, slug)).then(|| Decision::InsufficientScope(grant.needed(scope, slug)))
 }
 
-/// The decision of a policy's answer.
 fn policy(access: Access) -> Decision {
     if access.allowed() {
         Decision::Allowed
@@ -143,7 +140,6 @@ fn policy(access: Access) -> Decision {
 mod tests {
     use super::*;
 
-    /// A resource that opens reads and updates to AI clients.
     struct ReadsAndUpdates;
 
     impl AiAccess for ReadsAndUpdates {

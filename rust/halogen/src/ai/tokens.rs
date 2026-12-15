@@ -12,17 +12,13 @@ use crate::events::{self, AccessTokenCreated, AccessTokenRevoked};
 use crate::hash::sha256_hex;
 use crate::resource::BoxFuture;
 
-/// How many characters of a token hold its row's ID, a ULID.
 const ID_LENGTH: usize = 26;
 
-/// How many random letters and digits follow the ID, whose hash the table holds.
 const SECRET_LENGTH: usize = 40;
 
-/// How many hex digits hold the CRC32 that ends a token.
 const CHECKSUM_LENGTH: usize = 8;
 
-/// How old a token's `last_used_at` gets before a request writes it again, so that a busy client
-/// doesn't write on every request.
+// A busy client doesn't write on every request.
 const LAST_USED_RESOLUTION: SignedDuration = SignedDuration::from_mins(1);
 
 /// A user's personal access token, as the account page lists it. It holds neither the plain text
@@ -165,7 +161,6 @@ pub trait AccessTokenStore<U>: Send + Sync + 'static {
     }
 }
 
-/// The store of one host model, typed by the panel's user but not by the model.
 trait UserAccessTokens<U>: Send + Sync {
     fn create<'a>(&self, user: &'a U, row: AccessTokenRow) -> BoxFuture<'a, PersonalAccessToken>;
 
@@ -336,7 +331,6 @@ impl<U> AccessTokens<U> {
         self.store.prune(before.timestamp()).await
     }
 
-    /// Whether the database has the store's table, which `halogen:doctor` checks.
     pub(crate) async fn has_table(&self) -> laravel::Result<bool> {
         self.store.has_table().await
     }
@@ -388,9 +382,6 @@ impl<'a, U: Authenticatable> IntoFuture for PendingAccessToken<'a, U> {
 }
 
 impl<U: Authenticatable> PendingAccessToken<'_, U> {
-    /// Stores the token's row and dispatches
-    /// [`AccessTokenCreated`](crate::events::AccessTokenCreated). A `422` for a token without a
-    /// scope or whose lifetime is past the settings' longest.
     async fn store(self) -> laravel::Result<NewAccessToken> {
         if self.grant.is_empty() {
             return Err(laravel::abort_with(422, "An access token needs at least one scope."));
@@ -439,24 +430,18 @@ impl<U: Authenticatable> PendingAccessToken<'_, U> {
     }
 }
 
-/// The path of the panel that the request is for, which the security events carry: none outside a
-/// panel's request.
 fn panel() -> String {
     laravel::context::Context::current()
         .and_then(|_| laravel::context::get_hidden::<String>(events::PANEL))
         .unwrap_or_default()
 }
 
-/// The token a client sends: the prefix, the row's ID, the random letters and digits, and the
-/// CRC32 of the ID and those letters in lowercase hex.
 fn plain_text(prefix: &str, id: &str, secret: &str) -> String {
     let body = format!("{id}{secret}");
     format!("{prefix}{body}{:08x}", crc32fast::hash(body.as_bytes()))
 }
 
-/// The row's ID and the random part of a token, read from its end, so that a token keeps working
-/// when the panel's prefix changes. None when it isn't a token's shape or its checksum is wrong,
-/// which costs no query.
+// Read from its end, so that a token keeps working when the panel's prefix changes.
 fn parse(bearer: &str) -> Option<(&str, &str)> {
     let start = bearer.len().checked_sub(ID_LENGTH + SECRET_LENGTH + CHECKSUM_LENGTH)?;
     let token = bearer.get(start..)?;

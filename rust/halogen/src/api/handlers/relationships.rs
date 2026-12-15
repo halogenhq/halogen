@@ -1,7 +1,3 @@
-//! The records that a record's relation manager relates, `POST` and `DELETE
-//! {api}/{resource}/{key}/relationships/{relation}`, which the resource's `ApiAccess` opens with
-//! `relation_manager::<M>()`.
-
 use std::collections::BTreeMap;
 
 use laravel::http::NoContent;
@@ -19,13 +15,7 @@ use crate::relation_manager::{BoundRelation, LINKED, ManagerAction};
 use crate::schema::{ActionItem, BuiltinActionName};
 use crate::table::option_text;
 
-/// Links the records whose keys the body's `keys` lists to the record that the path names, through
-/// its relation manager's `AttachAction` or `AssociateAction`, whichever the manager offers the user,
-/// with the values of its attach form's join row in `input`. Each record must be one that the
-/// manager may link, and the manager is bound as the record's edit page binds it: the record's
-/// `update` and the related resource's `view_any`, then the related policy on each record. It
-/// answers `204`. A record that it can't link is a `422` at `/keys`, a join row's invalid value one
-/// under `/input`, and a credential without `write` a `403`.
+// The manager is bound as the record's edit page binds it, and the related policy decides on each record.
 pub(crate) async fn store<U: PanelUser>(
     panel: &AnyPanel<U>,
     place: &Place,
@@ -45,12 +35,6 @@ pub(crate) async fn store<U: PanelUser>(
     Ok(NoContent.into_response())
 }
 
-/// Unlinks the records whose keys the body's `keys` lists from the record that the path names,
-/// through its relation manager's detach or dissociate, whichever the manager declares, whether or
-/// not its header links records: its toolbar's on the selection or else its rows' on each record,
-/// under the related policy, as the panel's tables run them. It answers what it did with each record,
-/// as an action's run does: `{ "records": [..], "data": null }`. A manager that unlinks no record is
-/// a `403`.
 pub(crate) async fn destroy<U: PanelUser>(
     panel: &AnyPanel<U>,
     place: &Place,
@@ -98,9 +82,6 @@ pub(crate) async fn destroy<U: PanelUser>(
     Ok(Json(json!({ "records": records, "data": null })).into_response())
 }
 
-/// The caller, and the relation manager that the path names, bound to its owner record as the
-/// record's edit page binds it, once the resource's `ApiAccess` opens the manager and the credential
-/// grants `write`.
 async fn bound<'a, U: PanelUser>(
     panel: &'a AnyPanel<U>,
     request: &Request,
@@ -123,7 +104,6 @@ async fn bound<'a, U: PanelUser>(
     Ok((caller.user.clone(), manager))
 }
 
-/// The header action that links records through `manager` for `user`: its attach, or its associate.
 async fn linking<U: PanelUser>(manager: &dyn BoundRelation<U>, user: &U) -> laravel::Result<Option<ManagerAction>> {
     let offered = manager.header_actions_for(user).await?;
     let names: Vec<&str> = offered
@@ -136,7 +116,6 @@ async fn linking<U: PanelUser>(manager: &dyn BoundRelation<U>, user: &U) -> lara
         .find(|action| names.contains(&action.name())))
 }
 
-/// The body's `keys`, at least one.
 fn keys(body: &Map<String, Value>) -> laravel::Result<Vec<String>> {
     let keys: Vec<String> = match body.get("keys") {
         Some(Value::Array(keys)) => keys.iter().filter_map(option_text).collect(),
@@ -151,8 +130,6 @@ fn keys(body: &Map<String, Value>) -> laravel::Result<Vec<String>> {
     }
 }
 
-/// A link's invalid input as the body has it: the records that it can't link under `keys`, and the
-/// join row's values under `input`.
 fn to_body(error: laravel::Error) -> laravel::Error {
     let Some(invalid) = error.downcast_ref::<InvalidInput>() else {
         return error;

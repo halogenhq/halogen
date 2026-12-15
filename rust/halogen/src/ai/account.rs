@@ -1,9 +1,3 @@
-//! The AI access of a user's account: what the profile's [`AiAccess`](crate::form::AiAccess)
-//! component shows its user, and a user's View page an admin whom the resource's policy's
-//! `revoke_ai_access` lets see it. It lists the user's personal access tokens and connected AI
-//! clients, and on the user's own page offers New token, with only the scopes and resources that the
-//! user reaches, for one of the lifetimes that the panel's [`Mcp`](super::Mcp) settings allow.
-
 use std::any::TypeId;
 use std::collections::BTreeSet;
 use std::sync::Arc;
@@ -20,44 +14,30 @@ use crate::schema::props::{
 };
 use crate::{PanelUser, Resource};
 
-/// The path of the user's tokens under the page's, and under a user's record.
 pub(crate) const TOKENS: &str = "/access-tokens";
 
-/// The path of the user's connected AI clients under the page's, and under a user's record.
 pub(crate) const CLIENTS: &str = "/ai-clients";
 
-/// The path of the panel's MCP server under the panel's own.
 pub(crate) const MCP: &str = "/mcp";
 
-/// The lifetimes that New token offers, in days, each within the panel's longest.
 const LIFETIMES: [u16; 3] = [7, 30, 90];
 
-/// The lifetime that New token starts on when the panel allows it.
 const DEFAULT_LIFETIME: u16 = 30;
 
-/// Why New token refuses what a request asks for, which the handler words for its field.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum Refusal {
-    /// No scope at all.
     NoScope,
-    /// A scope that no resource the user reaches allows, or that isn't one.
     Scope,
-    /// A resource that the user doesn't reach.
     Resource,
-    /// A lifetime that the panel doesn't offer.
     Lifetime,
 }
 
-/// Where the AI access shows: on the user's own page, or on a user's View page under the resource
-/// whose slug and record's key these are.
 #[derive(Debug, Clone, Copy)]
 pub(crate) enum Place<'a> {
     Own,
     Record { resource: &'a str, key: &'a str },
 }
 
-/// What a user may grant a new token: the scopes that some resource they reach allows, those
-/// resources, and the lifetimes that the panel allows.
 pub(crate) struct Offer {
     scopes: BTreeSet<Scope>,
     resources: Vec<AiResourceOption>,
@@ -65,19 +45,7 @@ pub(crate) struct Offer {
 }
 
 impl Offer {
-    /// What `user` may grant, within what each resource opens to the interfaces that the panel
-    /// serves and that a token authenticates, its MCP server's ([`McpAccess`](crate::mcp::McpAccess))
-    /// and its API's ([`ApiAccess`](crate::api::ApiAccess)): a resource that opens anything to one of
-    /// them and whose policy's `view_any` lets the user list it is offered, with [`Scope::Read`] when
-    /// one opens its reads, and the writes, relationships, deletes and actions that one opens when
-    /// its `create` lets them write, so that a user who only reads, as a viewer does, is offered Read
-    /// alone. A scope offered for one interface opens nothing on the other, which checks its own
-    /// access on every call, and each call still runs under the user's policies, record by record,
-    /// whatever the token grants.
-    ///
-    /// # Errors
-    ///
-    /// Fails when a policy fails.
+    // A token opens nothing by itself: each call still runs under its interface's access and the user's policies.
     pub(crate) async fn of<U: PanelUser>(panel: &AnyPanel<U>, user: &U) -> laravel::Result<Self> {
         let mut scopes = BTreeSet::new();
         let mut resources = Vec::new();
@@ -127,9 +95,7 @@ impl Offer {
         })
     }
 
-    /// The grant of `scopes`, the wire names of the scopes that the user ticked, over `resources`,
-    /// the slugs of those they chose, or every resource when they chose none, or why the offer
-    /// refuses it, as a forged request is refused.
+    // A forged request may name what the offer doesn't.
     pub(crate) fn grant(&self, scopes: &[String], resources: &[String]) -> Result<Grant, Refusal> {
         if scopes.is_empty() {
             return Err(Refusal::NoScope);
@@ -150,7 +116,6 @@ impl Offer {
         }
     }
 
-    /// The lifetime of `days` days, when the panel offers it, or else [`Refusal::Lifetime`].
     pub(crate) fn lifetime(&self, days: u16) -> Result<laravel::time::Span, Refusal> {
         if self.lifetimes.contains(&days) {
             Ok(i64::from(days).days())
@@ -175,8 +140,6 @@ impl Offer {
     }
 }
 
-/// The lifetimes of [`LIFETIMES`] within `longest` from `now`, or the whole days of `longest` alone
-/// when it is shorter than a week.
 fn lifetimes(now: &ZonedDateTime, longest: impl Into<ZonedDateTimeArithmetic>) -> laravel::Result<Vec<u16>> {
     let out_of_range =
         |error| laravel::Error::msg(format!("the panel's longest token lifetime is out of range: {error}"));
@@ -196,13 +159,6 @@ fn lifetimes(now: &ZonedDateTime, longest: impl Into<ZonedDateTimeArithmetic>) -
     Ok(offered)
 }
 
-/// The AI access of `user` as the page at `place` shows it: their tokens in a panel that keeps
-/// personal access tokens, and their connected clients in a panel with an OAuth server, or none in
-/// a panel with neither.
-///
-/// # Errors
-///
-/// Fails when the tokens or the connected clients can't be read, or a policy fails.
 pub(crate) async fn state<U: PanelUser>(
     panel: &AnyPanel<U>,
     user: &U,
@@ -239,18 +195,15 @@ pub(crate) async fn state<U: PanelUser>(
     Ok(Some(state))
 }
 
-/// The panel's OAuth server, when its MCP server takes OAuth's tokens.
 fn oauth<U>(panel: &AnyPanel<U>) -> Option<&super::Oauth<U>> {
     let has_oauth = panel.ai.mcp.as_ref().is_some_and(|mcp| mcp.has_oauth);
     panel.ai.oauth.as_ref().filter(|_| has_oauth)
 }
 
-/// The URL of the panel's MCP server, which every client connects to.
 pub(crate) fn mcp_url<U: PanelUser>(panel: &AnyPanel<U>) -> String {
     panel.root_url(MCP)
 }
 
-/// `token` as the list shows it at `now`.
 pub(crate) fn item<U: PanelUser>(panel: &AnyPanel<U>, token: &PersonalAccessToken, now: Timestamp) -> AccessTokenItem {
     AccessTokenItem {
         id: token.id.clone(),
@@ -263,7 +216,6 @@ pub(crate) fn item<U: PanelUser>(panel: &AnyPanel<U>, token: &PersonalAccessToke
     }
 }
 
-/// `connected` as the list shows it: the client's name, the host that vouches for it and its logo.
 fn client_item<U: PanelUser>(panel: &AnyPanel<U>, connected: &ConnectedClient) -> AiClientItem {
     let client = &connected.client;
     let host = client.host();
@@ -279,9 +231,6 @@ fn client_item<U: PanelUser>(panel: &AnyPanel<U>, connected: &ConnectedClient) -
     }
 }
 
-/// What `grant` lets a client do, as a list shows it: its scopes, and the labels of the resources
-/// that they cover in the panel's order, a slug that no resource has any longer after them, or none
-/// when a scope covers every resource.
 fn summary<U: PanelUser>(panel: &AnyPanel<U>, grant: &Grant) -> AiGrantSummary {
     let scopes: BTreeSet<Scope> = grant.scopes().map(|granted| granted.scope).collect();
     let narrowed: Option<BTreeSet<&str>> = grant.scopes().map(|granted| granted.resource.as_deref()).collect();
@@ -301,17 +250,11 @@ fn summary<U: PanelUser>(panel: &AnyPanel<U>, grant: &Grant) -> AiGrantSummary {
     }
 }
 
-/// The page's `aiAccess` prop, the user's own AI access, which a partial reload asks for alone
-/// once a token is created or revoked.
 pub(crate) fn own_prop<U: PanelUser>(panel: &AnyPanel<U>, user: &U) -> inertia::Prop {
     let (panel, user) = (Arc::new(panel.clone()), user.clone());
     inertia::lazy(async move || state(&panel, &user, Place::Own).await)
 }
 
-/// The View page's props with `aiAccess`, the AI access of the user whom the record is, for an
-/// admin whom the policy's `revoke_ai_access` allows, and null for anyone else. A resource whose
-/// records aren't the panel's users, or a panel that keeps no tokens and has no OAuth server, adds
-/// nothing.
 pub(crate) fn record_props<U: PanelUser>(
     panel: &AnyPanel<U>,
     user: &U,
@@ -349,13 +292,6 @@ pub(crate) fn record_props<U: PanelUser>(
     )
 }
 
-/// The user whom the record of `resource` whose route key is `key` is, when the resource's policy
-/// lets `user` see and revoke their AI access: a `404` for a resource whose records aren't the
-/// panel's users, and the policy's `403` otherwise.
-///
-/// # Errors
-///
-/// Fails as the record's View page does, or when the policy denies it.
 pub(crate) async fn member<U: PanelUser>(resource: &dyn Resource<U>, user: &U, key: &str) -> laravel::Result<U> {
     if resource.identity().model() != TypeId::of::<U>() {
         return Err(laravel::abort(404));

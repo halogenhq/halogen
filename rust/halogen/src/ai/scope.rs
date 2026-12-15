@@ -126,7 +126,6 @@ impl FromStr for ResourceScope {
     }
 }
 
-/// Whether `text` is a non-empty run of RFC 6749's scope-token characters.
 fn is_scope_token(text: &str) -> bool {
     !text.is_empty()
         && text

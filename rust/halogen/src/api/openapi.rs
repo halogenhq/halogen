@@ -1,11 +1,3 @@
-//! The OpenAPI 3.1 document of the panel's API, `GET {panel}/api/openapi.json`, which
-//! `halogen:openapi` writes to a file: the operations that each resource's `ApiAccess` opens, their
-//! parameters, the JSON Schemas 2020-12 of what they take and answer from the same builders that the
-//! MCP server describes them with, the problem details of their errors, and the bearer credential.
-//!
-//! aide's model holds a schema as schemars gives it, boolean schemas and every keyword included,
-//! which OpenAPI 3.1's Schema Object, a superset of JSON Schema 2020-12, takes as it is.
-
 use aide::openapi::{
     Components, Header, HeaderStyle, Info, MediaType, OpenApi, Operation, Parameter, ParameterData,
     ParameterSchemaOrContent, PathItem, Paths, QueryStyle, ReferenceOr, RequestBody, Response as Answer, Responses,
@@ -23,15 +15,8 @@ use crate::panel::AnyPanel;
 use crate::resource::{Exposure, Resource};
 use crate::{Panel, PanelId, PanelUser};
 
-/// The name of the bearer credential's security scheme.
 const BEARER: &str = "accessToken";
 
-/// The document of `panel`'s API, as JSON, which `GET {panel}/api/openapi.json` answers. The panel
-/// builds it once, on the first request.
-///
-/// # Errors
-///
-/// Fails when the document can't be built (see [`document`]).
 pub(crate) async fn show<U: PanelUser, I: PanelId>(panel: Inject<Panel<U, I>>) -> laravel::Result<Response> {
     let json = match panel.ai.openapi.get() {
         Some(json) => json.clone(),
@@ -43,12 +28,6 @@ pub(crate) async fn show<U: PanelUser, I: PanelId>(panel: Inject<Panel<U, I>>) -
     Ok(([(header::CONTENT_TYPE, "application/json")], json).into_response())
 }
 
-/// The OpenAPI 3.1 document of what `panel`'s API serves.
-///
-/// # Errors
-///
-/// Fails when two host types of the panel's resources, their representations and inputs, define one
-/// schema name differently.
 pub(crate) fn document<U: PanelUser>(panel: &AnyPanel<U>) -> laravel::Result<OpenApi> {
     let mut components = Components::default();
     components.security_schemes.insert(
@@ -144,8 +123,7 @@ pub(crate) fn document<U: PanelUser>(panel: &AnyPanel<U>) -> laravel::Result<Ope
     })
 }
 
-/// Whether `resource` is the first registration of its type, which the API serves, as the global
-/// search does: a resource registered again with a configuration answers under its own slug.
+// The API serves a type's first registration alone, as the global search does.
 pub(crate) fn is_first<U>(panel: &AnyPanel<U>, resource: &dyn Resource<U>) -> bool {
     panel
         .resource_slugs
@@ -153,7 +131,6 @@ pub(crate) fn is_first<U>(panel: &AnyPanel<U>, resource: &dyn Resource<U>) -> bo
         .any(|slug| slug == resource.identity().slug())
 }
 
-/// The server of the API: the panel's URL, or with tenants, the tenant's with the variable `tenant`.
 fn server<U: PanelUser>(panel: &AnyPanel<U>) -> Server {
     let tenancy = &panel.tenancy;
     if !tenancy.is_enabled() {
@@ -193,18 +170,15 @@ fn server<U: PanelUser>(panel: &AnyPanel<U>) -> Server {
     }
 }
 
-/// What the operations of one resource describe of it.
 struct Described<'a> {
     slug: &'a str,
     base: &'a str,
     record: &'a Schema,
-    /// The input that the resource's writes take in place of the form's, if any.
     input: Option<&'a Schema>,
     is_nested: bool,
 }
 
 impl Described<'_> {
-    /// Adds the operations that `access` opens on `resource` to `paths`.
     fn add<U>(&self, resource: &dyn Resource<U>, access: &Exposure, paths: &mut Paths) {
         let base = self.base;
         let record = format!("{base}/{{key}}");
@@ -495,7 +469,6 @@ impl Described<'_> {
     }
 }
 
-/// The answer of an action's run: what it did with each selected record, and the action's data.
 fn outcomes() -> Value {
     json!({
         "type": "object",
@@ -507,8 +480,6 @@ fn outcomes() -> Value {
     })
 }
 
-/// The schema of the records of the resource `slug`: the representation that its `ApiAccess`
-/// answers with, or the projection's open object.
 fn record_schema(slug: &str, access: &Exposure, components: &mut Components) -> laravel::Result<Schema> {
     match access.representation_schema() {
         Some(schema) => hoisted(slug, schema, components),
@@ -516,8 +487,6 @@ fn record_schema(slug: &str, access: &Exposure, components: &mut Components) -> 
     }
 }
 
-/// `schema`, a host type's root schema of the resource `slug`, as the document holds it: its
-/// definitions joined to the document's schemas, and its references pointed there.
 fn hoisted(slug: &str, mut schema: Schema, components: &mut Components) -> laravel::Result<Schema> {
     if let Some(root) = schema.as_object_mut() {
         root.remove("$schema");
@@ -544,7 +513,6 @@ fn hoisted(slug: &str, mut schema: Schema, components: &mut Components) -> larav
     Ok(schema)
 }
 
-/// Points `schema`'s references to its definitions, which joined the document's components, there.
 fn to_components(schema: &mut Schema) {
     RecursiveTransform(|schema: &mut Schema| {
         if let Some(Value::String(reference)) = schema.get_mut("$ref")
@@ -556,8 +524,6 @@ fn to_components(schema: &mut Schema) {
     .transform(schema);
 }
 
-/// The contract's problem details, the open object of a record, a list's groups and summaries, and
-/// an action's outcome on a record, as the document's schemas.
 fn contract_schemas() -> Vec<(String, Schema)> {
     let errors: Value = serde_json::from_str(halogen_schema::contract::file("errors.schema.json")).unwrap_or_default();
     let records: Value =
@@ -592,7 +558,6 @@ fn contract_schemas() -> Vec<(String, Schema)> {
     .collect()
 }
 
-/// The global search's operation.
 fn search() -> Operation {
     Operation {
         tags: vec!["search".to_owned()],
@@ -619,7 +584,6 @@ fn search() -> Operation {
     }
 }
 
-/// The operation of a page's action `name`.
 fn panel_action(name: &str) -> Operation {
     Operation {
         tags: vec!["actions".to_owned()],
@@ -645,7 +609,6 @@ fn panel_action(name: &str) -> Operation {
     }
 }
 
-/// The operation that reads a queued run.
 fn run() -> Operation {
     Operation {
         tags: vec!["runs".to_owned()],
@@ -677,7 +640,6 @@ fn run() -> Operation {
     }
 }
 
-/// Adds to the path item at `path`, which it creates when it has none.
 fn insert(paths: &mut Paths, path: String, add: impl FnOnce(&mut PathItem)) {
     let item = paths
         .paths
@@ -744,7 +706,6 @@ fn header_parameter(name: &str, description: &str) -> ReferenceOr<Parameter> {
     })
 }
 
-/// The `If-Match` of a write that requires the record's version.
 fn if_match() -> ReferenceOr<Parameter> {
     header_parameter(
         "If-Match",
@@ -793,7 +754,6 @@ fn plain_response(description: &str) -> Answer {
     }
 }
 
-/// The `202` of a queued run, which leads to the run's status.
 fn accepted() -> Answer {
     let mut response = json_response(
         "The run is queued: its status is at `Location`, which `run` repeats.",
@@ -826,7 +786,6 @@ fn header_of(description: &str) -> Header {
     }
 }
 
-/// The responses of an operation: its own, then the problem of each status in `problems`.
 fn responses<const N: usize>(own: [(u16, Answer); N], problems: &[u16]) -> Responses {
     let mut responses = Responses::default();
     for (status, response) in own {

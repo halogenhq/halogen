@@ -55,14 +55,11 @@ use crate::hash::sha256_hex;
 /// How long an access token works: an hour, after which the client refreshes it.
 pub const ACCESS_TOKEN_LIFETIME: SignedDuration = SignedDuration::from_hours(1);
 
-/// How long a refresh token works unless it is used first: 30 days.
 const REFRESH_TOKEN_DAYS: i64 = 30;
 
-/// How long an authorization code works: five minutes.
 const CODE_LIFETIME: SignedDuration = SignedDuration::from_mins(5);
 
-/// How many random letters and digits make an access token, a refresh token or a code. A token is
-/// shorter than a personal access token, so that the resource server tells them apart by length.
+// A token is shorter than a personal access token, so that the resource server tells them apart by length.
 const SECRET_LENGTH: usize = 64;
 
 const _: () = assert!(
@@ -202,8 +199,6 @@ impl<U: Authenticatable> Oauth<U> {
         }
     }
 
-    /// The links between an identity provider's users and the panel's, which an identity
-    /// provider's grant finds its user through.
     pub(crate) fn identities(&self) -> &EnterpriseIdentities<U> {
         &self.identities
     }
@@ -283,9 +278,6 @@ impl<U: Authenticatable> Oauth<U> {
         Ok(response)
     }
 
-    /// Issues an access token of `user` to `client` for an identity provider's grant, without a
-    /// refresh token, and keeps the connection that the account page lists, marked with `issuer`.
-    /// A consent of the user's own to the client stays as it is.
     pub(crate) async fn issue_for_issuer(
         &self,
         user: &U,
@@ -310,8 +302,6 @@ impl<U: Authenticatable> Oauth<U> {
         self.held(user, client, &token, response).await
     }
 
-    /// `response`, the answer that issued `token`, once the token is stored: when the consent that
-    /// it stands on is gone, revoked while the token was issued, the token is revoked too.
     async fn held(
         &self,
         user: &U,
@@ -332,8 +322,6 @@ impl<U: Authenticatable> Oauth<U> {
         Err(OauthError::invalid_grant("the user revoked the client's access"))
     }
 
-    /// The client whose `client_id` a request sends: one known by its metadata document, which the
-    /// server fetches and keeps up to date, or with dynamic registration on, one that registered.
     pub(crate) async fn client(&self, mcp: &Mcp, client_id: &str) -> Result<OauthClient, OauthError> {
         if client_metadata::is_client_id_url(client_id) {
             let document = client_metadata::client_metadata(client_id)
@@ -363,7 +351,6 @@ impl<U: Authenticatable> Oauth<U> {
         }
     }
 
-    /// The client known by `client_id` from an earlier request, as the token endpoint reads it.
     pub(crate) async fn known_client(&self, mcp: &Mcp, client_id: &str) -> Result<OauthClient, OauthError> {
         match self.store.client(client_id).await.map_err(server_error)? {
             Some(client) if !client.is_registered || mcp.has_dynamic_client_registration => Ok(client),
@@ -371,15 +358,13 @@ impl<U: Authenticatable> Oauth<U> {
         }
     }
 
-    /// Registers a client (RFC 7591), with an ID of its own.
     pub(crate) async fn register(&self, mut row: OauthClientRow) -> laravel::Result<OauthClient> {
         row.client_id = format!("halogen-client-{}", laravel::str::random(32).to_ascii_lowercase());
         row.is_registered = true;
         self.store.save_client(row).await
     }
 
-    /// What `user` let the client do before on the consent page, if they let it in. An identity
-    /// provider's grant is no consent of the user's, who still sees the page.
+    // An identity provider's grant is no consent of the user's, who still sees the page.
     pub(crate) async fn consent(&self, user: &U, client: &OauthClient) -> laravel::Result<Option<Grant>> {
         let consent = self.store.consent(user, &client.id).await?;
         Ok(consent
@@ -387,9 +372,6 @@ impl<U: Authenticatable> Oauth<U> {
             .map(|consent| consent.grant))
     }
 
-    /// Keeps `grant` among what `user` lets the client do, beside what they let it do before, and
-    /// dispatches [`AiClientAuthorized`] for a first consent or [`AiScopeElevated`] for the scopes
-    /// that a step-up adds. The user's consent takes the place of an identity provider's grant.
     pub(crate) async fn allow(&self, user: &U, client: &OauthClient, grant: &Grant) -> laravel::Result<()> {
         let earlier = self.consent(user, client).await?;
         let actor = serde_json::to_value(user.auth_id())?;
@@ -429,8 +411,6 @@ impl<U: Authenticatable> Oauth<U> {
         Ok(())
     }
 
-    /// Issues a code of `user` for the pending request, which the client exchanges once within
-    /// five minutes.
     pub(crate) async fn issue_code(
         &self,
         user: &U,
@@ -451,9 +431,7 @@ impl<U: Authenticatable> Oauth<U> {
         Ok(code)
     }
 
-    /// Exchanges an authorization code (RFC 6749, section 4.1.3, with PKCE): the code, taken once,
-    /// must be the client's, unexpired, for the same redirect URI and resource, and its challenge
-    /// the `S256` of `verifier`.
+    // RFC 6749, section 4.1.3, with PKCE. The code is taken before its checks, so that a failed exchange spends it.
     pub(crate) async fn exchange_code(
         &self,
         client: &OauthClient,
@@ -494,9 +472,8 @@ impl<U: Authenticatable> Oauth<U> {
         self.held(&user, client, &token, response).await
     }
 
-    /// Exchanges a refresh token (RFC 6749, section 6), which rotates: the old one stops, and a
-    /// refresh token used again revokes every token of the client for its user, as OAuth 2.1 asks of
-    /// a public client. `scope`, when given, narrows the grant and never widens it.
+    // RFC 6749, section 6. A refresh token used again revokes every token of the client for its user, as OAuth 2.1 asks
+    // of a public client.
     pub(crate) async fn refresh(
         &self,
         client: &OauthClient,
@@ -557,8 +534,7 @@ impl<U: Authenticatable> Oauth<U> {
         self.held(&user, client, &rotated, response).await
     }
 
-    /// Revokes the access or refresh token `token` of `client` (RFC 7009). An unknown token, or
-    /// another client's, changes nothing, as the RFC has the endpoint answer `200` either way.
+    // RFC 7009 has the endpoint answer `200` for an unknown token or another client's.
     pub(crate) async fn revoke(&self, client: &OauthClient, token: &str) -> laravel::Result<()> {
         let hashed = sha256_hex(token);
         let found = match self.store.find_token(&hashed).await? {
@@ -572,9 +548,7 @@ impl<U: Authenticatable> Oauth<U> {
     }
 }
 
-/// A new token of `client` for `grant`, bound to `resource`: its row to store, which holds its
-/// secrets' hashes alone, and the answer that hands the client the secrets, with a refresh token
-/// unless `without_refresh_token`.
+// The row holds the secrets' hashes alone.
 fn mint(
     client: &OauthClient,
     grant: Grant,
@@ -612,15 +586,12 @@ fn mint(
     Ok((row, response))
 }
 
-/// The path of the panel that the request is for, which the security events carry.
 fn panel() -> String {
     laravel::context::Context::current()
         .and_then(|_| laravel::context::get_hidden::<String>(events::PANEL))
         .unwrap_or_default()
 }
 
-/// The host of an absolute URL, such as `claude.ai` of `https://claude.ai/oauth/metadata.json`, in
-/// lowercase and without its port, or empty for a string that isn't one.
 pub(crate) fn host_of(url: &str) -> String {
     let Some((_, rest)) = url.split_once("://") else {
         return String::new();
@@ -634,7 +605,6 @@ pub(crate) fn host_of(url: &str) -> String {
     host.to_ascii_lowercase()
 }
 
-/// An error that the server can't blame on the request, which it reports.
 fn server_error(error: laravel::Error) -> OauthError {
     laravel::report(error);
     OauthError::new("server_error", "the authorization server failed")

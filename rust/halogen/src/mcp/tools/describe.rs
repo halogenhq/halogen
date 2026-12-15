@@ -1,6 +1,3 @@
-//! `describe-resources`: the resources that the client reaches, or one of them, with what it may
-//! read and write of each, which the model reads before it lists, reads or writes their records.
-
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
@@ -80,7 +77,6 @@ pub(super) async fn call<U: PanelUser>(call: &Call<'_, U>, arguments: Arguments)
     })
 }
 
-/// What the client may read and write of `resource`.
 async fn describe<U: PanelUser>(call: &Call<'_, U>, resource: &dyn Resource<U>) -> Result<Value, Failure> {
     let schema = call.exposed(resource).schema().await?;
     let exposure = Interface::Mcp.exposure(resource);

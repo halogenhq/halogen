@@ -1,6 +1,3 @@
-//! `get-record`: one record as its View page shows it, with the version token that an update sends
-//! back, and the related records that the model may read in turn.
-
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value};

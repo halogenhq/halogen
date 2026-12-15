@@ -1,19 +1,14 @@
-//! The metadata that MCP clients discover the panel's servers by: the protected resource's (RFC
-//! 9728), which names the authorization server, and the authorization server's (RFC 8414).
+// RFC 9728 for the protected resource, and RFC 8414 for the authorization server.
 
 use serde_json::{Value, json};
 
 use super::enterprise::{ID_JAG_PROFILE, JWT_BEARER};
 use crate::ai::{Mcp, Scope};
 
-/// The four scopes' wire names.
 fn scopes() -> Vec<&'static str> {
     Scope::ALL.into_iter().map(Scope::as_str).collect()
 }
 
-/// The metadata of the panel's MCP server, whose URL is `resource`: the authorization server whose
-/// issuer is `issuer` when the panel turned OAuth on, or none, when a client needs a personal access
-/// token.
 pub(crate) fn protected_resource_metadata(resource: &str, issuer: Option<&str>, name: &str) -> Value {
     json!({
         "resource": resource,
@@ -24,8 +19,6 @@ pub(crate) fn protected_resource_metadata(resource: &str, issuer: Option<&str>, 
     })
 }
 
-/// The metadata of the panel's authorization server, whose issuer is `issuer`, the panel's URL, and
-/// whose endpoints are under it. With `enterprise`, it lists the identity provider's grant.
 pub(crate) fn authorization_server_metadata(issuer: &str, mcp: &Mcp, enterprise: bool) -> Value {
     let mut grant_types = vec!["authorization_code", "refresh_token"];
     if enterprise {

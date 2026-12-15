@@ -31,8 +31,6 @@ pub struct OauthClient {
 }
 
 impl OauthClient {
-    /// The host that vouches for the client, which the consent page and the account page show: its
-    /// metadata document's, or for a client that registered itself, its first redirect URI's.
     pub(crate) fn host(&self) -> String {
         if self.is_registered {
             self.redirect_uris.first().map(|uri| host_of(uri)).unwrap_or_default()
@@ -257,7 +255,6 @@ pub trait OauthStore<U>: Send + Sync + 'static {
     fn prune(before: Timestamp) -> impl Future<Output = laravel::Result<u64>> + Send;
 }
 
-/// The store of one host type, typed by the panel's user but not by the host type.
 pub(crate) trait UserOauthStore<U>: Send + Sync {
     fn client<'a>(&self, client_id: &'a str) -> BoxFuture<'a, Option<OauthClient>>;
     fn save_client(&self, row: OauthClientRow) -> BoxFuture<'static, OauthClient>;

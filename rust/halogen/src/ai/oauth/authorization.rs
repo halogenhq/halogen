@@ -1,5 +1,4 @@
-//! The authorization request (RFC 6749, section 4.1.1, with OAuth 2.1's PKCE and RFC 8707's
-//! resource): what the consent page reads from the client's URL before it asks the user.
+// RFC 6749, section 4.1.1, with OAuth 2.1's PKCE and RFC 8707's resource.
 
 use std::collections::BTreeMap;
 
@@ -11,49 +10,31 @@ use subtle::ConstantTimeEq;
 
 use crate::ai::{Grant, Scope};
 
-/// The parameters of an authorization request, each given once.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) struct AuthorizationRequest {
     params: BTreeMap<String, String>,
 }
 
-/// Why the server refuses an authorization request.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) enum AuthorizationError {
-    /// The client or its redirect URI can't be trusted, so the page tells the user, and never sends
-    /// them to the redirect URI.
+    // The client or its redirect URI can't be trusted, so the page never sends the user there.
     Invalid(String),
-    /// The request is wrong in a way that the client hears of, at its redirect URI.
-    Redirect {
-        /// The error code, such as `invalid_scope`.
-        error: &'static str,
-        /// What went wrong.
-        description: String,
-    },
+    Redirect { error: &'static str, description: String },
 }
 
-/// An authorization request that the user hasn't answered yet, which the cache keeps under a random
-/// ID until the consent page posts the answer, once.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub(crate) struct PendingAuthorization {
-    /// The ID of the client's row.
     pub(crate) client: String,
-    /// The client's `client_id`.
     pub(crate) client_id: String,
-    /// The redirect URI, as the client registered it.
     pub(crate) redirect_uri: String,
-    /// The PKCE `S256` challenge.
     pub(crate) code_challenge: String,
-    /// What the client asks for.
     pub(crate) grant: Grant,
-    /// The panel's MCP URL, which the tokens are for.
     pub(crate) resource: String,
-    /// The client's `state`, which the answer carries back.
     pub(crate) state: Option<String>,
 }
 
 impl AuthorizationRequest {
-    /// Reads the request's query string. A parameter given twice is refused, as OAuth asks.
+    // A parameter given twice is refused, as OAuth asks.
     pub(crate) fn parse(query: &str) -> Result<Self, AuthorizationError> {
         let mut params = BTreeMap::new();
         for (name, value) in form_urlencoded::parse(query.as_bytes()) {
@@ -66,7 +47,6 @@ impl AuthorizationRequest {
         Ok(Self { params })
     }
 
-    /// The parameter `name`, unless it is missing or empty.
     pub(crate) fn get(&self, name: &str) -> Option<&str> {
         self.params
             .get(name)
@@ -74,13 +54,11 @@ impl AuthorizationRequest {
             .filter(|value| !value.is_empty())
     }
 
-    /// The client's ID.
     pub(crate) fn client_id(&self) -> Result<&str, AuthorizationError> {
         self.get("client_id")
             .ok_or_else(|| AuthorizationError::Invalid("the request has no `client_id`".to_owned()))
     }
 
-    /// The redirect URI, which must be one of the client's, exactly.
     pub(crate) fn redirect_uri<'a>(&'a self, registered: &[String]) -> Result<&'a str, AuthorizationError> {
         let redirect_uri = self
             .get("redirect_uri")
@@ -94,9 +72,6 @@ impl AuthorizationRequest {
         }
     }
 
-    /// Checks the rest of the request against the panel's MCP URL, `resource`, and reads what the
-    /// client asks for: the authorization code with an `S256` PKCE challenge, the panel's MCP server
-    /// as its resource, and scopes of the panel's, `read` when it names none.
     pub(crate) fn validate(
         &self,
         client: &str,
@@ -156,7 +131,7 @@ impl AuthorizationRequest {
     }
 }
 
-/// Whether `value` is a PKCE verifier or challenge: 43 to 128 of RFC 7636's unreserved characters.
+// RFC 7636 allows 43 to 128 unreserved characters.
 fn is_pkce_value(value: &str) -> bool {
     (43..=128).contains(&value.len())
         && value
@@ -164,8 +139,7 @@ fn is_pkce_value(value: &str) -> bool {
             .all(|byte| byte.is_ascii_alphanumeric() || matches!(byte, b'-' | b'.' | b'_' | b'~'))
 }
 
-/// Whether `verifier` answers the `S256` `challenge`: the base64url of its SHA-256, compared in
-/// constant time.
+// Compared in constant time.
 pub(crate) fn verifies(challenge: &str, verifier: &str) -> bool {
     is_pkce_value(verifier)
         && bool::from(
@@ -176,8 +150,6 @@ pub(crate) fn verifies(challenge: &str, verifier: &str) -> bool {
         )
 }
 
-/// `redirect_uri` with `params` added to its query, as an authorization response sends the user
-/// back.
 pub(crate) fn redirect_with(redirect_uri: &str, params: &[(&str, &str)]) -> String {
     let mut query = form_urlencoded::Serializer::new(String::new());
     for (name, value) in params {

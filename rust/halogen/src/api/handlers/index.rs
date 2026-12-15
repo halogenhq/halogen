@@ -1,5 +1,3 @@
-//! A resource's list, `GET {api}/{resource}`.
-
 use laravel::http::header;
 use laravel::prelude::*;
 use laravel::validation::InvalidInput;
@@ -13,12 +11,7 @@ use crate::panel::AnyPanel;
 use crate::resource::TableQuery;
 use crate::resource::exposed::ListRequest;
 
-/// A page of the resource's records, as the panel's list reads them for the caller, from the query
-/// string's `search`, `filter[name]`, `sort`, `page` or `cursor`, `per_page`, `group`, `read`, a list
-/// tab's name, and `summaries=true`, each of them one that the list offers the user (D22): the
-/// framework's paginator, its records in `data`, with `groups` beside it when the page is grouped,
-/// and `summaries` when it asks for them. A part of the query that the list doesn't offer is a `422`
-/// whose errors name the parameter, since no JSON Pointer locates a query string.
+// An error names the query's parameter, since no JSON Pointer locates a query string.
 pub(crate) async fn index<U: PanelUser>(
     panel: &AnyPanel<U>,
     place: &Place,
@@ -44,7 +37,6 @@ pub(crate) async fn index<U: PanelUser>(
     Ok(([(header::CACHE_CONTROL, "private, no-cache")], Json(body)).into_response())
 }
 
-/// What the query string `query` asks of the list, and its page.
 fn page_request(query: &str) -> (ListRequest, Option<u64>) {
     let parsed = TableQuery::parse(query);
     let mut asked = ListRequest {

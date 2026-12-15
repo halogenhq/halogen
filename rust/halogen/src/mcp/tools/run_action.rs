@@ -1,10 +1,3 @@
-//! `run-action`: an action, through the panel's own runs (D47): a record action on one key, a bulk
-//! action on a selection of keys, or of every record that a search and filters match but some, an
-//! action of the resource on none, and an action of one of the panel's pages with no resource. The
-//! action's input is validated as in its modal, each record authorized as in the panel, and an
-//! action that can't be undone runs once the user confirms it (D49). A queued action answers a task
-//! for a client that polls one, and its batch's handle otherwise.
-
 use std::collections::BTreeMap;
 
 use rmcp::model::CallToolResponse;
@@ -24,7 +17,6 @@ use crate::resource::exposed::{ActionTarget, ClientSelection, Exposed, ExposedAc
 use crate::schema::ActionItem;
 use crate::{PanelUser, Resource};
 
-/// How many records a confirmation names by their titles, before "and 2 more".
 const NAMED_RECORDS: usize = 3;
 
 #[derive(Deserialize, JsonSchema)]
@@ -97,7 +89,6 @@ pub(super) async fn call<U: PanelUser>(call: &Call<'_, U>, arguments: Arguments)
     }
 }
 
-/// Runs an action of the resource `slug`.
 async fn resource_action<U: PanelUser>(
     call: &Call<'_, U>,
     slug: String,
@@ -169,8 +160,6 @@ async fn resource_action<U: PanelUser>(
     reply(call, Some(&slug), &action, &keys, title, ran)
 }
 
-/// Runs an action of one of the panel's pages, which [`Mcp::action`](crate::ai::Mcp::action)
-/// opens, with no resource.
 async fn panel_action<U: PanelUser>(call: &Call<'_, U>, arguments: Arguments) -> Result<CallToolResponse, Failure> {
     let has_records = arguments.parent.is_some()
         || !arguments.keys.is_empty()
@@ -237,7 +226,6 @@ async fn panel_action<U: PanelUser>(call: &Call<'_, U>, arguments: Arguments) ->
     reply(call, None, &action, &[], None, Ran::Result(result))
 }
 
-/// The answer to a run of `action` on `keys`, which `ran`.
 fn reply<U: PanelUser>(
     call: &Call<'_, U>,
     slug: Option<&str>,
@@ -298,12 +286,6 @@ fn reply<U: PanelUser>(
     .into())
 }
 
-/// The actions of `resource` that `caller` may run through the server: those that its MCP access
-/// opens and the grant and the policy allow, as the user runs them.
-///
-/// # Errors
-///
-/// Fails when a policy fails.
 pub(super) async fn reached<U: PanelUser>(
     panel: &AnyPanel<U>,
     caller: &Caller<U>,
@@ -338,13 +320,6 @@ pub(super) async fn reached<U: PanelUser>(
         .collect())
 }
 
-/// The actions of the panel's pages that `caller` may run through the server: those that
-/// [`Mcp::action`](crate::ai::Mcp::action) opens, for a grant with `actions` over every resource,
-/// on a page that lets the user in.
-///
-/// # Errors
-///
-/// Fails when a page's access check fails.
 pub(super) async fn panel_actions<U: PanelUser>(
     panel: &AnyPanel<U>,
     caller: &Caller<U>,
@@ -371,8 +346,6 @@ pub(super) async fn panel_actions<U: PanelUser>(
     Ok(actions)
 }
 
-/// Whether the resource `slug` opens a record action named `name`, which one key runs, rather than
-/// a bulk action of the name on a selection of one.
 fn is_record_action<U: PanelUser>(call: &Call<'_, U>, slug: &str, name: &str) -> bool {
     call.panel
         .resources()
@@ -383,7 +356,6 @@ fn is_record_action<U: PanelUser>(call: &Call<'_, U>, slug: &str, name: &str) ->
         })
 }
 
-/// What the user confirms: the action and the records it runs on, by their titles.
 fn message<U: PanelUser>(
     call: &Call<'_, U>,
     resource: &dyn Resource<U>,
@@ -420,8 +392,6 @@ fn message<U: PanelUser>(
     }
 }
 
-/// The page of the panel whose modal confirms `action` on the one record of `keys`: the list's link
-/// that opens a row's action (P8's deep link), for an action of the table's rows that opens a modal.
 fn deep_link<U: PanelUser>(
     call: &Call<'_, U>,
     resource: &dyn Resource<U>,
@@ -476,7 +446,6 @@ fn client_selection(selection: SelectionArgument) -> Result<ClientSelection, Fai
     }
 }
 
-/// The versions that a client sent, as text, by key, without those it sent as `null`.
 fn version_texts(versions: BTreeMap<String, Value>) -> BTreeMap<String, String> {
     versions
         .into_iter()
@@ -485,9 +454,8 @@ fn version_texts(versions: BTreeMap<String, Value>) -> BTreeMap<String, String> 
         .collect()
 }
 
-/// Refuses a run of an action that requires versions, before the user is asked to confirm it, unless
-/// it carries the version of each record of `keys` that it runs on, since a run without one would
-/// run whatever the record's version.
+// A run without a version would run whatever the record's version, so it is refused before the user is asked to confirm
+// it.
 fn require_versions(action: &ExposedAction, run: &RunOn, keys: &[String]) -> Result<(), Failure> {
     if !action.requires_version {
         return Ok(());

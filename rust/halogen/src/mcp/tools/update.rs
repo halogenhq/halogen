@@ -1,6 +1,3 @@
-//! `update-record`: some fields of a record, saved alone through the resource's own update, once
-//! the record is still at the version that the model read (D24).
-
 use schemars::JsonSchema;
 use serde::Deserialize;
 use serde_json::{Map, Value};
