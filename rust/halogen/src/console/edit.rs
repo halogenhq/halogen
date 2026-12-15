@@ -49,11 +49,18 @@ fn insert_below(source: &str, at: usize, lines: &str) -> String {
     insert(source, at + comment, &format!("\n{lines}"))
 }
 
-/// `source` with `line` and a blank line above the first item of `file`.
+/// `source` with `line` and a blank line above the first item of `file`, or at the end of a file without one.
 fn insert_first(source: &str, file: &File, line: &str) -> String {
     match file.items.first() {
         Some(item) => insert(source, range(item.span()).start, &format!("{line}\n\n")),
-        None => insert(source, source.len(), &format!("{line}\n")),
+        None => {
+            let separator = if source.is_empty() || source.ends_with('\n') {
+                ""
+            } else {
+                "\n"
+            };
+            insert(source, source.len(), &format!("{separator}{line}\n"))
+        }
     }
 }
 
@@ -141,12 +148,18 @@ pub(super) fn add_uses(source: &str, module: &str, items: &[&str]) -> Option<Str
 
 /// Adds `call`, such as `.resource::<resources::PostResource>()`, to the panel: after its last call of that
 /// method, or else its last registration, or else its `.id::<..>()`, whose handlers the call's pages route
-/// with, or else `Panel::new(..)`.
+/// with, or else `Panel::new(..)`. A panel has it already when any call of the file makes it, such as one in a
+/// branch or in a function that the panel goes through.
 pub(super) fn add_to_panel(source: &str, call: &str) -> Option<String> {
     let file = parse(source)?;
     let (panel, calls) = panel(&file)?;
     let added = parse_call(call)?;
-    if calls.iter().any(|call| is_same(call, &added)) {
+    let mut registrations = Registrations {
+        call: &added,
+        found: false,
+    };
+    registrations.visit_file(&file);
+    if registrations.found {
         return Some(source.to_owned());
     }
     let last = |methods: &[&str]| {
@@ -165,7 +178,22 @@ pub(super) fn add_to_panel(source: &str, call: &str) -> Option<String> {
     ))
 }
 
-/// The first `Panel::new(..)` of `file` and the calls on it, the last one first.
+/// Finds a call of the same method with the same type as `call`.
+struct Registrations<'a> {
+    call: &'a ExprMethodCall,
+    found: bool,
+}
+
+impl<'ast> Visit<'ast> for Registrations<'_> {
+    fn visit_expr_method_call(&mut self, call: &'ast ExprMethodCall) {
+        self.found |= is_same(call, self.call);
+        visit::visit_expr_method_call(self, call);
+    }
+}
+
+/// The first `Panel::new(..)` of `file` and the calls on it, the last one first: those of its own chain, and
+/// those of the statements after it in its block that go on from the variable that holds the panel. A call in a
+/// branch, which not every panel gets, isn't among them.
 pub(super) fn panel(file: &File) -> Option<(&ExprCall, Vec<&ExprMethodCall>)> {
     let mut panels = Panels(None);
     panels.visit_file(file);
@@ -182,6 +210,45 @@ impl<'ast> Visit<'ast> for Panels<'ast> {
             }
             _ => visit::visit_expr(self, expr),
         }
+    }
+
+    fn visit_block(&mut self, block: &'ast Block) {
+        let mut holders: Vec<&Ident> = Vec::new();
+        for statement in &block.stmts {
+            if self.0.is_none() {
+                self.visit_stmt(statement);
+            }
+            let Some((new, calls)) = &mut self.0 else {
+                continue;
+            };
+            let (holder, value) = match statement {
+                Stmt::Local(local) => match &local.init {
+                    Some(init) => (variable(&local.pat), &*init.expr),
+                    None => continue,
+                },
+                Stmt::Expr(Expr::Assign(assign), _) => (None, &*assign.right),
+                Stmt::Expr(expr, _) => (None, expr),
+                _ => continue,
+            };
+            match chain(value) {
+                (Expr::Call(call), _) if std::ptr::eq(call, *new) => {}
+                (Expr::Path(root), mut later) if holders.iter().any(|holder| root.path.is_ident(*holder)) => {
+                    later.append(calls);
+                    *calls = later;
+                }
+                _ => continue,
+            }
+            holders.extend(holder);
+        }
+    }
+}
+
+/// The variable that `pat` binds, as `panel` in `let panel: Panel<User> = ..`.
+fn variable(pat: &Pat) -> Option<&Ident> {
+    match pat {
+        Pat::Ident(pat) => Some(&pat.ident),
+        Pat::Type(pat) => variable(&pat.pat),
+        _ => None,
     }
 }
 
@@ -590,6 +657,11 @@ pub use post::Post;
             declare("//! The panel.\n").as_deref(),
             Some("//! The panel.\npub mod resources;\n")
         );
+        assert_eq!(
+            declare("//! The panel.").as_deref(),
+            Some("//! The panel.\npub mod resources;\n")
+        );
+        assert_eq!(declare("").as_deref(), Some("pub mod resources;\n"));
         let declared = "pub mod resources;\n\nuse halogen::Panel;\n";
         assert_eq!(declare(declared).as_deref(), Some(declared));
         assert_eq!(declare("pub mod resources\n"), None);
@@ -655,6 +727,84 @@ pub fn panel() -> Panel<User, Admin> {
         let resource = ".resource::<resources::TagResource>()";
         assert_eq!(add_to_panel("fn panel() {}\n", resource), None);
         assert_eq!(add_to_panel("// Panel::new(AdminPolicy::view_panel)\n", resource), None);
+    }
+
+    // The panel is configured over several statements, as The Forge's is.
+    const SPLIT: &str = "\
+pub fn panel() -> Panel<User> {
+    let panel = Panel::new(AdminPolicy::view_panel).brand_name(\"The Forge\");
+    let panel = match demo() {
+        Some(_) => panel.custom_page::<pages::Reset>(),
+        None => panel,
+    };
+    let panel = panel.resource::<resources::PostResource>();
+    panel
+        .dashboard::<AdminDashboard>()
+        .resource::<resources::CommentResource>()
+        .theme(\"/theme.css\")
+}
+";
+
+    #[test]
+    fn a_call_on_the_variable_that_holds_the_panel_is_the_panels() {
+        for registered in [
+            ".resource::<resources::PostResource>()",
+            ".resource::<resources::CommentResource>()",
+            ".dashboard::<AdminDashboard>()",
+            // In a branch.
+            ".custom_page::<pages::Reset>()",
+        ] {
+            assert_eq!(add_to_panel(SPLIT, registered).as_deref(), Some(SPLIT), "{registered}");
+        }
+        assert_eq!(
+            formatted(add_to_panel(SPLIT, ".resource::<resources::TagResource>()")),
+            SPLIT.replace(
+                "CommentResource>()\n",
+                "CommentResource>()\n        .resource::<resources::TagResource>()\n"
+            )
+        );
+        // After the last registration, not the one in the branch.
+        assert_eq!(
+            formatted(add_to_panel(SPLIT, ".custom_page::<pages::Calendar>()")),
+            SPLIT.replace(
+                "CommentResource>()\n",
+                "CommentResource>()\n        .custom_page::<pages::Calendar>()\n"
+            )
+        );
+    }
+
+    #[test]
+    fn a_call_that_the_panel_gets_in_another_function_is_the_panels() {
+        let source = "\
+pub fn panel() -> Panel<User> {
+    resources(Panel::new(AdminPolicy::view_panel))
+}
+
+fn resources(panel: Panel<User>) -> Panel<User> {
+    panel.resource::<resources::PostResource>()
+}
+";
+        assert_eq!(
+            add_to_panel(source, ".resource::<resources::PostResource>()").as_deref(),
+            Some(source)
+        );
+    }
+
+    #[test]
+    fn a_call_follows_the_panels_id_in_a_later_statement() {
+        let source = "\
+pub fn panel() -> Panel<User, Support> {
+    let panel: Panel<User> = Panel::new(SupportPolicy::view_panel);
+    let mut panel = panel.id::<Support>();
+    panel = panel.brand_name(\"Support\");
+    panel
+}
+";
+        let added = add_to_panel(source, ".page::<pages::Reports>()").expect("the panel takes the page");
+        assert!(
+            added.contains("panel.id::<Support>()\n        .page::<pages::Reports>();\n"),
+            "{added}"
+        );
     }
 
     const APP: &str = "\
