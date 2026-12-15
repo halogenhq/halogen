@@ -314,6 +314,15 @@ func (r *Resource[M, U]) inspect(ctx context.Context) ([]string, []doctor.Policy
 	inspection.Searched = slices.DeleteFunc(slices.Clone(r.list.Searchable), func(column string) bool { return !own(column) })
 	inspection.Counted = !r.list.Cursor && !r.list.Simple
 	inspection.WholeRecords = r.wholeRecords
+	order, err := r.list.DefaultOrder(ctx, r.keyColumn, r.trash.column)
+	if err != nil {
+		return nil, nil, err
+	}
+	var scope []string
+	if inspection.TenantKey != "" {
+		scope = []string{inspection.TenantKey}
+	}
+	inspection.OrderIndex = order.MissingIndex(scope)
 	if err := inspection.Read(ctx, bind.TableOf(t)); err != nil {
 		return nil, nil, err
 	}

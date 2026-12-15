@@ -630,7 +630,7 @@ A queued export starts with a job that checks the user's access, their place on 
 
 ### Indexes
 
-The migrations of both editions write the same indexes, in `database/migrations`. Every foreign key has one: MySQL and MariaDB create it with the constraint, and the migrations add it for PostgreSQL and SQLite. Index names follow `{table}_{columns}_index`. The indexes that hold a list's whole order are written for each engine, since PostgreSQL puts the rows without a value first going down and the others put them last.
+The migrations of both editions write the same indexes, in `database/migrations`. Every foreign key has one: MySQL and MariaDB create it with the constraint, and the migrations add it for PostgreSQL and SQLite. Index names follow `{table}_{columns}_index`. The indexes that hold a list's whole order are written for each engine, since PostgreSQL puts the rows without a value first going down and the others put them last; `halogen:doctor` names the one that a large list lacks.
 
 | Index | What reads it |
 |---|---|

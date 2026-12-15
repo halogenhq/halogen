@@ -9,6 +9,7 @@ mod down;
 mod edit;
 #[cfg(feature = "generators")]
 mod install;
+pub(crate) mod list_order;
 #[cfg(feature = "generators")]
 mod make_action;
 #[cfg(feature = "generators")]

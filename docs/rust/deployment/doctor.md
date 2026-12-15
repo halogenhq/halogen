@@ -78,6 +78,14 @@ An index for this finding must start with `orders.customer_id`. The [tutorial mi
 
 Cover each sortable column and the default order. For a scoped list, put the tenant and parent equality keys first, in either order, then the sort column.
 
+### A large list with no index in its default order
+
+```text
+`customers` holds 250000 rows with no index in the list's default order, so each page sorts the rows it matches: index `(country, name, id)`.
+```
+
+An index on the first column of the [default order](../tables/sort.md#index-the-default-order) still leaves the rest to sort. From 100,000 rows the doctor compares the whole order with each index, behind the tenant's and the parent's columns, the ones that the default tab and filters compare with a value, and the trash. Create the index it names, in those directions. It skips an order that no index holds, such as one by a count, a relationship's column or a closure.
+
 ### A uniqueness rule without a unique index [#a-unique-field-without-a-unique-index]
 
 ```text
