@@ -5,11 +5,11 @@
 // leaves the seeded threads as they are. Bao and Minh read the panel in Vietnamese.
 import type { Browser, Page } from '@playwright/test';
 
-import { audit, expect, openDashboard, type Role, staff, test } from './support';
+import { audit, expect, openDashboard, type Role, sessionFile, test } from './support';
 
 /** A browser of its own, with the session of the seeded staff member who has `role`. */
 async function staffPage(browser: Browser, role: Role) {
-    const page = await (await browser.newContext({ storageState: staff(role) })).newPage();
+    const page = await (await browser.newContext({ storageState: sessionFile(role) })).newPage();
     await openDashboard(page);
     return page;
 }

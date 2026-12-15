@@ -5,7 +5,7 @@
 // polished, at 1440 px in both densities and at 390 px with touch, in both schemes. It changes nothing.
 import type { Browser, Locator, Page } from '@playwright/test';
 
-import { cards, compactDensity, expect, openDashboard, records, redirectsNotice, type Role, signIn, smallTargets, staff, test } from './support';
+import { cards, compactDensity, expect, openDashboard, records, redirectsNotice, type Role, signIn, smallTargets, sessionFile, test } from './support';
 
 /** The widths of the walk, the phone's and the tablet's with touch. */
 const WIDTHS = [
@@ -326,7 +326,7 @@ async function holdEveryWidth(browser: Browser, pages: string[], role: Role) {
             viewport: { width: widths[0].width, height: 900 },
             isMobile: touch,
             hasTouch: touch,
-            storageState: staff(role),
+            storageState: sessionFile(role),
         });
         const walker = await context.newPage();
         for (const url of pages) {
@@ -512,7 +512,7 @@ async function open(browser: Browser, variant: Variant, role: Role = 'admin') {
         isMobile: variant.touch,
         hasTouch: variant.touch,
         colorScheme: variant.colorScheme,
-        storageState: staff(role),
+        storageState: sessionFile(role),
     });
     const page = await context.newPage();
     if (variant.density === 'compact') await compactDensity(page);

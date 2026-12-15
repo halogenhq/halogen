@@ -61,7 +61,7 @@ test('an editor’s client publishes a post in review once he confirms it', asyn
     expect((await confirmation).status()).toBe(423);
     errors.allow(/status of 423 \(Locked\)/);
     await profile.waitForURL((url) => url.pathname === '/admin/confirm-password');
-    await profile.getByLabel('Mã', { exact: true }).fill(appCode(profile, SECRETS['editor@example.com']));
+    await profile.getByLabel('Mã', { exact: true }).fill(await appCode(SECRETS['editor@example.com']));
     await profile.waitForURL((url) => url.pathname === '/admin/forge/profile');
     await modal.getByLabel('Tên').fill(name);
     await modal.getByRole('checkbox', { name: 'Thao tác' }).check();

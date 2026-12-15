@@ -31,7 +31,7 @@ test('an editor creates a read token for Posts and Comments after confirming it 
 
     // No recent confirmation: the confirm page asks for his app's code, then New token opens again on his profile.
     await page.waitForURL((url) => url.pathname === '/admin/confirm-password');
-    await page.getByLabel('Mã', { exact: true }).fill(appCode(page, SECRETS['editor@example.com']));
+    await page.getByLabel('Mã', { exact: true }).fill(await appCode(SECRETS['editor@example.com']));
     await page.waitForURL((url) => url.pathname === PROFILE);
     await expect(modal).toBeVisible();
     // The open modal drops the query that reopened it, so a reload leaves it closed.

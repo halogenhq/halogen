@@ -4,11 +4,11 @@
 // through the version check like any other and shows in Bao's form. The scenario writes a draft for the run.
 import type { Browser, Page } from '@playwright/test';
 
-import { expect, openDashboard, type Role, staff, test, toast } from './support';
+import { expect, openDashboard, type Role, sessionFile, test, toast } from './support';
 
 /** A browser of its own, with the session of the seeded staff member who has `role`. */
 async function staffPage(browser: Browser, role: Role) {
-    const page = await (await browser.newContext({ storageState: staff(role) })).newPage();
+    const page = await (await browser.newContext({ storageState: sessionFile(role) })).newPage();
     await openDashboard(page);
     return page;
 }

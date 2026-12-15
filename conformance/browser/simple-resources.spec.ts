@@ -3,11 +3,11 @@
 // creates a tag named for the run.
 import type { Browser, Page } from '@playwright/test';
 
-import { expect, openDashboard, records, staff, test, toast } from './support';
+import { expect, openDashboard, records, sessionFile, test, toast } from './support';
 
 /** A logged-in session of its own, with its own cookies. */
 async function session(browser: Browser) {
-    const page = await browser.newPage({ storageState: staff('admin') });
+    const page = await browser.newPage({ storageState: sessionFile('admin') });
     await openDashboard(page);
     return page;
 }

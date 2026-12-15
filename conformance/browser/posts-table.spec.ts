@@ -6,7 +6,7 @@ import { gzipSync } from 'node:zlib';
 
 import type { Locator, Page } from '@playwright/test';
 
-import { columnHeaders, columnIndex, expect, openDashboard, records, signIn, staff, test, toast } from './support';
+import { columnHeaders, columnIndex, expect, openDashboard, records, signIn, sessionFile, test, toast } from './support';
 
 /** The posts table, apart from the header widget's table of values. */
 const table = (page: Page) => page.getByRole('table', { name: 'Posts', exact: true });
@@ -99,7 +99,7 @@ async function gzippedSize(urls: Iterable<string>) {
 // the chunks and icons that they import and the demo's asset module, as the network delivers them rather than as a
 // list of the build's file names. The first runs' annotations settle the budget.
 test("the posts list's whole first load", async ({ browser }) => {
-    const page = await (await browser.newContext({ storageState: staff('admin') })).newPage();
+    const page = await (await browser.newContext({ storageState: sessionFile('admin') })).newPage();
     const scripts = new Set<string>();
     page.on('request', (request) => request.resourceType() === 'script' && scripts.add(request.url()));
     await page.goto('/admin/forge/posts');

@@ -6,13 +6,13 @@
 // named for the run, and publishes a draft that it writes for the run.
 import type { Browser, Page } from '@playwright/test';
 
-import { expect, openDashboard, records, type Role, staff, test, toast } from './support';
+import { expect, openDashboard, records, type Role, sessionFile, test, toast } from './support';
 
 const rows = (page: Page) => records(page.getByRole('table', { name: 'Comments' }));
 
 /** A browser of its own, logged in as the seeded staff member whose email is `email`. */
 async function staffPage(browser: Browser, role: Role = 'admin') {
-    const page = await (await browser.newContext({ storageState: staff(role) })).newPage();
+    const page = await (await browser.newContext({ storageState: sessionFile(role) })).newPage();
     await openDashboard(page);
     return page;
 }

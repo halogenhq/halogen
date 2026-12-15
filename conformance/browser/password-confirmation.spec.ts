@@ -28,7 +28,7 @@ test('a role change waits for the admin to confirm it is them, then resumes', as
     // No recent confirmation: the run changes nothing and leads to the confirm page, which asks for the second factor.
     await page.waitForURL((url) => url.pathname === '/admin/confirm-password');
     await expect(page.getByRole('heading', { name: "Confirm it's you" })).toBeVisible();
-    await page.getByLabel('Code', { exact: true }).fill(appCode(page, SECRETS['test@example.com']));
+    await page.getByLabel('Code', { exact: true }).fill(await appCode(SECRETS['test@example.com']));
 
     // The confirmation resumes on the list, with the modal open again on An Pham.
     await page.waitForURL((url) => url.pathname === '/admin/forge/staff');

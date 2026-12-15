@@ -52,7 +52,7 @@ async function assignModeratorRole(browser: Browser, role: string) {
     const confirm = admin.getByRole('heading', { name: "Confirm it's you" });
     await changed.or(confirm).first().waitFor();
     if (await confirm.isVisible()) {
-        await admin.getByLabel('Code', { exact: true }).fill(appCode(admin, SECRETS['test@example.com']));
+        await admin.getByLabel('Code', { exact: true }).fill(await appCode(SECRETS['test@example.com']));
         await admin.waitForURL((url) => url.pathname === '/admin/forge/staff');
         await change();
     }
