@@ -1,37 +1,23 @@
-//! `#[halogen::resource(store = MediaStore, policy = MediaPolicy)]`: a resource over a record store
-//! rather than a model. The expansion declares the resource's struct, builds its
-//! `halogen::store::StoreDeclaration` from the `impl`'s functions and the arguments, and implements
+//! `#[halogen::resource(store = MediaStore, policy = MediaPolicy)]` on an `impl halogen::StoreHooks`:
+//! a resource over a record store rather than a model. The expansion declares the resource's struct,
+//! builds its `halogen::store::StoreDeclaration` from the hooks and the arguments, and implements
 //! `halogen::ModelResource` and `halogen::store::StoreResource` for it, whose `Model` is the store's
 //! record and whose checks are the policy's. `halogen` implements `halogen::Resource` for every
 //! `StoreResource`.
 
 use proc_macro2::TokenStream;
 use quote::{format_ident, quote, quote_spanned};
-use syn::ext::IdentExt;
 use syn::spanned::Spanned;
 use syn::{ImplItem, ItemImpl};
 
 use crate::args::StoreArgs;
-use crate::resource::hooks::{HOOKS, edit_distance};
 use crate::resource::labels::Names;
 use crate::resource::{navigation, self_type};
 
-/// The functions of the `impl` that a store-backed resource reads by name.
-const STORE_HOOKS: [&str; 8] = [
-    "form",
-    "table",
-    "infolist",
-    "rules",
-    "record_actions",
-    "toolbar_actions",
-    "edit_header_actions",
-    "view_header_actions",
-];
-
 pub(crate) fn expand(args: TokenStream, block: ItemImpl) -> syn::Result<TokenStream> {
     let args = StoreArgs::parse(args)?;
-    let resource = self_type(&block, "#[halogen::resource]", "MediaResource")?.clone();
-    check_functions(&block)?;
+    let resource = self_type(&block, "#[halogen::resource]", "StoreHooks", "MediaResource")?.clone();
+    check_unmarked(&block)?;
     let function = |name: &str| {
         block.items.iter().find_map(|item| match item {
             ImplItem::Fn(function) if function.sig.ident == name => Some(function),
@@ -43,13 +29,9 @@ pub(crate) fn expand(args: TokenStream, block: ItemImpl) -> syn::Result<TokenStr
     } = &args;
     let built = |name: &str, kind: TokenStream, required: bool| -> syn::Result<Option<TokenStream>> {
         match function(name) {
-            Some(function) if function.sig.asyncness.is_some() => Err(syn::Error::new_spanned(
-                function.sig.asyncness,
-                format!("`{name}` lays out the resource rather than reading records, so it isn't `async`"),
-            )),
             Some(function) => {
                 let name = &function.sig.ident;
-                Ok(Some(quote!(Self::#name(#kind::new()))))
+                Ok(Some(quote!(<Self as ::halogen::StoreHooks>::#name(#kind::new()))))
             }
             None if required => Err(syn::Error::new_spanned(
                 &resource,
@@ -78,7 +60,7 @@ pub(crate) fn expand(args: TokenStream, block: ItemImpl) -> syn::Result<TokenStr
             let name = &rules.sig.ident;
             quote!(::core::option::Option::Some(::std::boxed::Box::new(
                 |user: &#user, record: ::core::option::Option<&ResourceModel>| {
-                    ::laravel::validation::Rules::from(Self::#name(user, record))
+                    ::laravel::validation::Rules::from(<Self as ::halogen::StoreHooks>::#name(user, record))
                 }
             )))
         }
@@ -342,47 +324,22 @@ pub(crate) fn expand(args: TokenStream, block: ItemImpl) -> syn::Result<TokenStr
     })
 }
 
-/// Rejects a function that only a model's resource reads, such as `query`, and a typo of one that a
-/// store-backed resource reads, such as `fn rule`, which the macro would otherwise leave uncalled.
-fn check_functions(block: &ItemImpl) -> syn::Result<()> {
+/// Rejects a method marked as a model's resource marks its filters, which a store-backed resource
+/// reads the list's query for itself.
+fn check_unmarked(block: &ItemImpl) -> syn::Result<()> {
     for item in &block.items {
         let ImplItem::Fn(function) = item else {
             continue;
         };
-        let ident = &function.sig.ident;
-        let name = ident.unraw().to_string();
-        if STORE_HOOKS.contains(&name.as_str()) {
-            continue;
-        }
-        if HOOKS.contains(&name.as_str()) {
-            return Err(syn::Error::new_spanned(
-                ident,
-                format!(
-                    "`{name}` is a hook of a resource over a model, which a store-backed resource doesn't read: its \
-                     store lists, finds and writes the records"
-                ),
-            ));
-        }
         if function.attrs.iter().any(|attr| {
             ["filter", "search", "sort", "tab", "ternary"]
                 .iter()
                 .any(|marker| attr.path().is_ident(marker))
         }) {
             return Err(syn::Error::new_spanned(
-                ident,
+                &function.sig.ident,
                 "a store-backed resource's store filters, searches and sorts its records itself, from the list's \
                  query: remove this method's attribute",
-            ));
-        }
-        let closest = STORE_HOOKS
-            .iter()
-            .map(|hook| (edit_distance(&name, hook), hook))
-            .filter(|(distance, hook)| *distance <= if hook.len() <= 5 { 1 } else { 2 })
-            .min_by_key(|(distance, _)| *distance);
-        if let Some((_, hook)) = closest {
-            return Err(syn::Error::new_spanned(
-                ident,
-                format!("`{name}` isn't a function that the resource reads: did you mean `{hook}`?"),
             ));
         }
     }

@@ -171,7 +171,7 @@ pub mod place_content_beside_records {
     use crate::models::{Order, OrderPolicy, User};
 
     #[halogen::resource(model = Order, policy = OrderPolicy)]
-    impl OrderResource {
+    impl halogen::ResourceHooks for OrderResource {
         fn form(form: Form<Order>) -> Form<Order> {
             form.components((TextInput::new(Order::number),))
         }

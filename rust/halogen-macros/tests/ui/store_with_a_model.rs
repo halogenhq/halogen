@@ -7,7 +7,7 @@ use support::{Post, PostPolicy, User};
 pub struct PostStore;
 
 #[halogen::resource(store = PostStore, model = Post, policy = PostPolicy, user = User)]
-impl PostResource {
+impl halogen::StoreHooks for PostResource {
     fn form(form: Form<Post>) -> Form<Post> {
         form
     }

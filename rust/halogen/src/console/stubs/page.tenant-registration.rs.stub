@@ -20,7 +20,7 @@ pub struct New{{ tenant }} {
 /// user who belongs to none lands. `submit` creates it, under the policy's `create`, with the user as its first member,
 /// and takes them there. Add the {{ tenant_title }}'s other columns to `New{{ tenant }}`, the form and the create.
 #[halogen::page(slug = "new", title = "Register {{ tenant_title }}", policy = {{ tenant }}Policy::create)]
-impl {{ page }} {
+impl halogen::Page for {{ page }} {
     fn components(form: Form<New{{ tenant }}>) -> Form<New{{ tenant }}> {
         form.components((
             TextInput::new(New{{ tenant }}::name).required().max_length(255),

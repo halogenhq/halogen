@@ -25,7 +25,7 @@ use crate::stores::{MediaFile, MediaStore};
     without_create_page,
     without_view_page
 )]
-impl MediaResource {
+impl halogen::StoreHooks for MediaResource {
     fn form(form: Form<MediaFile>) -> Form<MediaFile> {
         form.components((TextInput::new(MediaFile::name)
             .label("File name")

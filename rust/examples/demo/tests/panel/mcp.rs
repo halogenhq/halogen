@@ -327,7 +327,7 @@ async fn the_server_refuses_what_mcp_s_transport_forbids(app: Application) -> la
 /// A resource whose MCP and API access open what it doesn't have: an action that none of its places
 /// shows, a bulk action that its toolbar doesn't, and a relation manager that it doesn't list.
 #[halogen::resource(model = Post, policy = PostPolicy, without_tenant_scope, user = User, slug = "overexposed-posts")]
-impl OverexposedPostResource {
+impl halogen::ResourceHooks for OverexposedPostResource {
     fn form(form: Form<Post>) -> Form<Post> {
         form.components((TextInput::new(Post::title).required(),))
     }

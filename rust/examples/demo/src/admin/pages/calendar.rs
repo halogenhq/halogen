@@ -171,16 +171,6 @@ impl CustomPage for CalendarPage {
     fn handlers(handlers: PageHandlers<Self>) -> PageHandlers<Self> {
         handlers.add::<MoveMeetup>()
     }
-
-    fn transaction<'a, T: Send + 'a>(
-        enabled: bool,
-        write: halogen::custom::BoxFuture<'a, T>,
-    ) -> halogen::custom::BoxFuture<'a, T> {
-        match enabled {
-            true => Box::pin(laravel::db::transaction(async move |_| write.await)),
-            false => write,
-        }
-    }
 }
 
 impl CalendarPage {

@@ -13,7 +13,7 @@ use crate::models::{Category, Product, ProductPolicy, ProductStatus, User};
     policy = ProductPolicy,
     record_title_attribute = Product::name
 )]
-impl ProductResource {
+impl halogen::ResourceHooks for ProductResource {
     fn lenses() -> Vec<Lens<Product>> {
         vec![
             Lens::new("low-stock")

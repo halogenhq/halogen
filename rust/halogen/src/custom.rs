@@ -39,8 +39,8 @@ use crate::model_column::{HoldsValue, ModelColumn, Searchable};
 use crate::navigation::{Badge, NavigationParent};
 use crate::options::HasLabel;
 use crate::page::{AnyPage, Navigation, PageOptions, PanelPage};
-/// The boxed future of a write that a page's [`transaction`](CustomPage::transaction) runs, as
-/// `futures::future::BoxFuture<'a, laravel::Result<T>>` is.
+/// A boxed future of a `laravel::Result<T>`, as `futures::future::BoxFuture<'a, laravel::Result<T>>`
+/// is, which a hook returns where its trait boxes it.
 pub use crate::resource::BoxFuture;
 use crate::schema::{self, Custom, Icon, Width};
 use crate::table::columns::CellStates;
@@ -636,15 +636,6 @@ pub trait CustomPage: Send + Sync + 'static {
         handlers
     }
 
-    /// Runs `write`, one of the page's header actions or handlers, in a database transaction when
-    /// `enabled`, as [`PanelPage::transaction`] says. A page that writes implements it as
-    /// `laravel::db::transaction(async move |_| write.await)` when `enabled`. It runs `write` alone by
-    /// default.
-    fn transaction<'a, T: Send + 'a>(enabled: bool, write: BoxFuture<'a, T>) -> BoxFuture<'a, T> {
-        let _ = enabled;
-        write
-    }
-
     /// The page's absolute URL, which follows the panel's path.
     ///
     /// # Errors
@@ -677,10 +668,6 @@ impl<P: CustomPage> PanelPage for P {
     const SLUG: &'static str = <P as CustomPage>::SLUG;
 
     const CLUSTER: Option<ClusterInfo> = <P as CustomPage>::CLUSTER;
-
-    fn transaction<'a, T: Send + 'a>(enabled: bool, write: BoxFuture<'a, T>) -> BoxFuture<'a, T> {
-        <P as CustomPage>::transaction(enabled, write)
-    }
 }
 
 /// The parameters of a [`CustomPage`] in the query string.
@@ -732,9 +719,9 @@ impl<T: DeserializeOwned + QueryInput + Send + 'static> PageQuery for Query<T> {
 ///
 /// The request carries the input as JSON, which its rules validate, as `Valid<Input>` does: invalid
 /// input is a `422` with the fields' errors. The handler runs under the page's policy and its own
-/// `authorize`, whose denial is a `403` with its message, in the page's
-/// [`transaction`](CustomPage::transaction), and answers its output as JSON, which the
-/// component's schema describes. [`url`](Self::url) is its typed URL.
+/// `authorize`, whose denial is a `403` with its message, in a database transaction when the panel's
+/// [`database_transactions`](crate::Panel::database_transactions) is on, and answers its output as
+/// JSON, which the component's schema describes. [`url`](Self::url) is its typed URL.
 #[diagnostic::on_unimplemented(
     message = "`{Self}` isn't a handler of the page `{P}`",
     label = "no `impl halogen::custom::PageHandler<{P}>` for this type",
@@ -866,7 +853,7 @@ fn run<'a, P: CustomPage, H: PageHandler<P>>(
     Box::pin(async move {
         H::authorize(user).await?.authorize()?;
         let input: H::Input = request.validate().await?;
-        let output = <P as CustomPage>::transaction(transactions, Box::pin(H::handle(user, input))).await?;
+        let output = crate::page::transaction(transactions, Box::pin(H::handle(user, input))).await?;
         Ok(Json(output).into_response())
     })
 }

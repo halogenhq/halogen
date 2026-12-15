@@ -14,7 +14,7 @@ pub mod usage {
         policy = ProductPolicy,
         record_title_attribute = Product::name
     )]
-    impl ProductResource {
+    impl halogen::ResourceHooks for ProductResource {
         fn form(form: Form<Product>) -> Form<Product> {
             form.components((
                 TextInput::new(Product::name).required().max_length(255),
@@ -43,7 +43,7 @@ pub mod usage {
     //#endregion layouts/grid-and-flex/1
 
     pub fn form(form: halogen::form::Form<Product>) -> halogen::form::Form<Product> {
-        ProductResource::form(form)
+        <ProductResource as halogen::ResourceHooks>::form(form)
     }
 }
 

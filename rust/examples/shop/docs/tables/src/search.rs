@@ -12,7 +12,7 @@ pub mod make_column_searchable {
         policy = OrderPolicy,
         record_title_attribute = Order::number
     )]
-    impl OrderResource {
+    impl halogen::ResourceHooks for OrderResource {
         fn form(form: Form<Order>) -> Form<Order> {
             form.components((TextInput::new(Order::number).required(),))
         }
@@ -52,7 +52,7 @@ pub mod word_box_pace_search {
     use crate::models::*;
 
     #[halogen::resource(model = Order, policy = OrderPolicy)]
-    impl OrderResource {
+    impl halogen::ResourceHooks for OrderResource {
         fn form(form: Form<Order>) -> Form<Order> {
             form
         }
@@ -240,7 +240,7 @@ pub mod search_through_method_yours {
         policy = OrderPolicy,
         record_title_attribute = Order::number
     )]
-    impl OrderResource {
+    impl halogen::ResourceHooks for OrderResource {
         fn form(form: Form<Order>) -> Form<Order> {
             form.components((TextInput::new(Order::number).required(),))
         }

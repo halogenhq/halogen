@@ -98,6 +98,7 @@ pub(super) fn constructor(parts: Constructor) -> TokenStream {
     let export_action = exchange.export_action(relation_keys);
     let import_action = exchange.import_action();
     let infolist = &infolist.build;
+    let hooks = declaration.hooks();
     let write_checks = &saving.write_checks;
     let soft_deletes = args.soft_deletes.is_some();
     let is_manager = declaration.manager.is_some();
@@ -140,7 +141,7 @@ pub(super) fn constructor(parts: Constructor) -> TokenStream {
             /// column, which a cursor can't hold, and the like.
             #build {
                 let mut problems: ::std::vec::Vec<::std::string::String> = ::std::vec::Vec::new();
-                let form = Self::form(::halogen::form::Form::new());
+                let form = <Self as #hooks>::form(::halogen::form::Form::new());
                 let columns: &[&str] = &[
                     #(::laravel::model::Column::name(&ResourceModel::#columns),)*
                     #(#link_names,)*
@@ -197,7 +198,7 @@ pub(super) fn constructor(parts: Constructor) -> TokenStream {
                 if let ::core::result::Result::Err(error) = form.check(&required()) {
                     problems.push(::std::format!("{}: {error}", ::core::stringify!(#resource)));
                 }
-                let mut table = Self::table(::halogen::table::Table::with_relation_keys([#(#relation_keys),*]));
+                let mut table = <Self as #hooks>::table(::halogen::table::Table::with_relation_keys([#(#relation_keys),*]));
                 ::halogen::macro_support::index_full_text(&mut table, is_text_column);
                 #relation_checks
                 #tenancy_boot

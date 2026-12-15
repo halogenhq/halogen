@@ -2,7 +2,10 @@
 //! `#[halogen::page]` reads in `mount` and writes in `submit` under its policy, which viewers and
 //! authors read without changing, with the tools in its header's menu, one without input and one with
 //! a repeater that only admins run, and the test email beside the contact address, a form action that
-//! sends from the address as the form holds it.
+//! sends from the address as the form holds it. A submit saves in the panel's transaction.
+
+use std::sync::Arc;
+use std::sync::atomic::{AtomicUsize, Ordering};
 
 use app::admin::pages::{
     InviteStaff, InviteStaffInput, Invitee, PAGE_CACHE_GENERATION, PurgeCache, SendTestEmail, Settings, SettingsPage,
@@ -19,8 +22,7 @@ use laravel::testing::TestResponse;
 use laravel::testing::prelude::*;
 use serde_json::json;
 
-use crate::support::staff;
-use crate::support::{ActingAsStaff, forge};
+use crate::support::{ActingAsStaff, forge, names, staff};
 
 async fn publication() -> laravel::Result<Setting> {
     create!(Setting::factory() { tagline: "Software, written well." }).await
@@ -96,6 +98,33 @@ async fn a_precognition_request_validates_without_submitting(app: Application) -
         .assert_header("precognition", "true");
     app.assert_database_has("settings", json!({ "id": setting.id, "site_name": "The Forge" }))
         .await;
+    Ok(())
+}
+
+/// The admin panel's `database_transactions` runs its pages' writes in a transaction, as its
+/// resources' writes: the submit's update joins one that the panel opened.
+#[laravel::test]
+async fn a_submit_saves_in_the_panels_transaction(app: Application) -> laravel::Result<()> {
+    let forge = forge().await?;
+    publication().await?;
+    let editor = staff(Role::Editor).await?;
+    let joined = Arc::new(AtomicUsize::new(0));
+    let counted = Arc::clone(&joined);
+    laravel::db::listen(move |query| {
+        let sql = query.sql.to_lowercase().replace(['"', '`'], "");
+        if query.joined_transaction && sql.starts_with("update") && names(&sql, "settings") {
+            counted.fetch_add(1, Ordering::SeqCst);
+        }
+    });
+
+    app.halogen()
+        .tenant(&forge)
+        .submit::<SettingsPage>(settings("The Anvil", "{}"))
+        .acting_as_staff(&editor)
+        .await
+        .assert_redirect();
+    assert_eq!(Setting::current().await?.site_name, "The Anvil");
+    assert_eq!(joined.load(Ordering::SeqCst), 1);
     Ok(())
 }
 

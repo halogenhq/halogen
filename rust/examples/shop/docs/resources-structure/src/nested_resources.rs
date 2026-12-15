@@ -14,7 +14,7 @@ pub mod declare_parent_relationship {
         policy = OrderPolicy,
         record_title_attribute = Order::number
     )]
-    impl OrderResource {
+    impl halogen::ResourceHooks for OrderResource {
         fn form(form: Form<Order>) -> Form<Order> {
             form.components((TextInput::new(Order::number).required().max_length(20),))
         }
@@ -37,7 +37,7 @@ pub mod declare_parent_relationship {
         parent_relationship = OrderItem::order,
         navigation_label = "Items"
     )]
-    impl OrderItemResource {
+    impl halogen::ResourceHooks for OrderItemResource {
         /// The order's lines, counted on its Items item.
         async fn navigation_badge(
             _user: &User,

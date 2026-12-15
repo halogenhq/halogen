@@ -14,7 +14,7 @@ pub mod declare_register_manager {
         record_title_attribute = Order::number,
         icon = Icon::ShoppingCart
     )]
-    impl OrdersRelationManager {
+    impl halogen::RelationManagerHooks for OrdersRelationManager {
         fn form(form: Form<Order>) -> Form<Order> {
             form.components((
                 TextInput::new(Order::number)
@@ -51,7 +51,7 @@ pub mod declare_register_manager {
         policy = CustomerPolicy,
         record_title_attribute = Customer::name
     )]
-    impl CustomerResource {
+    impl halogen::ResourceHooks for CustomerResource {
         fn form(form: Form<Customer>) -> Form<Customer> {
             form.components((TextInput::new(Customer::name).required().max_length(255),))
         }
@@ -148,7 +148,7 @@ pub mod attach_existing_records_2 {
         relationship = Supplier::products,
         record_title_attribute = Product::name
     )]
-    impl ProductsRelationManager {
+    impl halogen::RelationManagerHooks for ProductsRelationManager {
         fn form(form: Form<Product>) -> Form<Product> {
             form.components((TextInput::new(Product::name).required().max_length(255),))
         }
@@ -187,7 +187,7 @@ pub mod attach_existing_records_2 {
         policy = SupplierPolicy,
         record_title_attribute = Supplier::name
     )]
-    impl SupplierResource {
+    impl halogen::ResourceHooks for SupplierResource {
         fn form(form: Form<Supplier>) -> Form<Supplier> {
             form.components((TextInput::new(Supplier::name).required().max_length(255),))
         }
@@ -215,7 +215,7 @@ pub mod run_application_actions {
     use crate::models::{Customer, Order, OrderPolicy, OrderStatus, User};
 
     #[halogen::relation_manager(relationship = Customer::orders, record_title_attribute = Order::number)]
-    impl OrdersRelationManager {
+    impl halogen::RelationManagerHooks for OrdersRelationManager {
         fn form(form: Form<Order>) -> Form<Order> {
             form.components((TextInput::new(Order::number).required(),))
         }
@@ -270,7 +270,7 @@ pub mod arrange_count_managers {
     use crate::models::{Customer, Order};
 
     #[halogen::relation_manager(relationship = Customer::orders, record_title_attribute = Order::number)]
-    impl OrdersRelationManager {
+    impl halogen::RelationManagerHooks for OrdersRelationManager {
         async fn badge(customer: &Customer) -> laravel::Result<Option<Badge>> {
             let orders = customer.orders().count().await?;
             Ok((orders > 0).then(|| Badge::new(orders)))

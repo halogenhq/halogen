@@ -20,7 +20,7 @@ pub struct Profile {
 /// The logged-in user's own page, first in the user menu. Below its form, the panel
 /// offers to change the password and to turn second factors on and off.
 #[halogen::page(slug = "profile", title = "Profile", policy = AdminPolicy::view_panel)]
-impl ProfilePage {
+impl halogen::Page for ProfilePage {
     fn components(form: Form<Profile>) -> Form<Profile> {
         form.components((
             TextInput::new(Profile::name).required().max_length(255),
@@ -37,12 +37,12 @@ impl ProfilePage {
         ))
     }
 
-    fn mount(user: &User) -> laravel::Result<Profile> {
-        Ok(Profile {
+    async fn mount(user: &User) -> laravel::Result<Option<Profile>> {
+        Ok(Some(Profile {
             name: user.name.clone(),
             email: user.email.clone(),
             current_password: None,
-        })
+        }))
     }
 
     /// A new address needs the current password, which its field checked, and mustn't be

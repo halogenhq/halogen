@@ -13,7 +13,7 @@ pub mod usage {
         policy = OrderPolicy,
         record_title_attribute = Order::number
     )]
-    impl OrderResource {
+    impl halogen::ResourceHooks for OrderResource {
         fn form(form: Form<Order>) -> Form<Order> {
             form.components((TextInput::new(Order::number).required().max_length(20),))
         }
@@ -39,7 +39,7 @@ pub mod icons {
     use crate::models::{Order, OrderPolicy};
 
     #[halogen::resource(model = Order, policy = OrderPolicy)]
-    impl OrderResource {
+    impl halogen::ResourceHooks for OrderResource {
         fn form(form: Form<Order>) -> Form<Order> {
             form
         }
@@ -66,7 +66,7 @@ pub mod colors {
     use crate::models::{Order, OrderPolicy, OrderStatus};
 
     #[halogen::resource(model = Order, policy = OrderPolicy)]
-    impl OrderResource {
+    impl halogen::ResourceHooks for OrderResource {
         fn form(form: Form<Order>) -> Form<Order> {
             form
         }
@@ -244,7 +244,7 @@ pub mod iconcolumnlist {
         policy = CustomerPolicy,
         record_title_attribute = Customer::name
     )]
-    impl CustomerResource {
+    impl halogen::ResourceHooks for CustomerResource {
         fn form(form: Form<Customer>) -> Form<Customer> {
             form.components((TextInput::new(Customer::name).required().max_length(255),))
         }
@@ -290,7 +290,7 @@ pub mod iconcolumnexists {
     use crate::models::{Customer, CustomerPolicy};
 
     #[halogen::resource(model = Customer, policy = CustomerPolicy)]
-    impl CustomerResource {
+    impl halogen::ResourceHooks for CustomerResource {
         fn form(form: Form<Customer>) -> Form<Customer> {
             form
         }

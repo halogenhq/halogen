@@ -1,7 +1,7 @@
 {{ uses }}
 
 #[halogen::resource({{ arguments }})]
-impl {{ resource }} {
+impl halogen::ResourceHooks for {{ resource }} {
     fn form(form: Form<{{ model }}>) -> Form<{{ model }}> {
         {{ form }}
     }

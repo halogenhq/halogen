@@ -1,7 +1,7 @@
 {{ uses }}
 
 #[halogen::relation_manager({{ arguments }})]
-impl {{ manager }} {
+impl halogen::RelationManagerHooks for {{ manager }} {
     fn form(form: Form<{{ model }}>) -> Form<{{ model }}> {
         {{ form }}
     }

@@ -90,7 +90,7 @@ impl MediaPolicy {
     navigation_icon = halogen::Icon::Image,
     without_create_page
 )]
-impl MediaResource {
+impl halogen::StoreHooks for MediaResource {
     fn form(form: Form<MediaFile>) -> Form<MediaFile> {
         form.components((TextInput::new(MediaFile::name).required(),))
     }

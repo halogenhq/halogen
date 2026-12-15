@@ -50,7 +50,7 @@ const LANGUAGES: [(&str, &str); 6] = [
     max_content_width = Width::Full,
     globally_searchable_attributes = [Meetup::title]
 )]
-impl MeetupResource {
+impl halogen::ResourceHooks for MeetupResource {
     /// The details of a meetup that the global search finds: where and when, which tell this month's
     /// meetup from last month's of the same title.
     fn modify_global_search_query(query: Builder<Meetup>, _search: &str) -> Builder<Meetup> {

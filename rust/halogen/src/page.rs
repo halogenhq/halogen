@@ -39,7 +39,8 @@ use crate::{Admin, ModelResource, PanelId, RecordAbility, Resource};
 /// A schema page: a page of the panel besides the resources', such as its settings, built from the
 /// same fields, entries and layouts as a resource's form, which needs no Node in the host.
 ///
-/// `#[halogen::page]` implements [`Page`] for an `impl` block:
+/// `#[halogen::page]` goes on the page's `impl Page`, declares its struct and adds what it derives
+/// from its arguments, the slug, the title, the data and the ability:
 ///
 /// ```ignore
 /// #[derive(halogen::Input, Serialize, Deserialize)]
@@ -49,13 +50,13 @@ use crate::{Admin, ModelResource, PanelId, RecordAbility, Resource};
 /// }
 ///
 /// #[halogen::page(slug = "profile", policy = AdminPolicy::view_panel, navigation_icon = Icon::UserCog)]
-/// impl ProfilePage {
+/// impl halogen::Page for ProfilePage {
 ///     fn components(form: Form<Profile>) -> Form<Profile> {
 ///         form.components((TextInput::new(Profile::name).required(), TextEntry::new(Profile::email)))
 ///     }
 ///
-///     async fn mount(user: &User) -> laravel::Result<Profile> {
-///         Ok(Profile { name: user.name.clone(), email: user.email.clone() })
+///     async fn mount(user: &User) -> laravel::Result<Option<Profile>> {
+///         Ok(Some(Profile { name: user.name.clone(), email: user.email.clone() }))
 ///     }
 ///
 ///     async fn submit(user: &User, profile: Profile) -> laravel::Result<ActionResult> {
@@ -82,7 +83,7 @@ use crate::{Admin, ModelResource, PanelId, RecordAbility, Resource};
 #[diagnostic::on_unimplemented(
     message = "`{Self}` isn't a panel page",
     label = "no `impl halogen::Page` for this type",
-    note = "add `#[halogen::page(slug = \"..\", policy = ..)]` to an `impl {Self}` block with `fn components`"
+    note = "add `#[halogen::page(policy = ..)]` to an `impl halogen::Page for {Self}` block with `fn components`"
 )]
 pub trait Page: PanelPage {
     /// What the page's form holds: a struct that derives `halogen::Input`, or `()` for a page without
@@ -180,8 +181,9 @@ pub trait Page: PanelPage {
 
     /// Handles the form's validated `data`: the toast that the result names, or else "Saved.", and the
     /// page it leads to, or else the page itself. A client error such as `laravel::abort_with(409, "..")`
-    /// shows its message as a danger toast, and the form keeps what the user typed. It runs in the
-    /// panel's database transaction when the panel has one (see [`PanelPage::transaction`]).
+    /// shows its message as a danger toast, and the form keeps what the user typed. It runs in a
+    /// database transaction when the panel's [`database_transactions`](crate::Panel::database_transactions)
+    /// is on, so that an error rolls back every query that it ran.
     fn submit(user: &Self::User, data: Self::Data) -> impl Future<Output = laravel::Result<ActionResult>> + Send {
         let _ = (user, data);
         async { Err(laravel::abort(405)) }
@@ -274,7 +276,8 @@ pub trait Page: PanelPage {
 #[diagnostic::on_unimplemented(
     message = "`{Self}` isn't a page of the panel",
     label = "no `impl halogen::Page` or `impl halogen::custom::CustomPage` for this type",
-    note = "add `#[halogen::page(..)]` to an `impl {Self}` block, or implement `halogen::custom::CustomPage`"
+    note = "add `#[halogen::page(..)]` to an `impl halogen::Page for {Self}` block, or implement \
+            `halogen::custom::CustomPage`"
 )]
 pub trait PanelPage: Send + Sync + 'static {
     /// The panel's user model.
@@ -288,17 +291,17 @@ pub trait PanelPage: Send + Sync + 'static {
     /// dashboard's own: the page lives under the cluster's path, as `{panel}/website/settings`, and
     /// shows in the cluster's sub-navigation rather than the panel's navigation.
     const CLUSTER: Option<ClusterInfo> = None;
+}
 
-    /// Runs `write`, the page's submit or one of its actions, in a database transaction on the
-    /// default connection when `enabled`, which the panel's
-    /// [`database_transactions`](crate::Panel::database_transactions) sets, so that an error rolls
-    /// back every query that it ran. `#[halogen::page]` implements it, and a custom page that writes
-    /// implements it as `laravel::db::transaction(async move |_| write.await)` when `enabled`. It runs
-    /// `write` alone by default.
-    fn transaction<'a, T: Send + 'a>(enabled: bool, write: BoxFuture<'a, T>) -> BoxFuture<'a, T> {
-        let _ = enabled;
-        write
+/// Runs `write`, a page's submit or one of its actions, in a database transaction on the default
+/// connection when `enabled`, which the panel's
+/// [`database_transactions`](crate::Panel::database_transactions) sets, so that an error rolls back
+/// every query that it ran, or else alone.
+pub(crate) fn transaction<'a, T: Send + 'a>(enabled: bool, write: BoxFuture<'a, T>) -> BoxFuture<'a, T> {
+    if !enabled {
+        return write;
     }
+    Box::pin(laravel::db::transaction(async move |_| write.await))
 }
 
 /// The table under a schema page's form, which [`Page::table`] gives: a resource's records or a
@@ -1032,11 +1035,11 @@ impl<P: Page> Registered<P> {
 /// member of the staff: a form typed by its data, as a [`Page`]'s is, that `mount` fills from the
 /// record and `submit` writes back to it.
 ///
-/// `#[halogen::page(resource = PostResource, record)]` implements it for an `impl` block:
+/// `#[halogen::page(resource = PostResource)]` goes on the page's `impl RecordPage`:
 ///
 /// ```ignore
-/// #[halogen::page(resource = PostResource, record, navigation_icon = Icon::Search)]
-/// impl SeoPreviewPage {
+/// #[halogen::page(resource = PostResource, navigation_icon = Icon::Search)]
+/// impl halogen::RecordPage for SeoPreviewPage {
 ///     fn components(form: Form<SeoPreview>) -> Form<SeoPreview> {
 ///         form.components((TextEntry::new(SeoPreview::title), TextEntry::new(SeoPreview::url)))
 ///     }
@@ -1063,8 +1066,8 @@ impl<P: Page> Registered<P> {
 #[diagnostic::on_unimplemented(
     message = "`{Self}` isn't a record page",
     label = "no `impl halogen::RecordPage` for this type",
-    note = "add `#[halogen::page(resource = PostResource, record)]` to an `impl {Self}` block with `fn components` \
-            and `fn mount`"
+    note = "add `#[halogen::page(resource = PostResource)]` to an `impl halogen::RecordPage for {Self}` block with \
+            `fn components` and `fn mount`"
 )]
 pub trait RecordPage: Send + Sync + 'static {
     /// The resource whose records the page shows.
@@ -1138,13 +1141,6 @@ pub trait RecordPage: Send + Sync + 'static {
     ) -> String {
         let _ = (user, record, data);
         Self::title().text()
-    }
-
-    /// Runs `write`, the page's submit, in a database transaction when `enabled`, as
-    /// [`PanelPage::transaction`] does. `#[halogen::page]` implements it.
-    fn transaction<'a, T: Send + 'a>(enabled: bool, write: BoxFuture<'a, T>) -> BoxFuture<'a, T> {
-        let _ = enabled;
-        write
     }
 
     /// The page's URL on `record`, as in `SeoPreviewPage::url(&post)`.
@@ -1861,6 +1857,17 @@ pub(crate) fn record_breadcrumbs<U: PanelUser>(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_write_without_transactions_runs_alone_outside_any_application() {
+        let write: BoxFuture<'_, i32> = Box::pin(async { Ok(7) });
+        let mut context = std::task::Context::from_waker(std::task::Waker::noop());
+        let ran = match std::pin::pin!(transaction(false, write)).poll(&mut context) {
+            std::task::Poll::Ready(ran) => ran,
+            std::task::Poll::Pending => panic!("the write is ready at once"),
+        };
+        assert_eq!(ran.unwrap(), 7);
+    }
 
     struct Events;
 

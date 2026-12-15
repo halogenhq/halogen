@@ -36,7 +36,7 @@ pub struct Settings {
     navigation_sort = 1,
     cluster = WebsiteCluster
 )]
-impl SettingsPage {
+impl halogen::Page for SettingsPage {
     fn components(form: Form<Settings>) -> Form<Settings> {
         form.components((
             // A settings page reads down its headings, each beside the fields it describes.
@@ -63,15 +63,15 @@ impl SettingsPage {
         ))
     }
 
-    async fn mount(_user: &User) -> laravel::Result<Settings> {
+    async fn mount(_user: &User) -> laravel::Result<Option<Settings>> {
         let setting = Setting::current().await?;
-        Ok(Settings {
+        Ok(Some(Settings {
             site_name: setting.site_name,
             tagline: setting.tagline,
             contact_email: setting.contact_email,
             comments_enabled_by_default: setting.comments_enabled_by_default,
             structured_data: setting.structured_data,
-        })
+        }))
     }
 
     // The upkeep of the website and its staff, which the settings' editors reach for less often than the form.
@@ -87,8 +87,8 @@ impl SettingsPage {
         )
     }
 
-    fn authorize_submit(user: &User) -> Access {
-        editors(user)
+    async fn authorize_submit(user: &User) -> laravel::Result<Access> {
+        Ok(editors(user))
     }
 
     async fn submit(_user: &User, settings: Settings) -> laravel::Result<ActionResult> {

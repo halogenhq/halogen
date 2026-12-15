@@ -284,7 +284,7 @@ async fn a_skip_after_a_write_rolls_back_its_meetup_without_the_panels_transacti
     slug = "tours-without-transactions",
     database_transactions = false
 )]
-impl ToursWithoutTransactions {
+impl halogen::ResourceHooks for ToursWithoutTransactions {
     fn form(form: Form<Meetup>) -> Form<Meetup> {
         form.components((TextInput::new(Meetup::title).required(),))
     }

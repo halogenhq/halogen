@@ -28,7 +28,6 @@ mod form_records;
 pub(crate) mod generics;
 mod global_search;
 mod has_many;
-pub(crate) mod hooks;
 mod infolist;
 pub(crate) mod labels;
 mod lifecycle;
@@ -102,10 +101,16 @@ pub(crate) fn expand(args: TokenStream, item: TokenStream) -> syn::Result<TokenS
     generate(args, block, None)
 }
 
-/// The name of the type that an `impl` block under `attribute` implements, such as `PostResource`,
-/// which takes no generic parameters.
-pub(crate) fn self_type<'a>(block: &'a ItemImpl, attribute: &str, example: &str) -> syn::Result<&'a Ident> {
-    let ident = type_name(block, attribute, example)?;
+/// The name of the type whose `impl` of the trait `hooks` an attribute goes on, such as
+/// `PostResource` in `impl halogen::ResourceHooks for PostResource`, which takes no generic
+/// parameters.
+pub(crate) fn self_type<'a>(
+    block: &'a ItemImpl,
+    attribute: &str,
+    hooks: &str,
+    example: &str,
+) -> syn::Result<&'a Ident> {
+    let ident = type_name(block, attribute, hooks, example)?;
     if !block.generics.params.is_empty() || takes_arguments(block) {
         return Err(syn::Error::new_spanned(
             &block.generics,
@@ -115,29 +120,50 @@ pub(crate) fn self_type<'a>(block: &'a ItemImpl, attribute: &str, example: &str)
     Ok(ident)
 }
 
-/// The name of the type that an `impl` block under `attribute` implements, and its user parameter
-/// when it is generic over the host's user, as `impl<U: AnnouncementsUser> AnnouncementResource<U>`
-/// is.
+/// The name of the type whose `impl` of the trait `hooks` an attribute goes on, and its user
+/// parameter when it is generic over the host's user, as
+/// `impl<U: AnnouncementsUser> halogen::ResourceHooks for AnnouncementResource<U>` is.
 pub(crate) fn generic_self_type<'a>(
     block: &'a ItemImpl,
     attribute: &str,
+    hooks: &str,
     example: &str,
 ) -> syn::Result<(&'a Ident, Option<UserParameter>)> {
-    let ident = type_name(block, attribute, example)?;
+    let ident = type_name(block, attribute, hooks, example)?;
     let user = UserParameter::of(block, ident, attribute)?;
     Ok((ident, user))
 }
 
-/// The name of the type that `block` implements: a plain inherent `impl` of a named type, with or
-/// without generic arguments.
-fn type_name<'a>(block: &'a ItemImpl, attribute: &str, example: &str) -> syn::Result<&'a Ident> {
-    if let Some((_, trait_, _)) = &block.trait_ {
-        return Err(syn::Error::new_spanned(
-            trait_,
-            format!("`{attribute}` goes on an inherent `impl`, such as `impl {example} {{ .. }}`"),
-        ));
+/// The type that `block` implements a trait for, and its user parameter, whichever the trait, for
+/// the expansion of a block that an attribute rejected.
+pub(crate) fn implemented_type(block: &ItemImpl) -> Option<(&Ident, Option<UserParameter>)> {
+    let ident = named_type(block)?;
+    let user = UserParameter::of(block, ident, "").ok()?;
+    Some((ident, user))
+}
+
+/// The name of the type that `block` implements `hooks` for, a trait of `halogen` that it names by
+/// its last segment, as `halogen::ResourceHooks` or `ResourceHooks`, so that the compiler checks each
+/// of the block's items against the trait.
+fn type_name<'a>(block: &'a ItemImpl, attribute: &str, hooks: &str, example: &str) -> syn::Result<&'a Ident> {
+    let usage =
+        format!("`{attribute}` goes on an `impl` of `halogen::{hooks}`, as `impl halogen::{hooks} for {example}`");
+    match &block.trait_ {
+        Some((None, path, _))
+            if path
+                .segments
+                .last()
+                .is_some_and(|segment| segment.ident == hooks && segment.arguments.is_none()) => {}
+        Some((_, path, _)) => return Err(syn::Error::new_spanned(path, usage)),
+        None => return Err(syn::Error::new_spanned(&block.self_ty, usage)),
     }
-    let named = match &*block.self_ty {
+    named_type(block)
+        .ok_or_else(|| syn::Error::new_spanned(&block.self_ty, format!("expected a type name, such as `{example}`")))
+}
+
+/// The name of `block`'s self type, a plain type with or without generic arguments.
+fn named_type(block: &ItemImpl) -> Option<&Ident> {
+    match &*block.self_ty {
         Type::Path(self_ty) if self_ty.qself.is_none() && self_ty.path.leading_colon.is_none() => {
             match &self_ty.path.segments.iter().collect::<Vec<_>>()[..] {
                 [segment] => Some(&segment.ident),
@@ -145,8 +171,7 @@ fn type_name<'a>(block: &'a ItemImpl, attribute: &str, example: &str) -> syn::Re
             }
         }
         _ => None,
-    };
-    named.ok_or_else(|| syn::Error::new_spanned(&block.self_ty, format!("expected a type name, such as `{example}`")))
+    }
 }
 
 /// Whether the self type of `block` takes generic arguments.
@@ -188,6 +213,22 @@ impl<'a> Declaration<'a> {
         })
     }
 
+    /// The trait that the `impl` implements: `halogen::ResourceHooks`, or a relation manager's
+    /// `halogen::RelationManagerHooks`.
+    pub(crate) fn hooks(&self) -> TokenStream {
+        match self.manager {
+            None => quote!(::halogen::ResourceHooks),
+            Some(_) => quote!(::halogen::RelationManagerHooks),
+        }
+    }
+
+    /// The path of `hook`, one of the `impl`'s functions, through the trait, as
+    /// `<PostResource as ::halogen::ResourceHooks>::before_save`.
+    pub(crate) fn call(&self, hook: &ImplItemFn) -> TokenStream {
+        let (resource, hooks, name) = (self.resource, self.hooks(), &hook.sig.ident);
+        quote_spanned!(name.span()=> <#resource as #hooks>::#name)
+    }
+
     /// The function `name` that the resource needs, which takes and returns a `kind` of its model.
     fn required(&self, name: &str, kind: &str) -> syn::Result<&'a ImplItemFn> {
         let (attribute, model_name) = (self.attribute, self.model_name);
@@ -206,11 +247,15 @@ impl<'a> Declaration<'a> {
 /// Expands a resource, or with `manager`, a relation manager: a resource of the records related to an
 /// owner record, which `#[halogen::relation_manager]` declares.
 pub(crate) fn generate(args: Args, mut block: ItemImpl, manager: Option<Manager>) -> syn::Result<TokenStream> {
-    let attribute = match manager {
-        Some(_) => "#[halogen::relation_manager]",
-        None => "#[halogen::resource]",
+    let (attribute, hooks, example) = match manager {
+        Some(_) => (
+            "#[halogen::relation_manager]",
+            "RelationManagerHooks",
+            "PostsRelationManager",
+        ),
+        None => ("#[halogen::resource]", "ResourceHooks", "PostResource"),
     };
-    let (resource, user_parameter) = generic_self_type(&block, attribute, "PostResource")?;
+    let (resource, user_parameter) = generic_self_type(&block, attribute, hooks, example)?;
     let resource = &resource.clone();
     let user = &declared_user(args.user.as_ref(), user_parameter.as_ref())?;
     let model = &args.model;
@@ -235,7 +280,6 @@ pub(crate) fn generate(args: Args, mut block: ItemImpl, manager: Option<Manager>
     generics::check_generic(declaration)?;
     let form = declaration.required("form", "Form")?;
     let table = declaration.required("table", "Table")?;
-    nesting::check_nested_hooks(declaration)?;
     let infolist = Infolist::of(declaration)?;
     let exchange = Exchange::of(declaration)?;
     marks.check_query_filters(table)?;
@@ -537,16 +581,59 @@ pub(crate) fn generate(args: Args, mut block: ItemImpl, manager: Option<Manager>
         }
     });
     let fields = quote!(#action_fields #attributes_fields #configuration_field);
-    expansion(declaration, &block, &fields, &items)
+    let mut emitted = block.clone();
+    emitted.items.extend(associated_types(&args, manager.as_ref()));
+    expansion(declaration, &emitted, &marks.methods, &fields, &items)
+}
+
+/// The associated types of the hooks' trait, which the attribute declares from its arguments, each
+/// `()` without its argument: a resource's `Input`, `Configuration` and `Parent`, and a relation
+/// manager's `Input`, `Owner` and `JoinRow`.
+fn associated_types(args: &Args, manager: Option<&Manager>) -> Vec<ImplItem> {
+    let unit = || quote!(());
+    let input = args.input.as_ref().map_or_else(unit, |input| quote!(#input));
+    let types = match manager {
+        None => {
+            let configuration = args
+                .configuration
+                .as_ref()
+                .map_or_else(unit, |configuration| quote!(#configuration));
+            let parent = args
+                .parent
+                .as_ref()
+                .map_or_else(unit, |parent| quote!(<#parent as ::halogen::ModelResource>::Model));
+            quote! {
+                type Input = #input;
+                type Configuration = #configuration;
+                type Parent = #parent;
+            }
+        }
+        Some(manager) => {
+            let owner = &manager.owner;
+            let join_row = manager.join_row.as_ref().map_or_else(unit, |join_row| {
+                let row = &join_row.row;
+                quote!(#row)
+            });
+            quote! {
+                type Input = #input;
+                type Owner = #owner;
+                type JoinRow = #join_row;
+            }
+        }
+    };
+    syn::parse2::<ItemImpl>(quote!(impl Hooks { #types }))
+        .expect("the associated types parse")
+        .items
 }
 
 /// The resource's struct, of the fields of `new`'s parts with `fields`, and its `items` in a `const`
-/// block that names its model `ResourceModel`, beside `block`, the `impl` that declares it. A resource
-/// generic over the user declares its struct with the block's generics, and each of its items that
-/// names the user declares the parameter.
+/// block that names its model `ResourceModel`, beside `block`, the `impl` of its hooks, and the
+/// inherent `impl` of its `marked` methods. A resource generic over the user declares its struct with
+/// the block's generics, and each of its items that names the user declares the parameter.
 fn expansion(
     declaration: &Declaration,
     block: &ItemImpl,
+    marked: &[ImplItem],
     fields: &TokenStream,
     items: &[TokenStream],
 ) -> syn::Result<TokenStream> {
@@ -599,10 +686,21 @@ fn expansion(
             <<#model as ::laravel::model::Model>::Create as ::core::future::IntoFuture>::Output as CreateOutput
         >::Model;
     );
+    let marked = (!marked.is_empty()).then(|| {
+        let (generics, self_ty) = (&block.generics, &block.self_ty);
+        let where_clause = &generics.where_clause;
+        quote! {
+            impl #generics #self_ty #where_clause {
+                #(#marked)*
+            }
+        }
+    });
     Ok(quote! {
         #is_model
 
         #block
+
+        #marked
 
         #declared
 
@@ -651,7 +749,7 @@ pub(crate) fn declared(args: TokenStream, block: TokenStream, test: impl FnOnce(
     let args = Args::parse(args).expect("the arguments parse");
     let block: ItemImpl = syn::parse2(block).expect("the block parses");
     let (resource, user_parameter) =
-        generic_self_type(&block, "#[halogen::resource]", "PostResource").expect("a resource");
+        generic_self_type(&block, "#[halogen::resource]", "ResourceHooks", "PostResource").expect("a resource");
     let user = declared_user(args.user.as_ref(), user_parameter.as_ref()).expect("a user");
     let segment = |path: &syn::Path| path.segments.last().expect("a path has a segment").ident.clone();
     let (model_name, user_name) = (segment(&args.model), segment(&user));
@@ -674,8 +772,9 @@ mod tests {
     use super::*;
 
     #[test]
-    fn a_typo_of_a_hook_suggests_it_and_a_helper_expands() {
-        let resource = |extra: TokenStream| {
+    fn the_attribute_goes_on_the_hooks_impl_and_moves_the_marked_methods_out_of_it() {
+        let inherent = expand(
+            quote!(model = Post, policy = PostPolicy),
             quote!(
                 impl PostResource {
                     fn form(form: Form<Post>) -> Form<Post> {
@@ -685,79 +784,85 @@ mod tests {
                     fn table(table: Table<Post>) -> Table<Post> {
                         table
                     }
-
-                    #extra
                 }
-            )
-        };
-        let typo = resource(quote!(
-            fn after_saev(post: &Post, user: &User) -> laravel::Result<()> {
-                Ok(())
-            }
-        ));
-        let error = expand(quote!(model = Post, policy = PostPolicy), typo).unwrap_err();
+            ),
+        )
+        .unwrap_err();
         assert_eq!(
-            error.to_string(),
-            "`after_saev` isn't a function that the resource reads: did you mean `after_save`?"
+            inherent.to_string(),
+            "`#[halogen::resource]` goes on an `impl` of `halogen::ResourceHooks`, as `impl halogen::ResourceHooks for \
+             PostResource`"
         );
 
-        let helper = resource(quote!(
-            fn word_count(post: &Post) -> usize {
-                0
-            }
-        ));
-        assert!(expand(quote!(model = Post, policy = PostPolicy), helper).is_ok());
+        let tokens = expand(
+            quote!(model = Post, policy = PostPolicy, input = PostInput),
+            quote!(
+                impl halogen::ResourceHooks for PostResource {
+                    fn form(form: Form<Post>) -> Form<Post> {
+                        form
+                    }
+
+                    fn table(table: Table<Post>) -> Table<Post> {
+                        table.filters((QueryFilter::new("mine"),))
+                    }
+
+                    #[filter("mine")]
+                    fn mine(query: Builder<Post>, user: &User, _: &FilterValue) -> Builder<Post> {
+                        query
+                    }
+                }
+            ),
+        )
+        .unwrap()
+        .to_string();
+        for expected in [
+            "impl halogen :: ResourceHooks for PostResource",
+            "type Input = PostInput ;",
+            "type Configuration = () ;",
+            "type Parent = () ;",
+            "impl PostResource { fn mine",
+            "< Self as :: halogen :: ResourceHooks > :: form",
+        ] {
+            assert!(tokens.contains(expected), "{expected} in {tokens}");
+        }
     }
 
     #[test]
     fn a_nested_resource_counts_its_badge_under_its_parent() {
-        let nested = |extra: TokenStream| {
-            expand(
-                quote!(
-                    model = AgendaItem,
-                    policy = AgendaItemPolicy,
-                    parent = MeetupResource,
-                    parent_relationship = AgendaItem::meetup
-                ),
-                quote!(
-                    impl AgendaItemResource {
-                        fn form(form: Form<AgendaItem>) -> Form<AgendaItem> {
-                            form
-                        }
-
-                        fn table(table: Table<AgendaItem>) -> Table<AgendaItem> {
-                            table
-                        }
-
-                        #extra
+        let tokens = expand(
+            quote!(
+                model = AgendaItem,
+                policy = AgendaItemPolicy,
+                parent = MeetupResource,
+                parent_relationship = AgendaItem::meetup
+            ),
+            quote!(
+                impl halogen::ResourceHooks for AgendaItemResource {
+                    fn form(form: Form<AgendaItem>) -> Form<AgendaItem> {
+                        form
                     }
-                ),
-            )
-        };
-        assert!(nested(TokenStream::new()).is_ok());
-        assert!(
-            nested(quote!(
-                fn toolbar_actions(actions: BulkActions<Self>) -> BulkActions<Self> {
-                    actions
-                }
 
-                fn navigation_badge(user: &User, meetup: &Meetup) -> laravel::Result<Option<Badge>> {
-                    Ok(None)
-                }
-            ))
-            .is_ok()
-        );
+                    fn table(table: Table<AgendaItem>) -> Table<AgendaItem> {
+                        table
+                    }
 
-        let error = nested(quote!(
-            fn navigation_badge(user: &User) -> laravel::Result<Option<Badge>> {
-                Ok(None)
-            }
-        ))
-        .unwrap_err()
+                    async fn navigation_badge(user: &User, meetup: &Meetup) -> laravel::Result<Option<Badge>> {
+                        Ok(None)
+                    }
+                }
+            ),
+        )
+        .unwrap()
         .to_string();
         assert!(
-            error.contains("its `navigation_badge` takes the parent record too: `fn navigation_badge(user: &User, parent: &<MeetupResource as ModelResource>::Model)"),
-            "{error}"
+            tokens.contains("type Parent = < MeetupResource as :: halogen :: ModelResource > :: Model ;"),
+            "{tokens}"
+        );
+        assert!(
+            tokens.contains(
+                "< AgendaItemResource as :: halogen :: ResourceHooks > :: navigation_badge (user , parent) . await"
+            ),
+            "{tokens}"
         );
     }
 
@@ -767,7 +872,7 @@ mod tests {
             expand(
                 quote!(model = Post, policy = PostPolicy, #args),
                 quote!(
-                    impl PostResource {
+                    impl halogen::ResourceHooks for PostResource {
                         fn form(form: Form<Post>) -> Form<Post> {
                             form
                         }
@@ -848,7 +953,7 @@ mod tests {
             expand(
                 quote!(model = Tag, policy = TagPolicy, simple),
                 quote!(
-                    impl TagResource {
+                    impl halogen::ResourceHooks for TagResource {
                         fn form(form: Form<Tag>) -> Form<Tag> {
                             form
                         }
@@ -887,7 +992,7 @@ mod tests {
             expand(
                 quote!(model = Post, policy = PostPolicy, #args),
                 quote!(
-                    impl PostResource {
+                    impl halogen::ResourceHooks for PostResource {
                         fn form(form: Form<Post>) -> Form<Post> {
                             form
                         }

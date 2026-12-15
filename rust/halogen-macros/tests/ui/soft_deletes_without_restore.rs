@@ -28,7 +28,7 @@ impl PostPolicy {
 }
 
 #[halogen::resource(model = Post, policy = PostPolicy, user = User, soft_deletes = Post::published_at)]
-impl PostResource {
+impl halogen::ResourceHooks for PostResource {
     fn form(form: Form<Post>) -> Form<Post> {
         form
     }

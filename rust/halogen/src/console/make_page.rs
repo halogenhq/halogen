@@ -559,7 +559,9 @@ mod tests {
         .unwrap();
 
         let page = project.read("src/admin/pages/settings.rs");
-        assert!(page.contains("#[halogen::page(policy = AdminPolicy::view_panel)]\nimpl SettingsPage {"));
+        assert!(
+            page.contains("#[halogen::page(policy = AdminPolicy::view_panel)]\nimpl halogen::Page for SettingsPage {")
+        );
         assert!(
             project
                 .read("src/admin/mod.rs")
@@ -610,7 +612,7 @@ mod tests {
         assert!(
             project
                 .read("src/write/pages/guidelines.rs")
-                .contains("impl GuidelinesPage {")
+                .contains("impl halogen::Page for GuidelinesPage {")
         );
         assert_eq!(
             project.read("src/write/pages/mod.rs"),
@@ -680,9 +682,9 @@ mod tests {
             page.contains("pub struct Newsletter {\n    pub title: String,\n}"),
             "{page}"
         );
-        assert!(page.contains("impl NewsletterPage {"), "{page}");
+        assert!(page.contains("impl halogen::Page for NewsletterPage {"), "{page}");
         assert!(page.contains("TextInput::new(Newsletter::title).required()"), "{page}");
-        assert!(page.contains("async fn mount(_user: &User) -> laravel::Result<Newsletter> {"));
+        assert!(page.contains("async fn mount(_user: &User) -> laravel::Result<Option<Newsletter>> {"));
         assert!(page.contains("async fn submit(_user: &User, _data: Newsletter) -> laravel::Result<ActionResult> {"));
         assert_eq!(
             project.read("src/admin/pages/mod.rs"),
@@ -738,7 +740,7 @@ mod tests {
 
         let page = project.read("src/admin/pages/usage.rs");
         assert!(page.contains("TextEntry::new(Usage::title)"), "{page}");
-        assert!(page.contains("async fn mount(_user: &User) -> laravel::Result<Usage> {"));
+        assert!(page.contains("async fn mount(_user: &User) -> laravel::Result<Option<Usage>> {"));
         assert!(!page.contains("submit"), "{page}");
         let test = project.read("tests/usage_page.rs");
         assert!(test.contains("async fn the_usage_page_opens("), "{test}");
@@ -765,7 +767,7 @@ mod tests {
             page.contains(r#"#[halogen::page(slug = "profile", title = "Profile", policy = AdminPolicy::view_panel)]"#),
             "{page}"
         );
-        assert!(page.contains("impl EditProfilePage {"));
+        assert!(page.contains("impl halogen::Page for EditProfilePage {"));
         assert!(page.contains("TextInput::new(Profile::current_password)"));
         assert!(page.contains("halogen::check_current_password(user, "));
         assert!(page.contains("Rule::unique(User::email).ignore(user.id)"));
@@ -835,7 +837,10 @@ mod tests {
             ),
             "{page}"
         );
-        assert!(page.contains("impl RegisterPublicationPage {"), "{page}");
+        assert!(
+            page.contains("impl halogen::Page for RegisterPublicationPage {"),
+            "{page}"
+        );
         assert!(page.contains("pub struct NewPublication {"), "{page}");
         assert!(
             page.contains("if halogen::tenancy::is_reserved_slug(&data.slug) {"),

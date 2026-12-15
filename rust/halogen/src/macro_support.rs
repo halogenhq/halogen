@@ -24,8 +24,8 @@ pub use crate::resource::conditions::{
     FilterColumns, Filtered, TypedLiteral, UntypedLiteral, column, condition, qualified, untyped,
 };
 pub use crate::resource::finders::{
-    find_record, finds_every_key, first_record, key_value, offered_page, reaches_nothing, record_json, record_object,
-    required_columns, route_key, route_keys, select_options,
+    find_record, finds_every_key, first_record, key_value, offered_page, record_json, record_object, required_columns,
+    route_key, route_keys, select_options,
 };
 pub use crate::resource::list::{ListOrder, cursor_page, numbered_page, simple_page};
 pub use crate::resource::query::{full_text_match, full_text_search};

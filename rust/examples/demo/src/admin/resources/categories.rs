@@ -22,7 +22,7 @@ use crate::models::{Category, CategoryPolicy, Publication};
     navigation_parent_item = PostResource,
     record_title_attribute = Category::name
 )]
-impl CategoryResource {
+impl halogen::ResourceHooks for CategoryResource {
     /// Sections under different parents may share a name, as News › Releases and Events › Releases
     /// do, so only the top-level ones need their own. The slug is the section's URL on the website,
     /// clear of its reserved paths.

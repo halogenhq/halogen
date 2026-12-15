@@ -10,7 +10,7 @@ use halogen::testing::prelude::*;
 use support::{Post, PostPolicy};
 
 #[halogen::resource(model = Post, policy = PostPolicy)]
-impl PostResource {
+impl halogen::ResourceHooks for PostResource {
     fn form(form: Form<Post>) -> Form<Post> {
         form
     }

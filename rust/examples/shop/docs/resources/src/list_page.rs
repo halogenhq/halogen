@@ -16,7 +16,7 @@ pub mod offer_header_actions {
         policy = OrderPolicy,
         record_title_attribute = Order::number
     )]
-    impl OrderResource {
+    impl halogen::ResourceHooks for OrderResource {
         fn form(form: Form<Order>) -> Form<Order> {
             form.components((TextInput::new(Order::number).required().max_length(20),))
         }
@@ -71,7 +71,7 @@ pub mod offer_header_actions {
     //#endregion resources/list-page/1
 
     pub fn form(form: halogen::form::Form<Order>) -> halogen::form::Form<Order> {
-        OrderResource::form(form)
+        <OrderResource as halogen::ResourceHooks>::form(form)
     }
 }
 
@@ -89,7 +89,7 @@ pub mod put_widgets_above_list {
         policy = OrderPolicy,
         record_title_attribute = Order::number
     )]
-    impl OrderResource {
+    impl halogen::ResourceHooks for OrderResource {
         fn form(form: Form<Order>) -> Form<Order> {
             form.components((TextInput::new(Order::number).required().max_length(20),))
         }
@@ -118,7 +118,7 @@ pub mod split_list_tabs {
         policy = OrderPolicy,
         record_title_attribute = Order::number
     )]
-    impl OrderResource {
+    impl halogen::ResourceHooks for OrderResource {
         fn form(form: Form<Order>) -> Form<Order> {
             form.components((TextInput::new(Order::number).required().max_length(20),))
         }
@@ -140,7 +140,7 @@ pub mod split_list_tabs {
     //#endregion resources/list-page/3
 
     pub fn form(form: halogen::form::Form<Order>) -> halogen::form::Form<Order> {
-        OrderResource::form(form)
+        <OrderResource as halogen::ResourceHooks>::form(form)
     }
 }
 
@@ -150,7 +150,7 @@ pub mod explain_empty_list {
     use halogen::form::Form;
     use halogen::table::{Table, TextColumn};
     #[halogen::resource(model = Order, policy = OrderPolicy)]
-    impl OrderResource {
+    impl halogen::ResourceHooks for OrderResource {
         fn form(form: Form<Order>) -> Form<Order> {
             form
         }
@@ -179,7 +179,7 @@ pub mod set_heading_width {
         record_title_attribute = Order::number
     )]
     //#endregion resources/list-page/5
-    impl OrderResource {
+    impl halogen::ResourceHooks for OrderResource {
         fn form(form: Form<Order>) -> Form<Order> {
             form
         }

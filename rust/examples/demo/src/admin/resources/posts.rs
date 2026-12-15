@@ -117,11 +117,14 @@ impl ResourceConfiguration for Shelf {
     globally_searchable_attributes = [Post::title, Post::excerpt],
     configuration = Shelf
 )]
-impl PostResource {
+impl halogen::ResourceHooks for PostResource {
     /// Authors and contributors reach only their own posts: anyone else's is a 404 to them. The
     /// calendar and the global search keep to it too. The archive holds the posts published more
     /// than 90 days ago.
-    pub fn query(query: Builder<Post>, user: &User, shelf: &Shelf) -> Builder<Post> {
+    fn query(query: Builder<Post>, user: Option<&User>, shelf: &Shelf) -> Builder<Post> {
+        let Some(user) = user else {
+            return halogen::reaches_nothing(query);
+        };
         let query = query.when(user.role.is_writer(), |query| query.filter(Post::user_id.eq(user.id)));
         match shelf {
             Shelf::All => query,
@@ -133,7 +136,7 @@ impl PostResource {
 
     /// The list says which shelf it shows under its title. The hook reads no post, so a post's edit and
     /// View pages keep their default heading and load no post for it.
-    fn page_heading(page: RecordLessPage, _user: &User, shelf: &Shelf) -> laravel::Result<PageHeading> {
+    async fn page_heading(page: RecordLessPage, _user: &User, shelf: &Shelf) -> laravel::Result<PageHeading> {
         let subheading = match (page, shelf) {
             (RecordLessPage::Index, Shelf::All) => Some(Newsroom::PostsSubheading.message()),
             (RecordLessPage::Index, Shelf::Archived) => Some(Newsroom::ArchivedPostsSubheading.message()),
@@ -199,7 +202,7 @@ impl PostResource {
     }
 
     /// A writer starts no draft past their `MAX_DRAFTS`; the editors' drafts are the magazine's own.
-    async fn before_create(user: &User) -> laravel::Result<()> {
+    async fn before_create(_input: &(), user: &User) -> laravel::Result<()> {
         if !user.role.is_writer() {
             return Ok(());
         }
@@ -217,12 +220,12 @@ impl PostResource {
         Ok(())
     }
 
-    async fn after_create(post: &Post, _user: &User) -> laravel::Result<()> {
+    async fn after_create(post: &Post, _input: &(), _user: &User) -> laravel::Result<()> {
         unique_slug(post).await
     }
 
     /// Sees the post as it was before the save.
-    fn before_save(post: &Post, user: &User) -> laravel::Result<()> {
+    async fn before_save(post: &Post, _input: &(), user: &User) -> laravel::Result<()> {
         if user.role.is_writer() && post.published {
             return Err(laravel::abort_with(
                 409,
@@ -235,25 +238,30 @@ impl PostResource {
     /// The model's hooks derive the slug from the title as they write, so only the saved post tells
     /// whether it's taken. The panel's transaction rolls the write back when it is, and with it the
     /// activity log's entry and the reindex that a save starts.
-    async fn after_save(post: &Post, _user: &User) -> laravel::Result<()> {
+    async fn after_save(post: &Post, _input: &(), _user: &User) -> laravel::Result<()> {
         unique_slug(post).await?;
         ReindexPost { post_id: post.id }.dispatch().await?;
         Ok(())
     }
 
     /// A post that an editor publishes without a date goes out now.
-    fn mutate_before_create(data: &mut FormData<Post>, _user: &User) -> laravel::Result<()> {
+    async fn mutate_before_create(data: &mut FormData<Post>, _input: &(), _user: &User) -> laravel::Result<()> {
         publish_now(data);
         Ok(())
     }
 
-    fn mutate_before_save(data: &mut FormData<Post>, _post: &Post, _user: &User) -> laravel::Result<()> {
+    async fn mutate_before_save(
+        data: &mut FormData<Post>,
+        _post: &Post,
+        _input: &(),
+        _user: &User,
+    ) -> laravel::Result<()> {
         publish_now(data);
         Ok(())
     }
 
     /// A post without a reading time opens with an estimate from its words, which a save keeps.
-    fn mutate_before_fill(data: &mut FormData<Post>, post: &Post, _user: &User) -> laravel::Result<()> {
+    async fn mutate_before_fill(data: &mut FormData<Post>, post: &Post, _user: &User) -> laravel::Result<()> {
         if data.get(Post::reading_time) == Some(None) {
             data.insert(Post::reading_time, Some(reading_time(post)));
         }

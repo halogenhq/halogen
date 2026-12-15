@@ -42,6 +42,7 @@ pub use self::exposed::{
 };
 pub use self::exposure::Exposure;
 pub(crate) use self::exposure::{InputMapping, Representation};
+pub use self::finders::reaches_nothing;
 pub use self::record::ErasedRecord;
 use crate::Notification;
 use crate::ResourcePage;

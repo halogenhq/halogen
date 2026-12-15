@@ -30,11 +30,7 @@ pub(super) fn reorder_column(declaration: &Declaration) -> Option<Ident> {
 
 pub(super) fn reordering(declaration: &Declaration) -> syn::Result<Reordering> {
     let Declaration {
-        args,
-        resource,
-        user,
-        manager,
-        ..
+        args, user, manager, ..
     } = *declaration;
     let hooks = ["before_reorder", "after_reorder"].map(|name| declaration.function(name));
     let Some(column) = reorder_column(declaration) else {
@@ -77,12 +73,8 @@ pub(super) fn reordering(declaration: &Declaration) -> syn::Result<Reordering> {
     ));
     let [before, after] = hooks.map(|hook| match hook {
         Some(hook) => {
-            let name = &hook.sig.ident;
-            let call = quote!(#resource::#name(&records, user));
-            match hook.sig.asyncness {
-                Some(_) => quote!(#call.await?;),
-                None => quote!(#call?;),
-            }
+            let call = declaration.call(hook);
+            quote!(#call(&records, user).await?;)
         }
         None => TokenStream::new(),
     });

@@ -23,7 +23,7 @@ pub struct Profile {
 /// the panel keeps tokens with `.access_tokens::<AccessToken>()`. Add any other column of the user
 /// to `Profile`, the form and the update.
 #[halogen::page(slug = "profile", title = "Profile", policy = AdminPolicy::view_panel)]
-impl {{ page }} {
+impl halogen::Page for {{ page }} {
     fn components(form: Form<Profile>) -> Form<Profile> {
         form.components((
             TextInput::new(Profile::name).required().max_length(255),
@@ -36,12 +36,12 @@ impl {{ page }} {
         ))
     }
 
-    fn mount(user: &User) -> laravel::Result<Profile> {
-        Ok(Profile {
+    async fn mount(user: &User) -> laravel::Result<Option<Profile>> {
+        Ok(Some(Profile {
             name: user.name.clone(),
             email: user.email.clone(),
             current_password: None,
-        })
+        }))
     }
 
     async fn submit(user: &User, profile: Profile) -> laravel::Result<ActionResult> {

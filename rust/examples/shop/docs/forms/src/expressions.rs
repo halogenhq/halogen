@@ -13,7 +13,7 @@ pub mod show_field_while_another {
         policy = OrderPolicy,
         record_title_attribute = Order::number
     )]
-    impl OrderResource {
+    impl halogen::ResourceHooks for OrderResource {
         fn form(form: Form<Order>) -> Form<Order> {
             form.components((
                 TextInput::new(Order::number)
@@ -38,7 +38,7 @@ pub mod show_field_while_another {
     //#endregion forms/expressions/1
 
     pub fn form(form: halogen::form::Form<Order>) -> halogen::form::Form<Order> {
-        OrderResource::form(form)
+        <OrderResource as halogen::ResourceHooks>::form(form)
     }
 }
 
@@ -110,7 +110,7 @@ pub mod show_hide_group_fields {
         policy = ProductPolicy,
         record_title_attribute = Product::name
     )]
-    impl ProductResource {
+    impl halogen::ResourceHooks for ProductResource {
         fn form(form: Form<Product>) -> Form<Product> {
             form.components((
                 TextInput::new(Product::name).required().max_length(255),
@@ -138,7 +138,7 @@ pub mod show_hide_group_fields {
     //#endregion forms/expressions/5
 
     pub fn form(form: halogen::form::Form<Product>) -> halogen::form::Form<Product> {
-        ProductResource::form(form)
+        <ProductResource as halogen::ResourceHooks>::form(form)
     }
 }
 

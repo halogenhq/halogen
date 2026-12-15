@@ -54,7 +54,7 @@ pub mod register_list_summary {
         policy = ProductPolicy,
         record_title_attribute = Product::name
     )]
-    impl ProductResource {
+    impl halogen::ResourceHooks for ProductResource {
         fn header_widgets(widgets: Widgets<User>) -> Widgets<User> {
             widgets.add_with::<StockLevels>(|widget| widget.on(WidgetPage::Index))
         }
@@ -118,7 +118,7 @@ pub mod compute_record_specific_figures {
         policy = CustomerPolicy,
         record_title_attribute = Customer::name
     )]
-    impl CustomerResource {
+    impl halogen::ResourceHooks for CustomerResource {
         fn footer_widgets(widgets: Widgets<User>) -> Widgets<User> {
             widgets.add_with::<CustomerOrders>(|widget| {
                 widget.on(WidgetPage::Edit).on(WidgetPage::View)

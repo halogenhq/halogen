@@ -864,7 +864,7 @@ mod tests {
         project.write("src/models/tag.rs", TAG);
         project.write(
             "src/admin/resources/users.rs",
-            "#[halogen::resource(model = User, policy = UserPolicy)]\nimpl UserResource {}\n",
+            "#[halogen::resource(model = User, policy = UserPolicy)]\nimpl halogen::ResourceHooks for UserResource {}\n",
         );
 
         let notes = make_all(&project.0, &GENERATE).unwrap();

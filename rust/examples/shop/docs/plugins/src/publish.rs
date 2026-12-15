@@ -136,7 +136,7 @@ pub mod make_generic_over_applications {
     }
 
     #[halogen::resource(model = Announcement, policy = AnnouncementPolicy)]
-    impl<U: AnnouncementsUser> AnnouncementResource<U> {
+    impl<U: AnnouncementsUser> halogen::ResourceHooks for AnnouncementResource<U> {
         fn form(form: Form<Announcement>) -> Form<Announcement> {
             form.components((TextInput::new(Announcement::title).required(),))
         }

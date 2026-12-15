@@ -15,14 +15,14 @@ pub struct Usage {
 /// A read-only schema page, whose entries show what `mount` reads, which needs no Node. Add what the
 /// page shows to `Usage` and the form, and read it in `mount`.
 #[halogen::page(policy = AdminPolicy::view_panel)]
-impl UsagePage {
+impl halogen::Page for UsagePage {
     fn components(form: Form<Usage>) -> Form<Usage> {
         form.components((TextEntry::new(Usage::title),))
     }
 
-    async fn mount(_user: &User) -> laravel::Result<Usage> {
-        Ok(Usage {
+    async fn mount(_user: &User) -> laravel::Result<Option<Usage>> {
+        Ok(Some(Usage {
             title: "Usage".to_owned(),
-        })
+        }))
     }
 }

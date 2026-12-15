@@ -10,7 +10,7 @@ use crate::models::{Product, ProductPolicy};
     policy = ProductPolicy,
     record_title_attribute = Product::name
 )]
-impl ProductResource {
+impl halogen::ResourceHooks for ProductResource {
     fn form(form: Form<Product>) -> Form<Product> {
         form.components((Toggle::new(Product::name),))
     }

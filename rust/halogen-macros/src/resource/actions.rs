@@ -20,25 +20,16 @@ pub(super) fn action_lists(declaration: &Declaration, exchange: &Exchange) -> sy
     }
 }
 
-/// The list that the hook `name` returns, a `kind` of the module `module`, or else `default`.
+/// The list that the hook `name` returns, built on a new `kind` of the module `module`, or else
+/// `default`.
 fn list(
     declaration: &Declaration,
     name: &str,
     kind: &str,
     module: &str,
-    generic: &str,
     default: TokenStream,
 ) -> syn::Result<TokenStream> {
     match declaration.function(name) {
-        Some(actions) if declaration.manager.is_some() && name.ends_with("_header_actions") => {
-            Err(syn::Error::new_spanned(
-                &actions.sig.ident,
-                format!(
-                    "a relation manager has no pages of its own, so it has no `{name}`: declare it in the related model's \
-                 resource, or list the manager's header actions in `header_actions`"
-                ),
-            ))
-        }
         Some(actions) if declaration.args.simple && matches!(name, "create_header_actions" | "edit_header_actions") => {
             Err(syn::Error::new_spanned(
                 &actions.sig.ident,
@@ -48,39 +39,25 @@ fn list(
                 ),
             ))
         }
-        Some(actions) if actions.sig.asyncness.is_some() => Err(syn::Error::new_spanned(
-            actions.sig.asyncness,
-            format!(
-                "`{name}` lists the actions rather than running them, so it isn't `async`: \
-                 `fn {name}(actions: {kind}{generic}) -> {kind}{generic}`"
-            ),
-        )),
         Some(actions) => {
-            let name = &actions.sig.ident;
+            let call = declaration.call(actions);
             let (kind, module) = (format_ident!("{kind}"), format_ident!("{module}"));
-            Ok(quote!(Self::#name(::halogen::#module::#kind::new())))
+            Ok(quote!(#call(::halogen::#module::#kind::new())))
         }
         None => Ok(default),
     }
 }
 
 fn resource_lists(declaration: &Declaration, exchange: &Exchange) -> syn::Result<TokenStream> {
-    let Declaration {
-        resource,
-        user,
-        user_name,
-        ..
-    } = *declaration;
+    let Declaration { resource, user, .. } = *declaration;
     let function = |name: &str| declaration.function(name);
-    let lists = |name: &str, kind: &str, module: &str, generic: &str, default: TokenStream| {
-        list(declaration, name, kind, module, generic, default)
-    };
+    let lists =
+        |name: &str, kind: &str, module: &str, default: TokenStream| list(declaration, name, kind, module, default);
     let (import, export) = (&exchange.import, &exchange.export);
     let record_actions = lists(
         "record_actions",
         "Actions",
         "action",
-        "<Self>",
         quote!(
             ::halogen::action::Actions::new().group(
                 ::halogen::action::ActionGroup::new()
@@ -93,7 +70,6 @@ fn resource_lists(declaration: &Declaration, exchange: &Exchange) -> syn::Result
         "toolbar_actions",
         "BulkActions",
         "action",
-        "<Self>",
         quote!(::halogen::action::BulkActions::new().add::<::halogen::action::DeleteBulkAction>()),
     )?;
     // The list's header shows the import and the export that the resource configures, unless
@@ -116,7 +92,6 @@ fn resource_lists(declaration: &Declaration, exchange: &Exchange) -> syn::Result
         "index_header_actions",
         "Actions",
         "action",
-        "<Self>",
         quote!({
             let actions = ::halogen::action::Actions::new();
             #place_import
@@ -128,14 +103,12 @@ fn resource_lists(declaration: &Declaration, exchange: &Exchange) -> syn::Result
         "create_header_actions",
         "Actions",
         "action",
-        "<Self>",
         quote!(::halogen::action::Actions::new()),
     )?;
     let edit_header_actions = lists(
         "edit_header_actions",
         "Actions",
         "action",
-        "<Self>",
         match declaration.args.simple {
             true => quote!(::halogen::action::Actions::new()),
             false => quote!(
@@ -149,45 +122,22 @@ fn resource_lists(declaration: &Declaration, exchange: &Exchange) -> syn::Result
         "view_header_actions",
         "Actions",
         "action",
-        "<Self>",
         quote!(::halogen::action::Actions::new().add::<::halogen::action::EditAction>()),
     )?;
-    let relation_managers = match function("relation_managers") {
-        Some(managers) => {
-            let name = &managers.sig.ident;
-            quote!(Self::#name(::halogen::relation_manager::RelationManagers::new()).into_vec())
+    let built = |name: &str, new: TokenStream| match function(name) {
+        Some(hook) => {
+            let call = declaration.call(hook);
+            quote!(#call(#new).into_vec())
         }
         None => quote!(::std::vec::Vec::new()),
     };
-    let sub_navigation = match function("record_sub_navigation") {
-        Some(pages) if pages.sig.asyncness.is_some() => {
-            return Err(syn::Error::new_spanned(
-                pages.sig.asyncness,
-                "`record_sub_navigation` lists the record's pages rather than computing them, so it isn't \
-                 `async`: `fn record_sub_navigation(pages: SubNavigation<Self>) -> SubNavigation<Self>`",
-            ));
-        }
-        Some(pages) => {
-            let name = &pages.sig.ident;
-            quote!(Self::#name(::halogen::SubNavigation::new()).into_vec())
-        }
-        None => quote!(::std::vec::Vec::new()),
-    };
-    let widgets = |name: &str| match function(name) {
-        Some(widgets) if widgets.sig.asyncness.is_some() => Err(syn::Error::new_spanned(
-            widgets.sig.asyncness,
-            format!(
-                "`{name}` lists the widgets rather than computing them, so it isn't `async`: \
-                 `fn {name}(widgets: Widgets<{user_name}>) -> Widgets<{user_name}>`"
-            ),
-        )),
-        Some(widgets) => {
-            let name = &widgets.sig.ident;
-            Ok(quote!(Self::#name(::halogen::widgets::Widgets::new()).into_vec()))
-        }
-        None => Ok(quote!(::std::vec::Vec::new())),
-    };
-    let (header_widgets, footer_widgets) = (widgets("header_widgets")?, widgets("footer_widgets")?);
+    let relation_managers = built(
+        "relation_managers",
+        quote!(::halogen::relation_manager::RelationManagers::new()),
+    );
+    let sub_navigation = built("record_sub_navigation", quote!(::halogen::SubNavigation::new()));
+    let header_widgets = built("header_widgets", quote!(::halogen::widgets::Widgets::new()));
+    let footer_widgets = built("footer_widgets", quote!(::halogen::widgets::Widgets::new()));
     let exposures = super::exposure::exposures(declaration)?;
     Ok(quote! {
         let record_actions = #record_actions;
@@ -273,16 +223,13 @@ fn resource_lists(declaration: &Declaration, exchange: &Exchange) -> syn::Result
 }
 
 fn manager_lists(declaration: &Declaration) -> syn::Result<TokenStream> {
-    super::exposure::check_manager(declaration)?;
     let resource = declaration.resource;
-    let lists = |name: &str, kind: &str, module: &str, generic: &str, default: TokenStream| {
-        list(declaration, name, kind, module, generic, default)
-    };
+    let lists =
+        |name: &str, kind: &str, module: &str, default: TokenStream| list(declaration, name, kind, module, default);
     let record_actions = lists(
         "record_actions",
         "Actions",
         "action",
-        "<Self>",
         quote!(
             ::halogen::action::Actions::new()
                 .add::<::halogen::action::EditAction>()
@@ -293,14 +240,12 @@ fn manager_lists(declaration: &Declaration) -> syn::Result<TokenStream> {
         "toolbar_actions",
         "BulkActions",
         "action",
-        "<Self>",
         quote!(::halogen::action::BulkActions::new()),
     )?;
     let header_actions = lists(
         "header_actions",
         "HeaderActions",
         "relation_manager",
-        "<Self>",
         quote!(::halogen::relation_manager::HeaderActions::new().add::<::halogen::action::CreateAction>()),
     )?;
     Ok(quote! {

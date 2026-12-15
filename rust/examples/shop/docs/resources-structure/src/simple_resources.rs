@@ -18,7 +18,7 @@ pub mod declare_modal_editing {
         navigation_sort = 2,
         record_title_attribute = Category::name
     )]
-    impl CategoryResource {
+    impl halogen::ResourceHooks for CategoryResource {
         fn form(form: Form<Category>) -> Form<Category> {
             form.components((
                 TextInput::new(Category::name).required().max_length(255),
@@ -43,7 +43,7 @@ pub mod declare_modal_editing {
     //#endregion resources/simple-resources/1
 
     pub fn form(form: halogen::form::Form<Category>) -> halogen::form::Form<Category> {
-        CategoryResource::form(form)
+        <CategoryResource as halogen::ResourceHooks>::form(form)
     }
 }
 
@@ -57,7 +57,7 @@ pub mod use_slide_over {
     use crate::models::{Category, CategoryPolicy};
 
     #[halogen::resource(model = Category, policy = CategoryPolicy, simple)]
-    impl CategoryResource {
+    impl halogen::ResourceHooks for CategoryResource {
         fn form(form: Form<Category>) -> Form<Category> {
             form.components((TextInput::new(Category::name).required(),))
         }
@@ -80,7 +80,7 @@ pub mod control_repeated_creation {
     use halogen::form::{Form, TextInput};
     use halogen::table::{Table, TextColumn};
     #[halogen::resource(model = Category, policy = CategoryPolicy, simple)]
-    impl CategoryResource {
+    impl halogen::ResourceHooks for CategoryResource {
         fn form(form: Form<Category>) -> Form<Category> {
             form.components((TextInput::new(Category::name).required(),))
         }

@@ -1,12 +1,13 @@
 //! Relation managers: tables of a record's related records under its edit and View pages, each in
 //! a tab, as Filament's are.
 //!
-//! A relation manager is an `impl` block under `#[halogen::relation_manager]`, with `form` and
-//! `table` functions typed by the related model, as a resource's are:
+//! A relation manager is an `impl` of [`RelationManagerHooks`](crate::RelationManagerHooks) under
+//! `#[halogen::relation_manager]`, with `form` and `table` functions typed by the related model, as a
+//! resource's are:
 //!
 //! ```ignore
 //! #[halogen::relation_manager(relationship = User::posts, record_title_attribute = Post::title)]
-//! impl PostsRelationManager {
+//! impl halogen::RelationManagerHooks for PostsRelationManager {
 //!     fn form(form: Form<Post>) -> Form<Post> {
 //!         form.components((TextInput::new(Post::title).required(),))
 //!     }

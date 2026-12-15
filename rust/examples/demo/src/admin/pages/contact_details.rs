@@ -17,8 +17,8 @@ pub struct Contact {
 /// colleague's address and working hours current without the profile's role, password and beats. A
 /// colleague who may view the record reads them, and the staff policy's `update` decides who changes
 /// them. No two colleagues share an address, which the member keeps as their own.
-#[halogen::page(resource = StaffResource, record, title = "Contact details", navigation_icon = Icon::Mail)]
-impl ContactDetailsPage {
+#[halogen::page(resource = StaffResource, title = "Contact details", navigation_icon = Icon::Mail)]
+impl halogen::RecordPage for ContactDetailsPage {
     fn components(form: Form<Contact>) -> Form<Contact> {
         form.components((
             TextInput::new(Contact::email)

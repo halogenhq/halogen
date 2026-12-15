@@ -13,7 +13,7 @@ pub mod update_matching_records_only {
         policy = ProductPolicy,
         record_title_attribute = Product::name
     )]
-    impl ProductResource {
+    impl halogen::ResourceHooks for ProductResource {
         /// The supplier's price list, which writes `1.299,50` for 1,299.50.
         fn import(action: ImportAction<Product>) -> ImportAction<Product> {
             action

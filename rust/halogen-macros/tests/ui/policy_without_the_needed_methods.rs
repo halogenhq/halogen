@@ -24,7 +24,7 @@ impl IncompletePolicy {
 }
 
 #[halogen::resource(model = Post, policy = IncompletePolicy, user = User)]
-impl PostResource {
+impl halogen::ResourceHooks for PostResource {
     fn form(form: Form<Post>) -> Form<Post> {
         form
     }

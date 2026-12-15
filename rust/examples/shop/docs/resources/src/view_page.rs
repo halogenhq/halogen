@@ -14,7 +14,7 @@ pub mod build_read_only_summary {
         policy = OrderPolicy,
         record_title_attribute = Order::number
     )]
-    impl OrderResource {
+    impl halogen::ResourceHooks for OrderResource {
         fn infolist(infolist: Infolist<Order>) -> Infolist<Order> {
             infolist.columns(2).components((
                 TextEntry::relationship(Order::customer, Customer::name)
@@ -56,7 +56,7 @@ pub mod build_read_only_summary {
     //#endregion resources/view-page/1
 
     pub fn form(form: halogen::form::Form<Order>) -> halogen::form::Form<Order> {
-        OrderResource::form(form)
+        <OrderResource as halogen::ResourceHooks>::form(form)
     }
 }
 
@@ -130,7 +130,7 @@ pub mod separate_reading_editing_2 {
         view = true,
         record_title_attribute = Order::number
     )]
-    impl OrderResource {
+    impl halogen::ResourceHooks for OrderResource {
         fn form(form: Form<Order>) -> Form<Order> {
             form.components((TextInput::new(Order::number).required().max_length(20),))
         }
@@ -142,7 +142,7 @@ pub mod separate_reading_editing_2 {
     //#endregion resources/view-page/3
 
     pub fn form(form: halogen::form::Form<Order>) -> halogen::form::Form<Order> {
-        OrderResource::form(form)
+        <OrderResource as halogen::ResourceHooks>::form(form)
     }
 }
 
@@ -160,7 +160,7 @@ pub mod place_record_operations_header {
         policy = OrderPolicy,
         record_title_attribute = Order::number
     )]
-    impl OrderResource {
+    impl halogen::ResourceHooks for OrderResource {
         fn view_header_actions(actions: Actions<Self>) -> Actions<Self> {
             actions.add_url(packing_slip()).add::<EditAction>()
         }
@@ -184,7 +184,7 @@ pub mod place_record_operations_header {
     //#endregion resources/view-page/4
 
     pub fn form(form: halogen::form::Form<Order>) -> halogen::form::Form<Order> {
-        OrderResource::form(form)
+        <OrderResource as halogen::ResourceHooks>::form(form)
     }
 }
 
@@ -202,7 +202,7 @@ pub mod read_without_leaving_list {
         simple,
         record_title_attribute = Category::name
     )]
-    impl CategoryResource {
+    impl halogen::ResourceHooks for CategoryResource {
         fn form(form: Form<Category>) -> Form<Category> {
             form.components((TextInput::new(Category::name).required().max_length(255),))
         }

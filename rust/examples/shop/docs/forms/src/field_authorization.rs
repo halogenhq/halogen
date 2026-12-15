@@ -18,7 +18,7 @@ pub mod let_only_some_users {
         policy = OrderPolicy,
         record_title_attribute = Order::number
     )]
-    impl OrderResource {
+    impl halogen::ResourceHooks for OrderResource {
         fn form(form: Form<Order>) -> Form<Order> {
             form.components((
                 TextInput::new(Order::number)
@@ -108,13 +108,13 @@ pub mod lock_form {
         policy = OrderPolicy,
         record_title_attribute = Order::number
     )]
-    impl OrderResource {
+    impl halogen::ResourceHooks for OrderResource {
         fn form(form: Form<Order>) -> Form<Order> {
             form.components((TextInput::new(Order::number).prefix("#").required(),))
         }
 
         /// A delivered order stays as the customer received it.
-        fn form_locked(order: &Order, _user: &User) -> Option<String> {
+        async fn form_locked(order: &Order, _user: &User) -> Option<String> {
             (order.status == OrderStatus::Delivered)
                 .then(|| "This order has been delivered, so it can't change.".to_owned())
         }

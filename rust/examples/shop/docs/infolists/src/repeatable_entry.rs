@@ -11,7 +11,7 @@ pub mod usage {
     use crate::models::{Customer, CustomerPolicy, Order, OrderStatus};
 
     #[halogen::resource(model = Customer, policy = CustomerPolicy)]
-    impl CustomerResource {
+    impl halogen::ResourceHooks for CustomerResource {
         fn form(form: Form<Customer>) -> Form<Customer> {
             form
         }

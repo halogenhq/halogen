@@ -10,7 +10,7 @@
 //!     globally_searchable_attributes = [Post::title, Post::excerpt, (Post::user, User::name)],
 //!     global_search_results_limit = 5,
 //! )]
-//! impl PostResource {
+//! impl halogen::ResourceHooks for PostResource {
 //!     fn global_search_result_details(post: &Post) -> Vec<(Label, String)> {
 //!         vec![("Author".into(), post.user.name.clone())]
 //!     }
@@ -33,7 +33,7 @@
 //! navigation label, as its sidebar item names it, and each detail's label is words or a key of a
 //! [`Catalog`](crate::i18n::Catalog), worded in the request's locale.
 //!
-//! The optional hooks of the resource's `impl`:
+//! The optional hooks of the resource's [`ResourceHooks`](crate::ResourceHooks):
 //!
 //! | Hook | Default |
 //! |---|---|

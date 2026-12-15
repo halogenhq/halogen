@@ -15,7 +15,7 @@ use crate::PanelId;
 use crate::action::Input;
 use crate::form::{FieldAccess, Form, Operation, StoredFiles, file_urls};
 use crate::http::precognition::{self, Precognition};
-use crate::page::{AnyPage, Page, Registered, TABLE};
+use crate::page::{AnyPage, Page, Registered, TABLE, transaction};
 use crate::panel::AnyPanel;
 use crate::schema::{self, PageComponent, SelectOption, Status};
 use crate::tenancy::Segments;
@@ -166,7 +166,7 @@ pub(crate) async fn update<P: Page, I: PanelId>(
     P::authorize(&user).await?.authorize()?;
     P::authorize_submit(&user).await?.authorize()?;
     let mut stored = None;
-    let submitted = P::transaction(
+    let submitted = transaction(
         panel.writes.database_transactions,
         Box::pin(submit(&panel, page, &user, input, &mut stored)),
     )
@@ -437,7 +437,7 @@ pub(crate) mod record {
                 .await
                 .map(|result| Submitted::Saved(Box::new(result)))
         };
-        let submitted = P::transaction(transaction, Box::pin(submit)).await;
+        let submitted = crate::page::transaction(transaction, Box::pin(submit)).await;
         settle(stored, has_committed(&submitted)).await?;
         if Precognition::current().is_some() {
             return precognition::respond(submitted);

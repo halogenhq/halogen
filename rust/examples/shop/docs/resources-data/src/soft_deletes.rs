@@ -75,7 +75,7 @@ pub mod configure_resource {
         record_title_attribute = Customer::name,
         soft_deletes = Customer::deleted_at
     )]
-    impl CustomerResource {
+    impl halogen::ResourceHooks for CustomerResource {
         fn form(form: Form<Customer>) -> Form<Customer> {
             form.components((
                 TextInput::new(Customer::name).required().max_length(255),
@@ -111,6 +111,6 @@ pub mod configure_resource {
     //#endregion resources/soft-deletes/3
 
     pub fn form(form: halogen::form::Form<Customer>) -> halogen::form::Form<Customer> {
-        CustomerResource::form(form)
+        <CustomerResource as halogen::ResourceHooks>::form(form)
     }
 }

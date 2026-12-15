@@ -26,7 +26,7 @@ mod register_resource {
         without_edit_page,
         without_view_page
     )]
-    impl ProductPhotoResource {
+    impl halogen::StoreHooks for ProductPhotoResource {
         fn form(form: Form<ProductPhoto>) -> Form<ProductPhoto> {
             form.components((TextInput::new(ProductPhoto::name).required(),))
         }

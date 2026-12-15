@@ -15,7 +15,7 @@ use crate::models::{Beat, Category, User};
     title = "Beats",
     icon = Icon::Folder
 )]
-impl BeatsRelationManager {
+impl halogen::RelationManagerHooks for BeatsRelationManager {
     fn form(form: Form<Category>) -> Form<Category> {
         form.components((
             TextInput::new(Category::name).required().max_length(255),

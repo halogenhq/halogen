@@ -1,6 +1,7 @@
 //! The resource's hooks around its writes: those that run before and after a create, a save and a
 //! delete, those that change the form's values, the writes that replace the model's, the lock of
-//! the record's form, and where the page goes and what it toasts once it saves.
+//! the record's form, and where the page goes and what it toasts once it saves. Each is called
+//! through the hooks' trait, which fixes its signature.
 
 use proc_macro2::TokenStream;
 use quote::{quote, quote_spanned};
@@ -35,46 +36,23 @@ pub(super) struct Lifecycle {
 
 impl Lifecycle {
     pub(super) fn of(declaration: &Declaration) -> Self {
-        let Declaration {
-            resource, model, args, ..
-        } = *declaration;
+        let Declaration { model, args, .. } = *declaration;
         let extra_input = &args.input;
         let function = |name: &str| declaration.function(name);
-        // Each hook runs inside the write's transaction, and its error halts the write. A hook may be
-        // `async`, to query the database.
+        // Each hook runs inside the write's transaction, and its error halts the write.
         let hook = |name: &str, arguments: TokenStream| match function(name) {
             Some(hook) => {
-                let name = &hook.sig.ident;
-                let call = quote!(#resource::#name(#arguments));
-                match hook.sig.asyncness {
-                    Some(_) => quote!(#call.await?;),
-                    None => quote!(#call?;),
-                }
+                let call = declaration.call(hook);
+                quote!(#call(#arguments).await?;)
             }
             None => TokenStream::new(),
         };
-        // A write hook with one argument more than `arguments` and the user takes the resource's extra
-        // input before the user, as `input = ..` declares it.
-        let write_hook = |name: &str, arguments: &[TokenStream]| {
-            let Some(function) = function(name) else {
-                return TokenStream::new();
-            };
-            let mut arguments = arguments.to_vec();
-            if function.sig.inputs.len() == arguments.len() + 2 {
-                if extra_input.is_none() {
-                    return syn::Error::new_spanned(
-                        &function.sig.inputs,
-                        format!(
-                            "`{name}` takes the resource's extra input before the user, which needs \
-                             `#[halogen::resource(.., input = PostInput)]`"
-                        ),
-                    )
-                    .to_compile_error();
-                }
-                arguments.push(quote!(&extra_input));
-            }
-            hook(name, quote!(#(#arguments,)* user))
+        // A create or save hook takes the resource's extra input before the user, `()` without one.
+        let input = match extra_input {
+            Some(_) => quote!(&extra_input),
+            None => quote!(&()),
         };
+        let write_hook = |name: &str, arguments: TokenStream| hook(name, quote!(#arguments #input, user));
         let take_extra_input = extra_input.as_ref().map(|input| {
             quote_spanned!(input.span()=>
                 let extra_input: #input = form.take_input()?;
@@ -90,22 +68,18 @@ impl Lifecycle {
         // The reason that locks the record's form, which the edit page shows and an update answers with.
         let form_locked = match function("form_locked") {
             Some(hook) => {
-                let name = &hook.sig.ident;
-                let call = quote!(#resource::#name(record, user));
-                match hook.sig.asyncness {
-                    Some(_) => quote!(#call.await),
-                    None => call,
-                }
+                let call = declaration.call(hook);
+                quote!(#call(record, user).await)
             }
             None => quote!({
                 let _ = record;
                 ::core::option::Option::None
             }),
         };
-        let before_create = write_hook("before_create", &[]);
-        let after_create = write_hook("after_create", &[quote!(&record)]);
-        let before_save = write_hook("before_save", &[quote!(&record)]);
-        let after_save = write_hook("after_save", &[quote!(&record)]);
+        let before_create = write_hook("before_create", TokenStream::new());
+        let after_create = write_hook("after_create", quote!(&record,));
+        let before_save = write_hook("before_save", quote!(&record,));
+        let after_save = write_hook("after_save", quote!(&record,));
         let before_delete = hook("before_delete", quote!(&record, user));
         // The model's `delete` takes the record, so the hook sees a copy of it as it was.
         let after_delete = hook("after_delete", quote!(&deleted, user));
@@ -115,12 +89,8 @@ impl Lifecycle {
         // model, inside the generated path, as an action's `save_with` or `delete_with` does for that action alone.
         let replaced = |name: &str, arguments: TokenStream| {
             function(name).map(|write| {
-                let ident = &write.sig.ident;
-                let call = quote!(#resource::#ident(#arguments));
-                match write.sig.asyncness {
-                    Some(_) => quote!(#call.await),
-                    None => call,
-                }
+                let call = declaration.call(write);
+                quote!(#call(#arguments).await)
             })
         };
         let replaced_create = replaced("create_record", quote!(data, user));
@@ -128,7 +98,7 @@ impl Lifecycle {
         let replaced_delete = replaced("delete_record", quote!(record, user));
         // A `mutate_before_*` hook changes the form's values, typed by the model, once they are valid
         // and before the model's setters take them.
-        let mutate = |name: &str, arguments: &[TokenStream]| {
+        let mutate = |name: &str, arguments: TokenStream| {
             let call = write_hook(name, arguments);
             (!call.is_empty()).then(|| {
                 quote! {
@@ -138,8 +108,8 @@ impl Lifecycle {
                 }
             })
         };
-        let mutate_before_create = mutate("mutate_before_create", &[quote!(&mut data)]);
-        let mutate_before_save = mutate("mutate_before_save", &[quote!(&mut data), quote!(&record)]);
+        let mutate_before_create = mutate("mutate_before_create", quote!(&mut data,));
+        let mutate_before_save = mutate("mutate_before_save", quote!(&mut data, &record,));
         let mutate_before_fill = hook("mutate_before_fill", quote!(&mut data, model, user));
         let mutate_before_fill = (!mutate_before_fill.is_empty()).then(|| {
             quote! {
@@ -182,38 +152,28 @@ pub(super) struct AfterSave {
 }
 
 impl AfterSave {
-    /// The resource's redirects and toasts, under the slug of its `labels`.
+    /// The resource's redirects and toasts, under the slug of its `labels`. A relation manager saves
+    /// in a modal that stays on its page, so it has the toasts and no redirect.
     pub(super) fn of(declaration: &Declaration, labels: &TokenStream) -> syn::Result<Self> {
-        let Declaration {
-            resource,
-            user,
-            manager,
-            ..
-        } = *declaration;
+        let Declaration { user, manager, .. } = *declaration;
         let function = |name: &str| declaration.function(name);
-        let redirect = |name: &str| match function(name) {
-            Some(hook) if manager.is_some() => Err(syn::Error::new_spanned(
-                &hook.sig.ident,
-                format!("a relation manager saves in a modal that stays on its page, so it has no `{name}`"),
-            )),
+        let redirect = |name: &str| match function(name).filter(|_| manager.is_none()) {
             Some(hook) => {
-                let name = &hook.sig.ident;
-                Ok(
-                    quote!(::core::option::Option::Some(::halogen::macro_support::current_url::<#user, _>(
-                    #resource::#name(record),
+                let call = declaration.call(hook);
+                quote!(::core::option::Option::Some(::halogen::macro_support::current_url::<#user, _>(
+                    #call(record),
                     &#labels.slug,
                     false,
-                )?)),
-                )
+                )?))
             }
-            None => Ok(quote!(::core::option::Option::None)),
+            None => quote!(::core::option::Option::None),
         };
-        let create_page_redirect = redirect("create_page_redirect")?;
-        let edit_page_redirect = redirect("edit_page_redirect")?;
+        let create_page_redirect = redirect("create_page_redirect");
+        let edit_page_redirect = redirect("edit_page_redirect");
         let notification = |name: &str| match function(name) {
             Some(hook) => {
-                let name = &hook.sig.ident;
-                quote!(::core::option::Option::Some(#resource::#name(record)))
+                let call = declaration.call(hook);
+                quote!(::core::option::Option::Some(#call(record)))
             }
             None => quote!(::core::option::Option::None),
         };

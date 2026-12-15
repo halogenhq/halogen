@@ -91,7 +91,7 @@ pub mod enable_action_feature {
         slug = "team",
         record_title_attribute = User::name
     )]
-    impl TeamResource {
+    impl halogen::ResourceHooks for TeamResource {
         fn form(form: Form<User>) -> Form<User> {
             form.components((
                 TextInput::new(User::name).required().max_length(255),

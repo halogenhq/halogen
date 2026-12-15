@@ -267,7 +267,7 @@ pub mod panel_shows_customer_choices {
         navigation_sort = 1,
         record_title_attribute = Order::number
     )]
-    impl OrderResource {
+    impl halogen::ResourceHooks for OrderResource {
         /// The order beside an aside that keeps where it is on its way in view.
         fn form(form: Form<Order>) -> Form<Order> {
             form.components((Flex::new().from(ContainerSize::Xl3).schema((
@@ -378,7 +378,7 @@ pub mod panel_shows_customer_choices_2 {
         navigation_sort = 2,
         record_title_attribute = Customer::name
     )]
-    impl CustomerResource {
+    impl halogen::ResourceHooks for CustomerResource {
         fn form(form: Form<Customer>) -> Form<Customer> {
             form.components((
                 TextInput::new(Customer::name).required().max_length(255),

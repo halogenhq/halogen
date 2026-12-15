@@ -33,7 +33,7 @@ impl BoardPolicy {
 }
 
 #[halogen::resource(model = Post, policy = BoardPolicy)]
-impl<U: BoardUser> BoardResource<U> {
+impl<U: BoardUser> halogen::ResourceHooks for BoardResource<U> {
     fn form(form: Form<Post>) -> Form<Post> {
         form.components((TextInput::new(Category::name),))
     }

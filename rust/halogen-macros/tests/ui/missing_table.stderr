@@ -1,8 +1,8 @@
 error: `#[halogen::resource]` needs `fn table(table: Table<Post>) -> Table<Post>` in this `impl`
- --> tests/ui/missing_table.rs:7:6
+ --> tests/ui/missing_table.rs:7:33
   |
-7 | impl PostResource {
-  |      ^^^^^^^^^^^^
+7 | impl halogen::ResourceHooks for PostResource {
+  |                                 ^^^^^^^^^^^^
 
 warning: unused imports: `PostPolicy` and `User`
  --> tests/ui/missing_table.rs:4:21

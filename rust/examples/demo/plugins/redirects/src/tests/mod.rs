@@ -87,7 +87,7 @@ impl PostPolicy {
 /// as the plugin's own resources are: a resource of one user type needs a user model, which
 /// `FixtureUser` isn't.
 #[halogen::resource(model = Post, policy = PostPolicy)]
-impl<U: RedirectsUser> PostResource<U> {
+impl<U: RedirectsUser> halogen::ResourceHooks for PostResource<U> {
     fn form(form: Form<Post>) -> Form<Post> {
         form.components((TextInput::new(Post::title).required(),))
     }

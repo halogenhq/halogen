@@ -75,7 +75,7 @@ async fn fill_story(state: &mut FormState<StoryBlock>, _user: &User) -> laravel:
     navigation_sort = 2,
     record_title_attribute = Issue::subject
 )]
-impl IssueResource {
+impl halogen::ResourceHooks for IssueResource {
     /// A campaign is built in three steps, each of which the server validates over Precognition
     /// before the next opens. An issue that exists has been through them, so its edit page opens
     /// any step at once.
@@ -200,7 +200,7 @@ impl IssueResource {
     }
 
     /// The readers already have a sent issue, so its form no longer changes it.
-    fn form_locked(issue: &Issue, _user: &User) -> Option<String> {
+    async fn form_locked(issue: &Issue, _user: &User) -> Option<String> {
         (issue.status == IssueStatus::Sent).then(|| "This issue has been sent, so it can't change.".to_owned())
     }
 

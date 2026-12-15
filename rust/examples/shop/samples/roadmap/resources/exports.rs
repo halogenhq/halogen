@@ -5,7 +5,7 @@
     relationship = Customer::orders,
     record_title_attribute = Order::number
 )]
-impl OrdersRelationManager {
+impl halogen::RelationManagerHooks for OrdersRelationManager {
     fn export(action: ExportAction<Order>) -> ExportAction<Order> {
         action.columns((
             ExportColumn::new(Order::placed_at),

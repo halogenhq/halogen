@@ -13,7 +13,7 @@ pub mod choose_searchable_columns {
         record_title_attribute = Customer::name,
         globally_searchable_attributes = [Customer::name, Customer::email]
     )]
-    impl CustomerResource {
+    impl halogen::ResourceHooks for CustomerResource {
         fn form(form: Form<Customer>) -> Form<Customer> {
             form.components((
                 TextInput::new(Customer::name).required().max_length(255),
@@ -41,7 +41,7 @@ pub mod match_related_values {
         record_title_attribute = Order::number,
         globally_searchable_attributes = [Order::number, (Order::customer, Customer::name)]
     )]
-    impl OrderResource {
+    impl halogen::ResourceHooks for OrderResource {
         fn form(form: Form<Order>) -> Form<Order> {
             form.components((TextInput::new(Order::number).required().max_length(20),))
         }
@@ -68,7 +68,7 @@ pub mod add_useful_result_details {
         record_title_attribute = Order::number,
         globally_searchable_attributes = [Order::number, (Order::customer, Customer::name)]
     )]
-    impl OrderResource {
+    impl halogen::ResourceHooks for OrderResource {
         fn modify_global_search_query(
             query: Builder<Order>,
             _search: &str,
@@ -104,7 +104,7 @@ pub mod change_titles_destinations {
         record_title_attribute = Order::number,
         globally_searchable_attributes = [Order::number, (Order::customer, Customer::name)]
     )]
-    impl OrderResource {
+    impl halogen::ResourceHooks for OrderResource {
         //#region resources/global-search/5
         fn global_search_result_title(order: &Order) -> String {
             format!("Order #{}", order.number)
@@ -138,7 +138,7 @@ pub mod change_titles_destinations_2 {
         record_title_attribute = Customer::name,
         globally_searchable_attributes = [Customer::name, Customer::email]
     )]
-    impl CustomerResource {
+    impl halogen::ResourceHooks for CustomerResource {
         fn global_search_result_actions() -> Vec<UrlAction<Customer>> {
             vec![
                 UrlAction::new("Email")
@@ -172,7 +172,7 @@ pub mod limit_order_results {
         global_search_results_limit = 5,
         global_search_sort = 1
     )]
-    impl OrderResource {
+    impl halogen::ResourceHooks for OrderResource {
         // ...
         fn form(form: Form<Order>) -> Form<Order> {
             form.components((TextInput::new(Order::number).required().max_length(20),))
@@ -241,7 +241,7 @@ pub mod include_nested_records {
         navigation_label = "Items",
         globally_searchable_attributes = [(OrderItem::product, Product::name)]
     )]
-    impl OrderItemResource {
+    impl halogen::ResourceHooks for OrderItemResource {
         fn modify_global_search_query(
             query: Builder<OrderItem>,
             _search: &str,

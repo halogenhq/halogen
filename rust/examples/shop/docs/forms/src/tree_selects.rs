@@ -13,7 +13,7 @@ pub mod pick_parent_tree {
         simple,
         record_title_attribute = Category::name
     )]
-    impl CategoryResource {
+    impl halogen::ResourceHooks for CategoryResource {
         fn form(form: Form<Category>) -> Form<Category> {
             form.components((
                 TextInput::new(Category::name).required().max_length(255),
@@ -45,7 +45,7 @@ pub mod pick_related_record_tree {
         policy = ProductPolicy,
         record_title_attribute = Product::name
     )]
-    impl ProductResource {
+    impl halogen::ResourceHooks for ProductResource {
         fn form(form: Form<Product>) -> Form<Product> {
             form.components((
                 TextInput::new(Product::name).required().max_length(255),
@@ -70,7 +70,7 @@ pub mod know_tree_shows {
     use halogen::form::{Form, Select};
     use halogen::table::{Table, TextColumn};
     #[halogen::resource(model = Product, policy = ProductPolicy)]
-    impl ProductResource {
+    impl halogen::ResourceHooks for ProductResource {
         fn form(form: Form<Product>) -> Form<Product> {
             form.components((
                 //#region forms/tree-selects/3

@@ -8,7 +8,7 @@ pub mod count_large_lists_limit {
     use crate::models::{Order, OrderPolicy};
 
     #[halogen::resource(model = Order, policy = OrderPolicy)]
-    impl OrderResource {
+    impl halogen::ResourceHooks for OrderResource {
         fn form(form: Form<Order>) -> Form<Order> {
             form.components((TextInput::new(Order::number).required(),))
         }

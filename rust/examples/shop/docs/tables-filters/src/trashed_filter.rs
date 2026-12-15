@@ -16,7 +16,7 @@ pub mod usage {
         record_title_attribute = Product::name,
         soft_deletes = Product::deleted_at
     )]
-    impl ProductResource {
+    impl halogen::ResourceHooks for ProductResource {
         fn form(form: Form<Product>) -> Form<Product> {
             form.components((TextInput::new(Product::name).required().max_length(255),))
         }

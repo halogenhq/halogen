@@ -12,7 +12,7 @@ pub mod make_table_reorderable {
         policy = CategoryPolicy,
         record_title_attribute = Category::name
     )]
-    impl CategoryResource {
+    impl halogen::ResourceHooks for CategoryResource {
         fn form(form: Form<Category>) -> Form<Category> {
             form.components((TextInput::new(Category::name).required(),))
         }
@@ -71,7 +71,7 @@ pub mod run_code_around_write {
     use crate::models::{Category, CategoryPolicy, User};
 
     #[halogen::resource(model = Category, policy = CategoryPolicy)]
-    impl CategoryResource {
+    impl halogen::ResourceHooks for CategoryResource {
         fn form(form: Form<Category>) -> Form<Category> {
             form.components((TextInput::new(Category::name),))
         }
@@ -82,7 +82,10 @@ pub mod run_code_around_write {
                 .default_sort(Category::position, SortDirection::Asc)
                 .reorderable(Category::position)
         }
-        fn after_reorder(categories: &[Category], _user: &User) -> laravel::Result<()> {
+        async fn after_reorder(
+            categories: &[Category],
+            _user: &User,
+        ) -> laravel::Result<()> {
             if let Some(first) = categories.first() {
                 Notification::new(format!("{} opens the store's menu", first.name))
                     .send()?;
