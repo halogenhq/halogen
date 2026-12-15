@@ -178,7 +178,7 @@ pub(super) fn split_path(argument: Option<&Expr>) -> Option<(syn::Path, Ident)> 
         return None;
     };
     let mut model = argument.path.clone();
-    let column = model.segments.pop()?.into_value().ident;
+    let column = model.segments.pop()?.ident;
     model.segments.pop_punct();
     (!model.segments.is_empty()).then_some((model, column))
 }

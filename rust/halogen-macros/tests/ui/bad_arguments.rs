@@ -37,8 +37,8 @@ impl halogen::ResourceHooks for ValuedFlag {
     }
 }
 
-#[halogen::resource(model = Post, policy = PostPolicy, view = "yes")]
-impl halogen::ResourceHooks for TextView {
+#[halogen::resource(model = Post, policy = PostPolicy, navigation_icno = halogen::Icon::Newspaper)]
+impl halogen::ResourceHooks for MisspeltArgument {
     fn form(form: Form<Post>) -> Form<Post> {
         form
     }

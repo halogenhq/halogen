@@ -1,4 +1,4 @@
-error: missing `policy`: expected `#[halogen::resource(model = Post, policy = PostPolicy)]`
+error: Missing field `policy`
  --> tests/ui/bad_arguments.rs:7:1
   |
 7 | #[halogen::resource(model = Post)]
@@ -6,23 +6,23 @@ error: missing `policy`: expected `#[halogen::resource(model = Post, policy = Po
   |
   = note: this error originates in the attribute macro `halogen::resource` (in Nightly builds, run with -Z macro-backtrace for more info)
 
-error: unknown argument; expected `model`, `policy`, `user`, `slug`, `model_label`, `plural_model_label`, `navigation_label`, `navigation_icon`, `navigation_group`, `navigation_sort`, `navigation_parent_item`, `navigation_active_icon`, `navigation`, `record_title_attribute`, `without_projection`, `view`, `database_transactions`, `version`, `without_version_check`, `without_activity_log`, `discussions`, `max_content_width`, `without_sticky_form_actions`, `autosave`, `input`, `parent`, `parent_relationship`, `soft_deletes`, `simple`, `cluster`, `configuration`, `globally_searchable_attributes`, `global_search_results_limit`, `global_search_sort`, `split_global_search_terms`, `tenant`, `tenant_ownership_relationship`, `without_tenant_scope` or `requires_tenant_subscription`
+error: Unknown field: `label`
   --> tests/ui/bad_arguments.rs:18:56
    |
 18 | #[halogen::resource(model = Post, policy = PostPolicy, label = "Post")]
-   |                                                        ^^^^^
+   |                                                        ^^^^^^^^^^^^^^
 
-error: `without_projection` takes no value
-  --> tests/ui/bad_arguments.rs:29:56
+error: Unexpected type `bool`
+  --> tests/ui/bad_arguments.rs:29:77
    |
 29 | #[halogen::resource(model = Post, policy = PostPolicy, without_projection = true)]
-   |                                                        ^^^^^^^^^^^^^^^^^^
+   |                                                                             ^^^^
 
-error: `view` takes `true` or `false`
+error: Unknown field: `navigation_icno`. Did you mean `navigation_icon`?
   --> tests/ui/bad_arguments.rs:40:56
    |
-40 | #[halogen::resource(model = Post, policy = PostPolicy, view = "yes")]
-   |                                                        ^^^^^^^^^^^^
+40 | #[halogen::resource(model = Post, policy = PostPolicy, navigation_icno = halogen::Icon::Newspaper)]
+   |                                                        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 
 error: `version` names the column that versions the records, which `without_version_check` doesn't check: remove one of them
   --> tests/ui/bad_arguments.rs:51:66
@@ -30,11 +30,11 @@ error: `version` names the column that versions the records, which `without_vers
 51 | #[halogen::resource(model = Post, policy = PostPolicy, version = Post::user_id, without_version_check)]
    |                                                                  ^^^^^^^^^^^^^
 
-error: `navigation_sort` takes an `i32`, such as `navigation_sort = 2`
-  --> tests/ui/bad_arguments.rs:62:56
+error: Unexpected type `string`
+  --> tests/ui/bad_arguments.rs:62:74
    |
 62 | #[halogen::resource(model = Post, policy = PostPolicy, navigation_sort = "2")]
-   |                                                        ^^^^^^^^^^^^^^^^^^^^^
+   |                                                                          ^^^
 
 warning: unused import: `PostPolicy`
  --> tests/ui/bad_arguments.rs:5:21

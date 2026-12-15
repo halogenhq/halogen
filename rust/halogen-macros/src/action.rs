@@ -1,14 +1,23 @@
+use darling::FromDeriveInput;
 use halogen_schema::names;
 use proc_macro2::{Span, TokenStream};
 use quote::quote;
 use syn::{DeriveInput, Ident, LitStr};
+
+/// The arguments of `#[action(..)]`.
+#[derive(FromDeriveInput)]
+#[darling(attributes(action))]
+struct ActionArgs {
+    id: Option<LitStr>,
+}
 
 /// `#[derive(halogen::Action)]`: the action's ID, its type's name in the contract's kebab case unless
 /// `#[action(id = "..")]` declares it.
 pub(crate) fn expand(item: TokenStream) -> syn::Result<TokenStream> {
     let input: DeriveInput = syn::parse2(item)?;
     let ident = &input.ident;
-    let name = declared_id(&input, "action", "id")?;
+    let declared = ActionArgs::from_derive_input(&input)?.id;
+    let name = declared_id(&input, declared, "action", "id")?;
     let (impl_generics, type_generics, where_clause) = input.generics.split_for_impl();
     Ok(quote! {
         impl #impl_generics ::halogen::action::ActionName for #ident #type_generics #where_clause {
@@ -17,20 +26,14 @@ pub(crate) fn expand(item: TokenStream) -> syn::Result<TokenStream> {
     })
 }
 
-/// The wire ID of the type that `input` derives a name for: the `#[attribute(key = "..")]` that it
-/// declares, or else its name in kebab case, each refused at compile time when it isn't kebab case.
-pub(crate) fn declared_id(input: &DeriveInput, attribute: &str, key: &str) -> syn::Result<LitStr> {
-    let mut declared: Option<LitStr> = None;
-    for attr in input.attrs.iter().filter(|attr| attr.path().is_ident(attribute)) {
-        attr.parse_nested_meta(|meta| match meta.path.is_ident(key) {
-            true if declared.is_none() => {
-                declared = Some(meta.value()?.parse()?);
-                Ok(())
-            }
-            true => Err(meta.error(format!("`{key}` is declared twice"))),
-            false => Err(meta.error(format!("unknown argument; expected `{key} = \"..\"`"))),
-        })?;
-    }
+/// The wire ID of the type that `input` derives a name for: `declared`, its `#[attribute(key = "..")]`,
+/// or else its name in kebab case, each refused at compile time when it isn't kebab case.
+pub(crate) fn declared_id(
+    input: &DeriveInput,
+    declared: Option<LitStr>,
+    attribute: &str,
+    key: &str,
+) -> syn::Result<LitStr> {
     match declared {
         Some(id) if names::is_kebab(&id.value()) => Ok(id),
         Some(id) => Err(syn::Error::new_spanned(
@@ -96,7 +99,7 @@ mod tests {
             #[action(name = "ping")]
             pub struct HttpPing;
         ));
-        assert!(error.contains(r#"expected `id = ".."`"#), "{error}");
+        assert_eq!(error, "Unknown field: `name`. Available values: `id`");
         let error = expanded(quote!(
             pub struct Café;
         ));

@@ -1,20 +1,33 @@
 //! `#[derive(halogen::Cluster)]` on a unit struct, with its `#[cluster(..)]`: implements
 //! `halogen::Cluster` with the slug and title derived from the type's name unless given.
 
+use darling::FromDeriveInput;
+use darling::util::PreservedStrExpr;
 use halogen_schema::names;
 use proc_macro2::TokenStream;
 use quote::{ToTokens, quote, quote_spanned};
-use syn::meta::ParseNestedMeta;
 use syn::spanned::Spanned;
-use syn::{Attribute, Data, DeriveInput, Expr, ExprLit, Fields, Lit, LitInt, LitStr};
+use syn::{Data, DeriveInput, Expr, Fields, LitInt, LitStr};
 
 use crate::action::derived_id;
+use crate::args::Navigation;
 
 const USAGE: &str = "`#[derive(halogen::Cluster)]` goes on a unit struct, as in \
                      `#[derive(halogen::Cluster)] pub struct WebsiteCluster;`";
 
+/// The arguments of `#[cluster(..)]`, as darling reads them.
+#[derive(FromDeriveInput)]
+#[darling(attributes(cluster))]
+struct ClusterArgs {
+    slug: Option<LitStr>,
+    title: Option<PreservedStrExpr>,
+    navigation_label: Option<PreservedStrExpr>,
+    breadcrumb: Option<PreservedStrExpr>,
+    #[darling(flatten)]
+    navigation: Navigation<()>,
+}
+
 /// The arguments of `#[cluster(..)]`.
-#[derive(Default)]
 struct Args {
     slug: Option<LitStr>,
     /// Words or a catalog's key, as `navigation_label` and `breadcrumb`.
@@ -29,71 +42,44 @@ struct Args {
 }
 
 impl Args {
-    /// The arguments of the `#[cluster(..)]` attributes among `attrs`.
-    fn parse(attrs: &[Attribute]) -> syn::Result<Self> {
-        let mut args = Self::default();
-        for attr in attrs.iter().filter(|attr| attr.path().is_ident("cluster")) {
-            attr.parse_nested_meta(|meta| args.set(&meta))?;
+    /// The arguments of `input`'s `#[cluster(..)]`: a cluster's item takes an icon, a group and a sort,
+    /// but no parent, active icon or switch, which would be new behaviour of the navigation.
+    fn parse(input: &DeriveInput) -> syn::Result<Self> {
+        let ClusterArgs {
+            slug,
+            title,
+            navigation_label,
+            breadcrumb,
+            navigation,
+        } = ClusterArgs::from_derive_input(input)?;
+        let (navigation, ()) = navigation.split()?;
+        let refused = [
+            ("navigation_parent_item", navigation.parent_item.is_some()),
+            ("navigation_active_icon", navigation.active_icon.is_some()),
+            ("navigation", navigation.shown.is_some()),
+        ];
+        if let Some((name, _)) = refused.into_iter().find(|(_, set)| *set) {
+            return Err(syn::Error::new_spanned(
+                &input.ident,
+                format!("a cluster's item takes an icon, a group and a sort, but no `{name}`"),
+            ));
         }
-        if let Some(slug) = args.slug.as_ref().filter(|slug| !names::is_kebab(&slug.value())) {
+        if let Some(slug) = slug.as_ref().filter(|slug| !names::is_kebab(&slug.value())) {
             return Err(syn::Error::new_spanned(
                 slug,
                 "a cluster's slug is one path segment in kebab case, lowercase ASCII letters and digits joined by \
                  dashes, such as `website`",
             ));
         }
-        Ok(args)
-    }
-
-    fn set(&mut self, meta: &ParseNestedMeta) -> syn::Result<()> {
-        fn set<T: syn::parse::Parse>(slot: &mut Option<T>, meta: &ParseNestedMeta) -> syn::Result<()> {
-            if slot.is_some() {
-                return Err(meta.error("duplicate argument"));
-            }
-            *slot = Some(meta.value()?.parse()?);
-            Ok(())
-        }
-        if meta.path.is_ident("slug") {
-            return set(&mut self.slug, meta);
-        }
-        let labels = [
-            ("title", &mut self.title),
-            ("navigation_label", &mut self.navigation_label),
-            ("breadcrumb", &mut self.breadcrumb),
-        ];
-        for (name, slot) in labels {
-            if meta.path.is_ident(name) {
-                return set(slot, meta);
-            }
-        }
-        if meta.path.is_ident("navigation_icon") {
-            set::<Expr>(&mut self.navigation_icon, meta)?;
-            if let Some(Expr::Lit(ExprLit { lit: Lit::Str(_), .. })) = &self.navigation_icon {
-                return Err(meta.error("`navigation_icon` takes an `Icon`, such as `navigation_icon = Icon::Globe`"));
-            }
-            return Ok(());
-        }
-        if meta.path.is_ident("navigation_group") {
-            set::<Expr>(&mut self.navigation_group, meta)?;
-            self.navigation_group = self
-                .navigation_group
-                .take()
-                .map(crate::args::navigation_group)
-                .transpose()?;
-            return Ok(());
-        }
-        if meta.path.is_ident("navigation_sort") {
-            set::<LitInt>(&mut self.navigation_sort, meta)
-                .map_err(|_| meta.error("`navigation_sort` takes an `i32`, such as `navigation_sort = 2`"))?;
-            return self
-                .navigation_sort
-                .as_ref()
-                .map_or(Ok(()), |sort| sort.base10_parse::<i32>().map(drop));
-        }
-        Err(meta.error(
-            "unknown argument; expected `slug`, `title`, `navigation_label`, `navigation_icon`, \
-             `navigation_group`, `navigation_sort` or `breadcrumb`",
-        ))
+        Ok(Self {
+            slug,
+            title: crate::args::expr(title),
+            navigation_label: crate::args::expr(navigation_label),
+            breadcrumb: crate::args::expr(breadcrumb),
+            navigation_icon: navigation.icon,
+            navigation_group: navigation.group,
+            navigation_sort: navigation.sort,
+        })
     }
 }
 
@@ -106,7 +92,7 @@ pub(crate) fn expand(item: TokenStream) -> syn::Result<TokenStream> {
     if !unit || !input.generics.params.is_empty() {
         return Err(syn::Error::new_spanned(&input.ident, USAGE));
     }
-    let args = Args::parse(&input.attrs)?;
+    let args = Args::parse(&input)?;
     let cluster = &input.ident;
     let name = cluster.to_string();
     let base = name
@@ -256,9 +242,17 @@ mod tests {
         ));
         assert!(icon.contains("takes an `Icon`"), "{icon}");
         let unknown = expanded(quote!(
-            #[cluster(label = "Website")]
+            #[cluster(navigation_lable = "Website")]
             pub struct WebsiteCluster;
         ));
-        assert!(unknown.starts_with("unknown argument"), "{unknown}");
+        assert_eq!(
+            unknown,
+            "Unknown field: `navigation_lable`. Did you mean `navigation_label`?"
+        );
+        let parent = expanded(quote!(
+            #[cluster(navigation_parent_item = PostResource)]
+            pub struct WebsiteCluster;
+        ));
+        assert!(parent.ends_with("but no `navigation_parent_item`"), "{parent}");
     }
 }

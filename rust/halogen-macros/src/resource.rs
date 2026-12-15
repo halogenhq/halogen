@@ -53,6 +53,7 @@ mod tenancy;
 mod transactions;
 mod validation;
 mod version;
+pub(crate) mod view_policy;
 mod writes;
 
 use self::capabilities::capabilities;
@@ -83,7 +84,7 @@ use self::relations::relations;
 use self::resource_impl::{ResourceImpl, resource_impl};
 use self::saving::{Saving, Writes, write_impl};
 use self::schema::resource_schema;
-use self::search::{engine_search, search};
+use self::search::search;
 use self::soft_deleting::{SoftDeleting, soft_deleting};
 use self::tenancy::tenancy;
 use self::transactions::Transactions;
@@ -92,11 +93,10 @@ use self::writes::write_helpers;
 
 pub(crate) fn expand(args: TokenStream, item: TokenStream) -> syn::Result<TokenStream> {
     let block: ItemImpl = syn::parse2(item)?;
-    if crate::args::names_store(&args) {
-        return crate::store::expand(args, block);
+    match crate::args::Declared::parse(args)? {
+        crate::args::Declared::Store(args) => crate::store::expand(args, block),
+        crate::args::Declared::Model(args) => generate(args, block, None),
     }
-    let args = Args::parse(args)?;
-    generate(args, block, None)
 }
 
 /// The name of the type whose `impl` of the trait `hooks` an attribute goes on, such as
@@ -306,7 +306,6 @@ pub(crate) fn generate(args: Args, block: ItemImpl, manager: Option<Manager>) ->
         &relations.search_keys,
         &search_columns(&args, table, &table_columns),
     );
-    let engine_search = engine_search(table)?;
     let saving = Saving::of(declaration, &columns, &lifecycle, &version)?;
     let filters = relation_filters(declaration, table, &table_filters, &relationships);
     let links = links(resource, &many);
@@ -554,7 +553,6 @@ pub(crate) fn generate(args: Args, block: ItemImpl, manager: Option<Manager>) ->
         relations.fns,
         infolist.load_relations,
         search_fns,
-        engine_search,
         validation,
         filters.offered_condition,
         conditions(
