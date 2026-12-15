@@ -5,17 +5,18 @@
 //! the rest of the `impl` against the trait. A record page takes its slug, title and item of the
 //! record's sub-navigation in its `impl`.
 
+use darling::FromMeta;
+use darling::util::{Flag, PreservedStrExpr};
 use halogen_schema::names;
 use proc_macro2::{Span, TokenStream};
 use quote::{ToTokens, quote, quote_spanned};
-use syn::meta::ParseNestedMeta;
-use syn::parse::Parser;
 use syn::spanned::Spanned;
 use syn::{
     Expr, FnArg, GenericArgument, ImplItem, ImplItemFn, ItemImpl, LitBool, LitInt, LitStr, Path, PathArguments, Type,
 };
 
 use crate::action::derived_id;
+use crate::args::Navigation;
 use crate::resource::generic_self_type;
 use crate::resource::generics::unit_struct;
 
@@ -55,97 +56,41 @@ struct Args {
     requires_tenant_subscription: Option<LitBool>,
 }
 
+/// `#[halogen::page(..)]`, as darling reads it.
+#[derive(FromMeta)]
+struct PageArgs {
+    policy: Option<Path>,
+    user: Option<Path>,
+    resource: Option<Path>,
+    slug: Option<LitStr>,
+    title: Option<PreservedStrExpr>,
+    navigation_label: Option<PreservedStrExpr>,
+    max_content_width: Option<PreservedStrExpr>,
+    cluster: Option<Path>,
+    discussions: Flag,
+    requires_tenant_subscription: Option<LitBool>,
+    #[darling(flatten)]
+    navigation: Navigation<()>,
+}
+
 impl Args {
     /// Parses the arguments of a schema page, or with `record`, of a record page.
     fn parse(tokens: TokenStream, record: bool) -> syn::Result<Self> {
-        let (mut policy, mut user, mut navigation_icon, mut navigation_group, mut navigation_sort, mut navigation) =
-            (None, None, None, None, None, None);
-        let (mut max_content_width, mut resource, mut cluster) = (None, None, None);
-        let (mut navigation_parent_item, mut navigation_active_icon): (Option<Path>, Option<Expr>) = (None, None);
-        let mut discussions = false;
-        let mut requires_tenant_subscription = None;
-        let mut slug: Option<LitStr> = None;
-        let mut labels: [(&str, Option<Expr>); 2] = [("title", None), ("navigation_label", None)];
-        let parser = syn::meta::parser(|meta: ParseNestedMeta| {
-            fn set<T: syn::parse::Parse>(slot: &mut Option<T>, meta: &ParseNestedMeta) -> syn::Result<()> {
-                if slot.is_some() {
-                    return Err(meta.error("duplicate argument"));
-                }
-                *slot = Some(meta.value()?.parse()?);
-                Ok(())
-            }
-            if meta.path.is_ident("policy") {
-                return set(&mut policy, &meta);
-            }
-            if meta.path.is_ident("user") {
-                return set(&mut user, &meta);
-            }
-            if meta.path.is_ident("resource") {
-                return set(&mut resource, &meta);
-            }
-            if meta.path.is_ident("cluster") {
-                return set(&mut cluster, &meta);
-            }
-            if meta.path.is_ident("navigation_parent_item") {
-                return set(&mut navigation_parent_item, &meta);
-            }
-            if meta.path.is_ident("discussions") {
-                if discussions {
-                    return Err(meta.error("duplicate argument"));
-                }
-                discussions = true;
-                return Ok(());
-            }
-            for (name, slot) in [
-                ("navigation_icon", &mut navigation_icon),
-                ("navigation_active_icon", &mut navigation_active_icon),
-            ] {
-                if meta.path.is_ident(name) {
-                    set::<Expr>(slot, &meta)?;
-                    *slot = slot.take().map(|icon| crate::args::icon(name, icon)).transpose()?;
-                    return Ok(());
-                }
-            }
-            if meta.path.is_ident("navigation_group") {
-                set::<Expr>(&mut navigation_group, &meta)?;
-                navigation_group = navigation_group.take().map(crate::args::navigation_group).transpose()?;
-                return Ok(());
-            }
-            if meta.path.is_ident("navigation_sort") {
-                set::<LitInt>(&mut navigation_sort, &meta)
-                    .map_err(|_| meta.error("`navigation_sort` takes an `i32`, such as `navigation_sort = 2`"))?;
-                return navigation_sort
-                    .as_ref()
-                    .map_or(Ok(()), |sort| sort.base10_parse::<i32>().map(drop));
-            }
-            if meta.path.is_ident("max_content_width") {
-                return set::<Expr>(&mut max_content_width, &meta);
-            }
-            if meta.path.is_ident("requires_tenant_subscription") {
-                return set::<LitBool>(&mut requires_tenant_subscription, &meta)
-                    .map_err(|_| meta.error("`requires_tenant_subscription` takes `true` or `false`"));
-            }
-            if meta.path.is_ident("navigation") {
-                return set::<LitBool>(&mut navigation, &meta)
-                    .map_err(|_| meta.error("`navigation` takes `true` or `false`"));
-            }
-            if meta.path.is_ident("slug") {
-                return set(&mut slug, &meta);
-            }
-            for (name, slot) in &mut labels {
-                if meta.path.is_ident(name) {
-                    return set(slot, &meta);
-                }
-            }
-            Err(meta.error(
-                "unknown argument; expected `policy`, `user`, `resource`, `slug`, `title`, \
-                 `navigation_label`, `navigation_icon`, `navigation_group`, `navigation_sort`, \
-                 `navigation_parent_item`, `navigation_active_icon`, `navigation`, `max_content_width`, `cluster`, \
-                 `discussions` or `requires_tenant_subscription`",
-            ))
-        });
-        parser.parse2(tokens)?;
-        let [title, navigation_label] = labels.map(|(_, value)| value);
+        let PageArgs {
+            policy,
+            user,
+            resource,
+            slug,
+            title,
+            navigation_label,
+            max_content_width,
+            cluster,
+            discussions,
+            requires_tenant_subscription,
+            navigation,
+        } = crate::args::parse(tokens)?;
+        let (navigation, ()) = navigation.split()?;
+        let discussions = discussions.is_present();
         if let Some(slug) = slug.as_ref().filter(|slug| !names::is_kebab(&slug.value())) {
             return Err(syn::Error::new_spanned(
                 slug,
@@ -172,11 +117,11 @@ impl Args {
                 let sidebar = [
                     ("user", user.is_some()),
                     ("cluster", cluster.is_some()),
-                    ("navigation_group", navigation_group.is_some()),
-                    ("navigation_sort", navigation_sort.is_some()),
-                    ("navigation_parent_item", navigation_parent_item.is_some()),
-                    ("navigation_active_icon", navigation_active_icon.is_some()),
-                    ("navigation", navigation.is_some()),
+                    ("navigation_group", navigation.group.is_some()),
+                    ("navigation_sort", navigation.sort.is_some()),
+                    ("navigation_parent_item", navigation.parent_item.is_some()),
+                    ("navigation_active_icon", navigation.active_icon.is_some()),
+                    ("navigation", navigation.shown.is_some()),
                 ];
                 if let Some((name, _)) = sidebar.into_iter().find(|(_, set)| *set) {
                     return Err(syn::Error::new(
@@ -204,12 +149,9 @@ impl Args {
                 return Err(syn::Error::new(Span::call_site(), format!("missing `policy`: {USAGE}")));
             }
             (None, false) => crate::args::navigation_structure(
-                navigation_parent_item.as_ref(),
-                navigation_active_icon.as_ref(),
-                navigation
-                    .as_ref()
-                    .is_some_and(|navigation| !navigation.value)
-                    .then_some("`navigation = false` leaves out"),
+                navigation.parent_item.as_ref(),
+                navigation.active_icon.as_ref(),
+                (navigation.shown == Some(false)).then_some("`navigation = false` leaves out"),
                 cluster.as_ref(),
             )?,
         }
@@ -218,15 +160,15 @@ impl Args {
             user,
             resource,
             slug,
-            title,
-            navigation_label,
-            navigation_icon,
-            navigation_group,
-            navigation_sort,
-            navigation_parent_item,
-            navigation_active_icon,
-            navigation: navigation.is_none_or(|navigation| navigation.value),
-            max_content_width,
+            title: crate::args::expr(title),
+            navigation_label: crate::args::expr(navigation_label),
+            navigation_icon: navigation.icon,
+            navigation_group: navigation.group,
+            navigation_sort: navigation.sort,
+            navigation_parent_item: navigation.parent_item,
+            navigation_active_icon: navigation.active_icon,
+            navigation: navigation.shown.unwrap_or(true),
+            max_content_width: crate::args::expr(max_content_width),
             cluster,
             discussions,
             requires_tenant_subscription,

@@ -1,12 +1,13 @@
 //! The activity log: who did what to which record of the panel, when, and which fields changed.
 //!
 //! [`Panel::activity_log`](crate::Panel::activity_log) turns it on over the host's table, whose
-//! model `#[halogen::activity_log(user = User)]` implements [`ActivityLogStore`] for, as
+//! model `#[derive(halogen::ActivityLogStore)]` implements [`ActivityLogStore`](crate::store::ActivityLogStore) for, as
 //! `halogen:install --activity-log` writes it with its migration:
 //!
 //! ```ignore
 //! #[model(table = "activity_log")]
-//! #[halogen::activity_log(user = User)]
+//! #[derive(halogen::ActivityLogStore)]
+//! #[activity_log(user = User)]
 //! pub struct ActivityEntry {
 //!     pub id: Ulid,
 //!     pub user_id: Option<i64>,
@@ -40,7 +41,7 @@
 //!
 //! Only the panel's own writes dispatch the write events, so a write of the host's own code, or of a
 //! job, isn't recorded. Host code that should leave an entry writes it with the model's
-//! [`ActivityLogStore::record`].
+//! [`ActivityLogStore::record`](crate::store::ActivityLogStore::record).
 //!
 //! # Retention
 //!
@@ -81,9 +82,7 @@ use std::sync::Arc;
 use laravel::time::ZonedDateTimeArithmetic;
 
 pub use self::page::ActivityUrl;
-pub use self::store::{
-    ActivityLogStore, ActivityQuery, ActivityRecord, ActivityTimelinePage, NewActivity, StoredActivity, key_text,
-};
+pub use self::store::{ActivityQuery, ActivityRecord, ActivityTimelinePage, NewActivity, StoredActivity, key_text};
 use crate::resource::BoxAbility;
 
 /// The hidden context value that holds the batch of the bulk run that the request or the job runs,

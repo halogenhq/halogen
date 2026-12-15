@@ -1,7 +1,7 @@
 error: the activity log's model has no `origin`: it needs `id: Ulid`, `user_id: Option<..>` of the user's key type, `panel: String`, `resource: Option<String>`, `record_key: Option<String>`, `event: String`, `batch: Option<String>`, `tenant: Option<String>`, `origin: Option<Json<halogen::events::Origin>>`, `changes: Json<Vec<halogen::events::FieldChange>>` and `created_at: Timestamp`, as `halogen:install --activity-log` writes them
-  --> tests/compile_fail/upgrade/v0_3/activity_log_records_where.rs:13:12
+  --> tests/compile_fail/upgrade/v0_3/activity_log_records_where.rs:14:12
    |
-13 | pub struct ActivityEntry {
+14 | pub struct ActivityEntry {
    |            ^^^^^^^^^^^^^
 
 warning: unused import: `crate::models::User`

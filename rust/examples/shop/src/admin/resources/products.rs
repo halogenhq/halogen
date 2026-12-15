@@ -30,7 +30,6 @@ const SLUG: &str =
 #[halogen::resource(
     model = Product,
     policy = ProductPolicy,
-    view = true,
     navigation_icon = Icon::Package,
     navigation_group = Department::Catalog,
     navigation_sort = 1,

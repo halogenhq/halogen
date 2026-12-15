@@ -1,8 +1,7 @@
+use darling::FromDeriveInput;
 use proc_macro2::TokenStream;
 use quote::quote;
-use syn::meta::ParseNestedMeta;
-use syn::parse::Parser;
-use syn::{Fields, GenericArgument, ItemStruct, Path, PathArguments, Type};
+use syn::{DeriveInput, Fields, GenericArgument, ItemStruct, Path, PathArguments, Type};
 
 /// The columns of the activity log's table, as `halogen:install --activity-log` writes its model.
 const COLUMNS: [&str; 11] = [
@@ -25,9 +24,18 @@ const FIELDS: &str = "`id: Ulid`, `user_id: Option<..>` of the user's key type, 
                       `origin: Option<Json<halogen::events::Origin>>`, \
                       `changes: Json<Vec<halogen::events::FieldChange>>` and `created_at: Timestamp`";
 
-/// `#[halogen::activity_log(user = User)]` on the model of the activity log's table.
-pub(crate) fn expand(args: TokenStream, item: TokenStream) -> syn::Result<TokenStream> {
-    let user = parse_user(args)?;
+/// The arguments of `#[activity_log(..)]`.
+#[derive(FromDeriveInput)]
+#[darling(attributes(activity_log), supports(struct_named))]
+struct Args {
+    #[darling(flatten)]
+    user: crate::args::UserArg,
+}
+
+/// `#[derive(halogen::ActivityLogStore)]` with its `#[activity_log(user = User)]`, on the model of the activity log's table.
+pub(crate) fn expand(item: TokenStream) -> syn::Result<TokenStream> {
+    let input: DeriveInput = syn::parse2(item.clone())?;
+    let user = Args::from_derive_input(&input)?.user.user();
     let model: ItemStruct = syn::parse2(item)?;
     let (user_key, created_at) = column_types(&model)?;
     let ident = &model.ident;
@@ -36,9 +44,7 @@ pub(crate) fn expand(args: TokenStream, item: TokenStream) -> syn::Result<TokenS
     let user_meta = quote!(<#user as ::laravel::model::Model>::META);
 
     Ok(quote! {
-        #model
-
-        impl #store::ActivityLogStore<#user> for #ident {
+        impl ::halogen::store::ActivityLogStore<#user> for #ident {
             async fn record(activity: #store::NewActivity) -> ::laravel::Result<()> {
                 let #store::NewActivity { user, origin, panel, resource, record_key, event, batch, tenant, changes } = activity;
                 let user_id: ::core::option::Option<#user_key> = ::halogen::json::from_value(user)?;
@@ -113,15 +119,6 @@ pub(crate) fn expand(args: TokenStream, item: TokenStream) -> syn::Result<TokenS
             async fn actors(panel: &str) -> ::laravel::Result<::std::vec::Vec<#user>> {
                 let actors = #ident::query().filter(#ident::panel.eq(panel)).select_column(#ident::user_id);
                 #user::query().filter(#user_meta.key.is_in(actors)).get().await
-            }
-
-            async fn has_table() -> ::laravel::Result<bool> {
-                let meta = <#ident as ::laravel::model::Model>::META;
-                let connection = match meta.connection {
-                    ::core::option::Option::Some(name) => ::laravel::db::connection(name)?,
-                    ::core::option::Option::None => ::laravel::db::default_connection()?,
-                };
-                connection.schema().has_table(meta.table).await
             }
 
             async fn prune(panel: &str, before: &str) -> ::laravel::Result<u64> {
@@ -308,23 +305,6 @@ pub(crate) fn resource_methods(user: &Path) -> TokenStream {
     }
 }
 
-/// The `user = User` argument, `crate::models::User` without it.
-fn parse_user(args: TokenStream) -> syn::Result<Path> {
-    let mut user = None;
-    syn::meta::parser(|meta: ParseNestedMeta| {
-        if !meta.path.is_ident("user") {
-            return Err(meta.error("expected `#[halogen::activity_log(user = User)]`"));
-        }
-        if user.is_some() {
-            return Err(meta.error("duplicate argument"));
-        }
-        user = Some(meta.value()?.parse()?);
-        Ok(())
-    })
-    .parse2(args)?;
-    Ok(user.unwrap_or_else(|| syn::parse_quote!(crate::models::User)))
-}
-
 /// The user's key type, which `user_id: Option<..>` holds, and the type of `created_at`, after
 /// checking that the model has every column of the table.
 fn column_types(model: &ItemStruct) -> syn::Result<(&Type, &Type)> {
@@ -381,6 +361,10 @@ fn option_of(ty: &Type) -> Option<&Type> {
 mod tests {
     use super::*;
 
+    fn expand(args: TokenStream, model: TokenStream) -> syn::Result<TokenStream> {
+        super::expand(quote!(#[activity_log(#args)] #model))
+    }
+
     fn model(user_id: TokenStream) -> TokenStream {
         quote!(
             pub struct ActivityEntry {
@@ -405,7 +389,7 @@ mod tests {
             .unwrap()
             .to_string();
         assert!(
-            tokens.contains(":: halogen :: activity_log :: ActivityLogStore < User > for ActivityEntry"),
+            tokens.contains(":: halogen :: store :: ActivityLogStore < User > for ActivityEntry"),
             "{tokens}"
         );
         assert!(

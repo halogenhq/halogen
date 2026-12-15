@@ -427,3 +427,31 @@ async fn the_editors_keep_the_sections(app: Application) -> laravel::Result<()> 
         .await;
     Ok(())
 }
+
+/// A section's View asks `CategoryPolicy::view`, which every role but a contributor passes, while its
+/// edits stay the editors'.
+#[laravel::test]
+async fn the_policys_view_lets_every_reader_open_a_section(app: Application) -> laravel::Result<()> {
+    let forge = forge().await?;
+    let author = staff(Role::Author).await?;
+    let editor = staff(Role::Editor).await?;
+    create!(Category::factory() { name: "News", slug: "news" })
+        .recycle(&forge)
+        .await?;
+
+    app.halogen()
+        .tenant(&forge)
+        .index::<CategoryResource>()
+        .acting_as_staff(&author)
+        .await
+        .assert_halogen()
+        .equals("can.news", ["view"]);
+    app.halogen()
+        .tenant(&forge)
+        .index::<CategoryResource>()
+        .acting_as_staff(&editor)
+        .await
+        .assert_halogen()
+        .equals("can.news", ["view", "update", "delete"]);
+    Ok(())
+}

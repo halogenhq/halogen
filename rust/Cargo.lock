@@ -2025,14 +2025,16 @@ dependencies = [
 name = "halogen-macros"
 version = "0.3.0"
 dependencies = [
+ "darling",
  "halogen",
  "halogen-schema",
  "laravel-rust",
  "proc-macro2",
  "quote",
  "serde",
+ "serde_derive_internals",
  "serde_json",
- "syn 2.0.119",
+ "syn 3.0.10",
  "trybuild",
 ]
 

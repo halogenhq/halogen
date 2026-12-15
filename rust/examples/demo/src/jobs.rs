@@ -1,5 +1,6 @@
-use halogen::activity_log::{ActivityLogStore, NewActivity};
+use halogen::activity_log::NewActivity;
 use halogen::events::{ACTOR, Origin, PANEL};
+use halogen::store::ActivityLogStore;
 use laravel::queue::{Queueable, job};
 use serde_json::Value;
 

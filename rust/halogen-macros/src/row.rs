@@ -1,7 +1,16 @@
+use darling::FromField;
+use darling::util::Flag;
 use proc_macro2::TokenStream;
 use quote::quote;
 use syn::ext::IdentExt;
 use syn::{Data, DeriveInput, Fields};
+
+/// The arguments of a field's `#[row(..)]`.
+#[derive(FromField)]
+#[darling(attributes(row))]
+struct RowFieldArgs {
+    key: Flag,
+}
 
 const SHAPE: &str = "`halogen::Row` derives on a struct with named fields, one of them `#[row(key)]`, such as \
                      `struct CrawlError { #[row(key)] url: String, clicks: i64 }`";
@@ -26,15 +35,8 @@ pub(crate) fn expand(item: TokenStream) -> syn::Result<TokenStream> {
 
     let mut keys = Vec::new();
     for field in &fields.named {
-        for attr in field.attrs.iter().filter(|attr| attr.path().is_ident("row")) {
-            attr.parse_nested_meta(|meta| {
-                if meta.path.is_ident("key") {
-                    keys.push(field);
-                    Ok(())
-                } else {
-                    Err(meta.error("expected `#[row(key)]`"))
-                }
-            })?;
+        if RowFieldArgs::from_field(field)?.key.is_present() {
+            keys.push(field);
         }
     }
     let key = match keys.as_slice() {

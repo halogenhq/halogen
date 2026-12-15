@@ -322,7 +322,7 @@ fn related_column(argument: Option<&Expr>) -> Option<(Path, Ident)> {
         return None;
     };
     let mut related = column.path.clone();
-    let title = related.segments.pop()?.into_value().ident;
+    let title = related.segments.pop()?.ident;
     related.segments.pop_punct();
     (!related.segments.is_empty()).then_some((related, title))
 }

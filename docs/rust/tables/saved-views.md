@@ -12,57 +12,57 @@ prerequisites:
 filament: Saved views
 ---
 
-Save a list's query and layout together. A staff member can open a personal default each morning or apply a colleague's shared view.
+Save a list's query and layout together, so a staff member opens a personal default each morning or applies a colleague's shared view.
 
 ## Store the views
 
-Generate the saved-view model and migration for your [resource lists](index.md).
+Generate the saved-view model and its migration for your [resource lists](index.md).
 
 ```sh
 laravel halogen:install --saved-views
 ```
 
-The `#[halogen::saved_view(user = User)]` attribute connects the model to its owner. `Json<TableState>` holds the list settings. Separate fields identify the panel and resource and track sharing and default status.
+The model derives `halogen::SavedViewStore` after its `#[model(..)]`, and `#[saved_view(user = User)]` names its owner, the panel's user model. The derive implements `halogen::store::SavedViewStore` with queries that each filter by the user's key. `Json<TableState>` holds the list's settings, and the other fields name the panel and the resource and keep the view's sharing and default.
 
 ::include[../../../rust/examples/shop/docs/tables/src/saved_views.rs#tables/saved-views/2]{meta='title="src/models/saved_view.rs"'}
 
-Index the panel, resource and user together. Deleting the owner cascades to their views. Use `halogen:doctor` to check for missing storage.
+The migration indexes the panel, the resource and the user together, and deleting the owner deletes their views. `halogen:doctor` reports a missing table.
 
-Export `SavedView` from your models module and bring it into scope alongside `User` in `src/admin/mod.rs`. Register it with `Panel::saved_views` on the panel that serves the lists.
+Export `SavedView` from your models module and bring it into scope beside `User` in `src/admin/mod.rs`. `Panel::saved_views` registers it on the panel that serves the lists.
 
 ::include[../../../rust/examples/shop/docs/tables/src/saved_views.rs#tables/saved-views/3]{meta='title="src/admin/mod.rs"'}
 
 ## What a view keeps
 
-The query includes global and column searches, filters, sorts, grouping, the active tab and page size. The layout keeps column visibility, order, pins, widths and density. Applying the view puts its query in the URL and omits the page and cursor.
+The query holds the global and column searches, the filters, the sorts, the grouping, the open tab and the page size. The layout holds the columns' visibility, order, pins and widths, and the density. Applying a view puts its query in the URL, without the page or the cursor.
 
-Halogen drops unavailable names when saving and applying a view. If all its filters have disappeared, the view still suppresses the table's default filters.
+Halogen drops the names that no longer exist when it saves or applies a view. A view whose filters have all gone still keeps the table's default filters off.
 
 ## Save, rename and set a default
 
-Open **View** and use **Views** to save, overwrite, rename or delete a view. Your own views come first, followed by shared views. Each group sorts alphabetically.
+Open **View** and use **Views** to save, overwrite, rename or delete a view. Your own views come first, then the shared ones, each group in alphabetical order.
 
-You can choose one default per list. A visit with no query applies that default before the browser's remembered query. While you navigate the list, it keeps explicit choices such as clearing the search.
+Each list takes one default. A visit without a query applies it before the query the browser remembers, and while you move through the list, your own choices, such as a cleared search, stay.
 
 ## Share views with the team
 
-On `OrderPolicy`, `view_any` admits the team. The optional `share_views` ability takes a user alone and reserves sharing for admins. Sharing requires both abilities.
+On `OrderPolicy`, `view_any` admits the team, and the optional `share_views`, which takes the user alone, keeps sharing to the admins. Sharing needs both abilities.
 
 ::include[../../../rust/examples/shop/docs/tables/src/saved_views.rs#tables/saved-views/4]{meta='title="src/models/order.rs"'}
 
-Colleagues can apply a shared view or save their own copy. Only the owner can change it. Editing another user's view returns `404`. On a tenant panel, sharing stays within the tenant. Views follow the tenant key through slug changes.
+Colleagues apply a shared view or save their own copy of it, and only its owner changes it: a change to another user's view is a `404`. On a panel with tenants, a view is shared within its tenant, and follows the tenant's key when its slug changes.
 
 ## Leave a list without views
 
-In the resource's `table` method, use `Table::without_saved_views` to hide the menu and return `404` on its endpoints. Add `without_query_persistence` to stop the browser restoring the last query as well.
+In the resource's `table` method, `Table::without_saved_views` hides the menu and answers its endpoints with a `404`. Add `without_query_persistence` to keep the browser from restoring the last query too.
 
 ::include[../../../rust/examples/shop/docs/tables/src/saved_views.rs#tables/saved-views/5]
 
-Guests have no saved-view menu.
+Guests have no Views menu.
 
 ## The endpoints
 
-Create a view with `POST {panel}/{resource}/saved-views`. Append `/{id}` and use `PATCH` to update it or `DELETE` to remove it. Include the tenant segment on tenant panels. Requests check `view_any` and redirect back to the list. Mutations wait for in-flight requests.
+`POST {panel}/{resource}/saved-views` creates a view, and `PATCH` or `DELETE` on `/{id}` changes or deletes one, under the tenant's segment on a panel with tenants. Each request checks `view_any` and redirects back to the list, and a change waits for the requests in flight.
 
 ## See also
 

@@ -26,15 +26,27 @@
 //! laravel-rust escapes: its case-sensitive `like` becomes a `glob`, whose pattern can't hold a
 //! literal `%` or `_`, and a `raw!` fragment built at run time binds nothing.
 
+use std::sync::Arc;
+
+use laravel::db::Builder;
 use laravel::model::Model;
 
 use super::{PaginationMode, RowField, Table};
 use crate::model_column::{HasRelation, ModelColumn, RelationKey, RelationSource, RelationValue};
+use crate::resource::BoxFuture;
 pub use crate::schema::SearchMode;
 
 /// The most keys that a [`SearchMode::Engine`] search reads of the search engine. Past it, the list
 /// shows the first ones and asks the user to refine the search.
 pub const MAX_ENGINE_RESULTS: u64 = 1000;
+
+/// A model's search engine, which `Table::search_engine` keeps, erased, in its table: the keys of
+/// the records that it finds for a search, at most a number of them, and the text fields of its
+/// index.
+struct Engine<M: Model> {
+    keys: Arc<dyn Fn(String, u64) -> BoxFuture<'static, Vec<M::Key>> + Send + Sync>,
+    text_fields: Vec<&'static str>,
+}
 
 /// The most related records whose keys a search of a relationship's column reads before it filters
 /// the list by them. Past it, the list filters through a subquery instead.
@@ -163,14 +175,36 @@ impl<M: 'static> Table<M> {
     /// - `Trigram` matches as `Contains` does, through a trigram index on Postgres;
     /// - `FullText` finds the search's words in a full-text index of the model's searchable text
     ///   columns, the most relevant records first while the list asks for no sort;
-    /// - `Engine` searches the model's search engine, which `laravel::search::Searchable` sets up,
-    ///   behind Halogen's `search` feature.
+    /// - `Engine` searches the model's search engine, which `search_engine`, behind Halogen's
+    ///   `search` feature, sets along with the mode.
     ///
     /// In each mode, a relationship's column matches the related records whose column contains a
     /// word, and any other column a word that decodes as its type and equals its value, as the key
     /// does.
     pub fn search_mode(mut self, mode: SearchMode) -> Self {
         self.search_mode = mode;
+        self
+    }
+
+    /// Searches the model's search engine, in [`SearchMode::Engine`], through `search`, the query that
+    /// `#[model(searchable)]` gives the model: `search_engine(Post::search)`. The list keeps the
+    /// records whose keys the engine finds, at most [`MAX_ENGINE_RESULTS`] of them. Behind Halogen's
+    /// `search` feature, which enables laravel-rust's.
+    #[cfg(feature = "search")]
+    pub fn search_engine(mut self, search: fn(String) -> laravel::search::Query<M>) -> Self
+    where
+        M: laravel::search::Searchable,
+    {
+        let text_fields = laravel::search::Index::of::<M>()
+            .fields
+            .iter()
+            .filter(|field| field.text.is_some())
+            .map(|field| field.name)
+            .collect();
+        let keys: Arc<dyn Fn(String, u64) -> BoxFuture<'static, Vec<M::Key>> + Send + Sync> =
+            Arc::new(move |terms, limit| Box::pin(search(terms).limit(limit).keys()));
+        self.search_mode = SearchMode::Engine;
+        self.search_engine = Some(Arc::new(Engine::<M> { keys, text_fields }));
         self
     }
 
@@ -243,6 +277,12 @@ impl<M: 'static> Table<M> {
     /// pages by cursor, which orders by columns alone.
     pub(super) fn search_problems(&self, owner: &str) -> Vec<String> {
         let mode = self.search_mode;
+        if mode == SearchMode::Engine && self.search_engine.is_none() {
+            return vec![format!(
+                "{owner} searches a search engine that it doesn't name: replace `search_mode(SearchMode::Engine)` \
+                 with `search_engine(Post::search)`, the query of the model's `#[model(searchable)]`"
+            )];
+        }
         if self.search_callback.is_some() && !mode.is_contains() {
             return vec![format!(
                 "{owner} searches through its `search_with`, which leaves its search mode unused: remove \
@@ -380,6 +420,36 @@ impl<T: 'static, M> SearchColumn<M> for crate::model_column::fixtures::Column<T,
     fn search_key(&self, _keys: &[RelationKey]) -> Option<&'static str> {
         Some(ModelColumn::name(self))
     }
+}
+
+/// The records of `builder` that `table`'s search engine finds for `search`, at most
+/// [`MAX_ENGINE_RESULTS`] of them, and whether it found more. A table without an engine, or a search
+/// without terms, keeps the records.
+pub async fn engine_searched<M: Model>(
+    builder: Builder<M>,
+    table: &Table<M>,
+    search: &str,
+) -> laravel::Result<(Builder<M>, bool)> {
+    let Some(engine) = engine(table) else {
+        return Ok((builder, false));
+    };
+    if table.search_terms(search).is_empty() {
+        return Ok((builder, false));
+    }
+    let mut keys = (engine.keys)(search.trim().to_owned(), MAX_ENGINE_RESULTS + 1).await?;
+    let capped = keys.len() as u64 > MAX_ENGINE_RESULTS;
+    keys.truncate(MAX_ENGINE_RESULTS as usize);
+    Ok((builder.filter(M::META.key.is_in(keys)), capped))
+}
+
+/// The text fields of the index of `table`'s search engine, which a global search asks the engine for
+/// only when the user may search each of them. None without an engine.
+pub fn engine_text_fields<M: Model>(table: &Table<M>) -> &[&'static str] {
+    engine(table).map_or(&[], |engine| engine.text_fields.as_slice())
+}
+
+fn engine<M: Model>(table: &Table<M>) -> Option<&Engine<M>> {
+    table.search_engine.as_ref()?.downcast_ref::<Engine<M>>()
 }
 
 #[cfg(test)]
@@ -520,6 +590,18 @@ mod tests {
             ]
         );
         assert!(full_text(Table::<Post>::new()).search_problems("Posts").is_empty());
+    }
+
+    #[test]
+    fn an_engine_search_names_its_engine() {
+        let table = Table::<Post>::new().search_mode(SearchMode::Engine);
+        assert_eq!(
+            table.search_problems("Posts"),
+            [
+                "Posts searches a search engine that it doesn't name: replace `search_mode(SearchMode::Engine)` \
+                 with `search_engine(Post::search)`, the query of the model's `#[model(searchable)]`"
+            ]
+        );
     }
 
     #[test]

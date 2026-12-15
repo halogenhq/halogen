@@ -384,7 +384,7 @@ mod tests {
 
     struct Memory;
 
-    impl crate::collaboration::CollaborationDraftStore for Memory {
+    impl crate::store::CollaborationDraftStore for Memory {
         async fn find(_: &crate::collaboration::Document<'_>) -> laravel::Result<Option<crate::collaboration::Draft>> {
             Ok(None)
         }

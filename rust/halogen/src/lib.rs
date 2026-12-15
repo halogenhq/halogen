@@ -72,12 +72,12 @@ pub use action::{
 pub use cluster::Cluster;
 pub use custom_elements::CustomElements;
 pub use dashboard::Dashboard;
-pub use database_notifications::{Database, DatabaseNotificationPage, DatabaseNotificationStore, NotifiableKey};
-pub use discussions::{DiscussionChannel, DiscussionReason, DiscussionStore};
+pub use database_notifications::{Database, DatabaseNotificationPage, NotifiableKey};
+pub use discussions::{DiscussionChannel, DiscussionReason};
 pub use halogen_macros::{
-    Action, Blocks, Cluster, HasColor, HasDescription, HasIcon, HasLabel, HasOptions, Input, Row, access_token,
-    activity_log, collaboration_draft, database_notification, discussion, oauth_store, page, relation_manager,
-    resource, saved_view,
+    AccessTokenStore, Action, ActivityLogStore, Blocks, Cluster, CollaborationDraftStore, DatabaseNotificationStore,
+    DiscussionStore, HasColor, HasDescription, HasIcon, HasLabel, HasOptions, Input, OauthStore, Row, SavedViewStore,
+    page, relation_manager, resource,
 };
 pub use halogen_schema as schema;
 pub use halogen_schema::{
@@ -112,7 +112,7 @@ pub use resource::{
     ResourceWrites, SaveWrite, SoftDeletes, reaches_nothing,
 };
 pub use resource_url::{RedirectPage, ResourcePage};
-pub use saved_views::{NewSavedView, SavedViewChanges, SavedViewStore};
+pub use saved_views::{NewSavedView, SavedViewChanges};
 pub use tenancy::{BillingProvider, HasTenants, Tenant};
 pub use theme::Theme;
 

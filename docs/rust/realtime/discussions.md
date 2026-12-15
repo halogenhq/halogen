@@ -11,15 +11,15 @@ prerequisites:
   - concepts/authorization
 ---
 
-Give each order its own discussion or let the team share a thread on the shipping desk. Configure [database notifications](../notifications/database.md) so readers can receive mentions and replies.
+Give each order a discussion of its own, or let the team share a thread on the shipping desk. Readers receive mentions and replies through the [database notifications](../notifications/database.md).
 
 ## Turn discussions on
 
-Run `laravel halogen:install --discussions` to generate the model, module export and migration. Apply the migration. In `panel`, register `DatabaseNotification` before `DiscussionMessage`.
+Run `laravel halogen:install --discussions`, which writes the model, its module export and its migration, and apply the migration. In `panel`, register `DatabaseNotification` before `DiscussionMessage`.
 
 ::include[../../../rust/examples/shop/docs/realtime/src/discussions.rs#realtime/discussions/1]{meta='title="src/admin/mod.rs"'}
 
-`broadcasting` lets open pages follow changes. You can store and read messages without it. Omitting the notification store fails the boot check.
+With `broadcasting`, open pages follow the changes, and without it they still store and read messages. A panel without the notification store fails its boot check.
 
 ```text
 discussions notify through the panel's database notifications: call `database_notifications::<S>()` first
@@ -27,73 +27,75 @@ discussions notify through the panel's database notifications: call `database_no
 
 ## Keep the messages
 
-`#[halogen::discussion(user = User)]` supplies storage and recipient lookup. Each message has a ULID, nullable author key, panel, context type and key. A reply also holds its root message's key. The row stores Markdown, mentions and timestamps for creation, edits and deletion.
+The generated `DiscussionMessage` derives `halogen::DiscussionStore` after its `#[model(..)]`, and `#[discussion(user = User)]` names the panel's user model; `search = [User::name, User::email]` names the user's columns that the mention picker searches, `[User::name]` by default. The derive implements `halogen::store::DiscussionStore`, which keeps the messages and finds their recipients.
 
-The macro rejects missing columns or a required author key. If the author leaves and their account is deleted, readers see **Former user**.
+A message holds a ULID, its author's key, which may be null, the panel, and the context's type and key, and a reply its root message's key. The row keeps the Markdown, the mentions and the times of the message's creation, last edit and deletion.
+
+The derive refuses a missing column or an author key that can't be null. Once an author's account is deleted, readers see **Former user**.
 
 ## Give a resource's records a discussion
 
-Add `discussions` to the resource attribute alongside `OrderPolicy` and the record title. This `OrderResource` edits the number and notes and lets staff search by order number.
+Add `discussions` to the resource's arguments beside `OrderPolicy` and the record's title. This `OrderResource` edits an order's number and notes, and staff search it by number.
 
 ::include[../../../rust/examples/shop/docs/realtime/src/discussions.rs#realtime/discussions/3]{meta='title="src/admin/resources/orders.rs"'}
 
-**Discussion** appears in the View and Edit headers. Reserve `discussion` as a record-page slug. The sheet counts messages from other people that this browser hasn't marked as read.
+**Discussion** shows in the View and edit pages' headers, and `discussion` is a reserved slug of the record's pages. The sheet counts the messages of other people that this browser hasn't marked as read.
 
 ## Give a page a discussion
 
-On `ShippingDeskPage`, add `discussions` to the page attribute. `mount` uses `OrderResource::scoped_query` to count processing orders for the user. `components` displays the count as **Orders to ship**.
+On `ShippingDeskPage`, add `discussions` to the page's arguments. `mount` counts the user's processing orders through `OrderResource::scoped_query`, and `components` shows the count as **Orders to ship**.
 
 ::include[../../../rust/examples/shop/docs/realtime/src/discussions.rs#realtime/discussions/4]{meta='title="src/admin/pages/shipping_desk.rs"'}
 
-`AdminPolicy::view_panel` controls page access. The page's `moderate_discussion` allows admins to moderate. Each tenant gets a separate page thread keyed by tenant. Without tenancy the context key is empty.
+`AdminPolicy::view_panel` opens the page, and the page's `moderate_discussion` lets admins moderate. Each tenant has a thread of its own, keyed by the tenant, and a panel without tenants keys the page's thread by nothing.
 
 ## Decide who reads and who writes
 
-A record reader needs View or Edit access within the resource scope. A record outside that scope returns 404. Posting and replying follow read access unless you define `discuss`.
+A reader of a record's discussion has View or Edit access to it within the resource's scope, and a record outside that scope is a `404`. Posting and replying follow reading unless the policy has a `discuss`.
 
-Add these two methods to `OrderPolicy`. `discuss` returns `Access` with a reason when the order is closed. `moderate_discussion` returns a Boolean based on the acting user's role.
+Add these two methods to `OrderPolicy`: `discuss` returns an `Access` with a reason when the order is closed, and `moderate_discussion` a `bool` of the acting user's role.
 
 ::include[../../../rust/examples/shop/docs/realtime/src/discussions.rs#realtime/discussions/5]{meta='title="src/models/order.rs"'}
 
-Authors can edit and delete their messages. Nobody can moderate someone else's message unless the policy allows it. A reader denied posting sees **You can read this discussion but not post in it.** A direct attempt returns 403.
+Authors edit and delete their own messages, and only the policy's moderators change another's. A reader who may not post sees **You can read this discussion but not post in it.**, and a request that posts anyway gets a `403`.
 
 ## Write messages
 
-The sheet loads the latest 50 messages first. Page backward for older messages. Each message accepts up to 10,000 Markdown characters. Halogen escapes raw HTML and sanitizes the rendered content.
+The sheet loads the latest 50 messages first and pages back to older ones. A message holds up to 10,000 characters of Markdown, whose raw HTML Halogen escapes and whose rendering it sanitizes.
 
-Replies go one level deep. Deletion leaves a placeholder and closes the deleted parent to replies. Posting and editing share a limit of 30 per user per minute. The browser keeps read markers per user and context.
+Replies go one level deep. Deleting a message leaves a placeholder and closes its thread to replies. Posting and editing share a limit of 30 a minute per user, and the browser keeps the read markers per user and context.
 
 ## Mention someone
 
-The picker offers eight eligible readers at a time and leaves out the author. Mention up to 20 users per message. A reply also notifies thread participants. An edit notifies added mentions.
+The picker offers eight readers at a time who may read the context, but the author. A message mentions up to 20 users. A reply also notifies the thread's participants, and an edit the users it newly mentions.
 
-Delivery checks the panel, tenant and context for each recipient. An ineligible key sends nothing. The queued job reloads the recipient and checks again, so losing access while the job waits stops delivery.
+Each recipient's panel, tenant and context are checked before delivery, and a key that fails sends nothing. The queued job loads the recipient again and checks again, so a recipient who loses access while the job waits receives nothing.
 
 ## Mail the notifications too
 
-Pass `DiscussionReason::Mention` to `Panel::discussion_mail` to email mentioned readers as well as notifying them in the panel.
+`Panel::discussion_mail` with `DiscussionReason::Mention` emails the mentioned readers beside notifying them in the panel.
 
 ::include[../../../rust/examples/shop/docs/realtime/src/discussions.rs#realtime/discussions/6]{meta='title="src/admin/mod.rs"'}
 
-Add `DiscussionReason::Reply` independently for replies. Mail requires discussions and a user type that converts to a mail address. The job checks access again before sending and makes up to three attempts.
+`DiscussionReason::Reply` adds the replies. Mail needs discussions and a user type that converts into a mail address. The job checks access again before it sends, and tries up to three times.
 
 ## Run discussions in several panels and under tenants
 
-Panel paths separate discussions even for the same order. Delivery retains the originating panel and tenant. Links return to that context and membership is checked again.
+The panels' paths keep their discussions apart, even about one order. A delivery keeps the panel and the tenant that it started in, and its link returns there after checking the membership again.
 
 ## See messages as they're posted
 
-`DiscussionChanged` sends the message ID. An open sheet reloads as its reader, including older pages already loaded. Without a configured Reverb connection the sheet polls every ten seconds. A dropped socket doesn't switch on polling.
+`DiscussionChanged` carries the message's ID, and an open sheet loads again as its reader, older pages included. Without a Reverb connection, the sheet polls every ten seconds; a dropped socket doesn't turn polling on.
 
-Run `halogen:prune` to clear threads for deleted records.
+`halogen:prune` deletes the threads of deleted records.
 
 ## Test it
 
-Run this test on the panel that registers the discussion store, with the `OrderResource` that declares `discussions`. `a_mention_notifies_the_admin` creates both users and an order. It posts as staff using the order number as the route key.
+Run this test on the panel that registers the discussion store, with the `OrderResource` that declares `discussions`. `a_mention_notifies_the_admin` creates both users and an order, and posts as staff with the order's number as its route key.
 
 ::include[../../../rust/examples/shop/docs/realtime/tests/samples/discussions.rs#realtime/discussions/7]{meta='title="tests/orders.rs"'}
 
-`MessageInput::mention` identifies the recipient. The test checks the 201 response and uses the notification fake to check delivery to the admin. Also test a recipient who loses access before delivery. See [Event and notification tests](../testing/events-and-notifications.md).
+`MessageInput::mention` names the recipient. The test checks the `201` and, through the notification fake, the delivery to the admin. Test a recipient who loses access before the delivery too: see [Event and notification tests](../testing/events-and-notifications.md).
 
 ## See also
 

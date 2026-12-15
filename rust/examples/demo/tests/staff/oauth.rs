@@ -8,10 +8,11 @@ use app::admin::profile::ProfilePage;
 use std::time::Duration;
 
 use app::models::{OauthClient, OauthToken, Role, User};
-use halogen::ai::oauth::{ACCESS_TOKEN_LIFETIME, OauthStore, OauthTokenRow};
+use halogen::ai::oauth::{ACCESS_TOKEN_LIFETIME, OauthTokenRow};
 use halogen::ai::{Grant, Oauth};
 use halogen::events::{AiClientAuthorized, AiClientRevoked, AiScopeElevated, AuthorizationDenied, Origin};
 use halogen::mcp::Tool;
+use halogen::store::OauthStore;
 use halogen::testing::prelude::*;
 use halogen::testing::{McpResponse, assert_security_event};
 use laravel::event;

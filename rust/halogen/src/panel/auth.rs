@@ -289,7 +289,7 @@ impl<U: Authenticatable + Serialize, I: PanelId> Panel<U, I> {
 
     /// Lets guests, visitors who haven't logged in, open the lists and the View pages of the
     /// resources whose policy lets a guest in: a `view_any` that takes `Option<&User>` for the list,
-    /// and with `view = true`, a `view` that takes `Option<&User>` for the View page, as Laravel's
+    /// and a `view` that takes `Option<&User>` for the View page, as Laravel's
     /// policies let guests in with `?User`. A policy method that takes `&User` denies a guest without
     /// running, so the panel's other resources and pages stay for its users.
     ///

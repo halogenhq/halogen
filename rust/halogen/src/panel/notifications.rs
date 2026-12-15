@@ -10,13 +10,13 @@ use laravel::time::ZonedDateTimeArithmetic;
 use serde::Serialize;
 
 use super::{AnyPanel, Panel};
-use crate::database_notifications::DatabaseNotificationStore;
 use crate::database_notifications::store::{self, UserNotifications};
 use crate::errors::ErrorNotifications;
 use crate::i18n::Label;
 use crate::panel_id::PanelId;
 use crate::resource::Resource;
 use crate::schema::{DatabaseNotificationsPosition, NotificationsPosition};
+use crate::store::DatabaseNotificationStore;
 
 /// How often the bell reloads the unread count, as Filament's `DatabaseNotifications::$pollingInterval`.
 const DATABASE_POLLING_INTERVAL: Duration = Duration::from_secs(30);
@@ -106,7 +106,7 @@ impl<U: Authenticatable + Serialize, I: PanelId> Panel<U, I> {
     }
 
     /// Keeps each user's notifications in the table of the model `S`, which
-    /// `#[halogen::database_notification]` declares and `halogen:install --notifications` writes,
+    /// `#[derive(halogen::DatabaseNotificationStore)]` declares and `halogen:install --notifications` writes,
     /// and shows them in a drawer that a bell in the header opens, with the unread count:
     ///
     /// ```ignore
@@ -118,7 +118,7 @@ impl<U: Authenticatable + Serialize, I: PanelId> Panel<U, I> {
     /// drawer. The bell reloads the count every 30 seconds unless
     /// [`database_notifications_polling_interval`](Self::database_notifications_polling_interval)
     /// sets another interval.
-    pub fn database_notifications<S: DatabaseNotificationStore<U>>(mut self) -> Self {
+    pub fn database_notifications<S: DatabaseNotificationStore<U> + laravel::model::Model>(mut self) -> Self {
         self.checks.sets("database_notifications");
         self.notifications.database = Some(store::of::<S, U>());
         self

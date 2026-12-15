@@ -226,7 +226,8 @@ pub mod activity_log_records_where_2 {
     use crate::models::User;
 
     #[model(table = "activity_log")]
-    #[halogen::activity_log(user = User)]
+    #[derive(halogen::ActivityLogStore)]
+    #[activity_log(user = User)]
     pub struct ActivityEntry {
         pub id: Ulid,
         pub user_id: Option<i64>,

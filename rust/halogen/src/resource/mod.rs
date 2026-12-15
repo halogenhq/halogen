@@ -548,8 +548,8 @@ pub enum RecordAbility {
     message = "`{Self}` lacks a method that `#[halogen::resource]` authorizes with",
     label = "this policy needs `view_any`, `create`, `update` and `delete`",
     note = "a resource's policy has `pub fn view_any(user: &User)`, `pub fn create(user: &User)`, \
-            `pub fn update(user: &User, record: &Post)` and `pub fn delete(user: &User, record: &Post)`, and with \
-            `view = true`, `pub fn view(user: &User, record: &Post)`",
+            `pub fn update(user: &User, record: &Post)` and `pub fn delete(user: &User, record: &Post)`, and for its \
+            View page `pub fn view(user: &User, record: &Post)`, which `update` stands for when it lacks one",
     note = "a resource with `soft_deletes` also has `pub fn restore(user: &User, record: &Post)` and \
             `pub fn force_delete(user: &User, record: &Post)`",
     note = "a resource whose table is `reorderable` also has `pub fn reorder(user: &User)`",

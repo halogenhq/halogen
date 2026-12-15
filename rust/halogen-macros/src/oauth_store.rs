@@ -1,8 +1,7 @@
+use darling::FromDeriveInput;
 use proc_macro2::TokenStream;
 use quote::quote;
-use syn::meta::ParseNestedMeta;
-use syn::parse::Parser;
-use syn::{Fields, ItemStruct, Path};
+use syn::{DeriveInput, Fields, ItemStruct, Path};
 
 /// The columns of the OAuth clients' table, as `halogen:install --ai` writes its model.
 const COLUMNS: [&str; 8] = [
@@ -16,58 +15,30 @@ const COLUMNS: [&str; 8] = [
     "created_at",
 ];
 
-/// The arguments: the panel's user and the models of the other four tables, each with the name that
-/// `halogen:install --ai` gives it in `crate::models` unless named.
+/// The arguments of `#[oauth(..)]`: the panel's user and the models of the other four tables, each
+/// with the name that `halogen:install --ai` gives it in `crate::models` unless named.
+#[derive(FromDeriveInput)]
+#[darling(attributes(oauth), supports(struct_named))]
 struct Args {
-    user: Path,
-    consents: Path,
-    codes: Path,
-    tokens: Path,
-    identities: Path,
+    consents: Option<Path>,
+    codes: Option<Path>,
+    tokens: Option<Path>,
+    identities: Option<Path>,
+    #[darling(flatten)]
+    user: crate::args::UserArg,
 }
 
-const USAGE: &str = "#[halogen::oauth_store(user = User)]";
-
-fn parse_args(args: TokenStream) -> syn::Result<Args> {
-    let (mut user, mut consents, mut codes, mut tokens, mut identities) = (None, None, None, None, None);
-    syn::meta::parser(|meta: ParseNestedMeta| {
-        let slot = match meta.path.get_ident().map(ToString::to_string).as_deref() {
-            Some("user") => &mut user,
-            Some("consents") => &mut consents,
-            Some("codes") => &mut codes,
-            Some("tokens") => &mut tokens,
-            Some("identities") => &mut identities,
-            _ => {
-                return Err(meta.error(format!(
-                    "expected `{USAGE}`, with `consents`, `codes`, `tokens` and `identities` to name other models"
-                )));
-            }
-        };
-        if slot.is_some() {
-            return Err(meta.error("duplicate argument"));
-        }
-        *slot = Some(meta.value()?.parse()?);
-        Ok(())
-    })
-    .parse2(args)?;
-    Ok(Args {
-        user: user.unwrap_or_else(|| syn::parse_quote!(crate::models::User)),
-        consents: consents.unwrap_or_else(|| syn::parse_quote!(crate::models::OauthConsent)),
-        codes: codes.unwrap_or_else(|| syn::parse_quote!(crate::models::OauthAuthorizationCode)),
-        tokens: tokens.unwrap_or_else(|| syn::parse_quote!(crate::models::OauthToken)),
-        identities: identities.unwrap_or_else(|| syn::parse_quote!(crate::models::OauthIdentity)),
-    })
-}
-
-/// `#[halogen::oauth_store(user = User)]` on the model of the OAuth clients' table.
-pub(crate) fn expand(args: TokenStream, item: TokenStream) -> syn::Result<TokenStream> {
-    let Args {
-        user,
-        consents,
-        codes,
-        tokens,
-        identities,
-    } = parse_args(args)?;
+/// `#[derive(halogen::OauthStore)]` with its `#[oauth(user = User)]`, on the model of the OAuth
+/// clients' table.
+pub(crate) fn expand(item: TokenStream) -> syn::Result<TokenStream> {
+    let input: DeriveInput = syn::parse2(item.clone())?;
+    let args = Args::from_derive_input(&input)?;
+    let user = args.user.user();
+    let named = |model: Option<Path>, default: Path| model.unwrap_or(default);
+    let consents = named(args.consents, syn::parse_quote!(crate::models::OauthConsent));
+    let codes = named(args.codes, syn::parse_quote!(crate::models::OauthAuthorizationCode));
+    let tokens = named(args.tokens, syn::parse_quote!(crate::models::OauthToken));
+    let identities = named(args.identities, syn::parse_quote!(crate::models::OauthIdentity));
     let model: ItemStruct = syn::parse2(item)?;
     check_columns(&model)?;
     let clients = &model.ident;
@@ -140,9 +111,7 @@ pub(crate) fn expand(args: TokenStream, item: TokenStream) -> syn::Result<TokenS
     };
 
     Ok(quote! {
-        #model
-
-        impl #oauth::OauthStore<#user> for #clients {
+        impl ::halogen::store::OauthStore<#user> for #clients {
             async fn client(client_id: &str) -> ::laravel::Result<::core::option::Option<#oauth::OauthClient>> {
                 let row = #clients::query().filter(#clients::client_id.eq(client_id)).first().await?;
                 #ok(row.map(#to_client))
@@ -333,11 +302,7 @@ pub(crate) fn expand(args: TokenStream, item: TokenStream) -> syn::Result<TokenS
                 row: #oauth::OauthTokenRow,
             ) -> ::laravel::Result<::core::option::Option<#oauth::OauthToken>> {
                 let key = ::halogen::macro_support::parse_key::<<#tokens as ::laravel::model::Model>::Key>(id)?;
-                let meta = <#tokens as ::laravel::model::Model>::META;
-                let connection = match meta.connection {
-                    #some(name) => ::laravel::db::connection(name)?,
-                    #none => ::laravel::db::default_connection()?,
-                };
+                let connection = ::halogen::macro_support::connection::<#tokens>()?;
                 // The revocation's row lock holds a concurrent rotation until the replacement is
                 // committed, which then finds the token revoked.
                 connection
@@ -384,7 +349,7 @@ pub(crate) fn expand(args: TokenStream, item: TokenStream) -> syn::Result<TokenS
             }
         }
 
-        impl #enterprise::EnterpriseIdentityStore<#user> for #clients {
+        impl ::halogen::store::EnterpriseIdentityStore<#user> for #clients {
             async fn find(
                 identity: &#enterprise::EnterpriseIdentity,
             ) -> ::laravel::Result<::core::option::Option<#user>> {
@@ -448,6 +413,10 @@ fn check_columns(model: &ItemStruct) -> syn::Result<()> {
 mod tests {
     use super::*;
 
+    fn expand(args: TokenStream, model: TokenStream) -> syn::Result<TokenStream> {
+        super::expand(quote!(#[oauth(#args)] #model))
+    }
+
     fn model() -> TokenStream {
         quote!(
             pub struct OauthClient {
@@ -468,7 +437,7 @@ mod tests {
     fn implements_the_store_over_the_default_models() {
         let tokens = expand(quote!(user = User), model()).unwrap().to_string();
         assert!(
-            tokens.contains(":: halogen :: ai :: oauth :: OauthStore < User > for OauthClient"),
+            tokens.contains(":: halogen :: store :: OauthStore < User > for OauthClient"),
             "{tokens}"
         );
         assert!(
@@ -477,7 +446,7 @@ mod tests {
         );
         assert!(tokens.contains("crate :: models :: OauthToken :: query ()"), "{tokens}");
         assert!(
-            tokens.contains("enterprise :: EnterpriseIdentityStore < User > for OauthClient"),
+            tokens.contains("store :: EnterpriseIdentityStore < User > for OauthClient"),
             "{tokens}"
         );
         assert!(
@@ -510,9 +479,6 @@ mod tests {
         .to_string();
         assert!(error.contains("the OAuth clients' model has no `name`"), "{error}");
         let error = expand(quote!(model = User), model()).unwrap_err().to_string();
-        assert!(
-            error.contains("expected `#[halogen::oauth_store(user = User)]`"),
-            "{error}"
-        );
+        assert!(error.starts_with("Unknown field: `model`"), "{error}");
     }
 }

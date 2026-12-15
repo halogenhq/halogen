@@ -162,7 +162,7 @@ impl ShredderPolicy {
     }
 }
 
-#[halogen::resource(store = Notes, policy = DraftPolicy, user = User, slug = "drafts", view = true)]
+#[halogen::resource(store = Notes, policy = DraftPolicy, user = User, slug = "drafts")]
 impl halogen::StoreHooks for DraftResource {
     fn form(form: Form<Note>) -> Form<Note> {
         form.components((TextInput::new(Note::text),))
@@ -173,7 +173,7 @@ impl halogen::StoreHooks for DraftResource {
     }
 }
 
-#[halogen::resource(store = Notes, policy = ArchivePolicy, user = User, slug = "archive", view = true, without_create_page)]
+#[halogen::resource(store = Notes, policy = ArchivePolicy, user = User, slug = "archive", without_create_page)]
 impl halogen::StoreHooks for ArchiveResource {
     fn form(form: Form<Note>) -> Form<Note> {
         form.components((TextInput::new(Note::text),))
@@ -184,7 +184,7 @@ impl halogen::StoreHooks for ArchiveResource {
     }
 }
 
-#[halogen::resource(store = Notes, policy = ShredderPolicy, user = User, slug = "shredder", view = true, without_create_page, without_edit_page)]
+#[halogen::resource(store = Notes, policy = ShredderPolicy, user = User, slug = "shredder", without_create_page, without_edit_page)]
 impl halogen::StoreHooks for ShredderResource {
     fn form(form: Form<Note>) -> Form<Note> {
         form.components((TextInput::new(Note::text),))

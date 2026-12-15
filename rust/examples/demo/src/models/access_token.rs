@@ -9,7 +9,8 @@ use crate::models::User;
 /// A staff member's personal access token, with which an AI client such as Claude Code acts as them,
 /// within the token's grant and never beyond their own policies.
 #[model(table = "halogen_access_tokens")]
-#[halogen::access_token(user = User)]
+#[derive(halogen::AccessTokenStore)]
+#[access_token(user = User)]
 pub struct AccessToken {
     pub id: Ulid,
     pub user_id: i64,

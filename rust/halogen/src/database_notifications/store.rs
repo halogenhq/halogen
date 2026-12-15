@@ -11,7 +11,7 @@ use crate::resource::BoxFuture;
 use crate::schema;
 
 /// The table of the users' notifications, which the host's model implements with
-/// `#[halogen::database_notification(user = User)]`: typed queries, each filtered by the user's key.
+/// `#[derive(halogen::DatabaseNotificationStore)]`: typed queries, each filtered by the user's key.
 ///
 /// Each query of one notification, by its `id`, fails with a `404` when the user has no notification
 /// with that `id`, as when it is another user's.
@@ -49,7 +49,18 @@ pub trait DatabaseNotificationStore<U>: Send + Sync + 'static {
     fn clear(user: &U) -> impl Future<Output = laravel::Result<()>> + Send;
 
     /// Whether the database has the table, which `halogen:doctor` checks.
-    fn has_table() -> impl Future<Output = laravel::Result<bool>> + Send;
+    fn has_table() -> impl Future<Output = laravel::Result<bool>> + Send
+    where
+        Self: laravel::model::Model + Sized,
+    {
+        async {
+            let table = <Self as laravel::model::Model>::META.table;
+            crate::model_database::connection::<Self>()?
+                .schema()
+                .has_table(table)
+                .await
+        }
+    }
 }
 
 /// A page of a user's notifications, which serializes as `{ data }` for an infinite scroll prop
@@ -90,7 +101,7 @@ trait StoreNotification: Send + Sync {
 
 struct Store<S, U>(PhantomData<fn() -> (S, U)>);
 
-impl<S: DatabaseNotificationStore<U>, U: 'static> StoreNotification for Store<S, U> {
+impl<S: DatabaseNotificationStore<U> + laravel::model::Model, U: 'static> StoreNotification for Store<S, U> {
     fn store(&self, user: NotifiableKey, notification: schema::Notification) -> BoxFuture<'static, ()> {
         Box::pin(S::store(user, notification))
     }
@@ -119,7 +130,7 @@ pub(crate) trait UserNotifications<U>: Send + Sync {
     fn has_table(&self) -> BoxFuture<'static, bool>;
 }
 
-impl<S: DatabaseNotificationStore<U>, U: Sync + 'static> UserNotifications<U> for Store<S, U> {
+impl<S: DatabaseNotificationStore<U> + laravel::model::Model, U: Sync + 'static> UserNotifications<U> for Store<S, U> {
     fn register(&self, app: &mut Registrar) {
         app.instance_as::<dyn StoreNotification>(Arc::new(Store::<S, U>(PhantomData)));
     }
@@ -158,7 +169,8 @@ impl<S: DatabaseNotificationStore<U>, U: Sync + 'static> UserNotifications<U> fo
 }
 
 /// The store of the model `S`, for a panel of the users `U`.
-pub(crate) fn of<S: DatabaseNotificationStore<U>, U: Sync + 'static>() -> Arc<dyn UserNotifications<U>> {
+pub(crate) fn of<S: DatabaseNotificationStore<U> + laravel::model::Model, U: Sync + 'static>()
+-> Arc<dyn UserNotifications<U>> {
     Arc::new(Store::<S, U>(PhantomData))
 }
 

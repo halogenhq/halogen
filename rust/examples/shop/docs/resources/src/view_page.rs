@@ -127,7 +127,6 @@ pub mod separate_reading_editing_2 {
     #[halogen::resource(
         model = Order,
         policy = OrderPolicy,
-        view = true,
         record_title_attribute = Order::number
     )]
     impl halogen::ResourceHooks for OrderResource {

@@ -273,7 +273,6 @@ pub(crate) fn make(base: &Path, model: &str, options: &Options) -> Result<Vec<No
         table: tables.and_then(|tables| tables.get(&parsed.name)),
         relations: &relations,
         record_title_attribute,
-        view,
         simple,
         managers: &manager_names,
     }
@@ -741,9 +740,11 @@ mod tests {
         };
 
         make(&project.0, "Tag", &options).unwrap();
-        assert!(project.read("src/admin/resources/tags.rs").contains(
-            "#[halogen::resource(model = Tag, policy = TagPolicy, record_title_attribute = Tag::user_id, view = true)]"
-        ));
+        assert!(
+            project.read("src/admin/resources/tags.rs").contains(
+                "#[halogen::resource(model = Tag, policy = TagPolicy, record_title_attribute = Tag::user_id)]"
+            )
+        );
         assert!(
             project
                 .read("src/policies/tag.rs")

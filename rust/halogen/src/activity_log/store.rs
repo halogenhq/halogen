@@ -9,7 +9,7 @@ use crate::events::{FieldChange, Origin};
 use crate::resource::BoxFuture;
 
 /// The activity log's table, which the host's model implements with
-/// `#[halogen::activity_log(user = User)]`: typed queries of the panel's entries, newest first.
+/// `#[derive(halogen::ActivityLogStore)]`: typed queries of the panel's entries, newest first.
 pub trait ActivityLogStore<U>: Send + Sync + 'static {
     /// Writes `activity`, in the transaction of the write that it records, if any.
     fn record(activity: NewActivity) -> impl Future<Output = laravel::Result<()>> + Send;
@@ -29,7 +29,18 @@ pub trait ActivityLogStore<U>: Send + Sync + 'static {
     fn actors(panel: &str) -> impl Future<Output = laravel::Result<Vec<U>>> + Send;
 
     /// Whether the database has the table, which `halogen:doctor` checks.
-    fn has_table() -> impl Future<Output = laravel::Result<bool>> + Send;
+    fn has_table() -> impl Future<Output = laravel::Result<bool>> + Send
+    where
+        Self: laravel::model::Model + Sized,
+    {
+        async {
+            let table = <Self as laravel::model::Model>::META.table;
+            crate::model_database::connection::<Self>()?
+                .schema()
+                .has_table(table)
+                .await
+        }
+    }
 
     /// Deletes `panel`'s entries written before `before`, in RFC 3339, which `halogen:prune` asks
     /// for past the panel's retention, and returns how many it deleted.
@@ -158,13 +169,13 @@ pub(crate) trait UserActivity<U>: PruneActivity {
 
 struct Store<S, U>(PhantomData<fn() -> (S, U)>);
 
-impl<S: ActivityLogStore<U>, U: Send + 'static> PruneActivity for Store<S, U> {
+impl<S: ActivityLogStore<U> + laravel::model::Model, U: Send + 'static> PruneActivity for Store<S, U> {
     fn prune<'a>(&self, panel: &'a str, before: &'a str) -> BoxFuture<'a, u64> {
         Box::pin(S::prune(panel, before))
     }
 }
 
-impl<S: ActivityLogStore<U>, U: Send + 'static> UserActivity<U> for Store<S, U> {
+impl<S: ActivityLogStore<U> + laravel::model::Model, U: Send + 'static> UserActivity<U> for Store<S, U> {
     fn record(&self, activity: NewActivity) -> BoxFuture<'static, ()> {
         Box::pin(S::record(activity))
     }
@@ -192,7 +203,7 @@ impl<S: ActivityLogStore<U>, U: Send + 'static> UserActivity<U> for Store<S, U> 
 }
 
 /// The store of the model `S`, for a panel of the users `U`.
-pub(crate) fn of<S: ActivityLogStore<U>, U: Send + 'static>() -> Arc<dyn UserActivity<U>> {
+pub(crate) fn of<S: ActivityLogStore<U> + laravel::model::Model, U: Send + 'static>() -> Arc<dyn UserActivity<U>> {
     Arc::new(Store::<S, U>(PhantomData))
 }
 

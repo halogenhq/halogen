@@ -64,7 +64,6 @@ pub struct StaffInput {
     model_label = "staff member",
     plural_model_label = "staff",
     navigation_label = "Staff",
-    view = true,
     navigation_icon = Icon::Users,
     navigation_group = Desk::Administration,
     record_title_attribute = User::name,

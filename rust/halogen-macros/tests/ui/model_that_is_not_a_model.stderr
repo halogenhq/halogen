@@ -138,11 +138,11 @@ help: the following traits which provide `create` are implemented but not in sco
    |
  1 + use curve25519_dalek::traits::BasepointTable;
    |
- 1 + use halogen::SavedViewStore;
+ 1 + use halogen::store::AccessTokenStore;
    |
- 1 + use halogen::ai::AccessTokenStore;
+ 1 + use halogen::store::CollaborationDraftStore;
    |
- 1 + use halogen::collaboration::CollaborationDraftStore;
+ 1 + use halogen::store::SavedViewStore;
    |
    = and 4 other candidates
 

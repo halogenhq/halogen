@@ -40,7 +40,6 @@ pub mod declare_guest_readable_policies {
         model = Product,
         policy = CatalogPolicy,
         slug = "catalog",
-        view = true,
         record_title_attribute = Product::name
     )]
     impl halogen::ResourceHooks for CatalogResource {

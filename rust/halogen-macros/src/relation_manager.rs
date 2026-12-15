@@ -1,11 +1,11 @@
+use darling::FromMeta;
+use darling::util::{Flag, PreservedStrExpr};
 use halogen_schema::names;
 use proc_macro2::{Span, TokenStream};
 use quote::{quote, quote_spanned};
 use syn::ext::IdentExt;
-use syn::meta::ParseNestedMeta;
-use syn::parse::Parser;
 use syn::visit::{self, Visit};
-use syn::{Expr, ExprLit, GenericArgument, Ident, ImplItem, ItemImpl, Lit, LitBool, LitStr, Path, PathArguments, Type};
+use syn::{GenericArgument, Ident, ImplItem, ItemImpl, LitStr, Path, PathArguments, Type};
 
 use crate::args::Args;
 use crate::resource::mode::Mode;
@@ -48,8 +48,6 @@ pub(crate) struct Uses {
     pub associate: Option<Span>,
     pub dissociate: Option<Span>,
 }
-
-const USAGE: &str = "expected `#[halogen::relation_manager(relationship = User::posts)]`";
 
 pub(crate) fn expand(args: TokenStream, item: TokenStream) -> syn::Result<TokenStream> {
     let block: ItemImpl = syn::parse2(item)?;
@@ -94,93 +92,44 @@ fn table_model(block: &ItemImpl, manager: &Ident) -> syn::Result<Path> {
     }
 }
 
-fn parse(tokens: TokenStream, model: Path, block: &ItemImpl) -> syn::Result<(Args, Manager)> {
-    let (mut relationship, mut user, mut version, mut foreign_key): (Option<Path>, _, Option<Path>, Option<Path>) =
-        (None, None, None, None);
-    let mut input: Option<Path> = None;
-    let (mut without_projection, mut without_version_check) = (false, false);
-    let (mut icon, mut database_transactions) = (None, None);
-    let mut title: Option<Expr> = None;
-    let mut record_title_attribute: Option<Expr> = None;
-    let parser = syn::meta::parser(|meta: ParseNestedMeta| {
-        let set = |slot: &mut Option<Path>, meta: &ParseNestedMeta| -> syn::Result<()> {
-            if slot.is_some() {
-                return Err(meta.error("duplicate argument"));
-            }
-            *slot = Some(meta.value()?.parse()?);
-            Ok(())
-        };
-        for (name, slot) in [
-            ("relationship", &mut relationship),
-            ("user", &mut user),
-            ("version", &mut version),
-            ("foreign_key", &mut foreign_key),
-            ("input", &mut input),
-        ] {
-            if meta.path.is_ident(name) {
-                return set(slot, &meta);
-            }
-        }
-        if meta.path.is_ident("icon") {
-            if icon.is_some() {
-                return Err(meta.error("duplicate argument"));
-            }
-            let value: Expr = meta.value()?.parse()?;
-            if let Expr::Lit(ExprLit { lit: Lit::Str(_), .. }) = value {
-                return Err(syn::Error::new_spanned(
-                    value,
-                    "`icon` takes an `Icon`, such as `icon = Icon::Newspaper`",
-                ));
-            }
-            icon = Some(value);
-            return Ok(());
-        }
-        if meta.path.is_ident("record_title_attribute") {
-            if record_title_attribute.is_some() {
-                return Err(meta.error("duplicate argument"));
-            }
-            record_title_attribute = Some(meta.value()?.parse()?);
-            return Ok(());
-        }
-        if meta.path.is_ident("database_transactions") {
-            let value: LitBool = meta
-                .value()?
-                .parse()
-                .map_err(|_| meta.error("`database_transactions` takes `true` or `false`"))?;
-            database_transactions = Some(value.value);
-            return Ok(());
-        }
-        for (name, flag) in [
-            ("without_projection", &mut without_projection),
-            ("without_version_check", &mut without_version_check),
-        ] {
-            if meta.path.is_ident(name) {
-                if !meta.input.is_empty() && !meta.input.peek(syn::Token![,]) {
-                    return Err(meta.error(format!("`{name}` takes no value")));
-                }
-                *flag = true;
-                return Ok(());
-            }
-        }
-        if meta.path.is_ident("title") {
-            if title.is_some() {
-                return Err(meta.error("duplicate argument"));
-            }
-            title = Some(meta.value()?.parse()?);
-            return Ok(());
-        }
-        Err(meta.error(
-            "unknown argument; expected `relationship`, `user`, `title`, `icon`, \
-             `record_title_attribute`, `foreign_key`, `without_projection`, `database_transactions`, `version`, \
-             `without_version_check` or `input`",
-        ))
-    });
-    parser.parse2(tokens)?;
+/// `#[halogen::relation_manager(..)]`, as darling reads it.
+#[derive(FromMeta)]
+struct ManagerArgs {
+    relationship: Path,
+    user: Option<Path>,
+    title: Option<PreservedStrExpr>,
+    icon: Option<PreservedStrExpr>,
+    record_title_attribute: Option<PreservedStrExpr>,
+    foreign_key: Option<Path>,
+    version: Option<Path>,
+    input: Option<Path>,
+    database_transactions: Option<bool>,
+    without_projection: Flag,
+    without_version_check: Flag,
+}
 
-    let relationship =
-        relationship.ok_or_else(|| syn::Error::new(Span::call_site(), format!("missing `relationship`: {USAGE}")))?;
+fn parse(tokens: TokenStream, model: Path, block: &ItemImpl) -> syn::Result<(Args, Manager)> {
+    let ManagerArgs {
+        relationship,
+        user,
+        title,
+        icon,
+        record_title_attribute,
+        foreign_key,
+        version,
+        input,
+        database_transactions,
+        without_projection,
+        without_version_check,
+    } = crate::args::parse(tokens)?;
+    let icon = icon.map(|icon| crate::args::icon("icon", icon.0)).transpose()?;
+    let title = crate::args::expr(title);
+    let record_title_attribute = crate::args::expr(record_title_attribute);
+    let (without_projection, without_version_check) =
+        (without_projection.is_present(), without_version_check.is_present());
+
     let mut owner = relationship.clone();
-    let relation = match owner.segments.pop().map(|pair| pair.into_value()) {
+    let relation = match owner.segments.pop() {
         Some(segment) if !owner.segments.is_empty() => segment.ident,
         _ => {
             return Err(syn::Error::new_spanned(
@@ -275,7 +224,6 @@ fn parse(tokens: TokenStream, model: Path, block: &ItemImpl) -> syn::Result<(Arg
         navigation: false,
         record_title_attribute,
         without_projection,
-        view: false,
         database_transactions,
         version,
         without_version_check,
@@ -496,7 +444,15 @@ pub(crate) fn mode(args: &Args, context: &Context, manager: &Manager) -> syn::Re
                 ) -> ::core::option::Option<T::Input> {
                     T::decode(value)
                 }
-                let value = decode(ResourceModel::#column, value).ok_or_else(|| ::laravel::abort(500))?;
+                let value = decode(ResourceModel::#column, value).ok_or_else(|| {
+                    ::laravel::Error::msg(::std::format!(
+                        "{}'s foreign key `{}::{}` doesn't hold the key of `{}`",
+                        ::core::stringify!(#resource),
+                        ::core::any::type_name::<ResourceModel>(),
+                        ::core::stringify!(#column),
+                        ::core::any::type_name::<OwnerModel>(),
+                    ))
+                })?;
                 through(&ResourceModel::#column, record.update()).#column(value).await?;
                 ::core::result::Result::Ok(())
             }
@@ -563,7 +519,12 @@ pub(crate) fn mode(args: &Args, context: &Context, manager: &Manager) -> syn::Re
                     _ => ::core::option::Option::None,
                 };
             },
-            quote!(, ::core::clone::Clone::clone(join_values.as_ref().ok_or_else(|| ::laravel::abort(500))?)),
+            quote!(, ::core::clone::Clone::clone(join_values.as_ref().ok_or_else(|| {
+                ::laravel::Error::msg(::std::format!(
+                    "{} attaches with the join row's values, which it reads only for `AttachAction`",
+                    ::core::stringify!(#resource),
+                ))
+            })?)),
         ),
         None => (quote!(let _ = input;), TokenStream::new()),
     };

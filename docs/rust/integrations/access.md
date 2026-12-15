@@ -11,21 +11,21 @@ prerequisites:
   - integrations
 ---
 
-Give a client a personal access token that can read orders and products. Its owner keeps control of the grant and can revoke it from their account. See [APIs and AI](index.md) for how a resource, token and user policy limit each request.
+Give a client a personal access token that reads orders and products. Its owner keeps control of the grant and revokes it from their account. [APIs and AI](index.md) explains how a resource, a token and the user's policy each limit a request.
 
 ## Register the token store
 
-Run `laravel halogen:install --ai` and apply the migrations. In `panel`, register `AccessToken` and the two resources. Import `laravel::time::ToSpan` to set the lifetime with `30.days()`.
+Run `laravel halogen:install --ai` and apply the migrations. In `panel`, register `AccessToken` and the two resources, with `laravel::time::ToSpan` in scope for `30.days()`.
 
 ::include[../../../rust/examples/shop/docs/integrations/src/access.rs#integrations/access/1]{meta='title="src/admin/mod.rs"'}
 
-`Mcp::token_prefix` changes the default `halogen_` prefix to `shop_`. `Mcp::max_token_lifetime` lowers the maximum from 90 to 30 days. Every token expires, even when the user leaves the maximum in place.
+`Mcp::token_prefix` replaces the default `halogen_` prefix with `shop_`, and `Mcp::max_token_lifetime` lowers the longest lifetime from 90 days to 30. Every token expires, even under the default.
 
-The generated `AccessToken` model maps to `halogen_access_tokens`. `#[halogen::access_token(user = User)]` implements `AccessTokenStore` for Shop's user type.
+The generated `AccessToken` model maps to `halogen_access_tokens`. It derives `halogen::AccessTokenStore` after its `#[model(..)]`, and `#[access_token(user = User)]` names Shop's user type; the derive implements `halogen::store::AccessTokenStore` with queries that each filter a user's tokens by the user's key.
 
 ::include[../../../rust/examples/shop/src/models/access_token.rs#integrations/access/2]{meta='title="src/models/access_token.rs"'}
 
-The row holds a ULID, owner, name, SHA-256 hash and `Json<Grant>`. The model skips `token_hash` during serialization. Separate timestamps track expiry, last use and revocation. Halogen records use at most once a minute. Deleting a user removes their tokens.
+A row holds a ULID, its owner, a name, the secret's SHA-256 hash and a `Json<Grant>`, and the model leaves `token_hash` out of its JSON. Timestamps keep the expiry, the last use and the revocation, and Halogen records a use at most once a minute. Deleting a user deletes their tokens.
 
 ## Choose the scopes
 
@@ -36,76 +36,76 @@ The row holds a ULID, owner, name, SHA-256 hash and `Json<Grant>`. The model ski
 | `Scope::Delete` | Delete |
 | `Scope::Actions` | Run actions |
 
-The `read_orders` helper returns a `Grant` with one scope. `only` limits it to two resource slugs.
+The `read_orders` helper returns a `Grant` of one scope, which `only` narrows to two resources' slugs.
 
 ::include[../../../rust/examples/shop/docs/integrations/src/access.rs#integrations/access/3]{meta='title="src/admin/ai_access.rs"'}
 
-The grant contains `read:orders` and `read:products`. A bare `read` covers all resources. There is no wildcard syntax.
+The grant holds `read:orders` and `read:products`. A bare `read` covers every resource, and there is no wildcard.
 
 ## How a grant meets the policies
 
-`halogen::ai::can` checks exposure first, then the grant, then the user's policy. Its result distinguishes a closed operation, a missing scope and a policy denial.
+`halogen::ai::can` checks the resource's exposure first, then the grant, then the user's policy, and its answer tells a closed operation, a missing scope and a policy's denial apart.
 
-Resource and tenant scopes limit the records a client can reach. The policy checks the requested record too. For example, Shop staff can't delete an order even with `Scope::Delete`.
+The resource's and the tenant's scopes bound the records that a client reaches, and the policy checks the requested record too: Shop's staff can't delete an order, even with `Scope::Delete`.
 
-Users manage their own grants. Managing another user's access requires `revoke_ai_access` on the [user policy](../users-and-access/policies.md#resource-abilities). The default is denial.
+Users manage their own grants. Managing another user's access needs `revoke_ai_access` on the [user policy](../users-and-access/policies.md#resource-abilities), which denies by default.
 
 ## Offer tokens on the account page [#let-users-create-tokens]
 
-The profile generator includes `AiAccess`. On your [profile page](../users-and-access/profile.md), put it after the name and email inputs. The `components` function takes and returns `Form<Profile>`.
+The profile generator includes `AiAccess`. On your [profile page](../users-and-access/profile.md), put it after the name and email inputs, in the `components` function that takes and returns `Form<Profile>`.
 
 ::include[../../../rust/examples/shop/docs/integrations/src/access.rs#integrations/access/4]{meta='title="src/admin/pages/profile.rs"'}
 
-The token store supplies the list of personal tokens. Each row shows creation, last use, expiry and **Revoke**. The OAuth store supplies connected clients.
+The token store lists the personal tokens, each row with its creation, last use, expiry and **Revoke**, and the OAuth store lists the connected clients.
 
-To create a token, enter a name and choose the scopes, resources and expiry. The dialog offers only allowed choices. The lifetime options are 7, 30 or 90 days up to the configured limit. With Shop's 30-day cap the first two qualify. The server rechecks the selection and returns 422 for invalid choices.
+To create a token, the user enters a name and chooses its scopes, resources and expiry, from the choices allowed to them. The lifetimes are 7, 30 and 90 days, up to the configured limit, so Shop offers the first two. The server checks the choice again and answers a wrong one with a `422`.
 
-Creation requires recent password confirmation. Copy the secret before closing the dialog. The response sets `Cache-Control: no-store` and the account page never returns the secret again. Keep it out of logs, URLs and browser storage.
+Creating a token needs a recent password confirmation. The user copies the secret before closing the dialog: the response sets `Cache-Control: no-store`, and the account page never shows the secret again. Keep it out of logs, URLs and browser storage.
 
 ## Send the bearer credential
 
-Send the credential in the `Authorization` header.
+A client sends the credential in the `Authorization` header.
 
 ```text
 Authorization: Bearer shop_01JF8Z7W2M3K4Q5R6S7T8V9W0X...
 ```
 
-A token contains a prefix, ULID, random secret and checksum. Halogen parses it from the end, so changing the prefix leaves existing tokens usable. It rejects malformed values before lookup and compares hashes in constant time.
+A token is a prefix, a ULID, a random secret and a checksum. Halogen parses it from the end, so a changed prefix leaves the existing tokens working. It refuses a malformed value before any lookup, and compares hashes in constant time.
 
-A missing, expired or revoked token gets a 401 challenge.
+A missing, expired or revoked token gets a `401` challenge.
 
 ```text
 WWW-Authenticate: Bearer resource_metadata="https://shop.example.com/.well-known/oauth-protected-resource/admin/mcp", scope="read"
 ```
 
-Insufficient scope returns 403 with `insufficient_scope`. Issue a separate token for a wider grant. OAuth clients ask for additional consent. See [Connect clients](../../shared/connect-clients.md).
+A scope that the token lacks gets a `403` with `insufficient_scope`. A wider grant takes another token, and an OAuth client asks for more consent: see [Connect clients](../../shared/connect-clients.md).
 
 ## Revoke a token
 
-**Revoke** takes effect on the next request. To let an admin revoke a colleague's token, require access to the member's record and implement `UserPolicy::revoke_ai_access`. This policy checks the acting user's role.
+**Revoke** takes effect on the next request. To let an admin revoke a colleague's token, give them access to the member's record and implement `UserPolicy::revoke_ai_access`, which here checks the acting user's role.
 
 ::include[../../../rust/examples/shop/docs/integrations/src/access.rs#integrations/access/7]{meta='title="src/policies/user.rs"'}
 
-The member's record page offers revocation only. Reserve the slugs `access-tokens` and `ai-clients` for these operations. `halogen:prune` removes credentials more than a day after expiry or revocation.
+The member's record page offers revocation alone, under the reserved slugs `access-tokens` and `ai-clients`. `halogen:prune` deletes credentials a day after they expire or are revoked.
 
 ## Follow token and client events
 
-Halogen logs [security events](../reference/events.md#security-events) through tracing before dispatching them to listeners. Token events carry identifiers and grant metadata. A refused grant records the reason without the assertion. Events with an actor can appear in the [activity log](../resources/activity-log.md) without a record.
+Halogen logs [security events](../reference/events.md#security-events) through `tracing` before it dispatches them. Token events carry identifiers and the grant's metadata, and a refused grant records its reason without the assertion. An event with an actor may show in the [activity log](../resources/activity-log.md) without a record.
 
 | Event | Dispatched when | Payload beyond `panel: String` | Level |
 |---|---|---|---|
 | `AccessTokenCreated` | A user creates a personal token | `actor: Value`, `token: String`, `name: String`, `grant: Grant`, `expires_at: Timestamp` | `info` |
-| `AccessTokenRevoked` | A user or administrator revokes a token | `actor: Value`, `user: Value`, `token: String` | `info` |
-| `AiClientAuthorized` | Consent or an identity provider grants client access | `actor: Value`, `client: String`, `grant: Grant`, `issuer: Option<String>` | `info` |
-| `AiClientRevoked` | A user or administrator revokes client access and its tokens | `actor: Value`, `user: Value`, `client: String` | `info` |
-| `AiScopeElevated` | A user grants additional scopes | `actor: Value`, `client: String`, `added: Grant` | `info` |
-| `AiGrantRefused` | An identity-provider grant is refused | `issuer: Option<String>`, `client: String`, `reason: String`, `ip: String` | `warn` |
+| `AccessTokenRevoked` | A user or an administrator revokes a token | `actor: Value`, `user: Value`, `token: String` | `info` |
+| `AiClientAuthorized` | A consent or an identity provider grants a client access | `actor: Value`, `client: String`, `grant: Grant`, `issuer: Option<String>` | `info` |
+| `AiClientRevoked` | A user or an administrator revokes a client's access and its tokens | `actor: Value`, `user: Value`, `client: String` | `info` |
+| `AiScopeElevated` | A user grants more scopes | `actor: Value`, `client: String`, `added: Grant` | `info` |
+| `AiGrantRefused` | An identity provider's grant is refused | `issuer: Option<String>`, `client: String`, `reason: String`, `ip: String` | `warn` |
 
-Use the event fake and `assert_security_event` to [check token creation](../testing/mcp.md#create-an-access-token).
+The event fake and `assert_security_event` [check a token's creation](../testing/mcp.md#create-an-access-token).
 
 ## Test token authentication
 
-Use `app.halogen().access_token(&user)` to set scopes, resource limits and expiry in a test. Check an allowed read and a denied write. Change the user's access after creation and repeat the call to verify that the policy still applies.
+`app.halogen().access_token(&user)` sets a test token's scopes, resources and expiry. Check an allowed read and a refused write, then change the user's access and call again, which the policy still decides.
 
 ## See also
 

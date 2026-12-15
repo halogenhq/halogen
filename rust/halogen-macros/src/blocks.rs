@@ -1,9 +1,12 @@
 use proc_macro2::TokenStream;
 use quote::{format_ident, quote};
+use serde_derive_internals::ast as serde;
+use serde_derive_internals::attr::TagType;
 use syn::ext::IdentExt;
-use syn::{Attribute, Data, DeriveInput, Fields, Ident, LitStr};
+use syn::{Data, DeriveInput, Fields, Ident};
 
 use crate::options::label;
+use crate::serde_names::snake_case;
 
 const TAGGING: &str = "`halogen::Blocks` needs `#[serde(tag = \"type\", content = \"data\")]`, as a builder reads and writes `{ \"type\": .., \"data\": .. }` blocks";
 
@@ -19,21 +22,26 @@ pub(crate) fn expand(item: TokenStream) -> syn::Result<TokenStream> {
             "an enum of blocks can't have generic parameters",
         ));
     }
-    let Data::Enum(data) = &input.data else {
+    if !matches!(input.data, Data::Enum(_)) {
         return Err(syn::Error::new_spanned(
             ident,
             "`halogen::Blocks` derives on an enum whose variants each hold a block, such as `enum ContentBlock { Heading(HeadingBlock) }`",
         ));
-    };
-    let serde = Serde::of(&input.attrs)?;
-    if serde.tag.as_deref() != Some("type") || serde.content.as_deref() != Some("data") {
-        return Err(syn::Error::new_spanned(ident, TAGGING));
     }
+    let container = crate::serde_names::container(&input)?;
+    match container.attrs.tag() {
+        TagType::Adjacent { tag, content } if tag == "type" && content == "data" => {}
+        _ => return Err(syn::Error::new_spanned(ident, TAGGING)),
+    }
+    let serde::Data::Enum(serde_variants) = &container.data else {
+        unreachable!("the blocks are an enum");
+    };
 
     let mut keys = Vec::new();
     let mut decodes = Vec::new();
     let mut encodes = Vec::new();
-    for variant in &data.variants {
+    for serde_variant in serde_variants {
+        let variant = serde_variant.original;
         let Fields::Unnamed(fields) = &variant.fields else {
             return Err(variant_error(variant));
         };
@@ -41,10 +49,16 @@ pub(crate) fn expand(item: TokenStream) -> syn::Result<TokenStream> {
             return Err(variant_error(variant));
         };
         let (variant_ident, ty) = (&variant.ident, &field.ty);
-        let name = match Serde::of(&variant.attrs)?.rename {
-            Some(rename) => rename,
-            None => serde.rename_all.apply(&variant_ident.unraw().to_string()),
-        };
+        if serde_variant.attrs.skip_deserializing() {
+            encodes.push(quote! {
+                Self::#variant_ident(data) => {
+                    let _ = data;
+                    return Value::Null;
+                }
+            });
+            continue;
+        }
+        let name = &serde_variant.attrs.name().deserialize_name().value;
         let label = label(variant)?;
         let key = key_ident(variant_ident);
         let doc = format!("The `{name}` block, which a builder's `block` takes.");
@@ -116,102 +130,8 @@ fn variant_error(variant: &syn::Variant) -> syn::Error {
 
 /// The variant's name in snake case, as `two_columns` for `TwoColumns`, raw when it is a keyword.
 fn key_ident(variant: &Ident) -> Ident {
-    let name = RenameAll::SnakeCase.apply(&variant.unraw().to_string());
+    let name = snake_case(&variant.unraw().to_string());
     syn::parse_str::<Ident>(&name).unwrap_or_else(|_| format_ident!("r#{name}"))
-}
-
-/// What serde's attributes on the enum, or on a variant, say about its tags.
-#[derive(Default)]
-struct Serde {
-    tag: Option<String>,
-    content: Option<String>,
-    rename: Option<String>,
-    rename_all: RenameAll,
-}
-
-impl Serde {
-    fn of(attrs: &[Attribute]) -> syn::Result<Self> {
-        let mut serde = Self::default();
-        for attr in attrs.iter().filter(|attr| attr.path().is_ident("serde")) {
-            attr.parse_nested_meta(|meta| {
-                let string = |meta: &syn::meta::ParseNestedMeta| -> syn::Result<String> {
-                    let value: LitStr = meta.value()?.parse().map_err(|_| {
-                        meta.error("`halogen::Blocks` reads a variant's tag from a plain `rename` or `rename_all`")
-                    })?;
-                    Ok(value.value())
-                };
-                if meta.path.is_ident("tag") {
-                    serde.tag = Some(string(&meta)?);
-                } else if meta.path.is_ident("content") {
-                    serde.content = Some(string(&meta)?);
-                } else if meta.path.is_ident("rename") {
-                    serde.rename = Some(string(&meta)?);
-                } else if meta.path.is_ident("rename_all") {
-                    let rule = string(&meta)?;
-                    serde.rename_all = RenameAll::parse(&rule)
-                        .ok_or_else(|| meta.error(format!("unknown rename rule `rename_all = \"{rule}\"`")))?;
-                } else if meta.input.peek(syn::Token![=]) {
-                    meta.value()?.parse::<syn::Expr>()?;
-                } else if meta.input.peek(syn::token::Paren) {
-                    meta.input.parse::<proc_macro2::Group>()?;
-                }
-                Ok(())
-            })?;
-        }
-        Ok(serde)
-    }
-}
-
-/// serde's `rename_all` rules for variants, which name a variant's tag.
-#[derive(Clone, Copy, Default)]
-pub(crate) enum RenameAll {
-    #[default]
-    None,
-    LowerCase,
-    UpperCase,
-    CamelCase,
-    SnakeCase,
-    ScreamingSnakeCase,
-    KebabCase,
-    ScreamingKebabCase,
-}
-
-impl RenameAll {
-    fn parse(rule: &str) -> Option<Self> {
-        Some(match rule {
-            "lowercase" => Self::LowerCase,
-            "UPPERCASE" => Self::UpperCase,
-            "PascalCase" => Self::None,
-            "camelCase" => Self::CamelCase,
-            "snake_case" => Self::SnakeCase,
-            "SCREAMING_SNAKE_CASE" => Self::ScreamingSnakeCase,
-            "kebab-case" => Self::KebabCase,
-            "SCREAMING-KEBAB-CASE" => Self::ScreamingKebabCase,
-            _ => return None,
-        })
-    }
-
-    pub(crate) fn apply(self, variant: &str) -> String {
-        match self {
-            Self::None => variant.to_owned(),
-            Self::LowerCase => variant.to_ascii_lowercase(),
-            Self::UpperCase => variant.to_ascii_uppercase(),
-            Self::CamelCase => variant[..1].to_ascii_lowercase() + &variant[1..],
-            Self::SnakeCase => {
-                let mut snake = String::new();
-                for (index, character) in variant.char_indices() {
-                    if index > 0 && character.is_uppercase() {
-                        snake.push('_');
-                    }
-                    snake.push(character.to_ascii_lowercase());
-                }
-                snake
-            }
-            Self::ScreamingSnakeCase => Self::SnakeCase.apply(variant).to_ascii_uppercase(),
-            Self::KebabCase => Self::SnakeCase.apply(variant).replace('_', "-"),
-            Self::ScreamingKebabCase => Self::ScreamingSnakeCase.apply(variant).replace('_', "-"),
-        }
-    }
 }
 
 #[cfg(test)]
@@ -243,12 +163,23 @@ mod tests {
 
     #[test]
     fn serde_rules_name_variants_as_serde_does() {
-        let names = |rule: &str| RenameAll::parse(rule).unwrap().apply("TwoColumns");
-        assert_eq!(names("PascalCase"), "TwoColumns");
-        assert_eq!(names("lowercase"), "twocolumns");
-        assert_eq!(names("camelCase"), "twoColumns");
-        assert_eq!(names("snake_case"), "two_columns");
-        assert_eq!(names("SCREAMING-KEBAB-CASE"), "TWO-COLUMNS");
+        let tokens = expand(quote!(
+            #[derive(Serialize, Deserialize)]
+            #[serde(tag = "type", content = "data", rename_all = "SCREAMING-KEBAB-CASE")]
+            pub enum ContentBlock {
+                TwoColumns(Columns),
+                #[serde(skip)]
+                Draft(Draft),
+            }
+        ))
+        .unwrap()
+        .to_string();
+        assert!(
+            tokens.contains("Block :: new (\"TWO-COLUMNS\" , \"Two columns\")"),
+            "{tokens}"
+        );
+        assert!(!tokens.contains("const draft"), "{tokens}");
+        assert!(tokens.contains("Self :: Draft (data)"), "{tokens}");
     }
 
     #[test]

@@ -80,7 +80,8 @@ use crate::models::User;
 
 /// A notification that a user keeps in the panel's notifications, which `halogen::Database` stores.
 #[model(table = \"notifications\")]
-#[halogen::database_notification(user = User)]
+#[derive(halogen::DatabaseNotificationStore)]
+#[database_notification(user = User)]
 pub struct DatabaseNotification {{
     pub id: Ulid,
     pub user_id: {ty},
@@ -124,7 +125,7 @@ use laravel::time::Timestamp;
 
 /// The draft of a collaborative field of a record, which its open forms write together until one saves.
 #[model(table = \"halogen_collaboration_drafts\")]
-#[halogen::collaboration_draft]
+#[derive(halogen::CollaborationDraftStore)]
 pub struct CollaborationDraft {
     pub id: Ulid,
     pub panel: String,
@@ -210,7 +211,8 @@ use crate::models::User;
 
 /// A personal access token, with which an AI client acts as its user, within the token's grant.
 #[model(table = \"halogen_access_tokens\")]
-#[halogen::access_token(user = User)]
+#[derive(halogen::AccessTokenStore)]
+#[access_token(user = User)]
 pub struct AccessToken {{
     pub id: Ulid,
     pub user_id: {ty},
@@ -280,7 +282,8 @@ use crate::models::User;
 /// A client of the panel's OAuth server, known by its metadata document or registered, which holds
 /// the server's store.
 #[model(table = \"halogen_oauth_clients\")]
-#[halogen::oauth_store(user = User)]
+#[derive(halogen::OauthStore)]
+#[oauth(user = User)]
 pub struct OauthClient {
     pub id: Ulid,
     pub client_id: String,
@@ -500,7 +503,8 @@ use crate::models::User;
 
 /// A list's state that a user keeps under a name, which the list's Views menu applies.
 #[model(table = \"saved_views\")]
-#[halogen::saved_view(user = User)]
+#[derive(halogen::SavedViewStore)]
+#[saved_view(user = User)]
 pub struct SavedView {{
     pub id: Ulid,
     pub user_id: {ty},
@@ -563,7 +567,8 @@ use crate::models::User;
 
 /// An entry of the panel's activity log: who did what to which record, and which fields changed.
 #[model(table = \"activity_log\")]
-#[halogen::activity_log(user = User)]
+#[derive(halogen::ActivityLogStore)]
+#[activity_log(user = User)]
 pub struct ActivityEntry {{
     pub id: Ulid,
     pub user_id: Option<{ty}>,
@@ -630,7 +635,8 @@ use crate::models::User;
 /// A message of a discussion of a record or a page, in Markdown, which may reply to another and
 /// mention users.
 #[model(table = \"halogen_discussion_messages\")]
-#[halogen::discussion(user = User)]
+#[derive(halogen::DiscussionStore)]
+#[discussion(user = User)]
 pub struct DiscussionMessage {{
     pub id: Ulid,
     pub user_id: Option<{ty}>,

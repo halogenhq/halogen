@@ -40,7 +40,7 @@
 //! | `fn modify_global_search_query(query: Builder<Post>, search: &str) -> Builder<Post>` | The query as it is, after the scope and the terms |
 //! | `fn global_search_result_title(record: &Post) -> String` | The record's title, as its pages show it |
 //! | `fn global_search_result_details(record: &Post) -> Vec<(Label, String)>` | None, each label words or a catalog's key |
-//! | `fn global_search_result_url(record: &Post) -> Option<String>` | The View page when `view = true` and the policy allows it, else the Edit page |
+//! | `fn global_search_result_url(record: &Post) -> Option<String>` | The View page when the policy has a `view` that allows it, else the Edit page |
 //! | `fn global_search_result_actions() -> Vec<UrlAction<Post>>` | None |
 //!
 //! A custom URL replaces the page's for a record that the policy already admits, and must be
