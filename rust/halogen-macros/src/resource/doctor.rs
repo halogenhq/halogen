@@ -7,7 +7,7 @@ use crate::args::Args;
 
 /// The body of a resource's `doctor`: its model's table, read through the model's connection with
 /// laravel-rust's schema inspection, the rows it holds, and how the resource reads it.
-pub(super) fn doctor(args: &Args) -> TokenStream {
+pub(super) fn doctor(args: &Args, user: &syn::Path) -> TokenStream {
     let policy = args
         .policy
         .as_ref()
@@ -15,7 +15,7 @@ pub(super) fn doctor(args: &Args) -> TokenStream {
     let policy_name = quote!(#policy).to_string().replace(' ', "");
     let method = |method: &str| format!("{policy_name}::{method}");
     let (view, update) = (method("view"), method("update"));
-    let view = quote!(("view", ::std::string::String::from(if declares_view() { #view } else { #update })));
+    let view = quote!(("view", ::std::string::String::from(if declares_view(::core::marker::PhantomData::<#user>) { #view } else { #update })));
     let abilities = [
         ("view_any", "view_any"),
         ("create", "create"),
