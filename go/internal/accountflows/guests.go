@@ -101,13 +101,16 @@ func GuestSchema(resource schema.Resource) schema.Resource {
 // table leaves out.
 func (a *Accounts[U]) GuestQuery(r *web.Request, query schema.TableQuery, table schema.Table) schema.TableQuery {
 	if a.IsGuestRead(r) {
-		for name := range query.Filters {
-			if name == "tab" {
-				continue
-			}
-			if !slices.ContainsFunc(table.Filters, func(f schema.Filter) bool { return f.Name == name }) {
-				delete(query.Filters, name)
-			}
+		return guestQuery(query, table)
+	}
+
+	return query
+}
+
+func guestQuery(query schema.TableQuery, table schema.Table) schema.TableQuery {
+	for name := range query.Filters {
+		if !slices.ContainsFunc(table.Filters, func(f schema.Filter) bool { return f.Name == name }) {
+			delete(query.Filters, name)
 		}
 	}
 
