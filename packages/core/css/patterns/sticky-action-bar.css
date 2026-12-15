@@ -1,34 +1,32 @@
 /*
  * The sticky action bar: a form's actions, held at the bottom of the window while the form scrolls, above the safe
- * area. It spans the page's padding, with its buttons inset by it, so they stay where the form's cards start. At rest
- * it is the form's last row; while it sticks, its row takes the chrome's tone under a hairline. An engine without
- * scroll-state queries draws them at rest too. While one is on the page, the document scrolls a focused control clear
- * of it (`--sticky-offset-bottom`, which `tokens.css` reads), and toasts rise above it by `--toast-offset-bottom`, so
- * that neither the focus nor a toast hides under the form's actions. Its tone mixes the page's colour in Oklab, where
- * every engine keeps a near-grey's hue: a polar space's mix with `transparent` loses it in Chromium.
+ * area. At rest it is the form's last row, which starts where the form's cards do. While the window holds it, which
+ * core's `watchStuck` marks with `data-stuck` since not every engine has scroll-state queries, it takes the chrome's
+ * tone under a hairline, from one side of its frame to the other. While one is on the page, the document scrolls a
+ * focused control clear of it (`--sticky-offset-bottom`, which `tokens.css` reads), and toasts rise above it by
+ * `--toast-offset-bottom`, so that neither the focus nor a toast hides under the form's actions. Its tone mixes the
+ * page's colour in Oklab, where every engine keeps a near-grey's hue: a polar space's mix with `transparent` loses it
+ * in Chromium.
  */
 
 @utility sticky-action-bar {
-    --sticky-action-bar-bleed-start: var(--page-padding);
-    --sticky-action-bar-bleed-end: var(--page-padding);
-    @apply sticky bottom-0 z-sticky;
-    container: sticky-action-bar / scroll-state;
-    margin-inline: calc(var(--sticky-action-bar-bleed-start) * -1) calc(var(--sticky-action-bar-bleed-end) * -1);
+    --sticky-action-bar-tone: color-mix(in oklab, var(--background) 92%, transparent);
+    @apply sticky bottom-0 z-sticky flex flex-wrap items-center justify-end gap-2;
+    padding-block: --spacing(3) calc(--spacing(3) + env(safe-area-inset-bottom));
+
+    &[data-stuck]::before {
+        @apply absolute inset-y-0 -z-1 border-t border-t-border bg-(--sticky-action-bar-tone) backdrop-blur-sm;
+        content: '';
+        inset-inline: calc(var(--sticky-action-bar-bleed-start, var(--page-padding)) * -1)
+            calc(var(--sticky-action-bar-bleed-end, var(--page-padding)) * -1);
+    }
 }
 
-@utility sticky-action-bar-row {
-    --sticky-action-bar-tone: color-mix(in oklab, var(--background) 92%, transparent);
-    @apply flex flex-wrap items-center justify-end gap-2 border-t border-t-transparent;
-    padding-block: --spacing(3) calc(--spacing(3) + env(safe-area-inset-bottom));
-    padding-inline: var(--sticky-action-bar-bleed-start) var(--sticky-action-bar-bleed-end);
-
-    @supports not (container-type: scroll-state) {
-        @apply border-t-border bg-(--sticky-action-bar-tone) backdrop-blur-sm;
-    }
-
-    @container sticky-action-bar scroll-state(stuck: bottom) {
-        @apply border-t-border bg-(--sticky-action-bar-tone) backdrop-blur-sm;
-    }
+/* The column that a page lies in, which cuts the bar at its sides however narrow the page is. */
+@utility sticky-action-bar-frame {
+    --sticky-action-bar-bleed-start: 100vw;
+    --sticky-action-bar-bleed-end: 100vw;
+    @apply overflow-x-clip;
 }
 
 /* From `lg`, where a sub-navigation is a column beside the page, the bar stops at the gap on the column's side. */

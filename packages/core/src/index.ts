@@ -121,6 +121,7 @@ export { recordKey, recordUrl, breadcrumbItems, recordTitle, cellState } from '.
 export { formDraftKey, restoreDraft, rememberDraft } from './remember';
 export { foldSearch } from './search-fold';
 export { watchSlowVisits } from './slow-visits';
+export { watchStuck } from './stuck';
 export {
     MIN_COLUMN_WIDTH,
     MAX_COLUMN_WIDTH,

@@ -168,12 +168,7 @@ for (const { width, height, touch, density, colorScheme, webkit } of VARIANTS) {
             // Shot where the window holds it over the form, stuck under its edge, as the top bar is: an element's shot
             // scrolls the bar into view, to its place at the form's end, where it rests.
             const bar = tab.locator('[data-sticky-action-bar]');
-            await expect
-                .poll(
-                    () => bar.evaluate((stuck) => getComputedStyle(stuck.firstElementChild!).borderTopColor),
-                    'it sticks',
-                )
-                .not.toBe('rgba(0, 0, 0, 0)');
+            await expect(bar).toHaveAttribute('data-stuck');
             const clip = await bar.evaluate((stuck) => {
                 const { x, y, width, height } = stuck.getBoundingClientRect();
                 return { x, y, width, height };

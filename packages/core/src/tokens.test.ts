@@ -210,37 +210,30 @@ describe('sticky layers', () => {
         );
     });
 
-    it("draws the action bar's hairline and tone only while it sticks, across the page's padding", async () => {
-        const built = await stylesheet(['sticky-action-bar', 'sticky-action-bar-row']);
+    it("draws the action bar's hairline and tone only while it sticks, from side to side of its frame", async () => {
+        const built = await stylesheet(['sticky-action-bar', 'sticky-action-bar-frame']);
         const bar = declarations(built, '.sticky-action-bar');
-        expect(bar.get('container')).toBe('sticky-action-bar / scroll-state');
-        expect(bar.get('--sticky-action-bar-bleed-start')).toBe('var(--page-padding)');
-        expect(bar.get('margin-inline')).toBe(
-            'calc(var(--sticky-action-bar-bleed-start) * -1) calc(var(--sticky-action-bar-bleed-end) * -1)',
+        expect(bar.get('position')).toBe('sticky');
+        expect(bar.has('background-color')).toBe(false);
+        expect(bar.has('border-top-color')).toBe(false);
+        const stuck = declarations(built, '.sticky-action-bar[data-stuck]::before');
+        expect(stuck.get('border-top-color')).toBe('var(--border)');
+        expect(stuck.get('background-color')).toBe('var(--sticky-action-bar-tone)');
+        expect(stuck.get('inset-inline')).toBe(
+            'calc(var(--sticky-action-bar-bleed-start, var(--page-padding)) * -1) calc(var(--sticky-action-bar-bleed-end, var(--page-padding)) * -1)',
         );
+        const frame = declarations(built, '.sticky-action-bar-frame');
+        expect(frame.get('--sticky-action-bar-bleed-start')).toBe('100vw');
+        expect(frame.get('overflow-x')).toBe('clip');
         const besideColumn = "[data-halogen-sub-navigation='start'] [data-sticky-action-bar]";
         expect(
             declarations(built, besideColumn, '@media (width >= 64rem)').get('--sticky-action-bar-bleed-start'),
         ).toBe('var(--region-gap)');
-
-        const row = declarations(built, '.sticky-action-bar-row');
-        expect(row.get('padding-inline')).toBe(
-            'var(--sticky-action-bar-bleed-start) var(--sticky-action-bar-bleed-end)',
-        );
-        expect(row.get('border-top-color')).toBe('transparent');
-        expect(row.has('background-color')).toBe(false);
-        const stuck = '@container sticky-action-bar scroll-state(stuck: bottom)';
-        // An engine without the query draws them at rest too.
-        for (const query of [stuck, '@supports not (container-type: scroll-state)']) {
-            const drawn = declarations(built, '.sticky-action-bar-row', query);
-            expect(drawn.get('border-top-color'), query).toBe('var(--border)');
-            expect(drawn.get('background-color'), query).toBe('var(--sticky-action-bar-tone)');
-        }
     });
 
     it("mixes the action bar's tone in Oklab, where every engine keeps the page colour's hue (UX-082)", async () => {
-        const row = declarations(await stylesheet(['sticky-action-bar-row']), '.sticky-action-bar-row');
-        expect(row.get('--sticky-action-bar-tone')).toBe('color-mix(in oklab, var(--background) 92%, transparent)');
+        const bar = declarations(await stylesheet(['sticky-action-bar']), '.sticky-action-bar');
+        expect(bar.get('--sticky-action-bar-tone')).toBe('color-mix(in oklab, var(--background) 92%, transparent)');
     });
 
     it("keeps a banner's actions on its text's row while the row holds them, whatever its container (UX-084)", async () => {
