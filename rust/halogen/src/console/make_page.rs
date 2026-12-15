@@ -769,7 +769,7 @@ mod tests {
         );
         assert!(page.contains("impl halogen::Page for EditProfilePage {"));
         assert!(page.contains("TextInput::new(Profile::current_password)"));
-        assert!(page.contains("halogen::check_current_password(user, "));
+        assert!(page.contains("halogen::auth::check_current_password(user, "));
         assert!(page.contains("Rule::unique(User::email).ignore(user.id)"));
         assert!(page.contains(".email_verified_at(None::<Timestamp>)"));
         assert!(page.contains("AiAccess::new(),"), "{page}");

@@ -25,12 +25,12 @@ use serde_json::{Map, Value};
 use crate::cluster::ClusterInfo;
 use crate::custom::{CustomPage, RegisteredPage};
 use crate::dashboard::{Dashboard, RegisteredDashboard};
+use crate::http::routes::PANEL_SEGMENTS;
 use crate::page::{AnyPage, Page, Registered};
 use crate::panel;
 use crate::plugin::{AssetModule, Target};
 use crate::renderer::PanelRenderer;
 use crate::resource::Resource;
-use crate::routes::PANEL_SEGMENTS;
 use crate::schema::{self, ActionItem, names};
 use crate::widgets::WidgetConfiguration;
 

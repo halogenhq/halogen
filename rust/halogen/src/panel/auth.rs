@@ -23,10 +23,7 @@ use crate::auth::{
     PanelResetPassword, Registration, RequestPasswordReset, ResetPassword, confirmation, timebox,
 };
 use crate::http::PanelUser;
-use crate::http::handlers::verification::Verification;
-use crate::http::handlers::{
-    auth as login, email_changes, impersonations, password_resets, registrations, social_logins,
-};
+use crate::http::routes::{self, Verification};
 use crate::panel_id::{Admin, PanelId};
 use crate::resource::Resource;
 use crate::schema::Icon;
@@ -74,7 +71,7 @@ pub(crate) struct Profile {
 impl<U: Authenticatable + Serialize> Default for Auth<U> {
     fn default() -> Self {
         Self {
-            login: Some(login::routes::<PanelLogin<U>, Admin>),
+            login: Some(routes::login::<PanelLogin<U>, Admin>),
             password_reset: None,
             registration: None,
             email_change: None,
@@ -130,7 +127,7 @@ impl<U: Authenticatable + Serialize, I: PanelId> Panel<U, I> {
     /// a notice above the fields or a captcha.
     pub fn login<P: Login<User = U>>(mut self) -> Self {
         self.checks.sets("login");
-        self.auth.login = Some(login::routes::<P, I>);
+        self.auth.login = Some(routes::login::<P, I>);
         self.bind(LOGIN_PAGE);
         self
     }
@@ -168,7 +165,7 @@ impl<U: Authenticatable + Serialize, I: PanelId> Panel<U, I> {
         for<'a> &'a U: Into<Address>,
     {
         self.checks.sets("password_reset");
-        self.auth.password_reset = Some(password_resets::routes::<Q, R, I>);
+        self.auth.password_reset = Some(routes::password_reset::<Q, R, I>);
         self.bind("its password reset");
         self
     }
@@ -197,7 +194,7 @@ impl<U: Authenticatable + Serialize, I: PanelId> Panel<U, I> {
     /// [`Registered`](crate::events::Registered).
     pub fn registration<P: Registration<User = U>>(mut self) -> Self {
         self.checks.sets("registration");
-        self.auth.registration = Some(registrations::routes::<P, I>);
+        self.auth.registration = Some(routes::registration::<P, I>);
         self.bind("its registration");
         self
     }
@@ -223,9 +220,9 @@ impl<U: Authenticatable + Serialize, I: PanelId> Panel<U, I> {
         for<'a> &'a U: Into<Address>,
     {
         self.auth.email_change = Some(EmailChangeRoutes {
-            verify: email_changes::verify_routes::<U, I>,
-            revert: email_changes::revert_routes::<U, I>,
-            links: crate::auth::email_change::links::<U, I>,
+            verify: routes::email_change_verify::<U, I>,
+            revert: routes::email_change_revert::<U, I>,
+            links: routes::email_change_links::<U, I>,
         });
         self.bind("its email change verification");
         self
@@ -266,7 +263,7 @@ impl<U: Authenticatable + Serialize, I: PanelId> Panel<U, I> {
         }
         self.auth.social_login = Some(SocialLogin {
             providers,
-            routes: social_logins::routes::<U, I>,
+            routes: routes::social_login::<U, I>,
         });
         self.bind("its social login");
         self
@@ -282,8 +279,8 @@ impl<U: Authenticatable + Serialize, I: PanelId> Panel<U, I> {
         U: HasImpersonation,
     {
         self.auth.impersonation = Some(ImpersonationRoutes {
-            start: impersonations::start_routes::<U, I>,
-            stop: impersonations::stop_routes::<U, I>,
+            start: routes::impersonation_start::<U, I>,
+            stop: routes::impersonation_stop::<U, I>,
             link: crate::action::impersonate::link::<U, I>,
         });
         self.bind("its impersonation");

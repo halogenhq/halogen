@@ -9,6 +9,7 @@ pub(crate) mod exposed;
 mod exposure;
 pub(crate) mod finders;
 pub(crate) mod list;
+pub(crate) mod pages;
 pub(crate) mod query;
 mod record;
 pub(crate) mod trash;

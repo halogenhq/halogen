@@ -16,7 +16,6 @@ pub use crate::auth::app_authentication::remaining_recovery_codes;
 pub use crate::console::doctor::{DatabaseColumn, DatabaseIndex, Inspection};
 pub use crate::form::fields::relation::{RelatedKeys, invalid_choice};
 pub use crate::form::input::{FormInput, to_wire};
-pub use crate::http::handlers::resources::replicated;
 pub use crate::model_column::{HasExistsRule, HasKey, HasQuery, HasUniqueInRule, HasUniqueRule, KeyOf, StoredRecords};
 pub use crate::model_database::{connection, is_null, quote_column, settle, text_matches, transaction};
 pub use crate::page::nested_problems;
@@ -28,6 +27,7 @@ pub use crate::resource::finders::{
     route_key, route_keys, select_options,
 };
 pub use crate::resource::list::{ListOrder, cursor_page, numbered_page, simple_page};
+pub use crate::resource::pages::replicated;
 pub use crate::resource::query::{full_text_match, full_text_search};
 pub use crate::resource::trash::{DeletedAt, trashed_scope, untrashed};
 pub use crate::resource::writes::{SaveTransactions, database_transactions};

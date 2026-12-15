@@ -35,71 +35,6 @@ use crate::table::option_text;
 use crate::tenancy::{FiveSegments, Segments};
 use crate::{ActionResult, Notification, Panel, Resource, ResourcePage};
 
-/// The manager of `relation` on the record of `slug` whose route key is `key`, bound to it as its
-/// edit page authorizes it. An unknown resource, record or relation is a `404`, and a user whom the
-/// owner's or the related resource's policy denies gets a `403`. A queued run's job binds it so too.
-pub(crate) async fn bind<'a, U: PanelUser>(
-    panel: &'a AnyPanel<U>,
-    user: &U,
-    slug: &str,
-    key: &str,
-    relation: &str,
-) -> laravel::Result<Box<dyn BoundRelation<U> + 'a>> {
-    bind_on(panel, user, slug, key, relation, Operation::Edit).await
-}
-
-/// The manager of `relation`, bound to its owner as `page` authorizes it: the View page's managers
-/// only read. A relation page is a page of the owner's that the user may view, so its manager needs
-/// the owner's `view` alone, and the related policy authorizes each of its writes, as every
-/// manager's does.
-async fn bind_on<'a, U: PanelUser>(
-    panel: &'a AnyPanel<U>,
-    user: &U,
-    slug: &str,
-    key: &str,
-    relation: &str,
-    page: Operation,
-) -> laravel::Result<Box<dyn BoundRelation<U> + 'a>> {
-    // A nested resource bound to its parent record finds the owner under that record, and shares
-    // the managers of the resource as the panel registered it.
-    let resource = panel.resource_at(user, slug).await?;
-    let registered = panel
-        .registered(slug)?
-        .schema()
-        .relation_managers()
-        .iter()
-        .find(|registered| registered.manager().relationship() == relation)
-        .ok_or_else(|| laravel::abort(404))?;
-    let manager = registered.manager();
-    let page = match registered.is_page() {
-        true => Operation::View,
-        false => page,
-    };
-    let owner = resource
-        .authorization()
-        .owner(user, ResourcePage::of_record(page, key))
-        .await?;
-    let related = related_resource(panel, user, manager.related_model()).await?;
-    let bound = manager.bind(owner, related)?;
-    if !bound.is_visible() {
-        return Err(laravel::abort(404));
-    }
-    Ok(bound)
-}
-
-/// The panel's resource of a manager's related model, which must let `user` list its records.
-pub(super) async fn related_resource<'a, U: PanelUser>(
-    panel: &'a AnyPanel<U>,
-    user: &U,
-    model: std::any::TypeId,
-) -> laravel::Result<&'a dyn Resource<U>> {
-    let related = panel.resource_of(model).ok_or_else(|| laravel::abort(404))?;
-    if !related.authorization().can_view_any(Some(user)).await? {
-        return Err(laravel::abort(403));
-    }
-    Ok(&**related)
-}
-
 /// The tabs of the managers that `resource`'s pages show `user`, those of the related resources that
 /// let them list their records and whose `is_visible` shows them for the owner, with each manager's
 /// table as a prop: sent with the page when the manager is eager or its tab is open
@@ -167,7 +102,7 @@ pub(super) async fn manager_props<U: PanelUser>(
                 .authorization()
                 .owner(&user, ResourcePage::of_record(page, &key))
                 .await?;
-            let related = related_resource(&panel, &user, manager.related_model()).await?;
+            let related = crate::relation_manager::related_for(&panel, &user, manager.related_model()).await?;
             let bound = manager.bind(owner, related)?;
             manager_page(&panel, &user, &*bound, &scoped_query(&query_string, name), page).await
         });
@@ -207,7 +142,7 @@ async fn badges<U: PanelUser>(
             .authorization()
             .owner(user, ResourcePage::of_record(page, key))
             .await?;
-        let related = related_resource(panel, user, manager.related_model()).await?;
+        let related = crate::relation_manager::related_for(panel, user, manager.related_model()).await?;
         if let Some(badge) = manager.bind(owner, related)?.badge().await? {
             badges.insert(manager.relationship().to_owned(), badge.into_schema());
         }
@@ -434,7 +369,7 @@ pub(crate) async fn edit<U: PanelUser, I: PanelId>(
         true => Operation::View,
         false => Operation::Edit,
     };
-    let manager = bind_on(&panel, &user, &slug, &key, &relation, page).await?;
+    let manager = crate::relation_manager::bind_on(&panel, &user, &slug, &key, &relation, page).await?;
     let action = match viewing {
         true => BuiltinActionName::View,
         false => BuiltinActionName::Edit,

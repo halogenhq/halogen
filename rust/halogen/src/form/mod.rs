@@ -10,6 +10,7 @@ pub(crate) mod input;
 pub(crate) mod json_schema;
 mod layouts;
 pub(crate) mod live;
+pub(crate) mod options;
 mod rules;
 pub(crate) mod state;
 mod text;

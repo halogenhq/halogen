@@ -32,8 +32,6 @@ use crate::cluster::ClusterInfo;
 use crate::entries::{EntryBase, EntryKind, entry, entry_component, form_entry};
 use crate::form::{Field, FileRules, FormValue, HostLayout, LayoutChild, field};
 use crate::http::PanelUser;
-use crate::http::handlers::page_action_runs;
-use crate::http::precognition::HandlePrecognitiveRequests;
 use crate::i18n::Label;
 use crate::model_column::{HoldsValue, ModelColumn, Searchable};
 use crate::navigation::{Badge, NavigationParent};
@@ -907,13 +905,7 @@ impl<P: CustomPage> RegisteredPage<P> {
     /// Adds the page's routes, to the handlers of the panel `I`.
     fn add_routes<I: PanelId>(&self, route: &mut Router) {
         let path = format!("/{}", self.path);
-        route.get(&path, show::<P, I>);
-        route
-            .post(&format!("{path}/actions/{{action}}"), page_action_runs::store::<P, I>)
-            .middleware(HandlePrecognitiveRequests);
-        if !self.handlers.handlers.is_empty() {
-            route.post(&format!("{path}/{{handler}}"), handle::<P, I>);
-        }
+        crate::http::routes::custom_page_routes::<P, I>(route, &path, !self.handlers.handlers.is_empty());
     }
 
     /// The actions in the page's header as the schema has them, with every field of their modals.

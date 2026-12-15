@@ -22,7 +22,8 @@ pub(crate) async fn store<U: PanelUser, I: PanelId>(
     Json(input): Json<Map<String, Value>>,
 ) -> laravel::Result<Response> {
     let resource = &panel.resource_at(&user, &slug).await?;
-    super::resources::refuse_read_only(&**resource, &user, &action, super::resources::Run::NoRecord).await?;
+    crate::resource::pages::refuse_read_only(&**resource, &user, &action, crate::resource::pages::Run::NoRecord)
+        .await?;
     let related = panel.related_resources(&**resource);
     respond(
         &*panel,

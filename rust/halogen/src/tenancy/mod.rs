@@ -26,12 +26,12 @@ use serde_json::Value;
 
 use crate::boot::and_list;
 use crate::http::PanelUser;
+use crate::http::routes::{PANEL_SEGMENTS, TENANT_ROOT_SEGMENTS};
 use crate::model_column::HasKey;
 use crate::navigation::MenuItem;
 use crate::page::Page;
 use crate::panel::AnyPanel;
 use crate::resource::{BoxFuture, key_segment};
-use crate::routes::{PANEL_SEGMENTS, TENANT_ROOT_SEGMENTS};
 use crate::schema::Icon;
 
 pub use self::billing::BillingProvider;

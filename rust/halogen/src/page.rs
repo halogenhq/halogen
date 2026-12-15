@@ -15,22 +15,22 @@ use serde_json::{Map, Value, json};
 
 use crate::action::{ActionResult, Input, PageActions, form_action};
 use crate::cluster::ClusterInfo;
+use crate::form::options::{form_options, related_models, related_resources};
 use crate::form::state::{after_validation_problem, live_fields_problem};
 use crate::form::{
     FileRules, Form, FormInput, ItemKeys, Operation, StoredFiles, UploadTarget, item_form_fields, store_files,
     upload_rules,
 };
 use crate::http::PanelUser;
-use crate::http::handlers::field_options::{form_options, related_models, related_resources};
 use crate::http::handlers::{form_action_runs, form_states, page_action_runs, pages};
 use crate::http::precognition::{self, HandlePrecognitiveRequests, Precognition};
+use crate::http::routes::RECORD_SEGMENTS;
 use crate::i18n::Label;
 use crate::navigation::{Badge, NavigationParent};
 use crate::options::HasLabel;
 use crate::panel::AnyPanel;
 use crate::relation_manager::{ManagesRelation, OwnedBy, RelationManager, scoped_query};
 use crate::resource::{BoxFuture, ErasedRecord, Labels, TableQuery, key_segment};
-use crate::routes::RECORD_SEGMENTS;
 use crate::schema::{self, Icon, SelectOption, Version, Width};
 use crate::table::{Row, SourceQuery, Table, TableSource, source_problems};
 use crate::widgets::{TableDefaults, TableWidget, WidgetConfiguration, Widgets, can_list, table_page};

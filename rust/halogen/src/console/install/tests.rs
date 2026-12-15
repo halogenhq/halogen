@@ -17,7 +17,7 @@ use laravel::{Application, inertia, model};
 
 use crate::http::middleware::{HandleInertiaRequests, example_middleware};
 use crate::models::User;
-use crate::routes;
+use crate::http::routes;
 
 pub fn configure() -> ApplicationBuilder {
     Application::configure()

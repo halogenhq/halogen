@@ -148,7 +148,7 @@ impl PanelRenderer {
             assets: R::ASSETS,
             shared_modules: R::SHARED_MODULES,
             preloads: preloads::<R>,
-            routes: crate::routes::assets::<R>,
+            routes: crate::http::routes::assets::<R>,
         }
     }
 

@@ -15,9 +15,9 @@ use serde_json::Value;
 
 use crate::PanelId;
 use crate::http::PanelUser;
-use crate::http::handlers::resources::applied;
 use crate::panel::AnyPanel;
 use crate::resource::TableQuery;
+use crate::resource::pages::applied;
 use crate::saved_views::store::UserSavedViews;
 use crate::saved_views::{NewSavedView, SavedViewChanges};
 use crate::schema::props::{SavedView, SavedViews, TableLayout, TableState};

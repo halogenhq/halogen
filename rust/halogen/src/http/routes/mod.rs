@@ -12,15 +12,17 @@ use laravel::session::StartSession;
 use crate::PanelId;
 use crate::cluster::InCluster;
 use crate::collaboration;
+use crate::custom::CustomPage;
+use crate::dashboard::Dashboard;
 use crate::http::PanelUser;
 use crate::http::handlers::{
     access_tokens, action_runs, activity, ai_clients, app_authentication, assets, auth, authorization_server,
     bulk_action_runs, column_updates, dashboard, database_notifications, discussions, email_authentication,
     email_authentication_codes, exports, field_options, filter_options, form_action_runs, form_states, global_search,
     imports, locales, manifest, multi_factor_challenge, multi_factor_provider_actions, multi_factor_set_up,
-    oauth_clients, oauth_consents, oauth_tokens, password_confirmations, passwords, protected_resource, recovery_codes,
-    relation_managers, relation_pages, reorderings, resource_action_runs, resources, saved_views, tenant_menu_actions,
-    undo, uploads, user_menu_actions,
+    oauth_clients, oauth_consents, oauth_tokens, page_action_runs, password_confirmations, passwords,
+    protected_resource, recovery_codes, relation_managers, relation_pages, reorderings, resource_action_runs,
+    resources, saved_views, tenant_menu_actions, undo, uploads, user_menu_actions,
 };
 use crate::http::middleware::{
     AllowGuests, Authenticate, COOKIE, EnsureMultiFactorAuthenticationIsEnabled, HandleAppearance,
@@ -89,6 +91,44 @@ pub(crate) const TENANT_ROOT_SEGMENTS: [&str; 6] = [
     "reset-password",
     "manifest.webmanifest",
 ];
+
+// The routes of the features that the panel's builder turns on, which it keeps until the panel routes.
+pub(crate) use crate::http::handlers::auth::routes as login;
+pub(crate) use crate::http::handlers::email_changes::{
+    links as email_change_links, revert_routes as email_change_revert, verify_routes as email_change_verify,
+};
+pub(crate) use crate::http::handlers::impersonations::{
+    start_routes as impersonation_start, stop_routes as impersonation_stop,
+};
+pub(crate) use crate::http::handlers::password_resets::routes as password_reset;
+pub(crate) use crate::http::handlers::registrations::routes as registration;
+pub(crate) use crate::http::handlers::social_logins::routes as social_login;
+pub(crate) use crate::http::handlers::verification::Verification;
+
+/// The routes of a dashboard at `path`, to the handlers of the panel `I`: its page unless it is the
+/// panel's home, whose own path the panel routes and `Redirect::intended` names, the options of its
+/// filters and the actions in its header.
+pub(crate) fn dashboard_routes<D: Dashboard, I: PanelId>(route: &mut Router, path: &str, is_home: bool) {
+    if !is_home {
+        route.get(path, dashboard::page::<D, I>);
+    }
+    route.get(&format!("{path}/fields/{{field}}/options"), dashboard::options::<D, I>);
+    route
+        .post(&format!("{path}/actions/{{action}}"), page_action_runs::store::<D, I>)
+        .middleware(HandlePrecognitiveRequests);
+}
+
+/// The routes of the custom page `P` at `path`, to the handlers of the panel `I`: the page, the
+/// actions in its header and, when it has some, its typed handlers.
+pub(crate) fn custom_page_routes<P: CustomPage, I: PanelId>(route: &mut Router, path: &str, has_handlers: bool) {
+    route.get(path, crate::custom::show::<P, I>);
+    route
+        .post(&format!("{path}/actions/{{action}}"), page_action_runs::store::<P, I>)
+        .middleware(HandlePrecognitiveRequests);
+    if has_handlers {
+        route.post(&format!("{path}/{{handler}}"), crate::custom::handle::<P, I>);
+    }
+}
 
 /// The renderer `R`'s bundle, compressed, at `/vendor/halogen-{id}/*`. A route answers before the
 /// framework's asset route, which serves a package's files only when no route matches.

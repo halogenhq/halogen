@@ -84,7 +84,7 @@ async fn run<U: PanelUser, I: PanelId>(
 ) -> laravel::Result<Response> {
     let slug = resource.identity().slug().to_owned();
     let input: Map<String, Value> = request.json()?;
-    super::resources::refuse_read_only(&**resource, user, &action, super::resources::Run::Record).await?;
+    crate::resource::pages::refuse_read_only(&**resource, user, &action, crate::resource::pages::Run::Record).await?;
     let related = panel.related_resources(&**resource);
     let version = sent_version(&request);
     let ran = resource
