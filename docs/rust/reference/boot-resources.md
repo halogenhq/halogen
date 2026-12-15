@@ -11,7 +11,7 @@ prerequisites:
   - concepts/schema-and-renderers
 ---
 
-Find the message that the boot reported for your declaration, then correct the configuration it names. The examples use Shop's names; your report names your own types, columns and paths. [Types, boot checks and request checks](../concepts/type-safety.md) explains when these checks run, and [Diagnose a failed boot](boot-errors.md) shows the whole report.
+Find the message that the boot reported for your declaration, then correct the configuration it names. The examples use Shop's names, and your report names your own types, columns and paths. [Types, boot checks and request checks](../concepts/type-safety.md) explains when these checks run, and [Diagnose a failed boot](boot-errors.md) shows the whole report.
 
 A resource or a page is named by its type, as `ProductResource` or `SettingsPage`, and a record page by its resource and its slug, as ``ProductResource's record page `shelf` ``. A message that starts with `the` names the resource or the page by its slug.
 
@@ -21,7 +21,7 @@ A resource or a page is named by its type, as `ProductResource` or `SettingsPage
 MediaFileResource's slug `media/cafés` isn't in kebab case, lowercase ASCII letters and digits joined by dashes: give it one that is
 ```
 
-Every slug is lowercase ASCII letters and digits joined by single dashes. The resource macro refuses a declared slug as it compiles ([Compiler diagnostics](compile-errors.md#slug-spelling)); the boot checks the slugs that only the running panel knows: a custom page's or a dashboard's `SLUG`, a page's slug in `page_with` and a record store's slug.
+Every slug is lowercase ASCII letters and digits joined by single dashes. The resource macro refuses a declared slug as it compiles ([Compiler diagnostics](compile-errors.md#slug-spelling)), and the boot checks the slugs that only the running panel knows: the `SLUG` of a custom page's or a dashboard's `PanelPage`, a page's slug in `page_with` and a record store's slug.
 
 ## Slugs, paths and labels
 
@@ -47,7 +47,7 @@ A fixed segment of the panel's own routes wins over a slug whatever the method, 
 ProductResource has an empty label on the column `sku`: give each a label, as in `.label("Title")`
 ```
 
-Set a label with text, such as `.label("SKU")`, or a key of one of your catalogs. The message lists every empty label of the declaration: its navigation label, form fields, columns, filters and actions.
+Set a label with words, such as `.label("SKU")`, or a key of one of your catalogs. The message lists every empty label of the declaration: its navigation label, form fields, columns, filters and actions.
 
 ### A login page's slug
 
@@ -63,15 +63,15 @@ Give the page one path segment, such as `sign-in`, rather than a path of several
 it has a home dashboard and a `home_url`, which both claim the panel's own path: give the dashboard a slug, or drop the `home_url`
 ```
 
-Choose one destination for the panel's root: give the dashboard a `SLUG`, or remove the panel's `home_url`.
+Choose one destination for the panel's root: give the dashboard's `PanelPage` a `SLUG`, or remove the panel's `home_url`.
 
 ### A dashboard without a title
 
 ```text
-ReportsDashboard is at `reports` and has no title, which its page and sidebar item show: give it a `TITLE`
+ReportsDashboard is at `reports` and has no title, which its page and sidebar item show: give it a `title`
 ```
 
-Define the dashboard's `TITLE`, which its page and its navigation item show. The home dashboard falls back to the translated home heading.
+Return a nonempty `title` from the dashboard's `PanelPage`, which its page and its sidebar item show. The home dashboard's heading falls back to the panel's translated **Dashboard**.
 
 ### A custom page without a title
 
@@ -79,7 +79,7 @@ Define the dashboard's `TITLE`, which its page and its navigation item show. The
 StockReportPage has an empty title: give it a `title`
 ```
 
-Return a nonempty label from the custom page's `title`.
+Return a nonempty label from the `title` of the custom page's `PanelPage`.
 
 ### A custom page's component
 
@@ -125,7 +125,7 @@ A schema page's or a record page's relationship select, and a schema page's tabl
 the `customers` resource's relation manager of `orders` manages records of a model that the panel has no resource for: add that model's resource, whose query scope and policy the manager's records keep to
 ```
 
-Register the managed model's resource on this panel before adding its relation manager.
+Register the managed model's resource on this panel before you add its relation manager.
 
 ### An option form the related resource can't save
 
@@ -133,7 +133,7 @@ Register the managed model's resource on this panel before adding its relation m
 the `products` resource's `category_id` creates a record through a form that the `categories` resource can't save: the resource's own form has no field `description`, which it could save
 ```
 
-A create option form, from `create_option_form_with`, saves through the related resource's create. Give that form only fields of the related resource's own form, and every field that a create of its model needs; the message names each field it lacks or can't save.
+A create option form, from `create_option_form_with`, saves through the related resource's create. Give that form only fields of the related resource's own form, and every field that a create of its model needs. The message names each field it lacks or can't save.
 
 ### An action's select has no matching form select
 
@@ -265,7 +265,7 @@ List each page of the record's sub-navigation once.
 
 ## Navigation
 
-The panel's navigation items, clusters and parents are checked at boot, and their messages are in [Navigation and clusters](boot-configuration.md#navigation-and-clusters). A resource's or a page's own `navigation_parent_item` and `navigation_active_icon` are checked as the macro compiles, since they shape an item of the panel's navigation:
+The panel's navigation items, clusters and parents are checked at boot, and their messages are in [Navigation and clusters](boot-configuration.md#navigation-and-clusters). A resource's or a schema page's own `navigation_parent_item` and `navigation_active_icon` are checked as the macro compiles, since they shape an item of the panel's navigation:
 
 ```text
 `navigation_parent_item` shapes an item of the panel's navigation, but a member of `CatalogCluster` shows in the cluster's sub-navigation, which neither nests nor changes its icons: remove it
@@ -349,7 +349,7 @@ Remove guest access: a guest belongs to no tenant.
 it sets `tenant_menu_items` without tenants: name them with `.tenant::<T>()`
 ```
 
-Give the panel its tenant model before the tenant menu's, the tenants' routes', registration's, profile's, domain's or billing's settings, which the message lists.
+Give the panel its tenant model before the settings of the tenant menu, the tenants' routes, registration, profile, domain or billing, which the message lists.
 
 ### A slug attribute of another model
 
@@ -409,7 +409,7 @@ Give the host one `{tenant}` label, remove the settings of the path's prefix, an
 the panel says whether a tenant's subscription is required, which no billing provider confirms: add one with `.tenant_billing_provider(provider)`
 ```
 
-Register a billing provider that confirms the subscription. The message names each resource and page that requires one too.
+Register a billing provider that confirms the subscription. The message also names each resource and page that requires one.
 
 ### A billing provider for another model
 

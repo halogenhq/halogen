@@ -13,25 +13,27 @@ prerequisites:
 filament: Navigation
 ---
 
-Give staff a direct route to Orders and let admins browse grouped sales and catalog links. Start with a [panel](index.md) that registers the destinations. Keep its renderer when applying the navigation options in each `panel()` below.
+Give staff a direct route to Orders and let admins browse grouped sales and catalog links. Start with a [panel](index.md) that registers the destinations, and keep its renderer when you apply the navigation options in each `panel()` below.
 
 ## Declare navigation groups
 
-Define `Department` with `halogen::HasLabel` so resources and pages can share group names. Register Sales before Catalog and let users fold Catalog.
+Define `Department` with `halogen::HasLabel`, so resources and pages share one set of group names. Register Sales before Catalog, and let users fold Catalog.
 
 ::include[../../../rust/examples/shop/docs/panels/src/navigation.rs#panels/navigation/1]{meta='title="src/admin/mod.rs"'}
 
-Ungrouped items, including the home dashboard, come first. Declared groups follow in order, then groups that only their items name. Inside a group, items sort by `navigation_sort`, with registration order breaking ties.
+Ungrouped items, the home dashboard among them, come first. The declared groups follow in order, then the groups that only their items name. Inside a group, items sort by `navigation_sort`, and registration order breaks ties.
 
-A resource's `view_any` or a page's policy controls its link. Empty groups disappear. To omit a link while keeping its routes, set `navigation = false` on a resource or schema page. Custom pages and dashboards use `SHOULD_REGISTER_NAVIGATION = false`. Account and tenant pages have their own menus.
+A resource's `view_any` or a page's policy decides whether its link shows, and an empty group disappears. A resource or a schema page leaves out its link with `navigation = false`, and its routes stay open. Account and tenant pages have menus of their own.
 
-The expanded sidebar shows the group's label. Each top-level item has its own icon or a document icon. On the collapsed rail, the group icon opens a menu. Use `collapsible()` to allow folding and `collapsed()` to start folded. The browser remembers the choice until logout.
+A resource and a schema page set their item with the arguments of their attribute. A custom page and a dashboard set the same item on their `PanelPage`, where every page of the panel declares it: `fn title` and `fn navigation_label`, which return a `Label`, and `NAVIGATION_ICON`, `NAVIGATION_GROUP`, `NAVIGATION_SORT`, `NAVIGATION_PARENT_ITEM`, `NAVIGATION_ACTIVE_ICON` and `SHOULD_REGISTER_NAVIGATION`.
 
-For plugin pages, set `navigation_group`, `navigation_label` and `navigation_sort` in `page_with` or `custom_page_with`. A [resource configuration](../resources/labels-and-urls.md#register-a-configured-resource) can supply the group, icon and sort.
+The expanded sidebar shows each group's label, and each top-level item shows its own icon or a document icon. On the collapsed rail, a group's icon opens a menu of its items. `collapsible()` lets users fold a group and `collapsed()` starts it folded, and the browser remembers the choice until logout.
+
+For a plugin's pages, set `navigation_group`, `navigation_label` and `navigation_sort` in `page_with` or `custom_page_with`. A [resource configuration](../resources/labels-and-urls.md#register-a-configured-resource) supplies a resource's group, icon and sort.
 
 ## Add application links
 
-Add two `NavigationItem` values. The order shortcut uses `OrderResource::url(ResourcePage::Create)` and checks `OrderPolicy::create`. **Storefront** opens a fixed address in another tab.
+Add two `NavigationItem` values. The order shortcut opens `OrderResource::url(ResourcePage::Create)` and checks `OrderPolicy::create`. **Storefront** opens a fixed address in another tab.
 
 ::include[../../../rust/examples/shop/docs/panels/src/navigation.rs#panels/navigation/2]{meta='title="src/admin/mod.rs"'}
 
@@ -47,57 +49,57 @@ Add two `NavigationItem` values. The order shortcut uses `OrderResource::url(Res
 | `badge_with` | Async callback taking `User` | Return `laravel::Result<Option<Badge>>` |
 | `parent_item::<T>()` | Resource or page type | Nest the link |
 
-Use a literal label or a [catalog key](languages.md#label-your-own-fields-from-a-catalog). A typed URL follows its panel, cluster and tenant. Guests can't see links that need a user callback. The destination checks access independently.
+A label takes words or a [catalog key](languages.md#label-your-own-fields-from-a-catalog). A typed URL follows its panel, cluster and tenant. Guests don't see a link that needs a user's callback, and the destination checks access on its own.
 
-To replace an automatic item, use `NavigationItem::resource::<R>()`, `page::<P>()` or `cluster::<C>()`. The item inherits the destination's settings until you override them. A static item for an unregistered destination fails boot.
+To replace an automatic item, add `NavigationItem::resource::<R>()`, `page::<P>()` or `cluster::<C>()`. The item takes the destination's settings until you override them. A static item for an unregistered destination fails the boot.
 
 ## Show a count beside an item
 
-In `OrderResource`, keep the form and table bound to `Order::number`. Add an async `navigation_badge` that takes `&User` and counts pending orders through `OrderResource::scoped_query`.
+In `OrderResource`, keep the form and table bound to `Order::number`, and add an async `navigation_badge` that takes `&User` and counts the pending orders through `OrderResource::scoped_query`.
 
 ::include[../../../rust/examples/shop/docs/panels/src/navigation.rs#panels/navigation/3]{meta='title="src/admin/resources/orders.rs"'}
 
-The query respects the list's tenant and resource scopes. A zero count returns `None`. Otherwise the user sees the count in the warning color with a **Pending orders** tooltip. The default primary and gray treatments use muted text. On the rail, a dot replaces the count.
+The query follows the list's tenant and resource scopes. A zero count returns `None`. Otherwise the user sees the count in the warning colour, with a **Pending orders** tooltip. The default primary and gray badges use muted text, and on the rail a dot stands for the count.
 
-Badges load after the page. Guests receive none. A link's `badge_with` overrides its destination's badge and runs only for users who see the link. Cluster members display badges in their sub-navigation. With [broadcasting](../realtime/live-data.md#keep-navigation-counts-current), writes and events the list follows refresh the counts.
+Badges load after the page, and guests receive none. A link's `badge_with` replaces its destination's badge and runs only for the users who see the link. A cluster's members show their badges in its sub-navigation. With [broadcasting](../realtime/live-data.md#keep-navigation-counts-current), the writes and events that the list follows refresh the counts.
 
 ## Nest an item under another
 
-Import `ProductResource` and use it as `navigation_parent_item` on the simple `CategoryResource`. Both resources belong to Catalog.
+Import `ProductResource` and name it as the `navigation_parent_item` of the simple `CategoryResource`. Both resources belong to Catalog.
 
 ::include[../../../rust/examples/shop/docs/panels/src/navigation.rs#panels/navigation/4]{meta='title="src/admin/resources/categories.rs"'}
 
-The child label lines up under Products without an icon. On the rail, Products stays active when Categories is open. Schema pages accept the same argument. For custom pages and dashboards, set `NAVIGATION_PARENT_ITEM` to `Some(NavigationParent::of::<ProductResource>())`.
+The child's label lines up under Products, without an icon. On the rail, Products stays active while Categories is open. A schema page takes the same argument, and a custom page or a dashboard sets `NAVIGATION_PARENT_ITEM` to `Some(NavigationParent::of::<ProductResource>())` on its `PanelPage`.
 
-To choose the parent for one panel, register both resources and override the Categories item with `parent_item::<ProductResource>()`.
+To choose the parent in one panel alone, register both resources and override the Categories item with `parent_item::<ProductResource>()`.
 
 ::include[../../../rust/examples/shop/docs/panels/src/navigation.rs#panels/navigation/5]{meta='title="src/admin/mod.rs"'}
 
-Children share their parent's group and can nest only one level. If a user can't see the parent, the child appears directly in the group.
+A child shares its parent's group and nests one level deep. When a user can't see the parent, the child shows directly in the group.
 
-The macros reject a parent alongside `cluster` or `navigation = false`. Boot rejects a missing parent, a parent in another group or cluster, a parent that's already a child, self-parenting and duplicate items for one type.
+The macros refuse a parent beside `cluster` or `navigation = false`. The boot check refuses a missing parent, a parent in another group or cluster, a parent that is a child itself, an item that is its own parent and two items for one type.
 
 ## Mark the open page with another icon
 
-The Categories declaration sets `navigation_active_icon = Icon::FolderOpen`. You'll see the switch from `FolderTree` when Categories has its own icon, such as when you display it at the top level.
+The Categories declaration sets `navigation_active_icon = Icon::FolderOpen`. The icon switches from `FolderTree` while Categories is open, where Categories shows its own icon, as at the top level.
 
-Schema pages accept the same argument. Custom pages and dashboards set `NAVIGATION_ACTIVE_ICON: Option<Icon>`. Override it on a link with `active_icon`. The macros reject active icons on cluster members.
+A schema page takes the same argument, and a custom page or a dashboard sets `NAVIGATION_ACTIVE_ICON` on its `PanelPage`. A link overrides it with `active_icon`. The macros refuse an active icon on a cluster's member.
 
 ## Choose a navigation position
 
-Use `top_navigation()` for links and group menus beside the brand. Use `without_navigation()` to remove the sidebar. With `without_topbar()`, the user menu and bell move to the sidebar footer and breadcrumbs move above the content.
+`top_navigation()` puts the links and group menus beside the brand, and `without_navigation()` removes the sidebar. With `without_topbar()`, the user menu and the bell move to the sidebar's footer, and the breadcrumbs move above the content.
 
-Choose only one of these calls. Each pair fails boot. See [layout](layout.md) for sidebar widths and breakpoints.
+Choose one of these calls: each pair fails the boot. [Layout](layout.md) covers the sidebar's widths and breakpoints.
 
 ## Build the navigation for each user
 
-Use `Panel::navigation_with` to build the menu for a signed-in user. Both roles get `ShopDashboard`. Admins get two groups. Staff get direct links to Orders, Customers and Products.
+`Panel::navigation_with` builds the menu for each signed-in user. Both roles get `ShopDashboard`. Admins get two groups, and staff get direct links to Orders, Customers and Products.
 
 ::include[../../../rust/examples/shop/docs/panels/src/navigation.rs#panels/navigation/6]{meta='title="src/admin/mod.rs"'}
 
-`items` adds ungrouped links. `group` pairs a group with its items. Include a cluster with `NavigationItem::cluster::<CatalogCluster>()`. Each typed item retains its policy. An unregistered destination fails the request that builds this menu. Guests get the automatic navigation.
+`items` adds ungrouped links, and `group` pairs a group with its items. `NavigationItem::cluster::<CatalogCluster>()` places a cluster. Each typed item keeps its policy. An unregistered destination fails the request that builds the menu, and guests get the automatic navigation.
 
-Staff can still visit Categories by URL. To restrict the list, change `CategoryPolicy::view_any`.
+Staff can still open Categories by its URL. To keep them out of the list, change `CategoryPolicy::view_any`.
 
 ## See also
 

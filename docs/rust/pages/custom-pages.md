@@ -17,13 +17,15 @@ Build a packing station that takes a scanned order number and tells the packer w
 
 ## Declare the page and handlers
 
-Implement `CustomPage` for `ScanToShipPage`. The page checks `OrderPolicy::view_any` and loads the orders shipped in the last 12 hours, latest first. The same file defines the input, the response and the `ShipScanned` handler.
+A custom page is two impls on one unit struct. `PanelPage` gives what every page of the panel has: its user, its slug, its title and its sidebar item, as a dashboard's does. `CustomPage` gives what this kind adds: the component, the props, the query and the handlers.
+
+`ScanToShipPage` sits in the Sales group with the barcode icon. It checks `OrderPolicy::view_any` and loads the orders shipped in the last 12 hours, latest first. The same file defines the input, the response and the `ShipScanned` handler.
 
 ::include[../../../rust/examples/shop/docs/pages/src/custom_pages.rs#pages/custom-pages/1]{meta='title="src/admin/pages/scan_to_ship.rs"'}
 
-Register `.custom_page::<ScanToShipPage>()` on the panel. The slug gives the page its `scan-to-ship` path, and the boot check refuses a path that another page takes or the panel reserves, and an empty title.
+Register `.custom_page::<ScanToShipPage>()` on the panel. The slug gives the page its `scan-to-ship` path. The boot check refuses a path that another page takes or the panel reserves, and an empty title.
 
-`title` gives the heading, the browser's title and the navigation text, which `navigation_label` overrides. Both return a `Label`, words or a [catalog key](../panels/languages.md#label-your-own-fields-from-a-catalog) worded for the request.
+`title` gives the heading, the browser's title and the sidebar item's text, which `navigation_label` overrides. Both return a `Label`: words, or a [catalog key](../panels/languages.md#label-your-own-fields-from-a-catalog) worded for the request.
 
 Both reads start from `OrderResource::scoped_query`. The list sends the order numbers and shipping countries alone. The handler finds one order in the same scope and checks `OrderPolicy::ship` before it changes the order's status and shipment time.
 
@@ -31,11 +33,11 @@ Both reads start from `OrderResource::scoped_query`. The list sends the order nu
 
 Register the component as `ScanToShip`, its `COMPONENT`, and load the asset module on every panel that serves the page. [Draw a custom page](../../shared/custom-pages.md) covers the registry and the header.
 
-The [renderer](../concepts/schema-and-renderers.md) receives the page's data under `props` beside the panel's shared data. Serde's camel-case names give the component `shipped`, each row's `shippingCountry` and the handler's `shipUrl`.
+The [renderer](../concepts/schema-and-renderers.md) receives the page's data under `props`, beside the panel's shared data. Serde's camel-case names give the component `shipped`, each row's `shippingCountry` and the handler's `shipUrl`.
 
 ## Validate query parameters
 
-A report with a time range of the user's choosing takes `Query<ScanQuery>` in place of the unit query. This variant returns a list of order numbers alone, without the scanner's handler and URL.
+A report over a time range of the user's choosing takes `Query<ScanQuery>` in place of the unit query. This variant returns the order numbers alone, without the scanner's handler and URL.
 
 ::include[../../../rust/examples/shop/docs/pages/src/custom_pages.rs#pages/custom-pages/2]{meta='title="src/admin/pages/scan_to_ship.rs"'}
 
@@ -43,7 +45,7 @@ A report with a time range of the user's choosing takes `Query<ScanQuery>` in pl
 
 ## Authorize every write
 
-A `PageHandler<P>` names its endpoint with a kebab-case `NAME`. Add it with `PageHandlers::add::<H>()`, and build its URL with `H::url()` or `url_in::<P>()`.
+A `PageHandler<P>` names its endpoint with a kebab-case `NAME`. Add it with `PageHandlers::add::<H>()`, and build its URL with `H::url()`, or `H::url_in::<W>()` in the panel `W`.
 
 The panel checks the page's access and the handler's `authorize` before it validates the input. A handler admits the page's users by default, so check the operation on the record you find in `handle`. A missing order is a `404`, a denial a `403` and invalid input a `422`.
 
@@ -67,7 +69,7 @@ Scaffold another station with the custom page generator.
 laravel make:halogen-page ScanToShip --custom
 ```
 
-It writes the page with its title, the component, its registration and a test. The navigation constants set the icon, the group and the sort. `MAX_CONTENT_WIDTH` and `REQUIRES_TENANT_SUBSCRIPTION` override the panel's defaults.
+It writes the page's `PanelPage` and `CustomPage`, the component, its registration and a test. On the `PanelPage`, `NAVIGATION_ICON`, `NAVIGATION_GROUP` and `NAVIGATION_SORT` set the sidebar item, `NAVIGATION_PARENT_ITEM` nests it, `SHOULD_REGISTER_NAVIGATION = false` leaves it out, and `CLUSTER` files the page in a [cluster](../panels/clusters.md). On the `CustomPage`, `MAX_CONTENT_WIDTH` and `REQUIRES_TENANT_SUBSCRIPTION` override the panel's defaults.
 
 On [several panels](../panels/multiple-panels.md), `custom_page_with` and `PageOptions` set the slug, the title, the navigation label, the group, the sort and the badge in each.
 
