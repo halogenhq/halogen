@@ -536,7 +536,6 @@ fn a_failure_tells_the_status_message_component_and_url_first_without_the_shared
         "component": "Halogen/Error",
         "props": {
             "error": { "status": 403, "message": "Only editors change the settings." },
-            "translations": { "actions.delete": "Delete" },
             "panel": { "path": "/admin" },
             "head": ["<title>Forbidden</title>"],
             "auth": { "user": null },
@@ -558,7 +557,7 @@ fn a_failure_tells_the_status_message_component_and_url_first_without_the_shared
         Some("expected the Halogen page `Halogen/Pages/Show`, but it's `Halogen/Error`")
     );
     assert!(message.contains("\"auth\""), "{message}");
-    for shared in ["actions.delete", "/admin\"", "<title>"] {
+    for shared in ["/admin\"", "<title>"] {
         assert!(!message.contains(shared), "{message}");
     }
 }

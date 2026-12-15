@@ -1,6 +1,6 @@
 {% macro icon(name, drawings) %}{% set drawing = drawings[name] if name and drawings else none %}{% if drawing %}<svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">{% for tag, attributes in drawing %}<{{ tag }}{% for attribute, value in attributes|items %} {{ attribute }}="{{ value }}"{% endfor %}/>{% endfor %}</svg>{% else %}<span class="icon place"></span>{% endif %}{% endmacro -%}
 <!DOCTYPE html>
-<html lang="{{ page.props.panel.locale|default("en") }}" dir="{{ page.props.translations["layout.direction"]|default("ltr") }}" class="{{ class }}" data-appearance="{{ appearance }}">
+<html lang="{{ page.props.panel.locale|default("en") }}" dir="{{ direction }}" class="{{ class }}" data-appearance="{{ appearance }}">
     <head>
         <meta charset="utf-8">
         <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -76,7 +76,7 @@
                     {% if panel.tenant and panel.tenant.menu %}<div class="tenant">{{ panel.tenant.name }}</div>{% endif %}
                 </div>
                 <div class="group">
-                    {% if not panel.homeUrl %}<div class="item">{{ icon((panel.icons or {}).dashboardNavigationItem, panel.iconNodes) }}{{ page.props.translations["pages.dashboard.title"] }}</div>{% endif %}
+                    {% if not panel.homeUrl %}<div class="item">{{ icon((panel.icons or {}).dashboardNavigationItem, panel.iconNodes) }}{{ dashboard_title }}</div>{% endif %}
                     {% for group in panel.navigation or [] if not group.label %}{% for item in group.items %}<div class="item">{{ icon(item.icon, group.iconNodes) }}{{ item.label }}</div>{% for child in item.children or [] %}<div class="item child">{{ child.label }}</div>{% endfor %}{% endfor %}{% endfor %}
                 </div>
                 {% for group in panel.navigation or [] if group.label %}
@@ -103,7 +103,6 @@
             for more gets its other fields' errors back once the bundle runs. The errors come from the page's props, since
             Inertia takes them from the session as it builds the page, before this view reads it.
         #}
-        {% set translations = page.props.translations or {} %}
         {% set login_field = page.props.panel.loginField %}
         {% set components = page.props.form.components or [] %}
         {% set login = components|selectattr("name", "eq", login_field)|first %}
@@ -113,21 +112,21 @@
         <div data-halogen-shell="auth">
             <form class="card" method="post" action="{{ page.props.url }}" data-halogen-login>
                 {{ csrf_field() }}
-                <h1>{{ translations["auth.login.title"] }}</h1>
+                <h1>{{ login_title }}</h1>
                 <div class="field">
-                    <label for="halogen-login-{{ login_field }}">{% if login and login.label %}{{ login.label }}{% elif login_field == "email" %}{{ translations["auth.login.fields.email"] }}{% else %}{{ login_field|replace("_", " ")|capitalize }}{% endif %}</label>
+                    <label for="halogen-login-{{ login_field }}">{% if login and login.label %}{{ login.label }}{% elif login_field == "email" %}{{ login_email }}{% else %}{{ login_field|replace("_", " ")|capitalize }}{% endif %}</label>
                     <input id="halogen-login-{{ login_field }}" name="{{ login_field }}" type="{% if login_field == "email" %}email{% else %}text{% endif %}" autocomplete="username" required autofocus value="{{ old(login_field, login.default if login and login.default else "") }}"{% if login_error %} aria-invalid="true" aria-describedby="halogen-login-error"{% endif %}>
                     {% if login_error %}<p id="halogen-login-error" class="error">{{ login_error }}</p>{% endif %}
                 </div>
                 <div class="field">
-                    <label for="halogen-login-password">{{ password.label if password and password.label else translations["auth.login.fields.password"] }}</label>
+                    <label for="halogen-login-password">{{ password.label if password and password.label else login_password }}</label>
                     <input id="halogen-login-password" name="password" type="password" autocomplete="current-password" required{% if password and password.default %} value="{{ password.default }}"{% endif %}>
                 </div>
                 <label class="check">
                     <input name="remember" type="checkbox" value="1"{% if old("remember") %} checked{% endif %}>
-                    {{ remember.label if remember and remember.label else translations["auth.login.fields.remember"] }}
+                    {{ remember.label if remember and remember.label else login_remember }}
                 </label>
-                <button type="submit">{{ translations["auth.login.actions.login"] }}</button>
+                <button type="submit">{{ login_submit }}</button>
             </form>
         </div>
         {% elif shell == "auth" %}

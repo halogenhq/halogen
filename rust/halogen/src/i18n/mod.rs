@@ -27,11 +27,11 @@
 
 use std::collections::BTreeMap;
 use std::fmt::{Display, Write};
+use std::sync::{Arc, OnceLock};
 
 use laravel::http::Request;
-use serde_json::{Map, Value};
 
-use crate::hash::content_hash;
+use crate::public_file::Contents;
 
 mod catalog;
 mod format;
@@ -67,10 +67,11 @@ pub fn chosen_locale(request: &Request) -> Option<String> {
     request.cookie(LOCALE_COOKIE)
 }
 
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Debug, Clone)]
 pub(crate) struct Translator {
     catalogs: BTreeMap<String, BTreeMap<String, String>>,
-    version: String,
+    // Each locale's messages as the module that the browser loads, built for the first page in the locale.
+    modules: BTreeMap<String, OnceLock<Arc<Contents>>>,
     offered: Vec<String>,
 }
 
@@ -78,7 +79,7 @@ impl Default for Translator {
     fn default() -> Self {
         let mut translator = Self {
             catalogs: BTreeMap::new(),
-            version: String::new(),
+            modules: BTreeMap::new(),
             offered: Vec::new(),
         };
         translator
@@ -115,8 +116,12 @@ impl Translator {
         }
         let tag = self.find(&tag).map_or(tag, str::to_owned);
         self.catalogs.entry(tag).or_default().extend(messages);
-
-        self.version = content_hash(serde_json::to_string(&self.catalogs).map_err(|error| error.to_string())?);
+        // Every locale falls back to `en`, so a message of it changes their modules too.
+        self.modules = self
+            .catalogs
+            .keys()
+            .map(|locale| (locale.clone(), OnceLock::new()))
+            .collect();
         Ok(())
     }
 
@@ -200,19 +205,20 @@ impl Translator {
             .map_or(key, String::as_str)
     }
 
-    pub(crate) fn catalog(&self, locale: &str) -> Map<String, Value> {
-        let mut catalog = Map::new();
-        for locale in [FALLBACK, locale] {
-            for (key, message) in self.catalogs.get(locale).into_iter().flatten() {
-                catalog.insert(key.clone(), Value::String(message.clone()));
-            }
-        }
-        catalog
-    }
-
-    // A browser that kept a catalog knows when to fetch it again.
-    pub(crate) fn version(&self) -> &str {
-        &self.version
+    /// The ES module whose default export is the messages of `locale` over those of `en`, or `None` for a locale
+    /// without messages.
+    pub(crate) fn module(&self, locale: &str) -> Option<&Arc<Contents>> {
+        let module = self.modules.get(locale)?;
+        Some(module.get_or_init(|| {
+            let messages: BTreeMap<&str, &str> = [FALLBACK, locale]
+                .into_iter()
+                .filter_map(|locale| self.catalogs.get(locale))
+                .flatten()
+                .map(|(key, message)| (key.as_str(), message.as_str()))
+                .collect();
+            let messages = serde_json::to_string(&messages).expect("a map of strings is JSON");
+            Arc::new(Contents::new(format!("export default {messages};\n").into_bytes()))
+        }))
     }
 }
 
@@ -274,6 +280,14 @@ mod tests {
             )
             .unwrap();
         translator
+    }
+
+    fn messages(translator: &Translator, locale: &str) -> BTreeMap<String, String> {
+        let module = &translator.module(locale).expect("a module").plain;
+        let messages = module
+            .strip_prefix(b"export default ")
+            .and_then(|rest| rest.strip_suffix(b";\n"));
+        serde_json::from_slice(messages.expect("a default export")).expect("a map of strings")
     }
 
     fn literals(code: &str) -> Vec<String> {
@@ -373,23 +387,37 @@ mod tests {
     }
 
     #[test]
-    fn overrides_english_and_changes_the_version() {
-        let mut translator = Translator::default();
-        let version = translator.version().to_owned();
-        translator.add("en", r#"{ "resources.created": "Added." }"#).unwrap();
-        assert_eq!(translator.message("en", "resources.created"), "Added.");
-        assert_ne!(translator.version(), version);
+    fn overrides_english_in_every_locale_and_changes_their_modules() {
+        let mut translator = translator();
+        let hashes =
+            |translator: &Translator| ["en", "vi"].map(|locale| translator.module(locale).unwrap().hash.clone());
+        let before = hashes(&translator);
+        translator.add("en", r#"{ "resources.saved": "Kept." }"#).unwrap();
+        assert_eq!(translator.message("en", "resources.saved"), "Kept.");
+        assert_eq!(messages(&translator, "vi")["resources.saved"], "Kept.");
+        let after = hashes(&translator);
+        assert!(
+            before[0] != after[0] && before[1] != after[1],
+            "{before:?} and {after:?}"
+        );
     }
 
+    // The digits are SHA-256's of the module, worked out outside this process: a hash that another process of the
+    // deploy wouldn't give loads the messages again.
     #[test]
-    fn the_version_is_the_same_on_every_build() {
+    fn a_module_is_the_same_in_every_process() {
         let mut translator = Translator {
             catalogs: BTreeMap::new(),
-            version: String::new(),
+            modules: BTreeMap::new(),
             offered: Vec::new(),
         };
         translator.add("vi", r#"{ "resources.created": "Đã tạo." }"#).unwrap();
-        assert_eq!(translator.version(), "df43b6f04ab509a5");
+        let module = translator.module("vi").unwrap();
+        assert_eq!(
+            std::str::from_utf8(&module.plain).unwrap(),
+            "export default {\"resources.created\":\"Đã tạo.\"};\n"
+        );
+        assert_eq!(module.hash, "964546de96076533");
     }
 
     #[test]
@@ -437,12 +465,14 @@ mod tests {
     }
 
     #[test]
-    fn shares_the_locales_messages_over_englishs() {
-        let catalog = translator().catalog("vi");
+    fn a_module_holds_the_locales_messages_over_englishs() {
+        let translator = translator();
+        let catalog = messages(&translator, "vi");
         assert_eq!(catalog["resources.created"], "Đã tạo.");
         assert_eq!(catalog["resources.saved"], "Saved.");
         assert_eq!(catalog["layout.direction"], "ltr");
-        assert_eq!(catalog.len(), Translator::default().catalog(FALLBACK).len());
+        assert_eq!(catalog.len(), messages(&translator, "en").len());
+        assert!(translator.module("fr").is_none());
     }
 
     #[test]
@@ -519,10 +549,9 @@ mod tests {
         let translator = Translator::default();
         assert_eq!(translator.message(FALLBACK, "layout.direction"), "ltr");
         assert!(
-            translator
-                .catalog(FALLBACK)
+            messages(&translator, FALLBACK)
                 .values()
-                .all(|message| !message.as_str().unwrap_or_default().is_empty())
+                .all(|message| !message.is_empty())
         );
     }
 }

@@ -132,6 +132,30 @@ async fn a_tenant_answers_its_members_on_its_host(app: Application) {
 }
 
 #[laravel::test(app = create)]
+async fn a_page_loads_its_messages_from_the_host_that_it_is_on(app: Application) {
+    for (url, user) in [
+        ("http://forge.example.com/admin/masthead", Some(&EDITOR)),
+        ("http://localhost/admin/login", None),
+    ] {
+        let page = match user {
+            Some(user) => app.get(url).acting_as(user).await,
+            None => app.get(url).await,
+        };
+        let page = page.assert_ok().assert_halogen();
+        let catalog = page
+            .prop("panel.catalogUrl")
+            .and_then(|url| url.as_str())
+            .expect("a URL")
+            .to_owned();
+        let host = &url[..url.find("/admin").expect("the panel's path")];
+        app.get(format!("{host}{catalog}"))
+            .await
+            .assert_ok()
+            .assert_header("cache-control", "public, max-age=31536000, immutable");
+    }
+}
+
+#[laravel::test(app = create)]
 async fn a_host_of_others_or_none_is_not_found(app: Application) {
     for url in [
         "http://anvil.example.com/admin",

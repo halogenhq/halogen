@@ -57,10 +57,6 @@ pub struct SharedProps {
     /// widgets and the notifications.
     #[serde(default, skip_serializing_if = "IconNodes::is_empty")]
     pub icon_nodes: IconNodes,
-    /// The messages of the panel's locale, by key: Halogen's `en` catalog under the host's
-    /// translations.
-    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
-    pub translations: BTreeMap<String, String>,
     /// The logged-in user.
     #[serde(default)]
     pub auth: Auth,
@@ -321,6 +317,7 @@ mod tests {
     fn a_page_reads_its_shared_props_and_denies_any_other() {
         let props = json!({
             "panel": { "path": "/admin", "brandName": "The Forge", "loginField": "email", "locale": "en",
+                "catalogUrl": "/admin/lang/en.js",
                 "timezone": "UTC", "formattingLocale": "en", "navigation": [] },
             "auth": { "user": null },
             "requestPasswordResetUrl": "/admin/forgot-password",

@@ -92,7 +92,7 @@ impl PublicFile {
 }
 
 impl Contents {
-    fn new(plain: Vec<u8>) -> Self {
+    pub(crate) fn new(plain: Vec<u8>) -> Self {
         Self {
             hash: content_hash(&plain),
             plain: plain.into(),

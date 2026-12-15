@@ -39,7 +39,9 @@ func TestAPanelOnAHostOfItsOwnAnswersThereAndItsTitlesOnTheirs(t *testing.T) {
 
 	editor := tests.As(t, client, models.RoleEditor).WithoutRedirects()
 	editor.Get("http://press.example.test/desk").AssertRedirect("http://forge.example.test/desk")
-	editor.Get("http://forge.example.test/desk/masthead").AssertOK().AssertProp("panel.tenant.url", "http://forge.example.test/desk")
+	page := editor.Get("http://forge.example.test/desk/masthead").AssertOK().AssertProp("panel.tenant.url", "http://forge.example.test/desk")
+	guest.Get("http://forge.example.test"+page.Prop[string]("panel.catalogUrl")).AssertOK().
+		AssertHeader("Cache-Control", "public, max-age=31536000, immutable")
 	if got := client.Route("halogen.press.login"); got != "http://press.example.test/desk/login" {
 		t.Errorf("the login's URL is %s", got)
 	}

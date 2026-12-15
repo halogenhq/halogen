@@ -13,6 +13,17 @@ use crate::panel::attribute;
 use crate::plugin::Versioned;
 use crate::{Admin, AssetModule, Panel, PanelId, PanelUser, i18n, icon_nodes, navigation, render_hook, schema};
 
+// What the root view writes before the app runs: the document's direction, and the words of its shell.
+const SHELL_MESSAGES: [(&str, &str); 7] = [
+    ("direction", "layout.direction"),
+    ("dashboard_title", "pages.dashboard.title"),
+    ("login_title", "auth.login.title"),
+    ("login_email", "auth.login.fields.email"),
+    ("login_password", "auth.login.fields.password"),
+    ("login_remember", "auth.login.fields.remember"),
+    ("login_submit", "auth.login.actions.login"),
+];
+
 pub(crate) struct HandleInertiaRequests<U, P: PanelId = Admin>(pub Panel<U, P>);
 
 impl<U: PanelUser, P: PanelId> inertia::Middleware for HandleInertiaRequests<U, P> {
@@ -26,7 +37,13 @@ impl<U: PanelUser, P: PanelId> inertia::Middleware for HandleInertiaRequests<U, 
         let class = if is_dark() { "h-full dark" } else { "h-full" };
         let url = |file| Html::raw(attribute(&renderer.url(file)));
         let chunks = renderer.chunks(&page.page().component);
-        page.view("halogen::app")
+        // Beside the bundle, since the app renders no page before it has the messages.
+        let preloads: Vec<String> = std::iter::once(self.0.catalog_url()).chain(chunks.preloads).collect();
+        SHELL_MESSAGES
+            .into_iter()
+            .fold(page.view("halogen::app"), |view, (name, key)| {
+                view.with_html(name, Html::raw(attribute(&self.0.trans(key, &[]))))
+            })
             .with_html("class", Html::raw(class))
             .with_html("fonts", url("fonts.css"))
             .with_html("stylesheet", self.stylesheets(&renderer))
@@ -37,7 +54,7 @@ impl<U: PanelUser, P: PanelId> inertia::Middleware for HandleInertiaRequests<U, 
                 crate::plugin::head(&self.versioned_modules(), &renderer),
             )
             .with_html("shell", Html::raw(shell(&page.page().component)))
-            .with_html("preloads", links(r#"rel="modulepreload""#, &chunks.preloads))
+            .with_html("preloads", links(r#"rel="modulepreload""#, &preloads))
             .with_html("prefetches", links(r#"rel="prefetch" as="script""#, &chunks.prefetches))
             .with_html("script", url("app.js"))
             .render()
@@ -59,13 +76,6 @@ impl<U: PanelUser, P: PanelId> inertia::Middleware for HandleInertiaRequests<U, 
         let viewer = Viewer::of(&self.0, request).await?;
         let member = viewer.as_ref().and_then(Viewer::member).cloned();
         let attributes = user.as_ref().map(serde_json::to_value).transpose()?;
-        let locale = i18n::locale();
-        // The browser keeps the catalog until the locale or a message changes.
-        let catalog_key = format!(
-            "halogen.translations.{locale}.{}",
-            self.0.localization.translator.version()
-        );
-        let (translator, catalog_locale) = (Arc::clone(&self.0.localization.translator), locale.clone());
         // The tenant that the route names, which `IdentifyTenant` identifies after this runs: the lazy
         // props below read the identified one.
         let route = request.current_route();
@@ -93,7 +103,8 @@ impl<U: PanelUser, P: PanelId> inertia::Middleware for HandleInertiaRequests<U, 
             brand_logo_height: self.0.branding.logo_height.as_deref().map(Into::into),
             brand_logo_collapsed: self.0.branding.logo_collapsed.as_deref().map(Into::into),
             login_field: U::LOGIN_FIELD.into(),
-            locale: locale.clone(),
+            locale: i18n::locale(),
+            catalog_url: self.0.catalog_url(),
             locales: self
                 .0
                 .localization
@@ -251,7 +262,6 @@ impl<U: PanelUser, P: PanelId> inertia::Middleware for HandleInertiaRequests<U, 
         let notifications = self.0.notifications.database.clone().zip(member);
         let mut props = props! {
             panel => panel,
-            translations => inertia::lazy(async move || translator.catalog(&catalog_locale)).once_as(catalog_key),
             auth => schema::props::Auth { user: panel_user, impersonation },
         };
         if let Some(badges) = badges {

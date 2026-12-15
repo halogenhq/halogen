@@ -54,7 +54,7 @@ async fn a_vi_override_changes_the_toast(app: Application) -> laravel::Result<()
 }
 
 #[laravel::test]
-async fn a_page_shares_its_locale_and_catalog(app: Application) -> laravel::Result<()> {
+async fn a_page_names_its_locale_and_the_module_of_its_messages(app: Application) -> laravel::Result<()> {
     let forge = forge().await?;
     let minh = create!(User::factory().has(User::publications, &forge).admin() { locale: "vi" }).await?;
     let page = app
@@ -65,15 +65,28 @@ async fn a_page_shares_its_locale_and_catalog(app: Application) -> laravel::Resu
         .await
         .assert_halogen();
     page.equals("panel.locale", "vi");
-    let translations = &page.page().props["translations"];
-    assert_eq!(translations["resources.created"], "Đã tạo.");
+    let url = page
+        .prop("panel.catalogUrl")
+        .and_then(|url| url.as_str())
+        .expect("a URL")
+        .to_owned();
+    assert!(url.starts_with("/admin/lang/vi.js?id="), "{url}");
+
+    // Anyone loads it, and the browser keeps it until a message changes its hash.
+    let module = app.get(&url).header("accept-encoding", "gzip, deflate, br").await;
+    module
+        .assert_ok()
+        .assert_header("content-encoding", "br")
+        .assert_header("cache-control", "public, max-age=31536000, immutable")
+        .assert_header_missing("set-cookie");
+    let module = app.get(&url).await.assert_ok().text();
+    let messages = module
+        .strip_prefix("export default ")
+        .and_then(|rest| rest.strip_suffix(";\n"));
+    let messages: serde_json::Value = serde_json::from_str(messages.expect("a default export"))?;
+    assert_eq!(messages["resources.created"], "Đã tạo.");
     // A message that the Vietnamese catalog leaves out keeps its English one.
-    assert_eq!(translations["table.filters.indicator"], ":label: :value");
-    let once = &page.page().metadata.once_props;
-    assert!(
-        once.keys().any(|key| key.starts_with("halogen.translations.vi.")),
-        "{once:?}"
-    );
+    assert_eq!(messages["table.filters.indicator"], ":label: :value");
 
     let linh = create!(User::factory().has(User::publications, &forge).admin() { locale: "en" }).await?;
     app.halogen()

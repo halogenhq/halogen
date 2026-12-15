@@ -1,0 +1,107 @@
+{
+    "$schema": "../case.schema.json",
+    "description": "The messages of a locale are an ES module that anyone loads without a session, compressed to a browser that accepts it and as it is to one that doesn't. A tab that another deploy's page opened asks for a hash that the module doesn't have: it gets the module that the panel has, and asks again the next time. A tag that still holds gets a 304 with no body, and a locale that the panel has no messages for, or a file that isn't a module, is a 404.",
+    "steps": [
+        {
+            "request": {
+                "method": "GET",
+                "path": "/admin/lang/vi.js",
+                "headers": {
+                    "accept-encoding": "gzip"
+                }
+            },
+            "response": {
+                "status": 200,
+                "headers": {
+                    "content-type": "text/javascript; charset=utf-8",
+                    "content-encoding": "gzip",
+                    "vary": "Accept-Encoding",
+                    "cache-control": "no-cache",
+                    "etag": "$any",
+                    "set-cookie": null
+                }
+            }
+        },
+        {
+            "request": {
+                "method": "GET",
+                "path": "/admin/lang/vi.js"
+            },
+            "response": {
+                "status": 200,
+                "headers": {
+                    "content-type": "text/javascript; charset=utf-8",
+                    "content-encoding": null,
+                    "vary": "Accept-Encoding",
+                    "cache-control": "no-cache",
+                    "etag": "$any"
+                }
+            }
+        },
+        {
+            "request": {
+                "method": "GET",
+                "path": "/admin/lang/vi.js",
+                "query": {
+                    "id": "0000000000000000"
+                }
+            },
+            "response": {
+                "status": 200,
+                "headers": {
+                    "cache-control": "no-cache"
+                }
+            }
+        },
+        {
+            "request": {
+                "method": "GET",
+                "path": "/admin/lang/vi.js",
+                "headers": {
+                    "accept-encoding": "gzip",
+                    "if-none-match": "*"
+                }
+            },
+            "response": {
+                "status": 304,
+                "headers": {
+                    "cache-control": "no-cache",
+                    "etag": "$any",
+                    "vary": "Accept-Encoding",
+                    "content-encoding": null,
+                    "content-type": null
+                }
+            }
+        },
+        {
+            "request": {
+                "method": "GET",
+                "path": "/admin/lang/en.js"
+            },
+            "response": {
+                "status": 200,
+                "headers": {
+                    "content-type": "text/javascript; charset=utf-8"
+                }
+            }
+        },
+        {
+            "request": {
+                "method": "GET",
+                "path": "/admin/lang/fr.js"
+            },
+            "response": {
+                "status": 404
+            }
+        },
+        {
+            "request": {
+                "method": "GET",
+                "path": "/admin/lang/vi.json"
+            },
+            "response": {
+                "status": 404
+            }
+        }
+    ]
+}

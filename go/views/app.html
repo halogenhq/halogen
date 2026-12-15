@@ -1,4 +1,4 @@
-{{- $shell := halogenShell .Component .Props -}}
+{{- $shell := halogenShell .Component .Props .Data.words -}}
 <!DOCTYPE html>
 <html lang="{{$shell.Locale}}" dir="{{$shell.Direction}}" class="{{.Data.class}}" data-appearance="{{.Data.appearance}}">
     <head>

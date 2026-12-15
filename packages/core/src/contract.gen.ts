@@ -12765,7 +12765,7 @@ export type ThemeMode = 'light' | 'dark' | 'system';
 export type UserMenuPosition = 'sidebar' | 'topbar';
 
 /**
- * The props that every page of the panel shares: the panel, its navigation, the user, the messages of its locale and the rest. Each is an Inertia prop of its mode, and a prop that a visit leaves out is absent: `translations` loads once per locale, `renderHookProps`, `tenants` and `databaseNotifications` load when a reload asks for them, and `queuedRuns` and `unreadDatabaseNotificationsCount` load after the page, live on the user's channel when the panel broadcasts.
+ * The props that every page of the panel shares: the panel, its navigation, the user and the rest. Each is an Inertia prop of its mode, and a prop that a visit leaves out is absent: `renderHookProps`, `tenants` and `databaseNotifications` load when a reload asks for them, and `queuedRuns` and `unreadDatabaseNotificationsCount` load after the page, live on the user's channel when the panel broadcasts.
  */
 export interface HalogenContractV1Shared {
     [k: string]: unknown;
@@ -13106,6 +13106,13 @@ export interface Panel {
      * each panel they have open.
      */
     broadcasting?: Broadcasting;
+    /**
+     * The URL of the ES module whose default export is the `Catalog` of the page's `locale`, such as
+     * `/admin/lang/vi.js?id=3f2a9c41d07be586`: Halogen's `en` messages under the host's translations.
+     * The renderer loads it before it renders the page. The URL changes with the messages, and the
+     * module never does.
+     */
+    catalogUrl: string;
     /**
      * The resources whose records the user may create, in the panel's order, which the command
      * palette offers Create for. The browser keeps them from page to page as it keeps the sidebar.
@@ -13509,13 +13516,6 @@ export interface SharedProps {
      * reads the user's memberships: only a panel with a tenant switcher has them.
      */
     tenants?: TenantItem[] | null;
-    /**
-     * The messages of the panel's locale, by key: Halogen's `en` catalog under the host's
-     * translations.
-     */
-    translations?: {
-        [k: string]: string;
-    };
     /**
      * How many of the user's notifications are unread, which every page of a panel that keeps them
      * carries: `null` when the store failed to count them, which the server reported, and which

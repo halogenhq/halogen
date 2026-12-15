@@ -219,6 +219,11 @@ type Panel struct {
 	// its writes over Reverb: the lists then refresh as their records change, and the user's
 	// notifications reach each panel they have open.
 	Broadcasting *Broadcasting `json:"broadcasting,omitzero"`
+	// CatalogURL is the URL of the ES module whose default export is the `Catalog` of the page's
+	// `locale`, such as `/admin/lang/vi.js?id=3f2a9c41d07be586`: Halogen's `en` messages under the
+	// host's translations. The renderer loads it before it renders the page. The URL changes with the
+	// messages, and the module never does.
+	CatalogURL string `json:"catalogUrl"`
 	// CreatableResources is the resources whose records the user may create, in the panel's order,
 	// which the command palette offers Create for. The browser keeps them from page to page as it keeps
 	// the sidebar.
@@ -546,9 +551,6 @@ type SharedProps struct {
 	// Tenants is the user's other tenants, once the tenant menu asks for them as it opens, so that a
 	// visit never reads the user's memberships: only a panel with a tenant switcher has them.
 	Tenants Nullable[[]TenantItem] `json:"tenants,omitzero"`
-	// Translations is the messages of the panel's locale, by key: Halogen's `en` catalog under the
-	// host's translations.
-	Translations map[string]string `json:"translations,omitzero"`
 	// UnreadDatabaseNotificationsCount is how many of the user's notifications are unread, which every
 	// page of a panel that keeps them carries: `null` when the store failed to count them, which the
 	// server reported, and which hides the bell.

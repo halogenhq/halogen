@@ -67,8 +67,6 @@ func (p *Panel[U]) share(r *web.Request) (inertia.Props, error) {
 	if panel.HomeURL, err = p.homeURLFor(r, admitted); err != nil {
 		return nil, err
 	}
-	catalog := p.languages.catalog(r)
-
 	if panel.RenderHooks, err = p.visibleHooks(r, member); err != nil {
 		return nil, err
 	}
@@ -82,9 +80,8 @@ func (p *Panel[U]) share(r *web.Request) (inertia.Props, error) {
 		p.shareNavigation(r, shared, logged, base)
 	}
 	props := inertia.Props{
-		"auth":         schema.Auth{User: user, Impersonation: p.accounts.ImpersonationBanner(r)},
-		"panel":        shared,
-		"translations": inertia.Once(catalog.messages).As(catalog.key),
+		"auth":  schema.Auth{User: user, Impersonation: p.accounts.ImpersonationBanner(r)},
+		"panel": shared,
 	}
 	p.shareTenant(r, shared, props, admitted)
 	if member && p.hasLazyHookProps() {
@@ -319,6 +316,7 @@ func (s *panelShell[U]) badges(ctx context.Context, targets []navigationTarget) 
 func (p *Panel[U]) panel(r *web.Request, user *U, member bool) (schema.Panel, string, error) {
 	panel := p.shell.brand
 	panel.BrandName = p.brandName
+	panel.CatalogURL = p.catalogURL(r)
 	panel.Density = cmp.Or(panel.Density, schema.DensityComfortable)
 	panel.FormattingLocale = i18n.FormattingLocale(r)
 	panel.Locale = i18n.Locale(r)
