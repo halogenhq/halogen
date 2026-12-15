@@ -4,6 +4,7 @@ import (
 	"context"
 	"slices"
 
+	"go.laravel.com/db"
 	"go.laravel.com/schema"
 )
 
@@ -56,7 +57,7 @@ func createTagsTable(ctx context.Context) error {
 }
 
 func createPostsTable(ctx context.Context) error {
-	return schema.Create(ctx, "posts", func(table *schema.Blueprint) {
+	err := schema.Create(ctx, "posts", func(table *schema.Blueprint) {
 		table.ID()
 		table.ForeignID("publication_id").Constrained().CascadeOnDelete()
 		table.ForeignID("user_id").Constrained().CascadeOnDelete()
@@ -89,7 +90,6 @@ func createPostsTable(ctx context.Context) error {
 		table.Index("publication_id", "created_at")
 		table.Index("publication_id", "id")
 		table.Index("publication_id", "title")
-		table.Index("publication_id", "stage")
 		table.Index("publication_id", "published_at")
 		table.Index("publication_id", "updated_at")
 		// A writer's posts and drafts.
@@ -107,6 +107,24 @@ func createPostsTable(ctx context.Context) error {
 		table.Index("published_at")
 		table.Index("published", "published_at")
 	})
+	if err != nil {
+		return err
+	}
+
+	// The order that the posts list opens in, of every post and of the
+	// published ones: by stage, the latest first and the posts without a date
+	// last, where only PostgreSQL needs telling.
+	publishedAt := "published_at DESC"
+	if db.From(ctx).Dialect() == db.Postgres {
+		publishedAt += " NULLS LAST"
+	}
+
+	return exec(ctx,
+		"CREATE INDEX posts_publication_id_stage_published_at_id_index "+
+			"ON posts (publication_id, stage, "+publishedAt+", id DESC)",
+		"CREATE INDEX posts_publication_id_published_stage_published_at_id_index "+
+			"ON posts (publication_id, published, stage, "+publishedAt+", id DESC)",
+	)
 }
 
 func createPostTagTable(ctx context.Context) error {
@@ -121,7 +139,8 @@ func createPostTagTable(ctx context.Context) error {
 }
 
 func createCommentsTable(ctx context.Context) error {
-	return schema.Create(ctx, "comments", func(table *schema.Blueprint) {
+	isPostgres := db.From(ctx).Dialect() == db.Postgres
+	err := schema.Create(ctx, "comments", func(table *schema.Blueprint) {
 		table.ID()
 		table.ForeignID("post_id").Constrained().CascadeOnDelete()
 		table.String("author_name")
@@ -135,13 +154,24 @@ func createCommentsTable(ctx context.Context) error {
 		// A post's comments, which the posts list counts and a post's delete
 		// removes.
 		table.Index("post_id")
-		// The queue's tabs by their default sort, and the Received filter and
-		// sort across them.
-		table.Index("status", "created_at")
+		// The queue's tabs by their default sort, with the post that each
+		// count asks for its title.
+		if !isPostgres {
+			table.Index("status", "deleted_at", "created_at", "id", "post_id")
+		}
+		// The Received filter and sort across the tabs.
 		table.Index("created_at")
 		// The trash, which the Deleted records filter lists.
 		table.Index("deleted_at")
 	})
+	if err != nil || !isPostgres {
+		return err
+	}
+
+	// PostgreSQL reads the queue in order from an index of the comments
+	// outside the trash alone.
+	return exec(ctx, "CREATE INDEX comments_status_created_at_id_index "+
+		"ON comments (status, created_at, id) INCLUDE (post_id) WHERE deleted_at IS NULL")
 }
 
 // The plugin's own table can't name the posts, so the host's foreign key removes a deleted post's kept links.

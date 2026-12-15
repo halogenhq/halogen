@@ -1,14 +1,15 @@
-use laravel::db::{Transaction, Driver};
+use laravel::db::{Driver, Transaction};
 
 /// The indexes that the lists' searches read, which find a word among a million rows without
 /// reading each one.
 ///
 /// The posts search their title, slug, excerpt and content in full: on Postgres through
 /// `search_vector`, which holds their words parsed in `english_unaccent`, the `english`
-/// configuration that folds accents through `unaccent`, so that "pho" finds "Phở"; on MySQL and MariaDB through a `FULLTEXT` index, whose collation
-/// folds them; and on SQLite through `posts_fts`, an FTS5 table of the posts whose `unicode61`
-/// tokenizer removes them, which triggers keep in step with the posts. Each index lists the columns
-/// in the order in which the list searches them.
+/// configuration that folds accents through `unaccent`, so that "pho" finds "Phở"; on MySQL and
+/// MariaDB through a `FULLTEXT` index, whose collation folds them; and on SQLite through
+/// `posts_fts`, an FTS5 table of the posts whose `unicode61` tokenizer removes them, which triggers
+/// keep in step with the posts. Each index lists the columns in the order in which the list searches
+/// them.
 ///
 /// The subscribers' searches look inside an address or a name, which a trigram index holds on
 /// Postgres. It indexes `immutable_unaccent(column)`, `unaccent` marked immutable, which an index

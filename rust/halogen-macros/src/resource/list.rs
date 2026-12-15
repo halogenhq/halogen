@@ -724,17 +724,11 @@ pub(super) fn sorting(
             direction: ::laravel::db::Direction,
             ordering: ::core::option::Option<Ordering>,
         ) -> ::laravel::db::Builder<ResourceModel> {
-            use ::halogen::table::Nulls;
-            use ::laravel::db::Direction;
-            // Postgres puts NULLs last going up and first going down, and MySQL, MariaDB and
-            // SQLite the other way round, so the records without a value are ordered apart
-            // first, until the query builder orders NULLs itself (U22).
-            let builder = match ordering.filter(|_| is_nullable(name)) {
-                ::core::option::Option::Some(Ordering { nulls, .. }) => {
-                    let first = match nulls {
-                        Nulls::First => Direction::Desc,
-                        Nulls::Last => Direction::Asc,
-                    };
+            let missing = ordering
+                .filter(|_| is_nullable(name))
+                .and_then(|ordering| ::halogen::macro_support::nulls_key(ordering.driver, direction, ordering.nulls));
+            let builder = match missing {
+                ::core::option::Option::Some(first) => {
                     builder.order_by(::laravel::db::expr(target.clone().is_null()).order(first))
                 }
                 ::core::option::Option::None => builder,
@@ -745,20 +739,14 @@ pub(super) fn sorting(
         /// `column`, the table column `name` as the query names it, as a sort compares it: text in
         /// the collation that `ordering` asks for (D41), and without an `ordering`, the column alone.
         fn collated(column: &str, name: &str, ordering: ::core::option::Option<Ordering>) -> ::laravel::db::Expr {
-            use ::halogen::table::Collation;
-            use ::laravel::db::{Driver, col};
             let ::core::option::Option::Some(Ordering { collation, driver, .. }) = ordering else {
-                return col(column);
+                return ::laravel::db::col(column);
             };
-            let collate = match (collation, driver) {
-                (Collation::CaseInsensitive, Driver::Sqlite) => "nocase",
-                (Collation::Binary, Driver::Postgres) => "\"C\"",
-                (Collation::Binary, Driver::MySql | Driver::MariaDb) => "utf8mb4_bin",
-                _ => "",
+            let ::core::option::Option::Some(collate) = ::halogen::macro_support::collation_name(driver, collation)
+                .filter(|_| is_text(name))
+            else {
+                return ::laravel::db::col(column);
             };
-            if collate.is_empty() || !is_text(name) {
-                return col(column);
-            }
             let quoted = quote_column(driver, column);
             ::laravel::db::Expr::from(::laravel::db::raw!(::laravel::db::AssertSqlSafe(::std::format!("{quoted} collate {collate}"))))
         }

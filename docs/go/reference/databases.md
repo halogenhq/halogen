@@ -82,6 +82,17 @@ Pass `OrderTable` to the orders resource's `Table` method. Sort by **Shipped at*
 
 ::include[../../../go/examples/shop/docs/reference/databases/admin/orders.go#reference/databases/2]{meta='title="admin/orders.go"'}
 
+An index holds missing values at the end where its engine sorts them: PostgreSQL puts them last going up and first going down, and the other engines the other way round. A sort that wants them there orders by the column alone. One that wants them at the other end says so with `nulls first` or `nulls last` on PostgreSQL and SQLite, and orders first by whether the value is missing on MySQL and MariaDB. These index parts hold each sort of a nullable column.
+
+| Sort | PostgreSQL | MySQL | MariaDB and SQLite |
+|---|---|---|---|
+| Descending, nulls last | `shipped_at desc nulls last` | `shipped_at desc` | `shipped_at desc` |
+| Ascending, nulls last | `shipped_at` | `(shipped_at is null), shipped_at` | SQLite reads `shipped_at` when it's the first level. MariaDB has none, since it indexes no expression |
+| Ascending, nulls first | `shipped_at nulls first` | `shipped_at` | `shipped_at` |
+| Descending, nulls first | `shipped_at desc` | `(shipped_at is null) desc, shipped_at desc` | SQLite reads `shipped_at desc` when it's the first level. MariaDB has none |
+
+End the index with the key in the direction of the last level. MySQL, MariaDB and SQLite end every index with the key already, going up, which serves a last level that goes up too. An index also serves the reverse of the order it holds.
+
 A cursor needs a value for each sort key. Keep numbered pagination for a sortable nullable column such as `ShippedAt`.
 
 ## Concurrent saves

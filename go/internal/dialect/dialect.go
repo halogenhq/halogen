@@ -88,18 +88,18 @@ func Trigram(d db.Dialect, column, term string, folded bool) (string, any) {
 	return "immutable_unaccent(" + d.Quote(column) + ") ilike immutable_unaccent(?) escape '" + likeEscape + "'", Pattern(term)
 }
 
-// NullsKey returns the key that orders column's records without a value
-// apart from the others, first or else last, before the column orders the
-// rest in either direction: PostgreSQL puts NULLs last going up and first
-// going down, and the other engines the other way round, until Laravel for
-// Go orders NULLs itself (LG8).
-func NullsKey(d db.Dialect, column string, first bool) string {
-	held, missing := "0", "1"
-	if first {
-		held, missing = missing, held
-	}
+// NullsFirst reports whether d's own order puts the rows without a value
+// before the others: PostgreSQL's going down, and the other engines' going
+// up, as their indexes hold them.
+func NullsFirst(d db.Dialect, descending bool) bool {
+	return descending == (d == db.Postgres)
+}
 
-	return "case when " + d.Quote(column) + " is null then " + missing + " else " + held + " end"
+// PlacesNulls reports whether an order by of d says where the rows without a
+// value go, with nulls first or nulls last, which MySQL and MariaDB can't,
+// until Laravel for Go places them itself (LG8).
+func PlacesNulls(d db.Dialect) bool {
+	return d == db.Postgres || d == db.SQLite
 }
 
 // Collated returns column, quoted, as a sort compares its text: by code

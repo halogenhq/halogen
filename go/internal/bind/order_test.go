@@ -26,11 +26,13 @@ func dispatches() *Table {
 			DefaultSortThen: []schema.DefaultSort{{Column: "published_at", Descending: true}},
 		},
 		Model:      reflect.TypeFor[dispatch](),
+		Nullable:   []string{"published_at"},
 		Sortable:   []string{"id", "title"},
 		Searchable: []string{"title"},
 		SearchMode: schema.SearchModeFullText,
 		FullText:   []string{"title"},
 		Groups:     []Group{{Name: "stage", Column: "stage"}},
+		PageSizes:  []int{25},
 	}
 }
 
@@ -43,6 +45,9 @@ func orderOf(t *testing.T, d db.Dialect, query schema.TableQuery) []string {
 		if term.descending {
 			order[i] += " desc"
 		}
+		if term.nulls != "" {
+			order[i] += " " + term.nulls
+		}
 	}
 
 	return order
@@ -50,8 +55,7 @@ func orderOf(t *testing.T, d db.Dialect, query schema.TableQuery) []string {
 
 func TestAFullTextSearchOrdersWhatItsIndexMissesByTheDefaultSort(t *testing.T) {
 	search := "rust"
-	const unscored = `case when "halogen_ranked"."halogen_ranked_score" is null then 1 else 0 end`
-	score := "halogen_ranked.halogen_ranked_score"
+	const score = `"halogen_ranked"."halogen_ranked_score"`
 	for _, c := range []struct {
 		name    string
 		dialect db.Dialect
@@ -60,17 +64,17 @@ func TestAFullTextSearchOrdersWhatItsIndexMissesByTheDefaultSort(t *testing.T) {
 	}{
 		{
 			"by relevance", db.Postgres, schema.TableQuery{Search: &search},
-			[]string{unscored, score + " desc", "dispatches.stage", "dispatches.published_at desc", "id desc"},
+			[]string{score + " desc nulls last", "dispatches.stage", `"dispatches"."published_at" desc nulls last`, "id desc"},
 		},
 		{
 			"by SQLite's rank, which is lower the more relevant", db.SQLite, schema.TableQuery{Search: &search},
-			[]string{unscored, score, "dispatches.stage", "dispatches.published_at desc", "id desc"},
+			[]string{score + " nulls last", "dispatches.stage", `"dispatches"."published_at" desc`, "id desc"},
 		},
 		{
 			"in a group", db.Postgres, schema.TableQuery{Search: &search, Group: &schema.SortLevel{Name: "stage", Descending: true}},
 			[]string{
-				"dispatches.stage desc", unscored, score + " desc",
-				"dispatches.stage", "dispatches.published_at desc", "id desc",
+				"dispatches.stage desc", score + " desc nulls last",
+				"dispatches.stage", `"dispatches"."published_at" desc nulls last`, "id desc",
 			},
 		},
 		{
@@ -89,6 +93,47 @@ func TestAFullTextSearchOrdersWhatItsIndexMissesByTheDefaultSort(t *testing.T) {
 				t.Errorf("the list orders by\n%q, not\n%q", got, c.want)
 			}
 		})
+	}
+}
+
+// Only the orders that an index of the engine can't hold say where the missing values go (D41).
+func TestASortPutsTheMissingValuesWhereItAsksOnEachEngine(t *testing.T) {
+	const name, quoted = `"posts"."sent_at"`, "`posts`.`sent_at`"
+	for _, c := range []struct {
+		dialect                db.Dialect
+		descending, nullsFirst bool
+		want                   []orderTerm
+	}{
+		{db.Postgres, true, false, []orderTerm{{sql: name, descending: true, nulls: "nulls last"}}},
+		{db.Postgres, false, false, []orderTerm{{sql: name}}},
+		{db.Postgres, false, true, []orderTerm{{sql: name, nulls: "nulls first"}}},
+		{db.Postgres, true, true, []orderTerm{{sql: name, descending: true}}},
+		{db.SQLite, true, false, []orderTerm{{sql: name, descending: true}}},
+		{db.SQLite, false, false, []orderTerm{{sql: name, nulls: "nulls last"}}},
+		{db.SQLite, false, true, []orderTerm{{sql: name}}},
+		{db.SQLite, true, true, []orderTerm{{sql: name, descending: true, nulls: "nulls first"}}},
+		{db.MySQL, true, false, []orderTerm{{sql: quoted, descending: true}}},
+		{db.MySQL, false, false, []orderTerm{{sql: quoted + " is null"}, {sql: quoted}}},
+		{db.MariaDB, false, true, []orderTerm{{sql: quoted}}},
+		{db.MariaDB, true, true, []orderTerm{{sql: quoted + " is null", descending: true}, {sql: quoted, descending: true}}},
+	} {
+		got := columnTerms(c.dialect, "posts.sent_at", ordering{nullable: true, nullsFirst: c.nullsFirst}, c.descending)
+		if !reflect.DeepEqual(got, c.want) {
+			t.Errorf("%s, descending %v, nulls first %v: %+v, not %+v", c.dialect, c.descending, c.nullsFirst, got, c.want)
+		}
+	}
+}
+
+func TestASortComparesAnEnumAsTheDatabaseStoresIt(t *testing.T) {
+	table := &Table{Text: []string{"title", "stage"}, Enums: []string{"stage"}, Binary: []string{"code"}}
+	if o := table.ordering("stage", "stage"); o.text {
+		t.Errorf("a sort by the stage collates it: %+v", o)
+	}
+	if o := table.ordering("title", "title"); !o.text || o.binary {
+		t.Errorf("a sort by the title orders %+v", o)
+	}
+	if o := table.ordering("code", "stage"); !o.text || !o.binary {
+		t.Errorf("a sort by code point orders %+v", o)
 	}
 }
 

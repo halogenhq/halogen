@@ -27,6 +27,7 @@ pub use crate::resource::finders::{
     route_key, route_keys, select_options,
 };
 pub use crate::resource::list::{ListOrder, cursor_page, numbered_page, simple_page};
+pub use crate::resource::order::{collation_name, nulls_key};
 pub use crate::resource::pages::replicated;
 pub use crate::resource::query::{Relevance, found, full_text_match, ranked, relevance};
 pub use crate::resource::trash::{DeletedAt, trashed_scope, untrashed};

@@ -285,6 +285,9 @@ type Table struct {
 	// Text are the model's columns of text, whose sorts compare them in a
 	// collation.
 	Text []string
+	// Enums are those of Text whose type is the application's own, such as
+	// a status, whose sorts compare the values as the database stores them.
+	Enums []string
 	// NullsFirst are the columns whose sorts put the records without a
 	// value first.
 	NullsFirst []string
@@ -372,8 +375,9 @@ func (t *Table) OrdersByRelevance(query schema.TableQuery) bool {
 }
 
 // Columns returns the columns of the model t that may hold NULL, its
-// pointer fields, and those of text, whose fields hold strings, in order.
-func Columns(t reflect.Type) (nullable, text []string) {
+// pointer fields, those of text, whose fields hold strings, and those of
+// text whose type is the application's own, such as an enum, in order.
+func Columns(t reflect.Type) (nullable, text, enums []string) {
 	for _, field := range db.Fields(t) {
 		typ := t.FieldByIndex(field.Index).Type
 		if typ.Kind() == reflect.Pointer {
@@ -382,10 +386,13 @@ func Columns(t reflect.Type) (nullable, text []string) {
 		}
 		if typ.Kind() == reflect.String {
 			text = append(text, field.Column)
+			if typ != reflect.TypeFor[string]() {
+				enums = append(enums, field.Column)
+			}
 		}
 	}
 
-	return nullable, text
+	return nullable, text, enums
 }
 
 // For returns the table as the user on ctx sees it, with the names of the

@@ -3,6 +3,7 @@ package bind
 import (
 	"context"
 	"slices"
+	"strings"
 
 	"go.laravel.com/db"
 	"go.laravel.com/model"
@@ -22,6 +23,9 @@ type orderTerm struct {
 	values []any
 
 	descending bool
+	// Where the rows without a value of sql go, when the engine would put them at the other end: nulls first or nulls
+	// last.
+	nulls string
 }
 
 func ordered[M any](b *model.Builder[M], terms []orderTerm) *model.Builder[M] {
@@ -32,7 +36,7 @@ func ordered[M any](b *model.Builder[M], terms []orderTerm) *model.Builder[M] {
 		}
 		switch {
 		case term.sql != "":
-			b = b.OrderByRaw(term.sql + " " + direction.String())
+			b = b.OrderByRaw(strings.TrimSpace(term.sql + " " + direction.String() + " " + term.nulls))
 		case term.sub != nil && term.descending:
 			b = b.OrderBySubDesc(term.sub)
 		case term.sub != nil:
@@ -68,43 +72,45 @@ type ordering struct {
 }
 
 func columnTerms(d db.Dialect, column string, o ordering, descending bool) []orderTerm {
-	var terms []orderTerm
-	if o.nullable {
-		terms = append(terms, orderTerm{sql: dialect.NullsKey(d, column, o.nullsFirst)})
-	}
-	if o.text {
-		return append(terms, orderTerm{sql: dialect.Collated(d, column, o.binary), descending: descending})
+	switch {
+	case o.text:
+		return sqlTerms(d, dialect.Collated(d, column, o.binary), o, descending)
+	case o.nullable:
+		return sqlTerms(d, d.Quote(column), o, descending)
 	}
 
-	return append(terms, orderTerm{column: column, descending: descending})
+	return []orderTerm{{column: column, descending: descending}}
 }
 
-// The records that relate none, or one without a value, are last in both directions unless o puts them first.
+// A record that relates none has no value, as one whose related record has none.
 func relatedTerms(d db.Dialect, column RelatedColumn, o ordering, descending bool) []orderTerm {
-	terms := []orderTerm{{sub: column.held(), descending: !o.nullsFirst}}
+	sql := column.valueSQL(d)
 	if o.text {
-		return append(terms, orderTerm{sql: dialect.Collate(d, column.valueSQL(d), o.binary), descending: descending})
+		sql = dialect.Collate(d, sql, o.binary)
 	}
 
-	return append(terms, orderTerm{sub: column.value(), descending: descending})
+	return sqlTerms(d, sql, o, descending)
 }
 
-func (c RelatedColumn) value() *db.Query {
-	return db.Table(c.Table+" as "+relatedAlias).
-		Select(relatedAlias+"."+c.Column).
-		WhereColumn(relatedAlias+"."+c.Key, "=", c.Owner+"."+c.ForeignKey)
+// An engine reads its own order of the missing values from an index, so a term says where they go only when o asks for
+// the other end. MySQL and MariaDB can't say it, and order by whether a value is missing first.
+func sqlTerms(d db.Dialect, sql string, o ordering, descending bool) []orderTerm {
+	term := orderTerm{sql: sql, descending: descending}
+	switch {
+	case !o.nullable || dialect.NullsFirst(d, descending) == o.nullsFirst:
+	case !dialect.PlacesNulls(d):
+		return []orderTerm{{sql: sql + " is null", descending: o.nullsFirst}, term}
+	case o.nullsFirst:
+		term.nulls = "nulls first"
+	default:
+		term.nulls = "nulls last"
+	}
+
+	return []orderTerm{term}
 }
 
-// A sort collates it.
 func (c RelatedColumn) valueSQL(d db.Dialect) string {
 	return "(select " + d.Quote(relatedAlias+"."+c.Column) + " from " + d.Quote(c.Table+" as "+relatedAlias) + " where " + c.where(d) + ")"
-}
-
-func (c RelatedColumn) held() *db.Query {
-	return db.Table(c.Table+" as "+relatedAlias).
-		SelectRaw("count(*)").
-		WhereColumn(relatedAlias+"."+c.Key, "=", c.Owner+"."+c.ForeignKey).
-		WhereNotNull(relatedAlias + "." + c.Column)
 }
 
 // One related record's rows stay together, since two related records may share a label.
@@ -157,16 +163,19 @@ func (t *Table) ordering(name, column string) ordering {
 		return ordering{}
 	}
 
+	binary := slices.Contains(t.Binary, name)
+
 	return ordering{
 		nullable:   slices.Contains(t.Nullable, column),
 		nullsFirst: slices.Contains(t.NullsFirst, name),
-		text:       slices.Contains(t.Text, column),
-		binary:     slices.Contains(t.Binary, name),
+		text:       slices.Contains(t.Text, column) && (binary || !slices.Contains(t.Enums, column)),
+		binary:     binary,
 	}
 }
 
 func (t *Table) relatedOrdering(name string, related RelatedColumn) ordering {
 	return ordering{
+		nullable:   true,
 		nullsFirst: slices.Contains(t.NullsFirst, name),
 		text:       related.Text,
 		binary:     slices.Contains(t.Binary, name),

@@ -568,8 +568,7 @@ func (s Searched) relevance(d db.Dialect, search string) ([]orderTerm, *db.Query
 	if !ok {
 		return nil, nil
 	}
-	score := rankedAlias + "." + rankedScore
-	terms := []orderTerm{{sql: dialect.NullsKey(d, score, false)}, {column: score, descending: d != db.SQLite}}
+	terms := sqlTerms(d, d.Quote(rankedAlias+"."+rankedScore), ordering{nullable: true}, d != db.SQLite)
 	if d == db.SQLite {
 		fts := fulltext.Table(s.Table)
 		// Distinct, a no-op on rowids, keeps SQLite from flattening the scores into the join, which would run the match
