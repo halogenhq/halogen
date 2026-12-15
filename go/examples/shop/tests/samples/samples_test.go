@@ -30,7 +30,7 @@ func serve(t *testing.T, resources ...halogen.PanelResource[models.User]) *larav
 	t.Helper()
 
 	return tests.New(t, laraveltest.OptionFunc(func(_ testing.TB, options *laravel.Options) {
-		panel := halogen.NewPanel("admin", policies.ViewPanel()).Renderer(react.New()).Resources(resources...)
+		panel := halogen.NewPanel("admin", policies.ViewPanel).Renderer(react.New()).Resources(resources...)
 		options.Packages = []laravel.Package{react.New(), panel}
 	}))
 }

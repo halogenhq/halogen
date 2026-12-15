@@ -52,7 +52,7 @@ func sidebar(t *testing.T, configure func(panel *halogen.Panel[staffer], prefere
 	allowed := func() auth.Ability[staffer] { return func(context.Context, *staffer) error { return nil } }
 	page := halogen.NewPage[preferences, staffer]("Preferences", allowed).
 		Form(func(p *preferences) *form.Form { return form.New(form.NewTextInput(&p.Theme)) })
-	panel := configure(halogen.NewPanel("admin", allowed()).Renderer(renderer), page)
+	panel := configure(halogen.NewPanel("admin", allowed).Renderer(renderer), page)
 	client := laraveltest.New(t, laravel.Options{Packages: []laravel.Package{panel, renderer}})
 
 	return func(id int64) *webtest.Client {
@@ -185,7 +185,7 @@ func TestThePanelsItemsOfResourcesAndPagesKeepToRegisteredTargetsAndOneLevel(t *
 	page := halogen.NewPage[preferences, user]("Preferences", func() auth.Ability[user] { return everyone() }).
 		Form(func(p *preferences) *form.Form { return form.New(form.NewTextInput(&p.Theme)) })
 
-	message := boot(t, halogen.NewPanel("admin", everyone()).
+	message := boot(t, halogen.NewPanel("admin", everyone).
 		Resources(top, middle).
 		Pages(page).
 		NavigationItems(
@@ -250,7 +250,7 @@ func TestAResourceInAClusterLivesUnderItsPathAndAnItemLeadsToTheCluster(t *testi
 }
 
 func TestTheBootRefusesAHomeDashboardInAClusterAndTwoClustersAtOneSlug(t *testing.T) {
-	allowed := func(context.Context, *staffer) error { return nil }
+	allowed := func() auth.Ability[staffer] { return func(context.Context, *staffer) error { return nil } }
 	for want, panel := range map[string]*halogen.Panel[staffer]{
 		"a home dashboard cannot join a cluster": halogen.NewPanel("admin", allowed).
 			Dashboards(halogen.NewDashboard[staffer, struct{}]("").Cluster(halogen.NewCluster("Desk"))),

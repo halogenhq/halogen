@@ -6,6 +6,8 @@ package main
 import (
 	"context"
 
+	"go.laravel.com/auth"
+
 	"halogenhq.dev/halogen"
 )
 
@@ -21,7 +23,10 @@ type post struct {
 	ID int64 `json:"id"`
 }
 
+func viewPanel() auth.Ability[staff] {
+	return func(context.Context, *staff) error { return nil }
+}
+
 func main() {
-	allow := func(context.Context, *staff) error { return nil }
-	halogen.NewPanel[staff]("admin", allow).Resources(halogen.NewResource[post, reader]())
+	halogen.NewPanel("admin", viewPanel).Resources(halogen.NewResource[post, reader]())
 }

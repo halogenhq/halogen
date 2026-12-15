@@ -16,7 +16,7 @@ import (
 // Panel returns the admin panel, whose admins read the low-stock count
 // before the catalog's resources.
 func Panel() *halogen.Panel[models.User] {
-	return halogen.NewPanel("admin", policies.ViewPanel()).
+	return halogen.NewPanel("admin", policies.ViewPanel).
 		Renderer(react.New()).
 		Plugins(plugins.New().RenderHook(schema.RenderHookSidebarNavStart))
 }

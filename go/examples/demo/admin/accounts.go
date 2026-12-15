@@ -6,8 +6,7 @@ import (
 	"fmt"
 	"strings"
 
-	laravelauth "go.laravel.com/auth"
-	"go.laravel.com/auth/social"
+	"go.laravel.com/auth"
 	"go.laravel.com/db"
 	"go.laravel.com/hash"
 	"go.laravel.com/mail"
@@ -16,8 +15,8 @@ import (
 	"go.laravel.com/validation"
 	"go.laravel.com/web"
 
+	"halogenhq.dev/halogen/accounts"
 	"halogenhq.dev/halogen/action"
-	"halogenhq.dev/halogen/auth"
 	"halogenhq.dev/halogen/form"
 	"halogenhq.dev/halogen/schema"
 	"halogenhq.dev/halogen/tenancy"
@@ -48,15 +47,7 @@ func requestAddress(ctx context.Context, user *models.User, profile Profile) err
 	if err := AvailableAddress(ctx, profile.Email); err != nil {
 		return err
 	}
-	return auth.RequestEmailChange(ctx, user, profile.Email)
-}
-
-func staffGitHub(ctx context.Context, profile *social.Profile) (*models.User, error) {
-	email := profile.VerifiedEmail()
-	if email == "" {
-		return nil, nil
-	}
-	return (laravelauth.ModelUsers[models.User]{}).FindForLogin(ctx, email)
+	return accounts.RequestEmailChange(ctx, user, profile.Email)
 }
 
 // ChangeRole lets an admin change a colleague's access after confirming their identity.
@@ -79,7 +70,7 @@ func (ChangeRole) Definition(d *action.Definition[models.User, RoleChange]) *act
 
 // Authorize keeps admins from changing their own role.
 func (ChangeRole) Authorize(_ context.Context, user, member *models.User) error {
-	return laravelauth.Allow(user.IsAdmin() && user.ID != member.ID)
+	return auth.Allow(user.IsAdmin() && user.ID != member.ID)
 }
 
 // Handle saves the role if it changed.
@@ -120,7 +111,7 @@ func (InviteStaff) Definition(d *action.Definition[struct{}, invitations]) *acti
 // Authorize reserves invitations for admins.
 func (InviteStaff) Authorize(_ context.Context, user *models.User) error {
 	if !user.IsAdmin() {
-		return laravelauth.Deny("Only admins invite staff.")
+		return auth.Deny("Only admins invite staff.")
 	}
 	return nil
 }

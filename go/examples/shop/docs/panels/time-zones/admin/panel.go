@@ -14,7 +14,7 @@ import (
 // Panel returns the shop's panel, which shows and reads dates on New York
 // time.
 func Panel() *halogen.Panel[models.User] {
-	return halogen.NewPanel("admin", policies.ViewPanel()).
+	return halogen.NewPanel("admin", policies.ViewPanel).
 		Renderer(react.New()).
 		Timezone("America/New_York")
 }

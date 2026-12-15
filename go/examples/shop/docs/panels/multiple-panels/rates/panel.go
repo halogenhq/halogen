@@ -16,7 +16,7 @@ import (
 // /warehouse/rates.
 func Panel() *halogen.Panel[models.User] {
 	//#region panels/multiple-panels/7
-	return halogen.NewPanel("warehouse", policies.ViewPanel()).
+	return halogen.NewPanel("warehouse", policies.ViewPanel).
 		Renderer(react.New()).
 		Pages(admin.SettingsPage().Slug("rates").NavigationLabel("Rates"))
 	//#endregion panels/multiple-panels/7

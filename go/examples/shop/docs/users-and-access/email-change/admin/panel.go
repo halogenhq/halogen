@@ -13,7 +13,7 @@ import (
 
 // Panel lets staff verify a replacement address from their profile.
 func Panel() *halogen.Panel[models.User] {
-	return halogen.NewPanel("admin", policies.ViewPanel()).Renderer(react.New()).
+	return halogen.NewPanel("admin", policies.ViewPanel).Renderer(react.New()).
 		EmailChangeVerification().Profile(ProfilePage())
 }
 

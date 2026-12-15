@@ -21,7 +21,7 @@ import (
 
 func TestTheStaffDontSeeTheArchivedProducts(t *testing.T) {
 	client := tests.New(t, laraveltest.OptionFunc(func(_ testing.TB, options *laravel.Options) {
-		panel := halogen.NewPanel("admin", policies.ViewPanel()).Renderer(react.New()).Resources(scoping.Products())
+		panel := halogen.NewPanel("admin", policies.ViewPanel).Renderer(react.New()).Resources(scoping.Products())
 		options.Packages = []laravel.Package{react.New(), panel}
 	}))
 	admin := client.Create(factories.User)

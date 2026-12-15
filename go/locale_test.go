@@ -37,7 +37,7 @@ const vietnamese = `{"auth.login.fields.password": "Mật khẩu", "resources.cr
 func languagesClient(t *testing.T, configure func(panel *halogen.Panel[member]) *halogen.Panel[member]) *laraveltest.Client {
 	t.Helper()
 	renderer := halogentest.NewFixtureRenderer()
-	panel := halogen.NewPanel("admin", func(context.Context, *member) error { return nil }).
+	panel := halogen.NewPanel("admin", func() auth.Ability[member] { return func(context.Context, *member) error { return nil } }).
 		Renderer(renderer).
 		Translations("vi", []byte(vietnamese)).
 		LocaleFunc(func(r *web.Request, _ *member) (string, error) { return r.Header.Get("Accept-Language"), nil }).
@@ -92,7 +92,7 @@ func TestAMemberReadsDatesInTheirOwnTimeZone(t *testing.T) {
 }
 
 func TestAPanelRefusesItsLanguagesProblemsAtOnce(t *testing.T) {
-	err := boot(t, halogen.NewPanel("admin", everyone()).
+	err := boot(t, halogen.NewPanel("admin", everyone).
 		Locale("fr").
 		Translations("vi", []byte(`{"resources.creatd": "Đã tạo."}`)).
 		Translations("v i", []byte(`{}`)).
@@ -115,7 +115,7 @@ func TestAPanelRefusesItsLanguagesProblemsAtOnce(t *testing.T) {
 }
 
 func TestAPanelRefusesLocalesThatItCantOffer(t *testing.T) {
-	err := boot(t, halogen.NewPanel("admin", everyone()).
+	err := boot(t, halogen.NewPanel("admin", everyone).
 		Locale("vi").
 		Translations("vi", []byte(vietnamese)).
 		Locales("en", "fr", "vi_VN"))
@@ -137,7 +137,7 @@ func switcherClient(t *testing.T) (*laraveltest.Client, map[int64]string) {
 	t.Helper()
 	saved := map[int64]string{}
 	renderer := halogentest.NewFixtureRenderer()
-	panel := halogen.NewPanel("admin", func(context.Context, *member) error { return nil }).
+	panel := halogen.NewPanel("admin", func() auth.Ability[member] { return func(context.Context, *member) error { return nil } }).
 		Renderer(renderer).
 		Locale("vi").
 		Locales("vi", "en").
@@ -184,7 +184,7 @@ func TestTheUserMenuSwitchesToALocaleThatItOffers(t *testing.T) {
 func TestChosenLocaleReadsTheSwitchersCookie(t *testing.T) {
 	var chosen []string
 	renderer := halogentest.NewFixtureRenderer()
-	panel := halogen.NewPanel("admin", func(context.Context, *member) error { return nil }).
+	panel := halogen.NewPanel("admin", func() auth.Ability[member] { return func(context.Context, *member) error { return nil } }).
 		Renderer(renderer).
 		Locales("en", "vi").
 		Translations("vi", []byte(vietnamese)).

@@ -21,7 +21,7 @@ var spanish = []byte(`{
 
 // Panel shows the panel in Spanish.
 func Panel() *halogen.Panel[models.User] {
-	return halogen.NewPanel("admin", policies.ViewPanel()).
+	return halogen.NewPanel("admin", policies.ViewPanel).
 		Renderer(react.New()).
 		Translations("es", spanish).
 		Locale("es")

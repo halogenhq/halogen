@@ -23,7 +23,7 @@ import (
 // pages whole records: the fee that only admins may see goes to every
 // editor's browser with the rest of the post.
 func whole() *halogen.Panel[models.User] {
-	return halogen.NewPanel("whole", policies.ViewPanel()).
+	return halogen.NewPanel("whole", policies.ViewPanel).
 		Renderer(react.New()).
 		Tenant[models.Publication]().
 		Resources(halogen.NewResource[models.Post, models.User]().

@@ -19,7 +19,7 @@ import (
 	"go.laravel.com/webtest"
 
 	"halogenhq.dev/halogen"
-	factors "halogenhq.dev/halogen/auth"
+	"halogenhq.dev/halogen/accounts"
 	"halogenhq.dev/halogen/form"
 	"halogenhq.dev/halogen/halogentest"
 	"halogenhq.dev/halogen/i18n"
@@ -29,8 +29,10 @@ import (
 
 func TestTwoPanelsOfOneUserServeTheirOwnRoutesSideBySide(t *testing.T) {
 	renderer := halogentest.NewFixtureRenderer()
-	staff := halogen.NewPanel("admin", func(context.Context, *member) error { return nil }).Renderer(renderer)
-	writers := halogen.NewPanel("write", func(_ context.Context, m *member) error { return auth.Allow(m.ID == 2) }).Renderer(renderer)
+	staff := halogen.NewPanel("admin", func() auth.Ability[member] { return func(context.Context, *member) error { return nil } }).Renderer(renderer)
+	writers := halogen.NewPanel("write", func() auth.Ability[member] {
+		return func(_ context.Context, m *member) error { return auth.Allow(m.ID == 2) }
+	}).Renderer(renderer)
 	client := laraveltest.New(t, laravel.Options{Packages: []laravel.Package{renderer, staff, writers}})
 
 	for name, path := range map[string]string{"halogen.admin.login": "/admin/login", "halogen.write.login": "/write/login", "halogen.write.logout": "/write/logout"} {
@@ -79,7 +81,7 @@ func magazineLogin(route *routing.Router, _ *config.Config) {
 
 func TestAPanelWithoutLoginSendsGuestsToTheApplicationsLogin(t *testing.T) {
 	renderer := halogentest.NewFixtureRenderer()
-	panel := halogen.NewPanel("write", func(context.Context, *member) error { return nil }).Renderer(renderer).WithoutLogin()
+	panel := halogen.NewPanel("write", func() auth.Ability[member] { return func(context.Context, *member) error { return nil } }).Renderer(renderer).WithoutLogin()
 	client := laraveltest.New(t, laravel.Options{
 		Routes:   laravel.Routes{Web: magazineLogin},
 		Packages: []laravel.Package{renderer, panel},
@@ -95,11 +97,14 @@ func TestAPanelWithoutLoginSendsGuestsToTheApplicationsLogin(t *testing.T) {
 	guest.GetJSON("/write").AssertUnauthorized()
 }
 
+// FindForSocialLogin finds no user: a panel that offers a social login to
+// the users requires it.
+func (user) FindForSocialLogin(context.Context, *social.Profile) (*user, error) { return nil, nil }
+
 func TestAPanelWithoutLoginRefusesALoginPageOrASocialLogin(t *testing.T) {
-	lookup := func(context.Context, *social.Profile) (*user, error) { return nil, nil }
-	message := boot(t, halogen.NewPanel("write", everyone()).WithoutLogin().
+	message := boot(t, halogen.NewPanel("write", everyone).WithoutLogin().
 		Login(halogen.NewAccountPage[struct{}]()).
-		SocialLogin(lookup, factors.NewProvider("github")))
+		SocialLogin(accounts.NewProvider("github")))
 	for _, want := range []string{
 		"halogen: the write panel has a Login page and WithoutLogin, which leaves it no login page to show: drop one of them",
 		"halogen: the write panel has a social login and no login page, where its buttons show: drop WithoutLogin",
@@ -111,7 +116,7 @@ func TestAPanelWithoutLoginRefusesALoginPageOrASocialLogin(t *testing.T) {
 }
 
 func TestAPanelRefusesALayoutThatLeavesAPartNoPlace(t *testing.T) {
-	message := boot(t, halogen.NewPanel("admin", everyone()).TopNavigation().WithoutTopbar().WithoutNavigation())
+	message := boot(t, halogen.NewPanel("admin", everyone).TopNavigation().WithoutTopbar().WithoutNavigation())
 	for _, want := range []string{
 		"halogen: the admin panel: it has TopNavigation and WithoutTopbar, but the top navigation shows in the topbar",
 		"halogen: the admin panel: it has TopNavigation and WithoutNavigation: drop one of them",
@@ -122,9 +127,9 @@ func TestAPanelRefusesALayoutThatLeavesAPartNoPlace(t *testing.T) {
 		}
 	}
 	for _, panel := range []*halogen.Panel[user]{
-		halogen.NewPanel("admin", everyone()).TopNavigation(),
-		halogen.NewPanel("admin", everyone()).WithoutNavigation(),
-		halogen.NewPanel("admin", everyone()).WithoutTopbar(),
+		halogen.NewPanel("admin", everyone).TopNavigation(),
+		halogen.NewPanel("admin", everyone).WithoutNavigation(),
+		halogen.NewPanel("admin", everyone).WithoutTopbar(),
 	} {
 		if message := boot(t, panel); strings.Contains(message, "no place") || strings.Contains(message, "drop one of them") || strings.Contains(message, "shows in the topbar") {
 			t.Errorf("the panel refuses a layout that leaves every part a place:\n%s", message)
@@ -165,7 +170,7 @@ func TestACustomPageShowsInTwoPanelsWithEachOnesOptions(t *testing.T) {
 	words := i18n.NewCatalog("portal", "tally", "count").
 		Messages("en", []byte(`{"tally": "Word count", "count": "Count"}`))
 	renderer := halogentest.NewFixtureRenderer()
-	allowed := func(context.Context, *staffer) error { return nil }
+	allowed := func() auth.Ability[staffer] { return func(context.Context, *staffer) error { return nil } }
 	staff := halogen.NewPanel("admin", allowed).Renderer(renderer).
 		CustomPages(halogen.NewCustomPage(tallyPage{&count}).NavigationGroup("Desk")).
 		AssetModules(testModule(renderer).Pages("Tally"))
@@ -217,8 +222,8 @@ func TestASchemaPagesItemTakesItsOwnLabelAndBadge(t *testing.T) {
 
 func TestPanelsOnTwoHostsShareAPathAndNameTheirHost(t *testing.T) {
 	renderer := halogentest.NewFixtureRenderer()
-	staff := halogen.NewPanel("staff", func(context.Context, *member) error { return nil }).Renderer(renderer).Path("/").Domain("admin.example.com")
-	readers := halogen.NewPanel("readers", func(context.Context, *member) error { return nil }).Renderer(renderer).Path("/").Domain("readers.example.com")
+	staff := halogen.NewPanel("staff", func() auth.Ability[member] { return func(context.Context, *member) error { return nil } }).Renderer(renderer).Path("/").Domain("admin.example.com")
+	readers := halogen.NewPanel("readers", func() auth.Ability[member] { return func(context.Context, *member) error { return nil } }).Renderer(renderer).Path("/").Domain("readers.example.com")
 	client := laraveltest.New(t, laravel.Options{Packages: []laravel.Package{renderer, staff, readers}})
 
 	if got := client.Route("halogen.staff.login"); got != "http://admin.example.com/login" {
@@ -233,7 +238,7 @@ func TestPanelsOnTwoHostsShareAPathAndNameTheirHost(t *testing.T) {
 
 func TestAPanelOnAHostOfItsOwnLinksItsPagesThereFromAnyHost(t *testing.T) {
 	renderer := halogentest.NewFixtureRenderer()
-	write := halogen.NewPanel("write", func(context.Context, *member) error { return nil }).Renderer(renderer).Domain("write.example.com")
+	write := halogen.NewPanel("write", func() auth.Ability[member] { return func(context.Context, *member) error { return nil } }).Renderer(renderer).Domain("write.example.com")
 	client := laraveltest.New(t, laravel.Options{Packages: []laravel.Package{renderer, write}})
 
 	client.NewBrowser().WithoutRedirects().Get("http://write.example.com/write").AssertRedirect("http://write.example.com/write/login")
@@ -245,7 +250,7 @@ func TestAPanelOnAHostOfItsOwnLinksItsPagesThereFromAnyHost(t *testing.T) {
 
 func TestADomainThatIsntAHostIsRefused(t *testing.T) {
 	for _, domain := range []string{"", "https://write.example.com", "write.example.com/admin", "write.example.com:8080", "{panel}.example.com"} {
-		message := boot(t, halogen.NewPanel("write", everyone()).Domain(domain))
+		message := boot(t, halogen.NewPanel("write", everyone).Domain(domain))
 		if want := fmt.Sprintf("halogen: the write panel: its domain %q isn't a host, such as write.example.com", domain); !strings.Contains(message, want) {
 			t.Errorf("the boot error doesn't say %q:\n%s", want, message)
 		}
@@ -261,7 +266,7 @@ func marked(name string) web.Middleware {
 
 func TestThePanelsMiddlewareRunsOnEveryRouteAndItsAuthMiddlewareOnMembersRoutes(t *testing.T) {
 	renderer := halogentest.NewFixtureRenderer()
-	panel := halogen.NewPanel("write", func(context.Context, *member) error { return nil }).Renderer(renderer).
+	panel := halogen.NewPanel("write", func() auth.Ability[member] { return func(context.Context, *member) error { return nil } }).Renderer(renderer).
 		Middleware(marked("X-Panel"), middleware.CacheHeaders{Private: true, NoCache: true}).
 		AuthMiddleware(marked("X-Member"), middleware.CacheHeaders{Private: true, NoStore: true})
 	client := laraveltest.New(t, laravel.Options{Packages: []laravel.Package{renderer, panel}})
@@ -284,8 +289,8 @@ type byline struct {
 func TestTheSignUpPageAnswersAtItsRouteSlug(t *testing.T) {
 	renderer := halogentest.NewFixtureRenderer()
 	register := func(context.Context, byline, string) (*member, error) { return &member{ID: 9}, nil }
-	panel := halogen.NewPanel("write", func(context.Context, *member) error { return nil }).Renderer(renderer).
-		Registration(factors.NewRegistration(func(b *byline) *form.Form { return form.New(form.NewTextInput(&b.Email)) }, register)).
+	panel := halogen.NewPanel("write", func() auth.Ability[member] { return func(context.Context, *member) error { return nil } }).Renderer(renderer).
+		Registration(accounts.NewRegistration(func(b *byline) *form.Form { return form.New(form.NewTextInput(&b.Email)) }, register)).
 		RegistrationRouteSlug("sign-up")
 	client := laraveltest.New(t, laravel.Options{Packages: []laravel.Package{renderer, panel}})
 
@@ -293,7 +298,7 @@ func TestTheSignUpPageAnswersAtItsRouteSlug(t *testing.T) {
 	guest.Get("/write/sign-up").AssertOK().AssertProp("url", "http://example.com/write/sign-up")
 	guest.Get("/write/register").AssertNotFound()
 	guest.Get("/write/login").AssertOK().AssertProp("registrationUrl", "http://example.com/write/sign-up")
-	if message := boot(t, halogen.NewPanel("write", everyone()).RegistrationRouteSlug("sign up")); !strings.Contains(message, `the login page's slug "sign up" isn't one path segment`) {
+	if message := boot(t, halogen.NewPanel("write", everyone).RegistrationRouteSlug("sign up")); !strings.Contains(message, `the login page's slug "sign up" isn't one path segment`) {
 		t.Errorf("the boot error doesn't refuse the slug:\n%s", message)
 	}
 }
@@ -312,12 +317,12 @@ func (guardedDesk) Title(context.Context) string             { return "Desk" }
 func (guardedDesk) Authorize(context.Context, *member) error { return nil }
 
 func (guardedDesk) Props(ctx context.Context, _ *member, _ struct{}) (map[string]string, error) {
-	return map[string]string{}, factors.RequirePasswordConfirmation(ctx)
+	return map[string]string{}, accounts.RequirePasswordConfirmation(ctx)
 }
 
 func TestATestStartsWithAConfirmedPasswordOrAnImpersonation(t *testing.T) {
 	renderer := halogentest.NewFixtureRenderer()
-	panel := halogen.NewPanel("admin", func(context.Context, *member) error { return nil }).Renderer(renderer).
+	panel := halogen.NewPanel("admin", func() auth.Ability[member] { return func(context.Context, *member) error { return nil } }).Renderer(renderer).
 		PasswordConfirmation(time.Hour).
 		Impersonation().
 		CustomPages(halogen.NewCustomPage(guardedDesk{})).

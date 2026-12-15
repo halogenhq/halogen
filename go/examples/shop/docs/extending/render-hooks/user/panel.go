@@ -17,7 +17,7 @@ import (
 // Panel returns the shop's panel, which counts the orders that wait to ship
 // in the topbar of each member who may list the orders.
 func Panel() *halogen.Panel[models.User] {
-	return halogen.NewPanel("admin", policies.ViewPanel()).
+	return halogen.NewPanel("admin", policies.ViewPanel).
 		Renderer(react.New()).
 		RenderHooks(
 			OrdersToShip(schema.RenderHookTopbarEnd).

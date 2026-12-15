@@ -78,7 +78,7 @@ type ActivityPanel[U auth.Authenticatable] struct {
 
 type panelActivity[U auth.Authenticatable] struct {
 	log       ActivityLog[U]
-	page      auth.Ability[U]
+	page      func() auth.Ability[U]
 	retention time.Duration
 }
 
@@ -89,8 +89,9 @@ func (p *Panel[U]) ActivityLog(log ActivityLog[U]) *Panel[U] {
 	return p
 }
 
-// ActivityLogPage gives the users whom ability allows the Activity page.
-func (p *Panel[U]) ActivityLogPage(ability auth.Ability[U]) *Panel[U] {
+// ActivityLogPage gives the users whom the ability that ability returns
+// allows the Activity page, as ActivityLogPage(policies.ViewActivity).
+func (p *Panel[U]) ActivityLogPage(ability func() auth.Ability[U]) *Panel[U] {
 	p.checks.sets("ActivityLogPage")
 	if p.activity.log == nil || ability == nil {
 		p.checks.problem(fmt.Errorf("ActivityLogPage needs ActivityLog and an access ability"))
@@ -187,7 +188,7 @@ const activitySlug = "activity"
 func (p *Panel[U]) activityRoute(route *routing.Router) {
 	if p.activity.page != nil {
 		route.Get("/"+activitySlug, func(r *web.Request) *web.Response {
-			if err := auth.Authorize(r, p.activity.page); err != nil {
+			if err := auth.Authorize(r, p.activity.page()); err != nil {
 				return web.Fail(err)
 			}
 			return p.activity.log.Index(r, p.activityPanel())

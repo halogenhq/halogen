@@ -9,7 +9,7 @@ import (
 	"go.laravel.com/laraveltest"
 
 	"halogenhq.dev/halogen"
-	accounts "halogenhq.dev/halogen/auth"
+	"halogenhq.dev/halogen/accounts"
 	"halogenhq.dev/halogen/entries"
 	"halogenhq.dev/halogen/form"
 	"halogenhq.dev/halogen/halogentest"
@@ -42,7 +42,7 @@ func TestAccountsGuestPanelOnlyOpensTheListsAndRecordsThePolicyAllows(t *testing
 			}
 			return u, nil
 		})
-	panel := halogen.NewPanel("public", policies.ViewPanel()).Renderer(renderer).GuestAccess().Resources(venues).Pages(details)
+	panel := halogen.NewPanel("public", policies.ViewPanel).Renderer(renderer).GuestAccess().Resources(venues).Pages(details)
 	client := tests.New(t, laraveltest.OptionFunc(func(_ testing.TB, options *laravel.Options) {
 		// Beside The Forge's panels, whose Redirects plugin installs the
 		// table that the Forge's migrations constrain.

@@ -10,7 +10,7 @@ import (
 // they show in, with lucide's or a custom element's that the panel's asset
 // module registers, as Filament's FilamentIcon::register does:
 //
-//	halogen.NewPanel("admin", policies.ViewPanel()).Icons(map[schema.IconAlias]schema.Icon{
+//	halogen.NewPanel("admin", policies.ViewPanel).Icons(map[schema.IconAlias]schema.Icon{
 //		schema.IconAliasDashboardNavigationItem: "anvil",
 //		schema.IconAliasTablesSearchField:       "text-search",
 //	})

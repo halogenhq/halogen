@@ -6,6 +6,7 @@ import (
 	"testing/fstest"
 
 	laravel "go.laravel.com"
+	"go.laravel.com/auth"
 	"go.laravel.com/laraveltest"
 
 	"halogenhq.dev/halogen"
@@ -25,7 +26,7 @@ func (uptime) Register(panel *halogen.Panel[operator]) {
 
 func TestTheDoctorPrintsThePanelsPlugins(t *testing.T) {
 	renderer := halogentest.NewFixtureRenderer()
-	panel := halogen.NewPanel[operator]("admin", func(context.Context, *operator) error { return nil }).Renderer(renderer).Plugins(uptime{})
+	panel := halogen.NewPanel[operator]("admin", func() auth.Ability[operator] { return func(context.Context, *operator) error { return nil } }).Renderer(renderer).Plugins(uptime{})
 	client := laraveltest.New(t, laravel.Options{Packages: []laravel.Package{renderer, panel}, Commands: Commands(panel)}, laraveltest.FakeDisk("local"))
 
 	client.Command("halogen:doctor").AssertSuccessful().

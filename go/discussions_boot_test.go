@@ -29,7 +29,7 @@ func discussed() *halogen.Resource[post, user] {
 }
 
 func TestDiscussionsNotifyThroughThePanelsDatabaseNotifications(t *testing.T) {
-	message := boot(t, halogen.NewPanel("admin", everyone()).
+	message := boot(t, halogen.NewPanel("admin", everyone).
 		Renderer(halogentest.NewFixtureRenderer()).
 		Discussions(discussions.New[user]("halogen_discussion_messages")))
 	if !strings.Contains(message, "the admin panel's discussions notify through its database notifications: add DatabaseNotifications to the panel") {
@@ -38,7 +38,7 @@ func TestDiscussionsNotifyThroughThePanelsDatabaseNotifications(t *testing.T) {
 }
 
 func TestDiscussionMailNeedsDiscussionsAndAUserWhoReceivesMail(t *testing.T) {
-	message := boot(t, halogen.NewPanel("admin", everyone()).
+	message := boot(t, halogen.NewPanel("admin", everyone).
 		Renderer(halogentest.NewFixtureRenderer()).
 		DiscussionMail(halogen.DiscussionReasonMention))
 	for _, want := range []string{
@@ -52,7 +52,7 @@ func TestDiscussionMailNeedsDiscussionsAndAUserWhoReceivesMail(t *testing.T) {
 }
 
 func TestAResourceWithDiscussionsAndACollaborativeFieldNeedsThePanelsStores(t *testing.T) {
-	message := boot(t, halogen.NewPanel("admin", everyone()).
+	message := boot(t, halogen.NewPanel("admin", everyone).
 		Renderer(halogentest.NewFixtureRenderer()).
 		Resources(discussed()))
 	for _, want := range []string{
@@ -67,8 +67,8 @@ func TestAResourceWithDiscussionsAndACollaborativeFieldNeedsThePanelsStores(t *t
 
 func TestADraftsRetentionIsAPositiveDurationOfAPanelThatKeepsDrafts(t *testing.T) {
 	for _, panel := range []*halogen.Panel[user]{
-		halogen.NewPanel("admin", everyone()).CollaborationDraftRetention(24 * time.Hour),
-		halogen.NewPanel("admin", everyone()).CollaborationDrafts(collaboration.New("halogen_collaboration_drafts")).CollaborationDraftRetention(0),
+		halogen.NewPanel("admin", everyone).CollaborationDraftRetention(24 * time.Hour),
+		halogen.NewPanel("admin", everyone).CollaborationDrafts(collaboration.New("halogen_collaboration_drafts")).CollaborationDraftRetention(0),
 	} {
 		if message := boot(t, panel.Renderer(halogentest.NewFixtureRenderer())); !strings.Contains(message, "CollaborationDraftRetention needs CollaborationDrafts and a positive duration") {
 			t.Errorf("the boot fails with %s", message)
@@ -78,7 +78,7 @@ func TestADraftsRetentionIsAPositiveDurationOfAPanelThatKeepsDrafts(t *testing.T
 
 func TestAPanelsDiscussionsAreAPackageOfTheApplication(t *testing.T) {
 	notifications := databasenotifications.New("notifications")
-	_, err := laravel.New(laravel.Options{Packages: []laravel.Package{notifications, halogen.NewPanel("admin", everyone()).
+	_, err := laravel.New(laravel.Options{Packages: []laravel.Package{notifications, halogen.NewPanel("admin", everyone).
 		Renderer(halogentest.NewFixtureRenderer()).
 		DatabaseNotifications(notifications).
 		Discussions(discussions.New[user]("halogen_discussion_messages"))}})

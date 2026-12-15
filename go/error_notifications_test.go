@@ -28,7 +28,7 @@ func preferencesFailing(t *testing.T, failure error, debug bool, configure func(
 	page := halogen.NewPage[preferences, staffer]("Preferences", allowed).
 		Form(func(p *preferences) *form.Form { return form.New(form.NewTextInput(&p.Theme)) }).
 		SubmitFunc(func(context.Context, *staffer, preferences) (*halogen.Notification, error) { return nil, failure })
-	panel := configure(halogen.NewPanel("admin", allowed()).Renderer(renderer).Pages(page))
+	panel := configure(halogen.NewPanel("admin", allowed).Renderer(renderer).Pages(page))
 	env := map[string]string{"APP_DEBUG": "false"}
 	if debug {
 		env["APP_DEBUG"] = "true"
@@ -102,7 +102,7 @@ func TestThePanelSharesItsErrorNotifications(t *testing.T) {
 }
 
 func TestAnErrorNotificationWordsAFailedRequestsToast(t *testing.T) {
-	message := boot(t, halogen.NewPanel("admin", everyone()).
+	message := boot(t, halogen.NewPanel("admin", everyone).
 		Renderer(halogentest.NewFixtureRenderer()).
 		ErrorNotification(http.StatusOK, "Done", "").
 		ErrorNotification(http.StatusUnprocessableEntity, "Invalid", "Check the fields."))

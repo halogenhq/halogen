@@ -18,7 +18,7 @@ import (
 )
 
 func TestUnshippedOrdersComeFirstInBothDirections(t *testing.T) {
-	panel := halogen.NewPanel("admin", policies.ViewPanel()).Renderer(react.New()).
+	panel := halogen.NewPanel("admin", policies.ViewPanel).Renderer(react.New()).
 		DatabaseNotifications(admin.Notifications).
 		Resources(admin.Orders().Table(databases.OrderTable), admin.Customers(), admin.OrderItems(), admin.Products(), admin.Categories(), admin.Tags())
 	client := tests.New(t, laraveltest.OptionFunc(func(_ testing.TB, options *laravel.Options) {

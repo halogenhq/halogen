@@ -13,8 +13,8 @@ import (
 	"go.laravel.com/web"
 
 	"halogenhq.dev/halogen"
+	"halogenhq.dev/halogen/accounts"
 	"halogenhq.dev/halogen/action"
-	accounts "halogenhq.dev/halogen/auth"
 	"halogenhq.dev/halogen/entries"
 	"halogenhq.dev/halogen/export"
 	"halogenhq.dev/halogen/form"

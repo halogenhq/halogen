@@ -11,6 +11,7 @@ import (
 	"testing"
 
 	laravel "go.laravel.com"
+	"go.laravel.com/auth"
 	"go.laravel.com/db"
 	"go.laravel.com/db/mysql"
 	"go.laravel.com/db/postgres"
@@ -68,7 +69,7 @@ func TestMakeResourceWritesItsOptionsAndTheManagersOfItsRelations(t *testing.T) 
 			table.String("email").Unique()
 		})
 	}
-	panel := halogen.NewPanel[models.User]("admin", func(context.Context, *models.User) error { return nil }).Renderer(halogentest.NewFixtureRenderer())
+	panel := halogen.NewPanel[models.User]("admin", func() auth.Ability[models.User] { return func(context.Context, *models.User) error { return nil } }).Renderer(halogentest.NewFixtureRenderer())
 	client := laraveltest.New(t, laravel.Options{
 		Drivers:    []db.Driver{postgres.Driver, mysql.Driver, sqlite.Driver},
 		Migrations: []db.Migration{{Name: "0001_create_authors_table", Run: migration}},

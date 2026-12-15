@@ -13,7 +13,7 @@ import (
 // Panel returns the shop's panel, which tells a guest under the login form
 // whom to ask for an account.
 func Panel() *halogen.Panel[models.User] {
-	return halogen.NewPanel("admin", policies.ViewPanel()).
+	return halogen.NewPanel("admin", policies.ViewPanel).
 		Renderer(react.New()).
 		RenderHooks(
 			LoginHelp(schema.RenderHookLoginFormAfter).

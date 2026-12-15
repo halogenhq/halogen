@@ -23,7 +23,7 @@ import (
 
 // Panel puts the storefront and order cleanup in separate menu groups.
 func Panel() *halogen.Panel[models.User] {
-	return halogen.NewPanel("admin", policies.ViewPanel()).Renderer(react.New()).
+	return halogen.NewPanel("admin", policies.ViewPanel).Renderer(react.New()).
 		UserMenuItems(
 			navigation.NewMenuItem[models.User]("Storefront").URL("https://shop.example.com").Icon("store").OpenURLInNewTab(),
 			navigation.NewMenuItem[models.User]("Help center").URL("https://help.shop.example.com").Icon("life-buoy").OpenURLInNewTab(),

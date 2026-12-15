@@ -17,15 +17,15 @@ Restrict the panel to the store's team before granting access to individual reso
 
 ## Declare the admission ability
 
-An access ability is an `auth.Ability` of your user type with no record, written as Laravel for Go writes any [policy](https://laravel.com/go/docs/0.x/authorization#writing-policies): a function over the request's context and the signed-in user that returns `nil` to allow and a denial to refuse. Put it in the `policies` package, in a file of its own:
+An access ability is an `auth.Ability` of your user type with no record, written as Laravel for Go writes any [policy](https://laravel.com/go/docs/0.x/authorization#writing-policies): a function over the request's context and the signed-in user that returns `nil` to allow and a denial to refuse. Put the function that returns it in the `policies` package, in a file of its own:
 
 ::include[../../../go/examples/shop/docs/users-and-access/panel-access/policies/admin.go#users-and-access/panel-access/1]{meta='title="policies/admin.go"'}
 
-Pass it as the required second argument of `halogen.NewPanel`, after the panel's ID:
+Pass that function, `policies.ViewPanel` without a call, as the required second argument of `halogen.NewPanel`, after the panel's ID. The panel calls it on each check, as a resource's policy calls its abilities, and `NewPanel` infers the panel's user type from it:
 
 ::include[../../../go/examples/shop/docs/users-and-access/panel-access/admin/panel.go#users-and-access/panel-access/2]{meta='title="admin/panel.go"'}
 
-List the panel in `laravel.Options.Packages`, beside the renderer that it names. The panel checks the ability during password login and on every protected request, once it has found a signed-in user. At login, a missing account, a wrong password and a refused admission receive the same credential error, so the login page tells no one which accounts exist: **These credentials do not match our records.** A signed-in user whom the ability refuses on a protected request receives `403`. A `nil` ability fails the panel's boot check, and the application doesn't start:
+List the panel in `laravel.Options.Packages`, beside the renderer that it names. The panel checks the ability during password login and on every protected request, once it has found a signed-in user. At login, a missing account, a wrong password and a refused admission receive the same credential error, so the login page tells no one which accounts exist: **These credentials do not match our records.** A signed-in user whom the ability refuses on a protected request receives `403`. A `nil` function fails the panel's boot check, and the application doesn't start:
 
 ```text
 laravel: the package *halogen.Panel[shop/models.User]: halogen: the admin panel has no access ability: pass NewPanel the ability that lets its users in

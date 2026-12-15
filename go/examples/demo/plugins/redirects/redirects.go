@@ -14,7 +14,7 @@
 // it and which posts it serves; then the application adds the plugin to its
 // panel:
 //
-//	halogen.NewPanel("admin", policies.ViewPanel()).
+//	halogen.NewPanel("admin", policies.ViewPanel).
 //		Resources(posts).
 //		Plugins(redirects.New[models.User](posts, postLinks{}).Cluster(Website))
 //

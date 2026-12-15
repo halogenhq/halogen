@@ -16,7 +16,7 @@ import (
 // Panel returns the shop's panel, with a cart beside Sales, a store beside
 // Catalog, a chart beside its home and a search icon in its tables.
 func Panel() *halogen.Panel[models.User] {
-	return halogen.NewPanel("admin", policies.ViewPanel()).
+	return halogen.NewPanel("admin", policies.ViewPanel).
 		Renderer(react.New()).
 		NavigationGroups(
 			navigation.NewGroup("Sales").Icon("shopping-cart"),

@@ -17,7 +17,7 @@ import (
 // Panel returns the shop's panel, whose toast of a request too large to
 // save tells the team the photos' limit.
 func Panel() *halogen.Panel[models.User] {
-	return halogen.NewPanel("admin", policies.ViewPanel()).
+	return halogen.NewPanel("admin", policies.ViewPanel).
 		Renderer(react.New()).
 		ErrorNotification(http.StatusRequestEntityTooLarge, "Too large to save", "Attach product photos under 5 MB.")
 }

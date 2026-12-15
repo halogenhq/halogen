@@ -19,7 +19,7 @@ import (
 func Panel() *halogen.Panel[models.User] {
 	orders := admin.Orders()
 
-	return halogen.NewPanel("warehouse", policies.ViewPanel()).
+	return halogen.NewPanel("warehouse", policies.ViewPanel).
 		Renderer(react.New()).
 		TopNavigation().
 		HomeURLFunc(func(ctx context.Context, _ *models.User) (string, error) {

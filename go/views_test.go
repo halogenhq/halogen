@@ -17,7 +17,7 @@ import (
 func guestClient(t *testing.T) *laraveltest.Client {
 	t.Helper()
 	renderer := halogentest.NewFixtureRenderer()
-	panel := halogen.NewPanel("admin", everyone()).Renderer(renderer)
+	panel := halogen.NewPanel("admin", everyone).Renderer(renderer)
 
 	return laraveltest.New(t, laravel.Options{Packages: []laravel.Package{panel, renderer}})
 }
@@ -58,7 +58,7 @@ func TestTheFirstPagePreloadsTheChunksOfTheEntryAndOfItsPage(t *testing.T) {
 
 func TestTheRootViewPaintsARightToLeftLocaleRightToLeft(t *testing.T) {
 	renderer := halogentest.NewFixtureRenderer()
-	panel := halogen.NewPanel("admin", everyone()).Renderer(renderer).
+	panel := halogen.NewPanel("admin", everyone).Renderer(renderer).
 		Locale("ar").
 		Translations("ar", []byte(`{"layout.direction": "rtl", "auth.login.fields.password": "كلمة المرور"}`))
 	client := laraveltest.New(t, laravel.Options{Packages: []laravel.Package{panel, renderer}})

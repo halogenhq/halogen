@@ -17,7 +17,7 @@ import (
 
 // Panel speaks the member's language, or else the browser's first.
 func Panel() *halogen.Panel[models.User] {
-	return halogen.NewPanel("admin", policies.ViewPanel()).
+	return halogen.NewPanel("admin", policies.ViewPanel).
 		Renderer(react.New()).
 		Translations("es", []byte(`{"resources.created": "Creado."}`)).
 		LocaleFunc(func(r *web.Request, user *models.User) (string, error) {

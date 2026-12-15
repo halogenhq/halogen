@@ -320,7 +320,7 @@ func TestACellRunsTheActionByTheNameItsDefinitionGives(t *testing.T) {
 		Table(func(c *clipping) *table.Table { return table.New(table.NewTextColumn(&c.Name).Action[pinToBoard]()) }).
 		RecordActions(action.NewRecordAction(pinToBoard{})).
 		EditHeaderActions()
-	panel := halogen.NewPanel("admin", func(context.Context, *staffer) error { return nil }).Renderer(renderer).Resources(resource)
+	panel := halogen.NewPanel("admin", func() auth.Ability[staffer] { return func(context.Context, *staffer) error { return nil } }).Renderer(renderer).Resources(resource)
 	client := laraveltest.New(t, laravel.Options{Packages: []laravel.Package{panel, renderer}})
 
 	client.ActingAs(&staffer{ID: 1}).Get("/admin/clippings").AssertOK().

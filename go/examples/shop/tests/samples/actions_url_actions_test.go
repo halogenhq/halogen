@@ -25,7 +25,7 @@ func TestTheLinksOpenWhatEachUserMayReach(t *testing.T) {
 	orders := shop.Orders()
 	products := urlactions.WithDrafts(shop.Products())
 	client := tests.New(t, laraveltest.OptionFunc(func(_ testing.TB, options *laravel.Options) {
-		panel := halogen.NewPanel("admin", policies.ViewPanel()).
+		panel := halogen.NewPanel("admin", policies.ViewPanel).
 			Renderer(react.New()).
 			DatabaseNotifications(shop.Notifications).
 			Resources(orders, urlactions.Customers(orders), products, shop.Categories().RecordActions(urlactions.AddProduct(products)), shop.OrderItems(), shop.Tags())

@@ -33,7 +33,7 @@ type masthead struct{}
 // pressDesk returns the fixture panel, with its tenants on hosts of their
 // own.
 func pressDesk() *halogen.Panel[models.User] {
-	return halogen.NewPanel("press", policies.ViewPanel()).Renderer(react.New()).
+	return halogen.NewPanel("press", policies.ViewPanel).Renderer(react.New()).
 		Tenant[models.Publication]().
 		TenantDomain("{tenant}.example.test").
 		Pages(halogen.NewPage[masthead, models.User]("Masthead", policies.ViewPanel).

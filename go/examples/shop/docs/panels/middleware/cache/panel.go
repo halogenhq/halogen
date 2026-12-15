@@ -17,7 +17,7 @@ import (
 // Panel lets browsers keep its guests' pages only once they revalidate
 // them, and its members' pages not at all.
 func Panel() *halogen.Panel[models.User] {
-	return halogen.NewPanel("admin", policies.ViewPanel()).
+	return halogen.NewPanel("admin", policies.ViewPanel).
 		Renderer(react.New()).
 		Middleware(middleware.CacheHeaders{Private: true, NoCache: true}).
 		AuthMiddleware(middleware.CacheHeaders{Private: true, NoStore: true})

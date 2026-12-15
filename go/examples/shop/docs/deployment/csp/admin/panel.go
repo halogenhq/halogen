@@ -14,7 +14,7 @@ import (
 // Panel returns the admin panel, whose Content Security Policy allows the
 // images of the shop's CDN.
 func Panel() *halogen.Panel[models.User] {
-	return halogen.NewPanel("admin", policies.ViewPanel()).
+	return halogen.NewPanel("admin", policies.ViewPanel).
 		Renderer(react.New()).
 		ContentSecurityPolicy(func(csp *halogen.ContentSecurityPolicy) *halogen.ContentSecurityPolicy {
 			return csp.Add(halogen.DirectiveImgSrc, "https://cdn.shop.example.com")

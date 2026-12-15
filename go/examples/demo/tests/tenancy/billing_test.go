@@ -46,7 +46,7 @@ type styleGuide struct{}
 // billedDesk returns the fixture panel, which requires a subscription but
 // of its sections and its style guide.
 func billedDesk() *halogen.Panel[models.User] {
-	return halogen.NewPanel("press", policies.ViewPanel()).Renderer(react.New()).
+	return halogen.NewPanel("press", policies.ViewPanel).Renderer(react.New()).
 		Tenant[models.Publication]().
 		TenantBillingProvider(subscriptions{}).
 		RequiresTenantSubscription().
@@ -144,7 +144,7 @@ func eventsDesk() *halogen.Panel[models.User] {
 	renderer := react.New()
 	meetups := admin.Meetups().WithoutTenantSubscription()
 
-	return halogen.NewPanel("press", policies.ViewPanel()).Renderer(renderer).
+	return halogen.NewPanel("press", policies.ViewPanel).Renderer(renderer).
 		Tenant[models.Publication]().
 		TenantBillingProvider(subscriptions{}).
 		RequiresTenantSubscription().

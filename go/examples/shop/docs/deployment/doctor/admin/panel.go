@@ -14,7 +14,7 @@ import (
 
 // Panel answers /admin/ready with the doctor's checks.
 func Panel() *halogen.Panel[models.User] {
-	return halogen.NewPanel("admin", policies.ViewPanel()).
+	return halogen.NewPanel("admin", policies.ViewPanel).
 		Renderer(react.New()).
 		ReadinessRoute()
 }

@@ -8,8 +8,8 @@ import (
 	"go.laravel.com/auth"
 
 	"halogenhq.dev/halogen"
+	"halogenhq.dev/halogen/accounts"
 	"halogenhq.dev/halogen/action"
-	accounts "halogenhq.dev/halogen/auth"
 	"halogenhq.dev/halogen/form"
 	"halogenhq.dev/halogen/react"
 	"halogenhq.dev/halogen/table"
@@ -55,7 +55,7 @@ func Team() *halogen.Resource[models.User, models.User] {
 
 // Panel enables impersonation from the team directory.
 func Panel() *halogen.Panel[models.User] {
-	return halogen.NewPanel("admin", policies.ViewPanel()).Renderer(react.New()).
+	return halogen.NewPanel("admin", policies.ViewPanel).Renderer(react.New()).
 		Impersonation().Resources(Team())
 }
 

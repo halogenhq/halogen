@@ -6,7 +6,7 @@ import (
 	"go.laravel.com/auth/social"
 
 	"halogenhq.dev/halogen"
-	"halogenhq.dev/halogen/auth"
+	"halogenhq.dev/halogen/accounts"
 	"halogenhq.dev/halogen/react"
 
 	"shop/models"
@@ -15,8 +15,8 @@ import (
 
 // Panel lets team members sign in with GitHub or Google.
 func Panel() *halogen.Panel[models.User] {
-	return halogen.NewPanel("admin", policies.ViewPanel()).Renderer(react.New()).
-		SocialLogin(findStaff, auth.NewProvider(social.GitHub), auth.NewProvider(social.Google))
+	return halogen.NewPanel("admin", policies.ViewPanel).Renderer(react.New()).
+		SocialLogin(accounts.NewProvider(social.GitHub), accounts.NewProvider(social.Google))
 }
 
 //#endregion users-and-access/social-login/1
@@ -25,10 +25,10 @@ func Panel() *halogen.Panel[models.User] {
 
 // WorkPanel offers the team's Microsoft and GitLab accounts.
 func WorkPanel() *halogen.Panel[models.User] {
-	return halogen.NewPanel("admin", policies.ViewPanel()).Renderer(react.New()).
-		SocialLogin(findStaff,
-			auth.NewProvider(social.Microsoft).Label("Shop account").Icon("key-round"),
-			auth.NewProvider("gitlab").Label("GitLab").Scopes("email"),
+	return halogen.NewPanel("admin", policies.ViewPanel).Renderer(react.New()).
+		SocialLogin(
+			accounts.NewProvider(social.Microsoft).Label("Shop account").Icon("key-round"),
+			accounts.NewProvider("gitlab").Label("GitLab").Scopes("email"),
 		)
 }
 

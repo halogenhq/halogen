@@ -1,4 +1,4 @@
-package auth
+package accountflows
 
 import (
 	"testing"
@@ -6,6 +6,8 @@ import (
 
 	"go.laravel.com/auth"
 	"go.laravel.com/auth/social"
+
+	"halogenhq.dev/halogen/accounts"
 )
 
 func TestConfirmationReturnsToThePanelAndReopensOnlyTheListsOwnAction(t *testing.T) {
@@ -23,20 +25,20 @@ func TestConfirmationReturnsToThePanelAndReopensOnlyTheListsOwnAction(t *testing
 	}
 }
 
-func TestAccountProblemsCollectInvalidSettingsBeforeMountingRoutes(t *testing.T) {
+func TestProblemsCollectInvalidSettingsBeforeMountingRoutes(t *testing.T) {
 	type member struct{ auth.Authenticatable }
-	accounts := NewAccounts[member](struct{}{}, nil)
-	accounts.GuestAccess()
-	accounts.Impersonation()
-	accounts.EmailChangeVerification()
-	accounts.PasswordConfirmation(-time.Second)
-	accounts.SocialLogin(nil, NewProvider(social.GitHub), NewProvider(social.GitHub), NewProvider("not a provider"))
-	if problems := accounts.AccountProblems(true, "email"); len(problems) != 7 {
+	flows := New[member]()
+	flows.GuestAccess = true
+	flows.Impersonation = true
+	flows.EmailChangeVerification = true
+	flows.ConfirmationTimeout = -time.Second
+	flows.SocialProviders = []*accounts.Provider{accounts.NewProvider(social.GitHub), accounts.NewProvider(social.GitHub), accounts.NewProvider("not a provider"), nil}
+	if problems := flows.Problems(true, "email"); len(problems) != 7 {
 		t.Errorf("expected seven configuration errors, got %v", problems)
 	}
-	empty := NewAccounts[member](struct{}{}, nil)
-	empty.SocialLogin(nil)
-	if problems := empty.AccountProblems(false, "email"); len(problems) != 1 {
+	empty := New[member]()
+	empty.SocialProviders = []*accounts.Provider{}
+	if problems := empty.Problems(false, "email"); len(problems) != 1 {
 		t.Errorf("SocialLogin needs a provider, got %v", problems)
 	}
 }

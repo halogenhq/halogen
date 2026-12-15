@@ -82,7 +82,7 @@ func filing(modal action.Item, categories bool) *halogen.Panel[models.User] {
 			Table(func(c *models.Category) *table.Table { return table.New(table.NewTextColumn(&c.Name)) }))
 	}
 
-	return halogen.NewPanel("filing", policies.ViewPanel()).
+	return halogen.NewPanel("filing", policies.ViewPanel).
 		Renderer(react.New()).
 		Tenant[models.Publication]().
 		Resources(resources...)

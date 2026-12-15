@@ -49,7 +49,7 @@ The following events belong to [halogen](https://pkg.go.dev/halogenhq.dev/haloge
 | `ExportDownloaded` | An export was downloaded | Actor, resource, file for a queued export | Info |
 | `ImportStarted` | An import was queued | Actor, resource, row count | Info |
 
-The [auth package](https://pkg.go.dev/halogenhq.dev/halogen/auth) logs account events at Info. Match the event name to distinguish a refused confirmation from a successful one.
+The account events belong to the [accounts package](https://pkg.go.dev/halogenhq.dev/halogen/accounts), and the panel logs each at Info as `Panel account event`, with the event's type, such as `accounts.PasswordConfirmationFailed`, under `event`. Match that name to tell a refused confirmation from a successful one.
 
 | Event | Other fields besides the panel |
 |---|---|

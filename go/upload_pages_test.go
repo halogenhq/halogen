@@ -57,7 +57,7 @@ func TestAPageActionsModalUploadsForItsOwnRun(t *testing.T) {
 	var board, bulletin, home []string
 	renderer := halogentest.NewFixtureRenderer()
 	allStaff := func() auth.Ability[staffer] { return func(context.Context, *staffer) error { return nil } }
-	panel := halogen.NewPanel("admin", allStaff()).Renderer(renderer).
+	panel := halogen.NewPanel("admin", allStaff).Renderer(renderer).
 		CustomPages(halogen.NewCustomPage(noticeBoard{}).HeaderActions(action.NewPageAction(pinPoster{&board}))).
 		Pages(halogen.NewPage[preferences, staffer]("Bulletin", allStaff).HeaderActions(action.NewPageAction(pinPoster{&bulletin}))).
 		Dashboards(halogen.NewDashboard[staffer, struct{}]("").HeaderActions(action.NewPageAction(pinPoster{&home}))).

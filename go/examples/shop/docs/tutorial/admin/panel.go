@@ -12,7 +12,7 @@ import (
 
 // Panel returns the team's panel at /admin.
 func Panel() *halogen.Panel[models.User] {
-	panel := halogen.NewPanel("admin", policies.ViewPanel()).
+	panel := halogen.NewPanel("admin", policies.ViewPanel).
 		Renderer(react.New()).
 		BrandName("Shop").
 		BrandLogo("/logo.svg").

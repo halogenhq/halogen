@@ -14,7 +14,7 @@ import (
 // Panel returns the admin panel, whose Content Security Policy sends what it
 // would refuse to the panel's log, and refuses nothing.
 func Panel() *halogen.Panel[models.User] {
-	return halogen.NewPanel("admin", policies.ViewPanel()).
+	return halogen.NewPanel("admin", policies.ViewPanel).
 		Renderer(react.New()).
 		ContentSecurityPolicy(func(csp *halogen.ContentSecurityPolicy) *halogen.ContentSecurityPolicy {
 			return csp.ReportOnly().ReportToPanel()

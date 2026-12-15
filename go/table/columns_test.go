@@ -144,6 +144,30 @@ func TestAColumnRefusesAFormatThatItsColumnCantShow(t *testing.T) {
 	}
 }
 
+func TestAClampedColumnWrapsItsText(t *testing.T) {
+	bound, err := bindTable(t, func(s *story) *table.Table {
+		return table.New(table.NewTextColumn(&s.Title).LineClamp(2), table.NewTextColumn(&s.Status))
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	for i, want := range []map[string]any{{"lineClamp": 2.0, "wrap": true}, {"lineClamp": nil, "wrap": nil}} {
+		encoded, err := json.Marshal(bound.Schema.Columns[i])
+		if err != nil {
+			t.Fatal(err)
+		}
+		var column map[string]any
+		if err := json.Unmarshal(encoded, &column); err != nil {
+			t.Fatal(err)
+		}
+		for prop, value := range want {
+			if column[prop] != value {
+				t.Errorf("the column %d's %s is %v, want %v", i, prop, column[prop], value)
+			}
+		}
+	}
+}
+
 func TestFiltersKeepTheRecordsOfTheirValue(t *testing.T) {
 	bound, err := bindTable(t, func(s *story) *table.Table {
 		return table.New(table.NewTextColumn(&s.Title)).Filters(

@@ -7,6 +7,7 @@ import (
 	"strings"
 	"testing"
 
+	"go.laravel.com/auth"
 	"go.laravel.com/config"
 
 	"halogenhq.dev/halogen/internal/bind"
@@ -51,7 +52,7 @@ func TestAPublicFilesDiskStopsTheBootWithoutItsOptIn(t *testing.T) {
 		}
 	}
 
-	panel := NewPanel("admin", func(context.Context, *storyUser) error { return nil })
+	panel := NewPanel("admin", func() auth.Ability[storyUser] { return func(context.Context, *storyUser) error { return nil } })
 	if problems := panel.filesDiskProblems(filesystems); len(problems) != 0 {
 		t.Errorf("the default local disk fails the boot: %v", problems)
 	}

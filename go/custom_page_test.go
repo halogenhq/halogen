@@ -100,7 +100,7 @@ func (r resetTally) Handle(context.Context, *staffer, struct{}) (*action.Result,
 func tallyClient(t *testing.T, count *int) (*laraveltest.Client, func(who staffer) *webtest.Client) {
 	t.Helper()
 	renderer := halogentest.NewFixtureRenderer()
-	panel := halogen.NewPanel("admin", func(context.Context, *staffer) error { return nil }).Renderer(renderer).CustomPages(
+	panel := halogen.NewPanel("admin", func() auth.Ability[staffer] { return func(context.Context, *staffer) error { return nil } }).Renderer(renderer).CustomPages(
 		halogen.NewCustomPage(tallyPage{count}).
 			NavigationIcon("calculator").
 			MaxContentWidth(schema.WidthFull).
@@ -182,7 +182,7 @@ func (badlyNamed) Name() string { return "Count_Up" }
 
 func TestACustomPagesMistakesStopTheBoot(t *testing.T) {
 	count := 0
-	_, err := laravel.New(laravel.Options{Packages: []laravel.Package{halogen.NewPanel("admin", func(context.Context, *staffer) error { return nil }).CustomPages(
+	_, err := laravel.New(laravel.Options{Packages: []laravel.Package{halogen.NewPanel("admin", func() auth.Ability[staffer] { return func(context.Context, *staffer) error { return nil } }).CustomPages(
 		halogen.NewCustomPage(misnamed{}),
 		halogen.NewCustomPage(tallyPage{&count}).
 			Handler(countUp{&count}).

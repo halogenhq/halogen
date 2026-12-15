@@ -19,9 +19,9 @@ import (
 	"go.laravel.com/validation"
 	"go.laravel.com/web"
 
-	accounts "halogenhq.dev/halogen/auth"
 	"halogenhq.dev/halogen/form"
 	"halogenhq.dev/halogen/i18n"
+	"halogenhq.dev/halogen/internal/accountflows"
 	"halogenhq.dev/halogen/internal/bind"
 	"halogenhq.dev/halogen/internal/names"
 	"halogenhq.dev/halogen/schema"
@@ -1228,8 +1228,8 @@ func (r *Resource[M, U]) declaredFor(ctx context.Context) (schema.Resource, erro
 		return schema.Resource{}, err
 	}
 	declared.Table = list.Withhold(declared.Table, withheld)
-	if accounts.IsGuest(ctx) {
-		return accounts.GuestSchema(declared), nil
+	if accountflows.IsGuest(ctx) {
+		return accountflows.GuestSchema(declared), nil
 	}
 	if r.list.Reorder != nil {
 		allowed, err := isAllowed(authorizeWith(ctx, grantedWith(ctx, r.ability("reorder", false), r.policy.Reorder)))
@@ -1728,7 +1728,7 @@ func (r *Resource[M, U]) editAttributes(record *M) (schema.ResourceRecord, error
 // authorizeViewAny returns nil when the user may list the resource's
 // records, or the policy's denial.
 func (r *Resource[M, U]) authorizeViewAny(ctx context.Context) error {
-	return accounts.AuthorizeList(ctx, r.policy.GuestViewAny, grantedWith(ctx, r.ability("view_any", false), r.policy.ViewAny))
+	return accountflows.AuthorizeList(ctx, r.policy.GuestViewAny, grantedWith(ctx, r.ability("view_any", false), r.policy.ViewAny))
 }
 
 // authorizeCreate returns nil when the user may create a record, or the
@@ -1750,7 +1750,7 @@ func (r *Resource[M, U]) authorize(ctx context.Context, ability schema.RecordAbi
 	if ability == schema.RecordAbilityView && r.withoutView {
 		return auth.DenyAsNotFound()
 	}
-	if accounts.IsGuest(ctx) && ability != schema.RecordAbilityView {
+	if accountflows.IsGuest(ctx) && ability != schema.RecordAbilityView {
 		return auth.Deny("Forbidden")
 	}
 	if r.policy.GuestView != nil && ability == schema.RecordAbilityView {

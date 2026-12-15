@@ -13,7 +13,7 @@ import (
 	"go.laravel.com/webtest"
 
 	"halogenhq.dev/halogen"
-	factors "halogenhq.dev/halogen/auth"
+	"halogenhq.dev/halogen/accounts"
 	"halogenhq.dev/halogen/internal/names"
 	"halogenhq.dev/halogen/internal/testhook"
 	"halogenhq.dev/halogen/schema"
@@ -88,7 +88,7 @@ func (f *FakeMultiFactorAuthenticationProvider[U]) Input() schema.MultiFactorCha
 }
 
 // Prepare records that a challenge of the user got ready.
-func (f *FakeMultiFactorAuthenticationProvider[U]) Prepare(_ context.Context, challenge factors.Challenge[U]) error {
+func (f *FakeMultiFactorAuthenticationProvider[U]) Prepare(_ context.Context, challenge accounts.Challenge[U]) error {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	f.prepared = append(f.prepared, (*challenge.User).AuthIdentifier())
@@ -98,7 +98,7 @@ func (f *FakeMultiFactorAuthenticationProvider[U]) Prepare(_ context.Context, ch
 
 // Verify reports whether answer is the fixed code, and records that the
 // user passed when it is.
-func (f *FakeMultiFactorAuthenticationProvider[U]) Verify(_ context.Context, challenge factors.Challenge[U], answer string) (bool, error) {
+func (f *FakeMultiFactorAuthenticationProvider[U]) Verify(_ context.Context, challenge accounts.Challenge[U], answer string) (bool, error) {
 	if answer != f.code {
 		return false, nil
 	}
@@ -159,7 +159,7 @@ func (f *FakeMultiFactorAuthenticationProvider[U]) AssertNothingPrepared(t testi
 // schemas describes, such as os.DirFS("resources/js/halogen") or the
 // plugin's embedded copy:
 //
-//	panel := halogen.NewPanel("admin", allow).Renderer(halogentest.NewFixtureRenderer()).
+//	panel := halogen.NewPanel("admin", policies.ViewPanel).Renderer(halogentest.NewFixtureRenderer()).
 //		Plugins(redirects.New().NavigationGroup("Website"))
 //	halogentest.AssertPluginConforms(t, panel, "redirects", os.DirFS("resources/js/halogen"))
 func AssertPluginConforms[U auth.Authenticatable](t testing.TB, panel *halogen.Panel[U], id string, schemas fs.FS) {

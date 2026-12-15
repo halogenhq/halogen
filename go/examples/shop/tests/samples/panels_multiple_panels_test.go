@@ -48,7 +48,7 @@ func TestTheDomainAndRatesPanelsBoot(t *testing.T) {
 }
 
 func TestTheBootRefusesADomainThatIsntAHost(t *testing.T) {
-	err := halogen.NewPanel("warehouse", policies.ViewPanel()).Renderer(react.New()).Domain("https://warehouse.example.com").Check()
+	err := halogen.NewPanel("warehouse", policies.ViewPanel).Renderer(react.New()).Domain("https://warehouse.example.com").Check()
 	const want = `its domain "https://warehouse.example.com" isn't a host, such as write.example.com`
 	if err == nil || !strings.Contains(err.Error(), want) {
 		t.Fatalf("the boot error %v doesn't say %s", err, want)

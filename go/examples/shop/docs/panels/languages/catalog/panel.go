@@ -11,7 +11,7 @@ import (
 // Panel shows Shop's labels in English and Spanish.
 func Panel() *halogen.Panel[models.User] {
 	//#region panels/languages/11
-	return halogen.NewPanel("admin", policies.ViewPanel()).
+	return halogen.NewPanel("admin", policies.ViewPanel).
 		Renderer(react.New()).
 		Translations("es", []byte(`{"resources.created": "Creado."}`)).
 		Locales("en", "es").

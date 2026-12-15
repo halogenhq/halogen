@@ -79,7 +79,7 @@ func panel() *halogen.Panel[user] {
 
 	// A host's writes commit with their events, so the plugin's refusal of
 	// a title rolls the save back.
-	return halogen.NewPanel("admin", func(context.Context, *user) error { return nil }).
+	return halogen.NewPanel("admin", func() auth.Ability[user] { return func(context.Context, *user) error { return nil } }).
 		Renderer(halogentest.NewFixtureRenderer()).
 		DatabaseTransactions().
 		Resources(posts).

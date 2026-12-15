@@ -10,7 +10,7 @@ import (
 	"go.laravel.com/routing"
 	"go.laravel.com/web"
 
-	accounts "halogenhq.dev/halogen/auth"
+	"halogenhq.dev/halogen/internal/accountflows"
 	"halogenhq.dev/halogen/internal/csp"
 	"halogenhq.dev/halogen/schema"
 )
@@ -64,12 +64,12 @@ func (p *Panel[U]) routes(route *routing.Router) {
 			}
 			p.passwordResetRoutes(route)
 		})
-		signedIn := route.Middleware(append([]web.Middleware{p.MembersOnly(p.authenticate), p.MembersOnly(p.admit)}, p.serving.authMiddleware...)...)
+		signedIn := route.Middleware(append([]web.Middleware{p.accounts.MembersOnly(p.authenticate), p.accounts.MembersOnly(p.admit)}, p.serving.authMiddleware...)...)
 		signedIn.Post("/logout", p.logout).Name("logout")
 		member := p.factorRoutes(route, p.emailVerificationRoutes(signedIn))
-		p.MountAccounts(route, route.Middleware(web.MiddlewareFunc(p.guest)), signedIn, member, accounts.AccountRoutes[U]{
+		p.accounts.Mount(route, route.Middleware(web.MiddlewareFunc(p.guest)), signedIn, member, accountflows.Services[U]{
 			Path: p.path, Login: p.loginPath(), RegistrationSlug: p.registrationSlug(), LoginField: p.loginField, Intended: p.intendedKey(),
-			Access: p.access, MFA: p.mfa, LoginLimit: *cmp.Or(p.loginRateLimit, &loginLimit),
+			Access: p.access, Factors: p.factors, LoginLimit: *cmp.Or(p.loginRateLimit, &loginLimit),
 			Trans: p.trans, Throttled: p.throttled, PasswordField: p.newPasswordSchema,
 			AfterPassword: p.afterPassword, Verification: p.account.emailVerification, Verify: p.askVerificationLink, RedirectIntended: p.redirectIntended,
 			LoginFailed: func(r *web.Request, login string) { dispatch(r, LoginFailed{Panel: p.path, Login: login, IP: r.IP()}) },
@@ -126,7 +126,7 @@ func (p *Panel[U]) resourceRoutes(route *routing.Router) {
 		}
 		pages := &resourcePages[U]{panel: p, resource: resource}
 		slug := resource.Labels().Slug
-		p.RegisterGuestReads("halogen." + p.id + "." + dotted(slug))
+		p.accounts.RegisterGuestReads("halogen." + p.id + "." + dotted(slug))
 		route.Prefix("/" + slug).Name(dotted(slug) + ".").Middleware(p.resourceGate(resource)).Group(func(route *routing.Router) {
 			p.recordRoutes(route, pages)
 			p.nestedRoutes(route, resource)

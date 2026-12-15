@@ -51,7 +51,7 @@ func TestAStoreWithoutASubscriptionGoesToBilling(t *testing.T) {
 }
 
 func TestTheBootRefusesARequirementWithoutAProvider(t *testing.T) {
-	err := halogen.NewPanel("shops", policies.ViewPanel()).Renderer(react.New()).Tenant[models.Store]().RequiresTenantSubscription().Check()
+	err := halogen.NewPanel("shops", policies.ViewPanel).Renderer(react.New()).Tenant[models.Store]().RequiresTenantSubscription().Check()
 	if err == nil || !strings.Contains(err.Error(), "TenantBillingProvider") {
 		t.Fatalf("the boot error is %v", err)
 	}

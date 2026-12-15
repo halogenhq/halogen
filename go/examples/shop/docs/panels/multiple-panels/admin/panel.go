@@ -20,7 +20,7 @@ import (
 func Panel() *halogen.Panel[models.User] {
 	orders, packing := Orders(), warehouse.Panel()
 
-	return halogen.NewPanel("admin", policies.ViewPanel()).
+	return halogen.NewPanel("admin", policies.ViewPanel).
 		Renderer(react.New()).
 		Resources(orders).
 		NavigationItems(navigation.NewItem[models.User]("Packing table").

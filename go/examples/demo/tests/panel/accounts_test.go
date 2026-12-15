@@ -13,7 +13,7 @@ import (
 	"go.laravel.com/model"
 	"go.laravel.com/webtest"
 
-	"halogenhq.dev/halogen/auth"
+	"halogenhq.dev/halogen/accounts"
 	"halogenhq.dev/halogen/halogentest"
 
 	"demo/admin"
@@ -48,7 +48,7 @@ func TestAccountsContributorSignsUpAndVerifiesInThePortal(t *testing.T) {
 	if err != nil || user.Role != models.RoleContributor || user.EmailVerifiedAt != nil || user.Locale != "vi" {
 		t.Fatalf("contributor registration failed: %v", err)
 	}
-	halogentest.AssertSecurityEvent(t, events, func(e auth.Registered) bool { return e.Panel == "/write" && e.Actor == user.AuthIdentifier() })
+	halogentest.AssertSecurityEvent(t, events, func(e accounts.Registered) bool { return e.Panel == "/write" && e.Actor == user.AuthIdentifier() })
 	guest.Get("/write/verify-email").AssertRedirect("/write/verify-email")
 	guest.Get(halogentest.VerificationLink(t, emails, user.Email)).AssertRedirect("/write/verify-email")
 	guest.Get("/write/verify-email").AssertRedirect("/write")
@@ -66,19 +66,19 @@ func TestAccountsEmailChangeWaitsForVerificationAndCanBeReverted(t *testing.T) {
 	author.PatchJSON(page, profile).AssertUnprocessable().AssertInvalid("current_password")
 	profile["current_password"] = "wrong"
 	author.PatchJSON(page, profile).AssertUnprocessable().AssertInvalid("current_password")
-	emails.AssertQueuedTimes[auth.EmailChangeLink](0)
+	emails.AssertQueuedTimes[accounts.EmailChangeLink](0)
 	profile["current_password"] = "password"
 	author.WithHeader("Referer", page).PatchJSON(page, profile).AssertRedirect(page)
 	verify, revert := halogentest.EmailChangeLinks(t, emails, "author@example.com", "other@example.test")
-	halogentest.AssertSecurityEvent(t, events, func(e auth.EmailChangeRequested) bool { return e.Actor == "3" })
+	halogentest.AssertSecurityEvent(t, events, func(e accounts.EmailChangeRequested) bool { return e.Actor == "3" })
 	author.Get(page).AssertOK().AssertProp("record.email", "author@example.com")
 	author.Get(verify + "&extra=1").AssertForbidden()
 	halogentest.ActAsFirst[models.User](t, client.Context(), "role")(client.Client.NewBrowser(), "viewer").Get(verify).AssertForbidden()
 	author.Get(verify).AssertRedirect("/admin")
 	author.Get(page).AssertOK().AssertProp("record.email", "other@example.test")
-	halogentest.AssertSecurityEvent(t, events, func(e auth.EmailChanged) bool { return e.Actor == "3" })
+	halogentest.AssertSecurityEvent(t, events, func(e accounts.EmailChanged) bool { return e.Actor == "3" })
 	client.Client.NewBrowser().WithoutRedirects().Get(revert).AssertRedirect("/admin/login")
-	halogentest.AssertSecurityEvent(t, events, func(e auth.EmailChangeReverted) bool { return e.Actor == "3" })
+	halogentest.AssertSecurityEvent(t, events, func(e accounts.EmailChangeReverted) bool { return e.Actor == "3" })
 	author.Get(verify).AssertRedirect("/admin")
 	author.Get(page).AssertOK().AssertProp("record.email", "author@example.com")
 }
@@ -109,7 +109,7 @@ func TestAccountsConfirmationUsesThePasswordUnlessASecondFactorIsEnabled(t *test
 	author.Get(confirm).AssertOK().AssertProp("provider", nil).AssertProp("providers", []any{})
 	halogentest.ConfirmPassword(author, "/admin", "wrong").AssertUnprocessable().AssertInvalid("password")
 	halogentest.ConfirmPassword(author, "/admin", "password").AssertRedirect("/admin")
-	halogentest.AssertSecurityEvent(t, events, func(e auth.PasswordConfirmed) bool { return e.Actor == "3" })
+	halogentest.AssertSecurityEvent(t, events, func(e accounts.PasswordConfirmed) bool { return e.Actor == "3" })
 	user, err := model.Find[models.User](client.Context(), 3)
 	if err != nil {
 		t.Fatal(err)
@@ -120,7 +120,7 @@ func TestAccountsConfirmationUsesThePasswordUnlessASecondFactorIsEnabled(t *test
 	byEmail := halogentest.ActAsFirst[models.User](t, client.Context(), "role")(client.Client.NewBrowser(), "author").WithoutRedirects()
 	byEmail.Get(confirm).AssertOK().AssertProp("provider", "email")
 	byEmail.WithHeader("Referer", confirm).PostJSON(confirm+"/codes", map[string]string{"provider": "email"}).AssertRedirect(confirm)
-	emails.AssertQueuedTimes[auth.EmailAuthenticationCode](2)
+	emails.AssertQueuedTimes[accounts.EmailAuthenticationCode](2)
 	code := halogentest.EmailAuthenticationCode(t, emails, &user)
 	byEmail.PostJSON(confirm, map[string]string{"provider": "email", "code": code}).AssertRedirect("/admin")
 	byEmail.PostJSON(confirm, map[string]string{"provider": "email", "code": code}).AssertUnprocessable().AssertInvalid("code")
@@ -142,9 +142,9 @@ func TestAccountsConfirmationProtectsRolesAndInvitations(t *testing.T) {
 	browser.PostJSON(invite, invitation).AssertStatus(423)
 	browser.PostJSON(change, map[string]string{"role": "viewer"}).AssertStatus(423)
 	halogentest.ConfirmPassword(browser, "/admin", "password").AssertUnprocessable().AssertInvalid("code")
-	halogentest.AssertSecurityEvent(t, events, func(e auth.PasswordConfirmationFailed) bool { return e.Actor == "1" })
+	halogentest.AssertSecurityEvent(t, events, func(e accounts.PasswordConfirmationFailed) bool { return e.Actor == "1" })
 	browser.PostJSON(confirm, map[string]string{"provider": "app", "code": halogentest.AppAuthenticationCode(t, client.Context(), &adminUser)}).AssertRedirect("/admin")
-	halogentest.AssertSecurityEvent(t, events, func(e auth.PasswordConfirmed) bool { return e.Actor == "1" })
+	halogentest.AssertSecurityEvent(t, events, func(e accounts.PasswordConfirmed) bool { return e.Actor == "1" })
 	browser.WithHeader("Referer", "/admin/forge/staff").PostJSON(change, map[string]string{"role": "viewer"}).AssertRedirect("/admin/forge/staff")
 	changed, err := model.Find[models.User](client.Context(), 3)
 	if err != nil || changed.Role != models.RoleViewer {
@@ -171,10 +171,10 @@ func TestAccountsImpersonationChecksBothPoliciesAndRestoresTheAdmin(t *testing.T
 	run := asAdmin.WithHeader("X-Inertia", "true").PostJSON(staff+"/3/actions/impersonate", map[string]any{})
 	link := halogentest.ImpersonationURL(t, run)
 	asAdmin.Get(link).AssertRedirect("/admin")
-	halogentest.AssertSecurityEvent(t, events, func(e auth.ImpersonationStarted) bool { return e.Actor == "1" && e.Impersonated == "3" })
+	halogentest.AssertSecurityEvent(t, events, func(e accounts.ImpersonationStarted) bool { return e.Actor == "1" && e.Impersonated == "3" })
 	halogentest.AssertImpersonating(t, browser.Get("/admin/forge").AssertOK(), "An Pham (Author)", "http://example.com/admin/impersonation")
 	browser.Get(link).AssertForbidden()
 	browser.Delete("/admin/impersonation").AssertRedirect("/admin")
-	halogentest.AssertSecurityEvent(t, events, func(e auth.ImpersonationStopped) bool { return e.Actor == "1" && e.Impersonated == "3" })
+	halogentest.AssertSecurityEvent(t, events, func(e accounts.ImpersonationStopped) bool { return e.Actor == "1" && e.Impersonated == "3" })
 	halogentest.AssertNotImpersonating(t, browser.Get("/admin/forge").AssertOK().AssertProp("auth.user.name", "Linh Tran (Admin)"))
 }

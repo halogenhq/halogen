@@ -4,12 +4,12 @@ import (
 	"net/url"
 	"testing"
 
-	laravel "go.laravel.com/auth"
+	"go.laravel.com/auth"
 	"go.laravel.com/laraveltest"
 	"go.laravel.com/mailtest"
 	"go.laravel.com/webtest"
 
-	"halogenhq.dev/halogen/auth"
+	"halogenhq.dev/halogen/accounts"
 	"halogenhq.dev/halogen/internal/accountsession"
 	"halogenhq.dev/halogen/schema"
 )
@@ -20,7 +20,7 @@ import (
 // session is a new one, for a client that acts as user with ActingAs:
 //
 //	halogentest.WithPasswordConfirmed(client.ActingAs(&admin), &admin).PostJSON(change, input)
-func WithPasswordConfirmed(client *laraveltest.Client, user laravel.Authenticatable) *laraveltest.Client {
+func WithPasswordConfirmed(client *laraveltest.Client, user auth.Authenticatable) *laraveltest.Client {
 	return client.WithSession(map[string]any{
 		accountsession.ConfirmedKey: accountsession.Confirmed{User: user.AuthIdentifier(), At: client.Now()},
 	})
@@ -30,7 +30,7 @@ func WithPasswordConfirmed(client *laraveltest.Client, user laravel.Authenticata
 // the panel at panel, such as /admin, as the panel's Impersonation starts
 // one, so that its pages show the banner that stops it. The session is a new
 // one, for a client that acts as user with ActingAs.
-func ImpersonatedBy(client *laraveltest.Client, panel string, impersonator, user laravel.Authenticatable) *laraveltest.Client {
+func ImpersonatedBy(client *laraveltest.Client, panel string, impersonator, user auth.Authenticatable) *laraveltest.Client {
 	return client.WithSession(map[string]any{
 		accountsession.ImpersonatorKey: accountsession.Impersonation{Panel: panel, Actor: impersonator.AuthIdentifier(), Target: user.AuthIdentifier()},
 	})
@@ -38,15 +38,15 @@ func ImpersonatedBy(client *laraveltest.Client, panel string, impersonator, user
 
 // AccountEvent is an account event that AssertSecurityEvent checks with Laravel's fake.
 type AccountEvent interface {
-	auth.Registered | auth.EmailChangeRequested | auth.EmailChanged | auth.EmailChangeReverted |
-		auth.PasswordConfirmed | auth.PasswordConfirmationFailed | auth.ImpersonationStarted | auth.ImpersonationStopped
+	accounts.Registered | accounts.EmailChangeRequested | accounts.EmailChanged | accounts.EmailChangeReverted |
+		accounts.PasswordConfirmed | accounts.PasswordConfirmationFailed | accounts.ImpersonationStarted | accounts.ImpersonationStopped
 }
 
 // VerificationLink returns the latest verification link queued for email.
 func VerificationLink(t testing.TB, emails *mailtest.Fake, email string) string {
 	t.Helper()
 	var link string
-	for _, item := range emails.Queued[laravel.VerificationEmail]() {
+	for _, item := range emails.Queued[auth.VerificationEmail]() {
 		if item.HasTo(email) {
 			link = item.Mailable.URL
 		}
@@ -58,12 +58,12 @@ func VerificationLink(t testing.TB, emails *mailtest.Fake, email string) string 
 func EmailChangeLinks(t testing.TB, emails *mailtest.Fake, old, email string) (string, string) {
 	t.Helper()
 	var verify, revert string
-	for _, item := range emails.Queued[auth.EmailChangeLink]() {
+	for _, item := range emails.Queued[accounts.EmailChangeLink]() {
 		if item.HasTo(email) && item.Mailable.Email == email {
 			verify = item.Mailable.URL
 		}
 	}
-	for _, item := range emails.Queued[auth.EmailChangeNotice]() {
+	for _, item := range emails.Queued[accounts.EmailChangeNotice]() {
 		if item.HasTo(old) && item.Mailable.Email == email {
 			revert = item.Mailable.URL
 		}

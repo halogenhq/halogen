@@ -23,7 +23,7 @@ import (
 
 func TestTheLinksLeadToTheirPanelsPages(t *testing.T) {
 	orders := shop.Orders()
-	warehouse := halogen.NewPanel("warehouse", policies.ViewPanel()).
+	warehouse := halogen.NewPanel("warehouse", policies.ViewPanel).
 		Renderer(react.New()).
 		DatabaseNotifications(shop.Notifications).
 		Resources(orders, shop.Customers(), shop.OrderItems(), shop.Products(), shop.Categories(), shop.Tags())

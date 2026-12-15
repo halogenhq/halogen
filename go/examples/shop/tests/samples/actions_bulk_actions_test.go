@@ -28,7 +28,7 @@ func withSelection(_ testing.TB, options *laravel.Options) {
 	products := admin.Products().ToolbarActions(action.NewBulkAction(bulk.PutOnSale{})).
 		RecordActions(action.NewRecordAction(bulk.CopyCategoryToSelected{}))
 	customers := admin.Customers().ToolbarActions(action.NewBulkCollectionAction(bulk.EmailCustomers{}))
-	panel := halogen.NewPanel("admin", policies.ViewPanel()).Renderer(react.New()).DatabaseNotifications(admin.Notifications).
+	panel := halogen.NewPanel("admin", policies.ViewPanel).Renderer(react.New()).DatabaseNotifications(admin.Notifications).
 		Resources(admin.Orders(), customers, admin.OrderItems(), products, admin.Categories(), admin.Tags())
 	options.Packages = []laravel.Package{react.New(), admin.Notifications, panel}
 }

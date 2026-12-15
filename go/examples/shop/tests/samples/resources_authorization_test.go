@@ -56,7 +56,7 @@ func TestAnUnverifiedAdminDoesntChangeTheProducts(t *testing.T) {
 
 func TestOnlyAnAdminCancelsAnOrder(t *testing.T) {
 	client := tests.New(t, laraveltest.OptionFunc(func(_ testing.TB, options *laravel.Options) {
-		panel := halogen.NewPanel("admin", policies.ViewPanel()).Renderer(react.New()).Resources(authorization.Orders())
+		panel := halogen.NewPanel("admin", policies.ViewPanel).Renderer(react.New()).Resources(authorization.Orders())
 		options.Packages = []laravel.Package{react.New(), panel}
 	}))
 	admin := client.Create(factories.User)

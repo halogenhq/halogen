@@ -12,7 +12,7 @@ import (
 // Panel loads the application's custom elements, the stock stepper among
 // them.
 func Panel() *halogen.Panel[models.User] {
-	return halogen.NewPanel("admin", policies.ViewPanel()).
+	return halogen.NewPanel("admin", policies.ViewPanel).
 		Renderer(react.New()).
 		AssetModules(halogen.NewAssetModule(halogen.CustomElements{}, "/halogen/elements.js").
 			Components("StockStepper"))

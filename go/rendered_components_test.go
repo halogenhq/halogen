@@ -30,7 +30,7 @@ func TestTheBootRefusesTheManagersAndWidgetsComponentsThatNoModuleLists(t *testi
 	bookshelf := halogen.NewRelationManager[user](func(s *shelf) *[]book { return &s.Books }).
 		Form(func(b *book) *form.Form { return form.New(form.NewCustomField(&b.Title, "SpineLabel")) }).
 		Table(func(b *book) *table.Table { return table.New(table.NewCustomColumn(&b.Title, "SpineColumn")) })
-	panel := halogen.NewPanel("admin", everyone()).Renderer(halogentest.NewFixtureRenderer()).
+	panel := halogen.NewPanel("admin", everyone).Renderer(halogentest.NewFixtureRenderer()).
 		Resources(shelves(bookshelf).HeaderWidgets(widgets.New(shipments{})), books()).
 		Dashboards(halogen.NewDashboard[user, struct{}]("reports").Widgets(widgets.New(shipments{})))
 

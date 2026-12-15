@@ -50,25 +50,25 @@ Keep the number as text and use `DateTime()` on `&o.PlacedAt`.
 | [Exact text matching](#without_search_folding) | [`WithoutSearchFolding`](https://pkg.go.dev/halogenhq.dev/halogen/table#TextColumn.WithoutSearchFolding) | No argument | Distinguish case and accents. |
 | [Column search input](#searchable_individually) | [`SearchableIndividually`](https://pkg.go.dev/halogenhq.dev/halogen/table#TextColumn.SearchableIndividually) | No argument | Add a search box under the header. |
 | [Global search opt-out](#without_global_search) | [`WithoutGlobalSearch`](https://pkg.go.dev/halogenhq.dev/halogen/table#TextColumn.WithoutGlobalSearch) | No argument | Exclude a column from the shared search. |
-| [Supporting value](#description) | [`Description`](https://pkg.go.dev/halogenhq.dev/halogen/table#TextColumn.Description) | `field pointer` | Show a second attribute below the value. |
-| [Prefix](#prefix) | [`Prefix`](https://pkg.go.dev/halogenhq.dev/halogen/table#TextColumn.Prefix) | `string` | Put text before the value. |
-| [Suffix](#suffix) | [`Suffix`](https://pkg.go.dev/halogenhq.dev/halogen/table#TextColumn.Suffix) | `string` | Put text after the value. |
+| [Supporting value](#description) | [`Description`](https://pkg.go.dev/halogenhq.dev/halogen/table#TextColumn.Description) | a pointer to another field | Show a second attribute below the value. |
+| [Prefix](#prefix) | [`Prefix`](https://pkg.go.dev/halogenhq.dev/halogen/table#TextColumn) | `string` | Put text before the value. |
+| [Suffix](#suffix) | [`Suffix`](https://pkg.go.dev/halogenhq.dev/halogen/table#TextColumn) | `string` | Put text after the value. |
 | [Empty value text](#placeholder) | [`Placeholder`](https://pkg.go.dev/halogenhq.dev/halogen/table#TextColumn.Placeholder) | `string` | Explain an empty cell. |
 | [Default value](#default) | [`Default`](https://pkg.go.dev/halogenhq.dev/halogen/table#TextColumn.Default) | `any` | Supply a display value. |
-| [Visible value limit](#limit) | [`Limit`](https://pkg.go.dev/halogenhq.dev/halogen/table#TextColumn.Limit) | `int` | Limit visible characters. |
-| [Word limit](#words) | [`Words`](https://pkg.go.dev/halogenhq.dev/halogen/table#TextColumn.Words) | `int` | Stop at a word boundary. |
+| [Visible value limit](#limit) | [`Limit`](https://pkg.go.dev/halogenhq.dev/halogen/table#TextColumn) | `int` | Limit visible characters. |
+| [Word limit](#words) | [`Words`](https://pkg.go.dev/halogenhq.dev/halogen/table#TextColumn) | `int` | Stop at a word boundary. |
 | [Wrapping](#wrap) | [`Wrap`](https://pkg.go.dev/halogenhq.dev/halogen/table#TextColumn.Wrap) | No argument | Allow several lines. |
-| [Line limit](#line_clamp) | [`LineClamp`](https://pkg.go.dev/halogenhq.dev/halogen/table#TextColumn.LineClamp) | `int` | Cap the number of lines. |
-| [Size](#size) | [`Size`](https://pkg.go.dev/halogenhq.dev/halogen/table#TextColumn.Size) | `schema.TextSize` | Choose the text size. |
-| [Weight](#weight) | [`Weight`](https://pkg.go.dev/halogenhq.dev/halogen/table#TextColumn.Weight) | `schema.FontWeight` | Emphasize text. |
-| [Font family](#font_family) | [`FontFamily`](https://pkg.go.dev/halogenhq.dev/halogen/table#TextColumn.FontFamily) | `schema.FontFamily` | Select a theme font. |
-| [Icon](#icon) | [`Icon`](https://pkg.go.dev/halogenhq.dev/halogen/table#TextColumn.Icon) | `schema.Icon` | Place an icon before the text. |
-| [Clipboard copying](#copyable) | [`Copyable`](https://pkg.go.dev/halogenhq.dev/halogen/table#TextColumn.Copyable) | No argument | Offer a copy button. |
+| [Line limit](#line_clamp) | [`LineClamp`](https://pkg.go.dev/halogenhq.dev/halogen/table#TextColumn) | `int` | Cap the number of lines. |
+| [Size](#size) | [`Size`](https://pkg.go.dev/halogenhq.dev/halogen/table#TextColumn) | `schema.TextSize` | Choose the text size. |
+| [Weight](#weight) | [`Weight`](https://pkg.go.dev/halogenhq.dev/halogen/table#TextColumn) | `schema.FontWeight` | Emphasize text. |
+| [Font family](#font_family) | [`FontFamily`](https://pkg.go.dev/halogenhq.dev/halogen/table#TextColumn) | `schema.FontFamily` | Select a theme font. |
+| [Icon](#icon) | [`Icon`](https://pkg.go.dev/halogenhq.dev/halogen/table#TextColumn) | `schema.Icon` | Place an icon before the text. |
+| [Clipboard copying](#copyable) | [`Copyable`](https://pkg.go.dev/halogenhq.dev/halogen/table#TextColumn) | No argument | Offer a copy button. |
 | [Hover and focus text](#tooltip) | [`Tooltip`](https://pkg.go.dev/halogenhq.dev/halogen/table#TextColumn.Tooltip) | `string` | Explain a value on hover or focus. |
-| [Badges](#badge) | [`Badge`](https://pkg.go.dev/halogenhq.dev/halogen/table#TextColumn.Badge) | No argument | Display a badge. |
-| [Fallback color](#color) | [`Color`](https://pkg.go.dev/halogenhq.dev/halogen/table#TextColumn.Color) | `schema.Color` | Choose a base color. |
-| [Value colors](#colors) | [`Colors`](https://pkg.go.dev/halogenhq.dev/halogen/table#TextColumn.Colors) | `...schema.ValueColor` | Map stored values to colors. |
-| [Value labels](#labels) | [`Labels`](https://pkg.go.dev/halogenhq.dev/halogen/table#TextColumn.Labels) | `...schema.ValueLabel` | Replace values with labels. |
+| [Badges](#badge) | [`Badge`](https://pkg.go.dev/halogenhq.dev/halogen/table#TextColumn) | No argument | Display a badge. |
+| [Fallback color](#color) | [`Color`](https://pkg.go.dev/halogenhq.dev/halogen/table#TextColumn) | `schema.Color` | Choose a base color. |
+| [Value colors](#colors) | [`Colors`](https://pkg.go.dev/halogenhq.dev/halogen/table#TextColumn) | `...schema.ValueColor` | Map stored values to colors. |
+| [Value labels](#labels) | [`Labels`](https://pkg.go.dev/halogenhq.dev/halogen/table#TextColumn) | `...schema.ValueLabel` | Replace values with labels. |
 | [Record descriptions](#description_with) | [`DescriptionFunc`](https://pkg.go.dev/halogenhq.dev/halogen/table#TextColumn.DescriptionFunc) | `func(*M) string` | Compose the supporting line. |
 | [Record tooltips](#tooltip_with) | [`TooltipFunc`](https://pkg.go.dev/halogenhq.dev/halogen/table#TextColumn.TooltipFunc) | `func(*M) string` | Compose the tooltip. |
 | [Record colors](#color_with) | [`ColorFunc`](https://pkg.go.dev/halogenhq.dev/halogen/table#TextColumn.ColorFunc) | `func(*M) schema.Color` | Pick a color for this row. |
@@ -76,7 +76,7 @@ Keep the number as text and use `DateTime()` on `&o.PlacedAt`.
 | [Cell action](#action) | [`Action[A]`](https://pkg.go.dev/halogenhq.dev/halogen/table#TextColumn.Action) | No argument | Offer a record action in the cell. |
 | [Cell navigation opt-out](#without_click) | [`WithoutClick`](https://pkg.go.dev/halogenhq.dev/halogen/table#TextColumn.WithoutClick) | No argument | Leave clicks to the browser. |
 
-`M` stands for the resource's model. The [table package](https://pkg.go.dev/halogenhq.dev/halogen/table) also lists shared column options such as `Label`, `Width` and `Toggleable`. Each function below can replace `OrdersTable` on the resource for the model it takes.
+`M` stands for the resource's model. The [table package](https://pkg.go.dev/halogenhq.dev/halogen/table) also lists shared column options such as `Label`, `Width` and `Toggleable`. The format's setters, `Prefix`, `Suffix`, `Limit`, `Words`, `LineClamp`, `Size`, `Weight`, `FontFamily`, `Icon`, `Copyable`, `Badge`, `Color`, `Colors` and `Labels`, are the ones that an [infolist's text entry](https://pkg.go.dev/halogenhq.dev/halogen/entries#TextEntry) takes too, and both check them against the field's type at boot. The column embeds them from another package, so pkg.go.dev doesn't list them, and their links lead to the `TextColumn` type. Each function below can replace `OrdersTable` on the resource for the model it takes.
 
 ## Finding records
 
@@ -118,7 +118,7 @@ Pair `WithoutGlobalSearch()` with an individual input so users can look up phone
 
 ### Supporting value [#description]
 
-Pass a second field from the same probe. Halogen includes that attribute in the returned records. The order number stays the main value, with the shipping country below it.
+Pass a pointer to a second field of the same probe, which the compiler checks is a pointer. Halogen includes that attribute in the returned records. The order number stays the main value, with the shipping country below it.
 
 ::include[../../../go/examples/shop/docs/tables/text-column/admin/columns.go#tables/text-column/9]{meta='title="admin/columns.go"'}
 
@@ -166,7 +166,7 @@ Choose `Words` when a character limit would cut a word in two. The cell keeps th
 
 ### Line limit [#line_clamp]
 
-`LineClamp` turns on wrapping and limits the number of lines. The ellipsis marks text beyond the last visible line.
+`LineClamp` turns on wrapping and limits the number of lines, from 1 to 255. The ellipsis marks text beyond the last visible line. Another count fails the boot with `the notes column's LineClamp needs 1 to 255 lines`.
 
 ::include[../../../go/examples/shop/docs/tables/text-column/admin/columns.go#tables/text-column/17]{meta='title="admin/columns.go"'}
 

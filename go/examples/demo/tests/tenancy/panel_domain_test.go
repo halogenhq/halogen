@@ -22,7 +22,7 @@ import (
 
 // hostedPressDesk returns the fixture panel.
 func hostedPressDesk() *halogen.Panel[models.User] {
-	return halogen.NewPanel("press", policies.ViewPanel()).Renderer(react.New()).
+	return halogen.NewPanel("press", policies.ViewPanel).Renderer(react.New()).
 		Path("/desk").
 		Domain("press.example.test").
 		Tenant[models.Publication]().

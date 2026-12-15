@@ -60,7 +60,7 @@ func formNames(page *webtest.Response) string {
 func TestAHostsLoginPageShowsItsFormAboveThePanelsAndChecksTheLoginFirst(t *testing.T) {
 	renderer := halogentest.NewFixtureRenderer()
 	checks := 0
-	panel := halogen.NewPanel("admin", readers()).Renderer(renderer).Login(guarded("For the staff", &checks))
+	panel := halogen.NewPanel("admin", readers).Renderer(renderer).Login(guarded("For the staff", &checks))
 	guest := laraveltest.New(t, laravel.Options{Packages: []laravel.Package{panel, renderer}}).Client.NewBrowser()
 
 	if names := formNames(guest.Get("/admin/login").AssertOK()); names != "For the staff,captcha,email,password,remember" {
@@ -85,7 +85,7 @@ func TestAHostsLoginPageShowsItsFormAboveThePanelsAndChecksTheLoginFirst(t *test
 func TestAHostsResetPagesShowTheirFormsAndCheckTheRequestFirst(t *testing.T) {
 	renderer := halogentest.NewFixtureRenderer()
 	requests, resets := 0, 0
-	panel := halogen.NewPanel("admin", readers()).Renderer(renderer).
+	panel := halogen.NewPanel("admin", readers).Renderer(renderer).
 		PasswordResetPages(guarded("Lost your password?", &requests), guarded("Choose a new password", &resets))
 	guest := laraveltest.New(t, laravel.Options{Packages: []laravel.Package{panel, renderer}}).Client.NewBrowser()
 
@@ -116,7 +116,7 @@ func TestAnAccountPageThatTakesAFieldOfThePanelsStopsTheBoot(t *testing.T) {
 		Password string `json:"password"`
 	}
 	page := halogen.NewAccountPage[taken]().Form(func(d *taken) *form.Form { return form.New(form.NewTextInput(&d.Password)) })
-	message := boot(t, halogen.NewPanel("admin", everyone()).Login(page))
+	message := boot(t, halogen.NewPanel("admin", everyone).Login(page))
 	if want := "halogen: the admin panel's login page has a field password of its own, which the panel's field of that name takes: name it otherwise"; !strings.Contains(message, want) {
 		t.Errorf("the boot error doesn't say %q:\n%s", want, message)
 	}
@@ -124,7 +124,7 @@ func TestAnAccountPageThatTakesAFieldOfThePanelsStopsTheBoot(t *testing.T) {
 
 func TestTheAccountPagesPasswordsAreRevealable(t *testing.T) {
 	renderer := halogentest.NewFixtureRenderer()
-	panel := halogen.NewPanel("admin", readers()).Renderer(renderer).PasswordReset()
+	panel := halogen.NewPanel("admin", readers).Renderer(renderer).PasswordReset()
 	guest := laraveltest.New(t, laravel.Options{Packages: []laravel.Package{panel, renderer}}).Client.NewBrowser()
 
 	for path, passwords := range map[string]int{"/admin/login": 1, "/admin/reset-password/token?email=ann@example.com": 2} {

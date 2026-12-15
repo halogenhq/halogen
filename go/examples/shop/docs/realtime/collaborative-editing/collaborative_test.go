@@ -37,7 +37,7 @@ func TestTheDescriptionIsShared(t *testing.T) {
 }
 
 func TestTheBootRefusesACollaborativeFieldWithoutDrafts(t *testing.T) {
-	err := halogen.NewPanel("admin", policies.ViewPanel()).Renderer(react.New()).
+	err := halogen.NewPanel("admin", policies.ViewPanel).Renderer(react.New()).
 		Resources(admin.Products(), shop.Categories(), shop.Tags()).Check()
 	if err == nil || !strings.Contains(err.Error(), "CollaborationDrafts") {
 		t.Fatalf("the boot error is %v", err)

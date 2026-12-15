@@ -31,7 +31,7 @@ import (
 )
 
 func panel() *halogen.Panel[models.User] {
-	return halogen.NewPanel("admin", policies.ViewPanel()).Renderer(react.New())
+	return halogen.NewPanel("admin", policies.ViewPanel).Renderer(react.New())
 }
 
 // failure returns the problem that panel's Check reports.

@@ -26,7 +26,7 @@ func TestAGrantHookAnswersBeforeThePolicy(t *testing.T) {
 		Form(func(p *post) *form.Form { return form.New(form.NewTextInput(&p.Title).Required()) }).
 		Table(func(p *post) *table.Table { return table.New(table.NewTextColumn(&p.Title)) })
 	var asked []halogen.PolicyAbility
-	panel := halogen.NewPanel("admin", all()).Renderer(renderer).Resources(posts).
+	panel := halogen.NewPanel("admin", all).Renderer(renderer).Resources(posts).
 		AuthorizeFunc(func(_ context.Context, user *staffer, ability halogen.PolicyAbility) (*bool, error) {
 			asked = append(asked, ability)
 			if ability.Name != "postPolicy::create" {
