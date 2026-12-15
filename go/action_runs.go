@@ -835,9 +835,9 @@ func (p *Panel[U]) toastOf(ctx context.Context, result *bind.Result) *Notificati
 	list := func(steps []bind.Step) string {
 		texts := make([]string, len(steps))
 		for i, step := range steps {
-			texts[i] = step.Label
-			if step.Reason != "" {
-				texts[i] = p.trans(ctx, "actions.partial.step_because", map[string]string{"label": step.Label, "reason": step.Reason})
+			texts[i] = step.Label.Message(ctx)
+			if reason := step.Reason.Message(ctx); reason != "" {
+				texts[i] = p.trans(ctx, "actions.partial.step_because", map[string]string{"label": texts[i], "reason": reason})
 			}
 		}
 		return strings.Join(texts, ", ")
@@ -1566,7 +1566,7 @@ func checkChosen(r *web.Request, resource anyResource, inputs []bind.Input, inpu
 			choice.related, choice.offered = panel.resourceOf(field.Related)
 			choice.holds = offered.Holds
 		}
-		rules[i] = validate.Field{Ptr: scratch.Elem().Field(i).Addr().Interface(), Rules: validate.WithMessages([]validation.Rule{choice}, field.Messages), Label: field.AttributeIn(r)}
+		rules[i] = validate.Field{Ptr: scratch.Elem().Field(i).Addr().Interface(), Rules: validate.WithMessages([]validation.Rule{choice}, field.MessagesIn(r)), Label: field.AttributeIn(r)}
 	}
 	failed, err := validation.Validator{}.Validate(r.Context(), validation.Input{Target: scratch.Interface(), Fields: rules})
 	switch {

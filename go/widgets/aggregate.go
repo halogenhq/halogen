@@ -129,7 +129,7 @@ func fieldOf[M, V any](field func(m *M) *V) (bind.Field, error) {
 //	widgets.NewStatAggregate(held).Label("Seats reserved").Sum(ctx, func(m *models.Meetup) *int32 { return &m.ReservedSeats })
 type StatAggregate[M any] struct {
 	query   *model.Builder[M]
-	label   string
+	label   i18n.Label
 	compare *comparison
 	problem error
 }
@@ -147,10 +147,10 @@ func NewStatAggregate[M any](query *model.Builder[M]) *StatAggregate[M] {
 	return &StatAggregate[M]{query: query}
 }
 
-// Label sets the stat's label, in place of the model's name in the plural
-// for a count, or the column's label.
+// Label sets the stat's label, words or a catalog's label, in place of the
+// model's name in the plural for a count, or the column's label.
 func (s *StatAggregate[M]) Label[T i18n.Words](label T) *StatAggregate[M] {
-	s.label = i18n.LabelOf(label).Message(context.Background())
+	s.label = i18n.LabelOf(label)
 
 	return s
 }
@@ -208,7 +208,7 @@ func (s *StatAggregate[M]) Max[V Summable](ctx context.Context, column func(m *M
 // stat returns a's value over the query's rows as the stat, compared with
 // the window before its own when ComparePrevious sets one.
 func (s *StatAggregate[M]) stat(ctx context.Context, a aggregate) (*Stat, error) {
-	label := cmp.Or(s.label, a.label)
+	label := cmp.Or(s.label.Message(ctx), a.label)
 	if problem := cmp.Or(s.problem, a.problem); problem != nil {
 		return nil, fmt.Errorf("the %s stat: %w", label, problem)
 	}

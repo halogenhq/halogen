@@ -555,7 +555,7 @@ func (r *Resource[M, U]) checkSearchResults(ctx context.Context, inputs []bind.I
 		for _, value := range chosen {
 			if !slices.ContainsFunc(labelled, func(option schema.SelectOption) bool { return option.Value == value }) {
 				message := "The selected :attribute is invalid."
-				if custom, ok := field.Messages["in"]; ok {
+				if custom, ok := field.MessagesIn(ctx)["in"]; ok {
 					message = custom
 				}
 				invalid.Add(key, strings.ReplaceAll(message, ":attribute", field.AttributeIn(ctx)))

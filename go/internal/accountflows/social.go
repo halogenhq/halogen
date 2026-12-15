@@ -74,7 +74,7 @@ func (a *Accounts[U]) SocialButtons(ctx context.Context) []schema.SocialLoginPro
 		if !configured(ctx, p.Name) {
 			continue
 		}
-		name, label := string(p.Name), p.Label
+		name, label := string(p.Name), p.Label.Message(ctx)
 		switch p.Name {
 		case social.GitHub, social.Google, social.Microsoft:
 			if label == "" {

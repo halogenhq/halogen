@@ -16,6 +16,7 @@ import (
 	"halogenhq.dev/halogen"
 	"halogenhq.dev/halogen/form"
 	"halogenhq.dev/halogen/halogentest"
+	"halogenhq.dev/halogen/i18n"
 )
 
 // preferencesFailing returns a browser of an editor of a panel, which
@@ -99,6 +100,24 @@ func TestThePanelSharesItsErrorNotifications(t *testing.T) {
 	preferencesFailing(t, nil, false, without).Get("/admin/preferences").AssertOK().
 		AssertPropMissing("panel.errorNotifications").
 		AssertProp("panel.withoutErrorNotifications", true)
+}
+
+func TestAnErrorNotificationReadsInTheLocaleOfTheRequestThatFails(t *testing.T) {
+	catalog := i18n.NewCatalog("app", "broken", "soon").
+		Messages("en", []byte(`{"broken": "Broken", "soon": "We're on it."}`)).
+		Messages("vi", []byte(`{"broken": "Có lỗi", "soon": "Chúng tôi đang xử lý."}`))
+	client := preferencesFailing(t, errors.New("the preferences table is locked"), false, func(panel *halogen.Panel[staffer]) *halogen.Panel[staffer] {
+		return panel.Locales("en", "vi").Translations("vi", []byte(vietnamese)).
+			ErrorNotification(http.StatusInternalServerError, catalog.Label("broken"), catalog.Label("soon"))
+	})
+	for locale, want := range map[string][2]string{"en": {"Broken", "We're on it."}, "vi": {"Có lỗi", "Chúng tôi đang xử lý."}} {
+		browser := client.WithCookie(i18n.LocaleCookie, locale)
+		browser.Get("/admin/preferences").AssertOK().
+			AssertProp("panel.errorNotifications", map[string]any{"500": map[string]any{"title": want[0], "body": want[1]}})
+		browser.From("/admin/preferences").PatchJSON("/admin/preferences", map[string]any{"theme": "dark"}).AssertOK().
+			AssertFlash("toasts.0.title", want[0]).
+			AssertFlash("toasts.0.body", want[1])
+	}
 }
 
 func TestAnErrorNotificationWordsAFailedRequestsToast(t *testing.T) {

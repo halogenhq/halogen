@@ -33,17 +33,29 @@ func (s *StatsOverview) EmptyState(empty *EmptyState) *StatsOverview {
 	return s
 }
 
-// Schema returns the row as the contract describes it.
-func (s *StatsOverview) Schema() schema.StatsOverview {
+// Schema returns the row as the contract describes it, with its catalogs'
+// labels in the locale of ctx.
+func (s *StatsOverview) Schema(ctx context.Context) schema.StatsOverview {
 	overview := schema.StatsOverview{Stats: make([]schema.Stat, 0, len(s.stats))}
 	for _, stat := range s.stats {
-		overview.Stats = append(overview.Stats, stat.stat)
+		shown := stat.stat
+		shown.Description = messageOrNil(ctx, stat.description)
+		overview.Stats = append(overview.Stats, shown)
 	}
 	if s.emptyState != nil {
-		overview.EmptyState = new(s.emptyState.state)
+		overview.EmptyState = new(s.emptyState.schema(ctx))
 	}
 
 	return overview
+}
+
+// messageOrNil returns label's message in the locale of ctx, or nil for none.
+func messageOrNil(ctx context.Context, label i18n.Label) *string {
+	if message := label.Message(ctx); message != "" {
+		return &message
+	}
+
+	return nil
 }
 
 func (*StatsOverview) component() string   { return "StatsOverviewWidget" }
@@ -55,7 +67,7 @@ func (*StatsOverview) columnSpan() schema.Responsive[schema.ColumnSpan] {
 	return schema.Responsive[schema.ColumnSpan]{Default: new(schema.ColumnSpanFull)}
 }
 
-func (s *StatsOverview) data(context.Context, bind.WidgetRun) (any, error) {
+func (s *StatsOverview) data(ctx context.Context, _ bind.WidgetRun) (any, error) {
 	var problems []error
 	for _, stat := range s.stats {
 		problems = append(problems, stat.problems...)
@@ -64,7 +76,7 @@ func (s *StatsOverview) data(context.Context, bind.WidgetRun) (any, error) {
 		return nil, err
 	}
 
-	return s.Schema(), nil
+	return s.Schema(ctx), nil
 }
 
 // Stat is a figure with its label, and what tells more of it: an icon, a
@@ -72,8 +84,9 @@ func (s *StatsOverview) data(context.Context, bind.WidgetRun) (any, error) {
 // setter that takes what isn't valid, such as a currency that isn't a code,
 // fails the widget's data.
 type Stat struct {
-	stat     schema.Stat
-	problems []error
+	stat        schema.Stat
+	description i18n.Label
+	problems    []error
 }
 
 // NewStat returns the stat labelled label, whose value is a number, which
@@ -121,9 +134,10 @@ func (s *Stat) URL(url string) *Stat {
 	return s
 }
 
-// Description sets the text under the stat's value.
+// Description sets the text under the stat's value: words, or a catalog's
+// label, which reads in the request's locale.
 func (s *Stat) Description[T i18n.Words](description T) *Stat {
-	s.stat.Description = new(i18n.LabelOf(description).Message(context.Background()))
+	s.description = i18n.LabelOf(description)
 
 	return s
 }
@@ -199,7 +213,9 @@ func (s *Stat) numeric() *schema.NumberFormat {
 // to show: a heading, with a description, an icon and a link to the page
 // where its data comes from.
 type EmptyState struct {
-	state schema.WidgetEmptyState
+	state       schema.WidgetEmptyState
+	description i18n.Label
+	action      i18n.Label
 }
 
 // NewEmptyState returns the empty state headed heading.
@@ -207,9 +223,10 @@ func NewEmptyState(heading string) *EmptyState {
 	return &EmptyState{state: schema.WidgetEmptyState{Heading: heading}}
 }
 
-// Description sets the text under the heading.
+// Description sets the text under the heading: words, or a catalog's label,
+// which reads in the request's locale.
 func (e *EmptyState) Description[T i18n.Words](description T) *EmptyState {
-	e.state.Description = new(i18n.LabelOf(description).Message(context.Background()))
+	e.description = i18n.LabelOf(description)
 
 	return e
 }
@@ -221,9 +238,23 @@ func (e *EmptyState) Icon(icon schema.Icon) *EmptyState {
 	return e
 }
 
-// Action links the empty state to url, labelled label.
-func (e *EmptyState) Action(label, url string) *EmptyState {
-	e.state.Action = &schema.WidgetLink{Label: label, URL: url}
+// Action links the empty state to url, labelled label, words or a catalog's
+// label.
+func (e *EmptyState) Action[T i18n.Words](label T, url string) *EmptyState {
+	e.action = i18n.LabelOf(label)
+	e.state.Action = &schema.WidgetLink{URL: url}
 
 	return e
+}
+
+// schema returns the empty state with its catalogs' labels in the locale of
+// ctx.
+func (e *EmptyState) schema(ctx context.Context) schema.WidgetEmptyState {
+	state := e.state
+	state.Description = messageOrNil(ctx, e.description)
+	if state.Action != nil {
+		state.Action = &schema.WidgetLink{Label: e.action.Message(ctx), URL: state.Action.URL}
+	}
+
+	return state
 }

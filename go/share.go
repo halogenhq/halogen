@@ -362,7 +362,7 @@ func (p *Panel[U]) panel(r *web.Request, user *U, member bool) (schema.Panel, st
 	panel.LoginField = p.loginField
 	panel.Path = p.path
 	panel.Timezone = i18n.Timezone(r).String()
-	p.shareErrorNotifications(&panel)
+	p.shareErrorNotifications(r, &panel)
 	p.shareLook(r, &panel)
 	if p.account.withoutRevealablePasswords {
 		panel.WithoutRevealablePasswords = new(true)

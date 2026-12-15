@@ -48,9 +48,12 @@ type QueryBuilder struct {
 	filter
 
 	constraints []Constraint
-	maxRules    int
-	maxDepth    int
-	problems    []error
+	// constraintLabels are the labels that a catalog gives the constraints,
+	// by their name, once the builder is bound.
+	constraintLabels map[string]func(ctx context.Context) string
+	maxRules         int
+	maxDepth         int
+	problems         []error
 }
 
 // NewQueryBuilder returns a query builder without constraints, which reads
@@ -113,10 +116,20 @@ func (b *QueryBuilder) MaxDepth(depth int) *QueryBuilder {
 	return b
 }
 
+// adjustment returns the builder's label and its constraints' from a
+// catalog, which read in each request's locale.
+func (b *QueryBuilder) adjustment() bind.TableAdjustment {
+	adjustment := b.filter.adjustment()
+	adjustment.Constraints = b.constraintLabels
+
+	return adjustment
+}
+
 func (b *QueryBuilder) bind(probe *bind.Probe) (schema.Filter, bind.Filter, error) {
 	problems := slices.Clone(b.problems)
 	props := schema.QueryBuilderProps{Constraints: []schema.QueryConstraint{}, MaxRules: b.maxRules, MaxDepth: b.maxDepth}
 	var bound []boundConstraint
+	labels := map[string]func(ctx context.Context) string{}
 	for _, declared := range b.constraints {
 		shown, constraint, err := declared.bindConstraint(probe)
 		if err != nil {
@@ -129,11 +142,15 @@ func (b *QueryBuilder) bind(probe *bind.Probe) (schema.Filter, bind.Filter, erro
 		}
 		props.Constraints = append(props.Constraints, shown)
 		bound = append(bound, constraint)
+		if label := messageOf(declared.requestLabel()); label != nil {
+			labels[constraint.name] = label
+		}
 	}
 	shown := schema.QueryBuilder{FilterBase: b.base(b.name, cmp.Or(b.label, bind.Field{Column: b.name}.Label())), QueryBuilderProps: props}
 	filter, err := schema.FilterOf(schema.BuiltinFilter{QueryBuilder: &shown})
 	problems = append(problems, err)
 	rules := tree{constraints: bound, maxRules: b.maxRules, maxDepth: b.maxDepth}
+	b.constraintLabels = labels
 
 	return filter, rules.filter(b.name, props.Constraints), errors.Join(problems...)
 }
@@ -288,6 +305,9 @@ func invert(constraint bind.Constraint) bind.Constraint {
 // table's model, such as a [TextConstraint], or a relationship.
 type Constraint interface {
 	bindConstraint(probe *bind.Probe) (schema.QueryConstraint, boundConstraint, error)
+	// requestLabel returns the catalog's label of the constraint, which each
+	// request reads in its locale, or nil for words.
+	requestLabel() *i18n.Label
 }
 
 // boundConstraint is a constraint resolved over the probe.
@@ -302,10 +322,13 @@ type boundConstraint struct {
 type constraintBase struct {
 	ptr       any
 	label     string
+	labelKey  *i18n.Label
 	operators []schema.QueryOperator
 	nullable  bool
 	problems  []error
 }
+
+func (c *constraintBase) requestLabel() *i18n.Label { return c.labelKey }
 
 // resolve returns the column of the constraint's field, of a type that
 // accepts says it takes, with the constraint's label and its operators, the
@@ -361,7 +384,7 @@ func NewTextConstraint[V any](field *V) *TextConstraint {
 // Label sets what the builder calls the constraint, its column's name in
 // sentence case without it.
 func (c *TextConstraint) Label[T i18n.Words](label T) *TextConstraint {
-	c.label = i18n.LabelOf(label).Message(context.Background())
+	c.label, c.labelKey = wordsOf(label)
 
 	return c
 }
@@ -415,7 +438,7 @@ func NewNumberConstraint[V any](field *V) *NumberConstraint {
 
 // Label sets what the builder calls the constraint.
 func (c *NumberConstraint) Label[T i18n.Words](label T) *NumberConstraint {
-	c.label = i18n.LabelOf(label).Message(context.Background())
+	c.label, c.labelKey = wordsOf(label)
 
 	return c
 }
@@ -472,7 +495,7 @@ func NewDateConstraint[V any](field *V) *DateConstraint {
 
 // Label sets what the builder calls the constraint.
 func (c *DateConstraint) Label[T i18n.Words](label T) *DateConstraint {
-	c.label = i18n.LabelOf(label).Message(context.Background())
+	c.label, c.labelKey = wordsOf(label)
 
 	return c
 }
@@ -547,7 +570,7 @@ func NewBooleanConstraint[V any](field *V) *BooleanConstraint {
 
 // Label sets what the builder calls the constraint.
 func (c *BooleanConstraint) Label[T i18n.Words](label T) *BooleanConstraint {
-	c.label = i18n.LabelOf(label).Message(context.Background())
+	c.label, c.labelKey = wordsOf(label)
 
 	return c
 }
@@ -578,7 +601,7 @@ func NewSelectConstraint[V any](field *V) *SelectConstraint {
 
 // Label sets what the builder calls the constraint.
 func (c *SelectConstraint) Label[T i18n.Words](label T) *SelectConstraint {
-	c.label = i18n.LabelOf(label).Message(context.Background())
+	c.label, c.labelKey = wordsOf(label)
 
 	return c
 }
@@ -633,7 +656,10 @@ func (c *SelectConstraint) bindConstraint(probe *bind.Probe) (schema.QueryConstr
 type RelationshipConstraint struct {
 	relation func(probe *bind.Probe) (bind.Relation, error)
 	label    string
+	labelKey *i18n.Label
 }
+
+func (c *RelationshipConstraint) requestLabel() *i18n.Label { return c.labelKey }
 
 // NewRelationshipConstraint returns a constraint on relation, a pointer to
 // a relationship's field of the probe, such as &p.Comments.
@@ -644,7 +670,7 @@ func NewRelationshipConstraint[R any](relation *R) *RelationshipConstraint {
 // Label sets what the builder calls the constraint, its relationship's name
 // without it.
 func (c *RelationshipConstraint) Label[T i18n.Words](label T) *RelationshipConstraint {
-	c.label = i18n.LabelOf(label).Message(context.Background())
+	c.label, c.labelKey = wordsOf(label)
 
 	return c
 }

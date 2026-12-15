@@ -1243,7 +1243,7 @@ func (r *Resource[M, U]) declaredFor(ctx context.Context) (schema.Resource, erro
 	if err := r.readOnly(ctx, &declared.Table); err != nil {
 		return schema.Resource{}, err
 	}
-	r.declareTransfers(&declared, withheld)
+	r.declareTransfers(ctx, &declared, withheld)
 	declared.Form, err = r.formFor(ctx, access)
 
 	return declared, err

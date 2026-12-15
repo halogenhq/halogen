@@ -12,7 +12,6 @@
 package export
 
 import (
-	"context"
 	"errors"
 	"fmt"
 	"reflect"
@@ -162,7 +161,7 @@ type Column struct {
 	ptr         any
 	kind        columnKind
 	related     string
-	label       string
+	label       i18n.Label
 	model       reflect.Type
 	state       func(record any) any
 	format      func(value any) string
@@ -210,9 +209,10 @@ func NewAvgColumn[V any](relation *V, column string) *Column {
 	return &Column{ptr: relation, kind: kindAvg, related: column}
 }
 
-// Label sets the column's header in the file.
+// Label sets the column's header in the dialog and in the file: words, or a
+// catalog's label, which reads in the locale of the user who exports.
 func (c *Column) Label[T i18n.Words](label T) *Column {
-	c.label = i18n.LabelOf(label).Message(context.Background())
+	c.label = i18n.LabelOf(label)
 
 	return c
 }

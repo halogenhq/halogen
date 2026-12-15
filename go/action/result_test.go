@@ -6,6 +6,7 @@ import (
 	"strings"
 	"testing"
 
+	"halogenhq.dev/halogen/i18n"
 	"halogenhq.dev/halogen/internal/bind"
 	"halogenhq.dev/halogen/schema"
 )
@@ -53,8 +54,8 @@ func TestAPartialResultKeepsItsStepsInOrder(t *testing.T) {
 	}
 	bound := result.bound()
 	want := &bind.Partial{
-		Completed:  []bind.Step{{Label: "Emailed the readers"}},
-		Incomplete: []bind.Step{{Label: "Posted to the partner feed", Reason: "The feed is down"}},
+		Completed:  []bind.Step{{Label: i18n.LabelOf("Emailed the readers")}},
+		Incomplete: []bind.Step{{Label: i18n.LabelOf("Posted to the partner feed"), Reason: i18n.LabelOf("The feed is down")}},
 	}
 	if !reflect.DeepEqual(bound.Partial, want) || bound.Notification != nil {
 		t.Errorf("the result is %+v", bound)

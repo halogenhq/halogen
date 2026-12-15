@@ -3,6 +3,7 @@ package bind
 import (
 	"context"
 	"encoding/json/jsontext"
+	"encoding/json/v2"
 	"maps"
 	"reflect"
 	"slices"
@@ -12,6 +13,7 @@ import (
 	"go.laravel.com/validation"
 	"go.laravel.com/validation/rule"
 
+	"halogenhq.dev/halogen/i18n"
 	"halogenhq.dev/halogen/internal/files"
 	"halogenhq.dev/halogen/schema"
 )
@@ -46,7 +48,7 @@ type Input struct {
 	// ValidationAttribute, or else its label with a lower-case first letter.
 	Attribute string
 	// AttributeFunc, when set, gives Attribute for the request on ctx, as a
-	// label from a catalog reads in the request's locale.
+	// catalog's label reads in the request's locale.
 	AttributeFunc func(ctx context.Context) string
 	// Clean, when set, is what the field makes of its submitted value before
 	// it is validated, for the request on ctx, such as a text without the
@@ -57,7 +59,7 @@ type Input struct {
 	Rules []validation.Rule
 	// Messages replace the messages of the field's failed rules, by the name
 	// that Laravel gives the rule, such as unique.
-	Messages map[string]string
+	Messages map[string]i18n.Label
 	// RequiredOn lists the operations on which the field requires a value.
 	RequiredOn []schema.Operation
 	// HiddenOn lists the operations whose pages don't show the field.
@@ -465,7 +467,7 @@ func (t *Table) Withhold(declared schema.Table, withheld []string) schema.Table 
 	for i, filter := range declared.Filters {
 		if t.Filters[i].Constraints != nil {
 			declared.Filters[i].Props = maps.Clone(filter.Props)
-			declared.Filters[i].Props["constraints"] = t.Filters[i].Constraints
+			declared.Filters[i].Props["constraints"] = keptConstraints(filter.Props["constraints"], t.Filters[i].Constraints)
 		}
 	}
 	shown := func(name string) bool { return !slices.Contains(withheld, name) }
@@ -477,6 +479,23 @@ func (t *Table) Withhold(declared schema.Table, withheld []string) schema.Table 
 	declared.DefaultGroup = t.Schema.DefaultGroup
 
 	return declared
+}
+
+// keptConstraints returns those of shown, a query builder's constraints as
+// the request reads them, that kept holds too.
+func keptConstraints(shown, kept jsontext.Value) jsontext.Value {
+	var all, left []schema.QueryConstraint
+	if json.Unmarshal(shown, &all) != nil || json.Unmarshal(kept, &left) != nil {
+		return kept
+	}
+	encoded, err := json.Marshal(slices.DeleteFunc(all, func(constraint schema.QueryConstraint) bool {
+		return !slices.ContainsFunc(left, func(other schema.QueryConstraint) bool { return other.Name == constraint.Name })
+	}))
+	if err != nil {
+		return kept
+	}
+
+	return encoded
 }
 
 // OptionForms are the option forms of a relationship select: one that
@@ -596,6 +615,9 @@ type Summary struct {
 	Kind    schema.SummaryKind
 	Type    reflect.Type
 	Integer bool
+	// Label, when set, returns the label that a catalog gives the summary for
+	// the request on ctx.
+	Label func(ctx context.Context) string
 }
 
 // ClickAction is the record action of type Type that a click on the cell of

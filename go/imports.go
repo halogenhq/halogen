@@ -94,7 +94,7 @@ func (r *Resource[M, U]) importExample(p *Panel[U], req *web.Request) *web.Respo
 	labels, examples := make([]string, len(r.imports.Columns)), make([]string, len(r.imports.Columns))
 	protected := make([]bool, len(r.imports.Columns))
 	for i, column := range r.imports.Columns {
-		labels[i], protected[i] = column.Label, true
+		labels[i], protected[i] = column.Label.Message(req), true
 		if column.Example != nil {
 			examples[i] = *column.Example
 		}
@@ -128,7 +128,7 @@ func (r *Resource[M, U]) storeImport(p *Panel[U], req *web.Request) *web.Respons
 	if err != nil {
 		return web.Fail(err)
 	}
-	positions, missing := r.imports.Map(rows[0], body.Mapping)
+	positions, missing := r.imports.Map(req, rows[0], body.Mapping)
 	if len(missing) > 0 {
 		return web.Fail(unmapped(req, p, missing))
 	}
@@ -174,7 +174,7 @@ func (r *Resource[M, U]) storeImport(p *Panel[U], req *web.Request) *web.Respons
 func unmapped[U auth.Authenticatable](ctx context.Context, p *Panel[U], missing []bind.ImportColumn) error {
 	var invalid validation.Errors
 	for _, column := range missing {
-		invalid.Add("mapping."+column.Name, p.trans(ctx, "imports.mapping.required", map[string]string{"column": column.Label}))
+		invalid.Add("mapping."+column.Name, p.trans(ctx, "imports.mapping.required", map[string]string{"column": column.Label.Message(ctx)}))
 	}
 
 	return &web.InputError{Fields: invalid}
@@ -224,7 +224,7 @@ func (r *Resource[M, U]) importOne(ctx context.Context, p *Panel[U], at origin, 
 	if err := r.authorizeImport(ctx); err != nil {
 		return false, "", err
 	}
-	positions, missing := r.imports.Map(headers, mapping)
+	positions, missing := r.imports.Map(ctx, headers, mapping)
 	if len(missing) > 0 {
 		return false, "", unmapped(ctx, p, missing)
 	}

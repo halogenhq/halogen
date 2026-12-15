@@ -109,6 +109,9 @@ const (
 	TableGroup
 	// TableSelf is the table's own texts, such as its heading.
 	TableSelf
+	// TableFiltersForm is a section of the filters form, whose text is its
+	// description.
+	TableFiltersForm
 )
 
 // TableAdjustment is what one of a table's columns, filters, tabs or groups, the
@@ -124,6 +127,11 @@ type TableAdjustment struct {
 	// words by their prop, such as a placeholder from a catalog, for the
 	// request on ctx.
 	Texts map[string]func(ctx context.Context) string
+	// Summaries are the column's that a catalog labels.
+	Summaries []Summary
+	// Constraints, when set, return the labels that a catalog gives the
+	// constraints of a query builder, by their name.
+	Constraints map[string]func(ctx context.Context) string
 	// Form are what the components of the filter's form change.
 	Form []Adjustment
 }
@@ -139,6 +147,7 @@ func AdjustTable(ctx context.Context, adjustments []TableAdjustment, table schem
 	table.Filters = slices.Clone(table.Filters)
 	table.Tabs = slices.Clone(table.Tabs)
 	table.Groups = slices.Clone(table.Groups)
+	table.FiltersFormSchema = slices.Clone(table.FiltersFormSchema)
 	for _, adjustment := range adjustments {
 		switch adjustment.Part {
 		case TableColumn:
@@ -156,6 +165,18 @@ func AdjustTable(ctx context.Context, adjustments []TableAdjustment, table schem
 				return schema.Table{}, err
 			}
 			column.Props = props
+			if len(adjustment.Summaries) == 0 {
+				continue
+			}
+			if column.Props, err = entryProps(column.Props, "summarizers", func(summarizer *schema.Summarizer) {
+				for _, summary := range adjustment.Summaries {
+					if summary.Kind == summarizer.Kind {
+						summarizer.Label = new(summary.Label(ctx))
+					}
+				}
+			}); err != nil {
+				return schema.Table{}, err
+			}
 		case TableFilter:
 			filter := &table.Filters[adjustment.Index]
 			if adjustment.Label != nil {
@@ -166,6 +187,15 @@ func AdjustTable(ctx context.Context, adjustments []TableAdjustment, table schem
 				return schema.Table{}, err
 			}
 			filter.Props = props
+			if len(adjustment.Constraints) > 0 {
+				if filter.Props, err = entryProps(filter.Props, "constraints", func(constraint *schema.QueryConstraint) {
+					if label, ok := adjustment.Constraints[constraint.Name]; ok {
+						constraint.Label = label(ctx)
+					}
+				}); err != nil {
+					return schema.Table{}, err
+				}
+			}
 			if len(adjustment.Form) == 0 {
 				continue
 			}
@@ -190,6 +220,10 @@ func AdjustTable(ctx context.Context, adjustments []TableAdjustment, table schem
 		case TableGroup:
 			if adjustment.Label != nil {
 				table.Groups[adjustment.Index].Label = adjustment.Label(ctx)
+			}
+		case TableFiltersForm:
+			if description, ok := adjustment.Texts["description"]; ok {
+				table.FiltersFormSchema[adjustment.Index].Description = new(description(ctx))
 			}
 		case TableSelf:
 			for prop, text := range adjustment.Texts {
@@ -230,6 +264,26 @@ func textProps(ctx context.Context, props map[string]jsontext.Value, texts map[s
 		}
 		props[prop] = encoded
 	}
+
+	return props, nil
+}
+
+// entryProps returns a copy of props whose list prop, of T, has each entry
+// as change leaves it.
+func entryProps[T any](props map[string]jsontext.Value, prop string, change func(entry *T)) (map[string]jsontext.Value, error) {
+	var entries []T
+	if err := json.Unmarshal(props[prop], &entries); err != nil {
+		return nil, fmt.Errorf("the %s: %w", prop, err)
+	}
+	for i := range entries {
+		change(&entries[i])
+	}
+	encoded, err := json.Marshal(entries)
+	if err != nil {
+		return nil, err
+	}
+	props = maps.Clone(props)
+	props[prop] = encoded
 
 	return props, nil
 }
@@ -316,6 +370,17 @@ func (i Input) AttributeIn(ctx context.Context) string {
 	}
 
 	return i.Attribute
+}
+
+// MessagesIn returns the field's Messages in the locale of the request on
+// ctx.
+func (i Input) MessagesIn(ctx context.Context) map[string]string {
+	messages := make(map[string]string, len(i.Messages))
+	for rule, message := range i.Messages {
+		messages[rule] = message.Message(ctx)
+	}
+
+	return messages
 }
 
 // FormDefaults are the settings that a panel's forms give the fields that

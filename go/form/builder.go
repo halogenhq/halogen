@@ -27,8 +27,8 @@ type Builder struct {
 	list
 	textKeys
 
-	// blockProps, when set, returns the blocks with the labels that a
-	// catalog gives in the request's locale.
+	// blockProps, when set, returns the blocks with the labels and the groups
+	// that a catalog gives in the request's locale.
 	blockProps func(ctx context.Context) map[string]any
 
 	blocks             []*BuilderBlock
@@ -258,7 +258,7 @@ func (b *Builder) bind(probe *bind.Probe) (schema.Component, []bind.Input, error
 	}
 	var blocks []schema.BuilderBlock
 	var kinds []bind.ItemKind
-	labelKeys := map[int]i18n.Label{}
+	labelKeys, groupKeys := map[int]i18n.Label{}, map[int]i18n.Label{}
 	for _, block := range b.blocks {
 		what := "the " + column.Column + " builder's " + block.name + " blocks"
 		if slices.ContainsFunc(kinds, func(kind bind.ItemKind) bool { return kind.Block == block.name }) {
@@ -285,6 +285,9 @@ func (b *Builder) bind(probe *bind.Probe) (schema.Component, []bind.Input, error
 		if block.labelKey != nil {
 			labelKeys[len(blocks)] = *block.labelKey
 		}
+		if block.groupKey != nil {
+			groupKeys[len(blocks)] = *block.groupKey
+		}
 		blocks = append(blocks, schemaBlock)
 		kinds = append(kinds, bind.ItemKind{Block: block.name, Label: label, MaxItems: block.maxItems, Inputs: inputs})
 	}
@@ -294,11 +297,14 @@ func (b *Builder) bind(probe *bind.Probe) (schema.Component, []bind.Input, error
 		return schema.Component{}, nil, err
 	}
 	b.blockProps = nil
-	if len(labelKeys) > 0 {
+	if len(labelKeys)+len(groupKeys) > 0 {
 		b.blockProps = func(ctx context.Context) map[string]any {
 			shown := slices.Clone(blocks)
 			for index, label := range labelKeys {
 				shown[index].Label = label.Message(ctx)
+			}
+			for index, group := range groupKeys {
+				shown[index].Group = new(group.Message(ctx))
 			}
 			return map[string]any{"blocks": shown}
 		}
@@ -389,6 +395,7 @@ type BuilderBlock struct {
 	labelKey *i18n.Label
 	icon     schema.Icon
 	group    string
+	groupKey *i18n.Label
 	maxItems int
 	items    itemForm
 }
@@ -417,10 +424,11 @@ func (b *BuilderBlock) Icon(icon schema.Icon) *BuilderBlock {
 	return b
 }
 
-// Group offers the block under the heading group in the picker, after the
-// blocks of no group, with the other blocks of that group.
-func (b *BuilderBlock) Group(group string) *BuilderBlock {
-	b.group = group
+// Group offers the block under the heading group, words or a catalog's
+// label, in the picker, after the blocks of no group, with the other blocks
+// of that group.
+func (b *BuilderBlock) Group[T i18n.Words](group T) *BuilderBlock {
+	b.group, b.groupKey = wordsOf(group)
 
 	return b
 }
@@ -442,8 +450,8 @@ func (b *BuilderBlock) Columns(columns int) *BuilderBlock {
 	return b
 }
 
-// requestOwnProps returns the blocks whose labels a catalog gives, in the
-// request's locale, which the field's requestProps adds.
+// requestOwnProps returns the blocks whose labels or groups a catalog
+// gives, in the request's locale, which the field's requestProps adds.
 func (b *Builder) requestOwnProps() func(ctx context.Context) map[string]any {
 	return b.blockProps
 }

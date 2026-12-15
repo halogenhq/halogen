@@ -620,7 +620,7 @@ func (r *Resource[M, U]) validate(req *web.Request, operation schema.Operation, 
 			}
 			own = append(own, rules...)
 		}
-		rules = append(rules, validate.Field{Ptr: wire.Elem().Field(i).Addr().Interface(), Rules: validate.WithMessages(own, field.Messages), Label: field.AttributeIn(req)})
+		rules = append(rules, validate.Field{Ptr: wire.Elem().Field(i).Addr().Interface(), Rules: validate.WithMessages(own, field.MessagesIn(req)), Label: field.AttributeIn(req)})
 		if sent || operation == schema.OperationCreate {
 			inputs = append(inputs, i)
 		}
@@ -777,7 +777,7 @@ func (r *Resource[M, U]) checkDependentOptions(ctx context.Context, inputs []bin
 		}
 		if slices.ContainsFunc(chosen, func(value string) bool { return !offered(value) }) {
 			message := "The selected :attribute is invalid."
-			if custom, ok := field.Messages["in"]; ok {
+			if custom, ok := field.MessagesIn(ctx)["in"]; ok {
 				message = custom
 			}
 			invalid.Add(field.Field.Column, strings.ReplaceAll(message, ":attribute", field.AttributeIn(ctx)))

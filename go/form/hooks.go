@@ -107,11 +107,12 @@ func (f *field[F]) finish(component *schema.Component, input *bind.Input, outer 
 	if props != nil {
 		outer.adjusting.mark(component, bind.Adjustment{Props: props})
 	}
-	if f.labelKey != nil {
+	switch {
+	case f.attribute != nil:
+		input.AttributeFunc = f.attribute.Message
+	case f.labelKey != nil:
 		label := *f.labelKey
-		if f.attribute == "" {
-			input.AttributeFunc = func(ctx context.Context) string { return attributeOf(label.Message(ctx)) }
-		}
+		input.AttributeFunc = func(ctx context.Context) string { return attributeOf(label.Message(ctx)) }
 	}
 
 	return errors.Join(problems...)

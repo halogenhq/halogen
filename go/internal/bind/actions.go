@@ -11,6 +11,7 @@ import (
 	"go.laravel.com/rate"
 	"go.laravel.com/web"
 
+	"halogenhq.dev/halogen/i18n"
 	"halogenhq.dev/halogen/schema"
 )
 
@@ -333,7 +334,7 @@ type Partial struct {
 
 // Step is a step of a run, with why it didn't finish when it says.
 type Step struct {
-	Label, Reason string
+	Label, Reason i18n.Label
 }
 
 // Skip is the error of a bulk action's run on one record that it skips,

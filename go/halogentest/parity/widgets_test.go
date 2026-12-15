@@ -37,7 +37,7 @@ func week(day int, aggregate float64, partial bool) widgets.TrendValue {
 	return widgets.TrendValue{Start: time.Date(2026, time.November, day, 0, 0, 0, 0, time.UTC), Interval: schema.IntervalWeek, Aggregate: aggregate, Partial: partial}
 }
 
-func chartWidgets(testing.TB) []halogentest.Parts {
+func chartWidgets(t testing.TB) []halogentest.Parts {
 	weekly := widgets.NewBarChart().
 		Trend("News", []widgets.TrendValue{week(23, 3, false), week(30, 5, true)}).
 		Dataset(widgets.NewDataset("Tutorials", 1, 2).Color(schema.ColorInfo)).
@@ -63,19 +63,19 @@ func chartWidgets(testing.TB) []halogentest.Parts {
 	)
 
 	return []halogentest.Parts{
-		{Data: map[string]any{"posts-per-week": weekly.Schema()}},
+		{Data: map[string]any{"posts-per-week": weekly.Schema(t.Context())}},
 		{Data: map[string]any{
-			"posts-by-section": widgets.NewPolarAreaChart().Partition("Posts", sections).Schema(),
+			"posts-by-section": widgets.NewPolarAreaChart().Partition("Posts", sections).Schema(t.Context()),
 			"reading": widgets.NewRadarChart().
 				Labels("News", "Tutorials", "Opinion").
 				Dataset(widgets.NewDataset("Views", 120, 80, 40)).
-				Schema(),
+				Schema(t.Context()),
 			"talks": widgets.NewBubbleChart().
 				Dataset(widgets.NewBubblesDataset("Talks", [3]float64{20, 40, 3}, [3]float64{45, 90, 5})).
-				Schema(),
+				Schema(t.Context()),
 		}},
-		{Data: map[string]any{"audience-growth": empty.Schema()}},
-		{Data: map[string]any{"posts-overview": stats.Schema()}},
+		{Data: map[string]any{"audience-growth": empty.Schema(t.Context())}},
+		{Data: map[string]any{"posts-overview": stats.Schema(t.Context())}},
 	}
 }
 
@@ -118,11 +118,11 @@ func dashboards(t testing.TB) []halogentest.Parts {
 	return []halogentest.Parts{
 		{
 			Dashboard: dashboardOf(t, newsroom),
-			Data:      map[string]any{"posts-overview": widgets.NewStatsOverview(widgets.NewStat("Published", 112)).Schema()},
+			Data:      map[string]any{"posts-overview": widgets.NewStatsOverview(widgets.NewStat("Published", 112)).Schema(t.Context())},
 		},
 		{
 			Dashboard: dashboardOf(t, desk),
-			Data:      map[string]any{"pending-comments": widgets.NewStatsOverview(widgets.NewStat("Pending", 4)).Schema()},
+			Data:      map[string]any{"pending-comments": widgets.NewStatsOverview(widgets.NewStat("Pending", 4)).Schema(t.Context())},
 		},
 	}
 }
