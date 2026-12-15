@@ -6,11 +6,12 @@ This directory, `rust/examples/demo/deploy/cloudflare` in Halogen's repository, 
 
 A Worker (`src/index.ts`) fronts one Durable Object, `Forge`, named by the request's host. The Durable Object runs one `basic` container of the image that `container/Dockerfile` describes.
 
-- **Fresh data.** The container migrates and seeds a SQLite database each time it starts (`container/start.sh`), so every start serves a fresh demo.
-- **Resets.** The container sleeps after ten minutes without a request. A Durable Object alarm also stops it an hour after it starts, so a demo in steady use resets too.
-- **A shared account.** The Worker passes `DEMO_LOGIN_EMAIL`, `DEMO_LOGIN_PASSWORD` and `DEMO_NOTICE`, which fill in the login form and tell visitors that they share the demo and when it resets. With a shared account, the panel leaves multi-factor authentication out, since one visitor's second factor would lock everyone else out of the account until the next reset.
+- **The data.** A container that starts from the image builds and seeds a SQLite database (`container/seed.sh`). What visitors change stays until one of them resets the demo or a deploy replaces the image.
+- **Resetting.** "Reset the demo" in the user menu runs `container/seed.sh`, which the image names in `DEMO_RESET_COMMAND`. It deletes the uploads, rebuilds the database and seeds it. Sessions are files, so visitors stay signed in.
+- **Sleeping.** After ten minutes without a request, the Durable Object's alarm takes a [snapshot](https://developers.cloudflare.com/containers/guides/snapshots/) of the container's disk and stops the container. The next request starts it from that snapshot. Cloudflare keeps a snapshot for 30 days after its last start. A container that stops on its own, as when its host goes down, starts again from the last snapshot, without the changes made since.
+- **New images.** A deploy doesn't restart a running container. The Durable Object replaces one that runs an older image the next time a request arrives. A snapshot starts only on the image it was taken from, and The Forge's migrations change in place, so a new image starts from the seed.
+- **A shared account.** The Worker passes `DEMO_LOGIN_EMAIL`, `DEMO_LOGIN_PASSWORD` and `DEMO_NOTICE`, which fill in the login form and tell visitors that they share the demo and how to reset it. The account's email, password and role can't change, nobody can delete it, and the panel leaves multi-factor authentication out, so one visitor can't lock the others out.
 - **Proxy headers.** The Worker drops any forwarded headers the visitor sent and sets `X-Forwarded-Proto` and `X-Forwarded-For` itself, and the container trusts it as its proxy.
-- **New images.** A deploy doesn't restart a running container. The Durable Object replaces one that runs an older image the next time a request arrives.
 - **Logs.** The Worker has Workers Logs on, which keep its output and the container's for seven days. The app logs to stderr, so a container that fails to start says why there. `npx cf observability tail --worker halogen-demo` streams them, and the dashboard's Query Builder searches them.
 
 ## Deploying
@@ -20,7 +21,7 @@ The `deploy` workflow (`.github/workflows/deploy.yml`) deploys main's latest com
 The workflow:
 
 1. Builds `halogen-demo` in release mode with the `sqlite` feature on GitHub's x86-64 Ubuntu 26.04 runner. The image's base is the same release, `ubuntu:26.04`, since the binary needs the C library it was linked against.
-2. Runs `container/prepare.sh` with the binary's path. It gathers the image's contents into `container/app`: the binary, and The Forge's `public`, `resources` and `storage` at the checked-out commit.
+2. Runs `container/prepare.sh` with the binary's path. It gathers the image's contents into `container/app`: the binary, the container's scripts, and The Forge's `public`, `resources` and `storage` at the checked-out commit.
 3. Runs `npx cf deploy` here, which builds the image with the runner's Docker, pushes the layers that Cloudflare's registry lacks, and deploys the Worker. Each version carries the commit as its tag.
 
 Run the workflow from the Actions tab to deploy without a push.
@@ -35,6 +36,8 @@ The workflow runs in the `demo` environment, which only `main` may deploy to:
 | `CLOUDFLARE_ACCOUNT_ID` | Variable | The Cloudflare account's ID |
 | `APP_KEY` | Secret | The demo's application key, which `cf deploy` uploads as the Worker's secret |
 
-### Images
+### Images and snapshots
 
 Cloudflare's registry holds 50 GB per account and keeps every image until it's deleted. `npx cf containers images list` lists them and `npx cf containers images delete <image>:<tag>` deletes one. A Worker version whose image is deleted can't be rolled back to.
+
+Each sleep takes a snapshot, which expires by itself. `npx cf containers snapshots list` lists them. Snapshots are free while they are in beta.
