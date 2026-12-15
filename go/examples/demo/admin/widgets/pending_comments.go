@@ -15,10 +15,13 @@ import (
 // moderator approves one from the dashboard as from the queue.
 type PendingComments struct{}
 
+// Heading titles the table, whose own heading is the comments resource's.
 func (PendingComments) Heading(*widgets.Context[models.User, DashboardFilters]) string {
 	return "Pending comments"
 }
 
+// Content opens the comments resource's table on its Pending tab, newest
+// first.
 func (PendingComments) Content(context.Context, *widgets.Context[models.User, DashboardFilters]) (*widgets.TableWidget[models.Comment], error) {
 	return widgets.NewTableWidget[models.Comment]().
 		Tab("pending").

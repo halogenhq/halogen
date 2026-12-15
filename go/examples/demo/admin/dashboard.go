@@ -96,16 +96,19 @@ func dashboards(meetups *halogen.Resource[models.Meetup, models.User]) []halogen
 // title's mailing list for good, from the audience desk's dashboard.
 type RemoveBouncedReaders struct{}
 
+// Definition asks for a confirmation, since the readers leave for good.
 func (RemoveBouncedReaders) Definition(d *action.Definition[struct{}, struct{}]) *action.Definition[struct{}, struct{}] {
 	return d.Label("Remove bounced readers").
 		RequiresConfirmation().
 		ModalDescription("The readers whose address bounced leave the mailing list for good.")
 }
 
+// Authorize admits the staff who manage subscribers.
 func (RemoveBouncedReaders) Authorize(ctx context.Context, user *models.User) error {
 	return policies.ManageSubscribers()(ctx, user)
 }
 
+// Handle deletes the title's bounced readers and says how many there were.
 func (RemoveBouncedReaders) Handle(ctx context.Context, _ *models.User, _ struct{}) (*action.Result, error) {
 	publication, _ := tenancy.Key[int64](ctx)
 	removed, err := model.Query[models.Subscriber]().

@@ -61,14 +61,17 @@ type User struct {
 
 var _ auth.MustVerifyEmail = User{}
 
+// AuthIdentifier returns the member's ID, which the session keeps.
 func (u User) AuthIdentifier() string {
 	return strconv.FormatInt(u.ID, 10)
 }
 
+// AuthPassword returns the hash that a login checks.
 func (u User) AuthPassword() string {
 	return u.Password
 }
 
+// AuthRememberToken returns the token of a remembered login, or none.
 func (u User) AuthRememberToken() string {
 	if u.RememberToken == nil {
 		return ""

@@ -20,10 +20,13 @@ func subscribed(s *models.Subscriber) *time.Time { return &s.CreatedAt }
 // days.
 type NewSubscribers struct{}
 
+// Heading titles the chart, whose days the dashboard's filters show.
 func (NewSubscribers) Heading(*widgets.Context[models.User, DashboardFilters]) string {
 	return "New subscribers"
 }
 
+// Content counts the readers per day, over the trend's own days unless the
+// filters set some.
 func (NewSubscribers) Content(ctx context.Context, c *widgets.Context[models.User, DashboardFilters]) (*widgets.Chart, error) {
 	days := widgets.NewTrend(c.Scope(model.Query[models.Subscriber]()), subscribed).Per(schema.IntervalDay)
 	if filters := c.Filters(); filters.From != nil || filters.To != nil {
@@ -63,10 +66,13 @@ func (p GrowthPeriod) Label() string {
 // each month of the last twelve, or each of the last ten years.
 type AudienceGrowth struct{}
 
+// Heading leaves the period to the chart filter beside it.
 func (AudienceGrowth) Heading(*widgets.Context[models.User, struct{}]) string {
 	return "Audience growth"
 }
 
+// Content counts the readers per month, or per year when the chart filter
+// says so.
 func (AudienceGrowth) Content(ctx context.Context, c *widgets.Context[models.User, struct{}]) (*widgets.Chart, error) {
 	period := c.ChartFilter(growthPeriods...)
 	trend := widgets.NewTrend(c.Scope(model.Query[models.Subscriber]()), subscribed)
@@ -89,10 +95,13 @@ type SubscribersByStatus struct {
 	Statuses []schema.SelectOption
 }
 
+// Heading titles the pie above the subscribers list.
 func (SubscribersByStatus) Heading(*widgets.Context[models.User, struct{}]) string {
 	return "Subscribers by status"
 }
 
+// Content counts each status on its own, so a status that no reader has still
+// shows in the legend.
 func (w SubscribersByStatus) Content(ctx context.Context, c *widgets.Context[models.User, struct{}]) (*widgets.Chart, error) {
 	labels := make([]string, len(w.Statuses))
 	counts := make([]float64, len(w.Statuses))

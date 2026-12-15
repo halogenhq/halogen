@@ -22,6 +22,7 @@ type VenueActivity struct {
 	Meetups *halogen.Resource[models.Meetup, models.User]
 }
 
+// Content counts the meetups already held, whose reserved seats are final.
 func (w VenueActivity) Content(ctx context.Context, c *widgets.Context[models.User, struct{}]) (*widgets.StatsOverview, error) {
 	venue, err := strconv.ParseInt(c.RecordKey(), 10, 64)
 	if err != nil {

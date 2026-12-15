@@ -342,6 +342,13 @@ func (r *Resource[M, U]) WithoutVersionCheck() *Resource[M, U] {
 // wait for a commit. A write that needs a transaction of its own still runs
 // in one: a save that sends its record's version, a create or a save that
 // links records through a belongs-to-many field, and a save of a form that
+// FormLockedFunc locks or whose tree select leaves the record out.
+func (r *Resource[M, U]) WithoutDatabaseTransactions() *Resource[M, U] {
+	r.withoutTransactions = true
+
+	return r
+}
+
 // CreateRecordFunc creates the record of the create page through write in
 // place of the model's insert, such as a record that a service creates.
 // write receives the record that the form's valid values fill, as
@@ -350,13 +357,6 @@ func (r *Resource[M, U]) WithoutVersionCheck() *Resource[M, U] {
 // created, which the page goes to.
 func (r *Resource[M, U]) CreateRecordFunc(write func(ctx context.Context, record *M) (*M, error)) *Resource[M, U] {
 	r.createRecord = write
-
-	return r
-}
-
-// FormLockedFunc locks or whose tree select leaves the record out.
-func (r *Resource[M, U]) WithoutDatabaseTransactions() *Resource[M, U] {
-	r.withoutTransactions = true
 
 	return r
 }

@@ -21,6 +21,8 @@ import (
 // Cancelled orders count for none of them.
 type ShopOverview struct{}
 
+// Content reads each stat's figure and its sparkline apart: the sparkline is
+// the trend's days, the figure the whole 30 days.
 func (ShopOverview) Content(ctx context.Context, c *widgets.Context[models.User, struct{}]) (*widgets.StatsOverview, error) {
 	paid := c.Scope(model.Query[models.Order]()).WhereNe("status", models.OrderStatusCancelled)
 	customers := c.Scope(model.Query[models.Customer]())

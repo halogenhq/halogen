@@ -18,14 +18,17 @@ import (
 // RevenuePerWeek is the revenue of each of the last 16 weeks.
 type RevenuePerWeek struct{}
 
+// Heading titles the chart on the dashboard.
 func (RevenuePerWeek) Heading(*widgets.Context[models.User, struct{}]) string {
 	return "Revenue per week"
 }
 
+// Description says which weeks and orders count.
 func (RevenuePerWeek) Description() string {
 	return "The last 16 weeks, cancelled orders excluded."
 }
 
+// Content sums the orders' totals by the week they were placed in.
 func (RevenuePerWeek) Content(ctx context.Context, c *widgets.Context[models.User, struct{}]) (*widgets.Chart, error) {
 	paid := c.Scope(model.Query[models.Order]()).WhereNe("status", models.OrderStatusCancelled)
 	weeks, err := widgets.NewTrend(paid, func(o *models.Order) *time.Time { return &o.PlacedAt }).
