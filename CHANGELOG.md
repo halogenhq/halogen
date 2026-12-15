@@ -94,6 +94,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - `assert_activity_logged` and `assert_activity_not_logged` are `TestPanel`'s own methods.
 - `halogen::testing::prelude` holds the kit's traits and `FormData`; `TestPanel`, the other types and the `assert_*` functions are imported from `halogen::testing`, `Outcome` from `halogen::action` and `SortDirection` from `halogen::table`.
 - The date and time fields and the date filter compose the registry's `InputGroup`, with the date picker's input as an `InputGroupInput`.
+- `halogen::PanelUser` bounds the panel's and the test kit's generic methods, and every `Authenticatable + Serialize` type implements it.
+- A record's version token, the asset version and the once keys are SHA-256 hashes, the same from one Rust release to the next.
 
 ### Removed
 
@@ -132,6 +134,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - A repeater's and a builder's fields read their labels in the request's locale, as does the error over a type of block's `max_items`.
 - A relation manager that takes `AttachAction`, `DetachAction` or their kin from another function is a boot problem rather than an action that writes nothing.
 - Go: a simple page of a table source or of the Activity page links its next and previous pages with the list's search, sort and filters.
+- A cached widget's key no longer depends on the toolchain that built the application.
 
 ## [0.3.0] - 2026-12-15
 
