@@ -108,7 +108,13 @@ function open(options: Partial<FormSessionOptions> & { components: Component[] }
 }
 
 function page(props: object, flash: object = {}): Page {
-    return { component: 'Halogen/Resources/Edit', props, url: '/admin/posts/1/edit', version: null, flash } as Page;
+    return {
+        component: 'Halogen/Resources/Edit',
+        props,
+        url: '/admin/posts/1/edit',
+        version: null,
+        flash,
+    } as unknown as Page;
 }
 
 // What Inertia's router calls of a visit's callbacks as it lands.
