@@ -1,1 +1,1 @@
-import"./assets/app-DPA4IVtA.js";
+import"./assets/app-k_ir_HTl.js";
