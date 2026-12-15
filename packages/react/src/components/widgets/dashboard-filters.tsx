@@ -90,10 +90,15 @@ type FormProps = Props & {
 function FiltersForm({ dashboard, values, errors, optionLabels, onApplied, inline = false, children }: FormProps) {
     const t = useTranslator();
     const form = dashboard.filters!;
-    const store = useFormStore({ components: form.components, operation: 'create', record: values as ResourceRecord });
+    const store = useFormStore({
+        components: form.components,
+        operation: 'create',
+        record: values as ResourceRecord,
+        errors,
+    });
     const fields = (
         <FormRenderer
-            store={{ ...store, errors: { ...errors, ...store.errors } }}
+            store={store}
             resourceUrl={dashboard.url}
             optionLabels={optionLabels}
             columns={form.columns}
@@ -108,7 +113,7 @@ function FiltersForm({ dashboard, values, errors, optionLabels, onApplied, inlin
             className={inline ? FILTERS_ROW : undefined}
             onSubmit={(event) => {
                 event.preventDefault();
-                visit(dashboard, applied(store.submitted), onApplied);
+                visit(dashboard, applied(store.getSnapshot().submitted), onApplied);
             }}
         >
             {inline ? (

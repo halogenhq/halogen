@@ -3,7 +3,7 @@ import type { DashboardProps, Form, SharedProps } from '@halogenhq/core';
 import { router, usePage } from '@inertiajs/react';
 import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import type { ReactNode } from 'react';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi, type MockInstance } from 'vitest';
 import { DashboardFiltersLoading } from '@/components/widgets/dashboard-filters-loading';
 import Dashboard from '@/pages/Dashboard';
 import { english } from '@/test/catalog';
@@ -60,7 +60,7 @@ describe('a dashboard in a cluster', () => {
 describe("a dashboard's remembered filters", () => {
     const KEY = 'halogen:dashboard:7:/admin';
     const RANGE = 'filters%5Brange%5D=30';
-    let visit: ReturnType<typeof vi.spyOn>;
+    let visit: MockInstance<typeof router.visit>;
     beforeEach(() => {
         visit = vi.spyOn(router, 'visit').mockImplementation(() => {});
     });

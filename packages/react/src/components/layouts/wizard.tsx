@@ -1,4 +1,4 @@
-import type { Operation, Step, Wizard } from '@halogenhq/core';
+import type { FormStore, Operation, Step, Wizard } from '@halogenhq/core';
 import { stepper } from '@halogenhq/core/stepper';
 import { announce } from '@ui-sdk/core';
 import { createParts } from '@ui-sdk/react/primitive';
@@ -23,8 +23,7 @@ type Props = {
     // `fields` names the step's fields, and `errors` counts those with one.
     steps: { step: Step; fields: string[]; errors: number }[];
     renderStep: (step: Step) => ReactNode;
-    // Validates the fields on the server, then calls `onValid`. Without it, "Next" doesn't wait.
-    validate?: (only: string[], onValid: () => void) => void;
+    validate: FormStore['validate'];
     // `validate` waits for the server.
     validating: boolean;
     // The form's save waits for the server.
@@ -99,7 +98,7 @@ function SteppedWizard({ component, operation, steps, renderStep, validate, vali
 
     const next = () => {
         const { fields } = steps[index];
-        if (validate && fields.length > 0) {
+        if (fields.length > 0) {
             setChecking(true);
             validate(fields, () => go(index + 1));
         } else {

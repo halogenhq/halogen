@@ -12,6 +12,7 @@ import (
 
 	"halogenhq.dev/halogen/internal/accountflows"
 	"halogenhq.dev/halogen/internal/csp"
+	"halogenhq.dev/halogen/internal/panelsession"
 	"halogenhq.dev/halogen/schema"
 )
 
@@ -39,11 +40,14 @@ func (p *Panel[U]) routes(route *routing.Router) {
 	// The browser fetches the manifest without the user's cookies.
 	route.Get(p.path+"/manifest.webmanifest", p.showManifest).Name("halogen." + p.id + ".manifest")
 	route.Prefix(p.path).Name("halogen." + p.id + ".").Middleware(p.stack()...).Group(func(route *routing.Router) {
+		// What a guest uses, the login page's form among them.
+		open := route.Without(panelsession.Ended{})
 		// A guest switches the language of the login page too.
-		if locale := p.localeRoute(route); locale != nil {
+		if locale := p.localeRoute(open); locale != nil {
 			locale.Name("locale")
 		}
-		route.Middleware(web.MiddlewareFunc(p.guest)).Group(func(route *routing.Router) {
+		guest := open.Middleware(web.MiddlewareFunc(p.guest))
+		guest.Group(func(route *routing.Router) {
 			if !p.account.withoutLogin {
 				route.Get("/"+p.loginSlug(), p.showLogin).Name("login")
 				route.Post("/"+p.loginSlug(), p.login)
@@ -51,9 +55,10 @@ func (p *Panel[U]) routes(route *routing.Router) {
 			p.passwordResetRoutes(route)
 		})
 		signedIn := route.Middleware(append([]web.Middleware{p.accounts.MembersOnly(p.authenticate), p.accounts.MembersOnly(p.admit)}, p.serving.authMiddleware...)...)
-		signedIn.Post("/logout", p.logout).Name("logout")
-		member := p.factorRoutes(route, p.emailVerificationRoutes(signedIn))
-		p.accounts.Mount(route, route.Middleware(web.MiddlewareFunc(p.guest)), signedIn, member, accountflows.Services[U]{
+		// Who logs out leaves the page, whether or not the session has ended.
+		signedIn.Without(panelsession.Ended{}).Post("/logout", p.logout).Name("logout")
+		member := p.factorRoutes(open, p.emailVerificationRoutes(signedIn))
+		p.accounts.Mount(open, guest, signedIn, member, accountflows.Services[U]{
 			Path: p.path, Login: p.loginPath(), RegistrationSlug: p.registrationSlug(), LoginField: p.loginField, Intended: p.intendedKey(),
 			Access: p.access, Factors: p.factors, LoginLimit: *cmp.Or(p.loginRateLimit, &loginLimit),
 			Trans: p.trans, Throttled: p.throttled, PasswordField: p.newPasswordSchema,
@@ -62,7 +67,7 @@ func (p *Panel[U]) routes(route *routing.Router) {
 			Lockout:     func(r *web.Request, login string) { dispatch(r, Lockout{Panel: p.path, Login: login, IP: r.IP()}) },
 			Notify:      func(ctx context.Context, toast schema.Notification) { (&Notification{toast: toast}).send(ctx) },
 		})
-		p.extensionRoutes(route, member)
+		p.extensionRoutes(open, member)
 		p.accountRoutes(route, member)
 		if p.tenancy == nil {
 			member.Get("/", p.dashboard).Name("dashboard")

@@ -12,14 +12,15 @@ import {
 } from '@halogenhq/core';
 import { ROW_PROPS } from '@halogenhq/core/table';
 import type { Row } from '@tanstack/react-table';
-import { useLayoutEffect, useMemo, useRef } from 'react';
-import { actionsOf } from '@/components/actions/action-group-menu';
+import { useCallback, useLayoutEffect, useMemo, useRef, type ReactNode, type RefObject } from 'react';
+import { actionsOf, menusOf } from '@/components/actions/action-group-menu';
 import type { ActionRunner } from '@/components/actions/action-runner';
 import {
     actionUrl,
     isShown,
     recordActionRun,
     RowActions,
+    RowMenuItems,
     rowSlots,
     type SelectedRecords,
 } from '@/components/actions/record-actions';
@@ -35,7 +36,8 @@ import {
 import type { EmbeddedTable } from '@/components/table/data-table';
 import type { RowRules } from '@/components/table/use-row-target';
 import type { useRowExpansion } from '@/components/table/use-row-expansion';
-import type { BulkSelection, SelectionTable } from '@/hooks/use-bulk-selection';
+import { isNoneSelected, type BulkSelection, type SelectionTable } from '@/hooks/use-bulk-selection';
+import { useRowKeyBindings } from '@/hooks/use-key-bindings';
 import { useTranslator } from '@/lib/i18n';
 import type { ListFeatures } from '@/lib/table-features';
 
@@ -48,6 +50,8 @@ type ListRow = Row<ListFeatures, ResourceRecord>;
 export type RowStateOf = (row: ListRow) => RowState;
 
 type Options = {
+    // The list's element, which the shortcuts of its rows look for the focus in.
+    list: RefObject<HTMLElement | null>;
     resource: Resource;
     records: Records;
     recordActions: RecordActionStates;
@@ -77,6 +81,7 @@ type Options = {
 // of its record, which the row compares with what it showed. What the rows only call as the user acts reads the latest
 // render's.
 export function useRowsContext({
+    list,
     resource,
     records,
     recordActions,
@@ -140,6 +145,7 @@ export function useRowsContext({
     // View only show inline where no row opens its record, as in a table without a record URL.
     const rowsOpenRecords = records.data.some((record) => rules.rowTarget(record) !== null);
     const slots = useMemo(() => rowSlots(rowItems, rowsOpenRecords), [rowItems, rowsOpenRecords]);
+    const menus = useMemo(() => [slots.primary, slots.menu].flatMap((item) => (item ? menusOf(item) : [])), [slots]);
     const fills = (item: ActionItem | undefined) =>
         !!item && records.data.some((record) => isShown(item, recordActions[rules.key(record)] ?? NO_STATES));
     const hasPrimary = fills(slots.primary);
@@ -148,23 +154,33 @@ export function useRowsContext({
     const tableProp = embedded?.prop;
     const selectedRows = table.atoms.rowSelection;
 
+    const runOf = useCallback(
+        ({ actions, record, url, running }: RowState, selected?: SelectedRecords) => {
+            const runner: ActionRunner = {
+                run: (...args) => latest.current.runnerFor(record).run(...args),
+                running,
+                modal: null,
+            };
+            return { items: rowItems, states: actions, resource, record, recordUrl: url, runner, selected, tableProp };
+        },
+        [rowItems, resource, tableProp],
+    );
+    // Those that any row shows.
+    const keyed = tableActions.filter(
+        ({ name, keyBindings }) =>
+            keyBindings && records.data.some((record) => recordActions[rules.key(record)]?.[name]),
+    );
+    useRowKeyBindings(keyed, list, (key) => {
+        const row = shownRows.find(({ id }) => id === key);
+        const selected = { isEmpty: isNoneSelected(selectedRows.get()), keys: () => Object.keys(selectedRows.get()) };
+        return row ? recordActionRun(runOf(stateOf(row), selected), t) : null;
+    });
+
     const rows = useMemo((): RowsContextValue => {
-        const runnerOf = ({ record, running }: RowState): ActionRunner => ({
-            run: (...args) => latest.current.runnerFor(record).run(...args),
-            running,
-            modal: null,
-        });
-        const runOf = (row: RowState, selected?: SelectedRecords) => ({
-            states: row.actions,
-            resource,
-            record: row.record,
-            recordUrl: row.url,
-            runner: runnerOf(row),
-            selected,
-            tableProp,
-        });
         const toggleRow = (key: string) => latest.current.selection.toggleRow(key);
         const readsSelection = tableActions.some((action) => action.selectedRecordsField);
+        const withSelected = (shown: (selected?: SelectedRecords) => ReactNode) =>
+            readsSelection ? <WithSelected>{shown}</WithSelected> : shown();
         const recordClick = resource.table.recordClick ?? 'page';
         return {
             selection: selectedRows,
@@ -184,10 +200,7 @@ export function useRowsContext({
             newTab: resource.table.openRecordUrlInNewTab === true,
             columnAction: (row, name, selected) => {
                 const action = tableActions.find((candidate) => candidate.name === name);
-                const { states, run } = recordActionRun(
-                    { items: resource.table.recordActions, ...runOf(row, selected) },
-                    t,
-                );
+                const { states, run } = recordActionRun(runOf(row, selected), t);
                 if (!action || !states[name] || states[name].disabled) return null;
                 return { label: action.label, run: (trigger) => run(action, trigger) };
             },
@@ -208,17 +221,15 @@ export function useRowsContext({
             },
             expandToggle,
             actions: (row, inline) => {
-                const shown = (selected?: SelectedRecords) => (
+                const actions = withSelected((selected) => (
                     <RowActions
-                        items={rowItems}
                         {...runOf(row, selected)}
                         view="link"
                         slots={slots}
                         reserved={{ primary: hasPrimary, menu: hasMenu }}
                         inline={inline}
                     />
-                );
-                const actions = readsSelection ? <WithSelected>{shown}</WithSelected> : shown();
+                ));
                 if (!hasRowHooks) return actions;
                 return (
                     <div className="flex items-center justify-end gap-3">
@@ -228,6 +239,9 @@ export function useRowsContext({
                     </div>
                 );
             },
+            menus,
+            menuItems: (row, group, trigger) =>
+                withSelected((selected) => <RowMenuItems {...runOf(row, selected)} group={group} trigger={trigger} />),
             expands,
             expansion: expansionOf,
             tint: (record, index) => {
@@ -247,7 +261,7 @@ export function useRowsContext({
         selectedRows,
         resource,
         tableActions,
-        tableProp,
+        runOf,
         base,
         linkColumns,
         title,
@@ -259,8 +273,8 @@ export function useRowsContext({
         expandToggle,
         expansionOf,
         toggleExpanded,
-        rowItems,
         slots,
+        menus,
         hasPrimary,
         hasMenu,
         hasRowHooks,

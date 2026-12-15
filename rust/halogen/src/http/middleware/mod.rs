@@ -17,6 +17,7 @@ mod require_multi_factor_challenge;
 mod require_password_confirmation;
 mod require_tenant_subscription;
 mod require_verified_email;
+mod session_ended;
 mod set_locale;
 mod share_navigation;
 
@@ -41,6 +42,7 @@ pub(crate) use require_multi_factor_challenge::RequireMultiFactorChallenge;
 pub(crate) use require_password_confirmation::RequirePasswordConfirmation;
 pub(crate) use require_tenant_subscription::RequireTenantSubscription;
 pub(crate) use require_verified_email::RequireVerifiedEmail;
+pub(crate) use session_ended::{SessionEnded, unauthenticated};
 pub(crate) use set_locale::SetLocale;
 pub(crate) use share_navigation::ShareNavigation;
 

@@ -57,21 +57,22 @@ The table counts the keys in the repository's English catalog, including individ
 
 | Group | Keys |
 |---|---|
-| `actions` | 50 |
-| `activity` | 32 |
+| `actions` | 49 |
+| `activity` | 35 |
 | `ai` | 55 |
 | `auth` | 146 |
 | `bulk_actions` | 14 |
-| `command_palette` | 9 |
-| `controls` | 3 |
+| `command_palette` | 12 |
+| `controls` | 5 |
 | `discussions` | 38 |
-| `errors` | 26 |
+| `errors` | 30 |
 | `exports` | 22 |
-| `forms` | 217 |
+| `forms` | 219 |
 | `global_search` | 4 |
-| `imports` | 34 |
+| `imports` | 40 |
 | `infolists` | 1 |
-| `layout` | 16 |
+| `layout` | 19 |
+| `mcp` | 6 |
 | `network` | 4 |
 | `notifications` | 14 |
 | `oauth` | 17 |
@@ -81,7 +82,7 @@ The table counts the keys in the repository's English catalog, including individ
 | `resources` | 27 |
 | `saved_views` | 4 |
 | `shortcuts` | 15 |
-| `table` | 198 |
+| `table` | 211 |
 | `tenancy` | 8 |
 | `uploads` | 1 |
 | `values` | 3 |

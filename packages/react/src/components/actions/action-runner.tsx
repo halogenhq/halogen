@@ -2,7 +2,6 @@ import {
     afterVisits,
     failed,
     isVisiting,
-    refusedWriteToasts,
     resourceCacheTag,
     type Action,
     type ActionItem,
@@ -17,7 +16,7 @@ import { actionsOf } from '@/components/actions/action-group-menu';
 import { ActionModal } from '@/components/actions/action-modal';
 import { ViewModal } from '@/components/actions/view-modal';
 import { useTranslator } from '@/lib/i18n';
-import { toast } from '@/lib/toast';
+import { keepPageOnRefusal } from '@/lib/writes';
 
 // Who owns the actions whose modals' file fields upload: a resource, by its slug, or a schema page, by its path.
 export type UploadOwner = { resource: string } | { page: string };
@@ -197,10 +196,7 @@ export function runOptimistic(url: string, slug: string, options: RunOptions, t:
             preserveScroll: true,
             invalidateCacheTags: resourceCacheTag(slug),
             optimistic: options.optimistic,
-            onHttpException: (response) => {
-                refusedWriteToasts(response, t).forEach((notification) => void toast(notification));
-                return false;
-            },
+            onHttpException: keepPageOnRefusal(t),
             onSuccess: (page) => !failed(page) && options.onSuccess?.(),
         }),
     );

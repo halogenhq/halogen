@@ -1,4 +1,4 @@
-import type { FormValues, RichEditorBlockForm } from '@halogenhq/core';
+import type { RichEditorBlockForm } from '@halogenhq/core';
 import { BlockInvalid, blockForm, previewBlock, rememberBlockPreview } from '@halogenhq/core/rich-content';
 import { useEffect, useState } from 'react';
 import { controlSurface } from '@/components/fields/control-state';
@@ -9,7 +9,7 @@ import { DIALOG_BODY, ResponsiveDialog, ResponsiveDialogContent } from '@/compon
 import { DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { FieldGroup } from '@/components/ui/field';
 import { Skeleton } from '@/components/ui/skeleton';
-import { useFormStore } from '@/hooks/use-form-store';
+import { useFormSelector, useFormStore } from '@/hooks/use-form-store';
 import { cn } from '@/lib/cn';
 import { useTranslator } from '@/lib/i18n';
 import { modalWidth } from '@/lib/modal-width';
@@ -96,7 +96,7 @@ function BlockForm({
 }) {
     const t = useTranslator();
     const store = useFormStore({ components: form.form.components, operation: 'create', record: edit.config });
-    const [errors, setErrors] = useState<Record<string, string>>({});
+    const failure = useFormSelector(store, (form) => form.errors['']);
     const [pending, setPending] = useState(false);
 
     return (
@@ -108,14 +108,14 @@ function BlockForm({
                 // React carries the submit through its own tree to the page's form, which holds this one only there.
                 event.stopPropagation();
                 setPending(true);
-                previewBlock(url, edit.block.id, store.submitted as FormValues)
+                previewBlock(url, edit.block.id, store.getSnapshot().submitted)
                     .then(({ config, preview }) => {
                         const settled = config as Record<string, unknown>;
                         rememberBlockPreview(url, edit.block.id, settled, preview);
                         onSaved(settled);
                     })
                     .catch((failure: unknown) =>
-                        setErrors(
+                        store.setErrors(
                             failure instanceof BlockInvalid
                                 ? failure.errors
                                 : { '': t('forms.fields.editor.block_failed') },
@@ -125,10 +125,10 @@ function BlockForm({
             }}
         >
             <FieldGroup className={DIALOG_BODY}>
-                <FormRenderer store={{ ...store, errors: { ...store.errors, ...errors } }} resourceUrl={resourceUrl} />
-                {errors[''] && (
+                <FormRenderer store={store} resourceUrl={resourceUrl} />
+                {failure && (
                     <p role="alert" className="text-sm text-destructive">
-                        {errors['']}
+                        {failure}
                     </p>
                 )}
             </FieldGroup>

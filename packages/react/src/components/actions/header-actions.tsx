@@ -218,7 +218,7 @@ export function HeaderActions({ resource, record, actions, states: given, choice
         deepLinks: actions,
         uploads: { resource: resource.slug },
     });
-    const { states, url, run } = recordActionRun(
+    const { states, run, running } = recordActionRun(
         {
             items: actions,
             states: given,
@@ -230,9 +230,7 @@ export function HeaderActions({ resource, record, actions, states: given, choice
         },
         t,
     );
-    const flat = actionsOf(actions);
-    const running = flat.find((action) => runner.running === url(action))?.name;
-    useActionKeyBindings(flat, states, run, running);
+    useActionKeyBindings(actionsOf(actions), { states, run, running });
     return (
         <>
             <HeaderActionBar
@@ -284,7 +282,7 @@ export function ResourceHeaderActions({
         if (denial) return void toast({ status: 'danger', title: denial });
         resourceActions.run(action, trigger);
     };
-    useActionKeyBindings(flat, states, run, running);
+    useActionKeyBindings(flat, { states, run, running });
     return (
         <>
             <HeaderActionBar

@@ -1,7 +1,8 @@
 //! A panel's session under requests that overlap: its writes and the user's visits, to a page or on
 //! it, take turns and keep each other's changes, while a request that only reads the session waits
 //! for none, undoes none, sets no cookie, keeps no idle session alive, and fails when its handler
-//! writes. The notes are a fixture of these races, on routes of the host's own.
+//! writes. Once the session has ended, a write and a reload are refused where a visit leads to the
+//! login. The notes are a fixture of these races, on routes of the host's own.
 
 use halogen::testing::prelude::*;
 use halogen::{Panel, any_user};
@@ -54,7 +55,7 @@ fn create() -> Application {
 }
 
 fn write(app: &Application, note: &str) -> TestRequest {
-    app.post(&format!("/admin/notes/{note}")).acting_as(&EDITOR)
+    app.post(format!("/admin/notes/{note}")).acting_as(&EDITOR)
 }
 
 fn visit(app: &Application, path: &str) -> TestRequest {
@@ -62,7 +63,11 @@ fn visit(app: &Application, path: &str) -> TestRequest {
 }
 
 async fn partial_reload(app: &Application, path: &str) -> TestRequest {
-    visit(app, path)
+    as_partial_reload(app, visit(app, path)).await
+}
+
+async fn as_partial_reload(app: &Application, request: TestRequest) -> TestRequest {
+    request
         .header("x-inertia", "true")
         .header("x-inertia-version", app.halogen::<User>().asset_version().await)
         .header("x-inertia-partial-component", "Notes")
@@ -178,4 +183,39 @@ async fn a_partial_reload_whose_handler_writes_the_session_fails(app: Applicatio
         .with_cookies_from(&first)
         .await
         .assert_ok();
+}
+
+#[laravel::test(app = create)]
+async fn an_ended_session_refuses_what_a_page_sends_and_leads_a_visit_to_the_login(app: Application) {
+    let login = app.get("/admin/login").await;
+    login.assert_ok();
+    let reloaded = as_partial_reload(&app, app.get("/admin/notes"))
+        .await
+        .with_cookies_from(&login)
+        .await;
+    reloaded
+        .assert_unauthorized()
+        .assert_header_missing("x-inertia-location")
+        .assert_exact_json(json!({ "message": "Unauthenticated." }));
+    assert_sets_no_session(&reloaded);
+
+    let save = || app.post("/admin/notes/one").header("sec-fetch-site", "cross-site");
+    save()
+        .header("x-inertia", "true")
+        .await
+        .assert_unauthorized()
+        .assert_exact_json(json!({ "message": "Unauthenticated." }));
+    save()
+        .header("accept", "application/json")
+        .header("precognition", "true")
+        .await
+        .assert_unauthorized()
+        .assert_header("precognition", "true");
+
+    app.get("/admin/notes").await.assert_redirect_to("/admin/login");
+    as_partial_reload(&app, app.get("/admin/notes"))
+        .await
+        .header("x-halogen-save-session", "true")
+        .await
+        .assert_redirect_to("/admin/login");
 }

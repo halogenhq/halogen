@@ -3,7 +3,6 @@ import { groupId, type GroupedRows } from '@halogenhq/core/table';
 import type { Row } from '@tanstack/react-table';
 import { Fragment, type ReactNode } from 'react';
 import { Suspense } from '@/components/suspense';
-import { RowsContext, type RowsContextValue } from '@/components/table/data-table-cells';
 import { SKELETON_ROWS } from '@/components/table/data-table-grid';
 import type { RowStateOf } from '@/components/table/use-rows-context';
 import { Skeleton } from '@/components/ui/skeleton';
@@ -23,7 +22,6 @@ const DataTableGroupHeading = lazyExport(
 type Props = {
     resource: Resource;
     table: SelectionTable;
-    rows: RowsContextValue;
     stateOf: RowStateOf;
     runs: GroupedRows<Row<ListFeatures, ResourceRecord>>[];
     isEmpty: boolean;
@@ -41,11 +39,10 @@ type Props = {
     empty: ReactNode;
 };
 
-// A list's records as cards, which share the rows' context with the table's rows.
+// A list's records as cards, in place of the table's rows.
 export function ListCards({
     resource,
     table,
-    rows,
     stateOf,
     runs,
     isEmpty,
@@ -59,38 +56,31 @@ export function ListCards({
 }: Props) {
     const t = useTranslator();
     const placeholder = <CardsLoading label={t('table.loading', { label: resource.pluralModelLabel })} />;
+    if (isEmpty) return loading ? placeholder : <div className="rounded-xl border bg-card">{empty}</div>;
     return (
-        <RowsContext value={rows}>
-            {!isEmpty ? (
-                <Suspense fallback={placeholder}>
-                    {selectable && <SelectCardsPage table={table} />}
-                    {runs.map((run, index) => (
-                        <Fragment key={run.group ? groupId(run.group) : `rows-${index}`}>
-                            {run.group && <DataTableGroupHeading {...groupProps(run.group)} />}
-                            {!isCollapsed(run.group) && (
-                                <DataTableCards
-                                    label={
-                                        run.group
-                                            ? groupProps(run.group).title
-                                            : (resource.table.heading ?? resource.navigationLabel)
-                                    }
-                                    cards={run.rows.map(stateOf)}
-                                    columns={columns}
-                                    layout={resource.table.columnsLayout}
-                                    grid={resource.table.contentGrid}
-                                    linkColumn={linkColumn}
-                                    loading={loading}
-                                />
-                            )}
-                        </Fragment>
-                    ))}
-                </Suspense>
-            ) : loading ? (
-                placeholder
-            ) : (
-                <div className="rounded-xl border bg-card">{empty}</div>
-            )}
-        </RowsContext>
+        <Suspense fallback={placeholder}>
+            {selectable && <SelectCardsPage table={table} />}
+            {runs.map((run, index) => (
+                <Fragment key={run.group ? groupId(run.group) : `rows-${index}`}>
+                    {run.group && <DataTableGroupHeading {...groupProps(run.group)} />}
+                    {!isCollapsed(run.group) && (
+                        <DataTableCards
+                            label={
+                                run.group
+                                    ? groupProps(run.group).title
+                                    : (resource.table.heading ?? resource.navigationLabel)
+                            }
+                            cards={run.rows.map(stateOf)}
+                            columns={columns}
+                            layout={resource.table.columnsLayout}
+                            grid={resource.table.contentGrid}
+                            linkColumn={linkColumn}
+                            loading={loading}
+                        />
+                    )}
+                </Fragment>
+            ))}
+        </Suspense>
     );
 }
 

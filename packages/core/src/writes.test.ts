@@ -5,6 +5,7 @@ import {
     HttpResponseError,
     router,
     type ActiveVisit,
+    type HttpRequestConfig,
     type ReloadOptions,
     type VisitOptions,
 } from '@inertiajs/core';
@@ -14,6 +15,7 @@ import {
     afterWrites,
     errorMessage,
     fieldErrors,
+    isUnauthenticated,
     isVisiting,
     isWriting,
     requestJson,
@@ -353,6 +355,14 @@ describe('errorMessage and fieldErrors', () => {
         expect(errorMessage({ message: 'Locked.' })).toBe('Locked.');
         expect(errorMessage(failure(500, 'oops'))).toBeUndefined();
         expect(errorMessage(new Error('offline'))).toBeUndefined();
+    });
+
+    it("leave a 401's message out, which isn't worded for the user", () => {
+        const ended = failure(401, { message: 'Unauthenticated.' });
+        expect(isUnauthenticated(ended)).toBe(true);
+        expect(errorMessage(ended)).toBeUndefined();
+        expect(isUnauthenticated(failure(403, { message: 'No.' }))).toBe(false);
+        expect(isUnauthenticated(new Error('offline'))).toBe(false);
     });
 
     it("read the first message of each field of a 422's errors", () => {

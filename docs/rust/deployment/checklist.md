@@ -43,7 +43,7 @@ Review each requirement before a release takes traffic and after a change to the
 | Durable imports | Run the migrations that `halogen:install --imports` writes, for the workflow tables and `imported_rows`, beside the job batch tables, and schedule the workflows' recovery and pruning. | The doctor reports a missing `imported_rows` table, and a missing workflow table when the workflows run in the database; inspect the scheduled tasks. |
 | Shared state | Use a cache store that every server and the console share, which throttles, the session lock and maintenance read. | Check `CACHE_STORE` and its connection; `halogen:down` refuses the `memory` and `discard` stores. |
 | Sessions | Keep the session lock, and use a server-side session driver, whose writes the lock puts in order. | Check `SESSION_DRIVER`; [Run one write of a session at a time](deployment.md#run-one-write-of-a-session-at-a-time). |
-| Idle sessions | Set how long an idle session lasts, longer than your longest form takes to fill in. Neither a list that polls nor typing in a form [extends it](deployment.md#run-one-write-of-a-session-at-a-time). | Check `SESSION_LIFETIME`, 120 minutes unless set. |
+| Idle sessions | Set how long the panel stays open on a screen that nobody uses. Neither a list that polls nor typing in a form [extends the session](deployment.md#run-one-write-of-a-session-at-a-time), and an unsaved form waits for its user to log in again. | Check `SESSION_LIFETIME`, 120 minutes unless set. |
 
 ## Files
 

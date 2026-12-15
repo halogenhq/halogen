@@ -13,6 +13,7 @@ import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testi
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { FormRenderer } from '@/components/form/form-renderer';
 import { useFormStore } from '@/hooks/use-form-store';
+import { opened } from '@/test/form';
 import * as toasts from '@/lib/toast';
 
 // A request that the test answers when it chooses.
@@ -106,7 +107,7 @@ function components(): Component[] {
     ] as Component[];
 }
 
-// Waits for the triggers' chunk, and keeps the latest store.
+// Waits for the triggers' chunk.
 async function renderForm(states: Record<string, RecordActionState>, operation: Operation = 'edit') {
     const store: { current?: FormStore } = {};
     const actions: ActionsEndpoint = { url: '/admin/users/form-actions', action: 'update', key: '7', states };
@@ -121,7 +122,7 @@ async function renderForm(states: Record<string, RecordActionState>, operation: 
     }
     render(<Form />);
     await screen.findByRole('button', { name: 'Copy' });
-    return store as { current: FormStore };
+    return opened(store.current!);
 }
 
 describe('a form action', () => {

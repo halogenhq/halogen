@@ -1,9 +1,18 @@
-import { http, router, type HttpRequestConfig, type HttpResponse, type Page, type VisitOptions } from '@inertiajs/core';
+import {
+    http,
+    HttpResponseError,
+    router,
+    type HttpRequestConfig,
+    type HttpResponse,
+    type Page,
+    type VisitOptions,
+} from '@inertiajs/core';
 import { createValidator, type ValidationConfig } from 'laravel-precognition';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Component, FormAction } from './contract.gen';
 import { createFormSession, type FormSessionOptions } from './form-session';
 import { translator } from './i18n';
+import { endSession } from './session-ended';
 
 const inFlight = vi.hoisted(() => ({ writing: false, visiting: false, listeners: new Set<() => void>() }));
 
@@ -16,6 +25,8 @@ vi.mock('./writes', async (original) => ({
         return () => inFlight.listeners.delete(listener);
     },
 }));
+
+vi.mock('./session-ended', () => ({ endSession: vi.fn() }));
 
 type FakeValidator = {
     validate: ReturnType<typeof vi.fn>;
@@ -45,7 +56,11 @@ vi.mock('laravel-precognition', async (original) => ({
 }));
 
 type Visit = { method: 'post' | 'patch'; url: string; data: Record<string, unknown>; options: VisitOptions };
-type Ask = { config: HttpRequestConfig; answer: (body: object) => Promise<void> };
+type Ask = {
+    config: HttpRequestConfig;
+    answer: (body: object) => Promise<void>;
+    refuse: (status: number, message: string) => Promise<void>;
+};
 
 let visits: Visit[] = [];
 let asked: Ask[] = [];
@@ -77,11 +92,16 @@ beforeEach(() => {
     vi.spyOn(router, 'patch').mockImplementation(visit('patch'));
     vi.spyOn(http, 'getClient').mockReturnValue({
         request: (config: HttpRequestConfig) =>
-            new Promise<HttpResponse>((resolve) => {
+            new Promise<HttpResponse>((resolve, reject) => {
                 asked.push({
                     config,
                     answer: async (body) => {
                         resolve({ status: 200, data: JSON.stringify(body), headers: {} });
+                        await settled();
+                    },
+                    refuse: async (status, message) => {
+                        const response = { status, data: JSON.stringify({ message }), headers: {} };
+                        reject(new HttpResponseError('Failed', response));
                         await settled();
                     },
                 });
@@ -94,6 +114,7 @@ afterEach(() => {
     vi.restoreAllMocks();
     vi.useRealTimers();
     notify.mockReset();
+    vi.mocked(endSession).mockReset();
 });
 
 function text(name: string, props: object = {}): Component {
@@ -104,7 +125,7 @@ function open(options: Partial<FormSessionOptions> & { components: Component[] }
     const session = createFormSession({ operation: 'create', t, notify, ...options });
     const listener = vi.fn();
     stops.push(session.subscribe(listener));
-    return { session, store: () => session.getSnapshot(), listener };
+    return { session, form: () => session.getSnapshot(), listener };
 }
 
 function page(props: object, flash: object = {}): Page {
@@ -132,53 +153,231 @@ describe('a form session', () => {
     it("starts from the record's values, and a draft's over them shows as unsaved", () => {
         const fields = [text('title'), text('slug', { deriveFrom: { field: 'title', using: 'slug' } })];
         expect(
-            open({ components: fields, operation: 'edit', record: { title: 'Hi', slug: 'hi' } }).store(),
+            open({ components: fields, operation: 'edit', record: { title: 'Hi', slug: 'hi' } }).form(),
         ).toMatchObject({
             values: { title: 'Hi', slug: 'hi' },
             isDirty: false,
         });
-        const drafted = open({ components: fields, draft: { title: 'Hello World' } }).store();
+        const drafted = open({ components: fields, draft: { title: 'Hello World' } }).form();
         expect(drafted.values).toEqual({ title: 'Hello World', slug: 'hello-world' });
         expect(drafted.isDirty).toBe(true);
     });
 
     it('writes a value and the fields that still follow it', () => {
-        const { store } = open({
+        const { session, form } = open({
             components: [text('title'), text('slug', { deriveFrom: { field: 'title', using: 'slug' } })],
         });
-        store().setValue('title', 'Hello World');
-        expect(store().values.slug).toBe('hello-world');
-        store().setValue('slug', 'mine');
-        store().setValue('title', 'Other');
-        expect(store().values).toEqual({ title: 'Other', slug: 'mine' });
+        session.setValue('title', 'Hello World');
+        expect(form().values.slug).toBe('hello-world');
+        session.setValue('slug', 'mine');
+        session.setValue('title', 'Other');
+        expect(form().values).toEqual({ title: 'Other', slug: 'mine' });
     });
 
-    it('keeps its snapshot until something changes, and takes new options without telling anyone', () => {
+    it('keeps its snapshot until something changes, and tells of the options that it shows', () => {
         const components = [text('title')];
         const { session, listener } = open({ components });
         const first = session.getSnapshot();
         expect(session.getSnapshot()).toBe(first);
-        session.setOptions({ components, operation: 'create', t, notify });
-        expect(session.getSnapshot()).toBe(first);
-        session.setOptions({ components: [text('title')], operation: 'create', t, notify });
+        const endpoint = { method: 'post', url: '/admin/posts' } as const;
+        session.setOptions({ components, operation: 'create', endpoint, t, notify });
+        listener.mockClear();
+        const opened = session.getSnapshot();
+        session.setOptions({ components, operation: 'create', endpoint: { ...endpoint }, t, notify });
         expect(listener).not.toHaveBeenCalled();
-        const rebuilt = session.getSnapshot();
-        expect(rebuilt).not.toBe(first);
-        expect(rebuilt.setValue).toBe(first.setValue);
-        rebuilt.setValue('title', 'Hi');
-        expect(listener).toHaveBeenCalled();
-        expect(session.getSnapshot()).not.toBe(rebuilt);
+        expect(session.getSnapshot()).toBe(opened);
+
+        session.setOptions({
+            components: [text('title'), text('slug')],
+            operation: 'create',
+            endpoint,
+            t,
+            notify,
+        });
+        expect(listener).toHaveBeenCalledOnce();
+        expect(session.getSnapshot().fields).toHaveLength(2);
+    });
+
+    it("keeps a field's snapshot until the field changes", () => {
+        const filled = { op: 'filled', field: 'title' } as const;
+        const { session } = open({
+            components: [text('title'), text('slug', { visibleWhen: filled }), text('notes')],
+        });
+        const before = ['title', 'slug', 'notes'].map(session.getField);
+        expect(before[1].state.hidden).toBe(true);
+        session.setValue('title', 'H');
+        const after = ['title', 'slug', 'notes'].map(session.getField);
+        expect(after[0]).toMatchObject({ value: 'H' });
+        expect(after[1].state.hidden).toBe(false);
+        expect(after[2]).toBe(before[2]);
+
+        session.setValue('title', 'He');
+        expect(session.getField('slug')).toBe(after[1]);
+        session.setErrors({ notes: 'Required' });
+        expect(session.getField('notes').error).toBe('Required');
+        expect(session.getField('slug')).toBe(after[1]);
+    });
+
+    it("shows the page's errors until its own name the same field", () => {
+        const { session, form } = open({ components: [text('title')], errors: { title: 'Invalid' } });
+        expect(form().errors).toEqual({ title: 'Invalid' });
+        session.setErrors({ title: 'Required' });
+        expect(form().errors).toEqual({ title: 'Required' });
+    });
+});
+
+describe("an item's store", () => {
+    const person = [
+        text('name', { live: {} }),
+        text('handle', { deriveFrom: { field: 'name', using: 'slug' } }),
+        text('bio', { visibleWhen: { op: 'filled', field: 'name' } }),
+    ];
+    const speakers = {
+        component: 'Repeater',
+        name: 'speakers',
+        label: 'Speakers',
+        required: false,
+        children: person,
+    };
+    const sections = {
+        component: 'Builder',
+        name: 'sections',
+        label: 'Sections',
+        required: false,
+        blocks: [
+            { name: 'talk', label: 'Talk', children: [text('title'), speakers] },
+            { name: 'break', label: 'Break', children: [text('minutes')] },
+        ],
+    };
+    const record = {
+        speakers: [{ name: 'Ada' }, { name: 'Grace' }],
+        sections: [
+            { type: 'talk', data: { title: 'Lifetimes', speakers: [{ name: 'Ada' }] } },
+            { type: 'break', data: { minutes: '10' } },
+            { type: 'talk', data: { title: 'Pinning', speakers: [] } },
+        ],
+    };
+    const lists = {
+        components: [speakers, sections] as unknown as Component[],
+        operation: 'edit',
+        record,
+    } as const;
+
+    it('is one per item, and shows the item as a form of its own', () => {
+        const { session } = open(lists);
+        const grace = session.item('speakers', 1);
+        expect(session.item('speakers', 1)).toBe(grace);
+        expect(grace.getSnapshot()).toMatchObject({
+            values: { name: 'Grace', handle: '', bio: '' },
+            siblings: [{ name: 'Ada' }],
+            isEditing: false,
+        });
+        expect(grace.getSnapshot().fields.map(({ name }) => name)).toEqual(['name', 'handle', 'bio']);
+        const pinning = session.item('sections', 2).getSnapshot();
+        expect(pinning.values.title).toBe('Pinning');
+        expect(pinning.siblings).toMatchObject([{ title: 'Lifetimes' }]);
+    });
+
+    it('keeps the snapshots of the items and of the fields that a write leaves alone', () => {
+        const { session, form } = open(lists);
+        const [ada, grace] = [session.item('speakers', 0), session.item('speakers', 1)];
+        const [name, bio, other] = [grace.getField('name'), grace.getField('bio'), ada.getField('name')];
+        grace.setValue('name', 'Grace Hopper');
+        expect(grace.getField('name')).not.toBe(name);
+        expect(grace.getField('bio')).toBe(bio);
+        expect(ada.getField('name')).toBe(other);
+        expect(form().values.speakers).toMatchObject([{ name: 'Ada' }, { name: 'Grace Hopper' }]);
+        grace.setValue('name', '');
+        expect(grace.getField('bio').state.hidden).toBe(true);
+        expect(ada.getField('bio').state.hidden).toBe(false);
+    });
+
+    it('writes an item of a list in a block, whose fields derive from each other', () => {
+        const { session, form } = open(lists);
+        const speaker = session.item('sections', 0).item('speakers', 0);
+        const pause = (form().values.sections as object[])[1];
+        speaker.setValue('name', '');
+        speaker.setValue('name', 'Ada Lovelace');
+        expect((form().values.sections as object[])[0]).toEqual({
+            type: 'talk',
+            data: {
+                title: 'Lifetimes',
+                speakers: [{ name: 'Ada Lovelace', handle: 'ada-lovelace', bio: '' }],
+            },
+        });
+        expect((form().values.sections as object[])[1]).toBe(pause);
+    });
+
+    it('names its fields to the server by their paths, and reads what comes back by theirs', async () => {
+        const { session } = open({
+            ...lists,
+            live,
+            endpoint: { method: 'patch', url: '/admin/meetups/1' },
+        });
+        const speaker = session.item('sections', 0).item('speakers', 0);
+        speaker.updateState('name');
+        expect(asked[0].config.data).toMatchObject({ field: 'sections.0.data.speakers.0.name' });
+        await asked[0].answer({ fields: { 'sections.0.data.speakers.0.bio': { disabled: true } } });
+        expect(speaker.getField('bio').state.disabled).toBe(true);
+        expect(session.item('speakers', 0).getField('bio').state.disabled).toBe(false);
+
+        const onValid = vi.fn();
+        speaker.validate(['name', 'bio'], onValid);
+        const { validate } = precognition.created[0];
+        expect(validate.mock.calls[0][0].only).toEqual([
+            'sections.0.data.speakers.0.name',
+            'sections.0.data.speakers.0.bio',
+        ]);
+        speaker.validateField('name');
+        expect(validate).toHaveBeenCalledOnce();
+
+        session.setErrors({ 'sections.0.data.speakers.0.name': 'Taken' });
+        expect(speaker.getField('name').error).toBe('Taken');
+        expect(session.item('speakers', 0).getField('name').error).toBeUndefined();
+    });
+
+    it("gives an item's field the value and the patch that a live field's answer names by its path", async () => {
+        const { session } = open({ ...lists, live });
+        const [lifetimes, pinning] = [session.item('sections', 0), session.item('sections', 2)];
+        const other = lifetimes.getField('title');
+        const options = [{ value: 'pinning', label: 'Pinning' }];
+        pinning.updateState('title');
+        await asked[0].answer({
+            state: { 'sections.2.data.title': 'Pinning in practice' },
+            fields: { 'sections.2.data.title': { required: true, disabled: true, options } },
+        });
+        expect(pinning.getField('title')).toEqual({
+            value: 'Pinning in practice',
+            state: { hidden: false, required: true, disabled: true },
+            error: undefined,
+            patch: { required: true, disabled: true, options },
+        });
+        expect(lifetimes.getField('title')).toBe(other);
+    });
+
+    it('is disabled with its list, and has no fields once the item is gone', () => {
+        const { session } = open({
+            ...lists,
+            components: [{ ...speakers, disabledOn: ['edit'] }] as unknown as Component[],
+        });
+        const grace = session.item('speakers', 1);
+        expect(grace.getField('name').state.disabled).toBe(true);
+        session.setValue('speakers', []);
+        expect(grace.getSnapshot()).toMatchObject({ values: {}, siblings: [] });
+        expect(grace.getField('name').value).toBeUndefined();
+        grace.setValue('name', 'Late');
+        expect(session.getField('speakers').value).toEqual([]);
     });
 });
 
 describe("a session's live fields", () => {
     it('sends a change once its value has stopped changing', () => {
         vi.useFakeTimers();
-        const { store } = open({ components: meetup, live });
-        store().setValue('venue', 'To');
-        store().updateState?.('venue', 500);
-        store().setValue('venue', 'Toong');
-        store().updateState?.('venue', 500);
+        const { session } = open({ components: meetup, live });
+        session.setValue('venue', 'To');
+        session.updateState('venue', 500);
+        session.setValue('venue', 'Toong');
+        session.updateState('venue', 500);
         expect(asked).toHaveLength(0);
         vi.advanceTimersByTime(500);
         expect(asked.map(({ config }) => config.data)).toEqual([
@@ -187,19 +386,19 @@ describe("a session's live fields", () => {
     });
 
     it('drops an answer that a later change overtook, and keeps what the user edited since', async () => {
-        const { store } = open({ components: meetup, live });
-        store().updateState?.('venue');
-        store().updateState?.('venue');
-        store().setValue('capacity', 30);
+        const { session, form } = open({ components: meetup, live });
+        session.updateState('venue');
+        session.updateState('venue');
+        session.setValue('capacity', 30);
         await asked[1].answer({ state: { capacity: 120, notes: 'Bring a badge' } });
         await asked[0].answer({ state: { notes: 'Stale' } });
-        expect(store().values).toMatchObject({ capacity: 30, notes: 'Bring a badge' });
+        expect(form().values).toMatchObject({ capacity: 30, notes: 'Bring a badge' });
     });
 
     it('waits for a write before it sends a change', () => {
-        const { store } = open({ components: meetup, live });
+        const { session } = open({ components: meetup, live });
         inFlight.writing = true;
-        store().updateState?.('venue');
+        session.updateState('venue');
         expect(asked).toHaveLength(0);
         inFlight.writing = false;
         for (const listener of inFlight.listeners) listener();
@@ -215,20 +414,20 @@ describe("a session's live fields", () => {
             minItems: 2,
             children: [text('name', { live: {} }), text('bio')],
         } as Component;
-        const { store } = open({ components: [speakers], live });
-        store().updateState?.('speakers.0.name');
-        store().moveItems('speakers', [1, 0]);
+        const { session, form } = open({ components: [speakers], live });
+        session.updateState('speakers.0.name');
+        session.moveItems('speakers', [1, 0]);
         await asked[0].answer({ fields: { 'speakers.0.bio': { hidden: true } } });
-        expect(store().patches).toEqual({ 'speakers.1.bio': { hidden: true } });
+        expect(form().patches).toEqual({ 'speakers.1.bio': { hidden: true } });
     });
 });
 
 describe("a session's save", () => {
     it('sends a waiting live change first, and saves once it is answered', async () => {
-        const { store } = open({ components: meetup, live });
-        store().setValue('venue', 'Toong');
-        store().updateState?.('venue', Infinity);
-        store().submit('post', '/admin/meetups');
+        const { session } = open({ components: meetup, live });
+        session.setValue('venue', 'Toong');
+        session.updateState('venue', Infinity);
+        session.submit('post', '/admin/meetups');
         expect(asked).toHaveLength(1);
         expect(visits).toHaveLength(0);
         await asked[0].answer({ state: { capacity: 120 } });
@@ -237,9 +436,9 @@ describe("a session's save", () => {
     });
 
     it('waits for a visit in flight', () => {
-        const { store } = open({ components: meetup });
+        const { session } = open({ components: meetup });
         inFlight.visiting = true;
-        store().submit('post', '/admin/meetups');
+        session.submit('post', '/admin/meetups');
         expect(visits).toHaveLength(0);
         inFlight.visiting = false;
         for (const listener of inFlight.listeners) listener();
@@ -247,27 +446,27 @@ describe("a session's save", () => {
     });
 
     it('waits for its uploads', () => {
-        const { store } = open({ components: meetup });
-        const end = store().trackUpload();
-        expect(store().uploading).toBe(true);
-        store().submit('post', '/admin/meetups');
+        const { session, form } = open({ components: meetup });
+        const end = session.trackUpload();
+        expect(form().uploading).toBe(true);
+        session.submit('post', '/admin/meetups');
         expect(visits).toHaveLength(0);
         end();
-        expect(store().uploading).toBe(false);
+        expect(form().uploading).toBe(false);
     });
 
     const post = [text('title'), text('excerpt')];
     const record = { title: 'Hello', excerpt: 'Short', version: 1 };
 
     it('merges a save that overtook it and saves again under its version', async () => {
-        const { store } = open({
+        const { session } = open({
             components: post,
             operation: 'edit',
             record,
             endpoint: { method: 'patch', url: '/p/1' },
         });
-        store().setValue('title', 'Mine');
-        store().submit('patch', '/admin/posts/1');
+        session.setValue('title', 'Mine');
+        session.submit('patch', '/admin/posts/1');
         expect(visits[0].data).toEqual({ title: 'Mine', excerpt: 'Short', version: 1 });
         await land(visits[0], page({}, { conflict: { theirs: { title: 'Hello', excerpt: 'Theirs' }, version: 2 } }));
         expect(visits).toHaveLength(2);
@@ -275,77 +474,77 @@ describe("a session's save", () => {
     });
 
     it('lists the fields that both changed, and saves nothing until the user chooses', async () => {
-        const { store } = open({
+        const { session, form } = open({
             components: post,
             operation: 'edit',
             record,
             endpoint: { method: 'patch', url: '/p/1' },
         });
-        store().setValue('title', 'Mine');
-        store().submit('patch', '/admin/posts/1');
+        session.setValue('title', 'Mine');
+        session.submit('patch', '/admin/posts/1');
         await land(visits[0], page({}, { conflict: { theirs: { title: 'Theirs', excerpt: 'Short' }, version: 2 } }));
-        expect(store().conflicts.map(({ field, mine, theirs }) => [field.name, mine, theirs])).toEqual([
+        expect(form().conflicts.map(({ field, mine, theirs }) => [field.name, mine, theirs])).toEqual([
             ['title', 'Mine', 'Theirs'],
         ]);
         expect(visits).toHaveLength(1);
-        store().resolveConflicts(['title']);
+        session.resolveConflicts(['title']);
         expect(visits[1].data).toEqual({ title: 'Theirs', excerpt: 'Short', version: 2 });
     });
 
     it("keeps the user's values when the save failed", async () => {
-        const { store } = open({ components: post, operation: 'edit', record });
-        store().setValue('title', 'Mine');
-        store().submit('patch', '/admin/posts/1');
+        const { session, form } = open({ components: post, operation: 'edit', record });
+        session.setValue('title', 'Mine');
+        session.submit('patch', '/admin/posts/1');
         await land(visits[0], page({}, { toasts: [{ status: 'danger', title: 'Session expired' }] }));
-        expect(store().values.title).toBe('Mine');
-        expect(store().isDirty).toBe(true);
+        expect(form().values.title).toBe('Mine');
+        expect(form().isDirty).toBe(true);
     });
 
     it('shows the errors of a save that the server refused', () => {
-        const { store } = open({ components: post });
-        store().submit('post', '/admin/posts');
+        const { session, form } = open({ components: post });
+        session.submit('post', '/admin/posts');
         visits[0].options.onError?.({ title: 'Required' });
-        expect(store().errors).toEqual({ title: 'Required' });
+        expect(form().errors).toEqual({ title: 'Required' });
     });
 
     it('starts over from the record as saved, and keeps what the user typed while the autosave ran', async () => {
         vi.useFakeTimers();
-        const { store } = open({
+        const { session, form } = open({
             components: post,
             operation: 'edit',
             record,
             endpoint: { method: 'patch', url: '/p/1' },
             autosave: { delay: 1000 },
         });
-        store().setValue('title', 'Hello, world');
+        session.setValue('title', 'Hello, world');
         vi.advanceTimersByTime(1000);
         expect(visits[0].url).toBe('/p/1?_autosave=1');
-        store().setValue('excerpt', 'Short, and more');
+        session.setValue('excerpt', 'Short, and more');
         await land(visits[0], page({ record: { title: 'Hello, world', excerpt: 'Short', version: 2 } }));
-        expect(store().autosave).toBe('saved');
-        expect(store().values).toEqual({ title: 'Hello, world', excerpt: 'Short, and more' });
-        expect(store().isDirty).toBe(true);
-        store().submit('patch', '/admin/posts/1');
+        expect(form().autosave).toBe('saved');
+        expect(form().values).toEqual({ title: 'Hello, world', excerpt: 'Short, and more' });
+        expect(form().isDirty).toBe(true);
+        session.submit('patch', '/admin/posts/1');
         expect(visits[1].data).toMatchObject({ version: 2 });
     });
 
     it("saves a section's fields alone and keeps the user's changes to the others", async () => {
         const fields = [text('name'), text('password', { type: 'password' })];
-        const { store } = open({
+        const { session, form } = open({
             components: fields,
             operation: 'edit',
             record: { name: 'Tess', version: 1 },
             endpoint: { method: 'patch', url: '/staff/1' },
         });
-        store().setValue('name', 'Tessa');
-        store().setValue('password', 'correct horse');
-        store().saveAlone?.(['password']);
+        session.setValue('name', 'Tessa');
+        session.setValue('password', 'correct horse');
+        session.saveAlone(['password']);
         expect(visits[0]).toMatchObject({
             url: '/staff/1?_section=1',
             data: { password: 'correct horse', version: 1 },
         });
         await land(visits[0], page({ record: { name: 'Tess', version: 2 } }));
-        expect(store().values).toEqual({ name: 'Tessa', password: '' });
+        expect(form().values).toEqual({ name: 'Tessa', password: '' });
     });
 });
 
@@ -353,21 +552,21 @@ describe("a session's record that another user saved", () => {
     const post = [text('title'), text('excerpt')];
 
     it('merges their save and takes their version once the user chooses', () => {
-        const { store } = open({
+        const { session, form } = open({
             components: post,
             operation: 'edit',
             record: { title: 'Hello', excerpt: 'Short', version: 1 },
             endpoint: { method: 'patch', url: '/admin/posts/1' },
         });
-        store().setValue('title', 'Mine');
-        const snapshot = store().values;
-        store().mergeRecord?.({ title: 'Theirs', excerpt: 'New', version: 3 }, snapshot);
-        expect(store().values).toEqual({ title: 'Mine', excerpt: 'New' });
-        expect(store().recordConflicts.map(({ field }) => field.name)).toEqual(['title']);
-        store().resolveRecordConflicts(['title']);
-        expect(store().values.title).toBe('Theirs');
-        expect(store().recordConflicts).toEqual([]);
-        store().submit('patch', '/admin/posts/1');
+        session.setValue('title', 'Mine');
+        const snapshot = form().values;
+        session.mergeRecord({ title: 'Theirs', excerpt: 'New', version: 3 }, snapshot);
+        expect(form().values).toEqual({ title: 'Mine', excerpt: 'New' });
+        expect(form().recordConflicts.map(({ field }) => field.name)).toEqual(['title']);
+        session.resolveRecordConflicts(['title']);
+        expect(form().values.title).toBe('Theirs');
+        expect(form().recordConflicts).toEqual([]);
+        session.submit('patch', '/admin/posts/1');
         expect(visits[0].data).toMatchObject({ version: 3 });
     });
 });
@@ -376,10 +575,13 @@ describe("a session's validation", () => {
     const capacity = [text('venue'), text('capacity', { type: 'number' })];
 
     it('validates the values the save would send, and takes what a step changed', () => {
-        const { store } = open({ components: capacity, endpoint: { method: 'post', url: '/admin/meetups' } });
+        const { session, form } = open({
+            components: capacity,
+            endpoint: { method: 'post', url: '/admin/meetups' },
+        });
         const onValid = vi.fn();
-        store().setValue('venue', 'Toong');
-        store().validate?.(['venue'], onValid);
+        session.setValue('venue', 'Toong');
+        session.validate(['venue'], onValid);
         const [callback] = vi.mocked(createValidator).mock.lastCall ?? [];
         const client = { post: vi.fn(() => Promise.resolve()) };
         void callback?.(client as never);
@@ -387,21 +589,68 @@ describe("a session's validation", () => {
         const config = precognition.created[0].validate.mock.calls[0][0] as ValidationConfig;
         expect(config.only).toEqual(['venue']);
         const header = encodeURIComponent(JSON.stringify({ state: { capacity: 120 } }));
-        config.onPrecognitionSuccess?.({ status: 204, data: '', headers: { 'halogen-form-state': header } });
-        expect(store().values.capacity).toBe(120);
+        config.onPrecognitionSuccess?.({
+            status: 204,
+            data: '',
+            headers: { 'halogen-form-state': header },
+        });
+        expect(form().values.capacity).toBe(120);
         expect(onValid).toHaveBeenCalledOnce();
     });
 
     it('validates a field as the user leaves it, unless an action wraps its input', () => {
-        const { store } = open({ components: capacity, endpoint: { method: 'post', url: '/admin/meetups' } });
-        store().setValue('venue', 'Toong');
-        store().validateField?.('venue');
+        const { session } = open({
+            components: capacity,
+            endpoint: { method: 'post', url: '/admin/meetups' },
+        });
+        session.setValue('venue', 'Toong');
+        session.validateField('venue');
         expect(precognition.created[0].validate).toHaveBeenCalledWith('venue', 'Toong', expect.any(Object));
         const wrapped = open({
             components: capacity,
             endpoint: { method: 'post', url: '/x', wrap: (input) => ({ input }) },
-        }).store();
-        expect(wrapped.validateField).toBeUndefined();
+        });
+        wrapped.session.validateField('venue');
+        expect(precognition.created).toHaveLength(1);
+    });
+
+    it('finds every step valid in a form that saves nowhere', () => {
+        const { session } = open({ components: capacity });
+        const onValid = vi.fn();
+        session.validate(['venue'], onValid);
+        session.validateField('venue');
+        expect(onValid).toHaveBeenCalledOnce();
+        expect(precognition.created).toHaveLength(0);
+    });
+});
+
+describe("a session's refused requests", () => {
+    it("show the refusal's message, but for a 401, which tells that the login has ended", async () => {
+        const { session, form } = open({
+            components: meetup,
+            live,
+            endpoint: { method: 'post', url: '/admin/meetups' },
+            actions: { url: '/admin/meetups/form-actions', action: 'create', states: { publish: {} } },
+        });
+        session.setValue('venue', 'Toong');
+        session.updateState('venue');
+        await asked[0].refuse(401, 'Unauthenticated.');
+        expect(endSession).toHaveBeenCalledTimes(1);
+        session.runAction({ name: 'publish' } as FormAction);
+        await asked[1].refuse(401, 'Unauthenticated.');
+        expect(endSession).toHaveBeenCalledTimes(2);
+        expect(form().runningAction).toBeNull();
+        session.validate(['venue'], vi.fn());
+        const config = precognition.created[0].validate.mock.calls[0][0] as ValidationConfig;
+        config.onUnauthorized?.({ status: 401, data: { message: 'Unauthenticated.' }, headers: {} }, {} as never);
+        expect(endSession).toHaveBeenCalledTimes(3);
+        expect(notify).not.toHaveBeenCalled();
+        expect(form().values.venue).toBe('Toong');
+
+        session.runAction({ name: 'publish' } as FormAction);
+        await asked[2].refuse(403, 'Only editors publish.');
+        expect(notify).toHaveBeenCalledExactlyOnceWith({ status: 'danger', title: 'Only editors publish.' });
+        expect(endSession).toHaveBeenCalledTimes(3);
     });
 });
 
@@ -409,37 +658,40 @@ describe("a session's actions", () => {
     const fields = [text('title'), text('slug'), text('status')];
 
     it('runs a transform in the browser', () => {
-        const { store } = open({ components: fields });
-        store().setValue('title', 'Hello World');
-        store().runAction({
+        const { session, form } = open({ components: fields });
+        session.setValue('title', 'Hello World');
+        session.runAction({
             name: 'slugify',
             transform: { type: 'set', field: 'slug', from: 'title', using: 'slug' },
         } as FormAction);
-        expect(store().values.slug).toBe('hello-world');
+        expect(form().values.slug).toBe('hello-world');
     });
 
     it('runs an action on the server and takes its answer', async () => {
-        const { store } = open({
+        const { session, form } = open({
             components: fields,
             actions: { url: '/admin/posts/form-actions', action: 'create', states: { publish: {} } },
         });
-        store().runAction({ name: 'publish' } as FormAction);
-        expect(store().runningAction).toBe('publish');
+        session.runAction({ name: 'publish' } as FormAction);
+        expect(form().runningAction).toBe('publish');
         expect(asked[0].config.url).toBe('/admin/posts/form-actions/publish');
-        await asked[0].answer({ state: { status: 'published' }, notification: { status: 'success', title: 'Done' } });
-        expect(store().values.status).toBe('published');
+        await asked[0].answer({
+            state: { status: 'published' },
+            notification: { status: 'success', title: 'Done' },
+        });
+        expect(form().values.status).toBe('published');
         expect(notify).toHaveBeenCalledWith({ status: 'success', title: 'Done' });
-        expect(store().runningAction).toBeNull();
+        expect(form().runningAction).toBeNull();
     });
 
     it("saves once the action's answer applied", async () => {
-        const { store } = open({
+        const { session } = open({
             components: fields,
             actions: { url: '/admin/posts/form-actions', action: 'create', states: { publish: {} } },
         });
-        store().setValue('title', 'Hello');
-        store().runAction({ name: 'publish' } as FormAction);
-        store().submit('post', '/admin/posts');
+        session.setValue('title', 'Hello');
+        session.runAction({ name: 'publish' } as FormAction);
+        session.submit('post', '/admin/posts');
         expect(visits).toHaveLength(0);
         await asked[0].answer({ state: { status: 'published' } });
         expect(visits).toHaveLength(1);

@@ -286,6 +286,24 @@ func TestAReloadOfABrowserWithoutASessionStartsOne(t *testing.T) {
 	}
 }
 
+func TestAnEndedSessionRefusesWhatAPageSendsAndLeadsAVisitToTheLogin(t *testing.T) {
+	n := openNotebook(t, 0)
+	n.browser = n.client.Client.NewBrowser().WithoutRedirects()
+	n.browser.Get("/admin/login").AssertOK()
+	unauthenticated := map[string]string{"message": "Unauthenticated."}
+	reloaded := n.reload("/admin/notes")
+	reloaded.AssertUnauthorized().AssertHeaderMissing("X-Inertia-Location").AssertExactJSON(unauthenticated)
+	setsNoCookie(t, reloaded)
+
+	page := n.browser.WithHeader("Sec-Fetch-Site", "cross-site")
+	page.WithHeader("X-Inertia", "true").Post("/admin/notes/two", nil).AssertUnauthorized().AssertExactJSON(unauthenticated)
+	page.WithHeader("Accept", "application/json").WithHeader("Precognition", "true").Post("/admin/notes/two", nil).
+		AssertUnauthorized().AssertHeader("Precognition", "true")
+
+	n.browser.Get("/admin/notes").AssertRedirect("/admin/login")
+	n.filter("/admin/notes").AssertRedirect("/admin/login")
+}
+
 func TestASessionLockLastsASecondAtLeast(t *testing.T) {
 	message := boot(t, halogen.NewPanel("admin", everyone).SessionLock(0).SessionLockWait(-1))
 	for _, want := range []string{"SessionLock(0s) is shorter than a second", "SessionLockWait(-1ns) is negative"} {

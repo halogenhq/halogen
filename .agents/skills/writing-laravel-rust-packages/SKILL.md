@@ -127,6 +127,7 @@ Panel routes register through `routing().routes()`, never `web()`. Under the hos
 | `ReadSession` | Takes a request without that mark out of `StartSession` once the session has loaded, so that nothing is written back |
 | `StartSession` | Before Inertia, which reads the session |
 | `SessionLoaded` | Reads the user, hands a request that only reads over to `ReadSession`, and keeps a prefetch from the flash |
+| `SessionEnded` | Answers a write or a request that only reads the session with a `401` when nobody is logged in. Outside Inertia, whose error page would replace an unsaved form, and before the CSRF check, which an ended session fails |
 | `SetLocale` | The panel, the locale, the formatting locale and the time zone, in the hidden context |
 | `HandleAppearance` | The first page's light or dark class, from the cookies |
 | `inertia::middleware(HandleInertiaRequests)` | The root view, the version and the shared props |
@@ -140,6 +141,7 @@ Panel routes register through `routing().routes()`, never `web()`. Under the hos
   - On any other route, a partial reload without `X-Halogen-Save-Session` and a Precognition request read. The renderer sends the header with a write and with a visit that the user starts on the page, such as a filter's. A whole page writes, since it ages the flash.
   - A request that only reads never sees the flash or the errors, sends no session or `XSRF-TOKEN` cookie and doesn't extend the session. A handler that writes the session there fails the request in tests and under `APP_DEBUG`. Code that may run in both asks `halogen::is_session_read_only`.
   - A gate that would remember the intended URL or flash a toast answers a partial reload with a `409` to the page's own URL instead (`intended.rs`).
+- **A guest's route leaves `SessionEnded` out**, in the group with `.without_middleware::<SessionEnded<U>>()`: the login, the password reset, the sign-up, the second factor's challenge, the language, the host's `Panel::routes`, the lists that `guest_access` opens. Anywhere else a guest's write gets the `401`, which the renderer answers with a link to the login.
 - **The session's lock** (`http/middleware/block_session.rs`) is Laravel's `Route::block()` for the requests that write.
   - It is a `cache::lock` named by the session ID's SHA-256, for `Panel::session_lock` and waited for `Panel::session_lock_wait`, 10 seconds each. The `cookie` driver takes none.
   - Past the wait it answers `423` with `Retry-After: 1`, a response rather than an error, which the renderer words in a toast.

@@ -21,9 +21,9 @@ import { forValue } from '@/components/columns/color';
 import { isBlank, Placeholder } from '@/components/columns/placeholder';
 import { Icon } from '@/components/icon';
 import { StatusBadge } from '@/components/patterns/status-badge';
+import { Tip } from '@/components/patterns/tip';
 import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
-import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
 import { copyText } from '@/lib/clipboard';
 import { cn } from '@/lib/cn';
 import { useFormattingLocale, useTimeZone } from '@/lib/format';
@@ -180,15 +180,13 @@ export function TextColumnCell({
         // Inside the row's link, the value itself shows the tooltip, since a link holds no button. Its line is shorter
         // than a target, which core's hit area makes up: 24 px with a mouse, 44 px on a coarse pointer.
         content = (
-            <Tooltip>
-                <TooltipTrigger
-                    className={cn('relative hit-area cursor-default text-start', truncate && 'block max-w-full')}
-                    render={link ? <span /> : undefined}
-                >
-                    {content}
-                </TooltipTrigger>
-                <TooltipContent>{tooltip}</TooltipContent>
-            </Tooltip>
+            <Tip
+                text={tooltip}
+                className={cn('relative hit-area cursor-default text-start', truncate && 'block max-w-full')}
+                render={link ? <span /> : undefined}
+            >
+                {content}
+            </Tip>
         );
     }
 
@@ -242,7 +240,7 @@ export function TextColumnCell({
     );
 }
 
-// Only cut text holds a tooltip, whose hidden copy of the text the page would otherwise hold for every row.
+// Only cut text has a tooltip, since the rest shows whole.
 function CutText({ className, children }: { className?: string; children: ReactNode }) {
     const line = useRef<HTMLSpanElement>(null);
     const [cut, setCut] = useState(false);
@@ -259,12 +257,9 @@ function CutText({ className, children }: { className?: string; children: ReactN
     return (
         <span ref={line} className={cn('block truncate', className)}>
             {cut ? (
-                <Tooltip type="label">
-                    <TooltipTrigger className="cursor-default" render={<span />}>
-                        {children}
-                    </TooltipTrigger>
-                    <TooltipContent>{children}</TooltipContent>
-                </Tooltip>
+                <Tip type="label" text={children} className="cursor-default" render={<span />}>
+                    {children}
+                </Tip>
             ) : (
                 children
             )}

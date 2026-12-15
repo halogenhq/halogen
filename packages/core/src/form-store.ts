@@ -1,0 +1,138 @@
+import type { FormDataConvertible, UseFormSubmitOptions } from '@inertiajs/core';
+import type { FormField } from './components';
+import type { FieldState } from './expr';
+import { validatesOnBlur } from './field-text';
+import type { FieldConflict } from './form-merge';
+import type { FormValues } from './form-values';
+import type { Component, FieldPatch, FormAction, Operation, RecordActionState } from './contract.gen';
+
+// A failed save leaves the form's changes unsaved.
+export type AutosaveStatus = 'saving' | 'saved' | 'failed';
+
+// What a form shows, or an item of one of its list fields, whose names are then the item's own.
+export type FormSnapshot = {
+    components: Component[];
+    operation: Operation;
+    // What the entries show: the record, a modal's fill or the item.
+    record?: Record<string, unknown>;
+    // An item's alone: the values of the list's others, of the same type of block.
+    siblings: Record<string, unknown>[];
+    // Inside layouts or not.
+    fields: FormField[];
+    values: FormValues;
+    // What each field's conditions and the live fields' `patches` make of it.
+    states: ReadonlyMap<string, FieldState>;
+    // What the live fields' hooks changed, by field, or by an item's field's path, as `sections.2.data.title`.
+    patches: Record<string, FieldPatch>;
+    // What the form would send, which the conditions of a layout or a callout read.
+    submitted: FormValues;
+    // The server's, and one for each field whose conditions never settle.
+    errors: Record<string, string>;
+    isDirty: boolean;
+    // An edit page that saves, whose sections may save alone and which takes another user's save of its record.
+    isEditing: boolean;
+    processing: boolean;
+    uploading: boolean;
+    validating: boolean;
+    // Until the user saves the form.
+    autosave: AutosaveStatus | null;
+    // The fields that this form and a save that overtook it both changed.
+    conflicts: FieldConflict[];
+    // The same of another user's save that the page reloaded.
+    recordConflicts: FieldConflict[];
+    // The form action that runs on the server, which keeps the others from running.
+    runningAction: string | null;
+};
+
+export type FieldSnapshot = {
+    value: FormDataConvertible | undefined;
+    state: FieldState;
+    error: string | undefined;
+    patch: FieldPatch | undefined;
+};
+
+// A form, the same object for as long as it lives, which a renderer follows through `subscribe`.
+export type FormStore = {
+    subscribe: (listener: () => void) => () => void;
+    // The same object until something changes.
+    getSnapshot: () => FormSnapshot;
+    // The same object until the field changes.
+    getField: (name: string) => FieldSnapshot;
+    // The item of the list field `list`, or the data of its block, as a form of its own.
+    item: (list: string, index: number) => FormStore;
+    // Writes what the user gave the field, and the fields that still follow it derive theirs.
+    setValue: (name: string, value: FormDataConvertible) => void;
+    setErrors: (errors: Record<string, string>) => void;
+    // `wrap` places the values in a larger body, such as a bulk action's beside its selection.
+    submit: (
+        method: 'post' | 'patch',
+        url: string,
+        options?: UseFormSubmitOptions,
+        wrap?: (values: FormValues) => object,
+    ) => void;
+    // Saves the fields `only` of an edit page, and keeps the changes to the others, unsaved.
+    saveAlone: (only: string[]) => void;
+    // Sends the form to the live field's hook, at once, once its value has been still for `wait` milliseconds, or with
+    // `Infinity` as `flushState` asks.
+    updateState: (name: string, wait?: number) => void;
+    flushState: (name: string) => void;
+    // The list's item at each index `i` was at `from[i]`, or is new at `-1`.
+    moveItems: (list: string, from: number[]) => void;
+    // Runs `onValid` once the server finds no error in the fields, or at once in a form that saves nowhere.
+    validate: (only: string[], onValid: () => void) => void;
+    validateField: (name: string) => void;
+    // Counts an upload as pending until the returned function ends it.
+    trackUpload: () => () => void;
+    // `undefined` when the page doesn't show the action.
+    actionState: (action: FormAction) => RecordActionState | undefined;
+    runAction: (action: FormAction) => void;
+    // Takes their values of the fields `theirs`, keeps this form's of the others, and saves.
+    resolveConflicts: (theirs: string[]) => void;
+    dismissConflicts: () => void;
+    // Merges the record as another user saved it, from `snapshot`, the values as the reload began.
+    mergeRecord: (record: Record<string, unknown>, snapshot: FormValues) => void;
+    // As `resolveConflicts`, without saving.
+    resolveRecordConflicts: (theirs: string[]) => void;
+};
+
+const settled: FieldState = { hidden: false, required: false, disabled: false };
+
+export function fieldReader(getSnapshot: () => FormSnapshot): FormStore['getField'] {
+    const shown = new Map<string, FieldSnapshot>();
+    return (name) => {
+        const { values, states, errors, patches } = getSnapshot();
+        const last = shown.get(name);
+        const state = states.get(name) ?? settled;
+        const field: FieldSnapshot = {
+            value: values[name],
+            state: last && sameState(last.state, state) ? last.state : state,
+            error: errors[name],
+            patch: patches[name],
+        };
+        if (
+            last &&
+            last.value === field.value &&
+            last.state === field.state &&
+            last.error === field.error &&
+            last.patch === field.patch
+        ) {
+            return last;
+        }
+        shown.set(name, field);
+        return field;
+    };
+}
+
+function sameState(a: FieldState, b: FieldState) {
+    return a.hidden === b.hidden && a.required === b.required && a.disabled === b.disabled;
+}
+
+export function changeField(store: FormStore, { name, live }: FormField, value: FormDataConvertible) {
+    store.setValue(name, value);
+    if (live) store.updateState(name, live.onBlur ? Infinity : live.debounce || undefined);
+}
+
+export function leaveField(store: FormStore, field: FormField, operation: Operation) {
+    if (field.live?.onBlur) store.flushState(field.name);
+    if (validatesOnBlur(field, operation)) store.validateField(field.name);
+}

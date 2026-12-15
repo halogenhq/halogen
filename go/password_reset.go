@@ -20,6 +20,7 @@ import (
 	"halogenhq.dev/halogen/internal/grid"
 	"halogenhq.dev/halogen/internal/icons"
 	"halogenhq.dev/halogen/internal/pages"
+	"halogenhq.dev/halogen/internal/panelsession"
 	"halogenhq.dev/halogen/schema"
 )
 
@@ -90,7 +91,7 @@ func (p *Panel[U]) passwordResetLinkRoute(route *routing.Router) {
 	if !p.passwordReset {
 		return
 	}
-	route.Prefix(p.path).Middleware(p.stack()...).Middleware(web.MiddlewareFunc(p.guest)).
+	route.Prefix(p.path).Middleware(p.stack()...).Without(panelsession.Ended{}).Middleware(web.MiddlewareFunc(p.guest)).
 		Get(p.resetLinkPath(), p.showResetPassword).Name("password.reset")
 }
 

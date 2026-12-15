@@ -47,7 +47,7 @@ export { isPanelUrl, isSafeUrl, pathOf } from './url';
 export { openDatabaseNotifications } from './toast';
 
 // What a renderer runs.
-export { isObject, keepSame, sameJson } from './json';
+export { isObject, keepSame, sameItems, sameJson } from './json';
 export {
     isBuiltin,
     isBuiltinColumn,
@@ -74,37 +74,24 @@ export { isBlankText, trim, trimEnd } from './whitespace';
 export { initials, slug } from './derive';
 export { describeError, errorDescription, refusalToast, refusedWriteToasts } from './errors';
 export { type FieldState, fieldState } from './expr';
-export {
-    showsRequiredMark,
-    characterCount,
-    validatesOnBlur,
-    hasError,
-    descriptionId,
-    hintId,
-    errorId,
-} from './field-text';
+export { showsRequiredMark, characterCount, hasError, descriptionId, hintId, errorId } from './field-text';
 export { type FieldConflict } from './form-merge';
-export { resolveForm, itemPatches } from './form-patches';
+export {
+    type AutosaveStatus,
+    type FieldSnapshot,
+    type FormSnapshot,
+    type FormStore,
+    changeField,
+    leaveField,
+} from './form-store';
 // The session itself is `./form-session`'s, so that the shell doesn't load it.
-export type {
-    AutosaveStatus,
-    FormSession,
-    FormSessionOptions,
-    FormStore,
-    FormEndpoint,
-    LiveEndpoint,
-    ActionsEndpoint,
-} from './form-session';
+export type { FormSession, FormSessionOptions, FormEndpoint, LiveEndpoint, ActionsEndpoint } from './form-session';
 export {
     type FormValues,
     fieldFocus,
     isDisabled,
     isLocked,
-    followers,
-    derivedValues,
     initialValues,
-    runTransform,
-    copyNotification,
     textValue,
     chosenOptionLabel,
     siblingChoices,
@@ -150,6 +137,7 @@ export {
 } from './toast';
 export { CSS_HOOKS, HOOK_STATE, CHART_LABELS_HOOK, type CssHook } from './css-hooks';
 export { UNDO_ACTION, undoUrl, forgetUndo } from './undo';
+export { endSession, followSession, holdUnsavedForm } from './session-ended';
 export { MAX_WIDTHS, fieldWidth } from './width';
 export {
     visitOptions,
@@ -165,6 +153,7 @@ export {
     withRecordOrder,
     failed,
     requestJson,
+    isUnauthenticated,
     errorMessage,
     fieldErrors,
 } from './writes';

@@ -13,6 +13,7 @@ import {
 import { router } from '@inertiajs/react';
 import { useEffect, useRef, useState } from 'react';
 import type { Presence } from '@/hooks/use-field-focus';
+import { useFormSelector } from '@/hooks/use-form-store';
 import { useIsWriting } from '@/lib/writes';
 
 // The last write that another user made of the record.
@@ -30,14 +31,13 @@ export function useLiveRecord(store: FormStore, resource: string, presence: Pres
     const [change, setChange] = useState<RecordChange | null>(null);
     const [stale, setStale] = useState(false);
     const writing = useIsWriting();
-    const latest = useRef(store);
     const members = useRef(presence);
     const gone = useRef(false);
     useEffect(() => {
-        latest.current = store;
         members.current = presence;
     });
-    const merges = !!store.mergeRecord;
+    const merges = useFormSelector(store, (form) => form.isEditing);
+    const processing = useFormSelector(store, (form) => form.processing);
 
     useEffect(() => {
         if (!merges) return;
@@ -66,23 +66,23 @@ export function useLiveRecord(store: FormStore, resource: string, presence: Pres
     }, [merges]);
 
     useEffect(() => {
-        if (!stale || writing || store.processing) return;
+        if (!stale || writing || processing) return;
         setStale(false);
         let snapshot: FormValues = {};
         router.reload(
             yieldToWrites({
                 only: ['record'],
                 onStart: () => {
-                    snapshot = latest.current.values;
+                    snapshot = store.getSnapshot().values;
                 },
                 onSuccess: (page) => {
                     const record = (page.props as { record?: ResourceRecord }).record;
-                    if (record) latest.current.mergeRecord?.(record, snapshot);
+                    if (record) store.mergeRecord(record, snapshot);
                 },
                 onCancel: () => setStale(true),
             }),
         );
-    }, [stale, writing, store.processing]);
+    }, [store, stale, writing, processing]);
 
     return change;
 }

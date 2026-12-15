@@ -38,8 +38,10 @@ export function preloadToasts(): void {
 // so does a run of a record action that says so (`close`). A toast that offers to undo a run forgets the undo on the
 // server once it closes without the user picking Undo.
 //
-// A host's component shows its own toasts with it, such as `toast({ status: 'success', title: 'Rescheduled' })`.
+// A host's component shows its own toasts with it, such as `toast({ status: 'success', title: 'Rescheduled' })`. One
+// with the `id` of a toast that still shows takes its place.
 export async function toast({
+    id: ownId,
     status,
     title,
     body,
@@ -51,7 +53,7 @@ export async function toast({
     actions,
     iconNodes,
     button,
-}: Notification & { button?: ToastButton }): Promise<void> {
+}: Notification & { id?: string; button?: ToastButton }): Promise<void> {
     keepIconNodes({ iconNodes });
     requestToaster();
     const [{ toaster }, parts] = await Promise.all([
@@ -82,6 +84,7 @@ export async function toast({
                 : undefined,
     };
     const id: string = toaster({
+        id: ownId,
         type: TYPES[status],
         title,
         description: bodyHtml
@@ -98,4 +101,9 @@ export async function toast({
             : undefined,
         data,
     });
+}
+
+export async function dismissToast(id: string): Promise<void> {
+    const { toaster } = await import('@/components/toaster');
+    toaster.dismiss(id);
 }

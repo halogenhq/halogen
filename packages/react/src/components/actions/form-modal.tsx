@@ -47,7 +47,7 @@ import { FieldGroup } from '@/components/ui/field';
 import { SheetContent } from '@/components/patterns/sheet';
 import { Sheet, SheetDescription, SheetFooter, SheetHeader, SheetTitle } from '@/components/ui/sheet';
 import { useIsBelow } from '@/hooks/use-breakpoint';
-import { useFormStore } from '@/hooks/use-form-store';
+import { useFormSelector, useFormStore } from '@/hooks/use-form-store';
 import { useUnsavedChanges } from '@/hooks/use-unsaved-changes';
 import { cn } from '@/lib/cn';
 import { useTranslator } from '@/lib/i18n';
@@ -213,6 +213,8 @@ type ActionFormProps = ModalProps & {
 
 type Stacked = { action: Action; input: FormValues; trigger: HTMLElement };
 
+const NONE: Component[] = [];
+
 // A footer action opens its modal over this one from this modal's input, which Precognition validates first, and runs
 // in its place: once it has run, both close.
 function ActionForm(props: ActionFormProps) {
@@ -236,9 +238,9 @@ function ActionForm(props: ActionFormProps) {
         onDirtyChange,
     } = props;
     const t = useTranslator();
-    const components: Component[] = action.schema ?? [];
+    const components: Component[] = action.schema ?? NONE;
     const fill = loaded.modal?.fill;
-    const record = useMemo(() => (fill ? filled(action.schema ?? [], fill) : undefined), [action.schema, fill]);
+    const record = useMemo(() => (fill ? filled(components, fill) : undefined), [components, fill]);
     const store = useFormStore({
         components,
         operation: 'create',
@@ -255,27 +257,28 @@ function ActionForm(props: ActionFormProps) {
     const [stacked, setStacked] = useState<Stacked | null>(null);
     const [stackedOpen, setStackedOpen] = useState(false);
     const content = loaded.modal?.content;
-    const busy = store.processing || store.validating;
+    const processing = useFormSelector(store, (form) => form.processing);
+    const busy = useFormSelector(store, (form) => form.processing || form.validating);
+    const isDirty = useFormSelector(store, (form) => form.isDirty);
     const target = uploads && uploadTarget(uploads, name, options.key);
-    useUnsavedChanges(store.isDirty);
-    useEffect(() => onDirtyChange(store.isDirty), [store.isDirty, onDirtyChange]);
+    useUnsavedChanges(isDirty);
+    useEffect(() => onDirtyChange(isDirty), [isDirty, onDirtyChange]);
     const shown = useEffectEvent(onShown);
     useEffect(() => shown(), []);
 
     const openFooter = (footerAction: Action, trigger: HTMLElement) => {
         const denial = loaded.modal?.footerActions?.[footerAction.name]?.authorizationNotification;
         if (denial) return void toast({ status: 'danger', title: denial });
-        const input = store.submitted;
+        const { fields, submitted: input } = store.getSnapshot();
         const opened = () => {
             setStacked({ action: footerAction, input, trigger });
             setStackedOpen(true);
         };
-        const names = store.fields.map(({ name }) => name);
-        if (store.validate && names.length > 0) {
-            store.validate(names, opened);
-        } else {
-            opened();
-        }
+        if (fields.length === 0) return opened();
+        store.validate(
+            fields.map(({ name }) => name),
+            opened,
+        );
     };
 
     const cancel = (
@@ -283,7 +286,7 @@ function ActionForm(props: ActionFormProps) {
             type="button"
             variant="outline"
             className={cn('h-control', controlSurface)}
-            disabled={store.processing}
+            disabled={processing}
             onClick={() => close(false)}
         >
             {t('actions.cancel')}
@@ -294,7 +297,7 @@ function ActionForm(props: ActionFormProps) {
         <SubmitButton
             ref={submitButton}
             className={action.color ? colorClass(action.color, 'solid') : undefined}
-            pending={store.processing}
+            pending={processing}
             disabled={busy}
         >
             {label}
@@ -354,7 +357,7 @@ function ActionForm(props: ActionFormProps) {
             key: 'cancel',
             control: cancel,
             menuItem: (
-                <DropdownMenuItem disabled={store.processing} onClick={() => close(false)}>
+                <DropdownMenuItem disabled={processing} onClick={() => close(false)}>
                     {t('actions.cancel')}
                 </DropdownMenuItem>
             ),

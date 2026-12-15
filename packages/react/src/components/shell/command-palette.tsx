@@ -87,7 +87,7 @@ export function CommandPalette({ open, onOpenChange, onShowShortcuts }: Props) {
     const announcement = useListAnnouncement();
     const search = useGlobalSearch();
     const bindings = useRegisteredKeyBindings();
-    const actions = pageKeyBindings(bindings).filter((binding) => !binding.row);
+    const actions = pageKeyBindings(bindings.filter((binding) => !binding.onRow));
     // The records as they were when the palette opened.
     const recent = useMemo(() => (open ? recentRecords(storageOwnerKey({ auth, panel })) : []), [open, auth, panel]);
     // What to run once the palette has closed and returned the focus, such as an action whose modal takes it next.

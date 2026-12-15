@@ -29,7 +29,7 @@ type RowProps = {
 };
 
 // The rows are one tab stop, the row that last held the focus. The keys leave a field and an open popup alone: UI SDK
-// renders a row's popups, such as its action menu, in place, so their keys bubble up through the row.
+// renders a cell's popups, such as a select's list, in place, so their keys bubble up through the row.
 export const rows = definePrimitive({
     name: 'rows',
     options: { onRowToggle: 'callback' },

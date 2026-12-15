@@ -1,10 +1,14 @@
 // @vitest-environment jsdom
 import { http, HttpResponseError } from '@inertiajs/core';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { endSession } from './session-ended';
 import { createUploadQueue, storedFileName, uploadError, uploadFile } from './upload';
+
+vi.mock('./session-ended', () => ({ endSession: vi.fn() }));
 
 afterEach(() => {
     vi.restoreAllMocks();
+    vi.mocked(endSession).mockClear();
 });
 
 describe('uploadFile', () => {
@@ -41,6 +45,25 @@ describe('uploadFile', () => {
         });
         const [{ data }] = request.mock.calls[0] as unknown as [{ data: FormData }];
         expect([...data.keys()]).toEqual(['page', 'field', 'file']);
+    });
+
+    it('tells that the session has ended, and still fails', async () => {
+        const answers = [401, 403].map(
+            (status) => new HttpResponseError('Failed', { status, data: '{"message":"No."}', headers: {} }),
+        );
+        const request = vi.fn(async () => Promise.reject(answers.shift()));
+        vi.spyOn(http, 'getClient').mockReturnValue({ request } as unknown as ReturnType<typeof http.getClient>);
+        const upload = () =>
+            uploadFile({
+                panelPath: '/admin',
+                target: { page: 'profile' },
+                field: 'avatar',
+                file: new File([], 'me.png'),
+            });
+        await expect(upload()).rejects.toBeInstanceOf(HttpResponseError);
+        expect(endSession).toHaveBeenCalledTimes(1);
+        await expect(upload()).rejects.toBeInstanceOf(HttpResponseError);
+        expect(endSession).toHaveBeenCalledTimes(1);
     });
 });
 

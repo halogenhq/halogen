@@ -3,6 +3,7 @@ import {
     cspNonce,
     directionOf,
     followPage,
+    followSession,
     hasToasts,
     isMember,
     isSafeUrl,
@@ -27,7 +28,7 @@ import { lazyExport } from '@/lib/lazy';
 import { startChunks } from '@/lib/page-chunks';
 import { loadHostComponent } from '@/lib/registry';
 import { isHalogenPage, pages } from '@/lib/pages';
-import { toast } from '@/lib/toast';
+import { dismissToast, toast } from '@/lib/toast';
 import type { PageLayout } from '@/types';
 
 // `name` is such as `Halogen/Resources/Index`.
@@ -57,6 +58,7 @@ function followLocale({ detail: { page } }: { detail: { page: Page<SharedPagePro
 initializeAppearance();
 trackVisits();
 followPage();
+followSession({ show: toast, dismiss: dismissToast });
 router.on('navigate', followLocale);
 router.on('success', followLocale);
 // Every toast that the request sent, in its order, such as a save's and its hook's.

@@ -66,7 +66,7 @@ The intersection with `PageProps` supplies the index signature that the generate
 
 ## Follow visits and the page
 
-Importing core registers no listeners. In a renderer, call both functions before `createInertiaApp` so the first `navigate` event reaches core. Call them in your test setup too.
+Importing core registers no listeners. In a renderer, call these functions before `createInertiaApp` so the first `navigate` event reaches core. Call the first two in your test setup too.
 
 ```ts {title="vitest.setup.ts"}
 import { followPage, trackVisits } from '@halogenhq/core';
@@ -78,7 +78,8 @@ followPage();
 | Function | Events and consumers |
 |---|---|
 | `trackVisits()` | Counts the router's visits from `start` to `finish`, for the functions below |
-| `followPage()` | Reads the shared props on `navigate` for `toastTranslator`, `toastPanelPath` and `toastPlacement`. |
+| `followPage()` | Reads the shared props on `navigate` for `toastTranslator`, `toastPanelPath` and `toastPlacement` |
+| `followSession(toasts)` | Answers the `401` of an [ended session](#an-ended-session) |
 
 Each function returns a callback that stops its listeners. Calling it again while the listeners are active returns the same callback. Without tracking, writes have no pending visits to wait for. Without page props, the toaster lacks the panel path and displays catalog keys.
 
@@ -110,6 +111,25 @@ The server runs the panel's reads side by side. A write visit goes after the one
 | `isWriting()`, `isVisiting()` | Whether a write is in flight, or any visit other than an async read |
 | `subscribeToVisits(listener)` | Calls the listener when either changes, and returns a function that stops it |
 
+### An ended session
+
+Once the session has ended, the server answers a write, and what the page sends by itself, with a [`401`](renderer-contract.md#requests). Give `followSession` your toaster, and tell core which forms aren't saved.
+
+```ts {title="app.tsx"}
+import { followSession } from '@halogenhq/core';
+
+followSession({ show: toast, dismiss: dismissToast });
+```
+
+`show` takes a notification with an `id`, and puts it in place of the toast that shows under that `id`. `dismiss` takes the `id`.
+
+| Function | Use |
+|---|---|
+| `holdUnsavedForm()` | Call it when a form's values stop being saved, and the function it returns once they are or the form goes |
+| `endSession()` | Call it for a `401` of your own `requestJson`. The form session and `uploadFile` do. |
+
+While a form is held, the page stays under one toast, whose link opens the login in another tab. A poll doesn't show the toast again after the user dismissed it, and a write does. It goes once a visit succeeds. Without a held form, core visits the page's own URL, which the server sends to the login page.
+
 ## Request JSON
 
 `requestJson<T>(config)` sends a request through Inertia's client, with its XSRF token and the application's request handlers, and returns the parsed answer. `config` takes the client's `method`, `url`, `params`, `data`, `headers`, `signal` and `onUploadProgress`. An object in `data` goes as JSON and a `FormData` as multipart. An empty answer returns `undefined`. The request goes out at once, beside any visit.
@@ -122,12 +142,13 @@ export function lowStock(url: string, signal: AbortSignal): Promise<{ count: num
 }
 ```
 
-A refusal rejects with Inertia's `HttpResponseError`. Pass it to these readers, which return `undefined` when the answer holds neither.
+A refusal rejects with Inertia's `HttpResponseError`. Pass it to these readers. The first two return `undefined` when the answer holds neither.
 
 | Function | Returns |
 |---|---|
-| `errorMessage(failure)` | The `message` of the answer, such as a policy's refusal |
+| `errorMessage(failure)` | The `message` of the answer, such as a policy's refusal. A `401`'s isn't worded for the user, so it returns `undefined`. |
 | `fieldErrors(failure)` | The first message of each field of a `422`, by the field's path |
+| `isUnauthenticated(failure)` | Whether the answer is a `401`, for [`endSession`](#an-ended-session) |
 
 ## Registry entry
 

@@ -16,11 +16,19 @@ import {
     type BuiltinComponent,
     type ColumnSpan,
     type ContentComponent,
+    type CustomEntry,
+    type CustomField,
     type CustomLayout,
+    type EntryComponent,
+    type FieldComponent,
+    type FieldState,
     type Flex,
+    type FormField,
+    type FormSnapshot,
     type FormStore,
     type FormValues,
     type LayoutComponent,
+    type Operation,
     type OptionLabels,
     type ResponsiveCount,
     type Tab,
@@ -28,7 +36,7 @@ import {
 import { pageCards } from '@halogenhq/core/page-cards';
 import { gridColumns, gridItem, type PerSize } from '@halogenhq/core/grid';
 import { router } from '@inertiajs/react';
-import { type CSSProperties, useEffect, useRef } from 'react';
+import { memo, type CSSProperties, type ReactNode, useEffect, useMemo, useRef } from 'react';
 import { Suspense } from '@/components/suspense';
 import { ActionsRow, FormActionsProvider } from '@/components/fields/form-actions';
 import { GridLayout } from '@/components/fields/grid';
@@ -39,11 +47,12 @@ import {
     HostField,
     inGroup,
     inlineLabel,
+    ListField,
     onPage,
     RangeField,
-    settled,
     type FormContext,
     type FormFiles,
+    type ListComponent,
 } from '@/components/form/form-field';
 import { UnknownComponent } from '@/components/host-component';
 import * as callout from '@/components/layouts/callout';
@@ -56,6 +65,8 @@ import { TableOfContents } from '@/components/layouts/table-of-contents';
 import { SectionBody } from '@/components/patterns/section';
 import { Skeleton } from '@/components/ui/skeleton';
 import { useFocusFirstError } from '@/hooks/use-focus-first-error';
+import { useFormField, useFormSelector } from '@/hooks/use-form-store';
+import { useKept } from '@/hooks/use-kept';
 import { cn } from '@/lib/cn';
 import { lazyExport } from '@/lib/lazy';
 
@@ -93,8 +104,8 @@ const WizardLayout = lazyExport(chunks.Wizard, 'WizardLayout');
 const EntryView = lazyExport(entryChunk, 'EntryView');
 
 // A conditionally hidden field stays mounted, and is disabled, so that it keeps its value and the browser doesn't
-// validate it. A layout hides while its conditions hide it or every one of its components hides. Entries submit
-// nothing.
+// validate it. A layout hides while its conditions hide it or every one of its components hides. Each part follows what
+// it shows of the store alone, so a change draws the fields it reaches and nothing around them.
 export function FormRenderer({
     store,
     resourceUrl,
@@ -108,32 +119,30 @@ export function FormRenderer({
     autofocus,
     row = false,
 }: Props) {
-    const context: FormContext = {
-        store,
-        resourceUrl,
-        optionLabels,
-        entryUrls,
-        columns: gridColumns(columns),
-        recordKey,
-        files,
-        renderItems,
-    };
-    const root = useRef<HTMLDivElement>(null);
-    useFocusFirstError(root, store.processing, Object.keys(store.errors).length > 0);
-    useAutofocus(
-        store.operation === 'view' ? undefined : (autofocus ?? store.fields.find((field) => field.autofocus)?.name),
+    const components = useFormSelector(store, (form) => form.components);
+    const operation = useFormSelector(store, (form) => form.operation);
+    const processing = useFormSelector(store, (form) => form.processing);
+    const failed = useFormSelector(store, (form) => Object.keys(form.errors).length > 0);
+    const focused = useFormSelector(store, (form) => form.fields.find((field) => field.autofocus)?.name);
+    const given = useKept({ resourceUrl, optionLabels, entryUrls, columns: gridColumns(columns), recordKey, files });
+    const context = useMemo<FormContext>(
+        () => ({ ...given, store, operation, renderItems }),
+        [given, store, operation],
     );
-    useEffect(() => preload(store.components, store.operation), [store.components, store.operation]);
+    const root = useRef<HTMLDivElement>(null);
+    useFocusFirstError(root, processing, failed);
+    useAutofocus(operation === 'view' ? undefined : (autofocus ?? focused));
+    useEffect(() => preload(components, operation), [components, operation]);
     const form = row ? (
         <div ref={root} data-halogen-form="" className="flex min-w-0 flex-wrap items-end gap-x-field-x gap-y-field">
-            <Items components={store.components} columns={context.columns} fallback="full" context={context} wraps />
+            <Items components={components} columns={context.columns} fallback="full" context={context} wraps />
         </div>
     ) : (
         <GridLayout ref={root} columns={context.columns} data-halogen-form="">
             {fillsPage ? (
-                <Cards components={store.components} context={context} />
+                <Cards components={components} context={context} />
             ) : (
-                <Items components={store.components} columns={context.columns} fallback="full" context={context} />
+                <Items components={components} columns={context.columns} fallback="full" context={context} />
             )}
         </GridLayout>
     );
@@ -141,7 +150,7 @@ export function FormRenderer({
         <FormActionsProvider value={store}>
             {tableOfContents ? (
                 <div className="flex flex-col gap-sections">
-                    <TableOfContents headings={sectionHeadings(store.components, store)} />
+                    <Contents store={store} />
                     {form}
                 </div>
             ) : (
@@ -149,6 +158,11 @@ export function FormRenderer({
             )}
         </FormActionsProvider>
     );
+}
+
+function Contents({ store }: { store: FormStore }) {
+    const headings = useFormSelector(store, (form) => sectionHeadings(form.components, form, form.operation));
+    return <TableOfContents headings={headings} />;
 }
 
 // In a grid of their own columns, one column each.
@@ -160,9 +174,11 @@ function renderItems(components: Component[], columns: PerSize<number>, context:
     );
 }
 
+type Place = { className?: string; style?: CSSProperties };
+
 // Each spans its `columnSpan`, or else `fallback`, from its `columnStart`. In a `flex`'s row, or one that wraps, each
 // takes its place in the row instead.
-function Items({
+const Items = memo(function Items({
     components,
     columns,
     fallback,
@@ -177,69 +193,26 @@ function Items({
     flex?: Flex;
     wraps?: boolean;
 }) {
-    const { operation, states } = context.store;
-    const place = (component: Component) =>
-        wraps
-            ? { className: 'min-w-column max-w-full', style: undefined }
-            : row
-              ? { className: flex.flexItem(row, component as { grow?: boolean | null }), style: undefined }
-              : gridItem(columns, isBuiltin(component) ? placement(component) : component, fallback);
-    return shownComponents(components, operation).map((component, index) => {
+    const placeOf = (component: Component): Place => {
+        if (wraps) return { className: 'min-w-column max-w-full' };
+        if (row) return { className: flex.flexItem(row, component as { grow?: boolean | null }) };
+        const { className, style } = gridItem(
+            columns,
+            isBuiltin(component) ? placement(component) : component,
+            fallback,
+        );
+        return { className, style: style as CSSProperties };
+    };
+    return shownComponents(components, context.operation).map((component, index) => {
+        const place = placeOf(component);
         if (isCustomField(component)) {
-            const state = states.get(component.name) ?? settled;
-            const span = place(component);
-            return (
-                <div
-                    key={component.name}
-                    hidden={state.hidden}
-                    data-halogen-field={component.component}
-                    data-halogen-state={context.store.errors[component.name] ? 'invalid' : 'valid'}
-                    className={cn('min-w-0', inlineLabel(component, context), span.className)}
-                    style={span.style as CSSProperties}
-                >
-                    <HostField
-                        component={inGroup(onPage(component, operation, state.required), context)}
-                        state={state}
-                        context={context}
-                    />
-                </div>
-            );
+            return <FieldItem key={component.name} component={component} place={place} context={context} />;
         }
         if (isCustomEntry(component)) {
-            const span = place(component);
-            return (
-                <div
-                    key={`entry-${component.name}`}
-                    className={cn('min-w-0', span.className)}
-                    style={span.style as CSSProperties}
-                >
-                    <Suspense fallback={<Skeleton className="h-control" />}>
-                        <EntryView
-                            component={component}
-                            value={context.store.record?.[component.name]}
-                            url={context.entryUrls[component.name]}
-                            inForm={operation !== 'view'}
-                        />
-                    </Suspense>
-                </div>
-            );
+            return <EntryItem key={`entry-${component.name}`} component={component} place={place} context={context} />;
         }
         if (isCustomLayout(component)) {
-            const span = place(component);
-            // Each component it holds is a slot of its own, in a grid of one column.
-            const slots = shownComponents(component.children, operation).map((child) =>
-                renderItems([child], gridColumns({}), context),
-            );
-            return (
-                <div
-                    key={`layout-${index}`}
-                    hidden={isHidden(component, context.store)}
-                    className={cn('min-w-0', span.className)}
-                    style={span.style as CSSProperties}
-                >
-                    <CustomLayoutView component={component} slots={slots} />
-                </div>
-            );
+            return <CustomLayoutItem key={`layout-${index}`} component={component} place={place} context={context} />;
         }
         if (!isBuiltin(component)) {
             return (
@@ -248,166 +221,196 @@ function Items({
                 </div>
             );
         }
-        const span = place(component);
-        // A layout or a content component that its conditions hide stays mounted, as its fields, which carry the
-        // conditions too.
         if (isLayout(component)) {
-            return (
-                <div
-                    key={`layout-${index}`}
-                    hidden={isHidden(component, context.store)}
-                    className={cn('min-w-0', span.className)}
-                    style={span.style as CSSProperties}
-                >
-                    <Layout
-                        component={component}
-                        context={
-                            'inlineLabel' in component && component.inlineLabel
-                                ? { ...context, inlineLabel: true }
-                                : context
-                        }
-                    />
-                </div>
-            );
+            return <LayoutItem key={`layout-${index}`} component={component} place={place} context={context} />;
         }
         if (isContent(component)) {
-            return (
-                <div
-                    key={`content-${index}`}
-                    hidden={isHiddenByConditions(component, context.store.submitted)}
-                    className={cn('min-w-0', span.className)}
-                    style={span.style as CSSProperties}
-                >
-                    <Content component={component} />
-                </div>
-            );
+            return <ContentItem key={`content-${index}`} component={component} place={place} context={context} />;
         }
         if (isEntry(component)) {
-            return (
-                <div
-                    key={`entry-${component.name}`}
-                    className={cn('min-w-0', span.className)}
-                    style={span.style as CSSProperties}
-                >
-                    <Suspense fallback={<Skeleton className="h-control" />}>
-                        <EntryView
-                            component={component}
-                            value={context.store.record?.[component.name]}
-                            url={context.entryUrls[component.name]}
-                            inForm={operation !== 'view'}
-                        />
-                    </Suspense>
-                </div>
-            );
+            return <EntryItem key={`entry-${component.name}`} component={component} place={place} context={context} />;
         }
-        // The store carries a `Hidden` field's value, which nothing shows.
-        if (component.component === 'Hidden') return null;
-        const state = states.get(component.name) ?? settled;
-        return (
-            <div
-                key={component.name}
-                hidden={state.hidden}
-                data-halogen-field={component.component}
-                data-halogen-state={context.store.errors[component.name] ? 'invalid' : 'valid'}
-                className={cn('min-w-0', inlineLabel(component, context), span.className)}
-                style={span.style as CSSProperties}
-            >
-                <BuiltinField
-                    component={inGroup(onPage(component, operation, state.required), context)}
-                    state={state}
+        switch (component.component) {
+            // The store carries a `Hidden` field's value, which nothing shows.
+            case 'Hidden':
+                return null;
+            case 'Repeater':
+            case 'Builder':
+                return <ListItem key={component.name} component={component} place={place} context={context} />;
+            default:
+                return <FieldItem key={component.name} component={component} place={place} context={context} />;
+        }
+    });
+});
+
+type ItemProps<C> = { component: C; place: Place; context: FormContext };
+
+function FieldItem({
+    component,
+    place,
+    context,
+}: ItemProps<CustomField | Exclude<FieldComponent, ListComponent | { component: 'Hidden' }>>) {
+    const field = useFormField(context.store, component.name);
+    const { state, error } = field;
+    return (
+        <FieldBox component={component} state={state} error={error} place={place} context={context}>
+            {isCustomField(component) ? (
+                <HostField
+                    component={inGroup(onPage(component, context.operation, state.required), context)}
+                    field={field}
                     context={context}
                 />
-            </div>
-        );
-    });
+            ) : (
+                <BuiltinField
+                    component={inGroup(onPage(component, context.operation, state.required), context)}
+                    field={field}
+                    context={context}
+                />
+            )}
+        </FieldBox>
+    );
+}
+
+function ListItem({ component, place, context }: ItemProps<ListComponent>) {
+    const { store, operation } = context;
+    const state = useFormSelector(store, () => store.getField(component.name).state);
+    const error = useFormSelector(store, (form) => form.errors[component.name]);
+    const { required } = state;
+    const shown = useMemo(
+        () => inGroup(onPage(component, operation, required), context),
+        [component, operation, required, context],
+    );
+    return (
+        <FieldBox component={component} state={state} error={error} place={place} context={context}>
+            <ListField component={shown} state={state} error={error} context={context} />
+        </FieldBox>
+    );
+}
+
+function FieldBox({
+    component,
+    state,
+    error,
+    place,
+    context,
+    children,
+}: ItemProps<FormField> & { state: FieldState; error?: string; children: ReactNode }) {
+    return (
+        <div
+            hidden={state.hidden}
+            data-halogen-field={component.component}
+            data-halogen-state={error ? 'invalid' : 'valid'}
+            className={cn('min-w-0', inlineLabel(component, context), place.className)}
+            style={place.style}
+        >
+            {children}
+        </div>
+    );
+}
+
+function EntryItem({ component, place, context }: ItemProps<EntryComponent | CustomEntry>) {
+    const value = useFormSelector(context.store, (form) => form.record?.[component.name]);
+    return (
+        <div className={cn('min-w-0', place.className)} style={place.style}>
+            <Suspense fallback={<Skeleton className="h-control" />}>
+                <EntryView
+                    component={component}
+                    value={value}
+                    url={context.entryUrls[component.name]}
+                    inForm={context.operation !== 'view'}
+                />
+            </Suspense>
+        </div>
+    );
+}
+
+function CustomLayoutItem({ component, place, context }: ItemProps<CustomLayout>) {
+    const { store, operation } = context;
+    const hidden = useFormSelector(store, (form) => isHidden(component, form, operation));
+    // Each component it holds is a slot of its own, in a grid of one column.
+    const slots = useMemo(
+        () =>
+            shownComponents(component.children, operation).map((child) =>
+                renderItems([child], gridColumns({}), context),
+            ),
+        [component, operation, context],
+    );
+    return (
+        <div hidden={hidden} className={cn('min-w-0', place.className)} style={place.style}>
+            <CustomLayoutView component={component} slots={slots} />
+        </div>
+    );
+}
+
+// A layout or a content component that its conditions hide stays mounted, as its fields, which carry the conditions
+// too.
+function LayoutItem({ component, place, context }: ItemProps<LayoutComponent>) {
+    const { store, operation } = context;
+    const hidden = useFormSelector(store, (form) => isHidden(component, form, operation));
+    const inlines = 'inlineLabel' in component && !!component.inlineLabel;
+    const inner = useMemo(() => (inlines ? { ...context, inlineLabel: true } : context), [inlines, context]);
+    return (
+        <div hidden={hidden} className={cn('min-w-0', place.className)} style={place.style}>
+            <Layout component={component} context={inner} />
+        </div>
+    );
+}
+
+function ContentItem({ component, place, context }: ItemProps<ContentComponent>) {
+    const hidden = useFormSelector(context.store, (form) => isHiddenByConditions(component, form.submitted));
+    return (
+        <div hidden={hidden} className={cn('min-w-0', place.className)} style={place.style}>
+            <Content component={component} />
+        </div>
+    );
 }
 
 // Core's `pageCards`: a component that draws its own card shows as it is, and each run of the others sits in a card of
 // its own, where a section is drawn flat.
 function Cards({ components, context }: { components: Component[]; context: FormContext }) {
-    return pageCards(components, context.store.operation).map((card, index) =>
+    const { operation, columns } = context;
+    const cards = useMemo(() => pageCards(components, operation), [components, operation]);
+    const nested = useNested(context);
+    return cards.map((card, index) =>
         card.framed ? (
-            <Items
-                key={index}
-                components={card.components}
-                columns={context.columns}
-                fallback="full"
-                context={context}
-            />
+            <Items key={index} components={card.components} columns={columns} fallback="full" context={context} />
         ) : (
-            <div
-                key={index}
-                hidden={card.components.every((component) => isHidden(component, context.store))}
-                className="col-span-full min-w-0"
-            >
-                <div data-halogen-card="" className="section-card">
-                    <SectionBody>
-                        <GridLayout columns={context.columns}>
-                            <Items
-                                components={card.components}
-                                columns={context.columns}
-                                fallback="full"
-                                context={{ ...context, nested: true }}
-                            />
-                        </GridLayout>
-                    </SectionBody>
-                </div>
-            </div>
+            <Card key={index} components={card.components} context={nested} />
         ),
     );
+}
+
+function Card({ components, context }: { components: Component[]; context: FormContext }) {
+    const { store, operation, columns } = context;
+    const hidden = useFormSelector(store, (form) =>
+        components.every((component) => isHidden(component, form, operation)),
+    );
+    return (
+        <div hidden={hidden} className="col-span-full min-w-0">
+            <div data-halogen-card="" className="section-card">
+                <SectionBody>
+                    <GridLayout columns={columns}>
+                        <Items components={components} columns={columns} fallback="full" context={context} />
+                    </GridLayout>
+                </SectionBody>
+            </div>
+        </div>
+    );
+}
+
+function useNested(context: FormContext): FormContext {
+    return useMemo(() => ({ ...context, nested: true }), [context]);
 }
 
 // A section's, a tab's and a wizard step's components are laid out in the form's columns unless they set their own, and
 // those of a grid, a group, a fieldset or fused fields in their own.
 function Layout({ component, context }: { component: LayoutComponent; context: FormContext }) {
-    const { operation, errors } = context.store;
-    const laidOut = (
-        children: Component[],
-        own: ResponsiveCount | undefined,
-        context: FormContext,
-        className?: string,
-    ) => {
-        const columns = own && Object.keys(own).length > 0 ? gridColumns(own) : context.columns;
-        return (
-            <GridLayout columns={columns} className={className}>
-                <Items
-                    components={children}
-                    columns={columns}
-                    fallback={columns === context.columns ? 'full' : 1}
-                    context={context}
-                />
-            </GridLayout>
-        );
-    };
-    const ownColumns = (children: Component[], columns: ResponsiveCount | undefined, inner = context) => {
-        const all = gridColumns(columns ?? {});
-        return (
-            <GridLayout columns={all}>
-                <Items components={children} columns={all} fallback={1} context={inner} />
-            </GridLayout>
-        );
-    };
-    const invalidFields = (children: Component[]) =>
-        shownFields(children, operation).filter(({ name }) => hasError(errors, name)).length;
     switch (component.component) {
-        case 'Section': {
-            const { saveAlone, processing, uploading } = context.store;
-            const fields = shownFields(component.children, operation).map(({ name }) => name);
-            return (
-                <section.SectionLayout
-                    component={component}
-                    invalid={invalidFields(component.children) > 0}
-                    onSave={saveAlone && (() => saveAlone(fields))}
-                    saving={processing || uploading}
-                    nested={context.nested}
-                >
-                    {laidOut(component.children, component.columns, { ...context, nested: true })}
-                </section.SectionLayout>
-            );
-        }
+        case 'Section':
+            return <FormSection component={component} context={context} />;
         case 'Grid':
         case 'Group':
-            return ownColumns(component.children, component.columns);
+            return <OwnColumns components={component.children} columns={component.columns} context={context} />;
         case 'Flex':
             return (
                 <flex.FlexLayout component={component}>
@@ -423,78 +426,167 @@ function Layout({ component, context }: { component: LayoutComponent; context: F
         case 'Fieldset':
             return (
                 <fieldset.FieldsetLayout component={component}>
-                    {ownColumns(component.children, component.columns)}
+                    <OwnColumns components={component.children} columns={component.columns} context={context} />
                 </fieldset.FieldsetLayout>
             );
-        case 'FusedGroup': {
-            const fused = { ...context, fused: true };
-            return (
-                <fusedGroup.FusedGroupLayout
-                    component={component}
-                    errors={shownFields(component.children, operation).flatMap(({ name }) =>
-                        hasError(errors, name) ? [errors[name]] : [],
-                    )}
-                >
-                    {ownColumns(component.children, fusedGroup.rowColumns(component), fused)}
-                </fusedGroup.FusedGroupLayout>
-            );
-        }
-        case 'Tabs': {
-            const contained = component.contained ?? true;
-            const inner = contained ? { ...context, nested: true } : context;
-            return (
-                <Suspense fallback={<LayoutPlaceholder />}>
-                    <TabsLayout
-                        component={component}
-                        tabs={shownComponents(component.children as Component[], operation)
-                            .filter(
-                                (child): child is Extract<BuiltinComponent, { component: 'Tab' }> =>
-                                    child.component === 'Tab',
-                            )
-                            .filter((tab) => !isHidden(tab, context.store))
-                            .map((tab) => ({
-                                tab,
-                                errors: invalidFields(tab.children),
-                                count: badgeCount(tab, context.store.values),
-                            }))}
-                        renderTab={(tab) => laidOut(tab.children, tab.columns, inner)}
-                    />
-                </Suspense>
-            );
-        }
+        case 'FusedGroup':
+            return <FormFusedGroup component={component} context={context} />;
+        case 'Tabs':
+            return <FormTabs component={component} context={context} />;
         case 'Wizard':
-            return (
-                <Suspense fallback={<LayoutPlaceholder />}>
-                    <WizardLayout
-                        component={component}
-                        operation={operation}
-                        steps={shownComponents(component.children as Component[], operation)
-                            .filter(
-                                (child): child is Extract<BuiltinComponent, { component: 'Step' }> =>
-                                    child.component === 'Step',
-                            )
-                            .filter((step) => !isHidden(step, context.store))
-                            .map((step) => ({
-                                step,
-                                fields: shownFields(step.children, operation).map(({ name }) => name),
-                                errors: invalidFields(step.children),
-                            }))}
-                        renderStep={(step) => laidOut(step.children, step.columns, context)}
-                        validate={context.store.validate}
-                        validating={context.store.validating}
-                        processing={context.store.processing}
-                    />
-                </Suspense>
-            );
+            return <FormWizard component={component} context={context} />;
         case 'DateRangePicker':
             return <RangeField component={component} context={context} />;
         // Only tabs and a wizard hold a tab and a step, so one anywhere else shows its components as they are.
         case 'Tab':
         case 'Step':
-            return laidOut(component.children, component.columns, context);
+            return <LaidOut components={component.children} columns={component.columns} context={context} />;
         default:
             return unreachable(component);
     }
+}
+
+function LaidOut({
+    components,
+    columns: own,
+    context,
+}: {
+    components: Component[];
+    columns?: ResponsiveCount;
+    context: FormContext;
+}) {
+    const columns = useMemo(
+        () => (own && Object.keys(own).length > 0 ? gridColumns(own) : context.columns),
+        [own, context.columns],
+    );
+    return (
+        <GridLayout columns={columns}>
+            <Items
+                components={components}
+                columns={columns}
+                fallback={columns === context.columns ? 'full' : 1}
+                context={context}
+            />
+        </GridLayout>
+    );
+}
+
+function OwnColumns({
+    components,
+    columns: own,
+    context,
+}: {
+    components: Component[];
+    columns?: ResponsiveCount;
+    context: FormContext;
+}) {
+    const columns = useMemo(() => gridColumns(own ?? {}), [own]);
+    return renderItems(components, columns, context);
+}
+
+function FormSection({ component, context }: { component: SectionComponent; context: FormContext }) {
+    const { store, operation } = context;
+    const names = useMemo(() => fieldNames(component.children, operation), [component, operation]);
+    const invalid = useFormSelector(store, (form) => names.some((name) => hasError(form.errors, name)));
+    const saves = useFormSelector(store, (form) => form.isEditing);
+    const saving = useFormSelector(store, (form) => form.processing || form.uploading);
+    const nested = useNested(context);
+    return (
+        <section.SectionLayout
+            component={component}
+            invalid={invalid}
+            onSave={saves ? () => store.saveAlone(names) : undefined}
+            saving={saving}
+            nested={context.nested}
+        >
+            <LaidOut components={component.children} columns={component.columns} context={nested} />
+        </section.SectionLayout>
+    );
+}
+
+function FormFusedGroup({ component, context }: { component: FusedGroupComponent; context: FormContext }) {
+    const { store, operation } = context;
+    const names = useMemo(() => fieldNames(component.children, operation), [component, operation]);
+    const errors = useFormSelector(store, (form) =>
+        names.flatMap((name) => (hasError(form.errors, name) ? [form.errors[name]] : [])),
+    );
+    const columns = useMemo(() => fusedGroup.rowColumns(component), [component]);
+    const fused = useMemo(() => ({ ...context, fused: true }), [context]);
+    return (
+        <fusedGroup.FusedGroupLayout component={component} errors={errors}>
+            <OwnColumns components={component.children} columns={columns} context={fused} />
+        </fusedGroup.FusedGroupLayout>
+    );
+}
+
+function FormTabs({ component, context }: { component: TabsComponent; context: FormContext }) {
+    const nested = useNested(context);
+    const inner = (component.contained ?? true) ? nested : context;
+    const tabs = useParts(component.children as Component[], isTab, context);
+    const counts = useFormSelector(context.store, (form) => tabs.map(({ part }) => badgeCount(part, form.values)));
+    return (
+        <Suspense fallback={<LayoutPlaceholder />}>
+            <TabsLayout
+                component={component}
+                tabs={tabs.map(({ part, errors }, index) => ({ tab: part, errors, count: counts[index] }))}
+                renderTab={(tab) => <LaidOut components={tab.children} columns={tab.columns} context={inner} />}
+            />
+        </Suspense>
+    );
+}
+
+function FormWizard({ component, context }: { component: WizardComponent; context: FormContext }) {
+    const { store, operation } = context;
+    const steps = useParts(component.children as Component[], isStep, context);
+    const validating = useFormSelector(store, (form) => form.validating);
+    const processing = useFormSelector(store, (form) => form.processing);
+    return (
+        <Suspense fallback={<LayoutPlaceholder />}>
+            <WizardLayout
+                component={component}
+                operation={operation}
+                steps={steps.map(({ part, fields, errors }) => ({ step: part, fields, errors }))}
+                renderStep={(step) => <LaidOut components={step.children} columns={step.columns} context={context} />}
+                validate={store.validate}
+                validating={validating}
+                processing={processing}
+            />
+        </Suspense>
+    );
+}
+
+type SectionComponent = Extract<BuiltinComponent, { component: 'Section' }>;
+type FusedGroupComponent = Extract<BuiltinComponent, { component: 'FusedGroup' }>;
+type TabsComponent = Extract<BuiltinComponent, { component: 'Tabs' }>;
+type WizardComponent = Extract<BuiltinComponent, { component: 'Wizard' }>;
+type TabComponent = Extract<BuiltinComponent, { component: 'Tab' }>;
+type StepComponent = Extract<BuiltinComponent, { component: 'Step' }>;
+
+const isTab = (component: Component): component is TabComponent => component.component === 'Tab';
+const isStep = (component: Component): component is StepComponent => component.component === 'Step';
+
+// The tabs or the steps that show, each with its fields' names and how many of them have an error.
+function useParts<Part extends TabComponent | StepComponent>(
+    children: Component[],
+    isPart: (component: Component) => component is Part,
+    { store, operation }: FormContext,
+) {
+    const parts = useMemo(
+        () =>
+            shownComponents(children, operation)
+                .filter(isPart)
+                .map((part) => ({ part, fields: fieldNames(part.children, operation) })),
+        [children, isPart, operation],
+    );
+    const hidden = useFormSelector(store, (form) => parts.map(({ part }) => isHidden(part, form, operation)));
+    const errors = useFormSelector(store, (form) =>
+        parts.map(({ fields }) => fields.filter((name) => hasError(form.errors, name)).length),
+    );
+    return parts.map((part, index) => ({ ...part, errors: errors[index] })).filter((_, index) => !hidden[index]);
+}
+
+function fieldNames(components: Component[], operation: Operation): string[] {
+    return shownFields(components, operation).map(({ name }) => name);
 }
 
 function Content({ component }: { component: ContentComponent }) {
@@ -524,21 +616,19 @@ function Content({ component }: { component: ContentComponent }) {
     }
 }
 
-type Shown = Pick<FormStore, 'states' | 'submitted' | 'operation'>;
-
 // Over the values that the form submits.
 function isHiddenByConditions(component: LayoutComponent | CustomLayout | ContentComponent, values: FormValues) {
     return 'visibleWhen' in component || 'hiddenWhen' in component ? fieldState(component, values).hidden : false;
 }
 
 // A layout every one of whose components hides is hidden too, so that no empty layout shows.
-function isHidden(component: Component, store: Shown): boolean {
-    const { states, submitted, operation } = store;
+function isHidden(component: Component, form: FormSnapshot, operation: Operation): boolean {
+    const { states, submitted } = form;
     if (isCustomField(component)) return states.get(component.name)?.hidden ?? false;
     if (isCustomLayout(component) || (isBuiltin(component) && isLayout(component))) {
         if (isHiddenByConditions(component, submitted)) return true;
         const children = shownComponents(component.children, operation);
-        return component.children.length > 0 && children.every((child) => isHidden(child, store));
+        return component.children.length > 0 && children.every((child) => isHidden(child, form, operation));
     }
     if (!isBuiltin(component) || isEntry(component)) return false;
     if (isContent(component)) return isHiddenByConditions(component, submitted);
@@ -547,10 +637,10 @@ function isHidden(component: Component, store: Shown): boolean {
 }
 
 // In the form's order, inside layouts or not.
-function sectionHeadings(components: Component[], store: Shown): string[] {
-    return shownComponents(components, store.operation).flatMap((component) => {
-        if (!isBuiltin(component) || !isLayout(component) || isHidden(component, store)) return [];
-        const inner = sectionHeadings(component.children, store);
+function sectionHeadings(components: Component[], form: FormSnapshot, operation: Operation): string[] {
+    return shownComponents(components, operation).flatMap((component) => {
+        if (!isBuiltin(component) || !isLayout(component) || isHidden(component, form, operation)) return [];
+        const inner = sectionHeadings(component.children, form, operation);
         return component.component === 'Section' ? [component.heading, ...inner] : inner;
     });
 }

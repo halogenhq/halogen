@@ -9,7 +9,12 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - `@halogenhq/core` exports `keepSame`, which keeps the identity of the values that a response brings unchanged.
 - `@halogenhq/core` exports `yieldToWrites`, the options of a reload that a write cancels.
 - `@halogenhq/core` exports `visitOptions`, Inertia's global visit options, which a renderer passes to `createInertiaApp`.
+- `@halogenhq/core` exports `followSession`, which a renderer calls before its app, `holdUnsavedForm`, `endSession` and `isUnauthenticated`, for a session that ends under a form that isn't saved.
+- `@halogenhq/react`'s `toast` takes an `id`, and replaces the toast that shows under it.
 - `halogen::is_session_read_only`, and Go's `halogen.IsSessionReadOnly`, tell a panel's middleware that what the request writes to the session is lost.
+- `@halogenhq/react` exports `useFormSelector(store, select)`, which draws a component again once what it selects of a form changes.
+- `useFormStore` and `createFormSession` take `errors`, the errors that the page came with.
+- `@halogenhq/core` exports `changeField` and `leaveField`, what a control runs as the user changes it and leaves it.
 - A renderer's bundle can hold a Brotli copy beside a file, such as `app.js.br`, which a browser that accepts Brotli gets. The React renderer ships one for each script and stylesheet from 1 KiB.
 - The first page prefetches the code of the panel's other pages.
 - `{renderer}` in the path of an HTTP case is the ID of the renderer that drew the case's last page.
@@ -28,15 +33,23 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - The browser keeps the navigation, the user menu and the creatable resources under a hash of their contents, which every instance of a deploy shares, until they change.
 - The panel's links to a list or a dashboard carry the query that the browser remembers, so the page opens on it with one visit.
 - Go decides who may use the panel once per request.
-- The form session keeps the draft under `draftKey` and autosaves after `autosave.delay`, options that `useFormStore` takes too. `FormStore.autosave` is the last autosave's status, where it was a function.
 - A panel's requests that only read the session run side by side: the reloads that a page sends by itself, Precognition, reads that answer JSON, uploads, a discussion's messages and channel authorizations. The session lock holds for writes, page visits and the visits that the user starts on a page, such as a search.
 - A request that only reads the session doesn't extend it, so a tab with a live list or the bell logs out `SESSION_LIFETIME` minutes after its user's last visit or write. Validation as the user types doesn't extend it either.
+- A form that isn't saved keeps its page and its values when the session ends. A toast opens the login in another tab, after which the form saves.
+- Once the session has ended, a write and a request that the page sends by itself get a `401` with `{"message":"Unauthenticated."}`, where an Inertia one led to the login page.
+- `errorMessage` of `@halogenhq/core` returns `undefined` for a `401`, whose message isn't worded for the user.
 - A handler that writes the session in a request that only reads it fails the request under `APP_DEBUG` and in tests.
 - A renderer sends `X-Halogen-Save-Session: true` with each write visit and each synchronous partial one, which core's `visitOptions` does.
 - `@halogenhq/core`'s `trackRequests`, `isRequesting`, `subscribeToRequests` and `afterRequests` are `trackVisits`, `isVisiting`, `subscribeToVisits` and `afterVisits`, which follow the router's visits alone.
 - `requestJson` sends every request at once and has no `background` option, and `retryingLockedSession` is gone: a `423` shows its toast without a second try.
 - `@halogenhq/react`'s `useIsRequesting` is `useIsWriting`.
 - A step of an HTTP case sends the cookies that every step of its persona before it set.
+- The form session keeps the draft under `draftKey` and autosaves after `autosave.delay`, options that `useFormStore` takes too. A form's `autosave` is the last autosave's status, where it was a function.
+- A letter typed in a form draws its field and the fields that depend on it, in a repeater's item, a builder's block, a modal and a filter too, where it drew the whole form.
+- `useFormStore` and `createFormSession` return a `FormStore` that is one object for the form's life, with `getField` for one field and `item` for one item of a list. What the form shows is a `FormSnapshot`: read `store.values`, `store.isDirty` and the rest with `useFormSelector`, or from `store.getSnapshot()` in a handler.
+- `@halogenhq/core` keeps `resolveForm`, `itemPatches`, `validatesOnBlur`, `followers`, `derivedValues`, `runTransform` and `copyNotification` to itself, since the form session runs them.
+- A table's rows share one tooltip, one popover for the reasons of their disabled actions, and one menu for each group of their actions, where each trigger had its own.
+- A table registers the shortcut of a row action once, where each row did.
 
 ### Fixed
 
@@ -44,6 +57,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - An action that opens after another shows none of what the first read of its record.
 - A poll or a prefetch never takes the toast of a save.
 - The sidebar marks the Dashboard, and a page whose item matches its exact path, while the address has a query. An `activePattern` without a query matches the path alone.
+- A field with live validation in a repeater's item or a builder's block is validated with the save, where leaving it asked the server about the form's own field of the same name.
+- The shortcut of a row action runs on the card that has the focus, where it ran on the last card of the list.
 
 ## [0.4.0] - 2026-12-16
 

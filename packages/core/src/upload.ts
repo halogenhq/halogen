@@ -2,7 +2,8 @@
 // a renderer's form controls and modals import it, so it is an entry of its own, which the panel's shell leaves out.
 import type { UploadRequest, UploadTarget, UploadToken } from './contract.gen';
 import { isObject } from './json';
-import { errorMessage, fieldErrors, requestJson } from './writes';
+import { endSession } from './session-ended';
+import { errorMessage, fieldErrors, isUnauthenticated, requestJson } from './writes';
 
 type Upload = {
     // The panel's path, whose `uploads` route takes the file.
@@ -33,6 +34,9 @@ export async function uploadFile({ panelPath, target, field, file, signal, onPro
         data,
         signal,
         onUploadProgress: (event) => onProgress?.(event.total ? Math.round((event.loaded / event.total) * 100) : 0),
+    }).catch((failure: unknown) => {
+        if (isUnauthenticated(failure)) endSession();
+        throw failure;
     });
     return token;
 }

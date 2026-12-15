@@ -9,9 +9,10 @@ import {
 } from '@inertiajs/core';
 import { createValidator, toSimpleValidationErrors, type ValidationConfig, type Validator } from 'laravel-precognition';
 import { shownFields, type FormField } from './components';
-import type { FieldState } from './expr';
+import { itemReader } from './form-item';
 import { keepEdits, keepLater, mergeConflict, mergeSaved, type FieldConflict } from './form-merge';
 import { mergePatches, movedPaths, resolveForm, stepPatch, withStateValue } from './form-patches';
+import { fieldReader, type AutosaveStatus, type FormSnapshot, type FormStore } from './form-store';
 import {
     copyNotification,
     derivedValues,
@@ -19,12 +20,23 @@ import {
     initialValues,
     isLocked,
     runTransform,
+    transformState,
     type FormValues,
 } from './form-values';
 import type { Translator } from './i18n';
-import { sameJson } from './json';
+import { sameItems, sameValues } from './json';
+import { keepLast } from './keep-last';
 import { rememberDraft, restoreDraft } from './remember';
-import { errorMessage, failed, isVisiting, isWriting, requestJson, subscribeToVisits } from './writes';
+import { endSession } from './session-ended';
+import {
+    errorMessage,
+    failed,
+    isUnauthenticated,
+    isVisiting,
+    isWriting,
+    requestJson,
+    subscribeToVisits,
+} from './writes';
 import type {
     Component,
     Conflict,
@@ -41,88 +53,6 @@ import type {
 
 // How long after the last change the draft is remembered, since each write clones and encrypts the whole page.
 export const DRAFT_PAUSE = 500;
-
-// A failed save leaves the form's changes unsaved.
-export type AutosaveStatus = 'saving' | 'saved' | 'failed';
-
-// A form's state as its fields read it, which a renderer binds to its own framework from the session's snapshot.
-export type FormStore = {
-    components: Component[];
-    operation: Operation;
-    // What the form's entries show: the record's values, or a repeater item's or a modal's fill.
-    record?: Record<string, unknown>;
-    // The fields the page shows, inside layouts or not: built-ins and the host's.
-    fields: FormField[];
-    values: FormValues;
-    // What each field's conditions and the live fields' `patches` make of it.
-    states: Map<string, FieldState>;
-    // What the live fields' state hooks changed of how the page shows each field, by field, or by an item's
-    // field's path, as `sections.2.data.title`.
-    patches: Record<string, FieldPatch>;
-    // Sends the form's state for the live field `name`'s state hook, at once, once its value has stopped
-    // changing for `wait` milliseconds, or with `Infinity`, once `flushState` sends it. Only the answer to the latest
-    // request applies, and never to a field the user edited since. A save sends the waiting change first and waits for
-    // the answers, and a change waits for a save, whose record replaces the values that it would send.
-    updateState?: (name: string, wait?: number) => void;
-    flushState?: (name: string) => void;
-    // The item at each index `i` of the list field `list` is the one that was at `from[i]`, or a new one at `-1`, as a
-    // reorder, an insert, a clone or a delete leaves it. The patches under the items follow them, and so does what an
-    // answer to a request sent before says of them.
-    moveItems: (list: string, from: number[]) => void;
-    // The values the form would submit now, which the conditions of a layout or a callout read.
-    submitted: FormValues;
-    // The server's errors, and the error of each field whose conditions never settle.
-    errors: Record<string, string>;
-    // Shows these errors in place of the server's, as a save's would show.
-    setErrors: (errors: Record<string, string>) => void;
-    isDirty: boolean;
-    processing: boolean;
-    // A save waits for every upload, whose token isn't in the form until it ends.
-    uploading: boolean;
-    // Counts an upload as pending until the returned function ends it.
-    trackUpload: () => () => void;
-    // Writes the value the user gave a field, and the fields that still follow it derive theirs.
-    setValue: (name: string, value: FormDataConvertible) => void;
-    // `wrap` places the values in a larger body, such as a bulk action's beside its selection.
-    submit: (
-        method: 'post' | 'patch',
-        url: string,
-        options?: UseFormSubmitOptions,
-        wrap?: (values: FormValues) => object,
-    ) => void;
-    // Saves the fields `only` alone through the endpoint, as a section's `saveSection` does, and keeps the user's
-    // changes to the others, unsaved. Only an edit page with an endpoint has it.
-    saveAlone?: (only: string[]) => void;
-    // Where the last autosave is, until the user saves the form.
-    autosave: AutosaveStatus | null;
-    // The fields that both this form and a save that overtook it changed, which wait for the user's choice.
-    conflicts: FieldConflict[];
-    // Takes their values of the conflicting fields `theirs` names, keeps this form's of the others, and saves.
-    resolveConflicts: (theirs: string[]) => void;
-    dismissConflicts: () => void;
-    // Merges the record as another user's save left it, which the edit page reloaded alone (D55), from `snapshot`, the
-    // values when the reload began. The form takes the record's version once no field conflicts, so that a save before
-    // the user chooses still meets the version check. Only an edit page with an endpoint has it.
-    mergeRecord?: (record: Record<string, unknown>, snapshot: FormValues) => void;
-    recordConflicts: FieldConflict[];
-    // Takes their values of the `recordConflicts` that `theirs` names and the record's version, without saving.
-    resolveRecordConflicts: (theirs: string[]) => void;
-    // Validates the fields `only` against the save's rules through Precognition (D29), and runs `onValid` once none has
-    // an error, after taking what a wizard step's validation hook changed.
-    validate?: (only: string[], onValid: () => void) => void;
-    // Validates the field `name` as the user leaves it, when its value changed since the server last saw it. An
-    // action's modal wraps its input under other names than its fields', so its fields wait for the run.
-    validateField?: (name: string) => void;
-    validating: boolean;
-    // `undefined` when the page doesn't show the action. One that the browser runs alone always shows, but one that
-    // sets a field the page leaves read-only.
-    actionState: (action: FormAction) => RecordActionState | undefined;
-    // The browser runs a `transform` alone. Any other action posts the form's state to the `actions` endpoint, and the
-    // form takes its answer as a live field's, shows its toast and follows its redirect.
-    runAction: (action: FormAction) => void;
-    // The action that runs on the server, which keeps the others from running.
-    runningAction: string | null;
-};
 
 // Where a save goes, which Precognition asks too, with `wrap` placing the values in a larger body.
 export type FormEndpoint = {
@@ -142,6 +72,8 @@ export type FormSessionOptions = {
     components: Component[];
     operation: Operation;
     record?: Record<string, unknown>;
+    // Those that the page came with, until the form's own.
+    errors?: Record<string, string>;
     endpoint?: FormEndpoint;
     live?: LiveEndpoint;
     actions?: ActionsEndpoint;
@@ -155,10 +87,8 @@ export type FormSessionOptions = {
     notify: (notification: Notification) => void;
 };
 
-export type FormSession = {
-    subscribe: (listener: () => void) => () => void;
-    getSnapshot: () => FormStore;
-    // Takes the latest options without telling the listeners, as a render does; the methods read them when they run.
+export type FormSession = FormStore & {
+    // The methods read the latest when they run, and the listeners hear only of one that changes what the form shows.
     setOptions: (options: FormSessionOptions) => void;
 };
 
@@ -177,24 +107,11 @@ type Submission = {
 // flashes a `conflict` (D24), which the form merges, saving again when no field conflicts.
 export function createFormSession(initial: FormSessionOptions): FormSession {
     let options = initial;
-    let shown = {
-        components: options.components,
-        operation: options.operation,
-        fields: shownFields(options.components, options.operation),
-    };
-    const fieldsOf = () => {
-        if (shown.components !== options.components || shown.operation !== options.operation) {
-            shown = {
-                components: options.components,
-                operation: options.operation,
-                fields: shownFields(options.components, options.operation),
-            };
-        }
-        return shown.fields;
-    };
+    const shown = keepLast(shownFields);
+    const fieldsOf = () => shown(options.components, options.operation);
 
-    const start = initialValues(shown.fields, options.record);
-    let values = options.draft ? drafted(shown.fields, start, options.draft) : start;
+    const start = initialValues(fieldsOf(), options.record);
+    let values = options.draft ? drafted(fieldsOf(), start, options.draft) : start;
     // Inertia's form keeps `defaults` for `isDirty`, and the form its own `base` to merge from, which a save that lands
     // on another page leaves behind.
     let defaults = start;
@@ -221,7 +138,7 @@ export function createFormSession(initial: FormSessionOptions): FormSession {
     // The moves of lists' items since the oldest request in flight, each after the edit it counts as: an answer to a
     // request sent before names the items by where they were.
     let moves: { edit: number; list: string; from: number[] }[] = [];
-    let following = followers(shown.fields, values);
+    let following = followers(fieldsOf(), values);
     // A save that waits for the save it merged, or for the live changes, validations, actions and visits before it.
     let resubmit: Submission | null = null;
     let last: Submission | null = null;
@@ -237,9 +154,13 @@ export function createFormSession(initial: FormSessionOptions): FormSession {
     let stopFollowing: (() => void) | undefined;
     let revision = 0;
 
-    const emit = () => {
+    const publish = () => {
         revision++;
         for (const listener of listeners) listener();
+    };
+
+    const emit = () => {
+        publish();
         pump();
     };
 
@@ -284,7 +205,7 @@ export function createFormSession(initial: FormSessionOptions): FormSession {
         draftTimer = undefined;
         const { draftKey, record } = options;
         if (draftKey === undefined || listeners.size === 0) return;
-        const unsaved = !processing && !sameJson(values, defaults);
+        const unsaved = !processing && !sameValues(values, defaults);
         if (!unsaved && !restoreDraft(draftKey, record?.version)) return;
         rememberDraft(draftKey, fieldsOf(), unsaved ? values : null, record?.version);
     };
@@ -326,27 +247,8 @@ export function createFormSession(initial: FormSessionOptions): FormSession {
         autosaveTimer = setTimeout(saveOnItsOwn, options.autosave?.delay);
     };
 
-    let memo: {
-        fields: FormField[];
-        values: FormValues;
-        operation: Operation;
-        patches: Record<string, FieldPatch>;
-        resolved: ReturnType<typeof resolveForm>;
-    } | null = null;
-    const resolved = () => {
-        const fields = fieldsOf();
-        const { operation } = options;
-        if (
-            !memo ||
-            memo.fields !== fields ||
-            memo.values !== values ||
-            memo.operation !== operation ||
-            memo.patches !== patches
-        ) {
-            memo = { fields, values, operation, patches, resolved: resolveForm(fields, values, operation, patches) };
-        }
-        return memo.resolved;
-    };
+    const resolve = keepLast(resolveForm);
+    const resolved = () => resolve(fieldsOf(), values, options.operation, patches);
 
     const replaceErrors = (next: Record<string, string>) => {
         errors = next;
@@ -390,6 +292,15 @@ export function createFormSession(initial: FormSessionOptions): FormSession {
         emit();
     };
 
+    const tellRefusal = (refusal: unknown) =>
+        options.notify({ status: 'danger', title: errorMessage(refusal) ?? options.t('errors.error') });
+
+    // The renderer tells of the network's failures itself.
+    const tellFailure = (failure: unknown) => {
+        if (isUnauthenticated(failure)) endSession();
+        else if (failure instanceof HttpResponseError) tellRefusal(failure);
+    };
+
     const sendChange = () => {
         const { live } = options;
         const name = changed;
@@ -407,8 +318,7 @@ export function createFormSession(initial: FormSessionOptions): FormSession {
                 if (request === latest) applyPatch(patch, sent);
             })
             .catch((failure: unknown) => {
-                if (request !== latest || !(failure instanceof HttpResponseError)) return;
-                options.notify({ status: 'danger', title: errorMessage(failure) ?? options.t('errors.error') });
+                if (request === latest) tellFailure(failure);
             })
             .finally(() => {
                 asking--;
@@ -427,6 +337,7 @@ export function createFormSession(initial: FormSessionOptions): FormSession {
     };
 
     const updateState = (name: string, wait?: number) => {
+        if (!options.live) return;
         const other = waiting && waiting.name !== name ? waiting.name : null;
         clearTimeout(waiting?.timer);
         waiting = null;
@@ -466,10 +377,9 @@ export function createFormSession(initial: FormSessionOptions): FormSession {
     };
 
     const actionState = (action: FormAction): RecordActionState | undefined => {
-        const transform = action.transform;
-        if (!transform) return options.actions?.states[action.name];
-        if (transform.type === 'copy') return {};
-        return options.operation === 'view' ? undefined : { disabled: isFieldLocked(transform.field) };
+        return action.transform
+            ? transformState(action.transform, options.operation, isFieldLocked)
+            : options.actions?.states[action.name];
     };
 
     const runAction = (action: FormAction) => {
@@ -501,10 +411,7 @@ export function createFormSession(initial: FormSessionOptions): FormSession {
                 if (result.notification) options.notify(result.notification);
                 if (result.redirect) router.visit(result.redirect);
             })
-            .catch((failure: unknown) => {
-                if (!(failure instanceof HttpResponseError)) return;
-                options.notify({ status: 'danger', title: errorMessage(failure) ?? options.t('errors.error') });
-            })
+            .catch(tellFailure)
             .finally(() => {
                 // The patch has applied, so a save that waited for the action sends the values it set.
                 runningAction = null;
@@ -631,10 +538,9 @@ export function createFormSession(initial: FormSessionOptions): FormSession {
     // A validation that the server refuses rather than answers, such as a policy's denial or a locked record's 409,
     // shows its message, where Precognition would otherwise throw it.
     const refusals = (): ValidationConfig => {
-        const refused = (response: { data: unknown }) =>
-            options.notify({ status: 'danger', title: errorMessage(response.data) ?? options.t('errors.error') });
+        const refused = (response: { data: unknown }) => tellRefusal(response.data);
         return {
-            onUnauthorized: refused,
+            onUnauthorized: () => endSession(),
             onForbidden: refused,
             onNotFound: refused,
             onConflict: refused,
@@ -643,6 +549,7 @@ export function createFormSession(initial: FormSessionOptions): FormSession {
     };
 
     const validate = (only: string[], onValid: () => void) => {
+        if (!options.endpoint) return onValid();
         const sent = edits.count;
         precognition().validate({
             only,
@@ -656,8 +563,11 @@ export function createFormSession(initial: FormSessionOptions): FormSession {
     };
 
     // Precognition holds its requests back as the user moves on, and sends a value only once it changed since the
-    // server last saw it.
+    // server last saw it. An action's modal wraps its input under other names than its fields', so its fields wait for
+    // the run.
     const validateField = (name: string) => {
+        const { endpoint } = options;
+        if (!endpoint || endpoint.wrap) return;
         precognition().validate(name, resolved().values[name], refusals());
     };
 
@@ -670,8 +580,9 @@ export function createFormSession(initial: FormSessionOptions): FormSession {
     };
 
     const saveAlone = (only: string[]) => {
-        const { endpoint } = options;
-        if (endpoint) send({ method: 'patch', url: `${endpoint.url}?_section=1`, options: endpoint.options, only });
+        const { endpoint, operation } = options;
+        if (!endpoint || operation !== 'edit') return;
+        send({ method: 'patch', url: `${endpoint.url}?_section=1`, options: endpoint.options, only });
     };
 
     // Without a toast and where the page was scrolled, keeping what the user types meanwhile, unsaved. A failed one waits
@@ -683,7 +594,7 @@ export function createFormSession(initial: FormSessionOptions): FormSession {
             waitForAutosave();
             return;
         }
-        if (uploads > 0 || conflicts.length > 0 || sameJson(values, defaults)) return;
+        if (uploads > 0 || conflicts.length > 0 || sameValues(values, defaults)) return;
         const finish = (status: AutosaveStatus) => {
             autosaved = status;
             emit();
@@ -698,6 +609,7 @@ export function createFormSession(initial: FormSessionOptions): FormSession {
                 preserveScroll: true,
                 onSuccess: (page) => finish(failed(page) ? 'failed' : 'saved'),
                 onError: () => finish('failed'),
+                onHttpException: () => finish('failed'),
                 onNetworkError: () => {
                     finish('failed');
                     return false;
@@ -732,7 +644,14 @@ export function createFormSession(initial: FormSessionOptions): FormSession {
     };
 
     const mergeRecord = (record: Record<string, unknown>, snapshot: FormValues) => {
-        const merge = mergeSaved({ fields: fieldsOf(), base, snapshot, latest: values, theirs: record });
+        if (!options.endpoint || options.operation !== 'edit') return;
+        const merge = mergeSaved({
+            fields: fieldsOf(),
+            base,
+            snapshot,
+            latest: values,
+            theirs: record,
+        });
         const next = record.version as Conflict['version'] | undefined;
         if (merge.conflicts.length === 0) {
             version = next;
@@ -757,52 +676,44 @@ export function createFormSession(initial: FormSessionOptions): FormSession {
         emit();
     };
 
-    let snapshot: FormStore | undefined;
-    let snapshotKey: unknown[] = [];
-    const getSnapshot = (): FormStore => {
-        const { components, operation, record, endpoint, live, actions, t } = options;
-        const key = [revision, components, operation, record, actions?.states, !!endpoint, !!live, !!endpoint?.wrap, t];
-        if (snapshot && key.every((part, index) => Object.is(part, snapshotKey[index]))) return snapshot;
-        snapshotKey = key;
+    const readSnapshot = (): FormSnapshot => {
+        const { components, operation, record, endpoint, t } = options;
         const { states, unsettled, values: submitted } = resolved();
-        const editing = !!endpoint && operation === 'edit';
-        snapshot = {
+        return {
             components,
             operation,
             record,
+            siblings: [],
             fields: fieldsOf(),
             values,
             states,
             patches,
-            updateState: live ? updateState : undefined,
-            flushState: live ? flushState : undefined,
-            moveItems,
             submitted,
-            // A field whose conditions never settle is left out, as the server rejects it.
-            errors: { ...Object.fromEntries(unsettled.map((name) => [name, t('forms.unsettled')])), ...errors },
-            setErrors: replaceErrors,
-            isDirty: !sameJson(values, defaults),
+            // A field whose conditions never settle is left out of what the form submits, as the server rejects it.
+            errors:
+                unsettled.length === 0 && !options.errors
+                    ? errors
+                    : {
+                          ...Object.fromEntries(unsettled.map((name) => [name, t('forms.unsettled')])),
+                          ...options.errors,
+                          ...errors,
+                      },
+            isDirty: !sameValues(values, defaults),
+            isEditing: !!endpoint && operation === 'edit',
             processing,
             uploading: uploads > 0,
-            trackUpload,
-            setValue,
-            submit,
-            saveAlone: editing ? saveAlone : undefined,
+            validating,
             autosave: autosaved,
             conflicts,
-            resolveConflicts,
-            dismissConflicts,
-            mergeRecord: editing ? mergeRecord : undefined,
             recordConflicts,
-            resolveRecordConflicts,
-            validate: endpoint ? validate : undefined,
-            validateField: endpoint && !endpoint.wrap ? validateField : undefined,
-            validating,
-            actionState,
-            runAction,
             runningAction,
         };
-        return snapshot;
+    };
+
+    let snapshot: { revision: number; form: FormSnapshot } | undefined;
+    const getSnapshot = () => {
+        if (snapshot?.revision !== revision) snapshot = { revision, form: readSnapshot() };
+        return snapshot.form;
     };
 
     const subscribe = (listener: () => void) => {
@@ -828,10 +739,46 @@ export function createFormSession(initial: FormSessionOptions): FormSession {
     };
 
     const setOptions = (next: FormSessionOptions) => {
+        const shows = ({ components, operation, record, errors, endpoint, actions, t }: FormSessionOptions) => [
+            components,
+            operation,
+            record,
+            errors,
+            !!endpoint,
+            actions?.states,
+            t,
+        ];
+        const isShown = !sameItems(shows(options), shows(next));
         options = next;
+        if (isShown) publish();
     };
 
-    return { subscribe, getSnapshot, setOptions };
+    const store: FormStore = {
+        subscribe,
+        getSnapshot,
+        getField: fieldReader(getSnapshot),
+        item: itemReader(
+            () => store,
+            () => options,
+        ),
+        setValue,
+        setErrors: replaceErrors,
+        submit,
+        saveAlone,
+        updateState,
+        flushState,
+        moveItems,
+        validate,
+        validateField,
+        trackUpload,
+        actionState,
+        runAction,
+        resolveConflicts,
+        dismissConflicts,
+        mergeRecord,
+        resolveRecordConflicts,
+    };
+    return { ...store, setOptions };
 }
 
 // The draft's values, as if the user had typed them: a field that follows the one it derives from takes its derived
