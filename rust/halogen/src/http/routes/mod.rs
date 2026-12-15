@@ -33,6 +33,7 @@ use crate::http::precognition::{self, HandlePrecognitiveRequests};
 use crate::import::{Importer, MAX_BYTES};
 use crate::navigation::SIDEBAR_COOKIE;
 use crate::page::{AnyPage, Page};
+use crate::public_file::PublicFile;
 use crate::renderer::namespace;
 use crate::rich_content;
 use crate::tenancy::{PARENT, PARENT_KEY};
@@ -156,6 +157,15 @@ pub(crate) fn custom_page_routes<P: CustomPage, I: PanelId>(route: &mut Router, 
 pub(crate) fn assets<R: Renderer>(route: &mut Router) {
     route
         .get(&format!("/vendor/{}/{{*path}}", namespace(R::ID)), assets::show::<R>)
+        .middleware(compression());
+}
+
+// At the file's own URL, where a route answers before the framework's static files, which go out uncompressed and with
+// no `Cache-Control`.
+pub(crate) fn public_file(route: &mut Router, file: PublicFile) {
+    let url = file.url().to_owned();
+    route
+        .get(&url, move |request: Request| assets::public(file, request))
         .middleware(compression());
 }
 
