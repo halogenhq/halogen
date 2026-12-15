@@ -1,6 +1,6 @@
 ---
 title: "@halogenhq/react"
-description: React renderer components, layout types, hooks, primitives and notification exports for application components.
+description: The components, patterns, primitives, hooks and toasts that the React renderer exports for your own components.
 type: reference
 related:
   - shared/javascript-core
@@ -9,13 +9,13 @@ related:
   - shared/themes
 ---
 
-Use `@halogenhq/react` to build components that run inside a Halogen page.
+Use `@halogenhq/react` to build components that run inside a Halogen page. They draw the same parts that the panel draws.
 
 | Import from | What you need |
 |---|---|
-| `@halogenhq/react` | [Pages and forms](#pages-and-data), [patterns](#patterns), [primitives](#primitives), [hooks](#hooks) and [toasts](#notifications-and-styles) |
-| [`@halogenhq/core`](javascript-core.md#contract-and-component-types) | Wire types and the props your custom components receive |
-| [`@halogenhq/react/app.css`](themes.md#import-the-renderer-stylesheet) | Panel styles for your theme |
+| `@halogenhq/react` | [Pages and forms](#pages-and-data), [patterns](#patterns), [primitives](#primitives), [hooks](#hooks) and [toasts](#toasts) |
+| [`@halogenhq/core`](javascript-core.md#contract-and-component-types) | Wire types, formatters, colors and the props your components receive |
+| [`@halogenhq/react/app.css`](#styles) | The panel's styles, for your theme |
 
 ## Package use
 
@@ -25,47 +25,99 @@ Install both packages at the release your panel uses.
 npm install --save-dev @halogenhq/core @halogenhq/react
 ```
 
-Keep the [browser import map’s entries](renderer-contract.md#the-import-map) external in the generated [asset module](asset-module-contract.md#shared-imports) build. This lets your components share the panel’s runtime. Call hooks that depend on Inertia page props or the persistent layout inside that context.
+Keep the [browser import map's entries](renderer-contract.md#the-import-map) external in the generated [asset module](asset-module-contract.md#shared-imports) build, so your components share the panel's runtime. The hooks read Inertia's page props and the persistent layout. Call them from components that the panel renders.
 
-## Pages and data
+## Pages and forms [#pages-and-data]
 
 | Export | Purpose |
 |---|---|
-| `AppLayout` | Provides the persistent panel layout |
+| `AppLayout` | The persistent panel layout |
 | `LayoutProps` | Types the title, heading, description, breadcrumbs, actions, header filters and maximum content width |
-| `CustomPage<P>` | Types a [custom page](custom-pages.md) that receives `CustomPageProps<P>` and can supply a `layout` callback |
-| `DataTable`, `EmbeddedTable` | Renders a server-driven table. `EmbeddedTable` types its `embedded` prop, including the query namespace and the page prop to reload. |
-| `useFormStore`, `UseFormStoreOptions` | Creates the store that holds the state a form’s fields read and write. `UseFormStoreOptions` types the options object. |
-| `FormRenderer` | Draws the form’s schema using the store you pass as `store` |
+| `CustomPage<P>` | Types a [custom page](custom-pages.md), which receives `CustomPageProps<P>` and can set a `layout` callback |
+| `useFormStore`, `UseFormStoreOptions` | Creates the store that a form's fields read and write |
+| `FormRenderer` | Draws a form's schema over the store you pass as `store` |
 | `Icon` | Draws a Lucide or registered custom [icon](icons.md) by its schema name |
-| `UnknownComponent` | Names a missing component or one that failed to load |
+| `UnknownComponent` | Names a component that is missing or failed to load |
 
-A custom page’s [layout callback](custom-pages.md#configure-the-layout) returns `LayoutProps`. The renderer places the server’s authorized header actions after your page’s actions.
+A custom page's [layout callback](custom-pages.md#configure-the-layout) returns `LayoutProps`. The renderer places the server's authorized header actions after your page's actions.
 
-Call `useFormStore({ components, operation, record, endpoint, live, actions, draft })`. Only `components` and `operation` are required. Pass the result to `<FormRenderer store={store} resourceUrl={resourceUrl} />`. The hook binds [core’s](javascript-core.md) `createFormSession` to React and keeps edits across renders.
+Call `useFormStore({ components, operation, record, endpoint, live, actions, draft })`. Only `components` and `operation` are required. Pass the result to `<FormRenderer store={store} resourceUrl={resourceUrl} />`. The hook binds [core's](javascript-core.md#feature-entries) `createFormSession` to React and keeps edits across renders.
 
 ## Patterns
 
-Each pattern combines controls for one part of a page. The package exports the types alongside the components. Check the installed declarations for each component’s props.
+A pattern draws one part of a page. Each is the component that the panel's own pages use, with its spacing, states and [CSS hooks](css-hooks.md). The package exports the types beside the components, and the installed declarations give every prop.
 
 | Export | What the user sees |
 |---|---|
 | `PageHeader` | Breadcrumbs, heading, description, actions and filters |
-| `Section`, `SectionVariant` | Content under a heading, with optional description and actions |
-| `Toolbar`, `ToolbarItem` | Actions that move into an overflow menu when space runs out |
-| `ActionButton`, `ActionAppearance` | A button in the action’s schema colour |
-| `FilterTrigger`, `FilterChip` | A filter button with the active count and optional removable chips |
-| `SelectionBar` | Controls for selected records |
-| `EmptyState` | A title, explanation and actions when a region has no content |
+| [`Section`](#sections), `SectionProps`, `SectionVariant` | Content under a title, with a description, actions, a footer and a toggle |
+| [`ActionButton`](#action-buttons), `ActionButtonProps` | A button, link, icon or badge in a schema color |
+| [`FilterButton`, `FilterChips`](#filters), `FilterChip` | The button that opens filters, and a removable chip for each active one |
+| `Toolbar`, `ToolbarItem` | Actions that move into a **More** menu when the row runs out of room |
+| `SelectionBar` | The count of selected records, with their actions |
+| `StickyActionBar` | Form actions that stay at the bottom of the window |
+| `EmptyState` | An icon, title, description and actions where a region has no content |
 | `Banner`, `BannerTone` | A message across a region |
-| `DescriptionList`, `DescriptionItem` | Labels paired with their values |
-| `StickyActionBar` | Form actions that stay at the bottom of the viewport |
-| `StatusBadge` | Status text with a tint and an optional icon |
-| `ResponsiveDialog`, `ResponsiveDialogContent` | A centred dialog or a bottom sheet below the `sm` breakpoint |
+| `DescriptionList`, `DescriptionItem` | Labels beside their values |
+| `StatusBadge` | Status text on its color's tint, with an optional icon |
+| [`ResponsiveDialog`, `ResponsiveDialogContent`](#dialogs-and-sheets) | A centered dialog, or a bottom sheet below the `sm` breakpoint |
+
+A [custom column](custom-components.md#draw-a-column-or-entry) draws its cell alone, since the table supplies the header. This one shows the stock as a status.
+
+```tsx {title="resources/js/halogen/components/stock-level.tsx"}
+import type { CustomColumnProps } from '@halogenhq/core';
+import { StatusBadge } from '@halogenhq/react';
+
+export default function StockLevel({ value }: CustomColumnProps<unknown, number>) {
+    if (value === null) return null;
+    return <StatusBadge color={value > 0 ? 'success' : 'danger'}>{value}</StatusBadge>;
+}
+```
+
+### Sections
+
+`Section` draws the card of a form or an infolist section. Its `title` names the section as a group for assistive technology, and `headingLevel={3}` sets the title a level down inside another section.
+
+| Prop | Effect |
+|---|---|
+| `variant` | `card` by default, `compact` for tighter padding or `flat` without a card |
+| `secondary` | Puts a card on the inset surface |
+| `aside` | Sets the title beside the content once the section is wide enough for both |
+| `collapsible` | Adds a toggle at the header's end |
+| `open`, `defaultOpen`, `onOpenChange` | Control the toggle, or set how it starts |
+
+A collapsed section keeps its content mounted, so its fields still submit.
+
+### Action buttons
+
+`ActionButton` draws an action's trigger. It takes `Button`'s props, with these in place of `variant`.
+
+| Prop | Values |
+|---|---|
+| `view` | `button` by default, `link`, `iconButton` or `badge` |
+| `size` | `xs`, `sm` by default, `md` or `lg`, which follow the [density](design-tokens.md#density) |
+| `color` | A built-in color, or `custom:<name>` for one that the panel registers |
+| `outlined` | Draws the color as an outline on the neutral surface |
+
+Without a color, a button takes the neutral outline. Give an `iconButton` an `aria-label`. Return a promise from `onClick` to keep the button pending until it settles. Until then it ignores further presses, and after a second it announces the wait in the panel's language.
+
+```tsx
+<ActionButton color="success" onClick={() => restock(product)}>
+    Restock
+</ActionButton>
+```
+
+### Filters
+
+`FilterButton` takes the `count` of active filters and shows it after its label. `FilterChips` takes `chips`, each with a `key`, a `label` and an `onRemove` callback. A chip with no `onRemove` stays, as a fixed filter's does. Children follow the chips, such as a button that clears them all.
+
+### Dialogs and sheets
+
+`DialogContent` and `SheetContent` name their close button in the panel's language and carry its CSS hook. Set `showCloseButton={false}` to leave the button out. Use them inside `Dialog` and `Sheet`, or use `ResponsiveDialog` with `ResponsiveDialogContent` for a dialog that becomes a bottom sheet on a phone.
 
 ## Primitives
 
-Compose controls from these exports. The panel’s import map has no entries for direct `@ui-sdk/*` imports.
+Compose other controls from these exports. The panel's import map has no entries for `@ui-sdk/*`, so import them from here.
 
 | Use | Primitive families |
 |---|---|
@@ -74,39 +126,21 @@ Compose controls from these exports. The panel’s import map has no entries for
 | Fields and actions | `Button`, `Checkbox`, `Combobox`, `Field`, `Input`, `InputGroup`, `Label`, `RadioGroup`, `Select`, `Switch`, `Textarea`, `ToggleGroup` |
 | Dialogs and menus | `AlertDialog`, `Dialog`, `DropdownMenu`, `Popover`, `Sheet`, `Tooltip` |
 
-Import named parts such as `CardHeader`, `CardContent`, `DialogTitle`, `DialogDescription`, `FieldError` and `ComboboxItem` from the same entry. `useComboboxAnchor` returns a ref for the combobox anchor.
-
-In a [custom column](custom-components.md#draw-a-column-or-entry), the table supplies the header. The cell draws the stock value in a badge.
-
-```tsx {title="resources/js/halogen/components/stock-level.tsx"}
-import type { CustomColumnProps } from '@halogenhq/core';
-import { Badge } from '@halogenhq/react';
-
-export default function StockLevel({ value }: CustomColumnProps) {
-    return <Badge variant="outline">{String(value ?? '')}</Badge>;
-}
-```
+Named parts such as `CardHeader`, `DialogTitle`, `FieldError` and `ComboboxItem` come from the same entry. `useComboboxAnchor` returns a ref for the combobox anchor.
 
 ## Hooks
 
 | Export | What it does |
 |---|---|
-| `useTranslator` | Returns the translator for the page’s [catalog](catalog.md#browser-translation) |
-| `useFormattingLocale`, `useTimeZone` | Read the panel’s locale for numbers and dates and its time zone for this request |
-| `useAppearance`, `Appearance` | Read and change the light, dark or system preference |
+| `useTranslator` | Returns the translator for the page's [catalog](catalog.md#browser-translation) |
+| `useFormattingLocale`, `useTimeZone` | Read the panel's locale for numbers and dates, and the request's time zone |
 | `useIsRequesting` | Reports whether an Inertia request is in flight |
-| `useBulkSelection`, `BulkSelection` | Tracks selected rows across table pages |
-| `useFilterLabels`, `FilterLabels` | Looks up labels by filter name and value |
-| `useFocusFirstError` | Focuses the first invalid control after validation fails |
-| `useInitials` | Returns a function that takes avatar initials from the first two words of a name |
-| `useQueryKey` | Reads and writes the open tab or wizard step in a URL query parameter |
-| `useRouteFocus` | Focuses the heading and announces the title after navigation to another page |
 | `useUnsavedChanges` | Prompts before leaving a dirty form when the panel enables alerts |
-| `useIsBelow` | Checks whether the viewport is narrower than a breakpoint |
+| `useIsBelow` | Reports whether the window is narrower than a breakpoint |
 
-## Notifications and styles
+## Toasts
 
-Pass a `Notification` to `toast` to show it in the panel’s toaster. The function returns a `Promise<void>`.
+Pass a `Notification` to `toast` to show it in the panel's toaster. The function returns a `Promise<void>`.
 
 ```ts {title="resources/js/halogen/stock-feedback.ts"}
 import { toast } from '@halogenhq/react';
@@ -116,12 +150,17 @@ export function showStockSaved(): Promise<void> {
 }
 ```
 
-In a translated application, put the message in your catalog. For a server write, let the panel display the [flashed notifications](flash-and-errors.md#flash-keys) in order. A second call to `toast` would repeat the message.
+In a translated application, put the message in your catalog. For a server write, let the panel show the [flashed notifications](flash-and-errors.md#flash-keys) in order. A second call to `toast` would repeat the message.
 
-Import `@halogenhq/react/app.css` in your theme so its utilities use the panel’s [design tokens](design-tokens.md). The panel loads [`@halogenhq/core/fonts.css`](javascript-core.md#css-and-catalog-entries) alongside the theme.
+## Styles
+
+Import `@halogenhq/react/app.css` [in your theme](themes.md#import-the-renderer-stylesheet) so its utilities read the panel's [design tokens](design-tokens.md). The panel loads [`@halogenhq/core/fonts.css`](javascript-core.md#css-and-catalog-entries) beside the theme.
+
+Compose the patterns rather than their classes. A pattern's class names and markup belong to the renderer and change with it. [CSS hooks](css-hooks.md) are the selectors that stay.
 
 ## See also
 
 - How-to · [Draw custom components](custom-components.md)
 - Reference · [CSS hooks](css-hooks.md)
+- Reference · [Design tokens](design-tokens.md)
 - Testing · [Test frontend contracts and accessibility](frontend-conformance.md)

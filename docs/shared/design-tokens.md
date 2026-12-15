@@ -1,6 +1,6 @@
 ---
 title: "Design tokens and styling primitives"
-description: Light and dark colors, spacing, typography, density, motion and layering primitives used by every renderer.
+description: Light and dark colors, color tones, spacing, typography, density, motion and layering primitives used by every renderer.
 type: reference
 related:
   - shared/themes
@@ -16,7 +16,7 @@ An application theme imports the renderer's stylesheet. A renderer imports Tailw
 
 | Entry | Provides |
 |---|---|
-| `@halogenhq/core/tokens.css` | Values for light, dark, density and motion |
+| `@halogenhq/core/tokens.css` | Values for light, dark, density and motion, and the tones of the built-in colors |
 | `@halogenhq/core/preset.css` | Utility mappings, variants, type roles and pattern CSS |
 | `@halogenhq/core/fonts.css` | Inter Variable and JetBrains Mono Variable |
 
@@ -84,9 +84,21 @@ The table gives the default theme's values. `--border` is a decorative hairline,
 
 Light surfaces show depth with shadows. In dark mode the card is lighter than the page at 1.1:1, and the popover is lighter than the card. A hairline against a card measures 1.27:1 in light mode and 1.28:1 in dark mode. The sidebar takes the inset tone, and its current item and the item under the pointer stand at least 1.15:1 off it in both modes. The dark theme lowers the primary color's chroma to soften large fills.
 
-Each semantic color has five roles. The solid fills a control, `-foreground` is its label and `-hover` is its fill under the pointer. `-text` sits on a surface or on the `-subtle` tint. The warning solid takes dark text.
+### Color tones
 
-Registering `teal` on the panel sets `--custom-teal`, `--custom-teal-foreground`, `--custom-teal-hover`, `--custom-teal-subtle` and `--custom-teal-text` in both modes, and the prefix keeps the theme's own names free. The schema calls the color `custom:teal`. The `custom-color-teal` class binds its tokens to the renderer's `--tone` variables, and chart series use `--custom-teal`.
+Each schema color has five tokens. One set of variables, its tone, names them for whatever draws in that color.
+
+| Color token | Tone variable | Use |
+|---|---|---|
+| `--success` | `--tone` | The solid that fills a control |
+| `--success-foreground` | `--tone-foreground` | The label on the solid |
+| `--success-hover` | `--tone-hover` | The solid under the pointer |
+| `--success-subtle` | `--tone-subtle` | The tint behind a badge or a banner |
+| `--success-text` | `--tone-text` | Text on a surface or on the tint |
+
+The `color-success` class binds the tone to the success tokens on the element that carries it, and each built-in color has its class. Core's [`colorClass`](javascript-core.md#color-classes) returns that class with the utilities of a role, so overriding a token changes every part in that color. The warning solid takes dark text.
+
+Registering `teal` on the panel sets `--custom-teal`, `--custom-teal-foreground`, `--custom-teal-hover`, `--custom-teal-subtle` and `--custom-teal-text` in both modes. The prefix keeps the theme's own names free. The schema calls the color `custom:teal`, the `custom-color-teal` class binds its tone, and chart series use `--custom-teal`.
 
 ## Layout and spacing
 
@@ -141,7 +153,9 @@ On a coarse pointer each control height, `--hit` and the navigation item height 
 
 `text-count` is a trigger's count, after its label or on an icon button's corner, as unread notifications and action badges show. On phones the page header sets the title to 20 / 28px. `--font-sans`, `--font-mono` and `--font-serif` choose the families. Numbers that readers compare take tabular figures.
 
-A class merge must register all six roles in the `font-size` group, as the React renderer does. A default merge reads `text-small` as a color and drops it when a text color follows.
+The `rich-content` utility sets the type of a rich editor's HTML and of rendered Markdown.
+
+A class merge must register all six roles in the `font-size` group, as the React renderer does. A default merge reads `text-small` as a color and drops it when a text color follows. The renderer's merge also keeps one tone per element: the last `color-*` or `custom-color-*` class wins.
 
 ## Motion and depth
 
@@ -153,11 +167,11 @@ The raised, sticky, shell, overlay and toast layers are 1, 10, 20, 40 and 50. Me
 
 ## Styling primitives
 
-Build your React content from the exported primitives and patterns: `bg-card`, `text-foreground` and `text-muted-foreground` for surfaces and type, `p-page` for the page inset and `h-control` for a control's height. After overriding a token, check text, boundaries, focus rings and chart marks in both appearances.
+Build your React content from the exported [primitives and patterns](javascript-react.md#patterns). Use `bg-card`, `text-foreground` and `text-muted-foreground` for surfaces and type, `p-page` for the page inset and `h-control` for a control's height. After overriding a token, check text, boundaries, focus rings and chart marks in both appearances.
 
 ## See also
 
 - How-to: [Build a theme](themes.md)
 - Reference: [CSS hooks](css-hooks.md)
-- Explanation: [Accessibility responsibilities](accessibility.md)
 - Reference: [React patterns](javascript-react.md)
+- Explanation: [Accessibility responsibilities](accessibility.md)

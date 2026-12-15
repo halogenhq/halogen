@@ -12,6 +12,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - `halogen::schema::BuiltinFilter` types the built-in filters, and the contract's `Filter` is `BuiltinFilter | CustomFilter | OpenFilter`.
 - `TableWidget::tab` and `ListUrl::tab` open a tab with `?tab=`; Go has `TableWidget.Tab`, and `ListURL.Tab` writes `tab=`.
 - `@halogenhq/core/filters` has `FilterOf<C>` and `isBuiltinFilterName`, which takes a filter's component name.
+- The contract's request bodies `BulkActionRun`, `BulkSelection`, `SavedViewWrite` and `DiscussionMessageWrite`, `UploadTarget` and `RecordView`, with their Rust and Go types.
+- `@halogenhq/core` exports `requestJson`, `errorMessage` and `fieldErrors`.
+- `@halogenhq/react` exports `FilterButton`, `FilterChips`, `ActionButtonProps` and `SectionProps`.
+- `@halogenhq/core`'s `rich-content` utility styles a rich editor's HTML and rendered Markdown, and `.color-{name}` binds a built-in color's `--tone` variables.
 
 ### Changed
 
@@ -47,6 +51,12 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - Go: `Panel.SocialLogin` takes only providers, and the user type finds its account through `accounts.HasSocialLogin`'s `FindForSocialLogin`.
 - Go: `TextColumn.Description`, `FileUpload.StoreFileNamesIn`, the fields' `DeriveFrom`, the form `Tab.BadgeCount`, `Table.DefaultSort`, the table `Tab.Filter` and `Tab.Constraint`, `Indicator.Removing`, `action.NewCopyClientAction` and `action.NewSetClientAction` take typed field pointers.
 - Go: `TextColumn` and `TextEntry` share one formatter, so a text entry gets the column's boot checks, and `schema.TextColumn` and `schema.TextEntry` embed `schema.TextFormat` with the wire unchanged.
+- An action's modal, a row's expansion and a record's View in a modal are JSON endpoints: `GET {resource}/action-modal`, `/expansion` and `/record-view`, and a relation manager's `/action-modal`.
+- `ResourceRecord` declares `$title` and `$cells`.
+- `ActionButton` takes `view`, `size` and `outlined` in place of `appearance`, and a button without a color is neutral.
+- `Section` is the panel's own: a named `group` whose toggle is a button at the header's end, with `icon`, `headingLevel`, `secondary`, `footer`, `open` and `onOpenChange`.
+- `@halogenhq/react`'s `DialogContent` and `SheetContent` name their close button in the panel's language.
+- Every schema color draws through the `--tone` variables, and `colorClass` returns the class that binds them.
 
 ### Removed
 
@@ -61,6 +71,12 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - Go's `QueryWithFunc`, `QueryFilter.Schema` and `table.TabKey`.
 - Go's MFA engine methods, session helpers, `Request` and `IsPasswordConfirmed` leave the public API; `accounts.MultiFactorAuthentication` keeps `App`, `Email`, `Required`, `RequiredFor` and `Provider`, and `RequirePasswordConfirmation` stays.
 - Go's `Panel` account machinery, such as `MountAccounts`, `AccountProblems`, `IsGuestRead`, `SocialProviders` and `RegistrationURL`.
+- The `actionModal` page prop and the list's `expansion` prop.
+- `@halogenhq/core`'s `CELL_STATES` and `proseClass`, and `actionUploadTarget` from `@halogenhq/core/upload`.
+- `SavedViewBody` and `MessageInput`, for the contract's `SavedViewWrite` and `DiscussionMessageWrite`.
+- `@halogenhq/react`'s `FilterTrigger`, `ActionAppearance`, `DataTable`, `EmbeddedTable`, `useAppearance`, `useBulkSelection`, `useFilterLabels`, `useFocusFirstError`, `useInitials`, `useQueryKey` and `useRouteFocus`.
+- The `ghost` value of `data-halogen-button`.
+- The preset's single-element pattern classes, such as `section-title`, `page-description` and `filter-count`.
 
 ### Fixed
 

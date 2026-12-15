@@ -58,7 +58,7 @@ An absent optional prop isn't an empty result. A renderer must preserve retained
 
 ## Loading modes
 
-A resource schema is a once prop. Visits sharing that schema can leave `resource` out. Optional modal props load when a modal opens. Badge counts and widget data can arrive after the page. A lazy section loads its entries on demand.
+A resource schema is a once prop. Visits sharing that schema can leave `resource` out. A simple resource's `recordModal` loads when its modal opens. Badge counts and widget data can arrive after the page. A lazy section loads its entries on demand.
 
 When `table.lazyLoaded` is true, draw the list frame on the first visit. The browser requests the `default` group in a partial reload after the page paints. It receives `records`, `can` and `query` together with `recordUrls`, `recordActions`, `bulkActions`, `recordVersions`, `groups`, `summaries`, `filterIndicators` and `searchCapped`. Subsequent searches and page changes carry the same props as any other list.
 
@@ -69,12 +69,16 @@ These are partial-prop fragments, not complete page objects:
 ```json
 [
   {},
-  { "actionModal": null },
+  { "recordModal": null },
   { "tabCounts": { "pending": 12 } }
 ]
 ```
 
-Absent `actionModal` leaves it unprovided by that response; `null` explicitly clears it. A count of zero is a value and must remain visible where the component displays counts.
+Absent `recordModal` leaves it unprovided by that response; `null` explicitly clears it. A count of zero is a value and must remain visible where the component displays counts.
+
+### Reads apart from the page
+
+An action's modal, a row's expansion and a record's View in a modal aren't props. The browser reads each as JSON from the resource's [record reads](routes.md#record-reads) as it opens, so the page's props and its address stay as they are. They answer the contract's `ActionModal`, `EntryStates` and [`RecordView`](#record-view).
 
 ## Built-in prop reference
 
@@ -193,12 +197,10 @@ The tables below list the page-specific properties from `pages.schema.json`. Nul
 
 | Prop | Presence | Meaning |
 |---|---|---|
-| `actionModal` | Optional, nullable | What the modal of the record action that the URL names shows of its record, which the page asks for when the modal opens. |
 | `actionStates` | Required | What each action of the header and the table's toolbar that runs on no record is for the user, by name. |
 | `bulkActions` | Optional, nullable | The bulk actions that each record of the page allows. |
 | `can` | Optional | What the user may do to each record of the page, absent where `records` is. |
 | `canCreate` | Required | Whether the user may create a record. |
-| `expansion` | Optional, nullable | The states of the table's expansion's entries on the record that the query string's `expand` names, which the page asks for as the record's row expands. |
 | `filterIndicators` | Optional | What the custom filters that the query sets keep, by filter name, as their `indicators` say: none for a filter without them, whose chip shows its label. |
 | `filters` | Optional, nullable | The table's filters with their related records, which each visit reads again, unlike the kept schema: none when the table has no relationship filter. |
 | `footerWidgets` | Required | The widgets below the table that the user may see. |
@@ -235,7 +237,6 @@ The tables below list the page-specific properties from `pages.schema.json`. Nul
 
 | Prop | Presence | Meaning |
 |---|---|---|
-| `actionModal` | Optional, nullable | What the modal of the record action that the URL names shows, which the page asks for when the modal opens. |
 | `actionStates` | Required | What each of the header's actions is on the record, by name. |
 | `canView` | Required | Whether the user may open the record's View page, which its breadcrumb then links to. |
 | `discussion` | Optional, nullable | The record's discussion, for a user who may read it, when the resource has one. |
@@ -259,7 +260,6 @@ The tables below list the page-specific properties from `pages.schema.json`. Nul
 
 | Prop | Presence | Meaning |
 |---|---|---|
-| `actionModal` | Optional, nullable | What the modal of the record action that the URL names shows, which the page asks for when the modal opens. |
 | `actionStates` | Required | What each of the header's actions is on the record, by name. |
 | `activity` | Optional, nullable | The record's timeline, most recent first, a page at a time, which the page asks for as its Activity section scrolls into view. |
 | `activityUrl` | Optional, nullable | The panel's Activity page filtered by the record, when the user may open it. |
@@ -286,7 +286,6 @@ The tables below list the page-specific properties from `pages.schema.json`. Nul
 
 | Prop | Presence | Meaning |
 |---|---|---|
-| `actionModal` | Optional, nullable | What the modal of the manager's row action that the URL names shows, which the page asks for when the modal opens. |
 | `breadcrumbs` | Required | The page's breadcrumbs: the owner's list, the owner record and the page itself. |
 | `record` | Required | The owner record's route key and title. |
 | `relation` | Required | The manager, whose table the prop `relationManager:{name}` holds. |
@@ -317,6 +316,21 @@ The tables below list the page-specific properties from `pages.schema.json`. Nul
 | `selectedResources` | Required | The resources that the request narrowed its scopes to already, which the page starts with, or none for every resource. |
 | `url` | Required | Where the answer posts, as `{ request, allow, scopes, resources }`. |
 
+### Record view
+
+A View action that opens in a modal, and a row that previews its record, read this object from `{resource}/record-view` rather than a page's props.
+
+| Property | Presence | Meaning |
+|---|---|---|
+| `entryUrls` | Required | The URLs that the record's entries link to, by name. |
+| `fileUrls` | Optional | The URLs of the files that the form's file fields hold, which only the form needs. |
+| `lazyEntries` | Optional | The states of the entries of the infolist's lazy sections, by section key. |
+| `optionLabels` | Optional | The labels of the records that the form's relationship fields have chosen, which only the form needs. |
+| `record` | Required | The record, with the states of the entries that the infolist shows outside lazy sections. |
+| `resource` | Required | The resource, as the user may see it on the record. |
+
+Draw the resource's infolist when it has one, or else its form read-only.
+
 ## Custom pages
 
 A custom page receives shared props, required `title`, `props` and `headerActions`, and optional nullable `maxContentWidth`. Only the nested `props` value is application-defined; surrounding props remain closed.
@@ -335,5 +349,6 @@ This fragment shows the custom-page addition to shared props. The renderer place
 ## See also
 
 - Explanation: [Declarations and renderers](../rust/concepts/schema-and-renderers.md)
+- Reference: [HTTP routes](routes.md)
 - How-to: [Implement a renderer](write-a-renderer.md)
 - Testing: [Frontend conformance](frontend-conformance.md)
