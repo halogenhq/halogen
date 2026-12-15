@@ -9,10 +9,12 @@ use laravel::crypt::Encrypted;
 use laravel::db::{Builder, Json};
 use laravel::hash::PasswordHash;
 use laravel::mail::Address;
-use laravel::model::{BelongsToMany, Faker, HasMany, IntoCreate, create, factory, join_row, model};
+use laravel::model::{BelongsToMany, Changes, Faker, HasMany, Hooks, IntoCreate, create, factory, join_row, model};
 use laravel::time::{Timestamp, civil};
+use laravel::validation::InvalidInput;
 use serde::{Deserialize, Serialize};
 
+use crate::admin::auth::shared_account;
 use crate::models::{Category, Post, Publication};
 
 /// What a staff member does at the magazine, which decides what the panel lets them do.
@@ -57,7 +59,7 @@ impl Role {
 /// A member of the magazine's staff, who logs in to the panel with their password and a second factor:
 /// a code from their authenticator app, with recovery codes for a lost phone, a code by email, or a
 /// passkey.
-#[model]
+#[model(hooks)]
 #[derive(
     Authenticatable,
     MustVerifyEmail,
@@ -120,6 +122,44 @@ pub struct User {
     /// The titles the staff member works for. Admins run every title, whether or not it lists them.
     #[belongs_to_many]
     pub publications: BelongsToMany<Publication>,
+}
+
+/// The account that a public deployment's visitors share keeps its login and its role, and stays, whoever edits it and
+/// wherever, so that the next visitor gets in.
+impl Hooks for User {
+    async fn updating(&mut self, changes: &Changes<Self>) -> laravel::Result<()> {
+        if !is_shared(changes.old(User::email)) {
+            return Ok(());
+        }
+        let mut errors = InvalidInput::new();
+        for (changed, field) in [
+            (changes.has(User::email), "email"),
+            (changes.has(User::password), "password"),
+            (changes.has(User::role), "role"),
+        ] {
+            if changed {
+                errors.add(
+                    field,
+                    format!("Visitors share this account, so its {field} stays as it is."),
+                );
+            }
+        }
+        match errors.is_empty() {
+            true => Ok(()),
+            false => Err(errors.into()),
+        }
+    }
+
+    async fn deleting(&self) -> laravel::Result<()> {
+        match is_shared(&self.email) {
+            true => Err(laravel::abort_with(409, "Visitors share this account, so it stays.")),
+            false => Ok(()),
+        }
+    }
+}
+
+fn is_shared(email: &str) -> bool {
+    shared_account().is_some_and(|(shared, _)| shared == email)
 }
 
 /// A staff member's beat, the row of `category_user` that links them to a section they cover.

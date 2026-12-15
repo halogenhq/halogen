@@ -30,7 +30,7 @@ use laravel::http::StatusCode;
 use laravel::http::middleware::CacheHeaders;
 use laravel::time::ToSpan;
 
-use self::actions::ClearMyDrafts;
+use self::actions::{ClearMyDrafts, ResetDemo};
 use self::auth::StaffLogin;
 use self::components::{LocationColumn, LocationEntry, MapPicker};
 use self::navigation::{Desk, WebsiteCluster};
@@ -93,6 +93,11 @@ pub fn panel() -> Panel<User> {
                 .passkeys(PasskeyAuthentication::new())
                 .required_for(AdminPolicy::requires_multi_factor_authentication),
         ),
+    };
+    // The visitors of a public deployment start its data over themselves.
+    let panel = match ResetDemo::command() {
+        Some(_) => panel.user_menu_items([MenuItem::action::<ResetDemo>()]),
+        None => panel,
     };
     panel
         .database_transactions()

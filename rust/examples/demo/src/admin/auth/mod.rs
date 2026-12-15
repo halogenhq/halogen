@@ -16,7 +16,7 @@ impl Login for StaffLogin {
 
     fn form(mut form: Form<()>, mut fields: LoginFields<()>) -> Form<()> {
         // A public deployment of the demo hands its visitors an account, so they only press "Log in", and tells
-        // them what sharing it means, such as when its data resets, in a line as plain as the staff's.
+        // them what sharing it means, such as how to start it over, in a line as plain as the staff's.
         if let Some((email, password)) = shared_account() {
             fields.login = fields.login.default(email);
             fields.password = fields.password.default(password);
