@@ -45,6 +45,7 @@ version = "0.3.0"
 edition = "2024"
 rust-version = "1.99"
 license = "MIT"
+homepage = "https://halogenhq.dev"
 repository = "https://github.com/halogenhq/halogen"
 keywords = ["admin", "admin-panel", "dashboard", "crud", "laravel"]
 categories = ["web-programming"]
