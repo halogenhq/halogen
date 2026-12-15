@@ -1,5 +1,5 @@
 //! The panel's shell (P23): the theme that the first page paints and the chunks it preloads (T42.6),
-//! the toast of an expired page, the user menu, the panel's middleware and its Content Security
+//! a policy's refusal that no expired page's toast hides, the user menu, the panel's middleware and its Content Security
 //! Policy; and The Forge's own look (T44.5): the theme that Tailwind compiles from Halogen's
 //! stylesheet and the asset module's components, which the panel loads in place of its own
 //! stylesheet at the theme's content hash, and the anvil of the logo on the dashboard's navigation
@@ -88,57 +88,24 @@ async fn the_first_page_paints_the_chosen_theme_without_a_script(app: Applicatio
 }
 
 #[laravel::test]
-async fn an_expired_page_goes_back_with_a_toast_and_saves_nothing(app: Application) -> laravel::Result<()> {
+async fn a_policys_refusal_is_no_expired_page(app: Application) -> laravel::Result<()> {
     let forge = forge().await?;
-    let editor = staff(Role::Editor).await?;
+    let author = staff(Role::Author).await?;
     create!(Category::factory() { name: "Kept", slug: "kept" })
         .recycle(&forge)
         .await?;
     let edit = app.halogen().tenant(&forge).edit_url::<CategoryResource>("kept");
     let version = app
         .get("/admin/forge")
-        .acting_as_staff(&editor)
+        .acting_as_staff(&author)
         .await
         .assert_inertia()
         .page()
         .version
         .clone();
-    let rename = || {
-        app.halogen()
-            .tenant(&forge)
-            .update::<CategoryResource>(
-                "kept",
-                FormData::new()
-                    .set(Category::name, "Changed")
-                    .set(Category::slug, "kept"),
-            )
-            .acting_as_staff(&editor)
-            .from(&edit)
-            .header("sec-fetch-site", "cross-site")
-    };
 
-    // A request that the CSRF check refuses, as one whose session expired is.
-    let inertia = || {
-        rename()
-            .header("x-inertia", "true")
-            .header("x-inertia-version", &version)
-    };
-    inertia().await.assert_status(303).assert_redirect_back();
-    inertia()
-        .follow_redirects()
-        .await
-        .assert_halogen()
-        .component("Halogen/Resources/Index")
-        .assert_notified(Status::Danger, "The page expired, so nothing was saved. Try again.");
-
-    // Outside an Inertia visit, the refusal stays the framework's `403`, whose header tells it from a denial.
-    rename()
-        .await
-        .assert_status(403)
-        .assert_header("x-csrf-error", "token-mismatch");
-
-    // A policy's `403` is no expired page: an author's rename shows the policy's own message.
-    let author = staff(Role::Author).await?;
+    // An author's rename goes back with the policy's own message, never the expired page's toast that
+    // `authentication/csrf-token-mismatch` shows.
     let denied = app
         .halogen()
         .tenant(&forge)

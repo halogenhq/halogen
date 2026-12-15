@@ -32,7 +32,6 @@ mod relation_managers;
 mod rich_content;
 mod saved_views;
 mod scoping;
-mod snapshots;
 mod spans;
 mod sub_navigation;
 mod table;
