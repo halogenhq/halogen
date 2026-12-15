@@ -238,7 +238,7 @@ func (pg *resourcePages[U]) viewWithActivity(r *web.Request, record any, page pa
 	page.HasActivity = new(true)
 	page.Activity = log.log.Timeline(r, pg.panel.activityPanel(), activityResourceOf(res), fmt.Sprint(key))
 	if log.page != nil {
-		can, err := isAllowed(auth.Authorize(r, log.page))
+		can, err := isAllowed(auth.Authorize(r, log.page()))
 		if err != nil {
 			return web.Fail(err)
 		}
