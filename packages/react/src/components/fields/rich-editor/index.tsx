@@ -135,6 +135,8 @@ function EditorField({
     const locked = disabled || !!readOnly;
     // The value the editor wrote last, which a value from elsewhere, such as a reset, differs from.
     const written = useRef(value);
+    // The editor whose shared document the form has read.
+    const taken = useRef<Editor>(null);
     const [uploading, setUploading] = useState(0);
     const [failure, setFailure] = useState<string>();
     const [picker] = useState(createFileInputController);
@@ -225,7 +227,8 @@ function EditorField({
                 },
             },
             onUpdate: ({ editor }) => {
-                if (loading) return;
+                // Binding the document is an update of its own, which `takeDocument` compares with the form's value.
+                if (loading || (collaborating && taken.current !== editor)) return;
                 const next = toValue(editor, !!json, !!nullable);
                 if (collaborating && sameJson(next, written.current)) return;
                 written.current = next;
@@ -258,6 +261,7 @@ function EditorField({
     const synced = !!collaborating && !waiting;
     const takeDocument = useEffectEvent((editor: Editor) => {
         const next = toValue(editor, !!json, !!nullable);
+        taken.current = editor;
         written.current = next;
         if (!seeded && !holds(editor, value)) onChange(next);
     });
