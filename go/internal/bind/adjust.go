@@ -203,7 +203,7 @@ func AdjustTable(ctx context.Context, adjustments []TableAdjustment, table schem
 			if err := json.Unmarshal(filter.Props["form"], &form); err != nil {
 				return schema.Table{}, fmt.Errorf("the %s filter's form: %w", filter.Name, err)
 			}
-			form, err := Adjust(ctx, adjustment.Form, form)
+			form, err = Adjust(ctx, adjustment.Form, form)
 			if err != nil {
 				return schema.Table{}, err
 			}
