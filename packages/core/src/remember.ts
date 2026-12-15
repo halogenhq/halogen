@@ -1,10 +1,10 @@
 import { router } from '@inertiajs/core';
-import { isCustomField, type FormField } from './components';
-import { shownFields, type FormStoreValues } from './form-store';
+import { isCustomField, shownFields, type FormField } from './components';
+import type { FormValues } from './form-values';
 import { sameJson } from './json';
 
 /** A form's unsaved values, and the version of the record they were edited from. */
-type Draft = { version: unknown; values: FormStoreValues };
+type Draft = { version: unknown; values: FormValues };
 
 /**
  * The key that the resource `slug`'s form remembers its draft under: the record's route `key` on the edit page, and
@@ -20,7 +20,7 @@ export function formDraftKey(slug: string, key?: string): string {
  * through the history, and never after a reload. With the panel's history encryption (D12), the browser keeps it
  * encrypted with a key that lives in the tab's session.
  */
-export function restoreDraft(key: string, version: unknown): FormStoreValues | undefined {
+export function restoreDraft(key: string, version: unknown): FormValues | undefined {
     const draft = router.restore<Draft | null>(key);
     return draft && sameJson(draft.version, version ?? null) ? draft.values : undefined;
 }
@@ -29,7 +29,7 @@ export function restoreDraft(key: string, version: unknown): FormStoreValues | u
  * Remembers `values` as the draft under `key`, edited from the record's `version`, in the page's entry in the browser's
  * history, without the values of `fields` that hold a secret; or with no `values`, forgets the draft.
  */
-export function rememberDraft(key: string, fields: FormField[], values: FormStoreValues | null, version: unknown) {
+export function rememberDraft(key: string, fields: FormField[], values: FormValues | null, version: unknown) {
     if (!values) {
         router.remember(null, key);
         return;

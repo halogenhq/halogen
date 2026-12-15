@@ -1,11 +1,12 @@
 import { cellState, isColor, type Alignment, type Color, type Column, type ResourceRecord } from '@halogenhq/core';
+import { isEditableColumn, type RowTarget } from '@halogenhq/core/table';
 import { config, Link } from '@inertiajs/react';
 import { CheckboxIndicator, Checkbox as CheckboxRoot } from '@ui-sdk/react/checkbox';
 import { ArrowDownIcon, ArrowUpDownIcon, ArrowUpIcon, CheckIcon, MinusIcon } from 'lucide-react';
 import { createContext, use, type MouseEvent as ReactMouseEvent, type ReactNode } from 'react';
 import { isPanelUrl } from '@/components/actions/action-trigger';
 import type { CellEdit } from '@/components/columns/cell-write';
-import { ColumnCell, isEditableColumn } from '@/components/columns/column-cell';
+import { ColumnCell } from '@/components/columns/column-cell';
 import { fieldSurface } from '@/components/fields/control-state';
 import { Checkbox } from '@/components/ui/checkbox';
 import { cn } from '@/lib/cn';
@@ -281,9 +282,6 @@ export function isRowClick(event: ReactMouseEvent<HTMLElement>) {
     if (target.closest('[data-without-click]')) return false;
     return event.type === 'mousedown' || document.getSelection()?.isCollapsed !== false;
 }
-
-// `only` reloads the page's props alone, as a simple resource's row does to open its modal, with no prefetch.
-export type RowTarget = { url: string; cacheTags: string[]; only?: string[] };
 
 type RowLinkProps = {
     target: RowTarget;

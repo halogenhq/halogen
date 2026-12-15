@@ -64,47 +64,48 @@ export {
     type FormField,
     type PresentedField,
     isPresented,
+    shownComponents,
+    shownFields,
 } from './components';
 export { resourceCacheTag, recordCacheTag, linkCacheTags } from './cache-tags';
 export { isBlankText, trim, trimEnd } from './whitespace';
 export { slug } from './derive';
 export { describeError, errorDescription, refusalToast, refusedWriteToasts } from './errors';
 export { type FieldState, fieldState } from './expr';
-export { showsRequiredMark, characterCount, validatesOnBlur } from './field-text';
 export {
-    type FormStoreValues,
+    showsRequiredMark,
+    characterCount,
+    validatesOnBlur,
+    hasError,
+    descriptionId,
+    hintId,
+    errorId,
+} from './field-text';
+export { type FieldConflict } from './form-merge';
+export { resolveForm, itemPatches } from './form-patches';
+export {
+    createFormSession,
+    type FormSession,
+    type FormSessionOptions,
     type FormStore,
     type FormEndpoint,
     type LiveEndpoint,
     type ActionsEndpoint,
-    type FieldConflict,
-    mergeConflict,
-    mergeSaved,
+} from './form-session';
+export {
+    type FormValues,
     fieldFocus,
-    keepEdits,
-    keepLater,
-    resolveForm,
-    withStateValue,
-    itemPatches,
-    movedPaths,
-    stepPatch,
-    mergePatches,
     isDisabled,
     isLocked,
     followers,
     derivedValues,
     initialValues,
     runTransform,
+    copyNotification,
     textValue,
     chosenOptionLabel,
     siblingChoices,
-    hasError,
-    descriptionId,
-    hintId,
-    errorId,
-    shownComponents,
-    shownFields,
-} from './form-store';
+} from './form-values';
 export { loginLabel, frameDraft } from './login';
 export { formatMoney, parseMoney, formatPattern } from './mask';
 export { isMember } from './member';

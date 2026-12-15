@@ -3,7 +3,7 @@ import { formFilterRecord, formFilterValue } from '@halogenhq/core/filters';
 import { useEffect, useRef, useState, type RefObject } from 'react';
 import type { FilterProps } from '@/components/filters/filter-select';
 import { FormRenderer } from '@/components/form/form-renderer';
-import { useFormStore } from '@/lib/form-store';
+import { useFormStore } from '@/hooks/use-form-store';
 
 /**
  * A custom filter's form, which `QueryFilter::schema` lays out over its input: its fields' values are the filter's
@@ -35,7 +35,7 @@ function FilterForm({
     sent,
 }: FilterProps & { sent: RefObject<FilterProps['value']> }) {
     const form = filter.form as Form;
-    const store = useFormStore(form.components, 'create', formFilterRecord(value));
+    const store = useFormStore({ components: form.components, operation: 'create', record: formFilterRecord(value) });
     const next = formFilterValue(store.submitted);
     useEffect(() => {
         if (sameJson(next, sent.current)) return;

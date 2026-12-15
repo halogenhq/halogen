@@ -112,6 +112,10 @@ func (p *Panel[U]) schemaProblems(booted map[anyResource]bool) []error {
 	if err != nil {
 		return []error{fmt.Errorf("halogen: the contract's icons: %w", err)}
 	}
+	iconProps, err := iconProperties()
+	if err != nil {
+		return []error{fmt.Errorf("halogen: the contract's icon properties: %w", err)}
+	}
 	var problems []error
 	for _, declared := range p.declaredSchemas(booted) {
 		encoded, err := json.Marshal(declared.value)
@@ -123,7 +127,7 @@ func (p *Panel[U]) schemaProblems(booted map[anyResource]bool) []error {
 			continue
 		}
 		colors, icons := map[string]bool{}, map[string]bool{}
-		walkLooks(decoded, colors, icons)
+		walkLooks(decoded, iconProps, colors, icons)
 		for _, color := range slices.Sorted(maps.Keys(colors)) {
 			name, custom := strings.CutPrefix(color, "custom:")
 			switch {
@@ -148,18 +152,11 @@ func (p *Panel[U]) schemaProblems(booted map[anyResource]bool) []error {
 	return problems
 }
 
-// iconKeys are the schema's properties that hold an icon, or a list or a
-// map of icons.
-var iconKeys = []string{
-	"activeIcon", "completedIcon", "descriptionIcon", "emptyStateIcon", "falseIcon", "hintIcon", "icon",
-	"icons", "modalIcon", "offIcon", "onIcon", "prefixIcon", "suffixIcon", "trueIcon",
-}
-
 // walkLooks adds to colors the colors that value, a decoded schema, names
 // under a color property, color or one that ends in Color, or in a list or
-// a map under colors, and to icons the icons that it names under an icon
-// property.
-func walkLooks(value any, colors, icons map[string]bool) {
+// a map under colors, and to icons the icons that it names under one of
+// iconProps.
+func walkLooks(value any, iconProps, colors, icons map[string]bool) {
 	switch value := value.(type) {
 	case map[string]any:
 		for key, nested := range value {
@@ -171,16 +168,16 @@ func walkLooks(value any, colors, icons map[string]bool) {
 				}
 			case key == "colors":
 				addTexts(nested, colors)
-			case slices.Contains(iconKeys, key):
+			case iconProps[key]:
 				if addTexts(nested, icons) {
 					continue
 				}
 			}
-			walkLooks(nested, colors, icons)
+			walkLooks(nested, iconProps, colors, icons)
 		}
 	case []any:
 		for _, nested := range value {
-			walkLooks(nested, colors, icons)
+			walkLooks(nested, iconProps, colors, icons)
 		}
 	}
 }
@@ -230,6 +227,74 @@ var lucideIcons = sync.OnceValues(func() ([]string, error) {
 
 	return icons.Defs.LucideIcon.Enum, nil
 })
+
+// iconProperties returns the properties of the contract's schemas that hold
+// an icon, or a list or a map of icons, read once from its files: those
+// whose schema refers to the Icon of icons.schema.json.
+var iconProperties = sync.OnceValues(func() (map[string]bool, error) {
+	files, err := fs.Glob(schema.Contract(), "*.schema.json")
+	if err != nil {
+		return nil, err
+	}
+	found := map[string]bool{}
+	for _, name := range files {
+		file, err := fs.ReadFile(schema.Contract(), name)
+		if err != nil {
+			return nil, err
+		}
+		var decoded any
+		if err := json.Unmarshal(file, &decoded); err != nil {
+			return nil, fmt.Errorf("%s: %w", name, err)
+		}
+		addIconProperties(decoded, found)
+	}
+
+	return found, nil
+})
+
+// addIconProperties adds to found each property under value, a decoded
+// schema, whose own schema holds an icon.
+func addIconProperties(value any, found map[string]bool) {
+	switch value := value.(type) {
+	case map[string]any:
+		if properties, ok := value["properties"].(map[string]any); ok {
+			for name, property := range properties {
+				if holdsIcon(property) {
+					found[name] = true
+				}
+			}
+		}
+		for _, nested := range value {
+			addIconProperties(nested, found)
+		}
+	case []any:
+		for _, nested := range value {
+			addIconProperties(nested, found)
+		}
+	}
+}
+
+// holdsIcon reports whether node refers to the contract's Icon, itself, as
+// the items or the values that it holds, or among its alternatives.
+func holdsIcon(node any) bool {
+	object, ok := node.(map[string]any)
+	if !ok {
+		return false
+	}
+	if ref, ok := object["$ref"].(string); ok && strings.HasSuffix(ref, "icons.schema.json#/$defs/Icon") {
+		return true
+	}
+	if holdsIcon(object["items"]) || holdsIcon(object["additionalProperties"]) {
+		return true
+	}
+	for _, key := range []string{"anyOf", "oneOf", "allOf"} {
+		if alternatives, ok := object[key].([]any); ok && slices.ContainsFunc(alternatives, holdsIcon) {
+			return true
+		}
+	}
+
+	return false
+}
 
 // labeledParts is what holds actions and relationship selects that the
 // panel checks at boot: a resource's, a page's or a dashboard's.

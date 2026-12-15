@@ -7,7 +7,7 @@ import {
     userStorageKey,
     writeJson,
     type DashboardProps,
-    type FormStoreValues,
+    type FormValues,
     type SharedProps,
 } from '@halogenhq/core';
 import { Link, router, usePage } from '@inertiajs/react';
@@ -91,7 +91,7 @@ Dashboard.layout = (props: Props & SharedProps): LayoutProps => {
     const { dashboard } = props;
     const filters = dashboard?.filters && {
         dashboard,
-        values: (props.filters ?? {}) as FormStoreValues,
+        values: (props.filters ?? {}) as FormValues,
         errors: props.filterErrors ?? {},
         optionLabels: props.optionLabels ?? undefined,
     };

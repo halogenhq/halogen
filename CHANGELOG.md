@@ -4,6 +4,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+### Added
+
+- Go's `schema` package has a `schema.Icon` constant for each Lucide icon of the contract, such as `schema.IconEye`, which `go generate` writes from `icons.schema.json`.
+
 ### Changed
 
 - Resource, relation manager, store and page hooks are trait methods of `ResourceHooks`, `RelationManagerHooks`, `StoreHooks`, `Page` and `RecordPage`, so a misspelt hook or a wrong signature fails to compile.
@@ -12,10 +16,15 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - The MCP server and the HTTP API count calls through one limiter, keyed by an OAuth client rather than its token.
 - `Panel::oauth` names the OAuth server's tables.
 - `check_current_password` lives in `halogen::auth`.
+- `@halogenhq/core`'s `createFormSession` runs a form on Inertia's core router, its `http` client and Precognition, with `subscribe` and `getSnapshot` for any renderer.
+- `useFormStore` binds the form session and takes one options object: `useFormStore({ components, operation, record, endpoint, live, actions, draft })`.
+- `FormStoreValues` is `FormValues`, the one type of a form's values.
+- `@halogenhq/core` depends on `laravel-precognition`.
 
 ### Removed
 
 - The pages' `transaction` methods, and the `record` argument of `#[halogen::page]`.
+- `mergeConflict`, `mergeSaved`, `keepEdits`, `keepLater`, `withStateValue`, `movedPaths`, `stepPatch` and `mergePatches` leave `@halogenhq/core`'s entry; the form session runs them.
 
 ### Fixed
 

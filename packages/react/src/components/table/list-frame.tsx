@@ -1,0 +1,117 @@
+import type { Resource, SavedViews, TableLayout } from '@halogenhq/core';
+import { lazy, type ReactNode } from 'react';
+import { RenderHook } from '@/components/render-hook';
+import { Suspense } from '@/components/suspense';
+import { Skeleton } from '@/components/ui/skeleton';
+import { Tabs, TabsContent } from '@/components/ui/tabs';
+import { cn } from '@/lib/cn';
+import { useTranslator } from '@/lib/i18n';
+
+// A list's tabs load with the first list that has them.
+const DataTableTabs = lazy(() =>
+    import('@/components/table/data-table-tabs').then((module) => ({
+        default: module.DataTableTabs,
+    })),
+);
+// The saved views' code, which lays the columns out as the user's default view does, loads with a list that keeps them.
+const SavedViewLayout = lazy(() =>
+    import('@/components/table/saved-views-menu').then((module) => ({
+        default: module.SavedViewLayout,
+    })),
+);
+
+type Props = {
+    resource: Resource;
+    embedded: boolean;
+    savedViews: SavedViews | null | undefined;
+    onLayout: (layout: TableLayout) => void;
+    // The query's tab, or the table's default, or its first.
+    tab: string | undefined;
+    tabCounts: Record<string, number> | null | undefined;
+    onTab: (name: string) => void;
+    // A sidebar of filters, on its side of the list.
+    sidebar: { side: 'start' | 'end'; content: ReactNode } | null;
+    children: ReactNode;
+    // The modals of the rows' actions and previews.
+    modals: ReactNode;
+};
+
+// A list's region: its heading, its tabs and its filters' sidebar around it.
+export function ListFrame({
+    resource,
+    embedded,
+    savedViews,
+    onLayout,
+    tab,
+    tabCounts,
+    onTab,
+    sidebar,
+    children,
+    modals,
+}: Props) {
+    const t = useTranslator();
+    const heading = resource.table.heading;
+    const tabs = resource.table.tabs ?? [];
+    // A sidebar of filters sits before or after the list where its region holds both, and behind the Filters button in
+    // a narrower one.
+    const list = (
+        <div className={cn('flex min-w-0 flex-col gap-4', sidebar && '@4xl/list:flex-row @4xl/list:items-start')}>
+            {sidebar && (
+                <aside
+                    aria-label={t('table.filters.label')}
+                    className={cn('hidden w-aside shrink-0 @4xl/list:block', sidebar.side === 'end' && 'order-last')}
+                >
+                    {sidebar.content}
+                </aside>
+            )}
+            <div className="flex min-w-0 flex-1 flex-col gap-4">{children}</div>
+        </div>
+    );
+    return (
+        <div data-halogen-table="" className="@container/list flex min-w-0 flex-col gap-4">
+            {savedViews && (
+                <Suspense>
+                    <SavedViewLayout views={savedViews} onLayout={onLayout} />
+                </Suspense>
+            )}
+            {(heading || resource.table.description) && (
+                <div className="flex flex-col gap-1">
+                    {heading && <h2 className="font-medium">{heading}</h2>}
+                    {resource.table.description && (
+                        <p className="text-sm text-muted-foreground">{resource.table.description}</p>
+                    )}
+                </div>
+            )}
+            {!embedded && <RenderHook hook="listRecordsTabsStart" />}
+            {tabs.length > 0 && tab !== undefined ? (
+                // The URL's tab is the tabs' value, which a visit changes. The tabs' list loads beside the panel, never
+                // around it, so that the list stays mounted as it does.
+                <Tabs value={tab} onValueChange={(name) => name !== null && onTab(name)} className="gap-4">
+                    <Suspense
+                        fallback={
+                            <Skeleton aria-hidden="true" className="h-9 w-64 max-w-full pointer-coarse:h-13.25" />
+                        }
+                    >
+                        <DataTableTabs
+                            tabs={tabs}
+                            active={tab}
+                            counts={tabCounts ?? undefined}
+                            countLimit={resource.table.countLimit}
+                            label={resource.navigationLabel}
+                        />
+                    </Suspense>
+                    {!embedded && <RenderHook hook="listRecordsTabsEnd" />}
+                    <TabsContent value={tab} className="flex flex-col">
+                        {list}
+                    </TabsContent>
+                </Tabs>
+            ) : (
+                <>
+                    {!embedded && <RenderHook hook="listRecordsTabsEnd" />}
+                    {list}
+                </>
+            )}
+            {modals}
+        </div>
+    );
+}

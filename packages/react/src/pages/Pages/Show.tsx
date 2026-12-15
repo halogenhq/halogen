@@ -24,9 +24,9 @@ import { FieldGroup } from '@/components/ui/field';
 import { UpdatePasswordForm } from '@/components/update-password-form';
 import { TableWidget } from '@/components/widgets/table';
 import { Widgets } from '@/components/widgets/widget';
+import { useFormStore } from '@/hooks/use-form-store';
 import { useUnsavedChanges } from '@/hooks/use-unsaved-changes';
 import { DiscussionButton } from '@/components/discussions/discussion-button';
-import { useFormStore } from '@/lib/form-store';
 import { useTranslator } from '@/lib/i18n';
 import type { LayoutProps } from '@/types';
 
@@ -70,7 +70,7 @@ export default function Show({
         () => page.form.components.filter((component) => component.component !== 'AiAccess'),
         [page.form.components],
     );
-    const store = useFormStore(components, operation, record ?? undefined, endpoint, live, actions);
+    const store = useFormStore({ components, operation, record: record ?? undefined, endpoint, live, actions });
     useUnsavedChanges(!!endpoint && store.isDirty);
 
     const submit = (label?: string) =>

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { Column, Records } from './contract.gen';
-import { awaitingLazyStates, awaitsLazyState, isLazyColumn, withAskedLazyStates, withLazyStates } from './table-lazy';
+import { awaitingLazyStates, awaitsLazyState, withAskedLazyStates, withLazyStates } from './table-lazy';
 
 const base = { sortable: false, searchable: false, toggleable: false };
 const title = { ...base, component: 'TextColumn', name: 'title', label: 'Title' } as Column;
@@ -14,12 +14,6 @@ const page = {
 } as unknown as Records;
 
 describe('lazy column states', () => {
-    it("are a lazy text column's alone", () => {
-        expect(isLazyColumn(views)).toBe(true);
-        expect(isLazyColumn(title)).toBe(false);
-        expect(isLazyColumn({ ...views, component: 'IconColumn' } as Column)).toBe(false);
-    });
-
     it('wait until the row holds a value, null included', () => {
         expect(awaitsLazyState({ name: 'views', lazy: true }, { id: 1 })).toBe(true);
         expect(awaitsLazyState({ name: 'views', lazy: true }, { id: 1, views: null })).toBe(false);

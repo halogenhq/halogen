@@ -1,0 +1,433 @@
+import { http, router, type HttpRequestConfig, type HttpResponse, type Page, type VisitOptions } from '@inertiajs/core';
+import { createValidator, type ValidationConfig } from 'laravel-precognition';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import type { Component, FormAction } from './contract.gen';
+import { createFormSession, type FormSessionOptions } from './form-session';
+import { translator } from './i18n';
+
+const requests = vi.hoisted(() => ({ writing: false, requesting: false, listeners: new Set<() => void>() }));
+
+vi.mock('./writes', async (original) => ({
+    ...(await original<typeof import('./writes')>()),
+    isWriting: () => requests.writing,
+    isRequesting: () => requests.requesting,
+    subscribeToRequests: (listener: () => void) => {
+        requests.listeners.add(listener);
+        return () => requests.listeners.delete(listener);
+    },
+}));
+
+type FakeValidator = {
+    validate: ReturnType<typeof vi.fn>;
+    defaults: ReturnType<typeof vi.fn>;
+};
+
+const precognition = vi.hoisted(() => ({ created: [] as FakeValidator[] }));
+
+vi.mock('laravel-precognition', async (original) => ({
+    ...(await original<typeof import('laravel-precognition')>()),
+    createValidator: vi.fn(() => {
+        const listeners: Record<string, (() => void)[]> = {};
+        const validator = {
+            validate: vi.fn(),
+            defaults: vi.fn(),
+            setErrors: vi.fn(),
+            errors: () => ({}),
+            validating: () => false,
+            on(event: string, listener: () => void) {
+                (listeners[event] ??= []).push(listener);
+                return validator;
+            },
+        };
+        precognition.created.push(validator);
+        return validator;
+    }),
+}));
+
+type Visit = { method: 'post' | 'patch'; url: string; data: Record<string, unknown>; options: VisitOptions };
+type Ask = { config: HttpRequestConfig; answer: (body: object) => Promise<void> };
+
+let visits: Visit[] = [];
+let asked: Ask[] = [];
+const stops: (() => void)[] = [];
+const notify = vi.fn();
+const t = translator({});
+
+// The answers settle through a chain of `then`, `catch` and `finally`.
+async function settled() {
+    for (let tick = 0; tick < 10; tick++) await Promise.resolve();
+}
+
+beforeEach(() => {
+    visits = [];
+    asked = [];
+    precognition.created = [];
+    vi.mocked(createValidator).mockClear();
+    requests.writing = false;
+    requests.requesting = false;
+    const visit = (method: Visit['method']) => (url: unknown, data: unknown, options: unknown) => {
+        visits.push({
+            method,
+            url: String(url),
+            data: data as Record<string, unknown>,
+            options: options as VisitOptions,
+        });
+    };
+    vi.spyOn(router, 'post').mockImplementation(visit('post'));
+    vi.spyOn(router, 'patch').mockImplementation(visit('patch'));
+    vi.spyOn(http, 'getClient').mockReturnValue({
+        request: (config: HttpRequestConfig) =>
+            new Promise<HttpResponse>((resolve) => {
+                asked.push({
+                    config,
+                    answer: async (body) => {
+                        resolve({ status: 200, data: JSON.stringify(body), headers: {} });
+                        await settled();
+                    },
+                });
+            }),
+    });
+});
+
+afterEach(() => {
+    for (const stop of stops.splice(0)) stop();
+    vi.restoreAllMocks();
+    vi.useRealTimers();
+    notify.mockReset();
+});
+
+function text(name: string, props: object = {}): Component {
+    return { component: 'TextInput', name, label: name, required: false, ...props } as Component;
+}
+
+function open(options: Partial<FormSessionOptions> & { components: Component[] }) {
+    const session = createFormSession({ operation: 'create', t, notify, ...options });
+    const listener = vi.fn();
+    stops.push(session.subscribe(listener));
+    return { session, store: () => session.getSnapshot(), listener };
+}
+
+function page(props: object, flash: object = {}): Page {
+    return {
+        component: 'Halogen/Resources/Edit',
+        props,
+        url: '/admin/posts/1/edit',
+        version: null,
+        flash,
+    } as unknown as Page;
+}
+
+// What Inertia's router calls of a visit's callbacks as it lands.
+async function land(visit: Visit, landed: Page) {
+    visit.options.onStart?.({} as never);
+    await visit.options.onSuccess?.(landed);
+    visit.options.onFinish?.({} as never);
+    await settled();
+}
+
+const live = { url: '/admin/meetups/form-state', action: 'create' } as const;
+const meetup = [text('venue', { live: {} }), text('capacity', { type: 'number' }), text('notes')];
+
+describe('a form session', () => {
+    it("starts from the record's values, and a draft's over them shows as unsaved", () => {
+        const fields = [text('title'), text('slug', { deriveFrom: { field: 'title', using: 'slug' } })];
+        expect(
+            open({ components: fields, operation: 'edit', record: { title: 'Hi', slug: 'hi' } }).store(),
+        ).toMatchObject({
+            values: { title: 'Hi', slug: 'hi' },
+            isDirty: false,
+        });
+        const drafted = open({ components: fields, draft: { title: 'Hello World' } }).store();
+        expect(drafted.values).toEqual({ title: 'Hello World', slug: 'hello-world' });
+        expect(drafted.isDirty).toBe(true);
+    });
+
+    it('writes a value and the fields that still follow it', () => {
+        const { store } = open({
+            components: [text('title'), text('slug', { deriveFrom: { field: 'title', using: 'slug' } })],
+        });
+        store().setValue('title', 'Hello World');
+        expect(store().values.slug).toBe('hello-world');
+        store().setValue('slug', 'mine');
+        store().setValue('title', 'Other');
+        expect(store().values).toEqual({ title: 'Other', slug: 'mine' });
+    });
+
+    it('keeps its snapshot until something changes, and takes new options without telling anyone', () => {
+        const components = [text('title')];
+        const { session, listener } = open({ components });
+        const first = session.getSnapshot();
+        expect(session.getSnapshot()).toBe(first);
+        session.setOptions({ components, operation: 'create', t, notify });
+        expect(session.getSnapshot()).toBe(first);
+        session.setOptions({ components: [text('title')], operation: 'create', t, notify });
+        expect(listener).not.toHaveBeenCalled();
+        const rebuilt = session.getSnapshot();
+        expect(rebuilt).not.toBe(first);
+        expect(rebuilt.setValue).toBe(first.setValue);
+        rebuilt.setValue('title', 'Hi');
+        expect(listener).toHaveBeenCalled();
+        expect(session.getSnapshot()).not.toBe(rebuilt);
+    });
+});
+
+describe("a session's live fields", () => {
+    it('sends a change once its value has stopped changing', () => {
+        vi.useFakeTimers();
+        const { store } = open({ components: meetup, live });
+        store().setValue('venue', 'To');
+        store().updateState?.('venue', 500);
+        store().setValue('venue', 'Toong');
+        store().updateState?.('venue', 500);
+        expect(asked).toHaveLength(0);
+        vi.advanceTimersByTime(500);
+        expect(asked.map(({ config }) => config.data)).toEqual([
+            { action: 'create', key: undefined, field: 'venue', state: { venue: 'Toong', capacity: null, notes: '' } },
+        ]);
+    });
+
+    it('drops an answer that a later change overtook, and keeps what the user edited since', async () => {
+        const { store } = open({ components: meetup, live });
+        store().updateState?.('venue');
+        store().updateState?.('venue');
+        store().setValue('capacity', 30);
+        await asked[1].answer({ state: { capacity: 120, notes: 'Bring a badge' } });
+        await asked[0].answer({ state: { notes: 'Stale' } });
+        expect(store().values).toMatchObject({ capacity: 30, notes: 'Bring a badge' });
+    });
+
+    it('waits for a write before it sends a change', () => {
+        const { store } = open({ components: meetup, live });
+        requests.writing = true;
+        store().updateState?.('venue');
+        expect(asked).toHaveLength(0);
+        requests.writing = false;
+        for (const listener of requests.listeners) listener();
+        expect(asked).toHaveLength(1);
+    });
+
+    it('puts an answer to a request sent before the items moved on the items it names', async () => {
+        const speakers = {
+            component: 'Repeater',
+            name: 'speakers',
+            label: 'Speakers',
+            required: false,
+            minItems: 2,
+            children: [text('name', { live: {} }), text('bio')],
+        } as Component;
+        const { store } = open({ components: [speakers], live });
+        store().updateState?.('speakers.0.name');
+        store().moveItems('speakers', [1, 0]);
+        await asked[0].answer({ fields: { 'speakers.0.bio': { hidden: true } } });
+        expect(store().patches).toEqual({ 'speakers.1.bio': { hidden: true } });
+    });
+});
+
+describe("a session's save", () => {
+    it('sends a waiting live change first, and saves once it is answered', async () => {
+        const { store } = open({ components: meetup, live });
+        store().setValue('venue', 'Toong');
+        store().updateState?.('venue', Infinity);
+        store().submit('post', '/admin/meetups');
+        expect(asked).toHaveLength(1);
+        expect(visits).toHaveLength(0);
+        await asked[0].answer({ state: { capacity: 120 } });
+        expect(visits).toHaveLength(1);
+        expect(visits[0].data).toMatchObject({ venue: 'Toong', capacity: 120 });
+    });
+
+    it('waits for the requests in flight', () => {
+        const { store } = open({ components: meetup });
+        requests.requesting = true;
+        store().submit('post', '/admin/meetups');
+        expect(visits).toHaveLength(0);
+        requests.requesting = false;
+        for (const listener of requests.listeners) listener();
+        expect(visits).toHaveLength(1);
+    });
+
+    it('waits for its uploads', () => {
+        const { store } = open({ components: meetup });
+        const end = store().trackUpload();
+        expect(store().uploading).toBe(true);
+        store().submit('post', '/admin/meetups');
+        expect(visits).toHaveLength(0);
+        end();
+        expect(store().uploading).toBe(false);
+    });
+
+    const post = [text('title'), text('excerpt')];
+    const record = { title: 'Hello', excerpt: 'Short', version: 1 };
+
+    it('merges a save that overtook it and saves again under its version', async () => {
+        const { store } = open({
+            components: post,
+            operation: 'edit',
+            record,
+            endpoint: { method: 'patch', url: '/p/1' },
+        });
+        store().setValue('title', 'Mine');
+        store().submit('patch', '/admin/posts/1');
+        expect(visits[0].data).toEqual({ title: 'Mine', excerpt: 'Short', version: 1 });
+        await land(visits[0], page({}, { conflict: { theirs: { title: 'Hello', excerpt: 'Theirs' }, version: 2 } }));
+        expect(visits).toHaveLength(2);
+        expect(visits[1].data).toEqual({ title: 'Mine', excerpt: 'Theirs', version: 2 });
+    });
+
+    it('lists the fields that both changed, and saves nothing until the user chooses', async () => {
+        const { store } = open({
+            components: post,
+            operation: 'edit',
+            record,
+            endpoint: { method: 'patch', url: '/p/1' },
+        });
+        store().setValue('title', 'Mine');
+        store().submit('patch', '/admin/posts/1');
+        await land(visits[0], page({}, { conflict: { theirs: { title: 'Theirs', excerpt: 'Short' }, version: 2 } }));
+        expect(store().conflicts.map(({ field, mine, theirs }) => [field.name, mine, theirs])).toEqual([
+            ['title', 'Mine', 'Theirs'],
+        ]);
+        expect(visits).toHaveLength(1);
+        store().resolveConflicts(['title']);
+        expect(visits[1].data).toEqual({ title: 'Theirs', excerpt: 'Short', version: 2 });
+    });
+
+    it("keeps the user's values when the save failed", async () => {
+        const { store } = open({ components: post, operation: 'edit', record });
+        store().setValue('title', 'Mine');
+        store().submit('patch', '/admin/posts/1');
+        await land(visits[0], page({}, { toasts: [{ status: 'danger', title: 'Session expired' }] }));
+        expect(store().values.title).toBe('Mine');
+        expect(store().isDirty).toBe(true);
+    });
+
+    it('shows the errors of a save that the server refused', () => {
+        const { store } = open({ components: post });
+        store().submit('post', '/admin/posts');
+        visits[0].options.onError?.({ title: 'Required' });
+        expect(store().errors).toEqual({ title: 'Required' });
+    });
+
+    it('starts over from the record as saved, and keeps what the user typed while the autosave ran', async () => {
+        const { store } = open({
+            components: post,
+            operation: 'edit',
+            record,
+            endpoint: { method: 'patch', url: '/p/1' },
+        });
+        const finished = vi.fn();
+        store().setValue('title', 'Hello, world');
+        store().autosave?.(finished);
+        expect(visits[0].url).toBe('/p/1?_autosave=1');
+        store().setValue('excerpt', 'Short, and more');
+        await land(visits[0], page({ record: { title: 'Hello, world', excerpt: 'Short', version: 2 } }));
+        expect(finished).toHaveBeenCalledWith(true);
+        expect(store().values).toEqual({ title: 'Hello, world', excerpt: 'Short, and more' });
+        expect(store().isDirty).toBe(true);
+        store().submit('patch', '/admin/posts/1');
+        expect(visits[1].data).toMatchObject({ version: 2 });
+    });
+
+    it("saves a section's fields alone and keeps the user's changes to the others", async () => {
+        const fields = [text('name'), text('password', { type: 'password' })];
+        const { store } = open({
+            components: fields,
+            operation: 'edit',
+            record: { name: 'Tess', version: 1 },
+            endpoint: { method: 'patch', url: '/staff/1' },
+        });
+        store().setValue('name', 'Tessa');
+        store().setValue('password', 'correct horse');
+        store().saveAlone?.(['password']);
+        expect(visits[0]).toMatchObject({
+            url: '/staff/1?_section=1',
+            data: { password: 'correct horse', version: 1 },
+        });
+        await land(visits[0], page({ record: { name: 'Tess', version: 2 } }));
+        expect(store().values).toEqual({ name: 'Tessa', password: '' });
+    });
+});
+
+describe("a session's record that another user saved", () => {
+    const post = [text('title'), text('excerpt')];
+
+    it('merges their save and takes their version once the user chooses', () => {
+        const { store } = open({
+            components: post,
+            operation: 'edit',
+            record: { title: 'Hello', excerpt: 'Short', version: 1 },
+            endpoint: { method: 'patch', url: '/admin/posts/1' },
+        });
+        store().setValue('title', 'Mine');
+        const snapshot = store().values;
+        store().mergeRecord?.({ title: 'Theirs', excerpt: 'New', version: 3 }, snapshot);
+        expect(store().values).toEqual({ title: 'Mine', excerpt: 'New' });
+        expect(store().recordConflicts.map(({ field }) => field.name)).toEqual(['title']);
+        store().resolveRecordConflicts(['title']);
+        expect(store().values.title).toBe('Theirs');
+        expect(store().recordConflicts).toEqual([]);
+        store().submit('patch', '/admin/posts/1');
+        expect(visits[0].data).toMatchObject({ version: 3 });
+    });
+});
+
+describe("a session's validation", () => {
+    const capacity = [text('venue'), text('capacity', { type: 'number' })];
+
+    it('validates the values the save would send, and takes what a step changed', () => {
+        const { store } = open({ components: capacity, endpoint: { method: 'post', url: '/admin/meetups' } });
+        const onValid = vi.fn();
+        store().setValue('venue', 'Toong');
+        store().validate?.(['venue'], onValid);
+        const [callback] = vi.mocked(createValidator).mock.lastCall ?? [];
+        const client = { post: vi.fn(() => Promise.resolve()) };
+        void callback?.(client as never);
+        expect(client.post).toHaveBeenCalledWith('/admin/meetups', { venue: 'Toong', capacity: null });
+        const config = precognition.created[0].validate.mock.calls[0][0] as ValidationConfig;
+        expect(config.only).toEqual(['venue']);
+        const header = encodeURIComponent(JSON.stringify({ state: { capacity: 120 } }));
+        config.onPrecognitionSuccess?.({ status: 204, data: '', headers: { 'halogen-form-state': header } });
+        expect(store().values.capacity).toBe(120);
+        expect(onValid).toHaveBeenCalledOnce();
+    });
+
+    it('validates a field as the user leaves it, unless an action wraps its input', () => {
+        const { store } = open({ components: capacity, endpoint: { method: 'post', url: '/admin/meetups' } });
+        store().setValue('venue', 'Toong');
+        store().validateField?.('venue');
+        expect(precognition.created[0].validate).toHaveBeenCalledWith('venue', 'Toong', expect.any(Object));
+        const wrapped = open({
+            components: capacity,
+            endpoint: { method: 'post', url: '/x', wrap: (input) => ({ input }) },
+        }).store();
+        expect(wrapped.validateField).toBeUndefined();
+    });
+});
+
+describe("a session's actions", () => {
+    const fields = [text('title'), text('slug'), text('status')];
+
+    it('runs a transform in the browser', () => {
+        const { store } = open({ components: fields });
+        store().setValue('title', 'Hello World');
+        store().runAction({
+            name: 'slugify',
+            transform: { type: 'set', field: 'slug', from: 'title', using: 'slug' },
+        } as FormAction);
+        expect(store().values.slug).toBe('hello-world');
+    });
+
+    it('runs an action on the server and takes its answer', async () => {
+        const { store } = open({
+            components: fields,
+            actions: { url: '/admin/posts/form-actions', action: 'create', states: { publish: {} } },
+        });
+        store().runAction({ name: 'publish' } as FormAction);
+        expect(store().runningAction).toBe('publish');
+        expect(asked[0].config.url).toBe('/admin/posts/form-actions/publish');
+        await asked[0].answer({ state: { status: 'published' }, notification: { status: 'success', title: 'Done' } });
+        expect(store().values.status).toBe('published');
+        expect(notify).toHaveBeenCalledWith({ status: 'success', title: 'Done' });
+        expect(store().runningAction).toBeNull();
+    });
+});

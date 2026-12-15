@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { characterCount, showsRequiredMark, validatesOnBlur } from './field-text';
+import { characterCount, hasError, showsRequiredMark, validatesOnBlur } from './field-text';
 
 describe('showsRequiredMark', () => {
     it('marks a required field unless it opts out or hides its label', () => {
@@ -27,5 +27,14 @@ describe('validatesOnBlur', () => {
         expect(validatesOnBlur({ liveValidation: true }, 'edit')).toBe(true);
         expect(validatesOnBlur({ liveValidation: true }, 'view')).toBe(false);
         expect(validatesOnBlur({}, 'edit')).toBe(false);
+    });
+});
+
+describe('hasError', () => {
+    it("holds for a field's own error, or one of its items'", () => {
+        expect(hasError({ title: 'Required' }, 'title')).toBe(true);
+        expect(hasError({ 'speakers.0.name': 'Required' }, 'speakers')).toBe(true);
+        expect(hasError({ speakersNote: 'Required' }, 'speakers')).toBe(false);
+        expect(hasError({}, 'title')).toBe(false);
     });
 });

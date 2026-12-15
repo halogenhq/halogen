@@ -12,11 +12,21 @@ import type {
     VerticalAlignment,
 } from '@halogenhq/core';
 import { groupId, type GroupedRows } from '@halogenhq/core/table';
-import type { Header, Column as TanStackColumn, ReactTable, Row } from '@tanstack/react-table';
+import {
+    FlexRender,
+    type Cell,
+    type Header,
+    type Column as TanStackColumn,
+    type ReactTable,
+    type Row,
+} from '@tanstack/react-table';
 import {
     Fragment,
     lazy,
+    memo,
+    use,
     useId,
+    useMemo,
     type CSSProperties,
     type MouseEvent as ReactMouseEvent,
     type ReactNode,
@@ -114,6 +124,8 @@ type Props = {
     head: RefObject<HTMLTableSectionElement | null>;
     tableRef: (table: HTMLTableElement | null) => void;
     rowsContext: RowsContextValue;
+    // The rows that show their expansion, by row id.
+    expanded: Record<string, boolean>;
     onRowToggle: (key: string) => void;
     // The place of each shown row by row id, which the keyboard moves along.
     rowIndexes: Map<string, number>;
@@ -142,6 +154,7 @@ export function DataTableGrid({
     head,
     tableRef,
     rowsContext,
+    expanded,
     onRowToggle,
     rowIndexes,
     groupProps,
@@ -154,45 +167,13 @@ export function DataTableGrid({
     const instructions = useId();
     const heading = resource.table.heading;
     const visibleColumns = table.getVisibleLeafColumns().length;
-    // The width the viewer gave a column, or kept as they pinned it, holds whatever its content.
-    const fixedWidth = (column: TableColumn) =>
-        layout.columnSizing[column.id] !== undefined ? column.getSize() : undefined;
-    const cellStyle = (column: TableColumn): CSSProperties | undefined => {
-        const width = fixedWidth(column);
-        const own = schemaColumns.get(column.id)?.width;
-        return {
-            ...(width === undefined ? (own ? { width: own } : {}) : { width, minWidth: width }),
-            ...pinnedInset(column),
-        };
-    };
     const startEdge = table.getStartVisibleLeafColumns().at(-1)?.id;
     const endEdge = table.getEndVisibleLeafColumns()[0]?.id;
-    const pinnedProps = (column: TableColumn) => {
-        const side = column.getIsPinned();
-        if (!side) return {};
-        const edge = column.id === startEdge ? 'start' : column.id === endEdge ? 'end' : undefined;
-        return {
-            'data-pinned': side,
-            'data-pin-index': column.getPinnedIndex(),
-            'data-pin-edge': edge,
-        };
-    };
-    // A pinned column's cells cover the cells that scroll under them, and its edge draws a hairline and a shadow while
-    // some do: a shadow alone barely shows on a dark card.
-    const pinnedClassName = (column: TableColumn, layer: string, surface: string) => {
-        const side = column.getIsPinned();
-        if (!side) return undefined;
-        const edge = column.id === startEdge ? 'start' : column.id === endEdge ? 'end' : undefined;
-        return cn('sticky', layer, surface, edge && PIN_EDGE[edge]);
-    };
-    const cellClassName = (column: TableColumn) =>
-        column.id === ACTIONS
-            ? 'w-px text-end whitespace-nowrap'
-            : column.id === SELECT
-              ? SELECT_CELL
-              : column.id === EXPAND
-                ? 'w-10 pe-0'
-                : cn(columnClassName(schemaColumns.get(column.id)), verticalAlignment(schemaColumns.get(column.id)));
+    const cellLayout = useMemo<CellLayout>(
+        () => ({ schemaColumns, columnSizing: layout.columnSizing, startEdge, endEdge, visibleColumns }),
+        [schemaColumns, layout.columnSizing, startEdge, endEdge, visibleColumns],
+    );
+    const { cellStyle, pinnedProps, pinnedClassName, cellClassName, fixedWidth } = cellStyles(cellLayout);
 
     // A row of summaries keeps each column's alignment and pinned place, on the footer's surface.
     const summaryCells = table.getVisibleLeafColumns().map((column) => ({
@@ -214,22 +195,6 @@ export function DataTableGrid({
                 />
             </Suspense>
         ) : null;
-
-    const rowCells = (row: Row<ListFeatures, ResourceRecord>, tint: string | undefined) =>
-        row.getVisibleCells().map((cell) => (
-            <TableCell
-                key={cell.id}
-                data-column={schemaColumns.has(cell.column.id) ? cell.column.id : undefined}
-                data-halogen-table-cell={schemaColumns.has(cell.column.id) ? cell.column.id : ''}
-                {...pinnedProps(cell.column)}
-                className={cn(cellClassName(cell.column), pinnedClassName(cell.column, 'z-1', cn(PINNED_CELL, tint)))}
-                style={cellStyle(cell.column)}
-            >
-                <Fixed width={schemaColumns.has(cell.column.id) ? fixedWidth(cell.column) : undefined}>
-                    <table.FlexRender cell={cell} />
-                </Fixed>
-            </TableCell>
-        ));
 
     const headCell = (header: ColumnHeader, rowSpan?: number) => {
         const column = schemaColumns.get(header.column.id);
@@ -357,7 +322,13 @@ export function DataTableGrid({
                             resource={resource}
                             base={reordering.base}
                             rows={table.getRowModel().rows}
-                            cells={(row) => rowCells(row, rowsContext.tint(row.original, rowIndexes.get(row.id) ?? 0))}
+                            cells={(row) =>
+                                rowCells(
+                                    row.getVisibleCells(),
+                                    rowsContext.tint(row.original, rowIndexes.get(row.id) ?? 0),
+                                    cellLayout,
+                                )
+                            }
                             instructions={instructions}
                             className={cn(loading && 'opacity-60 transition-opacity duration-(--duration-fast)')}
                         />
@@ -391,46 +362,18 @@ export function DataTableGrid({
                                         {!isCollapsed(run.group) &&
                                             run.rows.map((row) => {
                                                 const index = rowIndexes.get(row.id) ?? 0;
-                                                const tint = rowsContext.tint(row.original, index);
-                                                const shown = rowsContext.expansion(row.original, row.id);
-                                                const click = (event: ReactMouseEvent<HTMLElement>) =>
-                                                    rowsContext.click(event, row.original, () => row.toggleSelected());
                                                 return (
-                                                    <Fragment key={row.id}>
-                                                        <RecordRow
-                                                            value={row.id}
-                                                            index={index}
-                                                            data-record-row=""
-                                                            data-state={row.getIsSelected() ? 'selected' : undefined}
-                                                            data-halogen-table-row=""
-                                                            data-halogen-state={
-                                                                row.getIsSelected() ? 'selected' : 'unselected'
-                                                            }
-                                                            aria-selected={
-                                                                row.getCanSelect() ? row.getIsSelected() : undefined
-                                                            }
-                                                            onMouseDown={click}
-                                                            onMouseUp={click}
-                                                            onClick={click}
-                                                            // At least the density's row height.
-                                                            className={cn(
-                                                                'group/row h-row has-[[data-row-link]]:cursor-pointer',
-                                                                ROW_STATES,
-                                                                tint,
-                                                                rowsContext.clicks(row.original, row.getCanSelect()) &&
-                                                                    'cursor-pointer',
-                                                            )}
-                                                        >
-                                                            {rowCells(row, tint)}
-                                                        </RecordRow>
-                                                        {shown && (
-                                                            <TableRow className="hover:bg-transparent">
-                                                                <TableCell colSpan={visibleColumns} className="p-0">
-                                                                    {shown}
-                                                                </TableCell>
-                                                            </TableRow>
-                                                        )}
-                                                    </Fragment>
+                                                    <RecordTableRow
+                                                        key={row.id}
+                                                        row={row}
+                                                        cells={row.getVisibleCells()}
+                                                        index={index}
+                                                        tint={rowsContext.tint(row.original, index)}
+                                                        selected={row.getIsSelected()}
+                                                        canSelect={row.getCanSelect()}
+                                                        expanded={!!expanded[row.id]}
+                                                        cellLayout={cellLayout}
+                                                    />
                                                 );
                                             })}
                                         {groupSummaries(run.group)}
@@ -477,6 +420,144 @@ type GroupSpan = {
 };
 
 type TableColumn = TanStackColumn<ListFeatures, ResourceRecord, unknown>;
+
+type TableCells = Cell<ListFeatures, ResourceRecord, unknown>[];
+
+// What a row's cells read of the table's columns besides the cells themselves, which keeps its identity while the
+// columns' widths and pinned edges stay, so that a row whose record stays doesn't render again.
+type CellLayout = {
+    schemaColumns: Map<string, Column>;
+    columnSizing: TableLayout['columnSizing'];
+    startEdge: string | undefined;
+    endEdge: string | undefined;
+    visibleColumns: number;
+};
+
+function cellStyles({ schemaColumns, columnSizing, startEdge, endEdge }: CellLayout) {
+    // The width the viewer gave a column, or kept as they pinned it, holds whatever its content.
+    const fixedWidth = (column: TableColumn) => (columnSizing[column.id] !== undefined ? column.getSize() : undefined);
+    const edgeOf = (column: TableColumn) =>
+        column.id === startEdge ? 'start' : column.id === endEdge ? 'end' : undefined;
+    return {
+        fixedWidth,
+        cellStyle: (column: TableColumn): CSSProperties | undefined => {
+            const width = fixedWidth(column);
+            const own = schemaColumns.get(column.id)?.width;
+            return {
+                ...(width === undefined ? (own ? { width: own } : {}) : { width, minWidth: width }),
+                ...pinnedInset(column),
+            };
+        },
+        pinnedProps: (column: TableColumn) => {
+            const side = column.getIsPinned();
+            if (!side) return {};
+            return {
+                'data-pinned': side,
+                'data-pin-index': column.getPinnedIndex(),
+                'data-pin-edge': edgeOf(column),
+            };
+        },
+        // A pinned column's cells cover the cells that scroll under them, and its edge draws a hairline and a shadow
+        // while some do: a shadow alone barely shows on a dark card.
+        pinnedClassName: (column: TableColumn, layer: string, surface: string) => {
+            const side = column.getIsPinned();
+            if (!side) return undefined;
+            const edge = edgeOf(column);
+            return cn('sticky', layer, surface, edge && PIN_EDGE[edge]);
+        },
+        cellClassName: (column: TableColumn) =>
+            column.id === ACTIONS
+                ? 'w-px text-end whitespace-nowrap'
+                : column.id === SELECT
+                  ? SELECT_CELL
+                  : column.id === EXPAND
+                    ? 'w-10 pe-0'
+                    : cn(
+                          columnClassName(schemaColumns.get(column.id)),
+                          verticalAlignment(schemaColumns.get(column.id)),
+                      ),
+    };
+}
+
+function rowCells(cells: TableCells, tint: string | undefined, layout: CellLayout) {
+    const { cellStyle, pinnedProps, pinnedClassName, cellClassName, fixedWidth } = cellStyles(layout);
+    return cells.map((cell) => (
+        <TableCell
+            key={cell.id}
+            data-column={layout.schemaColumns.has(cell.column.id) ? cell.column.id : undefined}
+            data-halogen-table-cell={layout.schemaColumns.has(cell.column.id) ? cell.column.id : ''}
+            {...pinnedProps(cell.column)}
+            className={cn(cellClassName(cell.column), pinnedClassName(cell.column, 'z-1', cn(PINNED_CELL, tint)))}
+            style={cellStyle(cell.column)}
+        >
+            <Fixed width={layout.schemaColumns.has(cell.column.id) ? fixedWidth(cell.column) : undefined}>
+                <FlexRender cell={cell} />
+            </Fixed>
+        </TableCell>
+    ));
+}
+
+type RecordTableRowProps = {
+    row: Row<ListFeatures, ResourceRecord>;
+    // The row's cells as the table shows them, which change with the columns' visibility, order and pins.
+    cells: TableCells;
+    index: number;
+    tint: string | undefined;
+    // Passed as values, since the row's own methods read them out of sight of `memo`.
+    selected: boolean;
+    canSelect: boolean;
+    expanded: boolean;
+    cellLayout: CellLayout;
+};
+
+// A record's row renders again only when what it shows changes, so a list that renders for its toolbar or a visit's
+// loading leaves the rows of the records that stay.
+const RecordTableRow = memo(function RecordTableRow({
+    row,
+    cells,
+    index,
+    tint,
+    selected,
+    canSelect,
+    expanded,
+    cellLayout,
+}: RecordTableRowProps) {
+    const rows = use(RowsContext)!;
+    const shown = expanded && rows.expansion(row.original, row.id);
+    const click = (event: ReactMouseEvent<HTMLElement>) => rows.click(event, row.original, () => row.toggleSelected());
+    return (
+        <>
+            <RecordRow
+                value={row.id}
+                index={index}
+                data-record-row=""
+                data-state={selected ? 'selected' : undefined}
+                data-halogen-table-row=""
+                data-halogen-state={selected ? 'selected' : 'unselected'}
+                aria-selected={canSelect ? selected : undefined}
+                onMouseDown={click}
+                onMouseUp={click}
+                onClick={click}
+                // At least the density's row height.
+                className={cn(
+                    'group/row h-row has-[[data-row-link]]:cursor-pointer',
+                    ROW_STATES,
+                    tint,
+                    rows.clicks(row.original, canSelect) && 'cursor-pointer',
+                )}
+            >
+                {rowCells(cells, tint, cellLayout)}
+            </RecordRow>
+            {shown && (
+                <TableRow className="hover:bg-transparent">
+                    <TableCell colSpan={cellLayout.visibleColumns} className="p-0">
+                        {shown}
+                    </TableCell>
+                </TableRow>
+            )}
+        </>
+    );
+});
 
 type ColumnHeader = Header<ListFeatures, ResourceRecord, unknown>;
 

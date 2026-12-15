@@ -5,7 +5,7 @@ import { http, usePage } from '@inertiajs/react';
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { FormRenderer } from '@/components/form/form-renderer';
-import { useFormStore } from '@/lib/form-store';
+import { useFormStore } from '@/hooks/use-form-store';
 
 afterEach(() => {
     cleanup();
@@ -68,7 +68,11 @@ async function renderForm(
 ) {
     const store: { current?: FormStore } = {};
     function Form() {
-        const form = useFormStore([field] as Component[], record ? 'edit' : 'create', record);
+        const form = useFormStore({
+            components: [field] as Component[],
+            operation: record ? 'edit' : 'create',
+            record,
+        });
         store.current = form;
         return (
             <FormRenderer

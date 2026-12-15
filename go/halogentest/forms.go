@@ -470,7 +470,7 @@ func findComponent(components []*formComponent, name string) *formComponent {
 }
 
 // initialValue returns the value that field starts with, as the browser's form store gives it
-// (initialValue in packages/core/src/form-store.ts), from value, its record's or its default,
+// (initialValue in packages/core/src/form-values.ts), from value, its record's or its default,
 // when present: a switch is a boolean, a number input a number, a list a list, a text a string,
 // and no value nil. A Hidden field without a value has none, as it submits nothing.
 func initialValue(field map[string]any, value any, present bool) (any, bool) {

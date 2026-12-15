@@ -4,7 +4,7 @@ import { cleanup, render, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it } from 'vitest';
 import { FormRenderer } from '@/components/form/form-renderer';
 import { rowColumns } from '@/components/layouts/fused-group';
-import { useFormStore } from '@/lib/form-store';
+import { useFormStore } from '@/hooks/use-form-store';
 
 afterEach(cleanup);
 
@@ -26,7 +26,7 @@ const group: FusedGroup = {
 
 function Form() {
     const components = [{ component: 'FusedGroup', ...group }] as Component[];
-    return <FormRenderer store={useFormStore(components, 'create')} resourceUrl="/admin/venues" />;
+    return <FormRenderer store={useFormStore({ components, operation: 'create' })} resourceUrl="/admin/venues" />;
 }
 
 describe('FusedGroupLayout', () => {

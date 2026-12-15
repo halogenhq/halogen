@@ -44,11 +44,25 @@ func TestAPanelRefusesAColorItDoesntRegisterAndAnIconItCantDraw(t *testing.T) {
 	}
 }
 
+func TestAPanelRefusesAnIconItCantDrawBesideAFieldsHint(t *testing.T) {
+	books := halogen.NewResource[book, user]().
+		Policy(open[book]()).
+		Form(func(b *book) *form.Form {
+			return form.New(form.NewTextInput(&b.Title).HintIcon("not-a-lucide-icon"))
+		}).
+		Table(func(b *book) *table.Table { return table.New(table.NewTextColumn(&b.Title)) })
+
+	message := boot(t, halogen.NewPanel("admin", everyone()).Resources(books))
+	if want := `the admin panel's books resource names the icon "not-a-lucide-icon", which isn't one of Lucide 1.85.0's`; !strings.Contains(message, want) {
+		t.Errorf("the boot error doesn't say %q:\n%s", want, message)
+	}
+}
+
 func TestAPanelDrawsItsRegisteredColorsLucidesIconsAndCustomOnes(t *testing.T) {
 	message := boot(t, halogen.NewPanel("admin", everyone()).
 		Colors(halogen.NewColors().Register("teal", "#0d9488")).
 		Icons(map[schema.IconAlias]schema.Icon{schema.IconAliasDashboardNavigationItem: schema.CustomIcon("shop-mark")}).
-		Resources(colored(schema.CustomColor("teal"), "book-open")))
+		Resources(colored(schema.CustomColor("teal"), schema.IconBookOpen)))
 	for _, refused := range []string{"names the color", "names the icon", "names the custom icon"} {
 		if strings.Contains(message, refused) {
 			t.Errorf("the boot error %s:\n%s", refused, message)

@@ -1,7 +1,7 @@
 // A live record form (S-CA-01, S-CA-05, S-CA-06, D55): the edit page's `record` prop is live on the record's channel,
 // and each save that another browser makes reloads it alone, so that the user's projection and policy still run on
 // the server, and the form merges it field by field.
-import type { FormStore, FormStoreValues, PresenceMember, ResourceRecord } from '@halogenhq/core';
+import type { FormStore, FormValues, PresenceMember, ResourceRecord } from '@halogenhq/core';
 import { router } from '@inertiajs/react';
 import { useEffect, useRef, useState } from 'react';
 import type { Presence } from '@/hooks/use-field-focus';
@@ -65,7 +65,7 @@ export function useLiveRecord(store: FormStore, resource: string, presence: Pres
     useEffect(() => {
         if (!stale || requesting || store.processing) return;
         setStale(false);
-        let snapshot: FormStoreValues = {};
+        let snapshot: FormValues = {};
         router.reload({
             only: ['record'],
             onStart: () => {

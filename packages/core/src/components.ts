@@ -7,6 +7,7 @@ import type {
     CustomEntry,
     CustomField,
     CustomLayout,
+    Operation,
 } from './contract.gen';
 
 export const BUILTINS = [
@@ -190,4 +191,28 @@ export function isPresented(component: FieldComponent): component is PresentedFi
         default:
             return true;
     }
+}
+
+// Without an `operation`, the components that every page shows.
+export function shownComponents(components: Component[], operation?: Operation) {
+    return components.filter(
+        (component) =>
+            !(
+                operation &&
+                'hiddenOn' in component &&
+                Array.isArray(component.hiddenOn) &&
+                component.hiddenOn.includes(operation)
+            ),
+    );
+}
+
+// The fields inside layouts too, built-ins and the host's. Entries write nothing, and a repeater's item fields are its
+// own, not the form's.
+export function shownFields(components: Component[], operation?: Operation): FormField[] {
+    return shownComponents(components, operation).flatMap((component) => {
+        if (isCustomField(component)) return [component];
+        if (isCustomLayout(component)) return shownFields(component.children, operation);
+        if (!isBuiltin(component) || isEntry(component) || isContent(component)) return [];
+        return isLayout(component) ? shownFields(component.children, operation) : [component];
+    });
 }

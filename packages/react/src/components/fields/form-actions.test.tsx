@@ -12,7 +12,7 @@ import { http, router } from '@inertiajs/react';
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { FormRenderer } from '@/components/form/form-renderer';
-import { useFormStore } from '@/lib/form-store';
+import { useFormStore } from '@/hooks/use-form-store';
 import * as toasts from '@/lib/toast';
 
 // A request that the test answers when it chooses.
@@ -111,14 +111,12 @@ async function renderForm(states: Record<string, RecordActionState>, operation: 
     const store: { current?: FormStore } = {};
     const actions: ActionsEndpoint = { url: '/admin/users/form-actions', action: 'update', key: '7', states };
     function Form() {
-        store.current = useFormStore(
-            components(),
+        store.current = useFormStore({
+            components: components(),
             operation,
-            { title: 'Hello, World!', slug: '', api_token: '' },
-            undefined,
-            undefined,
+            record: { title: 'Hello, World!', slug: '', api_token: '' },
             actions,
-        );
+        });
         return <FormRenderer store={store.current} resourceUrl="/admin/users" />;
     }
     render(<Form />);

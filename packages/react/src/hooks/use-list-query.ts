@@ -16,7 +16,6 @@ import {
     querySearches as searchesOf,
     RECORD_PROPS,
     sameSearches,
-    searchDebounce,
     searchParams,
     withoutCarriedTotal,
     withoutNamespace,
@@ -24,39 +23,35 @@ import {
 } from '@halogenhq/core/table';
 import { router, usePage } from '@inertiajs/react';
 import { announce } from '@ui-sdk/core';
-import { useEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslator } from '@/lib/i18n';
 import type { ClientTable } from '@/lib/table-features';
 
-/**
- * How long, in milliseconds, the records of the table's last visit stay before their summary is announced, so that
- * quick changes, such as paging through, are read once.
- */
+// How long, in milliseconds, the records of the table's last visit stay before their summary is announced, so that quick
+// changes, such as paging through, are read once.
 const ANNOUNCE_DELAY = 500;
 
 type Options = {
     resource: Resource;
-    /** The list's address: the resource's index. */
+    // The list's address: the resource's index.
     base: string;
     query: TableQuery;
     records: Records;
     searchCapped: boolean;
-    /** The query's filters, without its tab. */
+    // The query's filters, without its tab.
     filters: Record<string, FilterValue>;
     tab: string | undefined;
-    /** An embedded table's namespace in its page's query string, and the page's prop that holds it. */
+    // An embedded table's namespace in its page's query string, and the page's prop that holds it.
     embedded?: { namespace: string; prop: string };
-    /** Other props of the page that read the list's query, which each change of it reloads. */
+    // Other props of the page that read the list's query, which each change of it reloads.
     queryProps: string[];
     client: ClientTable | undefined;
     infinite: boolean;
 };
 
-/**
- * What a list's query does: its visits after a search, a filter, a tab, a page, a sort or a group, the searches as the
- * inputs hold them until they search, the summary that a visit announces, and the query that the browser remembers.
- * A client-side table sorts and searches in the browser, and shows its query in the address without a request.
- */
+// What a list's query does: its visits after a search, a filter, a tab, a page, a sort or a group, the summary that a
+// visit announces, and the query that the browser remembers. A client-side table sorts and searches in the browser, and
+// shows its query in the address without a request.
 export function useListQuery({
     resource,
     base,
@@ -73,9 +68,10 @@ export function useListQuery({
     const { panel, auth } = usePage().props;
     const t = useTranslator();
     const querySearches = useMemo(() => searchesOf(query), [query.search, query.searchColumns]);
-    const [searches, setSearches] = useState<Record<string, string>>(querySearches);
-    // The searches the list was last visited with, which the inputs follow when a visit changes them.
-    const searched = useRef(querySearches);
+    // The searches the list last searched with, and what the inputs start from, which changes only as something other
+    // than the inputs moves the searches away from that, as a reset or the browser's history does.
+    const committed = useRef(querySearches);
+    const [searched, setSearched] = useState(querySearches);
     const [loading, setLoading] = useState(false);
 
     // The schema and `canCreate` don't change with the query; the abilities, URLs and actions belong to the records.
@@ -106,7 +102,6 @@ export function useListQuery({
         return () => clearTimeout(timer);
     }, [records]);
 
-    /** Visits the list with `changes` to its query string, filtered by `next`, as `listParams` builds it. */
     const visit = (changes: ListParams, next = filters, defaults = false) => {
         announcing.current = true;
         const state = params(changes, next, defaults);
@@ -131,44 +126,26 @@ export function useListQuery({
     };
 
     const reset = () => {
-        const cleared = Object.fromEntries(Object.keys(searches).map((name) => [name, '']));
-        searched.current = cleared;
-        setSearches(cleared);
+        const cleared = Object.fromEntries(Object.keys(committed.current).map((name) => [name, '']));
+        committed.current = cleared;
+        setSearched(cleared);
         visit({ ...searchParams(cleared), page: undefined }, {}, true);
     };
 
-    /** Searches what the inputs hold, unless the list was last visited with it. */
-    const commitSearch = (next = searches) => {
-        if (sameSearches(next, searched.current)) return;
-        searched.current = next;
+    // Searches what the inputs hold, unless the list was last visited with it.
+    const commitSearch = (next: Record<string, string>) => {
+        if (sameSearches(next, committed.current)) return;
+        committed.current = next;
         const changes = searchParams(next);
         if (client) client.search(base, params(changes), next);
         else visit({ ...changes, page: undefined });
     };
 
     useEffect(() => {
-        if (sameSearches(querySearches, searched.current)) return;
-        searched.current = querySearches;
-        setSearches(querySearches);
+        if (sameSearches(querySearches, committed.current)) return;
+        committed.current = querySearches;
+        setSearched(querySearches);
     }, [querySearches]);
-
-    // The inputs search as the user types, once they have been still for the table's debounce, unless the table
-    // searches as an input loses the focus.
-    const debounce = searchDebounce(resource.table);
-    useEffect(() => {
-        if (resource.table.searchOnBlur || sameSearches(searches, searched.current)) return;
-        const timer = setTimeout(() => commitSearch(searches), debounce);
-        return () => clearTimeout(timer);
-    }, [searches]);
-    /** The props of the search input of the column `name`, or of the list's own under `LIST_SEARCH`. */
-    const searchInput = (name: string) => ({
-        value: searches[name] ?? '',
-        onValueChange: (value: string) => setSearches((current) => ({ ...current, [name]: value })),
-        onBlur: resource.table.searchOnBlur ? () => commitSearch() : undefined,
-        onKeyDown: resource.table.searchOnBlur
-            ? (event: KeyboardEvent<HTMLInputElement>) => event.key === 'Enter' && commitSearch()
-            : undefined,
-    });
 
     // The browser remembers the user's last query of the list, which a visit from another page to the list without
     // one, such as from the sidebar or after a save or a delete, returns to (D22). A list that the browser loads by its
@@ -192,16 +169,14 @@ export function useListQuery({
         writeJson(listKey, withoutCarriedTotal(current), 'text');
     }, [query]);
 
-    return { loading, visit, visitOptions, sortBy, applyFilters, changeFilter, reset, searchInput };
+    return { loading, visit, visitOptions, sortBy, applyFilters, changeFilter, reset, searched, commitSearch };
 }
 
-/** Whether no list has rendered since the browser loaded the document. */
+// Whether no list has rendered since the browser loaded the document.
 let firstList = true;
 
-/**
- * Whether the list renders as the page that the browser loaded, rather than after a visit from another page. Only
- * the first list that renders after the load can be.
- */
+// Only the first list that renders after the load can be the page that the browser loaded, rather than one after a
+// visit from another page.
 function isDocumentLoad() {
     const [load] = performance.getEntriesByType('navigation');
     const loaded = firstList && load?.name === window.location.href;

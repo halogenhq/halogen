@@ -1,10 +1,4 @@
-import {
-    colorClass,
-    type Dashboard,
-    type FormStoreValues,
-    type OptionLabels,
-    type ResourceRecord,
-} from '@halogenhq/core';
+import { colorClass, type Dashboard, type FormValues, type OptionLabels, type ResourceRecord } from '@halogenhq/core';
 import { router } from '@inertiajs/react';
 import { useState, type ReactNode } from 'react';
 import { controlSurface } from '@/components/fields/control-state';
@@ -13,14 +7,14 @@ import { FilterTrigger } from '@/components/patterns/filter-trigger';
 import { SubmitButton } from '@/components/submit-button';
 import { Button } from '@/components/ui/button';
 import { FieldGroup } from '@/components/ui/field';
-import { useFormStore } from '@/lib/form-store';
+import { useFormStore } from '@/hooks/use-form-store';
 import { cn } from '@/lib/cn';
 import { useTranslator } from '@/lib/i18n';
 
 type Props = {
     dashboard: Dashboard;
     // Validated, or the request's own values when they are invalid.
-    values: FormStoreValues;
+    values: FormValues;
     errors: Record<string, string>;
     optionLabels?: OptionLabels;
 };
@@ -65,7 +59,7 @@ export function DashboardFilterTrigger(props: Props) {
     );
 }
 
-function visit(dashboard: Dashboard, filters: FormStoreValues, onApplied?: () => void) {
+function visit(dashboard: Dashboard, filters: FormValues, onApplied?: () => void) {
     router.get(dashboard.url, { filters }, { preserveState: true, preserveScroll: true });
     onApplied?.();
 }
@@ -79,7 +73,7 @@ type FormProps = Props & {
 function FiltersForm({ dashboard, values, errors, optionLabels, onApplied, inline = false, children }: FormProps) {
     const t = useTranslator();
     const form = dashboard.filters!;
-    const store = useFormStore(form.components, 'create', values as ResourceRecord);
+    const store = useFormStore({ components: form.components, operation: 'create', record: values as ResourceRecord });
     const fields = (
         <FormRenderer
             store={{ ...store, errors: { ...errors, ...store.errors } }}
@@ -116,7 +110,7 @@ function FiltersForm({ dashboard, values, errors, optionLabels, onApplied, inlin
 }
 
 // An empty filter is left out of the query string, so that its default holds.
-function applied(values: FormStoreValues): FormStoreValues {
+function applied(values: FormValues): FormValues {
     return Object.fromEntries(
         Object.entries(values).filter(
             ([, value]) => value !== null && value !== '' && !(Array.isArray(value) && value.length === 0),

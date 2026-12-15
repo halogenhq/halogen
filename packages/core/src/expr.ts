@@ -1,12 +1,7 @@
+import type { FormValues } from './form-values';
 import { isObject } from './json';
 import { isBlankText } from './whitespace';
 import type { Expr, FieldBase, Operand } from './contract.gen';
-
-/**
- * A form's live values by field name, as the form would submit them. A field that submits nothing reads as
- * `null`, and so does a name that is not a field.
- */
-export type FormValues = Record<string, unknown>;
 
 /** The props that make a field respond to the form's values. */
 export type Conditions = Pick<

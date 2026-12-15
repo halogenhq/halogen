@@ -19,7 +19,7 @@ import {
     type CustomLayout,
     type Flex,
     type FormStore,
-    type FormStoreValues,
+    type FormValues,
     type LayoutComponent,
     type OptionLabels,
     type ResponsiveCount,
@@ -541,7 +541,7 @@ function Content({ component }: { component: ContentComponent }) {
 type Shown = Pick<FormStore, 'states' | 'submitted' | 'operation'>;
 
 /** Whether the conditions of a layout or a content component hide it over the values that the form submits. */
-function isHiddenByConditions(component: LayoutComponent | CustomLayout | ContentComponent, values: FormStoreValues) {
+function isHiddenByConditions(component: LayoutComponent | CustomLayout | ContentComponent, values: FormValues) {
     return 'visibleWhen' in component || 'hiddenWhen' in component ? fieldState(component, values).hidden : false;
 }
 
@@ -573,7 +573,7 @@ function sectionHeadings(components: Component[], store: Shown): string[] {
 }
 
 /** How many items the relationship field that a tab's `badgeCount` names holds now, as the user picks them. */
-function badgeCount(tab: Tab, values: FormStoreValues) {
+function badgeCount(tab: Tab, values: FormValues) {
     if (!tab.badgeCount) return undefined;
     const value = values[tab.badgeCount];
     return Array.isArray(value) ? value.length : 0;
