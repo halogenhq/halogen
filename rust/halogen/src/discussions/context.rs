@@ -1,6 +1,3 @@
-//! The context of a discussion, a record of a resource or a page, and what a user may do in it, which
-//! every request and every delivery asks again.
-
 use std::any::TypeId;
 use std::sync::Arc;
 
@@ -15,7 +12,6 @@ use crate::panel::AnyPanel;
 use crate::resource::key_segment;
 use crate::{PanelUser, Resource, broadcast, schema};
 
-/// How often an open sheet asks for new messages in a panel that doesn't broadcast, in seconds.
 const POLLING_INTERVAL: u32 = 10;
 
 /// The record of a resource's discussion, by the key that the request or the table names.
@@ -47,37 +43,24 @@ pub struct RecordDiscussion {
     pub can_moderate: bool,
 }
 
-/// A discussion that the user may read, and what else they may do in it.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) struct Context {
-    /// The resource's slug, or the page's.
     pub(crate) context_type: String,
-    /// The record's primary key, as text, or for a page the current tenant's key, empty without one.
     pub(crate) key: String,
-    /// The key of the tenant that the discussion is under, as text, in a panel with tenants: the
-    /// request's for a record, and the key's for a page.
     pub(crate) tenant: Option<String>,
-    /// The record's title, or the page's.
     pub(crate) title: String,
-    /// The path, under the panel or its tenant, of the page that the user reaches the discussion on,
-    /// which a notification to them links to.
     pub(crate) path: String,
-    /// The discussion's own URL.
     pub(crate) url: String,
-    /// The name of the context's private channel, without its `private-` prefix, unless its record
-    /// has no channel of its own, whose discussion then isn't live.
     pub(crate) channel: Option<String>,
     pub(crate) can_post: bool,
     pub(crate) can_moderate: bool,
 }
 
 impl Context {
-    /// The URL of the page that the user reaches the discussion on, under the request's tenant.
     pub(crate) fn link<U: PanelUser>(&self, panel: &AnyPanel<U>) -> String {
         panel.url(&self.path)
     }
 
-    /// The context as the table keys it.
     pub(crate) fn as_ref<'a>(&'a self, panel: &'a str) -> ContextRef<'a> {
         ContextRef {
             panel,
@@ -87,8 +70,6 @@ impl Context {
     }
 }
 
-/// The discussion of `resource`'s record whose key is `key`, when the resource has one and `user`
-/// may read it: the record is in their query scope and the policy lets them `view` or `update` it.
 pub(crate) async fn record<U: PanelUser>(
     panel: &AnyPanel<U>,
     user: &U,
@@ -126,9 +107,7 @@ pub(crate) async fn record<U: PanelUser>(
     }))
 }
 
-/// The discussion of `page` under the request's tenant, when it has one and `user` may open the page,
-/// which lets them post too. A page has no record, so in a panel with tenancy its discussion is keyed
-/// by the tenant, and each tenant has a thread of its own.
+// A page has no record, so under tenancy each tenant has a thread of its own.
 pub(crate) async fn page<U: PanelUser>(
     panel: &AnyPanel<U>,
     user: &U,
@@ -138,7 +117,6 @@ pub(crate) async fn page<U: PanelUser>(
     page_under(panel, user, page, tenant).await
 }
 
-/// The discussion of `page` under the tenant whose key is `tenant`, or without one when it is empty.
 async fn page_under<U: PanelUser>(
     panel: &AnyPanel<U>,
     user: &U,
@@ -169,8 +147,6 @@ async fn page_under<U: PanelUser>(
     }))
 }
 
-/// The discussion that the table keys as `context_type` and `key`, as `user` may reach it now: the
-/// record's of the resource of that slug, or else the page's under the tenant that `key` names.
 pub(crate) async fn stored<U: PanelUser>(
     panel: &AnyPanel<U>,
     user: &U,
@@ -190,8 +166,6 @@ pub(crate) async fn stored<U: PanelUser>(
     }
 }
 
-/// Adds the `discussion` prop of a record's View or edit page to `props`, for a user who may read
-/// the record's discussion.
 pub(crate) async fn record_props<U: PanelUser>(
     panel: &AnyPanel<U>,
     user: &U,
@@ -210,7 +184,6 @@ pub(crate) async fn record_props<U: PanelUser>(
     Ok(props.with("discussion", live(panel, &context, prop)))
 }
 
-/// Adds the `discussion` prop of the page of the type `page` to `props`, for a user who may open it.
 pub(crate) async fn page_props<U: PanelUser>(
     panel: &AnyPanel<U>,
     user: &U,
@@ -236,8 +209,6 @@ pub(crate) async fn page_props<U: PanelUser>(
     Ok(props.with("discussion", live(panel, &context, prop)))
 }
 
-/// The prop of `context`'s discussion, as the button and the sheet read it: none once the user may
-/// no longer read it.
 async fn discussion<U: PanelUser>(
     panel: &AnyPanel<U>,
     context: Option<Context>,
@@ -254,8 +225,6 @@ async fn discussion<U: PanelUser>(
     }))
 }
 
-/// `prop`, live on the context's channel in a panel that broadcasts, where each message's
-/// [`DiscussionChanged`] reloads it.
 fn live<U>(panel: &AnyPanel<U>, context: &Context, prop: inertia::Prop) -> inertia::Prop {
     match context.channel.clone().map(Channel::private) {
         Some(Ok(channel)) if broadcast::is_connected(panel) => {

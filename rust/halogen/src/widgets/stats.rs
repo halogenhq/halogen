@@ -155,8 +155,6 @@ impl Stat {
         self
     }
 
-    /// Formats the value as a number, which an aggregate's text, an exact decimal or an integer past
-    /// what a JavaScript number holds, needs to show as one, unless a format is set already.
     pub(crate) fn numeric(mut self) -> Self {
         self.0.numeric.get_or_insert_with(schema::NumberFormat::default);
         self

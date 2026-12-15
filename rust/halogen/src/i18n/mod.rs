@@ -47,14 +47,11 @@ pub use halogen_macros::Catalog;
 pub use timezone::timezone;
 pub(crate) use timezone::{UTC, set_timezone, timezone_name, zone_problem};
 
-/// The locale of the catalog that Halogen ships.
 pub(crate) const FALLBACK: &str = "en";
 
-/// The context key of the request's locale. It is hidden, so that it stays out of the logs, and the
-/// jobs that the request dispatches inherit it.
+// Hidden, so that it stays out of the logs, and the jobs that the request dispatches inherit it.
 const LOCALE: &str = "halogen.locale";
 
-/// The cookie that keeps the locale that a user chose in the user menu, in the panel's path.
 pub(crate) const LOCALE_COOKIE: &str = "halogen_locale";
 
 const PLURAL_CATEGORIES: [&str; 6] = ["zero", "one", "two", "few", "many", "other"];
@@ -70,7 +67,6 @@ pub fn chosen_locale(request: &Request) -> Option<String> {
     request.cookie(LOCALE_COOKIE)
 }
 
-/// The panel's catalogs, by BCP 47 tag, and the locales that its user menu offers.
 #[derive(Debug, Clone, PartialEq)]
 pub(crate) struct Translator {
     catalogs: BTreeMap<String, BTreeMap<String, String>>,
@@ -93,12 +89,6 @@ impl Default for Translator {
 }
 
 impl Translator {
-    /// Adds `locale`'s messages, or replaces the messages of the keys they name.
-    ///
-    /// # Errors
-    ///
-    /// When `locale` isn't a language tag, when `json` isn't an object of strings, or when it names
-    /// a key that Halogen has no message for, such as a misspelt one.
     pub(crate) fn add(&mut self, locale: &str, json: &str) -> Result<(), String> {
         let tag = locale.replace('_', "-");
         let is_tag = !tag.is_empty()
@@ -130,17 +120,12 @@ impl Translator {
         Ok(())
     }
 
-    /// The tag of the catalog for `requested`, such as `vi` for `vi-VN`: the catalog of the same tag,
-    /// or else of its language. Tags compare case-insensitively, and `_` stands for `-`.
     pub(crate) fn negotiate(&self, requested: &str) -> Option<&str> {
         let requested = requested.trim().replace('_', "-");
         self.find(&requested)
             .or_else(|| self.find(requested.split('-').next()?))
     }
 
-    /// The problems that keep the panel from booting: its [`locale`](crate::Panel::locale), or one of
-    /// the [`locales`](crate::Panel::locales) that its user menu offers, has no messages, or the
-    /// locales it offers leave its own out, so that the menu would show none of them chosen.
     pub(crate) fn locale_problems(&self, locale: &str) -> Vec<String> {
         let missing = |what: &str, tag: &str| {
             format!("{what} `{tag}` has no messages: add them with `Panel::translations(\"{tag}\", ..)`")
@@ -166,13 +151,11 @@ impl Translator {
         problems
     }
 
-    /// Offers `locales` in the user menu, in their order.
     pub(crate) fn offer(&mut self, locales: Vec<String>) {
         self.offered = locales;
     }
 
-    /// The tags of the catalogs of the locales that the user menu offers, as the request's locale is
-    /// named, or none when it offers fewer than two, so that a panel in one language shows no choice.
+    // None for fewer than two, so that a panel in one language shows no choice.
     pub(crate) fn offered(&self) -> Vec<&str> {
         match self.offered.len() {
             0 | 1 => Vec::new(),
@@ -184,14 +167,11 @@ impl Translator {
         }
     }
 
-    /// The tag of the catalog of the offered locale that `requested` stands for, such as `vi` for
-    /// `VI`, if the menu offers one.
     pub(crate) fn offered_locale(&self, requested: &str) -> Option<&str> {
         let tag = self.negotiate(requested)?;
         self.offered().contains(&tag).then_some(tag)
     }
 
-    /// The tags of the locales that the panel has messages for, `en` among them.
     pub(crate) fn locales(&self) -> Vec<&str> {
         self.catalogs.keys().map(String::as_str).collect()
     }
@@ -203,7 +183,6 @@ impl Translator {
             .map(String::as_str)
     }
 
-    /// The message of `key` in `locale`, or else in `en`, or else the key itself.
     pub(crate) fn message<'a>(&'a self, locale: &str, key: &'a str) -> &'a str {
         [locale, FALLBACK]
             .into_iter()
@@ -211,10 +190,7 @@ impl Translator {
             .map_or(key, String::as_str)
     }
 
-    /// The form of the plural message `key` for `count` in `locale`, or else in `en`: `key.one` for
-    /// one and `key.other` for any other count, or `key.other` alone in a catalog that has no `one`
-    /// form, as Vietnamese, which has no plural. The server knows no other plural rule, so a message
-    /// that needs `few` or `many` is the renderer's, which picks with `Intl.PluralRules`.
+    // A message that needs `few` or `many` is the renderer's, which picks with `Intl.PluralRules`.
     pub(crate) fn plural_message<'a>(&'a self, locale: &str, key: &'a str, count: usize) -> &'a str {
         let category = if count == 1 { "one" } else { "other" };
         let form = |locale: &str, category: &str| self.catalogs.get(locale)?.get(&format!("{key}.{category}"));
@@ -224,7 +200,6 @@ impl Translator {
             .map_or(key, String::as_str)
     }
 
-    /// `locale`'s messages over `en`'s: the catalog that the renderer looks its messages up in.
     pub(crate) fn catalog(&self, locale: &str) -> Map<String, Value> {
         let mut catalog = Map::new();
         for locale in [FALLBACK, locale] {
@@ -235,13 +210,12 @@ impl Translator {
         catalog
     }
 
-    /// Changes whenever a catalog does, so that a browser that kept a catalog knows when to fetch it again.
+    // A browser that kept a catalog knows when to fetch it again.
     pub(crate) fn version(&self) -> &str {
         &self.version
     }
 }
 
-/// Whether `en` has a message for `key`, or for the plural message that `key` is a form of.
 fn is_known(fallback: &BTreeMap<String, String>, key: &str) -> bool {
     fallback.contains_key(key)
         || key.rsplit_once('.').is_some_and(|(base, category)| {
@@ -249,8 +223,7 @@ fn is_known(fallback: &BTreeMap<String, String>, key: &str) -> bool {
         })
 }
 
-/// Replaces each `:name` in `message` with the value that `replacements` gives `name`, in one pass,
-/// so that a value can't bring in another placeholder. An unknown `:name` stays as it is.
+// In one pass, so that a value can't bring in another placeholder.
 pub(crate) fn replace(message: &str, replacements: &[(&str, &dyn Display)]) -> String {
     let mut text = String::with_capacity(message.len());
     let mut rest = message;
@@ -275,13 +248,10 @@ pub(crate) fn replace(message: &str, replacements: &[(&str, &dyn Display)]) -> S
     text
 }
 
-/// The locale of the current request, as the panel's `SetLocale` middleware resolved it, or `en`
-/// outside a panel's request.
 pub(crate) fn locale() -> String {
     hidden(LOCALE).unwrap_or_else(|| FALLBACK.to_owned())
 }
 
-/// The hidden context value `key`, or none outside the application, such as in a unit test.
 fn hidden(key: &str) -> Option<String> {
     laravel::context::Context::current()?;
     laravel::context::get_hidden(key)
@@ -306,7 +276,6 @@ mod tests {
         translator
     }
 
-    /// The string literals of `code`, but those in comments, raw strings and character literals.
     fn literals(code: &str) -> Vec<String> {
         let mut found = Vec::new();
         let mut chars = code.chars().peekable();
@@ -356,9 +325,6 @@ mod tests {
         found
     }
 
-    /// Every key that the crate's own code looks up, a literal in one of the catalog's namespaces such as
-    /// `resources.created`, has a message in `en`: the catalog is the renderer's too, and each backend checks the keys
-    /// it looks up against it.
     #[test]
     fn the_catalog_has_every_key_that_halogen_looks_up() {
         let english = &Translator::default().catalogs[FALLBACK];

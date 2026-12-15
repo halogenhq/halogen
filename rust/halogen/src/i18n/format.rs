@@ -1,5 +1,4 @@
-/// The context key of the request's formatting locale, a BCP 47 tag. It is hidden, as the locale is,
-/// and the jobs that the request dispatches inherit it.
+// Hidden, as the locale is, and the jobs that the request dispatches inherit it.
 const FORMATTING_LOCALE: &str = "halogen.formatting_locale";
 
 /// The BCP 47 locale that the current panel request writes its numbers, amounts of money and dates
@@ -20,16 +19,13 @@ pub(crate) fn set_formatting_locale(tag: &str) {
     laravel::context::add_hidden(FORMATTING_LOCALE, tag);
 }
 
-/// The problem with `tag`, when it isn't a Unicode BCP 47 locale identifier, such as `vi` or
-/// `pt-BR`, which `Intl` reads: a language, then a script, a region, variants and extensions in
-/// their places, each after a `-`. `Intl` refuses any other, such as `vi_VN`, `en-US-US` or `en-a`.
+// `Intl` refuses any other, such as `vi_VN`, `en-US-US` or `en-a`.
 pub(crate) fn tag_problem(tag: &str) -> Option<String> {
     icu_locale_core::Locale::try_from_str(tag)
         .is_err()
         .then(|| format!("{tag:?} isn't a BCP 47 language tag, such as \"vi\" or \"vi-VN\""))
 }
 
-/// Whether `code` reads as an ISO 4217 currency code, three letters such as `VND`.
 pub(crate) fn is_currency(code: &str) -> bool {
     code.len() == 3 && code.bytes().all(|byte| byte.is_ascii_alphabetic())
 }

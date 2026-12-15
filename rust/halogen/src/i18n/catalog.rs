@@ -1,7 +1,3 @@
-//! The application's own messages: catalogs whose keys are the variants of an enum, so that a
-//! builder takes a key that the compiler checks rather than a string, and the panel's boot checks
-//! that every locale of the panel has a message for each key.
-
 use std::collections::BTreeMap;
 use std::fmt::Display;
 
@@ -72,8 +68,6 @@ impl Messages {
         Self(parsed)
     }
 
-    /// The message of `key` in `locale`, compared case-insensitively, or else in `en`, or else the
-    /// key itself.
     fn message<'a>(&'a self, locale: &str, key: &'a str) -> &'a str {
         let Ok(locales) = &self.0 else {
             return key;
@@ -94,13 +88,8 @@ impl Messages {
     }
 }
 
-/// A registered catalog's [`problems`], given the panel's locales.
 pub(crate) type CatalogCheck = fn(&[&str]) -> Vec<String>;
 
-/// What keeps a panel that registers the catalog `C` from booting, for the panel's `locales`: a
-/// locale's JSON that isn't an object of messages, a locale of the panel that has no messages in
-/// the catalog or lacks the message of a key, and a message whose key the catalog doesn't declare,
-/// as a misspelt key's.
 pub(crate) fn problems<C: Catalog>(locales: &[&str]) -> Vec<String> {
     let name = std::any::type_name::<C>().rsplit("::").next().unwrap_or_default();
     let messages = C::messages();
@@ -169,7 +158,6 @@ impl Label {
         }
     }
 
-    /// The words of a label given as they are, or `None` for a catalog's key.
     pub(crate) fn words(&self) -> Option<&str> {
         match &self.0 {
             Text::Words(words) => Some(words),
@@ -177,7 +165,6 @@ impl Label {
         }
     }
 
-    /// Whether `other` is the same label in every locale: the same words, or the same catalog's key.
     pub(crate) fn matches(&self, other: &Self) -> bool {
         match (&self.0, &other.0) {
             (Text::Words(words), Text::Words(others)) => words == others,
@@ -235,7 +222,6 @@ pub(crate) mod tests {
 
     use super::*;
 
-    /// A catalog with `en` and `vi` messages, which other modules' tests take labels from.
     #[derive(Clone, Copy)]
     pub(crate) enum Forge {
         Calendar,

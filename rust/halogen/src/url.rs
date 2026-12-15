@@ -1,15 +1,9 @@
-//! The URLs that the panel links to from the host's data: URL actions, record URLs, entries,
-//! notifications' actions and the rich editor's links and images. `packages/core/src/url.ts`
-//! checks them again in the browser.
-
 use ammonia::url::{ParseError, Url};
 
-/// The schemes that the panel links to. Any other, such as `javascript:` or `data:`, could run
-/// script in the panel.
+// Any other, such as `javascript:` or `data:`, could run script in the panel.
 pub(crate) const SCHEMES: [&str; 4] = ["http", "https", "mailto", "tel"];
 
-/// Whether `url` is relative, or has one of the [`SCHEMES`], as a browser parses it: one that
-/// hides `javascript:` behind spaces, tabs or capitals is refused too.
+// As a browser parses it: one that hides `javascript:` behind spaces, tabs or capitals is refused too.
 pub(crate) fn is_safe_url(url: &str) -> bool {
     match Url::parse(url) {
         Ok(url) => SCHEMES.contains(&url.scheme()),

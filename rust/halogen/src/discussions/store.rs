@@ -131,7 +131,6 @@ pub struct StoredMessage<U> {
     pub deleted_at: Option<String>,
 }
 
-/// What `halogen:prune` and `halogen:doctor` ask of the store, which name no user type.
 pub(crate) trait KeepDiscussions: Send + Sync {
     fn keys<'a>(&self, panel: &'a str, context_type: &'a str) -> BoxFuture<'a, Vec<String>>;
 
@@ -140,7 +139,6 @@ pub(crate) trait KeepDiscussions: Send + Sync {
     fn has_table(&self) -> BoxFuture<'static, bool>;
 }
 
-/// The store that `Panel::discussions` chose, typed by the panel's user but not by its model.
 pub(crate) trait UserDiscussions<U>: KeepDiscussions {
     fn post(&self, message: NewMessage) -> BoxFuture<'static, String>;
 
@@ -231,7 +229,6 @@ impl<S: DiscussionStore<U> + laravel::model::Model, U: Send + Sync + 'static> Us
     }
 }
 
-/// The store of the model `S`, for a panel of the users `U`.
 pub(crate) fn of<S: DiscussionStore<U> + laravel::model::Model, U: Send + Sync + 'static>()
 -> Arc<dyn UserDiscussions<U>> {
     Arc::new(Store::<S, U>(PhantomData))

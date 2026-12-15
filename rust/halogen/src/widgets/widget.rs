@@ -196,24 +196,19 @@ pub(crate) enum DataKind {
 }
 
 impl Data {
-    /// `value` as JSON.
     pub(crate) fn json(value: impl Serialize) -> laravel::Result<Self> {
         Ok(Self(DataKind::Json(serde_json::to_value(value)?)))
     }
 }
 
-/// Where a widget shows, which its content may follow.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 pub(crate) enum Location {
     Dashboard,
-    /// A resource's list, with its table's query.
     Index(TableQuery),
-    /// A record's edit or View page, with the record's route key.
     Record(WidgetPage, String),
 }
 
 impl Location {
-    /// The resource's page, for a header or footer widget.
     fn page(&self) -> Option<WidgetPage> {
         match self {
             Self::Dashboard => None,
@@ -236,7 +231,6 @@ pub enum WidgetPage {
 }
 
 impl WidgetPage {
-    /// Its name, as a boot problem tells it.
     fn name(self) -> &'static str {
         match self {
             Self::Index => "list",
@@ -454,7 +448,6 @@ type ContentFn<U, F> =
 
 type HeadingFn<U, F> = fn(&AnyPanel<U>, &U, &F, &Location, Option<&dyn Resource<U>>, &str) -> Option<String>;
 
-/// The resource whose page a widget shows on, bound to its parent record for a nested resource.
 type PageResource<U> = Arc<dyn Resource<U>>;
 
 /// A widget as [`Widgets`] lists it, with its options and its type erased.
@@ -522,7 +515,6 @@ impl<U> Clone for WidgetOptions<U> {
 /// header or footer, as its `fn header_widgets(widgets: Widgets<User>) -> Widgets<User>` lists them.
 pub struct Widgets<U, F = ()> {
     widgets: Vec<WidgetConfiguration<U, F>>,
-    /// The names of the panel's widgets that the home dashboard leaves out.
     without: Vec<&'static str>,
     owner: PhantomData<fn() -> (U, F)>,
 }
@@ -628,7 +620,6 @@ impl<U: PanelUser, F: Input + Sync> Widgets<U, F> {
         self.widgets
     }
 
-    /// The widgets, in order, and the names of the panel's widgets that the dashboard leaves out.
     pub(crate) fn into_parts(self) -> (Vec<WidgetConfiguration<U, F>>, Vec<&'static str>) {
         (self.widgets, self.without)
     }
@@ -679,37 +670,29 @@ fn heading<W: Widget>(
     })
 }
 
-/// The prop of a page that holds the data of the widget named `name`, such as `widget:posts-overview`.
 pub(crate) fn prop_name(name: &str) -> String {
     format!("widget:{name}")
 }
 
 impl<U, F> WidgetConfiguration<U, F> {
-    /// The widget's name, such as `posts-overview`.
     pub(crate) fn name(&self) -> &str {
         &self.name
     }
 
-    /// The path of the widget's type, which tells two widgets of one name apart.
     pub(crate) fn type_name(&self) -> &'static str {
         self.type_name
     }
 
-    /// The resource's pages that the widget is placed on, all of them when none.
     pub(crate) fn pages(&self) -> &[WidgetPage] {
         &self.options.pages
     }
 
-    /// The component of the host's asset module that renders the widget, when it is a
-    /// [`CustomWidget`].
     pub(crate) fn custom_component(&self) -> Option<&'static str> {
         self.custom.then_some(self.component)
     }
 }
 
 impl<U: PanelUser, F: Input + Sync> WidgetConfiguration<U, F> {
-    /// Whether `user` may see the widget: the ability of its `visible_for` allows them, and a table's resource lets them
-    /// list its records.
     async fn can_view(&self, panel: &AnyPanel<U>, user: &U) -> laravel::Result<bool> {
         if let Some(ability) = &self.options.visible_for
             && !ability.check(user).await?.allowed()
@@ -722,9 +705,6 @@ impl<U: PanelUser, F: Input + Sync> WidgetConfiguration<U, F> {
         }
     }
 
-    /// The listeners that reload the widget's data in a panel that broadcasts: the channels of the
-    /// resources of its table and of the models it is [live](WidgetOptions::live) on, among those
-    /// whose records `user` may list.
     async fn listeners(&self, panel: &AnyPanel<U>, user: &U) -> laravel::Result<Vec<LiveListener>> {
         let mut listeners = Vec::new();
         if !crate::broadcast::is_connected(panel) {
@@ -775,14 +755,10 @@ impl<U: PanelUser, F: Input + Sync> WidgetConfiguration<U, F> {
         }
     }
 
-    /// Whether the widget's data loads once the widget scrolls into view, as a chart's does unless it
-    /// is eager, rather than right after the page.
     fn loads_when_visible(&self) -> bool {
         self.when_visible && !self.options.eager
     }
 
-    /// Whether the widget shows on `location`: a dashboard shows each of its widgets, and a resource's
-    /// page those that aren't [placed](WidgetOptions::on) elsewhere.
     fn shows_on(&self, location: &Location) -> bool {
         match location.page() {
             Some(page) => self.options.pages.is_empty() || self.options.pages.contains(&page),
@@ -790,8 +766,6 @@ impl<U: PanelUser, F: Input + Sync> WidgetConfiguration<U, F> {
         }
     }
 
-    /// The widget's data for `user`, from the cache when the widget caches it, which keeps the data
-    /// of each page's resource apart, as each parent record's of a nested resource.
     async fn data(
         &self,
         panel: Arc<AnyPanel<U>>,
@@ -831,8 +805,6 @@ impl<U: PanelUser, F: Input + Sync> WidgetConfiguration<U, F> {
     }
 }
 
-/// The JSON of a widget's content: a table's records are read for `user` from the query of the
-/// table's namespace, the widget's name, in `query_string`.
 async fn resolve<U: PanelUser, F>(
     content: ContentFn<U, F>,
     name: &str,
@@ -861,12 +833,7 @@ async fn resolve<U: PanelUser, F>(
     }
 }
 
-/// The schemas of the `widgets` that show on `location` and that `user` may see, and the props of
-/// their data: each loads right after the page in a group of its own, or once it scrolls into view
-/// for a chart, unless it is eager, and a failure to compute
-/// one is reported in `rescuedProps` rather than failing the page. A widget that `user` may not see
-/// has neither, so that no reload can reach its content. A page checks again on every request,
-/// partial reloads included. A widget on a resource's page reads `resource` (see [`Context::scope`]).
+// A widget that the user may not see has neither schema nor prop, so that no reload can reach its content.
 pub(crate) async fn props<U: PanelUser, F: Input + Sync>(
     panel: &AnyPanel<U>,
     user: &U,
@@ -918,8 +885,7 @@ pub(crate) async fn props<U: PanelUser, F: Input + Sync>(
     Ok((schemas, props))
 }
 
-/// The problems of a resource's `header` and `footer` widgets: one widget in both on a page that
-/// shows the two, whose data would share one prop there. `name` is the resource's type.
+// One widget in both would share one prop.
 pub(crate) fn placement_problems<U>(
     name: &str,
     header: &[WidgetConfiguration<U>],
@@ -945,8 +911,6 @@ pub(crate) fn placement_problems<U>(
         .collect()
 }
 
-/// The props of the widgets of `resource`'s page at `location`: `headerWidgets` and `footerWidgets`,
-/// the schemas of those that `user` may see, and their data (see [`props`]).
 pub(crate) async fn resource_props<U: PanelUser>(
     panel: &AnyPanel<U>,
     user: &U,

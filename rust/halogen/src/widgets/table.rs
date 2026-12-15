@@ -53,8 +53,6 @@ impl<R> std::fmt::Debug for TableWidget<R> {
     }
 }
 
-/// What a table widget's query reads when the page's query string sets nothing of it, the model of
-/// its resource, and what the widget keeps of the resource's table.
 pub(crate) struct TableDefaults {
     model: TypeId,
     sort: Option<(&'static str, SortDirection)>,
@@ -69,7 +67,6 @@ pub(crate) struct TableDefaults {
 }
 
 impl TableDefaults {
-    /// The model whose resource lists the table's records.
     pub(crate) fn model(&self) -> TypeId {
         self.model
     }
@@ -173,7 +170,6 @@ impl<R: ModelResource> TableWidget<R> {
 }
 
 impl<R> TableWidget<R> {
-    /// What the table reads, for a page's table rather than a widget's.
     pub(crate) fn into_defaults(self) -> TableDefaults {
         self.defaults
     }
@@ -207,8 +203,6 @@ impl<R: ModelResource> WidgetContent for TableWidget<R> {
     }
 }
 
-/// A table widget's data: its resource's schema and a page of its records, as a relation manager's
-/// tab receives them, with the record actions that the widget offers, and whether it has a pager.
 #[derive(Serialize)]
 #[serde(rename_all = "camelCase")]
 pub(crate) struct TablePage {
@@ -220,8 +214,6 @@ pub(crate) struct TablePage {
     paginated: bool,
 }
 
-/// Whether `user` may list the records of `model`: the panel's resource of the model lets them
-/// `view_any`. Never when the panel has no resource of it.
 pub(crate) async fn can_list<U: PanelUser>(panel: &AnyPanel<U>, user: &U, model: TypeId) -> laravel::Result<bool> {
     match panel.resource_of(model) {
         Some(resource) => resource.authorization().can_view_any(Some(user)).await,
@@ -229,10 +221,6 @@ pub(crate) async fn can_list<U: PanelUser>(panel: &AnyPanel<U>, user: &U, model:
     }
 }
 
-/// The page of the table widget's records for `user` that `query_string`, its own query string, asks
-/// for, from `defaults` where it sets nothing. A resource that doesn't let `user` list its records
-/// is a `403`, which a table widget and a page's table answer by leaving the table out (see
-/// [`can_list`]).
 pub(crate) async fn page<U: PanelUser>(
     panel: &AnyPanel<U>,
     user: &U,
@@ -314,8 +302,6 @@ pub(crate) async fn page<U: PanelUser>(
     })
 }
 
-/// The widget's `filters` that `query_string`, its own query string, leaves to them: all of them,
-/// unless it sets any of the table's filters.
 fn unasked_filters(filters: BTreeMap<String, FilterValue>, query_string: &str) -> BTreeMap<String, FilterValue> {
     if form_urlencoded::parse(query_string.as_bytes()).any(|(key, _)| key.starts_with("filter[")) {
         BTreeMap::new()
@@ -324,8 +310,7 @@ fn unasked_filters(filters: BTreeMap<String, FilterValue>, query_string: &str) -
     }
 }
 
-/// Panics unless `options`, the page sizes of the table of the resource `slug`, offer `per_page`, a
-/// widget's own: the table would otherwise show its default size instead, unnoticed.
+// The table would otherwise show its default size instead, unnoticed.
 fn check_per_page(per_page: u64, options: &[u64], slug: &str) {
     assert!(
         options.contains(&per_page),

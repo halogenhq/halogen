@@ -1,8 +1,3 @@
-//! Themes as crates (T65.6): a stylesheet of token overrides, with the files it loads and its defaults, that a panel
-//! layers over the renderer's stylesheet with [`Panel::theme_preset`](crate::Panel::theme_preset). The panel serves
-//! the theme's files under `/vendor/{ID}/`, and its boot reads the stylesheet with Servo's CSS tokenizer (`cssparser`)
-//! for the files and origins it loads.
-
 use std::any::TypeId;
 use std::collections::HashSet;
 use std::sync::{Arc, OnceLock};
@@ -61,20 +56,16 @@ pub trait Theme: 'static {
     }
 }
 
-/// The file of a theme's [`ASSETS`](Theme::ASSETS) that the page links.
 pub(crate) const STYLESHEET: &str = "theme.css";
 
-/// A theme that a panel layers over the renderer's stylesheet, erased of its type.
 #[derive(Debug, Clone)]
 pub(crate) struct Preset {
     type_id: TypeId,
     pub(crate) id: &'static str,
-    /// The theme's type, which the boot's problems name.
     pub(crate) name: &'static str,
     pub(crate) assets: Embedded,
     pub(crate) density: Option<Density>,
     pub(crate) colors: Colors,
-    /// The hash of its stylesheets, worked out once, as its files are the binary's.
     version: Arc<OnceLock<Option<String>>>,
 }
 
@@ -91,18 +82,14 @@ impl Preset {
         }
     }
 
-    /// Whether the preset is the theme `other`.
     pub(crate) fn is(&self, other: &Preset) -> bool {
         self.type_id == other.type_id
     }
 
-    /// The URL of the theme's stylesheet, at its content hash.
     pub(crate) fn href(&self) -> String {
         laravel::url::vendor_asset(self.id, STYLESHEET)
     }
 
-    /// The hash of the theme's stylesheets, `theme.css` and those that it imports from the theme's files, which
-    /// joins the panel's Inertia version, so that a deploy that changes any of them reloads the open pages.
     pub(crate) fn version(&self) -> Option<String> {
         self.version
             .get_or_init(|| {
@@ -117,10 +104,6 @@ impl Preset {
             .clone()
     }
 
-    /// The theme's stylesheets as the browser applies them, those that `theme.css` imports from the theme's files
-    /// before it, with what keeps them from loading under the panel's `csp`: an ID that isn't a plain name of its
-    /// own, a stylesheet that isn't in the files, a path that leaves them or that isn't there, a path of the
-    /// application's public directory, or an origin that `csp` doesn't allow for what loads from it.
     pub(crate) fn stylesheets(&self, csp: &ContentSecurityPolicy) -> (Vec<Sheet>, Vec<String>) {
         let mut problems = Vec::new();
         if !is_plain_name(self.id) || self.id == "halogen" || self.id.starts_with("halogen-") {
@@ -141,7 +124,6 @@ impl Preset {
         (sheets, problems)
     }
 
-    /// Reads the stylesheet at `path` of the theme's files after the stylesheets it imports, into `sheets`.
     fn read(
         &self,
         path: &str,
@@ -195,8 +177,6 @@ impl Preset {
     }
 }
 
-/// What keeps the panel's theme presets from loading, which the boot reports: each one's problems, two themes of
-/// one ID, and a theme whose ID is the namespace of an asset module that the panel serves.
 pub(crate) fn problems<U: PanelUser>(panel: &AnyPanel<U>) -> Vec<String> {
     let mut problems = Vec::new();
     let presets = &panel.branding.presets;
@@ -227,20 +207,13 @@ pub(crate) fn problems<U: PanelUser>(panel: &AnyPanel<U>) -> Vec<String> {
     problems
 }
 
-/// Where a URL in a theme's stylesheet points.
 #[derive(Debug, PartialEq, Eq)]
 enum Location {
-    /// No file, as `url()` with nothing in it.
     Inline,
-    /// An element of the page, as an SVG filter's `url(#shadow)`.
     Fragment,
-    /// The URL itself, `data:`.
     Data,
-    /// Another origin, or a scheme of its own.
     Origin,
-    /// A path of the application's public directory.
     Public,
-    /// A path relative to the stylesheet, in the theme's files.
     Relative,
 }
 
@@ -259,7 +232,6 @@ fn locate(url: &str) -> Location {
     }
 }
 
-/// The path that the relative `url` names from the stylesheet at `path`, or none when it leaves the theme's files.
 fn resolve(path: &str, url: &str) -> Option<String> {
     let url = url.split(['?', '#']).next().unwrap_or_default();
     let mut segments: Vec<&str> = path.split('/').collect();
@@ -276,33 +248,21 @@ fn resolve(path: &str, url: &str) -> Option<String> {
     Some(segments.join("/"))
 }
 
-/// Whether `csp` loads a `data:` URL for `directive`: images do by the policy's own `data:`, the rest only when the
-/// host adds it.
 fn loads_data(csp: &ContentSecurityPolicy, directive: Directive, url: &str) -> bool {
     directive == Directive::ImgSrc || csp.allows(directive, url)
 }
 
-/// What the checks read of a stylesheet: the custom properties of its style rules at the top level, every custom
-/// property that it sets, and the URLs that it loads.
 #[derive(Debug, Default)]
 pub(crate) struct Sheet {
-    /// The stylesheet's path in the theme's files, or the renderer's `app.css`.
     pub(crate) path: String,
-    /// Each style rule outside any other rule and any at-rule, in order, with its selectors and custom properties.
     pub(crate) rules: Vec<Rule>,
-    /// Every custom property that the stylesheet sets, in any rule.
     pub(crate) properties: Vec<String>,
-    /// The URLs that the stylesheet loads, by the directive that the Content Security Policy loads each under:
-    /// `@import`'s by `style-src`, a `@font-face` rule's `src` by `font-src` and every other `url()` by `img-src`.
     pub(crate) urls: Vec<(Directive, String)>,
 }
 
-/// A style rule at the top level of a stylesheet.
 #[derive(Debug, Default)]
 pub(crate) struct Rule {
-    /// Each selector of the rule's list, without whitespace or quotes: `[data-halogen-density=compact]`.
     pub(crate) selectors: Vec<String>,
-    /// The rule's custom properties and their values, without `!important`, in order.
     pub(crate) declarations: Vec<(String, String)>,
 }
 
@@ -325,19 +285,14 @@ impl Sheet {
     }
 }
 
-/// Reads a stylesheet's rules, or a rule's body, into its [`Sheet`].
 struct Reader<'a> {
     sheet: &'a mut Sheet,
-    /// The top-level style rule whose declarations are being read, by its index.
     rule: Option<usize>,
-    /// Whether the declarations being read are a `@font-face` rule's, whose `src` loads fonts.
     font_face: bool,
-    /// Whether the rules being read are inside another rule or an at-rule.
     nested: bool,
 }
 
 impl Reader<'_> {
-    /// Reads the body of a rule, `input`, with the declarations going to `rule`.
     fn body(&mut self, input: &mut Parser<'_>, rule: Option<usize>, font_face: bool) {
         let mut reader = Reader {
             sheet: &mut *self.sheet,
@@ -350,7 +305,6 @@ impl Reader<'_> {
     }
 }
 
-/// The at-rules that the checks read.
 enum AtRule {
     Import(Option<String>),
     FontFace,
@@ -471,7 +425,6 @@ impl<'i> RuleBodyItemParser<'i, (), ()> for Reader<'_> {
     }
 }
 
-/// The URL of an `@import` rule's prelude: `url(theme.css)`, `url("theme.css")` or `"theme.css"`.
 fn import_url(input: &mut Parser<'_>) -> Option<String> {
     match input.next().ok()?.clone() {
         Token::UnquotedUrl(url) | Token::QuotedString(url) => Some(url.to_string()),
@@ -482,7 +435,6 @@ fn import_url(input: &mut Parser<'_>) -> Option<String> {
     }
 }
 
-/// Adds the URLs in the rest of `input`, in functions and blocks too, to `urls`.
 fn collect_urls(input: &mut Parser<'_>, urls: &mut Vec<String>) {
     while let Ok(token) = input.next() {
         match token.clone() {

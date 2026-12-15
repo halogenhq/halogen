@@ -1,12 +1,5 @@
-//! The panel's Activity page: the log's entries in a table, filled by a [`TableSource`] over the
-//! store, newest first, filtered by actor, resource, event and date, searched by record key.
-//!
-//! An entry of a record that the viewer may not `view` is left out of the page, and so is every
-//! entry of a resource whose records they may not list. Under a tenant, the entries of a record that
-//! no longer exists show only when they were written under the viewer's tenant, which the policy
-//! can't check once the record is gone. The store can't ask the policies, so the
-//! source reads the entries in chunks and keeps those that the viewer may see until it fills the
-//! page; it counts none, and the pagination offers the next page while this one is full.
+// The store can't ask the policies, so the source reads the entries in chunks and keeps those that the viewer may see
+// until it fills the page.
 
 use std::collections::BTreeMap;
 use std::sync::Arc;
@@ -27,10 +20,8 @@ use crate::table::{
 use crate::tenancy::route_params_in;
 use crate::{Admin, PanelId, PanelUser, Resource};
 
-/// How many entries the source reads at a time while it fills a page.
 const CHUNK: u64 = 100;
 
-/// A row of the Activity page: an entry, with its columns' values beside it.
 #[derive(Debug, Clone, PartialEq, Serialize)]
 pub(crate) struct ActivityRow {
     id: String,
@@ -62,8 +53,6 @@ impl Row for ActivityRow {
     const KEY: &'static str = "id";
 }
 
-/// The log's table as `user` sees it: the actors, resources and events that its filters offer are
-/// theirs to see.
 pub(crate) async fn table<U: PanelUser>(
     panel: &AnyPanel<U>,
     store: &dyn UserActivity<U>,
@@ -132,8 +121,6 @@ pub(crate) async fn table<U: PanelUser>(
         .paginated([25, 50, 100]))
 }
 
-/// The resources of the panel whose entries `user` may see: those that the log records and whose
-/// records the policy's `view_any` lets them list.
 async fn listed<'a, U: PanelUser>(panel: &'a AnyPanel<U>, user: &U) -> laravel::Result<Vec<&'a Arc<dyn Resource<U>>>> {
     let mut listed = Vec::new();
     for resource in &panel.resources {
@@ -179,14 +166,11 @@ impl<U: PanelUser> ActivityUrl<U> {
         self
     }
 
-    /// Shows the entries of the record whose key is `key`, of the resource whose slug is `slug`, as
-    /// the record's timeline links to them.
     pub(crate) fn record(mut self, slug: &str, key: &str) -> Self {
         self.record = Some((slug.to_owned(), key.to_owned()));
         self
     }
 
-    /// The page's query string, with the brackets of its filters' keys left as they are.
     pub(crate) fn query(&self) -> laravel::Result<String> {
         let mut pairs = Vec::new();
         for actor in &self.actors {
@@ -231,7 +215,6 @@ impl<U: PanelUser> Default for ActivityUrl<U> {
     }
 }
 
-/// The log's entries for the Activity page, as one viewer may see them.
 pub(crate) struct ActivitySource<U> {
     pub(crate) panel: Arc<AnyPanel<U>>,
     pub(crate) store: Arc<dyn UserActivity<U>>,
@@ -313,14 +296,11 @@ impl<U: PanelUser> TableSource<U> for ActivitySource<U> {
     }
 }
 
-/// Whether `entry`, whose record is gone, was written under `tenant`, the viewer's: the policy can't
-/// say whose a record was once it is gone, so under a tenant the page keeps only its own tenant's.
-/// Without one, as in a panel without tenancy, every entry is.
+// The policy can't say whose a record was once it is gone, so under a tenant the page keeps only its own tenant's.
 fn is_under<U>(entry: &StoredActivity<U>, tenant: Option<&str>) -> bool {
     tenant.is_none_or(|tenant| entry.tenant.as_deref() == Some(tenant))
 }
 
-/// Narrows `query` by one of the table's filters.
 fn narrow(query: &mut ActivityQuery, constraint: Constraint) {
     let texts = |values: Vec<Value>| values.iter().map(super::key_text).collect::<Vec<_>>();
     let (column, values) = match constraint {
@@ -353,8 +333,6 @@ fn narrow(query: &mut ActivityQuery, constraint: Constraint) {
     }
 }
 
-/// What `user` may reach of the records of the entries of `chunk`, in order: `None` for an entry
-/// without a record.
 async fn reach<U: PanelUser>(
     resources: &[&Arc<dyn Resource<U>>],
     user: &U,
@@ -396,7 +374,6 @@ async fn reach<U: PanelUser>(
         .collect())
 }
 
-/// `entry` as a row of the page.
 fn row<U: PanelUser>(
     panel: &AnyPanel<U>,
     entry: StoredActivity<U>,

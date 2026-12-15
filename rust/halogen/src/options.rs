@@ -1,7 +1,3 @@
-//! Types whose values are a fixed set of choices, such as an enum's variants, which the choice
-//! inputs offer with `enum_options()` and a column labels with `labels(Status::options())`, as
-//! Filament's `HasLabel` enums do.
-
 use laravel::db::Json;
 use schemars::Schema;
 use serde::Serialize;
@@ -186,7 +182,6 @@ impl<E: HasOptions + Serialize> EnumColumn for Option<Json<Vec<E>>> {
     type Enum = E;
 }
 
-/// The options of a column's type, as `(value, label)` pairs.
 pub(crate) fn enum_options<V: EnumColumn>() -> Vec<(V::Enum, String)> {
     V::Enum::options()
 }

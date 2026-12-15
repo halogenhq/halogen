@@ -85,8 +85,6 @@ pub use self::page::ActivityUrl;
 pub use self::store::{ActivityQuery, ActivityRecord, ActivityTimelinePage, NewActivity, StoredActivity, key_text};
 use crate::resource::BoxAbility;
 
-/// The hidden context value that holds the batch of the bulk run that the request or the job runs,
-/// which each of its entries shares.
 pub(crate) const BATCH: &str = "halogen.activity.batch";
 
 /// What a viewer may reach of the record of an entry of the activity log.
@@ -103,8 +101,6 @@ pub enum ActivityReach {
     Gone,
 }
 
-/// The panel's activity log: its store, the ability that opens its Activity page, if any, and how
-/// long `halogen:prune` keeps its entries, forever unless set.
 pub(crate) struct ActivityLog<U> {
     pub(crate) store: Arc<dyn store::UserActivity<U>>,
     pub(crate) page: Option<BoxAbility<U>>,

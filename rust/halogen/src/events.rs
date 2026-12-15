@@ -121,8 +121,6 @@ impl Origin {
         laravel::context::get_hidden(ORIGIN).unwrap_or_default()
     }
 
-    /// Keeps the origin in the current context's hidden values, so that the writes that follow
-    /// carry it, as a call of the MCP server, the HTTP API or the assistant does first.
     pub(crate) fn enter(&self) {
         laravel::context::add_hidden(ORIGIN, self);
     }
@@ -761,7 +759,7 @@ impl SecurityEvent for AiGrantRefused {
     }
 }
 
-/// Logs `event` and dispatches it. A listener that fails is reported, so that the request goes on.
+// A listener that fails is reported, so that the request goes on.
 pub(crate) async fn dispatch_security<E: SecurityEvent>(event: E) {
     event.log();
     if let Err(error) = laravel::event::dispatch(event).await {

@@ -1,5 +1,3 @@
-//! The URLs of a resource's pages.
-
 use std::fmt;
 
 use laravel::url::RouteParam;
@@ -11,7 +9,6 @@ use crate::resource::key_segment;
 use crate::tenancy;
 use crate::{PanelId, PanelUser};
 
-/// The own URL of the request's panel, or of the panel of the request that dispatched the job.
 fn current_panel_url() -> Option<String> {
     laravel::context::Context::current().and_then(|_| laravel::context::get_hidden::<String>(CURRENT_URL))
 }
@@ -77,8 +74,6 @@ impl<K: ?Sized> PartialEq for ResourcePage<'_, K> {
 }
 
 impl<'a, K: ?Sized> ResourcePage<'a, K> {
-    /// The record page of `record` that `operation` opens: its View page to view it, and its edit
-    /// page otherwise.
     pub(crate) fn of_record(operation: Operation, record: &'a K) -> Self {
         match operation {
             Operation::View => Self::View(record),
@@ -112,8 +107,6 @@ impl<'a, K: ?Sized> ResourcePage<'a, K> {
         })
     }
 
-    /// This page with its record's route key in place of the record, as `route_key` reads it, kept
-    /// in `key`.
     pub(crate) fn by_route_key<'k>(
         self,
         key: &'k mut String,
@@ -148,7 +141,6 @@ impl<K: RouteParam + ?Sized> ResourcePage<'_, K> {
         Ok(self.under(&panel, slug))
     }
 
-    /// This page of the resource at `slug` under the panel whose own URL is `panel`.
     fn under(&self, panel: &str, slug: &str) -> String {
         let index = format!("{}/{slug}", panel.trim_end_matches('/'));
         match self {
@@ -181,10 +173,6 @@ impl<K: RouteParam + ?Sized> ResourcePage<'_, K> {
         }
     }
 
-    /// The absolute URL of this page of the resource at `slug` in the panel of the request, or of the
-    /// request that dispatched the job, which a run's redirect and a notification's link follow, or
-    /// else in the panel [`Admin`](crate::Admin): as [`url`](Self::url), or as
-    /// [`simple_url`](Self::simple_url) for a `simple` resource.
     pub(crate) fn current_url<U: PanelUser>(&self, slug: &str, simple: bool) -> laravel::Result<String> {
         let Some(panel) = tenancy::current_url().or_else(current_panel_url) else {
             return if simple {
@@ -233,9 +221,6 @@ pub enum RedirectPage {
     View,
 }
 
-/// The values that `query_string` sets under `name`, by key, as the filters' `filters[from]=..` and
-/// the create page's `fill[post_id]=..`: `name[key]=value` a value, and a repeated
-/// `name[key][]=value` a list.
 pub(crate) fn bracketed(query_string: &str, name: &str) -> Map<String, Value> {
     let prefix = format!("{name}[");
     let mut values = Map::new();

@@ -1,7 +1,3 @@
-//! Render hooks: the places of the panel's layout where a component of an asset module renders, such
-//! as a notice at the end of the sidebar's navigation, a link below the login form or a banner under
-//! the heading of a resource's edit pages.
-
 use std::any::TypeId;
 use std::collections::BTreeMap;
 use std::sync::Arc;
@@ -79,38 +75,26 @@ impl HookPage {
     }
 }
 
-/// The key under which a resource's page keeps its [`HookPage`] in the request's hidden context, which
-/// the hooks' props read once the page has rendered.
 const PAGE: &str = "halogen.render_hook_page";
 
-/// Records `page` as the request's page, which the hooks' props computed for the request receive. A
-/// resource's page calls it once it has read its record under the record's policy.
 pub(crate) fn enter(page: HookPage) {
     if laravel::context::Context::current().is_some() {
         laravel::context::add_hidden(PAGE, page);
     }
 }
 
-/// The request's page, as a resource's page recorded it, or a page of no resource.
 fn current_page() -> HookPage {
     laravel::context::Context::current()
         .and_then(|_| laravel::context::get_hidden(PAGE))
         .unwrap_or_default()
 }
 
-/// The props that a hook's component receives for a user on a page, which each visit computes.
 type BoxHookProps<U> = Arc<dyn Fn(U, HookPage) -> BoxFuture<'static, Value> + Send + Sync>;
 
-/// A component that the panel renders in a hook, with what decides who sees it and on which pages.
 pub(crate) struct RegisteredHook<U> {
-    /// The component as the page receives it, without its resources' slugs, which the panel's
-    /// registered resources give it.
     pub(crate) item: schema::RenderHookComponent,
-    /// The resources on whose pages it renders, by type.
     pub(crate) resources: Vec<TypeId>,
-    /// Who sees it, or every user the hook shows to.
     pub(crate) visible: Option<BoxAbility<U>>,
-    /// Its props for the user, when each visit computes them.
     pub(crate) props_with: Option<BoxHookProps<U>>,
 }
 
@@ -239,9 +223,6 @@ impl<U: Send + Sync + 'static, C: HookComponent> HookRegistration<U, C> {
     }
 }
 
-/// The components of the panel's hooks that render for `user`, with the slugs of the resources each
-/// renders on: for a guest, those of the document and of the guest pages' forms whose props are set
-/// once; for a member, those whose ability lets them see it.
 pub(crate) async fn visible<U: Send + Sync + 'static>(
     hooks: &[RegisteredHook<U>],
     slugs: &BTreeMap<TypeId, String>,
@@ -262,8 +243,6 @@ pub(crate) async fn visible<U: Send + Sync + 'static>(
     Ok(shown)
 }
 
-/// The props of the components of the panel's hooks that `user` sees on the request's page and that
-/// each visit computes, by their keys, with `slugs`, the slugs of the panel's resources by type.
 pub(crate) async fn props<U: Clone + Send + Sync + 'static>(
     hooks: &[RegisteredHook<U>],
     slugs: &BTreeMap<TypeId, String>,
@@ -272,7 +251,6 @@ pub(crate) async fn props<U: Clone + Send + Sync + 'static>(
     props_on(hooks, slugs, user, &current_page()).await
 }
 
-/// The props of the hooks that `user` sees on `page`, as [`props`] computes them.
 async fn props_on<U: Clone + Send + Sync + 'static>(
     hooks: &[RegisteredHook<U>],
     slugs: &BTreeMap<TypeId, String>,
@@ -291,7 +269,6 @@ async fn props_on<U: Clone + Send + Sync + 'static>(
     Ok(props)
 }
 
-/// Whether `hook` renders on `page`: one scoped to resources on those resources' pages alone.
 fn renders_on<U>(hook: &RegisteredHook<U>, slugs: &BTreeMap<TypeId, String>, page: &HookPage) -> bool {
     hook.resources.is_empty()
         || page.resource_slug().is_some_and(|slug| {
@@ -301,12 +278,10 @@ fn renders_on<U>(hook: &RegisteredHook<U>, slugs: &BTreeMap<TypeId, String>, pag
         })
 }
 
-/// Whether any of the hooks computes its props on each visit, which the page then asks for.
 pub(crate) fn has_lazy_props<U>(hooks: &[RegisteredHook<U>]) -> bool {
     hooks.iter().any(|hook| hook.props_with.is_some())
 }
 
-/// Whether `hook` renders for `member`, or for a guest without one.
 async fn is_shown<U: Send + Sync + 'static>(hook: &RegisteredHook<U>, member: Option<&U>) -> laravel::Result<bool> {
     let Some(user) = member else {
         return Ok(hook.visible.is_none() && hook.props_with.is_none() && shows_to_guests(hook.item.hook));
@@ -317,7 +292,6 @@ async fn is_shown<U: Send + Sync + 'static>(hook: &RegisteredHook<U>, member: Op
     }
 }
 
-/// Whether the pages that guests see render `hook`: the document's, and the guest pages' forms'.
 fn shows_to_guests(hook: RenderHook) -> bool {
     matches!(
         hook,
@@ -332,8 +306,6 @@ fn shows_to_guests(hook: RenderHook) -> bool {
     )
 }
 
-/// `C` in `hook` as `configure` sets it up, with its name in the boot's report and what is wrong
-/// with it.
 pub(crate) fn configured<U: Send + Sync + 'static, C: HookComponent>(
     hook: RenderHook,
     configure: impl FnOnce(HookRegistration<U, C>) -> HookRegistration<U, C>,
@@ -361,7 +333,6 @@ pub(crate) fn configured<U: Send + Sync + 'static, C: HookComponent>(
     (owner, registration.hook, problems)
 }
 
-/// The hook's name on the wire, such as `sidebarNavEnd`.
 fn hook_name(hook: RenderHook) -> String {
     serde_json::to_value(hook)
         .ok()
@@ -391,7 +362,6 @@ mod tests {
         }
     }
 
-    /// The output of a future that is ready at once, as these hooks' checks and props are.
     fn block_on<T>(future: impl Future<Output = T>) -> T {
         let mut context = std::task::Context::from_waker(std::task::Waker::noop());
         match std::pin::pin!(future).poll(&mut context) {

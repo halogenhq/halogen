@@ -1,6 +1,3 @@
-//! Mentions: the users whom the picker offers, and the ones whom a message notifies, all of whom
-//! may read the discussion.
-
 use serde_json::Value;
 
 use super::context::Context;
@@ -9,20 +6,16 @@ use crate::PanelUser;
 use crate::panel::AnyPanel;
 use crate::schema;
 
-/// How many users the picker offers at once.
 pub(crate) const PICKER_LIMIT: usize = 8;
 
-/// How many users that match the search the picker checks for access, which keeps one search to a
-/// bounded number of policy checks.
+// Keeps one search to a bounded number of policy checks.
 const SEARCH_LIMIT: u64 = 50;
 
-/// The longest search that the picker sends.
 const SEARCH_LENGTH: usize = 100;
 
-/// How many users one message may mention.
 pub(crate) const MAX_MENTIONS: usize = 20;
 
-/// A user as a discussion shows them: their key, name and avatar, never their email address.
+// Never their email address.
 pub(crate) fn shown<U: PanelUser>(panel: &AnyPanel<U>, user: &U) -> laravel::Result<schema::DiscussionUser> {
     let shown = crate::http::middleware::panel_user(panel, user, &serde_json::to_value(user)?)?;
     Ok(schema::DiscussionUser {
@@ -32,13 +25,10 @@ pub(crate) fn shown<U: PanelUser>(panel: &AnyPanel<U>, user: &U) -> laravel::Res
     })
 }
 
-/// The key of `user`, as JSON.
 pub(crate) fn key_of<U: PanelUser>(user: &U) -> laravel::Result<Value> {
     Ok(serde_json::to_value(user.auth_id())?)
 }
 
-/// The users whose searched columns contain `search` and who may read `context`, checked through
-/// the policy one by one, at most [`PICKER_LIMIT`] of them, the author aside.
 pub(crate) async fn candidates<U: PanelUser>(
     panel: &AnyPanel<U>,
     author: &U,
@@ -62,7 +52,6 @@ pub(crate) async fn candidates<U: PanelUser>(
     Ok(offered)
 }
 
-/// The users among `keys` who may read `context`, the author aside, each once.
 pub(crate) async fn readers<U: PanelUser>(
     panel: &AnyPanel<U>,
     author: &U,
@@ -82,8 +71,7 @@ pub(crate) async fn readers<U: PanelUser>(
     Ok(readers)
 }
 
-/// `keys` without `author` and without repeats, at most [`MAX_MENTIONS`] of them, compared as text
-/// so that `7` and `"7"` are the same user.
+// Compared as text, so that `7` and `"7"` are the same user.
 pub(crate) fn distinct(keys: &[Value], author: &Value) -> Vec<Value> {
     let mut seen = vec![text(author)];
     let mut distinct = Vec::new();
@@ -97,8 +85,6 @@ pub(crate) fn distinct(keys: &[Value], author: &Value) -> Vec<Value> {
     distinct
 }
 
-/// The keys among `mentioned` that `notified` doesn't hold, the author's aside: the mentions that
-/// notified nobody, as the request sent them.
 pub(crate) fn unnotified(mentioned: &[Value], notified: &[Value], author: &Value) -> Vec<Value> {
     let notified: Vec<String> = notified.iter().map(text).collect();
     distinct(mentioned, author)

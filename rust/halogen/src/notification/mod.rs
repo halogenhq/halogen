@@ -15,8 +15,6 @@ use crate::schema::{self, NotificationDuration, Status};
 use crate::url::is_safe_url;
 use crate::{Color, Icon};
 
-/// The request's toasts so far, in its hidden context, which every [`Notification::send`] flashes
-/// again with its own added.
 const TOASTS: &str = "halogen.toasts";
 
 /// A message for the user: a toast on the page that the response leads to, such as after a save
@@ -118,7 +116,6 @@ impl Notification {
         self
     }
 
-    /// The notification with `action` after its actions.
     pub(crate) fn action(mut self, action: NotificationAction) -> Self {
         self.0.actions.push(action.into_schema());
         self
@@ -204,8 +201,7 @@ impl From<Notification> for schema::Notification {
     }
 }
 
-/// Fails when one of the notification's actions has a URL that a notification may not open, such as
-/// `javascript:alert(1)`, which could run script in the panel.
+// A URL such as `javascript:alert(1)` could run script in the panel.
 pub(crate) fn check(notification: &schema::Notification) -> laravel::Result<()> {
     let unsafe_url = notification.actions.iter().find_map(|action| {
         action

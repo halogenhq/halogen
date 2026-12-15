@@ -1,16 +1,4 @@
-//! The sync route of a collaborative field's document, and its channel.
-//!
-//! A browser sends each update of its document to `POST {record}/fields/{field}/collaboration`,
-//! which merges it into the stored draft and relays it to the document's other browsers on its
-//! private channel, `halogen-collaboration.{panel}.{resource}.{key}.{field}`. A browser that joins
-//! fetches the draft from `GET {record}/fields/{field}/collaboration`, as does one that hears of an
-//! update too big to relay. The carets never reach the server: they travel between the browsers as
-//! client events on the channel, which only those who may join it hear.
-//!
-//! An image attached in the document uploads for the record, and any participant's save takes its
-//! token. Once a save stores it, the server settles the draft: each image of the save's uploads
-//! holds its stored path and the URL that shows it in place of the token, and every open editor
-//! receives the change on the channel.
+// The carets never reach the server: they travel between the browsers as client events on the channel.
 
 use std::collections::BTreeMap;
 use std::sync::Arc;
@@ -34,27 +22,19 @@ use crate::tenancy::Segments;
 use crate::{Panel, Resource};
 use crate::{PanelId, PanelUser};
 
-/// The message that relays an update on the document's channel.
 pub(crate) const UPDATED: &str = "halogen.collaboration";
 
-/// The largest update that a broadcast relays, whose request to Reverb's HTTP API stays under its
-/// 10,000-byte default with the base64 and the envelope (`roadmap/research/collaborative-text-transport-2026-12-08.md`).
-/// A bigger one is relayed without its bytes, and each browser fetches it.
+// Reverb's HTTP API takes 10,000 bytes by default, with the base64 and the envelope. A bigger update is relayed without
+// its bytes, and each browser fetches it.
 const MAX_RELAYED: usize = 6_000;
 
-/// How many times an update is merged again into a draft that another update changed meanwhile.
 const MERGE_ATTEMPTS: usize = 5;
 
-/// The fragment of the Yjs document that the editor binds, as TipTap's `Collaboration` names it.
+// As TipTap's `Collaboration` names it.
 const FRAGMENT: &str = "default";
 
-/// The context key of the attachments that a save stored, which the update's handler settles in
-/// their drafts once the save is written.
 const ATTACHED: &str = "halogen.collaboration.attached";
 
-/// What `GET` answers: what the document's draft holds beyond the browser's state vector,
-/// `?state_vector=` in base64, or all of it without one: `{ "update" }`, `null` before the document
-/// has a draft.
 pub(crate) async fn show<U: PanelUser, I: PanelId>(
     panel: Inject<Panel<U, I>>,
     Authenticated(user): Authenticated<U>,
@@ -84,10 +64,6 @@ pub(crate) async fn show<U: PanelUser, I: PanelId>(
     }))
 }
 
-/// Merges `{ "update", "initial" }` into the document's draft, and relays it to the others: an initial
-/// update starts the draft, unless another browser started it first. Answers whether the draft took
-/// the update; one that it didn't take tells the browser to sync again. An update that isn't one of
-/// Yjs's is a `422`.
 pub(crate) async fn update<U: PanelUser, I: PanelId>(
     panel: Inject<Panel<U, I>>,
     Authenticated(user): Authenticated<U>,
@@ -115,8 +91,7 @@ pub(crate) async fn update<U: PanelUser, I: PanelId>(
     Ok(Json(CollaborationAccepted { accepted }))
 }
 
-/// Merges `update` into the document's draft, again over a draft that another update changed since
-/// it was read. Whether the draft took it: not when it is gone, as a prune leaves it.
+// Merges again over a draft that another update changed since it was read.
 async fn merge(drafts: &dyn PanelDrafts, document: &Document<'_>, update: &[u8]) -> laravel::Result<bool> {
     for _ in 0..MERGE_ATTEMPTS {
         let Some(draft) = drafts.find(document).await? else {
@@ -137,10 +112,6 @@ fn changed_meanwhile(document: &Document<'_>) -> laravel::Error {
     ))
 }
 
-/// Tells the document's browsers of `update`, which the draft took, on its channel in the panel whose
-/// [channel path](crate::panel::AnyPanel::channel_path) is `channel_path`: the others than the one that
-/// sent it when `to_others`, as its own document already holds it. A relay that fails is reported,
-/// and the browsers catch up as they next sync.
 async fn relay(channel_path: &str, document: &Document<'_>, update: &[u8], to_others: bool) {
     let relayed = CollaborationUpdated {
         update: (update.len() <= MAX_RELAYED).then(|| STANDARD.encode(update)),
@@ -164,8 +135,6 @@ async fn relay(channel_path: &str, document: &Document<'_>, update: &[u8], to_ot
     }
 }
 
-/// The name of the document's channel under the tenant whose segment is `tenant`, without its `private-`
-/// prefix.
 pub(crate) fn channel(panel: &str, tenant: Option<&str>, resource: &str, key: &str, field: &str) -> String {
     format!(
         "halogen-collaboration.{}.{}.{key}.{field}",
@@ -174,10 +143,6 @@ pub(crate) fn channel(panel: &str, tenant: Option<&str>, resource: &str, key: &s
     )
 }
 
-/// Whether the user may subscribe to the channel of a document, which its record's primary key
-/// names: when it is under the endpoint's tenant and they may join the document. A nested resource's
-/// channel names its path under the parent record, as `meetups;12;agenda-items`, whose parent the
-/// user must be able to view.
 pub(crate) async fn channel_access<U: PanelUser, I: PanelId>(
     panel: Inject<Panel<U, I>>,
     Authenticated(user): Authenticated<U>,
@@ -198,13 +163,6 @@ pub(crate) async fn channel_access<U: PanelUser, I: PanelId>(
     Ok(joined.is_ok_and(|(_, _, joined)| joined == key))
 }
 
-/// The panel's drafts, the resource and the record's primary key, when `user` may join the document
-/// of the collaborative field `field` of the record whose route key is `record`: the policy lets
-/// them `update` the record, within their query scope, its form isn't locked, and the field is
-/// theirs to write on the edit page as it first opens, on the record's saved values: not hidden from
-/// them or read-only for them, and neither hidden nor disabled by a condition on the form's values.
-/// A field that isn't a collaborative editor, or a panel without drafts, is a `404`, and a denial a
-/// `403`. An upload of an attachment for the document asks the same.
 pub(crate) async fn join<'a, U: PanelUser>(
     panel: &'a AnyPanel<U>,
     user: &U,
@@ -244,7 +202,6 @@ pub(crate) async fn join<'a, U: PanelUser>(
     Ok((&*drafts.store, resource, key_text(&key)))
 }
 
-/// Whether `field` is a collaborative editor.
 pub(crate) fn is_collaborative(field: &Field) -> bool {
     field
         .upload()
@@ -252,10 +209,7 @@ pub(crate) fn is_collaborative(field: &Field) -> bool {
         .is_some_and(|content| content.is_collaborative())
 }
 
-/// Whether the edit page that opens on `values`, the record's values as it shows them, lets the user
-/// of `access` write the field `name` of `fields`: the user's access doesn't hide it or make it
-/// read-only, and its conditions, settled over the page's values as the browser settles them, neither
-/// hide nor disable it. Conditions that never settle leave it closed.
+// Conditions that never settle leave the field closed.
 fn is_open(fields: &[&Field], values: &Map<String, Value>, access: &FieldAccess, name: &str) -> bool {
     let shown: Vec<&Field> = fields
         .iter()
@@ -273,27 +227,20 @@ fn is_open(fields: &[&Field], values: &Map<String, Value>, access: &FieldAccess,
     !states.is_excluded(name) && !hidden
 }
 
-/// An attachment of a collaborative document that a save stored: its path, and the URL that shows
-/// it, the file's public URL or, on a private disk, a signed URL that expires.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub(crate) struct Attachment {
     pub(crate) path: String,
     pub(crate) url: Option<String>,
 }
 
-/// Hands the attachments that a save stored, by field and then by token, to
-/// [`settle_attachments`], which the update's handler runs once the save is written.
 pub(crate) fn attached(documents: BTreeMap<String, BTreeMap<String, Attachment>>) {
     if !documents.is_empty() {
         laravel::context::add_hidden(ATTACHED, documents);
     }
 }
 
-/// Settles the attachments that the save of `saved`, a record of `resource`, stored in its
-/// collaborative fields' drafts: each image that holds one of their tokens holds its path and its
-/// URL instead, and the change reaches every open editor of the document, the saver's too, so that
-/// the next save sends the stored path rather than a spent token. A draft that can't be settled is
-/// reported, as the save stands, and its editors keep the tokens until the next save takes them.
+// The change reaches every open editor, so that the next save sends the stored path rather than a spent token. A
+// failure is reported, as the save stands.
 pub(crate) async fn settle_attachments<U>(panel: &AnyPanel<U>, resource: &dyn Resource<U>, saved: &SavedRecord) {
     let Some(documents) = laravel::context::get_hidden::<BTreeMap<String, BTreeMap<String, Attachment>>>(ATTACHED)
     else {
@@ -319,9 +266,7 @@ pub(crate) async fn settle_attachments<U>(panel: &AnyPanel<U>, resource: &dyn Re
     }
 }
 
-/// Puts `attachments` in the document's draft, again over a draft that another update changed since
-/// it was read, and returns the update that did it: none when the draft is gone or holds none of
-/// their tokens.
+// Again over a draft that another update changed since it was read.
 async fn settle(
     drafts: &dyn PanelDrafts,
     document: &Document<'_>,
@@ -343,9 +288,6 @@ async fn settle(
     Err(changed_meanwhile(document))
 }
 
-/// The update that makes each image of the document `state` whose `id` is the token of one of
-/// `attachments` hold the attachment's path in its `id`, and its URL in its `src`, or no `src`
-/// without one: none when no image holds one of the tokens.
 fn settled_images(state: &[u8], attachments: &BTreeMap<String, Attachment>) -> laravel::Result<Option<Vec<u8>>> {
     let doc = Doc::new();
     let fragment = doc.get_or_insert_xml_fragment(FRAGMENT);
@@ -440,8 +382,6 @@ mod tests {
         assert!(decode("not base64!").is_err());
     }
 
-    /// A document as the editor writes it: a paragraph, then the images whose `id`s are `ids`, the
-    /// last one in a grid's column, each shown from a preview.
     fn article(ids: &[&str]) -> Vec<u8> {
         let doc = Doc::new();
         let fragment = doc.get_or_insert_xml_fragment(FRAGMENT);
@@ -464,7 +404,6 @@ mod tests {
         txn.encode_state_as_update_v1(&StateVector::default())
     }
 
-    /// The `id`, `src` and `alt` of each image of the document `state`.
     fn images(state: &[u8]) -> Vec<[Option<String>; 3]> {
         let doc = Doc::new();
         let fragment = doc.get_or_insert_xml_fragment(FRAGMENT);

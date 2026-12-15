@@ -119,8 +119,6 @@ pub trait GlobalSearchProvider<U>: Send + Sync + 'static {
     fn results<'a>(&'a self, user: &'a U, search: &'a str) -> BoxFuture<'a, Vec<schema::GlobalSearchResult>>;
 }
 
-/// `results` of the provider `provider` without those whose URL or a link's URL has a scheme that
-/// the panel doesn't link to, each of which is reported.
 pub(crate) fn safe_results(
     provider: &str,
     results: Vec<schema::GlobalSearchResult>,
@@ -183,7 +181,6 @@ impl GlobalSearchColumn {
         self.relation
     }
 
-    /// The column's name as the table names it: `title`, or a related column's `user__name`.
     fn table_name(&self) -> String {
         match self.relation {
             Some(relation) => format!("{relation}__{}", self.name),
@@ -380,19 +377,14 @@ impl<M: Send + Sync + 'static> GlobalSearch<M> {
     }
 }
 
-/// How long a search may take in all: a resource whose query hasn't answered by then is left out,
-/// so that one slow table never holds the palette's results back.
+// One slow table never holds the palette's results back.
 const BUDGET: Duration = Duration::from_secs(2);
 
-/// How many resources search at once, so that a panel of many searchable resources leaves the
-/// database's pool to the other requests.
+// A panel of many searchable resources leaves the database's pool to the other requests.
 const CONCURRENCY: usize = 4;
 
-/// The longest search that a resource matches, as the list's search box and Filament's
-/// `HasGlobalSearch` cut it.
 const MAX_LENGTH: usize = 1_000;
 
-/// The query string's `search`, trimmed and cut to [`MAX_LENGTH`] characters.
 pub(crate) fn search_term(query: &str) -> String {
     form_urlencoded::parse(query.as_bytes())
         .find(|(key, _)| key == "search")
@@ -401,8 +393,6 @@ pub(crate) fn search_term(query: &str) -> String {
         .unwrap_or_default()
 }
 
-/// The groups of `resources`, of the panel's searchable resources in their order, that find a
-/// record for `user`, then with `with_providers`, the groups of the panel's providers.
 pub(crate) async fn groups<U: PanelUser>(
     panel: &AnyPanel<U>,
     user: &U,
@@ -470,10 +460,7 @@ pub(crate) async fn groups<U: PanelUser>(
         .collect())
 }
 
-/// The panel's searchable resources in the order their groups show: by `global_search_sort`, a
-/// resource without one at 0, and then as the panel registered them. A resource that the panel
-/// registers more than once, with a configuration, is searched in its first registration alone, so
-/// that a record shows once.
+// A resource registered more than once is searched in its first registration alone, so that a record shows once.
 pub(crate) fn searched<U>(panel: &AnyPanel<U>) -> Vec<&Arc<dyn Resource<U>>> {
     let mut resources: Vec<_> = panel
         .resources
@@ -525,7 +512,6 @@ mod tests {
         viewer.is_editor
     }
 
-    /// The output of a future that is ready at once, as a sync policy method's check is.
     fn ready<T>(future: impl Future<Output = T>) -> T {
         let mut context = std::task::Context::from_waker(std::task::Waker::noop());
         match std::pin::pin!(future).poll(&mut context) {

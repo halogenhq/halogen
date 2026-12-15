@@ -1,13 +1,3 @@
-//! Aggregates typed by their columns, in one shape, as laravel-trend's: the query, then the shape,
-//! then the aggregate as the terminal call. A [`Stat`] of one value
-//! (`Stat::of(query).sum(Order::total)`), a [`Trend`] of one per minute, hour, day, week, month or
-//! year (`Trend::of(query, Post::published_at).per(Interval::Week).count()`), and a [`Partition`] of
-//! one per related record (`Partition::of(query, Post::category_id).labels(Category::name).count()`),
-//! so that adding up a column of text fails to compile.
-//!
-//! Every model runs them through [`Aggregates`], on its connection, with the SQL that reads alike
-//! on PostgreSQL, MySQL, MariaDB and SQLite.
-
 use std::marker::PhantomData;
 
 use laravel::db::{AssertSqlSafe, Builder, Decode, Driver, Expr, col};
@@ -374,7 +364,6 @@ impl<M: Model> Aggregates for M {
     }
 }
 
-/// `query`'s rows of the model's `table` that fall `within` its dates, or all of them without.
 fn dated<Q>(table: &str, query: Builder<Q>, within: Option<Within>) -> Builder<Q> {
     let Some(Within { date, from, to }) = within else {
         return query;
@@ -383,16 +372,13 @@ fn dated<Q>(table: &str, query: Builder<Q>, within: Option<Within>) -> Builder<Q
     query.filter(date.clone().ge(from)).filter(date.lt(to))
 }
 
-/// Whether `aggregate` averages a `Decimal` column, which Halogen divides itself: laravel-rust's
-/// `avg` casts to a float, which holds about 15 significant digits of an amount.
+// laravel-rust's `avg` casts to a float, which holds about 15 significant digits of an amount.
 fn is_exact_average(aggregate: Aggregate) -> bool {
     aggregate.function == Function::Avg && aggregate.number == Number::Decimal
 }
 
-/// The average of a `Decimal` column whose `count` values add up to `sum`, divided in `Decimal` and
-/// rounded half-even to the sum's scale, which is the column's on PostgreSQL and MySQL. SQLite
-/// stores a decimal as an integer or a float, so there the scale is the stored values'. None
-/// without a value, so that no division is by zero.
+// SQLite stores a decimal as an integer or a float, so there the scale is the stored values'. None without a value, so
+// that no division is by zero.
 pub(crate) fn decimal_average(sum: Option<Decimal>, count: i64) -> Option<Decimal> {
     let sum = sum.filter(|_| count > 0)?;
     let scale = sum.fractional_digit_count().max(0);
@@ -416,8 +402,6 @@ fn round_half_even(value: Decimal, scale: i64) -> Decimal {
     }
 }
 
-/// The exact average of `column`'s values among `query`'s rows, from their sum and their count, which
-/// one query reads.
 async fn exact_average(query: Builder, column: Expr) -> laravel::Result<Option<Decimal>> {
     let row: Option<(Option<Decimal>, Option<i64>)> = query
         .select((column.clone().sum().alias("total"), column.count().alias("rows")))
@@ -426,12 +410,10 @@ async fn exact_average(query: Builder, column: Expr) -> laravel::Result<Option<D
     Ok(row.and_then(|(sum, count)| decimal_average(sum, count.unwrap_or_default())))
 }
 
-/// The float that a chart plots for `value`, 0 without one.
 fn to_f64(value: Option<Decimal>) -> f64 {
     value.and_then(|value| value.to_f64()).unwrap_or_default()
 }
 
-/// The value of `aggregate` over `query`'s rows of the model's `table`.
 fn aggregate_rows<Q: 'static>(table: &str, query: Builder<Q>, aggregate: Aggregate) -> BoxFuture<'static, Value> {
     let column = col(format!("{table}.{}", aggregate.column));
     // Whole numbers and decimals read as a `Decimal`, which holds the sum of `u64`s and the digits of
@@ -452,8 +434,7 @@ fn aggregate_rows<Q: 'static>(table: &str, query: Builder<Q>, aggregate: Aggrega
     })
 }
 
-/// The hour or the minute of `column` of `table`, as an integer: `Expr` reads a date's calendar parts
-/// alone, so the driver's own function reads a time's.
+// `Expr` reads a date's calendar parts alone, so the driver's own function reads a time's.
 fn time_part(driver: Driver, table: &str, column: &str, part: &str) -> Expr {
     let sql = match driver {
         Driver::Postgres => format!("extract({part} from \"{table}\".\"{column}\")::integer"),
@@ -466,9 +447,6 @@ fn time_part(driver: Driver, table: &str, column: &str, part: &str) -> Expr {
     laravel::db::expr(laravel::db::raw!(AssertSqlSafe(sql)))
 }
 
-/// The rows of a trend's `query`, one per bucket of `interval` by its first moment: the calendar
-/// date, its hour and minute, or its year and month, which `Expr::date`, `year` and `month` read
-/// alike on every driver, each with the aggregate's value and its count of rows.
 async fn buckets<T: Decode + Send + 'static>(
     query: Builder,
     interval: Interval,
@@ -559,7 +537,6 @@ async fn buckets<T: Decode + Send + 'static>(
         .collect())
 }
 
-/// The label, the value and the count of rows of each group of a partition's `query`.
 async fn groups<T: Decode + Send + 'static>(
     query: Builder,
     label: Expr,
@@ -595,8 +572,6 @@ impl<M: HasQuery> std::fmt::Debug for StatAggregate<M> {
     }
 }
 
-/// What a [`StatAggregate`] compares its value with: the same aggregate over the `days` before the
-/// last `days` by the column `date`, over a copy of the stat's query.
 struct Comparison<M: HasQuery> {
     date: &'static str,
     days: u32,
@@ -695,7 +670,6 @@ impl<M: Aggregates> StatAggregate<M> {
         self.run(Aggregate::of(function, column), label)
     }
 
-    /// Runs `aggregate`, labelled `label` unless the stat sets its own.
     fn run(self, aggregate: Aggregate, label: String) -> BoxFuture<'static, Stat> {
         let Self {
             query,
@@ -737,14 +711,12 @@ impl<M: Aggregates> StatAggregate<M> {
     }
 }
 
-/// A stat of an aggregate's `value`, which the renderer formats as a number when it arrives as text.
 fn stat(label: String, value: Value) -> Stat {
     let text = value.is_string();
     let stat = Stat::new(label, value);
     if text { stat.numeric() } else { stat }
 }
 
-/// SQL's SUM of no rows is NULL, where Laravel's `sum` is 0.
 fn zero_for_no_sum(aggregate: Aggregate, value: Value) -> Value {
     match value {
         Value::Null if aggregate.function == Function::Sum => Value::from(0),
@@ -752,8 +724,6 @@ fn zero_for_no_sum(aggregate: Aggregate, value: Value) -> Value {
     }
 }
 
-/// How much `value` changed from `previous`, as a fraction of `previous`, which a number or the
-/// text of one gives. None without a previous value to divide by.
 fn change(value: &Value, previous: &Value) -> Option<f64> {
     let number = |value: &Value| value.as_f64().or_else(|| value.as_str()?.parse().ok());
     let (value, previous) = (number(value).unwrap_or(0.0), number(previous)?);
@@ -926,12 +896,10 @@ impl<M: Aggregates> Trend<M> {
     }
 }
 
-/// The time of `at`, a civil time in UTC.
 fn utc(at: civil::DateTime) -> laravel::Result<Timestamp> {
     Ok(TimeZone::UTC.to_timestamp(at)?)
 }
 
-/// How a trend's buckets fall: their span, and the day that weeks start on.
 #[derive(Debug, Clone, Copy)]
 struct Calendar {
     interval: Interval,
@@ -939,7 +907,6 @@ struct Calendar {
 }
 
 impl Calendar {
-    /// The first moment of the bucket that holds `at`.
     fn start(self, at: civil::DateTime) -> civil::DateTime {
         let date = at.date();
         match self.interval {
@@ -957,7 +924,6 @@ impl Calendar {
         }
     }
 
-    /// The first moment of the bucket after the one that starts at `start`.
     fn next(self, start: civil::DateTime) -> laravel::Result<civil::DateTime> {
         let step = match self.interval {
             Interval::Minute => 1.minute(),
@@ -970,8 +936,6 @@ impl Calendar {
         Ok(start.checked_add(step)?)
     }
 
-    /// The first moment of a trend's range, from the start of its first bucket, and the moment
-    /// after its last, which no row of the range reaches.
     fn range(self, range: Range, now: civil::DateTime) -> laravel::Result<(civil::DateTime, civil::DateTime)> {
         match range {
             Range::Between(from, to) => Ok((self.start(from.at(0, 0, 0, 0)), to.tomorrow()?.at(0, 0, 0, 0))),
@@ -986,8 +950,6 @@ impl Calendar {
         }
     }
 
-    /// A value for each bucket from `from` until `to`: the `function` of its rows, `0` for a bucket
-    /// without one, and the bucket that holds `now` marked partial.
     fn fill(
         self,
         function: Function,
@@ -1013,7 +975,6 @@ impl Calendar {
     }
 }
 
-/// The `function` of a bucket from its rows, which are its own, or for a week, its days'.
 fn combine<'a>(function: Function, rows: impl Iterator<Item = &'a TrendRow>) -> f64 {
     let rows: Vec<&TrendRow> = rows.collect();
     if rows.is_empty() {
@@ -1166,7 +1127,6 @@ mod tests {
 
     use super::*;
 
-    /// The output of a future that is ready at once, as the stand-in's aggregates are.
     fn ready<T>(future: impl Future<Output = T>) -> T {
         let mut context = std::task::Context::from_waker(std::task::Waker::noop());
         match std::pin::pin!(future).poll(&mut context) {
@@ -1175,7 +1135,6 @@ mod tests {
         }
     }
 
-    /// A stand-in model, whose aggregates are the value that its query holds.
     struct GiftCard;
 
     #[derive(Clone)]

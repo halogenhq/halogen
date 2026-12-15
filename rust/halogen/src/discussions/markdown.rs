@@ -1,12 +1,9 @@
-//! A message's Markdown as its readers see it.
-
 use pulldown_cmark::{Event, Options, Parser, html};
 
 use crate::form::fields::rich_editor::sanitize_html;
 
-/// `markdown` rendered to HTML with GitHub's strikethrough, tables and task lists, where raw HTML
-/// shows as the text it is, and then sanitized with the rich editor's allow-list, which drops a
-/// link or an image whose URL has a scheme that the panel doesn't allow.
+// Raw HTML shows as the text it is, and the rich editor's allow-list drops a link or an image whose URL has a scheme
+// that the panel doesn't allow.
 pub(crate) fn render(markdown: &str) -> String {
     let options = Options::ENABLE_STRIKETHROUGH | Options::ENABLE_TABLES | Options::ENABLE_TASKLISTS;
     let events = Parser::new_ext(markdown, options).map(|event| match event {
