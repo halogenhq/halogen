@@ -1743,7 +1743,9 @@ func (r *Resource[M, U]) authorizeCreate(ctx context.Context) error {
 
 // authorize returns nil when the user may view, update or delete record, or
 // the policy's denial, with the status and message that the policy gives it.
-// A policy without View lets the users view the records they may update.
+// A policy without View lets the users view the records they may update. A
+// store's policy leaves out the abilities that its store doesn't serve, which
+// nobody has.
 func (r *Resource[M, U]) authorize(ctx context.Context, ability schema.RecordAbility, record any) error {
 	if ability == schema.RecordAbilityView && r.withoutView {
 		return auth.DenyAsNotFound()
@@ -1770,7 +1772,7 @@ func (r *Resource[M, U]) authorize(ctx context.Context, ability schema.RecordAbi
 		return fmt.Errorf("halogen: %q is no record ability", ability)
 	}
 	if of == nil {
-		return nil
+		return auth.DenyAsNotFound()
 	}
 
 	return auth.Authorize(ctx, granted(ctx, r.ability(name, true), of(record.(*M))))

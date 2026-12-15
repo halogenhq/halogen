@@ -95,18 +95,28 @@ func (r *Resource[M, U]) ability(name string, takesRecord bool) PolicyAbility {
 	return PolicyAbility{Name: reflect.TypeFor[M]().Name() + "Policy::" + name, TakesRecord: takesRecord}
 }
 
+// resourceChecks lists the abilities that the resource's policy sets, as a
+// store's policy leaves out those that its pages and actions don't need.
 func (r *Resource[M, U]) resourceChecks() []abilityCheck[U] {
 	var result []abilityCheck[U]
 	add := func(name string, check auth.Ability[U]) {
 		result = append(result, abilityCheck[U]{PanelAbility{Subject: r.labels.Slug, PolicyAbility: r.ability(name, check == nil)}, check})
 	}
-	add("view_any", r.policy.ViewAny())
-	add("create", r.policy.Create())
+	if r.policy.ViewAny != nil {
+		add("view_any", r.policy.ViewAny())
+	}
+	if r.policy.Create != nil {
+		add("create", r.policy.Create())
+	}
 	if r.policy.View != nil {
 		add("view", nil)
 	}
-	add("update", nil)
-	add("delete", nil)
+	if r.policy.Update != nil {
+		add("update", nil)
+	}
+	if r.policy.Delete != nil {
+		add("delete", nil)
+	}
 	if r.hasSoftDeletes() {
 		add("restore", nil)
 		add("force_delete", nil)
