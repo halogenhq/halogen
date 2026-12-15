@@ -29,13 +29,13 @@ Register the profile and the email-change flow:
 
 ::include[../../../go/examples/shop/docs/users-and-access/email-change/admin/panel.go#users-and-access/profile/3]{meta='title="admin/panel.go"'}
 
-`Profile(ProfilePage())` places the page in the user menu rather than the sidebar. Its URL is `/admin/profile`, or under the selected tenant. The default menu icon is `circle-user`; the page's title and icon may override it.
+`Profile(ProfilePage())` places the page in the user menu rather than the sidebar. Its URL is `/admin/profile`, or under the selected tenant. The default menu icon is `circle-user`, and the page's title and icon may override it.
 
 ## Save details through typed input
 
-`MountFunc` reads the authenticated user; `SubmitFunc` receives that user and the validated input. Add any extra attribute to the data type, the form, the mount and the update together. Keep stored secrets out of the data type, since its values reach the browser.
+`MountFunc` reads the authenticated user, and `SubmitFunc` receives that user and the validated input. Add any extra attribute to the data type, the form, the mount and the update together. Keep stored secrets out of the data type, since its values reach the browser.
 
-`CurrentPassword` checks a supplied password against the user's hash, five tries a minute under the budget that the password update shares, and never writes it. Require a value explicitly when the email changes, as `saveProfile` does with an `InputError` on `current_password`. `auth.RequestEmailChange` leaves the original address stored until verification completes.
+`CurrentPassword` checks a supplied password against the user's hash, five tries a minute under the budget that the password update shares, and never writes it. Require a value explicitly when the email changes, as `saveProfile` does with an `InputError` on `current_password`. `accounts.RequestEmailChange`, from Halogen's `halogenhq.dev/halogen/accounts`, leaves the original address stored until verification completes.
 
 A directly saved replacement address must clear verification: save `email_verified_at` as nil with the new address, as the generated profile does. With the verified-address gate on, the panel sends the user back to its prompt. Choose [verified email changes](email-change.md) when the original address needs a way to reverse the change.
 

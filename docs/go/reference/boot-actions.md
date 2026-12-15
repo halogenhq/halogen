@@ -75,7 +75,7 @@ Move [Generate SKU](../forms/form-actions.md) to the product's Create or Edit fo
 halogen: the admin panel's users resource offers ImpersonateAction: enable Impersonation on the panel
 ```
 
-Enable `Impersonation()` on the panel that owns the user resource or remove `auth.NewImpersonateAction[models.User]()`. The panel user must implement [auth.HasImpersonation](https://pkg.go.dev/halogenhq.dev/halogen/auth#HasImpersonation).
+Enable `Impersonation()` on the panel that owns the user resource or remove `accounts.NewImpersonateAction[models.User]()`. The panel user must implement [accounts.HasImpersonation](https://pkg.go.dev/halogenhq.dev/halogen/accounts#HasImpersonation).
 
 ## See also
 

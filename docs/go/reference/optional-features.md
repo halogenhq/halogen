@@ -23,7 +23,7 @@ The package paths below are relative to `halogenhq.dev/halogen`.
 | File exports | Register `Resource.Export`. The `export` package offers CSV by default. To offer Excel, include `xlsx.Workbook{}` from `export/xlsx` in `Exporter.Formats`. Include `export.CSV{}` too if users need both. |
 | File imports | Register `Resource.Import` with an importer from `imports`. It reads CSV and the first sheet of an Excel workbook. |
 | Model search | Set `Table.SearchMode` to `schema.SearchModeEngine` and register the model in the application's `Searchable` list. Follow the [framework's search guide](https://laravel.com/go/docs/0.x/search) for indexing. |
-| Second factors | Give the panel a profile and pass a configuration from `auth.NewMultiFactorAuthentication` to `Panel.MultiFactorAuthentication`. The `auth` package offers authenticator apps, recovery codes and email codes. |
+| Second factors | Give the panel a profile and pass a configuration from `accounts.NewMultiFactorAuthentication` to `Panel.MultiFactorAuthentication`. The `accounts` package offers authenticator apps, recovery codes and email codes. |
 | Contract checks | Import `halogentest` in your tests. Its page readers validate the props, flash and errors they read against the embedded contract. |
 
 Imports and queued exports, including workbooks, need [database notifications](../notifications/database.md). Register the notification store in `Packages` and give the same store to `Panel.DatabaseNotifications`. Run a worker for an asynchronous queue.

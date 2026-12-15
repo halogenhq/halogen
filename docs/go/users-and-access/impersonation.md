@@ -16,15 +16,19 @@ Olivia can investigate why Sam can't open a page by using **Impersonate** in Sho
 
 ## Declare who can act and be a target
 
-Implement `auth.HasImpersonation` from `halogenhq.dev/halogen/auth` on the panel's user model. Shop lets only admins start a session.
+Implement `accounts.HasImpersonation`, from Halogen's `halogenhq.dev/halogen/accounts`, on the panel's user model. Shop lets only admins start a session.
 
 ::include[../../../go/examples/shop/models/accounts.go#users-and-access/impersonation/1]{meta='title="models/accounts.go"'}
 
-By default, anyone who can impersonate another user is protected from impersonation. To set a separate rule for targets, implement `CanBeImpersonated() bool` on the user. Halogen always refuses a switch to your own account or a second switch while acting as someone else.
+By default, anyone who can impersonate another user is protected from impersonation. To set a separate rule for targets, implement `CanBeImpersonated() bool` on the user. Halogen always refuses a switch to your own account or a second switch while acting as someone else. A panel with impersonation over a user type without `CanImpersonate` fails its boot:
+
+```text
+halogen: Impersonation needs a user implementing accounts.HasImpersonation
+```
 
 ## Enable the action and feature
 
-Call `Panel.Impersonation` and add `accounts.NewImpersonateAction[models.User]()` to the user resource. The example imports Halogen's account package as `accounts` and Laravel for Go's authorization package as `auth`.
+Call `Panel.Impersonation` and add `accounts.NewImpersonateAction[models.User]()` to the user resource. The example imports Halogen's `accounts` package beside Laravel for Go's authorization package, `auth`.
 
 ::include[../../../go/examples/shop/docs/users-and-access/impersonation/admin/team.go#users-and-access/impersonation/2]{meta='title="admin/team.go"'}
 
@@ -42,7 +46,7 @@ A banner names the active user and offers **Stop impersonating**. Halogen saves 
 
 Stopping reloads the original account, signs that user back in and removes the banner. Both switches clear Inertia history and return to the panel root. Logging out ends the session.
 
-Record both `Actor` and `Impersonated` from `auth.ImpersonationStarted` and `auth.ImpersonationStopped` in your audit log. The actor is the original user in both events.
+Record both `Actor` and `Impersonated` from `accounts.ImpersonationStarted` and `accounts.ImpersonationStopped` in your audit log. The actor is the original user in both events.
 
 ## Test restoration and denied targets
 

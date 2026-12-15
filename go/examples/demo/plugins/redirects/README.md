@@ -41,11 +41,11 @@ func (postLinks) Slugs(ctx context.Context) ([]string, error) {
 
 The plugin takes the application's slug rule rather than `str.Slug`, which splits a word where Laravel's `Str::slug` drops the character (LG14 in Halogen's roadmap), so a kept link is the one that the website serves.
 
-Then add the plugin to the panel, over the resource of the posts as the panel registers it. `Cluster` files the redirects and Check a link in one of the application's clusters, under its path and in its sub-navigation, and the link to Search Console under the cluster's sidebar group:
+Then add the plugin to the panel, over the resource of the posts as the panel registers it. The panel takes its access ability as the policy's function, `policies.ViewPanel`. `Cluster` files the redirects and Check a link in one of the application's clusters, under its path and in its sub-navigation, and the link to Search Console under the cluster's sidebar group:
 
 ```go
 posts := Posts()
-halogen.NewPanel("admin", policies.ViewPanel()).
+halogen.NewPanel("admin", policies.ViewPanel).
 	DatabaseTransactions().
 	Resources(posts).
 	Plugins(redirects.New[models.User](posts, postLinks{}).Cluster(Website))

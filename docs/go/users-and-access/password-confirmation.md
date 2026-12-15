@@ -25,6 +25,8 @@ Halogen checks authorization first. If the admin needs to confirm, the handler d
 
 After confirmation the browser returns to the originating page. For a record action submitted from the list, Halogen includes the action name and record key in the return URL to reopen the modal. The admin submits the cancellation again. Halogen keeps no copy of the submitted action body.
 
+Code of your own, such as a custom page's handler, asks for the same confirmation with `accounts.RequirePasswordConfirmation(ctx)` from Halogen's `halogenhq.dev/halogen/accounts`. It returns `nil` within the window and the `423` otherwise, after which the panel sends the visit to confirm and back.
+
 ## Choose a timeout
 
 The default is three hours. Pass a `time.Duration` to `Panel.PasswordConfirmation` to shorten the window for every protected action on the panel.
@@ -39,7 +41,7 @@ An admin who starts [impersonating a colleague](impersonation.md) leaves their o
 
 Five wrong answers per minute exhaust the limit for a user and IP address on this panel. A second limit counts failed confirmations by IP address across users and uses the panel's `LoginRateLimit` setting. The answer field shows how long to wait.
 
-A wrong answer dispatches `auth.PasswordConfirmationFailed`. Success clears the count for the user and IP pair and dispatches `auth.PasswordConfirmed`. Both events identify the panel, user and IP address.
+A wrong answer dispatches `accounts.PasswordConfirmationFailed`. Success clears the count for the user and IP pair and dispatches `accounts.PasswordConfirmed`. Both events identify the panel, user and IP address.
 
 ## Test the requirement
 

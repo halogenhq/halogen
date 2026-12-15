@@ -23,7 +23,7 @@ Shop registers its resources, dashboard, account pages and appearance through on
 
 ::include[../../../go/examples/shop/admin/panel.go#panels/index/1]{meta='title="admin/panel.go"'}
 
-List the panel in `laravel.Options.Packages`, after the renderer, which serves the bundle that the panel names: `Packages: []laravel.Package{react.New(), admin.Notifications, panel}` in Shop's `bootstrap/app.go`. `halogen.NewPanel("admin", policies.ViewPanel())` gives the panel the ID `admin` and the path `/admin`, and `models.User` types its user. The renderer supplies the page components; resource and page declarations supply their data. The panel's `Register` checks every declaration as the application starts, and the start fails with every problem it finds, joined in one error.
+List the panel in `laravel.Options.Packages`, after the renderer, which serves the bundle that the panel names: `Packages: []laravel.Package{react.New(), admin.Notifications, panel}` in Shop's `bootstrap/app.go`. `halogen.NewPanel("admin", policies.ViewPanel)` gives the panel the ID `admin` and the path `/admin`, and takes its access ability as the policy's function, which it calls on each check. `models.User`, the user of that ability, types the panel's user. The renderer supplies the page components, and resource and page declarations supply their data. The panel's `Register` checks every declaration as the application starts, and the start fails with every problem it finds, joined in one error.
 
 ## Why it works this way
 

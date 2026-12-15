@@ -20,21 +20,27 @@ Call `Panel.EmailChangeVerification` and register the profile page on the same [
 
 ::include[../../../go/examples/shop/docs/users-and-access/email-change/admin/panel.go#users-and-access/email-change/1]{meta='title="admin/panel.go"'}
 
-Shop's `User` already implements Laravel for Go's [`auth.MustVerifyEmail`](email-verification.md#enable-the-verified-address-gate) and [`mail.Recipient`](password-reset.md). Add `ChangeEmail` to satisfy Halogen's `auth.HasEmailChangeVerification`. Both routes use `auth.ModelUsers` from Laravel for Go to load the account by its authentication key.
+Shop's `User` already implements Laravel for Go's [`auth.MustVerifyEmail`](email-verification.md#enable-the-verified-address-gate) and [`mail.Recipient`](password-reset.md). Add `ChangeEmail` to satisfy `accounts.HasEmailChangeVerification`, from Halogen's `halogenhq.dev/halogen/accounts`. Both routes use `auth.ModelUsers` from Laravel for Go to load the account by its authentication key.
 
 ::include[../../../go/examples/shop/models/accounts.go#users-and-access/email-change/2]{meta='title="models/accounts.go"'}
+
+A panel with the flow over a user type without the method fails its boot:
+
+```text
+halogen: EmailChangeVerification needs a user implementing accounts.HasEmailChangeVerification
+```
 
 Keep a unique index on `users.email`. Two people can request the same address before either verifies it.
 
 ## Request verification from the profile
 
-Use `CurrentPassword` to check a supplied password. Require it in the submit handler when the address differs, check that the address is available and pass it to `auth.RequestEmailChange`. The name can change immediately.
+Use `CurrentPassword` to check a supplied password. Require it in the submit handler when the address differs, check that the address is available and pass it to `accounts.RequestEmailChange`. The name can change immediately.
 
 ::include[../../../go/examples/shop/docs/users-and-access/email-change/admin/profile.go#users-and-access/email-change/3]{meta='title="admin/profile.go"'}
 
-The helper accepts only the signed-in user's account. Without the panel setting it returns `halogen: RequestEmailChange needs the panel's EmailChangeVerification`.
+The helper accepts only the signed-in user's account. It runs in a request of the panel. Without the panel setting it returns `halogen: RequestEmailChange needs the panel's EmailChangeVerification`.
 
-A user can request two changes per minute on a panel. Run a queue worker to deliver the messages. The helper returns any error from queuing either message and dispatches `auth.EmailChangeRequested` once both are queued.
+A user can request two changes per minute on a panel. Run a queue worker to deliver the messages. The helper returns any error from queuing either message and dispatches `accounts.EmailChangeRequested` once both are queued.
 
 ## Verify or reverse the address
 
@@ -42,8 +48,8 @@ Each signed link identifies the account and both addresses. The two routes share
 
 | Link | Who can open it | Result |
 |---|---|---|
-| Verify, valid for 60 minutes | The signed-in account that requested the change | Saves the replacement as verified, dispatches `auth.EmailChanged` and returns to the panel. |
-| Revert, valid for 24 hours | The original recipient, even when signed out | Blocks a pending change or restores the original address, dispatches `auth.EmailChangeReverted` and redirects to login. |
+| Verify, valid for 60 minutes | The signed-in account that requested the change | Saves the replacement as verified, dispatches `accounts.EmailChanged` and returns to the panel. |
+| Revert, valid for 24 hours | The original recipient, even when signed out | Blocks a pending change or restores the original address, dispatches `accounts.EmailChangeReverted` and redirects to login. |
 
 Verification requires the original address to still match. A blocked or already used verification link shows a failure message and leaves the account unchanged. A different signed-in user gets `403`, as does a request with an expired signature.
 

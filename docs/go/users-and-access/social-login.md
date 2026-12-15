@@ -12,11 +12,11 @@ prerequisites:
 filament: Social login plugin
 ---
 
-Let staff sign in to Shop with a work account. The provider identifies the person, your lookup finds a staff account and the [panel access rule](panel-access.md) decides whether that account may enter.
+Let staff sign in to Shop with a work account. The provider identifies the person, the user model finds a staff account and the [panel access rule](panel-access.md) decides whether that account may enter.
 
 ## Offer providers
 
-Pass the account lookup to `Panel.SocialLogin`, followed by the providers in the order their buttons should appear. Shop offers GitHub first.
+Pass the providers to `Panel.SocialLogin`, from Halogen's `accounts` package, in the order their buttons should appear. Shop offers GitHub first.
 
 ::include[../../../go/examples/shop/docs/users-and-access/social-login/admin/panel.go#users-and-access/social-login/1]{meta='title="admin/panel.go"'}
 
@@ -34,15 +34,17 @@ GITHUB_REDIRECT_URI=/admin/auth/github/callback
 
 The button opens `{panel}/auth/{provider}/redirect`. Laravel for Go resolves a relative redirect URI against the request host. Its default path, `/auth/{provider}/callback`, omits the panel prefix. Include that prefix so the provider returns the user to the panel's callback.
 
-Laravel for Go checks the OAuth state against the session before the panel calls your lookup. See [Social login](https://laravel.com/go/docs/0.x/social-login#configuration) for each provider's settings.
+Laravel for Go checks the OAuth state against the session before the panel looks the profile up. See [Social login](https://laravel.com/go/docs/0.x/social-login#configuration) for each provider's settings.
 
 ## Match the returned profile
 
-Shop accepts a verified address that belongs to an existing team member. Looking up `models.User` keeps storefront customers separate, even if they use the same provider.
+The user model finds the account of a profile: the panel's user type implements `accounts.HasSocialLogin` with `FindForSocialLogin`. Shop accepts a verified address that belongs to an existing team member. Looking up `models.User` keeps storefront customers separate, even if they use the same provider.
 
-::include[../../../go/examples/shop/docs/users-and-access/social-login/admin/staff.go#users-and-access/social-login/3]{meta='title="admin/staff.go"'}
+::include[../../../go/examples/shop/models/user.go#users-and-access/social-login/3]{meta='title="models/user.go"'}
 
-`VerifiedEmail` returns an empty string when the provider hasn't verified the address. Return `nil, nil` to refuse a profile. Return an error if the lookup itself fails.
+The panel calls the method on a new `User`, so it reads nothing of its receiver. A call of `SocialLogin` on a panel whose user type has no `FindForSocialLogin` doesn't compile, and the compiler's error names the missing method.
+
+`VerifiedEmail` returns an empty string when the provider hasn't verified the address. Return `nil, nil` to refuse a profile, as Laravel for Go's `FindForLogin` does when no user matches. Return an error if the lookup itself fails.
 
 For a link that survives email changes, store `profile.Provider` and `profile.ID` together as a unique pair. If the lookup can create accounts, check your invitation or sign-up requirements before creating one.
 
@@ -62,7 +64,6 @@ Use a unique kebab-case name for each provider. The panel reports configuration 
 
 ```text
 halogen: SocialLogin needs at least one provider
-halogen: SocialLogin needs an account lookup
 halogen: give each social login provider a kebab-case name
 halogen: social login provider "github" is listed twice: offer it once
 ```

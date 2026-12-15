@@ -19,13 +19,15 @@ Start with the access rule for `models.User`. Shop lets a team member recover a 
 
 ::include[../../../go/examples/shop/docs/users-and-access/index/admin/panel.go#users-and-access/index/1]{meta='title="admin/panel.go"'}
 
-`Registration` lets people create an account. `SocialLogin` connects a provider's profile to an application user. Each flow still needs an admission rule. For a public catalog, `GuestAccess` lets resource policies admit guests to lists and View pages. Writes still require sign-in.
+The panel takes its access ability as the policy's function, `policies.ViewPanel`, and calls it on each check. `Registration` lets people create an account. `SocialLogin` connects a provider's profile to an application user. Each flow still needs an admission rule. For a public catalog, `GuestAccess` lets resource policies admit guests to lists and View pages. Writes still require sign-in.
 
 ## Why it works this way
 
 The panel uses the application's session guard. Even when someone signs in elsewhere, panel access, [email verification](email-verification.md) and configured second factors still apply. Removing a navigation link leaves the route reachable. [Test the request](../testing/authorization.md) as someone who should be refused.
 
-Account features rely on the user model. For example, verifying an address uses Laravel's `auth.MustVerifyEmail`. To verify changes, enable `EmailChangeVerification` and implement Halogen's `HasEmailChangeVerification`. The model supplies the mail recipient and the method that saves the verified address.
+Account features rely on the user model. Verifying an address uses Laravel for Go's `auth.MustVerifyEmail`. The features that Halogen adds come with interfaces of its `accounts` package, which the panel requires of its user type: `accounts.HasEmailChangeVerification` for verified email changes, `accounts.HasImpersonation` for impersonation and `accounts.HasSocialLogin` for social login. The model supplies the mail recipient, the method that saves a verified address and the lookup of a provider's profile. A panel with `SocialLogin` over a user type without that lookup doesn't compile.
+
+The `accounts` package holds what your code configures, implements and reads: the second factors' settings, the sign-up page, the social providers, the impersonation action, the helpers that a profile or an action calls, and the events and mails of each flow. Its name keeps it apart from Laravel for Go's `auth` in an import. The flows themselves run inside the panel, which you configure with its setters.
 
 A panel can offer an authenticator app or email codes as a second factor. For a sensitive operation such as a refund, an action can also [require recent confirmation](../actions/confirmation.md#ask-for-the-password-first).
 
@@ -37,7 +39,7 @@ A panel can offer an authenticator app or email codes as a second factor. For a 
 
 ## Reference
 
-- [Account settings and user interfaces](https://pkg.go.dev/halogenhq.dev/halogen/auth)
+- [The accounts package](https://pkg.go.dev/halogenhq.dev/halogen/accounts)
 - [Panel configuration](https://pkg.go.dev/halogenhq.dev/halogen#Panel)
 
 ## See also

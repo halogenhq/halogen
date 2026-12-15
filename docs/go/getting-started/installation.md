@@ -27,7 +27,7 @@ Once `halogen:install` has written your panel, pass it to `Commands` as well, so
 
 ::include[../../../go/examples/shop/bootstrap/app.go#getting-started/installation/2]{meta='title="bootstrap/app.go"'}
 
-Keep your migrations, seeders, routes and middleware configuration. The `console` import is `halogenhq.dev/halogen/console`; give it an alias if your file also imports Laravel for Go's `go.laravel.com/console`.
+Keep your migrations, seeders, routes and middleware configuration. The `console` import is `halogenhq.dev/halogen/console`. Give it an alias if your file also imports Laravel for Go's `go.laravel.com/console`.
 
 ## Generate the panel
 
@@ -47,7 +47,7 @@ At startup, the panel checks its declaration and its resources. If it finds conf
 
 ## Define panel entry
 
-The generated access ability admits signed-in users when `APP_ENV` is `local` or `testing`. It refuses everyone in other environments:
+The generated access ability admits signed-in users when `APP_ENV` is `local` or `testing`. It refuses everyone in other environments. The panel takes the function that returns it, `viewPanel`, and calls it on each check:
 
 ::include[../../../go/examples/shop/docs/getting-started/installation/admin/panel.go#getting-started/installation/4]{meta='title="admin/panel.go"'}
 
@@ -55,7 +55,7 @@ The generated access ability admits signed-in users when `APP_ENV` is `local` or
 
 ::include[../../../go/examples/shop/docs/getting-started/installation/policies/admin.go#getting-started/installation/5]{meta='title="policies/admin.go"'}
 
-Pass the ability to `halogen.NewPanel` in place of `viewPanel()`: `halogen.NewPanel("admin", policies.ViewPanel())`. Panel access is checked at login and on every panel page. Resource policies decide what admitted users may read and change. Follow [Decide who may use a panel](../users-and-access/panel-access.md) to configure access for your accounts.
+Pass that function to `halogen.NewPanel` in place of `viewPanel`, without calling it: `halogen.NewPanel("admin", policies.ViewPanel)`. The panel calls it at login and on every panel page. Resource policies decide what admitted users may read and change. Follow [Decide who may use a panel](../users-and-access/panel-access.md) to configure access for your accounts.
 
 ## Create a user and sign in
 
@@ -76,13 +76,13 @@ Start the application:
 laravel dev
 ```
 
-Open `/admin` at the address printed during startup. Guests reach `/admin/login`, and a successful sign-in opens the dashboard. [Run and develop a panel](development.md) covers the loop from here. To manage records, `laravel make:halogen-resource Product --generate` writes `admin/products.go` from the model and its table, and you list it with `Resources(Products())` on the panel; [Build your first resource](quickstart.md) walks through it.
+Open `/admin` at the address printed during startup. Guests reach `/admin/login`, and a successful sign-in opens the dashboard. [Run and develop a panel](development.md) covers the loop from here. To manage records, `laravel make:halogen-resource Product --generate` writes `admin/products.go` from the model and its table, and you list it with `Resources(Products())` on the panel. [Build your first resource](quickstart.md) walks through it.
 
 ## Troubleshooting
 
 ### Credentials are refused
 
-A missing account, a wrong password and a panel access denial produce the same login message: **These credentials do not match our records.** Check `APP_ENV` and the ability passed to `halogen.NewPanel` before changing the password.
+A missing account, a wrong password and a panel access denial produce the same login message: **These credentials do not match our records.** Check `APP_ENV` and the ability function passed to `halogen.NewPanel` before changing the password.
 
 ### The renderer is missing
 
