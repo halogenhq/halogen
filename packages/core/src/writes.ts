@@ -8,6 +8,7 @@ import {
     type VisitOptions,
 } from '@inertiajs/core';
 import type { ErrorResponse, Flash, ResourceRecord, ValidationErrorResponse } from './contract.gen';
+import { keepIconNodes } from './icon-nodes';
 import { isObject } from './json';
 
 // The panel's reloads go out side by side, as the server saves the session for the user's own visits alone
@@ -154,7 +155,9 @@ export async function requestJson<T>(config: HttpRequestConfig): Promise<T> {
         ...config,
         headers: { Accept: 'application/json', ...config.headers },
     });
-    return (response.data === '' ? undefined : JSON.parse(response.data)) as T;
+    const answer: unknown = response.data === '' ? undefined : JSON.parse(response.data);
+    keepIconNodes(answer);
+    return answer as T;
 }
 
 // The JSON body of an error answer: a failed request's text, or the body that Precognition parsed already.

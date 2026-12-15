@@ -2,6 +2,7 @@ import type { FormDataConvertible } from '@inertiajs/core';
 import { isBuiltin, shownFields, type FormField } from './components';
 import { resolveFields } from './expr';
 import { initialValue, isLocked, type FormValues } from './form-values';
+import { keepIconNodes } from './icon-nodes';
 import { isObject } from './json';
 import type { Component, FieldPatch, FormStatePatch, Operation } from './contract.gen';
 
@@ -133,7 +134,10 @@ export function movedPaths<T>(entries: Record<string, T>, list: string, from: nu
 // `Halogen-Form-State`.
 export function stepPatch(headers: Record<string, string>): FormStatePatch | undefined {
     const header = headers['halogen-form-state'];
-    return header ? (JSON.parse(decodeURIComponent(header)) as FormStatePatch) : undefined;
+    if (!header) return undefined;
+    const patch = JSON.parse(decodeURIComponent(header)) as FormStatePatch;
+    keepIconNodes(patch);
+    return patch;
 }
 
 // Each field's keys that a later answer sets replace its earlier ones.

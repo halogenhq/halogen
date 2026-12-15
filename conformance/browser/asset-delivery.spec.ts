@@ -54,17 +54,9 @@ test("the bundle's delivery", async ({ page, renderer }) => {
     await openDashboard(page);
     const responses = bundle(page, renderer);
 
-    // The sidebar shows the Newsroom's icon, which the panel names, from a chunk named by its content hash.
     await page.goto('/admin/forge/posts');
     await expect(page.getByRole('table', { name: 'Posts', exact: true })).toBeVisible();
     await page.waitForLoadState('networkidle');
-    const icons = responses
-        .map((response) => new URL(response.url()).pathname)
-        .filter((path) => path.includes('/icons/'));
-    expect(icons, "the sidebar shows the Newsroom's icon").toContainEqual(
-        expect.stringMatching(/\/assets\/icons\/newspaper-/),
-    );
-    for (const icon of icons) expect(icon, 'an icon chunk is named by its hash').toMatch(/\/icons\/.+-[\w-]{8}\.js$/);
     await expectCompressedAndImmutable(responses);
 
     // A copy that the build compressed holds what the plain file does.

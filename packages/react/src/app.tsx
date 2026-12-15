@@ -5,6 +5,8 @@ import {
     hasToasts,
     isMember,
     isSafeUrl,
+    keepIconNodes,
+    keepPageIconNodes,
     refusalToast,
     subscribeToToasts,
     trackVisits,
@@ -58,6 +60,7 @@ router.on('navigate', followLocale);
 router.on('success', followLocale);
 // Every toast that the request sent, in its order, such as a save's and its hook's.
 router.on('flash', ({ detail: { flash } }) => {
+    keepIconNodes(flash);
     flash.toasts?.forEach((notification) => void toast(notification));
     // An action's run that opens its URL in a new tab, which the server checked as it checks every URL it leads to.
     if (flash.openUrl && isSafeUrl(flash.openUrl)) window.open(flash.openUrl, '_blank', 'noopener,noreferrer');
@@ -66,6 +69,7 @@ router.on('flash', ({ detail: { flash } }) => {
 // rather than the error page that the response renders.
 router.on('httpException', ({ detail: { response } }) => {
     const flash = isObject(response.data) ? (response.data as Partial<Page>).flash : undefined;
+    keepIconNodes(flash);
     const refusal = refusalToast(current.panel, translator(current), response.status);
     const notifications = response.status === 429 && flash?.toasts?.length ? flash.toasts : refusal ? [refusal] : [];
     if (notifications.length === 0) return;
@@ -87,7 +91,10 @@ function Toasts() {
 
 void createInertiaApp({
     resolve: async (name, page) => {
-        if (page) startChunks(page);
+        if (page) {
+            startChunks(page);
+            keepPageIconNodes(page.props);
+        }
         const layout = layoutOf(name, page);
         // The host's components and pages render in the panel's layout, whose pages wait for its asset modules, and in
         // the login pages' only through the render hooks that guests get.
