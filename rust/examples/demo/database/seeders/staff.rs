@@ -164,7 +164,7 @@ async fn forgotten_token() -> laravel::Result<()> {
     let bao = member("contributor@example.com").await?;
     let created_at = at(-80, 8, 0)?;
     create!(AccessToken {
-        id: ulid_at(created_at)?,
+        id: ulid_at(created_at),
         user_id: bao.id,
         name: "Old laptop script",
         token_hash: FORGOTTEN_TOKEN_HASH,

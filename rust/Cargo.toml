@@ -51,13 +51,26 @@ keywords = ["admin", "admin-panel", "dashboard", "crud", "laravel"]
 categories = ["web-programming"]
 
 [workspace.dependencies]
+halogen-schema = { path = "halogen-schema", version = "0.3.0" }
 laravel-rust = "0.3.0"
-serde = { version = "1", features = ["derive"] }
-serde_json = "1"
+base64 = "0.23.1"
 # Validates JSON against Halogen's contract: halogen-schema's tests, and `halogen::testing` with `contract-checks`.
 jsonschema = { version = "0.65.0", default-features = false }
+libtest-mimic = "0.8.2"
+p256 = { version = "0.14.0", features = ["pkcs8"] }
+pulldown-cmark = { version = "0.13.6", default-features = false }
+rust_xlsxwriter = "0.105.0"
 # The JSON Schema 2020-12 of what a write takes or a read returns, which MCP's tools and the API's document carry.
 schemars = { version = "1.2.3", default-features = false, features = ["std"] }
+serde = { version = "1", features = ["derive"] }
+serde_cbor_2 = "0.13.0"
+serde_json = "1"
+sha2 = "0.11.3"
+tokio = { version = "1.54.1", default-features = false }
+tracing = "0.1.44"
+tracing-subscriber = "0.3.23"
+trybuild = "1"
+yrs = "0.28.2"
 
 # CI's builds: the dev profile without debug info, which keeps the workspace's test binaries within a hosted runner's
 # memory and disk.

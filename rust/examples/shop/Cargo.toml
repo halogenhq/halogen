@@ -33,10 +33,10 @@ halogen = { path = "../../halogen", features = ["contract-checks"] }
 # SQLite in memory.
 laravel-rust = { workspace = true, features = ["database-sqlite"] }
 # `tests/docs_pages.rs` reads the docs' pages as CommonMark and their front matter as YAML.
-pulldown-cmark = { version = "0.13.6", default-features = false }
+pulldown-cmark.workspace = true
 serde-saphyr = { version = "3.1.0", default-features = false, features = ["deserialize"] }
 # The samples the compiler rejects, `tests/compile_fail`.
-trybuild = "1"
+trybuild.workspace = true
 
 # Shop's smoke cases, `conformance/http/smoke`, each a test of its own on `halogen::testing::HttpCases`' harness.
 [[test]]

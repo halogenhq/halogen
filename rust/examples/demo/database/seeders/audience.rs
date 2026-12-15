@@ -161,7 +161,7 @@ async fn planning_thread(issue: &Issue) -> laravel::Result<()> {
     let (admin, editor) = (member("test@example.com").await?, member("editor@example.com").await?);
     let asked = at(-2, 2, 0)?;
     let lead = create!(DiscussionMessage {
-        id: ulid_at(asked)?,
+        id: ulid_at(asked),
         user_id: Some(admin.id),
         panel: "/admin",
         context_type: "issues",
@@ -173,7 +173,7 @@ async fn planning_thread(issue: &Issue) -> laravel::Result<()> {
     .await?;
     let answered = at(-2, 4, 0)?;
     create!(DiscussionMessage {
-        id: ulid_at(answered)?,
+        id: ulid_at(answered),
         user_id: Some(editor.id),
         panel: "/admin",
         context_type: "issues",
