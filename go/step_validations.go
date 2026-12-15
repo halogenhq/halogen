@@ -5,7 +5,6 @@ import (
 	"encoding/json/jsontext"
 	"encoding/json/v2"
 	"fmt"
-	"maps"
 	"slices"
 	"strings"
 
@@ -78,9 +77,7 @@ func (r *Resource[M, U]) stepValidation(ctx context.Context, operation schema.Op
 		if err != nil {
 			return err
 		}
-		maps.DeleteFunc(patch.State, func(name string, _ jsontext.Value) bool { return !reach.isWritable(name) })
-		maps.DeleteFunc(patch.Fields, func(name string, _ schema.FieldPatch) bool { return !reach.isShown(name) })
-		return &stepValidated{patch: patch}
+		return &stepValidated{patch: reach.patch(patch)}
 	}
 
 	return errPrecognitionValid

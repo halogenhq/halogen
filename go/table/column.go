@@ -506,6 +506,8 @@ type bound struct {
 	render func(text string) string
 	// Gives each record's cell its state.
 	cell func(record any) *schema.CellState
+	// Whether a function gives the cells an icon.
+	cellIcon bool
 	// The type of the record action that a click on the cell runs, which the resource checks it offers.
 	action reflect.Type
 	// What a write of the column's cell checks.

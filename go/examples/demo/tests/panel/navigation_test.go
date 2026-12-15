@@ -172,3 +172,12 @@ func TestTheBrowserKeepsTheSidebarFromPageToPage(t *testing.T) {
 		t.Errorf("The Anvil keeps The Forge's sidebar, %s", anvil["panel.navigation"])
 	}
 }
+
+func TestTheFirstPaintDrawsThePostsIconAndShowsCategoriesUnderThem(t *testing.T) {
+	page := tests.As(t, tests.New(t), models.RoleEditor).Get("/admin/forge").AssertOK()
+	// Lucide's newspaper ends with its picture.
+	want := `<rect height="4" rx="1" width="8" x="10" y="6"/></svg>Posts</div><div class="item child">Categories</div>`
+	if !strings.Contains(page.Body, want) {
+		t.Errorf("the first paint doesn't hold %s:\n%s", want, page.Body)
+	}
+}

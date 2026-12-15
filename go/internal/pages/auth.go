@@ -3,6 +3,8 @@ package pages
 import (
 	"encoding/json/jsontext"
 
+	"go.laravel.com/inertia"
+
 	"halogenhq.dev/halogen/schema"
 )
 
@@ -36,6 +38,7 @@ func (AuthEmailVerificationPrompt) Component() string {
 // AuthLogin is the props of the login page, Halogen/Auth/Login.
 type AuthLogin struct {
 	Form                    schema.Form                  `json:"form"`
+	IconNodes               *inertia.Prop                `json:"iconNodes,omitzero"`
 	RegistrationURL         schema.Nullable[string]      `json:"registrationUrl,omitzero"`
 	RequestPasswordResetURL schema.Nullable[string]      `json:"requestPasswordResetUrl,omitzero"`
 	SocialProviders         []schema.SocialLoginProvider `json:"socialProviders,omitzero"`
@@ -65,9 +68,10 @@ func (AuthMultiFactorChallenge) Component() string {
 
 // AuthRegister is the props of the sign-up page, Halogen/Auth/Register.
 type AuthRegister struct {
-	Form     schema.Form `json:"form"`
-	LoginURL string      `json:"loginUrl"`
-	URL      string      `json:"url"`
+	Form      schema.Form   `json:"form"`
+	IconNodes *inertia.Prop `json:"iconNodes,omitzero"`
+	LoginURL  string        `json:"loginUrl"`
+	URL       string        `json:"url"`
 }
 
 // Component returns the page's Inertia component.
@@ -77,9 +81,10 @@ func (AuthRegister) Component() string { return string(schema.PageComponentAuthR
 // login of the account whose password to reset,
 // Halogen/Auth/RequestPasswordReset.
 type AuthRequestPasswordReset struct {
-	Form     schema.Form `json:"form"`
-	LoginURL string      `json:"loginUrl"`
-	URL      string      `json:"url"`
+	Form      schema.Form   `json:"form"`
+	IconNodes *inertia.Prop `json:"iconNodes,omitzero"`
+	LoginURL  string        `json:"loginUrl"`
+	URL       string        `json:"url"`
 }
 
 // Component returns the page's Inertia component.
@@ -90,12 +95,13 @@ func (AuthRequestPasswordReset) Component() string {
 // AuthResetPassword is the props of the page that sets a new password,
 // Halogen/Auth/ResetPassword.
 type AuthResetPassword struct {
-	Form                    schema.Form `json:"form"`
-	IsExpired               bool        `json:"isExpired"`
-	Login                   string      `json:"login"`
-	RequestPasswordResetURL string      `json:"requestPasswordResetUrl"`
-	Token                   string      `json:"token"`
-	URL                     string      `json:"url"`
+	Form                    schema.Form   `json:"form"`
+	IconNodes               *inertia.Prop `json:"iconNodes,omitzero"`
+	IsExpired               bool          `json:"isExpired"`
+	Login                   string        `json:"login"`
+	RequestPasswordResetURL string        `json:"requestPasswordResetUrl"`
+	Token                   string        `json:"token"`
+	URL                     string        `json:"url"`
 }
 
 // Component returns the page's Inertia component.
@@ -106,6 +112,7 @@ func (AuthResetPassword) Component() string { return string(schema.PageComponent
 // they turn a provider on, Halogen/Auth/SetUpRequiredMultiFactorAuthentication.
 type AuthSetUpRequiredMultiFactorAuthentication struct {
 	ContinueURL               schema.Nullable[string]               `json:"continueUrl,omitzero"`
+	IconNodes                 *inertia.Prop                         `json:"iconNodes,omitzero"`
 	MultiFactorAuthentication schema.MultiFactorAuthenticationState `json:"multiFactorAuthentication"`
 }
 

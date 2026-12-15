@@ -12,6 +12,7 @@ import (
 
 	"halogenhq.dev/halogen/i18n"
 	"halogenhq.dev/halogen/internal/bind"
+	"halogenhq.dev/halogen/internal/icons"
 	"halogenhq.dev/halogen/schema"
 )
 
@@ -74,7 +75,10 @@ func (s *StatsOverview) data(ctx context.Context, _ bind.WidgetRun) (any, error)
 		return nil, err
 	}
 
-	return s.Schema(ctx), nil
+	overview := s.Schema(ctx)
+	overview.IconNodes = icons.Of(overview)
+
+	return overview, nil
 }
 
 // Stat is a figure with its label, and what tells more of it: an icon, a

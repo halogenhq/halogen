@@ -520,10 +520,12 @@ type NamedSort struct {
 }
 
 // Cell is a column whose State gives each record's cell its state, or nil
-// for none.
+// for none. HasIcon is whether a function of the column gives its cells an
+// icon.
 type Cell struct {
-	Name  string
-	State func(record any) *schema.CellState
+	Name    string
+	State   func(record any) *schema.CellState
+	HasIcon bool
 }
 
 // Editable is a column whose cells write its column through the resource's

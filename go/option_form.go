@@ -14,6 +14,7 @@ import (
 	"go.laravel.com/web"
 
 	"halogenhq.dev/halogen/internal/bind"
+	"halogenhq.dev/halogen/internal/icons"
 	"halogenhq.dev/halogen/schema"
 )
 
@@ -139,6 +140,7 @@ func (pg *resourcePages[U]) optionFormCreate(r *web.Request) *web.Response {
 		Resource:     labels.Slug,
 		ResourceURL:  pg.panel.base(r) + "/" + labels.Slug,
 		Form:         declared.Form,
+		IconNodes:    icons.Of(declared.Form),
 		OptionLabels: schema.OptionLabels{},
 		FileURLs:     schema.FileURLs{},
 	})
@@ -215,6 +217,7 @@ func (pg *resourcePages[U]) optionFormEdit(r *web.Request) *web.Response {
 		Resource:     labels.Slug,
 		ResourceURL:  pg.panel.base(r) + "/" + labels.Slug,
 		Form:         declared.Form,
+		IconNodes:    icons.Of(declared.Form),
 		Record:       schema.NewNullable(map[string]jsontext.Value(attributes)),
 		RecordKey:    &key,
 		OptionLabels: optionLabels,

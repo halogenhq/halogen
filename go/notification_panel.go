@@ -16,6 +16,7 @@ import (
 	"go.laravel.com/web"
 
 	"halogenhq.dev/halogen/databasenotifications"
+	"halogenhq.dev/halogen/internal/icons"
 	"halogenhq.dev/halogen/internal/optional"
 	"halogenhq.dev/halogen/schema"
 )
@@ -180,7 +181,7 @@ func (n *panelNotifications) share(r *web.Request, props inertia.Props, user str
 			return nil, err
 		}
 		return inertia.Scroll(notificationPage{
-			DatabaseNotificationPage: schema.DatabaseNotificationPage{Data: notifications.Items()},
+			DatabaseNotificationPage: schema.DatabaseNotificationPage{Data: notifications.Items(), IconNodes: icons.Of(notifications.Items())},
 			metadata:                 notifications.ScrollMetadata(),
 		}), nil
 	})

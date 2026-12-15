@@ -14,6 +14,7 @@ import (
 	"go.laravel.com/web"
 
 	"halogenhq.dev/halogen/internal/bind"
+	"halogenhq.dev/halogen/internal/icons"
 	"halogenhq.dev/halogen/schema"
 )
 
@@ -105,6 +106,8 @@ func (p *Panel[U]) tableData(r *web.Request, model reflect.Type, defaults bind.T
 	if err := pg.imageURLs(r, &data.Records, data.Can); err != nil {
 		return schema.TableWidgetData{}, err
 	}
+	data.Resource.IconNodes = icons.Of(data.Resource)
+	data.RecordIconNodes = recordIconNodes(listing.CellIcons, data.RecordActions)
 
 	return data, nil
 }

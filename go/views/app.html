@@ -17,9 +17,10 @@
             The shell that the page paints before the renderer's bundle runs: the panel's layout, from the props that
             the page already holds, with placeholders where the page will be, at the places the app draws them: the
             sidebar's width, its brand row, the dashboard and the items without a group, then each group, folded as
-            the server starts it, an icon's place beside each item, the top bar's height and the page's padding. The
-            renderer draws into #app, which hides it. Its rules read only the tokens of Halogen's core, which every
-            renderer's stylesheet and a host's theme carry, and the widths that the panel sets.
+            the server starts it, each item's icon from the drawings beside the navigation, or its place where the
+            renderer or the host's asset module draws it, the top bar's height and the page's padding. The renderer
+            draws into #app, which hides it. Its rules read only the tokens of Halogen's core, which every renderer's
+            stylesheet and a host's theme carry, and the widths that the panel sets.
         */}}
         <style nonce="{{cspNonce}}">
             #app:not(:empty) ~ [data-halogen-shell] { display: none; }
@@ -31,7 +32,9 @@
             [data-halogen-shell="app"] .group { display: flex; flex-direction: column; gap: 0.25rem; padding: 0.5rem; }
             [data-halogen-shell="app"] .label { display: flex; align-items: center; height: 2rem; padding-inline: 0.5rem; font-size: 0.75rem; font-weight: 500; color: var(--sidebar-muted); }
             [data-halogen-shell="app"] .item { display: flex; align-items: center; gap: 0.5rem; height: var(--nav-item-h); padding-inline: 0.5rem; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
-            [data-halogen-shell="app"] .item::before { content: ""; flex: none; width: 1rem; height: 1rem; border-radius: 0.25rem; background: var(--sidebar-accent); }
+            [data-halogen-shell="app"] .icon { flex: none; width: 1rem; height: 1rem; }
+            [data-halogen-shell="app"] .place { border-radius: 0.25rem; background: var(--sidebar-accent); }
+            [data-halogen-shell="app"] .child { padding-inline-start: 2rem; }
             [data-halogen-shell="app"][data-collapsed] .sidebar { width: var(--shell-width-collapsed, var(--sidebar-width-rail)); }
             [data-halogen-shell="app"][data-collapsed] :is(.brand, .label, .item) { visibility: hidden; }
             [data-halogen-shell="app"] .main { flex: 1; min-width: 0; }
@@ -77,7 +80,7 @@
                 {{- range $shell.Groups}}
                 <div class="group">
                     {{- with .Label}}<div class="label">{{.}}</div>{{end}}
-                    {{- range .Items}}<div class="item">{{.}}</div>{{end}}
+                    {{- range .Items}}<div class="item{{if .Child}} child{{end}}">{{if .Icon}}{{.Icon}}{{else if not .Child}}<span class="icon place"></span>{{end}}{{.Label}}</div>{{end}}
                 </div>
                 {{- end}}
             </div>

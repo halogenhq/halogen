@@ -6,6 +6,7 @@ import (
 	"crypto/rand"
 	"encoding/json/jsontext"
 	"encoding/json/v2"
+	"maps"
 	"slices"
 	"strconv"
 	"sync"
@@ -17,6 +18,7 @@ import (
 	"halogenhq.dev/halogen/i18n"
 	"halogenhq.dev/halogen/internal/bind"
 	"halogenhq.dev/halogen/internal/bundle"
+	"halogenhq.dev/halogen/internal/icons"
 	"halogenhq.dev/halogen/internal/optional"
 	"halogenhq.dev/halogen/internal/tenant"
 	"halogenhq.dev/halogen/navigation"
@@ -234,7 +236,12 @@ func group(ctx context.Context, declared []*navigation.Group, entries []navigati
 		groups[index].Items = append(groups[index].Items, entry.item)
 	}
 
-	return slices.DeleteFunc(groups, func(group schema.NavigationGroup) bool { return len(group.Items) == 0 })
+	groups = slices.DeleteFunc(groups, func(group schema.NavigationGroup) bool { return len(group.Items) == 0 })
+	for i := range groups {
+		groups[i].IconNodes = icons.Of(groups[i])
+	}
+
+	return groups
 }
 
 // A child whose parent the user doesn't see stays in its place.
@@ -287,7 +294,7 @@ func (s *panelShell[U]) userMenu(r *web.Request, profile *schema.MenuItem) (sche
 		groups[0] = append([]schema.MenuItem{*profile}, groups[0]...)
 	}
 
-	return schema.UserMenu{Groups: groups, Position: s.menuPosition}, nil
+	return schema.UserMenu{Groups: groups, IconNodes: icons.Of(groups), Position: s.menuPosition}, nil
 }
 
 func (s *panelShell[U]) badges(ctx context.Context, targets []navigationTarget) (map[string]schema.NavigationBadge, error) {
@@ -321,6 +328,7 @@ func (p *Panel[U]) panel(r *web.Request, user *U, member bool) (schema.Panel, st
 	panel.Locale = i18n.Locale(r)
 	panel.Locales = p.languages.offered
 	panel.LoginField = p.loginField
+	panel.IconNodes = icons.Named(slices.Collect(maps.Values(panel.Icons))...)
 	panel.Path = p.path
 	panel.Timezone = i18n.Timezone(r).String()
 	p.shareErrorNotifications(r, &panel)

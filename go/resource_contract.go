@@ -196,4 +196,6 @@ type recordList struct {
 	Rows             []any
 	FilterIndicators map[string][]schema.FilterIndicator
 	SearchCapped     bool
+	// The icons that the columns' functions give the cells of the page's records.
+	CellIcons []schema.Icon
 }

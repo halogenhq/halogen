@@ -5,11 +5,17 @@
 package layout
 
 import (
+	"encoding/json/jsontext"
 	"encoding/json/v2"
 	"fmt"
+	"html"
+	"html/template"
+	"maps"
+	"slices"
 	"strings"
 
 	"halogenhq.dev/halogen/i18n"
+	"halogenhq.dev/halogen/internal/icons"
 	"halogenhq.dev/halogen/internal/optional"
 	"halogenhq.dev/halogen/schema"
 )
@@ -54,7 +60,16 @@ type Login struct {
 // Group is a group of the navigation as the shell paints it.
 type Group struct {
 	Label string
-	Items []string
+	Items []Item
+}
+
+// Item is an item of a group as the shell paints it: its label, after its
+// icon's drawing, which is empty for an icon that the renderer or the host's
+// asset module draws. A child of another item has no icon.
+type Item struct {
+	Label string
+	Icon  template.HTML
+	Child bool
 }
 
 // Of returns the shell of the page component with props, as the root
@@ -100,17 +115,20 @@ func Of(component string, props map[string]any) Shell {
 
 	first := Group{}
 	if _, ok := panel.HomeURL.Value(); !ok {
-		first.Items = append(first.Items, translations["pages.dashboard.title"])
+		first.Items = append(first.Items, Item{
+			Label: translations["pages.dashboard.title"],
+			Icon:  drawing(panel.IconNodes[panel.Icons[schema.IconAliasDashboardNavigationItem]]),
+		})
 	}
 	var labelled []Group
 	for _, group := range panel.Navigation {
 		if group.Label == nil {
-			first.Items = append(first.Items, itemLabels(group.Items)...)
+			first.Items = append(first.Items, itemsOf(group)...)
 			continue
 		}
 		painted := Group{Label: *group.Label}
 		if !optional.Value(group.Collapsible) || !optional.Value(group.Collapsed) {
-			painted.Items = itemLabels(group.Items)
+			painted.Items = itemsOf(group)
 		}
 		labelled = append(labelled, painted)
 	}
@@ -183,16 +201,36 @@ func loginOf(props map[string]any, field string, translations map[string]string)
 	return login
 }
 
-func itemLabels(items []schema.NavigationItem) []string {
-	var labels []string
-	for _, item := range items {
-		labels = append(labels, item.Label)
+func itemsOf(group schema.NavigationGroup) []Item {
+	var items []Item
+	for _, item := range group.Items {
+		items = append(items, Item{Label: item.Label, Icon: drawing(group.IconNodes[item.Icon])})
 		for _, child := range item.Children {
-			labels = append(labels, child.Label)
+			items = append(items, Item{Label: child.Label, Child: true})
 		}
 	}
 
-	return labels
+	return items
+}
+
+// A template can't write a tag's name, so the drawing is written here, each attribute escaped.
+func drawing(nodes jsontext.Value) template.HTML {
+	elements := icons.Elements(nodes)
+	if elements == nil {
+		return ""
+	}
+	var svg strings.Builder
+	svg.WriteString(`<svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">`)
+	for _, element := range elements {
+		svg.WriteString("<" + html.EscapeString(element.Tag))
+		for _, name := range slices.Sorted(maps.Keys(element.Attributes)) {
+			fmt.Fprintf(&svg, ` %s="%s"`, html.EscapeString(name), html.EscapeString(element.Attributes[name]))
+		}
+		svg.WriteString("/>")
+	}
+	svg.WriteString("</svg>")
+
+	return template.HTML(svg.String())
 }
 
 func sharedPanel(prop any) (schema.Panel, bool) {

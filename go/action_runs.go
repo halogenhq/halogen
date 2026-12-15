@@ -28,6 +28,7 @@ import (
 	"go.laravel.com/web"
 
 	"halogenhq.dev/halogen/internal/bind"
+	"halogenhq.dev/halogen/internal/icons"
 	"halogenhq.dev/halogen/internal/safeurl"
 	"halogenhq.dev/halogen/internal/upload"
 	"halogenhq.dev/halogen/internal/validate"
@@ -1218,9 +1219,7 @@ func (p *Panel[U]) runFormAction(r *web.Request, action bind.FormAction, reach r
 	if err != nil {
 		return schema.FormActionResult{}, err
 	}
-	maps.DeleteFunc(patch.State, func(name string, _ jsontext.Value) bool { return !reach.isWritable(name) })
-	maps.DeleteFunc(patch.Fields, func(name string, _ schema.FieldPatch) bool { return !reach.isShown(name) })
-	answer := schema.FormActionResult{FormStatePatch: patch}
+	answer := schema.FormActionResult{FormStatePatch: reach.patch(patch)}
 	if result != nil && (result.Download != nil || result.Leads != bind.LeadsVisit) {
 		return answer, errors.New("this action can only visit a page: a full page load, a new tab or a download needs a page's action")
 	}
@@ -1228,9 +1227,14 @@ func (p *Panel[U]) runFormAction(r *web.Request, action bind.FormAction, reach r
 		return answer, fmt.Errorf("the action's data doesn't encode: %w", result.DataErr)
 	}
 	if result != nil {
-		answer.Notification = result.Notification
+		notification := result.Notification
 		if toast := p.toastOf(r, result); toast != nil {
-			answer.Notification = &toast.toast
+			notification = &toast.toast
+		}
+		if notification != nil {
+			shown := *notification
+			shown.IconNodes = icons.Of(shown)
+			answer.Notification = &shown
 		}
 		if result.Redirect != "" {
 			answer.Redirect = &result.Redirect

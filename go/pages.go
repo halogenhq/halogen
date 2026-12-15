@@ -23,6 +23,7 @@ import (
 
 	"halogenhq.dev/halogen/internal/bind"
 	"halogenhq.dev/halogen/internal/bundle"
+	"halogenhq.dev/halogen/internal/icons"
 	"halogenhq.dev/halogen/internal/optional"
 	"halogenhq.dev/halogen/internal/pages"
 	"halogenhq.dev/halogen/internal/upload"
@@ -136,6 +137,10 @@ func (pg *resourcePages[U]) index(r *web.Request) *web.Response {
 		})
 	}
 	pg.listProps(query, rows, &page, lazyLoaded)
+	page.RecordIconNodes = loadedAfterPage(lazyLoaded, func(context.Context) (schema.IconNodes, error) {
+		read, err := rows()
+		return recordIconNodes(read.listing.CellIcons, read.recordActions), err
+	})
 	scrollProps(declared, rows, &page)
 	page.SavedViews = pg.savedViewsProp(r, declared.Table)
 	if lazyLoaded {
@@ -168,9 +173,22 @@ func (pg *resourcePages[U]) index(r *web.Request) *web.Response {
 	if page.SubNavigation, page.SubNavigationBadges, err = pg.listSubNavigation(r); err != nil {
 		return web.Fail(err)
 	}
+	page.IconNodes = icons.Prop(page.HeaderActions, page.ActionStates, page.SubNavigation)
 	withNulls(&page)
 
 	return pages.Render(page, widgetProps)
+}
+
+// The drawings of the icons that the columns' and the actions' functions give a page of records.
+func recordIconNodes(cells []schema.Icon, actions schema.RecordActionStates) schema.IconNodes {
+	named := slices.Clone(cells)
+	for _, states := range actions {
+		for _, state := range states {
+			named = append(named, state.Icon)
+		}
+	}
+
+	return icons.Named(named...)
 }
 
 // Last, once nothing makes a prop live or merged: the contract writes null where the list has none.
@@ -357,6 +375,7 @@ func (pg *resourcePages[U]) modalOf(r *web.Request, key string) (schema.ActionMo
 	}
 	if action.Parent == nil && len(action.Footers) > 0 {
 		modal.FooterActions, err = pg.footerStates(r, action, record)
+		modal.IconNodes = icons.Of(modal.FooterActions)
 	}
 
 	return modal, err
@@ -442,6 +461,7 @@ func (pg *resourcePages[U]) create(r *web.Request) *web.Response {
 		ActionStates:  actionStates,
 		FormActions:   formActions,
 		HeaderActions: headerActions,
+		IconNodes:     icons.Prop(headerActions, actionStates, formActions),
 		OptionLabels:  schema.OptionLabels{},
 	}
 	if page.Heading, err = pg.heading(r, RecordLessPageCreate); err != nil {
@@ -543,6 +563,10 @@ func (pg *resourcePages[U]) show(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 	maps.Copy(keyed, widgetProps)
+	actionStates := sync.OnceValues(func() (map[string]schema.RecordActionState, error) {
+		return pg.actionStates(r, pg.placed(placeViewHeader), record)
+	})
+	headerActions := sync.OnceValues(func() ([]schema.ActionItem, error) { return actionSchema(r, pg.placed(placeViewHeader)) })
 	page := pages.ResourcesView{
 		Record:                   attributes,
 		CanView:                  true,
@@ -553,13 +577,9 @@ func (pg *resourcePages[U]) show(r *web.Request) *web.Response {
 		RelationManagersCombined: pg.isCombined(),
 		RelationManagerBadges:    managerBadges,
 		Resource:                 resourceProp,
-		ActionStates: inertia.Lazy(func(context.Context) (map[string]schema.RecordActionState, error) {
-			return pg.actionStates(r, pg.placed(placeViewHeader), record)
-		}),
-		HeaderActions: inertia.Lazy(func(ctx context.Context) ([]schema.ActionItem, error) {
-			return actionSchema(ctx, pg.placed(placeViewHeader))
-		}),
-		OptionLabels: inertia.Lazy(func(context.Context) (schema.OptionLabels, error) { return pg.optionLabels(r, record) }),
+		ActionStates:             inertia.Lazy(func(context.Context) (map[string]schema.RecordActionState, error) { return actionStates() }),
+		HeaderActions:            inertia.Lazy(func(context.Context) ([]schema.ActionItem, error) { return headerActions() }),
+		OptionLabels:             inertia.Lazy(func(context.Context) (schema.OptionLabels, error) { return pg.optionLabels(r, record) }),
 		FileURLs: inertia.Lazy(func(ctx context.Context) (schema.FileURLs, error) {
 			return pg.fileURLs(ctx, attributes, true)
 		}),
@@ -573,6 +593,14 @@ func (pg *resourcePages[U]) show(r *web.Request) *web.Response {
 	if page.SubNavigation, page.SubNavigationBadges, err = pg.pageSubNavigation(r, record, "view"); err != nil {
 		return web.Fail(err)
 	}
+	page.IconNodes = inertia.Lazy(func(context.Context) (schema.IconNodes, error) {
+		actions, err := headerActions()
+		if err != nil {
+			return nil, err
+		}
+		states, err := actionStates()
+		return icons.Of(actions, states, tabs, page.SubNavigation), err
+	})
 	if page.Discussion, err = pg.panel.recordPageDiscussion(r, pg.resource, record); err != nil {
 		return web.Fail(err)
 	}
@@ -622,6 +650,13 @@ func (pg *resourcePages[U]) edit(r *web.Request) *web.Response {
 	canView := sync.OnceValues(func() (bool, error) {
 		return isAllowed(pg.resource.authorize(r, schema.RecordAbilityView, record))
 	})
+	actionStates := sync.OnceValues(func() (map[string]schema.RecordActionState, error) {
+		return pg.actionStates(r, pg.placed(placeEditHeader), record)
+	})
+	formActions := sync.OnceValues(func() (map[string]schema.RecordActionState, error) {
+		return pg.formActionStates(r, schema.OperationEdit, record)
+	})
+	headerActions := sync.OnceValues(func() ([]schema.ActionItem, error) { return actionSchema(r, pg.placed(placeEditHeader)) })
 	page := pages.ResourcesEdit{
 		Record:                   pages.Value(attributes),
 		EntryURLs:                entryURLs,
@@ -631,17 +666,11 @@ func (pg *resourcePages[U]) edit(r *web.Request) *web.Response {
 		RelationManagersCombined: pg.isCombined(),
 		RelationManagerBadges:    managerBadges,
 		Resource:                 resourceProp,
-		ActionStates: inertia.Lazy(func(context.Context) (map[string]schema.RecordActionState, error) {
-			return pg.actionStates(r, pg.placed(placeEditHeader), record)
-		}),
-		FormActions: inertia.Lazy(func(context.Context) (map[string]schema.RecordActionState, error) {
-			return pg.formActionStates(r, schema.OperationEdit, record)
-		}),
-		HeaderActions: inertia.Lazy(func(ctx context.Context) ([]schema.ActionItem, error) {
-			return actionSchema(ctx, pg.placed(placeEditHeader))
-		}),
-		CanView:      inertia.Lazy(func(context.Context) (bool, error) { return canView() }),
-		OptionLabels: inertia.Lazy(func(context.Context) (schema.OptionLabels, error) { return pg.optionLabels(r, record) }),
+		ActionStates:             inertia.Lazy(func(context.Context) (map[string]schema.RecordActionState, error) { return actionStates() }),
+		FormActions:              inertia.Lazy(func(context.Context) (map[string]schema.RecordActionState, error) { return formActions() }),
+		HeaderActions:            inertia.Lazy(func(context.Context) ([]schema.ActionItem, error) { return headerActions() }),
+		CanView:                  inertia.Lazy(func(context.Context) (bool, error) { return canView() }),
+		OptionLabels:             inertia.Lazy(func(context.Context) (schema.OptionLabels, error) { return pg.optionLabels(r, record) }),
 		FileURLs: inertia.Lazy(func(ctx context.Context) (schema.FileURLs, error) {
 			viewer, err := canView()
 			if err != nil {
@@ -666,6 +695,18 @@ func (pg *resourcePages[U]) edit(r *web.Request) *web.Response {
 	if page.Discussion, err = pg.panel.recordPageDiscussion(r, pg.resource, record); err != nil {
 		return web.Fail(err)
 	}
+	page.IconNodes = inertia.Lazy(func(context.Context) (schema.IconNodes, error) {
+		actions, err := headerActions()
+		if err != nil {
+			return nil, err
+		}
+		states, err := actionStates()
+		if err != nil {
+			return nil, err
+		}
+		forms, err := formActions()
+		return icons.Of(actions, states, forms, tabs, page.SubNavigation), err
+	})
 
 	return pages.Render(page, keyed)
 }
@@ -845,7 +886,10 @@ func (p *Panel[U]) onceSchema(declared schema.Resource) (*inertia.Prop, error) {
 		return nil, err
 	}
 
-	return inertia.Once(declared).As("halogen.schema." + declared.Slug + "." + bundle.ContentHash(encoded)), nil
+	return inertia.Lazy(func(context.Context) (schema.Resource, error) {
+		declared.IconNodes = icons.Of(declared)
+		return declared, nil
+	}).Once().As("halogen.schema." + declared.Slug + "." + bundle.ContentHash(encoded)), nil
 }
 
 func (pg *resourcePages[U]) writes(r *web.Request, record any, ability schema.RecordAbility) (anyResource, error) {

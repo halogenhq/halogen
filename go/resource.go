@@ -1358,7 +1358,7 @@ func (r *Resource[M, U]) index(req *web.Request, scoped *model.Builder[M], query
 	}
 	records, rows, err := r.listed(req, filtered, list, columns, paginator, items)
 
-	return recordList{Records: records, scroll: scroll, Rows: rows, FilterIndicators: indicators, SearchCapped: capped}, err
+	return recordList{Records: records, scroll: scroll, Rows: rows, FilterIndicators: indicators, SearchCapped: capped, CellIcons: list.CellIcons(recordRows(records))}, err
 }
 
 // Past the CountLimit, the total is the records known to exist, the page's and one more when another follows.

@@ -23,6 +23,7 @@ import (
 	"halogenhq.dev/halogen/i18n"
 	"halogenhq.dev/halogen/internal/bind"
 	"halogenhq.dev/halogen/internal/files"
+	"halogenhq.dev/halogen/internal/icons"
 	"halogenhq.dev/halogen/internal/names"
 	"halogenhq.dev/halogen/internal/pages"
 	"halogenhq.dev/halogen/internal/upload"
@@ -484,6 +485,7 @@ func (pg *Page[D, U]) show(p *Panel[U], r *web.Request) *web.Response {
 	if props.Discussion, err = p.pageDiscussionProp(r, pg); err != nil {
 		return web.Fail(err)
 	}
+	props.IconNodes = icons.Prop(props.Page, props.ActionStates, props.FormActions, props.MultiFactorAuthentication, props.SubNavigation)
 	return pages.Render(props, widgets)
 }
 
