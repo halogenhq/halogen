@@ -199,7 +199,8 @@ impl Args {
         if let (Some(version), true) = (&version, without_version_check.is_present()) {
             return Err(syn::Error::new_spanned(
                 version,
-                "`version` names the column that versions the records, which `without_version_check` doesn't check:                  remove one of them",
+                "`version` names the column that versions the records, which `without_version_check` doesn't check: \
+                 remove one of them",
             ));
         }
         let (model_label, plural_model_label, navigation_label) =
@@ -217,13 +218,15 @@ impl Args {
             (Some(parent), None) => {
                 return Err(syn::Error::new_spanned(
                     parent,
-                    "a nested resource names the relation to its parent:                      `parent = MeetupResource, parent_relationship = AgendaItem::meetup`",
+                    "a nested resource names the relation to its parent: \
+                     `parent = MeetupResource, parent_relationship = AgendaItem::meetup`",
                 ));
             }
             (None, Some(relation)) => {
                 return Err(syn::Error::new_spanned(
                     relation,
-                    "`parent_relationship` nests the resource under the records of `parent`, which it needs:                      `parent = MeetupResource, parent_relationship = AgendaItem::meetup`",
+                    "`parent_relationship` nests the resource under the records of `parent`, which it needs: \
+                     `parent = MeetupResource, parent_relationship = AgendaItem::meetup`",
                 ));
             }
         };
@@ -232,7 +235,8 @@ impl Args {
             _ => Ok(()),
         };
         nested((navigation.shown == Some(true)).then_some(
-            "a nested resource's list is a page of its parent record, which its sub-navigation links to, so the              sidebar has no item for it: remove `navigation = true`",
+            "a nested resource's list is a page of its parent record, which its sub-navigation links to, so the \
+             sidebar has no item for it: remove `navigation = true`",
         ))?;
         nested(
             soft_deletes
@@ -279,7 +283,8 @@ impl Args {
                 .then_some("a nested resource's records have their own create and edit pages: remove `simple`"),
         )?;
         nested(configuration.as_ref().map(|_| {
-            "a nested resource lives under its parent record's pages, which the panel registers once: remove              `configuration`"
+            "a nested resource lives under its parent record's pages, which the panel registers once: remove \
+             `configuration`"
         }))?;
         Ok(Self {
             navigation: navigation.shown.unwrap_or(parent.is_none()),
