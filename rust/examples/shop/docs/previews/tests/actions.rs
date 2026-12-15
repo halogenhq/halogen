@@ -2,16 +2,16 @@
 
 mod common;
 
-use common::{Sample, action_scene, check};
-use halogen::action::Actions;
-use serde_json::Value;
+use std::process::ExitCode;
 
-#[test]
-fn the_actions_previews_are_what_their_samples_produce() {
-    check(|region| region.starts_with("actions/"), scenes());
+use common::{Scene, action_scene, run};
+use halogen::action::Actions;
+
+fn main() -> ExitCode {
+    run(|region| region.starts_with("actions/"), scenes())
 }
 
-fn scenes() -> Vec<(&'static str, Value)> {
+fn scenes() -> Vec<(&'static str, Scene)> {
     vec![
         ("actions/confirmation/1", action_scene(Actions::<app::admin::resources::OrderResource>::new().add::<actions::confirmation::ask_user_confirm::CancelOrder>())),
         ("actions/confirmation/3", action_scene(Actions::<app::admin::resources::OrderResource>::new().add::<actions::confirmation::show_record_user_confirms_2::CancelOrder>())),
@@ -25,10 +25,3 @@ fn scenes() -> Vec<(&'static str, Value)> {
         ("actions/write-an-action/2", action_scene(Actions::<app::admin::resources::OrderResource>::new().add::<actions::write_an_action::write_does::CancelOrder>())),
     ]
 }
-
-impl Sample for actions::modals::divide_input_steps::PhoneOrderInput {}
-impl Sample for actions::modals::give_action_input::RestockInput {}
-impl Sample for actions::modals::offer_another_action_footer::RestockAndActivateInput {}
-impl Sample for actions::modals::offer_another_action_footer::RestockInput {}
-impl Sample for actions::modals::reuse_relationship_select::ChangeCustomerInput {}
-impl Sample for actions::modals::upload_files::AddPhotosInput {}

@@ -4,27 +4,27 @@
 mod common;
 mod preview;
 
+use std::process::ExitCode;
+
 use app::models::{
     Category, CategoryPolicy, Customer, CustomerPolicy, Order, OrderPolicy, Product,
     ProductPolicy,
 };
-use common::{check, list_scene};
+use common::{Scene, list_scene, run};
 use preview::preview;
-use serde_json::Value;
 
-#[test]
-fn the_tables_previews_are_what_their_samples_produce() {
-    check(
+fn main() -> ExitCode {
+    run(
         |region| {
             region.starts_with("tables/")
                 && !region.starts_with("tables/text-column/")
                 && !region.starts_with("tables/text-formatting/")
         },
         scenes(),
-    );
+    )
 }
 
-fn scenes() -> Vec<(&'static str, Value)> {
+fn scenes() -> Vec<(&'static str, Scene)> {
     vec![
         ("tables/checkbox-column/1", list_scene::<tables_columns::checkbox_column::usage::ProductResource>()),
         ("tables/color-column/1", list_scene::<tables_columns::color_column::usage::ProductResource>()),

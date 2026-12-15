@@ -2,15 +2,15 @@
 
 mod common;
 
-use common::{check, notification_scene};
-use serde_json::Value;
+use std::process::ExitCode;
 
-#[test]
-fn the_notifications_previews_are_what_their_samples_produce() {
-    check(|region| region.starts_with("notifications/"), scenes());
+use common::{Scene, notification_scene, run};
+
+fn main() -> ExitCode {
+    run(|region| region.starts_with("notifications/"), scenes())
 }
 
-fn scenes() -> Vec<(&'static str, Value)> {
+fn scenes() -> Vec<(&'static str, Scene)> {
     vec![
         ("notifications/broadcast/3", notification_scene(notifications::broadcast::send_durable_live_feedback_2::low_stock_notification())),
         ("notifications/broadcast/5", notification_scene(notifications::broadcast::address_several_recipients_2::sold_out_notification())),
