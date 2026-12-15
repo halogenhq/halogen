@@ -396,6 +396,8 @@ describe("the rows' popups", () => {
         ]);
         for (const [index, label] of ['Feature', 'Unfeature', 'Feature'].entries()) {
             const trigger = menuOf(rows()[index]);
+            // As a click does, which `fireEvent` leaves out.
+            act(() => trigger.focus());
             await press(trigger);
             expect(rows().map((row) => menuOf(row).getAttribute('aria-expanded'))).toEqual(
                 rows().map((_, at) => String(at === index)),
