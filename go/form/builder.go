@@ -1,6 +1,7 @@
 package form
 
 import (
+	"cmp"
 	"context"
 	"encoding/json/jsontext"
 	"encoding/json/v2"
@@ -27,9 +28,9 @@ type Builder struct {
 	list
 	textKeys
 
-	// blockProps, when set, returns the blocks with the labels and the groups
-	// that a catalog gives in the request's locale.
-	blockProps func(ctx context.Context) map[string]any
+	// blockProps returns the blocks as each request shows them: the labels and
+	// the groups that a catalog gives, and the form of each.
+	blockProps func(ctx context.Context) (map[string]any, error)
 
 	blocks             []*BuilderBlock
 	blockPickerColumns *schema.Responsive[int]
@@ -258,7 +259,8 @@ func (b *Builder) bind(probe *bind.Probe) (schema.Component, []bind.Input, error
 	}
 	var blocks []schema.BuilderBlock
 	var kinds []bind.ItemKind
-	labelKeys, groupKeys := map[int]i18n.Label{}, map[int]i18n.Label{}
+	var forms []boundItems
+	var declared []*BuilderBlock
 	for _, block := range b.blocks {
 		what := "the " + column.Column + " builder's " + block.name + " blocks"
 		if slices.ContainsFunc(kinds, func(kind bind.ItemKind) bool { return kind.Block == block.name }) {
@@ -269,45 +271,40 @@ func (b *Builder) bind(probe *bind.Probe) (schema.Component, []bind.Input, error
 			problems = append(problems, fmt.Errorf("%s hold the type %s, which the data field of %s, of type %s, can't", what, block.items.item, element, dataField.Type))
 			continue
 		}
-		children, inputs, err := block.items.bind(what)
+		items, err := block.items.bind(what)
 		if err != nil {
 			problems = append(problems, err)
 			continue
 		}
-		label := block.label
-		if label == "" {
-			label = bind.Field{Column: block.name}.Label()
+		label := i18n.LabelOf(cmp.Or(block.label, bind.Field{Column: block.name}.Label()))
+		if block.labelKey != nil {
+			label = *block.labelKey
 		}
-		schemaBlock := schema.BuilderBlock{Name: block.name, Label: label, Icon: block.icon, Group: textOrNil(block.group), Columns: block.items.columns, Children: children}
+		schemaBlock := schema.BuilderBlock{Name: block.name, Label: label.Message(context.Background()), Icon: block.icon, Group: textOrNil(block.group), Columns: block.items.columns, Children: items.components}
 		if block.maxItems > 0 {
 			schemaBlock.MaxItems = new(block.maxItems)
 		}
-		if block.labelKey != nil {
-			labelKeys[len(blocks)] = *block.labelKey
-		}
-		if block.groupKey != nil {
-			groupKeys[len(blocks)] = *block.groupKey
-		}
-		blocks = append(blocks, schemaBlock)
-		kinds = append(kinds, bind.ItemKind{Block: block.name, Label: label, MaxItems: block.maxItems, Inputs: inputs})
+		blocks, forms, declared = append(blocks, schemaBlock), append(forms, items), append(declared, block)
+		kinds = append(kinds, bind.ItemKind{Block: block.name, Label: label, MaxItems: block.maxItems, Inputs: items.inputs})
 	}
 	b.defaultUnlessSet(reflect.MakeSlice(reflect.SliceOf(element), 0, 0).Interface())
 	resolved, err := b.resolve(probe, b.listRules()...)
 	if err := errors.Join(append(problems, err)...); err != nil {
 		return schema.Component{}, nil, err
 	}
-	b.blockProps = nil
-	if len(labelKeys)+len(groupKeys) > 0 {
-		b.blockProps = func(ctx context.Context) map[string]any {
-			shown := slices.Clone(blocks)
-			for index, label := range labelKeys {
-				shown[index].Label = label.Message(ctx)
+	b.blockProps = func(ctx context.Context) (map[string]any, error) {
+		shown := slices.Clone(blocks)
+		for index, block := range declared {
+			children, err := forms[index].shown(ctx)
+			if err != nil {
+				return nil, err
 			}
-			for index, group := range groupKeys {
-				shown[index].Group = new(group.Message(ctx))
+			shown[index].Label, shown[index].Children = kinds[index].Label.Message(ctx), children
+			if block.groupKey != nil {
+				shown[index].Group = new(block.groupKey.Message(ctx))
 			}
-			return map[string]any{"blocks": shown}
 		}
+		return map[string]any{"blocks": shown}, nil
 	}
 	builder := &schema.Builder{
 		FieldBase:          resolved.base,
@@ -450,8 +447,8 @@ func (b *BuilderBlock) Columns(columns int) *BuilderBlock {
 	return b
 }
 
-// requestOwnProps returns the blocks whose labels or groups a catalog
-// gives, in the request's locale, which the field's requestProps adds.
-func (b *Builder) requestOwnProps() func(ctx context.Context) map[string]any {
+// requestOwnProps returns the blocks as each request shows them, which the
+// field's requestProps adds.
+func (b *Builder) requestOwnProps() func(ctx context.Context) (map[string]any, error) {
 	return b.blockProps
 }

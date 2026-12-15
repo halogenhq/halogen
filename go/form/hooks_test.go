@@ -187,6 +187,58 @@ func TestATabsBadgeAndABlocksGroupReadInEachRequest(t *testing.T) {
 	}
 }
 
+func TestAListsItemsReadInEachRequest(t *testing.T) {
+	type speaker struct {
+		Name string `json:"name"`
+	}
+	type block struct {
+		Type string         `json:"type"`
+		Data jsontext.Value `json:"data"`
+	}
+	type page struct {
+		ID       int64              `json:"id"`
+		Speakers db.JSON[[]speaker] `json:"speakers"`
+		Blocks   db.JSON[[]block]   `json:"blocks"`
+	}
+	catalog := i18n.NewCatalog("forge", "name").
+		Messages("en", []byte(`{"name": "Name"}`)).
+		Messages("vi", []byte(`{"name": "Tên"}`))
+	probe, p := bind.NewProbe[page]()
+	named := func(s *speaker) []form.Component {
+		return []form.Component{form.NewSection("Profile").Schema(form.NewTextInput(&s.Name).Label(catalog.Label("name")))}
+	}
+	bound, err := form.New(
+		form.NewRepeater(&p.Speakers).Schema(named).Table(form.NewTableColumn(catalog.Label("name"))),
+		form.NewBuilder(&p.Blocks).Block(form.NewBuilderBlock("speaker", named)),
+	).BindForm(probe)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for locale, want := range map[string]string{"en": "Name", "vi": "Tên"} {
+		ctx := bind.WithFormDefaults(i18n.WithLocale(context.Background(), locale), bind.FormDefaults{LiveValidation: true})
+		adjusted, err := bind.Adjust(ctx, bound.Adjustments, bound.Schema)
+		if err != nil {
+			t.Fatal(err)
+		}
+		shown := bind.Form{Schema: adjusted}
+		repeater := component(t, shown, 0)
+		builder := component(t, shown, 1)["blocks"].([]any)[0].(map[string]any)
+		for list, items := range map[string]map[string]any{"repeater": repeater, "builder": builder} {
+			section := items["children"].([]any)[0].(map[string]any)
+			name := section["children"].([]any)[0].(map[string]any)
+			if name["label"] != want || name["liveValidation"] != true {
+				t.Errorf("the %s's field in %s is %v", list, locale, name)
+			}
+		}
+		if header := repeater["table"].([]any)[0].(map[string]any); header["label"] != want {
+			t.Errorf("the repeater's table in %s is headed %v", locale, header)
+		}
+		if builder["label"] != "Speaker" {
+			t.Errorf("the block in %s is %v", locale, builder["label"])
+		}
+	}
+}
+
 func TestAValidationMessageAndItsAttributeReadInEachRequest(t *testing.T) {
 	catalog := i18n.NewCatalog("forge", "headline", "headline_needed").
 		Messages("en", []byte(`{"headline": "headline", "headline_needed": "Write a headline."}`)).

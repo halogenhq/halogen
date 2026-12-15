@@ -35,15 +35,28 @@ func newItemForm[I any](build func(item *I) []Component) itemForm {
 	}
 }
 
+// boundItems is an item form once it is bound: its components, what each
+// request gives them, and the inputs of its fields.
+type boundItems struct {
+	components  []schema.Component
+	adjustments []bind.Adjustment
+	inputs      []bind.Input
+}
+
+// shown returns the components of the items for the request on ctx, such as
+// their labels from a catalog in its locale.
+func (b boundItems) shown(ctx context.Context) ([]schema.Component, error) {
+	form, err := bind.Adjust(ctx, b.adjustments, schema.Form{Components: b.components})
+
+	return form.Components, err
+}
+
 // bind binds the item form over a probe of its items, inside the list
-// whose problems name it as what, and returns its components and the
-// inputs of its fields.
-func (f itemForm) bind(what string) ([]schema.Component, []bind.Input, error) {
+// whose problems name it as what.
+func (f itemForm) bind(what string) (boundItems, error) {
 	probe := bind.ItemProbeOf(f.item)
 	adjusting := &adjusting{}
 	components, inputs, err := bindChildren(probe, visibility{adjusting: adjusting}, what, f.components(probe))
-	// An item's components take no props for each request: they keep the
-	// schema's own, such as a label in the panel's default words.
 	adjustments, components, placeErr := adjusting.placed(components)
 	problems := append([]error{err, placeErr}, namesProblems(inputs, what)...)
 	if slices.ContainsFunc(adjustments, func(adjustment bind.Adjustment) bool { return adjustment.VisibleFor != nil }) {
@@ -61,7 +74,7 @@ func (f itemForm) bind(what string) ([]schema.Component, []bind.Input, error) {
 		}
 	}
 
-	return components, inputs, errors.Join(problems...)
+	return boundItems{components: components, adjustments: adjustments, inputs: inputs}, errors.Join(problems...)
 }
 
 // listCounts are the counts of a list's items that a repeater and a
@@ -117,6 +130,10 @@ type Repeater struct {
 	field[*Repeater]
 	list
 	textKeys
+
+	// itemProps returns the items' form and their table's headers as each
+	// request shows them.
+	itemProps func(ctx context.Context) (map[string]any, error)
 
 	items         *itemForm
 	simple        bool
@@ -388,13 +405,13 @@ func (r *Repeater) bind(probe *bind.Probe) (schema.Component, []bind.Input, erro
 		items.columns = r.columnsOfItem
 	}
 	what := "the " + column.Column + " repeater's items"
-	children, inputs, err := items.bind(what)
+	form, err := items.bind(what)
 	if err != nil {
 		problems = append(problems, err)
 	}
 	problems = append(problems, r.checkCounts(column.Column))
-	if len(r.table) > 0 && len(children) != len(r.table) {
-		problems = append(problems, fmt.Errorf("the %s repeater's table has %d columns for the %d components of its items", column.Column, len(r.table), len(children)))
+	if len(r.table) > 0 && len(form.components) != len(r.table) {
+		problems = append(problems, fmt.Errorf("the %s repeater's table has %d columns for the %d components of its items", column.Column, len(r.table), len(form.components)))
 	}
 	r.defaultUnlessSet(reflect.MakeSlice(reflect.SliceOf(item), 0, 0).Interface())
 	resolved, err := r.resolve(probe, r.listRules()...)
@@ -432,7 +449,7 @@ func (r *Repeater) bind(probe *bind.Probe) (schema.Component, []bind.Input, erro
 	}
 	repeater := &schema.Repeater{
 		FieldBase:          resolved.base,
-		Children:           children,
+		Children:           form.components,
 		Columns:            items.columns,
 		Grid:               r.grid,
 		ItemLabel:          itemLabel,
@@ -458,13 +475,36 @@ func (r *Repeater) bind(probe *bind.Probe) (schema.Component, []bind.Input, erro
 	for _, c := range r.table {
 		repeater.Table = append(repeater.Table, c.column)
 	}
+	r.itemProps = func(ctx context.Context) (map[string]any, error) {
+		children, err := form.shown(ctx)
+		if err != nil {
+			return nil, err
+		}
+		props := map[string]any{"children": children}
+		if len(r.table) > 0 {
+			columns := slices.Clone(repeater.Table)
+			for index, c := range r.table {
+				if c.labelKey != nil {
+					columns[index].Label = c.labelKey.Message(ctx)
+				}
+			}
+			props["table"] = columns
+		}
+		return props, nil
+	}
 	input := resolved.input
-	input.Items = &bind.Items{Kinds: []bind.ItemKind{{Inputs: inputs}}, MaxItemsForProcessing: r.processing}
+	input.Items = &bind.Items{Kinds: []bind.ItemKind{{Inputs: form.inputs}}, MaxItemsForProcessing: r.processing}
 	input.Wire, input.Dehydrate = reflect.TypeFor[[]any](), dehydrateItems(column.Type, item, nil)
-	input.EditableFor = itemsEditableFor(input.EditableFor, inputs)
+	input.EditableFor = itemsEditableFor(input.EditableFor, form.inputs)
 	component, err := schema.ComponentOf(schema.BuiltinComponent{Repeater: repeater})
 
 	return component, []bind.Input{input}, err
+}
+
+// requestOwnProps returns the items' form as each request shows it, which the
+// field's requestProps adds.
+func (r *Repeater) requestOwnProps() func(ctx context.Context) (map[string]any, error) {
+	return r.itemProps
 }
 
 // checkCounts returns the problem of a list that starts with, or must hold,
@@ -575,12 +615,16 @@ func writeItem(bound bind.Item, into reflect.Value) error {
 // TableColumn is a column of a [Repeater]'s table, which heads the cells
 // of the item form's component in the same place.
 type TableColumn struct {
-	column schema.RepeaterColumn
+	column   schema.RepeaterColumn
+	labelKey *i18n.Label
 }
 
-// NewTableColumn returns a column headed label.
-func NewTableColumn(label string) *TableColumn {
-	return &TableColumn{column: schema.RepeaterColumn{Label: label}}
+// NewTableColumn returns a column headed label: words, or a catalog's label,
+// which reads in the request's locale.
+func NewTableColumn[T i18n.Words](label T) *TableColumn {
+	words, key := wordsOf(label)
+
+	return &TableColumn{column: schema.RepeaterColumn{Label: words}, labelKey: key}
 }
 
 // HiddenHeaderLabel hides the header from sight, which screen readers still

@@ -134,7 +134,7 @@ func validateList(r *web.Request, field bind.Input, list []any, operation schema
 			if kind.MaxItems == 1 {
 				blocks = "block"
 			}
-			invalid.Add(column, fmt.Sprintf("The %s field holds at most %d %s %s.", attribute, kind.MaxItems, kind.Label, blocks))
+			invalid.Add(column, fmt.Sprintf("The %s field holds at most %d %s %s.", attribute, kind.MaxItems, kind.Label.Message(r), blocks))
 		}
 	}
 	for _, failure := range distinct(r, column, items, list) {

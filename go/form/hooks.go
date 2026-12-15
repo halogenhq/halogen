@@ -251,9 +251,9 @@ func (f *field[F]) requestProps() func(ctx context.Context) (map[string]any, err
 			texts[prop] = *label
 		}
 	}
-	var ownProps func(ctx context.Context) map[string]any
+	var ownProps func(ctx context.Context) (map[string]any, error)
 	if own, ok := any(f.self).(interface {
-		requestOwnProps() func(ctx context.Context) map[string]any
+		requestOwnProps() func(ctx context.Context) (map[string]any, error)
 	}); ok {
 		ownProps = own.requestOwnProps()
 	}
@@ -268,7 +268,11 @@ func (f *field[F]) requestProps() func(ctx context.Context) (map[string]any, err
 	return func(ctx context.Context) (map[string]any, error) {
 		props := map[string]any{}
 		if ownProps != nil {
-			maps.Copy(props, ownProps(ctx))
+			own, err := ownProps(ctx)
+			if err != nil {
+				return nil, err
+			}
+			maps.Copy(props, own)
 		}
 		if slots != nil {
 			maps.Copy(props, slots(ctx))
