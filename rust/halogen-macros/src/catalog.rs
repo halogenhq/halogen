@@ -3,8 +3,8 @@ use quote::quote;
 use syn::punctuated::Punctuated;
 use syn::{DeriveInput, LitStr, MetaNameValue, Token};
 
-use crate::blocks::RenameAll;
 use crate::options::unit_variants;
+use crate::serde_names::snake_case;
 
 /// `#[derive(Catalog)]`: the enum's `#[catalog(en = .., vi = ..)]` gives each locale's messages, and
 /// each variant's key is its `#[key("..")]`, or its name in snake case.
@@ -43,7 +43,7 @@ pub(crate) fn expand(item: TokenStream) -> syn::Result<TokenStream> {
         let ident = &variant.ident;
         let key = match variant.attrs.iter().find(|attribute| attribute.path().is_ident("key")) {
             Some(attribute) => attribute.parse_args::<LitStr>()?,
-            None => LitStr::new(&RenameAll::SnakeCase.apply(&ident.to_string()), ident.span()),
+            None => LitStr::new(&snake_case(&ident.to_string()), ident.span()),
         };
         keys.push(quote!(Self::#ident));
         arms.push(quote!(Self::#ident => #key,));

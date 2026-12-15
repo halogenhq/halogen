@@ -1,7 +1,7 @@
 use proc_macro2::TokenStream;
 use quote::quote;
-use syn::ext::IdentExt;
-use syn::{Attribute, Data, DeriveInput, Fields, Type};
+use serde_derive_internals::ast::Data;
+use syn::{DeriveInput, Fields, Type};
 
 /// `#[derive(halogen::Input)]`: a typed key per field, which the fields of an action's modal or of a
 /// repeater's items take as their column, the decoding of their values, and their JSON Schema.
@@ -14,7 +14,7 @@ pub(crate) fn expand(item: TokenStream) -> syn::Result<TokenStream> {
             "an action's input can't have generic parameters",
         ));
     }
-    let Data::Struct(data) = &input.data else {
+    let syn::Data::Struct(data) = &input.data else {
         return Err(syn::Error::new_spanned(
             ident,
             "`halogen::Input` derives on a struct with named fields, such as `struct PublishInput { note: String }`",
@@ -27,53 +27,91 @@ pub(crate) fn expand(item: TokenStream) -> syn::Result<TokenStream> {
         ));
     };
 
-    let keys = fields.named.iter().map(|field| {
-        let (vis, ty) = (&field.vis, &field.ty);
-        let field = field.ident.as_ref().expect("named fields have names");
-        let name = field.unraw().to_string();
+    let container = crate::serde_names::container(&input)?;
+    let Data::Struct(_, serde_fields) = &container.data else {
+        unreachable!("the input is a struct with named fields");
+    };
+    let container_default = !container.attrs.default().is_none();
+    let (mut keys, mut normalizers, mut schemas, mut query_readers, mut flattened) =
+        (Vec::new(), Vec::new(), Vec::new(), Vec::new(), Vec::new());
+    for field in serde_fields {
+        let ty = field.ty;
+        if field.attrs.flatten() {
+            flattened.push(ty);
+            continue;
+        }
+        if field.attrs.skip_deserializing() {
+            continue;
+        }
+        let vis = &field.original.vis;
+        let ident = field.original.ident.as_ref().expect("named fields have names");
+        let name = &field.attrs.name().deserialize_name().value;
         let doc = format!("The `{name}` field, for the fields of an action's modal or a repeater's items.");
-        quote! {
+        keys.push(quote! {
             #[doc = #doc]
-            #vis const #field: ::halogen::action::InputField<Self, #ty> = ::halogen::action::InputField::new(#name);
+            #vis const #ident: ::halogen::action::InputField<Self, #ty> = ::halogen::action::InputField::new(#name);
+        });
+        normalizers.push(quote!((#name, (&Field::<#ty>(::core::marker::PhantomData)).normalizer())));
+        let required = !container_default && field.attrs.default().is_none() && !is_option(ty);
+        schemas.push(quote!((#name, (&Field::<#ty>(::core::marker::PhantomData)).json_schema(), #required)));
+        query_readers.push(quote!((#name, (&Field::<#ty>(::core::marker::PhantomData)).from_query())));
+    }
+    // A flattened input's keys are this input's too, and its values normalize as it decodes them.
+    let flattened_items = flattened.iter().map(|inner| {
+        quote! {
+            impl ::halogen::macro_support::InputOf<#ident> for #inner {
+                const IS_EXTRA_INPUT: bool = false;
+            }
         }
     });
-    let normalizers = fields.named.iter().map(|field| {
-        let ty = &field.ty;
-        let name = field
-            .ident
-            .as_ref()
-            .expect("named fields have names")
-            .unraw()
-            .to_string();
-        quote!((#name, (&Field::<#ty>(::core::marker::PhantomData)).normalizer()))
+    let flattened_decodes = flattened.iter().map(|inner| {
+        quote! {
+            let inner = <#inner as ::halogen::action::Input>::decode(::core::clone::Clone::clone(&values))?;
+            if let Value::Object(normalized) = ::halogen::json::to_value(inner)
+                .map_err(|_| ::laravel::abort_with(400, "The action's input is invalid."))?
+            {
+                values.extend(normalized);
+            }
+        }
     });
-    let defaulted = has_serde_default(&input.attrs);
-    let schemas = fields.named.iter().map(|field| {
-        let ty = &field.ty;
-        let name = field
-            .ident
-            .as_ref()
-            .expect("named fields have names")
-            .unraw()
-            .to_string();
-        let required = !defaulted && !has_serde_default(&field.attrs) && !is_option(ty);
-        quote!((#name, (&Field::<#ty>(::core::marker::PhantomData)).json_schema(), #required))
+    let flattened_queries = flattened
+        .iter()
+        .map(|inner| quote!(let mut values = <#inner as ::halogen::action::Input>::from_query(values);));
+    let flattened_schemas = flattened.iter().map(|inner| {
+        quote! {
+            let inner = <#inner as ::halogen::action::Input>::json_schema();
+            if let (::core::option::Option::Some(outer), ::core::option::Option::Some(inner)) =
+                (schema.as_object_mut(), inner.as_object())
+            {
+                for key in ["properties", "required"] {
+                    let ::core::option::Option::Some(added) = inner.get(key) else {
+                        continue;
+                    };
+                    if !outer.contains_key(key) {
+                        outer.insert(::std::string::String::from(key), ::core::clone::Clone::clone(added));
+                        continue;
+                    }
+                    match (outer.get_mut(key), added) {
+                        (::core::option::Option::Some(Value::Object(outer)), Value::Object(added)) => {
+                            outer.extend(::core::clone::Clone::clone(added));
+                        }
+                        (::core::option::Option::Some(Value::Array(outer)), Value::Array(added)) => {
+                            outer.extend(added.iter().cloned());
+                        }
+                        _ => {}
+                    }
+                }
+            }
+        }
     });
-    let query_readers = fields.named.iter().map(|field| {
-        let ty = &field.ty;
-        let name = field
-            .ident
-            .as_ref()
-            .expect("named fields have names")
-            .unraw()
-            .to_string();
-        quote!((#name, (&Field::<#ty>(::core::marker::PhantomData)).from_query()))
-    });
+    let mutable_values = (!flattened.is_empty()).then(|| quote!(mut));
     Ok(quote! {
         #[allow(non_upper_case_globals)]
         impl #ident {
             #(#keys)*
         }
+
+        #(#flattened_items)*
 
         const _: () = {
             use ::halogen::json::Value;
@@ -124,13 +162,15 @@ pub(crate) fn expand(item: TokenStream) -> syn::Result<TokenStream> {
             }
 
             impl ::halogen::action::Input for #ident {
-                fn decode(values: ::halogen::json::Map<::std::string::String, Value>) -> ::laravel::Result<Self> {
+                fn decode(#mutable_values values: ::halogen::json::Map<::std::string::String, Value>) -> ::laravel::Result<Self> {
+                    #(#flattened_decodes)*
                     ::halogen::macro_support::decode_input(values, &[#(#normalizers),*])
                 }
 
                 fn from_query(
                     mut values: ::halogen::json::Map<::std::string::String, Value>,
                 ) -> ::halogen::json::Map<::std::string::String, Value> {
+                    #(#flattened_queries)*
                     let readers: &[(&str, fn(Value) -> Value)] = &[#(#query_readers),*];
                     for &(name, read) in readers {
                         if let ::core::option::Option::Some(value) = values.get_mut(name) {
@@ -141,7 +181,10 @@ pub(crate) fn expand(item: TokenStream) -> syn::Result<TokenStream> {
                 }
 
                 fn json_schema() -> ::halogen::json::Schema {
-                    ::halogen::macro_support::input_json_schema(::std::vec![#(#schemas),*])
+                    #[allow(unused_mut)]
+                    let mut schema = ::halogen::macro_support::input_json_schema(::std::vec![#(#schemas),*]);
+                    #(#flattened_schemas)*
+                    schema
                 }
             }
 
@@ -166,29 +209,6 @@ pub(crate) fn expand(item: TokenStream) -> syn::Result<TokenStream> {
             }
         };
     })
-}
-
-/// Whether `attributes` hold serde's `default`, or a `skip` that leaves the field to its default,
-/// so that the input may leave the field out.
-fn has_serde_default(attributes: &[Attribute]) -> bool {
-    let mut defaulted = false;
-    for attribute in attributes.iter().filter(|attribute| attribute.path().is_ident("serde")) {
-        let _ = attribute.parse_nested_meta(|meta| {
-            if ["default", "skip", "skip_deserializing"]
-                .iter()
-                .any(|name| meta.path.is_ident(name))
-            {
-                defaulted = true;
-            }
-            if meta.input.peek(syn::Token![=]) {
-                meta.value()?.parse::<syn::Expr>()?;
-            } else if meta.input.peek(syn::token::Paren) {
-                meta.input.parse::<proc_macro2::Group>()?;
-            }
-            Ok(())
-        });
-    }
-    defaulted
 }
 
 /// Whether `ty` is an `Option`, which serde leaves `None` when the input leaves it out.
@@ -244,7 +264,43 @@ mod tests {
             .skip(1)
             .map(|rest| rest.split(')').next().unwrap().trim())
             .collect();
-        assert_eq!(required, ["true", "false", "false", "false"]);
+        assert_eq!(required, ["true", "false", "false"]);
+        assert!(!tokens.contains("const seen"), "{tokens}");
+    }
+
+    #[test]
+    fn each_key_is_named_as_serde_names_it() {
+        let tokens = expand(quote!(
+            #[derive(Deserialize)]
+            #[serde(rename_all = "camelCase")]
+            pub struct Publish {
+                pub published_at: Option<String>,
+                #[serde(rename = "note_text")]
+                pub note: String,
+                #[serde(flatten)]
+                pub author: Byline,
+            }
+        ))
+        .unwrap()
+        .to_string();
+        assert!(
+            tokens.contains("pub const published_at : :: halogen :: action :: InputField < Self , Option < String > > = :: halogen :: action :: InputField :: new (\"publishedAt\")"),
+            "{tokens}"
+        );
+        assert!(tokens.contains("InputField :: new (\"note_text\")"), "{tokens}");
+        assert!(!tokens.contains("const author"), "{tokens}");
+        assert!(
+            tokens.contains("impl :: halogen :: macro_support :: InputOf < Publish > for Byline"),
+            "{tokens}"
+        );
+        assert!(
+            tokens.contains("< Byline as :: halogen :: action :: Input > :: decode"),
+            "{tokens}"
+        );
+        assert!(
+            tokens.contains("< Byline as :: halogen :: action :: Input > :: json_schema ()"),
+            "{tokens}"
+        );
     }
 
     #[test]
