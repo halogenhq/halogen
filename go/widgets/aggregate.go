@@ -737,7 +737,7 @@ func NewPartition[M, R any](query *model.Builder[M], relation func(m *M) **R) *P
 	probe, m := bind.NewProbe[M]()
 	found, err := probe.Relation(relation(m))
 	if err == nil && found.Kind != "belongs_to" {
-		err = fmt.Errorf("a partition groups by a belongs_to relationship's foreign key, but %s is a %s", found.Name, found.Kind)
+		err = fmt.Errorf("%s is a %s, and a partition groups by a belongs_to relationship's foreign key", found.Name, found.Kind)
 	}
 
 	return &Partition[M, R]{query: query, relation: found, problem: err}
