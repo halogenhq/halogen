@@ -463,7 +463,7 @@ impl<R> AssertableHalogenPage<R> {
     #[track_caller]
     fn is_entry_hidden(&self, name: &str) -> bool {
         let mut shown = Vec::new();
-        shown_components(self.entry_components(), self.operation(), &mut shown);
+        shown_components(self.entry_components(), Some(self.operation()), &mut shown);
         !shown.iter().any(|component| component["name"] == name)
     }
 
@@ -716,13 +716,6 @@ fn component_names(components: &Value) -> Vec<&str> {
         .flatten()
         .filter_map(|component| component["name"].as_str())
         .collect()
-}
-
-fn field_names<'a>(components: &'a Value, names: &mut Vec<&'a str>) {
-    for component in components.as_array().into_iter().flatten() {
-        names.extend(component["name"].as_str());
-        field_names(&component["children"], names);
-    }
 }
 
 /// Reads a page's `props` as their type `P`, or says why they aren't.

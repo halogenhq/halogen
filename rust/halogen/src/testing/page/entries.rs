@@ -4,7 +4,7 @@ use serde::Serialize;
 use serde_json::Value;
 
 use super::AssertableHalogenPage;
-use super::form::shown_components;
+use super::form::{nested, shown_components};
 use crate::ModelResource;
 use crate::testing::IntoEntryName;
 
@@ -26,7 +26,7 @@ impl<R: ModelResource> AssertableHalogenPage<R> {
         let entry = entry.into_entry_name();
         let name = entry.as_str();
         let mut components = Vec::new();
-        shown_components(self.entry_components(), self.operation(), &mut components);
+        shown_components(self.entry_components(), Some(self.operation()), &mut components);
         let shown: Vec<&str> = components
             .into_iter()
             .filter(|component| is_entry(component))
@@ -83,7 +83,7 @@ pub(super) fn find_entry<'a>(
         if component["name"] == name && is_entry(component) {
             Some((component, lazy))
         } else {
-            find_entry(&component["children"], name, component["lazy"].as_str().or(lazy))
+            find_entry(nested(component)?, name, component["lazy"].as_str().or(lazy))
         }
     })
 }
@@ -93,6 +93,8 @@ pub(super) fn entry_names<'a>(components: &'a Value, names: &mut Vec<&'a str>) {
         if is_entry(component) {
             names.extend(component["name"].as_str());
         }
-        entry_names(&component["children"], names);
+        if let Some(children) = nested(component) {
+            entry_names(children, names);
+        }
     }
 }

@@ -2,7 +2,7 @@
 
 use serde_json::json;
 
-use super::form::number_value;
+use super::form::{field_paths, find_field, number_value};
 use super::*;
 use crate::action::InputField;
 use crate::schema::{Color, Status};
@@ -249,6 +249,161 @@ fn values_start_as_the_browsers_form_store_gives_them() {
     .assert_form_field_visible(Post::SLUG)
     .assert_form_field_visible(Post::LEDE)
     .assert_form_field_visible(Post::RANK);
+}
+
+/// A meetup's form: a repeater of speakers and a builder of sections, with a speaker's fields that
+/// the other fields of their item hide and disable.
+fn meetup_form() -> Value {
+    json!([
+        { "component": "TextInput", "name": "title" },
+        { "component": "Section", "children": [{
+            "component": "Repeater",
+            "name": "speakers",
+            "minItems": 1,
+            "children": [
+                { "component": "TextInput", "name": "name" },
+                { "component": "Grid", "children": [
+                    { "component": "Toggle", "name": "remote", "default": true },
+                    { "component": "TextInput", "name": "fee", "type": "number" },
+                ] },
+                { "component": "TextInput", "name": "link", "visibleWhen": { "op": "isTrue", "field": "remote" } },
+                { "component": "TextInput", "name": "room", "disabledWhen": { "op": "isTrue", "field": "remote" } },
+            ],
+        }] },
+        { "component": "Builder", "name": "sections", "blocks": [
+            { "name": "sponsor", "children": [
+                { "component": "TextInput", "name": "title", "maxLength": 80 },
+                { "component": "FileUpload", "name": "logo" },
+            ] },
+            { "name": "story", "children": [{ "component": "Select", "name": "post_id", "hiddenOn": ["create"] }] },
+        ] },
+    ])
+}
+
+#[test]
+fn a_field_of_a_lists_items_is_found_by_its_path_alone() {
+    let components = meetup_form();
+    assert_eq!(find_field(&components, "speakers.fee").unwrap()["type"], "number");
+    assert_eq!(
+        find_field(&components, "sections.sponsor.title").unwrap()["maxLength"],
+        80
+    );
+    assert!(find_field(&components, "title").unwrap().get("maxLength").is_none());
+    for missing in [
+        "fee",
+        "logo",
+        "speakers.logo",
+        "sections.title",
+        "sections.story.title",
+        "title.name",
+    ] {
+        assert!(find_field(&components, missing).is_none(), "{missing}");
+    }
+    let mut paths = Vec::new();
+    field_paths(&components, "", &mut paths);
+    assert_eq!(
+        paths,
+        [
+            "title",
+            "speakers",
+            "speakers.name",
+            "speakers.remote",
+            "speakers.fee",
+            "speakers.link",
+            "speakers.room",
+            "sections",
+            "sections.sponsor.title",
+            "sections.sponsor.logo",
+            "sections.story.post_id",
+        ]
+    );
+}
+
+#[test]
+fn a_lists_items_start_and_submit_as_their_own_fields_do() {
+    let components = meetup_form();
+    let create = FormState::new(&components, Operation::Create, None);
+    assert_eq!(
+        Value::Object(create.submitted),
+        json!({
+            "title": "",
+            "speakers": [{ "name": "", "remote": true, "fee": null, "link": "", "room": "" }],
+            "sections": [],
+        })
+    );
+    let record = json!({
+        "title": "Rust night",
+        "speakers": [{ "id": 4, "name": "Ann", "remote": false, "fee": "50" }, "broken"],
+        "sections": [{ "type": "sponsor", "data": { "title": null } }, { "type": "gone", "data": { "title": null } }],
+    });
+    let edit = FormState::new(&components, Operation::Edit, record.as_object());
+    assert_eq!(
+        Value::Object(edit.submitted),
+        json!({
+            "title": "Rust night",
+            "speakers": [{ "id": 4, "name": "Ann", "remote": false, "fee": 50, "link": "", "room": "" }, "broken"],
+            "sections": [
+                { "type": "sponsor", "data": { "title": "", "logo": null } },
+                { "type": "gone", "data": { "title": null } },
+            ],
+        })
+    );
+}
+
+#[test]
+fn a_field_of_a_lists_items_is_hidden_and_disabled_over_its_items_values() {
+    let components = meetup_form();
+    let create = FormState::new(&components, Operation::Create, None);
+    assert!(!create.is_hidden("speakers.link"));
+    assert!(create.is_disabled("speakers.room"));
+    assert!(create.is_hidden("sections.story.post_id"));
+    let edit = |remote: &[bool]| -> (bool, bool) {
+        let speakers: Vec<Value> = remote.iter().map(|remote| json!({ "remote": remote })).collect();
+        let record = json!({ "speakers": speakers });
+        let form = FormState::new(&components, Operation::Edit, record.as_object());
+        (form.is_hidden("speakers.link"), form.is_disabled("speakers.room"))
+    };
+    assert_eq!(edit(&[false]), (true, false));
+    assert_eq!(edit(&[true]), (false, true));
+    assert_eq!(edit(&[false, true]), (false, false));
+    assert_eq!(edit(&[]), (false, true));
+    let sections = FormState::new(&components, Operation::Edit, None);
+    assert!(!sections.is_hidden("sections.story.post_id"));
+}
+
+#[test]
+fn a_list_that_the_page_hides_or_disables_does_so_to_its_items_fields() {
+    let item = json!([{ "component": "TextInput", "name": "name" }]);
+    let components = json!([
+        { "component": "Repeater", "name": "speakers", "hiddenOn": ["create"], "children": item },
+        { "component": "Repeater", "name": "hosts", "disabled": true, "children": item },
+    ]);
+    let create = FormState::new(&components, Operation::Create, None);
+    assert!(create.is_hidden("speakers.name"));
+    assert!(!create.is_hidden("hosts.name"));
+    assert!(create.is_disabled("hosts.name"));
+    assert!(create.submitted.is_empty());
+}
+
+#[test]
+fn an_editor_and_a_slider_start_as_the_browsers_form_store_gives_them() {
+    let components = json!([
+        { "component": "MarkdownEditor", "name": "body" },
+        { "component": "RichEditor", "name": "story", "json": true },
+        { "component": "CodeEditor", "name": "snippet", "nullable": true },
+        { "component": "Slider", "name": "discount", "minValue": 5, "maxValue": 30 },
+        { "component": "Slider", "name": "ages", "minValue": 0, "maxValue": 99, "range": true },
+        { "component": "TreeSelect", "name": "category_id", "default": "" },
+    ]);
+    let create = FormState::new(&components, Operation::Create, None);
+    assert_eq!(
+        Value::Object(create.submitted),
+        json!({ "body": "", "story": null, "snippet": null, "discount": 5, "ages": [0, 99], "category_id": null })
+    );
+    let record = json!({ "discount": "12.5", "ages": ["18", 65] });
+    let edit = FormState::new(&components, Operation::Edit, record.as_object());
+    assert_eq!(edit.submitted["discount"], 12.5);
+    assert_eq!(edit.submitted["ages"], json!([18, 65]));
 }
 
 #[test]

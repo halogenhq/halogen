@@ -511,33 +511,49 @@ where
 /// field filled in, and no upload, as a create has none of the record's files.
 fn create_input(page: &AssertableHalogenPage) -> Map<String, Value> {
     let mut input = page.submitted_form(Operation::Create);
-    let mut fields = Vec::new();
     if let Some(components) = page.prop("resource.form.components") {
-        form_fields(components, &mut fields);
+        fill_passwords_and_leave_out_files(components, &mut input);
     }
-    for field in fields {
-        let Some(name) = field["name"].as_str() else {
-            continue;
-        };
-        match field["component"].as_str() {
-            Some("TextInput") if field["type"] == "password" => {
+    input
+}
+
+/// Fills in each password of the fields of `components` in `input`, and removes each upload, in the
+/// items of a list too.
+fn fill_passwords_and_leave_out_files(components: &Value, input: &mut Map<String, Value>) {
+    for component in components.as_array().into_iter().flatten() {
+        let name = component["name"].as_str().unwrap_or_default();
+        match component["component"].as_str() {
+            Some("TextInput") if component["type"] == "password" => {
                 input.insert(name.to_owned(), Value::String(PASSWORD.to_owned()));
             }
             Some("FileUpload") => {
                 input.remove(name);
             }
-            _ => {}
+            Some("Repeater") => {
+                for item in items_of(input, name) {
+                    if let Some(values) = item.as_object_mut() {
+                        fill_passwords_and_leave_out_files(&component["children"], values);
+                    }
+                }
+            }
+            Some("Builder") => {
+                for item in items_of(input, name) {
+                    let mut blocks = component["blocks"].as_array().into_iter().flatten();
+                    let block = blocks.find(|block| block["name"] == item["type"]);
+                    let values = item.get_mut("data").and_then(Value::as_object_mut);
+                    if let (Some(block), Some(values)) = (block, values) {
+                        fill_passwords_and_leave_out_files(&block["children"], values);
+                    }
+                }
+            }
+            _ => fill_passwords_and_leave_out_files(&component["children"], input),
         }
     }
-    input
 }
 
-/// The fields among `components`, inside layouts or not.
-fn form_fields<'a>(components: &'a Value, fields: &mut Vec<&'a Value>) {
-    for component in components.as_array().into_iter().flatten() {
-        fields.push(component);
-        form_fields(&component["children"], fields);
-    }
+/// The items of the list `name` in `input`.
+fn items_of<'a>(input: &'a mut Map<String, Value>, name: &str) -> impl Iterator<Item = &'a mut Value> {
+    input.get_mut(name).and_then(Value::as_array_mut).into_iter().flatten()
 }
 
 /// The path and query string of `url`, without its scheme and host.
@@ -550,7 +566,37 @@ fn path_and_query(url: &str) -> &str {
 
 #[cfg(test)]
 mod tests {
+    use serde_json::json;
+
     use super::*;
+
+    #[test]
+    fn a_create_fills_in_the_passwords_and_leaves_out_the_files_of_a_lists_items_too() {
+        let photo = json!({ "component": "FileUpload", "name": "photo" });
+        let pin = json!({ "component": "TextInput", "name": "pin", "type": "password" });
+        let components = json!([
+            { "component": "Section", "children": [photo, pin] },
+            { "component": "Repeater", "name": "speakers", "children": [photo, { "component": "TextInput", "name": "name" }] },
+            { "component": "Builder", "name": "sections", "blocks": [{ "name": "sponsor", "children": [photo, pin] }] },
+        ]);
+        let mut input = match json!({
+            "photo": "a.png",
+            "speakers": [{ "name": "Ann", "photo": "ann.png" }],
+            "sections": [{ "type": "sponsor", "data": { "photo": "b.png" } }, { "type": "gone", "data": { "photo": "c.png" } }],
+        }) {
+            Value::Object(input) => input,
+            _ => unreachable!(),
+        };
+        fill_passwords_and_leave_out_files(&components, &mut input);
+        assert_eq!(
+            Value::Object(input),
+            json!({
+                "pin": PASSWORD,
+                "speakers": [{ "name": "Ann" }],
+                "sections": [{ "type": "sponsor", "data": { "pin": PASSWORD } }, { "type": "gone", "data": { "photo": "c.png" } }],
+            })
+        );
+    }
 
     #[test]
     fn a_location_is_compared_by_its_path() {
