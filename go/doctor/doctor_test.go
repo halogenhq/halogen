@@ -7,7 +7,6 @@ import (
 	"go.laravel.com/db"
 )
 
-// posts is a tenant-owned resource's inspection whose table matches it.
 func posts() Inspection {
 	return Inspection{
 		Table:        "posts",

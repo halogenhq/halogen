@@ -58,7 +58,6 @@ func TestADiscussionShowsAUserByTheirKeyNameAndAvatarAlone(t *testing.T) {
 	}
 }
 
-// discussant is a panel's user in these tests.
 type discussant struct {
 	id    string
 	Name  string `json:"name"`

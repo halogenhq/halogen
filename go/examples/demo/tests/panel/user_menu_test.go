@@ -14,7 +14,6 @@ import (
 	"demo/tests"
 )
 
-// post files a post of the writer at The Forge.
 func post(t *testing.T, client *laraveltest.Client, writer *models.User, title string, published bool) models.Post {
 	t.Helper()
 	ctx := client.Context()

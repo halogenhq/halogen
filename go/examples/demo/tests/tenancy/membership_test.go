@@ -22,8 +22,7 @@ import (
 // switches between them, and the admins run every title without being
 // listed.
 
-// otherTitles returns the names in the tenant menu's list of the user's
-// other titles, which the menu loads as it opens.
+// The menu loads them as it opens.
 func otherTitles(t *testing.T, page *webtest.Response) []string {
 	t.Helper()
 	var names []string

@@ -56,9 +56,7 @@ func createSavedViewsTable(ctx context.Context) error {
 	})
 }
 
-// createImportedRowsTable creates the rows that each running import has
-// written, which each write records in its own transaction, so that a chunk
-// of the import that runs again after its worker stopped skips them.
+// Each write records its row in its own transaction, so a chunk that runs again after its worker stopped skips them.
 func createImportedRowsTable(ctx context.Context) error {
 	return schema.Create(ctx, "imported_rows", func(table *schema.Blueprint) {
 		table.String("import_id").Length(26)

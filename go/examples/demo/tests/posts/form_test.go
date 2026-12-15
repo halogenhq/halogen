@@ -18,8 +18,7 @@ import (
 	"demo/tests"
 )
 
-// components returns every component of a page's form, the layouts and the
-// fields inside them, in the form's order.
+// The layouts and the fields inside them, in the form's order.
 func components(t *testing.T, page *webtest.Response) []map[string]any {
 	t.Helper()
 	var found []map[string]any
@@ -38,7 +37,6 @@ func components(t *testing.T, page *webtest.Response) []map[string]any {
 	return found
 }
 
-// formField returns the field of a page's form named name.
 func formField(t *testing.T, page *webtest.Response, name string) map[string]any {
 	t.Helper()
 	for _, component := range components(t, page) {
@@ -51,8 +49,6 @@ func formField(t *testing.T, page *webtest.Response, name string) map[string]any
 	return nil
 }
 
-// layout returns the first layout of a page's form whose component is
-// component and, unless it is "", whose heading is heading.
 func layout(t *testing.T, page *webtest.Response, component, heading string) map[string]any {
 	t.Helper()
 	for _, found := range components(t, page) {
@@ -65,7 +61,6 @@ func layout(t *testing.T, page *webtest.Response, component, heading string) map
 	return nil
 }
 
-// names returns the names of a layout's fields.
 func names(layout map[string]any) []any {
 	var fields []any
 	for _, child := range layout["children"].([]any) {
@@ -75,7 +70,6 @@ func names(layout map[string]any) []any {
 	return fields
 }
 
-// is reports whether a prop that the page sent equals want, as JSON.
 func is(t *testing.T, got any, want string) bool {
 	t.Helper()
 	var wanted any
@@ -86,7 +80,6 @@ func is(t *testing.T, got any, want string) bool {
 	return reflect.DeepEqual(got, wanted)
 }
 
-// stored returns the post titled title.
 func stored(t *testing.T, ctx context.Context, title string) models.Post {
 	t.Helper()
 	post, err := model.Query[models.Post]().WhereEq("title", title).First(ctx)
@@ -341,8 +334,6 @@ func TestAContributorWhoListsNoTagsKeepsTheOnesAnEditorChose(t *testing.T) {
 	assertTags(t, ctx, &post)
 }
 
-// tagKeys returns the keys of The Forge's tags, as the form sends them, by
-// name.
 func tagKeys(t *testing.T, ctx context.Context) map[string]string {
 	t.Helper()
 	forge, err := model.Query[models.Publication]().WhereEq("slug", "forge").First(ctx)
@@ -361,7 +352,6 @@ func tagKeys(t *testing.T, ctx context.Context) map[string]string {
 	return keys
 }
 
-// assertTags fails t unless post links the tags of names, in their order.
 func assertTags(t *testing.T, ctx context.Context, post *models.Post, names ...string) {
 	t.Helper()
 	tags, err := model.Related[models.Tag](post, "tags").OrderBy("name").Get(ctx)

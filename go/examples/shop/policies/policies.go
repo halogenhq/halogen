@@ -19,7 +19,6 @@ func ViewPanel() auth.Ability[models.User] {
 	return everyone
 }
 
-// everyone allows the whole team.
 func everyone(context.Context, *models.User) error {
 	return nil
 }
@@ -78,7 +77,6 @@ func ForceDeleteProduct(*models.Product) auth.Ability[models.User] {
 
 //#region tutorial/roles/1
 
-// keepsCatalog allows the admins, who keep the catalog.
 func keepsCatalog(_ context.Context, user *models.User) error {
 	if user.Role == models.RoleAdmin {
 		return nil

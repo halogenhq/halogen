@@ -45,7 +45,7 @@ func TestAStatsOverviewSpansTheGridUnlessItsItemSaysOtherwise(t *testing.T) {
 	}
 }
 
-// renamed is a widget whose Name gives it another name than its type's.
+// Its Name gives it another name than its type's.
 type renamed struct{ name string }
 
 func (r renamed) Name() string { return r.name }

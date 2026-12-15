@@ -13,7 +13,6 @@ import (
 	"demo/tests"
 )
 
-// room books a venue whose room holds capacity people.
 func room(t *testing.T, client *laraveltest.Client, name string, capacity int32) models.Venue {
 	t.Helper()
 	venue := models.Venue{Name: name, City: "Hà Nội", Address: "1 Tràng Tiền", CountryCode: "VN", Capacity: capacity}

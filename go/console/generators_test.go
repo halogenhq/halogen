@@ -16,16 +16,12 @@ import (
 	"halogenhq.dev/halogen/halogentest"
 )
 
-// operator is the user type of the generators' application.
 type operator struct{ ID int64 }
 
 func (operator) AuthIdentifier() string    { return "" }
 func (operator) AuthPassword() string      { return "" }
 func (operator) AuthRememberToken() string { return "" }
 
-// application returns a client of an application whose base path is a new
-// module, app, and the path, with the admin panel, which the fixture
-// renderer draws.
 func application(t *testing.T) (*laraveltest.Client, string) {
 	t.Helper()
 	panel := halogen.NewPanel[operator]("admin", func() auth.Ability[operator] { return func(context.Context, *operator) error { return nil } }).Renderer(halogentest.NewFixtureRenderer())
@@ -33,8 +29,6 @@ func application(t *testing.T) (*laraveltest.Client, string) {
 	return applicationOf(t, Commands(panel))
 }
 
-// applicationOf returns a client of an application with commands whose base
-// path is a new module, app, and the path.
 func applicationOf(t *testing.T, commands []laravel.Command) (*laraveltest.Client, string) {
 	t.Helper()
 	base := t.TempDir()
@@ -46,7 +40,6 @@ func applicationOf(t *testing.T, commands []laravel.Command) (*laraveltest.Clien
 	return client, base
 }
 
-// read returns the file at path under base.
 func read(t *testing.T, base, path string) string {
 	t.Helper()
 	data, err := os.ReadFile(filepath.Join(base, path))
@@ -57,7 +50,6 @@ func read(t *testing.T, base, path string) string {
 	return string(data)
 }
 
-// assertHolds fails t unless source holds each of wants.
 func assertHolds(t *testing.T, source string, wants ...string) {
 	t.Helper()
 	for _, want := range wants {

@@ -27,21 +27,18 @@ import (
 // The magazine keeps its pitches nowhere but its posts, so the reference
 // app places no store under its titles.
 
-// pitch is a writer's idea for a story, for one title.
 type pitch struct {
 	Title         string `json:"title"`
 	Angle         string `json:"angle"`
 	PublicationID int64  `json:"publication_id"`
 }
 
-// pitchStore keeps the pitches of every title in memory, and lets each
-// request reach its tenant's alone.
+// It keeps the pitches of every title, and lets each request reach its tenant's alone.
 type pitchStore struct {
 	mu      *sync.Mutex
 	pitches *[]pitch
 }
 
-// scoped returns the pitches of the request's tenant.
 func (s pitchStore) scoped(ctx context.Context) []pitch {
 	key, ok := tenancy.Key[int64](ctx)
 	s.mu.Lock()
@@ -128,8 +125,6 @@ func (s pitchStore) StoredCount(context.Context) (int, error) {
 	return len(*s.pitches), nil
 }
 
-// pitchDesk returns the fixture panel over store, with the pitches'
-// resource.
 func pitchDesk(store pitchStore) (*halogen.Panel[models.User], *halogen.StoreResource[pitch, models.User]) {
 	allowed := func() auth.Ability[models.User] { return func(context.Context, *models.User) error { return nil } }
 	each := func(*pitch) auth.Ability[models.User] { return allowed() }

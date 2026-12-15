@@ -70,8 +70,6 @@ func TestPublishsModalNamesTheHeadlineThatReadersWillSee(t *testing.T) {
 	contributor.Get("/admin/forge/posts/2/action-modal?action=publish").AssertForbidden()
 }
 
-// headerAction returns the action named name of the header of a record's
-// page.
 func headerAction(t *testing.T, page *webtest.Response, name string) map[string]any {
 	t.Helper()
 	for _, action := range page.Prop[[]map[string]any]("headerActions") {

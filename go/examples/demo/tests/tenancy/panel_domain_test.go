@@ -19,7 +19,6 @@ import (
 // publisher serves both of its panels from one host, so the reference app
 // places no panel domain.
 
-// hostedPressDesk returns the fixture panel.
 func hostedPressDesk() *halogen.Panel[models.User] {
 	return halogen.NewPanel("press", policies.ViewPanel).Renderer(react.New()).
 		Path("/desk").

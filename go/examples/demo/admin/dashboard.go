@@ -21,10 +21,8 @@ import (
 	"demo/policies"
 )
 
-// newsroomKey is a key of the newsroom's own catalog of messages.
 type newsroomKey string
 
-// newsroomDays labels the dashboards' range of days.
 const newsroomDays newsroomKey = "dashboard.days"
 
 var (
@@ -34,23 +32,14 @@ var (
 	newsroomVi []byte
 )
 
-// newsroomCatalog is the newsroom's messages, in English and Vietnamese, the
-// keys of the Rust edition's that the Go edition's pages show.
+// The keys of the Rust edition's that the Go edition's pages show.
 var newsroomCatalog = i18n.NewCatalog("newsroom", newsroomDays, "posts.subheading", "posts.archived_subheading", "search.author", "search.category", "search.uncategorized", "search.venue", "search.online", "search.date", "search.meetup").Messages("en", newsroomEn).Messages("vi", newsroomVi)
 
-// days is the dashboards' range of days, which their widgets read.
 func days(f *widgets.DashboardFilters) *form.DateRangePicker {
 	return form.NewDateRangePicker(&f.From, &f.To).Label(newsroomCatalog.Label(newsroomDays))
 }
 
-// dashboards returns the panel's dashboards: its home, the newsroom's
-// figures for the days and the section that its filters choose, which the
-// browser keeps, and the audience desk's overview, for the staff who may see
-// readers, whose filters open from its header. The pending comments' count
-// follows the moderators' work as they approve and file comments, and the
-// queue's table on both dashboards follows the comments as they come in and
-// as the moderators work through them, and holds its place as it loads;
-// where no Reverb server reaches the panel, it polls instead.
+// The widgets follow the moderators' work, and poll where no Reverb server reaches the panel.
 func dashboards(meetups *halogen.Resource[models.Meetup, models.User]) []halogen.DashboardPage[models.User] {
 	home := halogen.NewDashboard[models.User, widgets.DashboardFilters]("").
 		PersistFilters().

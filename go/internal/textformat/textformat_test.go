@@ -13,8 +13,6 @@ import (
 	"halogenhq.dev/halogen/schema"
 )
 
-// cell is what embeds a formatter in the tests, as a column or an entry
-// does.
 type cell struct{ formatter Formatter[*cell] }
 
 func newCell() *cell {

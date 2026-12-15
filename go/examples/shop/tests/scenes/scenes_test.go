@@ -100,14 +100,10 @@ import (
 	"shop/tests"
 )
 
-// previews is the directory of the previewed samples' frozen schemas, by
-// their regions' IDs, read where it lives.
+// The previewed samples' frozen schemas, by their regions' IDs, read where they live.
 var previews = filepath.Join("..", "..", "..", "..", "..", "conformance", "previews")
 
-// scenes builds the resource of each previewed Go sample, by its ID: the
-// resource whose form a forms/ or layouts/ sample declares, whose table a
-// tables/ sample declares, whose infolist an infolists/ sample declares, or
-// that lists an actions/ sample's action on its records.
+// Each previewed Go sample by its ID: the resource whose form, table or infolist it declares, or that lists its action.
 var scenes = map[string]func() resource{
 	"layouts/compose/1":     func() resource { return compose.Products() },
 	"layouts/fused-group/1": func() resource { return fusedgroup.Customers() },
@@ -314,15 +310,13 @@ var scenes = map[string]func() resource{
 	},
 }
 
-// inputScenes builds the fields of each previewed Go sample over an input
-// struct, by its ID, as the modal of an action on orders holds them.
+// The modal of an action on orders holds the fields.
 var inputScenes = map[string]func() resource{
 	"forms/one-time-code-input/1": inputForm(phone.PhoneFields),
 	"forms/one-time-code-input/2": inputForm(phone.EightDigits),
 	"forms/text-input/7":          inputForm(textinput.RevealableFields),
 }
 
-// pageScenes holds each previewed Go sample of a whole page, by its ID.
 var pageScenes = map[string]pageScene{
 	"resources/edit-page/5":        {func() resource { return editpage.Orders() }, "orders", "number"},
 	"resources/edit-page/7":        {func() resource { return editpage.SectionedProducts() }, "products", "slug"},
@@ -334,9 +328,7 @@ var pageScenes = map[string]pageScene{
 	"resources/view-page/4":        {func() resource { return viewpageheader.Orders() }, "orders", "number"},
 }
 
-// widgetScenes builds the content of each previewed Go sample of a widget,
-// by its ID, as the contract describes it: a stats overview, which holds a
-// sample's lone stat, or a chart.
+// A stats overview, which holds a sample's lone stat, or a chart.
 var widgetScenes = map[string]func() any{
 	"widgets/stats/2":   func() any { return stats.Warehouses().Schema(context.Background()) },
 	"widgets/stats/4":   overview(stats.Carrier),
@@ -351,14 +343,12 @@ var widgetScenes = map[string]func() any{
 	"widgets/charts/11": func() any { return charts.NothingSold().Schema(context.Background()) },
 }
 
-// overview returns the content of the stats overview that holds a sample's
-// lone stat, as the Rust scene draws it.
+// The Rust scene draws a lone stat in an overview.
 func overview(stat func() *widgets.Stat) func() any {
 	return func() any { return widgets.NewStatsOverview(stat()).Schema(context.Background()) }
 }
 
-// toastScenes builds the notification of each previewed Go sample of the
-// notifications, by its ID, which the Rust scene draws as its one toast.
+// The Rust scene draws it as its one toast.
 var toastScenes = map[string]func() *halogen.Notification{
 	"notifications/broadcast/3":  broadcast.LowStockNotification,
 	"notifications/broadcast/5":  broadcast.SoldOutNotification,
@@ -377,16 +367,13 @@ var toastScenes = map[string]func() *halogen.Notification{
 	"notifications/reference/12": notificationoptions.PriceListNotification,
 }
 
-// pageScene is a sample's resource, which the test registers alone in
-// Shop's panel to serve its page on Shop's seed, with the resource's path and
-// the member of the scene's record that its URL names.
+// The test registers it alone in Shop's panel, to serve its page on Shop's seed.
 type pageScene struct {
 	resource func() resource
 	path     string
 	key      string
 }
 
-// resource is a sample's resource in Shop's panel.
 type resource = halogen.PanelResource[models.User]
 
 func TestEachPreviewedSampleDrawsItsPreview(t *testing.T) {
@@ -416,8 +403,7 @@ func TestEachPreviewedSampleDrawsItsPreview(t *testing.T) {
 	}
 }
 
-// compare fails t unless built, written as JSON, is want, the part of the
-// frozen preview that it draws.
+// want is the part of the frozen preview that built draws.
 func compare(t *testing.T, part string, built, want any) {
 	t.Helper()
 	got, err := json.Marshal(built)
@@ -507,11 +493,9 @@ func TestEachPreviewedNotificationDrawsItsPreviewsToast(t *testing.T) {
 	}
 }
 
-// region is a region's opening marker in a Go file of Shop, indented where
-// it opens inside a function.
+// A region opens inside a function where its marker is indented.
 var region = regexp.MustCompile(`(?m)^[ \t]*//#region (\S+)$`)
 
-// registered returns the IDs of the regions that the test draws.
 func registered() []string {
 	return slices.Concat(
 		slices.Collect(maps.Keys(scenes)),
@@ -556,7 +540,6 @@ func TestEachRegionWithAPreviewHasAScene(t *testing.T) {
 	}
 }
 
-// read decodes the JSON file at path into value.
 func read(t *testing.T, path string, value any) {
 	t.Helper()
 	data, err := os.ReadFile(path)
@@ -568,7 +551,6 @@ func read(t *testing.T, path string, value any) {
 	}
 }
 
-// category returns the resource of a sample's form of a category.
 func category(build func(c *models.Category) *form.Form) func() resource {
 	return func() resource {
 		return halogen.NewResource[models.Category, models.User]().
@@ -583,8 +565,6 @@ func category(build func(c *models.Category) *form.Form) func() resource {
 	}
 }
 
-// customers returns the resource of customers, under the shop's policies,
-// that a sample completes.
 func customers() *halogen.Resource[models.Customer, models.User] {
 	return halogen.NewResource[models.Customer, models.User]().
 		Policy(halogen.Policy[models.Customer, models.User]{
@@ -595,7 +575,6 @@ func customers() *halogen.Resource[models.Customer, models.User] {
 		})
 }
 
-// customer returns the resource of a sample's form of a customer.
 func customer(build func(c *models.Customer) *form.Form) func() resource {
 	return func() resource {
 		return customers().
@@ -604,8 +583,6 @@ func customer(build func(c *models.Customer) *form.Form) func() resource {
 	}
 }
 
-// customerInfolist returns the resource of a sample's infolist of a
-// customer.
 func customerInfolist(build func(c *models.Customer) *entries.Infolist) func() resource {
 	return func() resource {
 		return customers().
@@ -615,7 +592,6 @@ func customerInfolist(build func(c *models.Customer) *entries.Infolist) func() r
 	}
 }
 
-// customerTable returns the resource of a sample's table of customers.
 func customerTable(build func(c *models.Customer) *table.Table) func() resource {
 	return func() resource {
 		return customers().
@@ -624,8 +600,6 @@ func customerTable(build func(c *models.Customer) *table.Table) func() resource 
 	}
 }
 
-// products returns the resource of products, under the shop's policies,
-// that a sample completes.
 func products() *halogen.Resource[models.Product, models.User] {
 	return halogen.NewResource[models.Product, models.User]().
 		Policy(halogen.Policy[models.Product, models.User]{
@@ -636,7 +610,6 @@ func products() *halogen.Resource[models.Product, models.User] {
 		})
 }
 
-// product returns the resource of a sample's form of a product.
 func product(build func(p *models.Product) *form.Form) func() resource {
 	return func() resource {
 		return products().
@@ -645,7 +618,6 @@ func product(build func(p *models.Product) *form.Form) func() resource {
 	}
 }
 
-// productInfolist returns the resource of a sample's infolist of a product.
 func productInfolist(build func(p *models.Product) *entries.Infolist) func() resource {
 	return func() resource {
 		return products().
@@ -655,7 +627,6 @@ func productInfolist(build func(p *models.Product) *entries.Infolist) func() res
 	}
 }
 
-// productTable returns the resource of a sample's table of products.
 func productTable(build func(p *models.Product) *table.Table) func() resource {
 	return func() resource {
 		return products().
@@ -664,8 +635,6 @@ func productTable(build func(p *models.Product) *table.Table) func() resource {
 	}
 }
 
-// orders returns the resource of orders, under the shop's policies, that a
-// sample completes.
 func orders() *halogen.Resource[models.Order, models.User] {
 	return halogen.NewResource[models.Order, models.User]().
 		Policy(halogen.Policy[models.Order, models.User]{
@@ -676,7 +645,6 @@ func orders() *halogen.Resource[models.Order, models.User] {
 		})
 }
 
-// orderTable returns the resource of a sample's table of orders.
 func orderTable(build func(o *models.Order) *table.Table) func() resource {
 	return func() resource {
 		return orders().
@@ -685,7 +653,6 @@ func orderTable(build func(o *models.Order) *table.Table) func() resource {
 	}
 }
 
-// orderInfolist returns the resource of a sample's infolist of an order.
 func orderInfolist(build func(o *models.Order) *entries.Infolist) func() resource {
 	return func() resource {
 		return orders().
@@ -695,8 +662,6 @@ func orderInfolist(build func(o *models.Order) *entries.Infolist) func() resourc
 	}
 }
 
-// orderActions returns the resource that lists a sample's actions on each
-// order.
 func orderActions(actions ...action.Item) func() resource {
 	return func() resource {
 		return orders().
@@ -706,7 +671,6 @@ func orderActions(actions ...action.Item) func() resource {
 	}
 }
 
-// order returns the resource of a sample's form of an order.
 func order(build func(o *models.Order) *form.Form) func() resource {
 	return func() resource {
 		return orders().
@@ -715,14 +679,10 @@ func order(build func(o *models.Order) *form.Form) func() resource {
 	}
 }
 
-// inputForm returns the resource of orders whose record action's modal holds
-// a sample's fields over an input struct I.
 func inputForm[I any](build func(in *I) []form.Component) func() resource {
 	return orderActions(action.NewRecordAction(fields[I]{build: build}))
 }
 
-// fields is an action whose modal holds the fields that build returns over
-// an input struct I.
 type fields[I any] struct {
 	build func(in *I) []form.Component
 }

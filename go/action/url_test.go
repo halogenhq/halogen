@@ -11,7 +11,6 @@ import (
 	"halogenhq.dev/halogen/schema"
 )
 
-// clip is a fixture of a URL action that some users may not follow.
 type clip struct {
 	ID  int64  `json:"id"`
 	URL string `json:"url"`

@@ -14,7 +14,6 @@ import (
 	"demo/tests"
 )
 
-// issue returns the input of issue 999 with sections.
 func issue(sections ...any) map[string]any {
 	return map[string]any{"number": 999, "subject": "Rust in production", "status": "draft", "track_opens": false, "sections": sections}
 }
@@ -27,8 +26,6 @@ func sponsor(name string) map[string]any {
 	return map[string]any{"type": "sponsor", "data": map[string]any{"name": name, "url": "https://sponsor.test", "blurb": "Hosting for Rust."}}
 }
 
-// errorNames returns the fields of a 422's errors, sorted, and their
-// messages.
 func errorNames(t *testing.T, response *webtest.Response) ([]string, map[string][]string) {
 	t.Helper()
 	response.AssertUnprocessable()

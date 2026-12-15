@@ -30,8 +30,6 @@ import (
 	"demo/tests"
 )
 
-// inReview returns a contributor's post in review, with the editor who
-// reviews it.
 func inReview(t *testing.T, ctx context.Context) (models.User, models.User, models.Post) {
 	t.Helper()
 	writer, reviewer := *tests.Staff(t, ctx, models.RoleContributor), *tests.Staff(t, ctx, models.RoleEditor)
@@ -52,13 +50,11 @@ func inReview(t *testing.T, ctx context.Context) (models.User, models.User, mode
 	return writer, reviewer, post
 }
 
-// pageOf returns the page of post at The Forge.
 func pageOf(post models.Post) string {
 	return "/admin/forge/posts/" + strconv.FormatInt(post.ID, 10)
 }
 
-// demote takes the editor off the desk: they freelance, and read their own
-// posts alone.
+// They freelance, and read their own posts alone.
 func demote(t *testing.T, ctx context.Context, user models.User) {
 	t.Helper()
 	if _, err := db.Table("users").WhereEq("id", user.ID).Update(ctx, db.Values{"role": models.RoleContributor}); err != nil {
@@ -66,7 +62,6 @@ func demote(t *testing.T, ctx context.Context, user models.User) {
 	}
 }
 
-// delivered returns the database notifications of user.
 func delivered(t *testing.T, ctx context.Context, user models.User) []schema.Notification {
 	t.Helper()
 	rows, err := db.Table("notifications").WhereEq("user_id", user.ID).Pluck[db.JSON[schema.Notification]](ctx, "data")

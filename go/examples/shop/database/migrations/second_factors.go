@@ -8,10 +8,7 @@ import (
 	"go.laravel.com/schema"
 )
 
-// secondFactors adds the second factors that a member of the team turns on
-// from their profile: the authenticator app's encrypted secret, the last
-// time step whose code passed and the recovery codes' encrypted hashes, and
-// the email codes' switch.
+// The secret and the recovery codes' hashes are encrypted.
 var secondFactors = db.Migration{Name: "2026_12_10_015000_add_second_factors_to_users_table", Run: addSecondFactorsToUsersTable}
 
 func addSecondFactorsToUsersTable(ctx context.Context) error {

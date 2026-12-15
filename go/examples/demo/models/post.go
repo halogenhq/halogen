@@ -200,9 +200,7 @@ func (p *Post) Updating(ctx context.Context, values db.Values) error {
 	return nil
 }
 
-// assignsReviewer refuses a staff member who isn't an editor a post's
-// reviewer, on the form or the Reviews manager alike. The seed acts as no
-// one.
+// The form and the Reviews manager write it alike. The seed acts as no one.
 func assignsReviewer(ctx context.Context) error {
 	if auth.ID(ctx) == "" {
 		return nil

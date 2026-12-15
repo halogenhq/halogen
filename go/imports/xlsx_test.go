@@ -16,8 +16,7 @@ import (
 
 var uncapped = caps{rows: math.MaxInt, columns: math.MaxInt, cellBytes: math.MaxInt}
 
-// workbook returns a workbook whose first sheet write fills, followed by
-// another sheet.
+// write fills the first of two sheets.
 func workbook(t *testing.T, write func(file *excelize.File, sheet string)) []byte {
 	t.Helper()
 	file := excelize.NewFile()

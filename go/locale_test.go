@@ -18,7 +18,6 @@ import (
 	"halogenhq.dev/halogen/i18n"
 )
 
-// member is a user of a panel whose time zone is their own.
 type member struct {
 	ID       int64  `json:"id"`
 	Email    string `json:"email"`
@@ -31,9 +30,7 @@ func (m member) AuthRememberToken() string { return "" }
 
 const vietnamese = `{"auth.login.fields.password": "Mật khẩu", "resources.created": "Đã tạo."}`
 
-// languagesClient returns a client of an application whose panel speaks
-// Vietnamese to a browser that asks for it, and reads dates in Hanoi's time
-// unless the member sets their own zone.
+// The panel reads dates in Hanoi's time unless the member sets their own zone.
 func languagesClient(t *testing.T, configure func(panel *halogen.Panel[member]) *halogen.Panel[member]) *laraveltest.Client {
 	t.Helper()
 	renderer := halogentest.NewFixtureRenderer()
@@ -130,9 +127,6 @@ func TestAPanelRefusesLocalesThatItCantOffer(t *testing.T) {
 	}
 }
 
-// switcherClient returns a client of an application whose panel speaks
-// Vietnamese and offers English in its user menu, and the locales that its
-// members chose, by their IDs.
 func switcherClient(t *testing.T) (*laraveltest.Client, map[int64]string) {
 	t.Helper()
 	saved := map[int64]string{}

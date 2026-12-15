@@ -15,10 +15,8 @@ import (
 	"halogenhq.dev/halogen/halogentest"
 )
 
-// scheduleMeetup is a page action whose modal is a wizard of two steps.
 type scheduleMeetup struct{ scheduled *[]meetupPlan }
 
-// meetupPlan is what the wizard's steps collect.
 type meetupPlan struct {
 	Venue string `json:"venue"`
 	Title string `json:"title"`

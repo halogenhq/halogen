@@ -132,7 +132,6 @@ func TestAFormStartsWithTheDefaultsThatTheRequestGives(t *testing.T) {
 	}
 }
 
-// equal reports whether two decoded JSON values are alike.
 func equal(a, b any) bool {
 	x, err := json.Marshal(a, json.Deterministic(true))
 	if err != nil {

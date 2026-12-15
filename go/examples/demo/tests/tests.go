@@ -24,14 +24,10 @@ import (
 	"demo/models"
 )
 
-// key is The Forge's application key in its tests, which encrypts the seed's
-// secrets the same in every run, so that a seeded copy of the database that
-// an earlier run left decrypts in this one, as The Forge's Rust edition's
-// tests do with the same key.
+// A seeded copy of the database that an earlier run left decrypts in this one. The Rust edition's tests use the same key.
 const key = "base64:dGhlLWZvcmdlLWNvbmZvcm1hbmNlLWNhc2VzLWtleSE="
 
-// root is The Forge's directory, whose public directory holds its asset
-// module and theme, wherever a test runs.
+// Its public directory holds the asset module and the theme, wherever a test runs.
 var root = func() string {
 	_, file, _, _ := runtime.Caller(0)
 	return filepath.Dir(filepath.Dir(file))

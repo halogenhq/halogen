@@ -26,9 +26,8 @@ import (
 	"halogenhq.dev/halogen/table"
 )
 
-// entry is a fixture of a hostile configuration: keys past the integers that
-// a JavaScript number holds exactly, and a policy that hides the records it
-// denies.
+// A hostile configuration: keys past the integers that a JavaScript number holds exactly, and a policy that hides the
+// records it denies.
 type entry struct {
 	ID    int64  `json:"id"`
 	Title string `json:"title"`
@@ -92,8 +91,7 @@ func TestAResourceAnswersWithThePolicysOwnDenial(t *testing.T) {
 	}
 }
 
-// draft is a fixture of a list's query string: a stage that a filter and
-// the tabs keep, and a flag that a filter's default keeps.
+// A filter and the tabs keep its stage, and a filter's default its flag.
 type draft struct {
 	ID       int64  `json:"id"`
 	Title    string `json:"title"`
@@ -121,7 +119,6 @@ func drafts(t *testing.T) *halogen.Resource[draft, user] {
 	return resource
 }
 
-// list returns the list's query that query asks of resource.
 func list(resource *halogen.Resource[draft, user], query string) schema.TableQuery {
 	return hooks(resource).Query(web.NewRequest(httptest.NewRequest(http.MethodGet, "/admin/drafts?"+query, nil)))
 }
@@ -187,9 +184,7 @@ func TestAResourceRefusesAPolicyThatLeavesOutAnAbility(t *testing.T) {
 	}
 }
 
-// archive and sweep are fixtures of misuse: a record action and an action
-// that runs on no record, whose key bindings the page, the panel or the
-// form already takes.
+// Misuse: the page, the panel or the form already takes the key bindings of these actions.
 type archive struct{ binding action.KeyBinding }
 
 func (a archive) Definition(d *action.Definition[entry, struct{}]) *action.Definition[entry, struct{}] {
@@ -301,7 +296,6 @@ func TestAResourceRefusesAColumnThatRunsAnActionItsRowsLack(t *testing.T) {
 	}
 }
 
-// pinToBoard is a record action whose definition names it, which a cell runs.
 type pinToBoard struct{}
 
 func (pinToBoard) Definition(d *action.Definition[clipping, struct{}]) *action.Definition[clipping, struct{}] {

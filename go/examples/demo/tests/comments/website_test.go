@@ -19,8 +19,6 @@ import (
 // in the title's queue with the address it came from, and the website
 // announces it on the title's comments channel, which the queue follows.
 
-// publicPost creates a published post of The Forge's that anyone reads,
-// changed by change.
 func publicPost(t *testing.T, ctx context.Context, title string, change func(p *models.Post)) *models.Post {
 	t.Helper()
 	forge, err := model.Query[models.Publication]().WhereEq("slug", "forge").First(ctx)

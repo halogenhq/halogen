@@ -25,12 +25,10 @@ import (
 	"demo/tests"
 )
 
-// everyone lets every member of the fixture panel do what it decides.
 func everyone() auth.Ability[models.User] {
 	return func(context.Context, *models.User) error { return nil }
 }
 
-// staffOnly lets every member but the authors do what it decides.
 func staffOnly() auth.Ability[models.User] {
 	return func(_ context.Context, user *models.User) error {
 		if user.Role == models.RoleAuthor {
@@ -40,24 +38,18 @@ func staffOnly() auth.Ability[models.User] {
 	}
 }
 
-// open is the policy of a fixture resource, which every member may do
-// everything with.
 func open[M any]() halogen.Policy[M, models.User] {
 	each := func(*M) auth.Ability[models.User] { return everyone() }
 
 	return halogen.Policy[M, models.User]{ViewAny: everyone, Create: everyone, Update: each, Delete: each, Reorder: everyone}
 }
 
-// fixture starts The Forge on its seed with a panel at /fixture that lists
-// resources.
 func fixture(t *testing.T, resources ...halogen.PanelResource[models.User]) *laraveltest.Client {
 	t.Helper()
 
 	return serve(t, halogen.NewPanel("fixture", everyone).Resources(resources...))
 }
 
-// serve starts The Forge on its seed with panel, drawn by the fixture
-// renderer.
 func serve(t *testing.T, panel *halogen.Panel[models.User]) *laraveltest.Client {
 	t.Helper()
 	renderer := halogentest.NewFixtureRenderer()
@@ -68,7 +60,7 @@ func serve(t *testing.T, panel *halogen.Panel[models.User]) *laraveltest.Client 
 	}))
 }
 
-// forgeSections are The Forge's sections, of the title whose ID is 1.
+// They belong to the title whose ID is 1.
 func forgeSections(r *halogen.Resource[models.Category, models.User]) *halogen.Resource[models.Category, models.User] {
 	return r.Policy(open[models.Category]()).
 		QueryFunc(func(query *model.Builder[models.Category], _ *models.User) *model.Builder[models.Category] {
@@ -162,8 +154,7 @@ func TestAReadOnlyTableRefusesItsReorder(t *testing.T) {
 	tests.As(t, client, models.RoleEditor).WithoutRedirects().Get("/fixture/categories").AssertOK().AssertProp("resource.table.reorderable", true)
 }
 
-// venue is a fixture of a venue with the count of its meetups, which the
-// View page's infolist shows.
+// The View page's infolist shows the count of its meetups.
 type venue struct {
 	ID           int64    `json:"id"`
 	Name         string   `json:"name"`
@@ -171,7 +162,6 @@ type venue struct {
 	MeetupsCount *int64   `json:"meetups_count,omitzero" model:"count"`
 }
 
-// meetup is a fixture of a meetup at a venue.
 type meetup struct {
 	ID      int64  `json:"id"`
 	VenueID *int64 `json:"venue_id"`

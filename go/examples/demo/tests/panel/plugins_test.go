@@ -25,8 +25,7 @@ import (
 	"redirects"
 )
 
-// redirectsSchemas are the schemas of the Redirects plugin's components'
-// props, which the plugin's module carries beside its bundle.
+// The plugin's module carries them beside its bundle.
 var redirectsSchemas = os.DirFS("../../plugins/redirects/resources/js/halogen")
 
 func TestTheRedirectsPluginConforms(t *testing.T) {
@@ -108,8 +107,6 @@ func TestWritersReadTheRedirectsBannerOnPostEditPagesAndGuestsGetNone(t *testing
 	client.Client.NewBrowser().Get("/admin/login").AssertOK().AssertPropMissing("panel.renderHooks")
 }
 
-// sidebarItem returns the sidebar's item labeled label that role sees, and
-// the label of its group.
 func sidebarItem(t *testing.T, browser *webtest.Client, label string) (*schema.NavigationItem, string) {
 	t.Helper()
 	for group, desk := range sidebar(t, browser.Get("/admin/forge").AssertOK()) {

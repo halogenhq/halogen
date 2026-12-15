@@ -16,10 +16,8 @@ import (
 	"demo/tests"
 )
 
-// posts is The Forge's posts list.
 var posts = halogentest.ResourceAt("/admin/forge/posts")
 
-// tutorials returns the key of The Forge's Tutorials section.
 func tutorials(t *testing.T, client *laraveltest.Client) int64 {
 	t.Helper()
 	ctx := client.Context()

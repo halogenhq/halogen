@@ -20,7 +20,6 @@ import (
 	"demo/tests"
 )
 
-// reverb is The Forge as it runs with Reverb.
 var reverb = laraveltest.Env(map[string]string{
 	"BROADCAST_CONNECTION": "reverb",
 	"REVERB_APP_ID":        "forge",
@@ -31,9 +30,7 @@ var reverb = laraveltest.Env(map[string]string{
 	"REVERB_SCHEME":        "https",
 })
 
-// subscribe returns the answer of the endpoint at endpoint, such as
-// /admin/forge/broadcasting/auth, to browser's subscription to channel, with
-// its private- or presence- prefix.
+// channel has its private- or presence- prefix, and endpoint is such as /admin/forge/broadcasting/auth.
 func subscribe(browser *webtest.Client, endpoint, channel string) *webtest.Response {
 	return browser.WithoutRedirects().PostJSON(endpoint, map[string]any{"socket_id": "1234.5678", "channel_name": channel})
 }
@@ -258,8 +255,6 @@ func TestAGuestSubscribesToNothing(t *testing.T) {
 	}
 }
 
-// postOf returns the first post of the staff member who first took role,
-// under the title whose slug is title.
 func postOf(t *testing.T, ctx context.Context, role models.Role, title string) models.Post {
 	t.Helper()
 	publication, err := model.Query[models.Publication]().WhereEq("slug", title).First(ctx)

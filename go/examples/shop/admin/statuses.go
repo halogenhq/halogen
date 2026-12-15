@@ -6,8 +6,7 @@ import (
 	"halogenhq.dev/halogen/table"
 )
 
-// status is an enum that the panel shows with its label, color and icon
-// wherever it shows it, as a product's and an order's statuses.
+// A product's and an order's statuses each implement it.
 type status interface {
 	~string
 	Label() string
@@ -15,7 +14,6 @@ type status interface {
 	Icon() schema.Icon
 }
 
-// statusOptions are statuses as a filter offers them.
 func statusOptions[S status](statuses []S) []schema.SelectOption {
 	options := make([]schema.SelectOption, 0, len(statuses))
 	for _, s := range statuses {
@@ -25,7 +23,6 @@ func statusOptions[S status](statuses []S) []schema.SelectOption {
 	return options
 }
 
-// statusLabels are the labels of statuses, as a list's badge shows them.
 func statusLabels[S status](statuses []S) []schema.ValueLabel {
 	labels := make([]schema.ValueLabel, 0, len(statuses))
 	for _, s := range statuses {
@@ -35,7 +32,6 @@ func statusLabels[S status](statuses []S) []schema.ValueLabel {
 	return labels
 }
 
-// statusColors are the colors of statuses, as a list's badge shows them.
 func statusColors[S status](statuses []S) []schema.ValueColor {
 	colors := make([]schema.ValueColor, 0, len(statuses))
 	for _, s := range statuses {
@@ -45,8 +41,7 @@ func statusColors[S status](statuses []S) []schema.ValueColor {
 	return colors
 }
 
-// statusButtonColors are the colors of statuses by their values, as a form's
-// buttons show the chosen one.
+// By their values, as a form's buttons read them.
 func statusButtonColors[S status](statuses []S) map[string]schema.Color {
 	colors := make(map[string]schema.Color, len(statuses))
 	for _, s := range statuses {
@@ -56,8 +51,7 @@ func statusButtonColors[S status](statuses []S) map[string]schema.Color {
 	return colors
 }
 
-// statusIcons are the icons of statuses by their values, as a form's buttons
-// show them.
+// By their values, as a form's buttons read them.
 func statusIcons[S status](statuses []S) map[string]schema.Icon {
 	icons := make(map[string]schema.Icon, len(statuses))
 	for _, s := range statuses {

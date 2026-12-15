@@ -19,8 +19,7 @@ import (
 	"demo/tests"
 )
 
-// invitee returns a new author at The Forge who hasn't verified their
-// address, and logs in with the password "password".
+// Their address isn't verified, and the password is "password".
 func invitee(t *testing.T, client *laraveltest.Client) *models.User {
 	t.Helper()
 	ctx := client.Context()

@@ -18,7 +18,6 @@ var layouts = []string{
 	"Step", "Tab", "Tabs", "Text", "UnorderedList", "Wizard",
 }
 
-// components calls found with every object under value that names its component.
 func components(value any, found func(name string, object map[string]any)) {
 	switch value := value.(type) {
 	case map[string]any:

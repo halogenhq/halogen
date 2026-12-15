@@ -24,8 +24,6 @@ type comment struct {
 	Writer   *writer `json:"writer,omitzero" model:"belongs_to"`
 }
 
-// approve is an action on comments whose modal shows what content gives
-// the comment.
 type approve struct {
 	content func(c *comment) *entries.Infolist
 }
@@ -40,12 +38,10 @@ func (approve) Handle(context.Context, *comment, *writer, struct{}) (*action.Res
 	return action.None(), nil
 }
 
-// approveAll is approve over each selected comment.
 type approveAll struct{ approve }
 
 func (approveAll) Handle(context.Context, *comment, *writer, struct{}) error { return nil }
 
-// tidy is approve on no record.
 type tidy struct{}
 
 func (tidy) Definition(d *action.Definition[struct{}, struct{}]) *action.Definition[struct{}, struct{}] {
@@ -58,7 +54,6 @@ func (tidy) Handle(context.Context, *writer, struct{}) (*action.Result, error) {
 	return action.None(), nil
 }
 
-// quote is approve beside a field of the comment's form.
 type quote struct{}
 
 func (quote) Definition(d *action.Definition[comment, struct{}]) *action.Definition[comment, struct{}] {

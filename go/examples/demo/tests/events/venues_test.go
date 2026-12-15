@@ -19,7 +19,6 @@ import (
 	"demo/tests"
 )
 
-// venue returns a venue's input, as the venue form sends it.
 func venue(name, city string, fields map[string]any) map[string]any {
 	input := map[string]any{"name": name, "capacity": 80, "address": "12 Lý Thái Tổ", "city": city, "country_code": "VN"}
 	maps.Copy(input, fields)
@@ -27,7 +26,6 @@ func venue(name, city string, fields map[string]any) map[string]any {
 	return input
 }
 
-// venueNamed returns the venue called name.
 func venueNamed(t *testing.T, client *laraveltest.Client, name string) models.Venue {
 	t.Helper()
 	found, err := model.Query[models.Venue]().WhereEq("name", name).First(client.Context())
@@ -38,8 +36,6 @@ func venueNamed(t *testing.T, client *laraveltest.Client, name string) models.Ve
 	return found
 }
 
-// optionForm reads the venue select's edit modal of venue as browser, and
-// the record it starts from.
 func optionForm(t *testing.T, browser *webtest.Client, venue models.Venue) (schema.OptionForm, map[string]jsontext.Value) {
 	t.Helper()
 	answer := browser.Get("/admin/forge/meetups/fields/venue_id/option-form/" + itoa(venue.ID)).AssertOK()

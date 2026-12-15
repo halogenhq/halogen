@@ -32,8 +32,7 @@ func init() {
 	})
 }
 
-// article is a post as its View page shows it, with the media, the sources
-// and the credits that the forms' post leaves out.
+// Beside the forms' post, it has the media, the sources and the credits.
 type article struct {
 	ID           int64                      `json:"id"`
 	Title        string                     `json:"title"`
@@ -62,14 +61,12 @@ type article struct {
 	Author       *staff                     `json:"author,omitzero" model:"belongs_to"`
 }
 
-// event is a meetup of the community, with the talks of its agenda.
 type event struct {
 	ID     int64  `json:"id"`
 	Name   string `json:"name"`
 	Agenda []talk `json:"agenda,omitzero" model:"has_many"`
 }
 
-// talk is a talk of a meetup's agenda.
 type talk struct {
 	ID       int64  `json:"id"`
 	MeetupID int64  `json:"meetup_id"`
@@ -77,7 +74,6 @@ type talk struct {
 	Speaker  string `json:"speaker"`
 }
 
-// infolistOf binds the infolist that build declares over a probe of M.
 func infolistOf[M any](t testing.TB, build func(p *M) *entries.Infolist) schema.Infolist {
 	t.Helper()
 	probe, p := bind.NewProbe[M]()
@@ -89,9 +85,6 @@ func infolistOf[M any](t testing.TB, build func(p *M) *entries.Infolist) schema.
 	return bound.Schema
 }
 
-// infolistSectionActions binds a section's header actions as the View page
-// shows them on a record: the resource's Feature, which every user may run
-// on it, and a URL action with the URL that it opens.
 func infolistSectionActions(t testing.TB) []halogentest.Parts {
 	probe, p := bind.NewProbe[post]()
 	bound, err := entries.New(form.NewSection("Publishing").

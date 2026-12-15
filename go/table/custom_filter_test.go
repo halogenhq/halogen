@@ -13,7 +13,6 @@ import (
 	"halogenhq.dev/halogen/table"
 )
 
-// near is the input of a custom filter, which its component writes.
 type near struct {
 	Venue int64 `json:"venue"`
 	Km    int   `json:"km"`

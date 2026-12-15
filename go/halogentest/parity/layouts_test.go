@@ -90,9 +90,7 @@ func formLayouts(t testing.TB) []halogentest.Parts {
 	}
 }
 
-// layoutOptions builds the cases of forms/layout-options but the two whose
-// section and callout show form actions, which layoutOptionsWithActions
-// places among them.
+// The two whose section and callout show form actions are layoutOptionsWithActions'.
 func layoutOptions(t testing.TB) []halogentest.Parts {
 	return []halogentest.Parts{
 		{Form: new(formOf(t, func(p *post) *form.Form {

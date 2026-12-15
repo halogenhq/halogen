@@ -127,8 +127,6 @@ func Customers() *halogen.Resource[models.Customer, models.User] {
 		})
 }
 
-// hasOrders keeps the customers who placed an order, or for no, those who
-// never did.
 func hasOrders(query *model.Builder[models.Customer], _ *models.User, value bool) *model.Builder[models.Customer] {
 	if value {
 		return query.Has("orders")

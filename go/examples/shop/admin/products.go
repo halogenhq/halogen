@@ -13,9 +13,7 @@ import (
 	"shop/policies"
 )
 
-// slugPattern is what a slug that DeriveFrom writes matches: lowercase
-// letters, marks and digits of any script, between single dashes, as "Café
-// Crème" gives café-crème.
+// As DeriveFrom writes one: "Café Crème" gives café-crème.
 const slugPattern = `^[\p{Ll}\p{Lm}\p{Lo}\p{M}\p{N}]+(?:-[\p{Ll}\p{Lm}\p{Lo}\p{M}\p{N}]+)*$`
 
 // Products is the catalog: a list that searches the products by name, sorts

@@ -166,8 +166,6 @@ func Panel() *halogen.Panel[models.User] {
 		Plugins(redirects.New[models.User](posts, postLinks{}).Cluster(Website))
 }
 
-// avatar returns the URL of a staff member's portrait on the public disk,
-// or none for their initials.
 func avatar(u *models.User) *string {
 	if u.Avatar == nil {
 		return nil
@@ -176,11 +174,7 @@ func avatar(u *models.User) *string {
 	return new("/storage/" + *u.Avatar)
 }
 
-// newsroom returns the panel's resources in the sidebar's order, each at its
-// desk: the posts first in the Newsroom, with the categories that file them
-// under their item, the tags, which editors reach through posts, the meetups, with
-// their agenda under each meetup, and their venues at Events, the subscribers and the newsletter's issues at Audience,
-// and the staff in Administration.
+// In the sidebar's order.
 func newsroom(posts *halogen.Resource[models.Post, models.User], meetups *halogen.Resource[models.Meetup, models.User], agenda *halogen.Resource[models.AgendaItem, models.User]) []halogen.PanelResource[models.User] {
 	return []halogen.PanelResource[models.User]{
 		posts,
@@ -203,8 +197,7 @@ func newsroom(posts *halogen.Resource[models.Post, models.User], meetups *haloge
 	}
 }
 
-// locale returns the staff member's language, or else a guest's browser's
-// first, such as vi-VN, which Halogen matches to the vi messages.
+// Halogen matches a browser's vi-VN to the vi messages.
 func locale(r *web.Request, user *models.User) (string, error) {
 	if user != nil {
 		return user.Locale, nil

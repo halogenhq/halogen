@@ -23,9 +23,7 @@ type LinksOverview struct {
 	Kept      int    `json:"kept"`
 }
 
-// checkLinkPage is where a link leads, for the staff who answer a reader
-// whose link no longer works: the header's Check a link takes the link as
-// the reader pasted it.
+// For the staff who answer a reader whose link no longer works, as the reader pasted it.
 func checkLinkPage[U User]() *halogen.Page[LinksOverview, U] {
 	return halogen.NewPage[LinksOverview, U]("Check a link", ViewAny[U]).
 		AccessAbility("RedirectPolicy::view_any").
@@ -111,7 +109,6 @@ func PathOf(link string) string {
 	return path
 }
 
-// configOf returns the plugin's settings that the application installed.
 func configOf(ctx context.Context) *Config {
 	return laravel.ServicesOf[*Config](ctx)
 }

@@ -12,8 +12,6 @@ import (
 	"demo/models"
 )
 
-// subscribed is when a reader subscribed, which the audience's trends
-// bucket them by.
 func subscribed(s *models.Subscriber) *time.Time { return &s.CreatedAt }
 
 // NewSubscribers is the readers who subscribed each day of the filters'
@@ -50,7 +48,7 @@ const (
 	GrowthPeriodYearly   GrowthPeriod = "yearly"
 )
 
-// growthPeriods are the periods in the filter's order, the default first.
+// The default first.
 var growthPeriods = []GrowthPeriod{GrowthPeriodLastYear, GrowthPeriodYearly}
 
 // Label returns the period's label.

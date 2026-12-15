@@ -28,7 +28,7 @@ import (
 // stay open. The publisher doesn't bill itself, so the reference app places
 // no billing.
 
-// subscriptions bills the titles at a portal, and confirms The Forge alone.
+// It confirms The Forge alone.
 type subscriptions struct{}
 
 func (subscriptions) Billing(_ *web.Request, publication *models.Publication) *web.Response {
@@ -39,12 +39,10 @@ func (subscriptions) IsSubscribed(_ context.Context, publication *models.Publica
 	return publication.Slug == "forge", nil
 }
 
-// styleGuide is the fixture panel's page that stays open without a
-// subscription.
+// It stays open without a subscription.
 type styleGuide struct{}
 
-// billedDesk returns the fixture panel, which requires a subscription but
-// of its sections and its style guide.
+// Its sections and its style guide need no subscription.
 func billedDesk() *halogen.Panel[models.User] {
 	return halogen.NewPanel("press", policies.ViewPanel).Renderer(react.New()).
 		Tenant[models.Publication]().
@@ -137,9 +135,8 @@ func TestTheBillingPageAndTheLogoutStayOpen(t *testing.T) {
 	editor.PostJSON("/press/logout", map[string]any{}).AssertFound()
 }
 
-// eventsDesk returns a fixture panel that requires a subscription but of
-// its meetups, whose agenda follows the panel. The meetups' venue select
-// needs the venues, and their map the asset module's components.
+// Its meetups need no subscription, and the agenda follows the panel. The meetups' venue select needs the venues, and
+// their map the asset module's components.
 func eventsDesk() *halogen.Panel[models.User] {
 	renderer := react.New()
 	meetups := admin.Meetups().WithoutTenantSubscription()

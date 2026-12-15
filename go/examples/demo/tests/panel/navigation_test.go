@@ -15,8 +15,7 @@ import (
 	"demo/tests"
 )
 
-// sidebar returns the groups of the sidebar that a page shares, by label,
-// the group without one under "".
+// The group without a label is under "".
 func sidebar(t *testing.T, page *webtest.Response) map[string]schema.NavigationGroup {
 	t.Helper()
 	groups := map[string]schema.NavigationGroup{}
@@ -31,7 +30,6 @@ func sidebar(t *testing.T, page *webtest.Response) map[string]schema.NavigationG
 	return groups
 }
 
-// urls returns the URLs of items, in their order.
 func urls(items []schema.NavigationItem) []string {
 	var found []string
 	for _, item := range items {
@@ -118,11 +116,9 @@ func TestThePanelAsksBeforeLeavingUnsavedChanges(t *testing.T) {
 		AssertProp("panel.unsavedChangesAlerts", true)
 }
 
-// pageScript is the script that holds a full visit's page.
 var pageScript = regexp.MustCompile(`(?s)<script data-page="app" type="application/json">(.*?)</script>`)
 
-// onceProps returns the version of a full visit's page and its once props'
-// keys by the prop that each keeps.
+// The once props' keys are by the prop that each keeps.
 func onceProps(t *testing.T, page *webtest.Response) (string, map[string]string) {
 	t.Helper()
 	match := pageScript.FindStringSubmatch(page.Body)

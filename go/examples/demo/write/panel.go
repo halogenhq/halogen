@@ -78,8 +78,7 @@ func Panel() *halogen.Panel[models.User] {
 		Theme("/build/halogen/theme.css")
 }
 
-// locale returns the writer's own choice, apart from the staff panel's
-// language, or else the one that this browser keeps.
+// A writer's own choice, apart from the staff panel's language.
 func locale(r *web.Request, user *models.User) (string, error) {
 	if user != nil && user.PortalLocale != nil {
 		return *user.PortalLocale, nil
@@ -88,21 +87,16 @@ func locale(r *web.Request, user *models.User) (string, error) {
 	return i18n.ChosenLocale(r), nil
 }
 
-// saveLocale keeps the language that a writer chooses in the user menu on
-// their account.
 func saveLocale(ctx context.Context, user *models.User, locale string) error {
 	return model.Update(ctx, user, db.Values{"portal_locale": locale})
 }
 
-// byline is what a freelance writer signs up with, beside the password that
-// the panel asks for.
+// Beside the password that the panel asks for.
 type byline struct {
 	Name  string `json:"name"`
 	Email string `json:"email"`
 }
 
-// signUpForm is the portal's sign-up, where a freelance writer opens their
-// account with their name, email and password.
 func signUpForm(p *byline) *form.Form {
 	return form.New(
 		form.NewCallout(Words.Label(PortalSignUpHeading)).Description(Words.Label(PortalSignUpNotice)).Status(schema.StatusInfo),
@@ -111,10 +105,8 @@ func signUpForm(p *byline) *form.Form {
 	).Columns(1)
 }
 
-// registerContributor opens a freelance writer's account: a contributor of
-// no publication, whom the panel holds on its email verification prompt
-// until they open its link, and whom an editor adds to the titles they write
-// for. An address opens one account, whatever its case.
+// A contributor of no publication, whom an editor adds to the titles they write for. An address opens one account,
+// whatever its case.
 func registerContributor(ctx context.Context, data byline, password string) (*models.User, error) {
 	email := strings.ToLower(strings.TrimSpace(data.Email))
 	if err := admin.AvailableAddress(ctx, email); err != nil {

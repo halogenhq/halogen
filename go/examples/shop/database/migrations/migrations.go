@@ -60,8 +60,7 @@ var All = []db.Migration{
 
 //#region deployment/workers/3
 
-// workflowTables creates the tables where the workflows keep their runs,
-// which the imports run in.
+// The imports run in workflows.
 var workflowTables = db.Migration{Name: "2026_12_10_019001_create_workflow_tables", Run: workflow.CreateTables}
 
 //#endregion deployment/workers/3
@@ -197,9 +196,7 @@ func createOrderItemsTable(ctx context.Context) error {
 
 //#region tutorial/ship/3
 
-// indexTheListsAndRelations adds the indexes that halogen:doctor asks of the
-// panel: the key of each relation, which the counts, the filters and the
-// items manager look records up by, and each column that a list sorts by.
+// What halogen:doctor asks of the panel: the key of each relation, and each column that a list sorts by.
 func indexTheListsAndRelations(ctx context.Context) error {
 	for _, indexed := range []struct {
 		table   string
@@ -268,8 +265,6 @@ func createProductTagTable(ctx context.Context) error {
 	})
 }
 
-// addColorAndImageToCategoriesTable adds a shelf's accent color and its
-// banner's path.
 func addColorAndImageToCategoriesTable(ctx context.Context) error {
 	return schema.Alter(ctx, "categories", func(table *schema.Blueprint) {
 		table.String("color").Length(32).Nullable()
@@ -277,9 +272,6 @@ func addColorAndImageToCategoriesTable(ctx context.Context) error {
 	})
 }
 
-// addSaleAndManualToProductsTable adds a product's sale, its price and the
-// times it runs between, and its manual's file and the name it was uploaded
-// under.
 func addSaleAndManualToProductsTable(ctx context.Context) error {
 	return schema.Alter(ctx, "products", func(table *schema.Blueprint) {
 		table.Decimal("sale_price", 10, 2).Nullable()
@@ -313,9 +305,7 @@ func addStockLevelsToProductsTable(ctx context.Context) error {
 	})
 }
 
-// addListingDetailsToProductsTable adds what the store page shows of a
-// product beyond its description: the words its search matches, its
-// specifications, and the JSON-LD that search engines read.
+// The words its search matches, its specifications, and the JSON-LD that search engines read.
 func addListingDetailsToProductsTable(ctx context.Context) error {
 	return schema.Alter(ctx, "products", func(table *schema.Blueprint) {
 		table.Text("keywords").Nullable()
@@ -324,8 +314,6 @@ func addListingDetailsToProductsTable(ctx context.Context) error {
 	})
 }
 
-// addTagsAndAddressesToCustomersTable adds the labels the team gives a
-// customer and the addresses they ship to, as JSON lists.
 func addTagsAndAddressesToCustomersTable(ctx context.Context) error {
 	return schema.Alter(ctx, "customers", func(table *schema.Blueprint) {
 		table.JSON("tags").Nullable()
@@ -345,23 +333,18 @@ func addDeletedAtToProductsTable(ctx context.Context) error {
 	})
 }
 
-// addColorsToProductsTable adds the colors a product comes in, as CSS
-// colors.
 func addColorsToProductsTable(ctx context.Context) error {
 	return schema.Alter(ctx, "products", func(table *schema.Blueprint) {
 		table.JSON("colors").Nullable()
 	})
 }
 
-// addContactChannelsToCustomersTable adds how a customer agreed to be
-// contacted about their orders.
 func addContactChannelsToCustomersTable(ctx context.Context) error {
 	return schema.Alter(ctx, "customers", func(table *schema.Blueprint) {
 		table.JSON("contact_channels").Nullable()
 	})
 }
 
-// addCostToProductsTable adds what the shop pays its supplier for a product.
 func addCostToProductsTable(ctx context.Context) error {
 	return schema.Alter(ctx, "products", func(table *schema.Blueprint) {
 		table.Decimal("cost", 10, 2).Nullable()
@@ -425,9 +408,7 @@ func createSavedViewsTable(ctx context.Context) error {
 
 //#region deployment/workers/4
 
-// createImportedRowsTable creates the rows that each running import has
-// written, which each write records in its own transaction, so that a chunk
-// of the import that runs again skips them.
+// Each write records its row in its own transaction, so a chunk of the import that runs again skips them.
 func createImportedRowsTable(ctx context.Context) error {
 	return schema.Create(ctx, "imported_rows", func(table *schema.Blueprint) {
 		table.String("import_id").Length(26)

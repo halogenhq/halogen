@@ -24,7 +24,7 @@ import (
 	"shop/tests"
 )
 
-// completeDashboard adds what Shop's orders need beside the example's resources.
+// Shop's orders need them beside the example's resources.
 func completeDashboard(panel *halogen.Panel[models.User]) *halogen.Panel[models.User] {
 	return panel.DatabaseNotifications(shop.Notifications).Resources(shop.Customers(), shop.OrderItems(), shop.Products(), shop.Categories(), shop.Tags())
 }

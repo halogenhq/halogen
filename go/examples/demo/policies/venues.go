@@ -42,7 +42,6 @@ func ViewVenueDetails() auth.Ability[models.User] {
 	}
 }
 
-// books allows the community team, and denies the rest.
 func books(_ context.Context, user *models.User) error {
 	if user.Role.CanModerate() {
 		return nil

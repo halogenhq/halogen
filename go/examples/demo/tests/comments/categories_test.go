@@ -48,7 +48,6 @@ func TestTheAccentIsAHexColor(t *testing.T) {
 	}
 }
 
-// category returns The Forge's section with slug.
 func category(t *testing.T, client *laraveltest.Client, slug string) models.Category {
 	t.Helper()
 	ctx := client.Context()

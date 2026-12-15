@@ -397,8 +397,7 @@ func Posts() *halogen.Resource[models.Post, models.User] {
 		RecordSubNavigation(postPages()).PageHeadingFunc(postHeading("posts.subheading"))
 }
 
-// dayFirst reads a day written day first, as 31/12/2026, as the date
-// field reads it.
+// As 31/12/2026.
 func dayFirst(cell string) string {
 	parts := strings.Split(cell, "/")
 	if len(parts) != 3 {
@@ -408,8 +407,7 @@ func dayFirst(cell string) string {
 	return fmt.Sprintf("%s-%02s-%02s", parts[2], parts[1], parts[0])
 }
 
-// savedPost returns the toast of a post's save, which tells whoever saved a
-// live post that readers see it at once, with a link to its View page.
+// Readers see the save of a live post at once, so its toast links to the View page.
 func savedPost(ctx context.Context, posts *halogen.Resource[models.Post, models.User], post *models.Post) *halogen.Notification {
 	body := post.Title
 	if post.Published {
@@ -423,8 +421,7 @@ func savedPost(ctx context.Context, posts *halogen.Resource[models.Post, models.
 	return toast
 }
 
-// publishNow dates a post that a write publishes without a date to now, so
-// that it goes out at once.
+// A post published without a date goes out at once.
 func publishNow(data *form.FormData[models.Post]) {
 	post := data.Record()
 	published, _ := data.Get(&post.Published)
@@ -434,13 +431,11 @@ func publishNow(data *form.FormData[models.Post]) {
 	}
 }
 
-// mine keeps the posts that user writes, the "My posts" toggle.
 func mine(query *model.Builder[models.Post], user *models.User) *model.Builder[models.Post] {
 	return query.WhereEq("user_id", user.ID)
 }
 
-// hasComments keeps the posts that readers answered, or with false the ones
-// still waiting for a first comment, without the comments in the trash.
+// Without the comments in the trash.
 func hasComments(query *model.Builder[models.Post], _ *models.User, answered bool) *model.Builder[models.Post] {
 	kept := func(comments *model.Builder[models.Comment]) *model.Builder[models.Comment] {
 		return comments.WhereNull("deleted_at")
@@ -459,7 +454,6 @@ type ReadingTime struct {
 	Max *int32 `json:"max"`
 }
 
-// readingTime keeps the posts that read within input's minutes.
 func readingTime(query *model.Builder[models.Post], _ *models.User, input *ReadingTime) *model.Builder[models.Post] {
 	if input.Min != nil {
 		query = query.WhereGe("reading_time", *input.Min)
@@ -471,8 +465,6 @@ func readingTime(query *model.Builder[models.Post], _ *models.User, input *Readi
 	return query
 }
 
-// readingTimeChips says what the reading time filter keeps, a chip for each
-// bound that clears it alone.
 func readingTimeChips(input *ReadingTime) []*table.Indicator {
 	var chips []*table.Indicator
 	if input.Min != nil {
@@ -485,8 +477,6 @@ func readingTimeChips(input *ReadingTime) []*table.Indicator {
 	return chips
 }
 
-// scheduled keeps the posts whose publication waits for a time still to
-// come, the "Scheduled" tab.
 func scheduled(query *model.Builder[models.Post], _ *models.User) *model.Builder[models.Post] {
 	return query.WhereGt("published_at", time.Now())
 }
@@ -507,8 +497,7 @@ type PublishInput struct {
 // changed since is refused with "The post changed since you opened it",
 // publishing nothing.
 type Publish struct {
-	// posts is the posts resource, whose pages the toast and the author's
-	// notification open.
+	// The toast and the author's notification open its pages.
 	posts *halogen.Resource[models.Post, models.User]
 }
 
@@ -583,8 +572,7 @@ func (p Publish) Handle(ctx context.Context, post *models.Post, user *models.Use
 		Actions(halogen.NewNotificationAction("View post").URL(view))), nil
 }
 
-// openThePost returns notification about post, with its headline and a link
-// to its edit page that marks the notification read.
+// The link marks the notification read.
 func openThePost(ctx context.Context, posts *halogen.Resource[models.Post, models.User], notification *halogen.Notification, post *models.Post) (*halogen.Notification, error) {
 	edit, err := posts.EditURL(ctx, post)
 	if err != nil {
@@ -598,8 +586,6 @@ func openThePost(ctx context.Context, posts *halogen.Resource[models.Post, model
 		Actions(halogen.NewNotificationAction("Open the post").URL(edit).MarkAsRead()), nil
 }
 
-// publish returns Publish on the posts resource, whose modal offers to
-// schedule the post instead.
 func publish(posts *halogen.Resource[models.Post, models.User]) *action.RecordAction[models.Post, models.User, PublishInput] {
 	return action.NewRecordAction(Publish{posts: posts}).ExtraFooterAction(SchedulePost{})
 }
@@ -683,8 +669,7 @@ func (PublishSelected) Handle(ctx context.Context, post *models.Post, _ *models.
 	return model.Update(ctx, post, db.Values{"published": true, "published_at": date.Now(ctx).UTC(), "lock_version": nextVersion})
 }
 
-// nextVersion counts a write of a post that no form saves in its
-// lock_version, in the write's own statement.
+// In the write's own statement.
 var nextVersion = db.Raw("lock_version + 1")
 
 // PublishNow turns a post's Published switch on and dates it now, from the
@@ -740,9 +725,7 @@ func PostTags() *halogen.RelationManager[models.Post, models.Tag, models.User] {
 		ToolbarActions(action.NewDetachBulkAction())
 }
 
-// reuseTag creates the tag that an editor types on a post, unless the
-// post's title has one by its handle, or else by its name, which the post
-// takes rather than a second one.
+// The post takes the title's own tag of the handle or the name rather than a second one.
 func reuseTag(ctx context.Context, tag *models.Tag) (*models.Tag, error) {
 	tag.Handle = strings.ToLower(tag.Handle)
 	for _, match := range [][2]string{{"handle", tag.Handle}, {"name", tag.Name}} {
@@ -761,8 +744,7 @@ func reuseTag(ctx context.Context, tag *models.Tag) (*models.Tag, error) {
 	return tag, model.Create(ctx, tag)
 }
 
-// openOriginal opens the page where a syndicated post first ran, in a new
-// tab, on the posts that the posts import gave a canonical URL.
+// The posts import gives a syndicated post its canonical URL.
 func openOriginal() *action.URLAction[models.Post] {
 	return action.NewURLAction[models.Post]("Open original").
 		Icon(schema.IconExternalLink).
@@ -775,7 +757,6 @@ func openOriginal() *action.URLAction[models.Post] {
 		OpenURLInNewTab()
 }
 
-// uniqueSlug refuses a post whose address another post of its title has.
 func uniqueSlug(ctx context.Context, post *models.Post) error {
 	taken, err := model.Query[models.Post]().
 		WhereEq("publication_id", post.PublicationID).
@@ -789,8 +770,7 @@ func uniqueSlug(ctx context.Context, post *models.Post) error {
 	return web.Errorf(http.StatusConflict, "Another post already has the address \"%s\". Choose another title.", post.Slug)
 }
 
-// subcategories returns the children of the post's section, which its
-// subsection is one of, among the sections of the request's title.
+// Among the sections of the request's title.
 func subcategories(ctx context.Context, parents []string) ([]schema.SelectOption, error) {
 	title, ok := tenancy.Key[int64](ctx)
 	if !ok {
@@ -815,10 +795,8 @@ func subcategories(ctx context.Context, parents []string) ([]schema.SelectOption
 	return options, nil
 }
 
-// workflow is the posts' stages, in the workflow's order.
 var workflow = []models.Stage{models.StagePitch, models.StageDraft, models.StageInReview, models.StageReady}
 
-// pinned shows a pin before the title of a post that the home page pins.
 func pinned(p *models.Post) schema.Icon {
 	if p.Featured {
 		return schema.IconPin
@@ -827,7 +805,6 @@ func pinned(p *models.Post) schema.Icon {
 	return ""
 }
 
-// stageColors returns the color of each stage's button, by its value.
 func stageColors() map[string]schema.Color {
 	colors := map[string]schema.Color{}
 	for _, stage := range workflow {
@@ -837,7 +814,6 @@ func stageColors() map[string]schema.Color {
 	return colors
 }
 
-// stageIcons returns the icon of each stage's button, by its value.
 func stageIcons() map[string]schema.Icon {
 	icons := map[string]schema.Icon{}
 	for _, stage := range workflow {
@@ -847,8 +823,6 @@ func stageIcons() map[string]schema.Icon {
 	return icons
 }
 
-// visibilityDescriptions returns who reads a post of each visibility, by its
-// value.
 func visibilityDescriptions() map[string]string {
 	descriptions := map[string]string{}
 	for _, visibility := range []models.Visibility{models.VisibilityPublic, models.VisibilityMembers, models.VisibilityPrivate} {
@@ -863,7 +837,6 @@ func visibilityDescriptions() map[string]string {
 // filed before takes the feed's title and teaser.
 type SyncPartnerFeed struct{}
 
-// feedArticle is an article of the partners' feed.
 type feedArticle struct {
 	Title string `json:"title"`
 	// URL is where the article first ran, which files it: the post that
@@ -933,8 +906,7 @@ func (SyncPartnerFeed) Handle(ctx context.Context, user *models.User, _ struct{}
 // and in the contributors' portal.
 const MaxDrafts = 20
 
-// capDrafts refuses a writer a post past their MaxDrafts unpublished ones;
-// the editors' drafts are the magazine's own.
+// The editors' drafts are the magazine's own.
 func capDrafts(ctx context.Context) error {
 	user := auth.User[models.User](ctx)
 	if !user.Role.IsWriter() {

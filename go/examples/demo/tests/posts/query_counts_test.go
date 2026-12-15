@@ -21,15 +21,12 @@ import (
 // such as the bell's, the sidebar's badges' or the weekly chart's, runs only
 // its own prop's queries, and reads none of the list's records.
 
-// queryLog holds the SQL of the queries that The Forge runs, in lowercase
-// with its identifiers unquoted, so that one assertion fits every engine.
+// In lowercase with its identifiers unquoted, so that one assertion fits every engine.
 type queryLog struct {
 	mu  sync.Mutex
 	sql []string
 }
 
-// listening returns a log of The Forge's queries and the option that keeps
-// it, through the application's query listener.
 func listening() (*queryLog, laraveltest.Option) {
 	log := &queryLog{}
 
@@ -43,9 +40,7 @@ func listening() (*queryLog, laraveltest.Option) {
 	})
 }
 
-// take returns the reads since the last take, but the two that open every
-// request under The Forge: the title by its slug, and the user's place on
-// its staff.
+// It leaves out the two reads that open every request: the title by its slug, and the user's place on its staff.
 func (l *queryLog) take() []string {
 	l.mu.Lock()
 	defer l.mu.Unlock()
@@ -55,8 +50,6 @@ func (l *queryLog) take() []string {
 	return taken
 }
 
-// assertRead asserts that the reads since the last take read tables, each
-// table at least once, and no other table.
 func (l *queryLog) assertRead(t *testing.T, tables ...string) {
 	t.Helper()
 	queries := l.take()
@@ -72,13 +65,10 @@ func (l *queryLog) assertRead(t *testing.T, tables ...string) {
 	}
 }
 
-// names reports whether sql names table as a table of its own.
 func reads(sql, table string) bool {
 	return regexp.MustCompile(`(from|join) ` + regexp.QuoteMeta(table) + `\b`).MatchString(sql)
 }
 
-// postsList returns the log of The Forge's queries and the posts list as
-// an editor sees it.
 func postsList(t *testing.T) (*queryLog, *webtest.Response) {
 	log, listen := listening()
 	client := tests.New(t, listen)

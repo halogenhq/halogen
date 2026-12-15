@@ -25,9 +25,7 @@ const (
 // Check a link.
 var Website = halogen.NewCluster("Website").NavigationIcon(schema.IconGlobe).NavigationGroup(deskAdministration)
 
-// desks returns the magazine's four desks. Every desk folds away: each role
-// works at one or two of them. Most staff work at the first desks, so
-// Administration starts collapsed.
+// Each role works at one or two desks, and most at the first ones, so Administration starts collapsed.
 func desks() []*navigation.Group {
 	return []*navigation.Group{
 		navigation.NewGroup(deskNewsroom).Icon(schema.IconNewspaper).Collapsible(),
@@ -37,9 +35,6 @@ func desks() []*navigation.Group {
 	}
 }
 
-// sidebarItems returns the panel's own items beside its resources': a new
-// post, which writers start from wherever they are, and the website's
-// analytics, which the editors read on its own site.
 func sidebarItems(posts *halogen.Resource[models.Post, models.User]) []*navigation.Item[models.User] {
 	return []*navigation.Item[models.User]{
 		navigation.NewItem[models.User]("New post").
@@ -58,9 +53,7 @@ func sidebarItems(posts *halogen.Resource[models.Post, models.User]) []*navigati
 	}
 }
 
-// userMenuLinks returns the user menu's links: the magazine's style guide,
-// for the staff who write and edit, and the contributors' portal, where
-// writers pitch and draft, which their session opens as it is.
+// The contributors' portal opens as it is, on the staff member's session.
 func userMenuLinks() []*navigation.MenuItem[models.User] {
 	return []*navigation.MenuItem[models.User]{
 		navigation.NewMenuItem[models.User]("Style guide").

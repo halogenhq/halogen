@@ -19,8 +19,7 @@ import (
 	"redirects"
 )
 
-// section is a section of the seed: its name, its parent's and its accent,
-// parents first.
+// Parents come first.
 type section struct {
 	name   string
 	parent string
@@ -37,7 +36,6 @@ var categories = []section{
 	{"Opinion", "", "#db2777"},
 }
 
-// tag is a tag of the seed: its name and handle.
 type tag struct {
 	name   string
 	handle string
@@ -58,8 +56,6 @@ var tags = []tag{
 	{"Open Source", "opensource"},
 }
 
-// subject is what the magazine writes about: the subject, its section and
-// subsection, and its tags.
 type subject struct {
 	name       string
 	section    string
@@ -97,7 +93,6 @@ var anvilTags = []tag{
 	{"KiCad", "kicad"},
 }
 
-// story is a post of The Anvil.
 type story struct {
 	title      string
 	teaser     string
@@ -107,8 +102,7 @@ type story struct {
 	published  bool
 }
 
-// anvilPosts are The Anvil's posts, oldest first: four out, and two in
-// review.
+// Oldest first.
 var anvilPosts = []story{
 	{
 		"Rust on the ESP32-C6, a field guide", "From a blinking LED to Wi-Fi, without leaving Rust.",
@@ -138,7 +132,6 @@ var anvilPosts = []story{
 	},
 }
 
-// angles are how a headline frames its subject, with the teaser under it.
 var angles = [][2]string{
 	{"%s in practice", "What changes when %s meets a real codebase, and what doesn't."},
 	{"A field guide to %s", "Everything a working team needs to know about %s, in one place."},
@@ -147,7 +140,7 @@ var angles = [][2]string{
 	{"The case for %s", "Why The Forge thinks %s deserves your next sprint."},
 }
 
-// writers are the writers, in the order their posts rotate.
+// In the order their posts rotate.
 var writers = []string{"author@example.com", "contributor@example.com", "editor@example.com", "test@example.com"}
 
 // ArticleImages puts the meetup photos on the newsroom's private disk.
@@ -164,7 +157,7 @@ func ArticleImages(ctx context.Context) error {
 	return nil
 }
 
-// covers are the paths of the licensed covers on the private local disk.
+// On the private local disk.
 var covers = []string{
 	"covers/rust-release.jpg",
 	"covers/postgres-tuning.jpg",
@@ -172,7 +165,6 @@ var covers = []string{
 	"covers/hanoi-meetup.jpg",
 }
 
-// reader is a reader who comments: their name and their address's handle.
 type reader struct {
 	name   string
 	handle string
@@ -219,16 +211,10 @@ var spam = []string{
 	"Make $5000 a week from home, no experience needed, click here.",
 }
 
-// postPath is where the website serves a post, before its slug, which the
-// Redirects plugin's old links lead to.
+// The Redirects plugin's old links lead here.
 const postPath = "/posts/"
 
-// newsroom seeds the newsroom of The Forge: the sections, their editors'
-// beats, the tags, 60 posts across the writers (30 of them published, some
-// with licensed covers), a post's review thread, 150 comments in the
-// moderation queue and the old links that the Redirects plugin keeps; then
-// The Anvil's own sections, tags, posts and comments, after The Forge's,
-// whose keys stay those of a seed with one title.
+// The Anvil's rows come after The Forge's, whose keys stay those of a seed with one title.
 func newsroom(ctx context.Context) error {
 	forge, err := title(ctx, "forge")
 	if err != nil {
@@ -341,8 +327,7 @@ func newsroom(ctx context.Context) error {
 	return anvil(ctx, &editor, &admin)
 }
 
-// createSections creates a title's sections, parents first, and returns
-// their keys by name.
+// Parents first.
 func createSections(ctx context.Context, publication int64, sections []section) (map[string]int64, error) {
 	ids := make(map[string]int64, len(sections))
 	for i, s := range sections {
@@ -365,7 +350,6 @@ func createSections(ctx context.Context, publication int64, sections []section) 
 	return ids, nil
 }
 
-// createTags creates a title's tags and returns their keys by name.
 func createTags(ctx context.Context, publication int64, tags []tag) (map[string]int64, error) {
 	ids := make(map[string]int64, len(tags))
 	for _, t := range tags {
@@ -379,7 +363,7 @@ func createTags(ctx context.Context, publication int64, tags []tag) (map[string]
 	return ids, nil
 }
 
-// attachTags tags p with names, in the order the title created its tags.
+// In the order the title created its tags.
 func attachTags(ctx context.Context, p *models.Post, ids map[string]int64, names []string) error {
 	keys := make([]int64, 0, len(names))
 	for _, name := range names {
@@ -390,9 +374,7 @@ func attachTags(ctx context.Context, p *models.Post, ids map[string]int64, names
 	return model.Attach(ctx, p, "tags", keys...)
 }
 
-// post returns the index-th post of The Forge: its subject and angle, writer,
-// stage and dates follow from index, so that each writer has published posts
-// and drafts, and half of all posts are published.
+// Each writer has published posts and drafts, and half of all posts are published.
 func post(
 	ctx context.Context,
 	index int,
@@ -514,8 +496,7 @@ func post(
 	return p
 }
 
-// comments returns count comments on posts, each after its post was
-// published: of 150, 40 pending, 100 approved and 10 spam.
+// Each comes after its post was published: of 150, 40 are pending, 100 approved and 10 spam.
 func comments(count int, posts []models.Post) []models.Comment {
 	rows := make([]models.Comment, count)
 	for index := range rows {
@@ -548,9 +529,7 @@ func comments(count int, posts []models.Post) []models.Comment {
 	return rows
 }
 
-// reviewThread seeds the review thread of Bao's "WebAssembly components in
-// practice", before it ran: he asks his reviewer about a cut, and the editor
-// answers and asks the editor-in-chief, who settles it.
+// Bao asks his reviewer about a cut, and the editor asks the editor-in-chief, who settles it.
 func reviewThread(ctx context.Context, editor, admin *models.User) error {
 	writer, err := member(ctx, "contributor@example.com")
 	if err != nil {
@@ -578,10 +557,7 @@ func reviewThread(ctx context.Context, editor, admin *models.User) error {
 	return err
 }
 
-// message writes a message by author to the discussion of a record of the
-// admin panel, which mentions mentioned, and returns its key: the table's row
-// itself, with the moment it was posted and the ULID of that moment, as The
-// Forge's Rust edition writes it through its model.
+// It writes the table's row itself, with the ULID of the moment it was posted, as The Forge's Rust edition does.
 func message(
 	ctx context.Context,
 	contextType, contextKey string,
@@ -610,9 +586,7 @@ func message(
 	return id, db.Table("halogen_discussion_messages").Insert(ctx, row)
 }
 
-// anvil seeds The Anvil's newsroom: sections of its own, whose News and
-// whose Rust tag share The Forge's names and slugs, its posts by the section
-// editor and the editor-in-chief in turn, and its readers' comments.
+// Its News and its Rust tag share The Forge's names and slugs.
 func anvil(ctx context.Context, editor, admin *models.User) error {
 	title, err := title(ctx, "anvil")
 	if err != nil {

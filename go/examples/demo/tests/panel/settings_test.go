@@ -138,8 +138,7 @@ func TestPurgingTheCacheStartsANewGenerationOfTheWebsitesPages(t *testing.T) {
 	}
 }
 
-// sendTestEmail runs the Settings page's test email from browser, over the
-// form's state with the contact address from.
+// The form's state has the contact address from.
 func sendTestEmail(t *testing.T, browser *webtest.Client, from string) *webtest.Response {
 	t.Helper()
 	response := browser.PostJSON("/admin/forge/website/settings/form-actions/send-test-email", map[string]any{
@@ -207,7 +206,6 @@ func TestAnEditorSendsFiveTestEmailsAnHour(t *testing.T) {
 	sendTestEmail(t, editor, "desk@example.com").AssertOK()
 }
 
-// sidebarHas reports whether panel's sidebar has an item labelled label.
 func sidebarHas(panel schema.Panel, label string) bool {
 	for _, group := range panel.Navigation {
 		for _, item := range group.Items {

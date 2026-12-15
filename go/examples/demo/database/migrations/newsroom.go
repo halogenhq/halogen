@@ -144,9 +144,7 @@ func createCommentsTable(ctx context.Context) error {
 	})
 }
 
-// constrainRedirectsToPosts adds the foreign key from the Redirects
-// plugin's redirects to the posts, which the plugin's own table can't name,
-// so that the database removes a deleted post's kept links.
+// The plugin's own table can't name the posts, so the host's foreign key removes a deleted post's kept links.
 func constrainRedirectsToPosts(ctx context.Context) error {
 	keys, err := schema.ForeignKeys(ctx, "redirects")
 	if err != nil {

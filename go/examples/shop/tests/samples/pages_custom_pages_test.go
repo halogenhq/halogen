@@ -19,7 +19,6 @@ import (
 	"shop/tests"
 )
 
-// stations is the asset module that registers the station's component.
 var stations = fstest.MapFS{"scan-to-ship.js": {Data: []byte("export {};\n")}}
 
 func TestThePackerShipsAScannedOrder(t *testing.T) {

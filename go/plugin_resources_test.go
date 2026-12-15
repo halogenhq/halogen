@@ -16,8 +16,6 @@ import (
 	"halogenhq.dev/halogen/schema"
 )
 
-// pinClipping, syncClippings and archiveClipping are the panel-wide actions of a plugin of these
-// tests, which records what it ran on.
 type pinClipping struct{ ran *[]string }
 
 func (pinClipping) Definition(d *action.Definition[struct{}, struct{}]) *action.Definition[struct{}, struct{}] {
@@ -122,16 +120,14 @@ func TestAPanelRefusesAdditionsThatTakeAResourcesOwnNames(t *testing.T) {
 	}
 }
 
-// featureClipping words its trigger on each record, which a panel-wide
-// action has none of.
+// It words its trigger on each record, which a panel-wide action has none of.
 type featureClipping struct{ pinClipping }
 
 func (featureClipping) Definition(d *action.Definition[struct{}, struct{}]) *action.Definition[struct{}, struct{}] {
 	return d.Name("feature").LabelFunc(func(*struct{}) string { return "Feature" })
 }
 
-// countedSync reads its badge for each request, which only a resource's
-// own action on no record does.
+// It reads its badge for each request, which only a resource's own action on no record does.
 type countedSync struct{ syncClippings }
 
 func (countedSync) Definition(d *action.Definition[struct{}, struct{}]) *action.Definition[struct{}, struct{}] {

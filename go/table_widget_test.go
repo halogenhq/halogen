@@ -18,8 +18,7 @@ import (
 	"halogenhq.dev/halogen/schema"
 )
 
-// widgetRequest returns a request of the user to the panel's home with
-// rawQuery, a table widget's own query string.
+// rawQuery is the table widget's own query string, on the panel's home.
 func widgetRequest(rawQuery string) *web.Request {
 	request := web.NewRequest(httptest.NewRequest(http.MethodGet, "/admin?"+rawQuery, nil))
 

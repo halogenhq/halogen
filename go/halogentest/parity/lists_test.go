@@ -29,7 +29,6 @@ func init() {
 	})
 }
 
-// statuses are the options of the posts' status.
 var statuses = []schema.SelectOption{{Value: "draft", Label: "Draft"}, {Value: "published", Label: "Published"}}
 
 func filterLayouts(t testing.TB) []halogentest.Parts {
@@ -50,7 +49,6 @@ func filterLayouts(t testing.TB) []halogentest.Parts {
 	}
 }
 
-// readingTime is the input of the posts' reading time filter.
 type readingTime struct {
 	Min *int64 `json:"min"`
 	Max *int64 `json:"max"`
@@ -116,8 +114,6 @@ func tableLayout(t testing.TB) []halogentest.Parts {
 	}
 }
 
-// placedOf returns the posts' resource with the table that build declares
-// and the row and toolbar actions that place sets on it.
 func placedOf(t testing.TB, build func(p *post) *table.Table, place func(r *halogen.Resource[post, staff]) *halogen.Resource[post, staff]) schema.Resource {
 	t.Helper()
 	built := halogentest.ResourceSchema(t, t.Context(), place(halogen.NewResource[post, staff]().Policy(allowAll[post]()).Table(build)))

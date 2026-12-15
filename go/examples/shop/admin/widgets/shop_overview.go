@@ -69,13 +69,11 @@ func (ShopOverview) Content(ctx context.Context, c *widgets.Context[models.User,
 	), nil
 }
 
-// lastMonth returns the trend of query's rows by date on each of the last 30
-// days, the sparkline of a stat.
+// The sparkline of a stat.
 func lastMonth[M any](query *model.Builder[M], date func(m *M) *time.Time) *widgets.Trend[M] {
 	return widgets.NewTrend(query, date).Per(schema.IntervalDay).Last(30)
 }
 
-// points returns the trend's values, in order.
 func points(days []widgets.TrendValue) []float64 {
 	values := make([]float64, len(days))
 	for i, day := range days {
@@ -85,14 +83,10 @@ func points(days []widgets.TrendValue) []float64 {
 	return values
 }
 
-// placedAt is when an order was placed, which the overview's windows and
-// trends read.
 func placedAt(o *models.Order) *time.Time { return &o.PlacedAt }
 
-// total is what the customer paid for an order.
 func total(o *models.Order) *numeric.Decimal { return &o.Total }
 
-// joinedAt is when a customer first ordered from the shop.
 func joinedAt(c *models.Customer) *time.Time { return &c.CreatedAt }
 
 //#endregion tutorial/dashboard/1

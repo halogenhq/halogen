@@ -19,8 +19,7 @@ import (
 	"halogenhq.dev/halogen/widgets"
 )
 
-// tally is a widget of the fixtures' users, which the tests place where a
-// page refuses it.
+// The tests place it where a page refuses it.
 type tally struct{}
 
 func (tally) Content(context.Context, *widgets.Context[user, struct{}]) (*widgets.StatsOverview, error) {
@@ -60,8 +59,7 @@ func TestAPanelRefusesWidgetsWithoutAHomeDashboard(t *testing.T) {
 	}
 }
 
-// count is another widget, which its Name calls tally, as the tally widget
-// is.
+// Its Name calls it tally, as the tally widget is.
 type count struct{}
 
 func (count) Name() string { return "tally" }
@@ -85,8 +83,7 @@ func TestAPanelRefusesTwoWidgetsOfOneNameAndAWidgetPlacedTwice(t *testing.T) {
 	}
 }
 
-// tidy is another page action of the fixtures' users, which shares a key
-// with sweep.
+// It shares a key with sweep.
 type tidy struct{ binding action.KeyBinding }
 
 func (t tidy) Definition(d *action.Definition[struct{}, struct{}]) *action.Definition[struct{}, struct{}] {
@@ -141,15 +138,12 @@ func TestADashboardsColumnsFollowTheContainersSize(t *testing.T) {
 	}
 }
 
-// figures is a widget of the staffers' panel, on its reports.
 type figures struct{}
 
 func (figures) Content(context.Context, *widgets.Context[staffer, struct{}]) (*widgets.StatsOverview, error) {
 	return widgets.NewStatsOverview(widgets.NewStat("Posts", 3)), nil
 }
 
-// homeClient returns a client of the staffers' panel, and the browser of a
-// member.
 func homeClient(t *testing.T, panel *halogen.Panel[staffer], renderer *halogentest.FixtureRenderer) (*laraveltest.Client, *webtest.Client) {
 	t.Helper()
 	client := laraveltest.New(t, laravel.Options{Packages: []laravel.Package{panel.Renderer(renderer), renderer}})

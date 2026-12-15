@@ -17,7 +17,6 @@ import (
 	"demo/tests"
 )
 
-// labels returns the labels of the portal's top bar, in their order.
 func labels(page *webtest.Response) []string {
 	var labels []string
 	for _, group := range page.Prop[[]schema.NavigationGroup]("panel.navigation") {

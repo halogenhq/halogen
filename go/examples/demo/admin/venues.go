@@ -101,8 +101,7 @@ func Venues() *halogen.Resource[models.Venue, models.User] {
 		RecordActions(action.NewViewAction(), action.NewEditAction(), action.NewDeleteAction())
 }
 
-// venueForm is a venue's logistics, which the organisers book it with, and
-// which a meetup's venue select books or fixes a venue with too.
+// A meetup's venue select books or fixes a venue with it too.
 func venueForm(v *models.Venue) *form.Form {
 	icons := map[string]schema.Icon{}
 	names := map[string]string{}
@@ -187,8 +186,7 @@ func venueForm(v *models.Venue) *form.Form {
 	).Columns(2)
 }
 
-// venueMeetups is the meetups held at a venue. Its View page shows them
-// read-only; its edit page books another meetup there.
+// The View page shows them read-only.
 func venueMeetups() *halogen.RelationManager[models.Venue, models.Meetup, models.User] {
 	return halogen.NewRelationManager[models.User](func(v *models.Venue) *[]models.Meetup { return &v.Meetups }).
 		Icon(schema.IconCalendarDays).

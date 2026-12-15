@@ -20,15 +20,12 @@ import (
 	"halogenhq.dev/halogen/schema"
 )
 
-// address is the profile of a reader, whose save changes their address
-// and so unverifies it.
+// A save changes the reader's address, and so unverifies it.
 type address struct {
 	Email string `json:"email"`
 }
 
-// verifyingPanel returns a fake of the mail, and a browser of who at a panel
-// that verifies email addresses, whose links open the application's own
-// route.
+// The mail's links open the application's own route.
 func verifyingPanel(t *testing.T) (*mailtest.Fake, func(who *reader) *webtest.Client) {
 	t.Helper()
 	renderer := halogentest.NewFixtureRenderer()

@@ -18,7 +18,6 @@ import (
 	"demo/tests"
 )
 
-// hall returns a new venue called name.
 func hall(t *testing.T, client *laraveltest.Client, name string) models.Venue {
 	t.Helper()
 	place := models.Venue{Name: name, Address: "1 Trang Tien", City: "Hanoi", CountryCode: "VN", Capacity: 80}
@@ -29,8 +28,6 @@ func hall(t *testing.T, client *laraveltest.Client, name string) models.Venue {
 	return place
 }
 
-// hosts holds a meetup at venue, starting at startsAt, with reserved seats
-// taken.
 func hosts(t *testing.T, client *laraveltest.Client, venue models.Venue, startsAt time.Time, reserved int32) {
 	t.Helper()
 	meetup := models.Meetup{

@@ -23,8 +23,6 @@ type MeetupCard struct {
 	MeetupID int64 `json:"meetup_id"`
 }
 
-// meetupCard is the block that a post's content inserts a meetup card with,
-// choosing among the meetups to come that aren't called off.
 var meetupCard = form.NewCustomBlock("meetup-card", "Meetup card", func(ctx context.Context, c *MeetupCard) ([]form.Component, error) {
 	upcoming, err := upcomingMeetups(ctx)
 	if err != nil {
@@ -33,8 +31,7 @@ var meetupCard = form.NewCustomBlock("meetup-card", "Meetup card", func(ctx cont
 	return []form.Component{form.NewSelect(&c.MeetupID).Label("Meetup").Options(upcoming...).Required()}, nil
 }).Icon(schema.IconCalendarDays).RenderFunc(renderMeetupCard)
 
-// renderMeetupCard renders the card of its meetup, in Hanoi's time, and
-// nothing once the meetup is deleted.
+// A deleted meetup leaves nothing in the article.
 func renderMeetupCard(ctx context.Context, card *MeetupCard) (string, error) {
 	meetup, err := model.Find[models.Meetup](ctx, card.MeetupID)
 	if db.IsNotFound(err) {
@@ -66,8 +63,6 @@ func renderMeetupCard(ctx context.Context, card *MeetupCard) (string, error) {
 	return string(html), err
 }
 
-// upcomingMeetups returns the meetups to come that aren't called off, the
-// soonest first.
 func upcomingMeetups(ctx context.Context) ([]schema.SelectOption, error) {
 	meetups, err := model.Query[models.Meetup]().
 		WhereGe("starts_at", time.Now()).
@@ -85,16 +80,8 @@ func upcomingMeetups(ctx context.Context) ([]schema.SelectOption, error) {
 	return options, nil
 }
 
-// contentEditor is the article: its emphasis, links and headings, a lead
-// paragraph, quotes, code, lists, a benchmark's table, pros and cons side by
-// side, its FAQ in collapsible sections and a sponsor's disclosure in small
-// print. A meetup's write-up invites readers to the next one with its card,
-// and a writer asks a colleague to check a passage with an @-mention. Images
-// stay on the private disk. During review, the writer and the editor write
-// the article together, each seeing the other's caret and the images the
-// other attaches, in a draft that reaches the post only when one of them
-// saves. Once the editor passes the post as ready, the copy is frozen:
-// changing it takes the post back to review.
+// Images stay on the private disk. During review, the writer and the editor write the article together, in a draft that
+// reaches the post only when one of them saves. Once the editor passes the post as ready, the copy is frozen.
 func contentEditor(p *models.Post) *form.RichEditor {
 	return form.NewRichEditor(&p.Content).
 		Collaborative().
@@ -152,8 +139,7 @@ func contentEditor(p *models.Post) *form.RichEditor {
 		ColumnSpanFull()
 }
 
-// fillReadingTime gives a post without a reading time one from its words,
-// which the editor keeps or corrects.
+// The editor keeps or corrects it.
 func fillReadingTime(_ context.Context, data *form.FormData[models.Post], post *models.Post) error {
 	if minutes, ok := data.Get(&data.Record().ReadingTime); ok && minutes == nil {
 		data.Set(&data.Record().ReadingTime, new(minutesToRead(post)))
@@ -162,15 +148,13 @@ func fillReadingTime(_ context.Context, data *form.FormData[models.Post], post *
 	return nil
 }
 
-// minutesToRead is the minutes that a post's words take at 200 a minute, one
-// at least.
+// 200 words a minute, and one minute at least.
 func minutesToRead(post *models.Post) int32 {
 	words := float64(wordCount(post))
 
 	return int32(max(1, math.Ceil(words/200)))
 }
 
-// wordCount counts the words of a post's content, without its tags.
 func wordCount(post *models.Post) int {
 	if post.Content == nil {
 		return 0

@@ -13,8 +13,7 @@ import (
 	"halogenhq.dev/halogen/schema"
 )
 
-// capped reports whether one of input's rules refuses count channels before
-// the others read them.
+// One of input's rules refuses count channels before the others read them.
 func capped(input bind.Input, count int) bool {
 	channels := make([]string, count)
 	for _, rule := range input.Rules {
@@ -115,7 +114,6 @@ func TestAListOfChoicesTakesNoChoice(t *testing.T) {
 	}
 }
 
-// zones are the time zones that a select finds as the user types.
 var zones = []schema.SelectOption{form.Option("Asia/Ho_Chi_Minh", "Ho Chi Minh City"), form.Option("Europe/Berlin", "Berlin")}
 
 func searchZones(_ context.Context, search string) ([]schema.SelectOption, error) {

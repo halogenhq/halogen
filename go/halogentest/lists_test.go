@@ -10,9 +10,7 @@ import (
 	"halogenhq.dev/halogen/schema"
 )
 
-// twoPosts returns the contract's list page of the posts with two of the 12 that it matches, 58
-// and 2: the user may update 58 and only view 2, publish 58 and see Publish disabled on 2,
-// delete 58 with the toolbar, and feature 58 and not 2 in its cell.
+// Of the 12 posts, the page shows 58, which the user may change, and 2, which they may only view.
 func twoPosts(t *testing.T) *webtest.Response {
 	t.Helper()
 	response := postsList(t)

@@ -38,8 +38,6 @@ func (r resetMyTally) Handle(context.Context, *staffer, struct{}) (*action.Resul
 	return action.Success("Reset."), nil
 }
 
-// menuClient returns a browser of the user who, of a panel whose user menu
-// resets count.
 func menuClient(t *testing.T, count *int) func(who staffer) *webtest.Client {
 	t.Helper()
 	renderer := halogentest.NewFixtureRenderer()

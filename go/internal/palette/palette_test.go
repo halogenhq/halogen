@@ -51,9 +51,7 @@ func TestEveryBrandColorDerivesShadesThatPass(t *testing.T) {
 	}
 }
 
-// The default cobalt and The Forge's blue, as the Rust edition's palette
-// derives them: solid, foreground, hover, subtle, text, ring and chart, in
-// light and dark mode.
+// As the Rust edition's palette derives them: solid, foreground, hover, subtle, text, ring and chart.
 var editionShades = []struct {
 	brand       string
 	light, dark [7]string

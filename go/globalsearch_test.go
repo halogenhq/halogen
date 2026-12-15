@@ -29,7 +29,7 @@ func TestGlobalSearchReportsEveryInvalidSettingAtBoot(t *testing.T) {
 	}
 }
 
-// unsafeHelp answers every search with a result that links to a script.
+// Every result links to a script.
 type unsafeHelp struct{}
 
 func (unsafeHelp) ID() string                   { return "unsafe-help" }

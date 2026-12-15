@@ -19,8 +19,6 @@ import (
 	"demo/tests"
 )
 
-// uploadCover uploads a cover of width by height pixels for a new post as
-// browser, and returns its token.
 func uploadCover(t *testing.T, browser *webtest.Client, width, height int) string {
 	t.Helper()
 	response := browser.WithHeader("Accept", "application/json").
@@ -30,7 +28,7 @@ func uploadCover(t *testing.T, browser *webtest.Client, width, height int) strin
 	return response.JSON[map[string]string]()["token"]
 }
 
-// waiting returns the uploads that wait on the local disk for a save.
+// They wait on the local disk.
 func waiting(t *testing.T, ctx context.Context) []string {
 	t.Helper()
 	var paths []string
@@ -154,7 +152,6 @@ func TestDeletingAPostTakesItsCoverOffThePrivateDisk(t *testing.T) {
 	client.Disk("local").AssertMissing(*post.Cover)
 }
 
-// attached returns the IDs of the images that html holds.
 func attached(html string) []string {
 	var ids []string
 	for _, rest := range strings.Split(html, `data-id="`)[1:] {

@@ -197,7 +197,7 @@ func (m TestEmail) Build() mail.Message {
 	}
 }
 
-// currentSetting returns the publication's settings, the seed's one row.
+// The seed's one row.
 func currentSetting(ctx context.Context) (*models.Setting, error) {
 	setting, err := model.Query[models.Setting]().OrderBy("id").First(ctx)
 	if err != nil {

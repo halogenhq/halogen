@@ -12,14 +12,12 @@ import (
 	"halogenhq.dev/halogen/widgets"
 )
 
-// shipmentMap is what a host's map of shipments draws.
 type shipmentMap struct {
 	Region string `json:"region"`
 }
 
 func (shipmentMap) Component() string { return "ShipmentMap" }
 
-// shipments is a widget that a host's component draws.
 type shipments struct{}
 
 func (shipments) Content(context.Context, *widgets.Context[user, struct{}]) (*widgets.Custom[shipmentMap], error) {

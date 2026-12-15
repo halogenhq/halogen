@@ -19,10 +19,7 @@ import (
 	"demo/tests"
 )
 
-// fillTheFolder leaves the folder as writers do, beside the seed's two
-// photos of the Hanoi meetup: the room's photo attached twice under two
-// names, which tie on their size, and files that aren't the library's
-// images.
+// The room's photo is attached twice under two names, which tie on their size, and some files aren't images.
 func fillTheFolder(t *testing.T, ctx context.Context) {
 	t.Helper()
 	disk := storage.Use("local")
@@ -42,7 +39,6 @@ func fillTheFolder(t *testing.T, ctx context.Context) {
 	}
 }
 
-// renamed returns the form's data that renames an image to name.
 func renamed(name string) *form.FormData[stores.MediaFile] {
 	data := form.NewFormData(&stores.MediaFile{})
 	data.Set(&data.Record().Name, name)

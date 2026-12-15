@@ -58,7 +58,6 @@ func DeleteMeetup(meetup *models.Meetup) auth.Ability[models.User] {
 	}
 }
 
-// organises allows the community team, and denies the rest.
 func organises(_ context.Context, user *models.User) error {
 	if user.Role.CanModerate() {
 		return nil

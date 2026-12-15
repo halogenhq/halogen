@@ -32,7 +32,6 @@ import (
 	"demo/tests"
 )
 
-// draftCount returns how many collaborative drafts the database holds.
 func draftCount(t *testing.T, ctx context.Context) int {
 	t.Helper()
 	count, err := db.Table("halogen_collaboration_drafts").Count(ctx)
@@ -43,8 +42,6 @@ func draftCount(t *testing.T, ctx context.Context) int {
 	return count
 }
 
-// started returns the document as the first browser starts it from text,
-// and that update.
 func started(text string) (*crdt.Doc, []byte) {
 	doc := crdt.New()
 	doc.Transact(func(txn *crdt.Transaction) { txn.GetText("default").Insert(txn, 0, text, nil) })
@@ -52,8 +49,6 @@ func started(text string) (*crdt.Doc, []byte) {
 	return doc, crdt.EncodeStateAsUpdateV1(doc, nil)
 }
 
-// loaded returns the draft of post's article as a browser of user that joins
-// it loads it.
 func loaded(t *testing.T, browser *webtest.Client, post models.Post) *crdt.Doc {
 	t.Helper()
 	state := halogentest.ReadDraft(t, halogentest.CollaborationDraft(browser, pageOf(post), "content"))
@@ -68,8 +63,7 @@ func loaded(t *testing.T, browser *webtest.Client, post models.Post) *crdt.Doc {
 	return doc
 }
 
-// illustrated returns the article as the editor writes it, with an image
-// whose id is image, shown from this browser's preview: that update.
+// The image is shown from this browser's preview.
 func illustrated(image string) []byte {
 	doc := crdt.New()
 	doc.Transact(func(txn *crdt.Transaction) {
@@ -88,12 +82,10 @@ func illustrated(image string) []byte {
 	return crdt.EncodeStateAsUpdateV1(doc, nil)
 }
 
-// featureParagraphs is how many paragraphs the long feature has: about
-// 6,200 words.
+// About 6,200 words.
 const featureParagraphs = 56
 
-// featureParagraph returns the long feature's paragraph index, of about 110
-// words, as Bao drafts it, or once Minh has revised it.
+// Of about 110 words, as Bao drafts it, or once Minh has revised it.
 func featureParagraph(index int, revised bool) string {
 	subjects := []string{"Rust 1.92", "Laravel for Rust", "PostgreSQL 18", "TypeScript 6", "WebAssembly components", "zero-downtime deploys"}
 	lead := "In practice"
@@ -109,15 +101,13 @@ func featureParagraph(index int, revised bool) string {
 		"load, and what the second attempt changed, down to the configuration line.", lead, subjects[index%len(subjects)], index)
 }
 
-// typeWords types paragraph at the end of text, a word to each
-// transaction, as a writer's keystrokes reach the document.
+// A word to each transaction, as a writer's keystrokes reach the document.
 func typeWords(doc *crdt.Doc, text *crdt.YXmlText, paragraph string) {
 	for _, word := range strings.SplitAfter(paragraph, " ") {
 		doc.Transact(func(txn *crdt.Transaction) { text.Insert(txn, text.Len(), word, nil) })
 	}
 }
 
-// paragraphTexts returns the text of each paragraph of doc's article.
 func paragraphTexts(doc *crdt.Doc) []string {
 	var texts []string
 	for _, node := range doc.GetXmlFragment("default").Children() {
@@ -133,7 +123,6 @@ func paragraphTexts(doc *crdt.Doc) []string {
 	return texts
 }
 
-// imagesIn returns the id and src of each image of doc's article.
 func imagesIn(doc *crdt.Doc) [][2]string {
 	var found [][2]string
 	for _, node := range doc.GetXmlFragment("default").Children() {
@@ -147,8 +136,6 @@ func imagesIn(doc *crdt.Doc) [][2]string {
 	return found
 }
 
-// attach uploads an image for post's article as the browser of its edit
-// page.
 func attach(browser *webtest.Client, post models.Post) *webtest.Response {
 	return browser.WithHeader("Accept", "application/json").Upload("/admin/forge/uploads",
 		url.Values{"resource": {"posts"}, "field": {"content"}, "record": {strconv.FormatInt(post.ID, 10)}},
@@ -410,7 +397,6 @@ func TestASyncAnswersNothingBeyondTheBrowsersStateAndRefusesGarbage(t *testing.T
 	bao.GetJSON(pageOf(post) + "/fields/title/collaboration").AssertNotFound()
 }
 
-// encodeBase64 returns bytes in base64, as a browser sends an update.
 func encodeBase64(bytes []byte) string {
 	return base64.StdEncoding.EncodeToString(bytes)
 }

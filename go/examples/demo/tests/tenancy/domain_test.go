@@ -26,11 +26,8 @@ import (
 // panel's own pages stay on APP_URL's host. The publisher keeps its titles
 // under one host, so the reference app places no tenant domain.
 
-// masthead is the fixture panel's page under each title.
 type masthead struct{}
 
-// pressDesk returns the fixture panel, with its tenants on hosts of their
-// own.
 func pressDesk() *halogen.Panel[models.User] {
 	return halogen.NewPanel("press", policies.ViewPanel).Renderer(react.New()).
 		Tenant[models.Publication]().
@@ -39,18 +36,14 @@ func pressDesk() *halogen.Panel[models.User] {
 			Form(func(*masthead) *form.Form { return form.New() }))
 }
 
-// withPanel returns an option that adds panel to The Forge.
 func withPanel(panel *halogen.Panel[models.User]) laraveltest.Option {
 	return laraveltest.OptionFunc(func(_ testing.TB, options *laravel.Options) {
 		options.Packages = append(options.Packages, panel)
 	})
 }
 
-// versionPattern finds the asset version of a full visit's page.
 var versionPattern = regexp.MustCompile(`(?is)<script\s(?:[^>]*\s)?data-page(?:[\s=][^>]*)?>(.*?)</script>`)
 
-// versionOf returns the asset version of the page that response holds,
-// which an Inertia visit sends.
 func versionOf(t *testing.T, response *webtest.Response) string {
 	t.Helper()
 	found := versionPattern.FindStringSubmatch(response.Body)

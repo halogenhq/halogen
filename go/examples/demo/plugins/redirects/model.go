@@ -22,7 +22,7 @@ const (
 	StatusFound Status = "found"
 )
 
-// statuses are the statuses in the order that the form offers them.
+// In the order that the form offers them.
 var statuses = []Status{StatusMovedPermanently, StatusPermanentRedirect, StatusFound}
 
 // Code returns the status code that the website answers with.

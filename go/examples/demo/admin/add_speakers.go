@@ -15,7 +15,7 @@ import (
 	"demo/policies"
 )
 
-// lineup is the most speakers a meetup's lineup holds, as its form allows.
+// As a meetup's form allows.
 const lineup = 8
 
 // AddSpeakersInput is the guest speakers that a modal adds at the end of a

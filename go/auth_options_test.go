@@ -19,7 +19,6 @@ import (
 	"halogenhq.dev/halogen/halogentest"
 )
 
-// reader is a user whose address may be verified, and who receives mail.
 type reader struct {
 	ID       int64  `json:"id"`
 	Email    string `json:"email"`
@@ -96,7 +95,7 @@ func TestAccountSlugsAndATimeboxThatCantWorkStopTheBoot(t *testing.T) {
 	}
 }
 
-// nameOnly is a sign-up form without the panel's login field.
+// It leaves out the panel's login field.
 type nameOnly struct {
 	Name string `json:"name"`
 }

@@ -21,8 +21,6 @@ import (
 	"halogenhq.dev/halogen/schema"
 )
 
-// checkup returns the findings of panel's checkup in an application whose
-// local disk change sets.
 func checkup(t *testing.T, panel *halogen.Panel[user], local func(disk *config.LocalDisk)) []string {
 	t.Helper()
 	renderer := halogentest.NewFixtureRenderer()
@@ -78,8 +76,7 @@ func TestANilNotificationOrSavedViewStoreLeavesItsFeatureOff(t *testing.T) {
 	}
 }
 
-// bannerPlugin is a plugin with an asset module of the fixture renderer's
-// and one of custom elements, whose settings the panel checks.
+// One module is of the fixture renderer's and one of custom elements.
 type bannerPlugin struct{}
 
 func (bannerPlugin) ID() string           { return "banner" }

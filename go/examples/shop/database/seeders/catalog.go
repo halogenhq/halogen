@@ -11,8 +11,7 @@ import (
 	"shop/models"
 )
 
-// shelves are the catalog's categories, each with its parent's slug: the
-// top-level ones first.
+// Parents come first.
 var shelves = []struct {
 	name   string
 	parent string
@@ -27,7 +26,6 @@ var shelves = []struct {
 	{"Cookware", "kitchen"},
 }
 
-// item is a product of the catalog, as its store page shows it.
 type item struct {
 	name     string
 	category string
@@ -36,8 +34,7 @@ type item struct {
 	stock    int
 	status   models.ProductStatus
 	featured bool
-	// pitch is the opening line of the product's description.
-	pitch string
+	pitch    string
 }
 
 var items = []item{
@@ -61,8 +58,6 @@ var items = []item{
 	{"Leather Card Wallet", "bags", "BAG-1003", "49.00", 0, models.ProductStatusDraft, false, "Six cards and a few folded notes in vegetable-tanned leather."},
 }
 
-// catalog seeds eight shelves, two levels deep, and eighteen products on
-// them.
 func catalog(ctx context.Context) error {
 	for _, shelf := range shelves {
 		category := models.Category{Name: shelf.name, Slug: slug(shelf.name)}
@@ -110,15 +105,13 @@ func categoryOf(ctx context.Context, slug string) (models.Category, error) {
 	return model.Query[models.Category]().WhereEq("slug", slug).First(ctx)
 }
 
-// slug returns the slug of name as Laravel's Str::slug writes it, which
-// drops an apostrophe where str.Slug splits a word at it: "Chef's Knife" is
+// As Laravel's Str::slug writes it, which drops an apostrophe where str.Slug splits a word at it: "Chef's Knife" is
 // chefs-knife, as in Rust Shop.
 func slug(name string) string {
 	return str.Slug(strings.NewReplacer("'", "", "’", "").Replace(name))
 }
 
-// description is the store page's description, as the rich editor writes its
-// HTML.
+// As the rich editor writes its HTML.
 func description(pitch string) string {
 	return "<p>" + pitch + "</p><h2>Why you'll love it</h2><ul><li><p>Designed in-house and tested for a year of daily " +
 		"use</p></li><li><p>Free shipping on orders over $75</p></li><li><p>Two-year warranty and 30-day " +

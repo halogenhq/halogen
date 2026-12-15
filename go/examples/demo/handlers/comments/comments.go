@@ -16,7 +16,6 @@ import (
 	"demo/models"
 )
 
-// newComment is what a reader writes under a post.
 type newComment struct {
 	AuthorName  string `json:"author_name"`
 	AuthorEmail string `json:"author_email"`

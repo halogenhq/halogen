@@ -10,9 +10,7 @@ import (
 	"demo/policies"
 )
 
-// postInfolist is what a post's View page shows: the post as readers meet
-// it, then when it went out, and last, loaded once the section shows, its
-// dates, its length and its comments.
+// The last section loads once it shows.
 func postInfolist(p *models.Post) *entries.Infolist {
 	return entries.New(
 		entries.NewTextEntry(&p.Title).
@@ -89,15 +87,13 @@ func postInfolist(p *models.Post) *entries.Infolist {
 	)
 }
 
-// words is a post's word count, as a computed entry shows it.
 func words(post *models.Post) any {
 	return wordCount(post)
 }
 
-// visibilities is every visibility, in the order the form offers them.
+// In the order the form offers them.
 var visibilities = []models.Visibility{models.VisibilityPublic, models.VisibilityMembers, models.VisibilityPrivate}
 
-// visibilityIcons returns the icon of each visibility, by its value.
 func visibilityIcons() []schema.ValueIcon {
 	icons := map[models.Visibility]schema.Icon{models.VisibilityPublic: schema.IconGlobe, models.VisibilityMembers: schema.IconUsers, models.VisibilityPrivate: schema.IconLock}
 	shown := make([]schema.ValueIcon, len(visibilities))
@@ -108,8 +104,6 @@ func visibilityIcons() []schema.ValueIcon {
 	return shown
 }
 
-// visibilityColors returns the color of each visibility's icon, by its
-// value.
 func visibilityColors() []schema.ValueColor {
 	colors := map[models.Visibility]schema.Color{models.VisibilityPublic: schema.ColorSuccess, models.VisibilityMembers: schema.ColorInfo, models.VisibilityPrivate: schema.ColorGray}
 	shown := make([]schema.ValueColor, len(visibilities))
@@ -120,7 +114,6 @@ func visibilityColors() []schema.ValueColor {
 	return shown
 }
 
-// visibilityLabels returns the name of each visibility, by its value.
 func visibilityLabels() []schema.ValueLabel {
 	shown := make([]schema.ValueLabel, len(visibilities))
 	for i, visibility := range visibilities {

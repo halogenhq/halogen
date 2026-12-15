@@ -32,8 +32,7 @@ const (
 	PortalMeetupsThisWeek Portal = "calendar.this_week"
 )
 
-// The portal's messages, the same files as the Rust edition's
-// resources/lang/portal.
+// The same files as the Rust edition's resources/lang/portal.
 var (
 	//go:embed lang/portal/en.json
 	portalEn []byte

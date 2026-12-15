@@ -23,7 +23,7 @@ import (
 	"demo/policies"
 )
 
-// sendZone is the newsletter's time zone, which its send times read in.
+// The newsletter's own, which its send times read in.
 const sendZone = "Asia/Ho_Chi_Minh"
 
 // Issues is the newsletter's issues, which the editors compose step by step:
@@ -209,7 +209,6 @@ func (m IssueEmail) Build() mail.Message {
 	return mail.Message{Subject: m.Issue.Subject, View: "mails.issue", Data: m}
 }
 
-// issueEmail returns issue's email for reader.
 func issueEmail(ctx context.Context, issue *models.Issue, reader *models.Subscriber) (IssueEmail, error) {
 	email := IssueEmail{Issue: issue}
 	if issue.Intro == nil {
@@ -230,10 +229,7 @@ func issueEmail(ctx context.Context, issue *models.Issue, reader *models.Subscri
 	return email, err
 }
 
-// sections is an issue's blocks, in order. An issue pays for itself with one
-// sponsor at most, whose logo the email shows beside its blurb. A late story
-// goes in where it belongs, between the sections around it, and a written
-// story is only deleted once confirmed.
+// An issue pays for itself with one sponsor at most, and a written story is only deleted once confirmed.
 func sections(i *models.Issue) *form.Builder {
 	return form.NewBuilder(&i.Sections).
 		Block(form.NewBuilderBlock(models.IssueSectionHeading, func(h *models.HeadingBlock) []form.Component {
@@ -270,8 +266,6 @@ func sections(i *models.Issue) *form.Builder {
 		Collapsed()
 }
 
-// nextMondayMorning is 08:00 on the Monday after today, in the newsletter's
-// time zone.
 func nextMondayMorning(context.Context) (*time.Time, error) {
 	zone, err := time.LoadLocation(sendZone)
 	if err != nil {

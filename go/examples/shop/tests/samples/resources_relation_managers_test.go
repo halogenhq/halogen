@@ -42,7 +42,6 @@ func TestTheShippingAndCountingManagersBoot(t *testing.T) {
 	serve(t, customers(badge.OrdersManager()), shop.Orders(), shop.OrderItems(), shop.Products(), shop.Categories(), shop.Tags())
 }
 
-// customers returns a resource of the customers that lists manager.
 func customers(manager halogen.RelationManagerItem) *halogen.Resource[models.Customer, models.User] {
 	return halogen.NewResource[models.Customer, models.User]().
 		Policy(halogen.Policy[models.Customer, models.User]{

@@ -17,8 +17,6 @@ import (
 	"demo/policies"
 )
 
-// userMenuActions returns the user menu's actions, a group apart from its
-// links: writers start their pitches over.
 func userMenuActions() []*navigation.MenuItem[models.User] {
 	return []*navigation.MenuItem[models.User]{
 		navigation.NewActionMenuItem[models.User](action.NewUserMenuAction(ClearMyDrafts{})),
