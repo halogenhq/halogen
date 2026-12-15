@@ -14,8 +14,7 @@ use crate::args::StoreArgs;
 use crate::resource::labels::Names;
 use crate::resource::{navigation, self_type};
 
-pub(crate) fn expand(args: TokenStream, block: ItemImpl) -> syn::Result<TokenStream> {
-    let args = StoreArgs::parse(args)?;
+pub(crate) fn expand(args: StoreArgs, block: ItemImpl) -> syn::Result<TokenStream> {
     let resource = self_type(&block, "#[halogen::resource]", "StoreHooks", "MediaResource")?.clone();
     let function = |name: &str| {
         block.items.iter().find_map(|item| match item {
@@ -129,10 +128,9 @@ pub(crate) fn expand(args: TokenStream, block: ItemImpl) -> syn::Result<TokenStr
         ("delete", true),
     ]
     .map(|(method, takes_record)| policy_check(method, takes_record));
-    let view = match args.view {
-        true => policy_check("view", true),
-        false => update.clone(),
-    };
+    let view = quote!(view_access(::core::option::Option::Some(user), record, #update));
+    let view_items =
+        crate::resource::view_policy::view_items(policy, &quote!(#user), &quote!(check_record(self, user, record)));
     let store_spanned = quote_spanned!(store.span()=> <#store as ::halogen::table::TableSource<#user>>::Row);
 
     Ok(quote! {
@@ -278,13 +276,6 @@ pub(crate) fn expand(args: TokenStream, block: ItemImpl) -> syn::Result<TokenStr
                         false
                     }
 
-                    fn view(_: &U, _: &R) -> bool
-                    where
-                        Self: ::halogen::macro_support::ResourcePolicy,
-                    {
-                        false
-                    }
-
                     fn update(_: &U, _: &R) -> bool
                     where
                         Self: ::halogen::macro_support::ResourcePolicy,
@@ -314,11 +305,13 @@ pub(crate) fn expand(args: TokenStream, block: ItemImpl) -> syn::Result<TokenStr
             /// Runs a policy method that takes the record, such as `update`.
             fn check_record<'a, A: ::laravel::auth::Ability<#user, &'a ResourceModel, M> + 'a, M: 'a>(
                 ability: A,
-                user: &'a #user,
+                user: impl ::core::convert::Into<::core::option::Option<&'a #user>>,
                 record: &'a ResourceModel,
             ) -> ::halogen::macro_support::BoxFuture<'a, ::laravel::auth::Access> {
-                ::std::boxed::Box::pin(ability.check(::core::option::Option::Some(user), record))
+                ::std::boxed::Box::pin(ability.check(user.into(), record))
             }
+
+            #view_items
         };
     })
 }

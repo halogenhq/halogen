@@ -26,7 +26,6 @@ use crate::models::{Amenity, Meetup, User, Venue, VenuePolicy};
     model = Venue,
     policy = VenuePolicy,
     without_tenant_scope,
-    view = true,
     navigation_icon = Icon::MapPin,
     navigation_group = Desk::Events,
     navigation_sort = 2,

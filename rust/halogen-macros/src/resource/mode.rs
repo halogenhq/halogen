@@ -118,11 +118,8 @@ pub(super) fn resource_mode(args: &Args, context: &Context, narrow: &TokenStream
     let export_ability = policy_ability("export", false);
     let import_ability = policy_ability("import", false);
     let reorder_ability = policy_ability("reorder", false);
+    let view_policy_ability = policy_ability("view", true);
     let abilities_method = {
-        let view = args.view.then(|| {
-            let view = policy_ability("view", true);
-            quote!(#view,)
-        });
         let trash = args
             .soft_deletes
             .is_some()
@@ -136,7 +133,11 @@ pub(super) fn resource_mode(args: &Args, context: &Context, narrow: &TokenStream
         ];
         quote! {
             fn abilities(&self) -> ::std::vec::Vec<::halogen::PolicyAbility> {
-                let mut abilities = ::std::vec![#view_any, #create, #view #update, #delete #(, #trash)*];
+                let mut abilities = ::std::vec![#view_any, #create];
+                if declares_view() {
+                    abilities.push(#view_policy_ability);
+                }
+                abilities.extend([#update, #delete #(, #trash)*]);
                 if self.export.is_some() {
                     abilities.push(#export_ability);
                 }
@@ -150,14 +151,18 @@ pub(super) fn resource_mode(args: &Args, context: &Context, narrow: &TokenStream
             }
         }
     };
-    let [view_any, create_ability, update_ability, delete_ability, view_ability] = [
+    let [view_any, create_ability, update_ability, delete_ability] = [
         ("view_any", false),
         ("create", false),
         ("update", true),
         ("delete", true),
-        ("view", true),
     ]
     .map(|(method, takes_record)| policy_check(method, takes_record));
+    let view_items = super::view_policy::view_items(
+        policy,
+        &quote!(#user),
+        &quote!(::halogen::macro_support::hooked(#view_policy_ability, user, check_record(self, user, record))),
+    );
     let SoftDeleting {
         delete: delete_write,
         model_resource: trash_model_resource,
@@ -171,17 +176,16 @@ pub(super) fn resource_mode(args: &Args, context: &Context, narrow: &TokenStream
         Some(call) => quote!(async move { #call }),
         None => delete_write.clone(),
     };
-    // Without `view = true`, the View page falls back to `update`.
-    let (view_ability, can_view) = if args.view {
-        let can_view = quote!(
+    // A policy without a `view` of its own lets `update` authorize the View page.
+    let can_view = quote!(
+        (if declares_view() {
             allows(scope, user, record, ::halogen::RecordAbility::View)
                 .await?
                 .allowed()
-        );
-        (view_ability, can_view)
-    } else {
-        (update_ability.clone(), quote!(update))
-    };
+        } else {
+            update
+        })
+    );
     let share_views_items = crate::saved_view::share_views_items(policy, user, &view_any);
     let activity_items = (!args.without_activity_log).then(|| crate::activity_log::resource_items(policy, user));
     let revoke_ai_access_items = crate::access_token::revoke_ai_access_items(policy, user);
@@ -273,13 +277,6 @@ pub(super) fn resource_mode(args: &Args, context: &Context, narrow: &TokenStream
                     false
                 }
 
-                fn view(_: &U, _: &R) -> bool
-                where
-                    Self: ::halogen::macro_support::ResourcePolicy,
-                {
-                    false
-                }
-
                 fn update(_: &U, _: &R) -> bool
                 where
                     Self: ::halogen::macro_support::ResourcePolicy,
@@ -336,6 +333,8 @@ pub(super) fn resource_mode(args: &Args, context: &Context, narrow: &TokenStream
         }
 
         impl policy_defaults::PolicyDefaults for #policy {}
+
+        #view_items
 
         #share_views_items
         #activity_items
@@ -448,7 +447,7 @@ pub(super) fn resource_mode(args: &Args, context: &Context, narrow: &TokenStream
             let _ = scope;
             let user = user.into();
             match ability {
-                ::halogen::RecordAbility::View => #view_ability.await,
+                ::halogen::RecordAbility::View => view_access(user, record, #update_ability).await,
                 ::halogen::RecordAbility::Update => #update_ability.await,
                 ::halogen::RecordAbility::Delete => #delete_ability.await,
                 #trash_abilities

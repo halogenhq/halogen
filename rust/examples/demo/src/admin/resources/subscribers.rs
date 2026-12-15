@@ -43,7 +43,6 @@ pub struct SubscriberInput {
     tenant = Publication,
     tenant_ownership_relationship = Subscriber::publication_id,
     input = SubscriberInput,
-    view = true,
     database_transactions = false,
     navigation_icon = Icon::Mail,
     navigation_group = Desk::Audience,

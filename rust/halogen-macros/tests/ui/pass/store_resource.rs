@@ -85,7 +85,6 @@ impl MediaPolicy {
     policy = MediaPolicy,
     user = User,
     slug = "media",
-    view = true,
     record_title_attribute = MediaFile::name,
     navigation_icon = halogen::Icon::Image,
     without_create_page

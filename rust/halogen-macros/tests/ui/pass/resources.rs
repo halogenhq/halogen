@@ -161,7 +161,7 @@ impl halogen::ResourceHooks for WholePostResource {
 
 /// A query scope, the policy's own `view`, the write hooks, and writes outside the panel's
 /// transactions.
-#[halogen::resource(model = Post, policy = PostPolicy, view = true, database_transactions = false)]
+#[halogen::resource(model = Post, policy = PostPolicy, database_transactions = false)]
 impl halogen::ResourceHooks for ScopedResource {
     fn query(query: Builder<Post>, user: Option<&User>, _: &()) -> Builder<Post> {
         match user {
