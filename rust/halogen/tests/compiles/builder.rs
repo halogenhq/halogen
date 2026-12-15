@@ -1,9 +1,7 @@
-#[path = "../support/mod.rs"]
-mod support;
-
+use crate::support;
 use halogen::form::{Builder, Form, Select, TextInput, field};
-use serde::{Deserialize, Serialize};
 use laravel::db::Json;
+use serde::{Deserialize, Serialize};
 
 #[derive(halogen::Input, Serialize, Deserialize)]
 pub struct HeadingBlock {
@@ -32,7 +30,8 @@ support::model!(Page {
     sidebar: Option<Json<Vec<ContentBlock>>>,
 });
 
-fn main() {
+#[test]
+fn a_builder_takes_the_fields_of_its_blocks() {
     let _ = Form::<Page>::new().components((
         Builder::new(Page::content)
             .block(ContentBlock::heading, |block| {

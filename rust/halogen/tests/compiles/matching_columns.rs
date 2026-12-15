@@ -1,13 +1,11 @@
-#[path = "../support/mod.rs"]
-mod support;
-
+use crate::support;
 use halogen::entries::TextEntry;
 use halogen::form::{Checkbox, DatePicker, DateTimePicker, Form, Radio, Select, TextInput, Textarea, Toggle};
 use halogen::table::{IconColumn, SelectFilter, Table, TernaryFilter, TextColumn};
 use halogen::{Color, Icon};
+use laravel::db::Json;
 use laravel::hash::PasswordHash;
 use laravel::time::{Timestamp, civil};
-use laravel::db::Json;
 
 support::model!(Post {
     id: i64,
@@ -29,7 +27,8 @@ support::model!(Post {
     weight: f32,
 });
 
-fn main() {
+#[test]
+fn fields_take_columns_of_their_types() {
     let _ = Form::<Post>::new().components((
         TextInput::new(Post::title),
         TextInput::new(Post::secret).password(),
@@ -55,7 +54,10 @@ fn main() {
             .options([("draft", "Draft")])
             .option_groups([("Done", [("published", "Published")])])
             .disabled_options_with(|status| status == "published"),
-        Select::new(Post::tags).options([("rust", "Rust")]).min_items(1).max_items(2),
+        Select::new(Post::tags)
+            .options([("rust", "Rust")])
+            .min_items(1)
+            .max_items(2),
         Select::new(Post::published).boolean().default(true),
     ));
     let _ = Form::<Post>::new().components((
@@ -72,7 +74,10 @@ fn main() {
         DateTimePicker::new(Post::starts_on).without_time(),
         DateTimePicker::new(Post::created_at).without_time(),
         Select::new(Post::status).options([("draft", "Draft")]).default("draft"),
-        Select::new(Post::tags).options([("rust", "Rust")]).multiple().searchable(),
+        Select::new(Post::tags)
+            .options([("rust", "Rust")])
+            .multiple()
+            .searchable(),
         Select::new(Post::scores).options([(1, "One")]).multiple(),
     ));
     let _ = Form::<Post>::new().components((
@@ -90,9 +95,16 @@ fn main() {
     ));
     let _ = Form::<Post>::new().components((
         Checkbox::new(Post::published).declined(),
-        Radio::new(Post::published).boolean().descriptions([(true, "Shown")]).default(true),
-        Radio::new(Post::status).options([("draft", "Draft")]).descriptions([("draft", "Hidden")]),
-        DatePicker::new(Post::starts_on).min_date(civil::date(2026, 1, 1)).max_date(civil::date(2026, 12, 31)),
+        Radio::new(Post::published)
+            .boolean()
+            .descriptions([(true, "Shown")])
+            .default(true),
+        Radio::new(Post::status)
+            .options([("draft", "Draft")])
+            .descriptions([("draft", "Hidden")]),
+        DatePicker::new(Post::starts_on)
+            .min_date(civil::date(2026, 1, 1))
+            .max_date(civil::date(2026, 12, 31)),
         DatePicker::new(Post::created_at).default(civil::date(2026, 1, 1)),
         DateTimePicker::new(Post::published_at).min_date(civil::date(2026, 1, 1)),
     ));
@@ -101,12 +113,21 @@ fn main() {
             TextColumn::new(Post::id).sortable(),
             TextColumn::new(Post::title).searchable(),
             TextColumn::new(Post::body).badge().searchable().toggleable(),
-            TextColumn::new(Post::title).badge().colors([("draft", Color::Gray)]).color(Color::Primary),
+            TextColumn::new(Post::title)
+                .badge()
+                .colors([("draft", Color::Gray)])
+                .color(Color::Primary),
             TextColumn::new(Post::status).colors([(Some("draft".to_owned()), Color::Gray)]),
-            TextColumn::new(Post::published).badge().colors([(true, Color::Success)]),
+            TextColumn::new(Post::published)
+                .badge()
+                .colors([(true, Color::Success)]),
             IconColumn::new(Post::published).boolean(),
-            IconColumn::new(Post::published).true_icon(Icon::Eye).false_color(Color::Gray),
-            IconColumn::new(Post::id).icons([(1, Icon::Star)]).colors([(1, Color::Warning)]),
+            IconColumn::new(Post::published)
+                .true_icon(Icon::Eye)
+                .false_color(Color::Gray),
+            IconColumn::new(Post::id)
+                .icons([(1, Icon::Star)])
+                .colors([(1, Color::Warning)]),
             TextColumn::new(Post::published_at).date_time().sortable(),
             TextColumn::new(Post::created_at).since(),
             TextColumn::new(Post::expires_on).date(),

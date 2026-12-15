@@ -1,17 +1,10 @@
 //! The kinds of resource that `#[halogen::resource]`'s arguments declare: one nested under its
 //! parent's records, one in the global search, a simple one and a configurable one.
 
-#[path = "../support/mod.rs"]
-mod support;
-
-mod models {
-    pub use super::support::User;
-}
-
+use crate::support::{Category, CategoryPolicy, Post, PostPolicy, User, UserPolicy};
 use halogen::form::{Form, TextInput};
 use halogen::table::{Table, TextColumn};
 use halogen::{Badge, NestedResource, Resource, ResourceAuthorization, ResourceConfiguration, ResourceIdentity};
-use support::{Category, CategoryPolicy, Post, PostPolicy, User, UserPolicy};
 
 /// The authors, under whose records their posts nest.
 #[halogen::resource(model = User, policy = UserPolicy)]
@@ -106,7 +99,8 @@ impl halogen::ResourceHooks for ShelvedPostResource {
 
 fn nested_under<R: NestedResource<Parent = AuthorResource>>() {}
 
-fn main() {
+#[test]
+fn each_kind_of_resource_declares_itself() {
     nested_under::<AuthorPostResource>();
 
     let searched = SearchedPostResource::new();
@@ -124,5 +118,8 @@ fn main() {
         ResourceIdentity::<User>::default_registration_slug(&archived).as_deref(),
         Some("shelved-posts")
     );
-    assert_eq!(ResourceIdentity::<User>::slug(&ShelvedPostResource::new()), "shelved-posts");
+    assert_eq!(
+        ResourceIdentity::<User>::slug(&ShelvedPostResource::new()),
+        "shelved-posts"
+    );
 }

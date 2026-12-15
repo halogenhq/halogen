@@ -1,13 +1,10 @@
-#[path = "../support/mod.rs"]
-mod support;
-
+use crate::support::User;
 use halogen::form::{Form, Select, TextInput};
 use halogen::table::{Table, TextColumn};
 use halogen::tenancy::{Ownership, TenantOwnership};
 use halogen::{ResourceIdentity, ResourceTenancy, Tenant};
 use laravel::auth::policy;
 use laravel::model::{BelongsTo, BelongsToMany, model};
-use support::User;
 
 /// The tenants: publications.
 #[model(route_key = "slug")]
@@ -163,21 +160,35 @@ impl halogen::ResourceHooks for SponsorResource {
     }
 }
 
-fn main() {
+#[test]
+fn each_ownership_is_declared() {
     let issues = IssueResource::new();
-    assert!(ResourceIdentity::<User>::problems(&issues).is_empty(), "{:?}", ResourceIdentity::<User>::problems(&issues));
+    assert!(
+        ResourceIdentity::<User>::problems(&issues).is_empty(),
+        "{:?}",
+        ResourceIdentity::<User>::problems(&issues)
+    );
     assert_eq!(ResourceTenancy::requires_tenant_subscription(&issues), Some(true));
     assert!(matches!(
         ResourceTenancy::tenant_ownership(&issues),
-        TenantOwnership::Owned { by: Ownership::Column("publication_id"), .. }
+        TenantOwnership::Owned {
+            by: Ownership::Column("publication_id"),
+            ..
+        }
     ));
     assert!(matches!(
         ResourceTenancy::tenant_ownership(&LetterResource::new()),
-        TenantOwnership::Owned { by: Ownership::Parent { relation: "issue", .. }, .. }
+        TenantOwnership::Owned {
+            by: Ownership::Parent { relation: "issue", .. },
+            ..
+        }
     ));
     assert!(matches!(
         ResourceTenancy::tenant_ownership(&VenueResource::new()),
-        TenantOwnership::Owned { by: Ownership::Pivot("publications"), .. }
+        TenantOwnership::Owned {
+            by: Ownership::Pivot("publications"),
+            ..
+        }
     ));
     let sponsors = SponsorResource::new();
     assert_eq!(ResourceTenancy::tenant_ownership(&sponsors), TenantOwnership::Shared);

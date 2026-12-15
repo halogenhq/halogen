@@ -1,9 +1,7 @@
-#[path = "../support/mod.rs"]
-mod support;
-
+use crate::support;
 use halogen::form::{Form, Repeater, Select, TextInput, Toggle, field};
-use serde::{Deserialize, Serialize};
 use laravel::db::Json;
+use serde::{Deserialize, Serialize};
 
 #[derive(halogen::Input, Serialize, Deserialize)]
 pub struct Member {
@@ -21,7 +19,8 @@ support::model!(Team {
     alumni: Option<Json<Vec<Member>>>,
 });
 
-fn main() {
+#[test]
+fn a_repeater_takes_the_fields_of_its_items() {
     let _ = Form::<Team>::new().components((
         Repeater::new(Team::members)
             .schema(|item: Form<Member>| {

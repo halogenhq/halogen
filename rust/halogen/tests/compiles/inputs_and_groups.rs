@@ -1,6 +1,4 @@
-#[path = "../support/mod.rs"]
-mod support;
-
+use crate::support;
 use std::collections::BTreeMap;
 
 use halogen::form::{
@@ -8,8 +6,8 @@ use halogen::form::{
     field,
 };
 use halogen::{Color, Icon, Status};
-use laravel::time::civil;
 use laravel::db::Json;
+use laravel::time::civil;
 
 support::model!(Meetup {
     id: i64,
@@ -23,7 +21,8 @@ support::model!(Meetup {
     ends_at: Option<civil::Time>,
 });
 
-fn main() {
+#[test]
+fn inputs_and_groups_take_matching_columns() {
     let _ = Form::<Meetup>::new().components((
         Toggle::new(Meetup::published),
         Group::new()
@@ -39,7 +38,9 @@ fn main() {
         Fieldset::new("Topics").hidden_on(Operation::Create).schema((
             TagsInput::new(Meetup::topics).suggestions(["rust"]),
             TagsInput::separated(Meetup::keywords, ","),
-            ToggleButtons::new(Meetup::topics).options([("rust", "Rust")]).multiple(),
+            ToggleButtons::new(Meetup::topics)
+                .options([("rust", "Rust")])
+                .multiple(),
         )),
         Callout::new("Times are local").status(Status::Info),
         KeyValue::new(Meetup::details),

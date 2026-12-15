@@ -4,14 +4,13 @@
 //! functions, and its plugin adds them for any such user, in any panel. The host implements the
 //! trait for its user and names the plugin.
 
-#[path = "../support/mod.rs"]
-mod support;
+use crate::support::User;
 
 mod board {
     use halogen::action::{Actions, DeleteAction, EditAction};
     use halogen::form::{Form, TextInput};
-    use halogen::table::{Table, TextColumn};
     use halogen::relation_manager::RelationManagers;
+    use halogen::table::{Table, TextColumn};
     use halogen::{Panel, PanelId, Plugin};
     use laravel::auth::Authenticatable;
     use laravel::db::Builder;
@@ -205,15 +204,16 @@ mod board {
 }
 
 /// The host's side: the plugin's trait for its user, and the plugin on its panel.
-impl board::BoardUser for support::User {
+impl board::BoardUser for User {
     fn is_board_editor(&self) -> bool {
         self.id == 1
     }
 }
 
-fn implements<R: halogen::ModelResource<User = support::User>>() {}
+fn implements<R: halogen::ModelResource<User = User>>() {}
 
-fn main() {
-    implements::<board::BoardResource<support::User>>();
-    let _ = halogen::Panel::<support::User>::new(halogen::any_user).plugin::<board::Boards>();
+#[test]
+fn a_plugin_takes_any_user_of_its_trait() {
+    implements::<board::BoardResource<User>>();
+    let _ = halogen::Panel::<User>::new(halogen::any_user).plugin::<board::Boards>();
 }

@@ -1,10 +1,3 @@
-#[path = "../support/mod.rs"]
-mod support;
-
-mod models {
-    pub use super::support::User;
-}
-
 /// Two resources of one name in two modules, each with an import, whose workflows laravel names by
 /// their types' paths, so that both register.
 mod authors {
@@ -56,7 +49,8 @@ mod editors {
 use halogen::import::DurableImport;
 use laravel::workflow::Workflow;
 
-fn main() {
+#[test]
+fn imports_of_one_name_run_their_own_workflows() {
     let authors = <<authors::PostResource as DurableImport>::Workflow as Workflow>::NAME;
     let editors = <<editors::PostResource as DurableImport>::Workflow as Workflow>::NAME;
     assert_ne!(authors, editors);

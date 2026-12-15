@@ -1,6 +1,4 @@
-#[path = "../support/mod.rs"]
-mod support;
-
+use crate::support::User;
 use halogen::action::{Actions, BulkActions, DeleteAction, DeleteBulkAction, EditAction};
 use halogen::form::{Form, Rule, Rules, TextInput};
 use halogen::store::{Capability, RecordStore, Stored};
@@ -8,7 +6,6 @@ use halogen::table::{SourcePage, SourceQuery, Table, TableSource, TextColumn};
 use halogen::{ResourceAuthorization, ResourceIdentity, ResourcePage};
 use laravel::auth::policy;
 use serde::Serialize;
-use support::User;
 
 /// An image of a disk's folder, keyed by its path.
 #[derive(Clone, Serialize, halogen::Row)]
@@ -29,7 +26,10 @@ impl TableSource<User> for MediaStore {
     const SEARCHABLE: bool = true;
 
     async fn records(&self, _query: &SourceQuery, _user: &User) -> laravel::Result<SourcePage<MediaFile>> {
-        Ok(SourcePage { rows: Vec::new(), total: Some(0) })
+        Ok(SourcePage {
+            rows: Vec::new(),
+            total: Some(0),
+        })
     }
 }
 
@@ -114,10 +114,15 @@ impl halogen::StoreHooks for MediaResource {
     }
 }
 
-fn main() {
+#[test]
+fn a_store_resource_has_what_its_store_can_do() {
     let resource = MediaResource::default();
     assert_eq!(ResourceIdentity::<User>::slug(&resource), "media");
-    assert!(ResourceIdentity::<User>::problems(&resource).is_empty(), "{:?}", ResourceIdentity::<User>::problems(&resource));
+    assert!(
+        ResourceIdentity::<User>::problems(&resource).is_empty(),
+        "{:?}",
+        ResourceIdentity::<User>::problems(&resource)
+    );
     assert!(!ResourceAuthorization::<User>::has_create_page(&resource));
     let _: fn(ResourcePage<'_, str>) -> laravel::Result<String> = MediaResource::url;
 }
