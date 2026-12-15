@@ -34,6 +34,9 @@ type Parts struct {
 // builderParts are the members of a corpus case that a declaration builds.
 var builderParts = []string{"form", "infolist", "resource", "dashboard", "data"}
 
+// pageFilled are the members of a dashboard that the page that serves it fills in.
+var pageFilled = []string{"url", "widgets"}
+
 // Parity is builder parity's data: the files of the frozen corpus, and Go's entries of
 // conformance/parity's known-missing.json and accepted.json.
 type Parity struct {
@@ -268,10 +271,30 @@ func compareCase(file string, index int, expected map[string]any, parts Parts) s
 	if wanted, made := slices.Sorted(maps.Keys(want)), slices.Sorted(maps.Keys(got)); !slices.Equal(wanted, made) {
 		return fmt.Sprintf("%s: the declaration builds %v, and the case holds %v", at, made, wanted)
 	}
+	// The page that serves a dashboard fills in its URL and the widgets that it shows, which the
+	// contract's check takes from the case.
+	served := map[string]any{}
+	if dashboard, ok := want["dashboard"].(map[string]any); ok {
+		declared := maps.Clone(dashboard)
+		for _, key := range pageFilled {
+			if value, ok := declared[key]; ok {
+				served[key] = value
+				delete(declared, key)
+			}
+		}
+		want["dashboard"] = declared
+	}
+	builtDashboard, _ := got["dashboard"].(map[string]any)
+	for _, key := range pageFilled {
+		delete(builtDashboard, key)
+	}
 	if path, differs := difference(want, got, ""); differs {
 		holds, _ := pointer(want, path)
 		builds, _ := pointer(got, path)
 		return fmt.Sprintf("%s: the builders differ at %s: expected %s, built %s", at, path, encode(holds), encode(builds))
+	}
+	if builtDashboard != nil {
+		maps.Copy(builtDashboard, served)
 	}
 	// The case's widgets say which component each widget's data is for.
 	if widgets, ok := expected["widgets"]; ok {

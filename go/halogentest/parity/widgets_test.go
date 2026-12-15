@@ -92,15 +92,14 @@ func section(f *newsroomFilters) *form.Form {
 		Options(form.Option("news", "News"), form.Option("tutorials", "Tutorials")))
 }
 
-// dashboardOf returns dashboard's schema as a panel shows it at url, with the
-// widgets that its page shows.
-func dashboardOf(t testing.TB, dashboard *halogen.Dashboard[staff, newsroomFilters], url string, shown ...schema.Widget) *schema.Dashboard {
+// dashboardOf returns dashboard's schema as its builders declare it, without
+// the URL and the widgets that its page fills in.
+func dashboardOf(t testing.TB, dashboard *halogen.Dashboard[staff, newsroomFilters]) *schema.Dashboard {
 	t.Helper()
 	declared, err := dashboard.Declared(t.Context())
 	if err != nil {
 		t.Fatal(err)
 	}
-	declared.URL, declared.Widgets = url, shown
 
 	return &declared
 }
@@ -118,11 +117,11 @@ func dashboards(t testing.TB) []halogentest.Parts {
 
 	return []halogentest.Parts{
 		{
-			Dashboard: dashboardOf(t, newsroom, "/admin", schema.Widget{Name: "posts-overview", Component: "StatsOverviewWidget", Heading: new("Posts")}),
+			Dashboard: dashboardOf(t, newsroom),
 			Data:      map[string]any{"posts-overview": widgets.NewStatsOverview(widgets.NewStat("Published", 112)).Schema()},
 		},
 		{
-			Dashboard: dashboardOf(t, desk, "/admin/desk", schema.Widget{Name: "pending-comments", Component: "StatsOverviewWidget", Heading: new("Comments")}),
+			Dashboard: dashboardOf(t, desk),
 			Data:      map[string]any{"pending-comments": widgets.NewStatsOverview(widgets.NewStat("Pending", 4)).Schema()},
 		},
 	}
