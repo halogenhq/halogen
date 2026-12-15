@@ -109,7 +109,7 @@ SCAN halogen_ranked LEFT-JOIN
 USE TEMP B-TREE FOR ORDER BY
 ```
 
-MySQL and MariaDB compute relevance with `MATCH … AGAINST` on the full-text index. Their plan inspection needs the statement's bound values.
+MySQL and MariaDB compute relevance with `MATCH … AGAINST` on the full-text index. They explain a statement only with its values in place, so copy it from the slow query log when you inspect its plan.
 
 ## Exports
 
@@ -129,7 +129,7 @@ The [renderer package](https://github.com/halogenhq/halogen/blob/main/packages/r
 
 The Forge's [panel benchmark](https://github.com/halogenhq/halogen/tree/main/rust/examples/demo/benches/panel) runs the release build through routing, middleware, policies, Halogen and the database without opening a network socket. It grows the subscribers, posts and comments tables to each requested size.
 
-Each case reports median and 99th-percentile latency, query count, compressed payload and peak heap. It takes at least five samples and up to 30, with a ten-second sampling budget after the minimum. PostgreSQL and SQLite also report query plans.
+Each case reports median and 99th-percentile latency, query count, compressed payload, peak heap and allocations, with the plans of its queries. It takes at least five samples and up to 30, with a ten-second sampling budget after the minimum. MySQL and MariaDB also report the rows that the queries read.
 
 ### Machine and engines
 
@@ -276,9 +276,11 @@ DATABASE_URL=postgres://127.0.0.1/halogen_bench BENCH_ROWS=10000,1000000 \
     cargo bench -p halogen-demo --bench panel
 ```
 
-Choose `--no-default-features --features mysql` for MySQL or MariaDB and `--no-default-features --features sqlite` for SQLite. The [benchmark settings](https://github.com/halogenhq/halogen/blob/main/rust/examples/demo/benches/panel/main.rs) control sampling, seed reuse, output location and baseline comparisons. The default report is `target/bench/<engine>.json`. Standard output includes Markdown tables.
+Choose `--no-default-features --features mysql` for MySQL or MariaDB and `--no-default-features --features sqlite` for SQLite. On MySQL and MariaDB the database user needs the right to run `SET GLOBAL`. The [benchmark settings](https://github.com/halogenhq/halogen/blob/main/rust/examples/demo/benches/panel/main.rs) control sampling, the cases to run, seed reuse, output location and baseline comparisons. The default report is `target/bench/<engine>.json`. Standard output includes Markdown tables.
 
-The query listener sees placeholders without their bound values. PostgreSQL supplies generic plans and SQLite runs `EXPLAIN QUERY PLAN` with null placeholders. The report omits plans for MySQL and MariaDB. Open the folded block for a case to see its three slowest plans.
+Against a baseline, the run fails when a case's queries, payload or heap grow, or a page's JavaScript. The report lists slower medians without failing, because latency depends on the machine.
+
+The query listener sees placeholders without their bound values. PostgreSQL supplies generic plans and SQLite runs `EXPLAIN QUERY PLAN` with null placeholders. For MySQL and MariaDB, the benchmark turns on the server's slow query log during one request of each case and reads the statements with their values from it. It runs them again under `EXPLAIN ANALYZE` on MySQL and `ANALYZE FORMAT=JSON` on MariaDB. Those runs share a limit of 20 minutes, past which the report shows the server's estimate. Open the folded block for a case to see its three slowest plans.
 
 Missing expected plan nodes fail the run. Checks include the full-text index, the author search's `BitmapOr`, the backward scan on the last page and SQLite's `posts_fts` scan. At 100,000 subscribers and above the count must use the trigram indexes.
 
