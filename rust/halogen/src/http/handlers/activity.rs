@@ -1,5 +1,3 @@
-//! The panel's Activity page, `GET {panel}/activity`, which lists its activity log.
-
 use std::collections::BTreeMap;
 
 use laravel::inertia::{self, Page, Props};
@@ -13,10 +11,6 @@ use crate::schema::{self, PageComponent, Version};
 use crate::table::{SourceQuery, TableSource};
 use crate::{Panel, PanelUser};
 
-/// The log's entries that the query asks for, under the ability that
-/// [`Panel::activity_log_page`] gives, in a table that filters them, searches them by record key,
-/// and expands each to its changes. Each row leads to its record's View page, or nowhere when the
-/// record is gone. The page counts no entries, and offers the next page while this one is full.
 pub(crate) async fn index<U: PanelUser, I: PanelId>(
     panel: Inject<Panel<U, I>>,
     Authenticated(user): Authenticated<U>,

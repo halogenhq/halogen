@@ -37,10 +37,7 @@ pub(crate) use require_tenant_subscription::RequireTenantSubscription;
 pub(crate) use require_verified_email::RequireVerifiedEmail;
 pub(crate) use set_locale::SetLocale;
 
-/// Compresses a response with Brotli or gzip, as the request accepts, through tower-http's
-/// `CompressionLayer` (laravel-rust's middleware guide, "Tower layers"). Its default predicate
-/// leaves out bodies under 32 bytes, images, gRPC and event streams; a CSV, which an export streams
-/// as it reads the rows, goes out as it comes.
+// tower-http's default predicate leaves out bodies under 32 bytes, images, gRPC and event streams.
 pub(crate) fn compression() -> Layer<CompressionLayer<And<DefaultPredicate, NotForContentType>>> {
     layer(CompressionLayer::new().compress_when(DefaultPredicate::new().and(NotForContentType::const_new("text/csv"))))
 }

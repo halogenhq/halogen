@@ -16,13 +16,10 @@ use crate::tenancy::{self, Segments};
 use crate::{Notification, Panel, Resource};
 use crate::{PanelId, PanelUser};
 
-/// Exports one user starts a minute, across the panel's resources.
 const START_LIMIT: Limit = Limit::per_minute(10);
 
-/// How long the link to a streamed export works, once.
 const STREAM_LIFETIME_MINUTES: i64 = 5;
 
-/// A streamed export that a user started and hasn't downloaded yet, which its one-time link names.
 #[derive(Serialize, Deserialize)]
 struct PendingStream {
     owner: String,
@@ -32,7 +29,6 @@ struct PendingStream {
     request: ExportRequest,
 }
 
-/// The body of `POST {resource}/exports`, as the export's dialog sends it.
 #[derive(Deserialize)]
 struct StoreExport {
     query: Option<String>,
@@ -43,26 +39,8 @@ struct StoreExport {
     except: Vec<String>,
 }
 
-/// Starts an export of the list's records: `POST {panel}/{resource}/exports`, with the list's query
-/// string, the same as the list page's, as `query` in the body, the names of the chosen `columns`,
-/// the `format`, and the `keys` of the selected records for [`ExportBulkAction`], or with every
-/// matching record selected, the `except` keys of those deselected since. It selects the
-/// records as the list does: its search, filters, tab and sort, with the table's defaults (see
-/// [`crate::export`]), and of those the selected ones. A write, so that a cross-site page can't start
-/// one: `PreventRequestForgery` lets every `GET` through. A user whom the policy doesn't let export
-/// gets a `403`, before anything else is read. Each user starts at most ten a minute. A table that is
-/// read-only for the user exports nothing, with a `403`, unless the list offers the export.
-///
-/// A list within the export's row cap streams a CSV file during the request: the answer sends the
-/// browser to a signed link, which works once, within five minutes, for the user who started it. A
-/// list that matches more records than the row cap, an export that is always queued and an XLSX
-/// file run over a queue batch instead: the list opens again with a toast, and a database
-/// notification links the user to the file once it is written. Without the panel's database
-/// notifications, a list above the row cap isn't exported, and the toast asks to narrow it. The
-/// panel's access rule is checked again before the batch, since counting the records may have taken
-/// long enough for it to change.
-///
-/// [`ExportBulkAction`]: crate::export::ExportBulkAction
+// A `POST`, since `PreventRequestForgery` lets every `GET` through and a cross-site page could start one. Counting may
+// take long enough for the panel's access rule to change, so it is checked again before the batch.
 pub(crate) async fn store<U: PanelUser, I: PanelId>(
     panel: Inject<Panel<U, I>>,
     Authenticated(user): Authenticated<U>,
@@ -75,12 +53,7 @@ pub(crate) async fn store<U: PanelUser, I: PanelId>(
     start(&panel, &user, &**resource, slug, None, request).await
 }
 
-/// Starts an export of the related records of a relation manager's owner record, as [`store`] does
-/// of a resource's list: `POST {panel}/{resource}/{key}/relations/{relation}/exports`, with the owner
-/// page's query string as `query`, whose keys under the relation, such as `posts[search]`, are the
-/// manager's table's. The manager binds to the owner as the owner's edit page binds it, and exports
-/// the owner's related records alone, under the related resource's policy. The page goes back once
-/// the export is queued or refused.
+// The manager binds to the owner as the owner's edit page binds it.
 pub(crate) async fn store_related<U: PanelUser, I: PanelId>(
     panel: Inject<Panel<U, I>>,
     Authenticated(user): Authenticated<U>,
@@ -92,7 +65,6 @@ pub(crate) async fn store_related<U: PanelUser, I: PanelId>(
     start(&panel, &user, &*manager, slug, Some(managed), request).await
 }
 
-/// Starts the export of `resource`, the panel's resource `slug` or its relation manager `manager`.
 async fn start<U: PanelUser, I: PanelId>(
     panel: &Panel<U, I>,
     user: &U,
@@ -169,7 +141,6 @@ async fn start<U: PanelUser, I: PanelId>(
     Ok(to_page.into_response())
 }
 
-/// The cache key of the streamed export that the link `token` names.
 fn stream_key(token: &str) -> String {
     format!("halogen.exports.stream:{token}")
 }
@@ -186,12 +157,7 @@ pub(crate) mod streams {
     use crate::export::{owner, place};
     use crate::relation_manager::reach;
 
-    /// Streams the file of an export that [`store`](super::store) started: `GET
-    /// {panel}/{resource}/exports/streams/{token}`, behind `ValidateSignature`. The link works once,
-    /// for the user who started the export: a second visit, another user's or one through another
-    /// resource's URL is a `404`. The records are read again, in the user's scope, under the policy's
-    /// export ability, and the panel's access rule is checked before the first byte. A relation
-    /// manager's export binds the manager to its owner record again first.
+    // The records are read again in the user's scope, and the panel's access rule checked, before the first byte.
     pub(crate) async fn show<U: PanelUser, I: PanelId>(
         panel: Inject<Panel<U, I>>,
         Authenticated(user): Authenticated<U>,
@@ -251,10 +217,8 @@ pub(crate) mod files {
     use crate::workplace::Workplace;
     use crate::{Panel, Resource};
 
-    /// Downloads a file that a queued export wrote: `GET {panel}/{resource}/exports/{file}`, the link
-    /// of the notification that the export sent. The file sits in the user's own directory for the
-    /// resource, so that another user's file is a `404`, as is one of a resource whose records the user
-    /// may no longer export, even through the URL of a resource whose records they may.
+    // Another user's file is a `404`, as is one of a resource whose records the user may no longer export, even through
+    // another resource's URL.
     pub(crate) async fn show<U: PanelUser, I: PanelId>(
         panel: Inject<Panel<U, I>>,
         Authenticated(user): Authenticated<U>,
@@ -265,9 +229,6 @@ pub(crate) mod files {
         file_download(&panel, &user, &**resource, &place, &slug, file).await
     }
 
-    /// Downloads a file that a relation manager's queued export wrote, as [`show`] does a
-    /// resource's: `GET {panel}/{resource}/{key}/relations/{relation}/exports/{file}`, whose file sits
-    /// in the user's directory for that manager of that owner record.
     pub(crate) async fn show_related<U: PanelUser, I: PanelId>(
         panel: Inject<Panel<U, I>>,
         Authenticated(user): Authenticated<U>,
@@ -278,7 +239,6 @@ pub(crate) mod files {
         file_download(&panel, &user, &*manager, &place, &relation, file).await
     }
 
-    /// The export's `file` of `resource`, kept under `place` and downloaded as `{name}.{extension}`.
     async fn file_download<U: PanelUser>(
         panel: &AnyPanel<U>,
         user: &U,
@@ -324,7 +284,6 @@ pub(crate) mod files {
         })
     }
 
-    /// Whether `extension` is one that a format names its files with, as `csv` or `jsonl`.
     fn is_extension(extension: &str) -> bool {
         !extension.is_empty()
             && extension
@@ -332,15 +291,11 @@ pub(crate) mod files {
                 .all(|byte| byte.is_ascii_lowercase() || byte.is_ascii_digit())
     }
 
-    /// Whether `id` is a ULID, as the panel names the files it writes.
     pub(crate) fn is_id(id: &str) -> bool {
         id.len() == 26 && id.bytes().all(|byte| byte.is_ascii_alphanumeric())
     }
 
-    /// The error page that says that the file at `path` expired, a `410`, when it is older than the
-    /// panel's `exports_retention`, which its ULID name dates, whether or not `halogen:prune` deleted
-    /// it yet. The framework's error pages tell a `410` by its reason alone, so the panel renders its
-    /// own.
+    // The framework's error pages tell a `410` by its reason alone, so the panel renders its own.
     pub(crate) fn expired<U: PanelUser>(panel: &AnyPanel<U>, path: &str) -> Option<Response> {
         if !is_expired(path, panel.files.exports_retention) {
             return None;
@@ -358,8 +313,6 @@ pub(crate) mod files {
         )
     }
 
-    /// The download of the file at `path` of the files disk `files`, named `name`, streamed from the
-    /// disk whatever its size. A `404` when there is none.
     pub(crate) async fn download(files: Option<&str>, path: &str, name: String) -> laravel::Result<Download> {
         let disk = disk(files)?;
         if !disk.exists(path).await? {
@@ -368,8 +321,6 @@ pub(crate) mod files {
         Ok(Download::try_stream(name, disk.read_stream(path).await?.stream))
     }
 
-    /// Whether the file at `path`, whose name starts with the ULID that the panel named it with, was
-    /// written more than `retention` seconds ago.
     fn is_expired(path: &str, retention: i64) -> bool {
         let id = path
             .rsplit('/')
@@ -385,7 +336,6 @@ pub(crate) mod files {
     }
 }
 
-/// The named parameters of an export's stream, under the request's tenant when it has one.
 fn stream_params(slug: String, token: String) -> Vec<(&'static str, String)> {
     tenancy::with_tenant([("resource", slug), ("token", token)])
 }

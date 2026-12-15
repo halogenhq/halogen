@@ -9,23 +9,17 @@ use laravel::prelude::*;
 
 use crate::hash::sha256_hex;
 
-/// How long a session's lock lasts, and how long a request waits for it, as Laravel's `Route::block()`.
+// As Laravel's `Route::block()`.
 pub(crate) const DEFAULT_SECONDS: u64 = 10;
 
-/// The seconds that a refused request is told to wait before it tries again, which the renderer waits
-/// once before it sends the request again.
+// The renderer waits it once before it sends the request again.
 const RETRY_AFTER_SECONDS: &str = "1";
 
-/// How often a waiting request tries the lock, as Laravel's `StartSession`.
+// As Laravel's `StartSession`.
 const BETWEEN_ATTEMPTS: Duration = Duration::from_millis(50);
 
-/// Runs one request of a session at a time, as Laravel's `Route::block()` and its `session.block`
-/// option do: around `StartSession`, which reads the session before the request and writes the whole
-/// of it back afterwards, it holds a cache lock named after the session's ID, so that a request that
-/// overlaps another of its session reads what that one wrote rather than writing back a session that
-/// was stale by then. A request that doesn't get the lock within the wait answers `423 Locked` with
-/// `Retry-After`. A request without a session cookie has nothing to overlap, and the `cookie` driver
-/// keeps the session in the cookie itself, so neither takes a lock.
+// `StartSession` reads the session before the request and writes the whole of it back afterwards, so a request that
+// overlapped another would write back a stale one.
 #[derive(Clone, Copy)]
 pub(crate) struct BlockSession {
     pub(crate) lock: Duration,
@@ -88,8 +82,7 @@ fn deadlocked(error: &laravel::Error) -> bool {
         .is_some_and(|server| server.kind == ErrorKind::Deadlock)
 }
 
-/// The lock of the session `id`, which the panels share as they share the session. The ID is hashed, so
-/// that the cache never holds it.
+// The ID is hashed, so that the cache never holds it.
 pub(crate) fn key(id: &str) -> String {
     format!("halogen.session:{}", sha256_hex(id))
 }
@@ -104,8 +97,6 @@ mod tests {
 
     use super::*;
 
-    /// Counts the requests of its session, after a pause that lets another request of the session
-    /// start, as a slow save does.
     async fn count(session: Session) -> laravel::Result<String> {
         let count = session.get::<u64>("count").unwrap_or(0) + 1;
         task::sleep(100.milliseconds()).await;

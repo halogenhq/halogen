@@ -13,23 +13,7 @@ use crate::tenancy::Segments;
 use crate::{Notification, Panel, Resource};
 use crate::{PanelId, PanelUser};
 
-/// Writes one column of a record from its cell in the list: `PATCH {panel}/{resource}/{key}/columns/{column}`
-/// with `{ "value", "version" }`, for a `ToggleColumn`, `CheckboxColumn`, `SelectColumn` or
-/// `TextInputColumn` that the user's table shows.
-///
-/// The write is the edit page's update of that field alone, through the resource's form field of
-/// the column's name: it checks the policy's `update`, the field's rules, its `visible_for` and
-/// `editable_for`, the column's `disabled_with` on the record, the hooks and events of a save, and
-/// the row's version, so that a write over a change made since the list loaded writes nothing. A
-/// select column's value must be one of its options but the disabled ones, or a related record's
-/// key, and `null` only where the column may be cleared.
-///
-/// It goes back with a toast: the save's, or, on a version conflict, one that tells the record
-/// changed. Back on a list that scrolls infinitely, the query string's `row` names the record, so
-/// that the visit's partial reload reads its row alone. A policy that denies the write, or a cell
-/// that `disabled_with` makes read-only for the record, is a `403`, a column that the user's table
-/// doesn't edit is a `404`, and an invalid value is a `422` with the field's error, so that the
-/// cell rolls back.
+// The write is the edit page's update of that field alone, with its policy, rules, hooks, events and version check.
 pub(crate) async fn update<U: PanelUser, I: PanelId>(
     panel: Inject<Panel<U, I>>,
     Authenticated(user): Authenticated<U>,
@@ -93,14 +77,7 @@ pub(crate) async fn update<U: PanelUser, I: PanelId>(
     .into_response())
 }
 
-/// The options of a relationship select column: `GET {panel}/{resource}/columns/{column}/options`
-/// answers the page of the related records that `?search=` finds, as `?page=` names it, as
-/// laravel-rust's paginator, at most the column's options limit of them, ordered by title.
-///
-/// The user must be allowed to `view_any` the resource's records, to write the column as its cell
-/// does, and to `view_any` the related model's records by its resource in the panel, whose query scope
-/// the options keep to. A column that the user's table doesn't show, or that chooses no related
-/// record, is a `404`, and one that they may not write a `403`.
+// Only for a user who may write the column as its cell does and `view_any` both resources' records.
 pub(crate) async fn options<U: PanelUser, I: PanelId>(
     panel: Inject<Panel<U, I>>,
     Authenticated(user): Authenticated<U>,
@@ -150,8 +127,6 @@ pub(crate) async fn options<U: PanelUser, I: PanelId>(
     )))
 }
 
-/// The editable column `name` of the resource's table as `user` sees it, with whether the table
-/// scrolls infinitely, or a `404`.
 async fn editable_column<U: PanelUser>(
     resource: &dyn Resource<U>,
     user: &U,
@@ -178,9 +153,7 @@ async fn editable_column<U: PanelUser>(
     Ok((column, infinite))
 }
 
-/// Whether `value` is one of the select column's options but the disabled ones, or `null` on a
-/// nullable column whose choice may be cleared. A relationship column's key passes, since the
-/// form's relationship select that writes it checks the record it chooses.
+// A relationship column's key passes, since the form's relationship select that writes it checks the record it chooses.
 fn is_option(select: &schema::SelectColumn, value: &Value) -> bool {
     let value = match value {
         Value::Null => return select.nullable && !select.without_selectable_placeholder,

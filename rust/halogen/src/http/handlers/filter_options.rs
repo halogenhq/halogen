@@ -11,18 +11,8 @@ use crate::schema::SelectOption;
 use crate::tenancy::Segments;
 use crate::{Panel, PanelUser};
 
-/// The options of a relationship filter: `GET {panel}/{resource}/filters/{filter}/options` answers
-/// `[{ "value", "label" }]`.
-///
-/// - `?search=ann` gives at most [`OPTIONS_LIMIT`] of the related records whose title contains the
-///   search, ordered by title, and no search the first ones.
-/// - `?values[]=3&values[]=4` gives the options of those related records, which one `in (..)` query
-///   reads, so that the list labels the chosen ones before any search.
-///
-/// The user must be allowed to `view_any` the resource's records, as on its list page, and the
-/// related model's records by its resource in the panel, whose query scope the options keep to, as
-/// the filter's `query_with` narrows them and its `option_label_with` labels them. A filter that the
-/// table withholds from the user, or any other filter, is a `404`.
+// Only for a user who may `view_any` the resource's records and the related model's, whose query scope the options keep
+// to.
 pub(crate) async fn index<U: PanelUser, I: PanelId>(
     panel: Inject<Panel<U, I>>,
     Authenticated(user): Authenticated<U>,
@@ -75,8 +65,7 @@ pub(crate) async fn index<U: PanelUser, I: PanelId>(
     Ok(Json(labels.into_iter().flatten().collect()))
 }
 
-/// `title` as the `&'static str` that [`RecordOptions::new`] takes, as the typed column that the filter was built from names it. The titles come from the
-/// panel's own schemas, never from the request, so the few distinct ones are kept for good.
+// The titles come from the panel's own schemas, never from the request, so the few distinct ones are kept for good.
 fn interned(title: &str) -> &'static str {
     static TITLES: OnceLock<Mutex<HashSet<&'static str>>> = OnceLock::new();
     let mut titles = TITLES

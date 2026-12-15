@@ -17,46 +17,14 @@ use crate::tenancy::Segments;
 use crate::{Panel, Resource};
 use crate::{PanelId, PanelUser};
 
-/// What a select's options endpoint answers: its options, or with `?page=`, a relationship select's
-/// page of them with their total, as laravel-rust's paginator serializes it.
 #[derive(Debug, Serialize)]
 #[serde(untagged)]
 pub(crate) enum FieldOptions {
-    /// The options, `[{ "value", "label" }]`.
     List(Vec<SelectOption>),
-    /// A page of a relationship select's options.
     Page(Paginator<SelectOption>),
 }
 
-/// The options of a select that loads them: `GET {panel}/{resource}/fields/{field}/options` answers
-/// `[{ "value", "label" }]`.
-///
-/// - A relationship select's are the records that its search finds, as the user types:
-///   `?search=ann`, narrowed by its `modify_query`. The user must be allowed to `view_any` the related
-///   model by its resource in the panel, whose query scope the options keep to. On an edit page,
-///   `?record=37` names the record being edited, which a select that ignores it leaves out. With
-///   `?page=2`, it answers that page of the records, at most the select's `options_limit` of them,
-///   as laravel-rust's paginator, whose `total` counts every record that the search finds.
-/// - A select whose options depend on other fields' (see
-///   [`Select::options_with`](crate::form::Select::options_with)) gets them for those fields' values:
-///   `?parent=3` for one, or `?parent[]=3&parent[]=en` for several, in order. The user must be allowed
-///   to `view_any` or `create` the resource's records.
-/// - A select whose options the server finds as the user types (see
-///   [`Select::search_results_with`](crate::form::Select::search_results_with)) gets those of
-///   `?search=`, under the same rule.
-/// - A select in a list's items is at its path in the form, as `sections.story.post_id` for a
-///   builder's story blocks or `speakers.track` for a repeater's items. A relationship select's
-///   options come from the resource of its related model in the panel, which must allow the user to
-///   `view_any`, and a dependent select's from its own item's values, which the page sends as
-///   `parent`.
-///
-/// A field hidden from the user (`visible_for`), or a relationship or search-results select they may
-/// not change (`editable_for`), is a `403`, as is any select of an item that the user may not change. Any other
-/// field is a `404`.
-///
-/// A nested resource's selects answer under its parent record, as
-/// `GET {panel}/{parent}/{parent_key}/{resource}/fields/{field}/options`, which
-/// [`relation_pages::options`](super::relation_pages::options) hands to [`options`].
+// Only for a user who may `view_any` the related model's records, whose query scope the options keep to.
 pub(crate) async fn index<U: PanelUser, I: PanelId>(
     panel: Inject<Panel<U, I>>,
     Authenticated(user): Authenticated<U>,
@@ -67,7 +35,6 @@ pub(crate) async fn index<U: PanelUser, I: PanelId>(
     options(&panel, &user, &resource, &field, &request).await
 }
 
-/// The options of `resource`'s select `field` for `user`, as [`index`] describes them.
 pub(crate) async fn options<U: PanelUser>(
     panel: &AnyPanel<U>,
     user: &U,
@@ -167,11 +134,8 @@ pub(crate) async fn options<U: PanelUser>(
     }
 }
 
-/// The modal of a relationship select's create option form: `GET {panel}/{resource}/fields/{field}/option-form`
-/// answers the create form of the related model's resource as the user may see it (see
-/// [`Select::create_option_form`](crate::form::Select::create_option_form)). The user must see the
-/// select and be allowed to change it, and the related resource's policy must allow them to
-/// `view_any` and `create`, or it is a `403`.
+// The user must see the select, be allowed to change it, and `view_any` and `create` the related records, or it is a
+// `403`.
 pub(crate) async fn create<U: PanelUser, I: PanelId>(
     panel: Inject<Panel<U, I>>,
     Authenticated(user): Authenticated<U>,
@@ -194,10 +158,7 @@ pub(crate) async fn create<U: PanelUser, I: PanelId>(
     }))
 }
 
-/// Saves the create option form: `POST {panel}/{resource}/fields/{field}/option-form` creates the
-/// record through the related model's resource, under its policy, with its validation, hooks and
-/// events, as its own create page would, and goes back with the record's option, labelled as the
-/// select labels its options, flashed as `option` for the select to choose.
+// Through the related model's resource, under its policy, with its validation, hooks and events.
 pub(crate) async fn store<U: PanelUser, I: PanelId>(
     panel: Inject<Panel<U, I>>,
     Authenticated(user): Authenticated<U>,
@@ -226,13 +187,7 @@ pub(crate) async fn store<U: PanelUser, I: PanelId>(
     )
 }
 
-/// The modal of a relationship select's edit option form: `GET {panel}/{resource}/fields/{field}/option-form/{key}`
-/// answers the edit form of the related model's resource for its record whose key is `key`, as the
-/// select holds it, as the user may see it, with the record without the fields hidden from them, the
-/// labels of its relationship fields' choices, its files' URLs and its route key, which its file
-/// fields upload for (see [`Select::edit_option_form`](crate::form::Select::edit_option_form)). The
-/// user must see the select and be allowed to change it, and the related resource's policy must
-/// allow them to `view_any` and to `update` the record.
+// The user must see the select, be allowed to change it, and `view_any` and `update` the related record.
 pub(crate) async fn edit<U: PanelUser, I: PanelId>(
     panel: Inject<Panel<U, I>>,
     Authenticated(user): Authenticated<U>,
@@ -271,10 +226,6 @@ pub(crate) async fn edit<U: PanelUser, I: PanelId>(
     }))
 }
 
-/// Saves the edit option form: `PATCH {panel}/{resource}/fields/{field}/option-form/{key}` updates the
-/// record whose key is `key`, as the select holds it, through the related model's resource, as its
-/// own edit page would, and goes back with the record's option flashed as `option`, which the select
-/// relabels.
 pub(crate) async fn update<U: PanelUser, I: PanelId>(
     panel: Inject<Panel<U, I>>,
     Authenticated(user): Authenticated<U>,
@@ -305,8 +256,6 @@ pub(crate) async fn update<U: PanelUser, I: PanelId>(
     )
 }
 
-/// The related model's resource of the relationship select `field` of the resource `slug`, when the
-/// user's [`OptionFormGrant`] for it holds `granted`, and otherwise a `403`.
 async fn option_form<'p, U: PanelUser>(
     panel: &'p AnyPanel<U>,
     user: &U,
@@ -325,9 +274,6 @@ async fn option_form<'p, U: PanelUser>(
         .ok_or_else(|| laravel::abort(403))
 }
 
-/// The form that the relationship select `field` of the resource `slug` creates its related record
-/// through, in place of the related resource's own, when it sets one (see
-/// [`Select::create_option_form_with`](crate::form::Select::create_option_form_with)).
 async fn create_form<U: PanelUser>(
     panel: &AnyPanel<U>,
     user: &U,
@@ -344,8 +290,6 @@ async fn create_form<U: PanelUser>(
         .and_then(RecordOptions::create_form))
 }
 
-/// The route key of the related record whose key is `key`, as a select holds it, which the related
-/// resource finds its records by. A key that no record of the user's scope has is a `404`.
 async fn route_key<U: PanelUser>(related: &dyn Resource<U>, user: &U, key: &str) -> laravel::Result<String> {
     related
         .identity()
@@ -354,8 +298,6 @@ async fn route_key<U: PanelUser>(related: &dyn Resource<U>, user: &U, key: &str)
         .ok_or_else(|| laravel::abort(404))
 }
 
-/// The option of the record that an option form saved, labelled as the select `field` labels its
-/// options, or by the record's title when the select's `modify_query` leaves it out.
 async fn saved_option<U: PanelUser>(
     panel: &AnyPanel<U>,
     user: &U,
@@ -380,13 +322,11 @@ async fn saved_option<U: PanelUser>(
     }))
 }
 
-/// Flashes the option that an option form saved, which the select chooses or relabels.
 fn flash_option(option: SelectOption) {
     // Flashing fails only without Inertia's middleware, which every panel route has.
     let _ = inertia::flash("option", option);
 }
 
-/// The search of a select's options in a request's query string, `?search=ann`, when it has one.
 pub(crate) fn search(request: &Request) -> Option<String> {
     form_urlencoded::parse(request.uri().query().unwrap_or_default().as_bytes())
         .find(|(key, _)| key == "search")
@@ -394,9 +334,6 @@ pub(crate) fn search(request: &Request) -> Option<String> {
         .filter(|value| !value.is_empty())
 }
 
-/// The value of a dependent select's parent in a request's query string, `?parent=3`, or the values
-/// of its parents, in their order, `?parent[]=3&parent[]=en`, as the renderer sends them. A parent
-/// without one is `null`.
 pub(crate) fn parent(request: &Request) -> Value {
     let mut one = Value::Null;
     let mut several = Vec::new();

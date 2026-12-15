@@ -4,11 +4,6 @@ use laravel::prelude::*;
 use crate::auth::confirmation;
 use crate::{Admin, Panel, PanelId, PanelUser};
 
-/// Tells the panel's actions whether the logged-in user confirmed it's them within the panel's
-/// [`password_confirmation`](Panel::password_confirmation) timeout, and sends a visit whose run of an
-/// action that [requires it](crate::ActionDefinition::requires_password_confirmation) answered `423`
-/// to the confirm page, which returns to the page the run came from once it passes, as Laravel's
-/// `RequirePassword` does. A request that expects JSON keeps its `423`.
 pub(crate) struct RequirePasswordConfirmation<U, P: PanelId = Admin>(pub Panel<U, P>);
 
 impl<U: PanelUser, P: PanelId> Middleware for RequirePasswordConfirmation<U, P> {

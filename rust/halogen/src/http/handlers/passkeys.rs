@@ -1,10 +1,3 @@
-//! The user's passkeys, which the profile's multi-factor section and the set-up page register and
-//! remove at `{panel}/multi-factor-authentication/passkeys`.
-//!
-//! Registering takes two requests, as WebAuthn's ceremony does: the first answers the options that
-//! the browser passes to `navigator.credentials.create`, and the second sends the credential that it
-//! made, which passes only in the session that started the ceremony, within five minutes.
-
 use laravel::http::header;
 use laravel::prelude::*;
 use laravel::session::Session;
@@ -23,13 +16,10 @@ use crate::{PanelId, PanelUser};
 pub(crate) struct NewPasskey {
     #[validate(required, max_length(255))]
     name: String,
-    /// The JSON of the browser's `PublicKeyCredential`.
     #[validate(required)]
     credential: String,
 }
 
-/// The options of a new passkey's ceremony, `GET {panel}/multi-factor-authentication/passkeys/create`,
-/// as JSON that no cache keeps, with the user's passkeys excluded.
 pub(crate) async fn create<U: PanelUser, I: PanelId>(
     panel: Inject<Panel<U, I>>,
     Authenticated(user): Authenticated<U>,
@@ -43,9 +33,6 @@ pub(crate) async fn create<U: PanelUser, I: PanelId>(
     Ok(([(header::CACHE_CONTROL, "no-store")], Json(options)).into_response())
 }
 
-/// Registers the passkey that the browser made, `POST {panel}/multi-factor-authentication/passkeys`,
-/// under the name that the user gave it. A credential that doesn't finish the session's ceremony is
-/// invalid input on `credential`.
 pub(crate) async fn store<U: PanelUser, I: PanelId>(
     panel: Inject<Panel<U, I>>,
     Authenticated(user): Authenticated<U>,
@@ -75,7 +62,6 @@ pub(crate) async fn store<U: PanelUser, I: PanelId>(
     Ok(Redirect::back())
 }
 
-/// Removes the user's passkey `id`, `DELETE {panel}/multi-factor-authentication/passkeys/{id}`.
 pub(crate) async fn destroy<U: PanelUser, I: PanelId>(
     panel: Inject<Panel<U, I>>,
     Authenticated(user): Authenticated<U>,
@@ -92,7 +78,6 @@ pub(crate) async fn destroy<U: PanelUser, I: PanelId>(
     Ok(Redirect::back())
 }
 
-/// The panel's passkeys, without which their routes answer `404`.
 fn passkeys<U: PanelUser>(panel: &AnyPanel<U>) -> laravel::Result<&dyn PasskeyManagement<U>> {
     multi_factor_authentication(panel)?
         .passkeys

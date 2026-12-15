@@ -1,7 +1,3 @@
-//! The panel's social login, which [`Panel::social_login`] adds: `{panel}/auth/{provider}/redirect`
-//! sends a guest to the provider through `laravel::auth::social`, and its callback logs in the user
-//! whom the host's [`HasSocialLogin`] links to the profile that came back.
-
 use laravel::auth::{Auth, social};
 use laravel::prelude::*;
 use laravel::rate_limit::{self, Limit};
@@ -15,17 +11,13 @@ use crate::panel::AnyPanel;
 use crate::{Notification, Panel, Status};
 use crate::{PanelId, PanelUser};
 
-/// Failed logins through one provider's account, from one IP address.
 const LOGIN_LIMIT: Limit = Limit::per_minute(5);
 
-/// The guest routes of the social login.
 pub(crate) fn routes<U: HasSocialLogin, I: PanelId>(route: &mut Router) {
     route.get("/auth/{provider}/redirect", redirect::<U, I>);
     route.get("/auth/{provider}/callback", callback::<U, I>);
 }
 
-/// Sends the guest to the provider, `GET {panel}/auth/{provider}/redirect`, with the provider's
-/// scopes. A provider that the panel doesn't offer, or whose client isn't configured, is a `404`.
 pub(crate) async fn redirect<U: HasSocialLogin, I: PanelId>(
     panel: Inject<Panel<U, I>>,
     Params(provider): Params<String>,
@@ -36,12 +28,6 @@ pub(crate) async fn redirect<U: HasSocialLogin, I: PanelId>(
         .redirect()
 }
 
-/// Logs in the user whom the provider's profile links to, `GET {panel}/auth/{provider}/callback`:
-/// the host's [`find_for_social_login`](HasSocialLogin::find_for_social_login) finds them, then the
-/// panel's access rule checks them, and a user with a second factor on meets the challenge first. A
-/// cancelled login, a profile that no user links to and a user whom the panel denies go back to the
-/// login page with a toast; each refusal counts against the provider's account and the address, as a
-/// failed password does.
 pub(crate) async fn callback<U: HasSocialLogin, I: PanelId>(
     panel: Inject<Panel<U, I>>,
     auth: Auth<U>,
@@ -111,7 +97,6 @@ pub(crate) async fn callback<U: HasSocialLogin, I: PanelId>(
     Ok(Redirect::intended(dashboard::show::<U, I>, ()))
 }
 
-/// The provider named `name` that the panel offers, configured, or a `404`.
 fn offered<'a, U: PanelUser>(panel: &'a AnyPanel<U>, name: &str) -> laravel::Result<&'a Provider> {
     panel
         .auth
@@ -121,12 +106,10 @@ fn offered<'a, U: PanelUser>(panel: &'a AnyPanel<U>, name: &str) -> laravel::Res
         .ok_or_else(|| laravel::abort(404))
 }
 
-/// Shows the danger toast of `key` on the login page.
 fn notify<U: PanelUser>(panel: &AnyPanel<U>, key: &str) -> laravel::Result<()> {
     Notification::new(panel.trans(key, &[])).status(Status::Danger).send()
 }
 
-/// The URL of the button of `provider`.
 pub(crate) fn redirect_url<U: PanelUser>(panel: &AnyPanel<U>, provider: &Provider) -> String {
     panel.url(&format!("/auth/{}/redirect", provider.name()))
 }

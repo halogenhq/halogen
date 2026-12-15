@@ -143,8 +143,6 @@ impl Page for ProfilePage {
     }
 }
 
-/// The stores of every feature whose routes a panel registers, which no request of the test reaches, a
-/// model only to name a table to `halogen:doctor`.
 #[laravel::model::model(table = "stores")]
 struct Stores {
     id: i64,
@@ -294,7 +292,6 @@ impl DatabaseNotificationStore<Staff> for Stores {
     }
 }
 
-/// A panel with every feature that adds a fixed path, under a tenant or beside one.
 fn application() -> Application {
     let panel = Panel::new(crate::any_user::<Staff>)
         .renderer::<Fixture>()

@@ -6,22 +6,12 @@ use crate::tenancy::Segments;
 use crate::{Notification, Panel};
 use crate::{PanelId, PanelUser};
 
-/// The order that the user put a reorderable list's records in, which the resource's reorder
-/// validates against its table.
 #[laravel::input]
 pub(crate) struct ReorderingInput {
-    /// The route keys of every record of the list, in their new order.
     keys: Vec<String>,
 }
 
-/// Puts the records of a [`reorderable`](crate::table::Table::reorderable) list in order:
-/// `POST {panel}/{resource}/reorderings` with `{ "keys" }`, the route keys of every record that the
-/// user's scope holds, in the order that the list shows them.
-///
-/// It goes back without a toast, as the list already shows the order. When the keys aren't every
-/// record of the scope, as when one was added since the list loaded, it writes nothing and goes back
-/// with a toast that tells so, over the list's fresh rows. The policy's `reorder` is a `403`, and a
-/// key that names no record of the scope a `404`.
+// Keys that aren't every record of the scope, as when one was added since the list loaded, write nothing.
 pub(crate) async fn store<U: PanelUser, I: PanelId>(
     panel: Inject<Panel<U, I>>,
     Authenticated(user): Authenticated<U>,

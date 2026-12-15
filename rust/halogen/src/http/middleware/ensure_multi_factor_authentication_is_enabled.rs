@@ -3,16 +3,9 @@ use laravel::prelude::*;
 
 use crate::{Admin, Panel, PanelId, PanelUser};
 
-/// The set-up page's path under the panel's.
 pub(crate) const SET_UP_PATH: &str = "/multi-factor-authentication/set-up";
 
-/// Sends a logged-in user whom the panel's
-/// [`required_for`](crate::auth::MultiFactorAuthentication::required_for) covers, and who has no
-/// second factor on, to the set-up page, as Filament's middleware of the same name. It runs after
-/// [`RequireMultiFactorChallenge`](super::RequireMultiFactorChallenge).
-///
-/// A `GET` that isn't a prefetch is kept as the page to return to once a factor is on, and a request
-/// that expects JSON gets a `403`.
+// Runs after `RequireMultiFactorChallenge`.
 pub(crate) struct EnsureMultiFactorAuthenticationIsEnabled<U, P: PanelId = Admin>(pub Panel<U, P>);
 
 impl<U: PanelUser, P: PanelId> Middleware for EnsureMultiFactorAuthenticationIsEnabled<U, P> {

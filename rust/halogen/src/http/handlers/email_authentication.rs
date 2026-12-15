@@ -1,7 +1,4 @@
-//! The user's email authentication, which the profile's multi-factor section and the set-up page turn
-//! on and off at `{panel}/multi-factor-authentication/email`, each with a code that
-//! [`email_authentication_codes`](super::email_authentication_codes) mails, so that the address
-//! is the user's. Each code counts against the challenge's 5 attempts a minute.
+// Turning it on or off takes a mailed code, so that the address is the user's.
 
 use laravel::prelude::*;
 
@@ -20,8 +17,6 @@ pub(crate) struct EmailCode {
     code: String,
 }
 
-/// Turns email authentication on, `POST {panel}/multi-factor-authentication/email`, with the code
-/// mailed last.
 pub(crate) async fn store<U: PanelUser, I: PanelId>(
     panel: Inject<Panel<U, I>>,
     Authenticated(mut user): Authenticated<U>,
@@ -44,8 +39,6 @@ pub(crate) async fn store<U: PanelUser, I: PanelId>(
     Ok(Redirect::back())
 }
 
-/// Turns email authentication off, `DELETE {panel}/multi-factor-authentication/email`, with the code
-/// mailed last.
 pub(crate) async fn destroy<U: PanelUser, I: PanelId>(
     panel: Inject<Panel<U, I>>,
     Authenticated(mut user): Authenticated<U>,
@@ -65,7 +58,6 @@ pub(crate) async fn destroy<U: PanelUser, I: PanelId>(
     Ok(Redirect::back())
 }
 
-/// The panel's email authentication, without which its routes answer `404`.
 pub(crate) fn email<U: PanelUser>(
     panel: &AnyPanel<U>,
 ) -> laravel::Result<(&dyn MultiFactorAuthenticationProvider<U>, &EmailManagement<U>)> {
@@ -76,7 +68,6 @@ pub(crate) fn email<U: PanelUser>(
     }
 }
 
-/// Checks `code` against the code mailed last, after counting it against the challenge's attempts.
 async fn verify<U: PanelUser>(
     panel: &AnyPanel<U>,
     provider: &dyn MultiFactorAuthenticationProvider<U>,

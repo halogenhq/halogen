@@ -1,11 +1,5 @@
-//! The multi-factor challenge, `{panel}/multi-factor-authentication/challenge`: the second step of a
-//! login, once the password passed, and the step that a session logged in elsewhere in the
-//! application meets before it reaches the panel.
-//!
-//! It answers outside the panel's guest and logged-in groups, since it serves both: a challenge that
-//! the password step left in the session, or else the logged-in user's. Every answer counts against
-//! the user's 5 attempts a minute before it is checked, as Filament's `MultiFactorChallenge` counts
-//! them, whichever provider it is for.
+// Outside the guest and logged-in groups, since it serves both: a challenge that the password step left in the session,
+// and a user logged in elsewhere.
 
 use laravel::auth::Auth;
 use laravel::inertia::{self, props};
@@ -25,17 +19,13 @@ use crate::schema::props::{MultiFactorChallengeInput, MultiFactorChallengeProvid
 use crate::{Notification, Panel, Status};
 use crate::{PanelId, PanelUser};
 
-/// The challenge's path under the panel's.
 pub(crate) const PATH: &str = "/multi-factor-authentication/challenge";
 
 #[laravel::query]
 pub(crate) struct ChallengeQuery {
-    /// The provider that the user chose, or else the first that they turned on.
     provider: Option<String>,
 }
 
-/// The answer to a challenge: a provider's code, or a passkey's assertion as its JSON, or one of the
-/// user's recovery codes.
 #[laravel::input]
 #[validate(anyone)]
 pub(crate) struct ChallengeAnswer {
@@ -51,11 +41,8 @@ pub(crate) struct ResendCode {
     provider: String,
 }
 
-/// The user whom the challenge asks.
 enum Challenged<U> {
-    /// A user whose password passed, whom nobody logged in yet.
     Pending(U, PendingChallenge),
-    /// A user who logged in elsewhere in the application.
     LoggedIn(U),
 }
 
@@ -67,9 +54,7 @@ impl<U> Challenged<U> {
     }
 }
 
-/// The challenge's page, `GET {panel}/multi-factor-authentication/challenge`, which asks for the
-/// chosen provider's answer. As it opens on a provider, it gets the provider ready once: the email
-/// provider mails a code, and a passkey's ceremony starts on every visit, since each takes its own.
+// The email provider mails its code once; a passkey's ceremony starts on every visit, since each takes its own.
 pub(crate) async fn show<U: PanelUser, I: PanelId>(
     panel: Inject<Panel<U, I>>,
     Query(query): Query<ChallengeQuery>,
@@ -148,12 +133,7 @@ pub(crate) async fn show<U: PanelUser, I: PanelId>(
     .into_response())
 }
 
-/// Checks the challenge's answer, `POST {panel}/multi-factor-authentication/challenge`, `{ provider,
-/// code }` or `{ recovery_code }`, after counting the attempt: the 6th in a minute is a `429` with a
-/// toast. A challenge after the password reloads the user and needs the same password hash as the
-/// password step read; then the provider, which the user must still have on, checks the answer. A
-/// wrong one is a `422` on the field that held it. A right one logs the user in, with `remember` as
-/// the login asked, and marks the session as having passed the challenge.
+// The user is read again and must have the password hash that the password step read.
 pub(crate) async fn store<U: PanelUser, I: PanelId>(
     panel: Inject<Panel<U, I>>,
     auth: Auth<U>,
@@ -214,8 +194,6 @@ pub(crate) async fn store<U: PanelUser, I: PanelId>(
     Ok(Redirect::intended(dashboard::show::<U, I>, ()).into_response())
 }
 
-/// Sends a new code, `POST {panel}/multi-factor-authentication/challenge/codes`, for a provider that
-/// sends its codes, as email authentication does, which limits how often.
 pub(crate) mod codes {
     use super::*;
 
@@ -247,7 +225,6 @@ pub(crate) mod codes {
     }
 }
 
-/// Shows whether a provider's new code went out, or when the user may ask for another.
 pub(crate) fn code_sent<U: PanelUser>(panel: &AnyPanel<U>, prepared: &Prepared) -> laravel::Result<()> {
     match prepared {
         Prepared::CodeSent => Notification::new(panel.trans("auth.multi_factor.challenge.code_sent", &[]))
@@ -263,7 +240,6 @@ pub(crate) fn code_sent<U: PanelUser>(panel: &AnyPanel<U>, prepared: &Prepared) 
     }
 }
 
-/// The panel's multi-factor authentication, without which its routes don't exist.
 pub(crate) fn multi_factor_authentication<U>(panel: &AnyPanel<U>) -> laravel::Result<&MultiFactorAuthentication<U>> {
     panel
         .auth
@@ -272,8 +248,6 @@ pub(crate) fn multi_factor_authentication<U>(panel: &AnyPanel<U>) -> laravel::Re
         .ok_or_else(|| laravel::abort(404))
 }
 
-/// Counts an attempt at `user`'s challenge, which the panel's management of the providers shares:
-/// the 6th in a minute is a `429`, with a toast that tells when to try again.
 pub(crate) async fn attempt<U: PanelUser>(panel: &AnyPanel<U>, user: &U) -> laravel::Result<()> {
     let id = serde_json::to_string(&user.auth_id())?;
     match attempt_challenge(&panel.path, &id).await? {
@@ -294,10 +268,6 @@ fn too_many_attempts<U: PanelUser>(panel: &AnyPanel<U>, too_many: TooManyAttempt
     }
 }
 
-/// The user whom the challenge asks, or where the request goes instead: a logged-in user who passed
-/// it, or has no provider on, goes on to the page they asked for, and a challenge that expired, or
-/// whose user's password changed or turned every provider off, returns to the login page with a
-/// toast.
 async fn challenged<U: PanelUser, I: PanelId>(
     panel: &Panel<U, I>,
     mfa: &MultiFactorAuthentication<U>,
@@ -325,7 +295,6 @@ async fn challenged<U: PanelUser, I: PanelId>(
     }
 }
 
-/// Ends a challenge that can no longer pass, and returns to the login page with a toast.
 fn spent<U: PanelUser, T>(panel: &AnyPanel<U>, session: &Session) -> laravel::Result<Result<T, Response>> {
     mfa::forget(session);
     Notification::new(panel.trans("auth.multi_factor.challenge.expired", &[]))

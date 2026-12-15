@@ -1,14 +1,5 @@
-//! The consent page, `{panel}/oauth/authorize`, the authorization endpoint of the panel's OAuth 2.1
-//! server, where a logged-in user, past the panel's second factor, lets an MCP client act as them.
-//!
-//! The page names the client, its logo and its host, the redirect URI and each scope it asks for.
-//! The user may untick scopes and narrow them to some resources before Allow or Deny, and the answer
-//! never widens what the client asked for. A consent is kept per user and client, so a client that
-//! asks for what the user granted before is sent back at once, and one that asks for more asks for
-//! the rest alone, a step-up. Every answer carries the RFC 9207 `iss`.
-//!
-//! The page is an Inertia page of the panel's auth layout, behind its CSRF protection, and is served
-//! with `frame-ancestors 'none'`, so that no other site frames it to trick a click.
+// Served with `frame-ancestors 'none'`, so that no other site frames the page to trick a click. Every answer carries
+// RFC 9207's `iss`.
 
 use laravel::auth::Authenticatable;
 use laravel::cache;
@@ -24,37 +15,27 @@ use crate::panel::AnyPanel;
 use crate::schema::{AiScope, ConsentResource, ConsentScope, OauthClientInfo, PageComponent};
 use crate::{Panel, PanelId, PanelUser};
 
-/// The cache key under which a pending request waits for the user's answer. The cache keeps it rather
-/// than the session, which each request writes whole as it ends: a request of the same browser that
-/// started before the consent page and ended after it would drop the pending request.
+// In the cache, not the session, which each request writes whole as it ends: one that overlapped the consent page would
+// drop the pending request.
 const PENDING: &str = "halogen.oauth_request";
 
-/// How long a pending request waits for the user's answer.
 const PENDING_MINUTES: i64 = 10;
 
-/// How many random letters and digits name a pending request.
 const PENDING_ID_LENGTH: usize = 40;
 
-/// The user's answer on the consent page.
 #[laravel::input]
 pub(crate) struct ConsentAnswer {
-    /// The pending request's ID.
     request: String,
-    /// Whether the user allowed the client.
     #[serde(default)]
     allow: bool,
-    /// The scopes the user left ticked, by their names, such as `read`.
     #[serde(default)]
     scopes: Vec<String>,
-    /// The resources the user narrowed the scopes to, by their slugs, or none for those the client
-    /// asked for.
     #[serde(default)]
     resources: Vec<String>,
 }
 
-/// The consent page, `GET {panel}/oauth/authorize`. A request whose client or redirect URI can't be
-/// trusted shows an error and goes nowhere; any other wrong request goes back to the client with its
-/// error. A request within what the user granted the client before goes back with a code at once.
+// An untrusted client or redirect URI shows an error and goes nowhere. Any other wrong request goes back to the client
+// with its error.
 pub(crate) async fn create<U: PanelUser, I: PanelId>(
     panel: Inject<Panel<U, I>>,
     Authenticated(user): Authenticated<U>,
@@ -132,9 +113,6 @@ pub(crate) async fn create<U: PanelUser, I: PanelId>(
     Ok(response)
 }
 
-/// The user's answer, `POST {panel}/oauth/authorize`, which takes the pending request once. Deny, or
-/// Allow with no scope left ticked, sends `access_denied` back; Allow keeps the consent and sends a
-/// code for the scopes the user left, narrowed to the resources they chose.
 pub(crate) async fn store<U: PanelUser, I: PanelId>(
     panel: Inject<Panel<U, I>>,
     Authenticated(user): Authenticated<U>,
@@ -166,10 +144,8 @@ pub(crate) async fn store<U: PanelUser, I: PanelId>(
     send_back(&request, answer_url(&pending, &issuer, Ok(&code)))
 }
 
-/// The consent page's path under the panel's.
 pub(crate) const PATH: &str = "/oauth/authorize";
 
-/// The panel's MCP settings and authorization server, or a `404` when the panel has no OAuth.
 pub(crate) fn server<U>(panel: &AnyPanel<U>) -> laravel::Result<(&Mcp, &Oauth<U>)> {
     match (&panel.ai.mcp, &panel.ai.oauth) {
         (Some(mcp), Some(oauth)) if mcp.has_oauth => Ok((mcp, oauth)),
@@ -177,23 +153,19 @@ pub(crate) fn server<U>(panel: &AnyPanel<U>) -> laravel::Result<(&Mcp, &Oauth<U>
     }
 }
 
-/// The cache key of the pending request `id` that `user` opened in the session `session` on the panel
-/// at `panel`, so that no other user, session or panel answers it: a hash, so that the cache never
-/// holds the session's ID.
+// No other user, session or panel answers it, and the hash keeps the session's ID out of the cache.
 fn key(panel: &str, user: &impl Authenticatable, session: &str, id: &str) -> laravel::Result<String> {
     let user = serde_json::to_string(&user.auth_id())?;
     let hash = sha256_hex(format!("{panel}\0{user}\0{session}\0{id}"));
     Ok(format!("{PENDING}:{hash}"))
 }
 
-/// The pending request under `key`, which it takes, so that a request is answered once.
+// Takes it, so that a request is answered once.
 async fn take(key: &str) -> laravel::Result<Option<PendingAuthorization>> {
     let pending = cache::get::<PendingAuthorization>(key).await?;
     Ok(if cache::forget(key).await? { pending } else { None })
 }
 
-/// The redirect URI with the answer: the code, or the error, then the client's `state` and the
-/// server's `iss`.
 fn answer_url(pending: &PendingAuthorization, issuer: &str, answer: Result<&str, &str>) -> String {
     let mut params = match answer {
         Ok(code) => vec![("code", code)],
@@ -204,8 +176,7 @@ fn answer_url(pending: &PendingAuthorization, issuer: &str, answer: Result<&str,
     redirect_with(&pending.redirect_uri, &params)
 }
 
-/// Sends the browser to the client's redirect URI: a full page load for an Inertia visit, which
-/// can't follow a redirect to another site, and a `303` otherwise.
+// An Inertia visit can't follow a redirect to another site, so it gets a full page load.
 fn send_back(request: &Request, url: String) -> laravel::Result<Response> {
     match request.header("x-inertia") {
         Some(_) => Ok(inertia::location(url)?.into_response()),
@@ -213,8 +184,7 @@ fn send_back(request: &Request, url: String) -> laravel::Result<Response> {
     }
 }
 
-/// What the user grants: the asked scopes whose kinds they left ticked, narrowed to the resources
-/// they chose among `allowed`, and never more than the client asked for.
+// Never more than the client asked for.
 fn chosen(asked: &Grant, scopes: &[String], resources: &[String], allowed: &[String]) -> Grant {
     let ticked: Grant = asked
         .scopes()
@@ -229,7 +199,6 @@ fn chosen(asked: &Grant, scopes: &[String], resources: &[String], allowed: &[Str
     }
 }
 
-/// The client as the page names it.
 fn client_info(client: &OauthClient) -> OauthClientInfo {
     OauthClientInfo {
         name: client.name.clone(),
@@ -239,8 +208,6 @@ fn client_info(client: &OauthClient) -> OauthClientInfo {
     }
 }
 
-/// The resources that the user may narrow the scopes to: those they may list, but the nested ones,
-/// which they reach through their parents.
 async fn resources<U: PanelUser>(panel: &AnyPanel<U>, user: &U) -> laravel::Result<Vec<ConsentResource>> {
     let mut resources = Vec::new();
     for resource in panel
@@ -258,7 +225,6 @@ async fn resources<U: PanelUser>(panel: &AnyPanel<U>, user: &U) -> laravel::Resu
     Ok(resources)
 }
 
-/// The slugs of those resources.
 async fn slugs<U: PanelUser>(panel: &AnyPanel<U>, user: &U) -> laravel::Result<Vec<String>> {
     Ok(resources(panel, user)
         .await?
@@ -267,7 +233,6 @@ async fn slugs<U: PanelUser>(panel: &AnyPanel<U>, user: &U) -> laravel::Result<V
         .collect())
 }
 
-/// The catalog key of what a scope lets a client do.
 fn label(scope: Scope) -> &'static str {
     match scope {
         Scope::Read => "oauth.scopes.read",
@@ -277,7 +242,6 @@ fn label(scope: Scope) -> &'static str {
     }
 }
 
-/// A scope's wire type.
 fn wire(scope: Scope) -> AiScope {
     match scope {
         Scope::Read => AiScope::Read,

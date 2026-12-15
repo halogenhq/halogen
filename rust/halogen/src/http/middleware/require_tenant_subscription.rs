@@ -7,31 +7,14 @@ use crate::schema::Status;
 use crate::tenancy::PARENT;
 use crate::{Admin, Notification, Panel, PanelId, PanelUser, Resource};
 
-/// Keeps a tenant whose subscription the panel's
-/// [`BillingProvider`](crate::tenancy::BillingProvider) doesn't confirm out of the routes that need
-/// one, under [`requires_tenant_subscription`](Panel::requires_tenant_subscription), or of a
-/// resource's or a page's that requires it on its own. It runs after
-/// [`IdentifyTenant`](super::IdentifyTenant), which found the tenant.
-///
-/// On a resource's route, the requirement of every resource that the route reaches counts: a nested
-/// resource, a relation page's or a relation manager's related resource, and the related resources of
-/// a form's options and option forms each keep an unsubscribed tenant out when they need the
-/// subscription, whatever the route's own resource says.
-///
-/// The request never reaches its handler, so a write runs nothing. An Inertia visit, or any request
-/// from the browser, gets a `303` to the tenant's billing page with a toast that says why, and a
-/// request that expects JSON gets a `402`. The panel puts it on every route under a tenant but the
-/// billing page, the logout, the user's account and profile, the tenant's profile and the tenant
-/// menu's actions.
+// Every resource that the route reaches counts, such as a relation manager's related one, whatever the route's own
+// says.
 pub(crate) struct RequireTenantSubscription<U, P: PanelId = Admin> {
     panel: Panel<U, P>,
-    /// Whether the route is a resource's, whose own requirement the middleware reads from the route's
-    /// `{resource}`.
     is_resource: bool,
 }
 
 impl<U, P: PanelId> RequireTenantSubscription<U, P> {
-    /// The middleware of a route that needs the tenant's subscription.
     pub(crate) fn route(panel: Panel<U, P>) -> Self {
         Self {
             panel,
@@ -39,8 +22,6 @@ impl<U, P: PanelId> RequireTenantSubscription<U, P> {
         }
     }
 
-    /// The middleware of the resources' routes, which needs the tenant's subscription when the
-    /// route's resource requires it, or the panel does and the resource doesn't say otherwise.
     pub(crate) fn resources(panel: Panel<U, P>) -> Self {
         Self {
             panel,
@@ -90,13 +71,6 @@ impl<U: PanelUser, P: PanelId> Middleware for RequireTenantSubscription<U, P> {
     }
 }
 
-/// The resources whose records a resource's route reaches, of which any that needs the tenant's
-/// subscription keeps an unsubscribed tenant out: the route's `{resource}`, or under a parent record,
-/// `{parent}` and the resource nested under it as `{resource}`, then under one of its records the
-/// resource nested as `{page}`, or the related resource of the relation page `{page}` or of the
-/// relation manager `{relation}`, and on the routes of its form's fields, `{field}`, the related
-/// resources of its relationships, whose records their options and option forms read and write. None
-/// when the panel has no resource at `{resource}`, whose route the panel's own requirement then gates.
 fn reached<U: PanelUser>(panel: &AnyPanel<U>, param: impl Fn(&str) -> Option<String>) -> Option<Vec<&dyn Resource<U>>> {
     let (resource, mut reached) = match param(PARENT) {
         Some(parent) => {

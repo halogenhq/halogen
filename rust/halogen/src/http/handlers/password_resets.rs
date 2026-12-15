@@ -1,7 +1,3 @@
-//! The panel's password reset, which [`Panel::password_reset`] adds: guests ask for a link by their
-//! login, and the link's page sets a new password, through laravel-rust's `Passwords`, which keeps
-//! the tokens.
-
 use laravel::auth::{Authenticatable, Passwords, ResetPasswordEmail};
 use laravel::hash::Password;
 use laravel::inertia::{self, Page, props};
@@ -23,13 +19,10 @@ use crate::schema::PageComponent;
 use crate::{Notification, Panel, Status};
 use crate::{PanelId, PanelUser};
 
-/// Link requests from one IP address, as in Filament's `RequestPasswordReset`.
 const REQUEST_LIMIT: Limit = Limit::per_minute(2);
 
-/// Resets from one IP address, and for one login, as in Filament's `ResetPassword`.
 const RESET_LIMIT: Limit = Limit::per_minute(2);
 
-/// Adds the guest routes of the password reset's pages `Q` and `R`, at the panel's slugs.
 pub(crate) fn routes<Q, R, I: PanelId>(route: &mut Router, slugs: &AuthSlugs)
 where
     Q: RequestPasswordReset,
@@ -53,7 +46,6 @@ pub(crate) struct NewPassword {
     password: Password,
 }
 
-/// The form that asks for the login of the account to reset, `GET {panel}/forgot-password`.
 pub(crate) async fn show_forgot_password<Q: RequestPasswordReset, I: PanelId>(
     panel: Inject<Panel<Q::User, I>>,
 ) -> Page {
@@ -68,13 +60,7 @@ pub(crate) async fn show_forgot_password<Q: RequestPasswordReset, I: PanelId>(
     .without_ssr()
 }
 
-/// Emails a link to the panel's reset page to the user who logs in as the login given, when the
-/// panel's access rule lets them in, `POST {panel}/forgot-password`. An unknown login, a user whom
-/// the panel denies, a second request within a minute of a link and an email that fails to queue get
-/// the same answer as a link sent, as Filament folds `RESET_THROTTLED` into `RESET_LINK_SENT`; the
-/// failure is reported. The answer, invalid input included, comes once the panel's
-/// [`timebox`](Panel::timebox) has passed since the request came in, so that its time tells nothing
-/// either. Over the address's limit, the login field names the seconds to wait, at once.
+// The answer, invalid input included, waits for the panel's `timebox`, so that its time tells nothing either.
 pub(crate) async fn send_reset_link<Q, I: PanelId>(
     panel: Inject<Panel<Q::User, I>>,
     passwords: Passwords<Q::User>,
@@ -100,8 +86,6 @@ where
     Ok(Redirect::back())
 }
 
-/// Validates the request for a link and sends it, when the login finds a user whom the panel lets
-/// in.
 async fn request_link<Q>(
     panel: &AnyPanel<Q::User>,
     passwords: &Passwords<Q::User>,
@@ -138,9 +122,6 @@ where
     Ok(())
 }
 
-/// The form that sets a new password, `GET {panel}/reset-password/{token}`, which the link in the
-/// email opens with the login in its query string. A link that was used, replaced, sent for another
-/// login or is older than 60 minutes, or whose user the panel denies, shows as expired.
 pub(crate) async fn show_reset_password<R: ResetPassword, I: PanelId>(
     panel: Inject<Panel<R::User, I>>,
     passwords: Passwords<R::User>,
@@ -171,10 +152,6 @@ pub(crate) async fn show_reset_password<R: ResetPassword, I: PanelId>(
     .without_ssr())
 }
 
-/// Sets the new password, `POST {panel}/reset-password`, and leads to the login page. The token works
-/// once, and the reset logs the user out of their other sessions. A token that doesn't work, or
-/// whose user the panel denies, is an error on the login field, and the password stays. Over the
-/// limit of the address or of the login, the login field names the seconds to wait.
 pub(crate) async fn reset_password<R: ResetPassword, I: PanelId>(
     panel: Inject<Panel<R::User, I>>,
     passwords: Passwords<R::User>,
@@ -221,22 +198,18 @@ pub(crate) async fn reset_password<R: ResetPassword, I: PanelId>(
     Ok(Redirect::to(panel.login_url()))
 }
 
-/// The form of the page `Q` that asks for a link, in the request's locale.
 fn request_form<Q: RequestPasswordReset>(panel: &AnyPanel<Q::User>) -> Form<Q::Data> {
     Q::form(Form::new().columns(1), RequestPasswordResetFields::new(panel))
 }
 
-/// The form of the page `R` that sets a new password, in the request's locale.
 fn reset_form<R: ResetPassword>(panel: &AnyPanel<R::User>) -> Form<R::Data> {
     R::form(Form::new().columns(1), ResetPasswordFields::new(panel))
 }
 
-/// The page that asks for a link.
 fn request_url<U: PanelUser>(panel: &AnyPanel<U>) -> String {
     panel.url(&format!("/{}", panel.auth.slugs.request_password_reset))
 }
 
-/// The login field of `input`, by which `Passwords` finds the user.
 async fn validated_login<U: PanelUser>(input: &Map<String, Value>) -> laravel::Result<&str> {
     Rules::new()
         .field(U::LOGIN_FIELD, [Rule::required(), Rule::string()])
@@ -245,8 +218,6 @@ async fn validated_login<U: PanelUser>(input: &Map<String, Value>) -> laravel::R
     Ok(input.get(U::LOGIN_FIELD).and_then(Value::as_str).unwrap_or_default())
 }
 
-/// The panel's reset page for `token`, with `login` in its query string exactly as the token was
-/// made for it.
 fn reset_url<U: PanelUser>(panel: &AnyPanel<U>, token: &str, login: &str) -> String {
     let query = form_urlencoded::Serializer::new(String::new())
         .append_pair(U::LOGIN_FIELD, login)

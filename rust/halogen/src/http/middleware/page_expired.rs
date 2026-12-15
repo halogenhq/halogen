@@ -4,13 +4,7 @@ use laravel::prelude::*;
 
 use crate::{Admin, Panel, PanelId, PanelUser};
 
-/// Runs `PreventRequestForgery`, and turns its [`TokenMismatch`] for an Inertia visit, such as a
-/// save after the session expired, into a redirect back with a toast, so that the page and its form
-/// stay rather than giving way to an error page (`LR/docs/inertia.md#expired-pages`). It runs inside
-/// Inertia's middleware, which flashes the toast. Any other `403`, such as a policy's denial, goes
-/// on as it is. A JSON or Precognition request keeps the framework's `403` with its
-/// `X-CSRF-Error: token-mismatch` header, and so does every request of a panel
-/// [`without_error_notifications`](Panel::without_error_notifications).
+// An expired session's save goes back with a toast, so that its form stays.
 pub(crate) struct PageExpired<U, P: PanelId = Admin>(pub Panel<U, P>);
 
 impl<U: PanelUser, P: PanelId> Middleware for PageExpired<U, P> {

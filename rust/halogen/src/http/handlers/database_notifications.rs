@@ -1,5 +1,4 @@
-//! The logged-in user's database notifications, which the drawer marks, removes and clears. Each
-//! query is filtered by the user's key, so that another user's notification is a `404`.
+// Each query is filtered by the user's key, so that another user's notification is a `404`.
 
 use laravel::prelude::*;
 
@@ -12,12 +11,9 @@ use crate::{Panel, PanelUser};
 #[laravel::input]
 #[validate(authenticated)]
 pub(crate) struct UpdateNotification {
-    /// Whether the notification is read.
     read: bool,
 }
 
-/// Marks one of the user's notifications as read or unread: `PATCH {panel}/database-notifications/{id}`
-/// with `{ read }`.
 pub(crate) async fn update<U: PanelUser, I: PanelId>(
     panel: Inject<Panel<U, I>>,
     Authenticated(user): Authenticated<U>,
@@ -33,7 +29,6 @@ pub(crate) async fn update<U: PanelUser, I: PanelId>(
     Ok(Redirect::back())
 }
 
-/// Removes one of the user's notifications: `DELETE {panel}/database-notifications/{id}`.
 pub(crate) async fn destroy<U: PanelUser, I: PanelId>(
     panel: Inject<Panel<U, I>>,
     Authenticated(user): Authenticated<U>,
@@ -43,7 +38,6 @@ pub(crate) async fn destroy<U: PanelUser, I: PanelId>(
     Ok(Redirect::back())
 }
 
-/// All the user's notifications at once.
 pub(crate) mod all {
     use crate::{PanelId, PanelUser};
     use laravel::prelude::*;
@@ -51,7 +45,6 @@ pub(crate) mod all {
     use super::store;
     use crate::Panel;
 
-    /// Marks all the user's notifications as read: `PATCH {panel}/database-notifications`.
     pub(crate) async fn update<U: PanelUser, I: PanelId>(
         panel: Inject<Panel<U, I>>,
         Authenticated(user): Authenticated<U>,
@@ -60,7 +53,6 @@ pub(crate) mod all {
         Ok(Redirect::back())
     }
 
-    /// Removes all the user's notifications: `DELETE {panel}/database-notifications`.
     pub(crate) async fn destroy<U: PanelUser, I: PanelId>(
         panel: Inject<Panel<U, I>>,
         Authenticated(user): Authenticated<U>,
@@ -70,7 +62,6 @@ pub(crate) mod all {
     }
 }
 
-/// The panel's store, whose routes only a panel with database notifications has.
 fn store<U>(panel: &AnyPanel<U>) -> laravel::Result<&dyn UserNotifications<U>> {
     panel
         .notifications

@@ -283,23 +283,16 @@ impl<U: PanelUser, P: PanelId> inertia::Middleware for HandleInertiaRequests<U, 
 }
 
 impl<U: PanelUser, P: PanelId> HandleInertiaRequests<U, P> {
-    /// The page's stylesheets: the renderer's or the host's theme, and then those that the host and
-    /// the plugins add, whose rules then win at equal specificity.
     fn stylesheets(&self, renderer: &crate::renderer::PanelRenderer) -> Html {
         let mut links = self.0.branding.stylesheet(renderer).as_str().to_owned();
         links.push_str(&crate::plugin::stylesheet_links(&self.0.stylesheets()));
         Html::raw(links)
     }
 
-    /// The asset modules that the page loads, as it loads them.
     fn versioned_modules(&self) -> Vec<Versioned> {
         self.0.loaded_modules().map(AssetModule::versioned).collect()
     }
 
-    /// Whether the panel's access rule lets `user` in and, with
-    /// [`email_verification`](Panel::email_verification), they have verified their address, as
-    /// [`Authenticate`](super::Authenticate), which reuses the rule's answer, and
-    /// [`RequireVerifiedEmail`](super::RequireVerifiedEmail) ask.
     async fn may_use_panel(&self, user: &U) -> laravel::Result<bool> {
         if self
             .0
@@ -312,9 +305,6 @@ impl<U: PanelUser, P: PanelId> HandleInertiaRequests<U, P> {
         Ok(panel_access(&self.0, user).await?.allowed())
     }
 
-    /// `panel` with the sidebar that a guest may see in a panel with
-    /// [`guest_access`](Panel::guest_access), as a `once` prop that every guest shares, and no user
-    /// menu.
     fn with_guest_navigation(&self, panel: Props, locale: &str) -> Props {
         let key = navigation::key(&self.0, &Value::Null, None, locale);
         let shell = self.0.clone();
@@ -325,9 +315,6 @@ impl<U: PanelUser, P: PanelId> HandleInertiaRequests<U, P> {
         )
     }
 
-    /// `panel` with the path that the page's routes answer under, the tenant's once `IdentifyTenant`
-    /// found it, and the tenant that heads the tenant menu, as `member`, a user the panel lets in,
-    /// sees it, or none.
     fn with_tenant(&self, panel: Props, member: Option<U>) -> Props {
         let (shell, tenant_shell) = (self.0.clone(), self.0.clone());
         panel.with("path", inertia::lazy(async move || shell.base_path())).with(
@@ -339,10 +326,6 @@ impl<U: PanelUser, P: PanelId> HandleInertiaRequests<U, P> {
         )
     }
 
-    /// `panel` with the sidebar, the resources that the command palette offers Create for and the user
-    /// menu that `user`, a user the panel lets in, may see under the tenant whose segment the URL
-    /// names, as `once` props under [`navigation::key`]: the browser keeps them from page to page, and
-    /// a visit from a page that has them computes none of them.
     fn with_navigation(&self, panel: Props, user: &U, attributes: &Value, tenant: Option<&str>, locale: &str) -> Props {
         let key = navigation::key(&self.0, attributes, tenant, locale);
         let (shell, member) = (self.0.clone(), user.clone());
@@ -369,9 +352,6 @@ impl<U: PanelUser, P: PanelId> HandleInertiaRequests<U, P> {
     }
 }
 
-/// The user's name and avatar as the panel's `user_name` and `user_avatar` give them, or else
-/// their `name` attribute, or else their login, and their `avatar_url` attribute; and their
-/// `email` attribute when the model has one. `attributes` is the user as JSON.
 pub(crate) fn panel_user<U: PanelUser>(
     panel: &AnyPanel<U>,
     user: &U,
@@ -397,9 +377,7 @@ pub(crate) fn panel_user<U: PanelUser>(
     })
 }
 
-/// The shell that the first page paints before the bundle runs, by the layout that its component
-/// renders in: the login pages' own, or the panel's. An error page has none, since its layout
-/// depends on whether the panel admits the user.
+// An error page has none, since its layout depends on whether the panel admits the user.
 fn shell(component: &str) -> &'static str {
     match component {
         "Halogen/Error" => "",
@@ -408,8 +386,7 @@ fn shell(component: &str) -> &'static str {
     }
 }
 
-/// A `modulepreload` of each chunk that the first page of `component` loads before it paints, which
-/// the browser fetches beside the bundle's entry rather than after it, as each import comes to light.
+// The browser fetches them beside the bundle's entry rather than as each import comes to light.
 fn preloads(renderer: &crate::renderer::PanelRenderer, component: &str) -> Html {
     let nonce = laravel::view::csp_nonce()
         .map(|nonce| format!(r#" nonce="{}""#, attribute(&nonce)))
@@ -423,17 +400,11 @@ fn preloads(renderer: &crate::renderer::PanelRenderer, component: &str) -> Html 
     )
 }
 
-/// The notifications that the drawer pages through, as Filament's `DatabaseNotifications` does.
 const NOTIFICATIONS_PER_PAGE: u64 = 20;
-/// The query parameter of the drawer's cursor, apart from the page's own.
+// Apart from the page's own cursor.
 const NOTIFICATIONS_CURSOR: &str = "notifications";
 
-/// Adds the user's unread count, which every full visit carries and a partial reload only when it
-/// asks, or a notification broadcast to the user on `live`, and their notifications, which only the
-/// drawer asks for, a page at a time.
-///
-/// A store that fails to count, as when its table is gone, is reported, and its count is `null`,
-/// which hides the bell: every page carries the count, so its failure would otherwise fail them all.
+// Every page carries the count, so a store that fails to count hides the bell rather than failing them all.
 fn database_notifications<U: PanelUser>(
     props: Props,
     store: Arc<dyn UserNotifications<U>>,

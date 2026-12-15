@@ -13,36 +13,22 @@ use crate::schema::UploadToken;
 use crate::{Panel, collaboration};
 use crate::{PanelId, PanelUser};
 
-/// The context key of the rules that the upload's field checks it with, which `StoreUpload::rules`
-/// reads, as it doesn't know the panel's user type.
+// `StoreUpload::rules` reads them there, as it doesn't know the panel's user type.
 const FILE_RULES: &str = "halogen.upload.rules";
 
-/// Uploads one user sends a minute, as Livewire throttles its temporary uploads.
 const UPLOAD_LIMIT: Limit = Limit::per_minute(60);
 
-/// How long one of a user's uploads holds their quota's lock at most, and how long the next waits.
 const QUOTA_LOCK_SECONDS: i64 = 30;
 
-/// What an upload is for: the file field at `field`, such as `cover`, a repeater item's
-/// `speakers.headshot` or a builder block's `sections.sponsor.logo`, of a resource's form, of a schema
-/// page's or a record page's form, or of the modal of one of their actions.
 #[laravel::input]
 pub(crate) struct UploadFor {
-    /// The resource's slug, for a resource's form or one of its actions.
     resource: Option<String>,
-    /// The page's path under the panel, as its schema's slug gives it: a schema page's, for its form
-    /// or one of its header actions, or a record page's on one record, as `posts/12/seo-preview`, for
-    /// its form.
     page: Option<String>,
-    /// The action's name, such as `upload-slides` or a footer's `publish.schedule-post`, for its modal.
     action: Option<String>,
     field: String,
-    /// The route key of the record that the edit page edits or that the action runs on. None on the
-    /// create page and for an action that runs on no record.
     record: Option<String>,
 }
 
-/// The uploaded file, which the field's rules validate.
 #[laravel::input]
 pub(crate) struct StoreUpload {
     #[validate(required, file)]
@@ -66,11 +52,6 @@ impl ValidatesRequest for StoreUpload {
     }
 }
 
-/// What an upload for the file field at `field` of the record page at `path`, as
-/// `posts/12/seo-preview`, is for, with the field's rules: the page of the record of the resource at
-/// that slug, or of a nested resource bound to its parent record, as
-/// `meetups/12/agenda-items/3/preview`, which the record's sub-navigation lists, on a record of the
-/// user's query scope that the policy lets them view. Any other path is a `404`.
 async fn record_page_upload<U: PanelUser>(
     panel: &AnyPanel<U>,
     user: &U,
@@ -89,33 +70,8 @@ async fn record_page_upload<U: PanelUser>(
     Ok((target, rules))
 }
 
-/// Uploads a file for a file field: `POST {panel}/uploads`, a multipart form of what the upload is
-/// for (see [`UploadFor`]) and `file`, answers `{ "token" }` (see
-/// [`FileUpload`](crate::form::FileUpload)). The field's rules validate the file, which waits on the
-/// panel's files disk until the save or the run that takes it, in this session.
-///
-/// - **A resource's form**, with `resource` and `field`: the upload is for a create, which the policy's
-///   `create` must allow, or with `record`, for an update of that record, which must be in the user's
-///   query scope (a `404` otherwise) and which the policy's `update` must allow.
-/// - **A resource's action**, with `action` too: the action must be one that the record of `record`
-///   offers the user, or without `record`, one that runs on no record and that the user may run, as
-///   for its run.
-/// - **A schema page**, with `page` and `field`, and with `action`, one of its header actions: the
-///   page's policy, and the action's `authorize`, must allow the user.
-/// - **A record page**, with `page`, its path on the record, and `field`: the record must be in the
-///   user's query scope and one that the policy lets them view (a `404` otherwise), and the page's
-///   `authorize` and `authorize_submit` must allow them. The token binds to that record's page.
-///
-/// The user must also be allowed to change the field: a field hidden from them, or one they may not
-/// change, is a `403`. Any other field is a `404`. The token binds to what the upload is for and to
-/// the field's path, so that no other form or modal takes it, and to the session, so that no other
-/// user's save takes it. An image attached in a
-/// [`collaborative`](crate::form::RichEditor::collaborative) editor's document is the exception: the
-/// user must be one who may join the document, as its sync route asks, and the token binds to the
-/// record instead, so that the save of any participant takes it. Each user uploads at most 60 files a
-/// minute, and with [`Panel::max_pending_upload_bytes`], holds at most that many bytes in uploads
-/// that no save has taken yet: the user's uploads then count and store their files one at a time,
-/// through a lock of the application's cache.
+// Each target asks what its save or its run would, such as the policy's `create` or `update`. The token binds to the
+// target, the field's path and the session, so that no other form and no other user's save takes it.
 pub(crate) async fn store<U: PanelUser, I: PanelId>(
     panel: Inject<Panel<U, I>>,
     Authenticated(user): Authenticated<U>,

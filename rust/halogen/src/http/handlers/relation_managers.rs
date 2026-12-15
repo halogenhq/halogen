@@ -1,10 +1,4 @@
-//! The endpoints of a record's relation managers, under `{panel}/{resource}/{key}/relations/{relation}`.
-//!
-//! Each request binds the manager to the record as the edit page does, so that every one checks
-//! the owner again: it must be in the user's query scope, and its policy must let them `update` it.
-//! The related resource's `view_any` must let them reach its records, whose scope and policy then
-//! bound what the manager reads and writes. A write goes back to the page it came from, with a toast,
-//! as the resources' own writes do.
+// Each request binds the manager as the edit page does, so that every one checks the owner's scope and `update` again.
 
 use std::collections::BTreeMap;
 use std::sync::Arc;
@@ -35,17 +29,7 @@ use crate::tenancy::{FiveSegments, Segments};
 use crate::{ActionResult, Notification, Panel, Resource, ResourcePage};
 use crate::{PanelId, PanelUser};
 
-/// The tabs of the managers that `resource`'s pages show `user`, those of the related resources that
-/// let them list their records and whose `is_visible` shows them for the owner, with each manager's
-/// table as a prop: sent with the page when the manager is eager or its tab is open
-/// (`?relation=posts`), and otherwise when a partial reload asks for it, as the tab's
-/// `<WhenVisible>` does (D33). The prop checks the owner, the related resource and its scope again
-/// whenever it resolves. On the View page the managers are read-only: their rows offer only
-/// `ViewAction`, and their tables no other action.
-///
-/// The tabs' badges are one deferred prop, `relationManagerBadges`, which the page loads after it
-/// shows, so that counting doesn't hold up the visit; `relationManagersCombined` tells the page to
-/// show the form as the first of the tabs.
+// The badges are one deferred prop, so that counting doesn't hold up the visit (D33).
 pub(super) async fn manager_props<U: PanelUser>(
     panel: &AnyPanel<U>,
     user: &U,
@@ -122,8 +106,6 @@ pub(super) async fn manager_props<U: PanelUser>(
     Ok((tabs, props))
 }
 
-/// The badges of the tabs of `managers`, by relation, as each manager's `badge` counts them for the
-/// owner: none for a manager whose `badge` gives none.
 async fn badges<U: PanelUser>(
     panel: &AnyPanel<U>,
     user: &U,
@@ -147,11 +129,6 @@ async fn badges<U: PanelUser>(
     Ok(badges)
 }
 
-/// What the modal of a manager's row action shows of the related record, `GET
-/// {panel}/{resource}/{key}/relations/{relation}/{related}/action-modal?action={name}`, as
-/// [`action_runs::modal`](super::action_runs::modal) answers it of a resource's own records. The
-/// manager is bound to its owner, and the related record found and authorized, as for a run of the
-/// action.
 pub(crate) async fn modal<U: PanelUser, I: PanelId>(
     panel: Inject<Panel<U, I>>,
     Authenticated(user): Authenticated<U>,
@@ -168,10 +145,6 @@ pub(crate) async fn modal<U: PanelUser, I: PanelId>(
     Ok(super::uncached(modal))
 }
 
-/// A manager's table, as its tab receives it: the manager's schema, with the header actions that the
-/// user may run, the labels of the records that its create modal's relationship selects start with,
-/// and a page of its records, with their join rows' columns that the table shows and what the user
-/// may do to each.
 #[derive(Serialize)]
 #[serde(rename_all = "camelCase")]
 pub(super) struct ManagerPage {
@@ -180,21 +153,16 @@ pub(super) struct ManagerPage {
     records: Value,
     can: BTreeMap<String, crate::resource::Abilities>,
     record_actions: BTreeMap<String, BTreeMap<String, RecordActionState>>,
-    /// The toolbar actions that each record allows, by route key, which make it selectable.
     bulk_actions: BTreeMap<String, Vec<String>>,
-    /// The version of each record that a toolbar action requiring versions may select.
     #[serde(skip_serializing_if = "BTreeMap::is_empty")]
     record_versions: BTreeMap<String, Value>,
-    /// The groups of the page's records, in order, when the query groups them.
     #[serde(skip_serializing_if = "Option::is_none")]
     groups: Option<Vec<RecordGroup>>,
-    /// The summaries of the table's columns, when they have any.
     #[serde(skip_serializing_if = "Option::is_none")]
     summaries: Option<TableSummaries>,
     query: TableQuery,
 }
 
-/// `manager`'s table for `query_string`, its own query string.
 pub(super) async fn manager_page<U: PanelUser>(
     panel: &AnyPanel<U>,
     user: &U,
@@ -275,9 +243,6 @@ pub(super) async fn manager_page<U: PanelUser>(
     })
 }
 
-/// Creates a related record from the manager's create modal, `POST .../relations/{relation}`, with the
-/// owner's key filled in, then goes back to the page. A Precognition request, such as a wizard step's,
-/// validates the input and writes nothing (D29).
 pub(crate) async fn store<U: PanelUser, I: PanelId>(
     panel: Inject<Panel<U, I>>,
     Authenticated(user): Authenticated<U>,
@@ -301,8 +266,6 @@ pub(crate) async fn store<U: PanelUser, I: PanelId>(
     respond_with(&panel, stored, toast, |_| Redirect::back())
 }
 
-/// The toast of a record that a manager's modal saved: the one that the manager's hook gives, or
-/// else `message`.
 fn modal_toast<U: PanelUser>(panel: &AnyPanel<U>, saved: &SavedRecord, message: &str) -> Option<Notification> {
     saved
         .notification
@@ -310,8 +273,7 @@ fn modal_toast<U: PanelUser>(panel: &AnyPanel<U>, saved: &SavedRecord, message: 
         .unwrap_or_else(|| Some(Notification::new(panel.trans(message, &[])).status(Status::Success)))
 }
 
-/// Whether `actions` offer the action named `name`, alone or in a group: a manager's endpoints only
-/// run the actions it lists.
+// A manager's endpoints only run the actions it lists.
 fn offers(actions: &[schema::ActionItem], name: &str) -> bool {
     actions
         .iter()
@@ -319,13 +281,7 @@ fn offers(actions: &[schema::ActionItem], name: &str) -> bool {
         .any(|offered| offered.name == name)
 }
 
-/// The record of the manager's edit modal, `GET .../relations/{relation}/{related}`, or of its View
-/// modal with `?operation=view`: its fields' values, with its version, and the labels of its
-/// relationship selects' records, as JSON. The rows must offer `EditAction` or `ViewAction`, whose
-/// abilities, the related policy's `update` and `view`, the record must allow. The View modal opens
-/// from the View page too, so it binds the manager as that page does. A record whose form the
-/// manager's `form_locked` locks comes with its `lockedForm`: every field read-only, under the
-/// reason, which the modal shows in place of the manager's form.
+// The View modal opens from the View page too, so it binds the manager as that page does.
 pub(crate) async fn edit<U: PanelUser, I: PanelId>(
     panel: Inject<Panel<U, I>>,
     Authenticated(user): Authenticated<U>,
@@ -372,9 +328,6 @@ pub(crate) async fn edit<U: PanelUser, I: PanelId>(
     Ok(Json(modal))
 }
 
-/// Updates a related record from the manager's edit modal, `PATCH .../relations/{relation}/{related}`,
-/// then goes back to the page. A save that another overtook goes back with the `conflict` to merge,
-/// as the edit page's does (D24). A Precognition request validates the input and writes nothing.
 pub(crate) async fn update<U: PanelUser, I: PanelId>(
     panel: Inject<Panel<U, I>>,
     Authenticated(user): Authenticated<U>,
@@ -417,24 +370,9 @@ pub(crate) async fn update<U: PanelUser, I: PanelId>(
     respond_with(&panel, saved, toast, |_| Redirect::back())
 }
 
-/// The actions of a manager's rows, which run on one related record.
 pub(crate) mod actions {
     use super::*;
 
-    /// Runs a row's action on a related record, `POST .../relations/{relation}/{related}/actions/{action}`,
-    /// with the modal's input as the JSON body, then goes back to the page with the action's toast:
-    /// `delete` under the related policy's `delete`, `detach` and `dissociate` under its `update`,
-    /// and the host's actions under their own `authorize` and the related policy's `update`. An
-    /// action that the manager's rows don't have is a `404`. A Precognition request, such as a
-    /// wizard step's, validates the input and runs nothing (D29). An error of the action's own
-    /// `handle` shows its message as a danger toast, as a resource's action's does. A
-    /// [queued](crate::ActionDefinition::queued) action runs nothing here once the run is
-    /// authorized and its input valid: the manager's job runs it, and the answer goes back at once.
-    ///
-    /// The toast offers what the related resource's own rows offer, under its whole slug: the
-    /// Restore of a delete into its trash, and the Undo of an
-    /// [undoable](crate::ActionDefinition::undoable) action. A related resource nested under
-    /// another offers neither, since the undo's URL would name it without its parent record.
     pub(crate) async fn store<U: PanelUser, I: PanelId>(
         panel: Inject<Panel<U, I>>,
         Authenticated(user): Authenticated<U>,
@@ -512,8 +450,6 @@ pub(crate) mod actions {
     }
 }
 
-/// Whether a run's `error` shows as a danger toast on the page: a client error of the action's own,
-/// rather than a refusal, a missing record, invalid input or a rate limit, as a resource's action's.
 fn shows_as_toast(error: &laravel::Error) -> bool {
     error.status().is_client_error()
         && ![
@@ -526,19 +462,10 @@ fn shows_as_toast(error: &laravel::Error) -> bool {
         .contains(&error.status())
 }
 
-/// The actions of a manager's toolbar, which run on its selected records.
 pub(crate) mod bulk_actions {
     use super::*;
 
-    /// Runs a toolbar action on the selected related records, `POST .../relations/{relation}/bulk-actions/{action}`,
-    /// with `{ "keys": [..], "versions": {..}, "input": {..} }`, or `{ "all": true, "except": [..],
-    /// "input": {..} }` for every other record that the manager's search and filters in the query
-    /// string match, then goes back with the toast that sums the run up and its outcome in the flash,
-    /// as a resource's bulk action does. Each record is one of the owner's related records in the
-    /// related resource's scope, and the action's own `authorize` and, for one that changes it, the
-    /// related policy's `update` must allow it; the others are rejected. A
-    /// [queued](crate::ActionDefinition::queued) action validates the input and counts the run here,
-    /// then queues its run on the selected keys, under [`MAX_QUEUED_RECORDS`], and goes back at once.
+    // Each record is one of the owner's in the related resource's scope, and the others are rejected.
     pub(crate) async fn store<U: PanelUser, I: PanelId>(
         panel: Inject<Panel<U, I>>,
         Authenticated(user): Authenticated<U>,
@@ -608,22 +535,15 @@ pub(crate) mod bulk_actions {
     }
 }
 
-/// The panel's resource of `manager`'s related records, which offers the Undo and the Restore of
-/// the manager's runs under its whole slug: none when it is nested under another resource, whose
-/// undo's URL would name it without its parent record.
+// None for a related resource nested under another, whose undo's URL would name it without its parent record.
 fn undoing<'a, U: PanelUser>(panel: &'a AnyPanel<U>, manager: &dyn Resource<U>) -> Option<&'a dyn Resource<U>> {
     let related = panel.resource_of(manager.identity().model())?;
     related.identity().parent_model().is_none().then_some(&**related)
 }
 
-/// The header actions that link existing records to the owner: `attach` and `associate`.
 pub(crate) mod links {
     use super::*;
 
-    /// The options of a header action's modal's select of the records to link,
-    /// `GET .../relations/{relation}/actions/{action}/fields/records/options?search=..`, as
-    /// `[{ "value", "label" }]`: the records of the related resource's scope that the owner isn't
-    /// related to yet, whose title contains the search. Any other field is a `404`.
     pub(crate) async fn index<U: PanelUser, I: PanelId>(
         panel: Inject<Panel<U, I>>,
         Authenticated(user): Authenticated<U>,
@@ -638,11 +558,6 @@ pub(crate) mod links {
         Ok(Json(manager.linkable(&user, &action, search.as_deref()).await?))
     }
 
-    /// Runs a header action that links the records that its modal chose, `{ "records": [key, ..] }`,
-    /// to the owner, `POST .../relations/{relation}/actions/{action}`, then goes back to the page. An
-    /// attach takes the values of the manager's `join_row_form` beside the records. No record, or one
-    /// that the action may not link, is a `422`. A Precognition request finds and authorizes each
-    /// record as the run does, and links nothing (D29).
     pub(crate) async fn store<U: PanelUser, I: PanelId>(
         panel: Inject<Panel<U, I>>,
         Authenticated(user): Authenticated<U>,
@@ -668,20 +583,11 @@ pub(crate) mod links {
     }
 }
 
-/// The live fields of a manager's create and edit forms.
 pub(crate) mod form_states {
     use super::*;
     use crate::form::update_state;
     use crate::http::handlers::form_states::{FormStateUpdate, Save};
 
-    /// Runs the `after_state_updated` of a live field of a manager's create or edit modal,
-    /// `POST .../relations/{relation}/form-state`, and answers as a resource's form does (see
-    /// `form_states::store`). It is authorized as the modal's save is, and writes nothing: the
-    /// manager is bound as for the save, and the create modal needs the header's `CreateAction`,
-    /// which the related policy's `create` offers, and the edit modal the rows' `EditAction` and the
-    /// related policy's `update` of the related record whose route key is `key`, within the related
-    /// resource's scope, whose form no `form_locked` locks. The fields' `visible_for` and
-    /// `editable_for` decide the rest.
     pub(crate) async fn store<U: PanelUser, I: PanelId>(
         panel: Inject<Panel<U, I>>,
         Authenticated(user): Authenticated<U>,
@@ -731,7 +637,6 @@ pub(crate) mod form_states {
     }
 }
 
-/// The value of `name` in a request's query string, such as its `search`, when it has one.
 fn query_value(request: &Request, name: &str) -> Option<String> {
     form_urlencoded::parse(request.uri().query().unwrap_or_default().as_bytes())
         .find(|(key, _)| key == name)
@@ -739,10 +644,6 @@ fn query_value(request: &Request, name: &str) -> Option<String> {
         .filter(|value| !value.is_empty())
 }
 
-/// The options of a select of a manager's form that loads them,
-/// `GET .../relations/{relation}/fields/{field}/options`, as a resource's form's are (see
-/// `field_options::index`): a relationship select's for its `?search=..`, and those of a select whose
-/// options depend on other fields' for their `?parent=..` or `?parent[]=..`.
 pub(crate) mod field_options {
     use super::*;
 

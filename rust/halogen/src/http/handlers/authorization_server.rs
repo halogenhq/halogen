@@ -1,5 +1,4 @@
-//! The metadata of the panel's OAuth 2.1 authorization server (RFC 8414), at
-//! `/.well-known/oauth-authorization-server{panel}`, whose issuer is the panel's URL.
+// RFC 8414, at `/.well-known/oauth-authorization-server{panel}`.
 
 use laravel::http::header;
 use laravel::prelude::*;
@@ -9,10 +8,6 @@ use crate::ai::oauth::authorization_server_metadata;
 use crate::ai::oauth::enterprise::EnterpriseAuthorization;
 use crate::{Panel, PanelId, PanelUser};
 
-/// The server's metadata, `GET /.well-known/oauth-authorization-server{panel}`: its endpoints under
-/// the panel, the authorization code with `S256` PKCE, public clients known by their metadata
-/// documents, the RFC 9207 `iss`, and with each turned on, dynamic registration and an identity
-/// provider's grant.
 pub(crate) async fn show<U: PanelUser, I: PanelId>(panel: Inject<Panel<U, I>>) -> laravel::Result<Response> {
     let (mcp, _) = server(&panel)?;
     let enterprise = laravel::config()

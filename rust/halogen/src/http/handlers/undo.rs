@@ -5,18 +5,7 @@ use crate::action::undo::{self, Undone};
 use crate::tenancy::Segments;
 use crate::{Panel, PanelUser};
 
-/// Undoes the run of an [undoable](crate::ActionDefinition::undoable) action, `POST
-/// {panel}/{resource}/undo/{id}`, which the "Undo" under the run's toast posts, then goes back with a
-/// toast that tells how it went.
-///
-/// The undo works once, for the user who ran the action, until its toast closes, within ten
-/// minutes: a second one, another user's, a forgotten or expired one or one through another resource's URL is a
-/// `404`. In one transaction, it
-/// writes each record's values from before the run through the resource's update of those fields
-/// alone, which checks the policy's `update`, the fields' rules and the record's version as the run
-/// left it, and dispatches [`RecordUpdated`](crate::events::RecordUpdated). A record that changed
-/// since the run keeps its values, as does one that the user may no longer write, and the toast
-/// counts them.
+// In one transaction. A record that changed since the run, or that the user may no longer write, keeps its values.
 pub(crate) async fn store<U: PanelUser, I: PanelId>(
     panel: Inject<Panel<U, I>>,
     Authenticated(user): Authenticated<U>,
@@ -40,9 +29,7 @@ pub(crate) async fn store<U: PanelUser, I: PanelId>(
     Ok(Redirect::back().into_response())
 }
 
-/// Forgets the undo of a run, `DELETE {panel}/{resource}/undo/{id}`, once its toast closed without the
-/// user picking "Undo", so that nothing undoes the run that no toast offers to undo any more. It
-/// answers `204`, or `404` as [`store`] does for an undo that it wouldn't run.
+// Nothing undoes a run that no toast offers to undo any more.
 pub(crate) async fn destroy<U: PanelUser, I: PanelId>(
     panel: Inject<Panel<U, I>>,
     Authenticated(user): Authenticated<U>,

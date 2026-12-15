@@ -1,8 +1,4 @@
-//! Dynamic Client Registration (RFC 7591), `POST {panel}/oauth/register`, which
-//! [`Mcp::dynamic_client_registration`](crate::ai::Mcp::dynamic_client_registration) turns on as a
-//! fallback for MCP clients without a Client ID Metadata Document. Every client is public: it gets an
-//! ID and no secret, and redirect URIs that are HTTPS, or HTTP on the loopback address, as a native
-//! client's are.
+// RFC 7591. Every client is public: an ID and no secret, with redirect URIs on HTTPS or the loopback address.
 
 use laravel::http::{StatusCode, header};
 use laravel::prelude::*;
@@ -13,10 +9,8 @@ use super::oauth_consents::server;
 use crate::ai::oauth::{OauthClientRow, OauthError, host_of};
 use crate::{Panel, PanelId, PanelUser};
 
-/// How many redirect URIs one client may register.
 const MAX_REDIRECT_URIS: usize = 10;
 
-/// The metadata that a client registers with, of RFC 7591's that the server reads.
 #[derive(Deserialize)]
 struct Registration {
     #[serde(default)]
@@ -29,8 +23,6 @@ struct Registration {
     response_types: Option<Vec<String>>,
 }
 
-/// Registers a client, `POST {panel}/oauth/register`, from its JSON metadata, and answers `201` with
-/// its ID, or `400` with `invalid_redirect_uri` or `invalid_client_metadata`.
 pub(crate) async fn store<U: PanelUser, I: PanelId>(
     panel: Inject<Panel<U, I>>,
     request: Request,
@@ -109,8 +101,6 @@ fn invalid_metadata(description: &str) -> Response {
     OauthError::new("invalid_client_metadata", description).into_response()
 }
 
-/// Whether `uri` may be a registered client's redirect URI: HTTPS, or HTTP on the loopback address,
-/// with a host and without a fragment.
 fn is_redirect_uri(uri: &str) -> bool {
     let host = host_of(uri);
     !uri.contains('#')

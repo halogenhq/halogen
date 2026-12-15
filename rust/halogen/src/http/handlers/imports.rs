@@ -17,32 +17,17 @@ use crate::tenancy::Segments;
 use crate::{Notification, Panel, Resource};
 use crate::{PanelId, PanelUser};
 
-/// Imports one user starts a minute, across the panel's resources.
 const START_LIMIT: Limit = Limit::per_minute(5);
 
-/// A CSV file or an Excel workbook to import, and which of its columns each of the import's reads.
 #[laravel::input]
 #[validate(authenticated)]
 pub(crate) struct StoreImport {
     #[validate(required, file, extensions("csv", "txt", "xlsx"))]
     file: UploadedFile,
-    /// The header of the file's column that each of the import's columns reads, by name. A blank one
-    /// leaves the column out, and a column that it doesn't name reads the header that is its name or
-    /// label.
     mapping: Option<Map<String, Value>>,
 }
 
-/// Imports a CSV file or an Excel workbook into the resource's records: `POST {panel}/{resource}/imports`,
-/// a multipart form of `file` and `mapping` (see [`crate::import`]). The file is read and checked
-/// during the request, off the async runtime's threads: one that is neither CSV nor a workbook, that
-/// reaches a cap of the import's bytes or rows or of the panel's columns or cell bytes, that has no
-/// rows, or that lacks a column that the import requires is a `422`, at the first of them and before
-/// any row is written. Its rows then wait on the files disk for the queue batch that writes them, and
-/// the list opens again with a toast, above the import's progress among the user's runs.
-///
-/// The policy's `import`, or else its `create`, must let the user import before the file is checked,
-/// as a form request authorizes before it validates: each row is then authorized as the create or the
-/// update that it is. Each user starts at most five imports a minute.
+// The policy is checked before the file, and the file, off the async runtime's threads, before any row is written.
 pub(crate) async fn store<U: PanelUser, I: PanelId>(
     panel: Inject<Panel<U, I>>,
     Authenticated(user): Authenticated<U>,
@@ -53,11 +38,8 @@ pub(crate) async fn store<U: PanelUser, I: PanelId>(
     start(&panel, &user, &**resource, &slug, None, &request).await
 }
 
-/// Imports a file into the related records of a relation manager's owner record, as [`store`] does
-/// into a resource's: `POST {panel}/{resource}/{key}/relations/{relation}/imports`. The manager binds
-/// to the owner as the owner's edit page binds it, each row is written as the manager's form writes
-/// it, with the owner's key filled in, and a row that updates a record finds it among the owner's
-/// related records alone. The related resource's policy decides who may import.
+// Each row is written as the manager's form writes it, with the owner's key, and finds records among the owner's
+// related ones alone.
 pub(crate) async fn store_related<U: PanelUser, I: PanelId>(
     panel: Inject<Panel<U, I>>,
     Authenticated(user): Authenticated<U>,
@@ -69,9 +51,6 @@ pub(crate) async fn store_related<U: PanelUser, I: PanelId>(
     start(&panel, &user, &*manager, &slug, Some(managed), &request).await
 }
 
-/// Checks that `user` may import into `resource`, the panel's resource `slug` or its relation manager
-/// `manager`, then validates the request's file, reads and checks it, keeps its rows and starts the
-/// import.
 async fn start<U: PanelUser>(
     panel: &AnyPanel<U>,
     user: &U,
@@ -158,8 +137,6 @@ async fn start<U: PanelUser>(
     Ok(Redirect::back())
 }
 
-/// `bytes` in whole megabytes of 1,048,576 bytes, and at least one, as a refused file's message says
-/// them.
 fn megabytes(bytes: u64) -> u64 {
     (bytes >> 20).max(1)
 }
@@ -175,10 +152,6 @@ pub(crate) mod example {
     use crate::resource::ResourceAbility;
     use crate::{Panel, Resource};
 
-    /// Downloads a CSV file of the import's columns, its header the columns' labels and its row their
-    /// examples, every cell kept from running as a formula: `GET {panel}/{resource}/imports/example`,
-    /// the dialog's "Download example CSV". The policy's import ability decides who may download it,
-    /// as it does who may import.
     pub(crate) async fn show<U: PanelUser, I: PanelId>(
         panel: Inject<Panel<U, I>>,
         Authenticated(user): Authenticated<U>,
@@ -188,8 +161,6 @@ pub(crate) mod example {
         example(&**resource, &user, &slug).await
     }
 
-    /// A relation manager's example, as [`show`] downloads a resource's: `GET
-    /// {panel}/{resource}/{key}/relations/{relation}/imports/example`.
     pub(crate) async fn show_related<U: PanelUser, I: PanelId>(
         panel: Inject<Panel<U, I>>,
         Authenticated(user): Authenticated<U>,
@@ -232,12 +203,8 @@ pub(crate) mod failures {
     use crate::workplace::Workplace;
     use crate::{Panel, Resource};
 
-    /// Downloads the rows that an import didn't write, with why: `GET
-    /// {panel}/{resource}/imports/{import}/failures`, the link of the notification that the import
-    /// sent. The file sits in the user's own directory for the panel, the tenant and the resource, so
-    /// that another user's is a `404`, as is one of a resource whose records the user may no longer
-    /// import, even through the URL of a resource whose records they may, and one written under
-    /// another tenant or panel, even one that they still reach.
+    // Another user's file is a `404`, as is one of a resource whose records the user may no longer import, or one
+    // written under another tenant or panel.
     pub(crate) async fn show<U: PanelUser, I: PanelId>(
         panel: Inject<Panel<U, I>>,
         Authenticated(user): Authenticated<U>,
@@ -248,9 +215,6 @@ pub(crate) mod failures {
         failures(&panel, &user, &**resource, &place, &slug, &import).await
     }
 
-    /// The failures of an import into a relation manager's records, as [`show`] downloads a
-    /// resource's: `GET {panel}/{resource}/{key}/relations/{relation}/imports/{import}/failures`,
-    /// whose file sits in the user's directory for that manager of that owner record.
     pub(crate) async fn show_related<U: PanelUser, I: PanelId>(
         panel: Inject<Panel<U, I>>,
         Authenticated(user): Authenticated<U>,
@@ -261,8 +225,6 @@ pub(crate) mod failures {
         failures(&panel, &user, &*manager, &place, &relation, &import).await
     }
 
-    /// The failures' file of `import` into `resource`, kept under `place` and downloaded as
-    /// `{name}-failures.csv`.
     async fn failures<U: PanelUser>(
         panel: &AnyPanel<U>,
         user: &U,

@@ -13,8 +13,6 @@ use crate::schema::{FormActionResult, Operation, RecordActionState};
 use crate::tenancy::Segments;
 use crate::{Panel, PanelUser};
 
-/// A run of a form action: the save of the page the form is on, the record's route key on the edit
-/// page, and the form's state, by field, as the browser holds it.
 #[derive(Deserialize, Validate)]
 #[validate(anyone)]
 pub(crate) struct FormActionRun {
@@ -25,13 +23,6 @@ pub(crate) struct FormActionRun {
     state: Map<String, Value>,
 }
 
-/// Runs a form action of a resource's create or edit form, `POST {panel}/{resource}/form-actions/{action}`
-/// (see [`FormAction`](crate::action::FormAction)), and answers with what it changed in the form, its
-/// toast and its redirect, which the page shows. It writes nothing of the form itself: it is
-/// authorized as the page's save is, the policy's `create`, or its `update` of the record whose route
-/// key is `key` within the resource's query scope, then as the page shows the action. A key outside the
-/// scope is a `404`, as is an action that the page doesn't show, and a hidden, disabled or denied
-/// action a `403`.
 pub(crate) async fn store<U: PanelUser, I: PanelId>(
     panel: Inject<Panel<U, I>>,
     Authenticated(user): Authenticated<U>,
@@ -53,9 +44,6 @@ pub(crate) async fn store<U: PanelUser, I: PanelId>(
     Ok(Json(result))
 }
 
-/// What each form action of `resource` that runs on the server is for `user` on `operation`'s page, by
-/// name, which the page receives as `formActions`: on the edit page, for the record whose route key is
-/// `key`. A resource whose form has none reads nothing.
 pub(super) async fn states<U: PanelUser>(
     resource: &dyn Resource<U>,
     user: &U,
@@ -98,8 +86,6 @@ pub(crate) mod pages {
     use crate::page::{Page, Registered};
     use crate::schema::{FormActionResult, Operation, RecordActionState};
 
-    /// The form's state, by field, as the browser holds it, which a run of a schema page's form action
-    /// sends.
     #[derive(Deserialize, Validate)]
     #[validate(anyone)]
     pub(crate) struct PageFormActionRun {
@@ -107,10 +93,6 @@ pub(crate) mod pages {
         state: Map<String, Value>,
     }
 
-    /// Runs a form action of a schema page's form, `POST {panel}/{slug}/form-actions/{action}`, under
-    /// the page's policy and its `authorize_submit`, whose denial is a `403` with its message, and answers
-    /// as a resource's form does (see [`store`](super::store)). A page that doesn't submit shows its form
-    /// read-only, which runs no form action.
     pub(crate) async fn store<P: Page, I: PanelId>(
         panel: Inject<Panel<P::User, I>>,
         Authenticated(user): Authenticated<P::User>,
@@ -130,8 +112,6 @@ pub(crate) mod pages {
         Ok(Json(result))
     }
 
-    /// What each form action of the page `P`'s form that runs on the server is for `user` on
-    /// `operation`'s page, by name, which the page receives as `formActions`.
     pub(in crate::http::handlers) async fn states<P: Page>(
         page: &Registered<P>,
         user: &P::User,

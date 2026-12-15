@@ -38,9 +38,8 @@ use crate::tenancy::{PARENT, PARENT_KEY};
 use crate::{Panel, Renderer, csp};
 use crate::{PanelId, PanelUser};
 
-/// The first segments of the panel's own paths besides its login pages', whose slugs the panel sets.
-/// A fixed segment beats a resource's or a page's `/{slug}` whatever the method, so a slug among them
-/// would answer the panel's route, or a `405` for another method.
+// A fixed segment beats a resource's or a page's `/{slug}` whatever the method, so a slug among them would answer the
+// panel's route, or a `405`.
 pub(crate) const PANEL_SEGMENTS: [&str; 23] = [
     "api",
     "logout",
@@ -67,7 +66,7 @@ pub(crate) const PANEL_SEGMENTS: [&str; 23] = [
     "ready",
 ];
 
-/// The path segments under a record that its own routes take, which no page of the record may.
+// No page of a record may take one of them.
 pub(crate) const RECORD_SEGMENTS: [&str; 11] = [
     "edit",
     "action-modal",
@@ -82,9 +81,7 @@ pub(crate) const RECORD_SEGMENTS: [&str; 11] = [
     "ai-clients",
 ];
 
-/// The segments at the root of a panel with tenants besides [`PANEL_SEGMENTS`], which no tenant's
-/// slug may take: the login pages' default slugs, the page that registers a tenant and the web
-/// manifest.
+// No tenant's slug may take one of them.
 pub(crate) const TENANT_ROOT_SEGMENTS: [&str; 6] = [
     "new",
     "login",
@@ -109,9 +106,6 @@ pub(crate) use crate::http::handlers::registrations::routes as registration;
 pub(crate) use crate::http::handlers::social_logins::routes as social_login;
 pub(crate) use crate::http::handlers::verification::Verification;
 
-/// The routes of a dashboard at `path`, to the handlers of the panel `I`: its page unless it is the
-/// panel's home, whose own path the panel routes and `Redirect::intended` names, the options of its
-/// filters and the actions in its header.
 pub(crate) fn dashboard_routes<D: Dashboard, I: PanelId>(route: &mut Router, path: &str, is_home: bool) {
     if !is_home {
         route.get(path, dashboard::page::<D, I>);
@@ -122,9 +116,6 @@ pub(crate) fn dashboard_routes<D: Dashboard, I: PanelId>(route: &mut Router, pat
         .middleware(HandlePrecognitiveRequests);
 }
 
-/// The routes of the schema page `P` at `path`, to the handlers of the panel `I`: the page, the
-/// actions in its header, its save, its form's actions, its live fields' state and its selects'
-/// options when it has a `submit`, and its discussion when it has one.
 pub(crate) fn schema_page_routes<P: Page, I: PanelId>(route: &mut Router, path: &str) {
     route.get(path, pages::show::<P, I>);
     if P::HAS_SUBMIT {
@@ -150,8 +141,6 @@ pub(crate) fn schema_page_routes<P: Page, I: PanelId>(route: &mut Router, path: 
     }
 }
 
-/// The routes of the custom page `P` at `path`, to the handlers of the panel `I`: the page, the
-/// actions in its header and, when it has some, its typed handlers.
 pub(crate) fn custom_page_routes<P: CustomPage, I: PanelId>(route: &mut Router, path: &str, has_handlers: bool) {
     route.get(path, crate::custom::show::<P, I>);
     route
@@ -162,16 +151,13 @@ pub(crate) fn custom_page_routes<P: CustomPage, I: PanelId>(route: &mut Router, 
     }
 }
 
-/// The renderer `R`'s bundle, compressed, at `/vendor/halogen-{id}/*`. A route answers before the
-/// framework's asset route, which serves a package's files only when no route matches.
+// A route answers before the framework's asset route, which serves a package's files only when no route matches.
 pub(crate) fn assets<R: Renderer>(route: &mut Router) {
     route
         .get(&format!("/vendor/{}/{{*path}}", namespace(R::ID)), assets::show::<R>)
         .middleware(compression());
 }
 
-/// The routes of the panel `I`, on its domain when it has one: its MCP server's, its API's and its
-/// probe's, then unless it is [without UI](Panel::without_ui), its pages' behind its own stack.
 pub(crate) fn routes<U: PanelUser, I: PanelId>(route: &mut Router, panel: &Panel<U, I>) {
     match &panel.domain {
         Some(domain) => route.domain(domain).group(|route| mount(route, panel)),
@@ -179,7 +165,6 @@ pub(crate) fn routes<U: PanelUser, I: PanelId>(route: &mut Router, panel: &Panel
     }
 }
 
-/// The panel's routes under its path.
 fn mount<U: PanelUser, I: PanelId>(route: &mut Router, panel: &Panel<U, I>) {
     // Outside every middleware that answers on its own, so that the maintenance page, a 419 and a 423 carry it too.
     let csp = csp::SendContentSecurityPolicy(Arc::clone(&panel.http.content_security_policy), panel.path.clone());
@@ -525,9 +510,6 @@ fn mount<U: PanelUser, I: PanelId>(route: &mut Router, panel: &Panel<U, I>) {
         });
 }
 
-/// The routes of the logged-in user's own: their uploads, queued runs, user menu's actions, password,
-/// notifications and AI access. A panel with tenants has them under each tenant, whose pages post to
-/// them, and under its own path for the pages outside any tenant.
 fn account_routes<U: PanelUser, I: PanelId>(
     route: &mut Router,
     has_profile: bool,
@@ -556,7 +538,6 @@ fn account_routes<U: PanelUser, I: PanelId>(
     }
 }
 
-/// Which AI credentials the panel's MCP server takes, whose routes it registers.
 #[derive(Clone, Copy)]
 struct AiRoutes {
     has_account: bool,
@@ -564,9 +545,6 @@ struct AiRoutes {
     has_registration: bool,
 }
 
-/// The panel's MCP server under each of its tenants, `{panel}/{tenant}/mcp` or on the tenant's
-/// host, in a panel with tenants: the same server and credentials as `{panel}/mcp`, whose tools then
-/// reach the tenant's records, once the tenant is one of the user's.
 fn tenant_mcp_route<U: PanelUser, I: PanelId>(route: &mut Router, panel: &Panel<U, I>) {
     let tenancy = &panel.tenancy;
     if !tenancy.is_enabled() {
@@ -598,11 +576,6 @@ fn tenant_mcp_route<U: PanelUser, I: PanelId>(route: &mut Router, panel: &Panel<
     }
 }
 
-/// The routes of the panel's MCP server and its authorization server that MCP clients call, outside
-/// the panel's session and CSRF protection, each throttled per address: the protected resource's
-/// metadata and `POST {panel}/mcp`, which the resource server authenticates, and with OAuth, the
-/// authorization server's metadata, its token and revocation endpoints and, when the panel lets
-/// clients register, the registration endpoint. The consent page is a page of the panel's.
 fn mcp_routes<U: PanelUser, I: PanelId>(route: &mut Router, path: &str, ai: AiRoutes) {
     route
         .get(
@@ -646,9 +619,6 @@ fn mcp_routes<U: PanelUser, I: PanelId>(route: &mut Router, path: &str, ai: AiRo
     }
 }
 
-/// How a panel with tenants routes them: the path of their segment under the panel's, or the host
-/// that each answers on, their middleware, the page that registers a tenant, which answers outside
-/// any tenant, and the billing page's path under a tenant.
 struct TenantRoutes {
     path: String,
     domain: Option<String>,
@@ -657,9 +627,6 @@ struct TenantRoutes {
     billing: Option<String>,
 }
 
-/// What needs a tenant's subscription in a panel with a billing provider: the routes of the panel
-/// when it requires one, and the pages and resources that require it or say otherwise, but the
-/// user's and the tenant's profiles.
 struct Subscription<U, I: PanelId> {
     panel: Panel<U, I>,
     requires: bool,
@@ -667,26 +634,22 @@ struct Subscription<U, I: PanelId> {
 }
 
 impl<U: PanelUser, I: PanelId> Subscription<U, I> {
-    /// The gate of the panel's own routes under a tenant, when the panel requires a subscription.
     fn panel(&self) -> Option<RequireTenantSubscription<U, I>> {
         self.requires
             .then(|| RequireTenantSubscription::route(self.panel.clone()))
     }
 
-    /// The gate of `page`'s routes, by its own requirement or else the panel's.
     fn page(&self, page: &dyn AnyPage<U>) -> Option<RequireTenantSubscription<U, I>> {
         let required =
             !self.exempt.contains(&page.page_type()) && page.requires_tenant_subscription().unwrap_or(self.requires);
         required.then(|| RequireTenantSubscription::route(self.panel.clone()))
     }
 
-    /// The gate of the resources' routes, which reads each request's resource.
     fn resources(&self) -> RequireTenantSubscription<U, I> {
         RequireTenantSubscription::resources(self.panel.clone())
     }
 }
 
-/// Registers the routes of `register`, behind `gate` when there is one.
 fn guarded<U: PanelUser, I: PanelId>(
     route: &mut Router,
     gate: Option<RequireTenantSubscription<U, I>>,
@@ -698,9 +661,6 @@ fn guarded<U: PanelUser, I: PanelId>(
     }
 }
 
-/// The multi-factor challenge's routes, outside the guest and logged-in groups: the challenge serves
-/// a user whose password passed, whom nobody logged in yet, as well as a session that logged in
-/// elsewhere in the application.
 fn multi_factor_challenge_routes<U: PanelUser, I: PanelId>(route: &mut Router) {
     let path = multi_factor_challenge::PATH;
     route.get(path, multi_factor_challenge::show::<U, I>);
@@ -708,7 +668,6 @@ fn multi_factor_challenge_routes<U: PanelUser, I: PanelId>(route: &mut Router) {
     route.post(&format!("{path}/codes"), multi_factor_challenge::codes::store::<U, I>);
 }
 
-/// The providers of the panel's multi-factor authentication, whose management routes it registers.
 #[derive(Clone, Copy)]
 struct MultiFactorRoutes {
     app: bool,
@@ -719,8 +678,6 @@ struct MultiFactorRoutes {
 }
 
 impl MultiFactorRoutes {
-    /// The set-up page's route and those of each provider's management, which the profile's section
-    /// and the set-up page post to.
     fn routes<U: PanelUser, I: PanelId>(self, route: &mut Router) {
         route.get(SET_UP_PATH, multi_factor_set_up::show::<U, I>);
         let base = "/multi-factor-authentication";
@@ -756,10 +713,8 @@ impl MultiFactorRoutes {
     }
 }
 
-/// The routes of the signed links to a resource's files, at `/{resource}` under the panel's path
-/// alone: a link to a cluster's resource carries its whole slug, as `website%2Fredirects`, in that
-/// one segment, since a handler that answered under each cluster's prefix too would have no single
-/// URL to sign.
+// A cluster's resource carries its whole slug, as `website%2Fredirects`, in one segment: a handler under each cluster's
+// prefix too would have no single URL to sign.
 fn signed_resource_routes<U: PanelUser, I: PanelId>(route: &mut Router) {
     route
         .get("/{resource}/exports/streams/{token}", exports::streams::show::<U, I>)
@@ -772,11 +727,7 @@ fn signed_resource_routes<U: PanelUser, I: PanelId>(route: &mut Router) {
         .middleware(ValidateSignature);
 }
 
-/// The routes of the resources' lists and View pages, at `/{resource}` under the panel's path or a
-/// cluster's prefix, with the reads that they make apart from the page, a row's expansion and a
-/// record's View in a modal, which a panel with guest access opens to guests. Both reads are under
-/// their record, since a fixed segment beside `/{key}` would take the place of the record whose key
-/// it is.
+// Under their record, since a fixed segment beside `/{key}` would take the place of the record whose key it is.
 fn readable_resource_routes<U: PanelUser, I: PanelId>(route: &mut Router) {
     route.get("/{resource}", resources::index::<U, I>);
     route.get("/{resource}/{key}", resources::show::<U, I>);
@@ -784,14 +735,8 @@ fn readable_resource_routes<U: PanelUser, I: PanelId>(route: &mut Router) {
     route.get("/{resource}/{key}/record-view", resources::record_view::<U, I>);
 }
 
-/// The routes of the resources' other pages and writes, at `/{resource}` under the panel's path or a
-/// cluster's prefix, and again under each parent record, at `/{parent}/{parent_key}/{resource}`, for
-/// the resources nested under it, whose handlers read the three as the nested resource's whole slug
-/// (see [`Segments`](crate::tenancy::Segments)).
-///
-/// The router takes one set of parameter names for each shape of path, so a nested resource's paths
-/// that have a record page's shape take its route: its list is a page of its parent record, and so
-/// are its select's options, and its create is the record page path's `POST`.
+// The router takes one set of parameter names for each shape of path, so a nested resource's paths that have a record
+// page's shape take its route.
 fn resource_routes<U: PanelUser, I: PanelId>(route: &mut Router, has_saved_views: bool, import_uploads: LimitUploads) {
     collection_routes::<U, I>(route, has_saved_views, import_uploads);
     route
@@ -813,7 +758,6 @@ fn resource_routes<U: PanelUser, I: PanelId>(route: &mut Router, has_saved_views
     });
 }
 
-/// The routes of a resource's create page and writes that name no record, at `/{resource}/..`.
 fn collection_routes<U: PanelUser, I: PanelId>(
     route: &mut Router,
     has_saved_views: bool,
@@ -872,7 +816,6 @@ fn collection_routes<U: PanelUser, I: PanelId>(
     route.get("/{resource}/columns/{column}/options", column_updates::options::<U, I>);
 }
 
-/// The routes of a record's edit page, its actions' modals and its writes, at `/{resource}/{key}`.
 fn record_routes<U: PanelUser, I: PanelId>(route: &mut Router, import_uploads: LimitUploads) {
     route.get("/{resource}/{key}/edit", resources::edit::<U, I>);
     route.get("/{resource}/{key}/action-modal", action_runs::modal::<U, I>);
@@ -974,10 +917,6 @@ fn record_routes<U: PanelUser, I: PanelId>(route: &mut Router, import_uploads: L
     route.delete("/{resource}/{key}/discussion/{message}", discussions::destroy::<U, I>);
 }
 
-/// The routes of a record's own pages, its relation pages and the lists of the resources nested under
-/// it, at `/{resource}/{key}/{page}`, and the options of a record page's selects. Under a parent
-/// record, the options of a nested resource's selects, `/{parent}/{parent_key}/{resource}/fields/..`,
-/// take the same route, whose handler tells them apart.
 fn record_page_routes<U: PanelUser, I: PanelId>(route: &mut Router) {
     route.get("/{resource}/{key}/{page}", relation_pages::show::<U, I>);
     route

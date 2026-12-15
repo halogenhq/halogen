@@ -1,7 +1,3 @@
-//! The pages under a record besides its View and edit pages, at `{panel}/{resource}/{key}/{page}`:
-//! the record pages and the relation pages that its resource's sub-navigation lists, with a record
-//! page's options, and the lists of the resources nested under it.
-
 use std::sync::Arc;
 
 use laravel::inertia::{self, Props};
@@ -26,11 +22,6 @@ use crate::tenancy::Segments;
 use crate::{Notification, Panel, Resource, ResourcePage};
 use crate::{PanelId, PanelUser};
 
-/// A page of the record of `resource` whose route key is `key`, `GET {panel}/{resource}/{key}/{page}`:
-/// the record page or the relation page of that slug in the resource's sub-navigation, or else the
-/// list of the resource of that slug nested under the record. The record is one of the user's query
-/// scope that the policy lets them view, and its pages' items in the sub-navigation are those that
-/// the user may open. Any other slug is a `404`.
 pub(crate) async fn show<U: PanelUser, I: PanelId>(
     panel: Inject<Panel<U, I>>,
     Authenticated(user): Authenticated<U>,
@@ -76,12 +67,7 @@ pub(crate) async fn show<U: PanelUser, I: PanelId>(
     resources::list(&panel, user, nested, &request, props).await
 }
 
-/// Submits the form of the record page `page` of the record of `resource` whose route key is `key`,
-/// `PATCH {panel}/{resource}/{key}/{page}`, as [`show`] finds them, on the record read again inside
-/// the save's transaction, then shows its toast and goes where it leads, or back to the page. A save
-/// that another save on the record came before goes back to the page with the `conflict`, as an edit
-/// page's does, never as a `409`. A Precognition request validates the input and submits nothing
-/// (D29).
+// A save that another came before goes back with the `conflict`, never as a `409`.
 pub(crate) async fn update<U: PanelUser, I: PanelId>(
     panel: Inject<Panel<U, I>>,
     Authenticated(user): Authenticated<U>,
@@ -111,19 +97,6 @@ pub(crate) async fn update<U: PanelUser, I: PanelId>(
     }
 }
 
-/// The options of a select of the record page `page`'s form on the record of `resource` whose route
-/// key is `key`, `GET {panel}/{resource}/{key}/{page}/fields/{field}/options`, which answers
-/// `[{ "value", "label" }]` as a schema page's select does, under the page's `authorize` and
-/// `authorize_submit`, on a record of the user's query scope that the policy lets them view. A
-/// relationship select's options are the records of its related model's resource that its search
-/// finds, `?search=ann`, for a user whom that resource allows to `view_any`, and a dependent select's
-/// follow its parents' values, `?parent=3`. A field hidden from the user, or one they may not change,
-/// is a `403`, and any other field, or a page without `submit`, a `404`.
-///
-/// The options of a select of a nested resource's form share the route's shape,
-/// `GET {panel}/{parent}/{parent_key}/{resource}/fields/{field}/options`: a slug that names no record
-/// page of the parent's resource is the nested resource's, bound to the parent record, whose options
-/// [`field_options::index`](super::field_options::index) answers.
 pub(crate) async fn options<U: PanelUser, I: PanelId>(
     panel: Inject<Panel<U, I>>,
     Authenticated(user): Authenticated<U>,
@@ -143,7 +116,6 @@ pub(crate) async fn options<U: PanelUser, I: PanelId>(
     Ok(Json(FieldOptions::List(options)))
 }
 
-/// The record page at `page` in `resource`'s sub-navigation, or a `404`.
 pub(crate) fn find_record_page<'r, U>(
     resource: &'r dyn Resource<U>,
     page: &str,
@@ -159,11 +131,7 @@ pub(crate) fn find_record_page<'r, U>(
         .ok_or_else(|| laravel::abort(404))
 }
 
-/// The relation page of `manager` on the record of `resource` whose route key is `key`: the manager's
-/// table alone, under the record's breadcrumbs and sub-navigation. The related resource must let the
-/// user list its records, and the owner must be one they may view. The manager's header's and rows'
-/// actions show as the related policy allows them, which authorizes each of their runs, so a user who
-/// may only view the owner still works with its related records as their own policy lets them.
+// The related policy authorizes each run, so a user who may only view the owner still works with its related records.
 async fn relation_page<U: PanelUser>(
     panel: &AnyPanel<U>,
     user: &U,
@@ -235,8 +203,6 @@ async fn relation_page<U: PanelUser>(
         .into_response())
 }
 
-/// Names the page of `record`, a record of `resource` that the policy let the user view, as the page
-/// whose render hooks' props the request computes.
 fn enter_record_page<U>(resource: &dyn Resource<U>, record: &crate::ErasedRecord<'_>) {
     let slug = resource.identity().slug();
     render_hook::enter(match resource.identity().record_key(record) {
