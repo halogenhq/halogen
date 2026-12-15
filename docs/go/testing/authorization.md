@@ -23,7 +23,7 @@ The Edit page refuses access with `403`. The denied save returns to the list wit
 
 ## Check what each record allows
 
-Pass a list response, a `schema.RecordAbility` and the record's route key to `halogentest.AssertRecordAllowed` or `AssertRecordForbidden`. Check `RecordAbilityView`, `RecordAbilityUpdate` and `RecordAbilityDelete` separately. For restore and permanent deletion, check the record actions on a trashed row.
+`halogentest.ReadList(t, page)` reads the abilities that the list grants each record. Chain `AssertRecordAllowed(ability, key)` and `AssertRecordForbidden(ability, key)` with a `schema.RecordAbility` and the record's route key. Check `RecordAbilityView`, `RecordAbilityUpdate` and `RecordAbilityDelete` separately. For restore and permanent deletion, check the record actions on a trashed row. A relation manager's table, read with `ReadRelationManager`, has the same assertions for the related records.
 
 A record outside the query scope and a policy that returns `auth.DenyAsNotFound()` both produce `404`. For a locked save, check the `409` response and the reason for the lock.
 
@@ -31,7 +31,7 @@ A record outside the query scope and a policy that returns `auth.DenyAsNotFound(
 
 Read the form with `halogentest.ReadFormPage`. Check `AssertFormFieldDoesNotExist` for a field withheld by `VisibleFor` and `AssertFormFieldReadOnly` for one protected by `EditableFor`. Submit a value for the protected field and verify the database value. [Test forms](forms.md) covers the error bag.
 
-Use `AssertRecordActionHidden` or `AssertRecordActionDisabled` for the trigger. Send the action request with `CallAction` as the same user and check the refusal.
+On a row, `AssertRecordActionHidden(key, name)` and `AssertRecordActionDisabled(key, name, tooltip)` check the trigger that the role sees. A record page's header has `halogentest.AssertRecordActionHidden(t, page, name)` and `halogentest.AssertRecordActionDisabled(t, page, name, tooltip)`. Then send the action request with `CallAction` as the same user and check the refusal.
 
 ## Keep each role's view in a snapshot
 

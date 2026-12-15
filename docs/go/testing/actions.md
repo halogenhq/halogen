@@ -20,15 +20,24 @@ prerequisites:
 
 ## Check what the page offers
 
-On a list, pass a record key to `AssertRecordActionVisible(t, page, key, name)` or `AssertRecordActionHidden`. An empty key selects the header of an Edit or View page. Use `AssertRecordActionDisabled(t, page, key, name, tooltip)` for a disabled trigger. Check a URL action’s destination with `AssertRecordActionHasURL(t, page, key, name, want)`.
+`halogentest.ReadList(t, page)` reads a list's rows and its selection bar, and `ReadRelationManager` those of a relation manager's table. Both give the same chained assertions, which name a record by its route key:
 
-Check the selection bar with `AssertBulkActionVisible` and `AssertBulkActionHidden`. Use `AssertHeaderActionVisible` and `AssertHeaderActionHidden` for a resource page’s header. On a schema page, custom page or dashboard, use `AssertPageActionVisible`, `AssertPageActionHidden`, `AssertPageActionEnabled` or `AssertPageActionDisabled(t, page, name, tooltip)`. `AssertActionHasLabel` checks the text wherever the action appears.
+| Assertion | What it checks |
+|---|---|
+| `AssertRecordActionVisible(key, name)`, `AssertRecordActionHidden` | Whether the row shows the action |
+| `AssertRecordActionEnabled(key, name)`, `AssertRecordActionDisabled(key, name, tooltip)` | Whether the row's trigger runs, and the policy's reason when it doesn't |
+| `AssertRecordActionHasURL(key, name, url)` | Where a URL action leads |
+| `AssertBulkActionVisible(name)`, `AssertBulkActionHidden` | Whether the selection bar offers the action on a record of the page |
+| `AssertBulkActionAllowed(key, name)`, `AssertBulkActionNotAllowed` | Whether one record allows it |
+| `AssertHeaderActionVisible(name)`, `AssertHeaderActionHidden` | The table's own header, such as a manager's create and attach |
 
 ::include[../../../go/examples/shop/docs/testing/actions/tests/offers_test.go#testing/actions/2]{meta='title="tests/mark_as_shipped_test.go"'}
 
+An edit or View page shows its record's actions in its header, so its assertions are functions that take the page and no key: `halogentest.AssertRecordActionVisible(t, page, name)`, `AssertRecordActionHidden`, `AssertRecordActionEnabled`, `AssertRecordActionDisabled(t, page, name, tooltip)` and `AssertRecordActionHasURL(t, page, name, url)`. `AssertHeaderActionVisible` and `AssertHeaderActionHidden` check a resource page's header whether or not the action runs on a record. On a schema page, custom page or dashboard, use `AssertPageActionVisible`, `AssertPageActionHidden`, `AssertPageActionEnabled` or `AssertPageActionDisabled(t, page, name, tooltip)`. `AssertActionHasLabel` checks the text wherever the action appears.
+
 ## Run a bulk action
 
-`halogentest.CallBulkAction(browser, list, name, keys, input)` runs the selection bar's action on the records whose route keys are `keys`. The page that the run goes back to holds each record's outcome, which `AssertOutcome(t, page, key, want)` checks: `schema.OutcomeSucceeded`, `OutcomeRejected` for a record that the run didn't run on, or `OutcomeFailed`. The handler decides which records it skips: Mark as shipped skips a delivered order, rather than the test leaving it out.
+`halogentest.CallBulkAction(browser, list, name, keys, input)` runs the selection bar's action on the records whose route keys are `keys`, a `[]any` of IDs or slugs. The page that the run goes back to holds each record's outcome, which `AssertOutcome(t, page, key, want)` checks: `schema.OutcomeSucceeded`, `OutcomeRejected` for a record that the run didn't run on, or `OutcomeFailed`. The handler decides which records it skips: Mark as shipped skips a delivered order, rather than the test leaving it out.
 
 ::include[../../../go/examples/shop/docs/testing/actions/tests/bulk_test.go#testing/actions/3]{meta='title="tests/mark_as_shipped_test.go"'}
 
@@ -60,11 +69,11 @@ An action that the place doesn't register answers `404`, a denied or disabled ru
 
 ## Send the record as the user saw it
 
-An action that requires the record's version compares the version that the page showed with the record's. `AssertRecordActionVisible` returns the action's state, whose version `halogentest.CallActionAsShown(browser, record, name, version, input)` sends. A stale version leaves the record unchanged and refuses the run.
+An action that requires the record's version compares the version that the page showed with the record's. Take it from the action's state on the page the user saw: `halogentest.AssertRecordActionVisible(t, page, name)` returns the state in a record page's header, and `halogentest.ReadList(t, page).RecordActionState(key, name)` the state on a row. Send its `Version` with `halogentest.CallActionAsShown(browser, record, name, version, input)`. A stale version leaves the record unchanged and refuses the run.
 
 ## Test a queued action
 
-Under `queuetest.New(client)`, `halogentest.AssertActionQueued(t, queue, slug, action)` finds the batch of a queued run, and `AssertBulkBatch(t, queue, jobs)` checks how many jobs a bulk run queued: each job of a bulk run holds at most 100 records. `QueuedRun` returns the run's batch for `client.Attempt`, `RunBatchFinally` runs its completion, and `QueuedRunFinish` returns the job that tells the user.
+Under `queuetest.New(client)`, `halogentest.AssertActionQueued(t, queue, slug, action)` finds the batch of a queued run, and `AssertBulkBatch(t, queue, jobs)` checks how many jobs a bulk run queued: each job of a bulk run holds at most 100 records. `AssertQueuedOutcome(t, ctx, batch, key, want)` checks one record after the jobs run. `QueuedRun` returns the run's batch for `client.Attempt`, `RunBatchFinally` runs its completion, and `QueuedRunFinish` returns the job that tells the user.
 
 Change the user's access between the dispatch and the run to test that the job authorizes again. A job keeps the panel and the tenant it was queued from. Without a fake, the test's synchronous queue runs everything during the request: check the records and the notification that the run finished.
 
