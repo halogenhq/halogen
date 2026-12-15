@@ -1,4 +1,4 @@
-//! Rust types for Halogen's [schema](https://halogenhq.dev/docs/main/shared/schema), page props and notifications.
+//! Rust types for Halogen's [schema](https://halogenhq.dev/docs/0.x/shared/schema), page props and notifications.
 //!
 //! Builders in `halogen` produce these types for Inertia responses. [`PageComponent`] identifies each
 //! page, and [`props`] defines its payload. Applications can import them through `halogen::schema`.
