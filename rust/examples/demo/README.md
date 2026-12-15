@@ -178,6 +178,7 @@ export DATABASE_URL=postgres://postgres@127.0.0.1/halogen_e2e
 npx playwright test
 npx playwright test reactivity
 E2E_PORT=8002 npx playwright test
+npm run trace
 ```
 
 - The run seeds the database once and serves the application on `E2E_PORT`, 8001 by default, with Reverb 2,000 ports above it. `BASE_URL` points it at a server that already runs on a fresh seed, with `SERVER_LOG` naming the file that its stderr goes to.
@@ -185,8 +186,9 @@ E2E_PORT=8002 npx playwright test
 - The setup logs each persona in once, since an authenticator's code works once.
 - Docker serves Playwright's Linux image, on the port 1,000 above, for the screenshots and for WebKit. The baselines are in `conformance/browser/__screenshots__`.
 - `visual.css` hides or masks what depends on the day, such as a date or a monthly figure.
+- `npm run trace` runs `trace.spec.ts` alone, without Docker. It prints what the dashboard, the posts list and a post's form take to load and to use, writes it to `test-results/trace-rust.json` or `trace-go.json`, and fails over a budget of `trace-budgets.ts`.
 
-Label a pull request `e2e` to run the scenarios in CI, and `update snapshots` to have CI retake the screenshots that differ and commit them. The nightly matrix runs them on every engine, with WebKit.
+Label a pull request `e2e` to run the scenarios and the trace in CI, and `update snapshots` to have CI retake the screenshots that differ and commit them. The nightly matrix runs them on every engine, with WebKit.
 
 ## Running the benchmark
 
@@ -316,7 +318,7 @@ Where the magazine uses each feature of Halogen, and why it belongs there. A cha
 | Maintenance mode that holds the panel during a deploy | A logged-in editor reads the maintenance page while a migration holds the users table. | `tests/panel/maintenance.rs` | T70.42 | [Deploy a panel](../../../docs/rust/deployment/deployment.md) |
 | Security events | Who logged in, who was turned away and who took the archive with them, which the activity log keeps. | `tests/panel/security_events.rs` | `tests/panel/security_events_test.go` | [Server events](../../../docs/rust/reference/events.md) |
 | Spans around authorization, validation, writes and queries | Operations times the posts' save action by action, and no span carries an embargoed draft's text. | `tests/posts/spans.rs` | `tests/posts/trace_test.go` | [Trace requests and audit security](../../../docs/rust/deployment/observability.md) |
-| Pages and bundle compressed, with the bundle immutable | Writers file over a phone's connection, and a reload fetches none of the bundle again. `asset-delivery.spec.ts`. | `tests/panel/routes.rs` | Built in | [Diagnose and tune performance](../../../docs/rust/deployment/performance.md) |
+| Pages and bundle compressed, with the bundle immutable | Writers file over a phone's connection, and a second visit fetches none of the bundle again. `asset-delivery.spec.ts`, `trace.spec.ts`. | `tests/panel/routes.rs` | Built in | [Diagnose and tune performance](../../../docs/rust/deployment/performance.md) |
 | Asset modules versioned by their Vite manifests | When a deploy changes the Calendar, the editors' open pages reload. A stale page's visit answers the case `visits/stale-asset-version`. | `tests/panel/routes.rs` | `tests/panel/theme_test.go` | [Register and serve asset modules](../../../docs/rust/extending/asset-modules.md) |
 | Props that run their queries only when the visit asks | The posts list stays open all day while the bell polls, so a reload of the badges runs the badges' queries alone. Case `visits/partial-reload`. | `tests/posts/query_counts.rs` | `tests/posts/query_counts_test.go` | [Where a panel spends its time](../../../docs/rust/concepts/performance.md) |
 | Columns that a page doesn't show left out of its query | No page sends the fee to a role that may not read it. | `tests/posts/scoping.rs` | `WithoutProjection` for the one list that needs the whole record; `tests/posts/projection_test.go` | [Scope the records a user sees](../../../docs/rust/resources/scoping.md) |
