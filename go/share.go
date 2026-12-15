@@ -38,7 +38,7 @@ func (p *Panel[U]) share(r *web.Request) (inertia.Props, error) {
 	// The verification prompt and a denied user's error page share these
 	// props too, so the user's data goes only to a user the panel lets in.
 	if logged != nil && p.mayUsePanel(logged) && p.factorGate(r, logged) == "" {
-		allowed, err := isAllowed(auth.Authorize(r, p.access()))
+		allowed, err := isAllowed(p.authorizeAccess(r))
 		if err != nil {
 			return nil, err
 		}

@@ -4,6 +4,7 @@ import (
 	"context"
 	"net/http"
 	"strings"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -84,5 +85,53 @@ func TestASessionLockLastsASecondAtLeast(t *testing.T) {
 		if !strings.Contains(message, want) {
 			t.Errorf("the boot error doesn't say %q:\n%s", want, message)
 		}
+	}
+}
+
+// A user who counts how often a request writes them as JSON.
+type countedUser struct{ encoded *atomic.Int32 }
+
+func (countedUser) AuthIdentifier() string    { return "1" }
+func (countedUser) AuthPassword() string      { return "" }
+func (countedUser) AuthRememberToken() string { return "" }
+func (u countedUser) MarshalJSON() ([]byte, error) {
+	u.encoded.Add(1)
+	return []byte(`{"id":1,"name":"An Pham"}`), nil
+}
+
+type countedPage struct{}
+
+func (countedPage) Component() string                             { return "Held" }
+func (countedPage) Slug() string                                  { return "held" }
+func (countedPage) Title(context.Context) string                  { return "Held" }
+func (countedPage) Authorize(context.Context, *countedUser) error { return nil }
+func (countedPage) Props(context.Context, *countedUser, struct{}) (struct{}, error) {
+	return struct{}{}, nil
+}
+
+func TestARequestDecidesThePanelsAccessAndReadsTheUserOnce(t *testing.T) {
+	var asked, encoded atomic.Int32
+	renderer := halogentest.NewFixtureRenderer()
+	panel := halogen.NewPanel("admin", func() auth.Ability[countedUser] {
+		return func(_ context.Context, user *countedUser) error {
+			asked.Add(1)
+			return auth.Allow(user.encoded != nil)
+		}
+	}).Renderer(renderer).CustomPages(halogen.NewCustomPage(countedPage{})).AssetModules(testModule(renderer).Pages("Held"))
+	browser := laraveltest.New(t, laravel.Options{Packages: []laravel.Package{panel, renderer}}).Client.NewBrowser()
+	as := func(user *countedUser) *webtest.Client {
+		return browser.WithContext(func(ctx context.Context) context.Context { return auth.WithUser(ctx, user) })
+	}
+
+	as(&countedUser{&encoded}).Get("/admin/held").AssertOK().AssertProp("auth.user.name", "An Pham")
+	if asked.Load() != 1 || encoded.Load() != 1 {
+		t.Errorf("the page asked for the access %d times and encoded the user %d times, want once each", asked.Load(), encoded.Load())
+	}
+
+	// The answer is the request's own: the next one asks again.
+	asked.Store(0)
+	as(&countedUser{}).Get("/admin/held").AssertForbidden()
+	if asked.Load() != 1 {
+		t.Errorf("the denial asked for the access %d times, want once", asked.Load())
 	}
 }
