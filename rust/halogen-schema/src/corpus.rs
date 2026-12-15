@@ -14,7 +14,9 @@ use std::collections::BTreeSet;
 use std::fs;
 use std::path::{Path, PathBuf};
 
-use crate::{BuiltinActionName, BuiltinColumn, BuiltinComponent, Expr, Form, Infolist, Operand, Resource, VERSION};
+use crate::{
+    BuiltinActionName, BuiltinColumn, BuiltinComponent, BuiltinFilter, Expr, Form, Infolist, Operand, Resource, VERSION,
+};
 use proptest::collection::{btree_map, vec};
 use proptest::prelude::*;
 use proptest::strategy::ValueTree;
