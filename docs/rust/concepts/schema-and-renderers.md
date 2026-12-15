@@ -19,7 +19,7 @@ This `form` function takes a `Form<Product>` and returns it with two required fi
 
 `TextInput` binds the SKU to `Product::sku`. Its length limit appears as `maxLength` in the schema. `Select::relationship` binds the stored key to `Product::category_id` and displays `Category::name`. The user searches by name and submits a key.
 
-The schema uses camel case for options. Record attributes keep their column spelling, so `category_id` retains its underscore. The server resolves translated labels in the request's locale.
+The schema uses camel case for options. Record attributes keep their column spelling, so `category_id` retains its underscore. The server resolves translated labels in the request's locale. An icon travels as its name and its [drawing](../../shared/icons.md#drawings), so the browser needs no request to show it.
 
 A policy, closure or hook runs on the server. The browser can receive the result, such as a default value or permission to edit. An expression passed to `visible_when` travels as data. The browser can evaluate it as the user types and the server can evaluate it again on submission.
 
@@ -40,7 +40,7 @@ A user can open two products with identical controls and different values. The p
 | Resource schema | Slug, labels, form, table, infolist and action definitions |
 | Record | Projected attributes and identifying values |
 | Request state | Filters, abilities, headings, counts and widget results |
-| Shared props | Panel shell, user, navigation and translations |
+| Shared props | Panel shell, user, navigation and the URL of the locale's messages |
 | Flash | Toasts or conflict details from the preceding operation |
 
 By default Halogen projects the attributes the page needs. A column's presence on the model alone doesn't expose it. [Field authorization](../forms/field-authorization.md) can narrow the projection further. If you disable projection, review everything the model serializes.
@@ -53,7 +53,7 @@ Select `halogen_react::React` with `.renderer::<halogen_react::React>()`. The cr
 
 Build browser assets when you provide a custom component, custom page, custom element, theme or asset module. Keep the prop declaration and access checks on the server. The [renderer integration guide](../extending/renderer-integration.md) covers registration.
 
-In the repository, the renderer builds into `packages/react/dist/panel`. CI copies the bundle into `rust/halogen-react/dist` and the shared English catalog from `packages/core/lang/en.json` into the backend packages.
+In the repository, the renderer builds into `packages/react/dist/panel`. CI copies the bundle into `rust/halogen-react/dist`. It copies the shared English catalog from `packages/core/lang/en.json`, and Lucide's drawings from its npm package, into both backend packages.
 
 ## Reuse and the reason for the boundary
 

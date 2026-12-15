@@ -22,6 +22,8 @@ Pass a BCP 47 tag and a flat JSON object to `Panel::translations`. Shop's `panel
 
 The crate embeds the English catalog from `packages/core/lang/en.json`. Omitted keys keep their English text. Copy its values to translate the full interface. Keep placeholders such as `:count` in each [plural form](../../shared/catalog.md).
 
+Each locale's messages reach the browser as [one module](../../shared/catalog.md#the-catalogs-module) that it keeps until they change. A component of yours reads them with [`useTranslator`](../../shared/javascript-react.md#hooks), or core's `translator`.
+
 Invalid tags, malformed JSON, non-string values and unknown message keys fail boot. A misspelled key produces this diagnostic.
 
 ```text

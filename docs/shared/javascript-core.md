@@ -170,7 +170,8 @@ Components, pages and elements share one namespace. Registration throws an error
 
 | Root exports | Purpose |
 |---|---|
-| `translator`, `Translator`, `MessageKey`, `localeName` | Translate with the [catalog](catalog.md), substitute values, select plurals and display a locale's own name |
+| `translator`, `Translator`, `MessageKey`, `localeName` | Translate with the [page's messages](#the-pages-messages), substitute values, select plurals and display a locale's own name |
+| `iconNode(name)` | Read the [drawing](icons.md#drawings) that a response brought for a Lucide name, or `undefined` |
 | [`formatNumber`, `formatDate`](#numbers-and-dates) | Write a number, an amount of money or a date as the panel's columns do |
 | `limitWords`, `splitList` | Limit text at a word boundary or split it into trimmed items |
 | `initials` | Read the first letters of a name's first two words, for an avatar without a picture |
@@ -182,6 +183,26 @@ Components, pages and elements share one namespace. Registration throws an error
 | `openDatabaseNotifications` | Open the notification drawer on panels that provide it |
 | `RECORDS_CHANGED`, `NOTIFICATION`, `COLLABORATION_UPDATED`, `FIELD_FOCUS` | Identify realtime events |
 | `HALOGEN_CHANGE`, `HALOGEN_LAYOUT`, `layoutSlot` | Identify custom element events and name a child slot |
+
+### The page's messages
+
+`translator(props)` returns the `t` of a page. It reads `props.panel`, whose `locale` picks the plurals and whose `catalogUrl` names the [module of messages](catalog.md#the-catalogs-module). In React, `useTranslator()` gives you the same function.
+
+```ts {title="resources/js/halogen/confirm-sale.ts"}
+import { translator, type SharedProps } from '@halogenhq/core';
+
+export function confirmSale(props: SharedProps): boolean {
+    return window.confirm(translator(props)('actions.modal.confirmation'));
+}
+```
+
+The renderer has loaded the module before your component renders, so `t` answers at once. These functions are for a renderer, and for a test of your component:
+
+| Function | Use |
+|---|---|
+| `loadCatalog(url)` | Loads the messages at a `catalogUrl` once. Resolves when `translator` can read them, and rejects when the module fails to load. |
+| `registerCatalog(url, messages)` | Gives the messages at a URL without a server |
+| `directionOf(t)` | The direction that the messages are written in, `ltr` or `rtl` |
 
 ### Numbers and dates
 

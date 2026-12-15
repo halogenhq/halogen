@@ -53,7 +53,7 @@ The panel takes the session's parts from the application's web stack, `EncryptCo
 
 ## Assets and probes
 
-Renderer assets live beneath the renderer's asset namespace, and an embedded asset module's beneath its own. The panel answers at the URLs of the theme, the stylesheets and the asset modules that it loads from the public directory, with gzip and, at the URL that its pages load, a year in the browser's cache. Declare no route of your own there. Liveness is the application's `laravel.Routes{Health: "/up"}`; `Panel.ReadinessRoute` answers `GET {path}/ready` with the doctor's database and storage checks and returns no finding details.
+Renderer assets live beneath the renderer's asset namespace, and an embedded asset module's beneath its own. The panel answers at the URLs of the theme, the stylesheets and the asset modules that it loads from the public directory, with gzip and, at the URL that its pages load, a year in the browser's cache. It answers `GET {path}/lang/{locale}.js` with the [messages of a locale](../../shared/catalog.md#the-catalogs-module) in the same way. Declare no route of your own there. Liveness is the application's `laravel.Routes{Health: "/up"}`; `Panel.ReadinessRoute` answers `GET {path}/ready` with the doctor's database and storage checks and returns no finding details.
 
 ## Login and account pages
 

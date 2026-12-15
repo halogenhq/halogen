@@ -17,7 +17,7 @@ Builders take pointers to the fields of a Laravel for Go model and produce schem
 
 ::include[../../../go/examples/shop/docs/concepts/schema-and-renderers/admin/products.go#concepts/schema-and-renderers/1]{meta='title="admin/products.go"'}
 
-The browser receives field names, labels and options such as `maxLength`. A field's name is its column's, so `category_id` stays snake_case whatever the Go field is called. Labels from a catalog are resolved in the request's locale before serialization.
+The browser receives field names, labels and options such as `maxLength`. A field's name is its column's, so `category_id` stays snake_case whatever the Go field is called. Labels from a catalog are resolved in the request's locale before serialization. An icon travels as its name and its [drawing](../../shared/icons.md#drawings), so the browser needs no request to show it.
 
 Functions, policies and hooks remain server code. Their answers can enter page props; their code doesn't. Expressions passed to `VisibleWhen` are data that both the browser and the server evaluate.
 
@@ -36,7 +36,7 @@ The frozen corpus lives in `conformance/corpus`. Builder parity checks that Go's
 | Resource schema | Slug, labels, form, table, infolist and action definitions |
 | Record data | Projected attributes and identifying values |
 | Request state | Query, abilities, headings, counts and widget results |
-| Shared props | Panel shell, user, navigation and translations |
+| Shared props | Panel shell, user, navigation and the URL of the locale's messages |
 | Flash | Feedback from the operation leading to the page |
 
 A partial response can omit a prop without clearing its value. Go keeps a prop that allows both absence and `null` in `schema.Nullable[T]`, whose zero value is absent and which writes `null` only when it holds null. Collapsing the two states would change how Inertia reuses props.
@@ -49,7 +49,7 @@ The application lists `react.New()` in `laravel.Options.Packages`, and the panel
 
 Frontend work is appropriate for a custom component, custom page, custom element, theme or asset module. Its build belongs to your extension, which the panel loads with `AssetModules` and `Theme`. The server still declares props and checks access. The shared guides cover the browser half, starting with [Draw custom fields, columns, entries and hook content](../../shared/custom-components.md).
 
-In this repository, `packages/react/dist/panel` is the renderer's build output and `go/react/dist` is its CI-managed copy in the Go module. The framework-free catalog lives at `packages/core/lang/en.json`, with a CI copy at `go/lang/en.json` that the module embeds.
+In this repository, `packages/react/dist/panel` is the renderer's build output and `go/react/dist` is its CI-managed copy in the Go module. The framework-free catalog lives at `packages/core/lang/en.json`, with a CI copy at `go/lang/en.json` that the module embeds, beside a copy of Lucide's drawings from its npm package.
 
 ## Reuse and the reason for the boundary
 

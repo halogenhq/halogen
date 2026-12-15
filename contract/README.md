@@ -73,6 +73,18 @@ Each map belongs to the prop that loads with it. Inertia keeps a once prop acros
 
 Omit the map or send an empty one when nothing in its scope names an icon. Leave out a custom icon, whose drawing the host’s asset module registers. A renderer loads Lucide’s own module for a name that no map covers, such as one that a host’s component names in the browser.
 
+## Serve a locale’s messages
+
+`panel.catalogUrl` names an ES module on the panel’s own path, such as `/admin/lang/vi.js?id=3f2a9c41d07be586`. Its default export is the `Catalog` of `panel.locale`: the English messages with the host’s overrides and the locale’s own on top. Sort the keys, so that every instance of a deploy writes the same content and gives it the same hash.
+
+| Request | Answer |
+|---|---|
+| The hash of the current content as `id` | `200` with `public, max-age=31536000, immutable` |
+| Another `id`, or none | `200` with the current content and `no-cache` |
+| A locale without messages | `404` |
+
+Send a weak `ETag` and `Vary: Accept-Encoding` with both `200` answers, and a `304` to a matching `If-None-Match`. Answer without a session, since the login page needs the module too. Link it in the document as the first `modulepreload`, with the request’s nonce. A renderer waits for it before it draws the page.
+
 ## Encode a table query
 
 Write keys in snake_case and nest them with brackets. For a widget or relation manager, prefix the keys with the table name, as in `posts[search]` and `posts[filter][status]`. The examples show the keys before URL encoding.

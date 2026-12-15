@@ -19,10 +19,16 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - The first page prefetches the code of the panel's other pages.
 - `{renderer}` in the path of an HTTP case is the ID of the renderer that drew the case's last page.
 - An HTTP case's `keepsOnceProps` sends the once props of its last page, and `"$absent"` stands for a key that isn't there.
+- A response carries the drawing of each Lucide icon that it names, as `iconNodes` beside the names and `recordIconNodes` beside a page of records, so a page shows its icons in its first render and the painted shell shows the navigation's. The browser fetched a file for each icon, after Lucide's map of them all.
+- `@halogenhq/core` exports `iconNode`, `keepIconNodes` and `keepPageIconNodes`, which read the drawings of a response.
+- `@halogenhq/core` exports `loadCatalog`, which a renderer waits for before it draws a page, `registerCatalog`, which gives a test its messages, and `directionOf`.
 - `@halogenhq/core` exports `rememberedQuery`, `rememberQuery`, `rememberedUrl` and `subscribeToRememberedQueries`, and `@halogenhq/core/table` `arrivalQuery` and `opensDefaultView`.
 
 ### Changed
 
+- **Breaking:** the `translations` prop is gone. The panel serves each locale's messages as a module at `{panel}/lang/{locale}.js`, compressed once and immutable at its content hash, and `panel.catalogUrl` names it. Read a message with `useTranslator()` of `@halogenhq/react` or `translator(props)` of `@halogenhq/core`, which takes `panel` alone, in place of `props.translations`.
+- **Breaking:** `lang` is one of the panel's own path segments, so no resource or page can take it as its slug.
+- **Breaking:** Go's `i18n.Translator` has no `Version`.
 - A form's draft is kept when typing pauses, before a visit and when the page becomes hidden, where each keystroke wrote it.
 - A list renders a row, with the host's columns in it, when its record, its actions or its columns change, and not with every response.
 - The React renderer's bundle is cut by page, so a page's first load fetches a few chunks where it fetched over a hundred. A page's layout loads beside it, its controls, charts and tables as it resolves, and an action's dialog from pointer down or focus.
