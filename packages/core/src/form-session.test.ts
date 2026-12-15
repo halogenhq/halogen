@@ -430,4 +430,23 @@ describe("a session's actions", () => {
         expect(notify).toHaveBeenCalledWith({ status: 'success', title: 'Done' });
         expect(store().runningAction).toBeNull();
     });
+
+    it("saves once the action's answer applied, though its request counts as done before", async () => {
+        const { store } = open({
+            components: fields,
+            actions: { url: '/admin/posts/form-actions', action: 'create', states: { publish: {} } },
+        });
+        store().setValue('title', 'Hello');
+        requests.requesting = true;
+        store().runAction({ name: 'publish' } as FormAction);
+        store().submit('post', '/admin/posts');
+        expect(visits).toHaveLength(0);
+        // Inertia's `http` runs its response handlers, which count the request as done, before the request resolves.
+        requests.requesting = false;
+        for (const listener of requests.listeners) listener();
+        expect(visits).toHaveLength(0);
+        await asked[0].answer({ state: { status: 'published' } });
+        expect(visits).toHaveLength(1);
+        expect(visits[0].data).toEqual({ title: 'Hello', slug: '', status: 'published' });
+    });
 });

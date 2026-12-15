@@ -213,7 +213,7 @@ export function createFormSession(initial: FormSessionOptions): FormSession {
     // request sent before names the items by where they were.
     let moves: { edit: number; list: string; from: number[] }[] = [];
     let following = followers(shown.fields, values);
-    // A save that waits for the save it merged, or for the live changes, validations and requests before it.
+    // A save that waits for the save it merged, or for the live changes, validations, actions and requests before it.
     let resubmit: Submission | null = null;
     let last: Submission | null = null;
     let defaultsSet = false;
@@ -233,7 +233,15 @@ export function createFormSession(initial: FormSessionOptions): FormSession {
     const pump = () => {
         if (listeners.size === 0) return;
         if (changed !== null && !isWriting()) sendChange();
-        if (resubmit && !processing && changed === null && asking === 0 && !validating && !isRequesting()) {
+        if (
+            resubmit &&
+            !processing &&
+            changed === null &&
+            asking === 0 &&
+            !validating &&
+            runningAction === null &&
+            !isRequesting()
+        ) {
             const submission = resubmit;
             resubmit = null;
             send(submission);
@@ -431,6 +439,7 @@ export function createFormSession(initial: FormSessionOptions): FormSession {
                 });
             })
             .finally(() => {
+                // The patch has applied, so a save that waited for the action sends the values it set.
                 runningAction = null;
                 emit();
             });
@@ -486,8 +495,9 @@ export function createFormSession(initial: FormSessionOptions): FormSession {
         const { method, url, options: visit, wrap, only } = submission;
         if (uploads > 0) return;
         // A live change that waits or waits for its answer goes first, and so does a validation and any other request
-        // in flight, such as the badges that the page reloads as a save lands on it (see `isRequesting`).
-        if (flush() || changed !== null || asking > 0 || validating || isRequesting()) {
+        // in flight, such as the badges that the page reloads as a save lands on it (see `isRequesting`). A form
+        // action's request counts as answered before its patch applies, so the save waits for the action itself.
+        if (flush() || changed !== null || asking > 0 || validating || runningAction !== null || isRequesting()) {
             resubmit = submission;
             return;
         }
