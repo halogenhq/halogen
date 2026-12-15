@@ -56,7 +56,7 @@ func HasFile(files fs.FS, name string) bool {
 // with Brotli, name + ".br" in files, for a request whose header accepts it,
 // and false when the request doesn't or the bundle ships no copy.
 func Brotli(files fs.FS, name string, header http.Header) ([]byte, bool) {
-	if !acceptsBrotli(header) {
+	if !Accepts(header, "br") {
 		return nil, false
 	}
 	content, err := fs.ReadFile(files, name+".br")
@@ -64,11 +64,13 @@ func Brotli(files fs.FS, name string, header http.Header) ([]byte, bool) {
 	return content, err == nil
 }
 
-// A weight of zero refuses the coding (RFC 9110, section 12.4.2).
-func acceptsBrotli(header http.Header) bool {
-	for coding := range strings.SplitSeq(strings.Join(header.Values("Accept-Encoding"), ","), ",") {
-		name, weight, weighted := strings.Cut(coding, ";")
-		if !strings.EqualFold(strings.TrimSpace(name), "br") {
+// Accepts reports whether a request whose header is header accepts the
+// content coding coding, such as br, by its name. A weight of zero refuses
+// it (RFC 9110, section 12.4.2).
+func Accepts(header http.Header, coding string) bool {
+	for accepted := range strings.SplitSeq(strings.Join(header.Values("Accept-Encoding"), ","), ",") {
+		name, weight, weighted := strings.Cut(accepted, ";")
+		if !strings.EqualFold(strings.TrimSpace(name), coding) {
 			continue
 		}
 		if !weighted {

@@ -23,6 +23,7 @@ import (
 	"go.laravel.com/web"
 
 	"halogenhq.dev/halogen/internal/bind"
+	"halogenhq.dev/halogen/internal/compression"
 	"halogenhq.dev/halogen/internal/tenant"
 	"halogenhq.dev/halogen/internal/validate"
 	"halogenhq.dev/halogen/schema"
@@ -99,7 +100,7 @@ func (p *Panel[U]) stack() web.Stack {
 			session = slices.Insert(session, at, web.Middleware(web.MiddlewareFunc(p.sessionLock.block)))
 		}
 	}
-	stack := append(web.Stack{web.MiddlewareFunc(p.sendContentSecurityPolicy)}, session...)
+	stack := append(web.Stack{web.WrapMiddleware(compression.Handler), web.MiddlewareFunc(p.sendContentSecurityPolicy)}, session...)
 	stack = append(stack,
 		auth.Session[U]{Username: p.loginField},
 		web.MiddlewareFunc(p.localize),

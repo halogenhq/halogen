@@ -4,16 +4,12 @@
 package react
 
 import (
-	"bytes"
 	"embed"
 	"io/fs"
 	"net/http"
 	"net/url"
-	"strconv"
 	"strings"
-	"time"
 
-	"github.com/klauspost/compress/gzhttp"
 	laravel "go.laravel.com"
 	"go.laravel.com/config"
 	"go.laravel.com/routing"
@@ -112,46 +108,23 @@ func stub(file string) string {
 func (*React) Register(app *laravel.Registrar) error {
 	files := assets()
 	app.Assets(Namespace, files)
-	// Bodies from 32 bytes compress, as tower-http's default, so the icons' chunks do, which the
-	// build leaves alone. A WOFF2 font is Brotli already.
-	compress, err := gzhttp.NewWrapper(
-		gzhttp.EnableZstd(false),
-		gzhttp.MinSize(32),
-		gzhttp.ContentTypeFilter(func(contentType string) bool {
-			return !strings.HasPrefix(contentType, "font/") && gzhttp.DefaultContentTypeFilter(contentType)
-		}),
-	)
-	if err != nil {
-		return err
-	}
 	app.Bare(func(route *routing.Router, _ *config.Config) {
 		route.Get("/vendor/"+Namespace+"/{file...}", func(req *web.Request) *web.Response {
 			name := req.PathValue("file")
+			file := bundle.File{Name: name, NamedByContent: strings.HasPrefix(name, "assets/")}
 			contents, compressed := bundle.Brotli(files, name, req.Header)
-			if !compressed {
+			if compressed {
+				file.Encoding = "br"
+			} else {
 				var err error
 				if contents, err = fs.ReadFile(files, name); err != nil {
 					return web.Abort(http.StatusNotFound)
 				}
 			}
 			versioned, _ := url.Parse(view.VendorAsset(req, Namespace, name))
-			id := versioned.Query().Get("id")
-			cache := "no-cache"
-			if strings.HasPrefix(name, "assets/") || id != "" && req.URL.Query().Get("id") == id {
-				cache = "public, max-age=31536000, immutable"
-			}
+			file.Contents, file.Hash = contents, versioned.Query().Get("id")
 
-			return web.WrapHandler(compress(http.HandlerFunc(func(w http.ResponseWriter, hr *http.Request) {
-				// Weak, since the compressed body and the plain one are the same file.
-				w.Header().Set("ETag", `W/"`+id+`"`)
-				w.Header().Set("Cache-Control", cache)
-				if compressed {
-					// ServeContent leaves the length of an encoded body to the handler.
-					w.Header().Set("Content-Encoding", "br")
-					w.Header().Set("Content-Length", strconv.Itoa(len(contents)))
-				}
-				http.ServeContent(w, hr, name, time.Time{}, bytes.NewReader(contents))
-			})))(req)
+			return file.Serve(req)
 		})
 	})
 
