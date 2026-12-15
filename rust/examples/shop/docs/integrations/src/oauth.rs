@@ -12,7 +12,7 @@ pub mod enable_authorization_server {
     pub fn panel() -> Panel<User> {
         Panel::new(AdminPolicy::view_panel)
             .renderer::<React>()
-            .oauth_store::<OauthClient>()
+            .oauth::<OauthClient>()
             .mcp(Mcp::new().oauth())
     }
     //#endregion integrations/oauth/1

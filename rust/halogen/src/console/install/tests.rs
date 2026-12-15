@@ -514,7 +514,7 @@ fn writes_the_access_tokens_model_and_migration_once() {
     assert!(
         notes
             .iter()
-            .any(|note| matches!(note, Note::Snippet(_, code) if code.contains(".oauth_store::<OauthClient>()")))
+            .any(|note| matches!(note, Note::Snippet(_, code) if code.contains(".oauth::<OauthClient>()")))
     );
 
     let installed = migrations(&project);

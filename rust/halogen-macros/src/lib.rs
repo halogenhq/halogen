@@ -573,7 +573,7 @@ pub fn access_token(args: TokenStream, item: TokenStream) -> TokenStream {
 ///
 /// Panel::new(AdminPolicy::view_panel)
 ///     .mcp(Mcp::new().oauth())
-///     .oauth_store::<OauthClient>()
+///     .oauth::<OauthClient>()
 /// ```
 ///
 /// The macro implements `halogen::ai::oauth::OauthStore<User>` for the model, with typed queries
