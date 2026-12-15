@@ -13,6 +13,7 @@ import {
 import { Link, usePage } from '@inertiajs/react';
 import { LoaderCircleIcon } from 'lucide-react';
 import { createContext, use, useId, type ReactNode } from 'react';
+import { startsAction } from '@/components/actions/action-chunks';
 import { ActionIcon, actionLabel, builtinName } from '@/components/actions/builtin-actions';
 import { ActionButton, type ActionButtonProps } from '@/components/patterns/action-button';
 import { DropdownMenuItem } from '@/components/ui/dropdown-menu';
@@ -199,6 +200,7 @@ export function ActionTrigger({
                 disabled={state.disabled === true || running}
                 focusableWhenDisabled
                 aria-busy={running || undefined}
+                {...startsAction(schema)}
                 onClick={(event) => onRun(event.currentTarget)}
             >
                 {content}
@@ -297,6 +299,7 @@ export function ActionMenuItem({ action: schema, state, running, onRun, bulk }: 
             variant={variant}
             className={className}
             disabled={state.disabled === true || running}
+            {...startsAction(schema)}
             onSelect={onRun}
         >
             {content}
