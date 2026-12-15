@@ -42,7 +42,12 @@ pub(crate) use require_tenant_subscription::RequireTenantSubscription;
 pub(crate) use require_verified_email::RequireVerifiedEmail;
 pub(crate) use set_locale::SetLocale;
 
-// tower-http's default predicate leaves out bodies under 32 bytes, images, gRPC and event streams.
-pub(crate) fn compression() -> Layer<CompressionLayer<And<DefaultPredicate, NotForContentType>>> {
-    layer(CompressionLayer::new().compress_when(DefaultPredicate::new().and(NotForContentType::const_new("text/csv"))))
+// tower-http's default predicate leaves out bodies under 32 bytes, images, gRPC and event streams. A WOFF2 font is
+// Brotli already.
+pub(crate) fn compression() -> Layer<CompressionLayer<And<And<DefaultPredicate, NotForContentType>, NotForContentType>>>
+{
+    let predicate = DefaultPredicate::new()
+        .and(NotForContentType::const_new("text/csv"))
+        .and(NotForContentType::const_new("font/"));
+    layer(CompressionLayer::new().compress_when(predicate))
 }

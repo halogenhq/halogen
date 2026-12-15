@@ -24,6 +24,7 @@ impl<U: PanelUser, P: PanelId> inertia::Middleware for HandleInertiaRequests<U, 
         // The theme's class, which `HandleAppearance` picks, so that a dark page paints dark.
         let class = if is_dark() { "h-full dark" } else { "h-full" };
         let url = |file| Html::raw(attribute(&renderer.url(file)));
+        let chunks = renderer.chunks(&page.page().component);
         page.view("halogen::app")
             .with_html("class", Html::raw(class))
             .with_html("fonts", url("fonts.css"))
@@ -35,7 +36,8 @@ impl<U: PanelUser, P: PanelId> inertia::Middleware for HandleInertiaRequests<U, 
                 crate::plugin::head(&self.versioned_modules(), &renderer),
             )
             .with_html("shell", Html::raw(shell(&page.page().component)))
-            .with_html("preloads", preloads(&renderer, &page.page().component))
+            .with_html("preloads", links(r#"rel="modulepreload""#, &chunks.preloads))
+            .with_html("prefetches", links(r#"rel="prefetch" as="script""#, &chunks.prefetches))
             .with_html("script", url("app.js"))
             .render()
     }
@@ -386,16 +388,13 @@ fn shell(component: &str) -> &'static str {
     }
 }
 
-// The browser fetches them beside the bundle's entry rather than as each import comes to light.
-fn preloads(renderer: &crate::renderer::PanelRenderer, component: &str) -> Html {
+fn links(kind: &str, urls: &[String]) -> Html {
     let nonce = laravel::view::csp_nonce()
         .map(|nonce| format!(r#" nonce="{}""#, attribute(&nonce)))
         .unwrap_or_default();
     Html::raw(
-        renderer
-            .preloads(component)
-            .iter()
-            .map(|url| format!(r#"<link rel="modulepreload" href="{}"{nonce}>"#, attribute(url)))
+        urls.iter()
+            .map(|url| format!(r#"<link {kind} href="{}"{nonce}>"#, attribute(url)))
             .collect::<String>(),
     )
 }

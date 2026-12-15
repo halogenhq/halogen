@@ -65,7 +65,8 @@ test("the dates' rings and ranges", async ({ page }) => {
         });
     const date = page.getByRole('textbox', { name: 'Starts at' });
     await date.focus();
-    const halo = await ring(date);
+    // Around the field's text and its calendar button, which share a group.
+    const halo = await ring(page.getByRole('group').filter({ has: date }).last());
     // The meetup's own title, which comes before its agenda items' titles.
     const title = page.getByRole('textbox', { name: 'Title', exact: true }).first();
     await title.focus();

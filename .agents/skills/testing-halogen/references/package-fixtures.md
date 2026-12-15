@@ -31,7 +31,7 @@ The session provider of these applications finds nobody, so a signed-in request 
 | `guest_access.rs` | What a guest may open, and what stays closed |
 | `plugin_providers.rs` | A second factor and a global search provider that a plugin supplies |
 | `plugin_settings.rs` | A plugin's additions beside the host's settings, and their conflicts |
-| `renderer.rs` | The renderer contract: the bundle, the import map, the preloads and the boot's refusals |
+| `renderer.rs` | The renderer contract: the bundle and its compressed copies, the import map, the preloads, the prefetches and the boot's refusals |
 | `resources_with.rs` | Actions and a column that a plugin adds to every resource |
 | `schema_pages.rs` | The same schema pages in two panels |
 | `store_resources.rs` | A resource over an in-memory store, and what the boot refuses of one |

@@ -30,6 +30,20 @@ The renderer also supplies entries for its framework's runtime. Chunks and fonts
 
 The [edition renderer guide](../rust/extending/renderer-integration.md) covers the server declaration, embedded assets and packaging checks. Those checks compare the schema version, required files, manifest entries, page entries and generator templates.
 
+### Compressed copies
+
+Any file of the bundle may have a copy that the build compressed with Brotli beside it, named after the file with `.br` added: `app.js.br` beside `app.js`. The copies are optional, and the manifest doesn't list them. A route that knows them sends the copy to a browser that accepts Brotli, at the file's own URL:
+
+| Request | Response |
+|---|---|
+| `Accept-Encoding` includes `br` above weight zero | The copy, with `Content-Encoding: br` and the file's own `Content-Type` |
+| Any other `Accept-Encoding`, or a file without a copy | The file, compressed as it's sent to a client that accepts gzip |
+| No `Accept-Encoding` | The file as it is |
+
+Each response carries `Vary: Accept-Encoding` and a weak `ETag` of the file's content, the same in every encoding, so a conditional request is answered with a 304 whatever the browser accepts.
+
+The React renderer's build writes a copy of each script and stylesheet of 1 KiB or more with `vite-plugin-compression2`.
+
 ## Schema version
 
 `version.json` holds one object with one integer, the `VERSION` of the `@halogenhq/core` that built the bundle:
@@ -61,9 +75,18 @@ The server reads the file from the embedded bundle when the panel boots. A bundl
 
 ## Root document
 
-The initial HTML contains Inertia's `#app` and its page data, the import map, the module preloads of the first page's code, stylesheet links, brand variables and the script's CSP nonce. A first-paint shell uses those props until the renderer mounts.
+The initial HTML contains Inertia's `#app` and its page data, the import map, stylesheet links, brand variables, the links to the pages' code and the script's CSP nonce. A first-paint shell uses those props until the renderer mounts.
 
-The server reads the preloads from `manifest.json`: every chunk that the `app.js` entry imports, then the visited page's own chunk and every chunk it imports, each a `<link rel="modulepreload">` with the request's nonce, before the bundle's script. Entries load at their own URLs and aren't preloaded. The error page preloads the bundle's chunks alone.
+The server reads the links to the pages' code from `manifest.json` and writes each with the request's nonce:
+
+| Link | Chunks |
+|---|---|
+| `<link rel="modulepreload">`, before the bundle's script | Every chunk that the `app.js` entry imports, then the visited page's own chunk and every chunk it imports |
+| `<link rel="prefetch" as="script">`, after it | What the panel's other pages import beyond those, for the browser to fetch when it is idle |
+
+The panel's other pages are the built-in ones that a visit opens, so a login page prefetches the dashboard, the list and the record pages. The guest pages, the OAuth consent page and the error page are never prefetched. Only static imports count: what a page loads with `import()` waits until the page asks for it. Entries load at their own URLs and are in neither list. The error page preloads the bundle's chunks alone.
+
+Both lists grow with the bundle's chunks, so cut the code by the pages that use it rather than by what any two modules share. Import a page's layout in the page's own module and set it as Inertia's persistent `layout`, so that the manifest lists it among the page's imports.
 
 Preserve the request nonce for scripts and styles created in the browser. Core exposes it as `cspNonce`. Avoid runtime code generation or a second router that bypasses the panel's request handling.
 
@@ -82,6 +105,8 @@ The same map carries the chunks of the plugins' embedded asset modules at their 
 Resolve the complete [page-component inventory](pages.md#page-components). A typed map keyed by core's generated `PageComponent` catches missing built-in pages. Keep application pages outside `Halogen/` and resolve them through the registry.
 
 Load each built-in page as a lazy import of its own source module, which the bundler splits into a chunk and the manifest lists as a dynamic entry. Its key is the pages' source directory, the page component's name without `Halogen/`, and the framework's file extension: the React renderer's `Halogen/Resources/Index` is `src/pages/Resources/Index.tsx`. Each edition's server package names the directory and the extension, and its packaging check fails on a page whose entry or chunk is missing.
+
+Resolving a page receives the page's props, so start the code that they name there without waiting for it: the chunks of the form's controls, the charts and the tables.
 
 Preserve omission on partial visits. Support once schemas, optional modal props, deferred records, badges and widget data, and live updates. If `table.lazyLoaded` is true, show placeholders inside the table frame until `records`, `can` and `query` arrive. Keep a registered custom page inside the panel layout and honor its title, width and authorized header actions.
 

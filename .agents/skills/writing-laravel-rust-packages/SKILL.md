@@ -102,13 +102,13 @@ A renderer is an npm package that builds a bundle and a crate that embeds it and
 | `ASSETS`, `DIST` | `laravel::embed!("dist")` and the directory's path | The bundle's route, which reads `DIST` from disk with `APP_DEBUG` |
 | `SHARED_MODULES` | Each specifier with its `runtime/*.js` entry | The import map |
 | `EXTENSION` | `tsx` | The generators, and the manifest's keys of the pages |
-| `PAGES` | `src/pages` | The preloads: `Halogen/Resources/Index` is the manifest's `src/pages/Resources/Index.tsx` |
+| `PAGES` | `src/pages` | The preloads and prefetches: `Halogen/Resources/Index` is the manifest's `src/pages/Resources/Index.tsx` |
 | `STUBS` | Each of the contract's names with its file in `stubs/` | The generators ([references/console.md](references/console.md)) |
 
 - **The bundle's contract** is `app.js`, `app.css`, `fonts.css`, `manifest.json` and `version.json`, beside every shared module's entry. `version.json` is `{"schema": N}`, the schema version that the build wrote.
 - **Choosing one.** `Panel::renderer::<R>()` erases `R` into `PanelRenderer`. The boot refuses a panel with no renderer, an ID that isn't a plain name, a bundle built for another schema version, a malformed `version.json`, and a bundle that lacks a file.
 - **The route.** The first panel of a renderer registers its bundle's route. Two panels of one renderer share it.
-- **The first page's preloads.** `PanelRenderer::preloads(component)` lists the chunks that `app.js` imports, then the page's chunk and those it imports. `Halogen/Error` and a host's page add no chunk of their own. The manifest is read once, or on every call with `APP_DEBUG`.
+- **The pages' chunks.** `PanelRenderer::chunks(component)` reads both lists of the root view from Vite's manifest, static imports alone. `preloads` has the chunks that `app.js` imports, then the first page's chunk and those it imports. `Halogen/Error` and a host's page add no chunk of their own. `prefetches` has what the panel's other pages import beyond them, without a guest's, the OAuth consent's or the error page. The manifest is read once, or on every call with `APP_DEBUG`.
 - **The crate** depends on `halogen` with `default-features = false`. Its `dist` and `stubs` are CI's copies of what `packages/react` holds, and no pull request changes them.
 - **Conformance.** `rust/halogen-react/tests/conforms.rs` runs `halogen::testing::assert_renderer_conforms::<React>()`: the boot's problems, a manifest entry for every page of `PageComponent::ALL` and every shared module, every stub, and `STYLESHEET` as a file of `PACKAGE`. It also compares the stubs with `packages/react/stubs`.
 - **The fixture renderer.** `halogen`'s own tests boot panels with the static bundle in `rust/halogen/tests/support/renderer/`, which proves that the crate assumes no framework.
@@ -119,7 +119,7 @@ Panel routes register through `routing().routes()`, never `web()`. Under the hos
 
 | Middleware | Why it is there |
 |---|---|
-| `compression()` | tower-http's layer through `laravel::http::layer`, without `text/csv`, so that a streamed export leaves as it is written |
+| `compression()` | tower-http's layer through `laravel::http::layer`, without `text/csv`, so that a streamed export leaves as it is written, and without `font/`, whose files are compressed already |
 | `SendContentSecurityPolicy` (`csp.rs`) | The request's nonce, and the policy on every response, a `419`, a `423` and the maintenance page included |
 | `EncryptCookies::except([..])` | The theme's and the sidebar's cookies, which the browser writes in plain text |
 | `PreventRequestsDuringMaintenance` | Reads `halogen:down`'s marker before the session and the user |
@@ -207,7 +207,7 @@ State that the code after a middleware reads goes in the hidden context (`larave
 
 `HandleInertiaRequests` (`http/middleware/handle_inertia_requests.rs`) is the panel's own `inertia::Middleware`:
 
-- **`root_view`** renders `resources/views/app.html`. Its head holds, in this order, the import map and the asset modules' preloads, `fonts.css`, the page's stylesheets, the branding's nonced `<style>`, the shell's first paint, the first page's preloads and `app.js`.
+- **`root_view`** renders `resources/views/app.html`. Its head holds, in this order, the import map and the asset modules' preloads, `fonts.css`, the page's stylesheets, the branding's nonced `<style>`, the shell's first paint, the first page's preloads, `app.js` and the other pages' prefetches.
 - **`version`** is `AnyPanel::asset_version`, which folds the content hashes of `app.js`, `fonts.css`, the stylesheet or the host's theme, the asset modules, the theme presets and the extra stylesheets. Never leave it `None`, whose default is the host's Vite hash.
 - **`share`** runs on every request, partial reloads included, ahead of the route's own middleware. What depends on the route's tenant or handler is a closure that resolves as the page renders.
   - `panel` is the typed `schema::Panel` and `auth.user` the typed `schema::PanelUser`, never the model as it serializes.

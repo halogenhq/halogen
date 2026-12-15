@@ -14,6 +14,7 @@ describe('Create', () => {
             headerActions: [],
             actionStates: {},
         } as unknown as LayoutArgs & SharedProps;
-        expect(Create.layout(props).title).toBe('Tạo bài viết');
+        const [, layout] = Create.layout(props);
+        expect(layout.title).toBe('Tạo bài viết');
     });
 });

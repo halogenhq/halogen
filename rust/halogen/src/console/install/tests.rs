@@ -458,15 +458,26 @@ fn writes_the_access_tokens_model_and_migration_once() {
     assert!(migration.contains("table.unique([\"issuer\", \"tenant\", \"subject\"]);"));
     assert!(has_snippet(&notes, ".access_tokens::<AccessToken>()"), "{notes:?}");
     assert!(has_snippet(&notes, ".oauth::<OauthClient>()"), "{notes:?}");
+    let asks_for_verification = |notes: &[Note]| {
+        notes
+            .iter()
+            .any(|note| matches!(note, Note::Warn(warning) if warning.contains("`laravel::auth::MustVerifyEmail`")))
+    };
+    assert!(asks_for_verification(&notes), "{notes:?}");
 
+    project.write(
+        USER_MODEL,
+        "#[derive(MustVerifyEmail)]\npub struct User {\n    pub id: Uuid,\n}\n",
+    );
     let installed = migrations(&project);
-    install(
+    let notes = install(
         &project,
         Options {
             ai: true,
             ..Options::default()
         },
     );
+    assert!(!asks_for_verification(&notes), "{notes:?}");
     assert_eq!(migrations(&project), installed);
     assert_eq!(project.read("src/models/access_token.rs"), model);
     assert_eq!(project.read("src/models/oauth_client.rs"), clients);

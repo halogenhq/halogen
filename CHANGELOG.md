@@ -9,11 +9,17 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - `@halogenhq/core` exports `keepSame`, which keeps the identity of the values that a response brings unchanged.
 - `@halogenhq/core` exports `yieldToWrites`, the options of a reload that a write cancels.
 - `halogen::is_session_read_only`, and Go's `halogen.IsSessionReadOnly`, tell a panel's middleware that what the request writes to the session is lost.
+- A renderer's bundle can hold a Brotli copy beside a file, such as `app.js.br`, which a browser that accepts Brotli gets. The React renderer ships one for each script and stylesheet from 1 KiB.
+- The first page prefetches the code of the panel's other pages.
+- `{renderer}` in the path of an HTTP case is the ID of the renderer that drew the case's last page.
 
 ### Changed
 
 - A form's draft is kept when typing pauses, before a visit and when the page becomes hidden, where each keystroke wrote it.
 - A list renders a row, with the host's columns in it, when its record, its actions or its columns change, and not with every response.
+- The React renderer's bundle is cut by page, so a page's first load fetches a few chunks where it fetched over a hundred. A page's layout loads beside it, its controls, charts and tables as it resolves, and an action's dialog from pointer down or focus.
+- `className` on a primitive of `@halogenhq/react` replaces the primitive's own class when it has one of the preset's names, as `h-control` does `h-8`.
+- The renderer's files have a weak `ETag` and `Vary: Accept-Encoding`, and a conditional request gets a 304 in both editions.
 - The form session keeps the draft under `draftKey` and autosaves after `autosave.delay`, options that `useFormStore` takes too. `FormStore.autosave` is the last autosave's status, where it was a function.
 - A panel's requests that only read the session run side by side: partial reloads, Precognition, reads that answer JSON, uploads, a discussion's messages and channel authorizations. The session lock holds for page visits and writes alone.
 - A request that only reads the session doesn't extend it, so a tab with a live list or the bell logs out `SESSION_LIFETIME` minutes after its last write or page visit.
@@ -27,6 +33,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 ### Fixed
 
 - A search, a filter or a tab that follows "select every matching record" leaves none of its rows selected.
+- An action that opens after another shows none of what the first read of its record.
 - A poll or a prefetch never takes the toast of a save.
 
 ## [0.4.0] - 2026-12-16
@@ -166,6 +173,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Fixed
 
+- The login page keeps what the user types while the panel's bundle starts: a password typed as the form took over was lost.
+- A form with a collaborative rich editor opens clean over a draft that holds the saved value: a link, a list or an image at the end marked it as unsaved, and leaving the page asked first.
 - A form's action bar draws its hairline and its tone only while the window's bottom holds it, in every browser, and across the whole page. `@halogenhq/core`'s `watchStuck` marks it, and its `sticky-action-bar-row` utility is part of `sticky-action-bar`.
 - A modal's scrolling fields, a filter panel of a fixed height and a table's title show the whole focus ring of their controls.
 - A numeric or end-aligned column shows its value, its description and its list's items on the same side, and a short description keeps to one line.

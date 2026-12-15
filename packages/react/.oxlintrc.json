@@ -3,8 +3,8 @@
     "extends": ["../../.oxlintrc.json"],
     "plugins": ["react", "jsx-a11y"],
     "jsPlugins": ["eslint-plugin-better-tailwindcss"],
-    // The registry's files, as shadcn's CLI writes them (`ui:check`).
-    "ignorePatterns": ["src/components/ui/**", "src/hooks/use-mobile.ts"],
+    // The registry's files, as shadcn's CLI writes them (`ui:check`), and the merge tables, as `cn build` does.
+    "ignorePatterns": ["src/components/ui/**", "src/hooks/use-mobile.ts", "src/lib/cn-tables.gen.ts"],
     "rules": {
         "react/rules-of-hooks": "error",
         "react/exhaustive-deps": "error",
@@ -80,7 +80,7 @@
     },
     "overrides": [
         {
-            "files": ["src/test/**", "preview/**"],
+            "files": ["src/test/**", "preview/**", ".size-limit.js"],
             "rules": { "i18next/no-literal-string": "off", "react/jsx-no-literals": "off" }
         },
         {

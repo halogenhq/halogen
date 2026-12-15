@@ -5,7 +5,7 @@ import { checkPattern } from '@ui-sdk/core/testing';
 import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { FormRenderer } from '@/components/form/form-renderer';
-import { WizardActions } from '@/components/layouts/wizard';
+import { WizardActions } from '@/components/layouts/wizard-actions';
 import { useFormStore } from '@/hooks/use-form-store';
 import { toast } from '@/lib/toast';
 

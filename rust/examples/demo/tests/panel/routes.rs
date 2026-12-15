@@ -96,7 +96,7 @@ async fn the_versioned_entry_loads_hashed_chunks(app: Application) {
         .assert_header_contains("content-type", "javascript")
         .assert_header_contains("cache-control", "immutable")
         .assert_header("content-encoding", "br")
-        .assert_header_contains("vary", "accept-encoding");
+        .assert_header("vary", "Accept-Encoding");
 }
 
 #[laravel::test]

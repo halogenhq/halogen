@@ -32,8 +32,9 @@ import * as textInput from '@/components/fields/text-input';
 import * as textarea from '@/components/fields/textarea';
 import * as toggle from '@/components/fields/toggle';
 import { chunks, valueChunk } from '@/components/form/form-chunks';
+import { ControlPlaceholder, RangeFieldPlaceholder } from '@/components/form/field-placeholder';
 import { HostComponent } from '@/components/host-component';
-import { Field, FieldError, FieldLegend, FieldSet } from '@/components/ui/field';
+import { Field, FieldError } from '@/components/ui/field';
 import { useLiveField } from '@/hooks/use-live-field';
 import { useTranslator } from '@/lib/i18n';
 import { lazyExport } from '@/lib/lazy';
@@ -104,14 +105,7 @@ export function RangeField({ component, context }: { component: DateRangePicker;
     const startEnd = useRangeEnd(start, context);
     const endEnd = useRangeEnd(end, context);
     return (
-        <Suspense
-            fallback={
-                <FieldSet className="gap-2">
-                    <FieldLegend variant="label">{component.label}</FieldLegend>
-                    <RangePlaceholder start={start.label} end={end.label} />
-                </FieldSet>
-            }
-        >
+        <Suspense fallback={<RangeFieldPlaceholder component={component} />}>
             <DateRangePickerField component={component} start={startEnd} end={endEnd} />
         </Suspense>
     );
@@ -420,28 +414,6 @@ function showsReadOnly(component: FieldComponent) {
         default:
             return false;
     }
-}
-
-function ControlPlaceholder() {
-    return (
-        <div
-            aria-hidden="true"
-            className="h-control animate-pulse rounded-lg border border-input bg-muted/40 motion-reduce:animate-none"
-        />
-    );
-}
-
-function RangePlaceholder({ start, end }: { start: string; end: string }) {
-    return (
-        <div aria-hidden="true" className="flex flex-wrap items-start gap-x-3 gap-y-2">
-            {[start, end].map((label) => (
-                <div key={label} className="flex min-w-40 flex-col gap-1.5">
-                    <span className="flex min-h-5 items-center text-sm font-medium">{label}</span>
-                    <ControlPlaceholder />
-                </div>
-            ))}
-        </div>
-    );
 }
 
 function FieldPlaceholder({ component, id }: { component: FieldBase; id: string }) {

@@ -12,15 +12,12 @@ import {
 import type { FormDataConvertible, OptimisticCallback } from '@inertiajs/core';
 import { router } from '@inertiajs/react';
 import { useEffect, useEffectEvent, useState, type ReactNode } from 'react';
-import { Suspense } from '@/components/suspense';
+import { opensModal, startAction } from '@/components/actions/action-chunks';
 import { actionsOf } from '@/components/actions/action-group-menu';
+import { ActionModal } from '@/components/actions/action-modal';
+import { ViewModal } from '@/components/actions/view-modal';
 import { useTranslator } from '@/lib/i18n';
-import { lazyExport } from '@/lib/lazy';
 import { toast } from '@/lib/toast';
-
-// Loaded when a modal first opens, since it brings the form renderer and its fields, which a list doesn't show.
-const ActionModal = lazyExport(() => import('@/components/actions/action-modal'), 'ActionModal');
-const ViewModal = lazyExport(() => import('@/components/actions/view-modal'), 'ViewModal');
 
 // Who owns the actions whose modals' file fields upload: a resource, by its slug, or a schema page, by its path.
 export type UploadOwner = { resource: string } | { page: string };
@@ -118,6 +115,7 @@ export function useActionRunner({ slug, resourceUrl, deepLinks, uploads, default
         const action = actionsOf(deepLinks).find((action) => action.name === name);
         if (!action || action.inModal || !opensModal(action)) return;
         const endpoint = `${resourceUrl}/${encodeURIComponent(key)}/actions/${encodeURIComponent(action.name)}`;
+        startAction(action);
         setOpened({ action, url: endpoint, trigger: null, scope: null, index: -1, options: { authorize: true, key } });
         setOpen(true);
     });
@@ -139,6 +137,7 @@ export function useActionRunner({ slug, resourceUrl, deepLinks, uploads, default
     const run: ActionRunner['run'] = (action, url, trigger, given = {}) => {
         const options = { ...defaults, ...given };
         if (opensModal(action)) {
+            startAction(action);
             const scope = trigger?.closest<HTMLElement>('tr[data-record-row]') ?? null;
             const rows = scope?.closest('table')?.querySelectorAll('tr[data-record-row]');
             const index = rows ? Array.prototype.indexOf.call(rows, scope) : -1;
@@ -150,37 +149,22 @@ export function useActionRunner({ slug, resourceUrl, deepLinks, uploads, default
         void runAction(url, slug, options, (processing) => setRunning(processing ? url : null));
     };
 
-    const modal = opened && (
-        <Suspense>
-            {opened.action.inModal ? (
-                <ViewModal {...shared(opened)} resourceUrl={resourceUrl} recordKey={opened.options.key ?? ''} />
-            ) : (
-                <ActionModal
-                    action={opened.action}
-                    name={opened.action.name}
-                    resourceUrl={resourceUrl}
-                    slug={slug}
-                    uploads={uploads}
-                    options={opened.options}
-                    {...shared(opened)}
-                />
-            )}
-        </Suspense>
-    );
+    const modal =
+        opened &&
+        (opened.action.inModal ? (
+            <ViewModal {...shared(opened)} resourceUrl={resourceUrl} recordKey={opened.options.key ?? ''} />
+        ) : (
+            <ActionModal
+                action={opened.action}
+                name={opened.action.name}
+                resourceUrl={resourceUrl}
+                slug={slug}
+                uploads={uploads}
+                options={opened.options}
+                {...shared(opened)}
+            />
+        ));
     return { run, running, modal };
-}
-
-// Whether `action` opens a modal before it runs: it asks for confirmation, or its modal has fields, content, footer
-// actions or anything else that it shows of the record. An action that shows its page in a modal opens that instead.
-function opensModal(action: Action) {
-    return Boolean(
-        action.inModal ||
-        action.requiresConfirmation ||
-        action.schema?.length ||
-        action.modalContent ||
-        action.extraFooterActions?.length ||
-        action.recordModal,
-    );
 }
 
 // A direct or confirmed action waits for a write or a visit in flight, which it would interrupt.

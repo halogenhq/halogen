@@ -16,9 +16,10 @@ import {
     FieldSet,
 } from '@/components/ui/field';
 import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group';
+import AuthLayout from '@/layouts/auth-layout';
 import { cn } from '@/lib/cn';
 import { useTranslator } from '@/lib/i18n';
-import type { LayoutProps } from '@/types';
+import type { PageLayout } from '@/types';
 
 type Props = OauthAuthorizeProps;
 
@@ -148,11 +149,14 @@ const RESOURCE_CHOICES: Record<'all' | 'chosen', MessageKey> = {
     chosen: 'oauth.consent.chosen_resources',
 };
 
-Authorize.layout = (props: Props & SharedProps): LayoutProps => {
+Authorize.layout = (props: Props & SharedProps): PageLayout => {
     const t = translator(props);
     const client = props.client.name;
-    return {
-        title: t('oauth.consent.title', { client }),
-        description: t(props.isStepUp ? 'oauth.consent.step_up' : 'oauth.consent.description', { client }),
-    };
+    return [
+        AuthLayout,
+        {
+            title: t('oauth.consent.title', { client }),
+            description: t(props.isStepUp ? 'oauth.consent.step_up' : 'oauth.consent.description', { client }),
+        },
+    ];
 };

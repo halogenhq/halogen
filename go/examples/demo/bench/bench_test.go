@@ -132,8 +132,9 @@ func open(b *testing.B, rows int, isFresh bool) *suite {
 		"APP_NAME":      "The Forge",
 		"APP_ENV":       "production",
 		"APP_DEBUG":     "false",
-		"APP_URL":       "http://localhost",
-		"APP_KEY":       key,
+		// The host of httptest's requests, since production answers APP_URL's alone.
+		"APP_URL": "http://example.com",
+		"APP_KEY": key,
 	}))
 	if isFresh {
 		client.Command("migrate:fresh --seed --force").AssertSuccessful()
@@ -197,7 +198,7 @@ func (s *suite) subscribers() {
 	reload := s.moderator.
 		WithHeader("X-Inertia-Partial-Component", "Halogen/Resources/Index").
 		WithHeader("X-Inertia-Partial-Data", strings.Join(records, ","))
-	readers := count(s.b, s.ctx, model.Query[models.Subscriber]())
+	readers := count(s.b, s.ctx, model.Query[models.Subscriber]().WhereEq("publication_id", s.publication))
 
 	s.visit("subscribers: list", reload, list)
 	s.visit("subscribers: search", reload, list+"&search=pham")
@@ -302,7 +303,7 @@ func (s *suite) posts() {
 		}
 	})
 
-	total := count(s.b, s.ctx, model.Query[models.Post]())
+	total := count(s.b, s.ctx, model.Query[models.Post]().WhereEq("publication_id", s.publication))
 	// The oldest posts, on the list's last page, which the list reads from its end.
 	s.visit("posts: last page", s.admin, fmt.Sprintf("%s?page=%d&total=%d", postsURL, (total+9)/10, total))
 	s.visit("posts: sort by title", s.admin, postsURL+"?sort=title")
@@ -323,7 +324,7 @@ func (s *suite) posts() {
 // exports a minute, so each sample starts a minute after the last, once the
 // last sample's file is gone from the files disk.
 func (s *suite) export() {
-	total := count(s.b, s.ctx, model.Query[models.Post]())
+	total := count(s.b, s.ctx, model.Query[models.Post]().WhereEq("publication_id", s.publication))
 	isQueued := total > export.MaxRows
 	name := "posts: export"
 	if isQueued {

@@ -3,6 +3,7 @@ import {
     colorClass,
     recordKey,
     translator,
+    type Form,
     type SharedProps,
     type ResourceRecord,
     type ResourcesIndexProps,
@@ -18,8 +19,8 @@ import {
     withLazyStates,
     type LazyStateRows,
 } from '@halogenhq/core/table';
-import { Deferred, Link, usePage, WhenVisible } from '@inertiajs/react';
-import { useMemo, useState, type ComponentProps } from 'react';
+import { Deferred, Link, router, usePage, WhenVisible } from '@inertiajs/react';
+import { useEffect, useMemo, useState, type ComponentProps } from 'react';
 import { Suspense } from '@/components/suspense';
 import { actionsOf } from '@/components/actions/action-group-menu';
 import { builtinName } from '@/components/actions/builtin-actions';
@@ -30,14 +31,16 @@ import { RenderHook } from '@/components/render-hook';
 import { SubNavigation } from '@/components/sub-navigation';
 import { Widgets, widgetProp } from '@/components/widgets/widget';
 import { Button } from '@/components/ui/button';
+import AppLayout from '@/layouts/app-layout';
 import { cn } from '@/lib/cn';
 import { lazyExport } from '@/lib/lazy';
-import type { LayoutProps } from '@/types';
+import { chunks, startRecordModal } from '@/lib/page-chunks';
+import type { PageLayout } from '@/types';
 
 type Props = WithOnceProps<ResourcesIndexProps, 'resource'>;
 
-// A simple resource's create and edit modal, whose form loads once the list opens it.
-const RecordModal = lazyExport(() => import('@/components/record-modal'), 'RecordModal');
+// A simple resource's create and edit modal.
+const RecordModal = lazyExport(chunks.recordModal, 'RecordModal');
 
 // The props that a lazily loaded table's page receives after it paints.
 const TABLE_PROPS = ['records', 'can', 'query'];
@@ -70,6 +73,7 @@ export default function Index({
     recordModal,
 }: Props) {
     const { url } = usePage();
+    useRecordModalStart(simple ? schema.form : undefined);
     // The widgets read the table's query, so each visit that changes it reloads their data with the records.
     const widgetProps = useMemo(
         () => [...headerWidgets, ...footerWidgets].map((widget) => widgetProp(widget.name)),
@@ -148,6 +152,18 @@ export default function Index({
     );
 }
 
+// The modal's code starts with the visit that asks for its data (`recordModalUrl`), rather than once the data arrives.
+function useRecordModalStart(form?: Form) {
+    useEffect(() => {
+        if (!form) return;
+        return router.on('start', ({ detail: { visit } }) => {
+            const { searchParams } = visit.url;
+            if (searchParams.has('create')) startRecordModal(form, 'create');
+            else if (searchParams.has('edit')) startRecordModal(form, 'edit');
+        });
+    }, [form]);
+}
+
 // The lazy columns' values arrive after the rows, asked for by the route keys of the rows that wait for them.
 function RecordsTable({
     lazyStates,
@@ -217,38 +233,41 @@ function CreateInModal({ label }: { label: string }) {
     );
 }
 
-Index.layout = (props: Props & SharedProps): LayoutProps => {
+Index.layout = (props: Props & SharedProps): PageLayout => {
     const { resource, canCreate, headerActions, actionStates, panel, heading, simple } = props;
     const label = translator(props)('resources.actions.new', { label: resource.modelLabel });
     // A nested resource's list is a page of its parent record, under the parent's list and record, and a resource of a
     // cluster's under the cluster.
     const parents = breadcrumbItems(resource.breadcrumbs);
-    return withHeading(
-        {
-            title: resource.navigationLabel,
-            maxContentWidth: resource.maxContentWidth,
-            breadcrumbs: parents.length ? [...parents, { title: resource.navigationLabel }] : undefined,
-            actions: (
-                <ResourceHeaderActions
-                    resource={resource}
-                    actions={headerActions}
-                    states={actionStates}
-                    primary={
-                        canCreate &&
-                        (simple ? (
-                            <CreateInModal label={label} />
-                        ) : (
-                            <Button
-                                className={cn('h-control', colorClass('primary', 'solid'))}
-                                render={<CreateLink href={`${panel.path}/${resource.slug}/create`} />}
-                            >
-                                {label}
-                            </Button>
-                        ))
-                    }
-                />
-            ),
-        },
-        heading,
-    );
+    return [
+        AppLayout,
+        withHeading(
+            {
+                title: resource.navigationLabel,
+                maxContentWidth: resource.maxContentWidth,
+                breadcrumbs: parents.length ? [...parents, { title: resource.navigationLabel }] : undefined,
+                actions: (
+                    <ResourceHeaderActions
+                        resource={resource}
+                        actions={headerActions}
+                        states={actionStates}
+                        primary={
+                            canCreate &&
+                            (simple ? (
+                                <CreateInModal label={label} />
+                            ) : (
+                                <Button
+                                    className={cn('h-control', colorClass('primary', 'solid'))}
+                                    render={<CreateLink href={`${panel.path}/${resource.slug}/create`} />}
+                                >
+                                    {label}
+                                </Button>
+                            ))
+                        }
+                    />
+                ),
+            },
+            heading,
+        ),
+    ];
 };

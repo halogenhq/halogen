@@ -4,6 +4,7 @@ import { http, router } from '@inertiajs/react';
 import { checkPattern, settle } from '@ui-sdk/core/testing';
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { chunks } from '@/components/actions/action-chunks';
 import { ActionGroupMenu } from '@/components/actions/action-group-menu';
 import { useActionRunner, type RunOptions } from '@/components/actions/action-runner';
 import { ActionTrigger } from '@/components/actions/action-trigger';
@@ -809,7 +810,7 @@ describe('ActionTrigger', () => {
         expect(classes).not.toContain('size-control-sm');
     });
 
-    // P72 audit 3: the density's token, which the stylesheet orders after the registry's size, sets the height.
+    // P72 audit 3: the density's token sets the height, in place of the registry's size.
     it.each([
         ['sm', 'button', 'h-7', 'h-control-sm'],
         ['md', 'button', 'h-8', 'h-control'],
@@ -817,16 +818,14 @@ describe('ActionTrigger', () => {
         ['sm', 'link', 'h-7', 'h-control-sm'],
         ['sm', 'iconButton', 'size-7', 'size-control-sm'],
         ['md', 'iconButton', 'size-8', 'size-control'],
-    ] as const)('sizes a %s %s by its registry size and the density token', (size, view, registry, token) => {
+    ] as const)("sizes a %s %s by the density's token, not its registry size", (size, view, registry, token) => {
         const classes = triggerClasses({ ...archive, icon: 'pencil', size }, view).split(' ');
-        expect(classes).toContain(registry);
         expect(classes).toContain(token);
+        expect(classes).not.toContain(registry);
     });
 
     it("sizes a trigger without a size as a row's, which its place may raise", () => {
-        const classes = triggerClasses(archive, 'button').split(' ');
-        expect(classes).toContain('h-7');
-        expect(classes).toContain('h-control-sm');
+        expect(triggerClasses(archive, 'button').split(' ')).toContain('h-control-sm');
         expect(triggerClasses({ ...archive, size: 'xs' }, 'button')).not.toContain('control');
     });
 
@@ -852,7 +851,6 @@ describe('ActionTrigger', () => {
             />,
         );
         const trigger = screen.getByRole('button', { name: /Archive/ });
-        expect(trigger.className).toContain('h-9');
         expect(trigger.className).toContain('h-control-lg');
         expect(trigger.firstElementChild?.textContent).toBe('Archive');
         expect(trigger.children[1].tagName.toLowerCase()).toBe('svg');
@@ -1128,6 +1126,25 @@ describe("the actions' menus and modals as WAI-ARIA's patterns", () => {
     });
 });
 
+describe("A modal's code", () => {
+    it.each(['pointerDown', 'focus'] as const)('starts with the %s on its trigger, before the click', (event) => {
+        const confirmation = vi.spyOn(chunks, 'confirmation');
+        renderActions([publish], { publish: {} });
+        expect(confirmation).not.toHaveBeenCalled();
+        fireEvent[event](screen.getByRole('button', { name: 'Publish' }));
+        expect(confirmation).toHaveBeenCalledTimes(1);
+        expect(screen.queryByRole('alertdialog')).toBeNull();
+    });
+
+    it('starts as the focus reaches its item in a menu', async () => {
+        const confirmation = vi.spyOn(chunks, 'confirmation');
+        renderActions([{ group: [archive, publish] }], { archive: {}, publish: {} });
+        await openMenu(screen.getByRole('button', { name: 'Open actions' }));
+        fireEvent.focus(await screen.findByRole('menuitem', { name: 'Publish' }));
+        expect(confirmation).toHaveBeenCalled();
+    });
+});
+
 describe('Authorization notification', () => {
     it("shows the policy's denial as a toast rather than running the action", () => {
         const post = vi.spyOn(router, 'post').mockImplementation(() => {});
@@ -1168,7 +1185,6 @@ describe('Deep links', () => {
         const request = vi.fn().mockRejectedValue(new Error('403'));
         vi.spyOn(http, 'getClient').mockReturnValue({ request } as unknown as ReturnType<typeof http.getClient>);
         renderAt('/admin/posts?action=publish&record=12', [publish]);
-        // The modal's chunk loads first, then asks the server, so the refusal comes once both have settled.
         await waitFor(() => expect(toast).toHaveBeenCalledWith(expect.objectContaining({ status: 'danger' })));
         expect(screen.queryByRole('alertdialog')).toBeNull();
     });

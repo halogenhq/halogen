@@ -1,8 +1,9 @@
 import type { ActivityEntry, ActivityIndexProps, ResourceRecord, SharedProps } from '@halogenhq/core';
 import { ActivityChanges } from '@/components/activity-timeline';
 import { DataTable } from '@/components/table/data-table';
+import AppLayout from '@/layouts/app-layout';
 import { useTranslator } from '@/lib/i18n';
-import type { LayoutProps } from '@/types';
+import type { PageLayout } from '@/types';
 
 type Props = ActivityIndexProps;
 
@@ -38,7 +39,10 @@ function EntryChanges({ entry }: { entry: ActivityEntry }) {
     );
 }
 
-Index.layout = ({ resource }: Props & SharedProps): LayoutProps => ({
-    title: resource.navigationLabel,
-    maxContentWidth: resource.maxContentWidth,
-});
+Index.layout = ({ resource }: Props & SharedProps): PageLayout => [
+    AppLayout,
+    {
+        title: resource.navigationLabel,
+        maxContentWidth: resource.maxContentWidth,
+    },
+];

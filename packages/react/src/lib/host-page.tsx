@@ -10,16 +10,20 @@ import { setLayoutProps, usePage } from '@inertiajs/react';
 import { createElement, type ComponentType, type ReactNode } from 'react';
 import { Suspense } from '@/components/suspense';
 import { HostElement } from '@/components/host-element';
+import AppLayout from '@/layouts/app-layout';
 import { lazyExport } from '@/lib/lazy';
+import { chunks } from '@/lib/page-chunks';
 import { pages } from '@/lib/pages';
 import type { CustomPage } from '@/lib/registry';
-import type { LayoutProps } from '@/types';
+import type { PageLayout } from '@/types';
+
+type HostPage = ComponentType<never> & { layout: (props: never) => PageLayout };
 
 // A stable wrapper keeps a host page mounted across visits.
-const hostPages = new Map<string, CustomPage<never>>();
+const hostPages = new Map<string, HostPage>();
 
-// Loaded with the first host page that has header actions, since the shell draws no action of its own.
-const PageHeaderActions = lazyExport(() => import('@/components/actions/page-header-actions'), 'PageHeaderActions');
+// The shell draws no action of its own.
+const PageHeaderActions = lazyExport(chunks.headerActions, 'PageHeaderActions');
 
 // Loaded with the first host page in a cluster.
 const SubNavigation = lazyExport(() => import('@/components/sub-navigation'), 'SubNavigation');
@@ -36,32 +40,35 @@ function HostContent({ items, children }: { items?: SubNavigationItem[]; childre
 // Inertia treats a layout function with a prototype as a component.
 const hostLayout =
     (layout?: CustomPage<never>['layout']) =>
-    (props: CustomPageProps<never> & SharedProps): LayoutProps => {
+    (props: CustomPageProps<never> & SharedProps): PageLayout => {
         const own = layout?.(props) ?? { title: props.title, maxContentWidth: props.maxContentWidth };
         const server = props.headerActions?.length ? (
             <Suspense>
                 <PageHeaderActions actions={props.headerActions} states={props.actionStates ?? {}} />
             </Suspense>
         ) : undefined;
-        return {
-            ...own,
-            breadcrumbs: own.breadcrumbs ?? breadcrumbItems(props.breadcrumbs),
-            actions:
-                own.actions && server ? (
-                    <>
-                        {own.actions}
-                        {server}
-                    </>
-                ) : (
-                    (own.actions ?? server)
-                ),
-        };
+        return [
+            AppLayout,
+            {
+                ...own,
+                breadcrumbs: own.breadcrumbs ?? breadcrumbItems(props.breadcrumbs),
+                actions:
+                    own.actions && server ? (
+                        <>
+                            {own.actions}
+                            {server}
+                        </>
+                    ) : (
+                        (own.actions ?? server)
+                    ),
+            },
+        ];
     };
 
 export async function hostPage(name: string): Promise<ComponentType> {
     const made = hostPages.get(name);
     if (made) return made as ComponentType;
-    let wrapper: CustomPage<never>;
+    let wrapper: HostPage;
     if (registeredElement(name)) {
         wrapper = Object.assign(
             ({ title, maxContentWidth, props, subNavigation }: CustomPageProps<never>) => (
@@ -100,6 +107,9 @@ async function missingPage(name: string, isBroken: boolean): Promise<ComponentTy
     const describe = (props: SharedProps) =>
         describeMissing(translator(props), name, props.panel.assetModules ?? [], isBroken);
     return Object.assign(() => <ErrorPage error={error} description={describe(usePage().props)} />, {
-        layout: (props: SharedProps) => ErrorPage.layout({ ...props, error, description: describe(props) }),
+        layout: (props: SharedProps): PageLayout => [
+            AppLayout,
+            ErrorPage.layout({ ...props, error, description: describe(props) }),
+        ],
     });
 }

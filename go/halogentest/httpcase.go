@@ -240,7 +240,7 @@ func (c *HTTPCase) Run(t testing.TB, client *laraveltest.Client, actAs ActAs) {
 func (c *HTTPCase) Check(client *laraveltest.Client, actAs ActAs) error {
 	root := origin(config.From(client.Context()).App.URL)
 	browsers := map[string]*webtest.Client{}
-	version := ""
+	version, renderer := "", ""
 	for i, step := range c.c.Steps {
 		at := fmt.Sprintf("the case %s, step %d", c.name, i+1)
 		persona := cmpOr(step.Request.Persona, c.c.Persona)
@@ -252,7 +252,7 @@ func (c *HTTPCase) Check(client *laraveltest.Client, actAs ActAs) error {
 			}
 			browsers[persona] = browser
 		}
-		request, err := step.Request.build(root, version)
+		request, err := step.Request.build(root, version, renderer)
 		if err != nil {
 			return fmt.Errorf("%s: %w", at, err)
 		}
@@ -269,6 +269,9 @@ func (c *HTTPCase) Check(client *laraveltest.Client, actAs ActAs) error {
 			return fmt.Errorf("%s (%s):\n  %s", at, c.c.Description, strings.Join(problems, "\n  "))
 		}
 		version = cmpOr(pageVersion, version)
+		if script := rendererScript.FindStringSubmatch(response.Body); script != nil {
+			renderer = script[1]
+		}
 	}
 
 	return nil
@@ -356,8 +359,14 @@ func text(value any) string {
 	return encode(value)
 }
 
-func (r *request) build(root, version string) (*http.Request, error) {
-	target := atRoot(root, r.Path)
+// Every language serves the bundle of the renderer that draws a page at the same path.
+var rendererScript = regexp.MustCompile(`/vendor/halogen-([^/"]+)/app\.js`)
+
+func (r *request) build(root, version, renderer string) (*http.Request, error) {
+	if renderer == "" && strings.Contains(r.Path, "{renderer}") {
+		return nil, fmt.Errorf("a renderer's file before any page: start the case with a full visit")
+	}
+	target := atRoot(root, strings.ReplaceAll(r.Path, "{renderer}", renderer))
 	if len(r.Query) > 0 {
 		query := url.Values{}
 		for key, value := range r.Query {

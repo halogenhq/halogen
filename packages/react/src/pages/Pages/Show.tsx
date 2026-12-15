@@ -9,31 +9,35 @@ import {
 } from '@halogenhq/core';
 import { usePage } from '@inertiajs/react';
 import { LockIcon } from 'lucide-react';
-import { Suspense, useMemo } from 'react';
+import { useMemo } from 'react';
 import { PageHeaderActions } from '@/components/actions/page-header-actions';
-import { chunks } from '@/components/form/form-chunks';
+import { chunks as controls } from '@/components/form/form-chunks';
 import { FormRenderer } from '@/components/form/form-renderer';
 import { MultiFactorAuthentication } from '@/components/multi-factor-authentication';
-import { WizardActions } from '@/components/layouts/wizard';
+import { hasWizard, WizardActions } from '@/components/layouts/wizard-actions';
 import { RenderHook } from '@/components/render-hook';
-import { formWidth, hasWizard } from '@/components/form/resource-form';
 import { SubNavigation } from '@/components/sub-navigation';
 import { SubmitButton } from '@/components/submit-button';
+import { Suspense } from '@/components/suspense';
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import { FieldGroup } from '@/components/ui/field';
+import { Skeleton } from '@/components/ui/skeleton';
 import { UpdatePasswordForm } from '@/components/update-password-form';
-import { TableWidget } from '@/components/widgets/table';
 import { Widgets } from '@/components/widgets/widget';
 import { useFormStore } from '@/hooks/use-form-store';
 import { useUnsavedChanges } from '@/hooks/use-unsaved-changes';
 import { DiscussionButton } from '@/components/discussions/discussion-button';
+import AppLayout from '@/layouts/app-layout';
+import { formWidth } from '@/lib/form-width';
 import { useTranslator } from '@/lib/i18n';
 import { lazyExport } from '@/lib/lazy';
-import type { LayoutProps } from '@/types';
+import { chunks } from '@/lib/page-chunks';
+import type { PageLayout } from '@/types';
 
 type Props = PagesShowProps;
 
-const AiAccessContent = lazyExport(chunks.AiAccess, 'AiAccessContent');
+const AiAccessContent = lazyExport(controls.AiAccess, 'AiAccessContent');
+const TableWidget = lazyExport(chunks.tableWidget, 'TableWidget');
 
 // A schema page's form edits the mounted data, or starts from its fields' defaults, and submits to the page's own URL.
 // A page without a submit handler shows its form read-only, as does one that the user may not submit, under the reason.
@@ -124,26 +128,41 @@ export default function Show({
                         <AiAccessContent />
                     </Suspense>
                 )}
-                {table && <TableWidget data={table} name="table" prop="table" />}
-                <RenderHook hook="pageFooterWidgetsBefore" />
-                <Widgets widgets={footerWidgets} />
-                <RenderHook hook="pageFooterWidgetsAfter" />
+                {/* What follows the table shows with it, so that nothing moves as the table takes its placeholder. */}
+                <Suspense
+                    fallback={
+                        <div
+                            role="status"
+                            aria-label={t('table.loading', { label: table?.resource.pluralModelLabel ?? '' })}
+                        >
+                            <Skeleton className="h-48" />
+                        </div>
+                    }
+                >
+                    {table && <TableWidget data={table} name="table" prop="table" />}
+                    <RenderHook hook="pageFooterWidgetsBefore" />
+                    <Widgets widgets={footerWidgets} />
+                    <RenderHook hook="pageFooterWidgetsAfter" />
+                </Suspense>
             </div>
         </SubNavigation>
     );
 }
 
-Show.layout = (props: Props & SharedProps): LayoutProps => ({
-    title: props.page.title,
-    description: props.page.subheading ?? undefined,
-    breadcrumbs: breadcrumbItems(props.breadcrumbs),
-    actions:
-        props.page.headerActions?.length || props.discussion ? (
-            <PageHeaderActions
-                actions={props.page.headerActions ?? []}
-                states={props.actionStates ?? {}}
-                controls={props.discussion && <DiscussionButton discussion={props.discussion} />}
-            />
-        ) : undefined,
-    maxContentWidth: props.page.maxContentWidth,
-});
+Show.layout = (props: Props & SharedProps): PageLayout => [
+    AppLayout,
+    {
+        title: props.page.title,
+        description: props.page.subheading ?? undefined,
+        breadcrumbs: breadcrumbItems(props.breadcrumbs),
+        actions:
+            props.page.headerActions?.length || props.discussion ? (
+                <PageHeaderActions
+                    actions={props.page.headerActions ?? []}
+                    states={props.actionStates ?? {}}
+                    controls={props.discussion && <DiscussionButton discussion={props.discussion} />}
+                />
+            ) : undefined,
+        maxContentWidth: props.page.maxContentWidth,
+    },
+];

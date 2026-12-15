@@ -41,10 +41,10 @@ describe('SubmitButton', () => {
         expect(classes('Delete')).not.toContain('color-primary');
     });
 
-    it("takes the fields' height in every density, which wins over the registry's beside it", () => {
+    it("takes the fields' height in every density, in place of the registry's", () => {
         render(<SubmitButton>Save</SubmitButton>);
-        expect(screen.getByRole('button', { name: 'Save' }).className.split(' ')).toEqual(
-            expect.arrayContaining(['h-8', 'h-control']),
-        );
+        const classes = screen.getByRole('button', { name: 'Save' }).className.split(' ');
+        expect(classes).toContain('h-control');
+        expect(classes).not.toContain('h-8');
     });
 });

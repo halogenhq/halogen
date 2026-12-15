@@ -6,9 +6,10 @@ import { SubmitButton } from '@/components/submit-button';
 import { Button } from '@/components/ui/button';
 import { FieldGroup } from '@/components/ui/field';
 import { useFormStore } from '@/hooks/use-form-store';
+import AuthLayout from '@/layouts/auth-layout';
 import { cn } from '@/lib/cn';
 import { useTranslator } from '@/lib/i18n';
-import type { LayoutProps } from '@/types';
+import type { PageLayout } from '@/types';
 
 type Props = AuthResetPasswordProps;
 
@@ -57,9 +58,15 @@ function NewPassword({ form, url, token, login }: Props) {
     );
 }
 
-ResetPassword.layout = (props: Props & SharedProps): LayoutProps => {
+ResetPassword.layout = (props: Props & SharedProps): PageLayout => {
     const t = translator(props);
-    return props.isExpired
-        ? { title: t('auth.password_reset.expired.title'), description: t('auth.password_reset.expired.description') }
-        : { title: t('auth.password_reset.reset.title'), description: t('auth.password_reset.reset.description') };
+    return [
+        AuthLayout,
+        props.isExpired
+            ? {
+                  title: t('auth.password_reset.expired.title'),
+                  description: t('auth.password_reset.expired.description'),
+              }
+            : { title: t('auth.password_reset.reset.title'), description: t('auth.password_reset.reset.description') },
+    ];
 };

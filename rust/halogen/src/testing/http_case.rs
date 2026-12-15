@@ -371,11 +371,16 @@ impl HttpCase {
     async fn check(&self, app: &Application, login: Option<&Login>) -> Result<(), String> {
         let mut previous: BTreeMap<Option<&str>, Vec<TestResponse>> = BTreeMap::new();
         let mut version: Option<String> = None;
+        let mut renderer: Option<String> = None;
         for (index, step) in self.case.steps.iter().enumerate() {
             let at = format!("the case {}, step {}", self.name, index + 1);
             let persona = step.request.persona.as_deref().or(self.case.persona.as_deref());
             let before = previous.entry(persona).or_default();
-            let mut request = step.request.build(app, before, version.as_deref(), &at);
+            let path = step
+                .request
+                .path(renderer.as_deref())
+                .map_err(|problem| format!("{at} {problem}"))?;
+            let mut request = step.request.build(app, path, before, version.as_deref(), &at);
             if let Some(persona) = persona {
                 let login = login.ok_or_else(|| {
                     format!("{at} acts as {persona}: name the users that personas stand for with `acting_as_first`")
@@ -392,6 +397,7 @@ impl HttpCase {
                 return Err(message);
             }
             version = page_version.or(version);
+            renderer = renderer_of(&response.text()).map(str::to_owned).or(renderer);
             before.push(response);
         }
         Ok(())
@@ -459,9 +465,33 @@ struct File {
     content: Option<String>,
 }
 
+/// The ID of the renderer that draws a page, whose bundle every language serves at the same path.
+fn renderer_of(html: &str) -> Option<&str> {
+    html.split("/vendor/halogen-").skip(1).find_map(|rest| {
+        let (id, file) = rest.split_once('/')?;
+        file.starts_with("app.js").then_some(id)
+    })
+}
+
 impl Request {
-    fn build(&self, app: &Application, previous: &[TestResponse], version: Option<&str>, at: &str) -> TestRequest {
-        let mut path = self.path.clone();
+    fn path(&self, renderer: Option<&str>) -> Result<String, &'static str> {
+        match renderer {
+            Some(renderer) => Ok(self.path.replace("{renderer}", renderer)),
+            None if self.path.contains("{renderer}") => {
+                Err("asks for a renderer's file before any page: start the case with a full visit")
+            }
+            None => Ok(self.path.clone()),
+        }
+    }
+
+    fn build(
+        &self,
+        app: &Application,
+        mut path: String,
+        previous: &[TestResponse],
+        version: Option<&str>,
+        at: &str,
+    ) -> TestRequest {
         if !self.query.is_empty() {
             let mut query = form_urlencoded::Serializer::new(String::new());
             for (key, value) in &self.query {
@@ -715,6 +745,19 @@ mod tests {
         }))
         .expect("a response");
         assert_eq!(response.expected().props, Some(json!({ "count": 2 })));
+    }
+
+    #[test]
+    fn a_path_names_the_renderer_of_the_last_page() {
+        let request: Request =
+            serde_json::from_value(json!({ "method": "GET", "path": "/vendor/halogen-{renderer}/app.css" })).unwrap();
+        let html = r#"<link href="http://localhost/vendor/halogen-fixture/app.css?id=1"><script src="http://localhost/vendor/halogen-fixture/app.js?id=2">"#;
+        assert_eq!(renderer_of(html), Some("fixture"));
+        assert_eq!(
+            request.path(renderer_of(html)).as_deref(),
+            Ok("/vendor/halogen-fixture/app.css")
+        );
+        assert!(request.path(renderer_of("<p>No panel</p>")).is_err());
     }
 
     #[test]

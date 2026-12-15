@@ -16,15 +16,13 @@ import { useActionRunner, type ActionRunner } from '@/components/actions/action-
 import { ActionTrigger } from '@/components/actions/action-trigger';
 import { builtinName } from '@/components/actions/builtin-actions';
 import { HeaderActionBar, useResourceActions } from '@/components/actions/header-actions';
+import { preload } from '@/components/form/form-chunks';
 import { DataTable } from '@/components/table/data-table';
+import { managerProp } from '@/components/relation-managers/manager-prop';
 import { RelationManagerForm } from '@/components/relation-managers/relation-manager-form';
 import { getJson } from '@/lib/http';
 import { useTranslator } from '@/lib/i18n';
 import { toast } from '@/lib/toast';
-
-export function managerProp(name: string) {
-    return `relationManager:${name}`;
-}
 
 type Props = {
     // Names the manager's URLs and its table's query string keys.
@@ -71,8 +69,9 @@ function ManagerTable({ name, owner, record, readOnly, heading, table }: Props &
     };
 
     // Edit and View open the manager's form on the record, which the manager sends as JSON; every other action runs as
-    // a record action does, under the related record's URL.
+    // a record action does, under the related record's URL. The form's controls start loading with the click, as its data.
     const open = async (action: Action, related: ResourceRecord, viewing: boolean) => {
+        preload(resource.form.components, viewing ? 'view' : 'edit');
         try {
             const form = await getJson<Opened>(relatedUrl(related), {
                 params: viewing ? { operation: 'view' } : {},

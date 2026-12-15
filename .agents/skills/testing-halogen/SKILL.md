@@ -120,7 +120,7 @@ A corpus file that a language neither builds nor lists fails the run. When a bui
 A case is `conformance/http/<area>/<name>.json`, in the format of `conformance/http/case.schema.json`. Write the expected values from the contract first, then run both editions.
 
 - **The case** has a `description`, a `persona` (a value of The Forge's `Role`, or nobody for a guest), an `env` that the application starts with, and ordered `steps`.
-- **A request** has a `method` and a `path`, and what it needs of `query`, `headers`, `from`, `json` or `form`, `files`, `inertia`, `version`, `partial`, `followRedirects` and a `persona` of its own.
+- **A request** has a `method` and a `path`, in which `{renderer}` stands for the ID of the renderer that drew the case's last page, and what it needs of `query`, `headers`, `from`, `json` or `form`, `files`, `inertia`, `version`, `partial`, `followRedirects` and a `persona` of its own.
 - **A response** has a `status` and what matters of `headers`, `redirect`, `component`, `props`, `flash`, `errors` and `json`. `"$any"` matches any value, `"$etc": true` allows more keys, a `null` header is absent, and everything else matches exactly.
 - **A difference on purpose** is the response's `rust` or `go`, with `replace` and a `note`.
 

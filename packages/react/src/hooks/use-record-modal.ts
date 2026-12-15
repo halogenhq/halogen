@@ -34,6 +34,9 @@ type Options = {
     onInvalid?: (errors: Record<string, string>) => void;
 };
 
+// A runner keeps one modal for all its actions, so what an earlier one read isn't this one's.
+const UNREAD: Loaded = { loading: false };
+
 // The record's modal of `action` on the record `key`, when the modal `loads` it, from
 // `GET {resourceUrl}/{key}/action-modal`, each time the modal opens, as the record may have changed since. The server
 // authorizes it as the run, so a refusal shows its message as a toast, and a footer action's invalid parent input shows
@@ -49,7 +52,7 @@ export function useRecordModal({
     onInvalid,
 }: Options): Loaded {
     const t = useTranslator();
-    const [loaded, setLoaded] = useState<Loaded>({ loading: loads });
+    const [loaded, setLoaded] = useState<Loaded>({ loading: true });
     const input = useEffectEvent(() => parentInput && { input: JSON.stringify(parentInput) });
     const fail = useEffectEvent((failure: unknown) => {
         const errors = fieldErrors(failure);
@@ -71,7 +74,7 @@ export function useRecordModal({
         return () => controller.abort();
     }, [loads, resourceUrl, action, key, open]);
 
-    return loaded;
+    return loads ? loaded : UNREAD;
 }
 
 // The danger toast of a modal that the server didn't answer: the policy's message of a `403`, or its status's.

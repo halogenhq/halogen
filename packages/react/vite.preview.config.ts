@@ -13,7 +13,11 @@ export default defineConfig({
     publicDir: false,
     plugins: [react(), tailwindcss()],
     resolve: {
-        alias: { '@': fileURLToPath(new URL('./src', import.meta.url)) },
+        alias: [
+            { find: '@', replacement: fileURLToPath(new URL('./src', import.meta.url)) },
+            // The registry's components import the package's `cn`, and take the panel's.
+            { find: /^cn$/, replacement: fileURLToPath(new URL('./src/lib/cn.ts', import.meta.url)) },
+        ],
         conditions: ['@halogenhq/source', ...defaultClientConditions],
     },
     build: {

@@ -4,7 +4,7 @@ import { COLLABORATION_UPDATED } from '@halogenhq/core';
 import { fromBase64, toBase64 } from '@halogenhq/core/collaboration';
 import { HttpResponseError, type FormDataConvertible } from '@inertiajs/core';
 import { http, router, usePage } from '@inertiajs/react';
-import { getSchema } from '@tiptap/core';
+import { generateJSON, getSchema } from '@tiptap/core';
 import StarterKit from '@tiptap/starter-kit';
 import { prosemirrorJSONToYXmlFragment } from '@tiptap/y-tiptap';
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
@@ -46,9 +46,9 @@ const live: LiveFields = {
 type DraftWrite = { update: string; initial: boolean };
 
 // As another browser started it.
-function draft(text: string): string {
+function draft(html: string): string {
     const doc = new Y.Doc();
-    const json = { type: 'doc', content: [{ type: 'paragraph', content: [{ type: 'text', text }] }] };
+    const json = generateJSON(html, [StarterKit]);
     prosemirrorJSONToYXmlFragment(getSchema([StarterKit]), json, doc.getXmlFragment('default'));
     return toBase64(Y.encodeStateAsUpdate(doc));
 }
@@ -128,6 +128,19 @@ describe('a collaborative RichEditor', () => {
         const seeded = new Y.Doc();
         Y.applyUpdate(seeded, fromBase64(update.update));
         expect(seeded.getXmlFragment('default').toString()).toContain('Saved');
+        expect(onChange).not.toHaveBeenCalled();
+    });
+
+    it('leaves the form as it was over a draft that holds its value, whose HTML the editor writes its own way', async () => {
+        // The server writes a link's attributes in this order, and the editor ends a list with an empty paragraph.
+        const value =
+            '<p>Read <a target="_blank" href="https://forge.test/guides" rel="noopener noreferrer nofollow">the guides</a></p>' +
+            '<ul><li><p>One</p></li></ul>';
+        const { onChange } = collaborative(draft(value), { value });
+
+        const editor = () => screen.getByRole('textbox', { name: 'Body' });
+        await waitFor(() => expect(editor().innerHTML).toContain('the guides'));
+        await waitFor(() => expect(editor().getAttribute('contenteditable')).toBe('true'));
         expect(onChange).not.toHaveBeenCalled();
     });
 

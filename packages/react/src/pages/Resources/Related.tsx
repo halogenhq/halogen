@@ -1,7 +1,8 @@
 import { breadcrumbItems, type SharedProps, type ResourcesRelatedProps, type WithOnceProps } from '@halogenhq/core';
 import { RelationManagerTable } from '@/components/relation-managers/relation-manager-table';
 import { SubNavigation } from '@/components/sub-navigation';
-import type { LayoutProps } from '@/types';
+import AppLayout from '@/layouts/app-layout';
+import type { PageLayout } from '@/types';
 
 type Props = WithOnceProps<ResourcesRelatedProps, 'resource'>;
 
@@ -15,8 +16,11 @@ export default function Related({ resource, record, relation, subNavigation }: P
     );
 }
 
-Related.layout = (props: Props & SharedProps): LayoutProps => ({
-    title: props.title,
-    breadcrumbs: breadcrumbItems(props.breadcrumbs),
-    maxContentWidth: props.resource.maxContentWidth,
-});
+Related.layout = (props: Props & SharedProps): PageLayout => [
+    AppLayout,
+    {
+        title: props.title,
+        breadcrumbs: breadcrumbItems(props.breadcrumbs),
+        maxContentWidth: props.resource.maxContentWidth,
+    },
+];

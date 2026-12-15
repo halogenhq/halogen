@@ -1,0 +1,100 @@
+{
+    "$schema": "../case.schema.json",
+    "description": "A browser asks again for a file of the renderer's bundle whose URL carries no content hash, with the tag that it has, and gets a 304 with no body while the file is the same, whatever encoding it accepts; a file that the bundle doesn't hold is a 404.",
+    "steps": [
+        {
+            "request": {
+                "method": "GET",
+                "path": "/admin/login"
+            },
+            "response": {
+                "status": 200,
+                "component": "Halogen/Auth/Login"
+            }
+        },
+        {
+            "request": {
+                "method": "GET",
+                "path": "/vendor/halogen-{renderer}/app.css",
+                "headers": {
+                    "accept-encoding": "br"
+                }
+            },
+            "response": {
+                "status": 200,
+                "headers": {
+                    "cache-control": "no-cache",
+                    "etag": "$any"
+                }
+            }
+        },
+        {
+            "request": {
+                "method": "GET",
+                "path": "/vendor/halogen-{renderer}/app.css",
+                "headers": {
+                    "accept-encoding": "br",
+                    "if-none-match": "*"
+                }
+            },
+            "response": {
+                "status": 304,
+                "headers": {
+                    "cache-control": "no-cache",
+                    "etag": "$any",
+                    "vary": "Accept-Encoding",
+                    "content-encoding": null,
+                    "content-type": null
+                }
+            }
+        },
+        {
+            "request": {
+                "method": "GET",
+                "path": "/vendor/halogen-{renderer}/app.css",
+                "headers": {
+                    "accept-encoding": "gzip",
+                    "if-none-match": "*"
+                }
+            },
+            "response": {
+                "status": 304,
+                "headers": {
+                    "cache-control": "no-cache",
+                    "etag": "$any",
+                    "vary": "Accept-Encoding",
+                    "content-encoding": null,
+                    "content-type": null
+                }
+            }
+        },
+        {
+            "request": {
+                "method": "GET",
+                "path": "/vendor/halogen-{renderer}/app.css",
+                "headers": {
+                    "accept-encoding": "br",
+                    "if-none-match": "W/\"0000000000000000\""
+                }
+            },
+            "response": {
+                "status": 200,
+                "headers": {
+                    "cache-control": "no-cache"
+                }
+            }
+        },
+        {
+            "request": {
+                "method": "GET",
+                "path": "/vendor/halogen-{renderer}/missing.css",
+                "headers": {
+                    "accept-encoding": "br"
+                }
+            },
+            "response": {
+                "status": 404
+            }
+        }
+    ]
+}

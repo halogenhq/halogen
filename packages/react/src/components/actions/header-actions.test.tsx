@@ -444,8 +444,8 @@ describe("A page header's control height", () => {
         );
         const row = screen.getByRole('group', { name: 'Page actions' });
         const classes = (name: string) => within(row).getByRole('button', { name }).className.split(' ');
-        expect(classes('Sync partner feed')).toEqual(expect.arrayContaining(['h-8', 'h-control']));
-        expect(classes('Open actions')).toEqual(expect.arrayContaining(['size-8', 'size-control']));
+        expect(classes('Sync partner feed')).toContain('h-control');
+        expect(classes('Open actions')).toContain('size-control');
         expect(classes('More')).toContain('size-control');
     });
 });

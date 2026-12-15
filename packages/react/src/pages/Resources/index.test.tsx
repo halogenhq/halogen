@@ -42,9 +42,10 @@ describe('Index', () => {
     it.each([false, true])(
         'ends the header with a New button one control high, without an icon (simple: %s)',
         (simple) => {
-            render(<>{Index.layout(props(simple)).actions}</>);
+            const [, layout] = Index.layout(props(simple));
+            render(<>{layout.actions}</>);
             const create = screen.getByRole('link', { name: 'New post' });
-            expect(create.className.split(' ')).toEqual(expect.arrayContaining(['h-8', 'h-control']));
+            expect(create.className.split(' ')).toContain('h-control');
             expect(create.querySelector('svg')).toBeNull();
         },
     );
