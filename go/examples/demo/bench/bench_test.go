@@ -132,8 +132,9 @@ func open(b *testing.B, rows int, isFresh bool) *suite {
 		"APP_NAME":      "The Forge",
 		"APP_ENV":       "production",
 		"APP_DEBUG":     "false",
-		"APP_URL":       "http://localhost",
-		"APP_KEY":       key,
+		// The host of httptest's requests, since production answers APP_URL's alone.
+		"APP_URL": "http://example.com",
+		"APP_KEY": key,
 	}))
 	if isFresh {
 		client.Command("migrate:fresh --seed --force").AssertSuccessful()
