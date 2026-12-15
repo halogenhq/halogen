@@ -1,19 +1,26 @@
 //! The plans of the queries that a case's request reads with, as the database explains them: the report keeps them
 //! beside the case's numbers, and the run fails when a page or a count that counts on an index plans without it.
 //!
-//! A query listener sees a query's SQL with its placeholders, never its values, so each plan is the one the database
-//! makes without them. On PostgreSQL, that is the generic plan of the statement prepared with its placeholders: a
-//! server plans a cached statement with its values for its first five runs, then runs the generic plan from then on
-//! when it costs no more than those did (`plan_cache_mode`'s `auto`), so the generic plan is the one a statement may
-//! settle on, not always the one it runs. On SQLite, it's `EXPLAIN QUERY PLAN` with each placeholder bound to NULL.
-//! MySQL and MariaDB explain no statement without its values, so their cases have no plans.
+//! A query listener sees a query's SQL with its placeholders, never its values. On PostgreSQL and SQLite, each plan is
+//! the one the database makes without them. On PostgreSQL, that is the generic plan of the statement prepared with its
+//! placeholders: a server plans a cached statement with its values for its first five runs, then runs the generic plan
+//! from then on when it costs no more than those did (`plan_cache_mode`'s `auto`), so the generic plan is the one a
+//! statement may settle on, not always the one it runs. On SQLite, it's `EXPLAIN QUERY PLAN` with each placeholder
+//! bound to NULL. MySQL and MariaDB explain no statement without its values, which `mysql.rs` takes from the server:
+//! each plan there is of the statement as it ran, run again under `EXPLAIN ANALYZE` with what each node read. Those
+//! runs share the time of `BENCH_PLAN_SECONDS`, and a statement that needs more than is left of it is explained without
+//! running.
 
-use std::collections::HashMap;
+use std::collections::hash_map::Entry;
+use std::collections::{BTreeMap, HashMap};
 use std::sync::Mutex;
 use std::sync::atomic::{AtomicUsize, Ordering};
+use std::time::{Duration, Instant};
 
 use laravel::db::{self, AssertSqlSafe, QueryInfo, Transaction};
 use serde::{Deserialize, Serialize};
+
+use crate::mysql::{Log, Ran};
 
 /// The read queries of the request that a case explains, while it runs.
 static CAPTURED: Mutex<Option<Vec<Statement>>> = Mutex::new(None);
@@ -23,7 +30,9 @@ static PREPARED: AtomicUsize = AtomicUsize::new(0);
 
 /// A query that a case's request read with.
 pub struct Statement {
-    sql: String,
+    pub sql: String,
+    /// What MySQL's and MariaDB's log says of it.
+    pub ran: Option<Ran>,
     placeholders: usize,
     ms: f64,
 }
@@ -34,8 +43,14 @@ pub struct Plan {
     pub sql: String,
     /// How long the statement took in the request that the plan was taken from.
     pub ms: f64,
+    /// The rows that the server read for it, on MySQL and MariaDB.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub rows_read: Option<u64>,
     /// The plan, a node per line, or nothing when the database couldn't explain the statement.
     pub lines: Vec<String>,
+    /// Why the plan is the server's estimate, on the engines whose other plans ran.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub estimated: Option<String>,
     /// Why the database couldn't explain the statement.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub error: Option<String>,
@@ -52,18 +67,11 @@ pub fn record(query: &QueryInfo) {
     {
         statements.push(Statement {
             sql: query.sql.clone(),
+            ran: None,
             placeholders: query.bindings.len(),
             ms: query.elapsed.as_secs_f64() * 1000.0,
         });
     }
-}
-
-/// Runs `work`, and returns its output with the read queries it ran.
-pub async fn capture<T>(work: impl Future<Output = T>) -> (T, Vec<Statement>) {
-    set(Some(Vec::new()));
-    let output = work.await;
-    let statements = set(None).unwrap_or_default();
-    (output, statements)
 }
 
 fn set(statements: Option<Vec<Statement>>) -> Option<Vec<Statement>> {
@@ -71,44 +79,148 @@ fn set(statements: Option<Vec<Statement>>) -> Option<Vec<Statement>> {
     std::mem::replace(&mut *captured, statements)
 }
 
-/// The plans of `statements` on `engine`, the slowest first, each statement once.
-pub async fn explain(engine: &str, statements: Vec<Statement>) -> Vec<Plan> {
-    if !matches!(engine, "postgres" | "sqlite") {
-        return Vec::new();
+/// The rows that the server read for `statements`, when its log has them all.
+pub fn rows_read(statements: &[Statement]) -> Option<u64> {
+    statements
+        .iter()
+        .map(|statement| statement.ran.as_ref().map(|ran| ran.rows_read))
+        .sum()
+}
+
+/// What captures the statements of a case's request on an engine, and explains them.
+pub struct Planner {
+    engine: String,
+    /// On MySQL and MariaDB.
+    log: Option<Log>,
+    /// What is left of the time that the plans which run their statement may take, of the whole run's.
+    left: Duration,
+}
+
+impl Planner {
+    pub fn new(engine: &str, seconds: f64) -> laravel::Result<Self> {
+        Ok(Self {
+            engine: engine.to_owned(),
+            log: match engine {
+                "mysql" | "mariadb" => Some(Log::new()?),
+                _ => None,
+            },
+            left: Duration::from_secs_f64(seconds),
+        })
     }
-    let mut slowest: HashMap<String, Statement> = HashMap::new();
-    for statement in statements {
-        match slowest.get_mut(&statement.sql) {
-            Some(kept) => kept.ms = kept.ms.max(statement.ms),
-            None => {
-                slowest.insert(statement.sql.clone(), statement);
+
+    /// Runs `work`, and returns its output with the read queries it ran.
+    pub async fn capture<T>(&self, work: impl Future<Output = T>) -> laravel::Result<(T, Vec<Statement>)> {
+        let open = match &self.log {
+            Some(log) => Some((log, log.open().await?)),
+            None => None,
+        };
+        set(Some(Vec::new()));
+        let output = work.await;
+        let mut statements = set(None).unwrap_or_default();
+        if let Some((log, open)) = open {
+            log.close(open, &mut statements).await?;
+        }
+        Ok((output, statements))
+    }
+
+    /// Whether a capture leaves the application's connections closed, as the log's does.
+    pub fn reconnects(&self) -> bool {
+        self.log.is_some()
+    }
+
+    /// The plans of `statements`, the slowest first, each statement once.
+    pub async fn explain(&mut self, statements: Vec<Statement>) -> Vec<Plan> {
+        let mut slowest: HashMap<String, Statement> = HashMap::new();
+        for statement in statements {
+            match slowest.entry(statement.sql.clone()) {
+                Entry::Occupied(mut kept) if kept.get().ms < statement.ms => {
+                    kept.insert(statement);
+                }
+                Entry::Occupied(_) => {}
+                Entry::Vacant(entry) => {
+                    entry.insert(statement);
+                }
             }
         }
-    }
-    let mut statements: Vec<Statement> = slowest.into_values().collect();
-    statements.sort_by(|a, b| b.ms.total_cmp(&a.ms));
+        let mut statements: Vec<Statement> = slowest.into_values().collect();
+        statements.sort_by(|a, b| b.ms.total_cmp(&a.ms));
 
-    let mut plans = Vec::with_capacity(statements.len());
-    for statement in statements {
-        let explained = match engine {
-            "postgres" => postgres(&statement).await,
-            _ => sqlite(&statement).await,
-        };
-        let (lines, error) = match explained {
-            Ok(lines) => (lines, None),
-            Err(error) => (
-                Vec::new(),
-                Some(format!("{error:#}").lines().next().unwrap_or_default().to_owned()),
-            ),
-        };
-        plans.push(Plan {
-            sql: statement.sql,
-            ms: (statement.ms * 10.0).round() / 10.0,
-            lines,
-            error,
-        });
+        let mut plans = Vec::with_capacity(statements.len());
+        for statement in statements {
+            let mut estimated = None;
+            let explained = match self.engine.as_str() {
+                "postgres" => postgres(&statement).await,
+                "sqlite" => sqlite(&statement).await,
+                _ => self.logged(&statement, &mut estimated).await,
+            };
+            let (lines, error) = match explained {
+                Ok(lines) => (lines, None),
+                Err(error) => (Vec::new(), Some(first_line(&error))),
+            };
+            plans.push(Plan {
+                sql: statement.sql,
+                ms: (statement.ms * 10.0).round() / 10.0,
+                rows_read: statement.ran.map(|ran| ran.rows_read),
+                lines,
+                estimated,
+                error,
+            });
+        }
+        plans
     }
-    plans
+
+    /// The plan of `statement` as the log holds it, run while there is time for it, and otherwise `estimated`.
+    async fn logged(&mut self, statement: &Statement, estimated: &mut Option<String>) -> laravel::Result<Vec<String>> {
+        let (Some(log), Some(ran)) = (&self.log, &statement.ran) else {
+            return Err(laravel::Error::msg("the server's slow query log doesn't hold it"));
+        };
+        if statement.ms < self.left.as_secs_f64() * 1000.0 {
+            let started = Instant::now();
+            let plan = log.analyze(&ran.text, self.left).await;
+            self.left = self.left.saturating_sub(started.elapsed());
+            match plan {
+                Ok(lines) => return Ok(lines),
+                Err(error) => *estimated = Some(first_line(&error)),
+            }
+        } else {
+            *estimated = Some(format!(
+                "the run has {:.0} s left for plans that run their statement",
+                self.left.as_secs_f64()
+            ));
+        }
+        log.estimate(&ran.text).await
+    }
+}
+
+fn first_line(error: &laravel::Error) -> String {
+    format!("{error:#}").lines().next().unwrap_or_default().to_owned()
+}
+
+/// The engine's version, and the settings that decide what it keeps in memory.
+pub async fn server(engine: &str) -> laravel::Result<BTreeMap<String, String>> {
+    let connection = db::default_connection()?;
+    let mut server = BTreeMap::from([("version".to_owned(), connection.server_version().await?)]);
+    let settings: &[&str] = match engine {
+        "postgres" => &["effective_cache_size", "shared_buffers", "work_mem"],
+        "mysql" | "mariadb" => &[
+            "innodb_buffer_pool_size",
+            "join_buffer_size",
+            "sort_buffer_size",
+            "tmp_table_size",
+        ],
+        _ => &[],
+    };
+    for setting in settings {
+        let value = connection
+            .query(AssertSqlSafe(match engine {
+                "postgres" => format!("select current_setting('{setting}')"),
+                _ => format!("select cast(@@global.{setting} as char)"),
+            }))
+            .scalar::<String>()
+            .await?;
+        server.insert((*setting).to_owned(), value.unwrap_or_default());
+    }
+    Ok(server)
 }
 
 /// PostgreSQL's generic plan of `statement`, explained with `plan_cache_mode` forcing the generic plan, which reads no

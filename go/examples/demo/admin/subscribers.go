@@ -141,6 +141,11 @@ func Subscribers() *halogen.Resource[models.Subscriber, models.User] {
 				// it to its end, so the list counts its first 10,000 readers
 				// and no more, and a search narrows it to an exact count.
 				CountLimit(10_000).
+				// The team reads a long list at a time, and jumps to its first
+				// or last page.
+				ExtremePaginationLinks().
+				Paginated(25, 50, 100).
+				DefaultPaginationPageOption(50).
 				LazyLoaded()
 		}).
 		// The mailing list as a workbook, for the newsletter's mailing

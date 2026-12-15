@@ -60,7 +60,7 @@ An agent runs the targeted check of the files it changed: a formatter, a linter,
 Read `ci.yml` for the exact flags. The other workflows:
 
 - **`full.yml`**, nightly and on each push to a release branch: every engine of D41, each framework's latest release and its `0.x` branch, the browser suite on every engine with WebKit, the MSRV, the plugin templates, the skeleton with Halogen installed, `npm audit` and the links on the web.
-- **`bench.yml`**, weekly and by hand: each engine's report against its previous passing one, failing past the tolerances of `rust/examples/demo/benches/panel/report.rs`. After an intended cost, a dispatch with `compare` off makes the next baseline.
+- **`bench.yml`**, weekly and by hand: the Rust edition's bench on every engine and the Go edition's, with the same cases and rows, on PostgreSQL and SQLite. Each report is compared with the previous passing one of its edition and engine, and the run fails when queries or sizes grew past the tolerances of `rust/examples/demo/benches/panel/report.rs` or `go/examples/demo/bench/report_test.go`. Times are reported and never fail it. After an intended cost, a dispatch with `compare` off makes the next baseline. Its `profile` jobs put the functions behind the list's and the bell's CPU time and allocations in the summary. A case added to one edition's bench goes into the other's under the same name.
 - **`trace.yml`**, by hand on any branch: the browser suite's trace alone, whose tables and JSON files compare two commits.
 - **`snapshots.yml`**, on the `update snapshots` label: retakes the screenshots that differ and commits them to the branch.
 

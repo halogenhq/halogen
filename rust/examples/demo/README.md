@@ -192,14 +192,20 @@ Label a pull request `e2e` to run the scenarios and the trace in CI, and `update
 
 ## Running the benchmark
 
-`benches/panel` grows the subscribers, posts and comments to each size of `BENCH_ROWS`, then times the requests that the staff make most. It reports each request's latency, queries, payload and heap. It empties the database, whose name must contain `bench`.
+`benches/panel` grows the subscribers, posts and comments to each size of `BENCH_ROWS`, then times the requests that the staff make most. It reports each request's latency, queries, payload, heap, allocations and the plans of its queries. It empties the database, whose name must contain `bench`. On MySQL and MariaDB it reads the statements from the server's slow query log, so its user needs the right to `SET GLOBAL`.
 
 ```sh
 cd rust
 DATABASE_URL=postgres://127.0.0.1/halogen_bench BENCH_ROWS=10000,1000000 cargo bench -p halogen-demo --bench panel
 ```
 
-The head of `benches/panel/main.rs` lists its variables. [Performance](../../../docs/rust/concepts/performance.md) publishes the results. The `bench` workflow runs it each week on every engine and fails on a regression from the last passing report.
+The head of `benches/panel/main.rs` lists its variables. [Performance](../../../docs/rust/concepts/performance.md) publishes the results.
+
+The `bench` workflow runs it each week on every engine, beside [the Go edition's](../../../go/examples/demo/README.md#running-the-benchmark), whose cases and rows are the same:
+
+- It fails when a case's queries or sizes grew since the last passing report, and only lists the slower medians.
+- Its summary has a table of both editions on PostgreSQL and on SQLite.
+- Its `profile` jobs show the functions that take the CPU time and the allocations of the posts list and the bell's reload. The `profile-rust` and `profile-go` artifacts hold the whole profiles, for the Firefox Profiler (`.perf.gz`), heaptrack and `go tool pprof`.
 
 ## Coverage map
 
@@ -328,7 +334,7 @@ Where the magazine uses each feature of Halogen, and why it belongs there. A cha
 | The four database engines | The publisher hosts the magazine on whichever its host offers. | Cargo features, as [Running the tests](#running-the-tests) lists | The drivers of `laravel.Options.Drivers` in `bootstrap/app.go` | [Database compatibility and behavior](../../../docs/rust/reference/databases.md) |
 | The session's lock and the renderer's retry | A save's toast shows once while the bell polls, and a logout holds. `session-lock.spec.ts`. | The default of `session_lock` and `session_lock_wait`; `tests/panel/session_lock.rs` | The default of `SessionLock` | [Deploy a panel](../../../docs/rust/deployment/deployment.md) |
 | Pruning on the schedule, and an export's retention | Abandoned uploads leave the disk after a day, and the subscribers' workbooks two days after their export, whose old link says that it expired. | `halogen:prune` in `src/console/mod.rs`, `exports_retention(2.days())`; `tests/audience/export.rs` | `ExportsRetention(48*time.Hour)`; `tests/audience/exports_test.go`, `tests/posts/collaboration_test.go` | [Run workers, scheduling and pruning](../../../docs/rust/deployment/workers.md) |
-| The benchmark | The audience desk's list will pass a million readers, so a change that costs it a query or a slower list fails the week's `bench` run. | `benches/panel`, as [Running the benchmark](#running-the-benchmark) describes | `bench/bench_test.go` | [Where a panel spends its time](../../../docs/rust/concepts/performance.md) |
+| The benchmark | The audience desk's list will pass a million readers, so a change that costs it a query or a heavier page fails the week's `bench` run. | `benches/panel`, as [Running the benchmark](#running-the-benchmark) describes | `bench/bench_test.go` | [Where a panel spends its time](../../../docs/rust/concepts/performance.md) |
 | A generated resource over the magazine's tables | A resource generated for the venues or the meetups starts with the length checks, checkboxes and editor that the hand-written ones have. | `make:halogen-resource -G` in `tests/generate.rs` | `make:halogen-resource --generate` in `tests/console/generate_test.go` | [Define and register a resource](../../../docs/rust/resources/create-a-resource.md) |
 | The boot's checks in a test | `cargo test` and `go test` check every resource, page and relationship before a deploy boots them. | `assert_panel_boots`; `tests/panel/boot_check.rs` | `halogentest.Validate`; `tests/panel/plugins_test.go` | [Diagnose a failed boot](../../../docs/rust/reference/boot-errors.md) |
 
