@@ -46,7 +46,8 @@
 // conformance/parity/known-missing.json with the phase that will build it. [Parity.AssertBuilds]
 // compares the builder's part of each case that a declaration builds with its frozen file, with
 // Go's accepted differences of conformance/parity/accepted.json in place, and validates each part
-// against the contract, as [CorpusParts] lists them.
+// against the contract, as [CorpusParts] lists them. Both lists name a file as every language's
+// runner does, without its version directory and .json, such as "text-input".
 //
 // # Lists
 //

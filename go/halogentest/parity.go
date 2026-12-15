@@ -43,20 +43,29 @@ type Parity struct {
 	accepted    []accepted
 }
 
-// missing is a corpus file that a language doesn't build yet, with the phase that will.
+// missing is a corpus file that a language doesn't build yet, named without its version
+// directory and .json, with the phase that will.
 type missing struct {
 	Language string `json:"language"`
-	Corpus   string `json:"corpus"`
+	File     string `json:"file"`
 	Phase    string `json:"phase"`
+	Corpus   string `json:"-"`
 }
 
-// accepted is a language's accepted difference from a corpus file: the values that it builds at
-// JSON pointers into the file's cases, and why.
+// accepted is a language's accepted difference from a corpus file, named as missing names it:
+// the values that it builds at JSON pointers into the file's cases, and why.
 type accepted struct {
 	Language string                    `json:"language"`
-	Corpus   string                    `json:"corpus"`
+	File     string                    `json:"file"`
 	Replace  map[string]jsontext.Value `json:"replace"`
 	Note     string                    `json:"note"`
+	Corpus   string                    `json:"-"`
+}
+
+// corpusPath is the path under conformance/corpus, as Declarations keys it, of the file that
+// known-missing.json and accepted.json name, in the schema version that the builders write.
+func corpusPath(file string) string {
+	return fmt.Sprintf("v%d/%s.json", schema.VersionNumber, file)
 }
 
 // ReadParity reads the files of the corpus and Go's entries of known-missing.json and
@@ -90,6 +99,7 @@ func ReadParity(t testing.TB, conformance string) *Parity {
 	readJSON(t, filepath.Join(conformance, "parity", "known-missing.json"), &known)
 	for _, entry := range known.Missing {
 		if entry.Language == language {
+			entry.Corpus = corpusPath(entry.File)
 			parity.missing = append(parity.missing, entry)
 		}
 	}
@@ -102,8 +112,9 @@ func ReadParity(t testing.TB, conformance string) *Parity {
 			continue
 		}
 		if strings.TrimSpace(entry.Note) == "" {
-			t.Fatalf("accepted.json's go difference of %s has no note: an accepted difference says why", entry.Corpus)
+			t.Fatalf("accepted.json's go difference of %s has no note: an accepted difference says why", entry.File)
 		}
+		entry.Corpus = corpusPath(entry.File)
 		parity.accepted = append(parity.accepted, entry)
 	}
 
