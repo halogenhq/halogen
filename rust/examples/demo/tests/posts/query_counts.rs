@@ -7,7 +7,7 @@
 use std::sync::{Arc, Mutex};
 
 use app::admin::resources::PostResource;
-use app::models::{Category, Post, Role, Tag, User};
+use app::models::{Category, Post, Role, Stage, Tag, User};
 use halogen::table::SortDirection;
 use halogen::testing::AssertableHalogenPage;
 use halogen::testing::prelude::*;
@@ -103,6 +103,32 @@ async fn the_tabs_badges_are_counted_in_one_query(app: Application) -> laravel::
         .await
         .equals("tabCounts", json!({ "needs_review": 0, "scheduled": 0 }));
     log.assert_read(&["posts"]);
+    Ok(())
+}
+
+#[laravel::test]
+async fn the_groups_of_a_page_are_summed_in_one_query(app: Application) -> laravel::Result<()> {
+    let forge = forge().await?;
+    let admin = staff(Role::Admin).await?;
+    for stage in [Stage::Pitch, Stage::Draft, Stage::Ready] {
+        create!(Post::factory() { user: &admin, stage: stage, fee: 100 })
+            .recycle(&forge)
+            .await?;
+    }
+    let visit = |group: &'static str| {
+        app.halogen()
+            .tenant(&forge)
+            .query([("group", group)])
+            .index::<PostResource>()
+            .acting_as_past_challenge(&admin)
+    };
+    visit("").await.assert_halogen();
+    let log = Log::start();
+    visit("").await.assert_halogen().equals("groups", Value::Null);
+    let plain = log.take();
+    visit("stage").await.assert_halogen().has_count("groups", 3);
+    let grouped = log.take();
+    assert_eq!(grouped.len(), plain.len() + 1, "{grouped:#?}");
     Ok(())
 }
 

@@ -139,7 +139,7 @@ pub(super) fn sorting(
             let per_page = narrowing.limit().unwrap_or_else(|| narrowing.per_page(table.per_page(query.per_page)));
             let keep_query = narrowing.should_keep_query_string();
             let mut scroll = ::core::option::Option::None;
-            let (mut records, (mut groups, group_values), paged, (can, record_urls, record_actions, bulk_actions, record_versions, lazy_states)) = match table.pagination_mode() {
+            let (mut records, (mut groups, sampled), paged, (can, record_urls, record_actions, bulk_actions, record_versions, lazy_states)) = match table.pagination_mode() {
                 _ if narrowing.limit().is_some() => {
                     let page = ::halogen::macro_support::simple_page(&builder, per_page, ::core::option::Option::None).await?;
                     let groups = record_groups(table, &query, page.items())?;
@@ -188,7 +188,7 @@ pub(super) fn sorting(
                 let page_keys: ::core::option::Option<::std::vec::Vec<&str>> =
                     paged.then(|| can.keys().map(::std::string::String::as_str).collect());
                 ::core::option::Option::Some(
-                    summaries(table, &query, &matching, page_keys, groups.as_mut(), group_values).await?,
+                    summaries(table, &query, &matching, page_keys, groups.as_mut(), &sampled).await?,
                 )
             } else {
                 ::core::option::Option::None
@@ -265,15 +265,16 @@ pub(super) fn sorting(
 
         /// The groups of a page's `records` when `query` groups them: each run of records with one
         /// value of the group's column, or for a group by a related record, of its foreign key,
-        /// titled by the related record's column, where it starts on the page and how many it holds,
-        /// with the value of each.
+        /// titled by the related record's column, where it starts on the page and how many it holds.
+        /// With each comes the key of its first record, and whether it is the group of the records
+        /// without a value.
         fn record_groups(
             table: &::halogen::table::Table<ResourceModel>,
             query: &::halogen::macro_support::TableQuery,
             records: &[ResourceModel],
         ) -> ::laravel::Result<(
             ::core::option::Option<::std::vec::Vec<::halogen::schema::props::RecordGroup>>,
-            ::std::vec::Vec<Value>,
+            ::std::vec::Vec<(Value, bool)>,
         )> {
             let ::core::option::Option::Some(group) = table.group_order(query) else {
                 return ::core::result::Result::Ok((::core::option::Option::None, ::std::vec::Vec::new()));
@@ -293,26 +294,26 @@ pub(super) fn sorting(
                     })
                 })
                 .collect::<::laravel::Result<::std::vec::Vec<(Value, Value)>>>()?;
-            let groups = table.record_groups(query, ::core::clone::Clone::clone(&values));
-            let firsts = groups
+            let groups = table.record_groups(query, values);
+            let sampled = groups
                 .iter()
                 .flatten()
-                .map(|group| values[group.start as usize].0.clone())
-                .collect();
-            ::core::result::Result::Ok((groups, firsts))
+                .map(|group| ::core::result::Result::Ok((key_value(&records[group.start as usize])?, group.key.is_none())))
+                .collect::<::laravel::Result<::std::vec::Vec<(Value, bool)>>>()?;
+            ::core::result::Result::Ok((groups, sampled))
         }
 
         /// The summaries of the table's columns over the `matching` records, over the page's,
         /// whose route keys `page_keys` lists when the page is one of several, and over the
-        /// matching records of each of `groups`, whose values `group_values` holds, which they
-        /// carry. A group whose value doesn't bind as its column's type has no summaries.
+        /// matching records of each of `groups`, which they carry and which `sampled` tells apart as
+        /// `record_groups` does.
         async fn summaries(
             table: &::halogen::table::Table<ResourceModel>,
             query: &::halogen::macro_support::TableQuery,
             matching: &::laravel::db::Builder<ResourceModel>,
             page_keys: ::core::option::Option<::std::vec::Vec<&str>>,
             groups: ::core::option::Option<&mut ::std::vec::Vec<::halogen::schema::props::RecordGroup>>,
-            group_values: ::std::vec::Vec<Value>,
+            sampled: &[(Value, bool)],
         ) -> ::laravel::Result<::halogen::schema::props::TableSummaries> {
             let all = table.summarize(::core::clone::Clone::clone(matching)).await?;
             let page = match page_keys {
@@ -336,19 +337,9 @@ pub(super) fn sorting(
             });
             if let (::core::option::Option::Some(groups), ::core::option::Option::Some(group_column)) = (groups, group_column)
             {
-                let values = ::laravel::task::map(group_values, 4, |value| async move {
-                    let condition = match value {
-                        Value::Null => ::core::option::Option::Some(column(group_column).is_null()),
-                        value => literal(group_column, value).map(|value| column(group_column).eq(value)),
-                    };
-                    match condition {
-                        ::core::option::Option::Some(condition) => {
-                            table.summarize(::core::clone::Clone::clone(matching).filter(condition)).await
-                        }
-                        ::core::option::Option::None => ::core::result::Result::Ok(::core::default::Default::default()),
-                    }
-                })
-                .await?;
+                let values = table
+                    .summarize_groups(::core::clone::Clone::clone(matching), group_column, sampled)
+                    .await?;
                 for (group, values) in groups.iter_mut().zip(values) {
                     group.summaries = values
                         .into_iter()

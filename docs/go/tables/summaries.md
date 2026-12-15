@@ -49,7 +49,7 @@ Use `Label` to tell the reader what the value measures. `Locale` fixes the forma
 
 ## How the values are counted
 
-Halogen asks the database for all the aggregates of a given set of rows in one query. Null values contribute to none of them. With no values, count and sum return zero. The average and the endpoints of a range are null.
+Halogen reads all the aggregates of the page in one query, those of every match in another, and those of all the page's groups in a third. Null values contribute to none of them. With no values, count and sum return zero. The average and the endpoints of a range are null.
 
 An integer sum outside the safe integer range of a JavaScript number travels as text. Floating-point sums and averages travel as numbers. A range keeps the column's value type at both ends.
 

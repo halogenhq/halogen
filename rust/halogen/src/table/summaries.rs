@@ -1,4 +1,6 @@
-use laravel::db::{Builder, Expr, Row, Selection, col};
+use std::collections::HashMap;
+
+use laravel::db::{self, Builder, Condition, Expr, Row, Selection, col};
 use laravel::model::Model;
 use laravel::numeric::Decimal;
 use laravel::time::{Timestamp, civil};
@@ -7,7 +9,8 @@ use serde_json::{Value, json};
 use super::Table;
 use crate::form::to_wire;
 use crate::i18n::{Label, tag_problem};
-use crate::resource::TableQuery;
+use crate::model_database::connection;
+use crate::resource::{TableQuery, decode_key};
 use crate::schema::{self, SummaryKind, props::ColumnSummaries};
 use crate::widgets::{Number, Summable, decimal_average};
 
@@ -265,12 +268,29 @@ impl<M: 'static> Table<M> {
     where
         M: Model,
     {
-        let columns: Vec<(&str, &[Summary])> = self
-            .shown_columns()
+        summarize(records, &self.summarized_columns()).await
+    }
+
+    /// The values that [`summarize`](Self::summarize) gives over each of `groups`, in their order and in one
+    /// query: those of `records` that have the value of `column` that the record of the group's key has, or
+    /// none when the group is of the records without one, as its `bool` says.
+    pub async fn summarize_groups(
+        &self,
+        records: Builder<M>,
+        column: &str,
+        groups: &[(Value, bool)],
+    ) -> laravel::Result<Vec<ColumnSummaries>>
+    where
+        M: Model,
+    {
+        summarize_groups(records, &self.summarized_columns(), column, groups).await
+    }
+
+    fn summarized_columns(&self) -> Vec<(&str, &[Summary])> {
+        self.shown_columns()
             .filter(|column| !column.summaries().is_empty())
             .map(|column| (column.column().name(), column.summaries()))
-            .collect();
-        summarize(records, &columns).await
+            .collect()
     }
 
     /// The column of `query`'s group when the list summarizes each group's records: a group by a
@@ -290,13 +310,7 @@ pub(crate) async fn summarize<M: Model>(
     columns: &[(&str, &[Summary])],
 ) -> laravel::Result<ColumnSummaries> {
     let table = M::META.table;
-    let mut selections: Vec<Selection> = Vec::new();
-    for (index, (name, summaries)) in columns.iter().enumerate() {
-        let column = col(format!("{table}.{name}"));
-        for summary in summaries.iter() {
-            selections.extend(selections_of(&column, summary, &alias(index, summary.kind)));
-        }
-    }
+    let selections = selections(table, columns);
     if selections.is_empty() {
         return Ok(ColumnSummaries::new());
     }
@@ -309,14 +323,92 @@ pub(crate) async fn summarize<M: Model>(
         .into_query()
         .select_one()
         .await?;
-    let Some(row) = row else {
-        return Ok(ColumnSummaries::new());
+    row.map_or_else(|| Ok(ColumnSummaries::new()), |row| values(&row, columns))
+}
+
+const GROUPS: &str = "halogen_groups";
+const GROUP_KEY: &str = "halogen_group_key";
+const GROUP_VALUE: &str = "halogen_group_value";
+
+// The page's groups join the records by the value that a record of each group holds in the database, so that the engine
+// compares the values as it groups them, and none is read here to tell the groups apart.
+async fn summarize_groups<M: Model>(
+    records: Builder<M>,
+    columns: &[(&str, &[Summary])],
+    column: &str,
+    groups: &[(Value, bool)],
+) -> laravel::Result<Vec<ColumnSummaries>> {
+    let table = M::META.table;
+    let connection = connection::<M>()?;
+    let column = col(format!("{table}.{column}"));
+    let (key, value) = (
+        col(format!("{GROUPS}.{GROUP_KEY}")),
+        col(format!("{GROUPS}.{GROUP_VALUE}")),
+    );
+    let summed = |records: Builder<M>, blank: bool, on: Condition| {
+        let keys: Vec<M::Key> = groups
+            .iter()
+            .filter(|(_, is_blank)| *is_blank == blank)
+            .filter_map(|(key, _)| decode_key(key))
+            .collect();
+        if keys.is_empty() {
+            return None;
+        }
+        let samples = connection
+            .table(table)
+            .select((
+                col(format!("{table}.{}", M::META.key.name())).alias(GROUP_KEY),
+                column.clone().alias(GROUP_VALUE),
+            ))
+            .filter(M::META.key.is_in(keys));
+        let mut selected = selections(table, columns);
+        selected.push(key.clone().alias(GROUP_KEY));
+        Some(
+            records
+                .join(db::sub(samples, GROUPS), on)
+                .unordered()
+                .select_column(key.clone())
+                .select(selected)
+                .group_by([key.clone()]),
+        )
     };
+    let of_values = summed(records.clone(), false, column.clone().eq(value.clone()));
+    let of_none = summed(records.filter(column.clone().is_null()), true, value.is_null());
+    let queries: Vec<Builder> = of_values.into_iter().chain(of_none).collect();
+    if queries.is_empty() {
+        return Ok(vec![ColumnSummaries::new(); groups.len()]);
+    }
+    let mut by_key: HashMap<M::Key, ColumnSummaries> = HashMap::new();
+    for row in db::union_all(queries).into_query().select().await? {
+        by_key.insert(row.try_get(GROUP_KEY)?, values(&row, columns)?);
+    }
+    Ok(groups
+        .iter()
+        .map(|(key, _)| {
+            decode_key(key)
+                .and_then(|key: M::Key| by_key.remove(&key))
+                .unwrap_or_default()
+        })
+        .collect())
+}
+
+fn selections(table: &str, columns: &[(&str, &[Summary])]) -> Vec<Selection> {
+    let mut selections = Vec::new();
+    for (index, (name, summaries)) in columns.iter().enumerate() {
+        let column = col(format!("{table}.{name}"));
+        for summary in summaries.iter() {
+            selections.extend(selections_of(&column, summary, &alias(index, summary.kind)));
+        }
+    }
+    selections
+}
+
+fn values(row: &Row, columns: &[(&str, &[Summary])]) -> laravel::Result<ColumnSummaries> {
     let mut values = ColumnSummaries::new();
     for (index, (name, summaries)) in columns.iter().enumerate() {
         let column = values.entry((*name).to_owned()).or_default();
         for summary in summaries.iter() {
-            let value = read(&row, summary, &alias(index, summary.kind))?;
+            let value = read(row, summary, &alias(index, summary.kind))?;
             column.insert(summary.kind.as_str().to_owned(), value);
         }
     }

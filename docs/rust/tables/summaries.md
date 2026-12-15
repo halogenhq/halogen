@@ -47,7 +47,7 @@ Set `Sum::label` to head the result **Revenue**. `locale("en-US")` fixes that su
 
 ## How the values are counted
 
-The server reads the aggregates for each scope in one query. A sum keeps the column's numeric type. Integer sums above the safe numeric range travel as text. Decimal sums travel as text to preserve every digit.
+The server reads all the aggregates of the page in one query, those of every match in another, and those of all the page's groups in a third. A sum keeps the column's numeric type. Integer sums above the safe numeric range travel as text. Decimal sums travel as text to preserve every digit.
 
 Integer and floating-point averages return a float. For a `Decimal` average, Halogen divides the exact sum by the count and rounds half-even to the sum's scale. For example, `10.00`, `10.00` and `10.01` average to `10.00`. On SQLite the stored values determine the scale.
 

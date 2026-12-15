@@ -125,3 +125,18 @@ func TestTheTabsBadgesAreCountedInOneQuery(t *testing.T) {
 		t.Errorf("the two tabs' badges ran %d queries: %q", len(counted), counted)
 	}
 }
+
+func TestTheGroupsOfAPageAreSummedInOneQuery(t *testing.T) {
+	log, listen := listening()
+	client := tests.New(t, listen)
+	admin := tests.As(t, client, models.RoleAdmin)
+	admin.Get("/admin/forge/posts").AssertOK()
+	log.take()
+
+	admin.Get("/admin/forge/posts?per_page=50").AssertOK().AssertProp("groups", nil)
+	plain := log.take()
+	admin.Get("/admin/forge/posts?per_page=50&group=stage").AssertOK().AssertProp("groups.2.key", "in_review")
+	if grouped := log.take(); len(grouped) != len(plain)+1 {
+		t.Errorf("the grouped page ran %d queries, and %d without groups: %q", len(grouped), len(plain), grouped)
+	}
+}

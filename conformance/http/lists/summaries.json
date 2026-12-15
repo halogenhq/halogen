@@ -1,6 +1,6 @@
 {
     "$schema": "../case.schema.json",
-    "description": "A column's summary covers every record that the list's filters keep, and only those who see the column receive it: The Forge's eight drafts, each by its freelance contributor, cost 15,500,000 in fees, which an author, who sees no fees, isn't sent.",
+    "description": "A column's summary covers every record that the list's filters keep, and only those who see the column receive it: The Forge's eight drafts, each by its freelance contributor, cost 15,500,000 in fees, which an author, who sees no fees, isn't sent. A group's summary covers each of its records, those on the list's other pages too: the sections' posts cost 12,500,000, 7,500,000 and 10,000,000, with half of News's on the second page.",
     "persona": "admin",
     "steps": [
         {
@@ -24,6 +24,25 @@
                     "groups": [
                         { "key": "pitch", "start": 0, "count": 7, "$etc": true },
                         { "key": "draft", "start": 7, "count": 3, "summaries": { "fee": { "sum": 15500000 } }, "$etc": true }
+                    ],
+                    "$etc": true
+                }
+            }
+        },
+        {
+            "request": {
+                "method": "GET",
+                "path": "/admin/forge/posts",
+                "query": { "group": "-category__name", "per_page": "50" }
+            },
+            "response": {
+                "status": 200,
+                "component": "Halogen/Resources/Index",
+                "props": {
+                    "groups": [
+                        { "title": "Tutorials", "count": 30, "summaries": { "fee": { "sum": 12500000 } }, "$etc": true },
+                        { "title": "Opinion", "count": 10, "summaries": { "fee": { "sum": 7500000 } }, "$etc": true },
+                        { "title": "News", "count": 10, "summaries": { "fee": { "sum": 10000000 } }, "$etc": true }
                     ],
                     "$etc": true
                 }

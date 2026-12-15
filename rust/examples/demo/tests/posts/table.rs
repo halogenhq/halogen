@@ -204,6 +204,38 @@ async fn a_page_of_the_weekly_plan_totals_its_fees_apart_from_all_the_posts_and_
 }
 
 #[laravel::test]
+async fn the_unfiled_posts_have_a_total_of_their_own_beside_each_sections(app: Application) -> laravel::Result<()> {
+    let forge = forge().await?;
+    let admin = staff(Role::Admin).await?;
+    let news = Category::create()
+        .publication_id(forge.id)
+        .name("News")
+        .slug("news")
+        .await?;
+    for (title, category, fee) in [
+        ("Filed", Some(news.id), 100),
+        ("Breaking", Some(news.id), 200),
+        ("Unfiled", None, 400),
+    ] {
+        create!(Post::factory() { user: &admin, title: title, category_id: category, fee: fee })
+            .recycle(&forge)
+            .await?;
+    }
+    let page = app
+        .halogen()
+        .tenant(&forge)
+        .query([("group", "category__name")])
+        .index::<PostResource>()
+        .acting_as_past_challenge(&admin)
+        .await
+        .assert_halogen();
+    page.equals("groups.0.summaries", json!({ "fee": { "sum": 300 } }))
+        .equals("groups.1.key", Value::Null)
+        .equals("groups.1.summaries", json!({ "fee": { "sum": 400 } }));
+    Ok(())
+}
+
+#[laravel::test]
 #[cfg_attr(
     feature = "mysql",
     ignore = "InnoDB's full-text index finds committed rows alone, and each test runs in a transaction that never commits, until U49"

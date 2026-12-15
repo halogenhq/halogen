@@ -34,7 +34,8 @@ func (r *Resource[M, U]) summaries(req *web.Request, query schema.TableQuery, li
 	if err != nil {
 		return nil, err
 	}
-	all, err := summarize(req, matching, list.Summaries)
+	names := slices.Sorted(maps.Keys(list.Summaries))
+	all, err := summarize(req, matching.Reorder().Select(names...), list.Summaries)
 	if err != nil {
 		return nil, err
 	}
@@ -50,7 +51,7 @@ func (r *Resource[M, U]) summaries(req *web.Request, query schema.TableQuery, li
 		}
 		keys = append(keys, key)
 	}
-	if summaries.Page, err = summarize(req, matching.WhereIn(r.keyColumn, keys), list.Summaries); err != nil {
+	if summaries.Page, err = summarize(req, matching.WhereIn(r.keyColumn, keys).Reorder().Select(names...), list.Summaries); err != nil {
 		return nil, err
 	}
 
@@ -66,34 +67,25 @@ func (r *Resource[M, U]) summaryRows(ctx context.Context, list *bind.Table, quer
 }
 
 func (r *Resource[M, U]) summarizeGroups(ctx context.Context, list *bind.Table, query schema.TableQuery, column string, rows []any, groups []schema.RecordGroup) error {
-	matched, err := r.summaryRows(ctx, list, query)
+	matching, err := r.summaryRows(ctx, list, query)
 	if err != nil {
 		return err
 	}
+	names := append(slices.Sorted(maps.Keys(list.Summaries)), column+" as "+groupValue)
+	grouped := groupedRows{
+		rows:      matching.Reorder().Select(names...),
+		blank:     matching.WhereNull(column).Reorder().Select(names...),
+		samples:   db.Table(bind.TableOf(reflect.TypeFor[M]())).Select(r.keyColumn+" as "+groupKey, column+" as "+groupValue),
+		keyColumn: r.keyColumn,
+		keys:      make([]any, len(groups)),
+	}
 	for i, group := range groups {
-		// The first row supplies the typed column or foreign key, even when the group spans pages.
-		records := matched.WhereNull(column)
-		if group.Key != nil {
-			value, err := columnValue(rows[group.Start], column)
-			if err != nil {
-				return err
-			}
-			records = matched.WhereEq(column, value)
-		}
-		totals, err := summarize(ctx, records, list.Summaries)
-		if err != nil {
+		if grouped.keys[i], err = r.recordKeyOf(rows[group.Start]); err != nil {
 			return err
 		}
-		groups[i].Summaries = make(map[string]jsontext.Value, len(totals))
-		for name, summary := range totals {
-			encoded, err := json.Marshal(summary)
-			if err != nil {
-				return err
-			}
-			groups[i].Summaries[name] = encoded
-		}
 	}
-	return nil
+
+	return grouped.summarize(ctx, list.Summaries, groups)
 }
 
 // A list that scrolls on has no page to summarize apart from all its records.
@@ -108,54 +100,143 @@ func isPaged(records schema.Records) bool {
 	return false
 }
 
-// In one query.
-func summarize[M any](ctx context.Context, matching *model.Builder[M], summaries map[string][]bind.Summary) (schema.ColumnSummaries, error) {
-	names := slices.Sorted(maps.Keys(summaries))
-	dialect := db.From(ctx).Dialect()
-	var selections []string
-	var fields []reflect.StructField
-	selection := func(sql, alias string, t reflect.Type) {
-		selections = append(selections, sql+" as "+alias)
-		fields = append(fields, reflect.StructField{Name: fmt.Sprintf("F%d", len(fields)), Type: t, Tag: reflect.StructTag(`db:"` + alias + `"`)})
+const (
+	rowsAlias   = "halogen_rows"
+	groupsAlias = "halogen_groups"
+	groupKey    = "halogen_group_key"
+	groupValue  = "halogen_group_value"
+)
+
+// In one query, over rows that hold the summarized columns.
+func summarize(ctx context.Context, rows *db.Query, summaries map[string][]bind.Summary) (schema.ColumnSummaries, error) {
+	totals := newTotals(db.From(ctx).Dialect(), summaries)
+	row := reflect.New(reflect.StructOf(totals.fields)).Elem()
+	err := db.TableSub(rows, rowsAlias).SelectRaw(strings.Join(totals.selections, ", ")).FirstInto(ctx, row.Addr().Interface())
+	if err != nil {
+		return nil, err
 	}
-	for index, name := range names {
-		value := dialect.Quote("halogen_rows." + name)
+
+	return totals.read(row)
+}
+
+// The records that a list matches, with the value of their group. The page's
+// groups join them by the value that a record of each holds in the database,
+// so that the engine compares the values as it groups them and none is read
+// here to tell the groups apart.
+type groupedRows struct {
+	// The records that have a value, or may, and those without one.
+	rows, blank *db.Query
+	// The key and the value of the records of the list's table.
+	samples   *db.Query
+	keyColumn string
+	// The key of a record of each of the page's groups.
+	keys []any
+}
+
+// In one query, the summaries of each of groups.
+func (g groupedRows) summarize(ctx context.Context, summaries map[string][]bind.Summary, groups []schema.RecordGroup) error {
+	var blank, valued []any
+	for i, group := range groups {
+		if group.Key == nil {
+			blank = append(blank, g.keys[i])
+		} else {
+			valued = append(valued, g.keys[i])
+		}
+	}
+	totals := newTotals(db.From(ctx).Dialect(), summaries)
+	selected := func(joined *db.Query) *db.Query {
+		return joined.Select(groupsAlias + "." + groupKey).SelectRaw(strings.Join(totals.selections, ", ")).GroupBy(groupsAlias + "." + groupKey)
+	}
+	ofValues := selected(db.TableSub(g.rows, rowsAlias).
+		JoinSub(g.samples.WhereIn(g.keyColumn, valued), groupsAlias, groupsAlias+"."+groupValue, "=", rowsAlias+"."+groupValue))
+	ofNone := selected(db.TableSub(g.blank, rowsAlias).
+		JoinSubOn(g.samples.WhereIn(g.keyColumn, blank), groupsAlias, func(q *db.Query) *db.Query {
+			return q.WhereNull(groupsAlias + "." + groupValue)
+		}))
+	query := ofValues
+	switch {
+	case len(valued) == 0:
+		query = ofNone
+	case len(blank) > 0:
+		query = ofValues.UnionAll(ofNone)
+	}
+	key := reflect.StructField{Name: "Key", Type: reflect.TypeOf(g.keys[0]), Tag: reflect.StructTag(`db:"` + groupKey + `"`)}
+	read := reflect.New(reflect.SliceOf(reflect.StructOf(append(totals.fields, key))))
+	if err := query.GetInto(ctx, read.Interface()); err != nil {
+		return err
+	}
+	for _, row := range read.Elem().Seq2() {
+		i := slices.Index(g.keys, row.FieldByName("Key").Interface())
+		if i < 0 {
+			continue
+		}
+		values, err := totals.read(row)
+		if err != nil {
+			return err
+		}
+		groups[i].Summaries = make(map[string]jsontext.Value, len(values))
+		for name, summary := range values {
+			if groups[i].Summaries[name], err = json.Marshal(summary); err != nil {
+				return err
+			}
+		}
+	}
+
+	return nil
+}
+
+// What a query selects for a list's summaries, and the fields of a row of it
+// in the same order.
+type totals struct {
+	names      []string
+	summaries  map[string][]bind.Summary
+	selections []string
+	fields     []reflect.StructField
+}
+
+func newTotals(dialect db.Dialect, summaries map[string][]bind.Summary) totals {
+	t := totals{names: slices.Sorted(maps.Keys(summaries)), summaries: summaries}
+	for index, name := range t.names {
+		value := dialect.Quote(rowsAlias + "." + name)
 		for _, summary := range summaries[name] {
 			alias := fmt.Sprintf("summary_%d_%s", index, summary.Kind)
 			switch summary.Kind {
 			case schema.SummaryKindCount:
-				selection("count("+value+")", alias, reflect.TypeFor[*int64]())
+				t.add("count("+value+")", alias, reflect.TypeFor[*int64]())
 			case schema.SummaryKindSum:
-				selection("sum("+value+")", alias, reflect.TypeFor[*string]())
+				t.add("sum("+value+")", alias, reflect.TypeFor[*string]())
 			case schema.SummaryKindAverage:
 				operand := value
 				// MySQL and MariaDB round integer AVG to four decimal places by default.
 				if summary.Integer && (dialect == db.MySQL || dialect == db.MariaDB) {
 					operand = "cast(" + value + " as double)"
 				}
-				selection("avg("+operand+")", alias, reflect.TypeFor[*string]())
+				t.add("avg("+operand+")", alias, reflect.TypeFor[*string]())
 			case schema.SummaryKindRange:
-				selection("min("+value+")", alias+"_min", reflect.PointerTo(summary.Type))
-				selection("max("+value+")", alias+"_max", reflect.PointerTo(summary.Type))
+				t.add("min("+value+")", alias+"_min", reflect.PointerTo(summary.Type))
+				t.add("max("+value+")", alias+"_max", reflect.PointerTo(summary.Type))
 			}
 		}
 	}
-	row := reflect.New(reflect.StructOf(fields)).Elem()
-	err := db.TableSub(matching.Reorder().Select(names...), "halogen_rows").
-		SelectRaw(strings.Join(selections, ", ")).
-		FirstInto(ctx, row.Addr().Interface())
-	if err != nil {
-		return nil, err
-	}
+
+	return t
+}
+
+func (t *totals) add(sql, alias string, value reflect.Type) {
+	t.selections = append(t.selections, sql+" as "+alias)
+	t.fields = append(t.fields, reflect.StructField{Name: fmt.Sprintf("F%d", len(t.fields)), Type: value, Tag: reflect.StructTag(`db:"` + alias + `"`)})
+}
+
+func (t totals) read(row reflect.Value) (schema.ColumnSummaries, error) {
 	values := schema.ColumnSummaries{}
 	field := 0
 	next := func() reflect.Value {
 		field++
 		return row.Field(field - 1)
 	}
-	for _, name := range names {
+	for _, name := range t.names {
 		column := schema.ColumnSummary{}
-		for _, summary := range summaries[name] {
+		for _, summary := range t.summaries[name] {
 			switch summary.Kind {
 			case schema.SummaryKindCount:
 				column.Count = new(int64(0))
