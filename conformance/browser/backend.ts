@@ -30,12 +30,14 @@ const backends = {
     },
 };
 
-const name = process.env.HALOGEN_BACKEND ?? 'rust';
+export type Backend = keyof typeof backends;
+
+const name = (process.env.HALOGEN_BACKEND ?? 'rust') as Backend;
 if (!(name in backends)) {
     throw new Error(`HALOGEN_BACKEND is ${name}, which has no Forge: use one of ${Object.keys(backends).join(', ')}.`);
 }
 
-export const backend = backends[name as keyof typeof backends];
+export const backend = { name, ...backends[name] };
 
 // The Forge's translation of Halogen's messages into `locale`, as its panel shows them.
 export function catalog(locale: string): Record<string, string> {

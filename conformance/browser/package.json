@@ -4,6 +4,7 @@
     "type": "module",
     "scripts": {
         "e2e": "playwright test",
+        "trace": "playwright test --config trace.config.ts",
         "check": "oxlint --deny-warnings",
         "types:check": "tsc --noEmit"
     },
