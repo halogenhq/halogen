@@ -5,7 +5,9 @@
 //! Vite manifest, and resolves the import map's specifiers to its entries; its boot checks that the
 //! bundle holds every file of the contract and was built for this Halogen's schema version.
 
+use std::borrow::Cow;
 use std::collections::{HashMap, VecDeque};
+use std::path::Path;
 use std::sync::{Arc, LazyLock, Mutex, PoisonError};
 
 use laravel::embed::Embedded;
@@ -299,6 +301,23 @@ pub(crate) struct Chunk {
 /// `src/pages/Resources/Index.js`, or `_` and a shared chunk's file name.
 pub(crate) type Manifest = HashMap<String, Chunk>;
 
+/// The file at `path` of the renderer `R`'s bundle, if `path` is a plain path to one: from
+/// [`Renderer::DIST`] with `APP_DEBUG` on while the directory exists, as `embed!` reads it, or else
+/// the embedded file.
+pub(crate) fn bundle_file<R: Renderer>(path: &str) -> Option<Cow<'static, [u8]>> {
+    let plain = path
+        .split('/')
+        .all(|part| !part.is_empty() && !part.starts_with('.') && !part.contains(['\\', ':']));
+    if !plain {
+        return None;
+    }
+    let dist = Path::new(R::DIST);
+    if laravel::config().app.debug && dist.is_dir() {
+        return std::fs::read(dist.join(path)).ok().map(Cow::Owned);
+    }
+    R::ASSETS.get(path).map(Cow::Borrowed)
+}
+
 /// The renderers' manifests, by renderer ID, each read once: an embedded bundle doesn't change while
 /// the application runs.
 static MANIFESTS: LazyLock<Mutex<HashMap<&'static str, Arc<Manifest>>>> = LazyLock::new(Mutex::default);
@@ -307,7 +326,7 @@ static MANIFESTS: LazyLock<Mutex<HashMap<&'static str, Arc<Manifest>>>> = LazyLo
 /// is read from disk on each call, since a watching build rewrites it.
 fn manifest<R: Renderer>() -> Option<Arc<Manifest>> {
     let read = || {
-        let manifest = crate::http::handlers::assets::read::<R>("manifest.json")?;
+        let manifest = bundle_file::<R>("manifest.json")?;
         serde_json::from_slice::<Manifest>(&manifest).ok().map(Arc::new)
     };
     if laravel::config().app.debug {
