@@ -4,6 +4,9 @@
 [advisories]
 # A yanked release fails like an advisory: `cargo update -p <crate>` moves off it.
 yanked = "deny"
+# An unmaintained crate fails when a crate of the workspace names it. `smallstr` (RUSTSEC-2026-0215) comes from `yrs`,
+# whose releases all depend on it (y-crdt/y-crdt#755). A vulnerability fails at any depth.
+unmaintained = "workspace"
 
 [licenses]
 # What Halogen's MIT crates and the demo may depend on. A crate offered under several licenses needs only one of them.
@@ -28,6 +31,7 @@ unknown-registry = "deny"
 unknown-git = "deny"
 
 [bans]
+multiple-versions = "warn"
 deny = [
     { crate = "tokio-postgres", reason = "the host picks the database driver" },
     { crate = "mysql_async", reason = "the host picks the database driver" },
