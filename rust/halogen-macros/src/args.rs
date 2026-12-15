@@ -70,7 +70,7 @@ pub(crate) struct Args {
     /// The list creates and edits the records in its modal, and the resource has no create or edit
     /// page.
     pub simple: bool,
-    /// The `#[halogen::cluster]` that the resource joins, `WebsiteCluster` in `cluster = WebsiteCluster`.
+    /// The `halogen::Cluster` that the resource joins, `WebsiteCluster` in `cluster = WebsiteCluster`.
     pub cluster: Option<Path>,
     /// The `ResourceConfiguration` that each registration of the resource is built with, `Shelf` in
     /// `configuration = Shelf`.
@@ -834,7 +834,7 @@ pub(crate) struct StoreArgs {
     pub without_sticky_form_actions: bool,
     /// A `std::time::Duration` after which the edit page saves the form on its own.
     pub autosave: Option<Expr>,
-    /// The `#[halogen::cluster]` that the resource joins.
+    /// The `halogen::Cluster` that the resource joins.
     pub cluster: Option<Path>,
     /// Leaves the Create page out, for a store that doesn't create.
     pub without_create_page: bool,

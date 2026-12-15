@@ -31,16 +31,20 @@ static ARCHIVED: Mutex<Vec<String>> = Mutex::new(Vec::new());
 /// A page whose content a custom element draws, which the custom-element module registers.
 struct BoardPage;
 
-impl CustomPage for BoardPage {
+impl PanelPage for BoardPage {
     type User = User;
+    const SLUG: &'static str = "board";
+
+    fn title() -> halogen::i18n::Label {
+        "Board".into()
+    }
+}
+
+impl CustomPage for BoardPage {
     type Props = ();
     type Query = ();
 
     const COMPONENT: &'static str = "Board";
-    const SLUG: &'static str = "board";
-    fn title() -> halogen::i18n::Label {
-        "Board".into()
-    }
 
     async fn authorize(_user: &User) -> laravel::Result<Access> {
         Ok(Access::allow())
@@ -59,16 +63,20 @@ impl CustomPage for BoardPage {
 /// and which only editors open.
 struct ReportsPage;
 
-impl CustomPage for ReportsPage {
+impl PanelPage for ReportsPage {
     type User = User;
+    const SLUG: &'static str = "reports";
+
+    fn title() -> halogen::i18n::Label {
+        "Reports".into()
+    }
+}
+
+impl CustomPage for ReportsPage {
     type Props = ();
     type Query = ();
 
     const COMPONENT: &'static str = "Reports";
-    const SLUG: &'static str = "reports";
-    fn title() -> halogen::i18n::Label {
-        "Reports".into()
-    }
 
     fn authorize(user: &User) -> impl Future<Output = laravel::Result<Access>> + Send {
         let access = match user.is_editor {

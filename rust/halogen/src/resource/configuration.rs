@@ -198,14 +198,20 @@ mod tests {
 
     impl crate::Cluster for WebsiteCluster {
         const SLUG: &'static str = "website";
-        const TITLE: &'static str = "Website";
+
+        fn title() -> crate::i18n::Label {
+            "Website".into()
+        }
     }
 
     struct NewsroomCluster;
 
     impl crate::Cluster for NewsroomCluster {
         const SLUG: &'static str = "newsroom";
-        const TITLE: &'static str = "Newsroom";
+
+        fn title() -> crate::i18n::Label {
+            "Newsroom".into()
+        }
     }
 
     /// Where a plugin's application files the plugin's resource.

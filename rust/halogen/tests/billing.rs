@@ -155,14 +155,14 @@ struct Masthead;
 impl PanelPage for Masthead {
     type User = User;
     const SLUG: &'static str = "masthead";
-}
-
-impl Page for Masthead {
-    type Data = ();
 
     fn title() -> halogen::i18n::Label {
         "Masthead".into()
     }
+}
+
+impl Page for Masthead {
+    type Data = ();
 
     async fn authorize(_user: &User) -> laravel::Result<Access> {
         Ok(Access::allow())
@@ -179,14 +179,15 @@ struct StyleGuide;
 impl PanelPage for StyleGuide {
     type User = User;
     const SLUG: &'static str = "style-guide";
+
+    fn title() -> halogen::i18n::Label {
+        "Style guide".into()
+    }
 }
 
 impl Page for StyleGuide {
     type Data = ();
 
-    fn title() -> halogen::i18n::Label {
-        "Style guide".into()
-    }
     const REQUIRES_TENANT_SUBSCRIPTION: Option<bool> = Some(false);
 
     async fn authorize(_user: &User) -> laravel::Result<Access> {

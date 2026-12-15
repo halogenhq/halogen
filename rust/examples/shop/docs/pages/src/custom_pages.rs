@@ -6,7 +6,7 @@ pub mod declare_page_handlers {
 
     use halogen::custom::{CustomPage, PageHandler, PageHandlers};
     use halogen::i18n::Label;
-    use halogen::{HasLabel, Icon};
+    use halogen::{HasLabel, Icon, PanelPage};
     use laravel::auth::{Ability, Access};
     use laravel::time::ToSpan;
     use serde::Serialize;
@@ -34,12 +34,8 @@ pub mod declare_page_handlers {
 
     pub struct ScanToShipPage;
 
-    impl CustomPage for ScanToShipPage {
+    impl PanelPage for ScanToShipPage {
         type User = User;
-        type Props = ScanToShipProps;
-        type Query = ();
-
-        const COMPONENT: &'static str = "ScanToShip";
         const SLUG: &'static str = "scan-to-ship";
         const NAVIGATION_ICON: Option<Icon> = Some(Icon::ScanBarcode);
         const NAVIGATION_GROUP: Option<&'static (dyn HasLabel + Sync)> =
@@ -48,6 +44,13 @@ pub mod declare_page_handlers {
         fn title() -> Label {
             "Scan to ship".into()
         }
+    }
+
+    impl CustomPage for ScanToShipPage {
+        type Props = ScanToShipProps;
+        type Query = ();
+
+        const COMPONENT: &'static str = "ScanToShip";
 
         fn authorize(
             user: &User,
@@ -127,6 +130,7 @@ pub mod validate_query_parameters {
     //#region pages/custom-pages/2
     use std::future::Future;
 
+    use halogen::PanelPage;
     use halogen::custom::CustomPage;
     use halogen::i18n::Label;
     use laravel::auth::{Ability, Access};
@@ -150,17 +154,20 @@ pub mod validate_query_parameters {
 
     pub struct ScanToShipPage;
 
-    impl CustomPage for ScanToShipPage {
+    impl PanelPage for ScanToShipPage {
         type User = User;
-        type Props = ScanToShipProps;
-        type Query = Query<ScanQuery>;
-
-        const COMPONENT: &'static str = "ScanToShip";
         const SLUG: &'static str = "scan-to-ship";
 
         fn title() -> Label {
             "Scan to ship".into()
         }
+    }
+
+    impl CustomPage for ScanToShipPage {
+        type Props = ScanToShipProps;
+        type Query = Query<ScanQuery>;
+
+        const COMPONENT: &'static str = "ScanToShip";
 
         fn authorize(
             user: &User,

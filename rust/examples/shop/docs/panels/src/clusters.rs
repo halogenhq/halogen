@@ -62,6 +62,7 @@ pub mod add_custom_page_dashboard {
     //#region panels/clusters/3
     use std::future::Future;
 
+    use halogen::PanelPage;
     use halogen::cluster::ClusterInfo;
     use halogen::custom::CustomPage;
     use halogen::i18n::Label;
@@ -73,18 +74,21 @@ pub mod add_custom_page_dashboard {
     /// The count that the team walks the shelves with.
     pub struct StockCountPage;
 
-    impl CustomPage for StockCountPage {
+    impl PanelPage for StockCountPage {
         type User = User;
-        type Props = ();
-        type Query = ();
-
-        const COMPONENT: &'static str = "StockCount";
         const SLUG: &'static str = "stock-count";
         const CLUSTER: Option<ClusterInfo> = Some(ClusterInfo::of::<CatalogCluster>());
 
         fn title() -> Label {
             "Stock count".into()
         }
+    }
+
+    impl CustomPage for StockCountPage {
+        type Props = ();
+        type Query = ();
+
+        const COMPONENT: &'static str = "StockCount";
 
         fn authorize(
             user: &User,

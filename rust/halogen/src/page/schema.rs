@@ -1,0 +1,513 @@
+//! Schema pages: the [`Page`] trait, which `#[halogen::page]` implements, and the registered page
+//! that the panel routes to.
+
+use std::any::{Any, TypeId};
+use std::future::Future;
+
+use laravel::auth::Access;
+use laravel::routing::Router;
+use serde_json::{Map, Value};
+
+use super::form::field_problems;
+use super::{AnyPage, Navigation, PageOptions, PageTable, PanelPage, navigation, unique_in};
+use crate::action::{ActionResult, Input, PageActions, form_action};
+use crate::cluster::ClusterInfo;
+use crate::form::options::{related_models, related_resources};
+use crate::form::state::{after_validation_problem, live_fields_problem};
+use crate::form::{
+    FileRules, Form, FormInput, ItemKeys, Operation, StoredFiles, UploadTarget, store_files, upload_rules,
+};
+use crate::i18n::Label;
+use crate::navigation::Badge;
+use crate::panel::AnyPanel;
+use crate::resource::BoxFuture;
+use crate::schema::{self, Version, Width};
+use crate::widgets::{WidgetConfiguration, Widgets};
+use crate::{Admin, PanelId};
+
+/// A schema page: a page of the panel besides the resources', such as its settings, built from the
+/// same fields, entries and layouts as a resource's form, which needs no Node in the host.
+///
+/// `#[halogen::page]` goes on the page's `impl Page`, declares its struct, implements its
+/// [`PanelPage`] from its arguments, the slug, the title and the sidebar item, and adds what it
+/// derives, the data and the ability:
+///
+/// ```ignore
+/// #[derive(halogen::Input, Serialize, Deserialize)]
+/// pub struct Profile {
+///     pub name: String,
+///     pub email: String,
+/// }
+///
+/// #[halogen::page(slug = "profile", policy = AdminPolicy::view_panel, navigation_icon = Icon::UserCog)]
+/// impl halogen::Page for ProfilePage {
+///     fn components(form: Form<Profile>) -> Form<Profile> {
+///         form.components((TextInput::new(Profile::name).required(), TextEntry::new(Profile::email)))
+///     }
+///
+///     async fn mount(user: &User) -> laravel::Result<Option<Profile>> {
+///         Ok(Some(Profile { name: user.name.clone(), email: user.email.clone() }))
+///     }
+///
+///     async fn submit(user: &User, profile: Profile) -> laravel::Result<ActionResult> {
+///         user.clone().update().name(profile.name).await?;
+///         Ok(ActionResult::none())
+///     }
+/// }
+///
+/// Panel::new(AdminPolicy::view_panel).page::<ProfilePage>()
+/// ```
+///
+/// The page lives at `{panel}/{slug}`, renders as `Halogen/Pages/Show` inside the panel's layout and
+/// has an item in the sidebar. Its form is typed by its data, a struct that derives
+/// [`Input`](crate::Input): `mount` fills it, and `submit` receives it validated by the fields' rules.
+/// A page without `mount` starts from its fields' defaults, and one without `submit` shows its form
+/// read-only, as does one whose `authorize_submit` denies the user, under the denial's message. A
+/// singular resource, such as the user's own profile or an application's settings, is a page whose
+/// `mount` reads the record and whose `submit` writes it.
+///
+/// Its heading may follow the user and the data ([`heading`](Self::heading),
+/// [`subheading`](Self::subheading)), widgets show above and below its content, and a table under its
+/// form, of a resource's records or a [`TableSource`](crate::table::TableSource)'s rows
+/// ([`table`](Self::table)). [`url`](Self::url) is its typed URL.
+#[diagnostic::on_unimplemented(
+    message = "`{Self}` isn't a panel page",
+    label = "no `impl halogen::Page` for this type",
+    note = "add `#[halogen::page(policy = ..)]` to an `impl halogen::Page for {Self}` block with `fn components`"
+)]
+pub trait Page: PanelPage {
+    /// What the page's form holds: a struct that derives `halogen::Input`, or `()` for a page without
+    /// fields.
+    type Data: Input;
+
+    /// Whether the page submits its form, to [`submit`](Self::submit).
+    const HAS_SUBMIT: bool = false;
+
+    /// Whether the page has a discussion, as `#[halogen::page(.., discussions)]` gives it, which
+    /// everyone who may open the page reads and posts in (see [`crate::discussions`]).
+    const HAS_DISCUSSIONS: bool = false;
+
+    /// How wide the page's content is at most, as in `max_content_width = Width::Full` on
+    /// `#[halogen::page]`, or the panel's [`max_content_width`](crate::Panel::max_content_width).
+    const MAX_CONTENT_WIDTH: Option<Width> = None;
+
+    /// Whether the page needs the tenant's subscription, as `requires_tenant_subscription = true` on
+    /// `#[halogen::page]` says, or `= false` as an exception under the panel's
+    /// [`requires_tenant_subscription`](crate::Panel::requires_tenant_subscription). None follows the
+    /// panel.
+    const REQUIRES_TENANT_SUBSCRIPTION: Option<bool> = None;
+
+    /// The policy method that [`authorize`](Self::authorize) checks, as `#[halogen::page(policy = SettingsPolicy::view)]`
+    /// names it, which [`AnyPanel::abilities`](crate::AnyPanel::abilities) lists and
+    /// [`Panel::authorize_with`](crate::Panel::authorize_with) answers for. None for a page that
+    /// authorizes otherwise.
+    const ABILITY: Option<crate::PolicyAbility> = None;
+
+    /// Whether `user` may open the page, usually through a policy method. A user it denies neither
+    /// sees the page's item nor may open or submit the page, which is a `403` with the denial's message.
+    fn authorize(user: &Self::User) -> impl Future<Output = laravel::Result<Access>> + Send;
+
+    /// The page's form, built on `form`, as a resource's `form` builds on the form it is given.
+    fn components(form: Form<Self::Data>) -> Form<Self::Data>;
+
+    /// The data that the form starts from for `user`. `None`, by default, starts it from its fields'
+    /// defaults.
+    fn mount(user: &Self::User) -> impl Future<Output = laravel::Result<Option<Self::Data>>> + Send {
+        let _ = user;
+        async { Ok(None) }
+    }
+
+    /// The badge of its item for `user`, such as a count, which loads after the page: `None`, by
+    /// default, for no badge, or a future of the badge, which may still find none:
+    ///
+    /// ```ignore
+    /// fn navigation_badge(user: &User) -> Option<impl Future<Output = laravel::Result<Option<Badge>>> + Send> {
+    ///     Some(async move { Ok(Some(Badge::new(count(user).await?))) })
+    /// }
+    /// ```
+    fn navigation_badge(user: &Self::User) -> Option<impl Future<Output = laravel::Result<Option<Badge>>> + Send> {
+        let _ = user;
+        None::<std::future::Ready<laravel::Result<Option<Badge>>>>
+    }
+
+    /// The actions in the page's header, built on `actions`: `actions.add::<RegenerateApiToken>()`,
+    /// where `RegenerateApiToken` implements [`PageAction<Self>`](crate::action::PageAction). None by default.
+    fn header_actions(actions: PageActions<Self>) -> PageActions<Self>
+    where
+        Self: Sized,
+    {
+        actions
+    }
+
+    /// Handles the form's validated `data`: the toast that the result names, or else "Saved.", and the
+    /// page it leads to, or else the page itself. A client error such as `laravel::abort_with(409, "..")`
+    /// shows its message as a danger toast, and the form keeps what the user typed. It runs in a
+    /// database transaction when the panel's [`database_transactions`](crate::Panel::database_transactions)
+    /// is on, so that an error rolls back every query that it ran.
+    fn submit(user: &Self::User, data: Self::Data) -> impl Future<Output = laravel::Result<ActionResult>> + Send {
+        let _ = (user, data);
+        async { Err(laravel::abort(405)) }
+    }
+
+    /// Whether `user`, who may open the page, may also submit its form. A user it denies sees the
+    /// form read-only, without its submit button, under the denial's message, and a submit of theirs
+    /// is a `403` with that message. Every user who may open the page may submit it by default.
+    fn authorize_submit(user: &Self::User) -> impl Future<Output = laravel::Result<Access>> + Send {
+        let _ = user;
+        async { Ok(Access::allow()) }
+    }
+
+    /// Whether `user` may edit and delete the others' messages in the page's discussion. Nobody may
+    /// by default, and each author keeps their own.
+    fn moderate_discussion(user: &Self::User) -> impl Future<Output = laravel::Result<bool>> + Send {
+        let _ = user;
+        async { Ok(false) }
+    }
+
+    /// The page's heading and the title of its browser tab for `user`, with the data that `mount`
+    /// gave, when it gave some: its [`title`](PanelPage::title) by default.
+    fn heading(user: &Self::User, data: Option<&Self::Data>) -> String {
+        let _ = (user, data);
+        Self::title().text()
+    }
+
+    /// The line under the page's heading for `user`, with the data that `mount` gave: none by default.
+    fn subheading(user: &Self::User, data: Option<&Self::Data>) -> Option<String> {
+        let _ = (user, data);
+        None
+    }
+
+    /// The label of the form's submit button for `user`, with the data that `mount` gave, which says
+    /// what submitting does, such as "Register publication": "Save changes" by default.
+    fn submit_label(user: &Self::User, data: Option<&Self::Data>) -> Option<String> {
+        let _ = (user, data);
+        None
+    }
+
+    /// The widgets above the page's content, built on `widgets` as a dashboard's are:
+    /// `widgets.add::<NextMeetup>()`. Each shows to the users whom its `can_view` lets see it. None by
+    /// default.
+    fn header_widgets(widgets: Widgets<Self::User>) -> Widgets<Self::User> {
+        widgets
+    }
+
+    /// The widgets below the page's content, built on `widgets`. None by default.
+    fn footer_widgets(widgets: Widgets<Self::User>) -> Widgets<Self::User> {
+        widgets
+    }
+
+    /// The table under the page's form, if any: a resource's records through its own table, or the
+    /// rows of a [`TableSource`](crate::table::TableSource), such as a search engine's report. It is
+    /// built for each request.
+    fn table() -> Option<PageTable<Self::User>> {
+        None
+    }
+
+    /// The page's absolute URL, which follows the panel's path, for a link such as a sidebar item's
+    /// [`url_with`](crate::NavigationItem::url_with) or a notification's.
+    ///
+    /// # Errors
+    ///
+    /// Fails when no panel registers the page.
+    fn url() -> laravel::Result<String>
+    where
+        Self: Sized,
+    {
+        Self::url_in::<Admin>()
+    }
+
+    /// The page's absolute URL in the panel `W`, which registers it at a slug of its own with
+    /// [`Panel::page_with`](crate::Panel::page_with), as `CalendarPage::url_in::<Write>()`.
+    ///
+    /// # Errors
+    ///
+    /// Fails when the panel `W` doesn't register the page.
+    fn url_in<W: PanelId>() -> laravel::Result<String>
+    where
+        Self: Sized,
+    {
+        crate::http::page_url::<Self, W>()
+    }
+}
+
+/// The page `P` with its form, its header actions and its widgets.
+pub(crate) struct Registered<P: Page> {
+    /// The page's path under the panel.
+    path: String,
+    /// How the panel shows it.
+    options: PageOptions<P::User>,
+    /// Adds its routes, as the panel's handlers that it was registered with.
+    routes: fn(&Self, &mut Router),
+    form: Form<P::Data>,
+    actions: PageActions<P>,
+    header_widgets: Vec<WidgetConfiguration<P::User>>,
+    footer_widgets: Vec<WidgetConfiguration<P::User>>,
+}
+
+impl<P: Page> Registered<P> {
+    /// The page's heading for `user`, with the data that `mount` gave: the panel's title for it, or
+    /// else the page's heading.
+    pub(crate) fn heading(&self, user: &P::User, data: Option<&P::Data>) -> String {
+        self.options
+            .title
+            .as_ref()
+            .map_or_else(|| P::heading(user, data), Label::text)
+    }
+
+    /// Builds the page's form for the panel `I`, which shows it as `options` say.
+    pub(crate) fn new<I: PanelId>(options: PageOptions<P::User>) -> Self {
+        Self {
+            path: options.path(P::SLUG, P::CLUSTER),
+            options,
+            routes: Self::add_routes::<I>,
+            form: P::components(Form::new()),
+            actions: P::header_actions(PageActions::new()),
+            header_widgets: P::header_widgets(Widgets::new()).into_vec(),
+            footer_widgets: P::footer_widgets(Widgets::new()).into_vec(),
+        }
+    }
+
+    /// Adds the page's routes, to the handlers of the panel `I`.
+    fn add_routes<I: PanelId>(&self, route: &mut Router) {
+        crate::http::routes::schema_page_routes::<P, I>(route, &format!("/{}", self.path));
+    }
+
+    /// What keeps the page from booting, each naming the page `name`: its fields' conditions read one
+    /// another in a cycle, a field needs what a page hasn't (see [`field_problems`]), a widget in both
+    /// its header and its footer, or placed on a resource's page, or a table that its source can't
+    /// fill.
+    pub(crate) fn problems(&self, name: &str) -> Vec<String> {
+        let mut problems = Vec::new();
+        for widget in &self.header_widgets {
+            if self.footer_widgets.iter().any(|below| below.name() == widget.name()) {
+                problems.push(format!(
+                    "{name} shows the widget `{}` in both its header and its footer, whose data would share one prop",
+                    widget.name(),
+                ));
+            }
+        }
+        for widget in self.header_widgets.iter().chain(&self.footer_widgets) {
+            if !widget.pages().is_empty() {
+                problems.push(format!(
+                    "{name}'s widget `{}` is placed on a resource's page with `on`, but a page shows each of its \
+                     widgets: leave `on` to a resource's header and footer widgets",
+                    widget.name(),
+                ));
+            }
+        }
+        if let Some(table) = P::table() {
+            problems.extend(table.problems(&format!("{name}'s table")));
+        }
+        if let Err(error) = self.form.check(&[]) {
+            problems.push(format!("{name}'s form: {error}"));
+        }
+        if !P::HAS_SUBMIT {
+            problems.extend(live_fields_problem(&self.form, &format!("{name}'s read-only form")));
+            problems.extend(after_validation_problem(
+                &self.form,
+                &format!("{name}'s read-only form"),
+            ));
+        }
+        problems.extend(form_action::problems::<P::User>(
+            &format!("{name}'s form"),
+            &self.form.actions().collect::<Vec<_>>(),
+        ));
+        if !P::HAS_SUBMIT {
+            problems.extend(form_action::form_actions_problem(
+                &self.form,
+                &format!("{name}'s read-only form"),
+            ));
+        }
+        problems.extend(field_problems(name, &self.form));
+        problems
+    }
+
+    pub(crate) fn form(&self) -> &Form<P::Data> {
+        &self.form
+    }
+
+    pub(crate) fn actions(&self) -> &PageActions<P> {
+        &self.actions
+    }
+
+    /// The page's schema, with every field of its form.
+    pub(crate) fn schema(&self) -> schema::Page {
+        schema::Page {
+            v: Version,
+            slug: self.path.clone(),
+            title: self.options.title_or(P::title).text(),
+            subheading: None,
+            form: self.form.to_schema(),
+            submit: P::HAS_SUBMIT,
+            submit_label: None,
+            submit_denial: None,
+            header_actions: self.actions.to_schema(),
+            max_content_width: P::MAX_CONTENT_WIDTH,
+        }
+    }
+
+    pub(crate) fn header_widgets(&self) -> &[WidgetConfiguration<P::User>] {
+        &self.header_widgets
+    }
+
+    pub(crate) fn footer_widgets(&self) -> &[WidgetConfiguration<P::User>] {
+        &self.footer_widgets
+    }
+
+    /// The operation of the page's form: a page that `submits` for the user edits the data that `mount`
+    /// gave, or creates it from its fields' defaults, and one that doesn't shows it read-only.
+    pub(crate) fn operation(mounted: bool, submits: bool) -> Operation {
+        match (P::HAS_SUBMIT && submits, mounted) {
+            (false, _) => Operation::View,
+            (true, true) => Operation::Edit,
+            (true, false) => Operation::Create,
+        }
+    }
+
+    /// Validates `user`'s `input` against the form, as a resource's save does, with the `unique` rules
+    /// of the columns that its fields' `unique_in` name, checks that each relationship select chooses
+    /// one of the records that it offers `user` in `panel`, stores the uploads that its file fields
+    /// submit, and decodes it into the page's data, with the files that settle once the submit's
+    /// transaction ends. `mounted` is the data that the form started from, whose values the fields that the
+    /// user may not change keep, whose choices its relationship selects may keep, and whose paths its
+    /// file fields may keep. A Precognition request stops once its fields are valid.
+    pub(crate) async fn validate(
+        &self,
+        panel: &AnyPanel<P::User>,
+        user: &P::User,
+        input: Map<String, Value>,
+        mounted: Option<Map<String, Value>>,
+    ) -> laravel::Result<(P::Data, StoredFiles)> {
+        let operation = Self::operation(mounted.is_some(), true);
+        let rules = laravel::validation::Rules::new();
+        let validated = FormInput::validate(
+            &self.form,
+            operation,
+            user,
+            input,
+            mounted.as_ref(),
+            rules,
+            &[],
+            &[],
+            unique_in(&self.form, None),
+        )
+        .await?;
+        let related = related_resources(panel, &self.form);
+        validated
+            .check_relationships(&self.form, user, &related, mounted.as_ref(), None)
+            .await?;
+        validated
+            .stop_precognition_after_step(&self.form, operation, user)
+            .await?;
+        let mut values = validated.into_values();
+        let stored = mounted.clone().map(Value::Object);
+        let files = store_files(
+            &self.form,
+            &UploadTarget::Page(self.path.clone()),
+            &mut values,
+            stored.as_ref(),
+            None,
+            &ItemKeys::default(),
+        )
+        .await?;
+        for (name, value) in mounted.into_iter().flatten() {
+            values.entry(name).or_insert(value);
+        }
+        match P::Data::decode(values) {
+            Ok(data) => Ok((data, files)),
+            Err(error) => {
+                files.discard().await;
+                Err(error)
+            }
+        }
+    }
+}
+
+impl<P: Page> AnyPage<P::User> for Registered<P> {
+    fn page_type(&self) -> TypeId {
+        TypeId::of::<P>()
+    }
+
+    fn as_any(&self) -> &dyn Any {
+        self
+    }
+
+    fn slug(&self) -> &str {
+        &self.path
+    }
+
+    fn navigation(&self) -> Option<Navigation> {
+        navigation::<P>().map(|navigation| self.options.navigation(navigation))
+    }
+
+    fn navigation_badge<'a>(&'a self, user: &'a P::User) -> Option<BoxFuture<'a, Option<Badge>>> {
+        self.options
+            .badge(user)
+            .or_else(|| P::navigation_badge(user).map(|badge| Box::pin(badge) as BoxFuture<'a, Option<Badge>>))
+    }
+
+    fn can_access<'a>(&'a self, user: &'a P::User) -> BoxFuture<'a, bool> {
+        Box::pin(async move { Ok(P::authorize(user).await?.allowed()) })
+    }
+
+    fn authorize<'a>(&'a self, user: &'a P::User) -> BoxFuture<'a, Access> {
+        Box::pin(P::authorize(user))
+    }
+
+    fn ability(&self) -> Option<crate::PolicyAbility> {
+        P::ABILITY
+    }
+
+    fn has_discussions(&self) -> bool {
+        P::HAS_DISCUSSIONS
+    }
+
+    fn requires_tenant_subscription(&self) -> Option<bool> {
+        P::REQUIRES_TENANT_SUBSCRIPTION
+    }
+
+    fn can_moderate_discussion<'a>(&'a self, user: &'a P::User) -> BoxFuture<'a, bool> {
+        Box::pin(P::moderate_discussion(user))
+    }
+
+    fn header_actions(&self) -> &dyn Any {
+        &self.actions
+    }
+
+    fn upload_rules<'a>(
+        &'a self,
+        user: &'a P::User,
+        action: Option<&'a str>,
+        path: &'a str,
+    ) -> BoxFuture<'a, FileRules> {
+        Box::pin(async move {
+            P::authorize(user).await?.authorize()?;
+            if let Some(action) = action {
+                return self.actions.upload_rules(user, action, path).await;
+            }
+            if !P::HAS_SUBMIT {
+                return Err(laravel::abort(404));
+            }
+            P::authorize_submit(user).await?.authorize()?;
+            let operation = Self::operation(P::mount(user).await?.is_some(), true);
+            let fields: Vec<_> = self.form.fields().collect();
+            upload_rules(&fields, &self.form.access(user).await?, path, operation)
+        })
+    }
+
+    fn related_models(&self) -> Vec<(&'static str, TypeId)> {
+        related_models(&self.form)
+    }
+
+    fn table_model(&self) -> Option<TypeId> {
+        P::table().and_then(|table| table.model())
+    }
+
+    fn cluster(&self) -> Option<ClusterInfo> {
+        self.options.cluster_or(P::CLUSTER)
+    }
+
+    fn routes(&self, route: &mut Router) {
+        (self.routes)(self, route);
+    }
+}

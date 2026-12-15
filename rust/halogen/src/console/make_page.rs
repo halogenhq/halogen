@@ -379,6 +379,7 @@ mod tests {
         .unwrap();
 
         let page = project.read("src/admin/pages/sales_reports.rs");
+        assert!(page.contains("impl PanelPage for SalesReportsPage {"), "{page}");
         assert!(page.contains("impl CustomPage for SalesReportsPage {"), "{page}");
         assert!(page.contains(r#"const COMPONENT: &'static str = "SalesReports";"#));
         assert!(page.contains(r#"const SLUG: &'static str = "sales-reports";"#));

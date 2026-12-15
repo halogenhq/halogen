@@ -47,14 +47,14 @@ struct Board;
 impl PanelPage for Board {
     type User = User;
     const SLUG: &'static str = "board";
-}
-
-impl Page for Board {
-    type Data = ();
 
     fn title() -> halogen::i18n::Label {
         "Board".into()
     }
+}
+
+impl Page for Board {
+    type Data = ();
     const HAS_DISCUSSIONS: bool = true;
 
     async fn authorize(_user: &User) -> laravel::Result<Access> {

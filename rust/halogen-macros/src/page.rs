@@ -1,7 +1,9 @@
 //! `#[halogen::page]` on an `impl halogen::Page` or an `impl halogen::RecordPage`: the attribute
-//! declares the page's struct and adds to the `impl` what it derives from its arguments and the
-//! `impl`'s names, its slug, title, ability and data, which the compiler checks with the rest of the
-//! `impl` against the trait.
+//! declares the page's struct, implements a schema page's `halogen::PanelPage` from its arguments,
+//! its user, slug, cluster, title and sidebar item, and adds to the `impl` what it derives from its
+//! arguments and the `impl`'s names, its data, ability and settings, which the compiler checks with
+//! the rest of the `impl` against the trait. A record page takes its slug, title and item of the
+//! record's sub-navigation in its `impl`.
 
 use halogen_schema::names;
 use proc_macro2::{Span, TokenStream};
@@ -234,9 +236,9 @@ impl Args {
 
 /// Expands `#[halogen::page]` on `block`, an `impl halogen::Page` or `impl halogen::RecordPage`:
 /// declares the page's unit struct, adds to the `impl` what the arguments and its names give, and
-/// for a schema page implements `halogen::PanelPage`. A page generic over the host's user, as
-/// `impl<U: BoardUser> halogen::Page for BoardPage<U>` is, declares its struct with the block's
-/// generics, and its `PanelPage` takes them too.
+/// for a schema page implements `halogen::PanelPage`, which holds its title and sidebar item. A page
+/// generic over the host's user, as `impl<U: BoardUser> halogen::Page for BoardPage<U>` is, declares
+/// its struct with the block's generics, and its `PanelPage` takes them too.
 pub(crate) fn expand(args: TokenStream, item: TokenStream) -> syn::Result<TokenStream> {
     let mut block: ItemImpl = syn::parse2(item)?;
     let record = matches!(
@@ -247,6 +249,9 @@ pub(crate) fn expand(args: TokenStream, item: TokenStream) -> syn::Result<TokenS
     let args = Args::parse(args, record)?;
     let (page, user_parameter) = generic_self_type(&block, "#[halogen::page]", hooks, "SettingsPage")?;
     let page = page.clone();
+    if !record {
+        panel_page_items_stay_out(&block)?;
+    }
     let user = match (&user_parameter, &args.user) {
         (Some(parameter), Some(user)) => {
             return Err(syn::Error::new_spanned(
@@ -268,12 +273,7 @@ pub(crate) fn expand(args: TokenStream, item: TokenStream) -> syn::Result<TokenS
         return Ok(quote!(#declared #block));
     }
     let slug = slug(&args, &page)?;
-    let cluster = args.cluster.as_ref().map(|cluster| {
-        quote_spanned!(cluster.span()=>
-            const CLUSTER: ::core::option::Option<::halogen::cluster::ClusterInfo> =
-                ::core::option::Option::Some(::halogen::cluster::ClusterInfo::of::<#cluster>());
-        )
-    });
+    let items = panel_items(&args, &page);
     let (generics, self_ty) = (&block.generics, &block.self_ty);
     let where_clause = &generics.where_clause;
     Ok(quote! {
@@ -283,10 +283,113 @@ pub(crate) fn expand(args: TokenStream, item: TokenStream) -> syn::Result<TokenS
             type User = #user;
 
             const SLUG: &'static str = #slug;
-            #cluster
+            #items
         }
 
         #block
+    })
+}
+
+/// Refuses a schema page's `fn title` or `fn navigation_label` in its `impl Page`: each is an item
+/// of the page's `PanelPage`, which its argument sets.
+fn panel_page_items_stay_out(block: &ItemImpl) -> syn::Result<()> {
+    for item in &block.items {
+        let ImplItem::Fn(function) = item else {
+            continue;
+        };
+        let name = function.sig.ident.to_string();
+        if matches!(name.as_str(), "title" | "navigation_label") {
+            return Err(syn::Error::new_spanned(
+                &function.sig.ident,
+                format!("`{name}` is the page's `PanelPage` item: set it with `{name} = ..` on `#[halogen::page]`"),
+            ));
+        }
+    }
+    Ok(())
+}
+
+/// The items of a schema page's `PanelPage` besides its user and slug: its cluster, its title, the
+/// argument or else the type's name in words, and its sidebar item's settings.
+fn panel_items(args: &Args, page: &syn::Ident) -> TokenStream {
+    let cluster = args.cluster.as_ref().map(|cluster| {
+        quote_spanned!(cluster.span()=>
+            const CLUSTER: ::core::option::Option<::halogen::cluster::ClusterInfo> =
+                ::core::option::Option::Some(::halogen::cluster::ClusterInfo::of::<#cluster>());
+        )
+    });
+    let title = title(args, page);
+    let navigation_label = navigation_label(args);
+    let navigation_icon = navigation_icon(args);
+    let navigation_group = args.navigation_group.as_ref().map(|group| {
+        quote_spanned!(group.span()=>
+            const NAVIGATION_GROUP: ::core::option::Option<&'static (dyn ::halogen::HasLabel + ::core::marker::Sync)> =
+                ::core::option::Option::Some(&#group);
+        )
+    });
+    let navigation_sort = args
+        .navigation_sort
+        .as_ref()
+        .map(|sort| quote!(const NAVIGATION_SORT: ::core::option::Option<i32> = ::core::option::Option::Some(#sort);));
+    let navigation_parent_item = args.navigation_parent_item.as_ref().map(|parent| {
+        quote_spanned!(parent.span()=>
+            const NAVIGATION_PARENT_ITEM: ::core::option::Option<::halogen::NavigationParent> =
+                ::core::option::Option::Some(::halogen::NavigationParent::of::<#parent>());
+        )
+    });
+    let navigation_active_icon = args.navigation_active_icon.as_ref().map(|icon| {
+        quote_spanned!(icon.span()=>
+            const NAVIGATION_ACTIVE_ICON: ::core::option::Option<::halogen::Icon> = ::core::option::Option::Some(#icon);
+        )
+    });
+    let hidden = (!args.navigation).then(|| {
+        quote!(
+            const SHOULD_REGISTER_NAVIGATION: bool = false;
+        )
+    });
+    quote! {
+        #cluster
+        #navigation_icon
+        #navigation_group
+        #navigation_sort
+        #navigation_parent_item
+        #navigation_active_icon
+        #hidden
+        #title
+        #navigation_label
+    }
+}
+
+/// `fn title()`: the `title` argument, words or a catalog's key, or else the type's name without
+/// `Page` in words.
+fn title(args: &Args, page: &syn::Ident) -> TokenStream {
+    let title = match &args.title {
+        Some(title) => title.to_token_stream(),
+        None => LitStr::new(&names::headline(&base_name(page)), page.span()).to_token_stream(),
+    };
+    quote! {
+        fn title() -> ::halogen::i18n::Label {
+            ::core::convert::Into::into(#title)
+        }
+    }
+}
+
+/// `fn navigation_label()` from the `navigation_label` argument, if it has one.
+fn navigation_label(args: &Args) -> Option<TokenStream> {
+    args.navigation_label.as_ref().map(|label| {
+        quote! {
+            fn navigation_label() -> ::halogen::i18n::Label {
+                ::core::convert::Into::into(#label)
+            }
+        }
+    })
+}
+
+/// `NAVIGATION_ICON` from the `navigation_icon` argument, if it has one.
+fn navigation_icon(args: &Args) -> Option<TokenStream> {
+    args.navigation_icon.as_ref().map(|icon| {
+        quote_spanned!(icon.span()=>
+            const NAVIGATION_ICON: ::core::option::Option<::halogen::Icon> = ::core::option::Option::Some(#icon);
+        )
     })
 }
 
@@ -307,10 +410,11 @@ fn base_name(page: &syn::Ident) -> String {
     }
 }
 
-/// What the attribute adds to the `impl` of `page`: its data and its title unless the `impl` writes
-/// them, the settings that its arguments give, the ability and `authorize` that `policy` names, and
-/// `HAS_SUBMIT` with `submit`. A record page also takes its resource and its slug, and a schema page
-/// its sidebar's settings and its discussion.
+/// What the attribute adds to the `impl` of `page`: its data unless the `impl` writes it, the
+/// settings that its arguments give, the ability and `authorize` that `policy` names, and
+/// `HAS_SUBMIT` with `submit`. A record page also takes its resource, its slug, its title unless the
+/// `impl` writes it and its item of the record's sub-navigation, and a schema page its subscription
+/// and its discussion.
 fn added_items(args: &Args, block: &ItemImpl, page: &syn::Ident, record: bool) -> syn::Result<Vec<ImplItem>> {
     let function = |name: &str| {
         block.items.iter().find_map(|item| match item {
@@ -338,29 +442,6 @@ fn added_items(args: &Args, block: &ItemImpl, page: &syn::Ident, record: bool) -
             Some(quote!(type Data = #data;))
         }
     };
-    let title = function("title").is_none().then(|| {
-        let title = match &args.title {
-            Some(title) => title.to_token_stream(),
-            None => LitStr::new(&names::headline(&base_name(page)), page.span()).to_token_stream(),
-        };
-        quote! {
-            fn title() -> ::halogen::i18n::Label {
-                ::core::convert::Into::into(#title)
-            }
-        }
-    });
-    let navigation_label = args.navigation_label.as_ref().map(|label| {
-        quote! {
-            fn navigation_label() -> ::halogen::i18n::Label {
-                ::core::convert::Into::into(#label)
-            }
-        }
-    });
-    let navigation_icon = args.navigation_icon.as_ref().map(|icon| {
-        quote_spanned!(icon.span()=>
-            const NAVIGATION_ICON: ::core::option::Option<::halogen::Icon> = ::core::option::Option::Some(#icon);
-        )
-    });
     let max_content_width = args.max_content_width.as_ref().map(|width| {
         quote_spanned!(width.span()=>
             const MAX_CONTENT_WIDTH: ::core::option::Option<::halogen::Width> = ::core::option::Option::Some(#width);
@@ -371,10 +452,13 @@ fn added_items(args: &Args, block: &ItemImpl, page: &syn::Ident, record: bool) -
             const HAS_SUBMIT: bool = true;
         )
     });
-    let common = quote!(#data #title #navigation_label #navigation_icon #max_content_width #has_submit);
+    let common = quote!(#data #max_content_width #has_submit);
     let items = match (record, &args.resource) {
         (true, Some(resource)) => {
             let slug = slug(args, page)?;
+            let title = function("title").is_none().then(|| title(args, page));
+            let navigation_label = navigation_label(args);
+            let navigation_icon = navigation_icon(args);
             let authorize = args.policy.as_ref().map(|policy| {
                 quote_spanned! {policy.span()=>
                     fn authorize(
@@ -389,6 +473,9 @@ fn added_items(args: &Args, block: &ItemImpl, page: &syn::Ident, record: bool) -
                 type Resource = #resource;
                 const SLUG: &'static str = #slug;
                 #common
+                #navigation_icon
+                #title
+                #navigation_label
                 #authorize
             }
         }
@@ -397,30 +484,9 @@ fn added_items(args: &Args, block: &ItemImpl, page: &syn::Ident, record: bool) -
     Ok(syn::parse2::<ItemImpl>(quote!(impl Page { #items }))?.items)
 }
 
-/// What a schema page adds to `common`: its sidebar's settings, its subscription, its discussion and
-/// the ability that its policy names.
+/// What a schema page adds to `common`: its subscription, its discussion and the ability that its
+/// policy names.
 fn schema_items(args: &Args, common: TokenStream) -> TokenStream {
-    let navigation_group = args.navigation_group.as_ref().map(|group| {
-        quote_spanned!(group.span()=>
-            const NAVIGATION_GROUP: ::core::option::Option<&'static (dyn ::halogen::HasLabel + ::core::marker::Sync)> =
-                ::core::option::Option::Some(&#group);
-        )
-    });
-    let navigation_sort = args
-        .navigation_sort
-        .as_ref()
-        .map(|sort| quote!(const NAVIGATION_SORT: ::core::option::Option<i32> = ::core::option::Option::Some(#sort);));
-    let navigation_parent_item = args.navigation_parent_item.as_ref().map(|parent| {
-        quote_spanned!(parent.span()=>
-            const NAVIGATION_PARENT_ITEM: ::core::option::Option<::halogen::NavigationParent> =
-                ::core::option::Option::Some(::halogen::NavigationParent::of::<#parent>());
-        )
-    });
-    let navigation_active_icon = args.navigation_active_icon.as_ref().map(|icon| {
-        quote_spanned!(icon.span()=>
-            const NAVIGATION_ACTIVE_ICON: ::core::option::Option<::halogen::Icon> = ::core::option::Option::Some(#icon);
-        )
-    });
     let requires_tenant_subscription = args.requires_tenant_subscription.as_ref().map(|required| {
         quote_spanned!(required.span()=>
             const REQUIRES_TENANT_SUBSCRIPTION: ::core::option::Option<bool> = ::core::option::Option::Some(#required);
@@ -431,7 +497,6 @@ fn schema_items(args: &Args, common: TokenStream) -> TokenStream {
             const HAS_DISCUSSIONS: bool = true;
         )
     });
-    let should_register_navigation = args.navigation;
     let policy = args
         .policy
         .as_ref()
@@ -463,11 +528,6 @@ fn schema_items(args: &Args, common: TokenStream) -> TokenStream {
     };
     quote! {
         #common
-        const SHOULD_REGISTER_NAVIGATION: bool = #should_register_navigation;
-        #navigation_group
-        #navigation_sort
-        #navigation_parent_item
-        #navigation_active_icon
         #requires_tenant_subscription
         #discussions
         #authorize
@@ -526,18 +586,22 @@ mod tests {
         )
         .unwrap()
         .to_string();
+        let (panel_page, page) = tokens.split_once("impl halogen :: Page for SettingsPage").unwrap();
         for expected in [
             "pub struct SettingsPage ;",
             "impl :: halogen :: PanelPage for SettingsPage",
             "type User = crate :: models :: User ;",
             "const SLUG : & 'static str = \"settings\" ;",
-            "impl halogen :: Page for SettingsPage",
-            "type Data = Settings ;",
             "fn title () -> :: halogen :: i18n :: Label",
-            "const HAS_SUBMIT : bool = true ;",
+            "\"Settings\"",
         ] {
-            assert!(tokens.contains(expected), "{expected} in {tokens}");
+            assert!(panel_page.contains(expected), "{expected} in {panel_page}");
         }
+        for expected in ["type Data = Settings ;", "const HAS_SUBMIT : bool = true ;"] {
+            assert!(page.contains(expected), "{expected} in {page}");
+        }
+        assert!(!page.contains("fn title"), "{page}");
+        assert!(!tokens.contains("SHOULD_REGISTER_NAVIGATION"), "{tokens}");
         assert!(!tokens.contains("fn mount"), "{tokens}");
         assert!(!tokens.contains("MAX_CONTENT_WIDTH"), "{tokens}");
         assert!(!tokens.contains("transaction"), "{tokens}");
@@ -555,16 +619,12 @@ mod tests {
     }
 
     #[test]
-    fn the_impls_own_data_and_title_stand() {
+    fn the_impls_own_data_stands() {
         let tokens = expand(
             quote!(policy = SettingsPolicy::view),
             quote!(
                 impl halogen::Page for SettingsPage {
                     type Data = Settings;
-
-                    fn title() -> Label {
-                        Label::from("Site settings")
-                    }
 
                     fn components(form: Form<Settings>) -> Form<Settings> {
                         form
@@ -575,7 +635,67 @@ mod tests {
         .unwrap()
         .to_string();
         assert_eq!(tokens.matches("type Data").count(), 1, "{tokens}");
-        assert_eq!(tokens.matches("fn title").count(), 1, "{tokens}");
+    }
+
+    #[test]
+    fn a_schema_pages_title_is_an_argument() {
+        let tokens = expand(
+            quote!(
+                policy = SettingsPolicy::view,
+                title = Forge::SiteSettings,
+                navigation_label = "Site",
+                navigation_icon = Icon::Settings,
+                navigation_group = Desk::Administration,
+                navigation_sort = 2,
+                navigation = false
+            ),
+            quote!(
+                impl halogen::Page for SettingsPage {
+                    fn components(form: Form<()>) -> Form<()> {
+                        form
+                    }
+                }
+            ),
+        )
+        .unwrap()
+        .to_string();
+        let (panel_page, page) = tokens.split_once("impl halogen :: Page for SettingsPage").unwrap();
+        for expected in [
+            ":: core :: convert :: Into :: into (Forge :: SiteSettings)",
+            "fn navigation_label () -> :: halogen :: i18n :: Label",
+            "const NAVIGATION_ICON : :: core :: option :: Option < :: halogen :: Icon > = :: core :: option :: \
+             Option :: Some (Icon :: Settings)",
+            "Some (& Desk :: Administration)",
+            "const NAVIGATION_SORT",
+            "const SHOULD_REGISTER_NAVIGATION : bool = false ;",
+        ] {
+            assert!(panel_page.contains(expected), "{expected} in {panel_page}");
+        }
+        assert!(!page.contains("NAVIGATION"), "{page}");
+
+        for name in ["title", "navigation_label"] {
+            let function = syn::Ident::new(name, Span::call_site());
+            let error = expand(
+                quote!(policy = SettingsPolicy::view),
+                quote!(
+                    impl halogen::Page for SettingsPage {
+                        fn #function() -> Label {
+                            Label::from("Site settings")
+                        }
+
+                        fn components(form: Form<()>) -> Form<()> {
+                            form
+                        }
+                    }
+                ),
+            )
+            .unwrap_err()
+            .to_string();
+            assert_eq!(
+                error,
+                format!("`{name}` is the page's `PanelPage` item: set it with `{name} = ..` on `#[halogen::page]`")
+            );
+        }
     }
 
     #[test]

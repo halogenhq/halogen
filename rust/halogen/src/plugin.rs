@@ -1054,16 +1054,20 @@ mod tests {
 
     struct ReportsPage;
 
-    impl CustomPage for ReportsPage {
+    impl crate::PanelPage for ReportsPage {
         type User = User;
+        const SLUG: &'static str = "reports";
+
+        fn title() -> crate::i18n::Label {
+            "Reports".into()
+        }
+    }
+
+    impl CustomPage for ReportsPage {
         type Props = ();
         type Query = ();
 
         const COMPONENT: &'static str = "Reports";
-        const SLUG: &'static str = "reports";
-        fn title() -> crate::i18n::Label {
-            "Reports".into()
-        }
 
         async fn authorize(_user: &User) -> laravel::Result<Access> {
             Ok(Access::allow())

@@ -12,6 +12,7 @@ use laravel::prelude::*;
 use crate::PanelId;
 use crate::form::FileRules;
 use crate::http::PanelUser;
+use crate::i18n::Label;
 use crate::navigation::Badge;
 use crate::page::{AnyPage, Navigation};
 use crate::panel::AnyPanel;
@@ -24,29 +25,41 @@ use crate::{HasLabel, Panel};
 /// `/admin/website/redirects`, start their breadcrumbs with the cluster's, and show the cluster's
 /// sub-navigation, an item for each of them that the user may open.
 ///
-/// `#[halogen::cluster]` implements it for a unit struct, which a resource joins with
-/// `#[halogen::resource(cluster = WebsiteCluster)]` and a page with
-/// `#[halogen::page(cluster = WebsiteCluster)]`:
+/// `#[derive(halogen::Cluster)]` implements it for a unit struct, with its `#[cluster(..)]`, which a
+/// resource joins with `#[halogen::resource(cluster = WebsiteCluster)]`, a schema page with
+/// `#[halogen::page(cluster = WebsiteCluster)]`, and a custom page or a dashboard with its
+/// [`PanelPage::CLUSTER`](crate::PanelPage::CLUSTER):
 ///
 /// ```ignore
-/// #[halogen::cluster(navigation_icon = Icon::Globe, navigation_group = Desk::Administration)]
+/// #[derive(halogen::Cluster)]
+/// #[cluster(navigation_icon = Icon::Globe, navigation_group = Desk::Administration)]
 /// pub struct WebsiteCluster;
 /// ```
+///
+/// Its title and its navigation item's settings have the names and types of a page's.
 #[diagnostic::on_unimplemented(
     message = "`{Self}` isn't a cluster",
     label = "no `impl halogen::Cluster` for this type",
-    note = "add `#[halogen::cluster]` to a unit struct, as in `#[halogen::cluster] pub struct WebsiteCluster;`"
+    note = "derive it on a unit struct, as in `#[derive(halogen::Cluster)] pub struct WebsiteCluster;`"
 )]
 pub trait Cluster: Send + Sync + 'static {
     /// The cluster's path segment under the panel, which its resources' and pages' paths start with,
     /// such as `website`.
     const SLUG: &'static str;
 
-    /// The cluster's name, such as "Website".
-    const TITLE: &'static str;
+    /// The cluster's name, such as "Website": words, or a key of a
+    /// [`Catalog`](crate::i18n::Catalog), which resolves in the request's locale.
+    fn title() -> Label;
 
     /// The label of its navigation item, its title unless set.
-    const NAVIGATION_LABEL: &'static str = Self::TITLE;
+    fn navigation_label() -> Label {
+        Self::title()
+    }
+
+    /// The breadcrumb that the pages of its resources and pages start with, its title unless set.
+    fn breadcrumb() -> Label {
+        Self::title()
+    }
 
     /// The icon of its navigation item, if any.
     const NAVIGATION_ICON: Option<Icon> = None;
@@ -56,9 +69,6 @@ pub trait Cluster: Send + Sync + 'static {
 
     /// Its item's place in its group, lowest first.
     const NAVIGATION_SORT: Option<i32> = None;
-
-    /// The breadcrumb that the pages of its resources and pages start with, its title unless set.
-    const BREADCRUMB: &'static str = Self::TITLE;
 }
 
 /// The cluster that a resource or a page joins, with its type erased, which
@@ -69,11 +79,11 @@ pub struct ClusterInfo {
     type_id: fn() -> TypeId,
     name: fn() -> &'static str,
     pub(crate) slug: &'static str,
-    pub(crate) navigation_label: &'static str,
+    navigation_label: fn() -> Label,
+    breadcrumb: fn() -> Label,
     pub(crate) navigation_icon: Option<Icon>,
     pub(crate) navigation_group: Option<&'static (dyn HasLabel + Sync)>,
     pub(crate) navigation_sort: Option<i32>,
-    pub(crate) breadcrumb: &'static str,
 }
 
 impl ClusterInfo {
@@ -83,11 +93,11 @@ impl ClusterInfo {
             type_id: TypeId::of::<C>,
             name: std::any::type_name::<C>,
             slug: C::SLUG,
-            navigation_label: C::NAVIGATION_LABEL,
+            navigation_label: C::navigation_label,
+            breadcrumb: C::breadcrumb,
             navigation_icon: C::NAVIGATION_ICON,
             navigation_group: C::NAVIGATION_GROUP,
             navigation_sort: C::NAVIGATION_SORT,
-            breadcrumb: C::BREADCRUMB,
         }
     }
 
@@ -107,11 +117,16 @@ impl ClusterInfo {
         format!("{}/{slug}", self.slug)
     }
 
+    /// The label of its navigation item, in the request's locale.
+    pub(crate) fn navigation_label(&self) -> Label {
+        (self.navigation_label)()
+    }
+
     /// The breadcrumb that the pages of its members start with, which leads to the cluster's first
     /// member that the user may open.
     pub(crate) fn breadcrumb<U: PanelUser>(&self, panel: &AnyPanel<U>) -> schema::Breadcrumb {
         schema::Breadcrumb {
-            title: self.breadcrumb.to_owned(),
+            title: (self.breadcrumb)().text(),
             url: Some(panel.url(&format!("/{}", self.slug))),
         }
     }
@@ -193,7 +208,7 @@ impl<U: PanelUser> AnyPage<U> for RegisteredCluster<U> {
 
     fn navigation(&self) -> Option<Navigation> {
         Some(Navigation {
-            label: self.info.navigation_label.into(),
+            label: self.info.navigation_label(),
             icon: self.info.navigation_icon,
             group: self.info.navigation_group,
             sort: self.info.navigation_sort,
@@ -474,7 +489,8 @@ pub(crate) fn problems<U: 'static>(panel: &AnyPanel<U>) -> Vec<String> {
             )),
             Some(_) => {}
             None => {
-                if cluster.navigation_label.trim().is_empty() || cluster.breadcrumb.trim().is_empty() {
+                let blank = |label: fn() -> Label| label().text().trim().is_empty();
+                if blank(cluster.navigation_label) || blank(cluster.breadcrumb) {
                     problems.push(format!(
                         "the cluster `{}` has an empty label: give it a title",
                         cluster.name()
@@ -529,8 +545,14 @@ mod tests {
 
     impl Cluster for WebsiteCluster {
         const SLUG: &'static str = "website";
-        const TITLE: &'static str = "Website";
-        const BREADCRUMB: &'static str = "Site";
+
+        fn title() -> Label {
+            "Website".into()
+        }
+
+        fn breadcrumb() -> Label {
+            "Site".into()
+        }
     }
 
     #[test]
@@ -538,8 +560,8 @@ mod tests {
         let cluster = ClusterInfo::of::<WebsiteCluster>();
         assert_eq!(cluster.path("redirects"), "website/redirects");
         assert_eq!(cluster.name(), "WebsiteCluster");
-        assert_eq!(cluster.navigation_label, "Website");
-        assert_eq!(cluster.breadcrumb, "Site");
+        assert_eq!(cluster.navigation_label().text(), "Website");
+        assert_eq!((cluster.breadcrumb)().text(), "Site");
         assert_eq!(cluster.type_id(), TypeId::of::<WebsiteCluster>());
     }
 }

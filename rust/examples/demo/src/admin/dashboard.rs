@@ -2,6 +2,7 @@ use std::time::Duration;
 
 use halogen::action::{PageAction, PageActions};
 use halogen::form::{DateRangePicker, Form, Select};
+use halogen::i18n::Label;
 use halogen::widgets::{ContainerSize, Widgets};
 use halogen::{Action, ActionDefinition, ActionResult, Dashboard, Icon, PanelPage};
 use laravel::auth::Access;
@@ -97,18 +98,25 @@ pub struct AudienceDashboard;
 
 impl PanelPage for AudienceDashboard {
     type User = User;
+
     const SLUG: &'static str = "audience";
+    const NAVIGATION_ICON: Option<Icon> = Some(Icon::ChartLine);
+    const NAVIGATION_GROUP: Option<&'static (dyn halogen::HasLabel + Sync)> = Some(&Desk::Audience);
+    const NAVIGATION_SORT: Option<i32> = Some(0);
+
+    fn title() -> Label {
+        "Audience".into()
+    }
+
+    // The item leads its desk, whose name it would repeat.
+    fn navigation_label() -> Label {
+        "Overview".into()
+    }
 }
 
 impl Dashboard for AudienceDashboard {
     type Filters = DashboardFilters;
 
-    const TITLE: Option<&'static str> = Some("Audience");
-    // The item leads its desk, whose name it would repeat.
-    const NAVIGATION_LABEL: Option<&'static str> = Some("Overview");
-    const NAVIGATION_ICON: Option<Icon> = Some(Icon::ChartLine);
-    const NAVIGATION_GROUP: Option<&'static (dyn halogen::HasLabel + Sync)> = Some(&Desk::Audience);
-    const NAVIGATION_SORT: Option<i32> = Some(0);
     // The widgets fill the page; the days stay a click away, behind the header's Filters.
     const HAS_FILTERS_IN_MODAL: bool = true;
 

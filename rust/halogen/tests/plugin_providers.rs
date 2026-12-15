@@ -143,14 +143,14 @@ struct Profile;
 impl PanelPage for Profile {
     type User = User;
     const SLUG: &'static str = "profile";
-}
-
-impl Page for Profile {
-    type Data = ();
 
     fn title() -> halogen::i18n::Label {
         "Profile".into()
     }
+}
+
+impl Page for Profile {
+    type Data = ();
 
     async fn authorize(_user: &User) -> laravel::Result<Access> {
         Ok(Access::allow())
