@@ -214,13 +214,15 @@ func (s *Stat) numeric() *schema.NumberFormat {
 // where its data comes from.
 type EmptyState struct {
 	state       schema.WidgetEmptyState
+	heading     i18n.Label
 	description i18n.Label
 	action      i18n.Label
 }
 
-// NewEmptyState returns the empty state headed heading.
-func NewEmptyState(heading string) *EmptyState {
-	return &EmptyState{state: schema.WidgetEmptyState{Heading: heading}}
+// NewEmptyState returns the empty state headed heading: words, or a
+// catalog's label, which reads in the request's locale.
+func NewEmptyState[T i18n.Words](heading T) *EmptyState {
+	return &EmptyState{heading: i18n.LabelOf(heading)}
 }
 
 // Description sets the text under the heading: words, or a catalog's label,
@@ -251,7 +253,7 @@ func (e *EmptyState) Action[T i18n.Words](label T, url string) *EmptyState {
 // ctx.
 func (e *EmptyState) schema(ctx context.Context) schema.WidgetEmptyState {
 	state := e.state
-	state.Description = messageOrNil(ctx, e.description)
+	state.Heading, state.Description = e.heading.Message(ctx), messageOrNil(ctx, e.description)
 	if state.Action != nil {
 		state.Action = &schema.WidgetLink{Label: e.action.Message(ctx), URL: state.Action.URL}
 	}

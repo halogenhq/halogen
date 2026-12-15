@@ -244,10 +244,10 @@ impl<R: ModelResource> Default for ListUrl<R> {
 pub struct EmptyState(schema::WidgetEmptyState);
 
 impl EmptyState {
-    /// An empty state headed `heading`.
-    pub fn new(heading: impl Into<String>) -> Self {
+    /// An empty state headed `heading`: words or a catalog's key, in the request's locale.
+    pub fn new(heading: impl Into<Label>) -> Self {
         Self(schema::WidgetEmptyState {
-            heading: heading.into(),
+            heading: heading.into().text(),
             ..schema::WidgetEmptyState::default()
         })
     }
@@ -285,6 +285,7 @@ mod tests {
     use serde_json::json;
 
     use super::*;
+    use crate::i18n::TestCatalog;
     use crate::widgets::widget::DataKind;
 
     fn data(content: impl WidgetContent) -> Value {
@@ -351,6 +352,28 @@ mod tests {
                     "icon": "calendar-days",
                     "action": { "label": "Plan a meetup", "url": "/admin/meetups/create" },
                 },
+            })
+        );
+    }
+
+    fn application() -> laravel::Application {
+        laravel::Application::configure()
+            .for_testing(env!("CARGO_MANIFEST_DIR"))
+            .create()
+    }
+
+    #[laravel::test(app = application)]
+    fn an_empty_states_words_read_in_the_requests_locale(_app: laravel::Application) {
+        crate::i18n::set_locale("vi");
+        let empty = EmptyState::new(TestCatalog::Calendar)
+            .description(TestCatalog::Calendar)
+            .action(TestCatalog::Calendar, "/admin/meetups/create");
+        assert_eq!(
+            serde_json::to_value(empty.into_schema()).unwrap(),
+            json!({
+                "heading": "Lịch",
+                "description": "Lịch",
+                "action": { "label": "Lịch", "url": "/admin/meetups/create" },
             })
         );
     }

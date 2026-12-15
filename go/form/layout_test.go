@@ -263,6 +263,31 @@ func TestACalloutsHeadingAndDescriptionReadACatalogInEachRequest(t *testing.T) {
 	}
 }
 
+func TestAnEmptyStatesWordsReadACatalogInEachRequest(t *testing.T) {
+	catalog := i18n.NewCatalog("forge", "none", "next").
+		Messages("en", []byte(`{"none": "No sponsor yet", "next": "Add a sponsor block."}`)).
+		Messages("vi", []byte(`{"none": "Chưa có nhà tài trợ", "next": "Hãy thêm khối nhà tài trợ."}`))
+	bound, err := bindForm(t, func(*story) *form.Form {
+		return form.New(form.NewEmptyState(catalog.Label("none")).Description(catalog.Label("next")))
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	for locale, want := range map[string][]any{
+		"en": {"No sponsor yet", "Add a sponsor block."},
+		"vi": {"Chưa có nhà tài trợ", "Hãy thêm khối nhà tài trợ."},
+	} {
+		adjusted, err := bind.Adjust(i18n.WithLocale(context.Background(), locale), bound.Adjustments, bound.Schema)
+		if err != nil {
+			t.Fatal(err)
+		}
+		empty := component(t, bind.Form{Schema: adjusted}, 0)
+		if got := []any{empty["heading"], empty["description"]}; !reflect.DeepEqual(got, want) {
+			t.Errorf("the empty state in %s says %v", locale, got)
+		}
+	}
+}
+
 func TestAStepsAfterValidationRunsInAResourcesFormAlone(t *testing.T) {
 	wizard := func(s *story) *form.Form {
 		return form.New(form.NewWizard().

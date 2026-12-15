@@ -138,10 +138,13 @@ type EmptyState struct {
 }
 
 // NewEmptyState returns a placeholder headed by heading, which says what has
-// nothing to show.
-func NewEmptyState(heading string) *EmptyState {
-	e := &EmptyState{heading: heading}
+// nothing to show: words, or a catalog's label, which reads in the request's
+// locale.
+func NewEmptyState[T i18n.Words](heading T) *EmptyState {
+	words, key := wordsOf(heading)
+	e := &EmptyState{heading: words}
 	e.self = e
+	e.texts.set("heading", key)
 
 	return e
 }
