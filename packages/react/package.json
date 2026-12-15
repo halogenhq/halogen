@@ -46,7 +46,7 @@
         "format": "oxfmt",
         "cn:tables": "cn build --full --css ../core/css/preset.css --config cn.config.mjs --out src/lib/cn-tables.gen.ts --quiet",
         "check": "oxfmt --check && oxlint --deny-warnings && npm run cn:tables && git diff --exit-code -- src/lib/cn-tables.gen.ts && npm run bundle:check && npm run ui:check",
-        "bundle:check": "test -f dist/panel/app.js && { git grep --no-index -a -l -e 'data-agent-' -- dist/panel; test $? -eq 1; }",
+        "bundle:check": "test -f dist/panel/app.js && test -f dist/panel/app.js.br && { git grep --no-index -a -l -e 'data-agent-' -- dist/panel; test $? -eq 1; }",
         "ui:check": "npx shadcn@4.24.1 add $(ls src/components/ui | sed 's/[.]tsx$//') --dry-run 2>&1 | grep -E 'Files [(][0-9]+[)] =[0-9]+ skip$'",
         "test": "vitest run",
         "size": "size-limit",
@@ -117,6 +117,7 @@
         "typescript": "^5.9.3",
         "unplugin-dts": "^1.1.2",
         "vite": "^8.4.0",
+        "vite-plugin-compression2": "^2.5.4",
         "vitest": "^5.1.2"
     },
     "peerDependencies": {

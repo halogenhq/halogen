@@ -3,6 +3,7 @@ import react from '@vitejs/plugin-react';
 import { createRequire } from 'node:module';
 import { fileURLToPath } from 'node:url';
 import { defaultClientConditions, defineConfig, type Plugin } from 'vite';
+import { compression } from 'vite-plugin-compression2';
 import { VERSION } from '../core/src/version';
 
 // The modules that a host's asset module (`Panel::asset_module`) imports by bare specifier, which the page's import map
@@ -93,7 +94,15 @@ function isIcon(chunk: { facadeModuleId: string | null; moduleIds: string[] }): 
 export default defineConfig({
     base: '/vendor/halogen-react/',
     publicDir: false,
-    plugins: [react(), tailwindcss(), reactEntries(), schemaVersion()],
+    plugins: [
+        react(),
+        tailwindcss(),
+        reactEntries(),
+        schemaVersion(),
+        // Each script and stylesheet has its Brotli copy beside it, as `app.js.br`, which the backends serve as it is. An
+        // icon, under a kilobyte, gains nothing from one.
+        compression({ algorithms: ['brotliCompress'], include: /\.(js|css)$/, threshold: 1024 }),
+    ],
     resolve: {
         alias: [
             { find: '@', replacement: fileURLToPath(new URL('./src', import.meta.url)) },
