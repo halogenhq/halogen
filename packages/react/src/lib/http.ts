@@ -15,7 +15,7 @@ export function getJson<T>(
     return requestJson<T>({ method: 'get', url, params, signal }, { background });
 }
 
-export type Json<T> = {
+type Json<T> = {
     data: T | undefined;
     error: unknown;
     loading: boolean;
