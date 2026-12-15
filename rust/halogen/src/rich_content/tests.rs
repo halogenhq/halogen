@@ -4,7 +4,6 @@ use serde_json::json;
 use super::*;
 use crate::form::fields::rich_editor::escape;
 
-/// A block that quotes a source, the custom block of these tests.
 #[derive(Debug, Serialize, Deserialize)]
 pub(crate) struct Quote {
     pub(crate) source: String,

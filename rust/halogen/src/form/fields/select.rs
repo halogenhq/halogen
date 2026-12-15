@@ -1,6 +1,4 @@
-//! [`Select`], one field end to end: its static, enum, dependent and relationship options, the
-//! options the panel serves while the user searches, and the rules and hints of what it accepts. It
-//! stays one file because each part reads the same options.
+// One file, since each part reads the same options.
 
 use std::collections::BTreeMap;
 use std::fmt;
@@ -52,7 +50,6 @@ pub struct Select<M, V, R = ()> {
     min_items: Option<u32>,
     max_items: Option<u32>,
     pub(super) preload: bool,
-    /// The props that only change how the select looks, which `to_builtin` copies as they are.
     presentation: schema::Select,
     words: Words,
     model: PhantomData<fn() -> (M, V)>,
@@ -75,7 +72,6 @@ impl<M, V, R> std::fmt::Debug for Select<M, V, R> {
 
 type DisabledFn = dyn Fn(&str) -> bool + Send + Sync;
 
-/// The words that a select shows around its options, which resolve in the request's locale.
 #[derive(Debug, Clone, Default)]
 struct Words {
     loading_message: Option<Label>,
@@ -386,7 +382,6 @@ impl<M, V: FormValue> Select<M, V> {
         self
     }
 
-    /// The option of `value`, in a group or not, which `what` describes.
     #[track_caller]
     fn option_mut<O: Serialize>(&mut self, value: O, what: &str) -> &mut SelectOption {
         let name = self.field.name();
@@ -426,8 +421,6 @@ impl<M, V: FormValue> Select<M, V> {
         );
     }
 
-    /// The options of `(value, label)` pairs, each value checked against the column and the options
-    /// that the select already has.
     #[track_caller]
     fn choices<O: Serialize, L: Into<String>>(&self, options: impl IntoIterator<Item = (O, L)>) -> Vec<SelectOption> {
         let name = self.field.name();
@@ -506,7 +499,6 @@ impl<M, V: FormValue> Select<M, V, SearchResults> {
 }
 
 impl<M, V: FormValue, R> Select<M, V, R> {
-    /// A select that writes the column `name`.
     pub(super) fn for_column(name: &'static str) -> Self {
         Self::with_field(Field::new(name, V::NULLABLE))
     }
@@ -630,7 +622,6 @@ impl<M, V: FormValue, R> Select<M, V, R> {
 }
 
 impl<M, V, R> Select<M, V, R> {
-    /// The same select, choosing among `S`.
     fn retype<S>(self) -> Select<M, V, S> {
         Select {
             field: self.field,
@@ -739,7 +730,6 @@ impl<M, V, R> Select<M, V, R> {
         self
     }
 
-    /// The values of the options, in groups or not, or `true` and `false`, as the browser sends them.
     fn values(&self) -> Vec<String> {
         if self.boolean {
             vec!["true".into(), "false".into()]
@@ -752,7 +742,6 @@ impl<M, V, R> Select<M, V, R> {
         }
     }
 
-    /// The values that `disabled_options_with` disables.
     fn disabled_values(&self) -> Vec<String> {
         match &self.disabled {
             Some(disabled) => self.values().into_iter().filter(|value| disabled(value)).collect(),
@@ -760,8 +749,6 @@ impl<M, V, R> Select<M, V, R> {
         }
     }
 
-    /// Allows only the options that may be chosen: those set, or `true` and `false`, but the
-    /// disabled ones. A select whose options are set to none allows no value.
     fn allow_options(&mut self) {
         let disabled = self.disabled_values();
         let values = self.values().into_iter().filter(|value| !disabled.contains(value));
@@ -856,9 +843,7 @@ impl<T: ParentValue> ParentValue for Option<T> {
     }
 }
 
-/// The value of a parent's input that the options are loaded for. The field-options endpoint gets
-/// it as text from the query string, which may be the JSON of a boolean or a number that the column
-/// doesn't take as text.
+// The query string gives the JSON of a boolean or a number as text, which the column may not take.
 fn parent_value<T: ParentValue>(value: Value) -> Option<T::Value> {
     let input = match value {
         Value::String(text) => {
@@ -933,7 +918,6 @@ parents!(A 0 a, B 1 b, C 2 c, D 3 d);
 
 type LoadFn = dyn Fn(Vec<Value>) -> BoxFuture<'static, Vec<SelectOption>> + Send + Sync;
 
-/// The options of a select that depend on the values of other fields, its parents.
 #[derive(Clone)]
 pub(crate) struct OptionsFrom {
     parents: Vec<&'static str>,
@@ -941,8 +925,6 @@ pub(crate) struct OptionsFrom {
 }
 
 impl OptionsFrom {
-    /// The options for `parent`: the value of the one parent, or a list of the parents' values in
-    /// order, as the field-options endpoint gets them. Any other value has no options.
     async fn options(&self, parent: Value) -> laravel::Result<Vec<SelectOption>> {
         let inputs = match (self.parents.len(), parent) {
             (1, parent) => vec![parent],
@@ -964,8 +946,6 @@ impl fmt::Debug for OptionsFrom {
 type SearchFn = dyn Fn(String) -> BoxFuture<'static, Vec<SelectOption>> + Send + Sync;
 type LabelsFn = dyn Fn(Vec<String>) -> BoxFuture<'static, Vec<SelectOption>> + Send + Sync;
 
-/// The options of a select that the server finds as the user types, and the labels of its chosen
-/// values (see [`Select::search_results_with`]).
 #[derive(Clone)]
 pub(crate) struct SearchOptions {
     search: Arc<SearchFn>,
@@ -973,13 +953,10 @@ pub(crate) struct SearchOptions {
 }
 
 impl SearchOptions {
-    /// Whether the select labels its chosen values, which the panel needs to boot.
     pub(crate) fn is_labelled(&self) -> bool {
         self.labels.is_some()
     }
 
-    /// The options of `values` that the select labels, in the order of `values`, leaving out those it
-    /// doesn't.
     async fn labelled(&self, values: Vec<String>) -> laravel::Result<Vec<SelectOption>> {
         match &self.labels {
             Some(labels) if !values.is_empty() => labels(values).await,
@@ -996,9 +973,6 @@ impl fmt::Debug for SearchOptions {
     }
 }
 
-/// The label that the edit page starts the search-results select `field` with, for its `value`:
-/// its option's label, or the options of a list's values. None when `field` isn't such a select,
-/// or labels no value.
 pub(crate) async fn search_result_labels(field: &Field, value: &Value) -> laravel::Result<Option<Value>> {
     let Some(options) = field.search_options() else {
         return Ok(None);
@@ -1011,9 +985,6 @@ pub(crate) async fn search_result_labels(field: &Field, value: &Value) -> larave
     })
 }
 
-/// The labels of the options that the selects of the items of `fields`' lists whose options
-/// [`Select::search_results_with`] finds chose across the items in `values`, by the select's path, as
-/// `stops.time_zone`: a list of options, which each item picks its own from.
 pub(crate) async fn item_search_result_labels<'a>(
     fields: impl IntoIterator<Item = &'a Field>,
     values: &'a Map<String, Value>,
@@ -1043,8 +1014,6 @@ pub(crate) async fn item_search_result_labels<'a>(
     Ok(labels)
 }
 
-/// The options that the select `field` finds for `search` (see [`Select::search_results_with`]),
-/// which the field-options endpoint serves. None when `field` isn't such a select.
 pub(crate) async fn search_results(field: &Field, search: &str) -> laravel::Result<Option<Vec<SelectOption>>> {
     match field.search_options() {
         Some(options) => Ok(Some((options.search)(search.to_owned()).await?)),
@@ -1052,8 +1021,6 @@ pub(crate) async fn search_results(field: &Field, search: &str) -> laravel::Resu
     }
 }
 
-/// `text`, a value as the browser sends it, as a `T`: a string, or a number or a boolean written as
-/// text.
 fn decode_text<T: DeserializeOwned>(text: &str) -> Option<T> {
     serde_json::from_value(Value::String(text.to_owned()))
         .ok()
@@ -1061,12 +1028,6 @@ fn decode_text<T: DeserializeOwned>(text: &str) -> Option<T> {
 }
 
 impl<M: 'static> Form<M> {
-    /// Checks that each select whose options [`Select::search_results_with`] finds chooses values
-    /// that its [`option_label_with`](Select::<M, (), SearchResults>::option_label_with) labels: each
-    /// one's value in `input`, but on an edit, one that `record`, the record being edited, holds
-    /// already. A select in a list's items is checked item by item, but for an item that one of
-    /// `record`'s items matches, with its errors under the item's path, as `stops.1.time_zone`. The
-    /// errors are the usual `422`, with the `exists` rule's message.
     pub(crate) async fn check_search_results(
         &self,
         operation: Operation,
@@ -1143,20 +1104,8 @@ impl<M: 'static> Form<M> {
         }
     }
 
-    /// Checks that each select whose options depend on other fields chooses among the options of
-    /// those fields' values: each one's value in `input`, the values that `operation` writes, or
-    /// else on an edit, in `record`, the record being edited. On an edit, a select that the input
-    /// doesn't write keeps the choice that `record` holds, which is checked too when the input
-    /// changes a parent, so that a category can't change under a subcategory of another. A select
-    /// without a value isn't checked, and neither is an edit that keeps both the choice and every
-    /// parent that `record` holds.
-    ///
-    /// A select in a list's items depends on the fields of its own item, and is checked item by item,
-    /// but for an item that one of `record`'s items matches, choice and parents, with its errors
-    /// under the item's path, as `speakers.1.track`.
-    ///
-    /// The errors are the usual `422`, with the `exists` rule's message, labelled as the form labels
-    /// the field.
+    // The choice that the record holds is checked too when the input changes a parent, so that a category can't change
+    // under a subcategory of another.
     pub(crate) async fn check_dependent_options(
         &self,
         operation: Operation,
@@ -1254,7 +1203,6 @@ impl<M: 'static> Form<M> {
     }
 }
 
-/// The options that a select's value chooses, as text: one, none for `null`, or a list's.
 fn texts(value: &Value) -> Vec<String> {
     match value {
         Value::Array(items) => items.iter().filter_map(option_text).collect(),
@@ -1262,8 +1210,6 @@ fn texts(value: &Value) -> Vec<String> {
     }
 }
 
-/// `value` as the JSON that a select of the column `V` holds: an option's text, or a list of them
-/// on a `multiple` select, or a boolean on a `boolean` one. `None` when it isn't a value of `V`.
 fn option_value<V: FormValue>(value: impl Serialize, multiple: bool, boolean: bool) -> Option<Value> {
     match serde_json::to_value(value) {
         Ok(Value::Array(items)) if multiple => items
@@ -1286,8 +1232,6 @@ pub(super) fn as_text(value: Value) -> Option<String> {
     }
 }
 
-/// Each of `values` with the label of its option among `options`, as a field's rules allow them: a
-/// value without an option, as a boolean field's `true`, has none.
 pub(super) fn labelled<'a>(
     values: impl IntoIterator<Item = String>,
     options: impl IntoIterator<Item = &'a SelectOption>,
@@ -1670,7 +1614,6 @@ mod tests {
         assert_eq!(parent_value::<Option<String>>(Value::Null), None);
     }
 
-    /// The errors of a write of `input` with the form of `city`, on `record` when an edit.
     fn dependent_errors(input: Value, record: Option<Value>) -> Vec<String> {
         let form = Form::<Post>::new().components((city(),));
         let (Value::Object(input), record) = (
@@ -1765,7 +1708,6 @@ mod tests {
     const FLOOR: Column<i32> = Column("floor", PhantomData);
     const ROOM: Column<Option<String>> = Column("room", PhantomData);
 
-    /// The rooms of a city's floor: the city's id times the floor, as text.
     fn room() -> Select<Post, Option<String>> {
         Select::new(ROOM).options_with((CITY, FLOOR), |(city, floor): (i64, i32)| async move {
             Ok((floor > 0).then(|| (format!("{city}-{floor}"), format!("Room {floor}"))))

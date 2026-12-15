@@ -238,8 +238,6 @@ impl<M: 'static> Form<M> {
         }
     }
 
-    /// The records that the relationship field `field` offers, which may share its column with a
-    /// field of another kind, such as a `Hidden::fill_on_create`.
     pub(crate) fn relationship(&self, field: &str) -> Option<&RecordOptions> {
         self.fields()
             .filter(|candidate| candidate.name() == field)
@@ -278,18 +276,13 @@ impl FormValue for RelatedKeys {
 /// `max_items_for_processing` as a multiple select does.
 impl List for RelatedKeys {}
 
-/// The name of the relation method `R`, such as `tags` for `Post::tags`: the last segment of its
-/// type's name. No public laravel-rust item gives it, and `#[halogen::resource]`, which reads the
-/// relation's path in `form()` and `table()`, fails the panel's boot when a field's name differs
-/// from it.
+// No public laravel-rust item gives it. `#[halogen::resource]` fails the panel's boot when a field's name differs from
+// it.
 pub(crate) fn relation_name<R>() -> &'static str {
     let name = type_name::<R>();
     name.rsplit("::").next().unwrap_or(name)
 }
 
-/// The keys that a `#[belongs_to_many]` field's `value` adds to `linked`, the value of the keys that
-/// the record links: those of `value` that `linked` doesn't hold, once each, as text. None when
-/// `value` isn't a list of keys.
 pub(crate) fn attached(value: &Value, linked: Option<&Value>) -> Option<Vec<String>> {
     let Value::Array(keys) = value else {
         return None;
@@ -317,7 +310,6 @@ pub fn invalid_choice<M: 'static>(form: &Form<M>, field: &'static str) -> larave
     errors.into()
 }
 
-/// Adds the message of [`invalid_choice`] to `errors`.
 pub(crate) fn add_invalid_choice<M: 'static>(errors: &mut InvalidInput, form: &Form<M>, field: &'static str) {
     let label = form
         .fields()
@@ -327,8 +319,6 @@ pub(crate) fn add_invalid_choice<M: 'static>(errors: &mut InvalidInput, form: &F
     errors.add(field, format!("The selected {label} is invalid."));
 }
 
-/// The option for a related record: its key, as text, and its `title`. `record` is the record as
-/// JSON and `key` the name of its key column.
 pub(crate) fn option_of(record: &Value, key: &str, title: &str) -> SelectOption {
     let text = |value: &Value| match value {
         Value::String(text) => text.clone(),
@@ -529,8 +519,7 @@ mod tests {
         assert_eq!(attached(&json!([null]), None), None);
     }
 
-    /// 100k keys, as a 1.9 MB request carries: a `422` before anything reads them, in well under the
-    /// second that the acceptance allows, and a set that de-duplicates them in linear time.
+    // 100k keys are a 1.9 MB request.
     #[test]
     fn a_hundred_thousand_keys_are_a_quick_422() {
         let keys: Vec<Value> = (0..100_000).map(|key| json!(key.to_string())).collect();

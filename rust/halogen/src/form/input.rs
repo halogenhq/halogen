@@ -1,6 +1,3 @@
-//! The write path of a form: which values an operation may write, and how each decodes into its
-//! column's type. `#[halogen::resource]` calls the model's typed setter with each decoded value.
-
 use std::collections::BTreeMap;
 use std::net::{IpAddr, Ipv4Addr, Ipv6Addr};
 
@@ -83,7 +80,7 @@ fn deserialize<T: DeserializeOwned>(value: Value) -> Option<T> {
     serde_json::from_value(value).ok()
 }
 
-/// `Number.MAX_SAFE_INTEGER`, the largest integer that a JavaScript number holds exactly.
+// JavaScript's `Number.MAX_SAFE_INTEGER`.
 const MAX_SAFE_INTEGER: u64 = (1 << 53) - 1;
 
 /// `value` as the browser receives it: an integer that a JavaScript number can't hold exactly, past
@@ -161,9 +158,7 @@ impl FormValue for Timestamp {
     }
 }
 
-/// Numbers also decode from numeric strings, which is what a `<select>` sends, and an integer past
-/// `Number.MAX_SAFE_INTEGER` is sent as one (see [`to_wire`]). A number out of the type's range
-/// doesn't decode.
+// A `<select>` sends numeric strings, and so does `to_wire` for an integer past `Number.MAX_SAFE_INTEGER`.
 macro_rules! numbers {
     ($($ty:ty),* $(,)?) => {
         $(impl FormValue for $ty {
@@ -204,7 +199,6 @@ macro_rules! numbers {
 
 numbers!(i8, i16, i32, i64, u8, u16, u32, u64, usize);
 
-/// As the integers, except that "NaN" and "inf", which parse as floats, are invalid.
 macro_rules! floats {
     ($($ty:ty),* $(,)?) => {
         $(impl FormValue for $ty {
@@ -261,7 +255,6 @@ impl FormValue for Decimal {
     }
 }
 
-/// A value sent as its text, such as a UUID key or an IP address.
 macro_rules! texts {
     ($($ty:ty),* $(,)?) => {
         $(impl FormValue for $ty {
@@ -284,7 +277,6 @@ macro_rules! texts {
 
 texts!(Uuid, Ulid, IpAddr, Ipv4Addr, Ipv6Addr);
 
-/// The JSON Schema of a value that its text stands for, which `texts!` decodes.
 trait TextSchema {
     fn text_schema() -> Schema;
 }
@@ -358,7 +350,6 @@ impl FormValue for civil::Date {
     }
 }
 
-/// Whether `text` is a date as `YYYY-MM-DD`, with nothing after it.
 pub(crate) fn is_date(text: &str) -> bool {
     let bytes = text.as_bytes();
     bytes.len() == 10
@@ -423,12 +414,8 @@ impl FormValue for civil::DateTime {
     }
 }
 
-/// The times of day that [`is_time`] takes, as a pattern.
 const TIME: &str = r"[0-9]{2}:[0-9]{2}(?::[0-9]{2}(?:\.[0-9]{1,9})?)?";
 
-/// Whether `text` is a time of day as `HH:MM`, `HH:MM:SS` or `HH:MM:SS.fffffffff`, with nothing
-/// after it. The fraction is what a stored time with sub-second precision serializes to, which a
-/// picker sends back unchanged until the user edits it.
 fn is_time(text: &str) -> bool {
     let (time, fraction) = text
         .split_once('.')
@@ -596,9 +583,7 @@ impl<T: FormValue> List for Json<Vec<T>> {}
 impl<T: List> List for Option<T> {}
 
 impl<M: 'static> Form<M> {
-    /// Fails with a `422` on each list input, such as a multiple select's, that holds more values
-    /// than its field processes, before anything reads them, so that a huge list can't hold a
-    /// worker (see [`Select::max_items_for_processing`](crate::form::Select::max_items_for_processing)).
+    // Before anything reads them, so that a huge list can't hold a worker.
     pub(crate) fn check_lists_for_processing(&self, input: &Map<String, Value>) -> laravel::Result<()> {
         let mut errors = InvalidInput::new();
         for field in self.fields() {
@@ -626,8 +611,6 @@ pub struct FormInput {
 }
 
 impl FormInput {
-    /// Keeps only the fields in `writable`, and apart from them, the extra inputs in `inputs`. Every
-    /// other key is dropped.
     fn new(mut values: Map<String, Value>, writable: &[&str], inputs: &[&str]) -> Self {
         let extra = values
             .iter()
@@ -896,8 +879,6 @@ impl FormInput {
         Precognition::stop_with(patch)
     }
 
-    /// Runs the `after_validation` of the step of `form` that `only` validates, when it has one, on
-    /// the validated values, and gives what it changed that `user` may see.
     async fn after_validation<M: 'static, U: Send + Sync + 'static>(
         &self,
         form: &Form<M>,
@@ -908,10 +889,6 @@ impl FormInput {
         step_patch(form, operation, user, only, &self.values).await
     }
 
-    /// Stops a Precognition request once the input of a form that saves nothing of its own, a
-    /// page's, is valid, after the `after_validation` of the wizard step that the request
-    /// validates, as [`stop_precognition`](Self::stop_precognition) does for a save. Any other
-    /// request goes on.
     pub(crate) async fn stop_precognition_after_step<M: 'static, U: Send + Sync + 'static>(
         &self,
         form: &Form<M>,
@@ -981,8 +958,6 @@ impl FormInput {
         I::decode(std::mem::take(&mut self.inputs))
     }
 
-    /// The validated values, as their fields write them, for an input that isn't a model, such as a
-    /// page's data.
     pub(crate) fn into_values(self) -> Map<String, Value> {
         self.values
     }
@@ -1008,25 +983,17 @@ impl FormInput {
     }
 }
 
-/// The key of the request's context that names the fields that an update writes alone, which a
-/// section's [`SaveSectionAction`](crate::action::SaveSectionAction) sends.
 const SAVED_ALONE: &str = "halogen.saved_alone";
 
-/// Has the current request's update validate and write the fields `fields` alone, and none of the
-/// form's others, which keep their values.
 pub(crate) fn save_alone(fields: Vec<String>) {
     laravel::context::add_hidden(SAVED_ALONE, fields);
 }
 
-/// The fields that the current request's update writes alone, if [`save_alone`] names them.
 fn saved_alone() -> Option<Vec<String>> {
     laravel::context::Context::current()?;
     laravel::context::get_hidden(SAVED_ALONE)
 }
 
-/// Checks each filled [`current_password`](crate::form::TextInput::current_password) field of `input`
-/// against `user`'s hash, through the check that the panel of `U` registers. A wrong password is
-/// the field's error.
 async fn check_current_passwords<M: 'static, U: Send + Sync + 'static>(
     form: &Form<M>,
     user: &U,
@@ -1049,8 +1016,7 @@ async fn check_current_passwords<M: 'static, U: Send + Sync + 'static>(
     if errors.is_empty() { Ok(()) } else { Err(errors.into()) }
 }
 
-/// Runs the field's `mutate_dehydrated_state` on each value of `input` whose field `validates`. A
-/// Precognition request doesn't validate the other fields, whose values may not decode yet.
+// A Precognition request doesn't validate the other fields, whose values may not decode yet.
 fn mutate_dehydrated<M: 'static>(
     form: &Form<M>,
     input: &mut Map<String, Value>,
@@ -1064,10 +1030,6 @@ fn mutate_dehydrated<M: 'static>(
     Ok(())
 }
 
-/// Stops a Precognition request once `values`, the valid input of `form` on `operation`'s page, are
-/// checked: the `after_validation` of the wizard step that the request validates runs on them first,
-/// with `user`, and the answer carries what it changed. An action's modal and a page's form stop
-/// this way. Any other request goes on.
 pub(crate) async fn stop_precognition_after_step<M: 'static, U: Send + Sync + 'static>(
     form: &Form<M>,
     operation: Operation,
@@ -1084,9 +1046,6 @@ pub(crate) async fn stop_precognition_after_step<M: 'static, U: Send + Sync + 's
     Precognition::stop_with(patch)
 }
 
-/// Runs the `after_validation` of the step of `form` whose fields on `operation`'s page, as `user`
-/// sees them, are those that `only` names, when it has one, on `values`, and gives what it changed
-/// that `user` may see.
 async fn step_patch<M: 'static, U: Send + Sync + 'static>(
     form: &Form<M>,
     operation: Operation,
@@ -1234,7 +1193,6 @@ mod tests {
         assert_eq!(error.to_string(), "The title field is invalid.");
     }
 
-    /// `input` through a query string: the text that a form's JSON value becomes, read back.
     fn through_query<T: FormValue>(input: T::Input) -> Option<T::Input> {
         fn text(value: Value) -> Value {
             match value {

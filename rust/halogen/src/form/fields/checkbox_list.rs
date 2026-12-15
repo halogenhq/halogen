@@ -67,8 +67,6 @@ impl<M, V: FormValue> CheckboxList<M, V> {
         Self::with_field(Field::of(&column, V::NULLABLE))
     }
 
-    /// The checkbox list of the field `name`, whose options are the records of a related model that
-    /// `options` reads.
     pub(super) fn for_relation(name: &'static str, options: RecordOptions) -> Self {
         let mut list = Self::with_field(Field::new(name, V::NULLABLE));
         list.field.set_relationship(options);
@@ -273,7 +271,6 @@ impl<M, V> CheckboxList<M, V> {
         self
     }
 
-    /// The values that `disabled_options_with` disables.
     fn disabled_values(&self) -> Vec<String> {
         match &self.disabled {
             Some(disabled) => self
@@ -286,7 +283,6 @@ impl<M, V> CheckboxList<M, V> {
         }
     }
 
-    /// Allows only the options that may be checked: those set, but the disabled ones.
     fn allow_options(&mut self) {
         let disabled = self.disabled_values();
         let values = self
@@ -335,8 +331,6 @@ field!(CheckboxList<V>);
 
 type DisabledFn = dyn Fn(&str) -> bool + Send + Sync;
 
-/// `values` as the JSON list that a checkbox list sends for them, or `None` when it isn't a value of
-/// the column `V`.
 fn list_value<V: FormValue, O: Serialize>(values: impl IntoIterator<Item = O>) -> Option<Value> {
     values
         .into_iter()

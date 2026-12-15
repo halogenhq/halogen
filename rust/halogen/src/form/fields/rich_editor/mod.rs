@@ -1,6 +1,3 @@
-//! [`RichEditor`]: a field that edits rich content as HTML or a JSON document, with its toolbar,
-//! plugins, merge tags, mentions and attachments, and the rules its content follows.
-
 mod sanitize;
 #[cfg(test)]
 mod tests;
@@ -30,7 +27,6 @@ use crate::rich_content::{Block, BlockType, CustomBlock, MentionSearch, Mentions
 use crate::schema::{self, Icon, RichEditorTool};
 use crate::url::SCHEMES;
 
-/// The toolbar of a rich editor that sets none, as Filament's without its table.
 const DEFAULT_TOOLBAR: &[&[RichEditorTool]] = {
     use RichEditorTool::*;
     &[
@@ -43,20 +39,16 @@ const DEFAULT_TOOLBAR: &[&[RichEditorTool]] = {
     ]
 };
 
-/// The images a rich editor takes by default, as Filament's.
 const ACCEPTED_FILE_TYPES: [&str; 4] = ["image/png", "image/jpeg", "image/gif", "image/webp"];
 const MAX_SIZE_KB: u32 = 12_288;
 
-/// How deep a JSON document's nodes may nest, as Filament's limit: deeper nodes are dropped.
+// As Filament's limit.
 const MAX_DEPTH: usize = 100;
 
-/// The alignments of a paragraph or a heading, as the editor's `text-align` styles them.
 const ALIGNMENTS: [&str; 4] = ["start", "center", "end", "justify"];
 
-/// The most columns a grid takes.
 const MAX_GRID_COLUMNS: u64 = 12;
 
-/// The elements the editor writes, which is all that its HTML keeps.
 const TAGS: [&str; 37] = [
     "p",
     "br",
@@ -97,18 +89,12 @@ const TAGS: [&str; 37] = [
     "td",
 ];
 
-/// The CSS properties that the editor's elements keep in their `style`: a block's alignment, a text
-/// color, and a table's column widths.
 const STYLES: [&str; 4] = ["text-align", "color", "width", "min-width"];
 
-/// The values of a `<div>`'s `data-type`: a collapsible section's content, a grid and its columns.
 const DIV_TYPES: [&str; 3] = ["detailsContent", "grid", "gridColumn"];
 
-/// The attributes of a custom block's `<div>`, and of a mention's or a merge tag's `<span>`.
 const NODE_ATTRIBUTES: [&str; 3] = ["data-id", "data-config", "data-label"];
 
-/// The nodes and marks of TipTap's JSON document that the editor writes without attributes, beside
-/// those whose attributes the sanitizer checks.
 const BLOCKS: [&str; 12] = [
     "doc",
     "blockquote",
@@ -135,7 +121,6 @@ const MARKS: [&str; 9] = [
     "small",
 ];
 
-/// How a rich editor's column holds its content, or for a Markdown editor's attachments, Markdown.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum ContentFormat {
     Html,
@@ -173,12 +158,8 @@ pub trait RichEditorPlugin: 'static {
     const MARKS: &'static [(&'static str, &'static [&'static str])] = &[];
 }
 
-/// Elements, nodes or marks by name, each with the attributes it keeps.
 type Allowed = &'static [(&'static str, &'static [&'static str])];
 
-/// What an editor's sanitizer, or a renderer's, keeps beside the editor's own output: the keys of its
-/// text colors, its links' other schemes, its plugins' elements, nodes and marks, its custom blocks,
-/// whether it takes mentions, and the names of its merge tags.
 #[derive(Default)]
 pub(crate) struct Rules {
     pub(crate) colors: Vec<String>,
@@ -188,13 +169,9 @@ pub(crate) struct Rules {
     pub(crate) marks: Vec<Allowed>,
     pub(crate) blocks: Vec<Arc<dyn BlockType>>,
     pub(crate) mentions: bool,
-    /// What the mentions search, for an editor's.
     pub(crate) mention_search: Option<Arc<MentionSearch>>,
     pub(crate) merge_tags: Vec<String>,
-    /// Whether every merge tag is kept, as a renderer keeps them for its values to replace.
     pub(crate) every_merge_tag: bool,
-    /// Whether the users who may edit a record write the field together, as an editor's
-    /// [`collaborative`](RichEditor::collaborative) makes it.
     pub(crate) collaborative: bool,
 }
 
@@ -215,26 +192,22 @@ impl fmt::Debug for Rules {
 }
 
 impl Rules {
-    /// The declared custom block whose ID is `id`.
     pub(crate) fn block(&self, id: &str) -> Option<&Arc<dyn BlockType>> {
         self.blocks.iter().find(|block| block.id() == id)
     }
 
-    /// Declares the custom block `B`, once.
     pub(crate) fn add_block<B: CustomBlock>(&mut self) {
         if self.block(B::ID).is_none() {
             self.blocks.push(Arc::new(Block::<B>::new()));
         }
     }
 
-    /// Keeps the plugin `P`'s elements, nodes and marks.
     pub(crate) fn add_plugin<P: RichEditorPlugin>(&mut self) {
         self.elements.push(P::ELEMENTS);
         self.nodes.push(P::NODES);
         self.marks.push(P::MARKS);
     }
 
-    /// Lets links take the URL schemes `protocols` beside the panel's.
     #[track_caller]
     pub(crate) fn set_link_protocols(&mut self, protocols: impl IntoIterator<Item = &'static str>) {
         self.schemes = protocols
@@ -275,7 +248,6 @@ impl Rules {
             .find_map(|(allowed, attributes)| (*allowed == name).then_some(*attributes))
     }
 
-    /// Whether a plugin's element `name` takes the attribute `attribute`.
     fn element_takes(elements: &[Allowed], name: &str, attribute: &str) -> bool {
         elements
             .iter()
@@ -284,8 +256,6 @@ impl Rules {
     }
 }
 
-/// The rich content that a rich editor's file upload holds its attachments in: its format, and the
-/// editor's sanitizer rules, which the builder settles before the panel boots.
 #[derive(Debug, Clone)]
 pub(crate) struct Content {
     format: ContentFormat,
@@ -293,7 +263,6 @@ pub(crate) struct Content {
 }
 
 impl Content {
-    /// The attachments of a Markdown editor, whose images are Markdown's.
     pub(crate) fn markdown() -> Self {
         Self {
             format: ContentFormat::Markdown,
@@ -305,8 +274,6 @@ impl Content {
         self.format == ContentFormat::Markdown
     }
 
-    /// The paths and tokens of the attachments that `value` holds. Markdown holds a stored image by
-    /// its URL, which starts with `base`, the URL of the disk's root.
     pub(crate) fn attachment_ids(&self, value: &Value, base: Option<&str>) -> Vec<String> {
         match (self.format, value) {
             (ContentFormat::Markdown, Value::String(text)) => markdown::attachment_ids(text, base.unwrap_or_default()),
@@ -330,17 +297,14 @@ impl Content {
         }
     }
 
-    /// The custom block of the editor whose ID is `id`.
     pub(crate) fn block(&self, id: &str) -> Option<Arc<dyn BlockType>> {
         self.rules().block(id).cloned()
     }
 
-    /// What the editor's mentions search, when it takes mentions.
     pub(crate) fn mention_search(&self) -> Option<Arc<MentionSearch>> {
         self.rules().mention_search.clone()
     }
 
-    /// Whether the editor is [`collaborative`](RichEditor::collaborative).
     pub(crate) fn is_collaborative(&self) -> bool {
         self.rules().collaborative
     }
@@ -378,7 +342,6 @@ pub enum RichEditorNode {
 }
 
 impl RichEditorNode {
-    /// TipTap's name of the node.
     fn name(self) -> &'static str {
         match self {
             Self::Paragraph => "paragraph",
@@ -551,7 +514,6 @@ impl TextColor {
         self.name
     }
 
-    /// The CSS color of the text in either mode, as the editor styles it.
     pub(crate) fn css(&self) -> String {
         format!("light-dark({}, {})", self.color, self.dark_color)
     }
@@ -871,7 +833,6 @@ impl<M, V> RichEditor<M, V> {
         self.rules.write().unwrap_or_else(PoisonError::into_inner)
     }
 
-    /// Whether a toolbar of the editor holds `tool`.
     fn has_tool(&self, tool: RichEditorTool) -> bool {
         self.toolbar_buttons
             .iter()
@@ -884,7 +845,6 @@ impl<M, V> RichEditor<M, V> {
                 .any(|floating| *floating == tool)
     }
 
-    /// The colors that the text color tool offers: none without the tool.
     fn colors(&self) -> Vec<TextColor> {
         if self.has_tool(RichEditorTool::TextColor) {
             self.text_colors.clone().unwrap_or_else(TextColor::defaults)
@@ -991,7 +951,6 @@ impl<M, V> RichEditor<M, V> {
 
 field!(RichEditor<V>);
 
-/// The name that the content stores a merge tag by: its serde form, which must be a string.
 #[track_caller]
 pub(crate) fn merge_tag_name<T: Serialize>(tag: &T) -> String {
     match serde_json::to_value(tag) {

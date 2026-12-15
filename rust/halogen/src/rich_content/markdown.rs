@@ -1,9 +1,5 @@
-//! The attached images of a Markdown editor: Markdown images whose destination is an upload's token
-//! until the save stores the file, and then the file's public URL.
-
 use pulldown_cmark::{Event, Options, Parser, Tag};
 
-/// The destinations of the images of `text`, in order, with those of reference images resolved.
 fn images(text: &str) -> Vec<String> {
     Parser::new_ext(text, Options::all())
         .filter_map(|event| match event {
@@ -13,8 +9,7 @@ fn images(text: &str) -> Vec<String> {
         .collect()
 }
 
-/// Whether `destination` is an upload's token: laravel's encrypted payload, in standard base64,
-/// which no URL or file name of an image is.
+// An upload's token is laravel's encrypted payload in standard base64, which no URL or file name of an image is.
 fn is_token(destination: &str) -> bool {
     destination.len() >= 64
         && destination
@@ -22,8 +17,6 @@ fn is_token(destination: &str) -> bool {
             .all(|byte| byte.is_ascii_alphanumeric() || b"+/=".contains(&byte))
 }
 
-/// The attachment that an image's `destination` is: a token, or the path of a file on the disk
-/// whose URLs start with `base`. An image from anywhere else isn't one.
 fn attachment(destination: &str, base: &str) -> Option<String> {
     if is_token(destination) {
         return Some(destination.to_owned());
@@ -34,7 +27,6 @@ fn attachment(destination: &str, base: &str) -> Option<String> {
         .map(str::to_owned)
 }
 
-/// The paths and tokens of the attachments that `text` holds.
 pub(crate) fn attachment_ids(text: &str, base: &str) -> Vec<String> {
     images(text)
         .iter()
@@ -42,8 +34,6 @@ pub(crate) fn attachment_ids(text: &str, base: &str) -> Vec<String> {
         .collect()
 }
 
-/// Puts in `text`, in place of each attachment's destination, the URL that `resolve` gives its path
-/// or token.
 pub(crate) fn attach(text: &mut String, base: &str, resolve: impl Fn(&str) -> Option<(String, Option<String>)>) {
     for destination in images(text) {
         let Some(id) = attachment(&destination, base) else {

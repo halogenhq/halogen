@@ -1,5 +1,3 @@
-//! The tests of the rich editor's schema, rules and sanitized content.
-
 use serde_json::json;
 
 use super::sanitize::{DEFAULT_RULES, attachment_ids, sanitize};
@@ -248,7 +246,6 @@ impl RichEditorPlugin for Callouts {
     const MARKS: Allowed = &[("keyword", &[])];
 }
 
-/// The rules of `editor`, as its save sanitizes with them.
 fn rules_of<V>(editor: &RichEditor<Post, V>) -> std::sync::RwLockReadGuard<'_, Rules> {
     editor.rules.read().unwrap()
 }

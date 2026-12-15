@@ -1,6 +1,3 @@
-//! The options of a form's selects, which a schema page, a record page and a dashboard's filters
-//! serve under their own paths, and the labels of the records that its relationship selects chose.
-
 use std::any::TypeId;
 use std::collections::BTreeMap;
 
@@ -16,15 +13,6 @@ use crate::schema::SelectOption;
 use crate::schema::props::{OptionLabel, OptionLabels};
 use crate::{PanelUser, Resource};
 
-/// The options that `field` of `form`, a select of a page's own form or of its lists' items, offers
-/// `user`, whose `access` to the form decides what they may change, as a dashboard's filters, a
-/// schema page and a record page serve them under their own paths:
-///
-/// - a relationship select's are the records of its related model's resource that `search` finds,
-///   within that resource's query scope, for a user whom it allows to `view_any`;
-/// - a select whose options follow other fields gets them for `parent`, their values.
-///
-/// A field hidden from the user, or one they may not change, is a `403`, and any other field a `404`.
 pub(crate) async fn form_options<M: 'static, U: PanelUser>(
     panel: &AnyPanel<U>,
     user: &U,
@@ -65,9 +53,6 @@ pub(crate) async fn form_options<M: 'static, U: PanelUser>(
         .ok_or_else(|| laravel::abort(404))
 }
 
-/// The labels of the records that the relationship selects of `form` hold in `values`, by field,
-/// and those that a select in its lists' items chose across the items, by its path, among the
-/// records that each offers `user`: a page's form shows its choices with them.
 pub(crate) async fn form_option_labels<M: 'static, U: PanelUser>(
     panel: &AnyPanel<U>,
     user: &U,
@@ -144,7 +129,6 @@ pub(crate) async fn form_option_labels<M: 'static, U: PanelUser>(
     Ok(labels)
 }
 
-/// The panel's resource of the related model of `options`, when it lets `user` list its records.
 async fn viewable<'p, U: PanelUser>(
     panel: &'p AnyPanel<U>,
     user: &U,
@@ -160,8 +144,6 @@ async fn viewable<'p, U: PanelUser>(
         .then_some(&**related))
 }
 
-/// The related models of the relationship selects of `form`, by field, and of those in its lists'
-/// items, by their names in their items, whose resources serve their options.
 pub(crate) fn related_models<M: 'static>(form: &Form<M>) -> Vec<(&'static str, TypeId)> {
     let items = item_form_fields(form.fields());
     form.fields()
@@ -170,8 +152,6 @@ pub(crate) fn related_models<M: 'static>(form: &Form<M>) -> Vec<(&'static str, T
         .collect()
 }
 
-/// The panel's resources of the related models of `form`'s relationship selects, as
-/// [`related_models`] lists them, whose query scopes bound the records that a save may choose.
 pub(crate) fn related_resources<'p, M: 'static, U: PanelUser>(
     panel: &'p AnyPanel<U>,
     form: &Form<M>,

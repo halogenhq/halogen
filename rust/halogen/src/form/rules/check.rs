@@ -1,5 +1,3 @@
-//! The check that a form must pass when the panel boots, and the [`SchemaError`] it fails with.
-
 use std::error::Error;
 use std::fmt;
 
@@ -30,7 +28,6 @@ impl<M: 'static> Form<M> {
         self.check_fields(required)
     }
 
-    /// [`check`](Self::check) for the form that a list's items fill, whose fields may be distinct.
     pub(crate) fn check_item_form(&self) -> Result<(), SchemaError> {
         self.check_fields(&[])
     }

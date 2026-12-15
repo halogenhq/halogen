@@ -338,7 +338,6 @@ impl<M, E> Builder<M, E> {
         self
     }
 
-    /// Gives the field the blocks that the write path resolves and validates.
     fn with_items(mut self) -> Self {
         let blocks = BlockForms(self.blocks.clone());
         self.field
@@ -489,8 +488,6 @@ impl<E: Blocks> BlockList for Option<Json<Vec<E>>> {
     const NULLABLE: bool = true;
 }
 
-/// A builder's type of block: its type, what the picker shows of it, how many blocks of it the list
-/// takes at most, and the form that its blocks' `data` fills.
 #[derive(Clone)]
 struct BlockForm {
     name: &'static str,
@@ -502,7 +499,6 @@ struct BlockForm {
 }
 
 impl BlockForm {
-    /// The block as the picker offers it and its items show it, in the request's locale.
     fn to_schema(&self) -> schema::BuilderBlock {
         let form = self.form.schema_for(&FieldAccess::default());
         schema::BuilderBlock {
@@ -517,7 +513,6 @@ impl BlockForm {
     }
 }
 
-/// The forms of a builder's types of block, by the type each block names.
 struct BlockForms(Vec<BlockForm>);
 
 impl ItemForm for BlockForms {
@@ -617,7 +612,6 @@ mod tests {
     use crate::form::{FileUpload, FormComponent, Select, TextInput, field};
     use crate::model_column::fixtures::Post;
 
-    /// Runs a future that never waits, as validation without database rules doesn't.
     fn ready<F: Future>(future: F) -> F::Output {
         let mut future = pin!(future);
         match future.as_mut().poll(&mut Context::from_waker(Waker::noop())) {
@@ -626,7 +620,6 @@ mod tests {
         }
     }
 
-    /// The blocks of a page, as `#[derive(halogen::Blocks)]` would make them.
     #[derive(Debug, PartialEq, Serialize, Deserialize)]
     #[serde(tag = "type", content = "data", rename_all = "snake_case")]
     enum ContentBlock {
@@ -699,7 +692,6 @@ mod tests {
 
     input!(Heading, Spacer);
 
-    /// `Post::content`, a JSON list of blocks.
     struct Content;
 
     impl ModelColumn<Post> for Content {

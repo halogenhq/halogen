@@ -10,8 +10,7 @@ use crate::model_column::{HasKey, HasQuery, KeyOf, ModelColumn, Searchable};
 use crate::resource::RecordOptions;
 use crate::schema;
 
-/// How many records a tree reads at most: all of them, for a model whose records nest, such as
-/// categories, which stay few.
+// A tree reads every record, which stay few where records nest, such as categories.
 const TREE_OPTIONS_LIMIT: u64 = 1000;
 
 /// A choice of a record of a related model `R` whose records nest under each other, such as a
@@ -131,12 +130,8 @@ impl<M: HasQuery, V> TreeSelect<M, V, M> {
 
 field!(TreeSelect<V, R>);
 
-/// Whether the record whose key is `key`, which a write chooses as the parent in a tree that
-/// `options` ignores the edited record of, is that record or sits anywhere under it, so that the
-/// write would nest the record under itself. The walk goes up from `key` through `resource`'s
-/// records, locking each, so that a save that reparents one of them at the same time waits for the
-/// write's transaction or fails, and two saves can't close a loop between them. A relationship that
-/// isn't such a tree nests nothing.
+// Locks each record of the walk, so that a save that reparents one of them waits for this write or fails, and two saves
+// can't close a loop between them.
 pub(crate) async fn nests_under<U>(
     resource: &dyn Resource<U>,
     options: &RecordOptions,

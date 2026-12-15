@@ -71,8 +71,6 @@ impl<M> Checkbox<M> {
 field!(Checkbox);
 consent!(Checkbox, "checkbox");
 
-/// Gives a boolean field, whose `accepted` and `declined` flags it keeps, the modifiers that
-/// require it on or off, as for agreeing to terms. `$what` names the control in their panic.
 macro_rules! consent {
     ($ty:ident, $what:literal) => {
         impl<M> $ty<M> {
