@@ -119,7 +119,7 @@ The [compatibility reference](https://halogenhq.dev/rust/docs/0.x/getting-starte
 
 ## Status
 
-Rust 0.3.0 is released on crates.io and npm. Minor releases before 1.0 may change public APIs, and each one has an [upgrade guide](https://halogenhq.dev/rust/docs/0.x/upgrade).
+The Rust edition is released on crates.io and npm. Minor releases before 1.0 may change public APIs, and each one has an [upgrade guide](https://halogenhq.dev/rust/docs/0.x/upgrade).
 
 The Go edition is untagged until it matches Rust, and its docs follow the development branch. Use a commit's pseudo-version while developing.
 

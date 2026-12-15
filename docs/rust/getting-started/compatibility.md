@@ -15,7 +15,7 @@ Halogen's Rust edition needs the language and framework versions declared by its
 | Requirement | Supported configuration |
 |---|---|
 | Rust | 1.99 or later, as `rust-version` declares |
-| Laravel for Rust | `^0.3.0` for Halogen 0.2 |
+| Laravel for Rust | `^0.3.0` for Halogen 0.4 |
 | Renderer | `halogen-react` of the same Halogen release |
 | Database | PostgreSQL, MySQL, MariaDB or SQLite |
 | Panel server | The application's binary, which serves the renderer's embedded assets |

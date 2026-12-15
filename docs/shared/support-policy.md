@@ -17,7 +17,8 @@ Before 1.0, only the latest minor line receives bug and security fixes. A minor 
 
 | Line | First release | Fix coverage |
 |---|---|---|
-| 0.3 | 2026-12-15 | Bug and security fixes until the next minor release |
+| 0.4 | 2026-12-16 | Bug and security fixes until the next minor release |
+| 0.3 | 2026-12-15 | None, superseded by 0.4 |
 | 0.2 | 2026-12-10 | None, superseded by 0.3 |
 | 0.1 | 2026-12-08 | None, superseded by 0.2 |
 
@@ -55,7 +56,7 @@ Tags never move. A later release corrects a bad one, and a later release's `go.m
 
 ## Schema compatibility
 
-Every resource and schema page carries the schema version as `v: 1`. It's an integer of its own, separate from the product version: Halogen 0.3 writes schema version 1.
+Every resource and schema page carries the schema version as `v: 1`. It's an integer of its own, separate from the product version: Halogen 0.4 writes schema version 1.
 
 Before 1.0, schema version 1 stays open. A minor release may rename or remove a property within it, as 0.3 [renamed several flags](../rust/upgrade/0-3.md#schema-flags), and its upgrade guide lists each change. At 1.0, the version 1 corpus freezes. From then on, optional properties and additional built-ins stay within a schema version. Removing or renaming a property, making it required, narrowing its type or changing its meaning needs the next schema version, which belongs to a product major and starts a contract directory of its own, such as `contract/v2/`.
 
@@ -102,7 +103,7 @@ A plugin's bundle is prebuilt against its release of `@halogenhq/core`, and the 
 
 ## Documentation lines
 
-`0.x` serves the documentation of the latest release, 0.3, and `main` serves the development branch. Read the line that matches your resolved packages: `0.x` for an application on the 0.3 crates and npm packages, and `main` for a Go application, whose module resolves by pseudo-version. Switching editions keeps the version, page and anchor where the other edition has them. Shared pages describe the common wire, browser behavior and project policies.
+`0.x` serves the documentation of the latest release, 0.4, and `main` serves the development branch. Read the line that matches your resolved packages: `0.x` for an application on the 0.4 crates and npm packages, and `main` for a Go application, whose module resolves by pseudo-version. Switching editions keeps the version, page and anchor where the other edition has them. Shared pages describe the common wire, browser behavior and project policies.
 
 ## See also
 

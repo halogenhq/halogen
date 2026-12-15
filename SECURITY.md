@@ -1,6 +1,6 @@
 # Security policy
 
-Halogen's 0.3 release line receives security fixes until the next minor release. Before 1.0, only the latest minor is supported. The Go edition is in progress and untagged until it matches Rust. The [support policy](https://halogenhq.dev/docs/0.x/shared/support-policy) describes release coverage, and the [compatibility reference](https://halogenhq.dev/rust/docs/0.x/getting-started/compatibility) lists the supported dependencies.
+Before 1.0, only the latest minor release line receives security fixes, until the next minor release. The Go edition is in progress and untagged until it matches Rust. The [support policy](https://halogenhq.dev/docs/0.x/shared/support-policy) describes release coverage, and the [compatibility reference](https://halogenhq.dev/rust/docs/0.x/getting-started/compatibility) lists the supported dependencies.
 
 The [security guide](https://halogenhq.dev/rust/docs/0.x/concepts/security) explains what the panel protects and what stays your application's responsibility.
 
