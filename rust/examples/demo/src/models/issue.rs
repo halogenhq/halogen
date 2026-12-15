@@ -122,9 +122,10 @@ impl IssuePolicy {
 }
 
 fn composes(user: &User) -> Access {
-    match user.role.can_edit() {
-        true => Access::allow(),
-        false => Access::deny("The editors write the newsletter."),
+    if user.role.can_edit() {
+        Access::allow()
+    } else {
+        Access::deny("The editors write the newsletter.")
     }
 }
 

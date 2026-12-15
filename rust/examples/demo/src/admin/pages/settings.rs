@@ -184,9 +184,10 @@ impl FormAction<Settings> for SendTestEmail {
 }
 
 fn editors(user: &User) -> Access {
-    match AdminPolicy::update_settings(user) {
-        true => Access::allow(),
-        false => Access::deny("Only editors change the settings."),
+    if AdminPolicy::update_settings(user) {
+        Access::allow()
+    } else {
+        Access::deny("Only editors change the settings.")
     }
 }
 

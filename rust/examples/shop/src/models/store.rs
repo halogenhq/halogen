@@ -59,9 +59,10 @@ pub struct StorePolicy;
 #[policy]
 impl StorePolicy {
     pub fn create(user: &User) -> Access {
-        match user.is_admin() {
-            true => Access::allow(),
-            false => Access::deny("Only an admin opens a store."),
+        if user.is_admin() {
+            Access::allow()
+        } else {
+            Access::deny("Only an admin opens a store.")
         }
     }
 

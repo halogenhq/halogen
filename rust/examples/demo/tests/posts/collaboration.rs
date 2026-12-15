@@ -134,9 +134,10 @@ fn feature_paragraph(index: u32, is_revised: bool) -> String {
         "zero-downtime deploys",
     ];
     let subject = SUBJECTS[index as usize % SUBJECTS.len()];
-    let lead = match is_revised {
-        false => "In practice",
-        true => "In our newsroom's experience",
+    let lead = if is_revised {
+        "In our newsroom's experience"
+    } else {
+        "In practice"
     };
     format!(
         "{lead}, {subject} rewards the team that measures before it changes anything. Part {index} of this feature \

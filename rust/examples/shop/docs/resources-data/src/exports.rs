@@ -166,9 +166,10 @@ pub mod authorize_every_stage {
         }
 
         pub fn export(user: &User) -> Access {
-            match user.is_admin() {
-                true => Access::allow(),
-                false => Access::deny("Only an admin exports the customers."),
+            if user.is_admin() {
+                Access::allow()
+            } else {
+                Access::deny("Only an admin exports the customers.")
             }
         }
     }

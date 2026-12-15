@@ -30,9 +30,10 @@ pub mod category_writes_require_admin {
 
     /// Whether the user may change the catalog, which only admins do.
     pub fn keeps_catalog(user: &User) -> Access {
-        match user.is_admin() {
-            true => Access::allow(),
-            false => Access::deny("Only an admin changes the catalog."),
+        if user.is_admin() {
+            Access::allow()
+        } else {
+            Access::deny("Only an admin changes the catalog.")
         }
     }
     //#endregion tutorial/roles/1

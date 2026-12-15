@@ -599,9 +599,10 @@ async fn an_export_starts_with_a_post_and_streams_through_a_one_time_link(app: A
             .into_future()
     };
     let (first, second) = task::join!(visit(), visit());
-    let (file, used) = match first.status().is_success() {
-        true => (first, second),
-        false => (second, first),
+    let (file, used) = if first.status().is_success() {
+        (first, second)
+    } else {
+        (second, first)
     };
     // The panel compresses its responses, but not a CSV, which goes out as the export reads it.
     file.assert_ok()

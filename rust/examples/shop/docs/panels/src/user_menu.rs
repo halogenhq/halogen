@@ -44,9 +44,10 @@ pub mod add_links_actions {
         }
 
         async fn authorize(user: &User) -> laravel::Result<Access> {
-            Ok(match user.is_admin() {
-                true => Access::allow(),
-                false => Access::deny("Only an admin cancels orders."),
+            Ok(if user.is_admin() {
+                Access::allow()
+            } else {
+                Access::deny("Only an admin cancels orders.")
             })
         }
 

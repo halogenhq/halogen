@@ -147,9 +147,10 @@ pub mod ask_password_first {
         }
 
         async fn authorize(user: &User, _order: &Order) -> laravel::Result<Access> {
-            Ok(match user.is_admin() {
-                true => Access::allow(),
-                false => Access::deny("Only an admin refunds an order."),
+            Ok(if user.is_admin() {
+                Access::allow()
+            } else {
+                Access::deny("Only an admin refunds an order.")
             })
         }
 

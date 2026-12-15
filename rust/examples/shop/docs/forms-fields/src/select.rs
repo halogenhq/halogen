@@ -207,9 +207,12 @@ pub mod default_2 {
             // Admins enter the orders that a customer pays by invoice, already paid.
             Select::new(Order::status)
                 .enum_options()
-                .default_with(|user: &User| match user.is_admin() {
-                    true => OrderStatus::Processing,
-                    false => OrderStatus::Pending,
+                .default_with(|user: &User| {
+                    if user.is_admin() {
+                        OrderStatus::Processing
+                    } else {
+                        OrderStatus::Pending
+                    }
                 }),
             //#endregion forms/select/10
         ))

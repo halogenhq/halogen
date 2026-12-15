@@ -126,9 +126,10 @@ impl VenuePolicy {
 }
 
 fn books(user: &User) -> Access {
-    match user.role.can_moderate() {
-        true => Access::allow(),
-        false => Access::deny("The community team books venues."),
+    if user.role.can_moderate() {
+        Access::allow()
+    } else {
+        Access::deny("The community team books venues.")
     }
 }
 

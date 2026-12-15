@@ -50,9 +50,10 @@ pub mod authorize_recovery_erasure {
     }
 
     fn admin(user: &User, denial: &'static str) -> Access {
-        match user.is_admin() {
-            true => Access::allow(),
-            false => Access::deny(denial),
+        if user.is_admin() {
+            Access::allow()
+        } else {
+            Access::deny(denial)
         }
     }
     //#endregion resources/soft-deletes/2

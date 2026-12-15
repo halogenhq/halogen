@@ -99,9 +99,12 @@ pub mod default {
             // them.
             Radio::new(Order::shipping_method)
                 .enum_options()
-                .default_with(|user: &User| match user.is_admin() {
-                    true => ShippingMethod::Standard,
-                    false => ShippingMethod::Pickup,
+                .default_with(|user: &User| {
+                    if user.is_admin() {
+                        ShippingMethod::Standard
+                    } else {
+                        ShippingMethod::Pickup
+                    }
                 }),
             //#endregion forms/radio/6
         ))

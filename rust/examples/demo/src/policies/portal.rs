@@ -9,9 +9,10 @@ pub struct PortalPolicy;
 impl PortalPolicy {
     /// The writers, staff and freelance: the editors, the community team and the board work in `/admin`.
     pub fn view_portal(user: &User) -> Access {
-        match user.role.is_writer() {
-            true => Access::allow(),
-            false => Access::deny("The portal is for the magazine's writers."),
+        if user.role.is_writer() {
+            Access::allow()
+        } else {
+            Access::deny("The portal is for the magazine's writers.")
         }
     }
 }

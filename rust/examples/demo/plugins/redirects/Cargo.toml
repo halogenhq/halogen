@@ -23,6 +23,9 @@ include = [
 # The Forge's own plugin, which shows the layout of a plugin crate; Halogen's release publishes the crates it ships.
 publish = false
 
+[lints]
+workspace = true
+
 [dependencies]
 halogen = { path = "../../../../halogen", version = "0.3.0", default-features = false }
 laravel-rust = { version = "0.3.0", default-features = false, features = ["database"] }

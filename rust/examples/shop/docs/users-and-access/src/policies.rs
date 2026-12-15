@@ -23,16 +23,18 @@ pub mod policy_signatures {
         }
 
         pub fn delete(user: &User, _order: &Order) -> Access {
-            match user.is_admin() {
-                true => Access::allow(),
-                false => Access::deny("Only an admin deletes an order."),
+            if user.is_admin() {
+                Access::allow()
+            } else {
+                Access::deny("Only an admin deletes an order.")
             }
         }
 
         pub fn ship(_user: &User, order: &Order) -> Access {
-            match order.status.is_open() {
-                true => Access::allow(),
-                false => Access::deny("Only a pending or processing order ships."),
+            if order.status.is_open() {
+                Access::allow()
+            } else {
+                Access::deny("Only a pending or processing order ships.")
             }
         }
     }

@@ -23,9 +23,10 @@ impl UserMenuAction<User> for ClearMyDrafts {
     }
 
     async fn authorize(user: &User) -> laravel::Result<Access> {
-        Ok(match user.role.is_writer() {
-            true => Access::allow(),
-            false => Access::deny("Only writers keep drafts here."),
+        Ok(if user.role.is_writer() {
+            Access::allow()
+        } else {
+            Access::deny("Only writers keep drafts here.")
         })
     }
 

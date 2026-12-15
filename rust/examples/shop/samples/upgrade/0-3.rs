@@ -304,10 +304,7 @@ impl Plugin<User> for StockAlerts {
     }
 
     async fn boot(&self, _panel: &Panel<User>, config: &StockAlertsConfig) -> laravel::Result<()> {
-        match config.threshold > 0 {
-            true => Ok(()),
-            false => Err(laravel::Error::msg("STOCK_ALERTS_THRESHOLD must be above 0")),
-        }
+        if config.threshold > 0 { Ok(()) } else { Err(laravel::Error::msg("STOCK_ALERTS_THRESHOLD must be above 0")) }
     }
 }
 //#endregion upgrade/0-3/20
@@ -341,12 +338,9 @@ impl Plugin<User> for StockAlerts {
         _panel: &AnyPanel<User>,
         config: &StockAlertsConfig,
     ) -> laravel::Result<()> {
-        match config.threshold > 0 {
-            true => Ok(()),
-            false => Err(laravel::Error::msg(
+        if config.threshold > 0 { Ok(()) } else { Err(laravel::Error::msg(
                 "STOCK_ALERTS_THRESHOLD must be above 0",
-            )),
-        }
+            )) }
     }
 }
 //#endregion upgrade/0-3/21

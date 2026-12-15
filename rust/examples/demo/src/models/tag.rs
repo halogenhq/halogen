@@ -51,9 +51,10 @@ impl TagPolicy {
 }
 
 fn curates(user: &User) -> Access {
-    match user.role.can_edit() {
-        true => Access::allow(),
-        false => Access::deny("The editors curate the tags."),
+    if user.role.can_edit() {
+        Access::allow()
+    } else {
+        Access::deny("The editors curate the tags.")
     }
 }
 

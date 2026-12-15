@@ -52,9 +52,10 @@ pub mod write_settings_page {
 
         /// The whole team reads the settings, and an admin changes them.
         async fn authorize_submit(user: &User) -> laravel::Result<Access> {
-            Ok(match user.is_admin() {
-                true => Access::allow(),
-                false => Access::deny("Only an admin changes the store's settings."),
+            Ok(if user.is_admin() {
+                Access::allow()
+            } else {
+                Access::deny("Only an admin changes the store's settings.")
             })
         }
 
@@ -208,9 +209,10 @@ pub mod add_actions_widgets_header {
         }
 
         async fn authorize(user: &User) -> laravel::Result<Access> {
-            Ok(match user.is_admin() {
-                true => Access::allow(),
-                false => Access::deny("Only an admin clears the cache."),
+            Ok(if user.is_admin() {
+                Access::allow()
+            } else {
+                Access::deny("Only an admin clears the cache.")
             })
         }
 

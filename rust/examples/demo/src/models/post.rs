@@ -234,9 +234,10 @@ impl PostPolicy {
     }
 
     pub fn create(user: &User) -> Access {
-        match user.role.can_edit() || user.role.is_writer() {
-            true => Access::allow(),
-            false => Access::deny("You don't write posts."),
+        if user.role.can_edit() || user.role.is_writer() {
+            Access::allow()
+        } else {
+            Access::deny("You don't write posts.")
         }
     }
 
@@ -276,17 +277,19 @@ impl PostPolicy {
 
     /// Hands a post to another writer.
     pub fn change_author(user: &User, _post: &Post) -> Access {
-        match user.role.can_edit() {
-            true => Access::allow(),
-            false => Access::deny("An editor hands posts over."),
+        if user.role.can_edit() {
+            Access::allow()
+        } else {
+            Access::deny("An editor hands posts over.")
         }
     }
 
     /// Files the syndication partners' new articles as drafts.
     pub fn sync_partner_feed(user: &User) -> Access {
-        match user.role.can_edit() {
-            true => Access::allow(),
-            false => Access::deny("An editor syncs the partner feed."),
+        if user.role.can_edit() {
+            Access::allow()
+        } else {
+            Access::deny("An editor syncs the partner feed.")
         }
     }
 
@@ -298,9 +301,10 @@ impl PostPolicy {
     /// Chooses or releases a post's reviewer, on the form or the Reviews manager. Writers see the
     /// reviewer but can't change it.
     pub fn assign_reviewer(user: &User) -> Access {
-        match user.role.can_edit() {
-            true => Access::allow(),
-            false => Access::deny("An editor chooses the reviewer."),
+        if user.role.can_edit() {
+            Access::allow()
+        } else {
+            Access::deny("An editor chooses the reviewer.")
         }
     }
 

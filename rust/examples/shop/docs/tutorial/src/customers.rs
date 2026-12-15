@@ -38,9 +38,10 @@ pub mod customers_have_model_contact_2 {
         }
 
         pub fn delete(user: &User, _customer: &Customer) -> Access {
-            match user.is_admin() {
-                true => Access::allow(),
-                false => Access::deny("Only an admin deletes a customer."),
+            if user.is_admin() {
+                Access::allow()
+            } else {
+                Access::deny("Only an admin deletes a customer.")
             }
         }
     }

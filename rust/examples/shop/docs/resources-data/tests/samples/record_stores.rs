@@ -78,11 +78,12 @@ mod register_resource {
                 .filter(Product::images.json_contains(path.as_str()))
                 .exists()
                 .await?;
-            Ok(match shown {
-                true => Access::deny(
+            Ok(if shown {
+                Access::deny(
                     "A product shows this photo: remove it from the product first.",
-                ),
-                false => Access::allow(),
+                )
+            } else {
+                Access::allow()
             })
         }
     }

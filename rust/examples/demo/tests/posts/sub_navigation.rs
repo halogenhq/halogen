@@ -35,10 +35,7 @@ async fn each_member_sees_the_post_pages_they_may_open(app: Application) -> lara
 
     // Writers reach their own posts alone, so each opens one of theirs, and the others an author's.
     for (role, member) in staff.members() {
-        let writer = match role.is_writer() {
-            true => member,
-            false => &staff.author,
-        };
+        let writer = if role.is_writer() { member } else { &staff.author };
         let post = draft(writer, "Ownership in practice").await?;
         let expected: &[&str] = match role {
             Role::Admin | Role::Editor | Role::Author => &["View", "Edit", "Comments", "Tags", "SEO preview"],

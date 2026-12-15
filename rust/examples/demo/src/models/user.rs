@@ -144,16 +144,14 @@ impl Hooks for User {
                 );
             }
         }
-        match errors.is_empty() {
-            true => Ok(()),
-            false => Err(errors.into()),
-        }
+        if errors.is_empty() { Ok(()) } else { Err(errors.into()) }
     }
 
     async fn deleting(&self) -> laravel::Result<()> {
-        match is_shared(&self.email) {
-            true => Err(laravel::abort_with(409, "Visitors share this account, so it stays.")),
-            false => Ok(()),
+        if is_shared(&self.email) {
+            Err(laravel::abort_with(409, "Visitors share this account, so it stays."))
+        } else {
+            Ok(())
         }
     }
 }
@@ -245,9 +243,10 @@ impl HasTenants<Publication> for User {
 impl User {
     /// The titles that the staff member works for: every title for an admin.
     fn publications_query(&self) -> Builder<Publication> {
-        match self.is_admin() {
-            true => Publication::query(),
-            false => Publication::query().has_where(Publication::users, User::id.eq(self.id)),
+        if self.is_admin() {
+            Publication::query()
+        } else {
+            Publication::query().has_where(Publication::users, User::id.eq(self.id))
         }
     }
 
@@ -296,9 +295,10 @@ impl UserPolicy {
 
     /// Only admins invite staff.
     pub fn create(user: &User) -> Access {
-        match user.is_admin() {
-            true => Access::allow(),
-            false => Access::deny("Only admins invite staff."),
+        if user.is_admin() {
+            Access::allow()
+        } else {
+            Access::deny("Only admins invite staff.")
         }
     }
 
@@ -367,9 +367,10 @@ impl UserPolicy {
 
     /// Sees and rotates the staff's API tokens, such as a departing writer's.
     pub fn manage_api_tokens(user: &User) -> Access {
-        match user.is_admin() {
-            true => Access::allow(),
-            false => Access::deny("Only admins manage API tokens."),
+        if user.is_admin() {
+            Access::allow()
+        } else {
+            Access::deny("Only admins manage API tokens.")
         }
     }
 }

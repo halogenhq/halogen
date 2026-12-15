@@ -65,9 +65,10 @@ impl CategoryPolicy {
 }
 
 fn edits_taxonomy(user: &User) -> Access {
-    match user.role.can_edit() {
-        true => Access::allow(),
-        false => Access::deny("The editors keep the sections."),
+    if user.role.can_edit() {
+        Access::allow()
+    } else {
+        Access::deny("The editors keep the sections.")
     }
 }
 

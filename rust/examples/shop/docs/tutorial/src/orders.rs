@@ -114,9 +114,10 @@ pub mod relation_graph_has_typed {
         }
 
         pub fn delete(user: &User, _order: &Order) -> Access {
-            match user.is_admin() {
-                true => Access::allow(),
-                false => Access::deny("Only an admin deletes an order."),
+            if user.is_admin() {
+                Access::allow()
+            } else {
+                Access::deny("Only an admin deletes an order.")
             }
         }
     }
@@ -180,9 +181,10 @@ pub mod relation_graph_has_typed_2 {
         }
 
         pub fn delete(user: &User, _customer: &Customer) -> Access {
-            match user.is_admin() {
-                true => Access::allow(),
-                false => Access::deny("Only an admin deletes a customer."),
+            if user.is_admin() {
+                Access::allow()
+            } else {
+                Access::deny("Only an admin deletes a customer.")
             }
         }
     }
