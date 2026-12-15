@@ -1,0 +1,72 @@
+# Config, features, commands and generators
+
+## Config
+
+A setting that the deployment decides is a field of a struct that derives `laravel::config::Section`, with `#[env(..)]`. The provider's `config` discovers the crate's sections with `config.discover(env!("CARGO_CRATE_NAME"), env)`, as a plugin crate's does. Everything else is a setter on the panel.
+
+## Cargo features
+
+| Feature | Default | Brings |
+|---|---|---|
+| `xlsx` | yes | Excel exports, and imports of `.xlsx` files |
+| `generators` | yes | `halogen:install`, `halogen:stubs` and the `make:halogen-*` commands |
+| `passkeys` | yes | Passkeys as a second factor |
+| `search` | no | `Table::search_engine`, through laravel-rust's `search` |
+| `contract-checks` | no | The test kit's validation of every page against the contract, and `assert_custom_props` |
+| `testing` | no | The test kit's `FakeIdentityProvider`, and with `passkeys` its `FakeAuthenticator` |
+
+A host enables the last two in its dev-dependencies. A command, its dependency and its code sit behind the feature. Check the crate without its defaults too (`cargo clippy -p halogen --no-default-features --lib --tests`), which CI runs.
+
+## Commands
+
+The commands are `#[command]` functions in `rust/halogen/src/console/`, which the discovery registers:
+
+| Command | Does |
+|---|---|
+| `halogen:doctor` | Reports what a panel's boot can't know, such as a missing index or an unused key |
+| `halogen:prune` | Deletes what the panel's retention settings let go |
+| `halogen:openapi` | Writes an API's OpenAPI document (`--panel`, `--output`) |
+| `halogen:down`, `halogen:up` | Hold the panels' requests and let them in again, through a marker in the cache |
+| `halogen:install` | Writes the admin panel, the user command, the agents' skill and the features that its flags name |
+| `halogen:stubs` | Copies Halogen's and the renderer's templates to `stubs/halogen` |
+| `make:halogen-*` | One per `console/make_*.rs` |
+
+- `make:halogen-user` isn't Halogen's. The installer writes it into the application, which owns its user model.
+- `halogen` registers no migration. `halogen:install` copies each optional feature's migration and models into the host (`console/install/features.rs`).
+- `halogen:down` refuses a cache store that other processes can't read.
+
+## Generators
+
+Every `make:halogen-*` command flattens the shared `Flags` (`console/project.rs`): `--model`, `--path`, `-G/--generate` and `-F/--force`. A command refuses the ones that mean nothing to it. `--generate` reads the model's fields with syn and its table from the database.
+
+A generator does all of the work that has one right answer:
+
+- It writes its files through `Project::render`, formats Rust with the application's own rustfmt settings, and refuses to overwrite a file without `--force`.
+- It declares and exports the module, and adds the call to the panel, the resource or the dashboard.
+- It prints what is left, as a `Note`: `Done`, `Warn` or `Snippet`, the code that it couldn't place.
+
+`console/edit.rs` edits the host's Rust:
+
+- syn finds the place and proc-macro2's byte ranges give its offsets, so the rest of the file keeps its text.
+- An edit that the file already has returns the source unchanged, so a second run adds nothing.
+- An edit that finds no place returns `None`, and the command prints the code instead.
+- `add_to_panel` puts a call after the last one of the same method, else after the panel's registrations.
+
+A component's generator writes three files and a registration:
+
+- the Rust type in `src/admin/components/`, its props' schema in `resources/js/halogen/{name}.schema.json`, and the component, from the renderer's stub or as a custom element with `--element`;
+- the registration in `resources/js/halogen-extensions.ts`, or in `public/halogen/elements.js` for an element, with the panel's `.asset_module(..)`;
+- and the first time, `vite.halogen.config.ts` with the `build:halogen` and `watch:halogen` scripts. It leaves the `npm install` to the developer and prints it.
+
+## Stubs
+
+- **Halogen's** are in `console/stubs/`, listed by `NAMES` in `console/stub/mod.rs`. They hold Rust, migrations and custom elements.
+- **A renderer's** are its `STUBS`, under the contract's names: `component.field`, `component.column`, `component.entry`, `page.custom`, `extensions.vite.config` and `theme.css`. Their source is `packages/react/stubs`, where the renderer's own tests compile them.
+- **An application's copy** in `stubs/halogen/` wins over both.
+- A stub's placeholders are `{{ name }}`. A template that only one command fills belongs to that command's file.
+
+Each generator's output is tested beside it in `console/`. `rust/halogen/tests/console.rs` runs the commands as an application does, `rust/examples/demo/tests/generate.rs` runs `--generate` on The Forge's tables, and the `skeleton` job of `full.yml` compiles what they write in a real application.
+
+## The skill that a host gets
+
+`halogen:install` writes `rust/halogen/resources/agents/halogen/SKILL.md` to the host's `.agents/skills/halogen/`. It teaches an application's agents the panel and links each topic to the docs' Markdown on halogenhq.dev. A docs page that moves changes its link here.
