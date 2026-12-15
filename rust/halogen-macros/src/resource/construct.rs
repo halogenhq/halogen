@@ -212,12 +212,6 @@ pub(super) fn constructor(parts: Constructor) -> TokenStream {
                     }
                 }
                 problems.extend(table.callback_problems::<#user>(::core::stringify!(#resource)));
-                if ::halogen::macro_support::search_mode(&table) == ::halogen::table::SearchMode::Engine && !SEARCHES_ENGINE {
-                    problems.push(::std::format!(
-                        "{} searches its search engine only when `table()` names `SearchMode::Engine` itself",
-                        ::core::stringify!(#resource),
-                    ));
-                }
                 for name in table.searchable_columns().into_iter().filter(|name| !can_search(name)) {
                     problems.push(::std::format!(
                         "{} can't search `{name}`: write its column as `{}::{name}` in `table()`",

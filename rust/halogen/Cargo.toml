@@ -20,9 +20,8 @@ xlsx = ["dep:rust_xlsxwriter", "dep:calamine", "dep:zip", "dep:tempfile"]
 generators = ["dep:syn"]
 # Passkeys as a second factor (`halogen::auth::PasskeyAuthentication`), on WebAuthn.
 passkeys = ["dep:webauthn-rs", "dep:uuid"]
-# `SearchMode::Engine`, which searches the model's search engine: the host enables laravel-rust's `search` feature
-# and makes the model `#[model(searchable)]`.
-search = ["halogen-macros/search"]
+# `Table::search_engine`, which searches a `#[model(searchable)]` model's search engine through laravel-rust's.
+search = ["laravel-rust/search"]
 # `halogen::testing` validates every page, flash and JSON response that a feature test receives against Halogen's
 # contract, and `assert_custom_props` the props of the host's custom components against their schemas: a host enables
 # it in its dev-dependencies.

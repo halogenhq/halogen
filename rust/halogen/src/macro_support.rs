@@ -1,5 +1,5 @@
 //! What the code that Halogen's macros generate names: `#[halogen::resource]`,
-//! `#[halogen::relation_manager]`, `#[halogen::page]`, `#[halogen::database_notification]` and the
+//! `#[halogen::relation_manager]`, `#[halogen::page]`, `#[derive(halogen::DatabaseNotificationStore)]` and the
 //! derives.
 //!
 //! An application never names these items: it reaches them through what the macros generate, and
@@ -43,7 +43,9 @@ pub use crate::table::columns::image_column::resolve_image_urls;
 pub use crate::table::columns::select_column::label_related_cells;
 pub use crate::table::filters::select_filter::option_text;
 pub use crate::table::reorder::check_reorder_keys;
-pub use crate::table::search::{fts_table, fts5_query, mysql_full_text_query, postgres_full_text_query};
+pub use crate::table::search::{
+    engine_searched, engine_text_fields, fts_table, fts5_query, mysql_full_text_query, postgres_full_text_query,
+};
 pub use crate::tenancy::ownership::{ModelOwner, owner_of, register_owner, tenant_problems};
 pub use crate::trace::Trace;
 
