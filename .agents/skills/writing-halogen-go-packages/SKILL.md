@@ -14,7 +14,7 @@ Before you write against Laravel for Go, read its guide for the version that the
 | Concern | Files |
 |---|---|
 | The panel and its settings | `panel.go`, `branding.go`, `sidebar.go`, `locale.go`, `icons.go`, `renderhook.go`, `panel_domain.go`, `panel_middleware.go`. `boot.go` gathers what keeps it from booting |
-| Requests | `stack.go`, the middleware and the session's lock; `routes.go`, every route; `share.go`, the shared props; `toasts.go`; `error_notifications.go`; `csp.go` |
+| Requests | `stack.go`, the middleware and the session's lock; `internal/panelsession`, which requests write the session; `routes.go`, every route; `share.go`, the shared props; `toasts.go`; `error_notifications.go`; `csp.go` |
 | Accounts | `login.go`, `password_reset.go`, `email_verification.go`, `account_pages.go`, `auth_options.go`. What a host configures is package `accounts`, the flows themselves `internal/accountflows` |
 | A resource | `resource.go`, its setters, policy and boot; `resource_*.go`, one file for each part; `resource_contract.go`, what the panel needs of it; `required_columns.go`; `store_resource.go` and `store.go`, records outside a model's table |
 | Its pages | `pages.go` and `page_view.go`, with `projection.go`, `states.go`, `options.go`, `option_form.go`, `summaries.go`, `list_groups.go`, `lazy_tables.go`, `scroll.go`, `editable_columns.go` and `reorderings.go` |
@@ -68,12 +68,13 @@ A resource that fails to boot is skipped by the checks that need it, so a test o
 The panel registers with `app.Bare` and composes its own stack, never the host's web group, whose Inertia middleware would disagree with the panel's on the asset version and answer every visit with a 409.
 
 1. The `Content-Security-Policy` header.
-2. The application's own `EncryptCookies` and `StartSession`, with the session's lock between them, which runs one request of a session at a time (D38). `Registrar.Middleware` hands the panel the application's `*laravel.Middleware`, whose `Web` it reads once the router asks for the routes, after the application's own changes. The framework has no public accessor for them (LG1).
+2. The application's own `EncryptCookies` and `StartSession`, with `panelsession.Write` between them, which runs one write of a session at a time under the session's lock (D38). `Registrar.Middleware` hands the panel the application's `*laravel.Middleware`, whose `Web` it reads once the router asks for the routes, after the application's own changes. The framework has no public accessor for them (LG1).
 3. `auth.Session`, the locale, the panel's `inertia.Middleware` with its root view, shared props, version and error page, the panel on the context, the toasts' collector and the account flows' scope.
 4. The application's `ValidateCSRFToken`, inside Inertia, so that an expired page goes back with a toast. Last, the panel's `Middleware`.
 
 Then `routes.go` groups the routes by guard: guests', signed in, and those of a member, who passed the panel's ability, the second factor and the verified email. With tenants, the resources and pages sit under the group that identifies the tenant.
 
+- A route that only reads the session registers through `reading(route)`: a read that answers JSON, an upload, a channel's authorization. A partial reload without `X-Halogen-Write` and a Precognition request read on any route, and a whole page writes, since it ages the flash. `panelsession.Start` saves nothing for a read, so it takes no toast and doesn't extend the session, and a handler that writes the session in one fails the request in tests and under `APP_DEBUG`. Code that may run in both asks `halogen.IsSessionReadOnly`.
 - A route is named `halogen.<panel>.<slug>.<verb>` and composed with `Prefix` and `Name`. `routeParams` adds the tenant to a URL that you build.
 - The router refuses two patterns that are equally specific. Where `{record}/{child}` meets a fixed segment, the segment is a parameter that `routing.In` keeps to its value, as the option forms' routes do. A record's reads sit under its key, so no record's key can hide one.
 - A handler that a nested resource or a relation manager shares reads its pages through `pages.resolve(r)`.
