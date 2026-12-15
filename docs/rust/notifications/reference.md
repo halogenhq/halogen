@@ -30,11 +30,11 @@ Return a notification from a helper to choose delivery at the call site. `saved_
 |---|---|---|---|
 | [Title](#title) | `new` | `impl Into<String>` | Creates an informational message |
 | [Status](#status) | `status` | `Status` | Selects default icon, color and announcement priority |
-| [Body](#body) | `body`, `markdown_body` | Text or Markdown | Adds detail below the title |
+| [Body](#body) | `body`, `markdown_body` | `impl Into<Label>`, Markdown `&str` | Adds detail below the title |
 | [Background](#background) | `color` | `Color` | Tints the message |
 | [Icon](#icon) | `icon`, `icon_color` | `Icon`, `Color` | Overrides the status defaults |
 | [Actions](#actions) | `actions` | Iterable of `NotificationAction` | Replaces the actions |
-| [Lifetime](#lifetime) | `duration`, `persistent` | `Duration` or no argument | Sets dismissal behavior |
+| [Lifetime](#lifetime) | `duration`, `persistent` | `impl Into<ZonedDateTimeArithmetic>`, no argument | Sets dismissal behavior |
 
 Choose [toast placement](toasts.md#place-the-messages) on the panel.
 
@@ -65,6 +65,8 @@ All other statuses use polite announcements. Each status supplies a default icon
 Use `body` for plain text. The stock receipt puts the quantity and product name below the title.
 
 ::include[../../../rust/examples/shop/docs/notifications/src/reference.rs#notifications/reference/5]{meta='preview="An info toast titled Stock received with the body Added 20 units of Pulse Sport Earbuds."'}
+
+`body` also takes a [catalog key](../panels/languages.md#label-your-own-fields-from-a-catalog), which reads in the locale of the request that builds the message. A stored message keeps those words.
 
 For emphasis, tables or strikethrough, pass Markdown to `markdown_body`. The server renders it and applies the rich editor's HTML sanitization rules. The last body method replaces the earlier content.
 
@@ -126,7 +128,7 @@ Keep a download link visible until the user dismisses it with `persistent()`.
 
 ::include[../../../rust/examples/shop/docs/notifications/src/reference.rs#notifications/reference/12]{meta='preview="A success toast titled Price list ready with a Download link and a close button."'}
 
-For a timed confirmation, pass a `Duration`. This one lasts ten seconds.
+For a timed confirmation, pass `duration` a length of time: a `std::time::Duration`, or a span such as `10.seconds()` with `laravel::time::ToSpan` imported. This one lasts ten seconds.
 
 ::include[../../../rust/examples/shop/docs/notifications/src/reference.rs#notifications/reference/13]
 

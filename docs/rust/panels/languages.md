@@ -79,7 +79,16 @@ Import `halogen::i18n::Catalog` and derive it on `ShopText`. The products resour
 
 ::include[../../../rust/examples/shop/docs/panels/src/languages.rs#panels/languages/9]{meta='title="src/admin/resources/products.rs"'}
 
-The derive converts `LowStock` to `low_stock`. The `key` attribute maps `Stock` to `in_stock`. You can also use keys for page titles, navigation labels, badge tooltips and enum labels.
+The derive converts `LowStock` to `low_stock`. The `key` attribute maps `Stock` to `in_stock`.
+
+Every setter whose argument the panel shows takes `impl Into<Label>`: a `&str`, a `String` or a key of a catalog, which reads in the locale of each request. That covers:
+
+- labels, headings, descriptions, placeholders, tooltips, prefixes and suffixes
+- the texts of a modal, of an empty list and of a select's search
+- validation messages and the names they give a field
+- page titles, navigation labels and navigation groups
+
+Helper text, hints and text slots also take Markdown. A constructor that names its component by its words, such as `Section::new("Shipping")` or `Tab::new("Details")`, takes words alone.
 
 Halogen pluralizes and title-cases English words. If `model_label` uses a key, supply `plural_model_label` too. A translated plural also needs `navigation_label`. The resource macro identifies a missing label.
 

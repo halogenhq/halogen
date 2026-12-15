@@ -32,7 +32,7 @@ Each path below is relative to the module. Application code imports these public
 |---|---|
 | `action` | [Record, bulk, page and form actions](../actions/index.md), definitions, built-ins, results and the resource abilities that a panel-wide action checks |
 | `activitylog` | The database log and its entries |
-| `auth` | [Account flows](../users-and-access/index.md), registration, address verification, social login, impersonation and second factors |
+| `accounts` | [Account flows](../users-and-access/index.md), registration, address verification, social login, impersonation and second factors |
 | `collaboration` | `New` creates the draft store used by collaborative rich editors, over its `Document` and `Draft` types |
 | `databasenotifications` | `New` creates the storage for the [notification drawer](../notifications/index.md) |
 | `discussions` | `New` creates the message storage and recipient lookup for record and page discussions, with `ContextRef`, `NewMessage` and `StoredMessage`, and `NewChannel` returns the notification channel that delivers their mentions and replies |

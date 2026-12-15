@@ -29,7 +29,7 @@ Create the content before choosing its delivery. `halogen.NewNotification` takes
 | Option | Method | Takes | Does |
 |---|---|---|---|
 | [Title](#title) | `NewNotification` | `string` | Constructs the message with an info status. |
-| [Body](#body) | `Body`, `MarkdownBody` | `string`; Markdown `string` | Places text below the title. |
+| [Body](#body) | `Body`, `MarkdownBody` | `string` or an `i18n.Label`; Markdown `string` | Places text below the title. |
 | [Status](#status) | `Status` | `schema.Status` | Sets the default icon and icon color. |
 | [Background](#background) | `Color` | `schema.Color` | Tints the background. |
 | [Icon](#icon) | `Icon`, `IconColor` | `schema.Icon`; `schema.Color` | Overrides the status appearance. |
@@ -70,6 +70,8 @@ The statuses are constants of package `schema`. `schema.StatusSuccess` confirms 
 
 ::include[../../../go/examples/shop/docs/notifications/reference/notifications/stock.go#notifications/reference/5]{meta='title="notifications/stock.go"'}
 
+It also takes a label of one of your [catalogs](../panels/languages.md#label-your-own-fields-from-a-catalog), which reads in the locale of the context that `Send`, `SendToDatabase` or `Broadcast` takes. A stored message keeps those words.
+
 `MarkdownBody` supports tables and strikethrough as well as emphasis. The server renders it to HTML and keeps only the elements and link schemes that the rich editor's content keeps, so a body built from what users wrote can't run script in the panel. Calling either body method clears the other body representation.
 
 [Body options](https://pkg.go.dev/halogenhq.dev/halogen#Notification.MarkdownBody).
@@ -106,7 +108,7 @@ Pass labelled `halogen.NewNotificationAction` builders to `Actions`. They appear
 
 ::include[../../../go/examples/shop/docs/notifications/reference/notifications/order.go#notifications/reference/9]{meta='title="notifications/order.go"'}
 
-The label derives the action's kebab-case name by the [contract's naming rule](../../shared/schema.md#identifiers), and `Label` replaces the label shown while keeping that name. `Link`, `Button` and `IconButton` choose the trigger, and `Icon`, `Color` and `Tooltip` its look.
+The label derives the action's kebab-case name by the [contract's naming rule](../../shared/schema.md#identifiers), and `Label` replaces the label shown while keeping that name. `Link`, `Button` and `IconButton` choose the trigger, and `Icon`, `Color` and `Tooltip` its look. `Label` and `Tooltip` take a `string` or an `i18n.Label`, as `Body` does.
 
 | Behaviour | Method | Result |
 |---|---|---|
@@ -148,7 +150,7 @@ The builder writes the duration in milliseconds. Without either setting, the ren
 
 ## Testing
 
-`halogentest.AssertNotified` checks a flashed toast's status and title after a request, and `Toast()` returns the message as the page receives it, for a test of its content. Stored delivery goes through Laravel for Go's notification fake, as [Keep database notifications](database.md#test-recipients-and-content) shows with `halogentest.AssertDatabaseNotificationSent`. A preview illustrates content; it neither sends nor stores the message.
+`halogentest.AssertNotified` checks a flashed toast's status and title after a request, and `Toast()` returns the message as it reads in English, for a test of its content. Stored delivery goes through Laravel for Go's notification fake, as [Keep database notifications](database.md#test-recipients-and-content) shows with `halogentest.AssertDatabaseNotificationSent`. A preview illustrates content; it neither sends nor stores the message.
 
 ## See also
 
