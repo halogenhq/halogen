@@ -173,6 +173,47 @@ async fn the_debug_page_of_a_server_error_runs_under_the_panels_policy(app: Appl
 }
 
 #[laravel::test(app = create)]
+async fn a_file_that_the_build_compressed_goes_out_as_it_is(app: Application) {
+    let url = "/vendor/halogen-fixture/app.css";
+    let copy = include_bytes!("support/renderer/dist/app.css.br");
+    let compressed = app.get(url).header("accept-encoding", "gzip, deflate, br, zstd").await;
+    compressed
+        .assert_ok()
+        .assert_header("content-type", "text/css; charset=utf-8")
+        .assert_header("content-encoding", "br")
+        .assert_header("vary", "Accept-Encoding");
+    assert_eq!(compressed.text(), String::from_utf8_lossy(copy));
+
+    // A client without Brotli gets the plain file, compressed as it accepts.
+    app.get(url)
+        .header("accept-encoding", "gzip, br;q=0")
+        .await
+        .assert_ok()
+        .assert_header("content-encoding", "gzip")
+        .assert_header("vary", "Accept-Encoding");
+    let plain = app.get(url).await;
+    plain.assert_ok().assert_header_missing("content-encoding");
+    assert_eq!(
+        plain.text(),
+        String::from_utf8_lossy(include_bytes!("support/renderer/dist/app.css"))
+    );
+
+    // Every encoding has the one tag of the file's content.
+    let etag = plain.header("etag").expect("the file's tag").to_owned();
+    assert_eq!(compressed.header("etag"), Some(etag.as_str()));
+    let fresh = app
+        .get(url)
+        .header("accept-encoding", "br")
+        .header("if-none-match", etag.as_str())
+        .await;
+    fresh
+        .assert_status(304)
+        .assert_header("cache-control", "no-cache")
+        .assert_header_missing("content-encoding");
+    assert_eq!(fresh.text(), "");
+}
+
+#[laravel::test(app = create)]
 async fn the_bundle_is_served_under_the_renderers_namespace(app: Application) {
     let html = app.get("/admin/login").await.text();
     app.get(versioned(&html, "app.js"))

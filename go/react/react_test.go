@@ -12,6 +12,7 @@ import (
 	"path/filepath"
 	"regexp"
 	"slices"
+	"strconv"
 	"strings"
 	"testing"
 
@@ -108,36 +109,55 @@ func TestTheRendererIsItsModulesTarget(t *testing.T) {
 	}
 }
 
-// Each file arrives gzipped to a browser that accepts it, the icons' small chunks included, as the
-// browser suite's asset-delivery scenario checks.
+// A browser gets the scripts and the stylesheets as the build compressed them, and the route
+// compresses the rest, the icons' small chunks included, as the browser suite's asset-delivery
+// scenario checks.
 func TestTheBundleArrivesCompressed(t *testing.T) {
 	renderer := react.New()
-	icons, err := fs.Glob(renderer.Bundle().Assets, "assets/icons/*.js")
+	files := renderer.Bundle().Assets
+	icons, err := fs.Glob(files, "assets/icons/*.js")
 	if err != nil || len(icons) == 0 {
 		t.Fatalf("the bundle has no icons' chunks: %v", err)
 	}
-	client := laraveltest.New(t, laravel.Options{Packages: []laravel.Package{renderer}}).WithHeader("Accept-Encoding", "gzip, deflate, br, zstd")
-	for _, file := range []string{"app.js", "app.css", icons[0]} {
-		response := client.Get("/vendor/" + react.Namespace + "/" + file)
+	client := laraveltest.New(t, laravel.Options{Packages: []laravel.Package{renderer}})
+	for _, test := range []struct{ file, accepts, want string }{
+		{"app.js", "gzip, deflate, br, zstd", "br"},
+		{"app.css", "gzip, deflate, br, zstd", "br"},
+		{icons[0], "gzip, deflate, br, zstd", "gzip"},
+		{"app.js", "gzip", "gzip"},
+		{"app.css", "br;q=0, gzip", "gzip"},
+		{"app.js", "identity", ""},
+	} {
+		response := client.WithHeader("Accept-Encoding", test.accepts).Get("/vendor/" + react.Namespace + "/" + test.file)
 		if response.Status != http.StatusOK {
-			t.Fatalf("%s is %d", file, response.Status)
+			t.Fatalf("%s is %d", test.file, response.Status)
 		}
-		if encoding := response.Header.Get("Content-Encoding"); encoding != "gzip" {
-			t.Errorf("%s arrives with the encoding %q, not gzip", file, encoding)
+		if encoding := response.Header.Get("Content-Encoding"); encoding != test.want {
+			t.Errorf("%s arrives with the encoding %q to a client that accepts %q, not %q", test.file, encoding, test.accepts, test.want)
+			continue
 		}
-		if vary := response.Header.Values("Vary"); !slices.Contains(vary, "Accept-Encoding") {
-			t.Errorf("%s varies by %q, not by Accept-Encoding", file, vary)
+		if vary := response.Header.Values("Vary"); !slices.Equal(vary, []string{"Accept-Encoding"}) {
+			t.Errorf("%s varies by %q, not by Accept-Encoding", test.file, vary)
 		}
-		reader, err := gzip.NewReader(strings.NewReader(response.Body))
-		if err != nil {
-			t.Fatalf("%s isn't gzip: %v", file, err)
+		source := test.file
+		body := []byte(response.Body)
+		switch test.want {
+		case "br":
+			source += ".br"
+			if length := response.Header.Get("Content-Length"); length != strconv.Itoa(len(body)) {
+				t.Errorf("%s has the length %q, not %d", test.file, length, len(body))
+			}
+		case "gzip":
+			reader, err := gzip.NewReader(strings.NewReader(response.Body))
+			if err != nil {
+				t.Fatalf("%s isn't gzip: %v", test.file, err)
+			}
+			if body, err = io.ReadAll(reader); err != nil {
+				t.Fatal(err)
+			}
 		}
-		body, err := io.ReadAll(reader)
-		if err != nil {
-			t.Fatal(err)
-		}
-		if want, _ := fs.ReadFile(renderer.Bundle().Assets, file); !bytes.Equal(body, want) {
-			t.Errorf("%s decompresses to %d bytes, not the bundle's %d", file, len(body), len(want))
+		if want, _ := fs.ReadFile(files, source); !bytes.Equal(body, want) {
+			t.Errorf("%s arrives as %d bytes, not the %d of %s", test.file, len(body), len(want), source)
 		}
 	}
 	if response := client.Get("/vendor/" + react.Namespace + "/missing.js"); response.Status != http.StatusNotFound {

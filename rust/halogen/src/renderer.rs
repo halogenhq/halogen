@@ -66,6 +66,10 @@ pub trait Renderer: Send + Sync + 'static {
     /// `manifest.json`, `version.json` with the schema version that `@halogenhq/core` built it for,
     /// such as `{"schema": 1}`, and an entry for each shared module, Halogen's and its own. The
     /// panel fails to boot when the version isn't this Halogen's [`schema::VERSION`].
+    ///
+    /// A file may have a copy that the build compressed with Brotli beside it, `app.js.br` beside
+    /// `app.js`, which a browser that accepts Brotli gets. The panel compresses a file without one
+    /// on each request.
     const ASSETS: Embedded;
 
     /// The directory that [`ASSETS`](Self::ASSETS) embeds, `concat!(env!("CARGO_MANIFEST_DIR"), "/dist")`.

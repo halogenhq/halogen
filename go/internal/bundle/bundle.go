@@ -10,7 +10,9 @@ import (
 	"encoding/json/v2"
 	"fmt"
 	"io/fs"
+	"net/http"
 	"slices"
+	"strconv"
 	"strings"
 
 	"halogenhq.dev/halogen/schema"
@@ -47,6 +49,38 @@ func HasFile(files fs.FS, name string) bool {
 	info, err := fs.Stat(files, name)
 
 	return err == nil && !info.IsDir()
+}
+
+// Brotli returns the copy of the file name that the bundle's build compressed
+// with Brotli, name + ".br" in files, for a request whose header accepts it,
+// and false when the request doesn't or the bundle ships no copy.
+func Brotli(files fs.FS, name string, header http.Header) ([]byte, bool) {
+	if !acceptsBrotli(header) {
+		return nil, false
+	}
+	content, err := fs.ReadFile(files, name+".br")
+
+	return content, err == nil
+}
+
+// A weight of zero refuses the coding (RFC 9110, section 12.4.2).
+func acceptsBrotli(header http.Header) bool {
+	for coding := range strings.SplitSeq(strings.Join(header.Values("Accept-Encoding"), ","), ",") {
+		name, weight, weighted := strings.Cut(coding, ";")
+		if !strings.EqualFold(strings.TrimSpace(name), "br") {
+			continue
+		}
+		if !weighted {
+			return true
+		}
+		_, value, _ := strings.Cut(weight, "=")
+		q, err := strconv.ParseFloat(strings.TrimSpace(value), 64)
+		if err == nil && q > 0 {
+			return true
+		}
+	}
+
+	return false
 }
 
 // ContentHash returns the first 16 hex digits of content's SHA-256.
