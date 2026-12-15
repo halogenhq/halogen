@@ -147,15 +147,7 @@ describe('TabsLayout', () => {
     });
 
     it('lists vertical tabs in a horizontal strip below the md breakpoint', async () => {
-        vi.spyOn(window, 'matchMedia').mockImplementation(
-            (query) =>
-                ({
-                    matches: query.includes('48rem'),
-                    media: query,
-                    addEventListener: () => {},
-                    removeEventListener: () => {},
-                }) as unknown as MediaQueryList,
-        );
+        vi.spyOn(window, 'innerWidth', 'get').mockReturnValue(700);
         render(<Form schema={[{ ...tabs[0], vertical: true } as Component]} overrides={{}} />);
         expect((await screen.findByRole('tablist')).getAttribute('aria-orientation')).not.toBe('vertical');
         // A row's first label starts at the card's padding, where the fields under it do.

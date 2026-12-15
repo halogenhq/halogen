@@ -484,7 +484,7 @@ describe('RecordActions', () => {
     });
 
     it("shows the View modal's fields as the modal's own, with no page card, in a bottom sheet on a phone (U7, U16)", async () => {
-        windowBelow('40rem');
+        windowWidth(390);
         const request = vi.fn().mockResolvedValue({
             data: JSON.stringify({
                 component: 'Halogen/Resources/View',
@@ -573,7 +573,7 @@ describe('RecordActions', () => {
         expect((await screen.findByRole('dialog')).getAttribute('data-presentation')).toBe('dialog');
         cleanup();
 
-        windowBelow('40rem');
+        windowWidth(390);
         renderActions([form], { 'change-author': {} });
         await act(async () => {
             fireEvent.click(screen.getByRole('button', { name: 'Change author' }));
@@ -602,7 +602,7 @@ describe('RecordActions', () => {
     });
 
     it("shows the footer actions as the record's modal gives them: hidden without a state, disabled with why, denied with a toast", async () => {
-        windowBelow('40rem');
+        windowWidth(390);
         const request = vi.fn().mockResolvedValue({
             data: JSON.stringify({
                 component: 'Halogen/Resources/Index',
@@ -648,7 +648,7 @@ describe('RecordActions', () => {
     });
 
     it("stacks a bottom sheet's buttons, Cancel first in the footer's reversed column", async () => {
-        windowBelow('40rem');
+        windowWidth(390);
         const footer: Action = { name: 'preview', label: 'Preview', requiresConfirmation: false };
         renderActions([{ ...changeAuthor, slideOver: false, extraFooterActions: [footer] }], { 'change-author': {} });
         await act(async () => {
@@ -664,16 +664,8 @@ describe('RecordActions', () => {
     });
 });
 
-function windowBelow(width: string) {
-    vi.spyOn(window, 'matchMedia').mockImplementation(
-        (query) =>
-            ({
-                matches: query === `(width < ${width})`,
-                media: query,
-                addEventListener: () => {},
-                removeEventListener: () => {},
-            }) as unknown as MediaQueryList,
-    );
+function windowWidth(px: number) {
+    vi.spyOn(window, 'innerWidth', 'get').mockReturnValue(px);
 }
 
 function triggerClasses(action: Action, view: ActionView) {

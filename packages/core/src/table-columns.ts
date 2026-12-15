@@ -1,0 +1,25 @@
+import { isBuiltinColumn } from './components';
+import type { BuiltinColumn, Column, CustomColumn, TextColumn } from './contract.gen';
+
+const EDITABLE = [
+    'ToggleColumn',
+    'CheckboxColumn',
+    'SelectColumn',
+    'TextInputColumn',
+] as const satisfies readonly BuiltinColumn['component'][];
+
+type EditableColumn = Extract<BuiltinColumn, { component: (typeof EDITABLE)[number] }>;
+
+// An editable cell holds no link and takes its own clicks.
+export function isEditableColumn(column: Column): column is EditableColumn {
+    return (EDITABLE as readonly string[]).includes(column.component);
+}
+
+export function isCustomColumn(column: Column): column is CustomColumn {
+    return !isBuiltinColumn(column) && column.custom === 'column';
+}
+
+// The list's page asks for a lazy column's values once its table shows.
+export function isLazyColumn(column: Column) {
+    return column.component === 'TextColumn' && (column as TextColumn).lazy === true;
+}
