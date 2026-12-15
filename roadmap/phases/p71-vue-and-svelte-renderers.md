@@ -15,7 +15,7 @@
 - **Complete or not at all.** Each renderer draws every page, component, column, filter, entry, action, widget and render hook of the schema; there is no partial renderer, feature flag or placeholder, and the phase doesn't close with one renderer done.
 - **One design.** The tokens, the preset, the fonts and the `data-halogen-*` hooks come from core (P64); the class strings of each component are ported from the React renderer's, so a screenshot of a page shows the same panel under each renderer. A difference is a bug of the port, not a variant.
 - **Each framework's idiom.** Vue's components are single-file components with `<script setup lang="ts">`; Svelte's use Svelte 5's runes. Each renderer's state follows its framework's reactivity and its Inertia adapter's documented API, never a port of React's hooks.
-- **Every text a key.** Every text that a renderer shows is a key of core's `lang/en.json` (D17), and core's string lint checks each renderer's sources.
+- **Every text a key.** Every text that a renderer shows is a key of core's `lang/en.json` (D17), and oxlint's `i18next/no-literal-string` checks each renderer's sources.
 
 | Task | Scope | Owns | Status |
 |---|---|---|---|
