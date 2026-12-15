@@ -4,7 +4,7 @@ import { RenderHook } from '@/components/render-hook';
 import { AuthLink } from '@/components/auth-link';
 import { SubmitButton } from '@/components/submit-button';
 import { FieldGroup } from '@/components/ui/field';
-import { useFormStore } from '@/hooks/use-form-store';
+import { useFormSelector, useFormStore } from '@/hooks/use-form-store';
 import AuthLayout from '@/layouts/auth-layout';
 import { useTranslator } from '@/lib/i18n';
 import type { PageLayout } from '@/types';
@@ -15,6 +15,7 @@ type Props = AuthRequestPasswordResetProps;
 export default function RequestPasswordReset({ form, url, loginUrl }: Props) {
     const t = useTranslator();
     const store = useFormStore({ components: form.components, operation: 'create' });
+    const processing = useFormSelector(store, (form) => form.processing);
 
     return (
         <>
@@ -28,7 +29,7 @@ export default function RequestPasswordReset({ form, url, loginUrl }: Props) {
             >
                 <FieldGroup>
                     <FormRenderer store={store} resourceUrl={url} columns={form.columns} />
-                    <SubmitButton pending={store.processing} className="w-full">
+                    <SubmitButton pending={processing} className="w-full">
                         {t('auth.password_reset.request.action')}
                     </SubmitButton>
                     <AuthLink href={loginUrl}>{t('auth.password_reset.request.back')}</AuthLink>

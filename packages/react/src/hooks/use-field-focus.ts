@@ -10,7 +10,7 @@ import {
     type PresenceMember,
 } from '@halogenhq/core';
 import type { PresenceChannel } from 'pusher-js';
-import { useEffect, useEffectEvent, useRef, useState } from 'react';
+import { useCallback, useEffect, useEffectEvent, useRef, useState } from 'react';
 import { connectRealtime } from '@/lib/realtime';
 
 // How long a focus shows without word from its user, who tells it again while they stay in the field.
@@ -139,11 +139,16 @@ export function useFieldFocus(
         return () => clearInterval(timer);
     }, []);
 
+    const focusedOn = useCallback(
+        (path: string) => members.filter(({ id }) => focused.get(id) === path).map(({ info }) => info),
+        [members, focused],
+    );
+
     const shown = members.map(({ info }) => info);
     return {
         members: shown,
         member: (id) => members.find((member) => member.id === String(id))?.info,
-        focusedOn: (path) => members.filter(({ id }) => focused.get(id) === path).map(({ info }) => info),
+        focusedOn,
         focus: (name) => {
             const payload = fieldFocus(fields, name);
             if (payload) {

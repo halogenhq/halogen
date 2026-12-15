@@ -1,10 +1,11 @@
 // @vitest-environment jsdom
-import { resolveForm, type Component, type FormStatePatch, type FormStore, type LiveEndpoint } from '@halogenhq/core';
+import type { Component, FormStatePatch, FormStore, LiveEndpoint } from '@halogenhq/core';
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { http, router } from '@inertiajs/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { FormRenderer } from '@/components/form/form-renderer';
 import { useFormStore } from '@/hooks/use-form-store';
+import { opened } from '@/test/form';
 
 // A request that the test answers when it chooses, in any order.
 type Pending = {
@@ -48,7 +49,6 @@ function components(venue: Record<string, unknown> = { live: {} }): Component[] 
     ] as Component[];
 }
 
-// Keeps the latest store in `store.current`.
 function renderForm(schema = components()) {
     const store: { current?: FormStore } = {};
     function Form() {
@@ -56,7 +56,7 @@ function renderForm(schema = components()) {
         return <FormRenderer store={store.current} resourceUrl="/admin/meetups" />;
     }
     render(<Form />);
-    return store as { current: FormStore };
+    return opened(store.current!);
 }
 
 async function answer(request: Pending, patch: FormStatePatch) {
@@ -157,13 +157,7 @@ describe('a live field', () => {
         });
         expect(store.current.values.capacity).toBe(120);
         expect(screen.getByLabelText('Notes').closest('[hidden]')).not.toBeNull();
-        expect(resolveForm(store.current.fields, store.current.values, 'create', store.current.patches).values).toEqual(
-            {
-                venue: 'Toong',
-                capacity: 120,
-                room: null,
-            },
-        );
+        expect(store.current.submitted).toEqual({ venue: 'Toong', capacity: 120, room: null });
         expect(store.current.patches.room?.options).toEqual([{ value: 'loft', label: 'Loft' }]);
     });
 
@@ -187,11 +181,11 @@ describe('a live field', () => {
     });
 
     it('saves once a waiting change is sent and answered', async () => {
-        const store = renderForm(components({ live: { debounce: 500 } }));
+        const form = renderForm(components({ live: { debounce: 500 } }));
         const post = vi.spyOn(router, 'post').mockImplementation(() => {});
         fireEvent.change(screen.getByLabelText('Venue'), { target: { value: 'Toong' } });
         expect(pending).toHaveLength(0);
-        act(() => store.current.submit('post', '/admin/meetups'));
+        act(() => form.store.submit('post', '/admin/meetups'));
         expect(
             pending.map(({ body }) => body.state.venue),
             'the save sends the waiting change',
@@ -203,14 +197,14 @@ describe('a live field', () => {
     });
 
     it('saves once the reloads in flight have finished', () => {
-        const store = renderForm();
+        const form = renderForm();
         const post = vi.spyOn(router, 'post').mockImplementation(() => {});
         const reload = (name: 'start' | 'finish') =>
             act(() => {
                 document.dispatchEvent(new CustomEvent(`inertia:${name}`, { detail: { visit: { method: 'get' } } }));
             });
         reload('start');
-        act(() => store.current.submit('post', '/admin/meetups'));
+        act(() => form.store.submit('post', '/admin/meetups'));
         expect(post, 'the save waits for the reload').not.toHaveBeenCalled();
         reload('finish');
         expect(post).toHaveBeenCalledOnce();

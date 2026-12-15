@@ -5,6 +5,7 @@ import type { FormStore, FormValues, PresenceMember, ResourceRecord } from '@hal
 import { router } from '@inertiajs/react';
 import { useEffect, useRef, useState } from 'react';
 import type { Presence } from '@/hooks/use-field-focus';
+import { useFormSelector } from '@/hooks/use-form-store';
 import { RECORDS_CHANGED, type RecordsChanged } from '@halogenhq/core';
 import { useIsRequesting } from '@/lib/writes';
 
@@ -22,14 +23,13 @@ export function useLiveRecord(store: FormStore, resource: string, presence: Pres
     const [change, setChange] = useState<RecordChange | null>(null);
     const [stale, setStale] = useState(false);
     const requesting = useIsRequesting();
-    const latest = useRef(store);
     const members = useRef(presence);
     const gone = useRef(false);
     useEffect(() => {
-        latest.current = store;
         members.current = presence;
     });
-    const merges = !!store.mergeRecord;
+    const merges = useFormSelector(store, (form) => form.isEditing);
+    const processing = useFormSelector(store, (form) => form.processing);
 
     useEffect(() => {
         if (!merges) return;
@@ -58,20 +58,20 @@ export function useLiveRecord(store: FormStore, resource: string, presence: Pres
     }, [merges]);
 
     useEffect(() => {
-        if (!stale || requesting || store.processing) return;
+        if (!stale || requesting || processing) return;
         setStale(false);
         let snapshot: FormValues = {};
         router.reload({
             only: ['record'],
             onStart: () => {
-                snapshot = latest.current.values;
+                snapshot = store.getSnapshot().values;
             },
             onSuccess: (page) => {
                 const record = (page.props as { record?: ResourceRecord }).record;
-                if (record) latest.current.mergeRecord?.(record, snapshot);
+                if (record) store.mergeRecord(record, snapshot);
             },
         });
-    }, [stale, requesting, store.processing]);
+    }, [store, stale, requesting, processing]);
 
     return change;
 }

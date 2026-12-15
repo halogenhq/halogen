@@ -8,7 +8,7 @@ import { DIALOG_BODY, ResponsiveDialog, ResponsiveDialogContent } from '@/compon
 import { DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { FieldGroup } from '@/components/ui/field';
 import { Skeleton } from '@/components/ui/skeleton';
-import { useFormStore } from '@/hooks/use-form-store';
+import { useFormSelector, useFormStore } from '@/hooks/use-form-store';
 import { cn } from '@/lib/cn';
 import { useJson } from '@/lib/http';
 import { useTranslator } from '@/lib/i18n';
@@ -102,7 +102,8 @@ function OptionFormBody({
         return kept.length > 0 ? Object.fromEntries(kept) : undefined;
     });
     const store = useFormStore({ components: form.form.components, operation, record, draft: filled });
-    useEffect(() => onBusy(store.processing), [store.processing, onBusy]);
+    const processing = useFormSelector(store, (form) => form.processing);
+    useEffect(() => onBusy(processing), [processing, onBusy]);
 
     return (
         <form
@@ -140,12 +141,12 @@ function OptionFormBody({
                     type="button"
                     variant="outline"
                     className={cn('h-control', controlSurface)}
-                    disabled={store.processing}
+                    disabled={processing}
                     onClick={onCancel}
                 >
                     {t('actions.cancel')}
                 </Button>
-                <SubmitButton pending={store.processing}>
+                <SubmitButton pending={processing}>
                     {t(record ? 'resources.form.save' : 'resources.form.create')}
                 </SubmitButton>
             </DialogFooter>

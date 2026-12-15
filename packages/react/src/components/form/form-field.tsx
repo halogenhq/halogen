@@ -1,4 +1,5 @@
 import {
+    changeField,
     chosenOptionLabel,
     descriptionId,
     errorId,
@@ -6,6 +7,7 @@ import {
     isBuiltin,
     isDisabled,
     isPresented,
+    leaveField,
     siblingChoices,
     unreachable,
     type Component,
@@ -15,15 +17,19 @@ import {
     type DateRangePicker,
     type FieldBase,
     type FieldComponent,
+    type FieldSnapshot,
     type FieldState,
     type FileUrls,
     type FormField,
     type FormStore,
     type Operation,
+    type OptionLabel,
     type OptionLabels,
+    type SelectOption,
     type UploadTarget,
 } from '@halogenhq/core';
-import { gridColumns, type PerSize } from '@halogenhq/core/grid';
+import type { PerSize } from '@halogenhq/core/grid';
+import type { FormDataConvertible } from '@inertiajs/core';
 import type { ReactNode } from 'react';
 import { Suspense } from '@/components/suspense';
 import * as checkbox from '@/components/fields/checkbox';
@@ -35,7 +41,7 @@ import { chunks, valueChunk } from '@/components/form/form-chunks';
 import { ControlPlaceholder, RangeFieldPlaceholder } from '@/components/form/field-placeholder';
 import { HostComponent } from '@/components/host-component';
 import { Field, FieldError } from '@/components/ui/field';
-import { useLiveField } from '@/hooks/use-live-field';
+import { useFormField, useFormSelector } from '@/hooks/use-form-store';
 import { useTranslator } from '@/lib/i18n';
 import { lazyExport } from '@/lib/lazy';
 
@@ -43,9 +49,11 @@ import { lazyExport } from '@/lib/lazy';
 // the record's files, by field path.
 export type FormFiles = { target: UploadTarget; urls?: FileUrls };
 
-// Inside layouts or not.
+// The same object for as long as the form draws the same things, so that only what follows a value draws again with it.
 export type FormContext = {
     store: FormStore;
+    // A block's preview shows its values as a View page does.
+    operation: Operation;
     // Relationship selects search their options under it.
     resourceUrl: string;
     // The records that the relationship fields have chosen, by field.
@@ -62,8 +70,6 @@ export type FormContext = {
     // by: a repeater's items', such as `speakers.`, or a builder's blocks' of one type, as `sections.sponsor.`, which
     // every item shares.
     fieldPath?: string;
-    // The other items of the list, of the same type of block.
-    siblings?: Record<string, unknown>[];
     // A layout around the components puts their fields' labels beside their inputs.
     inlineLabel?: boolean;
     // Inside a card, a section is drawn flat rather than as a card of its own.
@@ -73,8 +79,6 @@ export type FormContext = {
     // In a grid of their own `columns`, one column each.
     renderItems: (components: Component[], columns: PerSize<number>, context: FormContext) => ReactNode;
 };
-
-export const settled: FieldState = { hidden: false, required: false, disabled: false };
 
 const SelectField = lazyExport(chunks.Select, 'SelectField');
 const TreeSelectField = lazyExport(chunks.TreeSelect, 'TreeSelectField');
@@ -114,11 +118,9 @@ export function RangeField({ component, context }: { component: DateRangePicker;
 type PickerComponent = Extract<BuiltinComponent, { component: 'DateTimePicker' }>;
 
 function useRangeEnd(component: PickerComponent, context: FormContext) {
-    const { operation, states } = context.store;
-    const state = states.get(component.name) ?? settled;
-    const live = useLiveField(context.store, component);
-    const onPageComponent = onPage(component, operation, state.required);
-    return { component: onPageComponent, ...controlProps(onPageComponent, state, context, false, live) };
+    const field = useFormField(context.store, component.name);
+    const shown = onPage(component, context.operation, field.state.required);
+    return { component: shown, ...controlProps(shown, field, context, false) };
 }
 
 // Fused fields keep their labels for screen readers alone.
@@ -126,9 +128,11 @@ export function inGroup<C extends FormField>(component: C, context: FormContext)
     return context.fused ? { ...component, hiddenLabel: true } : component;
 }
 
+export type ListComponent = Extract<FieldComponent, { component: 'Repeater' | 'Builder' }>;
+
 type BuiltinFieldProps = {
-    component: Exclude<FieldComponent, { component: 'Hidden' }>;
-    state: FieldState;
+    component: Exclude<FieldComponent, ListComponent | { component: 'Hidden' }>;
+    field: FieldSnapshot;
     context: FormContext;
 };
 
@@ -137,7 +141,7 @@ export function BuiltinField(props: BuiltinFieldProps) {
     const { component, context } = props;
     const id = (context.idPrefix ?? '') + component.name;
     const editor =
-        context.store.operation !== 'view' &&
+        context.operation !== 'view' &&
         (component.component === 'RichEditor' ||
             component.component === 'MarkdownEditor' ||
             component.component === 'CodeEditor');
@@ -156,62 +160,58 @@ export function BuiltinField(props: BuiltinFieldProps) {
     );
 }
 
-function Control({ component, state, context }: BuiltinFieldProps) {
-    const { store, resourceUrl, optionLabels, recordKey, files } = context;
+// Each item follows its own values, so the list draws again only as its items come, go or move.
+export function ListField({
+    component,
+    state,
+    error,
+    context,
+}: {
+    component: ListComponent;
+    state: FieldState;
+    error?: string;
+    context: FormContext;
+}) {
+    const id = (context.idPrefix ?? '') + component.name;
+    const props = { context, id, error, disabled: isControlDisabled(component, state, context.operation, true) };
+    return (
+        <Suspense fallback={<FieldPlaceholder component={component} id={id} />}>
+            {component.component === 'Repeater' ? (
+                <RepeaterField component={component} {...props} />
+            ) : (
+                <BuilderField component={component} {...props} />
+            )}
+        </Suspense>
+    );
+}
+
+function Control({ component, field, context }: BuiltinFieldProps) {
+    const { store, operation, resourceUrl, optionLabels, recordKey, files } = context;
     const { name } = component;
     const path = (context.fieldPath ?? '') + name;
-    const optionLabel = chosenOptionLabel(optionLabels[path], store.values[name], context.fieldPath !== undefined);
-    const live = useLiveField(store, component);
+    const optionLabel = chosenOptionLabel(optionLabels[path], field.value, context.fieldPath !== undefined);
     // A View page without an infolist shows each field's value as an entry would, with no control.
-    if (store.operation === 'view' && isPresented(component)) {
-        return <FieldValue component={component} value={store.values[name]} optionLabel={optionLabel} />;
+    if (operation === 'view' && isPresented(component)) {
+        return <FieldValue component={component} value={field.value} optionLabel={optionLabel} />;
     }
     // A control with a read-only state shows the value as it is, and any other control disabled.
-    const props = controlProps(component, state, context, !showsReadOnly(component), live);
+    const props = controlProps(component, field, context, !showsReadOnly(component));
     switch (component.component) {
         case 'TextInput':
             return <textInput.TextInputField component={component} {...props} />;
         case 'Textarea':
             return <textarea.TextareaField component={component} {...props} />;
-        case 'Select': {
-            // Options that a live field's hook set replace the select's own, including those it would search or load.
-            const options = store.patches[name]?.options;
-            // In a list's items, what the other items chose may be shown but not chosen.
-            const taken =
-                component.distinctSiblingOptions && context.siblings
-                    ? siblingChoices(
-                          context.siblings.map((sibling) => sibling[name]),
-                          store.values[name],
-                      )
-                    : [];
-            const disabledOptions = [...(component.disabledOptions ?? []), ...taken];
+        case 'Select':
             return (
-                <SelectField
-                    component={
-                        options
-                            ? {
-                                  ...component,
-                                  options,
-                                  optionGroups: [],
-                                  relationship: undefined,
-                                  optionsFrom: undefined,
-                                  disabledOptions,
-                              }
-                            : { ...component, disabledOptions }
-                    }
-                    {...props}
+                <SelectControl
+                    component={component}
+                    props={props}
+                    patched={field.patch?.options}
                     path={path}
-                    optionsUrl={resourceUrl}
                     optionLabel={optionLabel}
-                    parentValue={
-                        typeof component.optionsFrom === 'string'
-                            ? store.values[component.optionsFrom]
-                            : component.optionsFrom?.map((parent) => store.values[parent])
-                    }
-                    recordKey={recordKey}
+                    context={context}
                 />
             );
-        }
         case 'TreeSelect':
             return (
                 <TreeSelectField
@@ -249,17 +249,7 @@ function Control({ component, state, context }: BuiltinFieldProps) {
         case 'CodeEditor':
             return <CodeEditorField component={component} {...props} />;
         case 'FileUpload':
-            return (
-                <FileUploadField
-                    component={component}
-                    {...props}
-                    target={files?.target}
-                    path={path}
-                    urls={files?.urls?.[path]}
-                    names={component.fileNamesField ? store.values[component.fileNamesField] : undefined}
-                    trackUpload={store.trackUpload}
-                />
-            );
+            return <FileUploadControl component={component} props={props} path={path} context={context} />;
         case 'RichEditor':
             return (
                 <RichEditorField
@@ -282,64 +272,106 @@ function Control({ component, state, context }: BuiltinFieldProps) {
                     trackUpload={store.trackUpload}
                 />
             );
-        case 'Repeater': {
-            // A table's cell holds one of the item's components, across the whole cell.
-            const columns = gridColumns(component.table?.length ? {} : component.columns);
-            return (
-                <RepeaterField
-                    component={component}
-                    {...props}
-                    store={store}
-                    renderItem={(item, idPrefix, siblings, components = component.children) =>
-                        context.renderItems(components, columns, {
-                            ...context,
-                            store: item,
-                            idPrefix,
-                            fieldPath: `${path}.`,
-                            siblings,
-                            nested: true,
-                            fused: false,
-                        })
-                    }
-                />
-            );
-        }
-        case 'Builder':
-            return (
-                <BuilderField
-                    component={component}
-                    {...props}
-                    store={store}
-                    renderBlock={(block, item, idPrefix, siblings) =>
-                        context.renderItems(block.children, gridColumns(block.columns), {
-                            ...context,
-                            store: item,
-                            idPrefix,
-                            fieldPath: `${path}.${block.name}.`,
-                            siblings,
-                            nested: true,
-                            fused: false,
-                        })
-                    }
-                />
-            );
         default:
             return unreachable(component);
     }
 }
 
+type ControlProps = ReturnType<typeof controlProps>;
+
+// Options that a live field's hook set, `patched`, replace the select's own, including those it would search or load.
+// What the other items of its list chose may be shown but not chosen.
+function SelectControl({
+    component,
+    props,
+    patched,
+    path,
+    optionLabel,
+    context,
+}: {
+    component: Extract<FieldComponent, { component: 'Select' }>;
+    props: ControlProps;
+    patched?: SelectOption[];
+    path: string;
+    optionLabel?: OptionLabel;
+    context: FormContext;
+}) {
+    const { store, resourceUrl, recordKey } = context;
+    const { name, optionsFrom, distinctSiblingOptions } = component;
+    const parents = useFormSelector(store, (form) =>
+        (typeof optionsFrom === 'string' ? [optionsFrom] : (optionsFrom ?? [])).map((parent) => form.values[parent]),
+    );
+    const taken = useFormSelector(store, (form) =>
+        distinctSiblingOptions
+            ? siblingChoices(
+                  form.siblings.map((sibling) => sibling[name]),
+                  form.values[name],
+              )
+            : [],
+    );
+    const disabledOptions = [...(component.disabledOptions ?? []), ...taken];
+    return (
+        <SelectField
+            component={
+                patched
+                    ? {
+                          ...component,
+                          options: patched,
+                          optionGroups: [],
+                          relationship: undefined,
+                          optionsFrom: undefined,
+                          disabledOptions,
+                      }
+                    : { ...component, disabledOptions }
+            }
+            {...props}
+            path={path}
+            optionsUrl={resourceUrl}
+            optionLabel={optionLabel}
+            parentValue={typeof optionsFrom === 'string' ? parents[0] : optionsFrom ? parents : undefined}
+            recordKey={recordKey}
+        />
+    );
+}
+
+function FileUploadControl({
+    component,
+    props,
+    path,
+    context,
+}: {
+    component: Extract<FieldComponent, { component: 'FileUpload' }>;
+    props: ControlProps;
+    path: string;
+    context: FormContext;
+}) {
+    const { store, files } = context;
+    const { fileNamesField } = component;
+    const names = useFormSelector(store, (form) => (fileNamesField ? form.values[fileNamesField] : undefined));
+    return (
+        <FileUploadField
+            component={component}
+            {...props}
+            target={files?.target}
+            path={path}
+            urls={files?.urls?.[path]}
+            names={names}
+            trackUpload={store.trackUpload}
+        />
+    );
+}
+
 // A host's control has no read-only state of its own, so a read-only field shows it disabled.
 export function HostField({
     component,
-    state,
+    field,
     context,
 }: {
     component: CustomField;
-    state: FieldState;
+    field: FieldSnapshot;
     context: FormContext;
 }) {
-    const live = useLiveField(context.store, component);
-    const props: CustomFieldProps = { component, ...controlProps(component, state, context, true, live) };
+    const props: CustomFieldProps = { component, ...controlProps(component, field, context, true) };
     return (
         <Field data-invalid={!!props.error}>
             <FieldHeading component={component} id={props.id} />
@@ -350,36 +382,41 @@ export function HostField({
     );
 }
 
-// A read-only field is disabled too when its control `disablesReadOnly`.
 function controlProps(
     component: FormField,
-    state: FieldState,
-    context: FormContext,
+    { value, state, error }: FieldSnapshot,
+    { store, operation, idPrefix = '' }: FormContext,
     disablesReadOnly: boolean,
-    live: ReturnType<typeof useLiveField>,
 ) {
-    const { store } = context;
-    const { name } = component;
-    const error = store.errors[name];
-    const id = (context.idPrefix ?? '') + name;
+    const id = idPrefix + component.name;
     return {
-        value: store.values[name],
-        onChange: live.onChange,
-        onBlur: live.onBlur,
+        value,
+        onChange: (next: FormDataConvertible) => changeField(store, component, next),
+        onBlur: () => leaveField(store, component, operation),
         id,
         ariaDescribedBy:
             [hasHelperText(component) && descriptionId(id), hasHint(component) && hintId(id), error && errorId(id)]
                 .filter(Boolean)
                 .join(' ') || undefined,
         error,
-        // The View page shows the form read-only.
-        disabled:
-            store.operation === 'view' ||
-            state.hidden ||
-            state.disabled ||
-            isDisabled(component, store.operation) ||
-            (!!component.readOnly && disablesReadOnly),
+        disabled: isControlDisabled(component, state, operation, disablesReadOnly),
     };
+}
+
+// The View page shows the form read-only, and a read-only field is disabled too when its control `disablesReadOnly`.
+function isControlDisabled(
+    component: FormField,
+    state: FieldState,
+    operation: Operation,
+    disablesReadOnly: boolean,
+): boolean {
+    return (
+        operation === 'view' ||
+        state.hidden ||
+        state.disabled ||
+        isDisabled(component, operation) ||
+        (!!component.readOnly && disablesReadOnly)
+    );
 }
 
 // Core's `inline-label` puts the label beside the control once the field's grid is `sm` wide.

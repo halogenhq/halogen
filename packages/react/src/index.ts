@@ -114,7 +114,7 @@ export { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 export { Textarea } from '@/components/ui/textarea';
 export { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group';
 export { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
-export { useFormStore, type UseFormStoreOptions } from '@/hooks/use-form-store';
+export { useFormSelector, useFormStore, type UseFormStoreOptions } from '@/hooks/use-form-store';
 export { useUnsavedChanges } from '@/hooks/use-unsaved-changes';
 export { default as AppLayout } from '@/layouts/app-layout';
 export { useFormattingLocale, useTimeZone } from '@/lib/format';

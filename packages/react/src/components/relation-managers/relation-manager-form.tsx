@@ -32,7 +32,7 @@ import {
 import { FieldGroup } from '@/components/ui/field';
 import { SheetContent } from '@/components/patterns/sheet';
 import { Sheet, SheetFooter, SheetHeader, SheetTitle } from '@/components/ui/sheet';
-import { useFormStore } from '@/hooks/use-form-store';
+import { useFormSelector, useFormStore } from '@/hooks/use-form-store';
 import { cn } from '@/lib/cn';
 import { useTranslator } from '@/lib/i18n';
 import { lazyExport } from '@/lib/lazy';
@@ -203,7 +203,9 @@ function ManagerForm({
         endpoint: readOnly ? undefined : endpoint,
         live: readOnly ? undefined : live,
     });
-    useEffect(() => onBusy(store.processing), [store.processing, onBusy]);
+    const processing = useFormSelector(store, (form) => form.processing);
+    const conflicts = useFormSelector(store, (form) => form.conflicts);
+    useEffect(() => onBusy(processing), [processing, onBusy]);
     const another = !record && !readOnly && resource.table.createAnother === true;
 
     const buttons = readOnly ? (
@@ -216,7 +218,7 @@ function ManagerForm({
                 type="button"
                 variant="outline"
                 className={cn('h-control', controlSurface)}
-                disabled={store.processing}
+                disabled={processing}
                 onClick={onCancel}
             >
                 {t('actions.cancel')}
@@ -227,12 +229,12 @@ function ManagerForm({
                     name={ANOTHER}
                     variant="outline"
                     className={cn('h-control', controlSurface)}
-                    disabled={store.processing}
+                    disabled={processing}
                 >
                     {t('resources.form.create_another')}
                 </Button>
             )}
-            <SubmitButton pending={store.processing}>
+            <SubmitButton pending={processing}>
                 {t(record ? 'resources.form.save' : 'resources.form.create')}
             </SubmitButton>
         </>
@@ -271,10 +273,10 @@ function ManagerForm({
                 />
             </FieldGroup>
             {footer(buttons)}
-            {store.conflicts.length > 0 && (
+            {conflicts.length > 0 && (
                 <Suspense>
                     <ConflictDialog
-                        conflicts={store.conflicts}
+                        conflicts={conflicts}
                         onResolve={store.resolveConflicts}
                         onDismiss={store.dismissConflicts}
                     />

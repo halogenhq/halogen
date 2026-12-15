@@ -7,7 +7,8 @@ import type { Presence } from '@/hooks/use-field-focus';
 import { useLiveRecord } from '@/hooks/use-live-record';
 import { RECORDS_CHANGED } from '@halogenhq/core';
 
-const store = { values: {}, processing: false, mergeRecord: () => {} } as unknown as FormStore;
+const form = { values: {}, processing: false, isEditing: true };
+const store = { subscribe: () => () => {}, getSnapshot: () => form, mergeRecord: () => {} } as unknown as FormStore;
 const presence = { members: [], member: () => undefined, focusedOn: () => [], focus: () => {} } satisfies Presence;
 
 // Answers whether the partial reload goes ahead.

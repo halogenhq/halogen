@@ -16,11 +16,12 @@ import {
 import { controlSurface } from '@/components/fields/control-state';
 import { InputGroupButton } from '@/components/ui/input-group';
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
+import { useFormSelector } from '@/hooks/use-form-store';
 import { cn } from '@/lib/cn';
 import { useTranslator } from '@/lib/i18n';
 import { toast } from '@/lib/toast';
 
-type Place = 'hint' | 'affix' | 'row';
+export type Place = 'hint' | 'affix' | 'row';
 
 // While an action runs on the server, its trigger spins and the others wait.
 export function FormActionTrigger({
@@ -35,8 +36,9 @@ export function FormActionTrigger({
     place: Place;
 }) {
     const [confirming, setConfirming] = useState(false);
-    const running = store.runningAction === action.name;
-    const waiting = { ...state, disabled: state.disabled || (store.runningAction !== null && !running) };
+    const runningAction = useFormSelector(store, (form) => form.runningAction);
+    const running = runningAction === action.name;
+    const waiting = { ...state, disabled: state.disabled || (runningAction !== null && !running) };
     const run = () => {
         if (state.authorizationNotification)
             return void toast({ status: 'danger', title: state.authorizationNotification });

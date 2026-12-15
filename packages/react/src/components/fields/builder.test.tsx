@@ -6,6 +6,7 @@ import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-li
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { FormRenderer } from '@/components/form/form-renderer';
 import { useFormStore } from '@/hooks/use-form-store';
+import { opened } from '@/test/form';
 
 afterEach(() => {
     cleanup();
@@ -56,7 +57,6 @@ const builder = {
     ],
 };
 
-// Keeps the latest store in `store.current`.
 async function renderForm(
     record?: ResourceRecord,
     errors: Record<string, string> = {},
@@ -65,23 +65,17 @@ async function renderForm(
 ) {
     const store: { current?: FormStore } = {};
     function Form() {
-        const form = useFormStore({
+        store.current = useFormStore({
             components: [field] as Component[],
             operation: record ? 'edit' : 'create',
             record,
+            errors,
         });
-        store.current = form;
-        return (
-            <FormRenderer
-                store={{ ...form, errors: { ...form.errors, ...errors } }}
-                resourceUrl="/admin/pages"
-                optionLabels={optionLabels}
-            />
-        );
+        return <FormRenderer store={store.current} resourceUrl="/admin/pages" optionLabels={optionLabels} />;
     }
     render(<Form />);
     await screen.findAllByRole('group', { name: 'Content' });
-    return store as { current: FormStore };
+    return opened(store.current!);
 }
 
 const intro = { type: 'heading', data: { content: 'Intro', level: 'h2', anchor: 'intro' } };

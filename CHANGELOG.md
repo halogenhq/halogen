@@ -7,6 +7,9 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 ### Added
 
 - `@halogenhq/core` exports `keepSame`, which keeps the identity of the values that a response brings unchanged.
+- `@halogenhq/react` exports `useFormSelector(store, select)`, which draws a component again once what it selects of a form changes.
+- `useFormStore` and `createFormSession` take `errors`, the errors that the page came with.
+- `@halogenhq/core` exports `changeField` and `leaveField`, what a control runs as the user changes it and leaves it.
 - A renderer's bundle can hold a Brotli copy beside a file, such as `app.js.br`, which a browser that accepts Brotli gets. The React renderer ships one for each script and stylesheet from 1 KiB.
 - The first page prefetches the code of the panel's other pages.
 - `{renderer}` in the path of an HTTP case is the ID of the renderer that drew the case's last page.
@@ -18,12 +21,16 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - The React renderer's bundle is cut by page, so a page's first load fetches a few chunks where it fetched over a hundred. A page's layout loads beside it, its controls, charts and tables as it resolves, and an action's dialog from pointer down or focus.
 - `className` on a primitive of `@halogenhq/react` replaces the primitive's own class when it has one of the preset's names, as `h-control` does `h-8`.
 - The renderer's files have a weak `ETag` and `Vary: Accept-Encoding`, and a conditional request gets a 304 in both editions.
-- The form session keeps the draft under `draftKey` and autosaves after `autosave.delay`, options that `useFormStore` takes too. `FormStore.autosave` is the last autosave's status, where it was a function.
+- The form session keeps the draft under `draftKey` and autosaves after `autosave.delay`, options that `useFormStore` takes too. A form's `autosave` is the last autosave's status, where it was a function.
+- A letter typed in a form draws its field and the fields that depend on it, in a repeater's item, a builder's block, a modal and a filter too, where it drew the whole form.
+- `useFormStore` and `createFormSession` return a `FormStore` that is one object for the form's life, with `getField` for one field and `item` for one item of a list. What the form shows is a `FormSnapshot`: read `store.values`, `store.isDirty` and the rest with `useFormSelector`, or from `store.getSnapshot()` in a handler.
+- `@halogenhq/core` keeps `resolveForm`, `itemPatches`, `validatesOnBlur`, `followers`, `derivedValues`, `runTransform` and `copyNotification` to itself, since the form session runs them.
 
 ### Fixed
 
 - A search, a filter or a tab that follows "select every matching record" leaves none of its rows selected.
 - An action that opens after another shows none of what the first read of its record.
+- A field with live validation in a repeater's item or a builder's block is validated under its path, such as `speakers.0.name`.
 
 ## [0.4.0] - 2026-12-16
 
