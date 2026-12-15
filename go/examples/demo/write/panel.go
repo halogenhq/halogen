@@ -72,7 +72,7 @@ func Panel() *halogen.Panel[models.User] {
 		CustomPages(halogen.NewCustomPage(admin.CalendarPage{}).
 			Title(Words.Label(PortalMeetupCalendar)).
 			NavigationLabel(Words.Label(PortalMeetups)).
-			NavigationIcon("calendar").
+			NavigationIcon(schema.IconCalendar).
 			NavigationBadgeFunc(admin.WeekBadge(Words.Label(PortalMeetupsThisWeek)))).
 		AssetModules(halogen.NewAssetModule(renderer, "/build/halogen-extensions/extensions.js").Pages("Calendar")).
 		Theme("/build/halogen/theme.css")

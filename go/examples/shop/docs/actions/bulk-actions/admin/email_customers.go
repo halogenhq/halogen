@@ -9,6 +9,7 @@ import (
 
 	"halogenhq.dev/halogen/action"
 	"halogenhq.dev/halogen/form"
+	"halogenhq.dev/halogen/schema"
 
 	"shop/models"
 	"shop/policies"
@@ -25,7 +26,7 @@ type Message struct {
 
 // Definition collects the message once for the selection.
 func (EmailCustomers) Definition(d *action.Definition[models.Customer, Message]) *action.Definition[models.Customer, Message] {
-	return d.Label("Email").Icon("mail").Schema(func(in *Message) []form.Component {
+	return d.Label("Email").Icon(schema.IconMail).Schema(func(in *Message) []form.Component {
 		return []form.Component{
 			form.NewTextInput(&in.Subject).Required().MaxLength(150),
 			form.NewTextarea(&in.Text).Required(),

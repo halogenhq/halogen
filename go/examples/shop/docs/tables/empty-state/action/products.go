@@ -10,6 +10,7 @@ import (
 	"halogenhq.dev/halogen"
 	"halogenhq.dev/halogen/action"
 	"halogenhq.dev/halogen/form"
+	"halogenhq.dev/halogen/schema"
 	"halogenhq.dev/halogen/table"
 
 	"shop/models"
@@ -34,7 +35,7 @@ func Products() *halogen.Resource[models.Product, models.User] {
 				EmptyStateAction[SyncSupplierCatalog]()
 		}).
 		IndexHeaderActions(
-			action.NewResourceAction(SyncSupplierCatalog{}).Label("Sync supplier catalog").Icon("refresh-cw"),
+			action.NewResourceAction(SyncSupplierCatalog{}).Label("Sync supplier catalog").Icon(schema.IconRefreshCw),
 		)
 }
 

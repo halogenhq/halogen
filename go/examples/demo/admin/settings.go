@@ -40,7 +40,7 @@ type Settings struct {
 // only the editors save it. It sits in the Website cluster.
 func SettingsPage() *halogen.Page[Settings, models.User] {
 	return halogen.NewPage[Settings, models.User]("Settings", policies.ViewSettings).AccessAbility("AdminPolicy::view_settings").
-		NavigationIcon("settings").
+		NavigationIcon(schema.IconSettings).
 		// The settings lead the Website cluster's sub-navigation.
 		NavigationSort(1).
 		Cluster(Website).
@@ -72,7 +72,7 @@ func SettingsPage() *halogen.Page[Settings, models.User] {
 		// less often than the form.
 		HeaderActions(action.NewActionGroup(action.NewPageAction(PurgeCache{}), action.NewPageAction(InviteStaff{})).
 			Label("Tools").
-			Icon("wrench").
+			Icon(schema.IconWrench).
 			Button().
 			Outlined()).
 		MountFunc(func(ctx context.Context, _ *models.User) (*Settings, error) {
@@ -119,7 +119,7 @@ type PurgeCache struct{}
 // who may not purge it why.
 func (PurgeCache) Definition(d *action.Definition[struct{}, struct{}]) *action.Definition[struct{}, struct{}] {
 	return d.Label("Purge the website's cache").
-		Icon("refresh-cw").
+		Icon(schema.IconRefreshCw).
 		RequiresConfirmation().
 		ModalDescription("Every page renders afresh on its next visit, which slows the website for a while.").
 		AuthorizationTooltip()

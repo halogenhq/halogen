@@ -93,7 +93,7 @@ type CalendarPage struct {
 // badge.
 func Calendar(posts *halogen.Resource[models.Post, models.User], meetups *halogen.Resource[models.Meetup, models.User]) *halogen.CustomPage[models.User] {
 	return halogen.NewCustomPage(CalendarPage{posts: posts, meetups: meetups}).
-		NavigationIcon("calendar").
+		NavigationIcon(schema.IconCalendar).
 		NavigationGroup(deskEvents).
 		NavigationSort(3).
 		MaxContentWidth(schema.WidthFull).

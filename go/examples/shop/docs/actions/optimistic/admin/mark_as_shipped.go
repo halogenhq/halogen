@@ -11,6 +11,7 @@ import (
 	"go.laravel.com/model"
 
 	"halogenhq.dev/halogen/action"
+	"halogenhq.dev/halogen/schema"
 
 	"shop/models"
 	"shop/policies"
@@ -21,7 +22,7 @@ import (
 type MarkAsShipped struct{}
 
 func (MarkAsShipped) Definition(d *action.Definition[models.Order, struct{}]) *action.Definition[models.Order, struct{}] {
-	return d.Icon("truck").Optimistic(func(o *models.Order) *action.RowPatch {
+	return d.Icon(schema.IconTruck).Optimistic(func(o *models.Order) *action.RowPatch {
 		return action.NewRowPatch().Set(&o.Status, models.OrderStatusShipped)
 	})
 }

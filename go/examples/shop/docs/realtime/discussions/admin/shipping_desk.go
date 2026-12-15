@@ -9,6 +9,7 @@ import (
 	"halogenhq.dev/halogen"
 	"halogenhq.dev/halogen/entries"
 	"halogenhq.dev/halogen/form"
+	"halogenhq.dev/halogen/schema"
 
 	"shop/models"
 	"shop/policies"
@@ -31,7 +32,7 @@ func ShippingDeskPage() *halogen.Page[ShippingDesk, models.User] {
 	orders := Orders()
 
 	return halogen.NewPage[ShippingDesk, models.User]("Shipping desk", policies.ViewPanel).
-		NavigationIcon("truck").
+		NavigationIcon(schema.IconTruck).
 		Form(func(d *ShippingDesk) *form.Form {
 			return form.New(entries.NewTextEntry(&d.ToShip).Label("Orders to ship"))
 		}).

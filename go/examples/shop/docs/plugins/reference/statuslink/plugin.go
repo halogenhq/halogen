@@ -8,6 +8,7 @@ import (
 
 	"halogenhq.dev/halogen"
 	"halogenhq.dev/halogen/navigation"
+	"halogenhq.dev/halogen/schema"
 )
 
 // Plugin links each panel that lists it to the shop's status page.
@@ -25,7 +26,7 @@ func (*Plugin[U]) Schema() int { return 1 }
 func (*Plugin[U]) Register(panel *halogen.Panel[U]) {
 	panel.NavigationItems(navigation.NewItem[U]("Status").
 		URL("https://status.shop.example").
-		Icon("activity").
+		Icon(schema.IconActivity).
 		OpenURLInNewTab())
 }
 

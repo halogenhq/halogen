@@ -99,7 +99,7 @@ var visibilities = []models.Visibility{models.VisibilityPublic, models.Visibilit
 
 // visibilityIcons returns the icon of each visibility, by its value.
 func visibilityIcons() []schema.ValueIcon {
-	icons := map[models.Visibility]schema.Icon{models.VisibilityPublic: "globe", models.VisibilityMembers: "users", models.VisibilityPrivate: "lock"}
+	icons := map[models.Visibility]schema.Icon{models.VisibilityPublic: schema.IconGlobe, models.VisibilityMembers: schema.IconUsers, models.VisibilityPrivate: schema.IconLock}
 	shown := make([]schema.ValueIcon, len(visibilities))
 	for i, visibility := range visibilities {
 		shown[i] = table.ValueIcon(string(visibility), icons[visibility])

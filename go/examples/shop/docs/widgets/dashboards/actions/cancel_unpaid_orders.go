@@ -13,6 +13,7 @@ import (
 	"go.laravel.com/model"
 
 	"halogenhq.dev/halogen/action"
+	"halogenhq.dev/halogen/schema"
 
 	"shop/models"
 )
@@ -24,7 +25,7 @@ type CancelUnpaidOrders struct{}
 // Definition asks the user to confirm before anything is cancelled.
 func (CancelUnpaidOrders) Definition(d *action.Definition[struct{}, struct{}]) *action.Definition[struct{}, struct{}] {
 	return d.Label("Cancel unpaid orders").
-		Icon("circle-x").
+		Icon(schema.IconCircleX).
 		RequiresConfirmation().
 		ModalDescription("Orders still pending after 7 days are cancelled.")
 }

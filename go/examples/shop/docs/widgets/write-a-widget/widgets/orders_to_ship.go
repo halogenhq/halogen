@@ -39,11 +39,11 @@ func (OrdersToShip) Content(ctx context.Context, c *widgets.Context[models.User,
 
 		return stat.Icon(icon).URL(url), nil
 	}
-	pending, err := figure(models.OrderStatusPending, "Pending", "clock", "pending")
+	pending, err := figure(models.OrderStatusPending, "Pending", schema.IconClock, "pending")
 	if err != nil {
 		return nil, err
 	}
-	processing, err := figure(models.OrderStatusProcessing, "Processing", "package", "processing")
+	processing, err := figure(models.OrderStatusProcessing, "Processing", schema.IconPackage, "processing")
 	if err != nil {
 		return nil, err
 	}

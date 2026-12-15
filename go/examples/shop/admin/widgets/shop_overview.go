@@ -62,10 +62,10 @@ func (ShopOverview) Content(ctx context.Context, c *widgets.Context[models.User,
 	}
 
 	return widgets.NewStatsOverview(
-		revenueStat.Money("USD").Icon("dollar-sign").ChartColor(schema.ColorSuccess).Chart(points(revenue)...),
-		ordersStat.Icon("shopping-cart").ChartColor(schema.ColorPrimary).Chart(points(orders)...),
-		customersStat.Icon("user-plus").ChartColor(schema.ColorInfo).Chart(points(signups)...),
-		averageStat.Money("USD").Icon("receipt").ChartColor(schema.ColorWarning).Chart(points(average)...),
+		revenueStat.Money("USD").Icon(schema.IconDollarSign).ChartColor(schema.ColorSuccess).Chart(points(revenue)...),
+		ordersStat.Icon(schema.IconShoppingCart).ChartColor(schema.ColorPrimary).Chart(points(orders)...),
+		customersStat.Icon(schema.IconUserPlus).ChartColor(schema.ColorInfo).Chart(points(signups)...),
+		averageStat.Money("USD").Icon(schema.IconReceipt).ChartColor(schema.ColorWarning).Chart(points(average)...),
 	), nil
 }
 

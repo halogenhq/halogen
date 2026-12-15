@@ -77,7 +77,7 @@ func dashboards(meetups *halogen.Resource[models.Meetup, models.User]) []halogen
 	audience := halogen.NewDashboard[models.User, widgets.DashboardFilters]("audience").
 		Title("Audience").
 		NavigationLabel("Overview").
-		NavigationIcon("chart-line").
+		NavigationIcon(schema.IconChartLine).
 		NavigationGroup(deskAudience).
 		NavigationSort(0).
 		FiltersInModal().

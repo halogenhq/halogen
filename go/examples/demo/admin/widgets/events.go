@@ -9,6 +9,7 @@ import (
 	"go.laravel.com/model"
 
 	"halogenhq.dev/halogen"
+	"halogenhq.dev/halogen/schema"
 	"halogenhq.dev/halogen/widgets"
 
 	"demo/models"
@@ -38,7 +39,7 @@ func (w VenueActivity) Content(ctx context.Context, c *widgets.Context[models.Us
 	if !hosted {
 		empty := widgets.NewEmptyState("No meetups held yet").
 			Description("The meetups that the venue hosts show here once they have taken place.").
-			Icon("calendar-days")
+			Icon(schema.IconCalendarDays)
 		if auth.Authorize(ctx, policies.CreateMeetup()) == nil {
 			url, err := w.Meetups.CreateURL(ctx)
 			if err != nil {

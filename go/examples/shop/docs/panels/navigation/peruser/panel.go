@@ -8,6 +8,7 @@ import (
 	"halogenhq.dev/halogen"
 	"halogenhq.dev/halogen/navigation"
 	"halogenhq.dev/halogen/react"
+	"halogenhq.dev/halogen/schema"
 
 	"shop/models"
 	"shop/policies"
@@ -28,10 +29,10 @@ func Panel() *halogen.Panel[models.User] {
 			switch user.Role {
 			case models.RoleAdmin:
 				return builder.
-					Group(navigation.NewGroup(sales).Icon("shopping-cart"),
+					Group(navigation.NewGroup(sales).Icon(schema.IconShoppingCart),
 						navigation.NewResourceItem[models.User](orders),
 						navigation.NewResourceItem[models.User](customers)).
-					Group(navigation.NewGroup(catalog).Icon("store"),
+					Group(navigation.NewGroup(catalog).Icon(schema.IconStore),
 						navigation.NewResourceItem[models.User](products),
 						navigation.NewResourceItem[models.User](categories))
 			default:

@@ -9,6 +9,7 @@ import (
 	"halogenhq.dev/halogen"
 	"halogenhq.dev/halogen/navigation"
 	"halogenhq.dev/halogen/react"
+	"halogenhq.dev/halogen/schema"
 
 	"shop/models"
 	"shop/policies"
@@ -27,14 +28,14 @@ func Panel() *halogen.Panel[models.User] {
 				URLFunc(func(ctx context.Context, _ *models.User) (string, error) {
 					return orders.CreateURL(ctx)
 				}).
-				Icon("circle-plus").
+				Icon(schema.IconCirclePlus).
 				Group(sales).
 				Sort(0).
 				VisibleFor(policies.CreateOrder),
 			navigation.NewItem[models.User]("Storefront").
 				URL("https://shop.example.com").
 				OpenURLInNewTab().
-				Icon("external-link"),
+				Icon(schema.IconExternalLink),
 		)
 }
 

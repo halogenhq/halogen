@@ -44,7 +44,7 @@ func Drafts() *halogen.Resource[models.Post, models.User] {
 		ModelLabel(Words.Label(PortalPost)).
 		PluralModelLabel(Words.Label(PortalPosts)).
 		NavigationLabel(Words.Label(PortalMyPosts)).
-		NavigationIcon("pen-line").
+		NavigationIcon(schema.IconPenLine).
 		NavigationSort(1).
 		Version(func(p *models.Post) *int64 { return &p.LockVersion }).
 		RecordTitleAttribute(func(p *models.Post) *string { return &p.Title }).

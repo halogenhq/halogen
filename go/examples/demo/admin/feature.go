@@ -29,9 +29,9 @@ func (Feature) Definition(d *action.Definition[models.Post, struct{}]) *action.D
 		}).
 		IconFunc(func(post *models.Post) schema.Icon {
 			if post.Featured {
-				return "pin-off"
+				return schema.IconPinOff
 			}
-			return "pin"
+			return schema.IconPin
 		}).
 		ColorFunc(func(post *models.Post) schema.Color {
 			if post.Featured {

@@ -7,6 +7,7 @@ import (
 	"halogenhq.dev/halogen"
 	"halogenhq.dev/halogen/action"
 	"halogenhq.dev/halogen/form"
+	"halogenhq.dev/halogen/schema"
 
 	"shop/models"
 	"shop/policies"
@@ -16,7 +17,7 @@ import (
 // products resource, for the users who may create one.
 func AddProduct(products *halogen.Resource[models.Product, models.User]) *action.URLAction[models.Category] {
 	return action.NewURLAction[models.Category]("Add product").
-		Icon("plus").
+		Icon(schema.IconPlus).
 		URLFunc(func(ctx context.Context, category *models.Category) (string, error) {
 			return products.CreateURL(ctx, func(data *form.FormData[models.Product]) {
 				data.Set(&data.Record().CategoryID, category.ID)

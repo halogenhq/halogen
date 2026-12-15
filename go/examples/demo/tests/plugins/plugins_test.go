@@ -76,7 +76,7 @@ func pinned(ctx context.Context, slug string, keys []string, _ *models.User) (ma
 type pin struct{}
 
 func (pin) Definition(d *action.Definition[struct{}, struct{}]) *action.Definition[struct{}, struct{}] {
-	return d.Icon("pin")
+	return d.Icon(haloschema.IconPin)
 }
 
 func (pin) Handle(ctx context.Context, _ *models.User, resource, key string, _ struct{}) (*action.Result, error) {

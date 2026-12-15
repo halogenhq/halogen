@@ -53,7 +53,7 @@ func Issues() *halogen.Resource[models.Issue, models.User] {
 				SkippableOn(schema.OperationEdit).
 				Step(form.NewStep("Compose").
 					Description("The subject line and the editor's note.").
-					Icon("pen-line").
+					Icon(schema.IconPenLine).
 					Schema(
 						form.NewTextInput(&i.Number).Required().MinValue(1).Unique().DisabledOn(schema.OperationEdit),
 						form.NewTextInput(&i.Subject).Required().MaxLength(150),
@@ -78,11 +78,11 @@ func Issues() *halogen.Resource[models.Issue, models.User] {
 					)).
 				Step(form.NewStep("Sections").
 					Description("The headings, stories and sponsors, in order.").
-					Icon("layout-list").
+					Icon(schema.IconLayoutList).
 					Schema(sections(i))).
 				Step(form.NewStep("Schedule").
 					Description("When the issue goes out.").
-					Icon("calendar-clock").
+					Icon(schema.IconCalendarClock).
 					Schema(
 						form.NewCallout("Issues go out on Hanoi time").
 							Description("The send time is Asia/Ho_Chi_Minh, whatever your own time zone.").
@@ -140,7 +140,7 @@ type SendIssue struct{}
 // section, which has nothing to read yet, from going out.
 func (SendIssue) Definition(d *action.Definition[models.Issue, struct{}]) *action.Definition[models.Issue, struct{}] {
 	return d.Label("Send").
-		Icon("send").
+		Icon(schema.IconSend).
 		RequiresConfirmation().
 		ModalDescriptionFunc(func(issue *models.Issue) string {
 			return fmt.Sprintf("Every subscribed reader receives #%d now.", issue.Number)
@@ -238,7 +238,7 @@ func sections(i *models.Issue) *form.Builder {
 	return form.NewBuilder(&i.Sections).
 		Block(form.NewBuilderBlock(models.IssueSectionHeading, func(h *models.HeadingBlock) []form.Component {
 			return []form.Component{form.NewTextInput(&h.Content).HiddenLabel().Required().MaxLength(100)}
-		}).Icon("heading-2")).
+		}).Icon(schema.IconHeading2)).
 		Block(form.NewBuilderBlock(models.IssueSectionStory, func(s *models.StoryBlock) []form.Component {
 			return []form.Component{
 				form.NewSelect(&s.PostID).Relationship(&s.Post, "title").Label("Post").Searchable().
@@ -247,7 +247,7 @@ func sections(i *models.Issue) *form.Builder {
 				form.NewTextarea(&s.Summary).Required().Rows(3).MaxLength(500),
 				form.NewTextInput(&s.URL).Label("URL").Required().URL(),
 			}
-		}).Icon("newspaper")).
+		}).Icon(schema.IconNewspaper)).
 		Block(form.NewBuilderBlock(models.IssueSectionSponsor, func(s *models.SponsorBlock) []form.Component {
 			return []form.Component{
 				form.NewTextInput(&s.Name).Required().MaxLength(100),
@@ -260,7 +260,7 @@ func sections(i *models.Issue) *form.Builder {
 					Visibility(form.FileVisibilityPublic).
 					MaxSize(1024),
 			}
-		}).Icon("badge-dollar-sign").MaxItems(1).Columns(2)).
+		}).Icon(schema.IconBadgeDollarSign).MaxItems(1).Columns(2)).
 		BlockIcons().
 		AddActionLabel("Add a section").
 		AddBetween().

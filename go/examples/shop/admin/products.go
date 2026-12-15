@@ -36,7 +36,7 @@ func Products() *halogen.Resource[models.Product, models.User] {
 			Update:  policies.UpdateProduct,
 			Delete:  policies.DeleteProduct,
 		}).
-		NavigationIcon("package").
+		NavigationIcon(schema.IconPackage).
 		NavigationGroup(catalog).
 		NavigationSort(1).
 		RecordTitleAttribute(func(p *models.Product) *string { return &p.Name }).
@@ -195,7 +195,7 @@ func Products() *halogen.Resource[models.Product, models.User] {
 				table.NewTextInputColumn(&p.Stock).Suffix("units").Width("8rem").Sortable(),
 				table.NewColorColumn(&p.Colors).Label("Comes in").Copyable().Wrap(),
 				table.NewSelectColumn(&p.Status).EnumOptions(models.ProductStatuses...).Sortable(),
-				table.NewToggleColumn(&p.Featured).OnIcon("star").OnColor(schema.ColorWarning),
+				table.NewToggleColumn(&p.Featured).OnIcon(schema.IconStar).OnColor(schema.ColorWarning),
 			).Groups(table.NewRelationshipGroup(&p.Category, "name").Collapsible()).Filters(
 				table.NewSelectFilter(&p.Status).Options(statusOptions(models.ProductStatuses)...),
 				table.NewRelationshipSelectFilter(&p.Category, "name").Label("Category"),

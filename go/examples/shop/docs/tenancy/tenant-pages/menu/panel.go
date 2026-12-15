@@ -8,6 +8,7 @@ import (
 	"halogenhq.dev/halogen"
 	"halogenhq.dev/halogen/navigation"
 	"halogenhq.dev/halogen/react"
+	"halogenhq.dev/halogen/schema"
 
 	"shop/models"
 	"shop/policies"
@@ -21,7 +22,7 @@ func Panel() *halogen.Panel[models.User] {
 		TenantMenuItems(navigation.NewMenuItem[models.User]("Storefront").
 			URL("https://shop.example.com").
 			OpenURLInNewTab().
-			Icon("store"))
+			Icon(schema.IconStore))
 }
 
 //#endregion tenancy/tenant-pages/1

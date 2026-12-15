@@ -3,10 +3,13 @@
 package admin
 
 //#region panels/clusters/1
-import "halogenhq.dev/halogen"
+import (
+	"halogenhq.dev/halogen"
+	"halogenhq.dev/halogen/schema"
+)
 
 // CatalogCluster is the catalog: the products, their categories, and what
 // runs low.
-var CatalogCluster = halogen.NewCluster("Catalog").NavigationIcon("store").NavigationSort(2)
+var CatalogCluster = halogen.NewCluster("Catalog").NavigationIcon(schema.IconStore).NavigationSort(2)
 
 //#endregion panels/clusters/1

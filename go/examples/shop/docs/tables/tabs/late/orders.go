@@ -34,7 +34,7 @@ func Orders() *halogen.Resource[models.Order, models.User] {
 			return table.New(table.NewTextColumn(&o.Number)).Tabs(
 				table.NewTab("all"),
 				table.NewTab("late").
-					Icon("alarm-clock").
+					Icon(schema.IconAlarmClock).
 					Constraint(&o.ShippedAt, table.IsNull()).
 					QueryFunc(late).
 					BadgeCount().

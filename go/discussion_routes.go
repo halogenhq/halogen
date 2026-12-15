@@ -525,7 +525,7 @@ func (p *Panel[U]) notifyDiscussion(r *web.Request, author *U, discussed *discus
 	title := p.trans(r, key, map[string]string{"name": shown.Name, "title": discussed.title})
 	toast := NewNotification(title).
 		Body(discussion.Excerpt(body)).
-		Icon("message-circle").
+		Icon(schema.IconMessageCircle).
 		Actions(NewNotificationAction(p.trans(r, "discussions.notifications.open", nil)).URL(discussed.link)).
 		Toast()
 	delivery := discussion.Delivery{Panel: p.id, ContextType: discussed.contextType, ContextKey: discussed.key, Reason: string(reason), Notification: toast}

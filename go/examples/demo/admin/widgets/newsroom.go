@@ -72,14 +72,14 @@ func (AudienceOverview) Content(ctx context.Context, c *widgets.Context[models.U
 		for i, day := range days {
 			points[i] = day.Aggregate
 		}
-		stats = append(stats, stat.Icon("users").Color(schema.ColorSuccess).Chart(points...))
+		stats = append(stats, stat.Icon(schema.IconUsers).Color(schema.ColorSuccess).Chart(points...))
 	}
 	upcoming, err := widgets.NewStatAggregate(model.Query[models.Meetup]().WhereGe("starts_at", date.Now(ctx).UTC())).Label("Upcoming meetups").Count(ctx)
 	if err != nil {
 		return nil, err
 	}
 
-	return widgets.NewStatsOverview(append(stats, upcoming.Icon("calendar-days"))...), nil
+	return widgets.NewStatsOverview(append(stats, upcoming.Icon(schema.IconCalendarDays))...), nil
 }
 
 // WriterFees is what the newsroom pays its writers this month: the fees of

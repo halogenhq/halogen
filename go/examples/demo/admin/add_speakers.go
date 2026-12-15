@@ -9,6 +9,7 @@ import (
 
 	"halogenhq.dev/halogen/action"
 	"halogenhq.dev/halogen/form"
+	"halogenhq.dev/halogen/schema"
 
 	"demo/models"
 	"demo/policies"
@@ -34,7 +35,7 @@ type AddSpeakersToSelected struct{}
 // whole selection or none of it.
 func (AddSpeakersToSelected) Definition(d *action.Definition[models.Meetup, AddSpeakersInput]) *action.Definition[models.Meetup, AddSpeakersInput] {
 	return d.Label("Add speakers").
-		Icon("user-plus").
+		Icon(schema.IconUserPlus).
 		SlideOver().
 		Schema(func(in *AddSpeakersInput) []form.Component {
 			return []form.Component{

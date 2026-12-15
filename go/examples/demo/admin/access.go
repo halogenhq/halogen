@@ -7,6 +7,7 @@ import (
 
 	"halogenhq.dev/halogen"
 	"halogenhq.dev/halogen/form"
+	"halogenhq.dev/halogen/schema"
 
 	"demo/models"
 )
@@ -16,7 +17,7 @@ type memberAccess struct {
 }
 
 func accessPage() *halogen.RecordPage[memberAccess, models.User, models.User] {
-	return halogen.NewRecordPage[memberAccess, models.User, models.User]("Access").NavigationIcon("shield-check").
+	return halogen.NewRecordPage[memberAccess, models.User, models.User]("Access").NavigationIcon(schema.IconShieldCheck).
 		Form(func(p *memberAccess) *form.Form {
 			return form.New(form.NewKeyValue(&p.Abilities).Label("What their role may do").KeyLabel("Ability").ValueLabel("Their role").WithoutAdding().WithoutDeleting().WithoutEditingKeys().WithoutEditingValues())
 		}).

@@ -24,7 +24,7 @@ func redirectResource[U User]() *halogen.Resource[Redirect, U] {
 	return halogen.NewResource[Redirect, U]().
 		Policy(halogen.Policy[Redirect, U]{ViewAny: ViewAny[U], Create: Create[U], Update: Update[U], Delete: Delete[U]}).
 		WithoutTenantScope().
-		NavigationIcon("arrow-right-left").
+		NavigationIcon(schema.IconArrowRightLeft).
 		RecordTitleAttribute(func(r *Redirect) *string { return &r.FromPath }).
 		Form(func(r *Redirect) *form.Form {
 			return form.New(
@@ -33,7 +33,7 @@ func redirectResource[U User]() *halogen.Resource[Redirect, U] {
 				// slash.
 				form.NewTextInput(&r.FromPath).
 					Label("Old link").
-					PrefixIcon("link").
+					PrefixIcon(schema.IconLink).
 					Placeholder("/posts/an-old-headline").
 					Required().
 					MaxLength(512).

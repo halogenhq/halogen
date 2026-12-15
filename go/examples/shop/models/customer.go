@@ -97,11 +97,11 @@ func (c ContactChannel) Label() string {
 func (c ContactChannel) Icon() schema.Icon {
 	switch c {
 	case ContactChannelSMS:
-		return "message-square"
+		return schema.IconMessageSquare
 	case ContactChannelPhone:
-		return "phone"
+		return schema.IconPhone
 	default:
-		return "mail"
+		return schema.IconMail
 	}
 }
 

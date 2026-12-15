@@ -40,7 +40,7 @@ func (StockLevels) Content(ctx context.Context, c *widgets.Context[models.User, 
 
 	return widgets.NewStatsOverview(
 		all,
-		low.Description("Below 10 units").Icon("triangle-exclamation-point").Color(schema.ColorWarning),
+		low.Description("Below 10 units").Icon(schema.IconTriangleExclamationPoint).Color(schema.ColorWarning),
 		soldOut.Color(schema.ColorDanger),
 	), nil
 }

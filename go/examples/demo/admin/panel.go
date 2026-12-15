@@ -45,9 +45,9 @@ import (
 // and editors talk it over in its review thread and write its article
 // together, and the editors plan each newsletter issue in its own thread.
 func Panel() *halogen.Panel[models.User] {
-	posts := Posts().NavigationIcon("newspaper").NavigationGroup(deskNewsroom).NavigationSort(1).
+	posts := Posts().NavigationIcon(schema.IconNewspaper).NavigationGroup(deskNewsroom).NavigationSort(1).
 		HeaderWidgets(halogenwidgets.New(widgets.PostsPerWeek{}).On(halogenwidgets.PageIndex))
-	meetups := Meetups().NavigationIcon("calendar-days").NavigationGroup(deskEvents).NavigationSort(1)
+	meetups := Meetups().NavigationIcon(schema.IconCalendarDays).NavigationGroup(deskEvents).NavigationSort(1)
 	agenda := AgendaItems(meetups)
 	// A meetup's pages: its details, its logistics, and its programme, whose
 	// slots are records of their own under the meetup.
@@ -74,7 +74,7 @@ func Panel() *halogen.Panel[models.User] {
 		Colors(halogen.NewColors().Primary("#1447e6")).
 		// The way home in the sidebar wears the anvil of the magazine's
 		// logo, in the line of the panel's other icons.
-		Icons(map[schema.IconAlias]schema.Icon{schema.IconAliasDashboardNavigationItem: "anvil"}).
+		Icons(map[schema.IconAlias]schema.Icon{schema.IconAliasDashboardNavigationItem: schema.IconAnvil}).
 		DatabaseTransactions().
 		// Browsers revalidate the panel's pages, and keep no copy of a
 		// staff member's.
@@ -187,19 +187,19 @@ func newsroom(posts *halogen.Resource[models.Post, models.User], meetups *haloge
 		Comments(),
 		Media(),
 		archivedPosts(posts),
-		Categories().NavigationIcon("folder").NavigationGroup(deskNewsroom).NavigationSort(3).NavigationParentItem(posts),
-		Tags().NavigationIcon("tags").WithoutNavigation(),
+		Categories().NavigationIcon(schema.IconFolder).NavigationGroup(deskNewsroom).NavigationSort(3).NavigationParentItem(posts),
+		Tags().NavigationIcon(schema.IconTags).WithoutNavigation(),
 		meetups,
 		agenda,
-		Venues().NavigationIcon("map-pin").NavigationGroup(deskEvents).NavigationSort(2).
+		Venues().NavigationIcon(schema.IconMapPin).NavigationGroup(deskEvents).NavigationSort(2).
 			FooterWidgets(halogenwidgets.New(widgets.VenueActivity{Meetups: meetups}).On(halogenwidgets.PageView)),
-		Subscribers().NavigationIcon("mail").NavigationGroup(deskAudience).NavigationSort(1).
+		Subscribers().NavigationIcon(schema.IconMail).NavigationGroup(deskAudience).NavigationSort(1).
 			HeaderWidgets(
 				halogenwidgets.New(widgets.AudienceGrowth{}),
 				halogenwidgets.New(widgets.SubscribersByStatus{Statuses: subscriberStatuses}),
 			),
-		Issues().NavigationIcon("send").NavigationGroup(deskAudience).NavigationSort(2),
-		Staff(posts).NavigationIcon("users").NavigationGroup(deskAdministration),
+		Issues().NavigationIcon(schema.IconSend).NavigationGroup(deskAudience).NavigationSort(2),
+		Staff(posts).NavigationIcon(schema.IconUsers).NavigationGroup(deskAdministration),
 	}
 }
 

@@ -117,7 +117,7 @@ func NothingSold() *widgets.Chart {
 	return widgets.NewBarChart().EmptyState(
 		widgets.NewEmptyState("Nothing sold yet").
 			Description("Units show here once an order holds the product.").
-			Icon("package"),
+			Icon(schema.IconPackage),
 	)
 }
 

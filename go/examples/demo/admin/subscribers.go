@@ -64,7 +64,7 @@ func Subscribers() *halogen.Resource[models.Subscriber, models.User] {
 		// double opt-in, the editions they read and where they subscribed.
 		Infolist(func(s *models.Subscriber) *entries.Infolist {
 			return entries.New(
-				entries.NewTextEntry(&s.Email).Icon("mail").InlineLabel().Copyable(),
+				entries.NewTextEntry(&s.Email).Icon(schema.IconMail).InlineLabel().Copyable(),
 				entries.NewTextEntry(&s.Status).Badge().Labels(statusLabels()...).Colors(statusColors()...),
 				entries.NewComputedTextEntry("editions", func(s *models.Subscriber) any {
 					names := make([]string, len(s.Interests.V))

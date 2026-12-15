@@ -7,6 +7,7 @@ import (
 	"halogenhq.dev/halogen"
 	"halogenhq.dev/halogen/navigation"
 	"halogenhq.dev/halogen/react"
+	"halogenhq.dev/halogen/schema"
 
 	"shop/models"
 	"shop/policies"
@@ -18,8 +19,8 @@ func Panel() *halogen.Panel[models.User] {
 	return halogen.NewPanel("admin", policies.ViewPanel).
 		Renderer(react.New()).
 		NavigationGroups(
-			navigation.NewGroup(sales).Icon("shopping-cart"),
-			navigation.NewGroup(catalog).Icon("store").Collapsible(),
+			navigation.NewGroup(sales).Icon(schema.IconShoppingCart),
+			navigation.NewGroup(catalog).Icon(schema.IconStore).Collapsible(),
 		).
 		Resources(Orders(), Customers(), Products(), Categories())
 }

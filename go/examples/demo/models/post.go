@@ -57,14 +57,14 @@ func (s Stage) Color() schema.Color {
 func (s Stage) Icon() schema.Icon {
 	switch s {
 	case StagePitch:
-		return "lightbulb"
+		return schema.IconLightbulb
 	case StageInReview:
-		return "scan-eye"
+		return schema.IconScanEye
 	case StageReady:
-		return "circle-check"
+		return schema.IconCircleCheck
 	}
 
-	return "pencil-line"
+	return schema.IconPencilLine
 }
 
 // Visibility is who may read a published post on the website, which the

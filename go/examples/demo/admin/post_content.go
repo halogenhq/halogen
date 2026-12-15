@@ -31,7 +31,7 @@ var meetupCard = form.NewCustomBlock("meetup-card", "Meetup card", func(ctx cont
 		return nil, err
 	}
 	return []form.Component{form.NewSelect(&c.MeetupID).Label("Meetup").Options(upcoming...).Required()}, nil
-}).Icon("calendar-days").RenderFunc(renderMeetupCard)
+}).Icon(schema.IconCalendarDays).RenderFunc(renderMeetupCard)
 
 // renderMeetupCard renders the card of its meetup, in Hanoi's time, and
 // nothing once the meetup is deleted.

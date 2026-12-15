@@ -193,14 +193,14 @@ func Posts() *halogen.Resource[models.Post, models.User] {
 					form.NewGroup().WithoutGrow().Schema(
 						form.NewSection("Publishing").
 							Description("When and to whom readers see the post.").
-							Icon("send").
+							Icon(schema.IconSend).
 							Compact().
 							Collapsible().
 							HeaderActions(action.NewFormAction(PublishNow{})).
 							Schema(
 								form.NewToggle(&p.Published).
-									OnIcon("eye").
-									OffIcon("eye-off").
+									OnIcon(schema.IconEye).
+									OffIcon(schema.IconEyeOff).
 									OnColor(schema.ColorSuccess).
 									EditableFor(policies.PublishPosts),
 								form.NewDateTimePicker(&p.PublishedAt).
@@ -219,7 +219,7 @@ func Posts() *halogen.Resource[models.Post, models.User] {
 									VisibleFor(policies.FeaturePosts),
 							),
 						form.NewSection("Search engines").
-							Icon("search").
+							Icon(schema.IconSearch).
 							Compact().
 							Collapsed().
 							Schema(
@@ -234,7 +234,7 @@ func Posts() *halogen.Resource[models.Post, models.User] {
 									Disabled().
 									Hint(form.Markdown("Set on **import**")).
 									HintColor(schema.ColorInfo).
-									HintIcon("lock").
+									HintIcon(schema.IconLock).
 									HintIconTooltip("An imported post points search engines at the address where it first ran."),
 							),
 					),
@@ -254,7 +254,7 @@ func Posts() *halogen.Resource[models.Post, models.User] {
 				table.NewIconColumn(&p.Published).Boolean().Alignment(schema.AlignmentCenter),
 				table.NewTextColumn(&p.PublishedAt).DateTime().SinceTooltip().Sortable().CardMeta(),
 				table.NewTextColumn(&p.ExpiresOn).Date().Toggleable(),
-				table.NewToggleColumn(&p.Featured).OnIcon("pin").OffIcon("pin-off").VisibleFor(policies.FeaturePosts),
+				table.NewToggleColumn(&p.Featured).OnIcon(schema.IconPin).OffIcon(schema.IconPinOff).VisibleFor(policies.FeaturePosts),
 			)).Columns(
 				table.NewTextInputColumn(&p.ReadingTime).Suffix("min").VisibleFrom(schema.ContainerSize3XL).ToggleableHiddenByDefault(),
 				table.NewTextColumn(&p.Fee).Money("VND").Default(0).Summarize(table.NewSum().Label("Fees")).VisibleFor(policies.ViewFee),
@@ -297,15 +297,15 @@ func Posts() *halogen.Resource[models.Post, models.User] {
 					QueryFunc(readingTime).
 					IndicatorsFunc(readingTimeChips),
 			).Tabs(
-				table.NewTab("all").Icon("list"),
+				table.NewTab("all").Icon(schema.IconList),
 				// The editors' queue: posts in review that no editor took on
 				// yet.
-				table.NewTab("needs_review").Label("Needs review").Icon("scan-eye").
+				table.NewTab("needs_review").Label("Needs review").Icon(schema.IconScanEye).
 					Filter(&p.Stage, models.StageInReview).
 					Constraint(&p.ReviewerID, table.IsNull()).
 					BadgeCount().
 					BadgeColor(schema.ColorWarning),
-				table.NewTab("scheduled").Icon("clock").QueryFunc(scheduled).BadgeCount(),
+				table.NewTab("scheduled").Icon(schema.IconClock).QueryFunc(scheduled).BadgeCount(),
 			).
 				// The editors' weekly plan: every stage's posts together, in
 				// the workflow's order, or every section's, when the desk plans
@@ -515,7 +515,7 @@ type Publish struct {
 // Definition shows the action on the posts that aren't published yet, with
 // the headline that readers will see in its modal.
 func (Publish) Definition(d *action.Definition[models.Post, PublishInput]) *action.Definition[models.Post, PublishInput] {
-	return d.Icon("send").
+	return d.Icon(schema.IconSend).
 		Color(schema.ColorSuccess).
 		RequiresConfirmation().
 		ModalDescriptionFunc(func(post *models.Post) string {
@@ -563,7 +563,7 @@ func (p Publish) Handle(ctx context.Context, post *models.Post, user *models.Use
 		if err != nil {
 			return nil, err
 		}
-		published.Status(schema.StatusSuccess).Icon("send")
+		published.Status(schema.StatusSuccess).Icon(schema.IconSend)
 		if err := published.SendToDatabase(ctx, author); err != nil {
 			return nil, err
 		}
@@ -594,7 +594,7 @@ func openThePost(ctx context.Context, posts *halogen.Resource[models.Post, model
 	return notification.
 		Body(post.Title).
 		Status(schema.StatusInfo).
-		Icon("newspaper").
+		Icon(schema.IconNewspaper).
 		Actions(halogen.NewNotificationAction("Open the post").URL(edit).MarkAsRead()), nil
 }
 
@@ -629,7 +629,7 @@ func (SchedulePost) Definition(d *action.Definition[models.Post, SchedulePostInp
 		}).
 		ModalHeading("Schedule the post").
 		ModalSubmitActionLabel("Schedule").
-		ModalIcon("calendar-clock")
+		ModalIcon(schema.IconCalendarClock)
 }
 
 // Authorize lets an editor schedule any post, and an author their own.
@@ -717,7 +717,7 @@ func (PublishNow) Handle(ctx context.Context, state *form.State, p *models.Post,
 // refuses it as taken.
 func PostTags() *halogen.RelationManager[models.Post, models.Tag, models.User] {
 	return halogen.NewRelationManager[models.User](func(p *models.Post) *[]models.Tag { return &p.Tags }).
-		Icon("tags").
+		Icon(schema.IconTags).
 		RecordTitleAttribute(func(t *models.Tag) *string { return &t.Name }).
 		Form(func(t *models.Tag) *form.Form {
 			return form.New(
@@ -765,7 +765,7 @@ func reuseTag(ctx context.Context, tag *models.Tag) (*models.Tag, error) {
 // tab, on the posts that the posts import gave a canonical URL.
 func openOriginal() *action.URLAction[models.Post] {
 	return action.NewURLAction[models.Post]("Open original").
-		Icon("external-link").
+		Icon(schema.IconExternalLink).
 		URLFunc(func(_ context.Context, post *models.Post) (string, error) {
 			if post.CanonicalURL == nil {
 				return "", nil
@@ -821,7 +821,7 @@ var workflow = []models.Stage{models.StagePitch, models.StageDraft, models.Stage
 // pinned shows a pin before the title of a post that the home page pins.
 func pinned(p *models.Post) schema.Icon {
 	if p.Featured {
-		return "pin"
+		return schema.IconPin
 	}
 
 	return ""

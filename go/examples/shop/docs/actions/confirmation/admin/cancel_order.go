@@ -20,7 +20,7 @@ type CancelOrder struct{}
 
 // Definition describes the effect of cancelling.
 func (CancelOrder) Definition(d *action.Definition[models.Order, struct{}]) *action.Definition[models.Order, struct{}] {
-	return d.Icon("circle-x").Color(schema.ColorDanger).
+	return d.Icon(schema.IconCircleX).Color(schema.ColorDanger).
 		RequiresConfirmation().
 		ModalDescription("The customer gets no parcel, and the order leaves the open tabs.").
 		ModalSubmitActionLabel("Cancel the order").

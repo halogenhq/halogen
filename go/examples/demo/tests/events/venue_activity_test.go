@@ -76,7 +76,7 @@ func TestAVenueThatHasHeldNoMeetupOffersToPlanOne(t *testing.T) {
 		t.Fatalf("the venue's activity is %+v", empty)
 	}
 	state := *empty.EmptyState
-	if state.Heading != "No meetups held yet" || state.Icon != schema.Icon("calendar-days") || state.Action == nil || state.Action.Label != "Plan a meetup" {
+	if state.Heading != "No meetups held yet" || state.Icon != schema.IconCalendarDays || state.Action == nil || state.Action.Label != "Plan a meetup" {
 		t.Fatalf("the empty state is %+v", state)
 	}
 	if create, err := url.Parse(state.Action.URL); err != nil || !create.IsAbs() || create.Path != "/admin/forge/meetups/create" {

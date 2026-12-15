@@ -3,6 +3,7 @@ package admin
 import (
 	"halogenhq.dev/halogen"
 	"halogenhq.dev/halogen/form"
+	"halogenhq.dev/halogen/schema"
 	"halogenhq.dev/halogen/table"
 
 	"demo/models"
@@ -23,7 +24,7 @@ func Media() *halogen.StoreResource[stores.MediaFile, models.User] {
 		ModelLabel("image").
 		PluralModelLabel("images").
 		NavigationLabel("Media").
-		NavigationIcon("images").
+		NavigationIcon(schema.IconImages).
 		NavigationGroup(deskNewsroom).
 		NavigationSort(3).
 		RecordTitleAttribute(func(f *stores.MediaFile) *string { return &f.Name }).

@@ -6,6 +6,7 @@ import (
 	"halogenhq.dev/halogen"
 	"halogenhq.dev/halogen/halogentest"
 	"halogenhq.dev/halogen/navigation"
+	"halogenhq.dev/halogen/schema"
 
 	initial "shop/docs/tutorial/set-up/admin"
 )
@@ -13,7 +14,7 @@ import (
 func TestContacts(t *testing.T) {
 	panel := initial.Panel()
 	//#region tutorial/customers/4
-	panel.NavigationGroups(navigation.NewGroup("Sales").Icon("shopping-cart")).
+	panel.NavigationGroups(navigation.NewGroup("Sales").Icon(schema.IconShoppingCart)).
 		FormDefaults(halogen.NewFormDefaults().WithoutSeconds())
 	panel.Resources(Contacts())
 	//#endregion tutorial/customers/4

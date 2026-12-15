@@ -794,7 +794,7 @@ func (p *Panel[U]) profileItem(ctx context.Context, base string) (schema.MenuIte
 		return schema.MenuItem{}, false, err
 	}
 
-	return schema.MenuItem{Label: p.profile.pageTitle(ctx), URL: new(base + "/" + p.profile.pageSlug()), Icon: cmp.Or(p.profile.pageIcon(), "circle-user")}, true, nil
+	return schema.MenuItem{Label: p.profile.pageTitle(ctx), URL: new(base + "/" + p.profile.pageSlug()), Icon: cmp.Or(p.profile.pageIcon(), schema.IconCircleUser)}, true, nil
 }
 
 // sidebarPages returns the panel's pages but its profile, which leads the

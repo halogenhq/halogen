@@ -158,10 +158,10 @@ func (pg *resourcePages[U]) recordSubNavigation(r *web.Request, record any, key,
 		switch {
 		case sub.key == "view":
 			allowed, err = can(schema.RecordAbilityView)
-			item = schema.SubNavigationItem{Label: pg.panel.trans(r, "resources.pages.view.breadcrumb", nil), Icon: "eye", URL: base}
+			item = schema.SubNavigationItem{Label: pg.panel.trans(r, "resources.pages.view.breadcrumb", nil), Icon: schema.IconEye, URL: base}
 		case sub.key == "edit":
 			allowed, err = can(schema.RecordAbilityUpdate)
-			item = schema.SubNavigationItem{Label: pg.panel.trans(r, "resources.pages.edit.breadcrumb", nil), Icon: "pencil", URL: base + "/edit"}
+			item = schema.SubNavigationItem{Label: pg.panel.trans(r, "resources.pages.edit.breadcrumb", nil), Icon: schema.IconPencil, URL: base + "/edit"}
 		case sub.relation != nil:
 			tab := sub.relation.tab(r.Context())
 			sub.key = tab.Name

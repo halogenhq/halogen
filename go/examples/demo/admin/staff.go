@@ -138,7 +138,7 @@ type DownloadFeeStatement struct{}
 
 // Definition labels the action and lets it answer with the file.
 func (DownloadFeeStatement) Definition(d *action.Definition[models.User, struct{}]) *action.Definition[models.User, struct{}] {
-	return d.Label("Download fee statement").Icon("download").Downloads()
+	return d.Label("Download fee statement").Icon(schema.IconDownload).Downloads()
 }
 
 // Authorize lets the admins, who see the fees, download a statement.
@@ -202,7 +202,7 @@ func handedOver(ctx context.Context, member *models.User) error {
 // toasts open.
 func StaffPosts(posts *halogen.Resource[models.Post, models.User]) *halogen.RelationManager[models.User, models.Post, models.User] {
 	return halogen.NewRelationManager[models.User](func(u *models.User) *[]models.Post { return &u.Posts }).
-		Icon("newspaper").
+		Icon(schema.IconNewspaper).
 		AfterCreate(uniqueSlug).
 		AfterSave(uniqueSlug).
 		RecordTitleAttribute(func(p *models.Post) *string { return &p.Title }).
@@ -245,7 +245,7 @@ func StaffPosts(posts *halogen.Resource[models.Post, models.User]) *halogen.Rela
 func Reviews() *halogen.RelationManager[models.User, models.Post, models.User] {
 	return halogen.NewRelationManager[models.User](func(u *models.User) *[]models.Post { return &u.ReviewedPosts }).
 		Title("Reviews").
-		Icon("clipboard-check").
+		Icon(schema.IconClipboardCheck).
 		RecordTitleAttribute(func(p *models.Post) *string { return &p.Title }).
 		BadgeFunc(func(ctx context.Context, owner *models.User) (*schema.NavigationBadge, error) {
 			awaiting, err := model.Related[models.Post](owner, "reviewed_posts").Where("published", "=", false).Count(ctx)

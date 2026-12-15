@@ -191,7 +191,7 @@ func (p *Plugin[U]) Register(panel *halogen.Panel[U]) {
 			return "https://search.google.com/search-console/index?resource_id=" + configOf(ctx).SearchConsoleProperty, nil
 		}).
 		OpenURLInNewTab().
-		Icon("search-check").
+		Icon(schema.IconSearchCheck).
 		VisibleFor(Create[U])
 	if p.group.Key() != "" {
 		searchConsole.Group(p.group)

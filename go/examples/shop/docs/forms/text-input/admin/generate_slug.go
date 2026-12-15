@@ -15,7 +15,7 @@ func GeneratedSlugForm(p *models.Product) *form.Form {
 	return form.New(
 		form.NewTextInput(&p.Slug).SuffixAction(
 			action.NewSetClientAction("Generate from name", &p.Slug, &p.Name, schema.DeriveTransformSlug).
-				Icon("wand-sparkles"),
+				Icon(schema.IconWandSparkles),
 		),
 	)
 }

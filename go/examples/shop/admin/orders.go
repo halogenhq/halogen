@@ -30,7 +30,7 @@ func Orders() *halogen.Resource[models.Order, models.User] {
 			Delete:     policies.DeleteOrder,
 			ShareViews: policies.ShareOrderViews,
 		}).
-		NavigationIcon("shopping-cart").
+		NavigationIcon(schema.IconShoppingCart).
 		NavigationGroup(sales).
 		NavigationSort(1).
 		RecordTitleAttribute(func(o *models.Order) *string { return &o.Number }).
@@ -106,18 +106,18 @@ func Orders() *halogen.Resource[models.Order, models.User] {
 			).Tabs(
 				table.NewTab("all"),
 				table.NewTab("pending").
-					Icon("clock").
+					Icon(schema.IconClock).
 					Filter(&o.Status, models.OrderStatusPending).
 					BadgeCount().
 					BadgeColor(schema.ColorWarning),
 				table.NewTab("processing").
-					Icon("package").
+					Icon(schema.IconPackage).
 					Filter(&o.Status, models.OrderStatusProcessing).
 					BadgeCount().
 					BadgeColor(schema.ColorInfo),
-				table.NewTab("shipped").Icon("truck").Filter(&o.Status, models.OrderStatusShipped),
-				table.NewTab("delivered").Icon("package-check").Filter(&o.Status, models.OrderStatusDelivered),
-				table.NewTab("cancelled").Icon("circle-x").Filter(&o.Status, models.OrderStatusCancelled),
+				table.NewTab("shipped").Icon(schema.IconTruck).Filter(&o.Status, models.OrderStatusShipped),
+				table.NewTab("delivered").Icon(schema.IconPackageCheck).Filter(&o.Status, models.OrderStatusDelivered),
+				table.NewTab("cancelled").Icon(schema.IconCircleX).Filter(&o.Status, models.OrderStatusCancelled),
 			).
 				Groups(
 					table.NewGroup(&o.Status).Labels(statusLabels(models.OrderStatuses)...).Collapsible(),

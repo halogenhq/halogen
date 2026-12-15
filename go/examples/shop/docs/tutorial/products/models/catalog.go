@@ -55,11 +55,11 @@ func (s ProductStatus) Color() schema.Color {
 func (s ProductStatus) Icon() schema.Icon {
 	switch s {
 	case ProductStatusActive:
-		return "circle-check"
+		return schema.IconCircleCheck
 	case ProductStatusArchived:
-		return "archive"
+		return schema.IconArchive
 	default:
-		return "pencil"
+		return schema.IconPencil
 	}
 }
 

@@ -16,7 +16,7 @@ type RefundOrder struct{}
 
 func (RefundOrder) Definition(d *action.Definition[models.Order, struct{}]) *action.Definition[models.Order, struct{}] {
 	return d.Label("Refund").
-		Icon("undo-2").
+		Icon(schema.IconUndo2).
 		Color(schema.ColorDanger).
 		RequiresConfirmation().
 		RequiresVersion()

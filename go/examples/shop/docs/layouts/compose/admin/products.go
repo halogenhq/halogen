@@ -45,7 +45,7 @@ func Products() *halogen.Resource[models.Product, models.User] {
 						form.NewSection("Status").Schema(
 							form.NewToggleButtons(&p.Status).EnumOptions(models.ProductStatuses...).
 								Colors(map[string]schema.Color{"draft": schema.ColorGray, "active": schema.ColorSuccess, "archived": schema.ColorWarning}).
-								Icons(map[string]schema.Icon{"draft": "pencil", "active": "circle-check", "archived": "archive"}).
+								Icons(map[string]schema.Icon{"draft": schema.IconPencil, "active": schema.IconCircleCheck, "archived": schema.IconArchive}).
 								Default(models.ProductStatusDraft).Grouped().HiddenLabel(),
 							form.NewToggle(&p.Featured),
 						),
@@ -101,11 +101,11 @@ func ResponsiveContact(c *models.Customer) *form.Form {
 func ShippingTabs(o *models.Order) *form.Form {
 	return form.New(
 		form.NewTabs().
-			Tab(form.NewTab("Order").Icon("shopping-cart").Schema(
+			Tab(form.NewTab("Order").Icon(schema.IconShoppingCart).Schema(
 				form.NewTextInput(&o.Number).Prefix("#").Required(),
 				form.NewSelect(&o.CustomerID).Relationship(&o.Customer, "name").Searchable().Required(),
 			)).
-			Tab(form.NewTab("Shipping").Icon("truck").Schema(
+			Tab(form.NewTab("Shipping").Icon(schema.IconTruck).Schema(
 				form.NewTextInput(&o.ShippingCountry).Required(),
 				form.NewTextarea(&o.Notes).Rows(3),
 			)),

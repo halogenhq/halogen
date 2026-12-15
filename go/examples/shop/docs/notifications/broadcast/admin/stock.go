@@ -22,7 +22,7 @@ func TellLowStock(ctx context.Context, admin *models.User, product *models.Produ
 	low := halogen.NewNotification(product.Name + " is running low").
 		Body(fmt.Sprintf("%d left in stock.", product.Stock)).
 		Status(schema.StatusWarning).
-		Icon("package").
+		Icon(schema.IconPackage).
 		Actions(halogen.NewNotificationAction("Restock").URL(url).MarkAsRead())
 	if err := low.SendToDatabase(ctx, admin); err != nil {
 		return err
@@ -41,7 +41,7 @@ func LowStockNotification() *halogen.Notification {
 	return halogen.NewNotification("Pulse Sport Earbuds is running low").
 		Body("5 left in stock.").
 		Status(schema.StatusWarning).
-		Icon("package").
+		Icon(schema.IconPackage).
 		Actions(
 			halogen.NewNotificationAction("Restock").
 				URL("/admin/products/pulse-sport-earbuds/edit").

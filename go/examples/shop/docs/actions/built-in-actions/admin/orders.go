@@ -19,7 +19,7 @@ func OrderActions(orders *halogen.Resource[models.Order, models.User]) *halogen.
 			InModal().
 			SlideOver().
 			ModalWidth(schema.WidthLG).
-			Icon("eye"),
+			Icon(schema.IconEye),
 		action.NewEditAction(),
 		action.NewDeleteAction().Label("Delete order"),
 	))
