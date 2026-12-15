@@ -40,10 +40,7 @@ func (r *Resource[M, U]) RunURL[A recordAuthorizer[M, U]](ctx context.Context, r
 	return location + "/" + url.PathEscape(key) + "/actions/" + action.Schema.Name, nil
 }
 
-// placedRecordAction returns the record action of type t that the
-// resource's pages run on a record, by the name that its definition gives
-// it. The resource boots first, so one that a function builds afresh finds
-// it as well.
+// The resource boots first, so one that a function builds afresh finds the action too.
 func (r *Resource[M, U]) placedRecordAction(t reflect.Type) (*bind.Action, error) {
 	if err := r.boot(); err != nil {
 		return nil, err

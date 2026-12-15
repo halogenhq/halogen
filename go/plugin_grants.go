@@ -48,10 +48,7 @@ func (p *Panel[U]) AuthorizeFunc(hook func(ctx context.Context, user *U, ability
 	return p
 }
 
-// grant returns check wrapped in the panel's hooks, as Laravel for Go's
-// authorization guide wraps an ability that an administrator may always
-// perform: the first hook that answers decides, and when none does, check
-// decides. A guest skips the hooks.
+// The first hook that answers decides, and a guest skips them all.
 func (p *Panel[U]) grant(ability PolicyAbility, check auth.Ability[U]) auth.Ability[U] {
 	if len(p.grants) == 0 {
 		return check
@@ -74,8 +71,6 @@ func (p *Panel[U]) grant(ability PolicyAbility, check auth.Ability[U]) auth.Abil
 	}
 }
 
-// granted returns check wrapped in the hooks of the panel that serves ctx's
-// request, or that started its job, or check itself outside a panel.
 func granted[U auth.Authenticatable](ctx context.Context, ability PolicyAbility, check auth.Ability[U]) auth.Ability[U] {
 	if panel, ok := ctx.Value(panelKey{}).(*Panel[U]); ok {
 		return panel.grant(ability, check)
@@ -84,8 +79,6 @@ func granted[U auth.Authenticatable](ctx context.Context, ability PolicyAbility,
 	return check
 }
 
-// grantedWith returns the ability that ability returns, wrapped in the hooks
-// of ctx's panel, or nil when ability is nil.
 func grantedWith[U auth.Authenticatable](ctx context.Context, name PolicyAbility, ability func() auth.Ability[U]) func() auth.Ability[U] {
 	if ability == nil {
 		return nil

@@ -57,7 +57,6 @@ func AssertPageActionDisabled(t testing.TB, response *webtest.Response, name, to
 	}
 }
 
-// pageActionStates returns the states of the page's header actions, by name.
 func pageActionStates(t testing.TB, response *webtest.Response) map[string]schema.RecordActionState {
 	t.Helper()
 	p := readCheckedPage(t, response)

@@ -5,8 +5,6 @@ import (
 	"strings"
 )
 
-// domainParameter is the parameter that a tenant domain holds once, as one
-// label of its host.
 const domainParameter = "{tenant}"
 
 // DomainProblem returns what keeps domain from being a tenant domain, a host

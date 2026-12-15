@@ -120,8 +120,6 @@ func ReadPage[P any](t testing.TB, response *webtest.Response) P {
 	return props
 }
 
-// readCheckedPage returns the Inertia page that response holds, failing t
-// when there is none or when its props or its flash break the contract.
 func readCheckedPage(t testing.TB, response *webtest.Response) *page {
 	t.Helper()
 	p, err := readPage(response)
@@ -136,7 +134,6 @@ func readCheckedPage(t testing.TB, response *webtest.Response) *page {
 	return p
 }
 
-// readToasts returns the toasts that the page's flash holds.
 func readToasts(t testing.TB, response *webtest.Response) []schema.Notification {
 	t.Helper()
 	p := readCheckedPage(t, response)
@@ -152,7 +149,6 @@ func readToasts(t testing.TB, response *webtest.Response) []schema.Notification 
 	return flash.Toasts
 }
 
-// describeToasts lists toasts by their status and title.
 func describeToasts(toasts []schema.Notification) string {
 	if len(toasts) == 0 {
 		return "none"
@@ -165,10 +161,6 @@ func describeToasts(toasts []schema.Notification) string {
 	return fmt.Sprint(described)
 }
 
-// headerActions returns the names of the actions that the header of a
-// resource's page shows: those of the page's own header that have a state
-// for the user, on the record of an edit or View page and on no record on
-// the list and the create page, and the list table's header actions.
 func headerActions(t testing.TB, response *webtest.Response) []string {
 	t.Helper()
 	p := readCheckedPage(t, response)
@@ -195,15 +187,12 @@ func headerActions(t testing.TB, response *webtest.Response) []string {
 	return shown
 }
 
-// table is the part of a page that holds a table and the states of its
-// records: a list page's props, or a relation manager's table prop.
 type table struct {
 	t     testing.TB
 	name  string
 	props map[string]jsontext.Value
 }
 
-// readTable returns the table of response, a list page.
 func readTable(t testing.TB, response *webtest.Response) *table {
 	t.Helper()
 	p := readCheckedPage(t, response)
@@ -215,7 +204,6 @@ func readTable(t testing.TB, response *webtest.Response) *table {
 	return listed
 }
 
-// tableOf returns the table of p, when p is a list page.
 func tableOf(t testing.TB, p *page) (*table, bool) {
 	if _, ok := p.Props["can"]; !ok {
 		return nil, false
@@ -224,7 +212,6 @@ func tableOf(t testing.TB, p *page) (*table, bool) {
 	return &table{t: t, name: "the list", props: p.Props}, true
 }
 
-// tableResource is what the assertions read of a table's resource prop.
 type tableResource struct {
 	RecordRouteKeyName string `json:"recordRouteKeyName"`
 	Table              struct {
@@ -240,7 +227,6 @@ type tableResource struct {
 	} `json:"table"`
 }
 
-// resource returns the table's resource.
 func (tb *table) resource() tableResource {
 	tb.t.Helper()
 	var resource tableResource
@@ -251,15 +237,12 @@ func (tb *table) resource() tableResource {
 	return resource
 }
 
-// actionLists returns the table's lists of actions: its rows', its
-// toolbar's and its header's.
 func (tb *table) actionLists() []jsontext.Value {
 	resource := tb.resource()
 
 	return []jsontext.Value{resource.Table.RecordActions, resource.Table.ToolbarActions, resource.Table.HeaderActions}
 }
 
-// records returns the table's records and its paginator's total.
 func (tb *table) records() listRecords {
 	tb.t.Helper()
 	var records listRecords
@@ -270,7 +253,6 @@ func (tb *table) records() listRecords {
 	return records
 }
 
-// keys returns the route keys of the table's records, in its order.
 func (tb *table) keys() []string {
 	tb.t.Helper()
 	records := tb.records()
@@ -287,7 +269,6 @@ func (tb *table) keys() []string {
 	return keys
 }
 
-// componentNames returns the names of the table's columns or filters.
 func (tb *table) componentNames(kind string) []string {
 	tb.t.Helper()
 	listed := tb.resource().Table
@@ -306,8 +287,6 @@ func (tb *table) componentNames(kind string) []string {
 	return names
 }
 
-// rowActions returns the states of the actions that the row of the record
-// whose route key is key shows, by their names.
 func (tb *table) rowActions(key any) map[string]schema.RecordActionState {
 	tb.t.Helper()
 	var rows schema.RecordActionStates
@@ -320,9 +299,6 @@ func (tb *table) rowActions(key any) map[string]schema.RecordActionState {
 	return rows[keyText(key)]
 }
 
-// cell returns the state of the cell of the column name on the row of the
-// record whose route key is key, the zero state when the row carries none,
-// failing when the table doesn't show the record.
 func (tb *table) cell(key any, name string) schema.CellState {
 	tb.t.Helper()
 	index := slices.Index(tb.keys(), keyText(key))
@@ -339,8 +315,6 @@ func (tb *table) cell(key any, name string) schema.CellState {
 	return cells[name]
 }
 
-// bulkAllowed returns the toolbar actions that may run on the record whose
-// route key is key.
 func (tb *table) bulkAllowed(key any) []string {
 	tb.t.Helper()
 	var allows schema.BulkActionNames
@@ -353,8 +327,6 @@ func (tb *table) bulkAllowed(key any) []string {
 	return allows[keyText(key)]
 }
 
-// assertAbility asserts whether the table lets the user ability the record
-// whose route key is key.
 func (tb *table) assertAbility(ability schema.RecordAbility, key any, allowed bool) {
 	tb.t.Helper()
 	var can schema.RecordAbilities
@@ -375,8 +347,6 @@ func (tb *table) assertAbility(ability schema.RecordAbility, key any, allowed bo
 	}
 }
 
-// assertBulkAction asserts whether the table offers the toolbar action
-// named name on the selected records.
 func (tb *table) assertBulkAction(name string, offered bool) {
 	tb.t.Helper()
 	listed := slices.Contains(actionNames(tb.t, tb.resource().Table.ToolbarActions), name)
@@ -400,8 +370,6 @@ func (tb *table) assertBulkAction(name string, offered bool) {
 	}
 }
 
-// actionNames returns the names of the actions of items, a list of action
-// items, those of their groups included.
 func actionNames(t testing.TB, items jsontext.Value) []string {
 	t.Helper()
 	var names []string
@@ -412,15 +380,12 @@ func actionNames(t testing.TB, items jsontext.Value) []string {
 	return names
 }
 
-// listedAction is what the assertions read of an action of a list.
 type listedAction struct {
 	Name  string         `json:"name"`
 	Label string         `json:"label"`
 	Group jsontext.Value `json:"group"`
 }
 
-// flattenActions returns the actions of items, those of their groups
-// included.
 func flattenActions(t testing.TB, items jsontext.Value) []listedAction {
 	t.Helper()
 	if len(items) == 0 {
@@ -442,7 +407,6 @@ func flattenActions(t testing.TB, items jsontext.Value) []listedAction {
 	return actions
 }
 
-// assertActionLabel asserts the label of the action named name among lists.
 func assertActionLabel(t testing.TB, lists []jsontext.Value, name, label string) {
 	t.Helper()
 	var shown []string

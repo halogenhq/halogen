@@ -13,31 +13,18 @@ import (
 	"halogenhq.dev/halogen/internal/safeurl"
 )
 
-// tags are the elements that the editor writes, which is all that its HTML
-// keeps.
 var tags = []string{
 	"p", "br", "h1", "h2", "h3", "h4", "h5", "h6", "strong", "em", "u", "s", "sub", "sup", "code", "mark",
 	"small", "span", "pre", "blockquote", "ul", "ol", "li", "a", "img", "hr", "div", "details", "summary",
 	"table", "colgroup", "col", "thead", "tbody", "tr", "th", "td",
 }
 
-// rel is the rel of every link, which opens it without access to the page.
+// A link opens without access to the page.
 const rel = "noopener noreferrer nofollow"
 
-// nodeAttributes are the attributes of a custom block's div, and of a
-// mention's or a merge tag's span.
 var nodeAttributes = []string{"data-id", "data-config", "data-label"}
 
-// policyOf returns the allow-list of the editor's HTML: its elements, their
-// attributes, the styles of a block's alignment, a text color and a
-// table's column widths, and links and images whose URLs are relative or
-// have one of the panel's schemes or the rules' own. A div keeps only the
-// lead class and the data-types of a section's content, a grid and its
-// columns, a grid at most 12 columns, and a span only the data-color of the
-// rules' text colors. A script or a style goes with its content. A div and a
-// span keep the data-types of the custom blocks, mentions and merge tags
-// only where the rules declare them, and their data-id, data-config and
-// data-label, which settle then checks.
+// A script or a style goes with its content, and settle checks the data attributes that the policy keeps.
 func (r *Rules) policyOf() *bluemonday.Policy {
 	r.once.Do(func() {
 		p := bluemonday.NewPolicy()
@@ -89,7 +76,6 @@ func (r *Rules) policyOf() *bluemonday.Policy {
 	return r.policy
 }
 
-// isPlainStyle reports whether a style's value loads or runs nothing.
 func isPlainStyle(value string) bool {
 	lower := strings.ToLower(value)
 
@@ -121,7 +107,6 @@ func SanitizeHTML(content string, rules *Rules) string {
 	return settle(rules.policyOf().Sanitize(content), rules)
 }
 
-// defaultRules are the editor's default rules.
 var defaultRules = &Rules{}
 
 // IsBlankHTML reports whether content shows nothing: no text but spaces, no
@@ -145,9 +130,7 @@ func IsBlankHTML(content string) bool {
 	}
 }
 
-// settle checks the custom blocks, mentions and merge tags of content, HTML
-// that the policy kept, and writes it as the editor's serializer does: void
-// elements without a slash, and text and attributes escaped alone.
+// It writes the content as the editor's serializer does, so that a save of unchanged content changes nothing.
 func settle(content string, rules *Rules) string {
 	var settled strings.Builder
 	tokens := html.NewTokenizer(strings.NewReader(content))
@@ -204,8 +187,6 @@ func settle(content string, rules *Rules) string {
 	}
 }
 
-// settleNode settles the node attributes of a div or a span, and reports
-// whether the element stays.
 func settleNode(token *html.Token, rules *Rules) bool {
 	take := func(key string) (string, bool) {
 		for i, a := range token.Attr {
@@ -253,8 +234,6 @@ func settleNode(token *html.Token, rules *Rules) bool {
 	return true
 }
 
-// compactStyle writes the declarations of style as the editor's serializer
-// does, "text-align:center;color:red".
 func compactStyle(style string) string {
 	var declarations []string
 	for declaration := range strings.SplitSeq(style, ";") {
@@ -299,8 +278,6 @@ var (
 	attributeEscaper = strings.NewReplacer("&", "&amp;", " ", "&nbsp;", `"`, "&quot;")
 )
 
-// escapeText escapes text as HTML's serializer does: &, a non-breaking
-// space, < and >.
 func escapeText(text string) string {
 	return textEscaper.Replace(text)
 }

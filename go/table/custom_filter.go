@@ -99,8 +99,6 @@ func (f *CustomFilter[I]) IndicatorsFunc(indicators func(input *I) []*Indicator)
 	return f
 }
 
-// decode returns the input I that value's fields decode to, and false for a
-// value without fields, or with fields that don't decode as I.
 func (f *CustomFilter[I]) decode(value schema.FilterValue) (*I, bool) {
 	if value.Fields == nil {
 		return nil, false

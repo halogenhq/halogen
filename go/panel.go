@@ -96,8 +96,7 @@ type Panel[U auth.Authenticatable] struct {
 	web     *laravel.Middleware
 	version string
 	assets  *panelAssets
-	// served is csp as the responses carry it, with the broadcast server
-	// that the browser connects to.
+	// csp with the broadcast server that the browser connects to.
 	served *contentSecurityPolicy
 }
 
@@ -334,14 +333,11 @@ func (p *Panel[U]) Register(app *laravel.Registrar) error {
 	return p.bootExtensions()
 }
 
-// viewNamespace returns the namespace of the panel's root view, one of each
-// panel's, since a namespace is one package's.
+// A view namespace is one package's, so each panel has its own.
 func (p *Panel[U]) viewNamespace() string {
 	return "halogen-" + p.id
 }
 
-// problems returns what keeps the panel from working as configured, each
-// resource's included.
 func (p *Panel[U]) problems() []error {
 	var problems []error
 	if !names.IsKebab(p.id) {
@@ -408,8 +404,6 @@ func (p *Panel[U]) problems() []error {
 	return append(problems, p.managerProblems(booted)...)
 }
 
-// layoutProblems returns the shell's parts that another leaves no room
-// for, as Rust's Shell refuses them.
 func (p *Panel[U]) layoutProblems() []error {
 	brand := p.shell.brand
 	top, sidebarless, topbarless := optional.Value(brand.TopNavigation), optional.Value(brand.WithoutNavigation), optional.Value(brand.WithoutTopbar)
@@ -431,9 +425,7 @@ func (p *Panel[U]) layoutProblems() []error {
 	return problems
 }
 
-// managerProblems binds the relation managers of each resource that booted
-// to the panel's resource of their related records, whose policy and scope
-// bound them. A manager whose related resource didn't boot waits for it.
+// A manager takes its policy and scope from the related resource, and waits for one that didn't boot.
 func (p *Panel[U]) managerProblems(booted map[anyResource]bool) []error {
 	var problems []error
 	for _, resource := range p.resources {
@@ -615,8 +607,7 @@ func (p *Panel[U]) UserMenuItems(items ...*navigation.MenuItem[U]) *Panel[U] {
 	return p
 }
 
-// storeOrNone returns store, or no store for a nil pointer, such as an unset
-// *savedviews.Views, which an interface holds as a store that isn't nil.
+// An interface that holds a nil pointer, such as an unset *savedviews.Views, isn't nil.
 func storeOrNone[S any](store S) S {
 	if value := reflect.ValueOf(store); value.Kind() == reflect.Pointer && value.IsNil() {
 		var none S

@@ -258,8 +258,6 @@ func AdjustTable(ctx context.Context, adjustments []TableAdjustment, table schem
 	return table, nil
 }
 
-// textProps returns props with each of texts in the locale of ctx, a copy
-// when it changes any.
 func textProps(ctx context.Context, props map[string]jsontext.Value, texts map[string]func(ctx context.Context) string) (map[string]jsontext.Value, error) {
 	if len(texts) == 0 {
 		return props, nil
@@ -279,8 +277,6 @@ func textProps(ctx context.Context, props map[string]jsontext.Value, texts map[s
 	return props, nil
 }
 
-// entryProps returns a copy of props whose list prop, of T, has each entry
-// as change leaves it.
 func entryProps[T any](props map[string]jsontext.Value, prop string, change func(entry *T)) (map[string]jsontext.Value, error) {
 	var entries []T
 	if err := json.Unmarshal(props[prop], &entries); err != nil {
@@ -299,9 +295,6 @@ func entryProps[T any](props map[string]jsontext.Value, prop string, change func
 	return props, nil
 }
 
-// adjusted returns components, at path in the form, without the dropped ones
-// and with their props set, going down only into the components that hold
-// an adjusted one.
 func adjusted(components []schema.Component, path []int, dropped map[string]bool, props map[string]map[string]jsontext.Value, within map[string]bool) ([]schema.Component, error) {
 	changed := make([]schema.Component, 0, len(components))
 	for i, component := range components {
@@ -334,8 +327,6 @@ func adjusted(components []schema.Component, path []int, dropped map[string]bool
 	return changed, nil
 }
 
-// markWithin marks each component above the one at key, whose children
-// hold an adjusted component.
 func markWithin(within map[string]bool, key string) {
 	for i := strings.LastIndexByte(key, '/'); i > 0; i = strings.LastIndexByte(key, '/') {
 		key = key[:i]
@@ -343,7 +334,6 @@ func markWithin(within map[string]bool, key string) {
 	}
 }
 
-// pathKey writes path as text, such as /0/3/1.
 func pathKey(path []int) string {
 	var key strings.Builder
 	for _, i := range path {
@@ -405,7 +395,6 @@ type FormDefaults struct {
 	LiveValidation bool
 }
 
-// formDefaultsKey is the context key of a request's FormDefaults.
 type formDefaultsKey struct{}
 
 // WithFormDefaults returns a copy of ctx whose forms take defaults.

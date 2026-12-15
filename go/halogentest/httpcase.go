@@ -24,7 +24,7 @@ import (
 	"go.laravel.com/webtest"
 )
 
-// language is the name under which a case accepts a difference of Go's on purpose.
+// The name under which a case accepts a difference of Go's on purpose.
 const language = "go"
 
 // HTTPCases is every case under a directory of conformance/http, by name: its path under the
@@ -268,8 +268,7 @@ func (c *HTTPCase) Check(client *laraveltest.Client, actAs ActAs) error {
 	return nil
 }
 
-// origin returns the scheme and host of the application's URL, which a request sent to a path goes
-// to, as laravel-rust's test client sends it, or http://localhost for a URL that isn't HTTP's.
+// A path goes to APP_URL's origin, as laravel-rust's test client sends it.
 func origin(appURL string) string {
 	parsed, err := url.Parse(appURL)
 	if err != nil || parsed.Host == "" || parsed.Scheme != "http" && parsed.Scheme != "https" {
@@ -279,7 +278,6 @@ func origin(appURL string) string {
 	return parsed.Scheme + "://" + parsed.Host
 }
 
-// atRoot returns path, a path or a URL, as a URL under root.
 func atRoot(root, path string) string {
 	if strings.Contains(path, "://") {
 		return path
@@ -337,7 +335,6 @@ type partial struct {
 	Except    []string `json:"except"`
 }
 
-// file is a file that a request uploads: a PNG image of the size given, or text.
 type file struct {
 	Name    string `json:"name"`
 	Width   int    `json:"width"`
@@ -345,7 +342,6 @@ type file struct {
 	Content string `json:"content"`
 }
 
-// text writes a value of a query string or a form as text.
 func text(value any) string {
 	if s, ok := value.(string); ok {
 		return s
@@ -354,8 +350,6 @@ func text(value any) string {
 	return encode(value)
 }
 
-// build returns the step's request to the application at root, and its Inertia headers with
-// version, the asset version of the case's last page.
 func (r *request) build(root, version string) (*http.Request, error) {
 	target := atRoot(root, r.Path)
 	if len(r.Query) > 0 {
@@ -445,8 +439,6 @@ func (r *request) build(root, version string) (*http.Request, error) {
 	return request, nil
 }
 
-// expected is the response that a step expects, with the differences that each language's may
-// have, accepted on purpose.
 type expected struct {
 	Status    int            `json:"status"`
 	Headers   map[string]any `json:"headers,omitzero"`
@@ -460,14 +452,11 @@ type expected struct {
 	Go        *accepted      `json:"go,omitzero"`
 }
 
-// accepted is a language's accepted difference: the values that replace the shared response's, by
-// JSON pointer, and why.
 type accepted struct {
 	Replace map[string]jsontext.Value `json:"replace"`
 	Note    string                    `json:"note"`
 }
 
-// expected returns the response that Go gives: the shared one, with its accepted differences.
 func (e expected) expected() (expected, error) {
 	if e.Go == nil {
 		return e, nil
@@ -499,7 +488,6 @@ func (e expected) expected() (expected, error) {
 	return replaced, nil
 }
 
-// page is the Inertia page that a response carries.
 type page struct {
 	Component string                    `json:"component"`
 	Props     map[string]jsontext.Value `json:"props"`
@@ -507,11 +495,9 @@ type page struct {
 	Flash     jsontext.Value            `json:"flash"`
 }
 
-// pageScript matches the script element that holds a full visit's page, which the Inertia client
-// finds by its data-page attribute.
+// The Inertia client finds the script by its data-page attribute.
 var pageScript = regexp.MustCompile(`(?is)<script\s(?:[^>]*\s)?data-page(?:[\s=][^>]*)?>(.*?)</script>`)
 
-// check returns what's wrong with response, and the asset version of the page that it holds.
 func (e expected) check(r *request, response *webtest.Response) ([]string, string) {
 	var problems []string
 	if response.Status != e.Status {
@@ -600,8 +586,6 @@ func (e expected) check(r *request, response *webtest.Response) ([]string, strin
 	return problems, p.Version
 }
 
-// readPage returns the Inertia page of a response: the JSON body of an Inertia visit, or the page in
-// a full visit's HTML.
 func readPage(response *webtest.Response) (*page, error) {
 	body := response.Body
 	if response.Header.Get("X-Inertia") == "" {
@@ -622,12 +606,9 @@ func readPage(response *webtest.Response) (*page, error) {
 	return &p, nil
 }
 
-// frameworkProps are the props that Laravel's Inertia middleware adds to every page, beside
-// Halogen's: the validation errors, which the contract describes on their own, and the document's
-// head.
+// Laravel's Inertia middleware adds them, and the contract describes the errors on their own.
 var frameworkProps = []string{"errors", "head"}
 
-// checkPage validates a page's props, flash and errors against the contract.
 func checkPage(p *page, isPartial bool) []string {
 	var problems []string
 	own := maps.Clone(p.Props)

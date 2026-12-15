@@ -10,15 +10,11 @@ import (
 	"halogenhq.dev/halogen/schema"
 )
 
-// groupedReads is a resource whose list groups its records and expands its
-// rows.
 type groupedReads interface {
 	recordGroups(ctx context.Context, query schema.TableQuery, rows []any) (schema.Nullable[[]schema.RecordGroup], error)
 	expansion(ctx context.Context, key string) (schema.EntryStates, error)
 }
 
-// recordGroups returns the groups of rows, a page of the list that query
-// asks for, or null for a list that query doesn't group.
 func (r *Resource[M, U]) recordGroups(ctx context.Context, query schema.TableQuery, rows []any) (schema.Nullable[[]schema.RecordGroup], error) {
 	list, _, err := r.list.For(ctx)
 	if err != nil {
@@ -46,9 +42,6 @@ func (r *Resource[M, U]) recordGroups(ctx context.Context, query schema.TableQue
 	return schema.NewNullable(groups), nil
 }
 
-// expansion returns the states of the entries that the row of the record
-// whose route key is key expands to, as the user on ctx may see them, or a
-// 404 for a table whose rows don't expand.
 func (r *Resource[M, U]) expansion(ctx context.Context, key string) (schema.EntryStates, error) {
 	if r.list.Expansion == nil {
 		return schema.EntryStates{}, web.Errorf(http.StatusNotFound, "")
@@ -65,11 +58,6 @@ func (r *Resource[M, U]) expansion(ctx context.Context, key string) (schema.Entr
 	return *states, nil
 }
 
-// expansion answers GET {resource}/{key}/expansion with the states of the
-// entries that the row of the record whose route key is key expands to, as
-// the row reads them while it expands, for a user or a guest whom the
-// list lets in: a 404 for a table whose rows don't expand, or a record
-// outside the list's reach. The answer is never cached.
 func (pg *resourcePages[U]) expansion(r *web.Request) *web.Response {
 	if err := pg.resource.authorizeViewAny(r); err != nil {
 		return web.Fail(err)
@@ -86,8 +74,6 @@ func (pg *resourcePages[U]) expansion(r *web.Request) *web.Response {
 	return web.JSON(states).WithHeader("Cache-Control", "no-store")
 }
 
-// listProps gives page the list's groups of its page's records, which read
-// reads.
 func (pg *resourcePages[U]) listProps(query schema.TableQuery, read func() (indexRows, error), page *pages.ResourcesIndex, lazyLoaded bool) {
 	reads, ok := pg.resource.(groupedReads)
 	if !ok {

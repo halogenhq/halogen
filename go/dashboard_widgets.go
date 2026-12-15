@@ -23,7 +23,6 @@ import (
 	"halogenhq.dev/halogen/widgets"
 )
 
-// pageNames are the pages' names in a problem.
 var pageNames = map[widgets.Page]string{widgets.PageIndex: "list", widgets.PageEdit: "edit page", widgets.PageView: "View page"}
 
 // WidgetItem is a widget as a page places it, such as a *widgets.Item.
@@ -31,8 +30,6 @@ type WidgetItem interface {
 	BindWidget(target bind.WidgetTarget) (bind.Widget, error)
 }
 
-// resourceWidgets are a resource's header and footer widgets, as it places
-// them and as they bind.
 type resourceWidgets struct {
 	header, footer           []WidgetItem
 	boundHeader, boundFooter []bind.Widget
@@ -54,8 +51,6 @@ func (r *Resource[M, U]) FooterWidgets(widgets ...WidgetItem) *Resource[M, U] {
 	return r
 }
 
-// bootWidgets binds the resource's widgets, and refuses one that a page
-// shows twice, in its header and its footer.
 func (r *Resource[M, U]) bootWidgets() []error {
 	target := bind.WidgetTarget{User: reflect.TypeFor[U](), Filters: reflect.TypeFor[struct{}]()}
 	var problems []error
@@ -79,13 +74,10 @@ func (r *Resource[M, U]) bootWidgets() []error {
 	return problems
 }
 
-// placedWidgets returns the resource's header and footer widgets, bound.
 func (r *Resource[M, U]) placedWidgets() (header, footer []bind.Widget) {
 	return r.widgets.boundHeader, r.widgets.boundFooter
 }
 
-// narrowQuery returns query, a *model.Builder[M], narrowed to the records
-// that the user on ctx may reach through the resource.
 func (r *Resource[M, U]) narrowQuery(ctx context.Context, query any) any {
 	builder, ok := query.(*model.Builder[M])
 	if !ok {
@@ -95,8 +87,7 @@ func (r *Resource[M, U]) narrowQuery(ctx context.Context, query any) any {
 	return r.untrashed(r.narrow(ctx, builder))
 }
 
-// bindWidgets binds items over target, refusing a widget placed twice and
-// two of one name, whose data one prop of the page would hold.
+// Two widgets of one name would share the prop that holds their data.
 func bindWidgets(items []WidgetItem, target bind.WidgetTarget, place string) ([]bind.Widget, []error) {
 	var bound []bind.Widget
 	var problems []error
@@ -125,18 +116,14 @@ func bindWidgets(items []WidgetItem, target bind.WidgetTarget, place string) ([]
 	return bound, problems
 }
 
-// showsOn reports whether widget shows on a resource's page.
 func showsOn(widget bind.Widget, page widgets.Page) bool {
 	return len(widget.Pages) == 0 || slices.Contains(widget.Pages, string(page))
 }
 
-// placedWidgets is a resource with header and footer widgets.
 type placedWidgets interface {
 	placedWidgets() (header, footer []bind.Widget)
 }
 
-// widgets returns the header and footer widgets that the resource's page
-// shows the user, and the props of their data.
 func (pg *resourcePages[U]) widgets(r *web.Request, page widgets.Page, query *schema.TableQuery) ([]schema.Widget, []schema.Widget, inertia.Props, error) {
 	props := inertia.Props{}
 	resource, ok := pg.resource.(placedWidgets)
@@ -160,12 +147,7 @@ func (pg *resourcePages[U]) widgets(r *web.Request, page widgets.Page, query *sc
 	return above, below, props, err
 }
 
-// widgetProps returns the schemas of the widgets that the user may see, and
-// adds the props of their data to props: loaded with the page for an eager
-// widget, on its own reload for one that loads when it scrolls into view,
-// and in its own deferred group for any other, each live on the writes that
-// it follows in a panel that broadcasts. A widget whose data fails is left
-// out of the page, which says so, rather than failing it.
+// A widget whose data fails is left out of the page, which says so, rather than failing it.
 func (p *Panel[U]) widgetProps(r *web.Request, widgets []bind.Widget, run bind.WidgetRun, props inertia.Props) ([]schema.Widget, error) {
 	schemas := []schema.Widget{}
 	run.Scope = p.scopeWidgetQuery
@@ -211,15 +193,10 @@ func (p *Panel[U]) widgetProps(r *web.Request, widgets []bind.Widget, run bind.W
 	return schemas, nil
 }
 
-// widgetProp returns the name of the page's prop that holds the data of the
-// widget named name.
 func widgetProp(name string) string {
 	return "widget:" + name
 }
 
-// canViewWidget reports whether the user may see widget: its VisibleFor's
-// ability allows them, and for a table widget, its model's resource in the
-// panel lets them list its records.
 func (p *Panel[U]) canViewWidget(ctx context.Context, widget bind.Widget) (bool, error) {
 	if widget.Visible != nil {
 		if visible, err := widget.Visible(ctx); !visible || err != nil {
@@ -238,8 +215,6 @@ func (p *Panel[U]) canViewWidget(ctx context.Context, widget bind.Widget) (bool,
 	return false, nil
 }
 
-// scopeWidgetQuery narrows query, a *model.Builder of model, to the records
-// that the user on ctx may reach through the model's resource in the panel.
 func (p *Panel[U]) scopeWidgetQuery(ctx context.Context, model reflect.Type, query any) any {
 	for _, resource := range p.resources {
 		if resource.modelType() == model {
@@ -250,8 +225,6 @@ func (p *Panel[U]) scopeWidgetQuery(ctx context.Context, model reflect.Type, que
 	return query
 }
 
-// widgetSchema returns widget's schema for run: a widget that reloads on an
-// interval says how often, in milliseconds.
 func widgetSchema(ctx context.Context, widget bind.Widget, run bind.WidgetRun) schema.Widget {
 	shown := schema.Widget{
 		Name:              widget.Name,
@@ -279,9 +252,7 @@ func widgetSchema(ctx context.Context, widget bind.Widget, run bind.WidgetRun) s
 	return shown
 }
 
-// widgetData returns widget's data for run, as JSON, from the cache when
-// the widget keeps it there: per user, filters, page, record, the widget's
-// own query, the list's query and tenant.
+// The cache keeps data per user, filters, page, record, the widget's query, the list's query and tenant.
 func (p *Panel[U]) widgetData(ctx context.Context, widget bind.Widget, run bind.WidgetRun) (jsontext.Value, error) {
 	resolve := func(ctx context.Context) (jsontext.Value, error) {
 		data, err := widget.Content(ctx, run)
@@ -311,8 +282,6 @@ func (p *Panel[U]) widgetData(ctx context.Context, widget bind.Widget, run bind.
 	return cache.Flexible(ctx, key, widget.Fresh, widget.Stale, resolve)
 }
 
-// scopedQuery returns the part of rawQuery under the widget named name,
-// without the name: posts-per-week[filter]=year reads as filter=year.
 func scopedQuery(rawQuery, name string) url.Values {
 	values, err := url.ParseQuery(rawQuery)
 	scoped := url.Values{}
@@ -345,14 +314,10 @@ func (d *Dashboard[U, F]) WithoutPanelWidgets(names ...string) *Dashboard[U, F] 
 	return d
 }
 
-// leftOut returns the names of the panel's widgets that the dashboard
-// leaves out.
 func (d *Dashboard[U, F]) leftOut() []string {
 	return d.without
 }
 
-// leftOutProblems returns the panel's widgets that a dashboard other than
-// the home leaves out, and the names that no widget of the panel has.
 func (p *Panel[U]) leftOutProblems() []error {
 	var problems []error
 	for _, dashboard := range p.dashboards {

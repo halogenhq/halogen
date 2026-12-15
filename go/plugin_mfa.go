@@ -53,8 +53,6 @@ func (p *Panel[U]) MultiFactorAuthenticationProvider(provider accounts.MultiFact
 	return p
 }
 
-// factorProblems binds the panel's second factors to the user model, and
-// returns what keeps them from working.
 func (p *Panel[U]) factorProblems() []error {
 	if p.mfa == nil {
 		p.factors = nil
@@ -71,8 +69,6 @@ func (p *Panel[U]) factorProblems() []error {
 	return append(problems, p.bindFactorActions()...)
 }
 
-// bindFactorActions checks the IDs of the host's and the plugins' own
-// providers and binds the actions that manage each.
 func (p *Panel[U]) bindFactorActions() []error {
 	var problems []error
 	p.factorActions = map[string][]*bind.Action{}
@@ -342,16 +338,10 @@ func (p *Panel[U]) showChallenge(r *web.Request, user *U, enabled []string, logg
 	return inertia.RenderPage(props)
 }
 
-// factorChallenge returns the challenge of user on the panel, in the
-// session of r.
 func (p *Panel[U]) factorChallenge(r *web.Request, user *U) accounts.Challenge[U] {
 	return accounts.Challenge[U]{User: user, Panel: p.path, Session: r.Session().ID()}
 }
 
-// runFactorAction returns the handler that runs an action that manages the
-// provider id of the host's or a plugin's own for the logged-in user, POST
-// {panel}/multi-factor-authentication/{id}/actions/{action}, as the user
-// menu's actions run. An action that the provider doesn't have is a 404.
 func (p *Panel[U]) runFactorAction(id string) func(r *web.Request) *web.Response {
 	return func(r *web.Request) *web.Response {
 		name := r.PathValue("action")
@@ -364,9 +354,6 @@ func (p *Panel[U]) runFactorAction(id string) func(r *web.Request) *web.Response
 	}
 }
 
-// factorStates returns the state of the host's and the plugins' own
-// providers for the user on ctx, each with the actions that they may run on
-// it.
 func (p *Panel[U]) factorStates(ctx context.Context, user *U) ([]schema.MultiFactorAuthenticationProviderState, error) {
 	var states []schema.MultiFactorAuthenticationProviderState
 	for _, provider := range p.factors.Providers() {

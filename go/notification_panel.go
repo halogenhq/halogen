@@ -20,16 +20,11 @@ import (
 	"halogenhq.dev/halogen/schema"
 )
 
-// notificationsPerPage is how many notifications the drawer loads at a
-// time, as Filament's drawer does.
+// As Filament's drawer loads.
 const notificationsPerPage = 20
 
-// notificationsCursor is the query parameter of the drawer's cursor, apart
-// from the page's own.
 const notificationsCursor = "notifications"
 
-// defaultPollingInterval is how often the bell reloads the unread count
-// unless the panel sets another interval.
 const defaultPollingInterval = 30 * time.Second
 
 // DatabaseNotificationStore keeps the users' notifications that the bell
@@ -62,8 +57,6 @@ type DatabaseNotificationStore interface {
 	Clear(ctx context.Context, user string) error
 }
 
-// panelNotifications is how the panel shows its users' notifications: the
-// toasts' place and the bell and its store.
 type panelNotifications struct {
 	store           DatabaseNotificationStore
 	pollingInterval time.Duration
@@ -125,7 +118,6 @@ func (p *Panel[U]) NotificationsPosition(position schema.NotificationsPosition) 
 	return p
 }
 
-// problems returns what keeps the notifications from showing as set.
 func (n *panelNotifications) problems(id string) []error {
 	if !n.withoutPolling && n.pollingInterval != 0 && n.pollingInterval < time.Millisecond {
 		return []error{fmt.Errorf("halogen: the %s panel's database notifications can't poll more often than every millisecond: give DatabaseNotificationsPollingInterval a longer interval", id)}
@@ -134,7 +126,6 @@ func (n *panelNotifications) problems(id string) []error {
 	return nil
 }
 
-// shell gives panel the bell and the toasts' place.
 func (n *panelNotifications) shell(panel *schema.Panel) {
 	panel.NotificationsPosition = n.toasts
 	if n.store != nil {
@@ -146,7 +137,6 @@ func (n *panelNotifications) shell(panel *schema.Panel) {
 	}
 }
 
-// cmpInterval returns interval, or the default when it is unset.
 func cmpInterval(interval time.Duration) time.Duration {
 	if interval == 0 {
 		return defaultPollingInterval
@@ -155,9 +145,7 @@ func cmpInterval(interval time.Duration) time.Duration {
 	return interval
 }
 
-// bellPosition returns where the bell shows, which the panel puts at
-// position: in the topbar when no sidebar holds the navigation on a wide
-// screen, never without a topbar.
+// The topbar holds the bell when no sidebar holds the navigation on a wide screen.
 func bellPosition(panel *schema.Panel, position schema.DatabaseNotificationsPosition) schema.DatabaseNotificationsPosition {
 	topbar := position != schema.DatabaseNotificationsPositionSidebar
 	if !optional.Value(panel.WithoutTopbar) && (topbar || optional.Value(panel.TopNavigation) || optional.Value(panel.WithoutNavigation)) {
@@ -167,12 +155,7 @@ func bellPosition(panel *schema.Panel, position schema.DatabaseNotificationsPosi
 	return schema.DatabaseNotificationsPositionSidebar
 }
 
-// share adds a member's unread count, which every full visit carries and a
-// partial reload only when it asks, or a notification broadcast to them, and
-// their notifications, which only the drawer asks for, a page at a time. A
-// store that fails to count, as when its table is gone, is reported, and
-// its count is null, which hides the bell: every page carries the count, so
-// its failure would otherwise fail them all.
+// A count that fails is reported and null, since every page carries it and would fail with it.
 func (n *panelNotifications) share(r *web.Request, props inertia.Props, user string, connected bool) {
 	if n.store == nil {
 		return
@@ -203,8 +186,7 @@ func (n *panelNotifications) share(r *web.Request, props inertia.Props, user str
 	})
 }
 
-// notificationPage is a page of the drawer's notifications, whose cursors
-// travel apart from it as the scroll prop's metadata.
+// The scroll prop's metadata carries the cursors.
 type notificationPage struct {
 	schema.DatabaseNotificationPage
 	metadata pagination.ScrollMetadata
@@ -215,8 +197,6 @@ func (p notificationPage) ScrollMetadata() pagination.ScrollMetadata {
 	return p.metadata
 }
 
-// notificationBroadcast is the event that a notification broadcast to a user
-// arrives as, which reloads their unread count.
 type notificationBroadcast struct{}
 
 // BroadcastOn returns no channel: the live prop names the user's.
@@ -229,8 +209,6 @@ func (notificationBroadcast) BroadcastAs() string {
 	return notificationEvent
 }
 
-// notificationRoutes registers the drawer's marks and removals of the
-// member's notifications under route.
 func (p *Panel[U]) notificationRoutes(route *routing.Router) {
 	if p.notifications.store != nil {
 		route.Patch("/database-notifications", p.markAllNotificationsRead)
@@ -240,13 +218,10 @@ func (p *Panel[U]) notificationRoutes(route *routing.Router) {
 	}
 }
 
-// notificationUpdate is the drawer's mark of one notification.
 type notificationUpdate struct {
 	Read *bool `json:"read"`
 }
 
-// markNotification marks one of the user's notifications read or unread:
-// PATCH {panel}/database-notifications/{id} with { read }.
 func (p *Panel[U]) markNotification(r *web.Request) *web.Response {
 	var input notificationUpdate
 	if err := r.ValidateInto(&input, rule.Field(&input.Read, rule.Required)); err != nil {
@@ -260,26 +235,18 @@ func (p *Panel[U]) markNotification(r *web.Request) *web.Response {
 	return p.notificationDone(mark(r, auth.ID(r), r.PathValue("id")))
 }
 
-// removeNotification removes one of the user's notifications:
-// DELETE {panel}/database-notifications/{id}.
 func (p *Panel[U]) removeNotification(r *web.Request) *web.Response {
 	return p.notificationDone(p.notifications.store.Delete(r, auth.ID(r), r.PathValue("id")))
 }
 
-// markAllNotificationsRead marks all the user's notifications read:
-// PATCH {panel}/database-notifications.
 func (p *Panel[U]) markAllNotificationsRead(r *web.Request) *web.Response {
 	return p.notificationDone(true, p.notifications.store.MarkAllRead(r, auth.ID(r)))
 }
 
-// clearNotifications removes all the user's notifications:
-// DELETE {panel}/database-notifications.
 func (p *Panel[U]) clearNotifications(r *web.Request) *web.Response {
 	return p.notificationDone(true, p.notifications.store.Clear(r, auth.ID(r)))
 }
 
-// notificationDone goes back once a write of the user's notifications is
-// done, and answers 404 for a notification that isn't theirs.
 func (p *Panel[U]) notificationDone(found bool, err error) *web.Response {
 	switch {
 	case err != nil:

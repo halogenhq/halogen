@@ -119,10 +119,7 @@ func Of(component string, props map[string]any) Shell {
 	return painted
 }
 
-// loginOf returns the login page's form with props, of the panel whose
-// login field is field: each field labeled as the page's form labels it, or
-// else as the catalog does, and the login's error from the page's errors,
-// which Inertia took from the session as it built the page.
+// Inertia took the login's error from the session as it built the page, so it comes from the page's errors.
 func loginOf(props map[string]any, field string, translations map[string]string) *Login {
 	var page struct {
 		URL    string         `json:"url"`
@@ -186,7 +183,6 @@ func loginOf(props map[string]any, field string, translations map[string]string)
 	return login
 }
 
-// itemLabels returns the labels of items and their children, in order.
 func itemLabels(items []schema.NavigationItem) []string {
 	var labels []string
 	for _, item := range items {
@@ -199,8 +195,6 @@ func itemLabels(items []schema.NavigationItem) []string {
 	return labels
 }
 
-// sharedPanel returns the shared panel prop, which the page holds as props
-// that its once props join.
 func sharedPanel(prop any) (schema.Panel, bool) {
 	var panel schema.Panel
 	if prop == nil {

@@ -17,7 +17,6 @@ import (
 	"halogenhq.dev/halogen/schema"
 )
 
-// saves are the pages that write a form.
 var saves = []schema.Operation{schema.OperationCreate, schema.OperationEdit}
 
 // Form is a resource's form: its components, laid out in a grid of columns.
@@ -33,9 +32,7 @@ type Form struct {
 // that holds components, such as a [Section], or content that writes
 // nothing, such as a [Callout].
 type Component interface {
-	// bindWithin resolves the component over probe, inside layouts whose
-	// visibility is outer, and returns its schema and the inputs of its
-	// fields.
+	// outer is the visibility of the layouts around the component.
 	bindWithin(probe *bind.Probe, outer visibility) (schema.Component, []bind.Input, error)
 }
 
@@ -141,11 +138,7 @@ func (f *Form) BindForm(probe *bind.Probe) (bind.Form, error) {
 	return bound, errors.Join(problems...)
 }
 
-// expressionCycle returns the fields whose VisibleWhen, HiddenWhen and
-// DisabledWhen read one another in a cycle, each the next one's value and
-// the last the first's, or nil. Hiding or disabling a field changes the
-// value that decides it, so such expressions may never settle. RequiredWhen
-// takes no part: requiring a field doesn't change its value.
+// RequiredWhen takes no part, since requiring a field doesn't change its value.
 func expressionCycle(inputs []bind.Input) []string {
 	reads := map[string][]string{}
 	var fields []string
@@ -190,7 +183,6 @@ func expressionCycle(inputs []bind.Input) []string {
 	return nil
 }
 
-// fieldsRead returns the names of the fields whose values expr reads.
 func fieldsRead(expr *schema.Expr) []string {
 	if expr == nil {
 		return nil

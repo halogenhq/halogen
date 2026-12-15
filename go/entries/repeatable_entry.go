@@ -233,11 +233,7 @@ func (e *RepeatableEntry) BindEntry(probe *bind.Probe, place bind.EntryPlace) (s
 	return component, joinProps(labels, shownItems(items, e.table)), err
 }
 
-// shownItems returns the props that the entry takes for each request when
-// its items' entries or layouts, or its table's headers, vary by user or
-// locale: its children, and its table's columns, as the user sees them,
-// without the entries that their VisibleFor hides from the user and the
-// layouts that those leave empty.
+// A layout that the hidden entries leave empty goes too.
 func shownItems(items bind.Infolist, table []*TableColumn) func(ctx context.Context) (map[string]any, error) {
 	if len(items.Adjustments) == 0 && !slices.ContainsFunc(items.Entries, func(entry bind.Entry) bool { return entry.VisibleFor != nil }) &&
 		!slices.ContainsFunc(table, func(column *TableColumn) bool { return column.labelKey != nil }) {
@@ -285,8 +281,6 @@ func shownItems(items bind.Infolist, table []*TableColumn) func(ctx context.Cont
 	}
 }
 
-// deniedEntries returns the names of the entries among entries that their
-// VisibleFor, or their layouts', hides from the user on ctx.
 func deniedEntries(ctx context.Context, entries []bind.Entry) (map[string]bool, error) {
 	denied := map[string]bool{}
 	for _, entry := range entries {
@@ -305,8 +299,6 @@ func deniedEntries(ctx context.Context, entries []bind.Entry) (map[string]bool, 
 	return denied, nil
 }
 
-// bindItems binds the entry's base, and refuses a relationship whose
-// records it can't list.
 func (e *RepeatableEntry) bindItems(probe *bind.Probe, place bind.EntryPlace) (bound, error) {
 	b, err := e.bind(probe, place)
 	if b.relation != nil && b.relation.Kind != "has_many" && b.relation.Kind != "belongs_to_many" {
@@ -316,9 +308,6 @@ func (e *RepeatableEntry) bindItems(probe *bind.Probe, place bind.EntryPlace) (b
 	return b, err
 }
 
-// statesOf returns the states of entries, the item's, on item, as the View
-// page shows them: none of an entry that the user may not see, denied, or
-// that its VisibleFunc hides on the item.
 func statesOf(ctx context.Context, entries []bind.Entry, denied map[string]bool, item any) (schema.EntryStates, error) {
 	states := schema.EntryStates{Values: map[string]jsontext.Value{}, URLs: map[string]string{}}
 	encoded, err := json.Marshal(item)
@@ -372,7 +361,6 @@ func NewTableColumn[T i18n.Words](label T) *TableColumn {
 	return &TableColumn{column: schema.RepeatableEntryColumn{Label: any(label).(string)}}
 }
 
-// schema returns the column as the request on ctx reads it.
 func (c *TableColumn) schema(ctx context.Context) schema.RepeatableEntryColumn {
 	column := c.column
 	if c.labelKey != nil {

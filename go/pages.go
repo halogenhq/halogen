@@ -30,22 +30,14 @@ import (
 	"halogenhq.dev/halogen/widgets"
 )
 
-// resourcePages answers a resource's routes in a panel.
 type resourcePages[U auth.Authenticatable] struct {
 	panel    *Panel[U]
 	resource resourceFor[U]
-	// manager is the relation manager whose resource of an owner's related
-	// records resource is, nil for a resource's own pages.
+	// Nil for a resource's own pages.
 	manager relationManaging
 }
 
-// index answers the resource's list: the page of records that the query
-// string asks for, with what the user may do with each, and for a simple
-// resource the modal that creates and edits its records, which the list
-// asks for as it opens, or at once when the URL names it with ?create or
-// ?edit={key}. The records and what goes with them are lazy props over one
-// read of the page, so that a partial reload that asks for none of them,
-// such as the bell's, a badge's or a widget's, reads no record.
+// The records are lazy props over one read, so a partial reload of a badge or a widget reads no record.
 func (pg *resourcePages[U]) index(r *web.Request) *web.Response {
 	resource := pg.resource
 	trace := newTrace(resource, "index")
@@ -181,20 +173,14 @@ func (pg *resourcePages[U]) index(r *web.Request) *web.Response {
 	return pages.Render(page, widgetProps)
 }
 
-// withNulls gives the list null for each prop that it has none of where the
-// contract writes null: the tab counts of a table without counted tabs, the
-// filters of one without relationship filters, the saved views of a list
-// without them, and the record actions, bulk actions and versions of a
-// read-only table. It comes once nothing makes a prop live or merged.
+// Last, once nothing makes a prop live or merged: the contract writes null where the list has none.
 func withNulls(page *pages.ResourcesIndex) {
 	for _, prop := range []**inertia.Prop{&page.TabCounts, &page.Filters, &page.SavedViews, &page.RecordActions, &page.BulkActions, &page.RecordVersions} {
 		*prop = cmp.Or(*prop, pages.Null())
 	}
 }
 
-// indexRows is what the list's page reads of its records, once for the
-// props that send them: the page of records, and what the user may do with
-// each, by its route key.
+// Read once for the props that send them.
 type indexRows struct {
 	listing       recordList
 	can           schema.RecordAbilities
@@ -203,9 +189,6 @@ type indexRows struct {
 	bulkActions   schema.BulkActionNames
 }
 
-// rows reads the page of records that query asks for, in trace's
-// halogen.query span, with what the user may do with each, and the URLs of
-// the images that the user may see.
 func (pg *resourcePages[U]) rows(r *web.Request, trace trace, query schema.TableQuery) (indexRows, error) {
 	listing, err := trace.query(r, func(r *web.Request) (recordList, error) { return pg.resource.listRecords(r, query) })
 	if err != nil {
@@ -259,12 +242,7 @@ func (pg *resourcePages[U]) rows(r *web.Request, trace trace, query schema.Table
 	return read, nil
 }
 
-// filtersProp returns the list's filters with the first options of each
-// relationship filter that loads them with the page, within the related
-// resource's scope, and nil for a table without a relationship filter,
-// whose filters the resource prop holds. A filter whose related records the
-// user may not list offers none; one with more than its page holds searches
-// them as the user types, starting from the first ones.
+// A filter whose related records the user may not list offers none.
 func (pg *resourcePages[U]) filtersProp(r *web.Request, filters []schema.Filter) *inertia.Prop {
 	if !slices.ContainsFunc(filters, func(filter schema.Filter) bool { return filter.Props["relationship"] != nil }) {
 		return nil
@@ -297,9 +275,6 @@ func (pg *resourcePages[U]) filtersProp(r *web.Request, filters []schema.Filter)
 	})
 }
 
-// withOptions returns filter with found, a relationship filter's first
-// options, as its options, labels by value, the first optionsLimit of them,
-// and searchable when more follow.
 func withOptions(filter schema.Filter, found []schema.SelectOption) schema.Filter {
 	props := maps.Clone(filter.Props)
 	if len(found) > optionsLimit {
@@ -321,26 +296,17 @@ func withOptions(filter schema.Filter, found []schema.SelectOption) schema.Filte
 	return filter
 }
 
-// isForbidden reports whether err answers 403.
 func isForbidden(err error) bool {
 	var status interface{ StatusCode() int }
 
 	return errors.As(err, &status) && status.StatusCode() == http.StatusForbidden
 }
 
-// modal answers GET {resource}/{key}/action-modal?action={name} with what the
-// modal of the record action that action names shows of the record whose
-// route key is key, as the modal reads it while it opens, under the run's
-// authorization: a refusal is a 403 with its message and an unknown action or
-// record a 404. A footer action's name follows its parent's, as
-// publish.schedule-post, and its modal starts from the parent's input that
-// input sends as JSON, which the parent's rules validate. The answer is never
-// cached.
+// A footer action's name follows its parent's, as publish.schedule-post, whose rules validate its input first.
 func (pg *resourcePages[U]) modal(r *web.Request) *web.Response {
 	return pg.modalOn(r, r.PathValue("record"))
 }
 
-// modalOn answers modal for the record whose route key is key.
 func (pg *resourcePages[U]) modalOn(r *web.Request, key string) *web.Response {
 	modal, err := pg.modalOf(r, key)
 	if err != nil {
@@ -350,9 +316,6 @@ func (pg *resourcePages[U]) modalOn(r *web.Request, key string) *web.Response {
 	return web.JSON(modal).WithHeader("Cache-Control", "no-store")
 }
 
-// relationModal answers GET {record}/relations/{relation}/{key}/action-modal
-// as modal does, for a row action of the manager of relation, bound to the
-// record as its run binds it, on the related record whose route key is key.
 func (pg *resourcePages[U]) relationModal(r *web.Request) *web.Response {
 	mp, err := pg.bindManager(r, recordEdit)
 	if err != nil {
@@ -362,7 +325,6 @@ func (pg *resourcePages[U]) relationModal(r *web.Request) *web.Response {
 	return mp.modalOn(r, r.PathValue("related"))
 }
 
-// modalOf returns what modal answers of the record whose route key is key.
 func (pg *resourcePages[U]) modalOf(r *web.Request, key string) (schema.ActionModal, error) {
 	action, ok := pg.recordAction(r.URL.Query().Get("action"))
 	if !ok {
@@ -400,8 +362,6 @@ func (pg *resourcePages[U]) modalOf(r *web.Request, key string) (schema.ActionMo
 	return modal, err
 }
 
-// recordModal returns the prop of a simple resource's modal: blank for a
-// create, or the record that it edits.
 func (pg *resourcePages[U]) recordModal(r *web.Request) *inertia.Prop {
 	values := r.URL.Query()
 	key, edits := values.Get("edit"), values.Has("edit")
@@ -444,9 +404,6 @@ func (pg *resourcePages[U]) recordModal(r *web.Request) *inertia.Prop {
 	return inertia.Optional(modal)
 }
 
-// create answers the resource's create page, which a simple resource has
-// none of. Its URL's fill[...] starts the form with values, by column, as
-// fill[post_id]=12 or fill[tags][]=3.
 func (pg *resourcePages[U]) create(r *web.Request) *web.Response {
 	if pg.resource.isSimple() {
 		return web.Fail(web.Errorf(http.StatusNotFound, "Not Found"))
@@ -493,14 +450,10 @@ func (pg *resourcePages[U]) create(r *web.Request) *web.Response {
 	return inertia.RenderPage(page)
 }
 
-// formFilling is a resource whose create page starts its form with the
-// values that its URL's fill[...] sets.
 type formFilling interface {
 	fillForm(ctx context.Context, form schema.Form, fill map[string]any) (schema.Form, error)
 }
 
-// fillOf returns the values that query sets under fill, by column: a
-// fill[column] is a text, and a repeated fill[column][] a list of texts.
 func fillOf(query url.Values) map[string]any {
 	fill := map[string]any{}
 	for key, values := range query {
@@ -518,10 +471,6 @@ func fillOf(query url.Values) map[string]any {
 	return fill
 }
 
-// store creates a record from the form, with the created toast, and goes to
-// the page that the resource or the panel sends a created record to, back
-// to the create page for "Create & create another", whose query string
-// holds _another=1, or back to the list of a simple resource.
 func (pg *resourcePages[U]) store(r *web.Request) *web.Response {
 	trace := newTrace(pg.resource, "store")
 	var writes anyResource
@@ -561,10 +510,7 @@ func (pg *resourcePages[U]) store(r *web.Request) *web.Response {
 	return pg.savedRedirect(r, record, true, false)
 }
 
-// show answers a record's View page, which shows its form read-only. What
-// the header's actions are on the record and the labels of its selects'
-// records are lazy props, which a partial reload that asks for neither, such
-// as a widget's or a relation manager's, leaves unread.
+// What a partial reload may leave out is a lazy prop, such as the header's actions and the selects' labels.
 func (pg *resourcePages[U]) show(r *web.Request) *web.Response {
 	trace := newTrace(pg.resource, "view")
 	record, err := pg.find(r, trace)
@@ -634,11 +580,6 @@ func (pg *resourcePages[U]) show(r *web.Request) *web.Response {
 	return pg.viewWithActivity(r, record, page, keyed)
 }
 
-// edit answers a record's edit page, which a simple resource has none of.
-// What the header's and the form's actions are on the record, whether the
-// user may view it, the labels of its selects' records and its files' URLs
-// are lazy props, which a partial reload that asks for none of them leaves
-// unread.
 func (pg *resourcePages[U]) edit(r *web.Request) *web.Response {
 	if pg.resource.isSimple() || !pg.resource.hasEditPage() {
 		return web.Fail(web.Errorf(http.StatusNotFound, "Not Found"))
@@ -729,28 +670,15 @@ func (pg *resourcePages[U]) edit(r *web.Request) *web.Response {
 	return pages.Render(page, keyed)
 }
 
-// find reads the record that the route names, within the resource's scope,
-// in trace's halogen.query span.
 func (pg *resourcePages[U]) find(r *web.Request, trace trace) (any, error) {
 	return trace.query(r, func(r *web.Request) (any, error) { return pg.resource.find(r, r.PathValue("record")) })
 }
 
-// optionLabels returns the labels of the records that record's
-// relationship selects hold, which its form preloads, for a resource whose
-// selects load their options.
 func (pg *resourcePages[U]) optionLabels(r *web.Request, record any) (schema.OptionLabels, error) {
 	return pg.resource.optionLabels(r, record)
 }
 
-// update writes the form to its record, with the saved toast, and goes to
-// the page that the resource or the panel sends a saved record to, at its
-// route key as the save leaves it, or back to the list of a simple resource.
-// A section's save, whose query string holds _section=1, validates and
-// writes the fields of its input alone, and stays on the edit page. The
-// edit page's own save of a resource that autosaves, _autosave=1, stays on
-// the edit page with no toast, since the form's bar says that it saved. A
-// save that another save overtook writes nothing, and goes back to its page
-// with the conflict flash, which the form merges, and no toast.
+// A save that another save overtook writes nothing, and goes back with the conflict flash, which the form merges.
 func (pg *resourcePages[U]) update(r *web.Request) *web.Response {
 	if !pg.resource.hasEditPage() {
 		return web.Fail(web.Errorf(http.StatusNotFound, "Not Found"))
@@ -801,29 +729,20 @@ func (pg *resourcePages[U]) update(r *web.Request) *web.Response {
 	return pg.savedRedirect(r, record, false, section || autosave)
 }
 
-// sectionKey is the context key of a section's save, which writes the
-// fields of its input alone.
+// A section's save writes the fields of its input alone.
 type sectionKey struct{}
 
-// savesSection reports whether the request on ctx saves a section alone.
 func savesSection(ctx context.Context) bool {
 	alone, _ := ctx.Value(sectionKey{}).(bool)
 
 	return alone
 }
 
-// validateOnly answers a precognitive write, which write validates and
-// stops once the input is valid.
 func validateOnly(r *web.Request, write func(r *web.Request) error) *web.Response {
 	return precognitive(write(r))
 }
 
-// failed answers a write that failed: invalid input as the framework answers
-// it, and any other failure, such as a denial, a record that no longer
-// exists or a server's error, as the panel's failure, by going back with a
-// toast that says nothing was saved rather than leaving the page for an
-// error page. A precognitive request, which no page follows, gets the
-// failure as it is.
+// A toast keeps the page and its form; a precognitive request, which no page follows, gets the failure as it is.
 func (pg *resourcePages[U]) failed(r *web.Request, err error) *web.Response {
 	_, precognitive := precognitionOf(r)
 	tooMany, throttled := errors.AsType[*rate.TooManyAttemptsError](err)
@@ -842,8 +761,6 @@ func (pg *resourcePages[U]) failed(r *web.Request, err error) *web.Response {
 	return pg.panel.failure(r, err)
 }
 
-// transaction runs write in a database transaction in a panel with database
-// transactions, unless the resource opts out of them, or else as it is.
 func (pg *resourcePages[U]) transaction(r *web.Request, write func(r *web.Request) error) error {
 	transactions := pg.panel.databaseTransactions
 	// A page's action runs through pages of no resource.
@@ -857,11 +774,7 @@ func (pg *resourcePages[U]) transaction(r *web.Request, write func(r *web.Reques
 	return upload.InWriteTransaction(r, func(ctx context.Context) error { return write(r.WithContext(ctx)) })
 }
 
-// schemaProp returns the resource's schema as the user sees it as a once
-// prop, which the browser keeps from page to page under a key that changes
-// with the schema: the list, the create and the record pages send the same
-// schema, so a visit between them sends it once, and a user whose access
-// changes gets the new one.
+// The list, the create and the record pages share the schema, which the browser keeps until its key changes.
 func (pg *resourcePages[U]) schemaProp(r *web.Request) (*inertia.Prop, error) {
 	declared, err := pg.declared(r)
 	if err != nil {
@@ -871,8 +784,6 @@ func (pg *resourcePages[U]) schemaProp(r *web.Request) (*inertia.Prop, error) {
 	return pg.panel.onceSchema(declared)
 }
 
-// declared returns the resource's schema for the request, whose
-// breadcrumbs start with its cluster's.
 func (pg *resourcePages[U]) declared(r *web.Request) (schema.Resource, error) {
 	declared, err := pg.resource.declaredFor(r)
 	if c := clusterOf(pg.resource); c != nil && err == nil {
@@ -882,9 +793,6 @@ func (pg *resourcePages[U]) declared(r *web.Request) (schema.Resource, error) {
 	return declared, err
 }
 
-// listSubNavigation returns the sub-navigation of the resource's list, a
-// nested resource's parent record's or its cluster's, and the prop of its
-// badges, or nil.
 func (pg *resourcePages[U]) listSubNavigation(r *web.Request) ([]schema.SubNavigationItem, *inertia.Prop, error) {
 	if resource, record, key, slug := pg.resource.parentRecord(); resource != nil {
 		owner := &resourcePages[U]{panel: pg.panel, resource: resource}
@@ -898,9 +806,6 @@ func (pg *resourcePages[U]) listSubNavigation(r *web.Request) ([]schema.SubNavig
 	return pg.panel.clusterProps(r, c, pg.resource.Labels().Slug)
 }
 
-// pageSubNavigation returns the sub-navigation of record's page at active,
-// view or edit, the record's or its resource's cluster's, and the prop of
-// its badges, or nil.
 func (pg *resourcePages[U]) pageSubNavigation(r *web.Request, record any, active string) ([]schema.SubNavigationItem, *inertia.Prop, error) {
 	if len(pg.resource.subPages()) > 0 {
 		key, err := pg.resource.routeKeyOf(record)
@@ -917,9 +822,6 @@ func (pg *resourcePages[U]) pageSubNavigation(r *web.Request, record any, active
 	return pg.panel.clusterProps(r, c, pg.resource.Labels().Slug)
 }
 
-// recordSchemaProp returns the edit page's schema prop: the resource's
-// schema, with the form that locks record when FormLockedFunc or its form's
-// DisabledWhen locks it.
 func (pg *resourcePages[U]) recordSchemaProp(r *web.Request, record any) (*inertia.Prop, error) {
 	declared, err := pg.declared(r)
 	if err != nil {
@@ -936,8 +838,6 @@ func (pg *resourcePages[U]) recordSchemaProp(r *web.Request, record any) (*inert
 	return pg.panel.onceSchema(declared)
 }
 
-// onceSchema returns declared as a once prop under a key that changes with
-// it, with the table of a panel that broadcasts live.
 func (p *Panel[U]) onceSchema(declared schema.Resource) (*inertia.Prop, error) {
 	p.broadcasting.liveTable(&declared.Table)
 	encoded, err := json.Marshal(declared, json.Deterministic(true))
@@ -948,10 +848,6 @@ func (p *Panel[U]) onceSchema(declared schema.Resource) (*inertia.Prop, error) {
 	return inertia.Once(declared).As("halogen.schema." + declared.Slug + "." + bundle.ContentHash(encoded)), nil
 }
 
-// writes returns the resource, whose writes the user may do ability with
-// record, or create a record when record is nil: a 404 for pages of no
-// resource, and the policy's own denial, its status and message kept, for
-// a user whom it denies.
 func (pg *resourcePages[U]) writes(r *web.Request, record any, ability schema.RecordAbility) (anyResource, error) {
 	switch {
 	case pg.resource == nil:
@@ -963,13 +859,10 @@ func (pg *resourcePages[U]) writes(r *web.Request, record any, ability schema.Re
 	return pg.resource, pg.resource.authorize(r, ability, record)
 }
 
-// canCreate reports whether the user may create a record.
 func (pg *resourcePages[U]) canCreate(r *web.Request) (bool, error) {
 	return isAllowed(pg.resource.authorizeCreate(r))
 }
 
-// abilities returns what the user may do with record in the list: view,
-// update and delete it.
 func (pg *resourcePages[U]) abilities(r *web.Request, record any) ([]schema.RecordAbility, error) {
 	abilities := []schema.RecordAbility{}
 	for _, ability := range []schema.RecordAbility{schema.RecordAbilityView, schema.RecordAbilityUpdate, schema.RecordAbilityDelete} {
@@ -985,8 +878,6 @@ func (pg *resourcePages[U]) abilities(r *web.Request, record any) ([]schema.Reco
 	return abilities, nil
 }
 
-// viewURL returns the URL of the View page of the record whose route key is
-// key, when can holds view, or nil for a row that leads nowhere.
 func (pg *resourcePages[U]) viewURL(r *web.Request, can []schema.RecordAbility, key string) (*string, error) {
 	if !slices.Contains(can, schema.RecordAbilityView) {
 		return nil, nil
@@ -999,7 +890,6 @@ func (pg *resourcePages[U]) viewURL(r *web.Request, can []schema.RecordAbility, 
 	return &location, nil
 }
 
-// recordVersions supplies versions for editable cells and actions that check them.
 func (pg *resourcePages[U]) recordVersions(r *web.Request, rows []any, editable bool) (schema.Nullable[schema.RecordVersions], error) {
 	locks, ok := pg.resource.(recordLocks)
 	if !ok || !editable && !slices.ContainsFunc(bind.Actions(pg.placed(placeToolbar)), requiresVersion) {
@@ -1019,18 +909,12 @@ func (pg *resourcePages[U]) recordVersions(r *web.Request, rows []any, editable 
 	return schema.NewNullable(versions), nil
 }
 
-// savingHooks is a resource whose hooks choose the toast of a create or a
-// save and the page it goes to, and whose records have a title.
 type savingHooks interface {
 	savedToast(ctx context.Context, record any, created bool) (*Notification, bool, error)
 	savedPage(record any, created bool) (RedirectPage, bool)
 	recordTitle(record any) (string, error)
 }
 
-// savedToast sends the toast of record once it is created, or else saved:
-// the one that the resource's hook gives, or else the panel's, which names
-// the model, with the record's title and a link to its View page when the
-// user may view it.
 func (pg *resourcePages[U]) savedToast(r *web.Request, record any, created bool) error {
 	hooks, _ := pg.resource.(savingHooks)
 	if hooks != nil {
@@ -1077,10 +961,7 @@ func (pg *resourcePages[U]) savedToast(r *web.Request, record any, created bool)
 	return nil
 }
 
-// savedRedirect goes to the page of record, once it is created, or else
-// saved, that the resource's hook gives, or else the panel's: the edit page
-// for a section's save. A record page that the user may not open falls back
-// to the edit page, then the View page, then the list.
+// A page that the user may not open falls back to the edit page, then the View page, then the list.
 func (pg *resourcePages[U]) savedRedirect(r *web.Request, record any, created, section bool) *web.Response {
 	page := pg.panel.editPageRedirect
 	if created {
@@ -1114,8 +995,6 @@ func (pg *resourcePages[U]) savedRedirect(r *web.Request, record any, created, s
 	return pg.redirect(r, verb, key)
 }
 
-// redirect goes to the resource's page verb, of the record whose route key
-// is key, as pageURL gives it.
 func (pg *resourcePages[U]) redirect(r *web.Request, verb, key string) *web.Response {
 	location, err := pageURL(r, pg.resource, verb, key)
 	if err != nil {
@@ -1125,23 +1004,18 @@ func (pg *resourcePages[U]) redirect(r *web.Request, verb, key string) *web.Resp
 	return web.Redirect(location)
 }
 
-// routeName returns the name of the resource's route verb.
 func (pg *resourcePages[U]) routeName(verb string) string {
 	name, _, _ := routeOf(pg.resource)
 
 	return pg.panel.routeName(name, verb)
 }
 
-// routeParams returns params, the parameters of a route of the resource,
-// after the tenant's and a nested resource's parent record's.
 func (pg *resourcePages[U]) routeParams(ctx context.Context, params ...any) []any {
 	_, before, _ := routeOf(pg.resource)
 
 	return routeParams(ctx, append(before, params...)...)
 }
 
-// savedRoute returns the route verb of the page that page names for a saved
-// record that the user may view or update as canView and canUpdate say.
 func savedRoute(page RedirectPage, canView, canUpdate bool) string {
 	switch {
 	case page == RedirectPageIndex:
@@ -1157,8 +1031,7 @@ func savedRoute(page RedirectPage, canView, canUpdate bool) string {
 	return "index"
 }
 
-// isAllowed reports whether an authorization check allows, for what a page
-// shows: a denial is false, and any other error the check's failure.
+// A denial is false rather than an error, for what a page shows.
 func isAllowed(err error) (bool, error) {
 	var denial *auth.Denial
 	if errors.As(err, &denial) {

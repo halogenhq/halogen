@@ -38,22 +38,16 @@ import (
 	"halogenhq.dev/halogen/schema"
 )
 
-// filesDirectory is the directory of the files disk that holds the queued
-// exports' and imports' files, by user, panel, tenant and resource.
+// Files are kept by user, panel, tenant and resource.
 const filesDirectory = "halogen-files"
 
-// defaultExportsRetention is how long the panel keeps the files of queued
-// exports and imports, unless ExportsRetention sets another.
 const defaultExportsRetention = 7 * 24 * time.Hour
 
-// finishTries is how many times the job that finishes a queued export or a
-// queued action's run runs, finishBackoff apart.
 const (
 	finishTries   = 3
 	finishBackoff = time.Minute
 )
 
-// exportStreamLifetime is how long the link of a streamed export works.
 const exportStreamLifetime = 5 * time.Minute
 
 // ExportRangeRows is how many records each job of a queued export writes:
@@ -64,16 +58,11 @@ const ExportRangeRows = 10_000
 // list's keys for.
 const ExportPlanTimeout = 30 * time.Minute
 
-// exportChunk is how many records an export reads at a time.
 const exportChunk = 500
 
-// exportLimit is how many exports a user starts a minute.
+// A minute, for one user.
 var exportLimit = rate.PerMinute(10)
 
-// exportRequest is the body of POST {resource}/exports, as the export's
-// dialog sends it: the list's query string, the chosen columns and format,
-// and the route keys of the selected records, or, with every matching
-// record selected, of those deselected since.
 type exportRequest struct {
 	Query   string   `json:"query,omitzero"`
 	Columns []string `json:"columns,omitzero"`
@@ -82,16 +71,12 @@ type exportRequest struct {
 	Except  []string `json:"except,omitzero"`
 }
 
-// pendingStream is a streamed export that waits for its link's visit,
-// where it started and what it asked for.
 type pendingStream struct {
 	Origin  origin        `json:"origin"`
 	Request exportRequest `json:"request"`
 }
 
-// queuedExport is an export that a queue writes: the columns that the user
-// chose, as the request resolved them, in their order, and the extension
-// of its format, which each of its jobs keeps to.
+// The columns stay as the request resolved them, so that each job writes the same ones.
 type queuedExport struct {
 	ID        string        `json:"id"`
 	Origin    origin        `json:"origin"`
@@ -102,25 +87,15 @@ type queuedExport struct {
 	Rows      int           `json:"rows"`
 }
 
-// work is the directory of the export's frozen keys and written parts.
 func (e *queuedExport) work() string {
 	return e.Origin.directory() + "/" + e.ID
 }
 
-// file is the path of the export's file.
 func (e *queuedExport) file() string {
 	return e.Origin.directory() + "/" + e.ID + "." + e.Extension
 }
 
-// storeExport answers POST {resource}/exports, and a relation manager's
-// POST {record}/relations/{relation}/exports, whose query is the owner
-// page's, with the manager's table's under the relation: a user whom the
-// policy doesn't let export gets a 403 before anything else is read, and
-// starts ten exports a minute. A list within the export's row cap streams
-// its CSV file from a signed link that works once, within five minutes, for
-// the user who started it; a larger list, an export that is always queued
-// and a file that doesn't stream run over a queue batch, and the list, or
-// the owner's page, opens again with a toast.
+// The policy is checked before anything else is read.
 func (r *Resource[M, U]) storeExport(p *Panel[U], req *web.Request) *web.Response {
 	if err := r.authorizeExport(req); err != nil {
 		return web.Fail(err)
@@ -174,7 +149,6 @@ func (r *Resource[M, U]) storeExport(p *Panel[U], req *web.Request) *web.Respons
 	return r.backToList(req, listQuery)
 }
 
-// backToList goes to the list with query, its query string.
 func (r *Resource[M, U]) backToList(ctx context.Context, query string) *web.Response {
 	list, err := r.IndexURL(ctx)
 	if err != nil {
@@ -189,9 +163,6 @@ func (r *Resource[M, U]) backToList(ctx context.Context, query string) *web.Resp
 
 func exportStreamKey(token string) string { return "halogen.exports.stream:" + token }
 
-// chooseExport returns the columns that body chooses of the table that the
-// user sees, and its format: a column that the sheet doesn't have, a
-// choice of none, and a format that the export doesn't offer are a 422.
 func (r *Resource[M, U]) chooseExport(ctx context.Context, p *Panel[U], body exportRequest) (bind.Sheet, bind.ExportFormat, error) {
 	format, ok := r.export.Format(body.Format)
 	if !ok {
@@ -219,8 +190,6 @@ func exportInvalid(field, message string) error {
 	return &web.InputError{Fields: invalid}
 }
 
-// userSheet returns the columns that the export may write for the user on
-// ctx, of the table as they see it.
 func (r *Resource[M, U]) userSheet(ctx context.Context) (bind.Sheet, error) {
 	table, err := bind.AdjustTable(ctx, r.list.Adjustments, r.declared.Table)
 	if err != nil {
@@ -234,9 +203,6 @@ func (r *Resource[M, U]) userSheet(ctx context.Context) (bind.Sheet, error) {
 	return r.sheet(ctx, list.Withhold(table, withheld), withheld), nil
 }
 
-// exportKeys returns the keys of the records that body exports, in the
-// list's order: those that its query matches, with the table's defaults,
-// of the selected ones, at most limit of them unless it is 0.
 func (r *Resource[M, U]) exportKeys(ctx context.Context, body exportRequest, limit int) ([]any, error) {
 	list, withheld, err := r.list.For(ctx)
 	if err != nil {
@@ -268,8 +234,6 @@ func (r *Resource[M, U]) exportKeys(ctx context.Context, body exportRequest, lim
 	return keys, err
 }
 
-// exportRows returns the rows of sheet's columns of the records whose keys
-// are keys, in their order, read exportChunk records at a time.
 func (r *Resource[M, U]) exportRows(ctx context.Context, sheet bind.Sheet, keys []any) iter.Seq2[[]bind.ExportCell, error] {
 	return func(yield func([]bind.ExportCell, error) bool) {
 		list, _, err := r.list.For(ctx)
@@ -330,8 +294,6 @@ func (r *Resource[M, U]) exportRows(ctx context.Context, sheet bind.Sheet, keys 
 	}
 }
 
-// keyOf returns a key's JSON as the text that fmt.Sprint writes of the key
-// that a query plucks.
 func keyOf(value jsontext.Value) string {
 	var text string
 	if json.Unmarshal(value, &text) == nil {
@@ -341,9 +303,6 @@ func keyOf(value jsontext.Value) string {
 	return string(value)
 }
 
-// streamExport answers the signed link of a streamed export, once, for the
-// user who started it, with the file, which it writes while it reads the
-// records, within the export's timeout.
 func (r *Resource[M, U]) streamExport(p *Panel[U], req *web.Request) *web.Response {
 	if !req.HasValidSignature() {
 		return web.Abort(http.StatusForbidden)
@@ -383,9 +342,6 @@ func (r *Resource[M, U]) streamExport(p *Panel[U], req *web.Request) *web.Respon
 	}).WithHeader("Content-Type", format.ContentType())
 }
 
-// downloadExport answers a queued export's link: the file of the user who
-// started it, through this resource, in this panel and under this tenant,
-// while they may export the list.
 func (r *Resource[M, U]) downloadExport(p *Panel[U], req *web.Request) *web.Response {
 	if r.export == nil {
 		return web.Abort(http.StatusNotFound)
@@ -429,8 +385,6 @@ func (p *Panel[U]) ExportsRetention(retention time.Duration) *Panel[U] {
 	return p
 }
 
-// retention returns how long the panel keeps the files of queued exports
-// and imports.
 func (p *Panel[U]) retention() time.Duration {
 	if p.exportsRetention == 0 {
 		return defaultExportsRetention
@@ -439,11 +393,7 @@ func (p *Panel[U]) retention() time.Duration {
 	return p.exportsRetention
 }
 
-// expired answers that the file whose name starts with id, the ULID that
-// the panel named it with, expired, a 410, once it is older than the
-// panel's ExportsRetention, whether Prune deleted it yet or not, and
-// returns nil for a file that the panel keeps. Inertia's error page shows a
-// 410 by its reason alone, so the panel renders its own.
+// Inertia's error page shows a 410 by its reason alone, so the panel renders its own.
 func (p *Panel[U]) expired(ctx context.Context, id string) *web.Response {
 	written, err := ulid.Parse(id)
 	if err != nil || date.Now(ctx).Sub(written.Timestamp()) <= p.retention() {
@@ -517,10 +467,7 @@ func (p *Panel[U]) Prune(ctx context.Context) (int, error) {
 	return deleted, p.pruneActivity(ctx)
 }
 
-// transferDirectories returns the directories of the panel's queued exports
-// and imports on storage, one under each user's. A panel that shares the
-// disk reads only its own, and keeps its files for as long as its own
-// retention says.
+// Panels may share the disk, so each reads only its own directories.
 func (p *Panel[U]) transferDirectories(ctx context.Context, storage files.Storage) ([]string, error) {
 	disk := storage.Use(ctx)
 	var directories []string
@@ -541,8 +488,6 @@ func (p *Panel[U]) transferDirectories(ctx context.Context, storage files.Storag
 	return directories, nil
 }
 
-// importsIn returns the IDs of the imports whose work files are under
-// directories on storage, each once.
 func importsIn(ctx context.Context, storage files.Storage, directories []string) ([]string, error) {
 	disk := storage.Use(ctx)
 	var imports []string
@@ -562,7 +507,6 @@ func importsIn(ctx context.Context, storage files.Storage, directories []string)
 	return imports, nil
 }
 
-// schedulePrune runs Prune every hour on the application's schedule.
 func (p *Panel[U]) schedulePrune(app *laravel.Registrar) {
 	app.Schedule(func(_ context.Context, s *schedule.Schedule) {
 		s.Call("halogen:"+p.id+":prune", func(ctx context.Context) error {
@@ -582,8 +526,6 @@ func isAlphanumeric(text string) bool {
 	return true
 }
 
-// exportFiles returns where the export keeps its files: its own disk, or
-// the panel's files disk.
 func (r *Resource[M, U]) exportFiles(p *Panel[U]) files.Storage {
 	if r.export != nil && r.export.Disk != "" {
 		return files.Storage{Disk: r.export.Disk}
@@ -592,9 +534,6 @@ func (r *Resource[M, U]) exportFiles(p *Panel[U]) files.Storage {
 	return p.files()
 }
 
-// planExport freezes the keys of the records that export writes, in the
-// list's order, in ranges of at most ExportRangeRows on the files disk,
-// once the user may still export the list and see its columns.
 func (r *Resource[M, U]) planExport(ctx context.Context, p *Panel[U], export *queuedExport) error {
 	if err := r.authorizeExport(ctx); err != nil {
 		return err
@@ -627,8 +566,6 @@ func (r *Resource[M, U]) planExport(ctx context.Context, p *Panel[U], export *qu
 	return nil
 }
 
-// writeExportRange writes the rows of the export's range index as a part
-// of its file, once the user may still see the export's columns.
 func (r *Resource[M, U]) writeExportRange(ctx context.Context, p *Panel[U], export *queuedExport, index int) error {
 	if err := r.authorizeExport(ctx); err != nil {
 		return err
@@ -666,10 +603,7 @@ func (r *Resource[M, U]) writeExportRange(ctx context.Context, p *Panel[U], expo
 	return disk.Put(ctx, fmt.Sprintf("%s/%06d.part", export.work(), index), part.Bytes())
 }
 
-// frozenSheet returns the export's columns as the user on ctx sees them: those
-// that the request resolved, in their order, or a 403 once the user no
-// longer sees each of them alone, since the file would mix two sets of
-// columns under one header.
+// A 403 once the user lost a column, since the file would mix two sets of columns under one header.
 func (r *Resource[M, U]) frozenSheet(ctx context.Context, export *queuedExport) (bind.Sheet, error) {
 	sheet, err := r.userSheet(ctx)
 	if err != nil {
@@ -683,9 +617,7 @@ func (r *Resource[M, U]) frozenSheet(ctx context.Context, export *queuedExport) 
 	return chosen, nil
 }
 
-// finishExport writes the export's file from its parts, in order, tells the
-// user who started it that it is ready, with its link, then deletes the
-// parts. A retry after the notification only deletes them.
+// The parts go last, so a retry after the notification only deletes them.
 func (r *Resource[M, U]) finishExport(ctx context.Context, p *Panel[U], export *queuedExport) error {
 	if err := r.authorizeExport(ctx); err != nil {
 		return err
@@ -755,8 +687,6 @@ func (r *Resource[M, U]) finishExport(ctx context.Context, p *Panel[U], export *
 	return disk.DeleteDirectory(ctx, export.work())
 }
 
-// failExport deletes what the export froze and wrote, its file too, and
-// tells the user who started it that it failed.
 func failExport[U auth.Authenticatable](ctx context.Context, p *Panel[U], resource transfers[U], export *queuedExport) error {
 	disk := resource.exportFiles(p).Use(ctx)
 	if err := disk.DeleteDirectory(ctx, export.work()); err != nil {
@@ -772,9 +702,6 @@ func failExport[U auth.Authenticatable](ctx context.Context, p *Panel[U], resour
 	return p.notifyQueued(ctx, notification)
 }
 
-// notifyQueued tells the user on ctx what became of their queued export or
-// import, through the panel's database notifications, which the panel
-// refuses to register without.
 func (p *Panel[U]) notifyQueued(ctx context.Context, notification *Notification) error {
 	user := auth.User[U](ctx)
 	if user == nil {
@@ -784,8 +711,6 @@ func (p *Panel[U]) notifyQueued(ctx context.Context, notification *Notification)
 	return notification.SendToDatabase(ctx, *user)
 }
 
-// exportPlan is the job that plans a queued export, then queues a batch of
-// one job per range of its keys.
 type exportPlan[U auth.Authenticatable] struct {
 	Export queuedExport `json:"export"`
 	User   *U           `json:"user" queue:"model"`
@@ -830,7 +755,6 @@ func (j exportPlan[U]) Failed(ctx context.Context, _ error) error {
 	return failExport(req.Context(), p, resource, &j.Export)
 }
 
-// exportRange is the job that writes one range of a queued export.
 type exportRange[U auth.Authenticatable] struct {
 	Export queuedExport `json:"export"`
 	Range  int          `json:"range"`
@@ -853,9 +777,7 @@ func (j exportRange[U]) Handle(ctx context.Context) error {
 	return jobError(resource.writeExportRange(ctx, p, &j.Export, j.Range))
 }
 
-// exportDone is the callback of a queued export's batch. A callback runs
-// once, and the queue only logs its error, so it queues exportFinish, which
-// the queue runs again when it fails.
+// A callback runs once and its error is only logged, so it queues exportFinish, which the queue retries.
 type exportDone[U auth.Authenticatable] struct {
 	Export queuedExport `json:"export"`
 	User   *U           `json:"user" queue:"model"`
@@ -882,9 +804,6 @@ func (j exportDone[U]) Catch(ctx context.Context, _ error) error {
 	return err
 }
 
-// exportFinish is the job that finishes a queued export once its batch has
-// run: it writes the file and sends its link, or, after a batch that
-// failed, deletes what the export wrote and tells the user that it failed.
 type exportFinish[U auth.Authenticatable] struct {
 	Export queuedExport `json:"export"`
 	// Abandoned says that the batch failed.
@@ -933,8 +852,7 @@ func (j exportFinish[U]) Failed(ctx context.Context, _ error) error {
 	return exportFinish[U]{Export: j.Export, Abandoned: true, User: j.User}.Handle(ctx)
 }
 
-// userTypeName names U in the jobs' names, so that panels of different
-// users' types have jobs of their own.
+// Panels of different user types need jobs of their own.
 func userTypeName[U any]() string {
 	return reflect.TypeFor[U]().String()
 }

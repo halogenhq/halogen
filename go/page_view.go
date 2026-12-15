@@ -32,16 +32,11 @@ func (r *Resource[M, U]) Infolist(build func(p *M) *entries.Infolist) *Resource[
 	return r
 }
 
-// resourceEntries is what a resource shows of a record beside its form's
-// fields: its infolist and its form's entries, as they bind.
 type resourceEntries struct {
 	infolist *bind.Infolist
 	form     []bind.Entry
 }
 
-// bootEntries binds the resource's infolist over its model's probe, beside
-// form, the form's entries, and refuses a suffix action that none of the
-// record's actions is.
 func (r *Resource[M, U]) bootEntries(probe *bind.Probe, p *M, form []bind.Entry) []error {
 	r.entries.form = form
 	if r.infolist == nil {
@@ -75,9 +70,6 @@ func (r *Resource[M, U]) bootEntries(probe *bind.Probe, p *M, form []bind.Entry)
 	return problems
 }
 
-// recordEntries is what a record's page shows of its entries: their states
-// and URLs, and on a View page that shows an infolist, the infolist as the
-// user sees it on the record and the keys of its lazy sections.
 type recordEntries struct {
 	values   map[string]jsontext.Value
 	urls     map[string]string
@@ -85,25 +77,18 @@ type recordEntries struct {
 	lazy     []string
 }
 
-// entryReads is a resource that shows its records' entries.
 type entryReads interface {
 	hasInfolist() bool
 	recordEntries(ctx context.Context, record any, operation schema.Operation, suffix recordActions) (recordEntries, error)
 	lazyEntries(ctx context.Context, record any, section string) (schema.EntryStates, error)
 }
 
-// recordActions returns the record action that what, an entry or a
-// section, shows on record, the resource's action of type named or else
-// url, a URL action of its own, or nil when the record shows none.
 type recordActions func(ctx context.Context, what string, named reflect.Type, url *bind.Action, record any) (*schema.EntryAction, error)
 
 func (r *Resource[M, U]) hasInfolist() bool {
 	return r.entries.infolist != nil
 }
 
-// recordEntries returns the entries of record's page of operation: the
-// infolist's, outside its lazy sections, on a View page that shows one, or
-// else the form's, with what the user on ctx may see of them.
 func (r *Resource[M, U]) recordEntries(ctx context.Context, record any, operation schema.Operation, suffix recordActions) (recordEntries, error) {
 	shown := recordEntries{values: map[string]jsontext.Value{}, urls: map[string]string{}}
 	all := r.entries.form
@@ -158,10 +143,6 @@ func (r *Resource[M, U]) recordEntries(ctx context.Context, record any, operatio
 	return shown, nil
 }
 
-// recordAdjustments returns adjustments with what record changes of the
-// infolist for the user on ctx: without each layout whose VisibleFunc
-// doesn't hold on it, and with the headerActions of each section that shows
-// record actions in its header, as record offers them to the user.
 func recordAdjustments(ctx context.Context, adjustments []bind.Adjustment, record any, resolve recordActions) ([]bind.Adjustment, error) {
 	resolved := slices.Clone(adjustments)
 	for _, adjustment := range adjustments {
@@ -190,8 +171,6 @@ func recordAdjustments(ctx context.Context, adjustments []bind.Adjustment, recor
 	return resolved, nil
 }
 
-// lazyEntries returns the states of the entries of the infolist's lazy
-// section whose key is section, on record, as the user on ctx may see them.
 func (r *Resource[M, U]) lazyEntries(ctx context.Context, record any, section string) (schema.EntryStates, error) {
 	if r.entries.infolist == nil {
 		return schema.EntryStates{Values: map[string]jsontext.Value{}, URLs: map[string]string{}}, nil
@@ -205,10 +184,7 @@ func (r *Resource[M, U]) lazyEntries(ctx context.Context, record any, section st
 	return r.statesOf(ctx, record, all, hidden, schema.OperationView, section)
 }
 
-// statesOf returns the states of the entries among all that the lazy
-// section section holds, or that no lazy section holds when it is "", on
-// record's page of operation, but the hidden ones. It loads the
-// relationships that they read and the aggregates that they show first.
+// The relationships and the aggregates that the entries show are loaded first.
 func (r *Resource[M, U]) statesOf(ctx context.Context, record any, all []bind.Entry, hidden map[string]bool, operation schema.Operation, section string) (schema.EntryStates, error) {
 	states := schema.EntryStates{Values: map[string]jsontext.Value{}, URLs: map[string]string{}}
 	var shown []bind.Entry
@@ -242,8 +218,6 @@ func (r *Resource[M, U]) statesOf(ctx context.Context, record any, all []bind.En
 	return entryStates(ctx, stored, shown)
 }
 
-// entryStates returns the states and URLs of the entries of shown on
-// record.
 func entryStates(ctx context.Context, record any, shown []bind.Entry) (schema.EntryStates, error) {
 	states := schema.EntryStates{Values: map[string]jsontext.Value{}, URLs: map[string]string{}}
 	attributes, err := wireRecord(record)
@@ -270,9 +244,6 @@ func entryStates(ctx context.Context, record any, shown []bind.Entry) (schema.En
 	return states, nil
 }
 
-// modalContent returns the states of the entries of content, the infolist
-// of an action's modal, on record, but those that the user on ctx may not
-// see or that record doesn't show.
 func modalContent(ctx context.Context, content *bind.Infolist, record any) (*schema.EntryStates, error) {
 	hidden, err := hiddenEntries(ctx, content.Entries, record)
 	if err != nil {
@@ -289,11 +260,7 @@ func modalContent(ctx context.Context, content *bind.Infolist, record any) (*sch
 	return &states, err
 }
 
-// loadRelations loads relations into stored, each through the panel's
-// resource of its related model, as a relationship's options and columns
-// keep to it: the related records of its scope, and none for a user whom it
-// doesn't let list them. A relation whose model has no resource in the
-// panel loads whole.
+// Loaded records keep to their resource's scope and policy; a model without a resource in the panel loads whole.
 func loadRelations[M any](ctx context.Context, stored *M, relations []bind.Relation) error {
 	panel, _ := ctx.Value(panelKey{}).(requestPanel)
 	var loaded, denied []bind.Relation
@@ -339,8 +306,7 @@ func loadRelations[M any](ctx context.Context, stored *M, relations []bind.Relat
 	return nil
 }
 
-// modelOf returns the model of a relationship's records of type element:
-// element itself, or the model that a join row's element embeds.
+// A join row's element embeds the model.
 func modelOf(element reflect.Type) reflect.Type {
 	for i := range element.NumField() {
 		if element.Field(i).Tag.Get("model") != "join" {
@@ -356,8 +322,6 @@ func modelOf(element reflect.Type) reflect.Type {
 	return element
 }
 
-// keepReached leaves in field, a relationship's field that holds its loaded
-// records, those that related lets the user on ctx reach.
 func keepReached(ctx context.Context, related scopedResource, field reflect.Value) error {
 	var items []reflect.Value
 	switch {
@@ -396,9 +360,6 @@ func keepReached(ctx context.Context, related scopedResource, field reflect.Valu
 	return nil
 }
 
-// reached reports for each of records, records of the resource's model or
-// join rows' elements that embed one, whether the user on ctx may reach it
-// through the resource.
 func (r *Resource[M, U]) reached(ctx context.Context, records []any) ([]bool, error) {
 	keys := make([]any, len(records))
 	for i, record := range records {
@@ -428,8 +389,6 @@ func (r *Resource[M, U]) reached(ctx context.Context, records []any) ([]bool, er
 	return reached, nil
 }
 
-// hiddenEntries returns the names of the entries among all that the user on
-// ctx may not see, or that record doesn't show.
 func hiddenEntries(ctx context.Context, all []bind.Entry, record any) (map[string]bool, error) {
 	hidden := map[string]bool{}
 	for _, entry := range all {
@@ -452,12 +411,6 @@ func hiddenEntries(ctx context.Context, all []bind.Entry, record any) (map[strin
 	return hidden, nil
 }
 
-// viewEntries gives page, a record's View page, its entries. With an
-// infolist, the record holds its route key, its title attribute and the
-// states of the entries outside lazy sections, the resource prop the
-// infolist as the user sees it on the record, and lazyEntries each lazy
-// section's states as an optional prop under its key. Without one, the
-// record holds its form's fields and the states of the form's entries.
 func (pg *resourcePages[U]) viewEntries(r *web.Request, record any, page *pages.ResourcesView) error {
 	reads, ok := pg.resource.(entryReads)
 	if !ok {
@@ -504,13 +457,6 @@ func (pg *resourcePages[U]) viewEntries(r *web.Request, record any, page *pages.
 	return nil
 }
 
-// recordView answers GET {resource}/{key}/record-view with what the record's
-// View page shows of it in a modal, which a ViewAction that opens in one and
-// a row that previews its record read, under the policy's view, for a user or
-// a guest whom the panel lets in: its infolist with every lazy section's
-// entries, or else its form read-only with the labels of its relationship
-// selects' records and its files' URLs. A request for a record outside the
-// user's reach is a 404. The answer is never cached.
 func (pg *resourcePages[U]) recordView(r *web.Request) *web.Response {
 	trace := newTrace(pg.resource, "view")
 	record, err := trace.query(r, func(r *web.Request) (any, error) { return pg.resource.find(r, r.PathValue("record")) })
@@ -528,9 +474,6 @@ func (pg *resourcePages[U]) recordView(r *web.Request) *web.Response {
 	return web.JSON(view).WithHeader("Cache-Control", "no-store")
 }
 
-// recordViewOf returns what recordView answers of record: what viewEntries
-// gives the View page, with the lazy sections' entries read at once, or the
-// form that the View page shows read-only, as a guest's in guestForm.
 func (pg *resourcePages[U]) recordViewOf(r *web.Request, record any) (schema.RecordView, error) {
 	attributes, err := pg.resource.attributes(r, record)
 	if err != nil {
@@ -578,9 +521,6 @@ func (pg *resourcePages[U]) recordViewOf(r *web.Request, record any) (schema.Rec
 	return view, err
 }
 
-// infolistView gives view the infolist that shown holds, the record's route
-// key, title attribute and entries' states, and every lazy section's
-// entries.
 func (pg *resourcePages[U]) infolistView(r *web.Request, record any, reads entryReads, shown recordEntries, view schema.RecordView) (schema.RecordView, error) {
 	declared, err := pg.resource.declaredFor(r)
 	if err != nil {
@@ -609,9 +549,6 @@ func (pg *resourcePages[U]) infolistView(r *web.Request, record any, reads entry
 	return view, nil
 }
 
-// formEntries adds the states of the form's entries on record's page of
-// operation to attributes, the record that the page receives, and their URLs
-// to urls.
 func (pg *resourcePages[U]) formEntries(r *web.Request, record any, operation schema.Operation, attributes schema.ResourceRecord, urls map[string]string) error {
 	reads, ok := pg.resource.(entryReads)
 	if !ok {
@@ -627,10 +564,6 @@ func (pg *resourcePages[U]) formEntries(r *web.Request, record any, operation sc
 	return nil
 }
 
-// shownRecordAction returns the record action that what, an entry or a
-// section, shows on record, as the user may see it: the resource's action
-// of type named, or else url, a URL action of its own. It is nil when the
-// record shows none.
 func (pg *resourcePages[U]) shownRecordAction(r *web.Request, what string, named reflect.Type, url *bind.Action, record any) (*schema.EntryAction, error) {
 	var items []bind.ActionItem
 	if url != nil {

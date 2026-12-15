@@ -83,24 +83,16 @@ type Select struct {
 	distinctSiblingOptions bool
 }
 
-// decorator gives a relationship's option more of its record, such as its
-// description or its image, for records of the type related.
 type decorator struct {
 	related  reflect.Type
 	decorate func(record any, option *schema.SelectOption)
 }
 
-// narrowing is a relationship select's function over the related model's
-// query, for records of the type related and users of the type user.
 type narrowing struct {
 	related, user reflect.Type
 	narrow        func(ctx context.Context, query any) any
 }
 
-// selectSource is where a select's options come from when the server finds
-// them: its relationship, if any, with the rule that its value exists, and
-// the queries of the field-options endpoint and of the chosen options'
-// labels.
 type selectSource struct {
 	relationship *schema.Relationship
 	related      reflect.Type
@@ -812,7 +804,6 @@ func (s *Select) bind(probe *bind.Probe) (schema.Component, []bind.Input, error)
 	return component, []bind.Input{input}, err
 }
 
-// parents returns the columns of the fields that the options depend on.
 func (s *Select) parents(probe *bind.Probe) ([]string, error) {
 	if len(s.optionsFrom) == 0 {
 		return nil, errors.New("OptionsFunc names no field that the options depend on")
@@ -829,10 +820,6 @@ func (s *Select) parents(probe *bind.Probe) ([]string, error) {
 	return parents, nil
 }
 
-// decoratorsOf returns decorators over records of R, failing on one over
-// another model's records.
-// choicesOf returns how a relationship select offers R's records by
-// titleColumn, with the setters that it took.
 func choicesOf[R any](s *Select, titleColumn string) (bind.Choices[R], error) {
 	decorate, err := decoratorsOf[R](s.decorators)
 	if err != nil {

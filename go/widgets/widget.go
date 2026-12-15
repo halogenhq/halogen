@@ -326,7 +326,7 @@ func (i *Item) BindWidget(target bind.WidgetTarget) (bind.Widget, error) {
 	return i.bound, errors.Join(problems...)
 }
 
-// nameOf returns the name of t, or what it is when it has none.
+// A type without a name, such as a func's, reads as what it is.
 func nameOf(t reflect.Type) string {
 	if t == nil {
 		return "no"

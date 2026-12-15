@@ -14,10 +14,6 @@ import (
 	"halogenhq.dev/halogen/schema"
 )
 
-// editable is what every editable column shares: a cell that writes its
-// column through the resource's form field of the same name, with
-// PATCH {panel}/{resource}/{record}/columns/{column}, under the policy's
-// update, the field's rules and the row's version.
 type editable[C any] struct {
 	self              C
 	disabledModel     reflect.Type
@@ -48,8 +44,6 @@ func (e *editable[C]) WithoutOptimistic() C {
 	return e.self
 }
 
-// bindEditable checks the column's functions over probe and returns what
-// the list and the column's writes read of it, with the cell's state.
 func (e *editable[C]) bindEditable(probe *bind.Probe, column string, editable bind.Editable) (bind.Editable, func(record any) *schema.CellState, *bool, error) {
 	var optimistic *bool
 	if e.withoutOptimistic {
@@ -468,8 +462,6 @@ func (c *TextInputColumn) bind(probe *bind.Probe) (bound, error) {
 	return bound{base: &input.ColumnBase, label: c.labelKey, source: shown, cell: cell, editable: &editable, builtin: schema.BuiltinColumn{TextInputColumn: input}}, errors.Join(problems...)
 }
 
-// resolveEditable resolves an editable column, which writes a column of the
-// record itself.
 func (c *column[C]) resolveEditable(probe *bind.Probe) (source, schema.ColumnBase, error) {
 	if c.kind != kindField {
 		return source{}, schema.ColumnBase{}, errors.New("an editable column writes a column of the record: give it a field of the probe")
@@ -478,7 +470,6 @@ func (c *column[C]) resolveEditable(probe *bind.Probe) (source, schema.ColumnBas
 	return c.resolve(probe)
 }
 
-// checkBoolean returns a problem when field's column isn't a bool.
 func checkBoolean(field bind.Field) error {
 	value := field.Type
 	if value.Kind() == reflect.Pointer {
@@ -491,7 +482,6 @@ func checkBoolean(field bind.Field) error {
 	return nil
 }
 
-// isScalarKind reports whether kind is text, a bool or a number.
 func isScalarKind(kind reflect.Kind) bool {
 	switch kind {
 	case reflect.String, reflect.Bool,

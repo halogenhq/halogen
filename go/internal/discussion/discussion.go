@@ -25,7 +25,7 @@ import (
 const Channel = "halogen.discussion"
 
 const (
-	// excerpt is how much of a message a notification quotes.
+	// In characters.
 	excerpt = 140
 	// MaxMentions is how many users one message may mention.
 	MaxMentions = 20

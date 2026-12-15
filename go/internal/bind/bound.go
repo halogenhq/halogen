@@ -483,8 +483,6 @@ func (t *Table) Withhold(declared schema.Table, withheld []string) schema.Table 
 	return declared
 }
 
-// keptConstraints returns those of shown, a query builder's constraints as
-// the request reads them, that kept holds too.
 func keptConstraints(shown, kept jsontext.Value) jsontext.Value {
 	var all, left []schema.QueryConstraint
 	if json.Unmarshal(shown, &all) != nil || json.Unmarshal(kept, &left) != nil {

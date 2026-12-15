@@ -21,13 +21,10 @@ type Conditions struct {
 	DehydratedWhenHidden bool
 }
 
-// isSet reports whether the field has any expression.
 func (c Conditions) isSet() bool {
 	return c.VisibleWhen != nil || c.HiddenWhen != nil || c.RequiredWhen != nil || c.DisabledWhen != nil
 }
 
-// state returns whether the expressions hide, require or disable the field
-// over values.
 func (c Conditions) state(values map[string]any) (hidden, required, disabled bool) {
 	hidden = (c.VisibleWhen != nil && !c.VisibleWhen.Evaluate(values)) || (c.HiddenWhen != nil && c.HiddenWhen.Evaluate(values))
 	required = c.RequiredWhen != nil && c.RequiredWhen.Evaluate(values)

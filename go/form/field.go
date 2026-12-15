@@ -21,18 +21,12 @@ import (
 	"halogenhq.dev/halogen/schema"
 )
 
-// operations are the pages a form is on.
 var operations = []schema.Operation{schema.OperationCreate, schema.OperationEdit, schema.OperationView}
 
-// field is what every field shares: the column it writes, its label, the
-// pages it shows and requires a value on, its place in the grid, its
-// conditions and its rules. A field type embeds it over itself, F, which
-// each setter returns so that the field's own setters chain after it.
 type field[F any] struct {
 	self F
 	ptr  any
-	// column, when set, resolves the field's column in place of ptr, as a
-	// relationship's field does.
+	// column, when set, resolves the field's column in place of ptr, as a relationship's field does.
 	column func(probe *bind.Probe) (bind.Field, error)
 
 	label               string
@@ -73,9 +67,7 @@ type field[F any] struct {
 	hasDefault          bool
 	defaultFunc         func(ctx context.Context) (any, error)
 	defaultType         reflect.Type
-	// defaultWire, when set, is the type that the field's value binds to in
-	// place of its column's, such as the list of tags that a text column
-	// stores joined, which its default is a value of.
+	// The type that the value binds to in place of its column's, such as the list of tags that a text column stores joined.
 	defaultWire       reflect.Type
 	unique            bool
 	distinct          bool
@@ -92,9 +84,7 @@ type field[F any] struct {
 	afterStateUpdated func(ctx context.Context, state *State) error
 	hooks             stateHooks
 	problems          []error
-	// needsValue is whether the column takes no empty value, as a number
-	// that isn't a pointer, so that a page that writes the field without a
-	// default requires it.
+	// The column takes no empty value, as a number that isn't a pointer, so a write without a default requires it.
 	needsValue bool
 }
 
@@ -139,8 +129,6 @@ func (f *field[F]) RequiredWhen(expression *Expression) F {
 	return f.self
 }
 
-// addRequiredWhen requires a value while expression holds too, besides while
-// the field's RequiredWhen does.
 func (f *field[F]) addRequiredWhen(expression *Expression) F {
 	if f.requiredWhen == nil {
 		f.requiredWhen = expression
@@ -418,14 +406,10 @@ func (f *field[F]) Rules(rules ...validation.Rule) F {
 	return f.self
 }
 
-// setDefault sets the value the create page starts with, which must be a
-// value of the field's column.
 func (f *field[F]) setDefault(value any) {
 	f.defaultValue, f.hasDefault = value, true
 }
 
-// defaultUnlessSet sets value, the empty value of a list or a map, as the
-// default of a field that sets neither a Default nor a DefaultFunc.
 func (f *field[F]) defaultUnlessSet(value any) {
 	if !f.hasDefault && f.defaultFunc == nil {
 		f.setDefault(value)
@@ -447,17 +431,13 @@ func (f *field[F]) DefaultFunc[V any](fill func(ctx context.Context) (V, error))
 	return f.self
 }
 
-// resolved is a field once its column is known: what its schema and its
-// input share.
 type resolved struct {
 	field bind.Field
 	base  schema.FieldBase
 	input bind.Input
 }
 
-// resolve resolves the field's column over probe and returns its base
-// schema and its input, with the rules of the field's own type before the
-// shared ones.
+// The rules of the field's own type come before the shared ones.
 func (f *field[F]) resolve(probe *bind.Probe, own ...validation.Rule) (resolved, error) {
 	column, err := f.columnOf(probe)
 	if err != nil {
@@ -632,8 +612,6 @@ func (f *field[F]) resolve(probe *bind.Probe, own ...validation.Rule) (resolved,
 	return resolved{field: column, base: base, input: input}, errors.Join(problems...)
 }
 
-// hiddenOnAll returns the operations whose pages hide the field, by its
-// HiddenOn and its VisibleOn, in the order of operations.
 func (f *field[F]) hiddenOnAll() []schema.Operation {
 	var hidden []schema.Operation
 	for _, operation := range operations {
@@ -645,9 +623,7 @@ func (f *field[F]) hiddenOnAll() []schema.Operation {
 	return hidden
 }
 
-// attributeOf returns the name that a field's validation messages give it by
-// its label: the label with a lower-case first letter, as "the title field",
-// but for a label that starts with an initialism, as "SEO title".
+// A label that starts with an initialism keeps its case, as "SEO title".
 func attributeOf(label string) string {
 	_, size := utf8.DecodeRuneInString(label)
 	if second, _ := utf8.DecodeRuneInString(label[size:]); unicode.IsUpper(second) {
@@ -657,7 +633,6 @@ func attributeOf(label string) string {
 	return str.LowerFirst(label)
 }
 
-// columnOf returns the field's column.
 func (f *field[F]) columnOf(probe *bind.Probe) (bind.Field, error) {
 	if f.column != nil {
 		return f.column(probe)
@@ -666,9 +641,6 @@ func (f *field[F]) columnOf(probe *bind.Probe) (bind.Field, error) {
 	return probe.Resolve(f.ptr)
 }
 
-// defaultOf returns value, a field's default, as JSON, which must decode
-// into the column's type, or into wire, the type that the field's value
-// binds to, when it has one.
 func defaultOf(column bind.Field, wire reflect.Type, value any) (jsontext.Value, error) {
 	takes := column.Type
 	if wire != nil {
@@ -685,13 +657,10 @@ func defaultOf(column bind.Field, wire reflect.Type, value any) (jsontext.Value,
 	return data, nil
 }
 
-// isNullable reports whether a field of type t writes null: a pointer, as a
-// nullable column's field is.
 func isNullable(t reflect.Type) bool {
 	return t.Kind() == reflect.Pointer
 }
 
-// valueType returns t, or the type it points to for a nullable column.
 func valueType(t reflect.Type) reflect.Type {
 	if t.Kind() == reflect.Pointer {
 		return t.Elem()
@@ -700,7 +669,6 @@ func valueType(t reflect.Type) reflect.Type {
 	return t
 }
 
-// appendNew appends the operations that list doesn't hold yet.
 func appendNew(list []schema.Operation, operations ...schema.Operation) []schema.Operation {
 	for _, operation := range operations {
 		if !slices.Contains(list, operation) {

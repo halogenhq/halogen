@@ -19,12 +19,7 @@ import (
 	"halogenhq.dev/halogen/internal/files"
 )
 
-// origin is where a run of background work started: the panel, the
-// tenant's segment and key, the resource and the user who started it, a
-// nested resource's parent record, for a relation manager's the owner
-// record's route key and the relation, and
-// the locale, the time zone and the formatting locale of the request, which
-// the run's jobs, callbacks and workflow steps write their messages in.
+// A run's jobs, callbacks and workflow steps write their messages in the locale of the request that started it.
 type origin struct {
 	Panel            string `json:"panel"`
 	Tenant           string `json:"tenant,omitzero"`
@@ -39,7 +34,6 @@ type origin struct {
 	FormattingLocale string `json:"formattingLocale,omitzero"`
 }
 
-// originOf returns the origin of a run that req starts on resource.
 func originOf(req *web.Request, p interface{ panelID() string }, slug string) origin {
 	at := origin{
 		Panel:            p.panelID(),
@@ -56,8 +50,6 @@ func originOf(req *web.Request, p interface{ panelID() string }, slug string) or
 	return at
 }
 
-// originAt returns the origin of a run that req starts through r: its own
-// list, or the relation manager that r's records are bound to.
 func (r *Resource[M, U]) originAt(req *web.Request, p *Panel[U]) origin {
 	if r.relation == nil || r.relation.at.Relation == "" {
 		return resourceOrigin(req, p, r)
@@ -68,17 +60,13 @@ func (r *Resource[M, U]) originAt(req *web.Request, p *Panel[U]) origin {
 	return at
 }
 
-// withoutLocale returns where the run started, without the request's
-// locale, which two requests of one place may differ in.
+// Two requests of one place may differ in their locale.
 func (o origin) withoutLocale() origin {
 	o.Locale, o.Timezone, o.FormattingLocale = "", "", ""
 
 	return o
 }
 
-// path names the list or the relation manager that the run started from,
-// under one directory of the panel and the tenant: the resource, and a
-// relation manager's owner record and relation.
 func (o origin) path() string {
 	path := panelDirectory(o.Panel, o.TenantKey) + "/" + o.Resource
 	if o.Parent != "" {
@@ -91,31 +79,22 @@ func (o origin) path() string {
 	return path
 }
 
-// directory is where the files that the run's user exports or imports
-// through its resource are kept: their own directory, then its path, so
-// that a download through another panel, or under another tenant that the
-// user may still reach, finds nothing.
+// The path under the user's directory keeps a download through another panel or tenant from finding the file.
 func (o origin) directory() string {
 	return filesDirectory + "/" + files.Owner(o.Owner) + "/" + o.path()
 }
 
-// panelDirectory names the directory, under a user's, of their runs in the
-// panel id under the tenant whose key is key.
 func panelDirectory(id, key string) string {
 	return hex.EncodeToString([]byte(id + " " + key))
 }
 
-// isPanelDirectory reports whether name, a directory under a user's, holds
-// their runs in the panel id, under any tenant. A panel's ID has no space.
+// A panel's ID has no space, which ends it in the directory's name.
 func isPanelDirectory(name, id string) bool {
 	decoded, err := hex.DecodeString(name)
 
 	return err == nil && strings.HasPrefix(string(decoded), id+" ")
 }
 
-// fileName returns the name that the run's files download under, before
-// their extension: the resource's slug, a nested resource's own segment,
-// or the relation manager's relation.
 func (o origin) fileName(slug string) string {
 	if o.Relation != "" {
 		return o.Relation
@@ -127,9 +106,6 @@ func (o origin) fileName(slug string) string {
 	return slug
 }
 
-// routeParams returns params, the parameters of a route of the run's list
-// or relation manager, after the tenant's, the parent record's, and the
-// owner record's and the relation's.
 func (o origin) routeParams(ctx context.Context, params ...any) []any {
 	if o.Relation != "" {
 		params = append([]any{"record", o.Record, "relation", o.Relation}, params...)
@@ -141,8 +117,6 @@ func (o origin) routeParams(ctx context.Context, params ...any) []any {
 	return routeParams(ctx, params...)
 }
 
-// enter returns ctx with the locale, the time zone and the formatting
-// locale of the request that started the run.
 func (o origin) enter(ctx context.Context) context.Context {
 	ctx = i18n.WithLocale(ctx, o.Locale)
 	if zone, err := i18n.LoadZone(o.Timezone); err == nil {
@@ -155,11 +129,7 @@ func (o origin) enter(ctx context.Context) context.Context {
 	return ctx
 }
 
-// restoreRequest returns the panel and a request on ctx as the one that
-// started a run had them: the panel, the user and their locale, whether the
-// panel admits the user still or not, as a run's failure needs them to tell
-// the user. A run without the request's locale, such as a row that
-// ImportRow writes, takes the one that the panel chooses for the user.
+// The user is restored even when the panel no longer admits them, as a failure still has to tell them.
 func restoreRequest[U auth.Authenticatable](ctx context.Context, at origin, user *U) (*Panel[U], *web.Request, error) {
 	if user == nil {
 		return nil, nil, auth.DenyAsNotFound()
@@ -186,8 +156,6 @@ func restoreRequest[U auth.Authenticatable](ctx context.Context, at origin, user
 	return p, req.WithContext(context.WithValue(bind.WithFormDefaults(resolved, p.formDefaults), panelKey{}, requestPanel(p))), nil
 }
 
-// admitAgain returns req's context once the panel admits its user still and
-// they may still access the run's tenant, with the tenant on it.
 func (p *Panel[U]) admitAgain(req *web.Request, user *U) (context.Context, error) {
 	ctx := req.Context()
 	if err := auth.Authorize(ctx, p.access()); err != nil {
@@ -204,8 +172,6 @@ func (p *Panel[U]) admitAgain(req *web.Request, user *U) (context.Context, error
 	return ctx, nil
 }
 
-// restore returns the panel, the resource and a request on ctx as the one
-// that started an export or an import had them, as restoreRequest does.
 func restore[U auth.Authenticatable](ctx context.Context, at origin, user *U) (*Panel[U], transfers[U], *web.Request, error) {
 	p, req, err := restoreRequest(ctx, at, user)
 	if err != nil {
@@ -222,11 +188,7 @@ func restore[U auth.Authenticatable](ctx context.Context, at origin, user *U) (*
 	return p, resource, req, nil
 }
 
-// resume returns the panel, the resource and a context as the request that
-// started an export or an import had them, as restore does, with the
-// tenant, once the panel admits the user still and they may still access
-// the tenant, and a relation manager's bound to its owner record again, as
-// the owner's edit page binds it.
+// The panel must admit the user still, and they may have lost the tenant since.
 func resume[U auth.Authenticatable](ctx context.Context, at origin, user *U) (*Panel[U], transfers[U], context.Context, error) {
 	p, resource, req, err := restore(ctx, at, user)
 	if err != nil {
@@ -245,8 +207,7 @@ func resume[U auth.Authenticatable](ctx context.Context, at origin, user *U) (*P
 	return p, resource, ctx, nil
 }
 
-// isPermanent reports whether err is a denial or a missing record, which no
-// retry of background work gets past.
+// No retry gets past a denial or a missing record.
 func isPermanent(err error) bool {
 	if _, ok := errors.AsType[*auth.Denial](err); ok {
 		return true
@@ -256,8 +217,6 @@ func isPermanent(err error) bool {
 	return err != nil && status >= 400 && status < 500
 }
 
-// jobError returns err as a job of background work returns it: a permanent
-// error fails the job for good.
 func jobError(err error) error {
 	if isPermanent(err) {
 		return queue.Fail(err)
@@ -266,8 +225,6 @@ func jobError(err error) error {
 	return err
 }
 
-// stepError returns err as a step of an import's run returns it: a
-// permanent error fails the run at once.
 func stepError(err error) error {
 	if isPermanent(err) {
 		return workflow.Fatal(err)

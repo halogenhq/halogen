@@ -34,8 +34,7 @@ import (
 // the queue instead.
 type Notification struct {
 	toast schema.Notification
-	// bodyKey and actionKeys are the catalog's labels of the body and of
-	// each action's label and tooltip, which a request reads in its locale.
+	// The catalog's labels of the body and of each action's label and tooltip, which a request reads in its locale.
 	bodyKey    *i18n.Label
 	actionKeys [][2]*i18n.Label
 }
@@ -143,8 +142,6 @@ func (n *Notification) Send(ctx context.Context) error {
 	return nil
 }
 
-// send adds the toast to the request's toasts, which ctx carries on a
-// panel's routes, as the panel's own toasts, whose URLs are its own, do.
 func (n *Notification) send(ctx context.Context) {
 	collected, ok := ctx.Value(toastsKey{}).(*toasts)
 	if !ok {
@@ -155,8 +152,6 @@ func (n *Notification) send(ctx context.Context) {
 	collected.list = append(collected.list, n.localized(ctx))
 }
 
-// localized returns the toast with the words that a catalog gives in the
-// locale of ctx.
 func (n *Notification) localized(ctx context.Context) schema.Notification {
 	toast := n.toast
 	if n.bodyKey != nil {
@@ -204,10 +199,8 @@ func (n *Notification) Broadcast(ctx context.Context, user auth.Authenticatable)
 	return broadcast.Send(ctx, userChannel(user.AuthIdentifier()), notificationEvent, n.localized(ctx))
 }
 
-// notificationEvent is the name that a broadcast notification arrives under.
 const notificationEvent = "halogen.notification"
 
-// userChannel is the private channel of the user whose key is key.
 func userChannel(key string) broadcast.Channel {
 	return broadcast.Private("halogen-user." + key)
 }
@@ -218,9 +211,7 @@ func (n *Notification) Messages(any) (notification.Messages, error) {
 	return notification.Messages{Channels: []any{databasenotifications.Message(n.toast)}}, nil
 }
 
-// checkNotification fails when one of toast's actions opens a URL that a
-// notification may not open, such as javascript:alert(1), which could run
-// script in the panel, or posts its run anywhere but over HTTP.
+// A URL such as javascript:alert(1) would run script in the panel.
 func checkNotification(toast schema.Notification) error {
 	for _, action := range toast.Actions {
 		if action.URL != nil && !safeurl.IsSafe(*action.URL) {

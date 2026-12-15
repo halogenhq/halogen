@@ -41,16 +41,10 @@ func (p *Panel[U]) TenantProfile(page PanelPage[U]) *Panel[U] {
 	return p.Pages(page)
 }
 
-// isTenantPage reports whether page is the page that registers a tenant or
-// edits the current one, which the tenant menu links to rather than the
-// sidebar.
 func (p *Panel[U]) isTenantPage(page PanelPage[U]) bool {
 	return page != nil && (page == p.tenantOptions.registration || page == p.tenantOptions.profile)
 }
 
-// tenantPageRoutes registers the routes of the panel's pages under route, a
-// tenant's, each behind its subscription gate, but the page that registers
-// a tenant, which answers outside any tenant.
 func (p *Panel[U]) tenantPageRoutes(route *routing.Router) {
 	for _, page := range p.pages {
 		if page != p.tenantOptions.registration {
@@ -114,13 +108,6 @@ func (c *CustomPage[U]) WithoutTenantSubscription() *CustomPage[U] {
 
 func (c *CustomPage[U]) tenantSubscription() *bool { return c.subscription }
 
-// tenancyProblems returns what keeps the panel's tenancy from working as
-// set: its tenants' own problems, a setter of tenancy in a panel without
-// tenants, a slug attribute of another model, a tenant domain with what
-// shapes a tenant's path, a billing provider of another model, a billing
-// route slug that a resource or a page takes, a subscription that the
-// panel, a resource or a page requires or waives without a provider, which
-// nothing could confirm, and the tenant menu's items.
 func (p *Panel[U]) tenancyProblems() []error {
 	options := &p.tenantOptions
 	setters := []struct {
@@ -197,8 +184,6 @@ func (p *Panel[U]) tenancyProblems() []error {
 	return append(problems, p.bindTenantMenu()...)
 }
 
-// subscriptionOverrides names the panel, when it requires a tenant's
-// subscription, and each resource and page that requires or waives one.
 func (p *Panel[U]) subscriptionOverrides() []string {
 	var named []string
 	if p.tenantOptions.requires {
@@ -223,7 +208,6 @@ func (p *Panel[U]) subscriptionOverrides() []string {
 	return named
 }
 
-// andList joins items as a sentence lists them: a, b and c.
 func andList(items []string) string {
 	if len(items) < 2 {
 		return strings.Join(items, "")

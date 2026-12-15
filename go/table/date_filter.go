@@ -122,16 +122,12 @@ func (f *DateFilter) bind(probe *bind.Probe) (schema.Filter, bind.Filter, error)
 	return filter, bound, err
 }
 
-// end is one end of a date filter's range: a day, or a day and a minute,
-// or none for an open end.
 type end struct {
 	day  date.Date
 	at   *time.Time
 	open bool
 }
 
-// parseEnd returns the end that text names, and false for text that names
-// neither a day nor, with withTime, a minute.
 func parseEnd(text string, withTime bool) (end, bool) {
 	text = strings.TrimSpace(text)
 	if text == "" {
@@ -153,8 +149,6 @@ func parseEnd(text string, withTime bool) (end, bool) {
 	return end{day: parsed, at: &at}, true
 }
 
-// first returns the column's value at the first moment that e keeps, of a
-// column of days or of instants in zone, or nil for an open end.
 func (e end) first(days bool, zone *time.Location) any {
 	switch {
 	case e.open:
@@ -168,8 +162,7 @@ func (e end) first(days bool, zone *time.Location) any {
 	return e.day.In(zone).UTC()
 }
 
-// last returns the column's value at the last moment that e keeps: its day,
-// or the last microsecond of its day or of its minute.
+// Its day, or the last microsecond of its day or of its minute.
 func (e end) last(days bool, zone *time.Location) any {
 	switch {
 	case e.open:
@@ -183,13 +176,11 @@ func (e end) last(days bool, zone *time.Location) any {
 	return e.day.AddDays(1).In(zone).Add(-time.Microsecond).UTC()
 }
 
-// wall returns the instant of e's day and minute on the wall clocks of
-// zone, the moment after a gap that a change of the clocks skips.
+// A gap that a change of the clocks skips gives the moment after it.
 func (e end) wall(zone *time.Location) time.Time {
 	return time.Date(e.day.Year, e.day.Month, e.day.Day, e.at.Hour(), e.at.Minute(), 0, 0, zone)
 }
 
-// cmpLabel returns label, or else the one that field's column gives.
 func cmpLabel(label string, field bind.Field) string {
 	if label != "" {
 		return label

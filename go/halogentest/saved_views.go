@@ -93,7 +93,6 @@ func AssertSavedViewMissing(t testing.TB, response *webtest.Response, name strin
 	}
 }
 
-// viewNames returns the names of views.
 func viewNames(views []schema.SavedView) []string {
 	names := make([]string, len(views))
 	for i, view := range views {

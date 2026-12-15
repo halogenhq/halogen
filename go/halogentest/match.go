@@ -10,8 +10,6 @@ import (
 	"strings"
 )
 
-// match compares actual with want, where "$any" matches any value and an object with "$etc": true
-// allows keys that it doesn't name, and adds a problem for each difference, at its path.
 func match(want, actual any, at string, problems *[]string) {
 	if want == "$any" {
 		return
@@ -57,8 +55,6 @@ func match(want, actual any, at string, problems *[]string) {
 	}
 }
 
-// difference returns the JSON pointer of the first place where actual differs from expected, under
-// path, or "" when they are equal.
 func difference(expected, actual any, path string) (string, bool) {
 	switch expected := expected.(type) {
 	case map[string]any:
@@ -103,7 +99,6 @@ func difference(expected, actual any, path string) (string, bool) {
 	}
 }
 
-// pointer returns the value at the JSON pointer in value, and whether there is one.
 func pointer(value any, at string) (any, bool) {
 	if at == "" {
 		return value, true
@@ -131,7 +126,6 @@ func pointer(value any, at string) (any, bool) {
 	return value, true
 }
 
-// replace sets the value at the JSON pointer in value, whose parent must be there.
 func replace(value any, at string, with any) error {
 	slash := strings.LastIndex(at, "/")
 	if slash < 0 {
@@ -166,7 +160,6 @@ func unescape(token string) string {
 	return strings.NewReplacer("~1", "/", "~0", "~").Replace(token)
 }
 
-// decode reads JSON into a value of maps, lists, strings, float64 numbers, booleans and nil.
 func decode(data []byte) (any, error) {
 	var value any
 	err := json.Unmarshal(data, &value)
@@ -174,7 +167,6 @@ func decode(data []byte) (any, error) {
 	return value, err
 }
 
-// encode writes a value as JSON, for a message.
 func encode(value any) string {
 	data, err := json.Marshal(value, json.Deterministic(true))
 	if err != nil {

@@ -62,18 +62,11 @@ func (p *Panel[U]) SavedViews(store SavedViewStore) *Panel[U] {
 	return p
 }
 
-// viewedList is a resource whose list's views its users save.
 type viewedList interface {
-	// canShareViews reports whether the user on ctx may share their views
-	// of the list.
 	canShareViews(ctx context.Context) (bool, error)
-	// viewState returns what a view keeps of state for the user on ctx:
-	// the query and the layout that the list offers them.
 	viewState(ctx context.Context, state schema.TableState) (schema.TableState, error)
 }
 
-// canShareViews reports whether the user on ctx may list the records and
-// share their views of the list, which a policy without ShareViews denies.
 func (r *Resource[M, U]) canShareViews(ctx context.Context) (bool, error) {
 	if r.policy.ShareViews == nil {
 		return false, nil
@@ -85,8 +78,6 @@ func (r *Resource[M, U]) canShareViews(ctx context.Context) (bool, error) {
 	return isAllowed(auth.Authorize(ctx, r.policy.ShareViews()))
 }
 
-// viewState returns what a view keeps of state: the query that the list
-// offers the user on ctx, and the layout of the columns they see.
 func (r *Resource[M, U]) viewState(ctx context.Context, state schema.TableState) (schema.TableState, error) {
 	list, _, err := r.list.For(ctx)
 	if err != nil {
@@ -104,8 +95,6 @@ func (r *Resource[M, U]) viewState(ctx context.Context, state schema.TableState)
 	return kept, nil
 }
 
-// storedView is the body of a view's save, as the contract's
-// SavedViewWrite describes it.
 type storedView struct {
 	Name      string `json:"name"`
 	Query     string `json:"query"`
@@ -114,8 +103,6 @@ type storedView struct {
 	IsDefault bool   `json:"isDefault"`
 }
 
-// changedView is the body of a view's change, as the contract's
-// SavedViewWrite describes it, with the members it changes.
 type changedView struct {
 	Name      validation.Sometimes[string]  `json:"name"`
 	Query     validation.Sometimes[*string] `json:"query"`
@@ -124,8 +111,6 @@ type changedView struct {
 	IsDefault validation.Sometimes[bool]    `json:"isDefault"`
 }
 
-// storeView saves the list's state as a view of the user's:
-// POST {resource}/saved-views with { name, query, layout, shared, isDefault }.
 func (pg *resourcePages[U]) storeView(r *web.Request) *web.Response {
 	var input storedView
 	if err := r.ValidateInto(&input,
@@ -159,8 +144,6 @@ func (pg *resourcePages[U]) storeView(r *web.Request) *web.Response {
 	return pg.viewDone(r, "saved_views.saved")
 }
 
-// updateView changes one of the user's views: PATCH
-// {resource}/saved-views/{view} with the members it changes.
 func (pg *resourcePages[U]) updateView(r *web.Request) *web.Response {
 	var input changedView
 	if err := r.ValidateInto(&input,
@@ -210,8 +193,6 @@ func (pg *resourcePages[U]) updateView(r *web.Request) *web.Response {
 	return pg.viewDone(r, "saved_views.updated")
 }
 
-// destroyView deletes one of the user's views: DELETE
-// {resource}/saved-views/{view}.
 func (pg *resourcePages[U]) destroyView(r *web.Request) *web.Response {
 	if _, err := pg.viewedList(r); err != nil {
 		return web.Fail(err)
@@ -227,9 +208,6 @@ func (pg *resourcePages[U]) destroyView(r *web.Request) *web.Response {
 	return pg.viewDone(r, "saved_views.deleted")
 }
 
-// viewedList returns the resource as a list whose views the user saves: a
-// 403 for a user who may not list its records, and a 404 for a list that
-// offers no Views menu.
 func (pg *resourcePages[U]) viewedList(r *web.Request) (viewedList, error) {
 	if err := pg.resource.authorizeViewAny(r); err != nil {
 		return nil, err
@@ -246,8 +224,6 @@ func (pg *resourcePages[U]) viewedList(r *web.Request) (viewedList, error) {
 	return list, nil
 }
 
-// mayShareViews returns a 403 for a user whom the resource's policy doesn't
-// let share their views.
 func (pg *resourcePages[U]) mayShareViews(r *web.Request, list viewedList) error {
 	allowed, err := list.canShareViews(r)
 	if err != nil {
@@ -260,7 +236,6 @@ func (pg *resourcePages[U]) mayShareViews(r *web.Request, list viewedList) error
 	return nil
 }
 
-// viewDone goes back with the toast of key once a view is written.
 func (pg *resourcePages[U]) viewDone(r *web.Request, key string) *web.Response {
 	if err := NewNotification(pg.panel.trans(r, key, nil)).Status(schema.StatusSuccess).Send(r); err != nil {
 		return web.Fail(err)
@@ -269,9 +244,6 @@ func (pg *resourcePages[U]) viewDone(r *web.Request, key string) *web.Response {
 	return web.Back()
 }
 
-// savedViewsProp returns the list's savedViews prop: the user's views of it
-// and those that others share, with whether the user may share theirs, or
-// nil for a list without a Views menu.
 func (pg *resourcePages[U]) savedViewsProp(r *web.Request, table schema.Table) *inertia.Prop {
 	list, ok := pg.resource.(viewedList)
 	if pg.panel.savedViews == nil || !ok || optional.Value(table.WithoutSavedViews) {
@@ -294,8 +266,7 @@ func (pg *resourcePages[U]) savedViewsProp(r *web.Request, table schema.Table) *
 	})
 }
 
-// defaultView returns the redirect to the user's default view of the list
-// when they open it without a query, or nil. A partial reload keeps its URL.
+// A partial reload keeps its URL.
 func (pg *resourcePages[U]) defaultView(r *web.Request, table schema.Table) (*web.Response, error) {
 	list, ok := pg.resource.(viewedList)
 	if pg.panel.savedViews == nil || !ok || optional.Value(table.WithoutSavedViews) || r.URL.RawQuery != "" || r.Header.Get("X-Inertia-Partial-Component") != "" {
@@ -325,9 +296,7 @@ func (pg *resourcePages[U]) viewSlug() string {
 	return pg.resource.Labels().Slug
 }
 
-// viewScope is where the views of the panel at path are kept: its path, and
-// under a tenant the tenant's key after it, so that each tenant keeps its
-// own.
+// Each tenant keeps its own views, under the panel's path and the tenant's key.
 func viewScope(ctx context.Context, path string) string {
 	if tenant, ok := tenantOf(ctx); ok {
 		return fmt.Sprintf("%s/%v", path, tenant.Key)
@@ -336,8 +305,6 @@ func viewScope(ctx context.Context, path string) string {
 	return path
 }
 
-// viewLayout returns the layout that a request sends, nil for none, and
-// false for one that isn't a table's layout.
 func viewLayout(value any) (*schema.TableLayout, bool) {
 	if value == nil {
 		return nil, true

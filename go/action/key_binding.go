@@ -55,7 +55,6 @@ const (
 	KeySlash     Key = "/"
 )
 
-// keys are the keys in the order that bindings sort by.
 var keys = []Key{KeyA, KeyB, KeyC, KeyD, KeyE, KeyF, KeyG, KeyH, KeyI, KeyJ, KeyK, KeyL, KeyM, KeyN, KeyO, KeyP, KeyQ, KeyR, KeyS, KeyT, KeyU, KeyV, KeyW, KeyX, KeyY, KeyZ, Key0, Key1, Key2, Key3, Key4, Key5, Key6, Key7, Key8, Key9, KeyEnter, KeyBackspace, KeyDelete, KeyComma, KeyPeriod, KeySlash}
 
 // KeyBinding is a keyboard shortcut: a Key with the modifiers held while it
@@ -118,8 +117,6 @@ func (b KeyBinding) String() string {
 	return written.String()
 }
 
-// compare orders bindings as they are written into the action's schema: by
-// their modifiers, then their key.
 func (b KeyBinding) compare(other KeyBinding) int {
 	flags := func(b KeyBinding) int {
 		rank := 0
@@ -138,8 +135,6 @@ func (b KeyBinding) compare(other KeyBinding) int {
 	return slices.Index(keys, b.key) - slices.Index(keys, other.key)
 }
 
-// written returns bindings as the action's schema holds them, in one
-// string, each apart by a space, sorted with each once.
 func written(bindings []KeyBinding) string {
 	bindings = slices.Clone(bindings)
 	slices.SortFunc(bindings, KeyBinding.compare)

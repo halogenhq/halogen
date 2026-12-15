@@ -155,7 +155,6 @@ func (r *Radio) bind(probe *bind.Probe) (schema.Component, []bind.Input, error) 
 	return component, []bind.Input{resolved.input}, err
 }
 
-// keysOf returns the keys of a map keyed by option values, as a set.
 func keysOf[V any](keyed map[string]V) map[string]bool {
 	keys := map[string]bool{}
 	for key := range maps.Keys(keyed) {
@@ -165,8 +164,6 @@ func keysOf[V any](keyed map[string]V) map[string]bool {
 	return keys
 }
 
-// setFlags sets each flag of a schema that is on to true, leaving the
-// others out.
 func setFlags(flags map[**bool]bool) {
 	for flag, on := range flags {
 		if on {

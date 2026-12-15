@@ -29,8 +29,6 @@ type Builder struct {
 	list
 	textKeys
 
-	// blockProps returns the blocks as each request shows them: the labels and
-	// the groups that a catalog gives, and the form of each.
 	blockProps func(ctx context.Context) (map[string]any, error)
 
 	blocks             []*BuilderBlock
@@ -352,7 +350,6 @@ func (b *Builder) bind(probe *bind.Probe) (schema.Component, []bind.Input, error
 	return component, []bind.Input{input}, err
 }
 
-// jsonField returns the field of t, a struct, whose JSON name is name.
 func jsonField(t reflect.Type, name string) (reflect.StructField, bool) {
 	for _, field := range reflect.VisibleFields(t) {
 		tag, _, _ := strings.Cut(field.Tag.Get("json"), ",")
@@ -364,13 +361,10 @@ func jsonField(t reflect.Type, name string) (reflect.StructField, bool) {
 	return reflect.StructField{}, false
 }
 
-// canHold reports whether a data field of type data holds a block's data of
-// type block: as it is, or as JSON.
 func canHold(data, block reflect.Type) bool {
 	return block.AssignableTo(data) || data == reflect.TypeFor[jsontext.Value]()
 }
 
-// setData sets field, a block's data field, to data.
 func setData(field, data reflect.Value) error {
 	if data.Type().AssignableTo(field.Type()) {
 		field.Set(data)
@@ -448,8 +442,6 @@ func (b *BuilderBlock) Columns(columns int) *BuilderBlock {
 	return b
 }
 
-// requestOwnProps returns the blocks as each request shows them, which the
-// field's requestProps adds.
 func (b *Builder) requestOwnProps() func(ctx context.Context) (map[string]any, error) {
 	return b.blockProps
 }

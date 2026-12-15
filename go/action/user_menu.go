@@ -67,7 +67,6 @@ func (a *UserMenuAction[U, I]) BindMenuAction(target bind.ActionTarget) (*bind.A
 	return bound, nil
 }
 
-// hasUploads reports whether a kind of items takes an upload.
 func hasUploads(items *bind.Items) bool {
 	for _, kind := range items.Kinds {
 		for _, input := range kind.Inputs {

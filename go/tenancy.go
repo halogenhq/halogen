@@ -21,38 +21,22 @@ import (
 	"halogenhq.dev/halogen/tenancy"
 )
 
-// tenantOf returns the tenant of ctx's request, once the panel identified
-// it, or of the request that dispatched ctx's job.
+// A job reads the tenant of the request that dispatched it.
 func tenantOf(ctx context.Context) (tenant.Current, bool) {
 	return tenant.Of(ctx)
 }
 
-// members is a panel's tenants and their members, of the model that
-// Panel.Tenant names, whatever its type.
 type members[U any] interface {
-	// model returns the tenants' model.
 	model() reflect.Type
-	// keyType returns the type of the tenants' key, which an owned
-	// record's column holds.
 	keyType() reflect.Type
-	// boot returns what keeps the tenancy from working, such as a user type
-	// that doesn't implement tenancy.HasTenants, with attribute, the slug
-	// attribute's column, or "" for the route key.
+	// attribute is the slug attribute's column, or "" for the route key.
 	boot(attribute string) error
-	// identify returns the tenant that r's route names when user may
-	// access it, or an error that answers 404.
 	identify(r *web.Request, user *U) (tenant.Current, error)
-	// defaultTenant returns user's default tenant, when they have one that
-	// they may access.
 	defaultTenant(ctx context.Context, user *U) (tenant.Current, bool, error)
-	// memberships returns the tenants that user belongs to, in order.
 	memberships(ctx context.Context, user *U) ([]tenant.Current, error)
-	// membership returns the tenant whose key, as text, is key, when user
-	// belongs to it and may access it now: what a delivery under that
-	// tenant checks again before it reaches them.
+	// A delivery under the tenant asks it again before it reaches the user.
 	membership(ctx context.Context, user *U, key string) (tenant.Current, bool, error)
-	// currentOf returns record, a pointer to a tenant, as a request under it
-	// keeps it, and false for a record of another model.
+	// record is a pointer to a tenant, and one of another model gives false.
 	currentOf(record any) (tenant.Current, bool, error)
 }
 
@@ -144,8 +128,6 @@ func (p *Panel[U]) TenantDomain(domain string) *Panel[U] {
 	return p
 }
 
-// tenantOptions is how a panel's tenants answer and what their menu holds,
-// which the panel's Tenant setters set in any order.
 type tenantOptions[U auth.Authenticatable] struct {
 	attribute       func() (reflect.Type, string, error)
 	column          string
@@ -163,20 +145,15 @@ type tenantOptions[U auth.Authenticatable] struct {
 	requires        bool
 }
 
-// isSegment reports whether segment is one path segment of letters,
-// digits, - and _.
 func isSegment(segment string) bool {
 	return segment != "" && !strings.ContainsFunc(segment, func(c rune) bool {
 		return (c < 'a' || c > 'z') && (c < 'A' || c > 'Z') && (c < '0' || c > '9') && c != '-' && c != '_'
 	})
 }
 
-// tenants is the tenancy of a panel whose users of type U belong to tenants
-// of the model T.
 type tenants[U, T any] struct {
 	keyColumn string
-	// segmentColumn is the column of a tenant's segment: the slug
-	// attribute's, or else the model's route key.
+	// The slug attribute's column, or else the model's route key.
 	segmentColumn string
 }
 
@@ -308,7 +285,6 @@ func (t *tenants[U, T]) currentOf(record any) (tenant.Current, bool, error) {
 	return current, true, err
 }
 
-// current returns record as a request under it keeps it.
 func (t *tenants[U, T]) current(record *T) (tenant.Current, error) {
 	key, err := model.RouteKey(record, t.keyColumn)
 	if err != nil {
@@ -332,8 +308,7 @@ func (t *tenants[U, T]) current(record *T) (tenant.Current, error) {
 	return current, nil
 }
 
-// tenantRouting returns how the panel routes its tenants, which a request
-// under a tenant and the jobs that it dispatches carry.
+// The jobs that a request dispatches carry it too.
 func (p *Panel[U]) tenantRouting() tenant.Routing {
 	return tenant.Routing{
 		Panel:     p.id,
@@ -344,13 +319,10 @@ func (p *Panel[U]) tenantRouting() tenant.Routing {
 	}
 }
 
-// withTenant returns ctx under current, a tenant of the panel.
 func (p *Panel[U]) withTenant(ctx context.Context, current tenant.Current) context.Context {
 	return tenant.With(ctx, current, p.tenantRouting())
 }
 
-// tenantRoutePath returns the path of the tenant's segment under the panel's:
-// {tenant}, or {tenant:column} with a slug attribute, after the route prefix.
 func (p *Panel[U]) tenantRoutePath() string {
 	parameter := "{tenant}"
 	if p.tenantOptions.column != "" {
@@ -363,9 +335,6 @@ func (p *Panel[U]) tenantRoutePath() string {
 	return "/" + parameter
 }
 
-// tenantPath returns the path of r's tenant under the panel's, as
-// /forge or /publication/forge, or "" outside a tenant and on a tenant's
-// host, which holds the tenant in place of the path.
 func (p *Panel[U]) tenantPath(r *web.Request) string {
 	segment := r.PathValue("tenant")
 	if p.tenancy == nil || segment == "" || p.tenantOptions.domain != "" {
@@ -378,16 +347,10 @@ func (p *Panel[U]) tenantPath(r *web.Request) string {
 	return "/" + url.PathEscape(segment)
 }
 
-// isOutsideTenant reports whether r is a page of a panel with tenants that
-// no tenant is under, such as the registration of one.
 func (p *Panel[U]) isOutsideTenant(r *web.Request) bool {
 	return p.tenancy != nil && r.PathValue("tenant") == ""
 }
 
-// tenantGroup registers, through register, the routes of the panel's
-// tenant under member: on the tenant's host with a tenant domain, else
-// under its path, with the tenant identified and the panel's tenant
-// middleware after it.
 func (p *Panel[U]) tenantGroup(member *routing.Router, register func(route *routing.Router)) {
 	group := member.Prefix(p.tenantRoutePath())
 	if p.tenantOptions.domain != "" {
@@ -396,9 +359,7 @@ func (p *Panel[U]) tenantGroup(member *routing.Router, register func(route *rout
 	group.Middleware(append([]web.Middleware{web.MiddlewareFunc(p.identifyTenant)}, p.tenantOptions.middleware...)...).Group(register)
 }
 
-// redirectAcross answers with a redirect to url, which an Inertia visit
-// follows with a full page load when the panel's tenants answer on hosts of
-// their own, as url may be on another host than the page's.
+// A tenant's host may differ from the page's, which only a full page load reaches.
 func (p *Panel[U]) redirectAcross(url string) *web.Response {
 	if p.tenancy != nil && p.tenantOptions.domain != "" {
 		return inertia.Location(url)
@@ -407,9 +368,7 @@ func (p *Panel[U]) redirectAcross(url string) *web.Response {
 	return web.Redirect(url)
 }
 
-// identifyTenant finds the tenant that the request's URL or host names, and
-// lets the request through under it when the user may access it: any other
-// tenant, or one that doesn't exist, is a 404.
+// A tenant that the user may not access is a 404, like one that doesn't exist.
 func (p *Panel[U]) identifyTenant(r *web.Request, next web.Next) *web.Response {
 	user := auth.User[U](r)
 	if user == nil {
@@ -423,11 +382,6 @@ func (p *Panel[U]) identifyTenant(r *web.Request, next web.Next) *web.Response {
 	return next(r.WithContext(p.withTenant(r.Context(), current)))
 }
 
-// defaultTenant sends the user from the panel's own path to their default
-// tenant's home, on its host with a tenant domain, which an Inertia visit
-// reaches through a full page load. A user who belongs to no tenant goes to
-// the page that registers one when the panel has it and they may open it,
-// and otherwise learns that they wait for one, a 403.
 func (p *Panel[U]) defaultTenant(r *web.Request) *web.Response {
 	current, ok, err := p.tenancy.defaultTenant(r, auth.User[U](r))
 	if err != nil {

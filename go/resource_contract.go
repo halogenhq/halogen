@@ -26,19 +26,14 @@ type PanelResource[U auth.Authenticatable] interface {
 	panelResource() resourceFor[U]
 }
 
-// panelResource returns the resource as its panel reads it.
 func (r *Resource[M, U]) panelResource() resourceFor[U] {
 	return r
 }
 
-// storedRuntime is a store resource, of any record and user type, which
-// wraps the resource that the panel reads.
 type storedRuntime interface {
 	storedResource() anyResource
 }
 
-// runtimeOf returns value, a value that NewResource or NewStoreResource
-// returned, as the panel reads it, and false for any other value.
 func runtimeOf(value any) (anyResource, bool) {
 	switch value := value.(type) {
 	case anyResource:
@@ -50,7 +45,6 @@ func runtimeOf(value any) (anyResource, bool) {
 	return nil, false
 }
 
-// resourceFor is a resource of the users of type U, as a panel reads it.
 type resourceFor[U auth.Authenticatable] interface {
 	anyResource
 	subPages() []subPage[U]
@@ -58,22 +52,16 @@ type resourceFor[U auth.Authenticatable] interface {
 	resourceChecks() []abilityCheck[U]
 	originAt(req *web.Request, p *Panel[U]) origin
 	transfers[U]
-	// parent returns the resource that the resource nests under, or nil.
 	parent() resourceFor[U]
-	// parentRecord returns a bound nested resource's parent resource, the
-	// parent record, its route key and the resource's own slug, or a nil
-	// resource.
+	// A bound nested resource's parent, its record, the record's route key and the resource's own slug.
 	parentRecord() (resourceFor[U], any, string, string)
 	nestUnder(ctx context.Context, base, key string) (resourceFor[U], error)
 }
 
-// anyResource is how the panel reads a resource of any model and user type.
 // A record crosses it as an any, which holds the resource's *M.
 type anyResource interface {
 	Labels() Labels
 	modelType() reflect.Type
-	// boot resolves the resource's form and table over its model, once, and
-	// returns every problem of its configuration.
 	boot() error
 
 	// Its records' keys and pages.
@@ -110,7 +98,6 @@ type anyResource interface {
 	navigationPlace() navigationPlacement
 	hasNavigationBadge() bool
 	navigationBadge(ctx context.Context) (*schema.NavigationBadge, error)
-	// isNested reports whether the resource nests under another's records.
 	isNested() bool
 	parentLabels() (Labels, bool)
 	parentBadgeFunc() func(context.Context, any) (*schema.NavigationBadge, error)
@@ -203,10 +190,6 @@ type anyResource interface {
 	inspect(ctx context.Context) ([]string, []doctor.Policy, error)
 }
 
-// recordList is a page of a resource's records: as the list's records prop
-// sends them, each with its route key and its table's columns, and as the
-// resource reads them, with the chips that say what its filters keep and
-// whether a search engine found more records than the list reads.
 type recordList struct {
 	scroll           pagination.ScrollMetadata
 	Records          schema.Records

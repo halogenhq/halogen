@@ -57,7 +57,6 @@ func (c *CustomColumn) bind(probe *bind.Probe) (bound, error) {
 	return bound{base: &custom.ColumnBase, label: c.labelKey, source: shown, custom: custom}, nil
 }
 
-// schema returns the column as the table's schema holds it.
 func (b bound) schema() (schema.Column, error) {
 	if b.custom == nil {
 		return schema.ColumnOf(b.builtin)

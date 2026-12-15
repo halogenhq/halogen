@@ -119,7 +119,6 @@ func (t *Table) DefaultGroup(group *Group) *Table {
 	return t
 }
 
-// same reports whether g and other group by one column.
 func (g *Group) same(other *Group) bool {
 	if g.relation != nil {
 		return g.relation == other.relation && g.relatedColumn == other.relatedColumn
@@ -128,8 +127,6 @@ func (g *Group) same(other *Group) bool {
 	return g.ptr == other.ptr
 }
 
-// bind resolves the group over probe, of a table whose model's columns that
-// may hold NULL are nullable.
 func (g *Group) bind(probe *bind.Probe, nullable []string) (schema.TableGroup, bind.Group, error) {
 	var bound bind.Group
 	var label string
@@ -196,7 +193,6 @@ func (g *Group) bind(probe *bind.Probe, nullable []string) (schema.TableGroup, b
 	return shown, bound, nil
 }
 
-// bindGroups binds the table's groups into table.
 func (t *Table) bindGroups(probe *bind.Probe, table *bind.Table, hidden []string) error {
 	var problems []error
 	for _, declared := range t.groups {

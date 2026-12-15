@@ -14,15 +14,9 @@ import (
 	"halogenhq.dev/halogen/accounts"
 )
 
-// defaultTimebox is the timebox unless the panel's Timebox sets one: above
-// the slowest path that a guest without the password takes, one bcrypt
-// check at the default cost with the user's queries, and far above the
-// reset link's cache and queue writes.
+// Above the slowest path without the password, one bcrypt check at the default cost with the user's queries.
 const defaultTimebox = 500 * time.Millisecond
 
-// accountOptions are how the panel's account pages answer: the host's own
-// pages in place of the panel's, their paths, their timebox, their password
-// inputs and the email verification gate.
 type accountOptions struct {
 	login                      AnyAccountPage
 	requestPasswordReset       AnyAccountPage
@@ -179,8 +173,6 @@ func (p *Panel[U]) PasswordConfirmation(timeout time.Duration) *Panel[U] {
 	return p
 }
 
-// loginPath returns where a guest logs in: the panel's login page, or else
-// the panel's own path, which takes them to the application's.
 func (p *Panel[U]) loginPath() string {
 	if p.account.withoutLogin {
 		return p.path
@@ -189,13 +181,10 @@ func (p *Panel[U]) loginPath() string {
 	return strings.TrimSuffix(p.path, "/") + "/" + p.loginSlug()
 }
 
-// loginURL returns the URL of loginPath.
 func (p *Panel[U]) loginURL(ctx context.Context) string {
 	return p.ownURL(ctx, p.loginPath())
 }
 
-// loginProblems returns the settings that need the panel's own login page
-// beside WithoutLogin.
 func (p *Panel[U]) loginProblems() []error {
 	if !p.account.withoutLogin {
 		return nil
@@ -211,8 +200,6 @@ func (p *Panel[U]) loginProblems() []error {
 	return problems
 }
 
-// accountSlug returns slug, noting a problem when it isn't one path segment
-// of letters, digits, - and _.
 func (p *Panel[U]) accountSlug(slug string) string {
 	segment := slug != "" && strings.Trim(slug, "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789-_") == ""
 	if !segment {
@@ -222,7 +209,6 @@ func (p *Panel[U]) accountSlug(slug string) string {
 	return slug
 }
 
-// loginSlug returns the login page's path segment.
 func (p *Panel[U]) loginSlug() string {
 	if p.account.loginSlug == "" {
 		return "login"
@@ -231,8 +217,6 @@ func (p *Panel[U]) loginSlug() string {
 	return p.account.loginSlug
 }
 
-// requestPasswordResetSlug returns the path segment of the page that asks
-// for a reset link.
 func (p *Panel[U]) requestPasswordResetSlug() string {
 	if p.account.requestPasswordResetSlug == "" {
 		return "forgot-password"
@@ -241,8 +225,6 @@ func (p *Panel[U]) requestPasswordResetSlug() string {
 	return p.account.requestPasswordResetSlug
 }
 
-// resetPasswordSlug returns the path segment of the page that sets a new
-// password.
 func (p *Panel[U]) resetPasswordSlug() string {
 	if p.account.resetPasswordSlug == "" {
 		return "reset-password"
@@ -251,24 +233,18 @@ func (p *Panel[U]) resetPasswordSlug() string {
 	return p.account.resetPasswordSlug
 }
 
-// accountSlugs returns the path segments of the panel's account pages,
-// which no resource or page may take.
 func (p *Panel[U]) accountSlugs() []string {
 	return []string{p.loginSlug(), p.requestPasswordResetSlug(), p.resetPasswordSlug(), p.registrationSlug()}
 }
 
-// registrationSlug returns the path segment of the sign-up page.
 func (p *Panel[U]) registrationSlug() string {
 	return cmp.Or(p.account.registrationSlug, "register")
 }
 
-// accountProblems returns what keeps the account pages from working.
 func (p *Panel[U]) accountProblems() []error {
 	return slices.Concat(p.passwordResetProblems(), p.emailVerificationProblems(), p.accountPageProblems(), p.loginProblems())
 }
 
-// revealable returns whether the password inputs of the panel's own forms
-// show what the user typed on request.
 func (p *Panel[U]) revealable() *bool {
 	if p.account.withoutRevealablePasswords {
 		return nil
@@ -277,9 +253,6 @@ func (p *Panel[U]) revealable() *bool {
 	return new(true)
 }
 
-// waitOut waits until the panel's timebox has passed since started, or ctx
-// ends. A request that took longer answers at once, with a warning that
-// names the budget to raise.
 func (p *Panel[U]) waitOut(ctx context.Context, started time.Time) {
 	budget := p.account.timebox
 	if budget == 0 {

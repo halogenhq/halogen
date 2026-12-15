@@ -11,12 +11,6 @@ import (
 	"halogenhq.dev/halogen/schema"
 )
 
-// listAssertions are the assertions on a table of records that a list page
-// and a relation manager's table share: the records that the table shows
-// and counts, its columns and filters, what its rows let the user do, and
-// its toolbar's and header's actions. L is the type that embeds them, which
-// each assertion returns. A record is named by its route key, an id or a
-// slug, of any type that writes it.
 type listAssertions[L any] struct {
 	self  L
 	table *table
@@ -327,8 +321,6 @@ func ReadList(t testing.TB, response *webtest.Response) *ListPage {
 	return list
 }
 
-// listPage returns the list page that response holds, failing t on another
-// page and on props that the contract refuses.
 func listPage(t testing.TB, response *webtest.Response) *page {
 	t.Helper()
 	p, err := readPage(response)
@@ -346,16 +338,12 @@ func listPage(t testing.TB, response *webtest.Response) *page {
 	return p
 }
 
-// listRecords are the records of a table, and its paginator's total, which
-// a table that pages without counting has none of.
 type listRecords struct {
 	Data  []map[string]jsontext.Value `json:"data"`
 	Total *int                        `json:"total"`
 }
 
-// keyText returns key as the page writes a route key, a URL's segment
-// spells it and an object of the page names a record by it: a string as it
-// is, and any other value as JSON, as 5 for the number 5.
+// A string is spelled as it is, and any other value as JSON, as 5 for the number 5.
 func keyText(key any) string {
 	text, _ := json.Marshal(key)
 	var plain string
@@ -366,7 +354,6 @@ func keyText(key any) string {
 	return string(text)
 }
 
-// stateNames returns the names of states, sorted.
 func stateNames(states map[string]schema.RecordActionState) []string {
 	names := make([]string, 0, len(states))
 	for name := range states {

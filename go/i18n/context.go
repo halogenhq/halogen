@@ -12,9 +12,7 @@ import (
 	"golang.org/x/text/language"
 )
 
-// The context keys of a request's locale, time zone and formatting locale.
-// They are hidden, so that they stay out of the logs, and the jobs that the
-// request dispatches, such as a queued export, inherit them.
+// The values are hidden, so they stay out of the logs, and the jobs that the request dispatches inherit them.
 const (
 	localeKey           = "halogen.locale"
 	timezoneKey         = "halogen.timezone"

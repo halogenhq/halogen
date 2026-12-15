@@ -10,11 +10,8 @@ import (
 )
 
 const (
-	// maxFilterValues is how many values a filter takes from the query
-	// string at most.
 	maxFilterValues = 1000
-	// maxFilterDepth is how deep a filter's fields nest at most, as in
-	// filter[name][a][b].
+	// As in filter[name][a][b].
 	maxFilterDepth = 16
 )
 
@@ -137,12 +134,8 @@ func ParseQuery(rawQuery string, table *Table) schema.TableQuery {
 	return query
 }
 
-// maxSortLevels is how many levels a list sorts by at most.
 const maxSortLevels = 5
 
-// sortLevels returns the levels of value, a sort's comma-separated column
-// names, each led by - when it descends: the first maxSortLevels names,
-// each once, that the table sorts by.
 func sortLevels(value string, table *Table) []schema.SortLevel {
 	var named []string
 	levels := []schema.SortLevel{}
@@ -162,8 +155,6 @@ func sortLevels(value string, table *Table) []schema.SortLevel {
 	return levels
 }
 
-// parseLevel returns the column that value names, and whether a - before
-// it sorts from the highest value down.
 func parseLevel(value string) (string, bool) {
 	return strings.TrimLeft(value, "-"), strings.HasPrefix(value, "-")
 }
@@ -186,13 +177,7 @@ func (t *Table) OpenTab(name string) (Tab, bool) {
 	return t.Tabs[0], true
 }
 
-// readFilterKey reads the query string's filter{brackets}=value into
-// filters, where brackets is what follows filter, such as [status],
-// [status][] or [reading_time][min]. A last key that is empty or a position,
-// as in [status][] or [status][0], adds a value to a list, in the order of
-// the query string. A key whose brackets don't close, that nests past
-// maxFilterDepth, or that would give its filter more than maxFilterValues
-// values, is ignored.
+// filter[status][]=a or filter[status][0]=a adds to a list, and a key that doesn't close or goes too deep is ignored.
 func readFilterKey(filters map[string]schema.FilterValue, brackets, value string) {
 	var keys []string
 	rest := brackets
@@ -215,7 +200,6 @@ func readFilterKey(filters map[string]schema.FilterValue, brackets, value string
 	filters[name] = put(current, path, value)
 }
 
-// put returns slot with value put at path, as readFilterKey reads it.
 func put(slot schema.FilterValue, path []string, value string) schema.FilterValue {
 	if len(path) == 0 {
 		return schema.FilterValue{Value: value}
@@ -235,7 +219,6 @@ func put(slot schema.FilterValue, path []string, value string) schema.FilterValu
 	return slot
 }
 
-// count returns how many values value holds.
 func count(value schema.FilterValue) int {
 	if value.Fields == nil {
 		return max(len(value.Values), 1)

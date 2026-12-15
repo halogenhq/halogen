@@ -177,7 +177,6 @@ func (r *Result) Undo[A any]() *Result {
 	return r
 }
 
-// bound returns the result as the panel reads it.
 func (r *Result) bound() *bind.Result {
 	if r == nil {
 		return &bind.Result{}

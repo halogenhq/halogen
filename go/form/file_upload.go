@@ -15,8 +15,7 @@ import (
 	"halogenhq.dev/halogen/schema"
 )
 
-// avatarSize is the width that an avatar's image is scaled to, in pixels,
-// as Filament's.
+// In pixels, as Filament's.
 const avatarSize = 500
 
 // AspectRatio is a shape, as its width's and its height's shares, such as
@@ -426,7 +425,6 @@ func (f *FileUpload) bind(probe *bind.Probe) (schema.Component, []bind.Input, er
 	return component, []bind.Input{input}, err
 }
 
-// positive returns n, or nil for none.
 func positive(n int64) *int64 {
 	if n <= 0 {
 		return nil
@@ -435,8 +433,6 @@ func positive(n int64) *int64 {
 	return &n
 }
 
-// isNameMap reports whether t holds a list's names by path: a
-// map[string]string, a pointer to one, or a db.JSON of one.
 func isNameMap(t reflect.Type) bool {
 	t = valueType(t)
 	if inner, ok := bind.JSONValue(t); ok {
@@ -446,9 +442,7 @@ func isNameMap(t reflect.Type) bool {
 	return t.Kind() == reflect.Map && t.Key().Kind() == reflect.String && t.Elem().Kind() == reflect.String
 }
 
-// namesProblems returns a problem for each file upload among inputs, the
-// fields of what, that keeps its files' names in a column that no field of
-// what writes, where the names would go nowhere.
+// A column that no field of the form writes would lose the names.
 func namesProblems(inputs []bind.Input, what string) []error {
 	var problems []error
 	for _, input := range inputs {

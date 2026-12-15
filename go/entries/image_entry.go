@@ -192,9 +192,7 @@ func (e *ImageEntry) BindEntry(probe *bind.Probe, place bind.EntryPlace) (schema
 	return e.finish(probe, b, schema.BuiltinComponent{ImageEntry: &image}, joinErrors(problems))
 }
 
-// urls returns state with the URL of each path on storage in place of the
-// path, for a path or a list of them, without the paths whose files are
-// missing when it checks them.
+// A missing file's path is left out when the entry checks its files.
 func urls(storage files.Storage, checks bool, state func(context.Context, any, schema.ResourceRecord) (any, error)) func(context.Context, any, schema.ResourceRecord) (any, error) {
 	missing := func(ctx context.Context, path string) (bool, error) {
 		if !checks {

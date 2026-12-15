@@ -49,8 +49,7 @@ func (a *Accounts[U]) socialProblems() []error {
 	return problems
 }
 
-// configured reports whether the application configures the client of a
-// built-in provider; another provider's is the application's to check.
+// Another provider's client is the application's to check.
 func configured(ctx context.Context, name social.Provider) bool {
 	clients := config.From(ctx).Social
 	switch name {

@@ -15,21 +15,14 @@ import (
 // render hooks' problems are found as the panel checks them; what a setter
 // finds as it runs, such as a plugin added twice, is noted at once.
 
-// bootChecks is what the panel's setters found wrong as they ran, and the
-// plugins they installed, with what each added.
 type bootChecks struct {
 	problems []error
 	plugins  []installedPlugin
-	// plugin is the plugin whose Register is adding to the panel, if any.
-	plugin *installedPlugin
-	// settings are the settings of one value that the setters set, each by
-	// who set it first.
+	// Set while its Register adds to the panel.
+	plugin   *installedPlugin
 	settings []settingOwner
 }
 
-// installedPlugin is a plugin that the panel installed, by its ID, with the
-// ranges of the panel's resources, render hooks and custom pages that it
-// added.
 type installedPlugin struct {
 	value     any
 	id        string
@@ -40,8 +33,6 @@ type installedPlugin struct {
 	pages     [2]int
 }
 
-// problem notes a problem of the panel's configuration, which names the
-// plugin that is registering, if any.
 func (c *bootChecks) problem(err error) {
 	if c.plugin != nil {
 		err = fmt.Errorf("the %s plugin: %w", c.plugin.id, err)
@@ -49,9 +40,7 @@ func (c *bootChecks) problem(err error) {
 	c.problems = append(c.problems, err)
 }
 
-// pluginOf returns the ID of the plugin that added the index-th item of
-// kind, or "" for the host's. A plugin that another installs comes after it,
-// so the last one whose range holds the item added it.
+// A plugin that another installs comes after it, so the last one whose range holds the item added it.
 func (c *bootChecks) pluginOf(kind func(plugin installedPlugin) [2]int, index int) string {
 	for _, plugin := range slices.Backward(c.plugins) {
 		if added := kind(plugin); index >= added[0] && index < added[1] {
@@ -90,8 +79,6 @@ func (p *Panel[U]) Check() error {
 	return errors.Join(problems...)
 }
 
-// owner returns what, such as "posts resource", as the panel's, or as the
-// plugin's that added it.
 func (p *Panel[U]) owner(what, plugin string) string {
 	if plugin != "" {
 		return fmt.Sprintf("the %s panel's %s plugin's %s", p.id, plugin, what)
@@ -100,8 +87,6 @@ func (p *Panel[U]) owner(what, plugin string) string {
 	return fmt.Sprintf("the %s panel's %s", p.id, what)
 }
 
-// setterProblems returns what the panel's setters found as they ran, and
-// what its Content Security Policy refused.
 func (p *Panel[U]) setterProblems() []error {
 	problems := make([]error, 0, len(p.checks.problems)+len(p.csp.problems))
 	for _, problem := range p.checks.problems {
@@ -114,10 +99,7 @@ func (p *Panel[U]) setterProblems() []error {
 	return problems
 }
 
-// slugProblems returns the slugs of the panel's resources and pages that
-// one of its own paths takes, and those that a resource and a page, or two
-// pages, share. resources holds the resources' slugs, by their owners; two
-// resources of one slug are the resources' own problem.
+// Two resources of one slug are the resources' own problem.
 func (p *Panel[U]) slugProblems(resources [][2]string) []error {
 	var problems []error
 	taken := slices.Clone(resources)
@@ -139,7 +121,6 @@ func (p *Panel[U]) slugProblems(resources [][2]string) []error {
 	return problems
 }
 
-// firstSegment returns the first path segment of slug.
 func firstSegment(slug string) string {
 	first, _, _ := strings.Cut(slug, "/")
 

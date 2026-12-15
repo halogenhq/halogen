@@ -16,8 +16,6 @@ import (
 // never a password or a record's values. halogentest's AssertWriteEvent and
 // AssertSecurityEvent assert them on Laravel's event fake.
 
-// masked is the value of a change that the panel keeps from the events: a
-// column that the model doesn't write to JSON, such as a password's hash.
 var masked = jsontext.Value(`"[redacted]"`)
 
 // FieldChange is the change that a write made to one of its form's fields:
@@ -145,7 +143,6 @@ type ImportStarted struct {
 	Rows int
 }
 
-// securityEvent is an event that the panel logs as it dispatches it.
 type securityEvent interface {
 	log(ctx context.Context)
 }

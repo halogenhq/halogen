@@ -27,16 +27,13 @@ const (
 	DefinitionActionModal      = "schema.schema.json#/$defs/ActionModal"
 )
 
-// contractValidator compiles the contract's definitions once each, offline, against the files that
-// go/schema embeds.
+// Each definition compiles once, offline, against the files that go/schema embeds.
 type contractValidator struct {
 	mu       sync.Mutex
 	compiler *jsonschema.Compiler
 	schemas  map[string]*jsonschema.Schema
-	// pages maps each page component of Halogen's to its props' definition, from InertiaPage's
-	// branches.
-	pages map[string]string
-	files map[string]map[string]any
+	pages    map[string]string
+	files    map[string]map[string]any
 }
 
 var loadContract = sync.OnceValues(func() (*contractValidator, error) {
@@ -84,7 +81,6 @@ var loadContract = sync.OnceValues(func() (*contractValidator, error) {
 	}, nil
 })
 
-// dig returns the value at keys in nested objects, or nil.
 func dig(value any, keys ...string) any {
 	for _, key := range keys {
 		object, ok := value.(map[string]any)
@@ -193,7 +189,6 @@ func (c *contractValidator) validate(
 	return fmt.Errorf("it isn't what Halogen's contract describes as %s:\n%s", key, strings.Join(problems, "\n"))
 }
 
-// collect lists each error of the output with the instance's JSON pointer and the schema's rule.
 func collect(unit *jsonschema.OutputUnit, problems *[]string) {
 	if unit.Error != nil {
 		at := unit.InstanceLocation
@@ -207,8 +202,6 @@ func collect(unit *jsonschema.OutputUnit, problems *[]string) {
 	}
 }
 
-// partial returns the schema of a partial reload of the page props at definition: the props that
-// every page shares and the page's own, each optional, and no other.
 func (c *contractValidator) partial(definition string) (map[string]any, error) {
 	name := definition[strings.LastIndex(definition, "/")+1:]
 	own, _ := dig(c.files["pages.schema.json"], "$defs", name, "allOf").([]any)
@@ -242,8 +235,6 @@ func (c *contractValidator) partial(definition string) (map[string]any, error) {
 	}, nil
 }
 
-// absolute returns a schema of the contract's file, with its references made absolute, so that it
-// resolves from anywhere.
 func absolute(value any, file string) any {
 	switch value := value.(type) {
 	case map[string]any:
@@ -345,9 +336,6 @@ func CorpusParts(corpusCase jsontext.Value) ([]CorpusPart, error) {
 	return parts, nil
 }
 
-// widgetData returns the parts of a case's widgets' data, each by the
-// definition of its widget's component, which the case's widgets, or its
-// dashboard's, name.
 func widgetData(fields map[string]jsontext.Value) ([]CorpusPart, error) {
 	var data map[string]jsontext.Value
 	if value, ok := fields["data"]; ok {
@@ -392,8 +380,6 @@ func widgetData(fields map[string]jsontext.Value) ([]CorpusPart, error) {
 	return parts, nil
 }
 
-// scenePart returns the part of a scene's prop key: the page's errors, its records, or a prop of a
-// resource's or a schema page's props.
 func scenePart(key string, value jsontext.Value) (CorpusPart, error) {
 	name := "props/" + key
 	switch key {
@@ -456,8 +442,6 @@ func scenePart(key string, value jsontext.Value) (CorpusPart, error) {
 	return CorpusPart{Name: name, Definition: definition, Value: value, Prop: key, Page: page}, nil
 }
 
-// propDefinition returns the definition of the prop key among the own props of the page props page,
-// the last part of their allOf.
 func propDefinition(page, key string) (string, error) {
 	contract, err := loadContract()
 	if err != nil {

@@ -166,8 +166,7 @@ func (c ImportColumn) Value(text string) (jsontext.Value, bool) {
 	return textJSON(field, text), true
 }
 
-// textJSON returns text as the JSON of a value of type t: as it is when it
-// reads as one, such as a number, and else as a string.
+// text is kept as it is when it reads as a t, such as a number, and else becomes a string.
 func textJSON(t reflect.Type, text string) jsontext.Value {
 	if t != nil && json.Unmarshal([]byte(text), reflect.New(t).Interface()) == nil {
 		return jsontext.Value(text)

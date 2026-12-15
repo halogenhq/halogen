@@ -239,10 +239,7 @@ func (t *TagsInput) bind(probe *bind.Probe) (schema.Component, []bind.Input, err
 	return component, []bind.Input{input}, err
 }
 
-// dehydrate writes the tags, which each tag's cleaning trimmed unless the
-// field keeps their whitespace, without the empty ones, to column: as the
-// list, or joined by the separator, null for none in a nullable text
-// column.
+// A nullable text column without tags is null.
 func (t *TagsInput) dehydrate(wire, column reflect.Value) error {
 	var tags []string
 	for _, tag := range wire.Interface().([]string) {
@@ -273,7 +270,6 @@ func (t *TagsInput) dehydrate(wire, column reflect.Value) error {
 	return nil
 }
 
-// format splits the text that the column stores into its tags.
 func (t *TagsInput) format(stored jsontext.Value) (jsontext.Value, error) {
 	var text *string
 	if len(stored) > 0 {

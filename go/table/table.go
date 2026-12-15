@@ -24,18 +24,13 @@ import (
 	"halogenhq.dev/halogen/schema"
 )
 
-// defaultPageSizes are the page sizes that a table offers, the first being
-// the default.
+// The first is the default.
 var defaultPageSizes = []int{10, 25, 50, 100}
 
 const (
-	// maxSelectableRecords is how many records a selection holds at most.
 	maxSelectableRecords = 1000
-	// filtersFormColumns are the columns of the filters' form, as many of
-	// which show as its container fits.
-	filtersFormColumns = 4
-	// cardMeta is how many columns a record's card shows at its foot.
-	cardMeta = 2
+	filtersFormColumns   = 4
+	cardMeta             = 2
 )
 
 // SortDirection is the direction of a table's sort.
@@ -153,8 +148,6 @@ type Table struct {
 	emptyState     *schema.EmptyStateComponent
 }
 
-// paging is how a list pages its records: by number with the total, its
-// zero value, by number without counting the records, or by cursor.
 type paging int
 
 const (
@@ -164,12 +157,8 @@ const (
 
 // Column is a column of a table, such as a [TextColumn].
 type Column interface {
-	// bind resolves the column's field over probe.
 	bind(probe *bind.Probe) (bound, error)
-	// options returns what the column's setters set beside its schema.
 	options() columnOptions
-	// requestTexts returns the catalog's labels of the column's texts by
-	// their prop, which each request reads in its locale.
 	requestTexts() texts
 }
 
@@ -774,19 +763,14 @@ func (t *Table) BindTable(probe *bind.Probe, title string) (bind.Table, error) {
 	return table, errors.Join(problems...)
 }
 
-// adjust adds adjustment to the table's, unless it changes nothing.
 func adjust(table *bind.Table, adjustment bind.TableAdjustment) {
 	if adjustment.Label != nil || len(adjustment.Form) > 0 || len(adjustment.Texts) > 0 || len(adjustment.Constraints) > 0 || len(adjustment.Summaries) > 0 {
 		table.Adjustments = append(table.Adjustments, adjustment)
 	}
 }
 
-// texts are the catalog's labels of a column's, a filter's or the table's
-// own texts by their prop, which each request reads in its locale.
 type texts map[string]*i18n.Label
 
-// set records label as the text of prop, nil for words, the same in every
-// locale.
 func (t *texts) set(prop string, label *i18n.Label) {
 	if *t == nil {
 		*t = texts{}
@@ -794,8 +778,6 @@ func (t *texts) set(prop string, label *i18n.Label) {
 	(*t)[prop] = label
 }
 
-// messages returns the functions that read the labels in a request's
-// locale, by their prop, none for words.
 func (t texts) messages() map[string]func(ctx context.Context) string {
 	var messages map[string]func(ctx context.Context) string
 	for prop, label := range t {
@@ -811,8 +793,6 @@ func (t texts) messages() map[string]func(ctx context.Context) string {
 	return messages
 }
 
-// list records what column asks of the list in table: the columns that its
-// query string sorts and searches by, and what the list loads for it.
 func list(table *bind.Table, column bound) error {
 	name, shown := column.base.Name, column.source
 	if column.base.Sortable {
@@ -875,12 +855,7 @@ func list(table *bind.Table, column bound) error {
 	return nil
 }
 
-// placeOnCards gives columns their places on a record's card, which shows the
-// record where the table's container is too narrow for its rows, unless one
-// of them takes a place itself: the column title, or else the first text
-// column that isn't a badge, as the card's title; the first badge as its
-// badge; and the two columns that show at first after the title as its
-// meta. The others stay off the card.
+// A card shows the record where the table's container is too narrow for its rows.
 func placeOnCards(columns []bound, title string) {
 	if len(columns) == 0 || slices.ContainsFunc(columns, func(column bound) bool { return column.base.Card != "" }) {
 		return
@@ -910,7 +885,6 @@ func placeOnCards(columns []bound, title string) {
 	}
 }
 
-// cmpOr returns sizes, or fallback when sizes is empty.
 func cmpOr(sizes, fallback []int) []int {
 	if len(sizes) == 0 {
 		return fallback
@@ -919,7 +893,6 @@ func cmpOr(sizes, fallback []int) []int {
 	return sizes
 }
 
-// wideInts returns sizes as the schema's integers.
 func wideInts(sizes []int) []int64 {
 	wide := make([]int64, 0, len(sizes))
 	for _, size := range sizes {

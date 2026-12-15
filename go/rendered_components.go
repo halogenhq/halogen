@@ -6,13 +6,8 @@ import (
 	"halogenhq.dev/halogen/internal/bind"
 )
 
-// builtinWidgets are the widgets' components that Halogen draws itself.
 var builtinWidgets = []string{"StatsOverviewWidget", "ChartWidget", "TableWidget"}
 
-// renderedByManagersAndWidgets returns the host's components that the
-// relation managers' own forms and tables of the resources that booted
-// render, and those that draw the widgets of those resources' pages, of the
-// panel's home and of its dashboards.
 func (p *Panel[U]) renderedByManagersAndWidgets(booted map[anyResource]bool) []renderedComponent {
 	var rendered []renderedComponent
 	for i, resource := range p.resources {
@@ -53,18 +48,14 @@ func (p *Panel[U]) renderedByManagersAndWidgets(booted map[anyResource]bool) []r
 	return rendered
 }
 
-// widgetsDashboard is a dashboard with widgets.
 type widgetsDashboard interface {
 	dashboardWidgets() []bind.Widget
 }
 
-// dashboardWidgets returns the dashboard's widgets, as they bound.
 func (d *Dashboard[U, F]) dashboardWidgets() []bind.Widget {
 	return d.boundWidgets
 }
 
-// customWidgets returns the components of the host's that draw widgets,
-// each once.
 func customWidgets(widgets []bind.Widget) []string {
 	var components []string
 	for _, widget := range widgets {

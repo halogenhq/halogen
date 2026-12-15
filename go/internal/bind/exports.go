@@ -266,9 +266,6 @@ func (s Sheet) Cells(record any, row map[string]jsontext.Value, zone *time.Locat
 	return cells
 }
 
-// cellText returns the cell's text of value: as the column's FormatFunc
-// gives it, or else as the table shows it, cut to the column's limit,
-// between its prefix and suffix.
 func (c SheetColumn) cellText(value jsontext.Value, zone *time.Location) string {
 	separator := ExportSeparator
 	if c.own != nil && c.own.Separator != nil {
@@ -295,9 +292,7 @@ func (c SheetColumn) cellText(value jsontext.Value, zone *time.Location) string 
 	return c.own.Prefix + text + c.own.Suffix
 }
 
-// textColumnText returns value as a text column writes it, without what
-// only a screen shows: its labels, default, prefix, suffix and decimal
-// places, a date in ISO 8601 and an instant in zone, with its offset.
+// A date is in ISO 8601 and an instant in zone, with its offset, without what only a screen shows.
 func textColumnText(column *schema.TextColumn, value jsontext.Value, zone *time.Location, separator string) string {
 	if value.Kind() == 'n' && len(column.Default) > 0 {
 		value = column.Default
@@ -352,8 +347,6 @@ func textColumnItem(column *schema.TextColumn, value jsontext.Value, zone *time.
 	return optional.Value(column.Prefix) + text + optional.Value(column.Suffix)
 }
 
-// rawText returns value as text: a string as it is, a list's items
-// separated by separator, and anything else as JSON.
 func rawText(value jsontext.Value, separator string) string {
 	switch value.Kind() {
 	case 'n':
@@ -379,7 +372,6 @@ func rawText(value jsontext.Value, separator string) string {
 	return string(compact)
 }
 
-// numberOf returns value's amount: a number's, or a numeric string's.
 func numberOf(value jsontext.Value) (float64, bool) {
 	text := string(value)
 	if value.Kind() == '"' {
@@ -392,9 +384,7 @@ func numberOf(value jsontext.Value) (float64, bool) {
 	return amount, err == nil
 }
 
-// fixed returns number with places digits after the decimal point, without
-// a locale's separators, so that a spreadsheet reads it as a number. A whole
-// number keeps every digit.
+// No locale's separators, so that a spreadsheet reads it as a number; a whole number keeps every digit.
 func fixed(number jsontext.Value, places int) string {
 	text := string(number)
 	if whole, err := strconv.ParseInt(text, 10, 64); err == nil {
@@ -410,7 +400,6 @@ func fixed(number jsontext.Value, places int) string {
 	return text
 }
 
-// sameJSON reports whether a and b hold the same JSON value.
 func sameJSON(a, b jsontext.Value) bool {
 	var left, right any
 	if json.Unmarshal(a, &left) != nil || json.Unmarshal(b, &right) != nil {

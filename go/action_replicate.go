@@ -15,16 +15,10 @@ import (
 	"halogenhq.dev/halogen/schema"
 )
 
-// replicates is a resource that copies a record through its create, as the
-// built-in Replicate asks.
 type replicates interface {
 	replicate(req *web.Request, action *bind.Action, record any) (any, error)
 }
 
-// replicate copies record through the resource's create, in a transaction
-// when the panel's writes run in one, and shows the create's toast and the
-// copy's edit page, or the page of it that the user may open. Invalid
-// values of the copy are the create's 422, which writes nothing.
 func (pg *resourcePages[U]) replicate(r *web.Request, trace trace, action *bind.Action, record any) *web.Response {
 	copies, ok := pg.resource.(replicates)
 	if !ok {
@@ -50,10 +44,6 @@ func (pg *resourcePages[U]) replicate(r *web.Request, trace trace, action *bind.
 	return pg.savedRedirect(r, created, true, true)
 }
 
-// replicate creates a copy of record through Store, as the create page's
-// save does, from record's values of the fields that a create writes,
-// without passwords and action's excluded columns, as action's mutation
-// changes them, under the policy's Create.
 func (r *Resource[M, U]) replicate(req *web.Request, action *bind.Action, record any) (any, error) {
 	if err := r.authorizeCreate(req); err != nil {
 		return nil, err

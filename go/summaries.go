@@ -21,15 +21,10 @@ import (
 	"halogenhq.dev/halogen/schema"
 )
 
-// summarizing is a resource whose list summarizes its columns' values.
 type summarizing interface {
 	summaries(r *web.Request, query schema.TableQuery, listing recordList) (*schema.TableSummaries, error)
 }
 
-// summaries returns the summaries of the columns that the user sees and
-// that summarize their values, over all the records that query's search,
-// filters and tab match, and over listing's records when they're one page
-// of several, or nil when no such column summarizes its values.
 func (r *Resource[M, U]) summaries(req *web.Request, query schema.TableQuery, listing recordList) (*schema.TableSummaries, error) {
 	list, _, err := r.list.For(req)
 	if err != nil || len(list.Summaries) == 0 {
@@ -101,9 +96,7 @@ func (r *Resource[M, U]) summarizeGroups(ctx context.Context, list *bind.Table, 
 	return nil
 }
 
-// isPaged reports whether records are one page of several, whose
-// summaries differ from all the records'. A list that scrolls on holds no
-// page to summarize apart from all its records.
+// A list that scrolls on has no page to summarize apart from all its records.
 func isPaged(records schema.Records) bool {
 	switch {
 	case records.Paginator != nil:
@@ -115,8 +108,7 @@ func isPaged(records schema.Records) bool {
 	return false
 }
 
-// summarize returns the values of summaries, by column name, over
-// matching's records, in one query.
+// In one query.
 func summarize[M any](ctx context.Context, matching *model.Builder[M], summaries map[string][]bind.Summary) (schema.ColumnSummaries, error) {
 	names := slices.Sorted(maps.Keys(summaries))
 	dialect := db.From(ctx).Dialect()
@@ -207,9 +199,7 @@ func summarize[M any](ctx context.Context, matching *model.Builder[M], summaries
 	return values, nil
 }
 
-// number returns the number that value, a sum or an average that the
-// database wrote as text, holds, as the browser receives it: an integer
-// past what a JavaScript number holds as its text, or nil for none.
+// An integer past what a JavaScript number holds travels as its text.
 func number(value reflect.Value, integer bool) (jsontext.Value, error) {
 	if value.IsNil() {
 		return nil, nil

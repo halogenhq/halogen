@@ -15,7 +15,6 @@ import (
 	"github.com/mazznoer/csscolorparser"
 )
 
-// rgb is an sRGB color of 8-bit channels, as the stylesheet gets it.
 type rgb [3]uint8
 
 // String returns the color in hex, such as #1447e6.
@@ -25,18 +24,14 @@ func (c rgb) String() string {
 
 var white = rgb{255, 255, 255}
 
-// ringOpacity is the opacity at which the renderer's controls draw their
-// focus ring, which holds its contrast at it.
+// The opacity that the renderer's controls draw their focus ring at, where it holds its contrast.
 const ringOpacity = 0.5
 
-// oklch is a color in Oklch, its hue in radians.
+// The hue is in radians.
 type oklch struct {
 	l, chroma, hue float64
 }
 
-// parseBrandColor returns the color that color names in CSS, such as
-// #1447e6, royalblue, rgb(20 71 230) or oklch(0.505 0.2 268), or false when
-// it isn't a CSS color or isn't opaque.
 func parseBrandColor(color string) (oklch, bool) {
 	parsed, err := csscolorparser.Parse(color)
 	if err != nil || parsed.A < 1 {
@@ -47,8 +42,7 @@ func parseBrandColor(color string) (oklch, bool) {
 	return oklch{values[0], values[1], values[2]}, true
 }
 
-// toRGB returns the nearest sRGB color: chroma is lowered until the color
-// fits sRGB, keeping lightness and hue.
+// Chroma is lowered until the color fits sRGB, which keeps its lightness and hue.
 func toRGB(color oklch) rgb {
 	srgb := func(chroma float64) csscolorparser.Color {
 		return csscolorparser.FromOklch(color.l, chroma, color.hue, 1)
@@ -74,7 +68,7 @@ func toRGB(color oklch) rgb {
 	return rgb{r, g, b}
 }
 
-// luminance returns a color's relative luminance, as WCAG 2.x defines it.
+// As WCAG 2.x defines it.
 func luminance(c rgb) float64 {
 	linear := func(channel uint8) float64 {
 		value := float64(channel) / 255
@@ -87,28 +81,22 @@ func luminance(c rgb) float64 {
 	return 0.2126*linear(c[0]) + 0.7152*linear(c[1]) + 0.0722*linear(c[2])
 }
 
-// contrast returns the WCAG 2.x contrast ratio between two colors.
 func contrast(a, b rgb) float64 {
 	la, lb := luminance(a), luminance(b)
 
 	return (max(la, lb) + 0.05) / (min(la, lb) + 0.05)
 }
 
-// paletteTheme is the default theme's surfaces in light or dark mode
-// (@halogenhq/core's css/tokens.css), and where its slots start.
+// As @halogenhq/core's css/tokens.css has them.
 type paletteTheme struct {
-	// surfaces are the background, inset, card and popover surfaces.
+	// The background, inset, card and popover surfaces.
 	surfaces [4]rgb
-	// darkText is the near-black text that a light solid takes instead of
-	// white.
+	// The near-black text that a light solid takes instead of white.
 	darkText rgb
-	// isDark is whether text, rings and chart marks get lighter to stand
-	// out, as they do on dark surfaces.
+	// Text, rings and chart marks get lighter to stand out on dark surfaces.
 	isDark bool
 	solid  func(l float64) float64
-	// solidChroma is the share of the brand's chroma that the solid and its
-	// hover keep: dark surfaces soften it, so that a large fill doesn't
-	// glare.
+	// Dark surfaces soften the brand's chroma, so that a large fill doesn't glare.
 	solidChroma float64
 	subtle      [3]float64
 	text        [2]float64
@@ -139,9 +127,6 @@ var darkTheme = paletteTheme{
 	chart:       [2]float64{0.66, 0.17},
 }
 
-// shades is a color's slots in one theme: its solid, the text on it, its
-// hover, its subtle background and its text on a surface or the subtle,
-// with the focus ring and the chart mark that the primary color gives too.
 type shades struct {
 	solid, foreground, hover, subtle, text, ring, chart rgb
 }
@@ -151,7 +136,6 @@ type Palette struct {
 	light, dark shades
 }
 
-// derivePalette returns brand's shades in both themes.
 func derivePalette(brand oklch) Palette {
 	return Palette{light: deriveShades(brand, lightTheme), dark: deriveShades(brand, darkTheme)}
 }
@@ -184,8 +168,7 @@ func deriveShades(brand oklch, theme paletteTheme) shades {
 	return shades{solid: solid, foreground: foreground, hover: hover, subtle: subtle, text: text, ring: ring, chart: chart}
 }
 
-// over returns color drawn at opacity over background, blended in sRGB as
-// the browser composites it.
+// Blended in sRGB, as the browser composites it.
 func over(color, background rgb, opacity float64) rgb {
 	var mixed rgb
 	for i := range mixed {
@@ -195,9 +178,6 @@ func over(color, background rgb, opacity float64) rgb {
 	return mixed
 }
 
-// fit returns color, moved lighter or darker in steps of 0.005 lightness
-// until, drawn at opacity, it has ratio against each of backgrounds, with
-// the lightness it ends at.
 func fit(color oklch, lighter bool, backgrounds []rgb, ratio, opacity float64) (float64, rgb) {
 	color.l = min(max(color.l, 0), 1)
 	for {

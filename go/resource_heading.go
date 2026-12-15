@@ -50,8 +50,6 @@ func (r *Resource[M, U]) recordPageHeading(ctx context.Context, operation schema
 	return heading(r.recordHeading(ctx, operation, auth.User[U](ctx), record.(*M)))
 }
 
-// heading returns value, a page's heading, or nil for one that keeps every
-// default.
 func heading(value schema.PageHeading, err error) (*schema.PageHeading, error) {
 	if err != nil || value == (schema.PageHeading{}) {
 		return nil, err
@@ -63,8 +61,6 @@ func (pg *resourcePages[U]) heading(ctx context.Context, page RecordLessPage) (*
 	return pg.resource.pageHeading(ctx, page)
 }
 
-// recordHeading returns the heading of record's page of operation, edit or
-// View, as the resource's RecordHeadingFunc words it.
 func (pg *resourcePages[U]) recordHeading(ctx context.Context, operation schema.Operation, record any) (*schema.PageHeading, error) {
 	return pg.resource.recordPageHeading(ctx, operation, record)
 }

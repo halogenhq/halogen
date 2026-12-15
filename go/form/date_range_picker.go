@@ -42,7 +42,6 @@ func NewDateRangePicker[S, E Moment](start *S, end *E) *DateRangePicker {
 	return &DateRangePicker{start: NewDateTimePicker(start), end: NewDateTimePicker(end)}
 }
 
-// pickers returns the start's picker and the end's.
 func (d *DateRangePicker) pickers() []*DateTimePicker {
 	return []*DateTimePicker{d.start, d.end}
 }
@@ -322,9 +321,6 @@ func (d *DateRangePicker) bind(probe *bind.Probe) (schema.Component, []bind.Inpu
 	return component, inputs, err
 }
 
-// bindWithin binds the range inside layouts whose visibility is outer, as
-// a field binds, with the texts that each request reads in its locale, and
-// each end's seconds by the panel's FormDefaults where it sets none.
 func (d *DateRangePicker) bindWithin(probe *bind.Probe, outer visibility) (schema.Component, []bind.Input, error) {
 	component, inputs, err := d.bind(probe)
 	if err != nil {
@@ -350,8 +346,6 @@ func (d *DateRangePicker) bindWithin(probe *bind.Probe, outer visibility) (schem
 	return shownWithin(component, inputs, outer)
 }
 
-// markEnds marks the ends of component, the bound range, whose seconds
-// follow the panel's FormDefaults.
 func (d *DateRangePicker) markEnds(component *schema.Component, outer visibility) error {
 	if !d.start.followsSeconds() {
 		return nil
@@ -374,9 +368,7 @@ func (d *DateRangePicker) markEnds(component *schema.Component, outer visibility
 	return err
 }
 
-// requiredWith is the rule that a range's nullable end is filled while the
-// other end, the field other, is, as Laravel's required_with is, on the
-// server alone.
+// As Laravel's required_with, on the server alone.
 type requiredWith struct {
 	other string
 	label string
@@ -396,8 +388,6 @@ func (requiredWith) Implicit() bool {
 	return true
 }
 
-// endsFromStart is the rule that a range's end isn't before its start, the
-// field start.
 type endsFromStart struct {
 	start string
 	label string

@@ -229,7 +229,6 @@ func (i Inspection) Findings() []string {
 	return findings
 }
 
-// column returns the table's column name.
 func (i Inspection) column(name string) (db.ColumnInfo, bool) {
 	at := slices.IndexFunc(i.Columns, func(column db.ColumnInfo) bool { return column.Name == name })
 	if at < 0 {
@@ -239,17 +238,13 @@ func (i Inspection) column(name string) (db.ColumnInfo, bool) {
 	return i.Columns[at], true
 }
 
-// leadsAnIndex reports whether an index starts with columns, so that a
-// lookup by them uses it.
 func (i Inspection) leadsAnIndex(columns []string) bool {
 	return slices.ContainsFunc(i.Indexes, func(index db.IndexInfo) bool {
 		return len(index.Columns) >= len(columns) && slices.Equal(index.Columns[:len(columns)], columns)
 	})
 }
 
-// sortsByAnIndex reports whether an index starts with the tenant's column,
-// for a tenant-owned resource, then column, so that a sort of the list by
-// column reads it in order.
+// The tenant's column leads the index of a tenant-owned resource.
 func (i Inspection) sortsByAnIndex(column string) bool {
 	lead := []string{column}
 	if i.TenantKey != "" {
@@ -259,8 +254,7 @@ func (i Inspection) sortsByAnIndex(column string) bool {
 	return i.leadsAnIndex(lead)
 }
 
-// hasUniqueIndex reports whether a unique index holds column alone, or with
-// the tenant's column, which a tenant-owned resource's check adds.
+// A tenant-owned resource's check adds the tenant's column.
 func (i Inspection) hasUniqueIndex(column string) bool {
 	return slices.ContainsFunc(i.Indexes, func(index db.IndexInfo) bool {
 		if !index.Unique && !index.Primary {

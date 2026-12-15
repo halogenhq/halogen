@@ -29,7 +29,6 @@ type Tab struct {
 	problems    []error
 }
 
-// tabConstraint keeps a tab's records to those whose column is as is says.
 type tabConstraint struct {
 	ptr any
 	is  Is

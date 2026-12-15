@@ -17,14 +17,10 @@ import (
 	"halogenhq.dev/halogen/internal/bind"
 )
 
-// separators are the separators that a file's cells may have, in the order
-// that breaks a tie.
+// The order breaks a tie.
 var separators = []rune{',', ';', '\t', '|'}
 
-// readCSV returns the rows of a CSV file without its blank rows: in UTF-8,
-// or UTF-16 after its byte order mark, or Windows-1252 when it isn't UTF-8;
-// its cells separated by the separator that its header, past headerOffset
-// rows, holds the most of.
+// A file is UTF-8, UTF-16 after its byte order mark, or else Windows-1252.
 func readCSV(data []byte, headerOffset int, limits caps) ([][]string, error) {
 	text, err := decode(data)
 	if err != nil {
@@ -52,8 +48,6 @@ func readCSV(data []byte, headerOffset int, limits caps) ([][]string, error) {
 	return rows, err
 }
 
-// parse returns the rows of text without its blank rows, or the refusal of
-// the first of limits that it reaches.
 func parse(text string, separator rune, limits caps, lazyQuotes bool) ([][]string, error) {
 	reader := csv.NewReader(strings.NewReader(text))
 	reader.Comma, reader.LazyQuotes = separator, lazyQuotes
@@ -81,8 +75,6 @@ func parse(text string, separator rune, limits caps, lazyQuotes bool) ([][]strin
 	}
 }
 
-// decode returns data as text: after a byte order mark in its encoding, as
-// UTF-8 when it is, and else as Windows-1252.
 func decode(data []byte) (string, error) {
 	var decoder *encoding.Decoder
 	switch {
@@ -102,9 +94,6 @@ func decode(data []byte) (string, error) {
 	return string(decoded), err
 }
 
-// separatorOf returns the separator that the header, the line past
-// headerOffset lines that aren't blank, holds the most of outside quotes,
-// or a comma when it holds none.
 func separatorOf(text string, headerOffset int) rune {
 	counts := make([]int, len(separators))
 	line, blank, quoted := 0, true, false

@@ -24,12 +24,10 @@ type Labels struct {
 	catalog labelCatalog
 }
 
-// labelCatalog is the catalog's labels among a resource's labels.
 type labelCatalog struct {
 	model, plural, navigation *i18n.Label
 }
 
-// labelsOf returns the slug and labels that a model named name derives.
 func labelsOf(name string) Labels {
 	derived := names.LabelsOf(name)
 

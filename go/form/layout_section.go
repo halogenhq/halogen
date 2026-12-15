@@ -261,8 +261,6 @@ type RecordHeaderAction interface {
 	BindHeaderAction(probe *bind.Probe) (bind.HeaderAction, error)
 }
 
-// bindFooter binds the section's footer actions: the built-in that saves the
-// section alone, or form actions.
 func (s *Section) bindFooter(probe *bind.Probe) ([]schema.SectionFooterAction, error) {
 	var footer []schema.SectionFooterAction
 	var problems []error
@@ -365,8 +363,7 @@ func (f *Fieldset) bindWithin(probe *bind.Probe, outer visibility) (schema.Compo
 	return builtin(schema.BuiltinComponent{Fieldset: fieldset}, inputs, err, childErr)
 }
 
-// grows returns the grow prop of a component in a Flex row: false without
-// grow, and absent, as it grows by default, otherwise.
+// False without grow, and absent otherwise, as a component in a Flex row grows by default.
 func grows(withoutGrow bool) *bool {
 	if !withoutGrow {
 		return nil

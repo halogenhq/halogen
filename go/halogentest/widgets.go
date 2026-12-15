@@ -96,9 +96,6 @@ func CustomWidgetData[W, D any](t testing.TB, response *webtest.Response, schema
 	return typed
 }
 
-// loadedWidget returns the JSON of the data of the widget W that the page
-// shows: the page's own when W is eager, or else that of the partial reload
-// of the page for W's prop.
 func loadedWidget[W any](t testing.TB, response *webtest.Response) jsontext.Value {
 	t.Helper()
 	name := widgetName[W]()
@@ -129,8 +126,6 @@ func loadWidget[W, D any](t testing.TB, response *webtest.Response, definition s
 	return decoded
 }
 
-// widgetName returns the name of the widget W: its Name method's, or else
-// its type's name in kebab case.
 func widgetName[W any]() string {
 	if named, ok := any(*new(W)).(interface{ Name() string }); ok {
 		return named.Name()
@@ -142,8 +137,6 @@ func widgetName[W any]() string {
 	return names.Kebab(bind.TypeName(reflect.TypeFor[W]()))
 }
 
-// widgetNames returns the names of the widgets that the page lists: its
-// dashboard's, or its header's and its footer's.
 func widgetNames(t testing.TB, response *webtest.Response) []string {
 	t.Helper()
 	p := readCheckedPage(t, response)

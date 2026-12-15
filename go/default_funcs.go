@@ -1,8 +1,6 @@
 package halogen
 
-// defaultFuncColumns returns the columns of the form's fields whose
-// DefaultFunc computes their default for each request, such as the user's
-// own key, which a schema snapshot redacts.
+// A schema snapshot redacts these defaults, which differ for each request.
 func (r *Resource[M, U]) defaultFuncColumns() []string {
 	var columns []string
 	for _, input := range r.inputs {

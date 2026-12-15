@@ -20,24 +20,18 @@ import (
 	"halogenhq.dev/halogen/schema"
 )
 
-// emptyChoice is the value of a select filter's choice that keeps the
-// records without a value.
+// The choice of the records without a value.
 const emptyChoice = "__empty"
 
 // Filter is a filter of a table, which ?filter[name]= sets, such as a
 // [TernaryFilter].
 type Filter interface {
-	// bind resolves the filter's column over probe and returns its schema and
-	// what it keeps the list to.
 	bind(probe *bind.Probe) (schema.Filter, bind.Filter, error)
-	// adjustment returns what the bound filter changes for each request.
 	adjustment() bind.TableAdjustment
-	// key returns the key that Name sets, or "" for the default.
+	// "" for the default.
 	key() string
 }
 
-// filter is what every filter shares: its column, its label, from a
-// catalog or not, and whether it always shows.
 type filter struct {
 	ptr      any
 	name     string
@@ -49,14 +43,10 @@ type filter struct {
 
 func (f *filter) key() string { return f.name }
 
-// adjustment returns the filter's label from a catalog, which reads in each
-// request's locale.
 func (f *filter) adjustment() bind.TableAdjustment {
 	return bind.TableAdjustment{Part: bind.TableFilter, Label: bind.MessageOf(f.labelKey), Texts: f.texts.messages()}
 }
 
-// columnOf returns column when the filter keeps a column of its own, or ""
-// for one that keeps a relationship or a query.
 func columnOf(own bool, column string) string {
 	if !own {
 		return ""
@@ -65,8 +55,6 @@ func columnOf(own bool, column string) string {
 	return column
 }
 
-// base returns the props of the filter named name, labelled label, that
-// every built-in filter has.
 func (f *filter) base(name, label string) schema.FilterBase {
 	base := schema.FilterBase{Name: name, Label: label}
 	if f.alwaysOn {
@@ -76,8 +64,6 @@ func (f *filter) base(name, label string) schema.FilterBase {
 	return base
 }
 
-// defaultOf returns the filter value of a filter's default, or nil for a
-// filter without one.
 func defaultOf(value string) *schema.FilterValue {
 	if value == "" {
 		return nil
@@ -201,7 +187,6 @@ func ternary(value bool) string {
 	return "0"
 }
 
-// schema returns the filter's schema, named name and labelled label.
 func (f *TernaryFilter) schema(name, label string) (schema.Filter, error) {
 	shown := f.shown
 	shown.FilterBase = f.base(name, label)
@@ -209,8 +194,6 @@ func (f *TernaryFilter) schema(name, label string) (schema.Filter, error) {
 	return schema.FilterOf(schema.BuiltinFilter{TernaryFilter: &shown})
 }
 
-// choice returns the choice that a ternary filter's value makes, and false
-// for one that keeps every record.
 func choice(value schema.FilterValue) (keep, ok bool) {
 	switch value.Value {
 	case "1", "true":
@@ -264,7 +247,6 @@ func (f *TernaryFilter) bind(probe *bind.Probe) (schema.Filter, bind.Filter, err
 	return filter, bound, err
 }
 
-// bindQuery binds a ternary filter of a query of its own.
 func (f *TernaryFilter) bindQuery() (schema.Filter, bind.Filter, error) {
 	label := cmp.Or(f.label, bind.Field{Column: f.name}.Label())
 	filter, err := f.schema(f.name, label)
@@ -298,28 +280,19 @@ type SelectFilter struct {
 
 	shown        schema.SelectFilter
 	relationship func(probe *bind.Probe) (relationshipFilter, error)
-	// narrow and narrowed are QueryFunc's function and the records it
-	// narrows a query of.
-	narrow   func(ctx context.Context, query any) any
-	narrowed reflect.Type
-	// hasUser reports whether the request on ctx has a user of QueryFunc's
-	// type, whom its function narrows the related records for.
-	hasUser func(ctx context.Context) bool
-	// optionLabel and labelled are OptionLabelFunc's function and the
-	// records it labels.
+	narrow       func(ctx context.Context, query any) any
+	narrowed     reflect.Type
+	// Reports whether the request on ctx has a user of QueryFunc's type, whom its function narrows the related records for.
+	hasUser     func(ctx context.Context) bool
 	optionLabel func(record any) string
 	labelled    reflect.Type
 }
 
-// relationshipFilter is a select filter's belongs-to relationship: the
-// foreign key it keeps, and the related records it offers.
 type relationshipFilter struct {
 	name, foreignKey, title string
 	related                 reflect.Type
 	records                 bind.Records
-	// offered, for a filter whose QueryFunc narrows the related records,
-	// returns the subquery of their keys for the request on ctx, none for a
-	// guest.
+	// Set with QueryFunc: the subquery of the related records' keys for the request on ctx, none for a guest.
 	offered func(ctx context.Context) *db.Query
 }
 
@@ -619,8 +592,6 @@ func (f *SelectFilter) bind(probe *bind.Probe) (schema.Filter, bind.Filter, erro
 	return filter, bound, errors.Join(problems...)
 }
 
-// decode returns text as a value of a column of type t, or text itself for
-// a relationship's key, and whether it is one.
 func decode(text string, t reflect.Type) (any, bool) {
 	if t == nil {
 		return text, true

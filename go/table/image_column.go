@@ -11,7 +11,7 @@ import (
 	"halogenhq.dev/halogen/schema"
 )
 
-// maxRing is the widest ring around a stacked image, in CSS pixels.
+// In CSS pixels.
 const maxRing = 8
 
 // ImageColumn is a column that shows the image at its value's URL, or a

@@ -126,8 +126,7 @@ type FormQueryFilter[I any] struct {
 	filter
 
 	build func(i *I) *form.Form
-	// formAdjustments are what the form's components change for each
-	// request, once the filter is bound.
+	// What the form's components change for each request, once the filter is bound.
 	formAdjustments []bind.Adjustment
 	query           *bind.Callback
 	scope           func(ctx context.Context, query any, input *I) (any, error)
@@ -205,8 +204,6 @@ func (f *FormQueryFilter[I]) IndicatorsFunc(indicators func(input *I) []*Indicat
 	return f
 }
 
-// adjustment returns the filter's label from a catalog and its form's
-// adjustments, which apply to each request.
 func (f *FormQueryFilter[I]) adjustment() bind.TableAdjustment {
 	adjustment := f.filter.adjustment()
 	adjustment.Form = f.formAdjustments
@@ -263,10 +260,6 @@ func (f *FormQueryFilter[I]) bind(*bind.Probe) (schema.Filter, bind.Filter, erro
 	return filter, result, errors.Join(problems...)
 }
 
-// decodeInput returns the input I that value's fields decode to, each
-// field's value, its text, its list or its own fields, read as its field's
-// wire type takes it, once inputs' rules pass on it, and false when value
-// holds no fields, or fields that don't decode or fail the rules.
 func decodeInput[I any](ctx context.Context, inputs []bind.Input, value schema.FilterValue) (*I, bool, error) {
 	if value.Fields == nil {
 		return nil, false, nil
@@ -320,10 +313,6 @@ func decodeInput[I any](ctx context.Context, inputs []bind.Input, value schema.F
 	return input, true, nil
 }
 
-// filterJSON returns a field's value in a filter's form as the JSON of t,
-// the type that the field binds: each item of a list, each field of a
-// struct or a map, or its text, or nil when it holds nothing, and false
-// when it doesn't decode.
 func filterJSON(value schema.FilterValue, t reflect.Type) (any, bool) {
 	for t != nil && t.Kind() == reflect.Pointer {
 		t = t.Elem()
@@ -365,8 +354,6 @@ func filterJSON(value schema.FilterValue, t reflect.Type) (any, bool) {
 	return decode(value.Value, t)
 }
 
-// memberType returns the type of t's member key: a map's values', or the
-// struct field's that JSON names key, or nil when t has none.
 func memberType(t reflect.Type, key string) reflect.Type {
 	switch {
 	case t == nil:
@@ -386,8 +373,6 @@ func memberType(t reflect.Type, key string) reflect.Type {
 	return nil
 }
 
-// chips returns the schema of the filter name's indicators, whose fields
-// probe resolves.
 func chips(name string, indicators []*Indicator, probe *bind.Probe) ([]schema.FilterIndicator, error) {
 	var chips []schema.FilterIndicator
 	for _, indicator := range indicators {

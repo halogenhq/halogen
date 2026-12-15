@@ -55,14 +55,10 @@ func (p *Panel[U]) GlobalSearchProviders(providers ...GlobalSearchProvider[U]) *
 	return p
 }
 
-// searchProviders returns the panel's global search providers.
 func (p *Panel[U]) searchProviders() []GlobalSearchProvider[U] {
 	return p.palette.providers
 }
 
-// globalSearchProblems returns what keeps the command palette from
-// working: a provider whose ID isn't in kebab case or is another's, a
-// provider in a panel without a global search, and no key binding.
 func (p *Panel[U]) globalSearchProblems() []error {
 	var problems []error
 	var ids []string
@@ -86,8 +82,6 @@ func (p *Panel[U]) globalSearchProblems() []error {
 	return problems
 }
 
-// providerGroup returns the group of provider's results for the user on
-// ctx, without the results that link to an unsafe URL, each reported.
 func providerGroup[U any](ctx context.Context, provider GlobalSearchProvider[U], text string) (GlobalSearchGroup, error) {
 	results, err := provider.Results(ctx, auth.User[U](ctx), text)
 	if err != nil {

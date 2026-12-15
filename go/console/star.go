@@ -14,9 +14,7 @@ import (
 
 const starRepository = "halogenhq/halogen"
 
-// offerStar asks to star Halogen's repository when gh is signed in and the
-// user hasn't starred it or declined before. Nothing here fails the
-// installation.
+// Nothing here fails the installation.
 func offerStar(ctx context.Context, c *console.Console) {
 	home, err := os.UserHomeDir()
 	if err != nil {
@@ -56,7 +54,6 @@ func declineStar(declined string) {
 	_ = os.WriteFile(declined, append(data, starRepository+"\n"...), 0o600)
 }
 
-// gh reports whether gh with args succeeds within five seconds.
 func gh(ctx context.Context, args ...string) bool {
 	res, err := process.Timeout(5*time.Second).Env("GH_PROMPT_DISABLED", "1").Run(ctx, "gh", args...)
 

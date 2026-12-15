@@ -7,7 +7,6 @@ import (
 	"halogenhq.dev/halogen/internal/testhook"
 )
 
-// hookedPanel is a panel, of any user type, as the test hooks read it.
 type hookedPanel interface {
 	isolationTargets(resource anyResource) testhook.IsolationTargets
 	writeImportRow(ctx context.Context, tenant, resource string, user any, headers, cells []string, mapping map[string]string) (bool, string, error)

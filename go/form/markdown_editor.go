@@ -12,8 +12,7 @@ import (
 	"halogenhq.dev/halogen/schema"
 )
 
-// defaultMarkdownToolbar is the toolbar of a Markdown editor that sets
-// none, as Filament's without its attachments.
+// As Filament's, without its attachments.
 var defaultMarkdownToolbar = [][]schema.MarkdownEditorTool{
 	{schema.MarkdownEditorToolBold, schema.MarkdownEditorToolItalic, schema.MarkdownEditorToolStrike, schema.MarkdownEditorToolLink},
 	{schema.MarkdownEditorToolHeading},

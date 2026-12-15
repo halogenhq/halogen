@@ -98,8 +98,7 @@ func (c *ColorPicker) bind(probe *bind.Probe) (schema.Component, []bind.Input, e
 	return component, []bind.Input{resolved.input}, err
 }
 
-// notation is the rule that a color is CSS text in a picker's format, other
-// than hex, which Laravel for Go's hex_color rule checks.
+// Laravel for Go's hex_color rule checks the hex format.
 type notation struct {
 	format schema.ColorFormat
 }

@@ -36,9 +36,6 @@ func (c *TextColumn) SortCollation(collation Collation) *TextColumn {
 	return c
 }
 
-// matching records in table what column's WithoutSearchFolding,
-// SortCollation and SortNulls ask of the list's search and sorts, and
-// returns the problem of the first two on a column that isn't text.
 func matching(table *bind.Table, column bound, options columnOptions) error {
 	name, shown := column.base.Name, column.source
 	if options.nullsFirst {
@@ -85,10 +82,7 @@ func matching(table *bind.Table, column bound, options columnOptions) error {
 	return errors.Join(problems...)
 }
 
-// settled finishes the table's search and sorts once its columns are bound:
-// a searched column that isn't text matches its own text exactly, having no
-// case or accents to fold, and it returns a problem for each sort that a
-// cursor can't page by.
+// A searched column that isn't text matches its own text exactly, having no case or accents to fold.
 func settled(table *bind.Table) error {
 	for _, column := range table.Searchable {
 		if !slices.Contains(table.Text, column) && !slices.Contains(table.Exact, column) {

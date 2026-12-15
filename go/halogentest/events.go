@@ -51,8 +51,6 @@ func AssertSecurityEvent[E SecurityEvent](t testing.TB, events *eventtest.Fake, 
 	assertDispatched(t, "security", events, match)
 }
 
-// assertDispatched fails t unless events recorded an E that match accepts,
-// listing those that it recorded.
 func assertDispatched[E any](t testing.TB, kind string, events *eventtest.Fake, match func(E) bool) {
 	t.Helper()
 	recorded := events.Dispatched[E]()

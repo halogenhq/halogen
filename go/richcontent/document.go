@@ -8,21 +8,18 @@ import (
 	"strings"
 )
 
-// maxDepth is how deep a JSON document's nodes may nest, as Filament's
-// limit: deeper nodes are dropped.
+// As Filament's limit; deeper nodes are dropped.
 const maxDepth = 100
 
-// maxGridColumns is the most columns a grid takes.
 const maxGridColumns = 12
 
-// blocks are the nodes of TipTap's JSON document that the editor writes
-// without attributes, beside those whose attributes the sanitizer checks.
+// The nodes that the editor writes without attributes.
 var blocks = []string{
 	"doc", "blockquote", "bulletList", "listItem", "codeBlock", "horizontalRule", "lead", "details",
 	"detailsSummary", "detailsContent", "tableRow", "gridColumn",
 }
 
-// marks are the marks that the editor writes without attributes.
+// The marks that the editor writes without attributes.
 var marks = []string{"bold", "italic", "underline", "strike", "code", "subscript", "superscript", "highlight", "small"}
 
 var alignments = []string{"start", "center", "end", "justify"}
@@ -228,8 +225,6 @@ func sanitizeMark(mark map[string]any, rules *Rules) map[string]any {
 	return clean
 }
 
-// scalarAttributes returns the attributes of given that allowed names,
-// whose values are strings, numbers or booleans.
 func scalarAttributes(given map[string]any, allowed []string) map[string]any {
 	kept := map[string]any{}
 	for _, name := range allowed {

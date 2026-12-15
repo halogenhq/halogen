@@ -49,7 +49,6 @@ type Changes struct {
 	IsDefault *bool
 }
 
-// row is a view as the table keeps it.
 type row struct {
 	ID        string
 	UserID    string
@@ -59,13 +58,10 @@ type row struct {
 	IsDefault bool
 }
 
-// list is the query of the views of the list resource in scope, a panel's
-// path, with its tenant's key under a tenant.
 func (v *Views) list(scope, resource string) *db.Query {
 	return db.Table(v.table).WhereEq("panel", scope).WhereEq("resource", resource)
 }
 
-// mine is the query of user's own views of the list.
 func (v *Views) mine(user, scope, resource string) *db.Query {
 	return v.list(scope, resource).WhereEq("user_id", user)
 }
@@ -178,20 +174,17 @@ func (v *Views) Delete(ctx context.Context, user, scope, resource, id string) (b
 	return rows > 0, err
 }
 
-// clearDefault takes the default off user's views of the list, which a view
-// that becomes their default takes the place of.
 func (v *Views) clearDefault(ctx context.Context, user, scope, resource string) error {
 	_, err := v.mine(user, scope, resource).WhereEq("is_default", true).Update(ctx, db.Values{"is_default": false})
 
 	return err
 }
 
-// now is the time that a write stamps, to the connection's precision.
+// To the connection's precision.
 func (v *Views) now(ctx context.Context) time.Time {
 	return date.Now(ctx).UTC().Truncate(db.From(ctx).TimePrecision())
 }
 
-// view returns r as user sees it.
 func (r row) view(user string) schema.SavedView {
 	return schema.SavedView{
 		ID:        r.ID,

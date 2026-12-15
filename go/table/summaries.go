@@ -18,8 +18,6 @@ type Summarizer interface {
 	summary() summary
 }
 
-// summary is what a Summarizer keeps: what it computes, and its label and
-// locale.
 type summary struct {
 	kind     schema.SummaryKind
 	label    string
@@ -28,8 +26,6 @@ type summary struct {
 	problem  error
 }
 
-// summarizer is what every summary shares, over the summary type S, which
-// each setter returns.
 type summarizer[S any] struct {
 	self S
 	s    summary
@@ -116,8 +112,6 @@ func (c *TextColumn) Summarize(summarizers ...Summarizer) *TextColumn {
 	return c
 }
 
-// bindSummaries returns the column's summaries over field, a column of the
-// model, for the table's schema and for the list that computes them.
 func (c *TextColumn) bindSummaries(field bind.Field) ([]schema.Summarizer, []bind.Summary, error) {
 	if len(c.summaries) == 0 {
 		return nil, nil, nil
@@ -164,12 +158,10 @@ func (c *TextColumn) bindSummaries(field bind.Field) ([]schema.Summarizer, []bin
 	return summarizers, summaries, errors.Join(problems...)
 }
 
-// isNumber reports whether t holds an integer or a float.
 func isNumber(t reflect.Type) bool {
 	return isInteger(t) || t.Kind() == reflect.Float32 || t.Kind() == reflect.Float64
 }
 
-// isInteger reports whether t holds an integer.
 func isInteger(t reflect.Type) bool {
 	switch t.Kind() {
 	case reflect.Int, reflect.Int8, reflect.Int16, reflect.Int32, reflect.Int64,

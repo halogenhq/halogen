@@ -23,8 +23,6 @@ type SubNavigation[M any, U auth.Authenticatable] struct {
 	items []subPage[U]
 }
 
-// subPage is an item of a record's sub-navigation: the View page, the edit
-// page, a record page or a nested resource's list.
 type subPage[U auth.Authenticatable] struct {
 	key      string
 	page     anyRecordPage[U]
@@ -77,8 +75,6 @@ func (r *Resource[M, U]) RecordSubNavigation(navigation *SubNavigation[M, U]) *R
 	return r
 }
 
-// recordPages returns the record pages that the resource's sub-navigation
-// lists.
 func (r *Resource[M, U]) recordPages() []anyRecordPage[U] {
 	if r.subNavigation == nil {
 		return nil
@@ -93,7 +89,6 @@ func (r *Resource[M, U]) recordPages() []anyRecordPage[U] {
 	return pages
 }
 
-// subPages returns the items of the resource's record sub-navigation.
 func (r *Resource[M, U]) subPages() []subPage[U] {
 	if r.subNavigation == nil {
 		return nil
@@ -102,9 +97,6 @@ func (r *Resource[M, U]) subPages() []subPage[U] {
 	return r.subNavigation.items
 }
 
-// subNavigationProblems returns what keeps the resource's sub-navigation
-// from booting: a page listed twice, a record page's own problems, and a
-// resource that doesn't nest under it.
 func (r *Resource[M, U]) subNavigationProblems() []error {
 	var problems, seen []string
 	var errs []error
@@ -142,9 +134,6 @@ func (r *Resource[M, U]) subNavigationProblems() []error {
 	return errs
 }
 
-// recordSubNavigation returns the items of the resource's sub-navigation on
-// record, whose route key is key, that the user may open, with the page at
-// active, view, edit, a record page's slug or a nested resource's, marked.
 func (pg *resourcePages[U]) recordSubNavigation(r *web.Request, record any, key, active string) ([]schema.SubNavigationItem, error) {
 	base := pg.panel.base(r) + "/" + pg.resource.Labels().Slug + "/" + url.PathEscape(key)
 	can := func(ability schema.RecordAbility) (bool, error) {

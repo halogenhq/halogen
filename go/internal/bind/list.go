@@ -250,30 +250,24 @@ type RelatedColumn struct {
 	Exact bool
 }
 
-// relatedAlias names the related table in a related column's subquery, so
-// that a relationship to the list's own model reads its own rows.
+// A relationship to the list's own model reads its own rows through the alias.
 const relatedAlias = "halogen_related"
 
-// where returns the subquery's condition that joins the related row to the
-// list's.
 func (c RelatedColumn) where(d db.Dialect) string {
 	return d.Quote(relatedAlias+"."+c.Key) + " = " + d.Quote(c.Owner+"."+c.ForeignKey)
 }
 
-// value returns the scalar subquery of the related record's column.
 func (c RelatedColumn) value() *db.Query {
 	return db.Table(c.Table+" as "+relatedAlias).
 		Select(relatedAlias+"."+c.Column).
 		WhereColumn(relatedAlias+"."+c.Key, "=", c.Owner+"."+c.ForeignKey)
 }
 
-// valueSQL returns value's subquery as SQL, which a sort collates.
+// A sort collates it.
 func (c RelatedColumn) valueSQL(d db.Dialect) string {
 	return "(select " + d.Quote(relatedAlias+"."+c.Column) + " from " + d.Quote(c.Table+" as "+relatedAlias) + " where " + c.where(d) + ")"
 }
 
-// held returns the scalar subquery that is 1 when the record relates a
-// record whose column holds a value, and 0 otherwise.
 func (c RelatedColumn) held() *db.Query {
 	return db.Table(c.Table+" as "+relatedAlias).
 		SelectRaw("count(*)").
@@ -306,8 +300,7 @@ type Searched struct {
 	Table, Key string
 }
 
-// maxSearchLength and maxSearchTerms bound what one search asks of the
-// database, as Rust's MAX_SEARCH_LENGTH and MAX_SEARCH_TERMS do.
+// What one search asks of the database at most, as Rust's MAX_SEARCH_LENGTH and MAX_SEARCH_TERMS.
 const (
 	maxSearchLength = 1000
 	maxSearchTerms  = 50
@@ -347,8 +340,6 @@ func Search[M any](ctx context.Context, b *model.Builder[M], searched Searched, 
 	return containsSearch(ctx, b, searched, words), false, nil
 }
 
-// containsSearch keeps b's records that contain each of words in one of
-// searched's columns, through a trigram index in Trigram mode.
 func containsSearch[M any](ctx context.Context, b *model.Builder[M], searched Searched, words []string) *model.Builder[M] {
 	if len(searched.Columns)+len(searched.Related) == 0 {
 		return b
@@ -378,12 +369,7 @@ func containsSearch[M any](ctx context.Context, b *model.Builder[M], searched Se
 	return b
 }
 
-// fullTextSearch keeps b's records whose full-text columns hold every one
-// of words in the model's full-text index, or that match each word in
-// another of searched's columns: a relationship's, a value's such as the
-// key's, or a text column that the search doesn't fold. MySQL's and
-// MariaDB's index may hold none of the words, as with stop words alone,
-// which then match in those other columns alone.
+// MySQL's and MariaDB's index may hold none of the words, as with stop words alone, which then match elsewhere.
 func fullTextSearch[M any](ctx context.Context, b *model.Builder[M], searched Searched, words []string) (*model.Builder[M], error) {
 	var others []Field
 	for _, name := range searched.Columns {
@@ -417,8 +403,8 @@ func fullTextSearch[M any](ctx context.Context, b *model.Builder[M], searched Se
 	return b, err
 }
 
-// A word that can't match outside the index rules out this entire branch.
-// Even a redundant OR can keep the planner from using the full-text index.
+// A word that can't match outside the index rules out this entire branch. Even a redundant OR can keep the
+// planner from using the full-text index.
 func otherMatches[M any](ctx context.Context, base *model.Builder[M], columns []Field, related []RelatedColumn, words []string) (*model.Builder[M], error) {
 	b := base
 	for _, word := range words {
@@ -480,10 +466,7 @@ func matchWord[M any](ctx context.Context, b *model.Builder[M], columns []Field,
 	return b, matched, nil
 }
 
-// fullText returns the db.FullText search of words in searched's full-text
-// columns on PostgreSQL, MySQL and MariaDB, in the table's text search
-// configuration on PostgreSQL, and false on SQLite, and when MySQL's index
-// holds none of the words.
+// False on SQLite, whose index fullTextMatch reads, and when MySQL's index holds none of the words.
 func fullText(ctx context.Context, searched Searched, words []string) (db.FullText, bool) {
 	search := db.FullText{Columns: searched.FullText, Language: searched.Language}
 	switch db.From(ctx).Dialect() {
@@ -498,9 +481,6 @@ func fullText(ctx context.Context, searched Searched, words []string) (db.FullTe
 	return search, search.Terms != ""
 }
 
-// fullTextMatch returns the condition that the model's FTS5 table on SQLite
-// holds every one of words in searched's full-text columns alone, with the
-// query that it binds, and false on another engine.
 func fullTextMatch(ctx context.Context, searched Searched, words []string) (string, any, bool) {
 	d := db.From(ctx).Dialect()
 	if d != db.SQLite {
@@ -537,9 +517,6 @@ func Relevance[M any](ctx context.Context, b *model.Builder[M], searched Searche
 		fulltext.FTS5(searched.FullText, words))
 }
 
-// engineSearch keeps b's records whose keys the model's search engine finds
-// for search, up to fulltext.MaxEngineResults of them, and reports whether
-// it found more.
 func engineSearch[M any](ctx context.Context, b *model.Builder[M], searched Searched, text string) (*model.Builder[M], bool, error) {
 	keys, err := laravelsearch.Query[M](strings.TrimSpace(text)).Limit(fulltext.MaxEngineResults + 1).Keys(ctx)
 	if err != nil {
@@ -550,10 +527,7 @@ func engineSearch[M any](ctx context.Context, b *model.Builder[M], searched Sear
 	return b.WhereIn(searched.Table+"."+searched.Key, keys[:min(len(keys), fulltext.MaxEngineResults)]), capped, nil
 }
 
-// searchTerms returns the terms of search that a record must each match:
-// its words, with a quoted phrase, as in `"rust release" notes`, as one
-// term. The search is cut to maxSearchLength characters, and one of more
-// than maxSearchTerms terms is searched for as a whole.
+// A quoted phrase is one term, and a search of more than maxSearchTerms terms is one term as a whole.
 func searchTerms(search string) []string {
 	search = strings.TrimSpace(search)
 	if runes := []rune(search); len(runes) > maxSearchLength {
@@ -587,17 +561,14 @@ func OrderBy[M any](ctx context.Context, b *model.Builder[M], column string, des
 	return order(ctx, b, column, ordering{nullable: true, text: true}, descending)
 }
 
-// ordering is how a sort orders a column beyond its direction (D41).
+// How a sort orders a column beyond its direction (D41).
 type ordering struct {
-	// nullable orders the records without a value apart from the others:
-	// first when nullsFirst, or else last.
+	// Orders the records without a value apart from the others: first when nullsFirst, or else last.
 	nullable, nullsFirst bool
-	// text compares the column's text in a collation: by code point when
-	// binary, or else alphabetically, upper and lower case together.
+	// Compares the text by code point when binary, or else alphabetically, upper and lower case together.
 	text, binary bool
 }
 
-// order orders b's records by column as o says, in either direction.
 func order[M any](ctx context.Context, b *model.Builder[M], column string, o ordering, descending bool) *model.Builder[M] {
 	d := db.From(ctx).Dialect()
 	if o.nullable {
@@ -617,10 +588,7 @@ func order[M any](ctx context.Context, b *model.Builder[M], column string, o ord
 	return b.OrderBy(column)
 }
 
-// orderByRelated orders b's records by column, a column of the records
-// that they relate, as o says, as [order] orders a column of their own: the
-// records that relate none, or one without a value, last in both
-// directions unless o puts them first, and its text in its collation.
+// The records that relate none, or one without a value, are last in both directions unless o puts them first.
 func orderByRelated[M any](ctx context.Context, b *model.Builder[M], column RelatedColumn, o ordering, descending bool) *model.Builder[M] {
 	if o.nullsFirst {
 		b = b.OrderBySub(column.held())

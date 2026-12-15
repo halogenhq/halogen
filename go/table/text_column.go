@@ -38,11 +38,9 @@ type TextColumn struct {
 	newTab       bool
 }
 
-// formatter gives a text column its format's setters, under a name that
-// its type doesn't export.
+// Its own name keeps the embedded setters' type unexported.
 type formatter = textformat.Formatter[*TextColumn]
 
-// newTextColumn returns a column over ptr, a pointer to the probe's field.
 func newTextColumn(ptr any) *TextColumn {
 	c := &TextColumn{}
 	c.column = newColumn(c, ptr)
@@ -382,7 +380,6 @@ func (c *TextColumn) bind(probe *bind.Probe) (bound, error) {
 	return column, errors.Join(problems...)
 }
 
-// isText reports whether t, a column's type, holds text.
 func isText(t reflect.Type) bool {
 	if t.Kind() == reflect.Pointer {
 		t = t.Elem()
@@ -391,7 +388,6 @@ func isText(t reflect.Type) bool {
 	return t.Kind() == reflect.String
 }
 
-// isMoment reports whether a column of type t holds an instant or a date.
 func isMoment(t reflect.Type) bool {
 	if t.Kind() == reflect.Pointer {
 		t = t.Elem()
@@ -400,9 +396,6 @@ func isMoment(t reflect.Type) bool {
 	return t == reflect.TypeFor[time.Time]() || t == reflect.TypeFor[date.Date]()
 }
 
-// requestTexts returns the catalog's labels of the column's texts, its
-// format's prefix and suffix among them, which each request reads in its
-// locale.
 func (c *TextColumn) requestTexts() texts {
 	own := maps.Clone(c.texts)
 	for prop, label := range textformat.Texts(&c.formatter) {

@@ -17,28 +17,20 @@ import (
 	"halogenhq.dev/halogen/schema"
 )
 
-// visibility is where a layout or a content component shows: the pages that
-// hide it, the conditions that show or hide it and the users whom its
-// layouts' VisibleFor show it to, which the components that a layout holds
-// take on, so that a field that its layout hides submits nothing. It
-// carries what the form's components change for each request as the form
-// binds.
+// What a layout holds takes it on, so that a field that its layout hides submits nothing.
 type visibility struct {
 	hiddenOn    []schema.Operation
 	visibleWhen *schema.Expr
 	hiddenWhen  *schema.Expr
 	visibleFor  []func(ctx context.Context) (bool, error)
-	// visibleOn are the checks of its layouts' VisibleFunc over the record
-	// that an infolist shows.
+	// The checks of its layouts' VisibleFunc over the record that an infolist shows.
 	visibleOn []func(record any) bool
 	adjusting *adjusting
-	// lazy is the key of the lazy section that holds the component, and
-	// infolist whether an infolist holds it rather than a form.
+	// lazy is the key of the lazy section around the component, and infolist is false in a form.
 	lazy     string
 	infolist bool
 }
 
-// within adds outer, the visibility of the layout that holds the component.
 func (v visibility) within(outer visibility) visibility {
 	return visibility{
 		hiddenOn:    appendNew(slices.Clone(v.hiddenOn), outer.hiddenOn...),
@@ -60,8 +52,6 @@ func (v visibility) schema() schema.Visibility {
 	return schema.Visibility{HiddenOn: v.hiddenOn, VisibleWhen: v.visibleWhen, HiddenWhen: v.hiddenWhen}
 }
 
-// joined returns the one expression of exprs, or an op of their operands,
-// with an operand of op spread into its own: nil without any.
 func joined(op schema.ExprOp, exprs ...*schema.Expr) *schema.Expr {
 	var operands []schema.Expr
 	for _, expr := range exprs {
@@ -83,8 +73,6 @@ func joined(op schema.ExprOp, exprs ...*schema.Expr) *schema.Expr {
 	return &schema.Expr{Op: op, Exprs: operands}
 }
 
-// bindWithin binds the field inside layouts whose visibility is outer: it is
-// hidden on their pages too, and while their conditions hide them.
 func (f *field[F]) bindWithin(probe *bind.Probe, outer visibility) (schema.Component, []bind.Input, error) {
 	binder, ok := any(f.self).(interface {
 		bind(probe *bind.Probe) (schema.Component, []bind.Input, error)
@@ -104,9 +92,6 @@ func (f *field[F]) bindWithin(probe *bind.Probe, outer visibility) (schema.Compo
 	return component, inputs, errors.Join(err, shownErr)
 }
 
-// shownWithin hides component, with inputs, the fields that it binds, on the
-// pages of outer, the visibility of the layouts that hold it, and while
-// outer's conditions hide them.
 func shownWithin(component schema.Component, inputs []bind.Input, outer visibility) (schema.Component, []bind.Input, error) {
 	if outer.isZero() {
 		return component, inputs, nil
@@ -135,7 +120,6 @@ func shownWithin(component schema.Component, inputs []bind.Input, outer visibili
 	return component, inputs, nil
 }
 
-// setProps writes each of props that holds a value into component's props.
 func setProps(component *schema.Component, props map[string]any) error {
 	for key, value := range props {
 		data, err := json.Marshal(value)
@@ -150,9 +134,6 @@ func setProps(component *schema.Component, props map[string]any) error {
 	return nil
 }
 
-// bindChildren binds a layout's components inside outer, the layout's own
-// visibility within its layouts', and returns their schemas and the inputs
-// of their fields. what names the layout in a problem.
 func bindChildren(probe *bind.Probe, outer visibility, what string, components []Component) ([]schema.Component, []bind.Input, error) {
 	children := []schema.Component{}
 	var inputs []bind.Input
@@ -174,8 +155,6 @@ func bindChildren(probe *bind.Probe, outer visibility, what string, components [
 	return children, inputs, errors.Join(problems...)
 }
 
-// gate marks child, the bound component, with the VisibleFor of component,
-// a layout, which leaves it out of the form for the users it doesn't allow.
 func gate(child *schema.Component, component any, outer visibility) {
 	gated, ok := component.(interface {
 		audienceCheck() (func(ctx context.Context) (bool, error), func(record any) bool)
@@ -188,23 +167,16 @@ func gate(child *schema.Component, component any, outer visibility) {
 	}
 }
 
-// audience is the users whom a layout's VisibleFor shows it to, and the
-// records that its VisibleFunc shows it on.
 type audience struct {
 	visibleFor   func(ctx context.Context) (bool, error)
 	visibleOn    func(record any) bool
 	visibleModel reflect.Type
 }
 
-// audienceCheck returns the checks of the layout's VisibleFor and its
-// VisibleFunc, or nil.
 func (a *audience) audienceCheck() (func(ctx context.Context) (bool, error), func(record any) bool) {
 	return a.visibleFor, a.visibleOn
 }
 
-// restrict adds the layout's VisibleFor and VisibleFunc to shown, its
-// visibility, for the components that it holds, and fails on a VisibleFunc
-// outside an infolist or over another model than probe's.
 func (a *audience) restrict(probe *bind.Probe, shown visibility, what string) (visibility, error) {
 	if a.visibleFor != nil {
 		shown.visibleFor = append(slices.Clone(shown.visibleFor), a.visibleFor)
@@ -223,14 +195,10 @@ func (a *audience) restrict(probe *bind.Probe, shown visibility, what string) (v
 	return shown, nil
 }
 
-// allows returns the check of ability, a policy's function without a
-// record.
 func allows[U any](ability func() auth.Ability[U]) func(ctx context.Context) (bool, error) {
 	return func(ctx context.Context) (bool, error) { return auth.Can(ctx, ability()) }
 }
 
-// layout is what a layout that takes a place in its parent's grid adds to
-// placed: the users whom its VisibleFor shows it to.
 type layout[C any] struct {
 	placed[C]
 	audience
@@ -264,8 +232,6 @@ func (l *layout[C]) visibility(probe *bind.Probe, outer visibility, what string)
 	return restricted, errors.Join(err, restrictErr)
 }
 
-// pane is what a step of a wizard or a tab adds to shown: the users whom its
-// VisibleFor shows it to.
 type pane[C any] struct {
 	shown[C]
 	audience
@@ -295,9 +261,6 @@ func (p *pane[C]) visibility(probe *bind.Probe, outer visibility, what string) (
 	return restricted, errors.Join(err, restrictErr)
 }
 
-// shown is what every layout and content component shares: the pages and the
-// conditions that hide it. A component type embeds it over itself, C, which
-// each setter returns.
 type shown[C any] struct {
 	self        C
 	hiddenOn    []schema.Operation
@@ -329,8 +292,6 @@ func (s *shown[C]) HiddenWhen(expression *Expression) C {
 	return s.self
 }
 
-// visibility resolves the component's own visibility over probe, within
-// outer.
 func (s *shown[C]) visibility(probe *bind.Probe, outer visibility, what string) (visibility, error) {
 	own := visibility{hiddenOn: s.hiddenOn}
 	var problems []error
@@ -357,8 +318,6 @@ func (s *shown[C]) visibility(probe *bind.Probe, outer visibility, what string) 
 	return own.within(outer), errors.Join(problems...)
 }
 
-// placed is what a component that takes a place in its parent's grid adds
-// to shown: the columns it spans and where it starts and sits.
 type placed[C any] struct {
 	shown[C]
 
@@ -406,8 +365,6 @@ func (p *placed[C]) ColumnOrder(order schema.Responsive[int]) C {
 	return p.self
 }
 
-// builtin converts a layout's schema into the open component that a form
-// carries.
 func builtin(component schema.BuiltinComponent, inputs []bind.Input, problems ...error) (schema.Component, []bind.Input, error) {
 	converted, err := schema.ComponentOf(component)
 

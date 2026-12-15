@@ -12,8 +12,7 @@ import (
 )
 
 const (
-	// minColumnWidth and maxColumnWidth are the widths in pixels that a
-	// saved view's column takes at least and at most.
+	// In pixels.
 	minColumnWidth = 48
 	maxColumnWidth = 960
 )
@@ -84,16 +83,12 @@ func ViewQuery(raw string, table *Table) string {
 	return strings.Join(pairs, "&")
 }
 
-// groupNamed reports whether raw's group names a group, which the table may
-// not offer, rather than none.
 func groupNamed(raw string) bool {
 	values, _ := url.ParseQuery(raw)
 
 	return slices.ContainsFunc(values["group"], func(value string) bool { return strings.TrimSpace(value) != "" })
 }
 
-// sortParam returns levels as a sort's query value, each column led by -
-// when it descends.
 func sortParam(levels []schema.SortLevel) string {
 	names := make([]string, len(levels))
 	for i, level := range levels {
@@ -106,9 +101,6 @@ func sortParam(levels []schema.SortLevel) string {
 	return strings.Join(names, ",")
 }
 
-// filterPairs adds the query string's pairs of a filter's value under
-// prefix: its value, each of its values under prefix[], or each of its
-// fields under prefix[key].
 func filterPairs(prefix string, value schema.FilterValue, add func(key, value string)) {
 	switch {
 	case value.Fields != nil:

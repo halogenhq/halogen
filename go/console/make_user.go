@@ -24,7 +24,6 @@ type MakeUser[U auth.Authenticatable] struct {
 	user newUser
 }
 
-// newUser is what make:halogen-user writes of the user.
 type newUser struct {
 	name, email, password string
 	verified              bool
@@ -59,8 +58,6 @@ func (m *MakeUser[U]) Run(ctx context.Context, c *console.Console) error {
 	return nil
 }
 
-// values asks for what the flags leave out, and sets the user's columns of
-// record from it, the password hashed.
 func (u *newUser) values(ctx context.Context, c *console.Console, record reflect.Value) (map[string]any, error) {
 	columns := map[string][]int{}
 	for _, field := range db.Fields(record.Type()) {
@@ -122,8 +119,6 @@ func (u *newUser) values(ctx context.Context, c *console.Console, record reflect
 	return values, nil
 }
 
-// set sets field, a column of the user, to value, through a pointer for a
-// nullable column.
 func set(field reflect.Value, value any) error {
 	v := reflect.ValueOf(value)
 	if field.Kind() == reflect.Pointer && v.Type().AssignableTo(field.Type().Elem()) {

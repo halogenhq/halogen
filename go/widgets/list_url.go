@@ -21,8 +21,6 @@ type ListURL[M any] struct {
 	problems []error
 }
 
-// listed is a resource of the model M, such as a *halogen.Resource[M, U],
-// whose list and records have URLs.
 type listed[M any] interface {
 	IndexURL(ctx context.Context) (string, error)
 	EditURL(ctx context.Context, record *M) (string, error)
@@ -84,9 +82,6 @@ func (l *ListURL[M]) URL(ctx context.Context) (string, error) {
 	return index + "?" + strings.Join(query, "&"), nil
 }
 
-// queryPairs returns the query string's pairs that set value under key:
-// one pair for a value, a key[] pair for each value of a list, and a
-// key[field] key for each field, in the fields' order.
 func queryPairs(key string, value schema.FilterValue) [][2]string {
 	switch {
 	case value.Fields != nil:

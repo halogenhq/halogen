@@ -34,17 +34,10 @@ import (
 	"halogenhq.dev/halogen/schema"
 )
 
-// recordLocks is a resource whose runs read a record again, locked, to
-// compare its version with the one the page showed.
 type recordLocks interface {
-	// recordVersion returns record's version, as its edit page shows it.
 	recordVersion(ctx context.Context, record any) (schema.RecordVersion, error)
-	// lockRecord reads record again within the resource's scope, locked
-	// for update in ctx's transaction.
 	lockRecord(ctx context.Context, record any) (any, error)
-	// matchingKeys returns the route keys of the records that query
-	// matches but except, in key order, and false when they are more than
-	// most.
+	// In key order, without except, and false when they are more than most.
 	matchingKeys(ctx context.Context, query schema.TableQuery, except []string, most int) ([]string, bool, error)
 }
 
@@ -103,8 +96,6 @@ func (r *Resource[M, U]) matchingKeys(ctx context.Context, query schema.TableQue
 	return keys, len(keys) <= most, nil
 }
 
-// placed returns the resource's actions in place, or the defaults of a
-// resource that declares none of its own.
 func (pg *resourcePages[U]) placed(place actionPlace) []bind.ActionItem {
 	placed := defaultActions()[place]
 	if lists, ok := pg.resource.(actionLists); ok {
@@ -117,8 +108,6 @@ func (pg *resourcePages[U]) placed(place actionPlace) []bind.ActionItem {
 	return placed
 }
 
-// recordAction returns the action named name that a record offers on the
-// list's rows or in a record page's header.
 func (pg *resourcePages[U]) recordAction(name string) (*bind.Action, bool) {
 	for _, place := range []actionPlace{placeRecord, placeEditHeader, placeViewHeader} {
 		if action, ok := findAction(pg.placed(place), name); ok && action.Kind != bind.ActionPage {
@@ -132,8 +121,6 @@ func (pg *resourcePages[U]) recordAction(name string) (*bind.Action, bool) {
 	return nil, false
 }
 
-// recordLessAction returns the action named name that runs on no record, in
-// a page's header or the table's toolbar.
 func (pg *resourcePages[U]) recordLessAction(name string) (*bind.Action, bool) {
 	for _, place := range []actionPlace{placeIndexHeader, placeCreateHeader, placeEditHeader, placeViewHeader, placeToolbar} {
 		// Export and Import open their dialogs, which post to their own routes.
@@ -145,8 +132,6 @@ func (pg *resourcePages[U]) recordLessAction(name string) (*bind.Action, bool) {
 	return nil, false
 }
 
-// recordLessStates returns what each action of places that runs on no
-// record is for the user, by name.
 func (pg *resourcePages[U]) recordLessStates(r *web.Request, places ...actionPlace) (map[string]schema.RecordActionState, error) {
 	states := map[string]schema.RecordActionState{}
 	for _, place := range places {
@@ -167,11 +152,7 @@ func (pg *resourcePages[U]) recordLessStates(r *web.Request, places ...actionPla
 	return states, nil
 }
 
-// authorizeAction checks whether the user may run action on record: a
-// built-in by the resource's policy, any other by its own Authorize. In a
-// relation manager, Detach and Dissociate need the related policy's Update,
-// as any other action does beside its own Authorize, since each changes the
-// record.
+// In a relation manager, Detach and Dissociate change the record, so they need the related policy's Update.
 func (pg *resourcePages[U]) authorizeAction(r *web.Request, action *bind.Action, record any) error {
 	if action.Builtin == bind.BuiltinReplicate {
 		if _, ok := pg.resource.(replicates); !ok {
@@ -214,9 +195,6 @@ func (pg *resourcePages[U]) authorizeAction(r *web.Request, action *bind.Action,
 	return pg.resource.authorize(r, ability, record)
 }
 
-// actionState returns what action is on record for the user, as the page
-// receives it, or nil when the record hides it, with its trigger's style on
-// record and the badge that it reads for the user.
 func (pg *resourcePages[U]) actionState(r *web.Request, action *bind.Action, record any) (*schema.RecordActionState, error) {
 	state, err := pg.triggerState(r, action, record)
 	if state == nil || err != nil {
@@ -235,12 +213,7 @@ func (pg *resourcePages[U]) actionState(r *web.Request, action *bind.Action, rec
 	return state, nil
 }
 
-// triggerState returns whether action shows on record for the user, and
-// how: hidden when its VisibleFunc says so, or when the policy denies it,
-// unless the action shows the denial's message, or its
-// AuthorizationMessage, as a tooltip or a toast; disabled when its
-// DisabledFunc says so. A URL action shows where it leads, and is hidden on
-// a record whose URL isn't one that the panel opens.
+// An action that the policy denies is hidden, unless it shows the denial's message as a tooltip or a toast.
 func (pg *resourcePages[U]) triggerState(r *web.Request, action *bind.Action, record any) (*schema.RecordActionState, error) {
 	if pg.panel.accounts.IsGuestRead(r) {
 		return nil, nil
@@ -293,8 +266,6 @@ func (pg *resourcePages[U]) triggerState(r *web.Request, action *bind.Action, re
 	return state, nil
 }
 
-// actionStates returns what each action of items is on record, by name,
-// with the record's version for the actions that require it.
 func (pg *resourcePages[U]) actionStates(r *web.Request, items []bind.ActionItem, record any) (map[string]schema.RecordActionState, error) {
 	states := map[string]schema.RecordActionState{}
 	for _, action := range bind.Actions(items) {
@@ -325,8 +296,6 @@ func (pg *resourcePages[U]) actionStates(r *web.Request, items []bind.ActionItem
 	return states, nil
 }
 
-// bulkNames returns the toolbar's actions that record allows: those that it
-// shows enabled, whose policy allows them.
 func (pg *resourcePages[U]) bulkNames(r *web.Request, record any) ([]string, error) {
 	names := []string{}
 	for _, action := range bind.Actions(pg.placed(placeToolbar)) {
@@ -345,8 +314,6 @@ func (pg *resourcePages[U]) bulkNames(r *web.Request, record any) ([]string, err
 	return names, nil
 }
 
-// allows reports whether the user may run action on record: it shows there,
-// enabled, and its policy allows it.
 func (pg *resourcePages[U]) allows(r *web.Request, action *bind.Action, record any) (bool, error) {
 	if (action.Visible != nil && !action.Visible(r, record)) || (action.Disabled != nil && action.Disabled(r, record)) {
 		return false, nil
@@ -355,8 +322,6 @@ func (pg *resourcePages[U]) allows(r *web.Request, action *bind.Action, record a
 	return isAllowed(pg.authorizeAction(r, action, record))
 }
 
-// recordURL returns the path of record's View page, or its edit page for
-// the built-in Edit.
 func (pg *resourcePages[U]) recordURL(r *web.Request, builtin bind.Builtin, record any) (string, error) {
 	key, err := pg.resource.routeKeyOf(record)
 	if err != nil {
@@ -380,19 +345,6 @@ func (pg *resourcePages[U]) recordURL(r *web.Request, builtin bind.Builtin, reco
 	return parsed.RequestURI(), nil
 }
 
-// action runs a record's action, POST {record}/actions/{action}, with the
-// modal's input as the body: the built-in Delete deletes the record and goes
-// to the list, the built-in Edit and View go to its pages, and any other
-// action runs in a transaction, then shows its toast and goes where it
-// leads, or back. A precognitive run validates the modal's input and runs
-// nothing. An action that requires the record's version reads the
-// version that the page showed from the query string's version, and a
-// record that changed since is a 409, which shows as a danger toast. An
-// action that the record doesn't offer the user is a 403, an unknown action
-// or record a 404, invalid input a 422 and a run over the action's rate
-// limit a 429 with a toast that tells when to try again. Any other error of
-// the action's own that the user caused shows as a danger toast. A queued
-// action runs on the queue, as queue says.
 func (pg *resourcePages[U]) action(r *web.Request) *web.Response {
 	action, ok := pg.recordAction(r.PathValue("action"))
 	if !ok || action.Kind == bind.ActionURL {
@@ -452,13 +404,7 @@ func (pg *resourcePages[U]) action(r *web.Request) *web.Response {
 	return pg.respondWithUndo(r, action, result, key)
 }
 
-// run runs action on record with input, once the user may: it counts the
-// run against the action's rate limit, stores the modal's uploads and runs
-// the action in a transaction, or for an action that requires the
-// version on the record read again and locked in one. A download's run
-// holds no transaction, since its file streams once the run has returned,
-// and checks the version in one of its own. It returns the response of a
-// run that failed.
+// A download's run holds no transaction, since its file streams once the run has returned.
 func (pg *resourcePages[U]) run(r *web.Request, action *bind.Action, key string, record, input any) (*bind.Result, *web.Response) {
 	slug := pg.resource.Labels().Slug
 	if err := pg.throttle(r, action.RateLimit, slug+"|"+action.Schema.Name+"|"+key); err != nil {
@@ -507,8 +453,6 @@ func (pg *resourcePages[U]) run(r *web.Request, action *bind.Action, key string,
 	return result, nil
 }
 
-// pendingDownload is a download action's run that a user checked and
-// hasn't downloaded yet, which its one-time link names.
 type pendingDownload struct {
 	Owner    string         `json:"owner"`
 	Resource string         `json:"resource"`
@@ -518,16 +462,13 @@ type pendingDownload struct {
 	Version  string         `json:"version,omitzero"`
 }
 
-// downloadLifetime is how long a download action's link works.
 const downloadLifetime = 5 * time.Minute
 
 func downloadKey(token string) string {
 	return "halogen.actions.download:" + token
 }
 
-// claimOnce claims the one-time link whose pending entry is key, kept for
-// lifetime, or fails with a 404 when a visit claimed it before: the cache
-// adds the claim atomically, so of visits at the same time only one goes on.
+// claimOnce adds the claim atomically, so of visits at the same time only one goes on.
 func claimOnce(ctx context.Context, key string, lifetime time.Duration) error {
 	claimed, err := cache.Add(ctx, key+":claimed", true, lifetime)
 	switch {
@@ -540,9 +481,6 @@ func claimOnce(ctx context.Context, key string, lifetime time.Duration) error {
 	return cache.Forget(ctx, key)
 }
 
-// pendDownload answers a download action's run, whose input is valid, with
-// a full page load of a one-time link for the user, where the action runs
-// and streams its file while the page stays.
 func (pg *resourcePages[U]) pendDownload(r *web.Request, action *bind.Action, key string) *web.Response {
 	body, err := r.JSON[map[string]jsontext.Value]()
 	if err != nil {
@@ -566,14 +504,7 @@ func (pg *resourcePages[U]) pendDownload(r *web.Request, action *bind.Action, ke
 	return inertia.Location(location)
 }
 
-// actionDownload runs a download action that action checked, and streams
-// its file: GET {record}/action-downloads/{token}, behind a valid
-// signature. The link works once, for the user who ran the action: a
-// second visit, another user's or one through another resource's or
-// record's URL is a 404. The
-// record is read again, and the action authorized, throttled and run as
-// action runs one, before the first byte. An action that answers without
-// a file is a 500.
+// The link works once, for the user who ran the action, and what it runs is authorized and throttled again.
 func (pg *resourcePages[U]) actionDownload(r *web.Request) *web.Response {
 	if !r.HasValidSignature() {
 		return web.Abort(http.StatusForbidden)
@@ -625,17 +556,7 @@ func (pg *resourcePages[U]) actionDownload(r *web.Request) *web.Response {
 	return result.Download
 }
 
-// resourceAction runs an action that runs on no record, POST
-// actions/{action}, with the modal's input as the body, under the action's
-// Authorize, then shows its toast and goes where it leads, or back. The
-// list's header, the create page's, the toolbar's and the record pages'
-// actions that run on no record run here. No transaction holds the run,
-// whose action opens its own when its writes need one. A precognitive run
-// validates the modal's input and runs nothing. An action that the resource
-// offers nowhere is a 404, one that the page doesn't offer the user a 403,
-// invalid input a 422 and a run over the action's rate limit a 429; any
-// other error of the action's own that the user caused shows as a danger
-// toast.
+// No transaction holds the run: the action opens its own when its writes need one.
 func (pg *resourcePages[U]) resourceAction(r *web.Request) *web.Response {
 	action, ok := pg.recordLessAction(r.PathValue("action"))
 	if !ok {
@@ -672,8 +593,6 @@ func (pg *resourcePages[U]) resourceAction(r *web.Request) *web.Response {
 	return pg.panel.respond(r, result)
 }
 
-// delete deletes record, which the built-in Delete runs, and goes to the
-// list with a toast that says so.
 func (pg *resourcePages[U]) delete(r *web.Request, trace trace, record any) *web.Response {
 	var writes anyResource
 	err := trace.authorize(r, func(r *web.Request) (err error) {
@@ -696,9 +615,6 @@ func (pg *resourcePages[U]) delete(r *web.Request, trace trace, record any) *web
 	return pg.redirect(r, "index", "")
 }
 
-// withEditWrite returns r with the write that the rows' Edit puts in place
-// of the model's update, which a simple resource's or a relation manager's
-// edit modal saves through.
 func (pg *resourcePages[U]) withEditWrite(r *web.Request) *web.Request {
 	for _, action := range bind.Actions(pg.placed(placeRecord)) {
 		if action.Builtin == bind.BuiltinEdit && action.Save != nil {
@@ -709,8 +625,6 @@ func (pg *resourcePages[U]) withEditWrite(r *web.Request) *web.Request {
 	return r
 }
 
-// offers checks that record offers action to the user: a 403 for one that
-// it hides or disables, with the policy's denial when that is why.
 func (pg *resourcePages[U]) offers(r *web.Request, action *bind.Action, record any) error {
 	if (action.Visible != nil && !action.Visible(r, record)) || (action.Disabled != nil && action.Disabled(r, record)) {
 		return web.Errorf(http.StatusForbidden, "Forbidden")
@@ -720,9 +634,6 @@ func (pg *resourcePages[U]) offers(r *web.Request, action *bind.Action, record a
 	return pg.panel.accounts.CheckAction(r, action.Schema, pg.authorizeAction(r, action, record), precognitive)
 }
 
-// runTransaction runs run in a database transaction, which a run that
-// compares the record's version needs for its lock, or else as the panel
-// runs its writes.
 func (pg *resourcePages[U]) runTransaction(r *web.Request, locks bool, run func(r *web.Request) error) error {
 	// A store's record has no row to lock.
 	if !locks || pg.resource != nil && pg.resource.isStored() {
@@ -732,10 +643,7 @@ func (pg *resourcePages[U]) runTransaction(r *web.Request, locks bool, run func(
 	return upload.InWriteTransaction(r, func(ctx context.Context) error { return run(r.WithContext(ctx)) })
 }
 
-// current returns the record that a run of action runs on: record, or for
-// an action that requires the version that query sends, the record read
-// again and locked, once it is still the version the page showed and still
-// offers the action. A record that changed since is a 409.
+// An action that requires the version runs on the record read again and locked, which the version is compared with.
 func (pg *resourcePages[U]) current(ctx *web.Request, action *bind.Action, record any, query url.Values) (any, error) {
 	locks, ok := pg.resource.(recordLocks)
 	if !ok || !action.Undoable && (!requiresVersion(action) || !query.Has("version")) {
@@ -760,9 +668,6 @@ func (pg *resourcePages[U]) current(ctx *web.Request, action *bind.Action, recor
 	return current, pg.offers(ctx, action, current)
 }
 
-// actionFailed answers a run that failed: an error that the user caused,
-// but a denial, a missing record, invalid input, a throttle and a lock,
-// shows as a danger toast on the page, and any other error stays as it is.
 func (pg *resourcePages[U]) actionFailed(r *web.Request, err error) *web.Response {
 	status := web.StatusOf(err)
 	kept := []int{http.StatusForbidden, http.StatusNotFound, http.StatusUnprocessableEntity, http.StatusTooManyRequests, http.StatusLocked}
@@ -774,17 +679,10 @@ func (pg *resourcePages[U]) actionFailed(r *web.Request, err error) *web.Respons
 	return web.Back()
 }
 
-// respond sends result's toast in the panel's words and goes where it
-// leads, or back: with an Inertia visit, a full page load, or a new tab that
-// the page opens while it stays. A URL that isn't relative, nor over the
-// web, mail or the phone, data that doesn't encode and a file, which only
-// a download action's link answers with, fail the run with a 500.
 func (p *Panel[U]) respond(r *web.Request, result *bind.Result) *web.Response {
 	return p.respondSending(r, result, nil)
 }
 
-// respondSending responds with result as respond does, with send, when set,
-// sending the run's own toast in place of the panel's.
 func (p *Panel[U]) respondSending(r *web.Request, result *bind.Result, send func(ctx context.Context) error) *web.Response {
 	if result == nil {
 		return web.Back()
@@ -824,10 +722,7 @@ func (p *Panel[U]) respondSending(r *web.Request, result *bind.Result, send func
 	return web.Redirect(result.Redirect)
 }
 
-// toastOf returns the toast of a run that did part of its work: a warning
-// whose body lists the steps that finished and those that didn't, after
-// the run's own body, titled by the run's toast or else the panel. It is
-// nil for any other run, whose own toast shows.
+// toastOf returns nil unless the run did part of its work, so that its own toast shows.
 func (p *Panel[U]) toastOf(ctx context.Context, result *bind.Result) *Notification {
 	if result.Partial == nil {
 		return nil
@@ -860,9 +755,6 @@ func (p *Panel[U]) toastOf(ctx context.Context, result *bind.Result) *Notificati
 	return toast.Body(strings.Join(lines, " ")).Status(schema.StatusWarning)
 }
 
-// throttle counts a run against limit under scope, for the user: a run over
-// it sends the action's toast, or one that tells when to try again, and is a
-// 429.
 func (pg *resourcePages[U]) throttle(r *web.Request, limit *bind.RateLimit, scope string) error {
 	if limit == nil {
 		return nil
@@ -885,10 +777,7 @@ func (pg *resourcePages[U]) throttle(r *web.Request, limit *bind.RateLimit, scop
 	return err
 }
 
-// bulkRun is a bulk action's run: on the route keys in keys, or with all,
-// on every record that the query string's search, filters and tab match but
-// those in except, with the modal's input. versions holds the selected
-// rows' versions as the list showed them, for an action that requires them.
+// versions are the selected rows' versions as the list showed them, for an action that requires them.
 type bulkRun struct {
 	Keys     []string       `json:"keys"`
 	All      bool           `json:"all"`
@@ -896,8 +785,7 @@ type bulkRun struct {
 	Versions map[string]any `json:"versions"`
 }
 
-// check refuses, with a 400, a run on some records and on every one, which
-// says nothing sure about what to run on.
+// A run on some records and on every one says nothing sure about what to run on.
 func (run bulkRun) check() error {
 	if run.All && (run.Keys != nil || run.Versions != nil) || !run.All && run.Except != nil {
 		return web.Errorf(http.StatusBadRequest, "Bad Request")
@@ -906,20 +794,7 @@ func (run bulkRun) check() error {
 	return nil
 }
 
-// bulkAction runs a toolbar action, POST bulk-actions/{action}, on each
-// selected record, each in its own transaction, then goes back with a toast
-// that sums the run up, and the run's outcome on each record in the flash's
-// bulkOutcome. A record that the action doesn't offer the user is
-// rejected, rather than failing the whole selection, and so is a record
-// that changed since the user selected it, for an action that requires
-// the rows' versions, whose run on each record holds the record's lock in
-// a transaction of its own, whatever the panel's transactions. A
-// precognitive run validates the modal's input alone. A selection of more
-// records than the table's MaxSelectableRecords runs on none, and goes back
-// with a danger toast, as does all for an action that requires the rows'
-// versions, which only the rows on the page carry. A run stops between two
-// records once inRequestBudget is spent. A queued action takes up to
-// maxQueuedRecords, and runs them on the queue, as queue says.
+// Each record runs in its own transaction, and one that the user may not run on is rejected alone.
 func (pg *resourcePages[U]) bulkAction(r *web.Request) *web.Response {
 	action, ok := findAction(pg.placed(placeToolbar), r.PathValue("action"))
 	if !ok || action.Kind != bind.ActionBulk || action.Builtin == bind.BuiltinExport {
@@ -983,9 +858,6 @@ func (pg *resourcePages[U]) bulkAction(r *web.Request) *web.Response {
 	return web.Back()
 }
 
-// runEach runs a bulk action on the records of keys, each in a transaction
-// of its own, until inRequestBudget is spent: it stops between two records,
-// and those it didn't get to weren't attempted.
 func (pg *resourcePages[U]) runEach(r *web.Request, trace trace, action *bind.Action, keys []string, versions map[string]any, input any) []schema.RecordOutcome {
 	outcomes := make([]schema.RecordOutcome, 0, len(keys))
 	deadline := time.Now().Add(inRequestBudget)
@@ -1008,11 +880,7 @@ func (pg *resourcePages[U]) runEach(r *web.Request, trace trace, action *bind.Ac
 	return outcomes
 }
 
-// runAtomic runs an atomic bulk action on the records of keys in one
-// transaction, each in a savepoint of it, so that a record that the run
-// rejects or skips keeps its values alone, and any other error rolls back
-// the whole run: the record it came from failed, and the others that the
-// run didn't reject weren't attempted.
+// Each record has a savepoint: a rejected one keeps its values alone, and any other error rolls back the whole run.
 func (pg *resourcePages[U]) runAtomic(r *web.Request, trace trace, action *bind.Action, keys []string, versions map[string]any, input any) []schema.RecordOutcome {
 	outcomes := make([]schema.RecordOutcome, 0, len(keys))
 	failed := ""
@@ -1062,9 +930,6 @@ func (pg *resourcePages[U]) runAtomic(r *web.Request, trace trace, action *bind.
 	return rolled
 }
 
-// selected returns the route keys that run selects, in its order, each
-// once, or nil when they are more than the table's MaxSelectableRecords, or
-// for a queued run maxQueuedRecords, which a danger toast then tells.
 func (pg *resourcePages[U]) selected(r *web.Request, run bulkRun, queued bool) ([]string, error) {
 	declared, err := pg.resource.declaredFor(r)
 	if err != nil {
@@ -1104,8 +969,6 @@ func (pg *resourcePages[U]) selected(r *web.Request, run bulkRun, queued bool) (
 	return keys, nil
 }
 
-// rejected is a record that a bulk run didn't run on, with the policy's
-// message when it denied the run.
 type rejected struct {
 	message string
 }
@@ -1114,7 +977,6 @@ func (e *rejected) Error() string {
 	return e.message
 }
 
-// runOn runs a bulk action on the record whose route key is key.
 func (pg *resourcePages[U]) runOn(r *web.Request, action *bind.Action, key string, versions map[string]any, input any) error {
 	record, err := pg.resource.find(r, key)
 	if web.StatusOf(err) == http.StatusNotFound {
@@ -1183,8 +1045,6 @@ func (pg *resourcePages[U]) runOn(r *web.Request, action *bind.Action, key strin
 	return before.dispatch(r, record, slug, key, action.Schema.Name, batch)
 }
 
-// outcomeOf returns the outcome of a bulk run on the record whose route key
-// is key, which ended with err.
 func (pg *resourcePages[U]) outcomeOf(r *web.Request, key string, err error) schema.RecordOutcome {
 	outcome := schema.RecordOutcome{Key: key, Outcome: schema.OutcomeSucceeded}
 	reason := func(text string) *string {
@@ -1207,13 +1067,6 @@ func (pg *resourcePages[U]) outcomeOf(r *web.Request, key string, err error) sch
 	return outcome
 }
 
-// bulkSummary returns the toast of a run of the action labelled label, a
-// delete's when deletes, on the records of outcome: how many records it
-// ran on, and how many it didn't, with the records that it rejected, failed
-// on or didn't attempt in its body, grouped by reason. It is a success when
-// it ran on every record, a warning when it ran on some, and a danger when
-// it ran on none. Its title is success when it ran on every record and
-// failure when it didn't, unless they are "".
 func (p *Panel[U]) bulkSummary(ctx context.Context, label string, deletes bool, outcome schema.BulkOutcome, success, failure string) *Notification {
 	type group struct {
 		outcome schema.Outcome
@@ -1280,23 +1133,12 @@ func (p *Panel[U]) bulkSummary(ctx context.Context, label string, deletes bool, 
 	return notification
 }
 
-// formActionRun is a form action's run: the save of the page that the form
-// is on, the record's route key on the edit page, and the form's state, by
-// field, as the browser holds it.
 type formActionRun struct {
 	Action string         `json:"action"`
 	Key    string         `json:"key"`
 	State  map[string]any `json:"state"`
 }
 
-// formAction runs a form's action on the server, POST
-// form-actions/{action}, over the form's state, and answers what it changed
-// in the form, its toast and where it leads, a FormActionResult. It writes
-// nothing of the form, and is authorized as the page's save is: the
-// policy's Create, or its Update of the record whose route key is key,
-// within the resource's scope; then by the action's own Authorize. An
-// action that the page doesn't show the user, such as one beside a field
-// hidden from them, is a 404.
 func (pg *resourcePages[U]) formAction(r *web.Request) *web.Response {
 	lists, ok := pg.resource.(actionLists)
 	if !ok {
@@ -1363,9 +1205,6 @@ func (pg *resourcePages[U]) formAction(r *web.Request) *web.Response {
 	return web.JSON(result)
 }
 
-// runFormAction runs action on state, the values of the fields that the
-// user may see, and keeps of what it changed the values of the fields that
-// they may change and how the page shows those that they may see.
 func (p *Panel[U]) runFormAction(r *web.Request, action bind.FormAction, reach reach, state map[string]jsontext.Value) (schema.FormActionResult, error) {
 	if err := p.accounts.CheckAction(r, action.Schema.Action, nil, false); err != nil {
 		return schema.FormActionResult{}, err
@@ -1401,8 +1240,6 @@ func (p *Panel[U]) runFormAction(r *web.Request, action bind.FormAction, reach r
 	return answer, nil
 }
 
-// reach returns what the user may read and change of the resource's form
-// on operation's page.
 func (pg *resourcePages[U]) reach(ctx context.Context, operation schema.Operation) (reach, error) {
 	if pg.resource == nil {
 		return reach{operation: operation}, nil
@@ -1416,11 +1253,6 @@ func (pg *resourcePages[U]) reach(ctx context.Context, operation schema.Operatio
 	return reach{inputs: inputs, access: access, operation: operation}, nil
 }
 
-// formActionStates returns what each of the form's actions that run on the
-// server is for the user on operation's page, by name: an action beside a
-// field that the page doesn't show them is left out, and so is one whose
-// Authorize denies them, unless it shows the denial's message as a tooltip
-// or a toast.
 func (pg *resourcePages[U]) formActionStates(r *web.Request, operation schema.Operation, record any) (map[string]schema.RecordActionState, error) {
 	states := map[string]schema.RecordActionState{}
 	lists, ok := pg.resource.(actionLists)
@@ -1463,8 +1295,6 @@ func (r *Resource[M, U]) formInputs() []bind.Input {
 	return r.inputs
 }
 
-// stateOf returns a form's state as the request binds it, each field's
-// value as its JSON.
 func stateOf(bound map[string]any) (map[string]jsontext.Value, error) {
 	state := make(map[string]jsontext.Value, len(bound))
 	for name, value := range bound {
@@ -1478,13 +1308,10 @@ func stateOf(bound map[string]any) (map[string]jsontext.Value, error) {
 	return state, nil
 }
 
-// requiresVersion reports whether a run of action carries the record's
-// version as the page showed it.
 func requiresVersion(action *bind.Action) bool {
 	return action.Schema.RequiresVersion != nil && *action.Schema.RequiresVersion
 }
 
-// versionText returns a version as a run sends it back, as text.
 func versionText(version any) string {
 	switch version := version.(type) {
 	case string:
@@ -1496,8 +1323,6 @@ func versionText(version any) string {
 	}
 }
 
-// denialOf splits an authorization check's error into the policy's denial
-// and any other failure.
 func denialOf(err error) (*auth.Denial, error) {
 	if denial, ok := errors.AsType[*auth.Denial](err); ok {
 		return denial, nil
@@ -1506,9 +1331,6 @@ func denialOf(err error) (*auth.Denial, error) {
 	return nil, err
 }
 
-// denialMessage returns the words of a denial that the user may read: a
-// 403's own message, but the framework's for a policy that denied with no
-// words of its own.
 func denialMessage(denial *auth.Denial) (string, bool) {
 	if denial.Status != http.StatusForbidden || denial.Message == "" || denial.Message == auth.Allow(false).Error() {
 		return "", false
@@ -1517,9 +1339,6 @@ func denialMessage(denial *auth.Denial) (string, bool) {
 	return denial.Message, true
 }
 
-// prepare validates the input of action's modal in the request's body, and
-// checks that each relationship select of the modal chooses a record that
-// the resource's form's select on its column may choose.
 func (pg *resourcePages[U]) prepare(r *web.Request, action *bind.Action) (any, error) {
 	input, err := action.Prepare(r)
 	if err != nil {
@@ -1529,13 +1348,7 @@ func (pg *resourcePages[U]) prepare(r *web.Request, action *bind.Action) (any, e
 	return pg.withSelection(r, action, input, checkChosen(r, pg.resource, action.Inputs, input))
 }
 
-// checkChosen checks that each relationship select of a modal's inputs
-// chooses, in input, the modal's validated input, records that resource's
-// form's select of the same column may choose: of the related model's
-// resource in the panel, within its scope, for a user whom it lets list
-// them, that the form's select keeps. Any other is a 422 under the field
-// with the exists rule's message, as is a select that no form's select
-// stands for, which the panel refuses at boot.
+// checkChosen refuses a record that the form's select of the same column wouldn't offer the user.
 func checkChosen(r *web.Request, resource anyResource, inputs []bind.Input, input any) error {
 	values := reflect.ValueOf(input)
 	for values.Kind() == reflect.Pointer && !values.IsNil() {
@@ -1592,8 +1405,6 @@ func checkChosen(r *web.Request, resource anyResource, inputs []bind.Input, inpu
 	return nil
 }
 
-// keysOf returns the keys that a select's value chooses: the value, or each
-// item of a list.
 func keysOf(value reflect.Value) []any {
 	if value.Kind() != reflect.Slice {
 		return []any{value.Interface()}
@@ -1608,8 +1419,6 @@ func keysOf(value reflect.Value) []any {
 	return keys
 }
 
-// formSelect returns the relationship select of form that stands for
-// field, a modal's: the one of its column, over the same model.
 func formSelect(form []bind.Input, field bind.Input) (bind.Input, bool) {
 	for _, input := range form {
 		if input.Field.Column == field.Field.Column && input.Related == field.Related && input.Exists != nil && input.Link == nil {
@@ -1620,10 +1429,6 @@ func formSelect(form []bind.Input, field bind.Input) (bind.Input, bool) {
 	return bind.Input{}, false
 }
 
-// choiceRule is a modal's relationship select's rule: its keys are records
-// of related's scope, for a user whom it lets list them, that holds keeps,
-// when offered, a form's select stands for the modal's in a panel with the
-// related model's resource.
 type choiceRule struct {
 	keys    []any
 	related scopedResource
@@ -1653,11 +1458,7 @@ func (choiceRule) Implicit() bool {
 	return true
 }
 
-// modalLabels returns the labels of the records that the relationship
-// selects of action's modal choose in fill, by field, as the resource's
-// form's select words them, which the modal shows before any search: a
-// text for one record, and the options of a list's. A record that the user
-// may not choose has none.
+// A record that the user may not choose has no label.
 func (pg *resourcePages[U]) modalLabels(r *web.Request, action *bind.Action, fill map[string]jsontext.Value) (map[string]jsontext.Value, error) {
 	panel, inPanel := r.Context().Value(panelKey{}).(requestPanel)
 	if pg.resource == nil || !inPanel {
@@ -1717,19 +1518,12 @@ func (pg *resourcePages[U]) modalLabels(r *web.Request, action *bind.Action, fil
 	return labels, nil
 }
 
-// modalSelect is a relationship select of the modal of a resource's
-// action: whether a select of the resource's form stands for it, and the
-// model it chooses among.
 type modalSelect struct {
 	action, column string
 	related        reflect.Type
 	inForm         bool
 }
 
-// modalSelects returns the relationship selects of the modals of the
-// resource's actions, their footer actions' included. A form's select of
-// the same column, model and title column stands for one: the modal's
-// chooses among the records that the form's does.
 func (r *Resource[M, U]) modalSelects() []modalSelect {
 	titles := relationshipTitles(r.declared.Form.Components)
 	var selects []modalSelect
@@ -1762,8 +1556,6 @@ func (r *Resource[M, U]) modalSelects() []modalSelect {
 	return selects
 }
 
-// relationshipTitles returns the title column of each relationship select
-// among components, inside layouts or not, by its column.
 func relationshipTitles(components []schema.Component) map[string]string {
 	titles := map[string]string{}
 	for _, component := range components {
@@ -1785,11 +1577,7 @@ func relationshipTitles(components []schema.Component) map[string]string {
 	return titles
 }
 
-// modalSelectProblems refuses the relationship selects of the modals of
-// each resource that booted that choose among records that no select of the
-// resource's form offers, of the same column and title, or of a model that
-// the panel has no resource of, whose policy and scope bound the records
-// that a select chooses.
+// A modal's select takes its policy and its scope from the form's select that stands for it, so one without is refused.
 func (p *Panel[U]) modalSelectProblems(booted map[anyResource]bool) []error {
 	var problems []error
 	for _, resource := range p.resources {

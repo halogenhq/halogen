@@ -8,8 +8,6 @@ import (
 	"halogenhq.dev/halogen/internal/testhook"
 )
 
-// installedPlugins returns what the panel holds of each of its plugins, in
-// the order they were added, once Check has bound its resources.
 func (p *Panel[U]) installedPlugins() []testhook.InstalledPlugin {
 	installed := make([]testhook.InstalledPlugin, 0, len(p.checks.plugins))
 	for _, plugin := range p.checks.plugins {
@@ -44,8 +42,6 @@ func (p *Panel[U]) installedPlugins() []testhook.InstalledPlugin {
 	return installed
 }
 
-// componentProps returns the props of each host's component that declared,
-// a schema, renders with them, by owner.
 func componentProps(owner string, declared any) []testhook.ComponentProps {
 	encoded, err := json.Marshal(declared)
 	if err != nil {

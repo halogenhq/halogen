@@ -19,8 +19,7 @@ import (
 	"halogenhq.dev/halogen/schema"
 )
 
-// refusedSchemes are the schemes that run script or embed content, which no
-// editor's links take.
+// They run script or embed content.
 var refusedSchemes = []string{"javascript", "vbscript", "data", "blob", "file"}
 
 var schemePattern = regexp.MustCompile(`^[a-z][a-z0-9+.-]*$`)
@@ -92,8 +91,6 @@ type Plugin struct {
 	Marks    map[string][]string
 }
 
-// pluginAttributes returns the attributes of the plugins' node or mark of
-// kind, by the plugins' allowed, and false when none writes it.
 func (r *Rules) pluginAttributes(kind string, allowed func(Plugin) map[string][]string) ([]string, bool) {
 	for _, plugin := range r.Plugins {
 		if attributes, ok := allowed(plugin)[kind]; ok {
@@ -119,8 +116,7 @@ func (r *Rules) isMergeTag(name string) bool {
 	return r.EveryMergeTag || slices.Contains(r.MergeTags, name)
 }
 
-// isLink reports whether link is relative, or has one of the schemes or the
-// rules' own, as a browser parses it.
+// As a browser parses it.
 func (r *Rules) isLink(link string) bool {
 	if safeurl.IsSafe(link) {
 		return true
@@ -201,7 +197,7 @@ func (c *TextColor) Schema() schema.TextColor {
 	return color
 }
 
-// css is the CSS color of the text in either mode, as the editor styles it.
+// The editor styles the text the same in either mode.
 func (c *TextColor) css() string {
 	return "light-dark(" + c.color + ", " + c.darkColor + ")"
 }

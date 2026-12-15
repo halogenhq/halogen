@@ -245,9 +245,7 @@ func (d *Definition[M, I]) FillFunc(fill func(ctx context.Context, record *M) (I
 	return d
 }
 
-// formActionProblem says why a form action can't have what the definition
-// sets, or "" when it can: a form action runs on the form's state as the
-// page shows it, with its trigger and a confirmation at most.
+// A form action runs on the form's state as the page shows it, with its trigger and a confirmation at most.
 func (d *Definition[M, I]) formActionProblem() string {
 	switch {
 	case d.undoable:
@@ -269,8 +267,7 @@ func (d *Definition[M, I]) formActionProblem() string {
 	return ""
 }
 
-// recordModal returns what the modal shows of a record, nil for a modal
-// that shows the same on every record.
+// Nil for a modal that shows the same on every record.
 func (d *Definition[M, I]) recordModal(inputs []bind.Input) func(ctx context.Context, record any) (schema.ActionModal, error) {
 	if d.modalHeading == nil && d.modalDescription == nil && d.fill == nil {
 		return nil
@@ -299,8 +296,6 @@ func (d *Definition[M, I]) recordModal(inputs []bind.Input) func(ctx context.Con
 	}
 }
 
-// shownFill returns the values of input, by field, of the fields of inputs
-// that the user on ctx may see.
 func shownFill(ctx context.Context, inputs []bind.Input, input any) (map[string]jsontext.Value, error) {
 	access, err := bind.ResolveAccess(ctx, inputs)
 	if err != nil {
@@ -324,8 +319,6 @@ func shownFill(ctx context.Context, inputs []bind.Input, input any) (map[string]
 	return shown, nil
 }
 
-// bind returns the action's schema under name, with the form of its modal
-// and what it collects bound over a probe of I.
 func (d *Definition[M, I]) bind(name string) (*bind.Action, error) {
 	if d.name != "" {
 		name = d.name
@@ -409,7 +402,6 @@ func (d *Definition[M, I]) bind(name string) (*bind.Action, error) {
 	return action, errors.Join(problems...)
 }
 
-// nameOf returns the ID that the naming rule gives the action's type.
 func nameOf(action any) string {
 	return names.Kebab(bind.TypeName(TypeOf(action)))
 }
@@ -425,8 +417,6 @@ func TypeOf(action any) reflect.Type {
 	return t
 }
 
-// checkTarget fails for an action over another model or user than the
-// resource's.
 func checkTarget[M, U any](target bind.ActionTarget, name string) error {
 	model, user := reflect.TypeFor[M](), reflect.TypeFor[U]()
 	if target.Model != nil && target.Model != model {

@@ -15,8 +15,7 @@ import (
 	"halogenhq.dev/halogen/schema"
 )
 
-// defaultRichToolbar is the toolbar of a rich editor that sets none, as
-// Filament's without its table.
+// As Filament's, without its table.
 var defaultRichToolbar = [][]schema.RichEditorTool{
 	{schema.RichEditorToolBold, schema.RichEditorToolItalic, schema.RichEditorToolUnderline, schema.RichEditorToolStrike, schema.RichEditorToolSubscript, schema.RichEditorToolSuperscript, schema.RichEditorToolLink},
 	{schema.RichEditorToolH2, schema.RichEditorToolH3},
@@ -26,16 +25,12 @@ var defaultRichToolbar = [][]schema.RichEditorTool{
 	{schema.RichEditorToolUndo, schema.RichEditorToolRedo},
 }
 
-// attachedImageTypes are the images an editor attaches unless it says
-// otherwise, as Filament's.
+// As Filament's.
 var attachedImageTypes = []string{"image/png", "image/jpeg", "image/gif", "image/webp"}
 
-// attachedImageMaxSize is the largest image an editor attaches unless it
-// says otherwise, in kilobytes.
+// In kilobytes.
 const attachedImageMaxSize = 12_288
 
-// attachments returns the upload of an editor's attached images on storage:
-// images of the attached types, of up to 12 MB, at the disk's root.
 func attachments(storage files.Storage) files.Upload {
 	return files.Upload{Storage: storage, Rules: files.Rules{Image: true, AcceptedFileTypes: attachedImageTypes, MaxSize: attachedImageMaxSize}}
 }
@@ -404,7 +399,6 @@ func (e *RichEditor) FileAttachmentsVisibility(visibility FileVisibility) *RichE
 	return e
 }
 
-// hasTool reports whether a toolbar of the editor holds tool.
 func (e *RichEditor) hasTool(tool schema.RichEditorTool) bool {
 	for _, group := range e.toolbar {
 		for _, item := range group {
@@ -422,8 +416,6 @@ func (e *RichEditor) hasTool(tool schema.RichEditorTool) bool {
 	return false
 }
 
-// colors returns the colors that the text color tool offers: none without
-// the tool.
 func (e *RichEditor) colors() []*richcontent.TextColor {
 	switch {
 	case !e.hasTool(schema.RichEditorToolTextColor):
@@ -500,8 +492,7 @@ func (e *RichEditor) bind(probe *bind.Probe) (schema.Component, []bind.Input, er
 	return component, []bind.Input{input}, err
 }
 
-// sanitizedHTML writes the HTML that rules keep of a text value: null for
-// an empty editor, or an empty text for a column that doesn't take null.
+// An empty editor is null, or an empty text for a column that doesn't take null.
 func sanitizedHTML(rules *richcontent.Rules, nullable bool) func(wire, column reflect.Value) error {
 	return func(wire, column reflect.Value) error {
 		text := wire
@@ -527,9 +518,7 @@ func sanitizedHTML(rules *richcontent.Rules, nullable bool) func(wire, column re
 	}
 }
 
-// sanitizedDocument writes the document that rules keep of a JSON value
-// through dehydrate: null for an empty editor, or an empty document for a
-// column that doesn't take null.
+// An empty editor is null, or an empty document for a column that doesn't take null.
 func sanitizedDocument(rules *richcontent.Rules, dehydrate func(wire, column reflect.Value) error) func(wire, column reflect.Value) error {
 	return func(wire, column reflect.Value) error {
 		document := wire
@@ -551,7 +540,6 @@ func sanitizedDocument(rules *richcontent.Rules, dehydrate func(wire, column ref
 	}
 }
 
-// checkLength returns the problem of a height that isn't a CSS length.
 func checkLength(length string) error {
 	if strings.TrimSpace(length) == "" || strings.ContainsAny(length, ";{}<>") {
 		return fmt.Errorf("%q isn't a CSS length: give one such as 18rem or 280px", length)

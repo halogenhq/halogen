@@ -18,13 +18,9 @@ import (
 	"halogenhq.dev/halogen"
 )
 
-// panels returns the identity of each panel that the application lists in
-// Commands, read when a command runs, after the panels' builders.
+// The panels are read when a command runs, after their builders.
 type panels func() []halogen.PanelInfo
 
-// renderer returns the renderer of the panel whose ID is dir, or else of the
-// application's only panel, which the generators write a component, a page,
-// a plugin's module or a theme for.
 func (list panels) renderer(dir string) (halogen.Renderer, error) {
 	var infos []halogen.PanelInfo
 	if list != nil {
@@ -52,8 +48,6 @@ func (list panels) renderer(dir string) (halogen.Renderer, error) {
 	return chosen.Renderer, nil
 }
 
-// rendererExpression returns the Go expression that names renderer in the
-// application's code: its package's constructor, New.
 func rendererExpression(renderer halogen.Renderer) string {
 	kind := reflect.TypeOf(renderer)
 	for kind.Kind() == reflect.Pointer {
@@ -63,7 +57,6 @@ func rendererExpression(renderer halogen.Renderer) string {
 	return path.Base(kind.PkgPath()) + ".New()"
 }
 
-// rendererImport returns the import path of renderer's package.
 func rendererImport(renderer halogen.Renderer) string {
 	kind := reflect.TypeOf(renderer)
 	for kind.Kind() == reflect.Pointer {
@@ -73,8 +66,6 @@ func rendererImport(renderer halogen.Renderer) string {
 	return kind.PkgPath()
 }
 
-// renderStub replaces each {{ key }} of stub with its value, as Rust's
-// generators fill a renderer's stubs, which Go's renderer packages share.
 func renderStub(stub string, values map[string]string) string {
 	for key, value := range values {
 		stub = strings.ReplaceAll(stub, "{{ "+key+" }}", value)
@@ -83,9 +74,6 @@ func renderStub(stub string, values map[string]string) string {
 	return stub
 }
 
-// rendererStubFile is the file that halogen:stubs copies the renderer's stub
-// name to: {name}.{extension}.stub for a component or a page, such as
-// component.field.js.stub, and {name}.stub for the others.
 func rendererStubFile(renderer halogen.Renderer, name string) string {
 	if strings.HasPrefix(name, "component.") || strings.HasPrefix(name, "page.") {
 		return name + "." + renderer.Bundle().Extension + ".stub"
@@ -94,8 +82,6 @@ func rendererStubFile(renderer halogen.Renderer, name string) string {
 	return name + ".stub"
 }
 
-// rendererStub returns the renderer's stub name, such as component.field:
-// the application's copy in stubs/halogen, or else the renderer's own.
 func rendererStub(base string, renderer halogen.Renderer, name string) (string, error) {
 	text, err := os.ReadFile(filepath.Join(base, stubsDir, rendererStubFile(renderer, name)))
 	if err == nil {
@@ -112,9 +98,6 @@ func rendererStub(base string, renderer halogen.Renderer, name string) (string, 
 	return stub, nil
 }
 
-// neutralStub returns Halogen's stub name that fills its {{ key }}
-// placeholders, as a custom element's does: the application's copy in
-// stubs/halogen, or else Halogen's own, filled with values.
 func neutralStub(base, name string, values map[string]string) (string, error) {
 	text, err := os.ReadFile(filepath.Join(base, stubsDir, name))
 	if errors.Is(err, fs.ErrNotExist) {
@@ -127,16 +110,11 @@ func neutralStub(base, name string, values map[string]string) (string, error) {
 	return renderStub(string(text), values), nil
 }
 
-// moduleBuild is where a Vite build of an asset module reads and writes,
-// and the scripts that run it, which the renderer's extensions.vite.config
-// stub fills in.
 type moduleBuild struct {
 	entry, outDir, fileName, buildScript, watchScript string
 }
 
-// viteConfig returns the renderer's Vite configuration of build, with the
-// specifiers that the panel's import map resolves left external, Halogen's
-// and the renderer's, so that the build can't drift from it.
+// The panel's import map resolves the specifiers left external, so the build can't drift from it.
 func viteConfig(base string, renderer halogen.Renderer, build moduleBuild) (string, error) {
 	stub, err := rendererStub(base, renderer, "extensions.vite.config")
 	if err != nil {
@@ -157,9 +135,6 @@ func viteConfig(base string, renderer halogen.Renderer, build moduleBuild) (stri
 	}), nil
 }
 
-// importedPackages returns the npm packages that the module source imports,
-// such as vite and @scope/plugin from import plugin from '@scope/plugin/sub',
-// in their order, without relative paths and Node's own modules.
 func importedPackages(source string) []string {
 	var packages []string
 	for line := range strings.Lines(source) {
@@ -185,10 +160,7 @@ func importedPackages(source string) []string {
 	return packages
 }
 
-// The host's asset modules: the renderer's, which Vite builds from
-// extensionsEntry with viteConfigFile into extensionsDir, a build directory
-// of its own with its manifest, and loads at extensionsURL, and the
-// custom-element module, a plain ES module that needs no build.
+// The custom-element module is a plain ES module, which no build needs.
 const (
 	extensionsEntry = "resources/js/halogen-extensions.ts"
 	viteConfigFile  = "vite.halogen.config.ts"
@@ -199,14 +171,10 @@ const (
 	packageManifest = "package.json"
 )
 
-// assetModule is the host's module that registers a generated component or
-// page: the one for renderer, or with renderer nil, the custom-element module.
 type assetModule struct {
 	renderer halogen.Renderer
 }
 
-// file returns the file of a component or page kebab in directory,
-// components or pages.
 func (m assetModule) file(directory, kebab string) string {
 	if m.renderer == nil {
 		return path.Join("public/halogen", directory, kebab+".js")
@@ -215,17 +183,11 @@ func (m assetModule) file(directory, kebab string) string {
 	return path.Join("resources/js/halogen", directory, kebab+"."+m.renderer.Bundle().Extension)
 }
 
-// registration is what a generated component or page is to its asset
-// module: the name it registers under, its custom element's tag, its file,
-// and whether the module lists it among its pages.
 type registration struct {
 	name, tag, file string
 	page            bool
 }
 
-// register registers a component or page in the module's entry, which it
-// creates with what builds it when it's missing, and returns the line that
-// loads the module in the panel with the component or page in its list.
 func (m assetModule) register(c *console.Console, base string, entry registration) (string, error) {
 	source, err := os.ReadFile(filepath.Join(base, m.entry()))
 	switch {
@@ -258,14 +220,9 @@ func (m assetModule) register(c *console.Console, base string, entry registratio
 	return fmt.Sprintf(`.AssetModules(halogen.NewAssetModule(%s, %q).%s(%q))`, target, url, list, entry.name), nil
 }
 
-// registry is the module of the registry's functions, which the panel's
-// import map resolves to its own.
 const registry = "@halogenhq/core/registry"
 
-// registerIn returns source with call, a call of the registry's function,
-// at its end, and function among the names that it imports from the
-// registry: added to the import that it has, or in an import of its own
-// after its imports, or its header's comments.
+// The function joins the import that the source has, or its own import after the others or the header's comments.
 func registerIn(source, function, call string) string {
 	lines := strings.Split(strings.TrimRight(source, "\n"), "\n")
 	if len(lines) == 1 && lines[0] == "" {
@@ -314,7 +271,6 @@ func registerIn(source, function, call string) string {
 	return strings.Join(lines, "\n") + "\n"
 }
 
-// entry returns the module's source file.
 func (m assetModule) entry() string {
 	if m.renderer == nil {
 		return elementsEntry
@@ -323,7 +279,6 @@ func (m assetModule) entry() string {
 	return extensionsEntry
 }
 
-// function returns the registry's function that registers entry.
 func (m assetModule) function(entry registration) string {
 	switch {
 	case m.renderer == nil:
@@ -335,9 +290,7 @@ func (m assetModule) function(entry registration) string {
 	return "registerHalogenComponent"
 }
 
-// call returns the module's line that registers entry, which loads its file
-// the first time a page shows it. Vite resolves a renderer's component's
-// extension, as the renderer's own imports leave it out.
+// Vite resolves a renderer's component's extension, as the renderer's own imports leave it out.
 func (m assetModule) call(entry registration) string {
 	if m.renderer == nil {
 		file := strings.TrimPrefix(entry.file, "public/halogen/")
@@ -348,9 +301,6 @@ func (m assetModule) call(entry registration) string {
 	return fmt.Sprintf("%s('%s', () => import('./%s'));", m.function(entry), entry.name, file)
 }
 
-// create returns the header of a new module. For the renderer's module, it
-// writes the Vite configuration that builds it from the renderer's stub,
-// with the panel's modules left external, and the scripts that run it.
 func (m assetModule) create(c *console.Console, base string) (string, error) {
 	if m.renderer == nil {
 		return "// Registers the application's components and pages written as custom elements, which every renderer\n" +
@@ -384,9 +334,6 @@ func (m assetModule) create(c *console.Console, base string) (string, error) {
 		"// AssetModules.\n", nil
 }
 
-// addScripts adds each script of scripts that package.json lacks, by name
-// and command, creating package.json as an ES module package when there is
-// none, in the indentation that the file has, with its members' order.
 func addScripts(c *console.Console, base string, scripts [][2]string) error {
 	file := filepath.Join(base, packageManifest)
 	source, err := os.ReadFile(file)
@@ -453,13 +400,11 @@ func addScripts(c *console.Console, base string, scripts [][2]string) error {
 	return nil
 }
 
-// objectMember is a member of a JSON object, in its order.
 type objectMember struct {
 	name  string
 	value jsontext.Value
 }
 
-// hasMember reports whether members has one named name.
 func hasMember(members []objectMember, name string) bool {
 	for _, member := range members {
 		if member.name == name {
@@ -470,7 +415,6 @@ func hasMember(members []objectMember, name string) bool {
 	return false
 }
 
-// objectMembers returns the members of the JSON object in data, in order.
 func objectMembers(data []byte) ([]objectMember, error) {
 	decoder := jsontext.NewDecoder(bytes.NewReader(data))
 	if token, err := decoder.ReadToken(); err != nil || token.Kind() != '{' {
@@ -494,8 +438,6 @@ func objectMembers(data []byte) ([]objectMember, error) {
 	return members, nil
 }
 
-// encodeObject encodes members as a JSON object, indented by indent, or on
-// one line with none.
 func encodeObject(members []objectMember, indent string) (jsontext.Value, error) {
 	var out bytes.Buffer
 	options := []jsontext.Options{jsontext.SpaceAfterColon(true)}

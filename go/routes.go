@@ -15,30 +15,9 @@ import (
 	"halogenhq.dev/halogen/schema"
 )
 
-// routes registers the panel's routes under its path, each named
-// halogen.<panel>.<name>: the language switcher, locale, in a panel whose
-// user menu offers locales, the login page for guests, login, and for the
-// users whom the panel's access ability allows, logout, dashboard and each
-// resource's, halogen.<panel>.<slug>.<verb> with Laravel's resource verbs
-// (index, create, store, show, edit and update), actions for the endpoint
-// that runs a record's action, action-downloads for the one-time link where
-// a record's download action runs, bulk-actions for the one that runs a toolbar
-// action on the selected records, resource-actions for the one that runs an
-// action on no record, form-actions for the one that runs a
-// form's action on the server, form-state for the one that runs a live
-// field's AfterStateUpdated, fields.options and filters.options for the
-// endpoints of the options that a form's select or a table's filter loads,
-// relations.<verb> for a record's relation managers' endpoints, their
-// exports' and imports' among them, the
-// panel's uploads, for the endpoint that keeps a file field's upload, and
-// each custom page's halogen.<panel>.<slug>.show, actions and handlers.
-// In a panel with tenants, the dashboard, the resources' and the pages'
-// routes, the tenant menu's actions, tenant-menu.actions, and the billing
-// page, billing, move under {tenant}, or onto the tenant's host with a
-// tenant domain, behind the tenant's subscription when the panel requires
-// one; the panel's own path, home, leads to the user's default tenant, and
-// the page that registers a tenant stays outside any. Every route runs the
-// panel's own stack, on the panel's domain when it has one.
+// routes registers the panel's routes, each named halogen.<panel>.<name>, a resource's halogen.<panel>.<slug>.<verb>.
+// In a panel with tenants they sit under {tenant}, or on the tenant's host, but the panel's own path, the account's
+// pages and the page that registers a tenant.
 func (p *Panel[U]) routes(route *routing.Router) {
 	route = p.mounted(route)
 	p.passwordResetLinkRoute(route)
@@ -110,10 +89,6 @@ func (p *Panel[U]) routes(route *routing.Router) {
 	})
 }
 
-// resourceRoutes registers each resource's routes under its slug, a nested
-// resource's under its parent's records, and each cluster's own path.
-// Under a tenant, each runs behind the tenant's subscription when it, or a
-// resource that it reaches, requires one.
 func (p *Panel[U]) resourceRoutes(route *routing.Router) {
 	gated := route.Middleware(p.panelGate())
 	p.searchRoute(gated)
@@ -213,12 +188,7 @@ func (p *Panel[U]) recordRoutes(route *routing.Router, pages *resourcePages[U]) 
 	})
 }
 
-// childRoutes registers the routes of a record that a resource's nested
-// resources share the shape of: the one-time link of a record action's
-// download, which a nested resource's records' View pages share, the
-// create of a nested resource's record, which answers under its parent
-// record, and a discussion's post and mention picker. In keeps each to its
-// fixed segment and the nested resources' slugs.
+// These share the shape of {record}/{page} routes of nested resources, and In keeps each to its fixed segment.
 func (p *Panel[U]) childRoutes(route *routing.Router, pages *resourcePages[U]) {
 	children := p.nestedUnder(pages.resource)
 	slugs := make([]string, len(children))
@@ -248,9 +218,6 @@ func (p *Panel[U]) childRoutes(route *routing.Router, pages *resourcePages[U]) {
 	}
 }
 
-// asChild answers r through the pages of the resource nested under pages'
-// at slug, bound to the record that r's record names, for its record whose
-// route key is key, if any.
 func (p *Panel[U]) asChild(r *web.Request, pages *resourcePages[U], slug, key string, handler func(*resourcePages[U], *web.Request) *web.Response) *web.Response {
 	child := p.nestedChild(pages.resource, slug)
 	if child == nil {
@@ -266,27 +233,21 @@ func (p *Panel[U]) asChild(r *web.Request, pages *resourcePages[U], slug, key st
 	return handler(nested, r)
 }
 
-// customPageRoutes registers each custom page's routes under its slug.
 func (p *Panel[U]) customPageRoutes(route *routing.Router) {
 	for _, page := range p.customPages {
 		page.routes(p, route)
 	}
 }
 
-// routeName returns the name of the route verb of the resource or the page
-// at slug.
 func (p *Panel[U]) routeName(slug, verb string) string {
 	return "halogen." + p.id + "." + dotted(slug) + "." + verb
 }
 
-// dotted returns the name of the routes of the resource or the page at
-// slug, whose segments, such as a cluster's, are dotted as website.settings.
+// A slug's segments are dotted, such as a cluster's, as website.settings.
 func dotted(slug string) string {
 	return strings.ReplaceAll(slug, "/", ".")
 }
 
-// routeParams returns params, a route's parameters, with the request's
-// tenant's first in a panel with tenants.
 func routeParams(ctx context.Context, params ...any) []any {
 	if tenant, ok := tenantOf(ctx); ok {
 		return append([]any{"tenant", tenant.Segment}, params...)

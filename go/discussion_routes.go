@@ -21,51 +21,33 @@ import (
 )
 
 const (
-	// discussionPage is how many messages a page of a discussion holds.
 	discussionPage = 50
-	// pickerLimit is how many users the mention picker offers at once.
-	pickerLimit = 8
-	// searchLimit is how many users that match the search the picker checks
-	// for access, which keeps one search to a bounded number of checks.
-	searchLimit = 50
-	// searchLength is the longest search that the picker sends.
-	searchLength = 100
-	// discussionSegment is the segment of a context's discussion routes.
+	pickerLimit    = 8
+	// Each is checked for access, so this bounds the checks of one search.
+	searchLimit       = 50
+	searchLength      = 100
 	discussionSegment = "discussion"
 )
 
-// discussionLimit is how many messages one user may post or edit a minute
-// in one context type.
+// A minute, for one user in one context type.
 var discussionLimit = rate.PerMinute(30)
 
-// threadQuery is the query string of a page of a discussion: the cursor of
-// an older page, and the message that the reader saw last, which the unread
-// count starts after.
 type threadQuery struct {
 	Before string `json:"before"`
 	Seen   string `json:"seen"`
 }
 
-// mentionQuery is the mention picker's search.
 type mentionQuery struct {
 	Search string `json:"search"`
 }
 
-// messageInput is a message that a discussion's composer sends: its
-// Markdown, the message that it replies to, and the keys of the users whom
-// it mentions.
 type messageInput struct {
 	Body     string `json:"body"`
 	ParentID string `json:"parentId"`
 	Mentions []any  `json:"mentions"`
 }
 
-// discussionRoutes registers the routes of a record's discussion, which
-// its sheet reads and writes as JSON, for a top-level resource with
-// discussions: GET {record}/discussion, its newest messages or those before
-// ?before=, and PATCH and DELETE {record}/discussion/{message}. The post and
-// the mention picker share the shape of a record's other routes, which
-// childRoutes registers through discussionChild.
+// childRoutes registers the post and the mention picker, which share the shape of a record's other routes.
 func (p *Panel[U]) discussionRoutes(route *routing.Router, pages *resourcePages[U]) {
 	if !p.hasRecordDiscussions(pages.resource) {
 		return
@@ -80,15 +62,10 @@ func (p *Panel[U]) discussionRoutes(route *routing.Router, pages *resourcePages[
 	route.Delete("/{record}/"+discussionSegment+"/{message}", in(p.deleteMessage)).Name("discussion.destroy")
 }
 
-// hasRecordDiscussions reports whether resource's records have discussions
-// in the panel.
 func (p *Panel[U]) hasRecordDiscussions(resource anyResource) bool {
 	return p.discussions.store != nil && resource.hasDiscussions() && !resource.isNested()
 }
 
-// discussionChild answers a request to {record}/discussion that shares the
-// shape of a record's other routes: POST {record}/discussion, which posts a
-// message, and GET {record}/discussion/mentions, the mention picker.
 func (p *Panel[U]) discussionChild(r *web.Request, pages *resourcePages[U], rest string) *web.Response {
 	resolve := func() (*discussionContext, error) { return p.recordContext(r, pages.resource) }
 	switch {
@@ -101,8 +78,6 @@ func (p *Panel[U]) discussionChild(r *web.Request, pages *resourcePages[U], rest
 	return web.Fail(web.Errorf(http.StatusNotFound, "Not Found"))
 }
 
-// recordContext returns the discussion of resource's record that r's route
-// names: a 404 when the user may not read it.
 func (p *Panel[U]) recordContext(r *web.Request, resource anyResource) (*discussionContext, error) {
 	discussed, err := p.recordDiscussion(r, resource, DiscussionKey{Route: r.PathValue("record")})
 	if err == nil && discussed == nil {
@@ -112,10 +87,6 @@ func (p *Panel[U]) recordContext(r *web.Request, resource anyResource) (*discuss
 	return discussed, err
 }
 
-// pageDiscussionRoutes registers the routes of page's discussion under its
-// path: GET and POST {page}/discussion, the picker's GET
-// {page}/discussion/mentions, and PATCH and DELETE
-// {page}/discussion/{message}.
 func (p *Panel[U]) pageDiscussionRoutes(route *routing.Router, page discussedPage) {
 	if p.discussions.store == nil || !page.hasDiscussions() {
 		return
@@ -139,9 +110,6 @@ func (p *Panel[U]) pageDiscussionRoutes(route *routing.Router, page discussedPag
 	route.Delete(path+"/{message}", in(p.deleteMessage)).Name(name + "destroy")
 }
 
-// thread answers a page of the discussion, a DiscussionThread: its newest
-// messages, oldest first, or those before ?before=, with how many of the
-// others' came after ?seen=.
 func (p *Panel[U]) thread(r *web.Request, resolve func() (*discussionContext, error)) *web.Response {
 	var query threadQuery
 	if err := r.QueryInto(&query, rule.Field(&query.Before, rule.Max(26)), rule.Field(&query.Seen, rule.Max(26))); err != nil {
@@ -180,11 +148,7 @@ func (p *Panel[U]) thread(r *web.Request, resolve func() (*discussionContext, er
 	return noStore(web.JSON(thread))
 }
 
-// postMessage posts a message, or a reply, in the discussion, and answers
-// 201 with a DiscussionPosted. A reply to a reply joins its thread, which
-// stays one level deep, and a reply to a message that is gone is a 422. The
-// message notifies the users it mentions who may read the discussion, and
-// a reply the thread's participants.
+// A reply to a reply joins its thread, which stays one level deep.
 func (p *Panel[U]) postMessage(r *web.Request, resolve func() (*discussionContext, error)) *web.Response {
 	var input messageInput
 	if err := r.ValidateInto(&input,
@@ -250,9 +214,6 @@ func (p *Panel[U]) postMessage(r *web.Request, resolve func() (*discussionContex
 	return noStore(web.Created(posted))
 }
 
-// repliedParticipants returns the participants of thread whom a reply
-// notifies: those who may read the discussion, but its author and those
-// whom it mentioned.
 func (p *Panel[U]) repliedParticipants(ctx context.Context, discussed *discussionContext, thread, author string, notified []jsontext.Value) ([]U, error) {
 	participants, err := p.discussions.store.Participants(ctx, discussed.ref(p.path), thread)
 	if err != nil {
@@ -276,9 +237,7 @@ func (p *Panel[U]) repliedParticipants(ctx context.Context, discussed *discussio
 	return replied, nil
 }
 
-// editMessage edits a message of the discussion, its author's or a
-// moderator's, and answers its DiscussionPosted. Only a mention that the
-// edit adds notifies, so that fixing a typo notifies nobody twice.
+// Only a mention that the edit adds notifies, so that fixing a typo notifies nobody twice.
 func (p *Panel[U]) editMessage(r *web.Request, resolve func() (*discussionContext, error)) *web.Response {
 	var input messageInput
 	if err := r.ValidateInto(&input, rule.Field(&input.Body, rule.Required, rule.Max(10000))); err != nil {
@@ -324,8 +283,6 @@ func (p *Panel[U]) editMessage(r *web.Request, resolve func() (*discussionContex
 	return noStore(web.JSON(posted))
 }
 
-// deleteMessage deletes a message of the discussion, its author's or a
-// moderator's, which keeps its place among its replies, and answers 204.
 func (p *Panel[U]) deleteMessage(r *web.Request, resolve func() (*discussionContext, error)) *web.Response {
 	discussed, err := resolve()
 	if err != nil {
@@ -343,10 +300,6 @@ func (p *Panel[U]) deleteMessage(r *web.Request, resolve func() (*discussionCont
 	return web.NoContent()
 }
 
-// mentionCandidates answers the users whom the discussion may mention: at
-// most pickerLimit of those whose searched columns contain ?search= and who
-// may read the discussion, the author aside, each checked through the
-// policy.
 func (p *Panel[U]) mentionCandidates(r *web.Request, resolve func() (*discussionContext, error)) *web.Response {
 	var query mentionQuery
 	if err := r.QueryInto(&query, rule.Field(&query.Search, rule.Max(searchLength))); err != nil {
@@ -393,8 +346,6 @@ func (p *Panel[U]) mentionCandidates(r *web.Request, resolve func() (*discussion
 	return noStore(web.JSON(offered))
 }
 
-// readers returns the users among keys who may read the discussion, the
-// author aside, each once, and their keys, as the message stores them.
 func (p *Panel[U]) readers(ctx context.Context, author *U, discussed *discussionContext, keys []jsontext.Value) ([]U, []jsontext.Value, error) {
 	wanted := discussion.DistinctMentions(keys, (*author).AuthIdentifier())
 	if len(wanted) == 0 {
@@ -424,9 +375,6 @@ func (p *Panel[U]) readers(ctx context.Context, author *U, discussed *discussion
 	return readers, notified, nil
 }
 
-// writableMessage returns the message id of the discussion, which author
-// wrote or the reader moderates: a 404 when the discussion has no such
-// message, or it was deleted, and a 403 when it isn't theirs.
 func (p *Panel[U]) writableMessage(ctx context.Context, discussed *discussionContext, id, author string) (*discussions.StoredMessage[U], error) {
 	stored, err := p.discussions.store.Find(ctx, discussed.ref(p.path), id)
 	if err != nil {
@@ -442,8 +390,6 @@ func (p *Panel[U]) writableMessage(ctx context.Context, discussed *discussionCon
 	return stored, nil
 }
 
-// posted returns the message id as its author sees it, with the mentions
-// among mentioned that notified doesn't hold.
 func (p *Panel[U]) posted(ctx context.Context, discussed *discussionContext, id, author string, mentioned, notified []jsontext.Value) (schema.DiscussionPosted, error) {
 	stored, err := p.discussions.store.Find(ctx, discussed.ref(p.path), id)
 	if err != nil {
@@ -464,7 +410,6 @@ func (p *Panel[U]) posted(ctx context.Context, discussed *discussionContext, id,
 	return schema.DiscussionPosted{Message: message, Unnotified: unnotified}, nil
 }
 
-// message returns stored as the user whose key is reader sees it.
 func (p *Panel[U]) message(reader string, discussed *discussionContext, stored discussions.StoredMessage[U]) (schema.DiscussionMessage, error) {
 	isOwn := isAuthor(&stored, reader)
 	deleted := stored.DeletedAt != nil
@@ -500,16 +445,13 @@ func (p *Panel[U]) message(reader string, discussed *discussionContext, stored d
 	return message, nil
 }
 
-// discussionUser returns user as a discussion shows them: their key, name
-// and avatar, never their email address.
+// A discussion never shows a user's email address.
 func (p *Panel[U]) discussionUser(user *U) (schema.DiscussionUser, error) {
 	shown, err := p.panelUser(user)
 
 	return schema.DiscussionUser{ID: shown.ID, Name: shown.Name, AvatarURL: shown.AvatarURL}, err
 }
 
-// notifyDiscussion queues the notification of body, by author in the
-// discussion, to users, each of whom the delivery checks again.
 func (p *Panel[U]) notifyDiscussion(r *web.Request, author *U, discussed *discussionContext, users []U, reason DiscussionReason, body string) error {
 	if len(users) == 0 {
 		return nil
@@ -540,20 +482,16 @@ func (p *Panel[U]) notifyDiscussion(r *web.Request, author *U, discussed *discus
 	return notification.Queue[any](r, discussion.Notification{Delivery: delivery}, notifiables...)
 }
 
-// throttleDiscussion counts a post or an edit of user's in the discussion's
-// context type, and refuses one past discussionLimit.
 func (p *Panel[U]) throttleDiscussion(r *web.Request, user *U, discussed *discussionContext) error {
 	_, err := rate.Attempt(r, "halogen.discussion:"+(*user).AuthIdentifier()+":"+discussed.contextType, discussionLimit)
 
 	return err
 }
 
-// isAuthor reports whether the user whose key is user wrote stored.
 func isAuthor[U auth.Authenticatable](stored *discussions.StoredMessage[U], user string) bool {
 	return stored.Author != nil && (*stored.Author).AuthIdentifier() == user
 }
 
-// noStore keeps the browser from caching response.
 func noStore(response *web.Response) *web.Response {
 	return response.WithHeader("Cache-Control", "no-store")
 }

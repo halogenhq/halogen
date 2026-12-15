@@ -16,8 +16,7 @@ import (
 	"halogenhq.dev/halogen/schema"
 )
 
-// discussionPolling is how often an open sheet asks for new messages in a
-// panel that the browser isn't connected to, in seconds.
+// In seconds, in a panel that the browser isn't connected to.
 const discussionPolling = 10
 
 // DiscussionKey names the record of a discussion: by Route, the route key
@@ -56,13 +55,10 @@ func (r *Resource[M, U]) Discussions() *Resource[M, U] {
 	return r
 }
 
-// hasDiscussions reports whether the resource's records have discussions.
 func (r *Resource[M, U]) hasDiscussions() bool {
 	return r.discussions
 }
 
-// discussion returns the discussion of the record that key names, within
-// the user's scope, when the policy lets them view or update it.
 func (r *Resource[M, U]) discussion(ctx context.Context, key DiscussionKey) (*RecordDiscussion, error) {
 	column, value := r.routeKey, key.Route
 	if key.Primary != "" {
@@ -115,8 +111,7 @@ func (r *Resource[M, U]) discussion(ctx context.Context, key DiscussionKey) (*Re
 	return &RecordDiscussion{Key: fmt.Sprint(primary), RouteKey: routeKey, Title: title, CanView: canView, CanPost: canPost, CanModerate: canModerate}, nil
 }
 
-// existingKeys returns the keys among keys of the records that still exist,
-// whatever the scope, since the prune runs for no user.
+// The prune runs for no user, so no scope narrows the keys.
 func (r *Resource[M, U]) existingKeys(ctx context.Context, keys []string) ([]string, error) {
 	field, err := keyFieldType[M]()
 	if err != nil {
@@ -138,38 +133,26 @@ func (r *Resource[M, U]) existingKeys(ctx context.Context, keys []string) ([]str
 	return existing, nil
 }
 
-// discussionContext is a discussion that a user may read, and what else
-// they may do in it, which every request and every delivery asks again.
+// Every request and every delivery builds it again, since access may have changed.
 type discussionContext struct {
-	// contextType is the resource's slug, or the page's.
+	// The resource's slug, or the page's.
 	contextType string
-	// key is the record's primary key, as text, or for a page the current
-	// tenant's key, empty without one.
-	key string
-	// tenant is the key, as text, of the tenant that the discussion is
-	// under, in a panel with tenants.
+	// The record's primary key as text, or the tenant's for a page.
+	key    string
 	tenant string
-	// title is the record's title, or the page's.
-	title string
-	// link is the page that the user reaches the discussion on.
-	link string
-	// url is the discussion's own URL.
-	url string
-	// channel is the context's private channel, without its private-
-	// prefix, empty for a record without a channel of its own.
+	title  string
+	link   string
+	url    string
+	// Without its private- prefix, and empty for a record without a channel of its own.
 	channel     string
 	canPost     bool
 	canModerate bool
 }
 
-// ref returns the context as the table keys it in the panel at panel.
 func (c *discussionContext) ref(panel string) discussions.ContextRef {
 	return discussions.ContextRef{Panel: panel, ContextType: c.contextType, Key: c.key}
 }
 
-// recordDiscussion returns the discussion of resource's record that key
-// names, when the panel and the resource have discussions and the user on
-// ctx may read it.
 func (p *Panel[U]) recordDiscussion(ctx context.Context, resource anyResource, key DiscussionKey) (*discussionContext, error) {
 	if p.discussions.store == nil || !resource.hasDiscussions() || resource.isNested() {
 		return nil, nil
@@ -207,7 +190,6 @@ func (p *Panel[U]) recordDiscussion(ctx context.Context, resource anyResource, k
 	}, nil
 }
 
-// discussedPage is a page of the panel that may have a discussion.
 type discussedPage interface {
 	pageSlug() string
 	pageTitle(ctx context.Context) string
@@ -216,9 +198,6 @@ type discussedPage interface {
 	canModerateDiscussion(ctx context.Context) (bool, error)
 }
 
-// pageDiscussion returns the discussion of page keyed key, the key of the
-// tenant that it is under or "", when the page has one and the user on ctx
-// may open it, which lets them post too.
 func (p *Panel[U]) pageDiscussion(ctx context.Context, page discussedPage, key string) (*discussionContext, error) {
 	if p.discussions.store == nil || !page.hasDiscussions() {
 		return nil, nil
@@ -250,14 +229,10 @@ func (p *Panel[U]) pageDiscussion(ctx context.Context, page discussedPage, key s
 	}, nil
 }
 
-// currentPageDiscussion returns the discussion of page under the request's
-// tenant.
 func (p *Panel[U]) currentPageDiscussion(ctx context.Context, page discussedPage) (*discussionContext, error) {
 	return p.pageDiscussion(ctx, page, discussionTenant(ctx))
 }
 
-// discussionTenant returns the key, as text, of the tenant of ctx's
-// request, or "" outside one.
 func discussionTenant(ctx context.Context) string {
 	if tenant, ok := tenantOf(ctx); ok {
 		return plainKey(tenant.Key)
@@ -266,9 +241,6 @@ func discussionTenant(ctx context.Context) string {
 	return ""
 }
 
-// storedDiscussion returns the discussion that the table keys as
-// contextType and key, as the user on ctx reaches it now: the record's of
-// the resource of that slug, or else the page's.
 func (p *Panel[U]) storedDiscussion(ctx context.Context, contextType, key string) (*discussionContext, error) {
 	for _, resource := range p.resources {
 		if !resource.isNested() && resource.Labels().Slug == contextType {
@@ -284,12 +256,7 @@ func (p *Panel[U]) storedDiscussion(ctx context.Context, contextType, key string
 	return nil, nil
 }
 
-// reach returns the discussion that the table keys as contextType and key
-// under the tenant whose key, as text, is tenant, as user reaches it now:
-// when they may open the panel, belong to the tenant in a panel with
-// tenants, and may read the discussion. A panel with tenants reaches nobody
-// with a discussion under no tenant. ctx carries the panel, and may carry
-// another user, whose request asks.
+// ctx may carry another user, whose request asks; a panel with tenants reaches nobody without a tenant.
 func (p *Panel[U]) reach(ctx context.Context, user *U, contextType, key, tenant string) (*discussionContext, error) {
 	ctx = auth.WithUser(ctx, user)
 	if allowed, err := isAllowed(auth.Authorize(ctx, p.access())); !allowed || err != nil {
@@ -313,9 +280,6 @@ func (p *Panel[U]) reach(ctx context.Context, user *U, contextType, key, tenant 
 	return found, err
 }
 
-// mayFollowPageDiscussion reports whether the user may subscribe to the
-// channel of the page whose segment of a channel's name is segment: a page
-// with a discussion that they may open.
 func (p *Panel[U]) mayFollowPageDiscussion(ctx context.Context, segment string) (bool, error) {
 	if p.discussions.store == nil {
 		return false, nil
@@ -329,17 +293,12 @@ func (p *Panel[U]) mayFollowPageDiscussion(ctx context.Context, segment string) 
 	return false, nil
 }
 
-// mayRead reports whether user may read discussion, under its tenant,
-// which a mention and a reply ask of each user they would notify.
 func (p *Panel[U]) mayRead(ctx context.Context, user *U, discussion *discussionContext) (bool, error) {
 	reached, err := p.reach(ctx, user, discussion.contextType, discussion.key, discussion.tenant)
 
 	return reached != nil, err
 }
 
-// discussionProp returns the discussion prop of a record's View or edit
-// page, which reloads as the user on ctx reads it: none for a user who may
-// not read the record's discussion.
 func (p *Panel[U]) recordDiscussionProp(ctx context.Context, resource anyResource, routeKey string) (*inertia.Prop, error) {
 	shown, err := p.recordDiscussion(ctx, resource, DiscussionKey{Route: routeKey})
 	if err != nil || shown == nil {
@@ -356,8 +315,6 @@ func (p *Panel[U]) recordDiscussionProp(ctx context.Context, resource anyResourc
 	return p.liveDiscussion(prop, shown), nil
 }
 
-// pageDiscussionProp returns the discussion prop of page, which reloads as
-// the user on ctx reads it: none for a page without one.
 func (p *Panel[U]) pageDiscussionProp(ctx context.Context, page discussedPage) (*inertia.Prop, error) {
 	shown, err := p.currentPageDiscussion(ctx, page)
 	if err != nil || shown == nil {
@@ -374,8 +331,6 @@ func (p *Panel[U]) pageDiscussionProp(ctx context.Context, page discussedPage) (
 	return p.liveDiscussion(prop, shown), nil
 }
 
-// recordPageDiscussion returns the discussion prop of a record's page, for
-// a user who may read the record's discussion, or else nil.
 func (p *Panel[U]) recordPageDiscussion(ctx context.Context, resource anyResource, record any) (*inertia.Prop, error) {
 	if p.discussions.store == nil || !resource.hasDiscussions() {
 		return nil, nil
@@ -388,8 +343,6 @@ func (p *Panel[U]) recordPageDiscussion(ctx context.Context, resource anyResourc
 	return p.recordDiscussionProp(ctx, resource, routeKey)
 }
 
-// discussionOf returns the prop of discussion as the button and the sheet
-// read it: none once the user may no longer read it.
 func (p *Panel[U]) discussionOf(ctx context.Context, discussion *discussionContext) (*schema.Discussion, error) {
 	if discussion == nil {
 		return nil, nil
@@ -412,9 +365,6 @@ func (p *Panel[U]) discussionOf(ctx context.Context, discussion *discussionConte
 	return shown, nil
 }
 
-// liveDiscussion returns prop live on the context's channel in a panel that
-// the browser is connected to, where each message's DiscussionChanged
-// reloads it.
 func (p *Panel[U]) liveDiscussion(prop *inertia.Prop, discussion *discussionContext) *inertia.Prop {
 	if discussion.channel == "" || !p.broadcasting.isConnected() {
 		return prop
@@ -423,9 +373,7 @@ func (p *Panel[U]) liveDiscussion(prop *inertia.Prop, discussion *discussionCont
 	return prop.LiveOn(broadcast.Private(discussion.channel), DiscussionChanged{})
 }
 
-// announceMessage tells the other browsers on the context's channel that
-// the message id changed, in a panel that broadcasts. A broadcast that fails
-// is reported, and the write, which committed, stands.
+// A broadcast that fails is reported, and the write, which committed, stands.
 func (p *Panel[U]) announceMessage(ctx context.Context, discussion *discussionContext, id string) {
 	if !p.broadcasting.enabled || discussion.channel == "" {
 		return
@@ -436,15 +384,12 @@ func (p *Panel[U]) announceMessage(ctx context.Context, discussion *discussionCo
 	}
 }
 
-// keyFieldType returns the type of the key field of the model M.
 func keyFieldType[M any]() (reflect.Type, error) {
 	field, err := model.KeyField(reflect.TypeFor[M]())
 
 	return field.Type, err
 }
 
-// parsedKeys returns keys, as text, read as values of the key type t,
-// without those that aren't one.
 func parsedKeys(t reflect.Type, keys []string) []any {
 	var parsed []any
 	for _, key := range keys {
@@ -460,7 +405,6 @@ func parsedKeys(t reflect.Type, keys []string) []any {
 	return parsed
 }
 
-// plainKey returns a key as text: a string's value, or its number's digits.
 func plainKey(key any) string {
 	switch key := key.(type) {
 	case string:
@@ -492,8 +436,6 @@ func (pg *Page[D, U]) ModerateDiscussionFor(ability func() auth.Ability[U]) *Pag
 
 func (pg *Page[D, U]) hasDiscussions() bool { return pg.discussions }
 
-// canModerateDiscussion reports whether the user on ctx may edit and
-// delete the others' messages in the page's discussion.
 func (pg *Page[D, U]) canModerateDiscussion(ctx context.Context) (bool, error) {
 	if pg.moderators == nil {
 		return false, nil

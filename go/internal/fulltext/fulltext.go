@@ -16,17 +16,14 @@ import (
 // search.
 const MaxEngineResults = 1000
 
-// innodbStopwords are the words that InnoDB's full-text indexes leave out by
-// default (INFORMATION_SCHEMA.INNODB_FT_DEFAULT_STOPWORD), which a MySQL or
-// MariaDB search can't require.
+// InnoDB's default stop words (INFORMATION_SCHEMA.INNODB_FT_DEFAULT_STOPWORD), which its index leaves out.
 var innodbStopwords = []string{
 	"a", "about", "an", "are", "as", "at", "be", "by", "com", "de", "en", "for", "from", "how", "i", "in", "is", "it",
 	"la", "of", "on", "or", "that", "the", "this", "to", "was", "what", "when", "where", "who", "will", "with", "und",
 	"www",
 }
 
-// innodbMinWord is the shortest word that InnoDB's full-text indexes hold by
-// default (innodb_ft_min_token_size).
+// InnoDB's default innodb_ft_min_token_size.
 const innodbMinWord = 3
 
 // Table returns the FTS5 table that holds the full-text index of the model
@@ -77,8 +74,6 @@ func FTS5(columns, terms []string) string {
 	return "{" + strings.Join(columns, " ") + "} : (" + strings.Join(phrases, " ") + ")"
 }
 
-// quoted returns terms, each between double quotes without the ones that it
-// held, leaving out those that hold nothing else.
 func quoted(terms []string) []string {
 	var phrases []string
 	for _, term := range terms {
@@ -90,7 +85,6 @@ func quoted(terms []string) []string {
 	return phrases
 }
 
-// unquoted returns term without the double quotes that would end its phrase.
 func unquoted(term string) string {
 	return strings.TrimSpace(strings.ReplaceAll(term, `"`, ""))
 }

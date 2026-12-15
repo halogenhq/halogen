@@ -64,9 +64,7 @@ func Line(cells []string, protected []bool) string {
 	return string(newLineWriter().line(slices.Clone(cells), protected))
 }
 
-// lineWriter writes a record at a time through encoding/csv and ends it with
-// CRLF itself, since csv.Writer's UseCRLF also rewrites the line breaks
-// inside the cells.
+// It ends a line with CRLF itself, since csv.Writer's UseCRLF also rewrites the line breaks inside the cells.
 type lineWriter struct {
 	buffer bytes.Buffer
 	csv    *csv.Writer
@@ -79,7 +77,7 @@ func newLineWriter() *lineWriter {
 	return l
 }
 
-// line returns the line of cells, which it overwrites, until the next call.
+// Each call overwrites the last line.
 func (l *lineWriter) line(cells []string, protected []bool) []byte {
 	for i := range cells {
 		if i < len(protected) && protected[i] {
@@ -116,8 +114,6 @@ func Protect(cell string) string {
 	return "'" + cell
 }
 
-// isNumber reports whether text is a decimal number, such as -5, +4.2 or
-// 1e3.
 func isNumber(text string) bool {
 	unsigned := strings.TrimLeft(text[:1], "+-") + text[1:]
 	mantissa, exponent, scientific := strings.Cut(unsigned, "e")

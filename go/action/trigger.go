@@ -6,8 +6,6 @@ import (
 	"halogenhq.dev/halogen/schema"
 )
 
-// trigger is how an action's button, link or menu item shows. A builder
-// embeds it over itself, T, which each setter returns.
 type trigger[T any] struct {
 	self         T
 	label        string
@@ -121,8 +119,6 @@ func (t *trigger[T]) CountBadge(badge schema.NavigationBadge) T {
 	return t.self
 }
 
-// apply sets on action what the trigger sets, and its label, label unless
-// the trigger sets one.
 func (t *trigger[T]) apply(action *schema.Action, label string) {
 	if label != "" {
 		action.Label = label
@@ -145,8 +141,6 @@ func (t *trigger[T]) apply(action *schema.Action, label string) {
 	}
 }
 
-// bindLabel gives action the catalog's label and tooltip that the trigger
-// sets, which a page reads in its request's locale.
 func (t *trigger[T]) bindLabel(action *bind.Action) {
 	if t.catalogLabel != nil {
 		action.LabelKey, action.LabelFunc = "", t.catalogLabel.Message
@@ -156,14 +150,12 @@ func (t *trigger[T]) bindLabel(action *bind.Action) {
 	}
 }
 
-// flag turns *field on when on, and leaves it as it is otherwise.
 func flag(field **bool, on bool) {
 	if on {
 		*field = new(true)
 	}
 }
 
-// set sets *field to value, unless value is its type's zero.
 func set[V comparable](field *V, value V) {
 	var zero V
 	if value != zero {
@@ -171,8 +163,6 @@ func set[V comparable](field *V, value V) {
 	}
 }
 
-// modal is what an action's modal shows. A builder embeds it over itself, T,
-// which each setter returns.
 type modal[T any] struct {
 	self                         T
 	heading                      string
@@ -281,10 +271,7 @@ func (m *modal[T]) SlideOverPosition(position schema.SlideOverPosition) T {
 	return m.self
 }
 
-// apply sets the modal on bound, with the words that a catalog gives, which
-// a page reads in its request's locale, then its width by Halogen's default
-// when it sets none: medium for a slide-over or a confirmation without a
-// form, and two extra large for a form.
+// Medium for a slide-over or a confirmation without a form, and two extra large for a form, unless it sets a width.
 func (m *modal[T]) apply(bound *bind.Action) {
 	for key, text := range map[string]struct {
 		words string

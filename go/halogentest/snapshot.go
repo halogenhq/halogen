@@ -22,7 +22,6 @@ import (
 	"halogenhq.dev/halogen"
 )
 
-// redacted is what a redacted value reads in a snapshot.
 const redacted = "[redacted]"
 
 // AssertSchemaSnapshot asserts that the schema of resource, as user, whose role is role, sees it in
@@ -97,8 +96,6 @@ func AssertSchemaSnapshot[M any, U auth.Authenticatable, R ~string](t testing.TB
 	t.Errorf("%s %s; review and commit it", path, what)
 }
 
-// redactDefaultFuncs returns schema, a resource's, with the default of each field of its form
-// over one of columns, whose DefaultFunc gives it for the request, redacted.
 func redactDefaultFuncs(schema jsontext.Value, columns []string) (jsontext.Value, error) {
 	if len(columns) == 0 {
 		return schema, nil
@@ -120,8 +117,6 @@ func redactDefaultFuncs(schema jsontext.Value, columns []string) (jsontext.Value
 	return json.Marshal(resource, json.Deterministic(true))
 }
 
-// redactDefaults returns value, a part of a form, with the default of each field over one of
-// columns redacted.
 func redactDefaults(value jsontext.Value, columns []string) (jsontext.Value, error) {
 	switch value.Kind() {
 	case '{':
@@ -165,9 +160,7 @@ func redactDefaults(value jsontext.Value, columns []string) (jsontext.Value, err
 	return value, nil
 }
 
-// redact returns value, indented, with its host URLs, timestamps and secrets redacted (see
-// AssertSchemaSnapshot), where appURL is the application's URL without its trailing slash. It sorts
-// each object's members, since a component's props come from a map, which has no order.
+// The members are sorted, since a component's props come from a map.
 func redact(value jsontext.Value, appURL string) ([]byte, error) {
 	value = slices.Clone(value)
 	if err := value.Canonicalize(); err != nil {
@@ -213,8 +206,6 @@ func redact(value jsontext.Value, appURL string) ([]byte, error) {
 	return out.Bytes(), nil
 }
 
-// redactText returns text, a string of the schema, with a timestamp, the application's URL and a
-// URL's signature redacted.
 func redactText(text, appURL string) string {
 	if isTimestamp(text) {
 		return "[timestamp]"
@@ -236,8 +227,6 @@ func redactText(text, appURL string) string {
 	return url + "?" + strings.Join(pairs, "&")
 }
 
-// isSecret reports whether the value of key is a CSRF token, a password, a secret or an API key,
-// by its name in any case, with or without _ and -.
 func isSecret(key string) bool {
 	key = strings.ToLower(strings.NewReplacer("_", "", "-", "").Replace(key))
 	for _, name := range []string{"token", "csrf", "xsrf", "password", "secret", "apikey"} {
@@ -249,12 +238,9 @@ func isSecret(key string) bool {
 	return false
 }
 
-// timestampLayouts are the dates and times that a snapshot redacts, with or without an offset. A
-// date alone holds from run to run.
+// A date alone holds from run to run.
 var timestampLayouts = []string{time.RFC3339Nano, "2006-01-02T15:04:05.999999999", "2006-01-02 15:04:05.999999999", "2006-01-02T15:04", "2006-01-02 15:04"}
 
-// isTimestamp reports whether text is a date and time, such as 2026-12-04T10:00:00Z or
-// 2026-12-04 10:00:00.
 func isTimestamp(text string) bool {
 	for _, layout := range timestampLayouts {
 		if _, err := time.Parse(layout, text); err == nil {

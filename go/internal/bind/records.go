@@ -15,8 +15,7 @@ import (
 	"halogenhq.dev/halogen/schema"
 )
 
-// optionsLimit is how many options the options endpoints answer with at
-// most, as the user narrows them by typing, unless a select sets its own.
+// The user narrows them by typing.
 const optionsLimit = 50
 
 // Records finds a related model's records as the options of a select or a
@@ -185,8 +184,6 @@ func NewRecords[R any](choices Choices[R]) (Records, error) {
 	return records, nil
 }
 
-// compareKeys orders two keys of one type as their column does: integers by
-// value, and any other key by its text.
 func compareKeys(a, b reflect.Value) int {
 	switch a.Kind() {
 	case reflect.Int, reflect.Int8, reflect.Int16, reflect.Int32, reflect.Int64:

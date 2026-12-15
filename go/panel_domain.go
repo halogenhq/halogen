@@ -16,9 +16,6 @@ import (
 	"halogenhq.dev/halogen/internal/tenant"
 )
 
-// panelServing is where the panel answers and what runs around its routes:
-// its host, and the middleware that the application adds to every route of
-// the panel and to its members' routes.
 type panelServing struct {
 	domain         string
 	middleware     []web.Middleware
@@ -46,8 +43,6 @@ func (p *Panel[U]) Domain(domain string) *Panel[U] {
 	return p
 }
 
-// isHost reports whether domain is a host of labels, with no scheme, port,
-// path or parameter.
 func isHost(domain string) bool {
 	for label := range strings.SplitSeq(domain, ".") {
 		if !tenant.IsHostLabel(label) {
@@ -58,7 +53,6 @@ func isHost(domain string) bool {
 	return true
 }
 
-// mounted returns route on the panel's domain, when it has one.
 func (p *Panel[U]) mounted(route *routing.Router) *routing.Router {
 	if p.serving.domain != "" {
 		return route.Domain(p.serving.domain)
@@ -67,16 +61,11 @@ func (p *Panel[U]) mounted(route *routing.Router) *routing.Router {
 	return route
 }
 
-// channelPath returns the panel's path after its domain when it has one,
-// as write.example.com/admin, which RecordsChanged carries and its
-// channels' names hold, so that two panels on two hosts that share a path
-// broadcast apart.
+// Two panels on two hosts may share a path, so the domain leads it.
 func (p *Panel[U]) channelPath() string {
 	return strings.ToLower(p.serving.domain) + p.path
 }
 
-// mounts holds, for each application, the panel at each domain and path,
-// by its ID.
 var mounts sync.Map
 
 type mount struct {
@@ -85,10 +74,7 @@ type mount struct {
 	path   string
 }
 
-// mountProblem returns why the panel can't share the application whose
-// configuration is app with a panel that registered before it: one on its
-// domain at its path. Laravel may register a panel more than once, and each
-// time it takes its own place again.
+// Laravel may register a panel more than once, and each time it takes its own place again.
 func (p *Panel[U]) mountProblem(app *config.Config) error {
 	key := mount{app: weak.Make(app), domain: strings.ToLower(p.serving.domain), path: strings.TrimSuffix(p.path, "/")}
 	other, taken := mounts.LoadOrStore(key, p.id)
@@ -107,11 +93,7 @@ func (p *Panel[U]) mountProblem(app *config.Config) error {
 	return fmt.Errorf("halogen: the panels %s and %s are both at %s%s: give each its own path or domain", other, p.id, p.path, host)
 }
 
-// ownURL returns the absolute URL of path, a path of the panel's own, such
-// as its login page's, whatever host the request or the job is on: on the
-// panel's domain when it has one, which the panel's home route names, on
-// APP_URL's host with a tenant domain, since the request may be on a
-// tenant's, and else on the request's, or APP_URL's in a job.
+// A request may be on a tenant's domain, which the panel's own pages aren't on.
 func (p *Panel[U]) ownURL(ctx context.Context, path string) string {
 	if p.serving.domain != "" {
 		home := "dashboard"

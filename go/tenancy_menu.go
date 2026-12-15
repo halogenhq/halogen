@@ -48,9 +48,7 @@ func (p *Panel[U]) WithoutTenantMenu() *Panel[U] {
 	return p
 }
 
-// bindTenantMenu checks the tenant menu's items and binds their actions,
-// refusing an item without a label or a URL, an action that the menu can't
-// run and two actions of one name, whose runs one endpoint would take.
+// One endpoint takes the runs, so no two actions may share a name.
 func (p *Panel[U]) bindTenantMenu() []error {
 	var problems []error
 	p.tenantOptions.menuActions = map[*navigation.MenuItem[U]]*bind.Action{}
@@ -79,12 +77,7 @@ func (p *Panel[U]) bindTenantMenu() []error {
 	return problems
 }
 
-// shareTenant adds the request's tenant to panel, the shared panel prop,
-// as member, a user whom the panel lets in, or nil, sees it, which heads the
-// tenant menu, and to props the optional prop tenants, the member's other
-// tenants, which the tenant menu asks for as it opens. Inertia shares the
-// props before the tenant's route identifies the tenant, so each reads it
-// when the page renders.
+// Inertia shares the props before the tenant's route identifies the tenant, so each reads it when the page renders.
 func (p *Panel[U]) shareTenant(r *web.Request, panel, props inertia.Props, member *U) {
 	if p.tenancy == nil {
 		return
@@ -105,9 +98,6 @@ func (p *Panel[U]) shareTenant(r *web.Request, panel, props inertia.Props, membe
 	})
 }
 
-// panelTenant returns current, the request's tenant, as the user on ctx
-// sees it: its name, avatar, label and home, and unless the panel is
-// WithoutTenantMenu, its menu.
 func (p *Panel[U]) panelTenant(ctx context.Context, current tenant.Current) (*schema.PanelTenant, error) {
 	home, err := p.tenantURL(ctx, current.Segment, "")
 	if err != nil {
@@ -126,11 +116,6 @@ func (p *Panel[U]) panelTenant(ctx context.Context, current tenant.Current) (*sc
 	return shown, nil
 }
 
-// tenantMenu returns the tenant menu as the user on ctx sees it under
-// current: the items that they may see, the link to the tenant's billing
-// with a billing provider, and the links to the tenant's profile and to
-// the page that registers a tenant when its ability lets them open it. The
-// registration answers outside any tenant, on the panel's own host.
 func (p *Panel[U]) tenantMenu(ctx context.Context, current tenant.Current) (schema.TenantMenu, error) {
 	var menu schema.TenantMenu
 	if p.tenantOptions.withoutSwitcher {
@@ -181,10 +166,7 @@ func (p *Panel[U]) tenantMenu(ctx context.Context, current tenant.Current) (sche
 	return menu, nil
 }
 
-// tenantURL returns the absolute URL of path under the tenant whose segment
-// is segment: {panel}/{tenant}{path} after the route prefix, or on the
-// tenant's host with a tenant domain, which has none for a segment that
-// isn't one label of a host.
+// A segment that isn't one label of a host has no URL with a tenant domain.
 func (p *Panel[U]) tenantURL(ctx context.Context, segment, path string) (string, error) {
 	home, err := urls.Route(ctx, "halogen."+p.id+".dashboard", "tenant", segment)
 	if err != nil {
@@ -194,9 +176,7 @@ func (p *Panel[U]) tenantURL(ctx context.Context, segment, path string) (string,
 	return home + path, nil
 }
 
-// otherTenants returns user's tenants other than the request's, each
-// leading to switchPath under it: the page that the user is on, without its
-// record. A tenant whose segment can't be a label of its host is left out.
+// The switch keeps the page that the user is on, without its record.
 func (p *Panel[U]) otherTenants(ctx context.Context, user *U, switchPath string) ([]schema.TenantItem, error) {
 	memberships, err := p.tenancy.memberships(ctx, user)
 	if err != nil {
@@ -221,17 +201,11 @@ func (p *Panel[U]) otherTenants(ctx context.Context, user *U, switchPath string)
 	return items, nil
 }
 
-// tenantMenuRoute registers the endpoint that runs the tenant menu's
-// actions, POST tenant-menu/actions/{action}, under route, a tenant's.
 func (p *Panel[U]) tenantMenuRoute(route *routing.Router) {
 	route.Post("/tenant-menu/actions/{action}", p.runTenantMenuAction).Name("tenant-menu.actions").
 		Middleware(web.MiddlewareFunc(handlePrecognitiveRequests))
 }
 
-// runTenantMenuAction runs an action of the tenant menu, POST
-// {panel}/{tenant}/tenant-menu/actions/{action}, for the logged-in user
-// under the request's tenant, as an action of the user menu runs: an
-// unknown action, and one of a panel WithoutTenantMenu, is a 404.
 func (p *Panel[U]) runTenantMenuAction(r *web.Request) *web.Response {
 	name := r.PathValue("action")
 	for _, action := range p.tenantOptions.menuActions {

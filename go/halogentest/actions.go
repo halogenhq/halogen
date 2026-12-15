@@ -73,8 +73,6 @@ func ActionModal(t testing.TB, browser *webtest.Client, resource, name string, k
 	return modal
 }
 
-// getActionModal reads the action's modal that query names on the record
-// whose route key is key, of the resource or relation manager at resource.
 func getActionModal(browser *webtest.Client, resource string, key any, query url.Values) *webtest.Response {
 	return browser.WithHeader("Accept", "application/json").
 		Get(resource + "/" + url.PathEscape(keyText(key)) + "/action-modal?" + query.Encode())
@@ -183,7 +181,6 @@ func AssertActionEvent[E ActionEvent](t testing.TB, events *eventtest.Fake, matc
 	assertDispatched(t, "action", events, match)
 }
 
-// keyTexts returns keys as the page writes route keys.
 func keyTexts(keys []any) []string {
 	texts := make([]string, len(keys))
 	for i, key := range keys {
@@ -193,8 +190,6 @@ func keyTexts(keys []any) []string {
 	return texts
 }
 
-// readPart reads value, a part of a page as webtest decodes it, into the
-// contract's type at target.
 func readPart(t testing.TB, value, target any) {
 	t.Helper()
 	encoded, err := json.Marshal(value)

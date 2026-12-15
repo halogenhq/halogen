@@ -70,8 +70,7 @@ type SourceTable[R any, U auth.Authenticatable] struct {
 	key     string
 	list    bind.Table
 	problem error
-	// title words each row's title, as a store resource's RecordTitleFunc.
-	title func(row *R) string
+	title   func(row *R) string
 }
 
 // NewSourceTable builds a table over rows of R. Every paginated sort ends with the key.

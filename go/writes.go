@@ -42,16 +42,7 @@ func (e *ConflictError) Error() string {
 	return "halogen: the record changed since the version that the save carries"
 }
 
-// store validates the request's input against the form's fields that the
-// create page writes, and creates a record of them, with the values that
-// the fields filled on create give, as MutateBeforeCreate changes them,
-// under the request's tenant, between the resource's create hooks. A field
-// that the request leaves out takes its default, and a column that the form
-// doesn't write takes its field's zero value, or the database's default
-// when the model tags the field db:",default", as model.Create writes a
-// record. A create that links records through a belongs-to-many field runs
-// in a transaction, with its hooks and its event, so that a link that fails
-// creates nothing.
+// A create that links records runs in a transaction, with its hooks and its event, so that a link that fails creates nothing.
 func (r *Resource[M, U]) store(req *web.Request) (any, error) {
 	if r.records != nil {
 		return r.createStored(req)
@@ -70,7 +61,6 @@ func (r *Resource[M, U]) store(req *web.Request) (any, error) {
 	return record, err
 }
 
-// insert creates a record of the request's input.
 func (r *Resource[M, U]) insert(req *web.Request) (_ any, err error) {
 	record := new(M)
 	written, err := r.validate(req, schema.OperationCreate, nil)
@@ -176,19 +166,7 @@ func (r *Resource[M, U]) insert(req *web.Request) (_ any, err error) {
 	})
 }
 
-// update validates the request's input against the form's fields that the
-// edit page writes, and writes them to record, as MutateBeforeSave changes
-// them, between the resource's save hooks. A record whose form
-// FormLockedFunc locks fails with a 409 and the reason before anything is
-// validated. A save that carries the record's version, or of a form that
-// FormLockedFunc may lock, runs in a transaction that reads the record again
-// with its row locked, and checks it again: when another save changed it
-// since, it writes nothing and fails with a *ConflictError, and when its
-// form is locked now, with the 409. A save that links records through a
-// belongs-to-many field, or whose tree select leaves the record out, runs
-// in a transaction too, with its hooks and its event, so that a link that
-// fails saves nothing and the rows that the tree's check reads stay locked
-// until the save ends.
+// A version, a form that may lock, a link or a tree's check needs the transaction, which reads the record again, locked.
 func (r *Resource[M, U]) update(req *web.Request, record any) error {
 	if r.records != nil {
 		return r.updateStored(req, record.(*M))
@@ -257,8 +235,6 @@ func (r *Resource[M, U]) update(req *web.Request, record any) error {
 	})
 }
 
-// checkFormLock fails with a 409 and the reason that locks record's form,
-// when FormLockedFunc locks it for the user on ctx.
 func (r *Resource[M, U]) checkFormLock(ctx context.Context, record *M) error {
 	reason, err := r.formLockReason(ctx, record)
 	if err != nil {
@@ -271,7 +247,6 @@ func (r *Resource[M, U]) checkFormLock(ctx context.Context, record *M) error {
 	return nil
 }
 
-// saveForm writes the form's fields to record.
 func (r *Resource[M, U]) saveForm(req *web.Request, record *M) (err error) {
 	written, err := r.validate(req, schema.OperationEdit, record)
 	if err != nil {
@@ -346,13 +321,9 @@ func (r *Resource[M, U]) saveForm(req *web.Request, record *M) (err error) {
 	return event.Dispatch(req, RecordUpdated{Panel: panelOf(req), Resource: r.labels.Slug, Key: key, Actor: auth.ID(req), Changes: changes})
 }
 
-// replacedWriteKey is the context's key of the write that an action of the
-// request's puts in place of the model's: the built-in Edit's SaveFunc or
-// Delete's DeleteFunc.
+// The built-in Edit's SaveFunc or Delete's DeleteFunc, in place of the model's write.
 type replacedWriteKey struct{}
 
-// replacingWrite returns r, with the write that replaces the model's update
-// or delete, write, unless it is nil.
 func replacingWrite(r *web.Request, write any) *web.Request {
 	if write == nil {
 		return r
@@ -361,9 +332,7 @@ func replacingWrite(r *web.Request, write any) *web.Request {
 	return r.WithContext(context.WithValue(r.Context(), replacedWriteKey{}, write))
 }
 
-// save writes values to record, through the write that the request's Edit
-// puts in place of the model's update, if any, which runs outside that
-// replacement.
+// The write that replaces the model's runs outside the replacement, so that its own saves write the model.
 func (r *Resource[M, U]) save(ctx context.Context, record *M, values db.Values) error {
 	if write, ok := ctx.Value(replacedWriteKey{}).(func(context.Context, *M, db.Values) error); ok {
 		return write(context.WithValue(ctx, replacedWriteKey{}, nil), record, values)
@@ -372,9 +341,6 @@ func (r *Resource[M, U]) save(ctx context.Context, record *M, values db.Values) 
 	return model.Update(ctx, record, values)
 }
 
-// destroy deletes record between the resource's delete hooks, with its
-// event before AfterDelete, through the write that the request's Delete
-// puts in place of the model's, if any.
 func (r *Resource[M, U]) destroy(ctx context.Context, record any) error {
 	deleted := record.(*M)
 	if r.beforeDelete != nil {
@@ -405,10 +371,7 @@ func (r *Resource[M, U]) destroy(ctx context.Context, record any) error {
 	return nil
 }
 
-// formData returns written's values as the hooks that change them take
-// them, which write each column that they set of the form's fields, but a
-// belongs-to-many relationship's, whose links are the request's, and what
-// they hold once a hook has changed them.
+// A hook sets any of the form's columns but a belongs-to-many relationship's, whose links are the request's.
 func (r *Resource[M, U]) formData(written *written, operation schema.Operation) (*form.FormData[M], *bind.FormValues) {
 	values := &bind.FormValues{Written: written.inputs, Field: func(column string) (bind.Input, bool) {
 		input, ok := r.input(column, operation)
@@ -419,24 +382,18 @@ func (r *Resource[M, U]) formData(written *written, operation schema.Operation) 
 	return form.FormDataOf(written.scratch.Interface().(*M), values), values
 }
 
-// written is a form's input that passed its rules: the scratch record that
-// the input bound to, and the fields that the operation writes from it.
 type written struct {
 	scratch reflect.Value
 	inputs  []bind.Input
 	links   []linked
 }
 
-// linked is a belongs-to-many relationship's field that a write links, with
-// the keys that the request chose.
 type linked struct {
 	field string
 	link  *bind.Link
 	keys  []string
 }
 
-// links reports whether the form links records through a belongs-to-many
-// field, or a relation manager's create attaches its record to the owner.
 func (r *Resource[M, U]) links() bool {
 	if r.relation != nil && r.relation.created != nil {
 		return true
@@ -445,17 +402,12 @@ func (r *Resource[M, U]) links() bool {
 	return slices.ContainsFunc(r.inputs, func(input bind.Input) bool { return input.Link != nil })
 }
 
-// hasTree reports whether the form has a tree select that leaves the record
-// out, whose check reads the tree with its rows locked.
+// The check reads the tree with its rows locked.
 func (r *Resource[M, U]) hasTree() bool {
 	return slices.ContainsFunc(r.inputs, func(input bind.Input) bool { return input.TreeNode != nil })
 }
 
-// link syncs record's belongs-to-many relationships to the keys that their
-// fields chose, and loads them again. It returns the change of each field
-// whose links it changed, for the write's event: the keys before, which
-// before holds with its links as the save found them, or null on a create,
-// which passes no before, and the keys after, each in the keys' order.
+// Each change lists its keys in their order, for the write's event.
 func (r *Resource[M, U]) link(ctx context.Context, record *M, written written, before *M) ([]FieldChange, error) {
 	if len(written.links) == 0 {
 		return nil, nil
@@ -503,22 +455,7 @@ func (r *Resource[M, U]) link(ctx context.Context, record *M, written written, b
 	return changes, nil
 }
 
-// validate validates the request's input against the form's fields that
-// operation writes, bound to a scratch record: a field that the form
-// doesn't write, such as the ID or a column of no field, never reaches the
-// record, whatever the request sends. A field that the user may not see or
-// change, by its VisibleFor and EditableFor, submits nothing either. The
-// fields' expressions are evaluated on the submitted values, as the browser
-// evaluates them, over the values that the page starts with for the fields
-// that the input leaves out: a create's defaults, and the edit page's
-// record. A field that an expression hides or disables submits nothing,
-// whatever the request carries for it, and one that an expression requires
-// is required; expressions that never settle fail on their fields. A create
-// writes the default of a field that the input leaves out, and an edit
-// writes only the fields that the input holds, so that the record keeps the
-// others. Once they pass, a select whose options follow other fields must
-// choose one of the options of their values. A precognitive request
-// validates the fields that it names alone.
+// A field that the user may not write, or that an expression hides or disables, submits nothing, whatever the request holds.
 func (r *Resource[M, U]) validate(req *web.Request, operation schema.Operation, record *M) (written, error) {
 	action := "update"
 	if operation == schema.OperationCreate {
@@ -674,11 +611,7 @@ func (r *Resource[M, U]) validate(req *web.Request, operation schema.Operation, 
 	return result, nil
 }
 
-// checkCurrentPasswords checks each filled field of fields that takes the
-// user's current password against their hash, five tries a minute under
-// the user's counter in the panel, and fails on the field of a wrong one. A
-// user over the limit gets the limit's error, whose page answers with a
-// toast.
+// Five tries a minute, under the user's counter in the panel.
 func checkCurrentPasswords(req *web.Request, fields []bind.Input, input map[string]any) error {
 	var invalid validation.Errors
 	for _, field := range fields {
@@ -701,8 +634,6 @@ func checkCurrentPasswords(req *web.Request, fields []bind.Input, input map[stri
 	return &web.InputError{Fields: invalid}
 }
 
-// input returns the form's field of column that operation writes, or else
-// its first field of column.
 func (r *Resource[M, U]) input(column string, operation schema.Operation) (bind.Input, bool) {
 	found, ok := bind.Input{}, false
 	for _, field := range r.inputs {
@@ -720,13 +651,7 @@ func (r *Resource[M, U]) input(column string, operation schema.Operation) (bind.
 	return found, ok
 }
 
-// checkDependentOptions checks that each select whose options follow other
-// fields, of those that the request validates, chooses among the options of
-// their values: each one's value in the input, or else on an edit, in
-// stored, the record as it is, so that a parent that the input leaves out
-// keeps the record's. A multiple select's every value is one of them. A
-// select that chooses nothing isn't checked, and neither is an edit that
-// keeps both the select's values and its parents'.
+// An edit that keeps a select's values and its parents' isn't checked, as the options may have changed since.
 func (r *Resource[M, U]) checkDependentOptions(ctx context.Context, inputs []bind.Input, input map[string]any, stored schema.ResourceRecord) error {
 	current := func(column string) (any, bool) {
 		if value, ok := input[column]; ok {
@@ -790,8 +715,6 @@ func (r *Resource[M, U]) checkDependentOptions(ctx context.Context, inputs []bin
 	return nil
 }
 
-// optionValues returns the values of the options that a submitted value
-// chooses: each of a multiple select's list, or a select's one, or none.
 func optionValues(value any) []string {
 	list, ok := value.([]any)
 	if !ok {
@@ -807,8 +730,6 @@ func optionValues(value any) []string {
 	return values
 }
 
-// optionText returns a submitted value as an option's value, which is text,
-// or "" for none.
 func optionText(value any) string {
 	switch value := value.(type) {
 	case nil:
@@ -822,11 +743,7 @@ func optionText(value any) string {
 	}
 }
 
-// unique returns the rule that no other record of the resource's holds the
-// value of field's column: of the request's tenant's records, by the column
-// that holds the tenant or the join table that links its records, under a
-// tenant, as two titles may each have a tag of the same name, and of those
-// that the field's UniqueWhere keeps.
+// Two titles may each have a tag of one name, so the rule keeps to the tenant's records.
 func (r *Resource[M, U]) unique(ctx context.Context, field bind.Input, record *M) model.UniqueRule[M] {
 	unique := model.Unique[M](field.Field.Column).Ignore(record)
 	if tenant, ok := tenantOf(ctx); ok {
@@ -846,11 +763,7 @@ func (r *Resource[M, U]) unique(ctx context.Context, field bind.Input, record *M
 	return unique
 }
 
-// chosen returns the rule of a relationship select's value, or nil for
-// another field: the rule of a form that writes no record, as chosenIn
-// gives it, which also passes the value that record holds. A tree select
-// that leaves the record out refuses the record and every record under it
-// too.
+// A value that the record holds already passes, though the user may no longer reach it.
 func (r *Resource[M, U]) chosen(ctx context.Context, field bind.Input, record *M) (validation.Rule, error) {
 	if field.Related == nil || field.Exists == nil {
 		return nil, nil
@@ -880,13 +793,6 @@ func (r *Resource[M, U]) chosen(ctx context.Context, field bind.Input, record *M
 	return rule, nil
 }
 
-// chosenRule is a relationship select's rule in a panel with the related
-// model's resource, or for a select that narrows its options: the value is
-// the one that the record holds, stored, or a record of the resource's
-// scope, for a user whom it lets list them, that the select's function
-// keeps. A tree select that leaves the record out, whose key is record,
-// reads the tree through tree, and refuses the record and any record under
-// it.
 type chosenRule struct {
 	related scopedResource
 	holds   func(ctx context.Context, base any, keys []any) (bool, error)
@@ -920,15 +826,10 @@ func (c chosenRule) Validate(ctx context.Context, field validation.Field) error 
 	return nil
 }
 
-// treeLimit is how far up a tree a save reads at most: as many records as a
-// tree select offers.
+// As many records as a tree select offers.
 const treeLimit = 1000
 
-// nestsUnder reports whether the record whose key is key is record, or sits
-// under it at any depth, reading up the tree from key through node, each
-// record with its row locked, so that a save that moves one of them at the
-// same time waits for the save's transaction, and two saves can't close a
-// loop between them.
+// Each row up the tree is locked, so that two saves that move records at once can't close a loop between them.
 func nestsUnder(ctx context.Context, node func(ctx context.Context, key any) (any, bool, error), key any, record string) (bool, error) {
 	seen := map[string]bool{}
 	for key != nil && len(seen) < treeLimit {
@@ -950,9 +851,6 @@ func nestsUnder(ctx context.Context, node func(ctx context.Context, key any) (an
 	return false, nil
 }
 
-// reaches reports whether the user on ctx may choose each of keys, which
-// are distinct: records of related's scope, for a user whom it lets list
-// them, that holds keeps, when they are set.
 func reaches(ctx context.Context, related scopedResource, holds func(ctx context.Context, base any, keys []any) (bool, error), keys []any) (bool, error) {
 	var base any
 	if related != nil {
@@ -969,10 +867,6 @@ func reaches(ctx context.Context, related scopedResource, holds func(ctx context
 	return related.holdsAll(ctx, keys)
 }
 
-// chosenKeysRule is a belongs-to-many field's rule in a panel with the
-// related model's resource, or for a select that narrows its options: each
-// key that the record doesn't link yet is a record of the resource's scope,
-// for a user whom it lets list them, that the select's function keeps.
 type chosenKeysRule struct {
 	related scopedResource
 	holds   func(ctx context.Context, base any, keys []any) (bool, error)
@@ -1009,7 +903,6 @@ func (c chosenKeysRule) Validate(ctx context.Context, field validation.Field) er
 	return nil
 }
 
-// keyText returns a key column's value as text, or "" for none.
 func keyText(value reflect.Value) string {
 	if value.Kind() == reflect.Pointer {
 		if value.IsNil() {
@@ -1021,9 +914,6 @@ func keyText(value reflect.Value) string {
 	return fmt.Sprint(value.Interface())
 }
 
-// defaults returns the defaults of a create's fields that input leaves out,
-// by the fields' places in the form: each one's Default, or what its
-// DefaultFunc gives the request.
 func (r *Resource[M, U]) defaults(ctx context.Context, input map[string]any) (map[int]jsontext.Value, error) {
 	defaults := map[int]jsontext.Value{}
 	for i, field := range r.inputs {
@@ -1045,10 +935,6 @@ func (r *Resource[M, U]) defaults(ctx context.Context, input map[string]any) (ma
 	return defaults, nil
 }
 
-// startValues returns the values that the fields' expressions read: the
-// input, and for each field that it leaves out, the value that the page
-// starts with, its default of defaults on create, and stored's, the
-// record's, on edit.
 func (r *Resource[M, U]) startValues(input map[string]any, operation schema.Operation, stored schema.ResourceRecord, defaults map[int]jsontext.Value) (map[string]any, error) {
 	values := maps.Clone(input)
 	for i, field := range r.inputs {
@@ -1080,9 +966,7 @@ func (r *Resource[M, U]) startValues(input map[string]any, operation schema.Oper
 	return values, nil
 }
 
-// fillOnCreate sets the fields that fill their value on create to what
-// their functions give for the request's user, whatever the request sends,
-// and adds them to what the create writes.
+// What the request sends for them is ignored.
 func (r *Resource[M, U]) fillOnCreate(ctx context.Context, written *written) error {
 	for _, field := range r.inputs {
 		if field.FillOnCreate == nil {
@@ -1105,7 +989,6 @@ func (r *Resource[M, U]) fillOnCreate(ctx context.Context, written *written) err
 	return nil
 }
 
-// apply sets record's fields that the form wrote.
 func (r *Resource[M, U]) apply(record *M, written written) {
 	target := reflect.ValueOf(record).Elem()
 	for _, input := range written.inputs {
@@ -1113,10 +996,7 @@ func (r *Resource[M, U]) apply(record *M, written written) {
 	}
 }
 
-// changes returns the changes that a write made to the form's fields that it
-// wrote, from before, or from nothing for a create, to after: each field as
-// the record's JSON writes it, and a column that the JSON leaves out, such as
-// a password's hash, masked.
+// A column that the record's JSON leaves out, such as a password's hash, is masked.
 func (r *Resource[M, U]) changes(before, after *M, written written) ([]FieldChange, error) {
 	old := schema.ResourceRecord{}
 	if before != nil {
@@ -1151,7 +1031,6 @@ func (r *Resource[M, U]) changes(before, after *M, written written) ([]FieldChan
 	return changes, nil
 }
 
-// sameJSON reports whether two JSON values are the same value.
 func sameJSON(a, b jsontext.Value) bool {
 	var x, y any
 	if json.Unmarshal(a, &x) != nil || json.Unmarshal(b, &y) != nil {
@@ -1161,9 +1040,7 @@ func sameJSON(a, b jsontext.Value) bool {
 	return reflect.DeepEqual(x, y)
 }
 
-// versionOf returns record's version: its version column's value, or its
-// updated_at, or else a hash of attributes, the record as its edit page
-// receives it.
+// The version column, or else updated_at, or else a hash of the record as its edit page receives it.
 func (r *Resource[M, U]) versionOf(record *M, attributes schema.ResourceRecord) (schema.RecordVersion, error) {
 	if r.records != nil {
 		if version, ok := r.storedVersion(record); ok {
@@ -1194,8 +1071,6 @@ func (r *Resource[M, U]) versionOf(record *M, attributes schema.ResourceRecord) 
 	return schema.StringVersion(fmt.Sprintf("%016x", hash.Sum64())), nil
 }
 
-// sentVersion returns the version that the request's input carries, as
-// text, if it carries one.
 func sentVersion(req *web.Request) (string, bool, error) {
 	input, err := req.Bind[struct {
 		Version any `json:"version"`
@@ -1215,8 +1090,6 @@ func sentVersion(req *web.Request) (string, bool, error) {
 	}
 }
 
-// setField sets field to value, converted to the field's type, through a
-// pointer for a nullable column.
 func setField(field reflect.Value, value any) error {
 	v := reflect.ValueOf(value)
 	target := field.Type()
@@ -1237,7 +1110,6 @@ func setField(field reflect.Value, value any) error {
 	return nil
 }
 
-// panelOf returns the path of the panel that ctx's request is for.
 func panelOf(ctx context.Context) string {
 	if panel, ok := ctx.Value(panelKey{}).(requestPanel); ok {
 		return panel.panelPath()

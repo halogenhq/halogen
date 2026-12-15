@@ -84,7 +84,7 @@ func (g *Group) Schema(ctx context.Context) schema.NavigationGroup {
 // its own, such as another group or a parent.
 type Item[U any] struct {
 	label string
-	// catalogLabel is the catalog's label that label is the en message of.
+	// The catalog's label that label is the en message of.
 	catalogLabel *i18n.Label
 	url          string
 	urlFunc      func(ctx context.Context, user *U) (string, error)
@@ -343,7 +343,6 @@ type Builder[U any] struct {
 	items  []grouped[U]
 }
 
-// grouped is an item of a Builder in the group labeled group.
 type grouped[U any] struct {
 	group i18n.Label
 	item  *Item[U]
@@ -533,8 +532,7 @@ func (m *MenuItem[U]) Resolve(ctx context.Context) (schema.MenuItem, bool, error
 	return schema.MenuItem{Label: label, URL: &url, Icon: m.icon, Color: m.color, OpenURLInNewTab: optional.Of(m.newTab)}, true, nil
 }
 
-// leadsTo returns url, or where urlFunc leads the user on ctx, whom a guest
-// has no URL of.
+// A guest has no URL of urlFunc's.
 func leadsTo[U any](ctx context.Context, url string, urlFunc func(context.Context, *U) (string, error)) (string, error) {
 	if urlFunc == nil {
 		return url, nil
@@ -547,7 +545,6 @@ func leadsTo[U any](ctx context.Context, url string, urlFunc func(context.Contex
 	return urlFunc(ctx, user)
 }
 
-// allows reports whether ability, when set, allows the user on ctx.
 func allows[U any](ctx context.Context, ability func() auth.Ability[U]) (bool, error) {
 	if ability == nil {
 		return true, nil

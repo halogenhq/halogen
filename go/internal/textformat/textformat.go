@@ -19,7 +19,6 @@ import (
 	"halogenhq.dev/halogen/schema"
 )
 
-// rendering is what the text turns into before the page receives it.
 type rendering int
 
 const (
@@ -35,8 +34,7 @@ type Formatter[S any] struct {
 	format    schema.TextFormat
 	rendering rendering
 	problems  []error
-	// texts are the catalog's labels of the prefix and the suffix by their
-	// prop, which each request reads in its locale.
+	// The catalog's labels of the prefix and the suffix by their prop, which each request reads in its locale.
 	texts map[string]*i18n.Label
 }
 
@@ -47,8 +45,6 @@ func Texts[S any](f *Formatter[S]) map[string]*i18n.Label {
 	return f.texts
 }
 
-// setText records the text of prop as words, at boot, and as label, which
-// a request reads in its locale.
 func (f *Formatter[S]) setText(prop string, words *string, label any) {
 	switch label := label.(type) {
 	case i18n.Label:
@@ -409,8 +405,6 @@ func Number[S any](f *Formatter[S]) *schema.NumberFormat {
 	return f.format.Numeric
 }
 
-// mapped returns the problem of a value of colors or labels that didn't
-// encode as JSON.
 func mapped(what string, value []byte) error {
 	if len(value) == 0 {
 		return fmt.Errorf("%s maps a value that isn't text, a number or a boolean", what)
@@ -419,8 +413,6 @@ func mapped(what string, value []byte) error {
 	return nil
 }
 
-// zoneProblem returns the problem of the time zone zone of a value of type
-// shown.
 func zoneProblem(zone string, shown reflect.Type, exempt bool, what string) error {
 	if !exempt {
 		switch bind.ValueType(shown) {
@@ -438,14 +430,12 @@ func zoneProblem(zone string, shown reflect.Type, exempt bool, what string) erro
 	return nil
 }
 
-// isMoment reports whether a value of type t is a time.Time or a date.Date.
 func isMoment(t reflect.Type) bool {
 	t = bind.ValueType(t)
 
 	return t == reflect.TypeFor[time.Time]() || t == reflect.TypeFor[date.Date]()
 }
 
-// isText reports whether a value of type t is text.
 func isText(t reflect.Type) bool {
 	return bind.ValueType(t).Kind() == reflect.String
 }

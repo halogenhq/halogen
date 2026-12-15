@@ -68,8 +68,6 @@ func (p scrollPage) ScrollMetadata() pagination.ScrollMetadata {
 	return p.metadata
 }
 
-// rowProps returns the props of the list's page that hold or follow its
-// rows, those that it has.
 func rowProps(page *pages.ResourcesIndex) []*inertia.Prop {
 	var props []*inertia.Prop
 	for _, prop := range []*inertia.Prop{page.Can, page.RecordURLs, page.RecordActions, page.BulkActions, page.RecordVersions, page.Groups} {

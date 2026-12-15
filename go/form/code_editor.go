@@ -89,8 +89,6 @@ func (c *CodeEditor) bind(probe *bind.Probe) (schema.Component, []bind.Input, er
 	return component, []bind.Input{input}, err
 }
 
-// dehydrateCode parses the editor's text into a JSON column, which holds
-// its zero value for no text.
 func dehydrateCode(wire, column reflect.Value) error {
 	if wire.Kind() == reflect.Pointer {
 		if wire.IsNil() {
@@ -110,8 +108,6 @@ func dehydrateCode(wire, column reflect.Value) error {
 	return json.Unmarshal([]byte(wire.String()), column.Addr().Interface())
 }
 
-// formatCode writes a JSON column's value as the indented text that the
-// editor shows.
 func formatCode(stored jsontext.Value) (jsontext.Value, error) {
 	if len(stored) == 0 || string(stored) == "null" {
 		return stored, nil

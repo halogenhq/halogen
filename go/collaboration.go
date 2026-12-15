@@ -26,16 +26,9 @@ import (
 )
 
 const (
-	// collaborationUpdated is the message that relays an update on a
-	// document's channel.
 	collaborationUpdated = "halogen.collaboration"
-	// maxRelayed is the largest update that a broadcast relays, whose
-	// request to Reverb's HTTP API stays under its 10,000-byte default with
-	// the base64 and the envelope. A bigger one is relayed without its bytes,
-	// and each browser fetches it.
-	maxRelayed = 6000
-	// defaultDraftRetention is how long a draft stays without an edit before
-	// the prune deletes it, unless CollaborationDraftRetention sets it.
+	// The request to Reverb's HTTP API stays under its 10,000-byte default with the base64 and the envelope.
+	maxRelayed            = 6000
 	defaultDraftRetention = 30 * 24 * time.Hour
 )
 
@@ -62,8 +55,6 @@ type CollaborationDraftStore interface {
 	HasTable(ctx context.Context) (bool, error)
 }
 
-// panelCollaboration is the panel's collaborative drafts: their store, and
-// how long one stays without an edit.
 type panelCollaboration struct {
 	drafts    CollaborationDraftStore
 	retention time.Duration
@@ -100,8 +91,6 @@ func (p *Panel[U]) CollaborationDraftRetention(retention time.Duration) *Panel[U
 	return p
 }
 
-// collaborationProblems returns the resources of the panel with a
-// collaborative field in a panel without drafts.
 func (p *Panel[U]) collaborationProblems(booted map[anyResource]bool) []error {
 	if p.collaboration.drafts != nil {
 		return nil
@@ -119,8 +108,6 @@ func (p *Panel[U]) collaborationProblems(booted map[anyResource]bool) []error {
 	return problems
 }
 
-// pruneDrafts deletes the drafts that no edit changed within the panel's
-// retention.
 func (p *Panel[U]) pruneDrafts(ctx context.Context) error {
 	if p.collaboration.drafts == nil {
 		return nil
@@ -134,8 +121,6 @@ func (p *Panel[U]) pruneDrafts(ctx context.Context) error {
 	return err
 }
 
-// collaborativeFields returns the columns of the form's collaborative
-// editors.
 func (r *Resource[M, U]) collaborativeFields() []string {
 	var fields []string
 	for _, input := range r.inputs {
@@ -147,19 +132,11 @@ func (r *Resource[M, U]) collaborativeFields() []string {
 	return fields
 }
 
-// isCollaborative reports whether input is a collaborative editor.
 func isCollaborative(input bind.Input) bool {
 	return input.Content != nil && input.Content.Collaborative
 }
 
-// joinDocument returns the key of the record whose route key is routeKey,
-// as text, when the user on ctx may join the document of its collaborative
-// field field: the policy lets them update the record, within their scope,
-// its form isn't locked, and the field is theirs to write on the edit page
-// as it opens on the record's saved values, neither hidden from them nor
-// read-only for them, nor hidden or disabled by its conditions. A field that
-// isn't a collaborative editor is a 404, and a denial a 403. An upload of
-// an attachment for the document asks the same.
+// The user may join when they could write the field now: the policy, the form's lock and the field's conditions allow it.
 func (r *Resource[M, U]) joinDocument(ctx context.Context, routeKey, field string) (string, error) {
 	at := slices.IndexFunc(r.inputs, func(input bind.Input) bool { return input.Field.Column == field && isCollaborative(input) })
 	if at < 0 {
@@ -210,7 +187,6 @@ func (r *Resource[M, U]) joinDocument(ctx context.Context, routeKey, field strin
 	return fmt.Sprint(key), err
 }
 
-// cmpError returns err, or else fallback.
 func cmpError(err, fallback error) error {
 	if err != nil {
 		return err
@@ -219,9 +195,6 @@ func cmpError(err, fallback error) error {
 	return fallback
 }
 
-// joinDocument returns the document of field of resource's record whose
-// route key is routeKey, when the panel keeps drafts and the user on ctx may
-// join it.
 func (p *Panel[U]) joinDocument(ctx context.Context, resource anyResource, routeKey, field string) (collaboration.Document, error) {
 	if p.collaboration.drafts == nil {
 		return collaboration.Document{}, web.Errorf(http.StatusNotFound, "Not Found")
@@ -231,10 +204,6 @@ func (p *Panel[U]) joinDocument(ctx context.Context, resource anyResource, route
 	return collaboration.Document{Panel: p.path, Resource: resource.Labels().Slug, Key: key, Field: field}, err
 }
 
-// collaborationRoutes registers the sync route of the collaborative fields'
-// documents of pages' resource, in a panel that keeps drafts:
-// GET {record}/fields/{field}/collaboration, the draft beyond the browser's
-// ?state_vector=, and POST, which merges an update into it.
 func (p *Panel[U]) collaborationRoutes(route *routing.Router, pages *resourcePages[U]) {
 	if p.collaboration.drafts == nil || len(pages.resource.collaborativeFields()) == 0 {
 		return
@@ -256,9 +225,6 @@ func (p *Panel[U]) collaborationRoutes(route *routing.Router, pages *resourcePag
 	route.Post("/{record}/fields/{field}/collaboration", in(p.syncDraft)).Name("fields.collaboration.update")
 }
 
-// showDraft answers the document's draft, a CollaborationSync: what it
-// holds beyond ?state_vector=, a Yjs state vector in base64, or all of it
-// without one, and null before the document has a draft.
 func (p *Panel[U]) showDraft(r *web.Request, document collaboration.Document) *web.Response {
 	draft, err := p.collaboration.drafts.Find(r, document)
 	if err != nil {
@@ -285,12 +251,6 @@ func (p *Panel[U]) showDraft(r *web.Request, document collaboration.Document) *w
 	return web.JSON(schema.CollaborationSync{Update: new(base64.StdEncoding.EncodeToString(update))})
 }
 
-// syncDraft merges the CollaborationUpdate that the request sends into the
-// document's draft, and relays it to the others in a panel that the
-// browsers are connected to: an initial update starts the draft, unless
-// another browser started it first. It answers whether the draft took the
-// update, a CollaborationAccepted; one that it didn't take tells the
-// browser to sync again. An update that isn't one of Yjs's is a 422.
 func (p *Panel[U]) syncDraft(r *web.Request, document collaboration.Document) *web.Response {
 	sent, err := r.JSON[schema.CollaborationUpdate]()
 	if err != nil {
@@ -319,11 +279,7 @@ func (p *Panel[U]) syncDraft(r *web.Request, document collaboration.Document) *w
 	return web.JSON(schema.CollaborationAccepted{Accepted: accepted})
 }
 
-// relay tells the document's browsers of update, which its draft took, on
-// its channel under the tenant of ctx's request: the others than the one
-// that sent it when ctx excludes its socket, as its own document already
-// holds it. A relay that fails is reported, and the browsers catch up as
-// they next sync.
+// A relay that fails is reported, and the browsers catch up as they next sync.
 func (p *Panel[U]) relay(ctx context.Context, document collaboration.Document, update []byte) {
 	relayed := schema.CollaborationUpdated{}
 	if len(update) <= maxRelayed {
@@ -336,19 +292,11 @@ func (p *Panel[U]) relay(ctx context.Context, document collaboration.Document, u
 	}
 }
 
-// collaborationChannel returns the name of the channel of the document of
-// field of the record whose primary key is key, of the resource slug, in the
-// panel at path, under the tenant whose segment is tenant, without its
-// private- prefix: halogen-collaboration.admin.forge.posts.42.content.
 func collaborationChannel(path, tenant, slug, key, field string) string {
 	return "halogen-collaboration." + panelSegment(path, tenant) + "." + channelSegment(slug) + "." + key + "." + field
 }
 
-// mayJoinChannel reports whether the user may subscribe to the channel of
-// a document, which its record's primary key names: when it is under the
-// endpoint's tenant and they may join the document. A nested resource's
-// channel names its path under the parent record, whose parent the user
-// must be able to view.
+// A nested resource's channel names its path under the parent record, which the user must be able to view.
 func (p *Panel[U]) mayJoinChannel(r *web.Request) (bool, error) {
 	if !isCurrentTenant(r) {
 		return false, nil
@@ -379,10 +327,6 @@ func (p *Panel[U]) mayJoinChannel(r *web.Request) (bool, error) {
 	return err == nil && document.Key == r.PathValue("key"), err
 }
 
-// uploadDocument returns the primary key of the record whose collaborative
-// document an upload for field is, "" for any other upload: the document of
-// a record's collaborative editor holds its uploads, which any of its
-// editors' saves takes, once the user may join it.
 func (p *Panel[U]) uploadDocument(r *web.Request, sent uploadRequest, field bind.Input) (string, error) {
 	if _, onPage := sent.Page.Get(); !isCollaborative(field) || onPage || sent.Record == "" || sent.Action != "" {
 		return "", nil
@@ -396,15 +340,7 @@ func (p *Panel[U]) uploadDocument(r *web.Request, sent uploadRequest, field bind
 	return document.Key, err
 }
 
-// settleAttachments puts the attachments that a save of the record of the
-// resource slug stored in its collaborative fields' drafts: each image that
-// holds one of their tokens holds its path and its URL instead, and the
-// change reaches every open editor of the document, the saver's too, so
-// that the next save sends the stored path rather than a spent token. The
-// uploads that the tokens stood for go once their draft holds the paths. A
-// draft that can't be settled, as when its store fails or other updates
-// keep overtaking it, is reported, as the save stands, and its uploads stay
-// with it, so that the next save takes its tokens again.
+// Swaps spent upload tokens for stored paths in each open editor; on failure the uploads stay for the next save.
 func (p *Panel[U]) settleAttachments(ctx context.Context, slug string, attached *upload.Attached) {
 	for document, update := range drafts.Settle(ctx, p.collaboration.drafts, p.path, slug, attached) {
 		if p.broadcasting.isConnected() {

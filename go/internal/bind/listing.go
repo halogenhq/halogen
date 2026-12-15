@@ -150,11 +150,6 @@ func Narrow[M any](ctx context.Context, b *model.Builder[M], table *Table, query
 	return b, nil
 }
 
-// sort orders b's records by level: a named sort by its function, a
-// count by its relationship's count, with no related records as 0; a
-// related record's column, as [Table.relatedOrdering] says; a computed
-// column by the model's columns that it names; and a column by itself, as
-// [Table.ordering] says.
 func sort[M any](ctx context.Context, b *model.Builder[M], table *Table, level schema.SortLevel) *model.Builder[M] {
 	if named, ok := table.NamedSorts[level.Name]; ok {
 		return named.Order(b, level.Descending).(*model.Builder[M])
@@ -180,11 +175,7 @@ func sort[M any](ctx context.Context, b *model.Builder[M], table *Table, level s
 	return b
 }
 
-// ordering returns how a sort by the table's column name orders column, a
-// model's column that it sorts by: its nulls apart, last unless the column
-// puts them first, when it may hold NULL, and its text in the column's
-// collation. A cursor pages by the columns' own values, and so orders them
-// by those alone.
+// A cursor pages by the columns' own values, and so orders them by those alone.
 func (t *Table) ordering(name, column string) ordering {
 	if t.Cursor {
 		return ordering{}
@@ -198,8 +189,6 @@ func (t *Table) ordering(name, column string) ordering {
 	}
 }
 
-// relatedOrdering returns how a sort by the table's column name orders
-// related, the related record's column that it shows.
 func (t *Table) relatedOrdering(name string, related RelatedColumn) ordering {
 	return ordering{
 		nullsFirst: slices.Contains(t.NullsFirst, name),

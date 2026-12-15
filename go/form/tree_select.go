@@ -14,8 +14,7 @@ import (
 	"halogenhq.dev/halogen/schema"
 )
 
-// treeOptionsLimit is how many records a tree select offers at most, all
-// loaded at once with the parent each sits under.
+// All are loaded at once, with the parent that each sits under.
 const treeOptionsLimit = 1000
 
 // TreeSelect is a field that chooses a record of a related model whose
@@ -165,12 +164,7 @@ func (t *TreeSelect) bind(probe *bind.Probe) (schema.Component, []bind.Input, er
 	return component, []bind.Input{input}, err
 }
 
-// treeOptions returns how the options of a tree of R's records are found:
-// each record shown by its titleColumn, under the record whose key its
-// parentColumn holds, in the title's order, without the record that the
-// query edits when ignoreRecord. An option under a record that the options
-// leave out names it as its parent all the same, so that the renderer leaves
-// it out too.
+// An option under a record that is left out still names it as its parent, so that the renderer leaves it out too.
 func treeOptions[R any](titleColumn, parentColumn string, ignoreRecord bool, narrow func(ctx context.Context, query *model.Builder[R]) *model.Builder[R]) (func(ctx context.Context, query bind.OptionsQuery) ([]schema.SelectOption, error), error) {
 	t := reflect.TypeFor[R]()
 	key, err := model.KeyField(t)
