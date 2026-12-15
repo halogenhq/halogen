@@ -39,7 +39,7 @@ type row struct {
 type listing[U auth.Authenticatable] struct {
 	panel       halogen.ActivityPanel[U]
 	actors      map[string]*U
-	resources   map[string]halogen.ResourceActivityLog
+	resources   map[string]halogen.ActivityResource
 	projections map[string]*projection
 }
 
@@ -49,7 +49,7 @@ func (l *Log[U]) listing(ctx context.Context, p halogen.ActivityPanel[U]) (*list
 	if err != nil {
 		return nil, bind.Table{}, err
 	}
-	page := &listing[U]{panel: p, actors: actors, resources: map[string]halogen.ResourceActivityLog{}, projections: map[string]*projection{}}
+	page := &listing[U]{panel: p, actors: actors, resources: map[string]halogen.ActivityResource{}, projections: map[string]*projection{}}
 	tr := func(name string) string { return p.Message(ctx, "activity."+name, nil) }
 	var people, resources, kinds []schema.SelectOption
 	for id, user := range actors {
@@ -63,9 +63,8 @@ func (l *Log[U]) listing(ctx context.Context, p halogen.ActivityPanel[U]) (*list
 	for _, event := range events {
 		kinds = append(kinds, schema.SelectOption{Value: event, Label: tr("event." + event)})
 	}
-	for _, resource := range p.Resources {
-		res, ok := resource.(halogen.ResourceActivityLog)
-		if !ok || !res.HasActivityLog() {
+	for _, res := range p.Resources {
+		if !res.Logged {
 			continue
 		}
 		if err := res.AuthorizeViewAny(ctx); err != nil {
@@ -75,7 +74,7 @@ func (l *Log[U]) listing(ctx context.Context, p halogen.ActivityPanel[U]) (*list
 			}
 			return nil, bind.Table{}, err
 		}
-		labels := res.Labels()
+		labels := res.Labels
 		page.resources[labels.Slug] = res
 		resources = append(resources, schema.SelectOption{Value: labels.Slug, Label: labels.In(ctx).NavigationLabel})
 		pr, err := project(ctx, res)
@@ -158,7 +157,10 @@ func (l *Log[U]) Index(r *web.Request, p halogen.ActivityPanel[U]) *web.Response
 func (page *listing[U]) reach(ctx context.Context, chunk []Entry) (map[string]map[string]halogen.ActivityReach, error) {
 	keys := map[string][]string{}
 	for _, entry := range chunk {
-		if entry.Resource != nil && entry.RecordKey != nil && page.resources[*entry.Resource] != nil {
+		if entry.Resource == nil || entry.RecordKey == nil {
+			continue
+		}
+		if _, known := page.resources[*entry.Resource]; known {
 			slug := *entry.Resource
 			if !slices.Contains(keys[slug], *entry.RecordKey) {
 				keys[slug] = append(keys[slug], *entry.RecordKey)
@@ -167,7 +169,7 @@ func (page *listing[U]) reach(ctx context.Context, chunk []Entry) (map[string]ma
 	}
 	result := map[string]map[string]halogen.ActivityReach{}
 	for slug, ids := range keys {
-		links, err := page.resources[slug].ActivityReach(ctx, ids)
+		links, err := page.resources[slug].Reach(ctx, ids)
 		if err != nil {
 			return nil, err
 		}
@@ -204,7 +206,7 @@ func (page *listing[U]) records(r *web.Request, l *Log[U], q *db.Query, number, 
 			var link *string
 			if stored.Resource != nil {
 				slug := *stored.Resource
-				if page.resources[slug] == nil {
+				if _, known := page.resources[slug]; !known {
 					continue
 				}
 				if stored.RecordKey != nil {

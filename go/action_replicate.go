@@ -43,7 +43,7 @@ func (pg *resourcePages[U]) replicate(r *web.Request, trace trace, action *bind.
 	if err := pg.savedToast(r, created, true); err != nil {
 		return web.Fail(err)
 	}
-	if pg.resource.IsSimple() {
+	if pg.resource.isSimple() {
 		return web.Back()
 	}
 
@@ -55,7 +55,7 @@ func (pg *resourcePages[U]) replicate(r *web.Request, trace trace, action *bind.
 // without passwords and action's excluded columns, as action's mutation
 // changes them, under the policy's Create.
 func (r *Resource[M, U]) replicate(req *web.Request, action *bind.Action, record any) (any, error) {
-	if err := r.AuthorizeCreate(req); err != nil {
+	if err := r.authorizeCreate(req); err != nil {
 		return nil, err
 	}
 	source := record.(*M)
@@ -97,5 +97,5 @@ func (r *Resource[M, U]) replicate(req *web.Request, action *bind.Action, record
 	request.Header.Set("Content-Type", "application/json")
 	request.Header.Set("Accept", "application/json")
 
-	return r.Store(builtRequest(request))
+	return r.store(builtRequest(request))
 }

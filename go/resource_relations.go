@@ -28,11 +28,9 @@ func (r *Resource[M, U]) withRelationPages(tabs []registeredManager) []registere
 }
 
 func (pg *resourcePages[U]) relationPage(name string) relationManaging {
-	if nav, ok := pg.resource.(interface{ subPages() []subPage[U] }); ok {
-		for _, sub := range nav.subPages() {
-			if sub.relation != nil && (name == "" || sub.relation.name() == name) {
-				return sub.relation
-			}
+	for _, sub := range pg.resource.subPages() {
+		if sub.relation != nil && (name == "" || sub.relation.name() == name) {
+			return sub.relation
 		}
 	}
 	return nil
@@ -57,7 +55,7 @@ func (pg *resourcePages[U]) relatedPage(r *web.Request, manager relationManaging
 	if err != nil {
 		return web.Fail(err)
 	}
-	declared, err := pg.resource.Declared(r)
+	declared, err := pg.resource.declaredFor(r)
 	if err != nil {
 		return web.Fail(err)
 	}

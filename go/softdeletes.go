@@ -3,7 +3,6 @@ package halogen
 import (
 	"context"
 	"errors"
-	"net/http"
 	"reflect"
 	"time"
 
@@ -18,16 +17,6 @@ import (
 	"halogenhq.dev/halogen/internal/upload"
 	"halogenhq.dev/halogen/schema"
 )
-
-// SoftDeletes is the recovery capability of a resource with a trash.
-type SoftDeletes interface {
-	HasSoftDeletes() bool
-	IsTrashed(record any) bool
-	AuthorizeRestore(ctx context.Context, record any) error
-	AuthorizeForceDelete(ctx context.Context, record any) error
-	Restore(ctx context.Context, record any) error
-	ForceDelete(ctx context.Context, record any) error
-}
 
 type trash[M any] struct {
 	field  func(*M) **time.Time
@@ -44,7 +33,7 @@ func (r *Resource[M, U]) SoftDeletes(field func(*M) **time.Time) *Resource[M, U]
 
 func (r *Resource[M, U]) bootTrash(probe *bind.Probe, p *M) []error {
 	var problems []error
-	if r.HasSoftDeletes() {
+	if r.hasSoftDeletes() {
 		field, err := probe.Resolve(r.trash.field(p))
 		if err != nil {
 			problems = append(problems, err)
@@ -60,7 +49,7 @@ func (r *Resource[M, U]) bootTrash(probe *bind.Probe, p *M) []error {
 	}
 	for _, filter := range r.list.Schema.Filters {
 		if filter.Component == "TrashedFilter" {
-			if !r.HasSoftDeletes() {
+			if !r.hasSoftDeletes() {
 				problems = append(problems, errors.New("TrashedFilter needs SoftDeletes on its resource"))
 			}
 			r.trash.filter = filter.Name
@@ -70,12 +59,12 @@ func (r *Resource[M, U]) bootTrash(probe *bind.Probe, p *M) []error {
 		for _, a := range bind.Actions(r.actions.bound[place]) {
 			switch a.Builtin {
 			case bind.BuiltinDelete:
-				if r.HasSoftDeletes() {
+				if r.hasSoftDeletes() {
 					a.Schema.RequiresConfirmation = false
 					a.Schema.ModalWidth = ""
 				}
 			case bind.BuiltinRestore, bind.BuiltinForceDelete:
-				if !r.HasSoftDeletes() {
+				if !r.hasSoftDeletes() {
 					problems = append(problems, errors.New(a.Schema.Name+" needs SoftDeletes on its resource"))
 				}
 			}
@@ -84,16 +73,16 @@ func (r *Resource[M, U]) bootTrash(probe *bind.Probe, p *M) []error {
 	return problems
 }
 
-// HasSoftDeletes reports whether a delete moves a record to the trash.
-func (r *Resource[M, U]) HasSoftDeletes() bool { return r.trash.field != nil }
+// hasSoftDeletes reports whether a delete moves a record to the trash.
+func (r *Resource[M, U]) hasSoftDeletes() bool { return r.trash.field != nil }
 
-// IsTrashed reports whether the record has a deletion timestamp.
-func (r *Resource[M, U]) IsTrashed(record any) bool {
-	return r.HasSoftDeletes() && !reflect.ValueOf(record.(*M)).Elem().FieldByIndex(r.trash.index).IsNil()
+// isTrashed reports whether the record has a deletion timestamp.
+func (r *Resource[M, U]) isTrashed(record any) bool {
+	return r.hasSoftDeletes() && !reflect.ValueOf(record.(*M)).Elem().FieldByIndex(r.trash.index).IsNil()
 }
 
 func (r *Resource[M, U]) untrashed(q *model.Builder[M]) *model.Builder[M] {
-	if r.HasSoftDeletes() {
+	if r.hasSoftDeletes() {
 		return q.WhereNull(r.trash.column)
 	}
 	return q
@@ -116,37 +105,37 @@ func (r *Resource[M, U]) deleteRecord(ctx context.Context, record *M) error {
 	if r.records != nil {
 		return r.deleteStored(ctx, record)
 	}
-	if !r.HasSoftDeletes() {
+	if !r.hasSoftDeletes() {
 		return model.Delete(ctx, record)
 	}
-	if r.IsTrashed(record) {
+	if r.isTrashed(record) {
 		return auth.Allow(false)
 	}
 	return model.Update(ctx, record, db.Values{r.trash.column: date.Now(ctx).UTC().Truncate(db.From(ctx).TimePrecision())})
 }
 
-// AuthorizeRestore checks the record's trash state and its recovery policy.
-func (r *Resource[M, U]) AuthorizeRestore(ctx context.Context, record any) error {
-	if !r.IsTrashed(record) {
+// authorizeRestore checks the record's trash state and its recovery policy.
+func (r *Resource[M, U]) authorizeRestore(ctx context.Context, record any) error {
+	if !r.isTrashed(record) {
 		return auth.Allow(false)
 	}
 	return auth.Authorize(ctx, granted(ctx, r.ability("restore", true), r.policy.Restore(record.(*M))))
 }
 
-// AuthorizeForceDelete checks the record's trash state and its erasure policy.
-func (r *Resource[M, U]) AuthorizeForceDelete(ctx context.Context, record any) error {
-	if !r.IsTrashed(record) {
+// authorizeForceDelete checks the record's trash state and its erasure policy.
+func (r *Resource[M, U]) authorizeForceDelete(ctx context.Context, record any) error {
+	if !r.isTrashed(record) {
 		return auth.Allow(false)
 	}
 	return auth.Authorize(ctx, granted(ctx, r.ability("force_delete", true), r.policy.ForceDelete(record.(*M))))
 }
 
-// Restore clears the deletion timestamp and reports the update.
-func (r *Resource[M, U]) Restore(ctx context.Context, record any) error {
-	if err := r.AuthorizeRestore(ctx, record); err != nil {
+// restore clears the deletion timestamp and reports the update.
+func (r *Resource[M, U]) restore(ctx context.Context, record any) error {
+	if err := r.authorizeRestore(ctx, record); err != nil {
 		return err
 	}
-	key, err := r.RecordKey(record)
+	key, err := r.recordKeyOf(record)
 	if err != nil {
 		return err
 	}
@@ -156,12 +145,12 @@ func (r *Resource[M, U]) Restore(ctx context.Context, record any) error {
 	return event.Dispatch(ctx, RecordUpdated{Panel: panelOf(ctx), Resource: r.labels.Slug, Key: key, Actor: auth.ID(ctx)})
 }
 
-// ForceDelete permanently deletes a trashed record.
-func (r *Resource[M, U]) ForceDelete(ctx context.Context, record any) error {
-	if err := r.AuthorizeForceDelete(ctx, record); err != nil {
+// forceDelete permanently deletes a trashed record.
+func (r *Resource[M, U]) forceDelete(ctx context.Context, record any) error {
+	if err := r.authorizeForceDelete(ctx, record); err != nil {
 		return err
 	}
-	key, err := r.RecordKey(record)
+	key, err := r.recordKeyOf(record)
 	if err != nil {
 		return err
 	}
@@ -191,16 +180,12 @@ func (pg *resourcePages[U]) recoverRecord(r *web.Request, a *bind.Action, record
 }
 
 func (pg *resourcePages[U]) runRecovery(ctx context.Context, a *bind.Action, record any, batch string) error {
-	trash, ok := pg.resource.(SoftDeletes)
-	if !ok {
-		return web.Errorf(http.StatusNotFound, "Not Found")
-	}
 	before := snapshotOf(pg.resource, record)
 	var err error
 	if a.Builtin == bind.BuiltinRestore {
-		err = trash.Restore(ctx, record)
+		err = pg.resource.restore(ctx, record)
 	} else {
-		err = trash.ForceDelete(ctx, record)
+		err = pg.resource.forceDelete(ctx, record)
 	}
 	if err != nil {
 		return err
@@ -209,13 +194,11 @@ func (pg *resourcePages[U]) runRecovery(ctx context.Context, a *bind.Action, rec
 }
 
 func (pg *resourcePages[U]) lockForRun(a *bind.Action) bool {
-	soft, ok := pg.resource.(SoftDeletes)
-	return a.Undoable || requiresVersion(a) || ok && soft.HasSoftDeletes() && (a.Builtin == bind.BuiltinDelete || a.Builtin == bind.BuiltinRestore || a.Builtin == bind.BuiltinForceDelete)
+	return a.Undoable || requiresVersion(a) || pg.resource != nil && pg.resource.hasSoftDeletes() && (a.Builtin == bind.BuiltinDelete || a.Builtin == bind.BuiltinRestore || a.Builtin == bind.BuiltinForceDelete)
 }
 
-func (pg *resourcePages[U]) deleteLocked(r *web.Request, writes ResourceWrites, record any) error {
-	soft, ok := pg.resource.(SoftDeletes)
-	if !ok || !soft.HasSoftDeletes() {
+func (pg *resourcePages[U]) deleteLocked(r *web.Request, writes anyResource, record any) error {
+	if !pg.resource.hasSoftDeletes() {
 		return pg.transaction(r, func(r *web.Request) error { return pg.deleteWithEvent(r, writes, record, "delete", "") })
 	}
 	return upload.InWriteTransaction(r, func(ctx context.Context) error {
@@ -223,7 +206,7 @@ func (pg *resourcePages[U]) deleteLocked(r *web.Request, writes ResourceWrites, 
 		if err != nil {
 			return err
 		}
-		if err := pg.resource.Authorize(ctx, schema.RecordAbilityDelete, current); err != nil {
+		if err := pg.resource.authorize(ctx, schema.RecordAbilityDelete, current); err != nil {
 			return err
 		}
 		return pg.deleteWithEvent(ctx, writes, current, "delete", "")

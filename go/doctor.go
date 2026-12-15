@@ -78,16 +78,12 @@ func (p *Panel[U]) Checkup(ctx context.Context) (doctor.Report, error) {
 	report := doctor.Report{Findings: findings, Plugins: p.pluginReports(), Resources: []doctor.Resource{}}
 	for _, resource := range p.resources {
 		checked := doctor.Resource{Slug: resource.Labels().Slug, Policy: []doctor.Policy{}, Findings: []string{}}
-		if inspected, ok := resource.(interface {
-			inspect(ctx context.Context) ([]string, []doctor.Policy, error)
-		}); ok {
-			findings, policy, err := inspected.inspect(ctx)
-			if err != nil {
-				return doctor.Report{}, err
-			}
-			checked.Policy = policy
-			checked.Findings = append(checked.Findings, findings...)
+		findings, policy, err := resource.inspect(ctx)
+		if err != nil {
+			return doctor.Report{}, err
 		}
+		checked.Policy = policy
+		checked.Findings = append(checked.Findings, findings...)
 		report.Resources = append(report.Resources, checked)
 	}
 
@@ -131,6 +127,12 @@ func (p *Panel[U]) doctorFindings(ctx context.Context) ([]string, error) {
 	return findings, nil
 }
 
+// schemaVersioned is a plugin that names the schema version that its
+// bundle was built for.
+type schemaVersioned interface {
+	Schema() int
+}
+
 // pluginReports returns the panel's plugins, in the order they installed,
 // each with the asset modules that it added and the version of its module
 // that the binary records.
@@ -139,7 +141,7 @@ func (p *Panel[U]) pluginReports() []doctor.Plugin {
 	plugins := []doctor.Plugin{}
 	for _, plugin := range p.checks.plugins {
 		report := doctor.Plugin{ID: plugin.id, Name: plugin.name, AssetModules: []doctor.AssetModule{}, Settings: "none"}
-		if value, ok := plugin.value.(interface{ Schema() int }); ok {
+		if value, ok := plugin.value.(schemaVersioned); ok {
 			report.Schema = value.Schema()
 		}
 		if _, ok := plugin.value.(PluginSettings); ok {
@@ -216,9 +218,7 @@ func moduleVersion(modules []*debug.Module, value any) *string {
 func (p *Panel[U]) importFindings(ctx context.Context) []string {
 	var imports []string
 	for _, resource := range p.resources {
-		if importing, ok := resource.(interface{ doctorImports() []string }); ok {
-			imports = append(imports, importing.doctorImports()...)
-		}
+		imports = append(imports, resource.doctorImports()...)
 	}
 	if len(imports) == 0 {
 		return nil
@@ -266,7 +266,7 @@ func (r *Resource[M, U]) doctorImports() []string {
 		imports = append(imports, fmt.Sprintf("the `%s` import", slug))
 	}
 	for _, entry := range r.relationManagers() {
-		if manager, ok := entry.manager.(interface{ importsRecords() bool }); ok && manager.importsRecords() {
+		if entry.manager.importsRecords() {
 			imports = append(imports, fmt.Sprintf("the import of the `%s` resource's `%s` relation manager", slug, entry.manager.name()))
 		}
 	}

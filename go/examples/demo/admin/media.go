@@ -17,7 +17,7 @@ import (
 // the ones that no article shows. The store creates nothing, since images
 // arrive through the editor, and an image has nothing to show on a page of
 // its own beyond its row.
-func Media() *halogen.Resource[stores.MediaFile, models.User] {
+func Media() *halogen.StoreResource[stores.MediaFile, models.User] {
 	return halogen.NewStoreResource(stores.MediaStore{}, func(f *stores.MediaFile) *string { return &f.Name }).
 		Slug("media").
 		ModelLabel("image").

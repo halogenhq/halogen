@@ -141,10 +141,10 @@ func (r *Resource[M, U]) WithoutTenantSubscription() *Resource[M, U] {
 
 func (r *Resource[M, U]) tenantSubscription() *bool { return r.subscription }
 
-// HasTenantOwnership reports whether the resource declares what holds its
+// hasTenantOwnership reports whether the resource declares what holds its
 // records' tenant, shares its records across tenants, or keeps them in a
 // store, which scopes them itself.
-func (r *Resource[M, U]) HasTenantOwnership() bool {
+func (r *Resource[M, U]) hasTenantOwnership() bool {
 	return r.records != nil || r.owner != nil || r.shared
 }
 
@@ -295,7 +295,7 @@ func (r *Resource[M, U]) ownershipFieldProblems(tenants reflect.Type) []error {
 // ownedResource is a resource whose records belong to the tenants, as the
 // panel's ownership checks see it.
 type ownedResource interface {
-	AnyResource
+	anyResource
 	modelType() reflect.Type
 	ownership() (tenantOwner, bool)
 	ownedKeys(key any, column string) *db.Query
@@ -308,8 +308,7 @@ type ownedResource interface {
 // nothing of them, a key of another type than the tenants', and what writes
 // or filters the tenant; in a panel without tenants, a resource that
 // tenants own.
-func (p *Panel[U]) ownershipProblems(resource AnyResource, owner string) []error {
-	declared, ok := resource.(ResourceTenancy)
+func (p *Panel[U]) ownershipProblems(resource anyResource, owner string) []error {
 	if p.tenancy == nil {
 		if owned, ok := resource.(ownedResource); ok {
 			if _, isOwned := owned.ownership(); isOwned {
@@ -318,7 +317,7 @@ func (p *Panel[U]) ownershipProblems(resource AnyResource, owner string) []error
 		}
 		return nil
 	}
-	if !ok || !declared.HasTenantOwnership() {
+	if !resource.hasTenantOwnership() {
 		return []error{fmt.Errorf("halogen: %s doesn't say which tenant owns its records: name what holds it with TenantOwnershipRelationship, or share them across tenants with WithoutTenantScope", owner)}
 	}
 	owned, ok := resource.(ownedResource)
@@ -353,7 +352,7 @@ func (p *Panel[U]) ownershipProblems(resource AnyResource, owner string) []error
 // resource of the parent's model, and refuses a parent whose model no
 // tenant-owned resource of the panel holds, or a chain of parents that
 // comes back to itself.
-func (p *Panel[U]) wireParentOwners(booted map[AnyResource]bool) []error {
+func (p *Panel[U]) wireParentOwners(booted map[anyResource]bool) []error {
 	if p.tenancy == nil {
 		return nil
 	}
@@ -419,11 +418,7 @@ func (p *Panel[U]) tenantUnique(ctx context.Context, model reflect.Type) any {
 	if !ok {
 		return nil
 	}
-	if owned, ok := resource.(interface{ uniqueTenantScope(ctx context.Context) any }); ok {
-		return owned.uniqueTenantScope(ctx)
-	}
-
-	return nil
+	return resource.uniqueTenantScope(ctx)
 }
 
 // uniqueTenantScope returns the narrowing of the model's query to the

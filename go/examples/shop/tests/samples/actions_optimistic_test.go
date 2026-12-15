@@ -55,7 +55,7 @@ func TestTheRowsShowTheShipmentAtOnce(t *testing.T) {
 }
 
 func TestTheIneligibleActionsDontBoot(t *testing.T) {
-	for want, r := range map[string]halogen.AnyResource{
+	for want, r := range map[string]halogen.PanelResource[models.User]{
 		"its record action 1: the add-note action has fields, whose errors keep its modal open, so it can't show its outcome at once: drop its Optimistic":                                                 shop.Orders().RecordActions(action.NewRecordAction(withInput{})),
 		"its toolbar action 1: the action mark-selected-as-shipped runs on the queue, after the request: it can't download a file, show its outcome at once or offer an undo":                              shop.Orders().ToolbarActions(action.NewBulkAction(queued{})),
 		"its toolbar action 1: the bulk action mark-selected-as-shipped runs on the selected records, which have no one row to read a patch from: give it the same patch for every record with Optimistic": shop.Orders().ToolbarActions(action.NewBulkAction(bulkFunc{})),

@@ -20,9 +20,9 @@ import (
 	"halogenhq.dev/halogen/schema"
 )
 
-// OptionsQuery is what the options endpoints ask of a select's or a
+// optionsQuery is what the options endpoints ask of a select's or a
 // filter's options.
-type OptionsQuery struct {
+type optionsQuery struct {
 	// Search is the text that the user typed, ?search=.
 	Search string
 	// Parents are the values of the fields that a select's options depend
@@ -36,46 +36,16 @@ type OptionsQuery struct {
 	Values []string
 	// Related is the resource in the panel of the model whose records a
 	// relationship's options are, whose scope the options keep to.
-	Related AnyResource
+	Related anyResource
 	// Limit is how many options to find at most in place of the field's or
 	// the filter's own limit, or 0 for that one.
 	Limit int
 }
 
-// ResourceOptions is how a resource finds the options of its form's selects
-// and its table's filters that load them from the server, as the user types
-// or as other fields change, and the labels of the options that a record
-// holds, which its edit page preloads.
-type ResourceOptions interface {
-	// FieldRelated returns the model whose records the form's select field
-	// chooses, nil for a select whose options depend on other fields', and
-	// false when the form has no field that loads its options under field.
-	FieldRelated(field string) (reflect.Type, bool)
-	// FieldOptions returns the options of the select field for query.
-	FieldOptions(ctx context.Context, field string, query OptionsQuery) ([]schema.SelectOption, error)
-	// FieldSearches reports whether the select field's options are what the
-	// server finds as the user types, of no relationship.
-	FieldSearches(field string) bool
-	// FilterRelated returns the model whose records the table's filter
-	// chooses, and false when the table has no filter that loads its
-	// options under filter.
-	FilterRelated(filter string) (reflect.Type, bool)
-	// FilterOptions returns the options of the filter for query: those
-	// of its values, or else those that its search finds.
-	FilterOptions(ctx context.Context, filter string, query OptionsQuery) ([]schema.SelectOption, error)
-	// FilterPreloads reports whether the list page sends the relationship
-	// filter's first options: one that isn't searchable, or that preloads
-	// them.
-	FilterPreloads(filter string) bool
-	// OptionLabels returns the labels of the records that record's
-	// relationship fields have chosen, by field.
-	OptionLabels(ctx context.Context, record any) (schema.OptionLabels, error)
-}
-
 // scopedResource is a resource over a model whose scope another resource's
 // relationship options, and the records that its writes choose, keep to.
 type scopedResource interface {
-	AnyResource
+	anyResource
 	modelType() reflect.Type
 	scopedQuery(ctx context.Context) any
 	scopedChoices(ctx context.Context, keys []string) any
@@ -155,10 +125,10 @@ func optionFields(inputs []bind.Input, prefix string) iter.Seq2[string, bind.Inp
 	}
 }
 
-// FieldRelated returns the model whose records the select field chooses,
+// fieldRelated returns the model whose records the select field chooses,
 // nil for a select whose options depend on other fields', and false when
 // the form has no field that loads its options under field.
-func (r *Resource[M, U]) FieldRelated(field string) (reflect.Type, bool) {
+func (r *Resource[M, U]) fieldRelated(field string) (reflect.Type, bool) {
 	for path, input := range optionFields(r.inputs, "") {
 		if path == field {
 			return input.Related, true
@@ -168,9 +138,9 @@ func (r *Resource[M, U]) FieldRelated(field string) (reflect.Type, bool) {
 	return nil, false
 }
 
-// FieldSearches reports whether the select field's options are what its
+// fieldSearches reports whether the select field's options are what its
 // SearchResultsFunc finds as the user types.
-func (r *Resource[M, U]) FieldSearches(field string) bool {
+func (r *Resource[M, U]) fieldSearches(field string) bool {
 	for path, input := range optionFields(r.inputs, "") {
 		if path == field {
 			return input.SearchResults
@@ -180,8 +150,8 @@ func (r *Resource[M, U]) FieldSearches(field string) bool {
 	return false
 }
 
-// FieldOptions returns the options of the select field for query.
-func (r *Resource[M, U]) FieldOptions(ctx context.Context, field string, query OptionsQuery) ([]schema.SelectOption, error) {
+// fieldOptions returns the options of the select field for query.
+func (r *Resource[M, U]) fieldOptions(ctx context.Context, field string, query optionsQuery) ([]schema.SelectOption, error) {
 	for path, input := range optionFields(r.inputs, "") {
 		if path == field {
 			return input.Options(ctx, boundQuery(ctx, query))
@@ -191,9 +161,9 @@ func (r *Resource[M, U]) FieldOptions(ctx context.Context, field string, query O
 	return nil, web.Errorf(http.StatusNotFound, "Not Found")
 }
 
-// FilterRelated returns the model whose records the filter chooses, and
+// filterRelated returns the model whose records the filter chooses, and
 // false when the table has no filter that loads its options under filter.
-func (r *Resource[M, U]) FilterRelated(filter string) (reflect.Type, bool) {
+func (r *Resource[M, U]) filterRelated(filter string) (reflect.Type, bool) {
 	for _, bound := range r.list.Filters {
 		if bound.Name == filter && bound.Options != nil {
 			return bound.Related, true
@@ -203,8 +173,8 @@ func (r *Resource[M, U]) FilterRelated(filter string) (reflect.Type, bool) {
 	return nil, false
 }
 
-// FilterOptions returns the options of the filter for query.
-func (r *Resource[M, U]) FilterOptions(ctx context.Context, filter string, query OptionsQuery) ([]schema.SelectOption, error) {
+// filterOptions returns the options of the filter for query.
+func (r *Resource[M, U]) filterOptions(ctx context.Context, filter string, query optionsQuery) ([]schema.SelectOption, error) {
 	for _, bound := range r.list.Filters {
 		if bound.Name != filter || bound.Options == nil {
 			continue
@@ -218,9 +188,9 @@ func (r *Resource[M, U]) FilterOptions(ctx context.Context, filter string, query
 	return nil, web.Errorf(http.StatusNotFound, "Not Found")
 }
 
-// FilterPreloads reports whether the list page sends the relationship
+// filterPreloads reports whether the list page sends the relationship
 // filter's first options.
-func (r *Resource[M, U]) FilterPreloads(filter string) bool {
+func (r *Resource[M, U]) filterPreloads(filter string) bool {
 	for _, bound := range r.list.Filters {
 		if bound.Name == filter {
 			return bound.Options != nil && bound.Preloads
@@ -230,10 +200,10 @@ func (r *Resource[M, U]) FilterPreloads(filter string) bool {
 	return false
 }
 
-// OptionLabels returns the labels of the records that record's
+// optionLabels returns the labels of the records that record's
 // relationship selects hold, by field, but of the fields hidden from the
 // user on ctx.
-func (r *Resource[M, U]) OptionLabels(ctx context.Context, record any) (schema.OptionLabels, error) {
+func (r *Resource[M, U]) optionLabels(ctx context.Context, record any) (schema.OptionLabels, error) {
 	access, err := bind.ResolveAccess(ctx, r.inputs)
 	if err != nil {
 		return nil, err
@@ -360,7 +330,7 @@ func (r *Resource[M, U]) itemOptionLabels(ctx context.Context, record *M, access
 		if !ok {
 			continue
 		}
-		allowed, err := isAllowed(related.AuthorizeViewAny(ctx))
+		allowed, err := isAllowed(related.authorizeViewAny(ctx))
 		if err != nil {
 			return nil, err
 		}
@@ -417,7 +387,7 @@ func itemOptionValues(inputs []bind.Input, record schema.ResourceRecord, path st
 
 // boundQuery returns query as the bound options read it, with the related
 // resource's scope as their base.
-func boundQuery(ctx context.Context, query OptionsQuery) bind.OptionsQuery {
+func boundQuery(ctx context.Context, query optionsQuery) bind.OptionsQuery {
 	bound := bind.OptionsQuery{Search: query.Search, Parents: query.Parents, Record: query.Record, Limit: query.Limit}
 	if related, ok := query.Related.(scopedResource); ok {
 		bound.Base = related.scopedQuery(ctx)
@@ -438,30 +408,22 @@ func boundQuery(ctx context.Context, query OptionsQuery) bind.OptionsQuery {
 // choice from the page's option labels and never searches. Any other field
 // is a 404.
 func (pg *resourcePages[U]) fieldOptions(r *web.Request) *web.Response {
-	options, ok := pg.resource.(ResourceOptions)
-	if !ok {
-		return web.Abort(http.StatusNotFound)
-	}
 	field := r.PathValue("field")
-	related, ok := options.FieldRelated(field)
+	related, ok := pg.resource.fieldRelated(field)
 	if !ok {
 		return web.Abort(http.StatusNotFound)
 	}
-	if fields, ok := pg.resource.(interface {
-		fieldAccess(ctx context.Context) (bind.Access, error)
-	}); ok {
-		access, err := fields.fieldAccess(r)
-		if err != nil {
-			return web.Fail(err)
-		}
-		owner, _, nested := strings.Cut(field, ".")
-		// A read-only select shows its choice from the page's option labels
-		// and never searches.
-		if access.IsHidden(owner) || (nested || related != nil || options.FieldSearches(field)) && access.IsLocked(owner) {
-			return web.Abort(http.StatusForbidden)
-		}
+	access, err := pg.resource.fieldAccess(r)
+	if err != nil {
+		return web.Fail(err)
 	}
-	query := optionsQuery(r)
+	owner, _, nested := strings.Cut(field, ".")
+	// A read-only select shows its choice from the page's option labels and
+	// never searches.
+	if access.IsHidden(owner) || (nested || related != nil || pg.resource.fieldSearches(field)) && access.IsLocked(owner) {
+		return web.Abort(http.StatusForbidden)
+	}
+	query := optionsQueryOf(r)
 	if related != nil {
 		resource, err := pg.related(r, related)
 		if err != nil {
@@ -469,11 +431,11 @@ func (pg *resourcePages[U]) fieldOptions(r *web.Request) *web.Response {
 		}
 		query.Related = resource
 	} else {
-		canList, err := isAllowed(pg.resource.AuthorizeViewAny(r))
+		canList, err := isAllowed(pg.resource.authorizeViewAny(r))
 		if err != nil {
 			return web.Fail(err)
 		}
-		canCreate, err := isAllowed(pg.resource.AuthorizeCreate(r))
+		canCreate, err := isAllowed(pg.resource.authorizeCreate(r))
 		if err != nil {
 			return web.Fail(err)
 		}
@@ -481,7 +443,7 @@ func (pg *resourcePages[U]) fieldOptions(r *web.Request) *web.Response {
 			return web.Abort(http.StatusForbidden)
 		}
 	}
-	found, err := options.FieldOptions(r, field, query)
+	found, err := pg.resource.fieldOptions(r, field, query)
 	if err != nil {
 		return web.Fail(err)
 	}
@@ -496,25 +458,21 @@ func (pg *resourcePages[U]) fieldOptions(r *web.Request) *web.Response {
 // panel. The user must be allowed to list the resource's records and the
 // related ones. Any other filter is a 404.
 func (pg *resourcePages[U]) filterOptions(r *web.Request) *web.Response {
-	if err := pg.resource.AuthorizeViewAny(r); err != nil {
+	if err := pg.resource.authorizeViewAny(r); err != nil {
 		return web.Fail(err)
 	}
-	options, ok := pg.resource.(ResourceOptions)
-	if !ok {
-		return web.Abort(http.StatusNotFound)
-	}
 	filter := r.PathValue("filter")
-	related, ok := options.FilterRelated(filter)
+	related, ok := pg.resource.filterRelated(filter)
 	if !ok {
 		return web.Abort(http.StatusNotFound)
 	}
-	query := optionsQuery(r)
+	query := optionsQueryOf(r)
 	resource, err := pg.related(r, related)
 	if err != nil {
 		return web.Fail(err)
 	}
 	query.Related = resource
-	found, err := options.FilterOptions(r, filter, query)
+	found, err := pg.resource.filterOptions(r, filter, query)
 	if err != nil {
 		return web.Fail(err)
 	}
@@ -524,12 +482,12 @@ func (pg *resourcePages[U]) filterOptions(r *web.Request) *web.Response {
 
 // related returns the resource of model in the panel when the user may
 // list its records, and otherwise an error that answers 403.
-func (pg *resourcePages[U]) related(r *web.Request, model reflect.Type) (AnyResource, error) {
+func (pg *resourcePages[U]) related(r *web.Request, model reflect.Type) (anyResource, error) {
 	resource, ok := pg.panel.resourceOf(model)
 	if !ok {
 		return nil, web.Errorf(http.StatusForbidden, "Forbidden")
 	}
-	allowed, err := isAllowed(resource.AuthorizeViewAny(r))
+	allowed, err := isAllowed(resource.authorizeViewAny(r))
 	if err != nil {
 		return nil, err
 	}
@@ -540,10 +498,10 @@ func (pg *resourcePages[U]) related(r *web.Request, model reflect.Type) (AnyReso
 	return resource, nil
 }
 
-// optionsQuery returns what r's query string asks of the options.
-func optionsQuery(r *web.Request) OptionsQuery {
+// optionsQueryOf returns what r's query string asks of the options.
+func optionsQueryOf(r *web.Request) optionsQuery {
 	values := r.URL.Query()
-	query := OptionsQuery{
+	query := optionsQuery{
 		Search: strings.TrimSpace(values.Get("search")),
 		Record: strings.TrimSpace(values.Get("record")),
 	}

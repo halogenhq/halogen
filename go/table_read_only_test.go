@@ -62,7 +62,7 @@ func TestAnEmptyListOffersOnlyItsListsHeaderActions(t *testing.T) {
 				return table.New(table.NewTextColumn(&c.Name)).EmptyStateAction[bookmark]()
 			})
 	}
-	err := resource().Boot()
+	err := hooks(resource()).Boot()
 	if want := "its table's empty state offers the halogen_test.bookmark action, which isn't one of its IndexHeaderActions"; err == nil || !strings.Contains(err.Error(), want) {
 		t.Errorf("the boot error doesn't say %q:\n%v", want, err)
 	}

@@ -49,7 +49,7 @@ func (r *Resource[M, U]) summaries(req *web.Request, query schema.TableQuery, li
 	}
 	keys := make([]any, 0, len(listing.Rows))
 	for _, row := range listing.Rows {
-		key, err := r.RecordKey(row)
+		key, err := r.recordKeyOf(row)
 		if err != nil {
 			return nil, err
 		}

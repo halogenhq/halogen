@@ -93,43 +93,15 @@ type recordStore[M any, U auth.Authenticatable] struct {
 	table *SourceTable[M, U]
 }
 
-// NewStoreResource returns a resource over the records that store keeps,
-// keyed by the field that key points to, which names a record in the
-// resource's URLs and ends every sort of its list. Its slug and labels
-// derive from R's name as a model's do, and its form, table, policy, pages
-// and record actions are a model's resource's:
-//
-//	halogen.NewStoreResource(stores.MediaStore{}, func(f *stores.MediaFile) *string { return &f.Name }).
-//		Policy(policies.Media()).WithoutCreatePage().WithoutViewPage().
-//		Form(func(f *stores.MediaFile) *form.Form { return form.New(form.NewTextInput(&f.Name).Required()) }).
-//		Table(func(f *stores.MediaFile) *table.Table { return table.New(table.NewTextColumn(&f.Name).Sortable()) })
-//
-// The store scopes its records itself, to the request's tenant too, as a
-// TableSource does. Its ToolbarActions run on the records that the list
-// selects, which the store finds one at a time, but an Atomic one, since a
-// store has no transaction, and its actions that RequiresVersion compare
-// the store's version with no row to lock. It takes none of the features
-// that read a model's table, such as global search, exports and imports,
-// soft deletes, relation managers, a selection of every matching record,
-// and an Undoable action.
-func NewStoreResource[R any, U auth.Authenticatable, K any](store TableSource[R, U], key func(p *R) *K) *Resource[R, U] {
-	r := NewResource[R, U]()
-	r.records = &recordStore[R, U]{source: store, key: func(probe *bind.Probe, p *R) (bind.Field, error) {
-		return probe.Resolve(key(p))
-	}}
-	// The list offers the bulk actions that the host gives it alone.
-	return r.placeActions(placeToolbar, nil)
-}
-
 // storeName returns the name of the store's type, which its problems name.
 func (s *recordStore[M, U]) storeName() string {
 	return reflect.TypeOf(s.source).String()
 }
 
 // storeProblems returns what the resource does with its records that its
-// store can't, and what its table claims that the store can't do, each
-// naming the resource's page or action, the store's missing method and the
-// opt-out of a page.
+// store can't, each naming the resource's page or action, the store's
+// missing method and the opt-out of a page, and the abilities that its
+// pages and its Delete action need of its policy.
 func (r *Resource[M, U]) storeProblems() []error {
 	store := r.records
 	_, finds := store.source.(StoreFinder[M, U])
@@ -189,21 +161,13 @@ func (r *Resource[M, U]) storeProblems() []error {
 	for _, name := range atomic {
 		problems = append(problems, fmt.Errorf("its store has no transaction, which its %s bulk action's Atomic writes every record or none in: remove its Atomic", name))
 	}
-	for _, feature := range []struct {
-		used bool
-		name string
-	}{
-		{r.search.fields != nil, "a global search"},
-		{r.HasSoftDeletes(), "soft deletes"},
-		{len(r.managers) > 0, "relation managers"},
-		{r.owner != nil || r.shared, "a tenant's column, since the store scopes its records itself"},
-	} {
-		if feature.used {
-			problems = append(problems, fmt.Errorf("its store's records have no model's table, which %s reads: remove it", feature.name))
-		}
-	}
 
-	return problems
+	return append(problems, r.missingAbilities(
+		policyNeed{"Create", !r.withoutCreate && r.policy.Create == nil},
+		// The View page falls back to Update without View.
+		policyNeed{"Update", (!r.withoutEdit || !r.withoutView && r.policy.View == nil) && r.policy.Update == nil},
+		policyNeed{"Delete", deleting && r.policy.Delete == nil},
+	)...)
 }
 
 // bootStore binds the resource's table to its store, with the key column

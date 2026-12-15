@@ -17,22 +17,8 @@ import (
 	"halogenhq.dev/halogen/schema"
 )
 
-// ResourceFormState is how a resource runs the AfterStateUpdated of its
-// form's live fields.
-type ResourceFormState interface {
-	// UpdateState runs the AfterStateUpdated of the form's field under
-	// field on operation's page, over state, the form's values by field as
-	// the browser holds them, for the user on ctx, and returns what it
-	// changed: the values that it set among the fields that the user may
-	// change there, and what it changed of how the page shows those that they
-	// may see. The hook reads only the values of the fields that they may
-	// see. A field that the page doesn't show or that has no hook is a 404,
-	// and one that the user may not change a 403.
-	UpdateState(ctx context.Context, operation schema.Operation, field string, state map[string]jsontext.Value) (schema.FormStatePatch, error)
-}
-
-// UpdateState runs the AfterStateUpdated of the form's field under field.
-func (r *Resource[M, U]) UpdateState(ctx context.Context, operation schema.Operation, field string, state map[string]jsontext.Value) (schema.FormStatePatch, error) {
+// updateState runs the AfterStateUpdated of the form's field under field.
+func (r *Resource[M, U]) updateState(ctx context.Context, operation schema.Operation, field string, state map[string]jsontext.Value) (schema.FormStatePatch, error) {
 	return updateState(ctx, r.inputs, operation, field, state)
 }
 
@@ -204,10 +190,6 @@ type formStateUpdate struct {
 // Precognition's throttle: a form's live changes and its live validation
 // count against one budget a user.
 func (pg *resourcePages[U]) formState(r *web.Request) *web.Response {
-	states, ok := pg.resource.(ResourceFormState)
-	if !ok {
-		return web.Abort(http.StatusNotFound)
-	}
 	var update formStateUpdate
 	if err := r.ValidateInto(&update,
 		rule.Field(&update.Action, rule.Required, rule.In("create", "update")),
@@ -221,7 +203,7 @@ func (pg *resourcePages[U]) formState(r *web.Request) *web.Response {
 		if update.Key == "" {
 			return web.Abort(http.StatusNotFound)
 		}
-		record, err := pg.resource.Find(r, update.Key)
+		record, err := pg.resource.find(r, update.Key)
 		if err != nil {
 			return web.Fail(err)
 		}
@@ -235,7 +217,7 @@ func (pg *resourcePages[U]) formState(r *web.Request) *web.Response {
 	if err != nil {
 		return web.Fail(err)
 	}
-	patch, err := states.UpdateState(r, operation, update.Field, state)
+	patch, err := pg.resource.updateState(r, operation, update.Field, state)
 	if err != nil {
 		return web.Fail(err)
 	}

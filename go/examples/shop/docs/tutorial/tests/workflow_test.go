@@ -48,9 +48,7 @@ func TestCatalogBeforeRoles(t *testing.T) {
 	}))
 	staff := client.Create(factories.User.State(factories.Staff))
 	client.ActingAs(&staff).Get("/admin/products/create").AssertOK()
-	if err := categories.AuthorizeCreate(client.ActingAs(&staff).Context()); err != nil {
-		t.Fatal(err)
-	}
+	client.ActingAs(&staff).Get("/admin/categories").AssertOK().AssertProp("canCreate", true)
 }
 
 func TestCatalogAfterRoles(t *testing.T) {

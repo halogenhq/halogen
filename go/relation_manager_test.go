@@ -87,7 +87,7 @@ func TestAResourceRefusesAPickerWithoutATitle(t *testing.T) {
 	bookshelf := halogen.NewRelationManager[user](func(s *shelf) *[]book { return &s.Books }).
 		HeaderActions(action.NewAssociateAction())
 
-	err := shelves(bookshelf).Boot()
+	err := hooks(shelves(bookshelf)).Boot()
 	if err == nil || !strings.Contains(err.Error(), "it picks records by their title: name the column with the manager's RecordTitleAttribute") {
 		t.Errorf("an Associate without a title boots with %v", err)
 	}
@@ -98,7 +98,7 @@ func TestAResourceRefusesAManagerAddedTwice(t *testing.T) {
 		return halogen.NewRelationManager[user](func(s *shelf) *[]book { return &s.Books })
 	}
 
-	err := shelves(bookshelf(), halogen.NewRelationGroup("Shelved", bookshelf())).Boot()
+	err := hooks(shelves(bookshelf(), halogen.NewRelationGroup("Shelved", bookshelf()))).Boot()
 	if err == nil || !strings.Contains(err.Error(), "the relation manager of books is added twice: add it once") {
 		t.Errorf("a manager added twice boots with %v", err)
 	}
@@ -133,7 +133,7 @@ func (relabel) Authorize(context.Context, *user, *shelf) error { return nil }
 func (relabel) Handle(context.Context, *shelf, *user, photo) error { return nil }
 
 func TestAResourceRefusesUploadsInABulkActionsModal(t *testing.T) {
-	err := shelves().ToolbarActions(action.NewBulkAction(relabel{})).Boot()
+	err := hooks(shelves().ToolbarActions(action.NewBulkAction(relabel{}))).Boot()
 	if want := "its toolbar actions hold the relabel action, whose modal uploads files: a bulk action takes no uploads, only a record or header action does"; err == nil || !strings.Contains(err.Error(), want) {
 		t.Errorf("a bulk action that uploads boots with %v", err)
 	}
@@ -249,7 +249,7 @@ func (caption) Handle(context.Context, *book, *user, photo) (*action.Result, err
 }
 
 func TestAResourceRefusesAFormActionInAnActionsModal(t *testing.T) {
-	err := books().RecordActions(action.NewRecordAction(caption{})).Boot()
+	err := hooks(books().RecordActions(action.NewRecordAction(caption{}))).Boot()
 	if want := "the caption action's modal can't run the form actions guess: only a resource's create and edit forms and the form of a schema page that submits run them"; err == nil || !strings.Contains(err.Error(), want) {
 		t.Errorf("a modal with a form action boots with %v", err)
 	}

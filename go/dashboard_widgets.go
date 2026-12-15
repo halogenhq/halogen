@@ -230,8 +230,8 @@ func (p *Panel[U]) canViewWidget(ctx context.Context, widget bind.Widget) (bool,
 		return true, nil
 	}
 	for _, resource := range p.resources {
-		if typed, ok := resource.(interface{ modelType() reflect.Type }); ok && typed.modelType() == widget.Model {
-			return isAllowed(resource.AuthorizeViewAny(ctx))
+		if resource.modelType() == widget.Model {
+			return isAllowed(resource.authorizeViewAny(ctx))
 		}
 	}
 
@@ -242,12 +242,8 @@ func (p *Panel[U]) canViewWidget(ctx context.Context, widget bind.Widget) (bool,
 // that the user on ctx may reach through the model's resource in the panel.
 func (p *Panel[U]) scopeWidgetQuery(ctx context.Context, model reflect.Type, query any) any {
 	for _, resource := range p.resources {
-		typed, ok := resource.(interface {
-			modelType() reflect.Type
-			narrowQuery(ctx context.Context, query any) any
-		})
-		if ok && typed.modelType() == model {
-			return typed.narrowQuery(ctx, query)
+		if resource.modelType() == model {
+			return resource.narrowQuery(ctx, query)
 		}
 	}
 

@@ -49,7 +49,7 @@ func (fileUnder) Handle(ctx context.Context, post *models.Post, _ *models.User, 
 // filing is a panel whose posts' record action files a post under a section
 // from its modal, beside the categories, which each title owns.
 func filing(modal action.Item, categories bool) *halogen.Panel[models.User] {
-	resources := []halogen.AnyResource{halogen.NewResource[models.Post, models.User]().
+	resources := []halogen.PanelResource[models.User]{halogen.NewResource[models.Post, models.User]().
 		TenantOwnershipRelationship(func(p *models.Post) *int64 { return &p.PublicationID }).
 		Policy(halogen.Policy[models.Post, models.User]{
 			ViewAny: policies.ViewAnyPosts,

@@ -28,7 +28,7 @@ func TestTrashRequiresAColumnAndRecoveryPolicy(t *testing.T) {
 		plain: {"TrashedFilter needs SoftDeletes", "restore needs SoftDeletes", "force-delete needs SoftDeletes"},
 		soft:  {"SoftDeletes needs both Restore and ForceDelete"},
 	} {
-		err := r.Boot()
+		err := hooks(r).Boot()
 		for _, part := range want {
 			if err == nil || !strings.Contains(err.Error(), part) {
 				t.Errorf("boot error = %v, want %q", err, part)

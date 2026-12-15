@@ -17,6 +17,7 @@ import (
 	"go.laravel.com/web"
 
 	"halogenhq.dev/halogen/internal/bind"
+	"halogenhq.dev/halogen/internal/files"
 	"halogenhq.dev/halogen/schema"
 )
 
@@ -157,7 +158,7 @@ func (r *Resource[M, U]) sheet(table schema.Table, withheld []string) bind.Sheet
 // authorizeExport returns nil when the user may export the list: list it,
 // and export it when the policy says who may.
 func (r *Resource[M, U]) authorizeExport(ctx context.Context) error {
-	if err := r.AuthorizeViewAny(ctx); err != nil {
+	if err := r.authorizeViewAny(ctx); err != nil {
 		return err
 	}
 
@@ -172,10 +173,10 @@ func (r *Resource[M, U]) authorizeImport(ctx context.Context) error {
 	case r.policy.Import != nil:
 		return authorizeWith(ctx, grantedWith(ctx, r.ability("import", false), r.policy.Import))
 	case r.imports != nil && r.imports.UpdateOnly:
-		return r.AuthorizeViewAny(ctx)
+		return r.authorizeViewAny(ctx)
 	}
 
-	return r.AuthorizeCreate(ctx)
+	return r.authorizeCreate(ctx)
 }
 
 // authorizeTransfer returns nil when the user may run builtin, the export
@@ -203,6 +204,7 @@ type transfers[U auth.Authenticatable] interface {
 	importChunk(ctx context.Context, p *Panel[U], run *queuedImport, chunk int) error
 	importOne(ctx context.Context, p *Panel[U], at origin, headers, cells []string, mapping map[string]*string) (bool, string, error)
 	finishImport(ctx context.Context, p *Panel[U], run *queuedImport) error
+	exportFiles(p *Panel[U]) files.Storage
 }
 
 // transferRoutes registers the routes of a resource's export and import:
@@ -237,9 +239,9 @@ const (
 
 // importRoute lets the import's route take a file as large as the
 // resource's import reads.
-func (p *Panel[U]) importRoute(route *routing.Route, resource AnyResource) {
-	if limited, ok := resource.(interface{ importBytes() int64 }); ok && limited.importBytes() > 0 {
-		route.Limits(web.Limits{Uploads: limited.importBytes() + 1<<20})
+func (p *Panel[U]) importRoute(route *routing.Route, resource anyResource) {
+	if limit := resource.importBytes(); limit > 0 {
+		route.Limits(web.Limits{Uploads: limit + 1<<20})
 	}
 }
 
@@ -282,10 +284,7 @@ func (r *Resource[M, U]) importBytes() int64 {
 func (p *Panel[U]) registerTransfers(app *laravel.Registrar) {
 	p.remember(app.Config())
 	app.Jobs(queuedRunChunk[U]{}, queuedRunFinished[U]{}, queuedRunFinish[U]{})
-	if !slices.ContainsFunc(p.resources, func(resource AnyResource) bool {
-		moves, ok := resource.(interface{ hasTransfers() bool })
-		return ok && moves.hasTransfers()
-	}) {
+	if !slices.ContainsFunc(p.resources, func(resource resourceFor[U]) bool { return resource.hasTransfers() }) {
 		return
 	}
 	app.Jobs(exportPlan[U]{}, exportRange[U]{}, exportDone[U]{}, exportFinish[U]{}, importChunk[U]{}, importBatchFinished{})
@@ -379,18 +378,11 @@ func (pg *resourcePages[U]) managedTransfers(r *web.Request, relation string) (t
 	if err != nil {
 		return nil, err
 	}
-	resource, ok := mp.resource.(interface {
-		transfers[U]
-		placeTransfers(at origin)
-	})
-	if !ok {
-		return nil, web.Errorf(http.StatusNotFound, "Not Found")
-	}
 	at := resourceOrigin(r, pg.panel, pg.resource)
 	at.Record, at.Relation = r.PathValue("record"), relation
-	resource.placeTransfers(at)
+	mp.resource.placeTransfers(at)
 
-	return resource, nil
+	return mp.resource, nil
 }
 
 // placeTransfers records where the relation manager that r's records are
@@ -415,7 +407,7 @@ func (p *Panel[U]) relationTransferRoutes(route *routing.Router, pages *resource
 		var largest int64
 		for _, entry := range pages.registeredManagers() {
 			if related, ok := p.resourceOf(entry.manager.relatedModel()); ok {
-				if limited, ok := entry.manager.unbound(related).(interface{ importBytes() int64 }); ok {
+				if limited := entry.manager.unbound(related); limited != nil {
 					largest = max(largest, limited.importBytes())
 				}
 			}

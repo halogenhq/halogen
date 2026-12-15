@@ -26,7 +26,7 @@ func client(t *testing.T, panel *halogen.Panel[models.User]) *laraveltest.Client
 }
 
 // serve returns a client of Shop whose panel holds resources alone.
-func serve(t *testing.T, resources ...halogen.AnyResource) *laraveltest.Client {
+func serve(t *testing.T, resources ...halogen.PanelResource[models.User]) *laraveltest.Client {
 	t.Helper()
 
 	return tests.New(t, laraveltest.OptionFunc(func(_ testing.TB, options *laravel.Options) {

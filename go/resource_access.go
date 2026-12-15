@@ -49,12 +49,10 @@ func (p *Panel[U]) Allows(ctx context.Context, user *U, ability PanelAbility) (*
 func (p *Panel[U]) abilityChecks() []abilityCheck[U] {
 	var result []abilityCheck[U]
 	for _, res := range p.resources {
-		if source, ok := res.(interface{ resourceChecks() []abilityCheck[U] }); ok {
-			result = append(result, source.resourceChecks()...)
-		}
+		result = append(result, res.resourceChecks()...)
 	}
 	for _, pg := range p.pages {
-		if source, ok := pg.(interface{ pageCheck() abilityCheck[U] }); ok {
+		if source, ok := pg.(checkedPage[U]); ok {
 			result = append(result, source.pageCheck())
 		}
 	}
@@ -66,6 +64,11 @@ func (p *Panel[U]) abilityChecks() []abilityCheck[U] {
 
 // AccessAbility names the page's access check in the panel inventory.
 func (pg *Page[D, U]) AccessAbility(name string) *Page[D, U] { pg.abilityName = name; return pg }
+
+// checkedPage is a page whose access ability the panel inventory lists.
+type checkedPage[U auth.Authenticatable] interface {
+	pageCheck() abilityCheck[U]
+}
 
 func (pg *Page[D, U]) pageCheck() abilityCheck[U] {
 	return abilityCheck[U]{PanelAbility{Subject: pg.path(), Page: true, PolicyAbility: pg.ability()}, pg.access()}
@@ -104,7 +107,7 @@ func (r *Resource[M, U]) resourceChecks() []abilityCheck[U] {
 	}
 	add("update", nil)
 	add("delete", nil)
-	if r.HasSoftDeletes() {
+	if r.hasSoftDeletes() {
 		add("restore", nil)
 		add("force_delete", nil)
 	}

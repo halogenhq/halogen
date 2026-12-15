@@ -100,7 +100,7 @@ func (r *Resource[M, U]) reorder(req *web.Request) (bool, error) {
 		}
 		byKey := make(map[string]*M, len(found))
 		for i := range found {
-			key, err := r.RouteKey(&found[i])
+			key, err := r.routeKeyOf(&found[i])
 			if err != nil {
 				return err
 			}
@@ -142,7 +142,7 @@ func (r *Resource[M, U]) place(ctx context.Context, record *M, position int64) e
 	if current.CanInt() && current.Int() == position || current.CanUint() && current.Uint() == uint64(position) {
 		return nil
 	}
-	key, err := r.RecordKey(record)
+	key, err := r.recordKeyOf(record)
 	if err != nil {
 		return err
 	}

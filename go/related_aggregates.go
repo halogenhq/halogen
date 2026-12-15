@@ -21,12 +21,8 @@ func (r *Resource[M, U]) aggregateQueries(ctx context.Context, aggregates []bind
 	filtered := map[string]*db.Query{}
 	for _, a := range aggregates {
 		rel := a.Relation
-		resource, _ := panel.resourceOf(rel.Related)
-		related, ok := resource.(interface {
-			HasSoftDeletes() bool
-			aggregateRows(string) (*db.Query, string)
-		})
-		if !ok || !related.HasSoftDeletes() {
+		related, ok := panel.resourceOf(rel.Related)
+		if !ok || !related.hasSoftDeletes() {
 			continue
 		}
 		rows, key := related.aggregateRows(rel.Scope)
@@ -93,7 +89,7 @@ func (r *Resource[M, U]) entryAggregates(ctx context.Context, stored *M, aggrega
 			whole = append(whole, a)
 			continue
 		}
-		allowed, err := isAllowed(related.AuthorizeViewAny(ctx))
+		allowed, err := isAllowed(related.authorizeViewAny(ctx))
 		if err != nil {
 			return err
 		}
@@ -107,7 +103,7 @@ func (r *Resource[M, U]) entryAggregates(ctx context.Context, stored *M, aggrega
 		return err
 	}
 	if len(whole) > 0 {
-		key, err := r.RecordKey(stored)
+		key, err := r.recordKeyOf(stored)
 		if err != nil {
 			return err
 		}

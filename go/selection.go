@@ -20,13 +20,11 @@ func (pg *resourcePages[U]) withSelection(r *web.Request, action *bind.Action, i
 	if err != nil || action.Selection == nil {
 		return input, err
 	}
-	resource, ok := pg.resource.(interface {
-		selectedInput(*web.Request, bind.Field, any) (any, error)
-	})
-	if !ok {
+	// A page's action runs through pages of no resource.
+	if pg.resource == nil {
 		return nil, web.Errorf(http.StatusNotFound, "Not Found")
 	}
-	return resource.selectedInput(r, *action.Selection, input)
+	return pg.resource.selectedInput(r, *action.Selection, input)
 }
 
 func (r *Resource[M, U]) selectedInput(req *web.Request, field bind.Field, input any) (any, error) {
@@ -113,7 +111,7 @@ func (r *Resource[M, U]) selection(ctx context.Context, keys []string) (map[stri
 			return nil, err
 		}
 		for i := range records {
-			key, err := r.RouteKey(&records[i])
+			key, err := r.routeKeyOf(&records[i])
 			if err != nil {
 				return nil, err
 			}

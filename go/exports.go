@@ -472,11 +472,9 @@ func (p *Panel[U]) Prune(ctx context.Context) (int, error) {
 	}
 	disks := []string{p.filesDisk}
 	for _, resource := range p.resources {
-		if transfers, ok := resource.(interface{ transferDisks() [][2]string }); ok {
-			for _, disk := range transfers.transferDisks() {
-				if !slices.Contains(disks, disk[1]) {
-					disks = append(disks, disk[1])
-				}
+		for _, disk := range resource.transferDisks() {
+			if !slices.Contains(disks, disk[1]) {
+				disks = append(disks, disk[1])
 			}
 		}
 	}
@@ -760,10 +758,7 @@ func (r *Resource[M, U]) finishExport(ctx context.Context, p *Panel[U], export *
 // failExport deletes what the export froze and wrote, its file too, and
 // tells the user who started it that it failed.
 func failExport[U auth.Authenticatable](ctx context.Context, p *Panel[U], resource transfers[U], export *queuedExport) error {
-	disk := p.files().Use(ctx)
-	if storage, ok := resource.(interface{ exportFiles(*Panel[U]) files.Storage }); ok {
-		disk = storage.exportFiles(p).Use(ctx)
-	}
+	disk := resource.exportFiles(p).Use(ctx)
 	if err := disk.DeleteDirectory(ctx, export.work()); err != nil {
 		return err
 	}

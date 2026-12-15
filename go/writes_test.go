@@ -401,7 +401,7 @@ func TestASaveOfALockedFormFailsBeforeItValidates(t *testing.T) {
 		return "", nil
 	}
 
-	err := resource.Update(submit(http.MethodPatch, `{"title":""}`), &story{ID: 5, Title: "TypeScript 6", Published: true})
+	err := resource.update(submit(http.MethodPatch, `{"title":""}`), &story{ID: 5, Title: "TypeScript 6", Published: true})
 	failed, ok := errors.AsType[*web.Error](err)
 	if !ok || failed.Status != http.StatusConflict || failed.Message != "This story is out, so it can't change." {
 		t.Errorf("the save of a locked form fails with %v, not a 409 with its reason", err)

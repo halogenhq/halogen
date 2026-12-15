@@ -30,7 +30,7 @@ type RenderHook[U auth.Authenticatable] struct {
 	item      schema.RenderHookComponent
 	props     func(ctx context.Context, user *U, page HookPage) (any, error)
 	visible   func() auth.Ability[U]
-	resources []AnyResource
+	resources []resourceFor[U]
 	has       bool
 	problems  []error
 }
@@ -83,8 +83,10 @@ func (h *RenderHook[U]) VisibleFor(ability func() auth.Ability[U]) *RenderHook[U
 
 // Resources renders the component only on the pages of resources. On a
 // panel that registers none of them, it renders nowhere.
-func (h *RenderHook[U]) Resources(resources ...AnyResource) *RenderHook[U] {
-	h.resources = append(h.resources, resources...)
+func (h *RenderHook[U]) Resources(resources ...PanelResource[U]) *RenderHook[U] {
+	for _, resource := range resources {
+		h.resources = append(h.resources, resource.panelResource())
+	}
 
 	return h
 }
@@ -207,11 +209,11 @@ func (p *Panel[U]) renderHookProps(ctx context.Context, page HookPage) (map[stri
 // enterRecord makes the page of record, a record of resource that the
 // policy let the user see, the page that the hooks' props are computed for,
 // in place of the page of no record that the panel shares.
-func (p *Panel[U]) enterRecord(r *web.Request, resource AnyResource, record any) error {
+func (p *Panel[U]) enterRecord(r *web.Request, resource anyResource, record any) error {
 	if !p.hasLazyHookProps() {
 		return nil
 	}
-	key, err := resource.RecordKey(record)
+	key, err := resource.recordKeyOf(record)
 	if err != nil {
 		return err
 	}

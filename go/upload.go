@@ -67,9 +67,7 @@ func (p *Panel[U]) AllowPublicFilesDisk() *Panel[U] {
 func (p *Panel[U]) filesDiskProblems(filesystems config.Filesystems) []error {
 	disks := [][2]string{{"the panel's files disk", cmp.Or(p.filesDisk, filesystems.Default)}}
 	for _, resource := range p.resources {
-		if transfers, ok := resource.(interface{ transferDisks() [][2]string }); ok {
-			disks = append(disks, transfers.transferDisks()...)
-		}
+		disks = append(disks, resource.transferDisks()...)
 	}
 	var problems []error
 	for _, disk := range disks {
@@ -301,7 +299,7 @@ func (p *Panel[U]) uploadRoute(route *routing.Route) {
 		owners = append(owners, dashboard)
 	}
 	for _, owner := range owners {
-		if uploads, ok := owner.(interface{ uploadInputs() []bind.Input }); ok {
+		if uploads, ok := owner.(uploadOwner); ok {
 			for _, input := range uploads.uploadInputs() {
 				largest = max(largest, largestUpload(input))
 			}
@@ -310,6 +308,11 @@ func (p *Panel[U]) uploadRoute(route *routing.Route) {
 	if limit := largest*1024 + 1<<20; limit > frameworkUploads {
 		route.Limits(web.Limits{Uploads: limit})
 	}
+}
+
+// uploadOwner is a resource or a page whose forms upload files.
+type uploadOwner interface {
+	uploadInputs() []bind.Input
 }
 
 // frameworkUploads is Laravel for Go's limit of a request with files.
@@ -351,22 +354,22 @@ func (r *Resource[M, U]) uploadInputs() []bind.Input {
 // form: a create's, which the user must be allowed, or with sent's record,
 // an edit's of that record, in the user's reach, which they must be allowed
 // to update.
-func formUploadField(r *web.Request, resource AnyResource, sent uploadRequest) (bind.Input, error) {
+func formUploadField(r *web.Request, resource anyResource, sent uploadRequest) (bind.Input, error) {
 	uploads, ok := resource.(resourceUploads)
 	if !ok {
 		return bind.Input{}, web.Errorf(http.StatusNotFound, "Not Found")
 	}
 	operation := schema.OperationCreate
 	if sent.Record != "" {
-		record, err := resource.Find(r, sent.Record)
+		record, err := resource.find(r, sent.Record)
 		if err != nil {
 			return bind.Input{}, err
 		}
-		if err := resource.Authorize(r, schema.RecordAbilityUpdate, record); err != nil {
+		if err := resource.authorize(r, schema.RecordAbilityUpdate, record); err != nil {
 			return bind.Input{}, err
 		}
 		operation = schema.OperationEdit
-	} else if err := resource.AuthorizeCreate(r); err != nil {
+	} else if err := resource.authorizeCreate(r); err != nil {
 		return bind.Input{}, err
 	}
 
@@ -379,7 +382,7 @@ func formUploadField(r *web.Request, resource AnyResource, sent uploadRequest) (
 // record and that they may run, as its run asks. The modal's fields upload
 // as a create's form does. An action that the resource offers nowhere, or
 // whose modal has no file field at the path, is a 404.
-func (p *Panel[U]) actionUploadField(r *web.Request, resource AnyResource, sent uploadRequest) (bind.Input, error) {
+func (p *Panel[U]) actionUploadField(r *web.Request, resource resourceFor[U], sent uploadRequest) (bind.Input, error) {
 	pg := &resourcePages[U]{panel: p, resource: resource}
 	var action *bind.Action
 	var record any
@@ -389,7 +392,7 @@ func (p *Panel[U]) actionUploadField(r *web.Request, resource AnyResource, sent 
 			return bind.Input{}, web.Errorf(http.StatusNotFound, "Not Found")
 		}
 		var err error
-		if record, err = resource.Find(r, sent.Record); err != nil {
+		if record, err = resource.find(r, sent.Record); err != nil {
 			return bind.Input{}, err
 		}
 		action = found
@@ -408,7 +411,7 @@ func (p *Panel[U]) actionUploadField(r *web.Request, resource AnyResource, sent 
 }
 
 // resourceBySlug returns the panel's resource whose slug is slug, or nil.
-func (p *Panel[U]) resourceBySlug(slug string) AnyResource {
+func (p *Panel[U]) resourceBySlug(slug string) resourceFor[U] {
 	for _, resource := range p.resources {
 		if resource.Labels().Slug == slug {
 			return resource
@@ -450,7 +453,7 @@ func (r *Resource[M, U]) storeFiles(req *web.Request, written *written, record *
 		}
 	}
 	if attached, ok := upload.AttachedOf(req); ok && record != nil {
-		key, err := r.RecordKey(record)
+		key, err := r.recordKeyOf(record)
 		if err != nil {
 			return nil, err
 		}

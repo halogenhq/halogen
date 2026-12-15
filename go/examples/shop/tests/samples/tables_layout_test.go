@@ -13,6 +13,7 @@ import (
 	"shop/database/factories"
 	cards "shop/docs/tables/layout/cards"
 	readonly "shop/docs/tables/layout/readonly"
+	"shop/models"
 	"shop/policies"
 	"shop/tests"
 )
@@ -31,12 +32,10 @@ func TestTheStaffReadTheCatalogOnly(t *testing.T) {
 }
 
 func TestTheLayoutsBoot(t *testing.T) {
-	for name, resource := range map[string]halogen.AnyResource{
+	for name, resource := range map[string]halogen.PanelResource[models.User]{
 		"cards": cards.Products(),
 		"stock": cards.Products().Table(cards.StockTable),
 	} {
-		if err := resource.Boot(); err != nil {
-			t.Errorf("%s: %v", name, err)
-		}
+		halogentest.AssertResourceBoots(t, resource)
 	}
 }

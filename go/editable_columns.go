@@ -34,7 +34,7 @@ func columnRedirect(r *web.Request, column bind.Editable) *web.Response {
 }
 
 func (pg *resourcePages[U]) columnOptions(r *web.Request) *web.Response {
-	if err := pg.resource.AuthorizeViewAny(r); err != nil {
+	if err := pg.resource.authorizeViewAny(r); err != nil {
 		return web.Fail(err)
 	}
 	cells, ok := pg.resource.(cellWrites)
@@ -60,7 +60,7 @@ func (pg *resourcePages[U]) columnOptions(r *web.Request) *web.Response {
 	if err != nil {
 		return web.Fail(err)
 	}
-	page, err := col.Relationship.Page(r, related.(scopedResource).scopedQuery(r), optionsQuery(r).Search, r.Page(optionsLimit))
+	page, err := col.Relationship.Page(r, related.(scopedResource).scopedQuery(r), optionsQueryOf(r).Search, r.Page(optionsLimit))
 	if err != nil {
 		return web.Fail(err)
 	}
@@ -79,13 +79,7 @@ func (r *Resource[M, U]) cellRelationships(ctx context.Context) (map[string]bind
 }
 
 func (pg *resourcePages[U]) labelCells(r *web.Request, records schema.Records) error {
-	cells, ok := pg.resource.(interface {
-		cellRelationships(context.Context) (map[string]bind.Editable, error)
-	})
-	if !ok {
-		return nil
-	}
-	columns, err := cells.cellRelationships(r)
+	columns, err := pg.resource.cellRelationships(r)
 	if err != nil {
 		return err
 	}
@@ -99,7 +93,7 @@ func (pg *resourcePages[U]) labelCells(r *web.Request, records schema.Records) e
 		if !ok {
 			continue
 		}
-		allowed, err := isAllowed(related.AuthorizeViewAny(r))
+		allowed, err := isAllowed(related.authorizeViewAny(r))
 		if err != nil {
 			return err
 		}

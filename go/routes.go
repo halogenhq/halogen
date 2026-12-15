@@ -121,7 +121,7 @@ func (p *Panel[U]) resourceRoutes(route *routing.Router) {
 	p.dashboardRoutes(gated)
 	p.clusterRoutes(gated)
 	for _, resource := range p.resources {
-		if parentOf(resource) != nil {
+		if resource.isNested() {
 			continue
 		}
 		pages := &resourcePages[U]{panel: p, resource: resource}
@@ -182,7 +182,7 @@ func (p *Panel[U]) recordRoutes(route *routing.Router, pages *resourcePages[U]) 
 	route.Get("/{record}/edit", handle((*resourcePages[U]).edit)).Name("edit")
 	route.Patch("/{record}", handle((*resourcePages[U]).update)).Name("update").Middleware(precognitive)
 	route.Post("/{record}/actions/{action}", handle((*resourcePages[U]).action)).Name("actions").Middleware(precognitive)
-	if parentOf(pages.resource) != nil {
+	if pages.resource.isNested() {
 		// A fixed segment would make the link's route as specific as
 		// /fields/{field}/options, so In keeps a parameter to it.
 		route.Get("/{record}/{downloads}/{token}", handle((*resourcePages[U]).actionDownload)).Name("action-downloads").Where("downloads", routing.In("action-downloads"))
