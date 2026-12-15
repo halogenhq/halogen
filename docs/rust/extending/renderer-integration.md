@@ -15,7 +15,9 @@ A renderer reaches a panel as a Rust crate: the crate embeds the built frontend,
 
 ## Prepare the bundle
 
-Build the frontend into the crate's `dist/` directory. It holds `app.js`, `app.css`, `fonts.css`, Vite's `manifest.json` and `version.json`, the shared runtime entries, one chunk per page and every file those import. Run `cargo package --list` and check that the whole directory is in the package.
+Build the frontend into the crate's `dist/` directory. It holds `app.js`, `app.css`, `fonts.css`, Vite's `manifest.json` and `version.json`, the shared runtime entries, one chunk per page and every file those import. Run `cargo package --list` and check that the whole directory is in the package. crates.io takes a crate of up to 10 MB.
+
+Let the build write a [Brotli copy](../../shared/renderer-contract.md#compressed-copies) of each script and stylesheet, such as `app.js.br`. The panel sends the copy to a browser that accepts Brotli, and compresses any other file on each request. The copies are optional, and `halogen-react` ships them for files of 1 KiB or more.
 
 `version.json` declares the schema version that the bundle renders, such as `{"schema": 1}`. The frontend's build writes it from the `VERSION` of the `@halogenhq/core` it runs, so the crate states no version of its own. The panel reads the file from the embedded bundle when it boots, and refuses a bundle built for another version:
 
@@ -50,9 +52,9 @@ The panel serves the files under `/vendor/halogen-svelte/`, from the `ID` of `sv
 
 ## Preload the first page
 
-The root view finds `app.js` and the requested page in the manifest. For `Halogen/Resources/Index` it drops `Halogen/`, puts `PAGES` in front and the extension after, which gives the key `src/pages/Resources/Index.svelte`. Import every page lazily on its own, so that the manifest has a key for each.
+The root view finds `app.js` and each page in the manifest. For `Halogen/Resources/Index` it drops `Halogen/`, puts `PAGES` in front and the extension after, which gives the key `src/pages/Resources/Index.svelte`. Import every page lazily on its own, so that the manifest has a key for each, and import a page's layout in the page's module, so that the key lists it.
 
-Before the script, the view writes `<link rel="modulepreload">` tags that carry the response's CSP nonce: the imports of `app.js` first, then the page's chunk and its imports. The application script and the shared entries load from their versioned URLs.
+Before the script, the view writes `<link rel="modulepreload">` tags that carry the response's CSP nonce: the imports of `app.js` first, then the requested page's chunk and its imports. After the script come `<link rel="prefetch">` tags for what the panel's other pages import beyond those, which the browser fetches when it's idle. The [renderer contract](../../shared/renderer-contract.md#root-document) says which pages count. The application script and the shared entries load from their versioned URLs.
 
 Halogen caches each renderer's manifest. In debug mode it reads the manifest again on every first page load.
 
