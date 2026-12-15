@@ -20,7 +20,7 @@ The minimum declaration chooses an admission rule and a renderer:
 
 ::include[../../../go/examples/shop/docs/panels/configuration/admin/panel.go#panels/configuration/1]{meta='title="admin/panel.go"'}
 
-List the panel in `laravel.Options.Packages` in `bootstrap/app.go`, after its renderer. The tables below give each setter's default before your application changes it. Setters add registrations unless their description says they replace a value. Full signatures are in [the Panel API](https://pkg.go.dev/halogenhq.dev/halogen#Panel).
+List the panel in `laravel.Options.Packages` in `bootstrap/app.go`, after its renderer. The tables below give each setter's default before your application changes it. Setters add registrations unless their description says they replace a value, and a setter of a length of time takes a `time.Duration`. Full signatures are in [the Panel API](https://pkg.go.dev/halogenhq.dev/halogen#Panel).
 
 ## Identity and destinations
 
@@ -52,7 +52,9 @@ A dashboard and a home URL cannot both own the panel home. Duplicate and reserve
 | `UnsavedChangesAlerts` | Off | Ask before leaving a dirty form |
 | `FormDefaults` | `halogen.NewFormDefaults()` | [Common field settings](../forms/field-basics.md) |
 | `WithoutHistoryEncryption` | History encrypted | Permit unencrypted browser history |
-| `ContentSecurityPolicy` | Strict panel policy | [Allowed origins](../deployment/csp.md) |
+| `ContentSecurityPolicy` | The panel's own sources | [Sources to allow](../deployment/csp.md) in a directive, beside the calls before |
+| `ContentSecurityPolicyReportTo`, `ContentSecurityPolicyReportToPanel` | No reports | [Where browsers report violations](../deployment/csp.md#collect-violation-reports) |
+| `ContentSecurityPolicyReportOnly` | Policy enforced | [Report violations without blocking them](../deployment/csp.md#roll-out-a-stricter-policy) |
 | `SessionLock`, `SessionLockWait` | 10 seconds each | Hold and wait for the lock that runs [one request of a session at a time](../deployment/deployment.md#run-one-request-of-a-session-at-a-time) |
 | `WithoutSessionLock` | Lock on | Let a session's requests overlap |
 | `ReadinessRoute` | Off | Doctor-backed `{path}/ready`, limited to six requests a minute |
@@ -96,7 +98,7 @@ Each file field also enforces its own size limit. The panel prunes its files eve
 | `EmailVerification` | Off | [Verified-address gate](../users-and-access/email-verification.md) |
 | `EmailChangeVerification` | Off | [Verify replacement addresses](../users-and-access/email-change.md) |
 | `SocialLogin` | Off | [Provider buttons](../users-and-access/social-login.md) |
-| `MultiFactorAuthentication`, `MultiFactorAuthenticationProvider` | Off | Second factors, set up on the profile |
+| `MultiFactorAuthentication`, `MultiFactorAuthenticationProvider` | Off | [Second factors](../users-and-access/mfa.md), set up on the profile |
 | `PasswordConfirmation` | Three hours | [Recent identity confirmation](../users-and-access/password-confirmation.md) |
 | `Impersonation` | Off | [Act as another user](../users-and-access/impersonation.md) |
 | `GuestAccess` | Off | [Public read policies](../users-and-access/guest-access.md) |

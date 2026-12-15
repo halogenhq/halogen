@@ -31,7 +31,7 @@ The plugin type must be `Send + Sync + 'static`. `U` identifies the user type an
 | [`register`](#register) | `fn(&self, Panel<U, P>, &Self::Config) -> Panel<U, P>` builds the panel. |
 | [`boot`](#boot) | `async fn(&self, &AnyPanel<U>, &Self::Config) -> laravel::Result<()>` checks the finished panel. |
 
-Only `register` needs a method implementation. `CatalogLinks` uses it to add a **Storefront** link. `CatalogLinksConfig` supplies the URL. The `panel` function chooses `Department::Catalog` as the navigation group.
+Only `register` needs a method implementation. `CatalogLinks` uses it to add a **Storefront** link. `CatalogLinksConfig` supplies the URL. The plugin's `navigation_group` setter takes any label, as the panel's own setters do, and the `panel` function passes it `Department::Catalog`.
 
 ::include[../../../rust/examples/shop/docs/plugins/src/reference.rs#plugins/reference/1]{meta='title="src/admin/plugins/catalog_links.rs"'}
 
@@ -61,7 +61,7 @@ Pass those choices into registrations. `page_with` and `custom_page_with` can co
 
 In a handler, page, render hook or job, `halogen::plugin::<P>().await?` returns an `Arc<P>` for the serving panel. Outside a panel request it selects the first panel that booted with the plugin.
 
-This variation of `CatalogLinks` registers an authenticated route. Its `group` handler returns the configured group's label or an empty string when the value has no group.
+This variation of `CatalogLinks` registers an authenticated route. Its `group` handler returns the configured group's label in the request's language, or an empty string when the value has no group.
 
 ::include[../../../rust/examples/shop/docs/plugins/src/reference.rs#plugins/reference/2]{meta='title="src/admin/plugins/catalog_links.rs"'}
 
@@ -112,9 +112,9 @@ Some setters combine contributions in order. Others let a single owner choose th
 
 | Setter | How contributions combine |
 |---|---|
-| `navigation_group`, `navigation_groups` | Append groups. A matching label keeps its position and existing settings. Later declarations fill gaps. |
+| `navigation_group`, `navigation_groups` | Append groups. A group whose label has the same key, a catalog's key or the words themselves, keeps its position and existing settings. Later declarations fill gaps. |
 | `multi_factor_authentication_provider` | Append a provider with a distinct ID. |
-| `content_security_policy` | Extend the policy passed to the closure. |
+| `content_security_policy` | Allow more sources in a directive, beside those allowed before. |
 | `widget`, `widget_with` | Add [home dashboard widgets](#widgets) after the dashboard's own. |
 | `resources_with` | [Add actions and columns](../resources/list-page.md#add-actions-and-columns-to-every-resource) across lists, including resources from plugins. |
 | `authorize_with` | Append an [authorization hook](../resources/authorization.md#answer-before-the-policies) that runs before the policy. |
@@ -123,9 +123,9 @@ Some setters combine contributions in order. Others let a single owner choose th
 
 ::include[../../../rust/examples/shop/docs/plugins/src/reference.rs#plugins/reference/7]{meta='title="src/admin/plugins/supplier_catalog.rs"'}
 
-Shop already gives **Catalog** the `Store` icon, so the group keeps its icon and position. On a panel without that group, the plugin adds it with `Package`.
+Shop already gives **Catalog** the `Store` icon, so the group keeps its icon and position. On a panel without that group, the plugin adds it with `Package`. The panel's policy keeps every source the panel allowed, since a setter can only add one.
 
-Extend the supplied policy with `csp.add`. Dropping existing sources, changing an established reporting destination or changing an established report-only setting fails the boot check. So do duplicate IDs among [second-factor providers](../users-and-access/mfa.md#add-a-provider-of-your-own).
+Duplicate IDs among [second-factor providers](../users-and-access/mfa.md#add-a-provider-of-your-own) fail the boot check.
 
 ### Settings of one value
 
@@ -134,6 +134,7 @@ A panel can replace its own earlier setting. A plugin can supply a single value 
 - Branding, logos, touch icon, manifest, colors, theme, theme mode and switcher, theme color, fonts and density
 - Content widths, form defaults, navigation builder, toast and bell positions
 - Path, domain, renderer, locale, time zone and tenancy
+- Where the [Content Security Policy](../deployment/csp.md#collect-violation-reports) reports go and whether it only reports
 - Login, registration and password reset pages and slugs, profile and the full multi-factor authentication configuration
 - Files disk, upload limits and login limits
 
@@ -216,7 +217,7 @@ A React component and custom element can therefore share a name across targets. 
 
 `AssetModule::stylesheets` links CSS for loaded modules after the base stylesheet. `Panel::stylesheet` links the panel's additional files last. Each URL appears once.
 
-Halogen checks and versions local files by content. External URLs need an allowed `style-src` origin. For utilities that use the panel's tokens, [compile the plugin stylesheet](../extending/asset-modules.md#styling-a-plugin) with `@halogenhq/core/plugin.css`.
+Halogen checks and versions local files by content. External URLs need an allowed `style-src` origin, which the plugin adds with `content_security_policy(Directive::StyleSrc, [..])`. For utilities that use the panel's tokens, [compile the plugin stylesheet](../extending/asset-modules.md#styling-a-plugin) with `@halogenhq/core/plugin.css`.
 
 ## A plugin of any panel
 
@@ -252,7 +253,6 @@ Read the request tenant with `halogen::tenancy::key`. Match the event's `resourc
 | Incompatible schema | Plugin and expected and declared versions |
 | Duplicate page or resource slug | Slug and owners |
 | Conflicting single setting | Setting and both owners |
-| Removal of an allowed policy source | Plugin |
 | Repeated second factor | Provider ID |
 | Duplicate, misplaced or conflicting widget | Widget name |
 | Exclusion of an unregistered widget | Dashboard and widget |
