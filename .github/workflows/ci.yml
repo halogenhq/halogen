@@ -76,7 +76,6 @@ jobs:
               - 'package-lock.json'
               - 'rust/examples/demo/resources/**'
               - 'rust/examples/demo/vite.halogen.config.ts'
-              - 'rust/examples/shop/previews/**'
               - 'rust/halogen-react/stubs/**'
             docs:
               - 'docs/**'
