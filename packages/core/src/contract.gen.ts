@@ -10867,6 +10867,60 @@ export interface Form {
     tableOfContents?: boolean;
 }
 /**
+ * The props of a `QueryBuilder` filter, whose rules the query string carries as
+ * `filter[name][..]`: rules keyed by position, each either a constraint's rule,
+ * `{constraint, operator, value}`, or an "or" block, `{or: {..}}`, whose groups, keyed by position,
+ * are rules of their own. An operator ending in `.inverse` keeps the records that the operator
+ * doesn't.
+ *
+ * This interface was referenced by `HalogenContractV1Schema`'s JSON-Schema
+ * via the `definition` "QueryBuilderProps".
+ */
+export interface QueryBuilderProps {
+    /**
+     * What the rules may constrain, in the order the builder offers them.
+     */
+    constraints: QueryConstraint[];
+    /**
+     * How deep the tree nests: the builder's own rules are at depth 1, and each "or" block's
+     * groups one deeper.
+     */
+    maxDepth: number;
+    /**
+     * The most rules that the tree holds, counting each constraint's rule but not the blocks.
+     */
+    maxRules: number;
+}
+/**
+ * A constraint that a query builder's rule may apply, on a column of the table's model or a
+ * relation.
+ *
+ * This interface was referenced by `HalogenContractV1Schema`'s JSON-Schema
+ * via the `definition` "QueryConstraint".
+ */
+export interface QueryConstraint {
+    /**
+     * What kind of value the constraint compares, which picks its input.
+     */
+    kind: QueryConstraintKind;
+    /**
+     * What the builder calls it.
+     */
+    label: string;
+    /**
+     * The constraint's name in a rule's `constraint`.
+     */
+    name: string;
+    /**
+     * The operators that a rule may apply, in the order the builder offers them.
+     */
+    operators: QueryOperator[];
+    /**
+     * The choices of a select constraint, in order.
+     */
+    options?: SelectOption[];
+}
+/**
  * What a column's closures, such as `tooltip_with` or an editable column's `disabled_with`, give one
  * record's cell. The list's row carries it under `CELL_STATES`, and it wins over the column's own
  * props.
@@ -11784,60 +11838,6 @@ export interface PageHeading {
      * The title of the browser's tab, and the heading unless the heading is set.
      */
     title?: string;
-}
-/**
- * The props of a `QueryBuilder` filter, whose rules the query string carries as
- * `filter[name][..]`: rules keyed by position, each either a constraint's rule,
- * `{constraint, operator, value}`, or an "or" block, `{or: {..}}`, whose groups, keyed by position,
- * are rules of their own. An operator ending in `.inverse` keeps the records that the operator
- * doesn't.
- *
- * This interface was referenced by `HalogenContractV1Schema`'s JSON-Schema
- * via the `definition` "QueryBuilderProps".
- */
-export interface QueryBuilderProps {
-    /**
-     * What the rules may constrain, in the order the builder offers them.
-     */
-    constraints: QueryConstraint[];
-    /**
-     * How deep the tree nests: the builder's own rules are at depth 1, and each "or" block's
-     * groups one deeper.
-     */
-    maxDepth: number;
-    /**
-     * The most rules that the tree holds, counting each constraint's rule but not the blocks.
-     */
-    maxRules: number;
-}
-/**
- * A constraint that a query builder's rule may apply, on a column of the table's model or a
- * relation.
- *
- * This interface was referenced by `HalogenContractV1Schema`'s JSON-Schema
- * via the `definition` "QueryConstraint".
- */
-export interface QueryConstraint {
-    /**
-     * What kind of value the constraint compares, which picks its input.
-     */
-    kind: QueryConstraintKind;
-    /**
-     * What the builder calls it.
-     */
-    label: string;
-    /**
-     * The constraint's name in a rule's `constraint`.
-     */
-    name: string;
-    /**
-     * The operators that a rule may apply, in the order the builder offers them.
-     */
-    operators: QueryOperator[];
-    /**
-     * The choices of a select constraint, in order.
-     */
-    options?: SelectOption[];
 }
 /**
  * What each record action is on each record of a table's page, by route key, then by action
