@@ -3,36 +3,54 @@ title: Upgrade an application
 description: Upgrade matching packages, apply each minor release guide and verify the deployed panel.
 type: how-to
 related:
-  - upgrade/index
+  - testing/smoke-tests
   - concepts/type-safety
   - concepts/writes
 prerequisites:
   - concepts/schema-and-renderers
 ---
 
-Upgrade one minor release at a time so compiler errors and runtime checks identify a bounded set of changes. Before 1.0, minor releases may change public APIs. Back up stored data and record the application’s locked versions before starting.
+Upgrade one minor release at a time, so each compiler error and boot problem belongs to one guide. Before 1.0, a minor release may change public APIs. Back up the stored data and commit the lock files before you start.
 
 ## Pick the guides you need
 
-Apply [0.2 from 0.1](0-2.md), then [0.3 from 0.2](0-3.md) when crossing both releases. Each guide groups changes by impact and retains before/after examples and searchable diagnostics. Skip a step only when its affected condition does not apply.
+Start from the release your application runs, and apply each guide after it in order.
+
+| From | To | Guide |
+|---|---|---|
+| 0.3 | 0.4 | [Upgrade to 0.4](0-4.md) |
+| 0.2 | 0.3 | [Upgrade to 0.3](0-3.md) |
+| 0.1 | 0.2 | [Upgrade to 0.2](0-2.md) |
+
+An application on 0.2 moves to 0.3, passes its tests there, and then moves to 0.4. Each guide groups its changes by impact. Every change says who is affected, how it shows and what to do, with the code before and after.
 
 ## Raise every piece together
 
-Update Halogen and its renderer to matching product versions. Match application-owned frontend packages too, including core and renderer imports used by custom components or themes. Follow the framework upgrade guide for the resolved version. Keep the application’s database driver feature.
+Give `halogen` and `halogen-react` the same minor version. Raise `@halogenhq/core` and `@halogenhq/react` to it too, when your custom components, asset modules or themes depend on them. Update plugins to a release that supports that version. Keep the application's database driver feature.
 
-Update the lock files deliberately and rebuild custom assets. Product versions and schema version are separate: a package upgrade does not by itself change the wire version.
+Update both lock files and rebuild your asset modules. A guide says when Laravel for Rust has to move as well. The package version and the schema version are separate, and an upgrade of the packages doesn't change the schema version by itself.
 
 ## Make each version's changes
 
-Read high-impact entries first, then review medium and low entries against your declarations and integrations. Rename generated models and exports where required, preserve explicit table names and migrate storage only when the guide requires it. Search for replaced-write hooks that may compile without being invoked.
+Work in this order:
+
+1. Read the high impact changes, then the medium and the low ones against your code.
+2. Fix the compiler errors.
+3. Start the application. The panel names its [boot problems](../concepts/type-safety.md#what-the-boot-check-catches) and refuses to serve until you fix them.
+4. Check the changes that compile and behave differently. A guide names them near its start.
+5. Migrate storage when the guide says so.
 
 ## Check the result
 
-Compile the application, run boot and resource smoke tests, then check roles, refused writes, snapshots and important actions. Run browser workflows for changed controls and custom components. Review generated diffs rather than accepting them without inspection. Enable contract checks in development dependencies to validate page and JSON responses.
+Run the [smoke tests](../testing/smoke-tests.md) of every resource first. Then test each role, the writes that a policy refuses, and the actions that matter most to your team. Review the changes in snapshots and generated files before you accept them.
+
+Open the pages that have custom components in a browser. Enable the [`contract-checks`](../testing/set-up.md#check-every-page-against-the-contract) feature in the development dependencies, which checks each page and JSON answer that a test reads.
 
 ## Deploy
 
-Migrate once, run `halogen:doctor --strict` with production settings, then admit traffic and restart workers. Check generated-file links and background delivery. Keep the encryption key stable and use the [production checklist](../deployment/checklist.md) for infrastructure.
+Finish the queued work of the version you leave when its guide asks for it. Then migrate once, run `halogen:doctor --strict` with the production settings, admit traffic and restart the workers.
+
+Keep the encryption key. Open a generated file's link and check that background work arrives. The [production checklist](../deployment/checklist.md) covers the infrastructure.
 
 ## See also
 

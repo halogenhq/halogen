@@ -1,5 +1,0 @@
-error[E0438]: const `TITLE` is not a member of trait `PanelPage`
-  --> tests/compile_fail/upgrade/v0_3/page_titles_labels_take.rs:13:5
-   |
-13 |     const TITLE: &'static str = "Scan to ship";
-   |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ not a member of trait `PanelPage`

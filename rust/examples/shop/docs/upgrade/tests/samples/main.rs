@@ -4,4 +4,4 @@
 // The samples keep the reader's private items, which no test calls.
 #![allow(dead_code)]
 
-mod v0_3;
+mod v0_4;
