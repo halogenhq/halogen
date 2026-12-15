@@ -32,16 +32,7 @@ import { cn } from '@/lib/cn';
 import { useFormattingLocale, useTimeZone } from '@/lib/format';
 import { useTranslator } from '@/lib/i18n';
 
-/**
- * A date, a date and a time, or a wall time. An instant shows in the field's `timezone`, or else the panel's, next to
- * the zone's offset at that time, and is an ISO string in UTC in the store. A date without a time, which is what a date
- * picker writes, is the same `YYYY-MM-DD` on both sides, and so is a wall time, which `withoutTimezone` picks, as
- * `YYYY-MM-DDTHH:mm:ss` without an offset. An empty input is `null`.
- *
- * The designed picker types or picks the date in a calendar and the time beside it, and `native` shows the browser's
- * input instead. Either way, the store keeps the record's own value until the user changes it, so that saving another
- * field keeps the stored precision.
- */
+// The store keeps the record's own value until the user changes it, so saving another field keeps its precision.
 export function DateTimePickerField(props: FieldProps<DateTimePicker>) {
     return props.component.native ? <NativeDateTimePicker {...props} /> : <DesignedDateTimePicker {...props} />;
 }
@@ -91,16 +82,12 @@ function DesignedDateTimePicker(props: FieldProps<DateTimePicker>) {
     );
 }
 
-/** The zone that a picker shows its instants in: its own `timezone`, or else the panel's. */
 export function usePickerZone(component: DateTimePicker) {
     const panelZone = useTimeZone();
     return component.timezone ?? panelZone;
 }
 
-/**
- * What a picker shows of its `value`, and the change that writes what it shows next. A date picked without a time takes
- * midnight until a time is picked. Without a date, the picker writes `null`, and a time it shows waits for one.
- */
+// A date picked without a time takes midnight, and a time picked without a date waits for one, unwritten.
 export function usePickerParts(
     component: DateTimePicker,
     value: FieldProps<DateTimePicker>['value'],
@@ -198,7 +185,6 @@ function CalendarPicker(props: CalendarPickerProps) {
     );
 }
 
-/** What the calendar of `component` takes: its bounds, its unavailable dates, its first day and today's zone. */
 export function calendarProps(component: DateTimePicker, zone: string) {
     return {
         min: component.minDate ?? undefined,
@@ -314,7 +300,6 @@ export function TimeControl(props: TimeControlProps) {
     );
 }
 
-/** The zone's offset beside the picker, such as `GMT+7`, named by the zone in its title. */
 export function ZoneNote({ id, offset }: { id: string; offset: { name: string; offset: string } }) {
     return (
         <span id={id} title={offset.name} className="shrink-0 text-sm whitespace-nowrap text-muted-foreground">
@@ -323,7 +308,6 @@ export function ZoneNote({ id, offset }: { id: string; offset: { name: string; o
     );
 }
 
-/** The browser's own date, date and time, or wall time input. */
 function NativeDateTimePicker(props: FieldProps<DateTimePicker>) {
     const { component, value, onChange, onBlur, id, ariaDescribedBy, error, disabled } = props;
     const { name, required, withoutTime, minDate, maxDate, readOnly, prefixIcon, suffixIcon } = component;

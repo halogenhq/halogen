@@ -27,7 +27,6 @@ import { cn } from '@/lib/cn';
 import { useFormattingLocale } from '@/lib/format';
 import { useTranslator } from '@/lib/i18n';
 
-/** One end of a range: the picker of its column, with the props that write the column. */
 export type RangeEnd = FieldProps<DateTimePicker>;
 
 // One calendar picks both ends, so a range is whole or empty: a date typed at one end alone writes nothing, and once its

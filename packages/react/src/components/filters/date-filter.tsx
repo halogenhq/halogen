@@ -31,7 +31,6 @@ import { cn } from '@/lib/cn';
 import { useFormattingLocale, useTimeZone } from '@/lib/format';
 import { useTranslator } from '@/lib/i18n';
 
-/** The catalog's name of each preset. */
 const PRESET_LABELS: Record<DatePreset, MessageKey> = {
     today: 'table.filters.date.today',
     yesterday: 'table.filters.date.yesterday',
@@ -42,14 +41,7 @@ const PRESET_LABELS: Record<DatePreset, MessageKey> = {
     this_year: 'table.filters.date.this_year',
 };
 
-/**
- * A range of days on one calendar, with presets such as the last seven days computed from today in the panel's zone:
- * `filter[name]` is `from..until`, and absent while the range is empty. Each end shows its name until it holds a date,
- * and its own button opens the calendar under the range. A column with a time takes a time beside each end, which
- * narrows it to the minute. The ends stand side by side where the filter's cell has the room, and one above the other
- * where it hasn't, and the calendar opens in a sheet on a small touch screen. A range that the query string leaves open
- * at one end shows in the filter's chip, and the calendar picks both ends.
- */
+// The calendar picks both ends, so a range that the query string leaves open at one shows in the filter's chip alone.
 export function DateFilter({ filter, value, onChange, labelId }: FilterProps<FilterOf<'DateFilter'>>) {
     const t = useTranslator();
     const timeZone = useTimeZone();
