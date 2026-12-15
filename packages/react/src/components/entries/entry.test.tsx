@@ -25,6 +25,22 @@ describe('EntryView', () => {
         expect(shown(value)).toBe(expected);
     });
 
+    it('clamps text and rich text to their lines, and a list of items to none', () => {
+        const clamp = (extra: Partial<TextEntry>, value: unknown) => {
+            render(<EntryView component={{ ...entry, lineClamp: 3, ...extra } as EntryComponent} value={value} />);
+            const group = screen.getByRole('group', { name: 'Views' });
+            const lines = group
+                .querySelector<HTMLElement>('.line-clamp-\\(--lines\\)')
+                ?.style.getPropertyValue('--lines');
+            cleanup();
+            return lines;
+        };
+        expect(clamp({}, 'A long note')).toBe('3');
+        expect(clamp({ html: true }, '<p>A long note</p>')).toBe('3');
+        expect(clamp({ list: true }, ['A long note'])).toBeUndefined();
+        expect(clamp({ wrap: false }, 'A long note')).toBeUndefined();
+    });
+
     it('shows an instant in the viewer’s locale', () => {
         const value = '2026-12-02T10:30:00Z';
         const expected = new Date(value).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' });
@@ -88,7 +104,7 @@ describe('EntryView', () => {
             colors: [{ value: 'review', color: 'warning' }],
         };
         render(<EntryView component={{ component: 'TextEntry', ...status }} value="review" />);
-        expect(screen.getByText('In review').closest('[data-halogen-badge]')?.className).toContain('bg-warning-subtle');
+        expect(screen.getByText('In review').closest('[data-halogen-badge]')?.className).toContain('color-warning');
         cleanup();
         const numeric = { ...entry, numeric: { decimalPlaces: 2 }, suffix: ' min' };
         expect(shown(1234.5, numeric)).toBe(`${(1234.5).toLocaleString(undefined, { minimumFractionDigits: 2 })} min`);

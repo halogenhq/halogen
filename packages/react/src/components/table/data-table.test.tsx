@@ -437,8 +437,8 @@ describe('table options', () => {
         data[1].$color = 'danger';
         try {
             const rows = within(renderTable()).getAllByRole('row').slice(1);
-            expect(rows[1].className).toContain('bg-danger-subtle');
-            expect(rows[0].className).not.toContain('bg-danger-subtle');
+            expect(rows[1].className).toContain('color-danger');
+            expect(rows[0].className).not.toContain('color-danger');
         } finally {
             delete data[1].$color;
         }

@@ -203,7 +203,7 @@ describe('SubNavigation', () => {
         expect(tabNames(nav)).toEqual(['Settings', 'Redirects4']);
         const count = within(nav).getByText('4');
         expect(count.className).toContain('tabular-nums');
-        expect(count.className).toContain('text-danger-text');
+        expect(count.className).toContain('color-danger');
         expect(count.className).not.toMatch(/rounded|bg-/);
     });
 

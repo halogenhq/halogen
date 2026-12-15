@@ -12,11 +12,12 @@
 @import './patterns/page-header.css';
 @import './patterns/section.css';
 @import './patterns/toolbar.css';
-@import './patterns/filter-trigger.css';
+@import './patterns/filter-button.css';
 @import './patterns/selection-bar.css';
 @import './patterns/empty-state.css';
 @import './patterns/banner.css';
 @import './patterns/description-list.css';
+@import './patterns/rich-content.css';
 @import './patterns/sticky-action-bar.css';
 @import './patterns/status-badge.css';
 @import './patterns/responsive-dialog.css';

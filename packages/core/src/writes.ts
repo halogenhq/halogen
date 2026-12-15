@@ -131,13 +131,11 @@ export function afterRequests(): Promise<void> {
     });
 }
 
-/**
- * Sends `config` through Inertia's client, which sends the XSRF token and runs the app's request handlers, asking for
- * JSON, and reads the answer's JSON, or `undefined` for an empty answer. Inertia's client sends a plain object as JSON
- * and a `FormData` as it is. A `background` request, such as a lazy read or an upload, starts once no write visit is in
- * flight, which it would race for the session, unless its `signal` aborted meanwhile. A failed request rejects as
- * Inertia's client does, with an `HttpResponseError` whose body `errorMessage` and `fieldErrors` read.
- */
+// Sends `config` through Inertia's client, which sends the XSRF token and runs the app's request handlers, asking for
+// JSON, and reads the answer's JSON, or `undefined` for an empty answer. Inertia's client sends a plain object as JSON
+// and a `FormData` as it is. A `background` request, such as a lazy read or an upload, starts once no write visit is in
+// flight, which it would race for the session, unless its `signal` aborted meanwhile. A failed request rejects as
+// Inertia's client does, with an `HttpResponseError` whose body `errorMessage` and `fieldErrors` read.
 export async function requestJson<T>(config: HttpRequestConfig, { background = false } = {}): Promise<T> {
     if (background) {
         await afterWrites();
@@ -161,7 +159,7 @@ function errorBody(failure: unknown): unknown {
     }
 }
 
-/** The `message` of an error answer's `ErrorResponse` or `ValidationErrorResponse`, such as a policy's refusal. */
+// The `message` of an error answer's `ErrorResponse` or `ValidationErrorResponse`, such as a policy's refusal.
 export function errorMessage(failure: unknown): string | undefined {
     const body = errorBody(failure);
     if (!isObject(body)) return undefined;
@@ -169,7 +167,7 @@ export function errorMessage(failure: unknown): string | undefined {
     return typeof message === 'string' && message !== '' ? message : undefined;
 }
 
-/** The first message of each field of a `422`'s `ValidationErrorResponse`, by the field's path. */
+// The first message of each field of a `422`'s `ValidationErrorResponse`, by the field's path.
 export function fieldErrors(failure: unknown): Record<string, string> | undefined {
     if (!(failure instanceof HttpResponseError) || failure.response.status !== 422) return undefined;
     const body = errorBody(failure);

@@ -6,13 +6,10 @@ import { Field, FieldContent, FieldError } from '@/components/ui/field';
 import { Switch } from '@/components/ui/switch';
 import { cn } from '@/lib/cn';
 
-/** The switch's look: the thumb's icons and the track's colors, on and off. */
 type SwitchLook = Pick<Toggle, 'onIcon' | 'offIcon' | 'onColor' | 'offColor'>;
 
-/**
- * A switch whose thumb shows `onIcon` or `offIcon` for the current state, and whose track takes `onColor` or
- * `offColor`, `primary` and `gray` unless the look sets them. A toggle field and a toggle column share it.
- */
+// A switch whose thumb shows `onIcon` or `offIcon` for the current state, and whose track takes `onColor` or
+// `offColor`, `primary` and `gray` unless the look sets them. A toggle field and a toggle column share it.
 export function ToggleSwitch({
     onIcon,
     offIcon,
@@ -30,7 +27,8 @@ export function ToggleSwitch({
         <span className="relative inline-flex w-fit shrink-0">
             <Switch
                 checked={on}
-                className={cn(colorClass(onTrack, 'checked'), colorClass(offTrack, 'unchecked'), className)}
+                // One colour at a time, since each binds the one tone that the track reads.
+                className={cn(on ? colorClass(onTrack, 'checked') : colorClass(offTrack, 'unchecked'), className)}
                 {...props}
             />
             {icon && (
@@ -50,10 +48,8 @@ export function ToggleSwitch({
     );
 }
 
-/**
- * A switch with its label beside it, or above it when `inline` is `false`. The thumb shows `onIcon` or `offIcon`
- * for the current state, and the track takes `onColor` or `offColor`.
- */
+// A switch with its label beside it, or above it when `inline` is `false`. The thumb shows `onIcon` or `offIcon` for
+// the current state, and the track takes `onColor` or `offColor`.
 export function ToggleField(props: FieldProps<Toggle>) {
     const { component, value, onChange, onBlur, id, ariaDescribedBy, error, disabled } = props;
     const { name, onIcon, offIcon, onColor, offColor } = component;

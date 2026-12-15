@@ -229,6 +229,59 @@
     --elevation-lg: 0 0 0 1px rgb(0 0 0 / 0.3), 0 20px 48px -8px rgb(0 0 0 / 0.65);
 }
 
+/*
+ * Each colour's tone: the variables that the colour map's roles read (`src/color-map.ts`), bound to the colour's tokens
+ * on the element that takes its class, so they follow the light and dark values above and `Panel::colors`. The panel's
+ * nonced style binds a registered colour's the same way, under `.custom-color-{name}`.
+ */
+.color-primary {
+    --tone: var(--primary);
+    --tone-foreground: var(--primary-foreground);
+    --tone-hover: var(--primary-hover);
+    --tone-subtle: var(--primary-subtle);
+    --tone-text: var(--primary-text);
+}
+
+.color-success {
+    --tone: var(--success);
+    --tone-foreground: var(--success-foreground);
+    --tone-hover: var(--success-hover);
+    --tone-subtle: var(--success-subtle);
+    --tone-text: var(--success-text);
+}
+
+.color-warning {
+    --tone: var(--warning);
+    --tone-foreground: var(--warning-foreground);
+    --tone-hover: var(--warning-hover);
+    --tone-subtle: var(--warning-subtle);
+    --tone-text: var(--warning-text);
+}
+
+.color-info {
+    --tone: var(--info);
+    --tone-foreground: var(--info-foreground);
+    --tone-hover: var(--info-hover);
+    --tone-subtle: var(--info-subtle);
+    --tone-text: var(--info-text);
+}
+
+.color-danger {
+    --tone: var(--danger);
+    --tone-foreground: var(--danger-foreground);
+    --tone-hover: var(--danger-hover);
+    --tone-subtle: var(--danger-subtle);
+    --tone-text: var(--danger-text);
+}
+
+.color-gray {
+    --tone: var(--gray);
+    --tone-foreground: var(--gray-foreground);
+    --tone-hover: var(--gray-hover);
+    --tone-subtle: var(--gray-subtle);
+    --tone-text: var(--gray-text);
+}
+
 /* The page's padding is the shell's, so it follows the window: 16 px on a phone, 24 px from `sm`, 32 px from `xl`. */
 @media (width >= --theme(--breakpoint-sm)) {
     :root {

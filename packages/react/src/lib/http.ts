@@ -3,11 +3,11 @@ import { useCallback, useEffect, useState } from 'react';
 
 type JsonOptions = {
     params?: Record<string, unknown>;
-    /** Whether the read waits for a write in flight rather than race it for the session, as it does unless set. */
+    // Whether the read waits for a write in flight rather than race it for the session, as it does unless set.
     background?: boolean;
 };
 
-/** The JSON that a `GET` of `url` answers, through core's `requestJson`. */
+// The JSON that a `GET` of `url` answers, through core's `requestJson`.
 export function getJson<T>(
     url: string,
     { params, signal, background = true }: JsonOptions & { signal?: AbortSignal } = {},
@@ -17,17 +17,13 @@ export function getJson<T>(
 
 export type Json<T> = {
     data: T | undefined;
-    /** Why the last read failed. */
     error: unknown;
     loading: boolean;
-    /** Reads again. */
     reload: () => void;
 };
 
-/**
- * The JSON that `url` answers with `params`, read as the component mounts and again when either changes, which aborts
- * the read that it replaces, as unmounting does. A `null` URL reads nothing.
- */
+// The JSON that `url` answers with `params`, read as the component mounts and again when either changes, which aborts
+// the read that it replaces, as unmounting does. A `null` URL reads nothing.
 export function useJson<T>(url: string | null, { params, background = true }: JsonOptions = {}): Json<T> {
     const [state, setState] = useState<{ data?: T; error?: unknown; loading: boolean }>({ loading: url !== null });
     const [reads, setReads] = useState(0);

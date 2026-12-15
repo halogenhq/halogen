@@ -1,16 +1,18 @@
 import type { ReactNode } from 'react';
 import { cn } from '@/lib/cn';
 
-/** What fills a region that has no content yet: an icon, a title, a description and the actions that fill it. */
 export function EmptyState({
     icon,
     title,
+    titleAs: Title = 'h2',
     description,
     actions,
     className,
 }: {
     icon?: ReactNode;
     title: ReactNode;
+    // `p` where a heading names the region already.
+    titleAs?: 'h2' | 'p';
     description?: ReactNode;
     actions?: ReactNode;
     className?: string;
@@ -23,8 +25,8 @@ export function EmptyState({
                 </div>
             )}
             <div>
-                <h2 className="empty-state-title">{title}</h2>
-                {description && <p className="empty-state-description">{description}</p>}
+                <Title className="text-section-title">{title}</Title>
+                {description && <p className="max-w-md text-sm text-pretty text-muted-foreground">{description}</p>}
             </div>
             {actions && <div className="flex flex-wrap justify-center gap-2">{actions}</div>}
         </div>

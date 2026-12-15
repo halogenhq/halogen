@@ -1,6 +1,6 @@
 import { type Filter, type FilterIndicator, type FilterValue } from '@halogenhq/core';
 import { formFilterRecord, indicatorOf } from '@halogenhq/core/filters';
-import { XIcon } from 'lucide-react';
+import { FilterChips, type FilterChip } from '@/components/patterns/filter-button';
 import { Button } from '@/components/ui/button';
 import type { FilterLabels } from '@/hooks/use-filter-labels';
 import { useTranslator } from '@/lib/i18n';
@@ -25,48 +25,29 @@ export function FilterIndicators({ filters, values, labels, indicators = {}, onC
     const active = filters.filter((filter) => values[filter.name] !== undefined);
     if (!active.length) return null;
 
-    const chip = (key: string, indicator: string, remove: (() => void) | null) => (
-        <li key={key} className="filter-chip">
-            <span data-filter-chip-label="">{indicator}</span>
-            {remove && (
-                <Button
-                    variant="ghost"
-                    size="icon-xs"
-                    className="relative hit-area"
-                    aria-label={t('table.filters.remove', { indicator })}
-                    onClick={remove}
-                >
-                    <XIcon aria-hidden="true" />
-                </Button>
-            )}
-        </li>
-    );
     const clearing = (name: string, field: string | null | undefined) => () => {
         if (!field) return onChange(name, undefined);
         const { [field]: _, ...rest } = formFilterRecord(values[name]);
         onChange(name, Object.keys(rest).length ? rest : undefined);
     };
 
+    const chips = active.flatMap((filter): FilterChip[] => {
+        const own = indicators[filter.name];
+        if (own?.length)
+            return own.map((indicator, index) => ({
+                key: `${filter.name}-${index}`,
+                label: indicator.label,
+                onRemove: indicator.removable ? clearing(filter.name, indicator.field) : null,
+            }));
+        const label = indicatorOf(filter, values[filter.name], labels[filter.name] ?? {}, t);
+        return [{ key: filter.name, label, onRemove: clearing(filter.name, null) }];
+    });
+
     return (
-        <div className="flex flex-wrap items-center gap-2">
-            <ul className="filter-chips" aria-label={t('table.filters.label')}>
-                {active.flatMap((filter) => {
-                    const own = indicators[filter.name];
-                    if (own?.length)
-                        return own.map((indicator, index) =>
-                            chip(
-                                `${filter.name}-${index}`,
-                                indicator.label,
-                                indicator.removable ? clearing(filter.name, indicator.field) : null,
-                            ),
-                        );
-                    const indicator = indicatorOf(filter, values[filter.name], labels[filter.name] ?? {}, t);
-                    return [chip(filter.name, indicator, clearing(filter.name, null))];
-                })}
-            </ul>
+        <FilterChips chips={chips}>
             <Button variant="link" size="sm" className="h-6 px-1 text-primary-text" onClick={onReset}>
                 {t('table.filters.reset')}
             </Button>
-        </div>
+        </FilterChips>
     );
 }

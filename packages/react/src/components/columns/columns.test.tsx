@@ -66,6 +66,21 @@ describe('TextColumnCell', () => {
         expect(text({ list: true, limitList: 1 }, ['rust', 'react', 'laravel'])).toBe('rustand 2 more');
     });
 
+    it('clamps wrapped text and rich text to their lines, and a line that does not wrap to none', () => {
+        const cell = (column: Partial<TextColumn>) => {
+            const { container } = render(
+                <TextColumnCell column={{ ...base, lineClamp: 2, ...column }} value="A long note" record={{}} />,
+            );
+            const clamped = container.querySelector<HTMLElement>('.line-clamp-\\(--lines\\)');
+            return clamped && [clamped.textContent, clamped.style.getPropertyValue('--lines')];
+        };
+        expect(cell({ wrap: true })).toEqual(['A long note', '2']);
+        cleanup();
+        expect(cell({ html: true })).toEqual(['A long note', '2']);
+        cleanup();
+        expect(cell({})).toBeNull();
+    });
+
     it('describes the value with its tooltip, on a button around it', () => {
         render(<TextColumnCell column={{ ...base, tooltip: 'Counted from the content' }} value="5 min" record={{}} />);
         const button = screen.getByRole('button', { name: '5 min' });
@@ -87,7 +102,7 @@ describe('TextColumnCell', () => {
         );
         const button = screen.getByRole('button', { name: 'Ada' });
         expect(screen.getByRole('tooltip', { hidden: true }).textContent).toBe('ada@example.com');
-        expect(button.querySelector('.text-danger-text')).not.toBeNull();
+        expect(button.querySelector('.color-danger')).not.toBeNull();
         await waitFor(() => expect(container.querySelector('.lucide-pin')).not.toBeNull());
         expect(screen.getByText('Two left').classList).toContain('text-muted-foreground');
     });
@@ -248,7 +263,7 @@ describe('IconColumnCell', () => {
         const record = { $cells: { value: { icon: 'eye', color: 'warning', tooltip: 'Half full' } } };
         render(<IconColumnCell column={icons} value="students" record={record} />);
         const icon = await screen.findByRole('img', { name: 'students' });
-        expect([...icon.classList]).toEqual(expect.arrayContaining(['lucide-eye', 'text-warning-text']));
+        expect([...icon.classList]).toEqual(expect.arrayContaining(['lucide-eye', 'color-warning']));
         expect(screen.getByRole('tooltip', { hidden: true }).textContent).toBe('Half full');
     });
 });

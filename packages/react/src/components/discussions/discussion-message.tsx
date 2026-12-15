@@ -1,18 +1,15 @@
-import { formatDate, proseClass, type DiscussionMessage as Message, type DiscussionUser } from '@halogenhq/core';
+import { formatDate, type DiscussionMessage as Message, type DiscussionUser } from '@halogenhq/core';
 import DOMPurify from 'dompurify';
 import { useMemo, useState, type ReactNode } from 'react';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { Button } from '@/components/ui/button';
 import { useInitials } from '@/hooks/use-initials';
-import { cn } from '@/lib/cn';
 import { useFormattingLocale, useTimeZone } from '@/lib/format';
 import { useTranslator } from '@/lib/i18n';
 
-/**
- * A message of a discussion: its author, when it was posted and whether it was edited, and its Markdown as the server
- * rendered and sanitized it, which DOMPurify sanitizes once more before it reaches the page. A deleted message keeps
- * its place among its replies, without its text. Its actions are those that the server says the reader may take.
- */
+// A message of a discussion: its author, when it was posted and whether it was edited, and its Markdown as the server
+// rendered and sanitized it, which DOMPurify sanitizes once more before it reaches the page. A deleted message keeps
+// its place among its replies, without its text. Its actions are those that the server says the reader may take.
 export function DiscussionMessage({
     message,
     onReply,
@@ -25,9 +22,9 @@ export function DiscussionMessage({
     onReply?: () => void;
     onEdit?: () => void;
     onDelete?: () => void;
-    /** The message's editor, in place of its text while the reader edits it. */
+    // The message's editor, in place of its text while the reader edits it.
     editor?: ReactNode;
-    /** Its replies. */
+    // Its replies.
     children?: ReactNode;
 }) {
     const t = useTranslator();
@@ -59,7 +56,7 @@ export function DiscussionMessage({
                     ) : (
                         // Rendered from Markdown and sanitized on the server, and sanitized again here.
                         <div
-                            className={cn(proseClass, 'text-sm wrap-anywhere')}
+                            className="rich-content text-sm wrap-anywhere"
                             dangerouslySetInnerHTML={{ __html: html }}
                         />
                     ))}

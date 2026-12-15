@@ -3,7 +3,6 @@ import {
     sameJson,
     cspNonce,
     errorId,
-    proseClass,
     type FieldProps,
     type MergeTag,
     type RichEditor,
@@ -233,8 +232,7 @@ function EditorField({
                     ...(disabled ? { 'aria-disabled': 'true' } : readOnly ? { 'aria-readonly': 'true' } : {}),
                     ...(ariaDescribedBy ? { 'aria-describedby': ariaDescribedBy } : {}),
                     class: cn(
-                        proseClass,
-                        'px-3 py-2 outline-none max-md:text-base',
+                        'rich-content px-3 py-2 outline-none max-md:text-base/relaxed',
                         editingClass,
                         'editor-placeholder',
                     ),

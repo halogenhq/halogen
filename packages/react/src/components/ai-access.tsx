@@ -89,21 +89,18 @@ export function AiAccessContent() {
  */
 export function AiAccess({ state }: { state: AiAccessState }) {
     const t = useTranslator();
-    const id = useId();
-    const own = state.isOwn;
-    // A region named by its title, which a page reaches among its others.
     return (
-        <div role="region" aria-labelledby={id}>
-            <Section
-                title={<span id={id}>{t('ai.title')}</span>}
-                description={t(own ? 'ai.description' : 'ai.record_description')}
-            >
-                <div className="flex flex-col gap-sections">
-                    {state.tokensUrl && <Tokens state={state} url={state.tokensUrl} />}
-                    {state.clientsUrl && <Clients state={state} url={state.clientsUrl} />}
-                </div>
-            </Section>
-        </div>
+        // A region, which a page reaches among its others.
+        <Section
+            role="region"
+            title={t('ai.title')}
+            description={t(state.isOwn ? 'ai.description' : 'ai.record_description')}
+        >
+            <div className="flex flex-col gap-sections">
+                {state.tokensUrl && <Tokens state={state} url={state.tokensUrl} />}
+                {state.clientsUrl && <Clients state={state} url={state.clientsUrl} />}
+            </div>
+        </Section>
     );
 }
 

@@ -13,33 +13,31 @@ import { getJson } from '@/lib/http';
 import { useTranslator } from '@/lib/i18n';
 import { toast } from '@/lib/toast';
 
-/** What the modal shows of its record, once the server has answered, for an action whose modal depends on the record. */
+// What the modal shows of its record, once the server has answered, for an action whose modal depends on the record.
 export type Loaded = { loading: boolean; modal?: ActionModal };
 
 type Options = {
-    /** Whether the modal depends on its record, or else shows nothing of it. */
+    // Whether the modal depends on its record, or else shows nothing of it.
     loads: boolean;
-    /** The resource's URL, or a relation manager's, whose `action-modal` endpoint answers the modal. */
+    // The resource's URL, or a relation manager's, whose `action-modal` endpoint answers the modal.
     resourceUrl: string;
-    /** The action's name, a footer action's after its parent's, as `publish.schedule-post`. */
+    // The action's name, a footer action's after its parent's, as `publish.schedule-post`.
     action: string;
-    /** The route key of the record that the action runs on. */
+    // The route key of the record that the action runs on.
     key: string | undefined;
     open: boolean;
-    /** A footer action's: the input of the modal that it opens from, which the server validates first. */
+    // A footer action's: the input of the modal that it opens from, which the server validates first.
     parentInput?: FormValues;
-    /** Runs when the server answers no modal, which closes it. */
+    // Runs when the server answers no modal, which closes it.
     onFailed: () => void;
-    /** A footer action's: the server's errors in `parentInput`, by field. */
+    // A footer action's: the server's errors in `parentInput`, by field.
     onInvalid?: (errors: Record<string, string>) => void;
 };
 
-/**
- * The record's modal of `action` on the record `key`, when the modal `loads` it, from `GET {resourceUrl}/action-modal`,
- * each time the modal opens, as the record may have changed since. The server authorizes it as the run, so a refusal
- * shows its message as a toast, and a footer action's invalid parent input shows its fields' errors in the parent's
- * modal through `onInvalid`.
- */
+// The record's modal of `action` on the record `key`, when the modal `loads` it, from `GET {resourceUrl}/action-modal`,
+// each time the modal opens, as the record may have changed since. The server authorizes it as the run, so a refusal
+// shows its message as a toast, and a footer action's invalid parent input shows its fields' errors in the parent's
+// modal through `onInvalid`.
 export function useRecordModal({
     loads,
     resourceUrl,
@@ -76,7 +74,7 @@ export function useRecordModal({
     return loaded;
 }
 
-/** The danger toast of a modal that the server didn't answer: the policy's message of a `403`, or its status's. */
+// The danger toast of a modal that the server didn't answer: the policy's message of a `403`, or its status's.
 function refusal(t: Translator, failure: unknown): Notification {
     const status = failure instanceof HttpResponseError ? failure.response.status : 0;
     const { title, description } = describeError(t, status);

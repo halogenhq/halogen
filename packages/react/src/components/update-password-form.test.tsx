@@ -7,12 +7,12 @@ afterEach(cleanup);
 
 it("is a section card as wide as the profile's others, its fields grouped under its title", () => {
     render(<UpdatePasswordForm />);
-    const group = screen.getByRole('group', { name: 'Update password' });
-    expect(group.querySelectorAll('input[type="password"]')).toHaveLength(3);
-    const section = group.closest('[data-halogen-section]')!;
+    const section = screen.getByRole('group', { name: 'Update password' });
+    expect(section.hasAttribute('data-halogen-section')).toBe(true);
+    expect(section.querySelectorAll('input[type="password"]')).toHaveLength(3);
     expect(section.className.split(' ')).toContain('section-card');
     expect(section.closest('form')!.className, 'with no card of its own around the section').not.toContain('border');
-    expect(screen.getByRole('heading', { level: 2, name: 'Update password' }).className.split(' ')).toContain(
-        'section-title',
+    expect(screen.getByRole('heading', { level: 2, name: 'Update password' }).classList).toContain(
+        'text-section-title',
     );
 });

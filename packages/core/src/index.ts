@@ -117,7 +117,6 @@ export {
     navigationItems,
     mostUrgentBadge,
 } from './navigation';
-export { proseClass } from './prose';
 export { recordKey, recordUrl, breadcrumbItems, recordTitle, cellState } from './record';
 export { formDraftKey, restoreDraft, rememberDraft } from './remember';
 export { foldSearch } from './search-fold';

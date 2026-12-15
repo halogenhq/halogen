@@ -434,7 +434,7 @@ describe("FormRenderer's page template", () => {
             const grid = screen.getByLabelText('Kicker').closest<HTMLElement>('[data-slot="grid"]')!;
             // The grid reads its own container, inside the section's body, whatever the window's width.
             expect(grid.parentElement!.className).toBe('@container');
-            expect(grid.closest('.section-body')).not.toBeNull();
+            expect(grid.closest('[data-slot="section-body"]')).not.toBeNull();
             expect(grid.className).toContain('grid-cols-(--grid-columns) @md:grid-cols-(--grid-columns-md)');
             expect(grid.style.getPropertyValue('--grid-columns')).toBe('repeat(1, minmax(0, 1fr))');
             expect(grid.style.getPropertyValue('--grid-columns-md')).toBe('repeat(2, minmax(0, 1fr))');

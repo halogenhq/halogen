@@ -26,6 +26,7 @@ import { CustomLayoutView } from '@/components/layouts/custom-layout';
 import { FieldsetLayout } from '@/components/layouts/fieldset';
 import { FlexLayout, flexItem } from '@/components/layouts/flex';
 import { TabsLayout } from '@/components/layouts/tabs';
+import { SectionBody } from '@/components/patterns/section';
 import { Skeleton } from '@/components/ui/skeleton';
 import { cn } from '@/lib/cn';
 import { useTranslator } from '@/lib/i18n';
@@ -102,7 +103,7 @@ export function InfolistRenderer({
                 ) : (
                     <div key={index} className="col-span-full min-w-0">
                         <div data-halogen-card="" className="section-card">
-                            <div className="section-body">
+                            <SectionBody>
                                 <grid.GridLayout columns={columns}>
                                     <Items
                                         components={card.components}
@@ -111,7 +112,7 @@ export function InfolistRenderer({
                                         context={{ ...context, nested: true }}
                                     />
                                 </grid.GridLayout>
-                            </div>
+                            </SectionBody>
                         </div>
                     </div>
                 ),

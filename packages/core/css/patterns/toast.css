@@ -6,9 +6,7 @@
 
 @utility toast-top {
     :where([data-slot='toast-region'])[data-side='top'] & {
-        top: 0;
-        bottom: auto;
-        transform-origin: top;
+        @apply top-0 bottom-auto origin-top;
         --offset-y: calc(var(--toast-offset, 0px) + var(--toast-index) * var(--gap) + var(--toast-swipe-y, 0px));
         transform: translateX(var(--toast-swipe-x, 0px))
             translateY(
@@ -26,8 +24,7 @@
         }
 
         &::after {
-            top: auto;
-            bottom: 100%;
+            @apply top-auto bottom-full;
         }
     }
 }

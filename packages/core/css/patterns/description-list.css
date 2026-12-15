@@ -8,41 +8,29 @@
  */
 
 @utility description-list {
+    @apply min-w-0;
     container: description-list / inline-size;
-    min-width: 0;
 
     & > dl {
-        display: grid;
-        grid-template-columns: minmax(0, 1fr);
-        gap: 1rem;
+        @apply grid grid-cols-1 gap-4;
     }
 
     & > dl > div {
-        display: grid;
-        grid-template-columns: minmax(0, 1fr);
-        gap: 0.25rem;
-        min-width: 0;
+        @apply grid min-w-0 grid-cols-1 gap-1;
     }
 
     & dt {
-        font-size: var(--text-sm);
-        line-height: var(--text-sm--line-height);
-        font-weight: 500;
-        color: var(--muted-foreground);
+        @apply text-sm font-medium text-muted-foreground;
     }
 
     & dd {
-        min-width: 0;
-        overflow-wrap: anywhere;
-        font-size: var(--text-sm);
-        line-height: var(--text-sm--line-height);
-        color: var(--foreground);
+        @apply min-w-0 text-sm wrap-anywhere text-foreground;
     }
 
     @container description-list (width >= 28rem) {
         & > dl > div {
-            grid-template-columns: minmax(8rem, 1fr) minmax(0, 2fr);
-            gap: 1rem;
+            @apply gap-4;
+            grid-template-columns: minmax(--spacing(32), 1fr) minmax(0, 2fr);
         }
     }
 }

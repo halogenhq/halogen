@@ -1,27 +1,21 @@
-/**
- * The library entry of `@halogenhq/react`, the React renderer, for host code that renders inside the panel: the
- * persistent layout and the contract of what a page passes it, the server-driven table, the form renderer with the hook
- * of its store, the hooks, `toast()`, which shows a toast in the panel's toaster, the panel's own UI primitives and the
- * patterns that compose them into a page's parts, which are stable API: a host component composes them as the panel's
- * pages do, and styles itself with utilities that its theme compiles with the panel's own stylesheet
- * (`@halogenhq/react/app.css`), against the same tokens. The schema types, the props that the host's
- * components receive, the translator, the formatters of dates and numbers and the colour map are `@halogenhq/core`'s,
- * and the registry is `@halogenhq/core/registry`.
- */
+// What a host's components compose inside the panel, as its own pages do: the patterns, the primitives, the form renderer
+// with its store and the hooks. What the shell and the lists keep to themselves stays out, and what no renderer owns,
+// such as the schema's types, the formatters and the registry, is `@halogenhq/core`'s.
 
-export { DataTable, type EmbeddedTable } from '@/components/table/data-table';
 export { FormRenderer } from '@/components/form/form-renderer';
 export { UnknownComponent } from '@/components/host-component';
 export { Icon } from '@/components/icon';
-export { ActionButton, type ActionAppearance } from '@/components/patterns/action-button';
+export { ActionButton, type ActionButtonProps } from '@/components/patterns/action-button';
 export { Banner, type BannerTone } from '@/components/patterns/banner';
 export { DescriptionList, type DescriptionItem } from '@/components/patterns/description-list';
+export { DialogContent } from '@/components/patterns/dialog';
 export { EmptyState } from '@/components/patterns/empty-state';
-export { FilterTrigger, type FilterChip } from '@/components/patterns/filter-trigger';
+export { FilterButton, FilterChips, type FilterChip } from '@/components/patterns/filter-button';
 export { PageHeader } from '@/components/patterns/page-header';
 export { ResponsiveDialog, ResponsiveDialogContent } from '@/components/patterns/responsive-dialog';
-export { Section, type SectionVariant } from '@/components/patterns/section';
+export { Section, type SectionProps, type SectionVariant } from '@/components/patterns/section';
 export { SelectionBar } from '@/components/patterns/selection-bar';
+export { SheetContent } from '@/components/patterns/sheet';
 export { StatusBadge } from '@/components/patterns/status-badge';
 export { StickyActionBar } from '@/components/patterns/sticky-action-bar';
 export { Toolbar, type ToolbarItem } from '@/components/patterns/toolbar';
@@ -67,14 +61,7 @@ export {
     ComboboxValue,
     useComboboxAnchor,
 } from '@/components/ui/combobox';
-export {
-    Dialog,
-    DialogContent,
-    DialogDescription,
-    DialogFooter,
-    DialogHeader,
-    DialogTitle,
-} from '@/components/ui/dialog';
+export { Dialog, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 export {
     DropdownMenu,
     DropdownMenuCheckboxItem,
@@ -119,15 +106,7 @@ export {
     SelectValue,
 } from '@/components/ui/select';
 export { Separator } from '@/components/ui/separator';
-export {
-    Sheet,
-    SheetContent,
-    SheetDescription,
-    SheetFooter,
-    SheetHeader,
-    SheetTitle,
-    SheetTrigger,
-} from '@/components/ui/sheet';
+export { Sheet, SheetDescription, SheetFooter, SheetHeader, SheetTitle, SheetTrigger } from '@/components/ui/sheet';
 export { Skeleton } from '@/components/ui/skeleton';
 export { Switch } from '@/components/ui/switch';
 export { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
@@ -135,14 +114,7 @@ export { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 export { Textarea } from '@/components/ui/textarea';
 export { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group';
 export { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
-export { useAppearance, type Appearance } from '@/hooks/use-appearance';
-export { useBulkSelection, type BulkSelection } from '@/hooks/use-bulk-selection';
-export { useFilterLabels, type FilterLabels } from '@/hooks/use-filter-labels';
-export { useFocusFirstError } from '@/hooks/use-focus-first-error';
 export { useFormStore, type UseFormStoreOptions } from '@/hooks/use-form-store';
-export { useInitials } from '@/hooks/use-initials';
-export { useQueryKey } from '@/hooks/use-query-key';
-export { useRouteFocus } from '@/hooks/use-route-focus';
 export { useUnsavedChanges } from '@/hooks/use-unsaved-changes';
 export { default as AppLayout } from '@/layouts/app-layout';
 export { useFormattingLocale, useTimeZone } from '@/lib/format';

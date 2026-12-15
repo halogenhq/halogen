@@ -1,9 +1,7 @@
 import { Progress, ProgressIndicator, ProgressTrack } from '@ui-sdk/react/progress';
 
-/**
- * A thin bar of a task's progress, from 0 to 100, on UI SDK's Progress: named by `label`, and read as `valueText`
- * where the percentage says too little. The indicator sets its own width; the bar takes its width from `className`.
- */
+// A thin bar of a task's progress, from 0 to 100, on UI SDK's Progress: named by `label`, and read as `valueText` where
+// the percentage says too little. The indicator sets its own width; the bar takes its width from `className`.
 export function ProgressBar({
     value,
     label,

@@ -11,23 +11,21 @@ import { useTranslator } from '@/lib/i18n';
 import { modalWidth } from '@/lib/modal-width';
 
 export type ViewModalProps = {
-    /** The URL of the record's resource, whose `record-view` endpoint answers what the modal shows. */
+    // The URL of the record's resource, whose `record-view` endpoint answers what the modal shows.
     resourceUrl: string;
     recordKey: string;
     open: boolean;
     onOpenChange: (open: boolean) => void;
-    /** Where the focus returns when the modal closes, or `null` for UI SDK's own return. */
+    // Where the focus returns when the modal closes, or `null` for UI SDK's own return.
     finalFocus: () => HTMLElement | null;
-    /** Runs once the modal has closed and its animation has ended. */
+    // Runs once the modal has closed and its animation has ended.
     onClosed: () => void;
 };
 
-/**
- * The record's View page in a modal, for a `ViewAction` that opens in one or a row that previews its record: the
- * resource's `record-view` endpoint answers its infolist with every lazy section's entries, or its form read-only, under
- * the policy's `view`, in a dialog from `sm` up and a bottom sheet below it. When it doesn't answer, the user goes to
- * the page instead.
- */
+// The record's View page in a modal, for a `ViewAction` that opens in one or a row that previews its record: the
+// resource's `record-view` endpoint answers its infolist with every lazy section's entries, or its form read-only,
+// under the policy's `view`, in a dialog from `sm` up and a bottom sheet below it. When it doesn't answer, the user
+// goes to the page instead.
 export function ViewModal({ resourceUrl, recordKey, open, onOpenChange, finalFocus, onClosed }: ViewModalProps) {
     const t = useTranslator();
     const { data: view, error } = useJson<View>(`${resourceUrl}/record-view`, { params: { record: recordKey } });

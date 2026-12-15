@@ -12,10 +12,8 @@
 
 @utility responsive-dialog {
     &[data-presentation='dialog'] {
-        display: flex;
-        flex-direction: column;
-        max-height: calc(var(--visual-viewport-height, 100dvh) - 2rem);
-        overflow-y: auto;
+        @apply flex flex-col overflow-y-auto;
+        max-height: calc(var(--visual-viewport-height, 100dvh) - --spacing(8));
     }
 
     &[data-presentation='sheet'] {
@@ -24,14 +22,10 @@
         translate: revert-layer;
         transform: revert-layer;
         animation: revert-layer;
-        display: flex;
-        flex-direction: column;
-        width: 100%;
-        max-width: none;
+        @apply flex w-full max-w-none flex-col overflow-y-auto;
         max-height: 88dvh;
-        overflow-y: auto;
         border-radius: var(--radius-2xl) var(--radius-2xl) 0 0;
-        padding-bottom: calc(1rem + env(safe-area-inset-bottom));
+        padding-bottom: calc(--spacing(4) + env(safe-area-inset-bottom));
     }
 }
 

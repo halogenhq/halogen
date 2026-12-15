@@ -9,7 +9,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { DateFilter } from '@/components/filters/date-filter';
 import { FilterCombobox } from '@/components/filters/filter-combobox';
 import { FilterSelect, type FilterProps } from '@/components/filters/filter-select';
-import { FiltersButton } from '@/components/filters/filters-button';
+import { FilterButton } from '@/components/patterns/filter-button';
 import { FiltersPanel } from '@/components/filters/table-filters';
 
 afterEach(cleanup);
@@ -140,17 +140,19 @@ describe('FilterCombobox', () => {
 });
 
 // P72 audits 1 and 3: the count is quiet text after the label, which the button's name says, at the control height.
-describe('FiltersButton', () => {
-    it('counts the filters that apply as text after its label, on a phone too', () => {
-        render(<FiltersButton values={{ featured: '1', status: ['draft'] }} />);
+describe('FilterButton', () => {
+    it('counts the filters that apply as muted text after its label, on a phone too', () => {
+        render(<FilterButton count={2} />);
         // The name holds the label and the count as they show (WCAG 2.5.3).
         const button = screen.getByRole('button', { name: 'Filters 2' });
-        expect(button.querySelector('.filter-count')?.textContent).toBe('2');
+        const count = button.querySelector('.tabular-nums');
+        expect(count?.textContent).toBe('2');
+        expect(count?.className.split(' ')).toContain('text-muted-foreground');
         expect(button.querySelector('[data-slot="badge"]')).toBeNull();
         expect(button.className.split(' ')).toContain('h-control');
         cleanup();
-        render(<FiltersButton values={{}} />);
-        expect(screen.getByRole('button', { name: 'Filters' }).querySelector('.filter-count')).toBeNull();
+        render(<FilterButton count={0} />);
+        expect(screen.getByRole('button', { name: 'Filters' }).querySelector('.tabular-nums')).toBeNull();
     });
 });
 

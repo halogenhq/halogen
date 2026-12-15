@@ -452,7 +452,8 @@ describe('RecordActions', () => {
         // The focus starts on the heading, so that Enter deletes nothing before the user reads what goes.
         await waitFor(() => expect(document.activeElement).toBe(within(dialog).getByRole('heading')));
         const submit = within(dialog).getByRole('button', { name: 'Delete post' });
-        expect(submit.className).toContain('bg-danger');
+        expect(submit.className).toContain('bg-(--tone)');
+        expect(submit.className).toContain('color-danger');
         fireEvent.click(submit);
         expect(post).toHaveBeenCalledWith('/admin/posts/1/actions/delete', {}, expect.anything());
     });
@@ -528,7 +529,7 @@ describe('RecordActions', () => {
         const heading = within(warning).getByRole('heading');
         const icon = heading.querySelector('svg');
         expect(icon?.getAttribute('aria-hidden')).toBe('true');
-        expect(icon?.getAttribute('class')).toContain('text-danger-text');
+        expect(icon?.getAttribute('class')).toContain('color-danger');
         // Inline in the heading's first line, which a phone's centred header centres with its text (rather than a flex
         // row whose icon stays at the start).
         expect(icon?.getAttribute('class')?.split(' ')).toEqual(
@@ -666,16 +667,17 @@ const COLORS: Color[] = ['primary', 'gray', 'success', 'warning', 'danger', 'inf
 
 describe('ActionTrigger', () => {
     it.each(COLORS)('fills a button in %s, or outlines it with `outlined`', (color) => {
-        expect(triggerClasses({ ...archive, color }, 'button')).toContain(`bg-${color} text-${color}-foreground`);
-        const outlined = triggerClasses({ ...archive, color, outlined: true }, 'button');
-        expect(outlined).toContain(`border-${color} text-${color}-text`);
-        expect(outlined).not.toContain(`bg-${color} `);
+        const filled = triggerClasses({ ...archive, color }, 'button').split(' ');
+        expect(filled).toEqual(expect.arrayContaining(['bg-(--tone)', 'text-(--tone-foreground)', `color-${color}`]));
+        const outlined = triggerClasses({ ...archive, color, outlined: true }, 'button').split(' ');
+        expect(outlined).toEqual(expect.arrayContaining(['border-(--tone)', 'text-(--tone-text)', `color-${color}`]));
+        expect(outlined).not.toContain('bg-(--tone)');
     });
 
     // P72 audit: the registry's outline is the page's grey in light mode and a grey slab with a grey border in dark.
     it.each(COLORS)('outlines a button in %s on the card, in its colour in dark mode', (color) => {
         const outlined = triggerClasses({ ...archive, color, outlined: true }, 'button').split(' ');
-        expect(outlined).toEqual(expect.arrayContaining(['bg-card', 'dark:bg-transparent', `dark:border-${color}`]));
+        expect(outlined).toEqual(expect.arrayContaining(['bg-card', 'dark:bg-transparent', 'dark:border-(--tone)']));
         expect(outlined).not.toContain('dark:border-input');
         expect(outlined).not.toContain('bg-background');
     });
@@ -687,8 +689,10 @@ describe('ActionTrigger', () => {
     });
 
     it.each(COLORS)('colors the text of a link and an icon button in %s', (color) => {
-        expect(triggerClasses({ ...archive, color }, 'link')).toContain(`text-${color}-text`);
-        expect(triggerClasses({ ...archive, color, icon: 'pencil' }, 'iconButton')).toContain(`text-${color}-text`);
+        expect(triggerClasses({ ...archive, color }, 'link')).toContain(`text-(--tone-text) color-${color}`);
+        expect(triggerClasses({ ...archive, color, icon: 'pencil' }, 'iconButton')).toContain(
+            `text-(--tone-text) color-${color}`,
+        );
     });
 
     // P72 audit 6: a row's action recedes unless its color means something.
@@ -696,7 +700,7 @@ describe('ActionTrigger', () => {
         render(<ActionTrigger action={archive} state={{}} view="link" running={false} onRun={() => {}} />);
         const trigger = screen.getByRole('button', { name: 'Archive' });
         expect(trigger.className).toContain('hover:bg-muted');
-        expect(trigger.className).not.toMatch(/text-primary|underline-offset|(^|\s)px-0(\s|$)/);
+        expect(trigger.className).not.toMatch(/(^|\s)color-|underline-offset|(^|\s)px-0(\s|$)/);
         expect(trigger.getAttribute('data-halogen-button')).toBe('link');
         expect(trigger.hasAttribute('data-halogen-color')).toBe(false);
     });
@@ -726,7 +730,7 @@ describe('ActionTrigger', () => {
         const trigger = screen.getByRole('button', { name: 'Archive' });
         const classes = trigger.className.split(' ');
         expect(classes).toEqual(
-            expect.arrayContaining(['h-auto', 'p-0', 'text-primary-text', 'hover:underline', 'relative', 'hit-area']),
+            expect.arrayContaining(['h-auto', 'p-0', 'color-primary', 'hover:underline', 'relative', 'hit-area']),
         );
         expect(classes).not.toContain('h-control-sm');
         expect(classes).not.toContain('hover:bg-muted');
@@ -742,7 +746,7 @@ describe('ActionTrigger', () => {
                 onRun={() => {}}
             />,
         );
-        expect(screen.getByRole('button', { name: 'Archive' }).className).toContain('text-danger-text');
+        expect(screen.getByRole('button', { name: 'Archive' }).className).toContain('color-danger');
     });
 
     // P72 T72.3: a card's first line is a line of text too, but its link is a record's action, a neutral ghost button
@@ -768,10 +772,10 @@ describe('ActionTrigger', () => {
         const { rerender } = render(<Card action={archive} />);
         const classes = screen.getByRole('button', { name: 'Archive' }).className.split(' ');
         expect(classes).toEqual(expect.arrayContaining(['hover:bg-muted', 'h-6', 'relative', 'hit-area']));
-        expect(classes.filter((name) => /^text-(primary|.*-text)$|underline/.test(name))).toEqual([]);
+        expect(classes.filter((name) => /^color-|underline/.test(name))).toEqual([]);
         rerender(<Card action={{ ...archive, color: 'success' }} />);
         const coloured = screen.getByRole('button', { name: 'Archive' }).className.split(' ');
-        expect(coloured).toEqual(expect.arrayContaining(['hover:bg-muted', 'text-success-text']));
+        expect(coloured).toEqual(expect.arrayContaining(['hover:bg-muted', 'color-success']));
         expect(coloured.filter((name) => /underline/.test(name))).toEqual([]);
     });
 
@@ -827,8 +831,8 @@ describe('ActionTrigger', () => {
     });
 
     it.each(COLORS)('tints a badge in %s, and in gray without a color', (color) => {
-        expect(triggerClasses({ ...archive, color }, 'badge')).toContain(`bg-${color}-subtle text-${color}-text`);
-        expect(triggerClasses(archive, 'badge')).toContain('bg-gray-subtle text-gray-text');
+        expect(triggerClasses({ ...archive, color }, 'badge')).toContain(`text-(--tone-text) color-${color}`);
+        expect(triggerClasses(archive, 'badge')).toContain('text-(--tone-text) color-gray');
     });
 
     it('sizes a trigger, puts its icon after its label, and shows a count after them', () => {
@@ -854,7 +858,7 @@ describe('ActionTrigger', () => {
         expect(trigger.children[1].tagName.toLowerCase()).toBe('svg');
         const badge = trigger.lastElementChild as HTMLElement;
         expect(badge.textContent).toBe('3 Three waiting');
-        expect(badge.className).toContain('bg-warning-subtle');
+        expect(badge.className).toContain('color-warning');
         expect(badge.className).not.toContain('absolute');
         expect(badge.className).toContain('text-count');
     });
@@ -891,7 +895,7 @@ describe('ActionTrigger', () => {
         expect(count.textContent).toBe('40');
         expect(count.className).not.toContain('absolute');
         expect(count.className).toContain('text-count');
-        expect(count.className).toContain('bg-warning-subtle');
+        expect(count.className).toContain('color-warning');
     });
 
     it('shows the label once its container is as wide as `labeledFrom`, and names the trigger by it below', () => {
@@ -952,7 +956,7 @@ describe('ActionTrigger', () => {
             />,
         );
         const trigger = screen.getByRole('button', { name: /Unfeature/ });
-        expect(trigger.className).toContain('bg-gray');
+        expect(trigger.className).toContain('color-gray');
         expect(trigger.textContent).toBe('Unfeature1');
     });
 
@@ -1045,9 +1049,9 @@ describe('ActionGroupMenu', () => {
         expect(screen.getByRole('group').getAttribute('data-slot')).toBe('button-group');
         // P72: outlines in two colours met at the seam; the group's outline is neutral and its icons keep their colour.
         const joined = screen.getByRole('button', { name: 'Archive' }).className.split(' ');
-        expect(joined).toEqual(expect.arrayContaining(['bg-card', 'text-success-text']));
-        expect(joined).not.toContain('border-success');
-        expect(joined).not.toContain('dark:border-success');
+        expect(joined).toEqual(expect.arrayContaining(['bg-card', 'text-(--tone-text)', 'color-success']));
+        expect(joined).not.toContain('border-(--tone)');
+        expect(joined).not.toContain('dark:border-(--tone)');
         fireEvent.click(screen.getByRole('button', { name: 'Publish' }));
         expect(onRun).toHaveBeenCalledWith(publish, expect.anything());
     });

@@ -12,6 +12,7 @@ import { Link } from '@inertiajs/react';
 import { ChartNoAxesColumnIcon } from 'lucide-react';
 import { controlSurface } from '@/components/fields/control-state';
 import { Icon } from '@/components/icon';
+import { EmptyState } from '@/components/patterns/empty-state';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
 import { cn } from '@/lib/cn';
@@ -125,25 +126,24 @@ function Sparkline({ points, color }: { points: number[]; color: string }) {
 // A stats overview's empty state stands in a card of its own, as its figures would; a chart's fills the chart's card.
 export function WidgetEmptyStateView({ state, framed = false }: { state: WidgetEmptyState; framed?: boolean }) {
     const body = (
-        <div data-halogen-empty-state="" className="empty-state">
-            <div data-empty-state-icon="" aria-hidden="true">
-                {state.icon ? <Icon name={state.icon} /> : <ChartNoAxesColumnIcon />}
-            </div>
-            {/* The widget's own heading is the region's heading, so the empty state's title is no heading of its own. */}
-            <div>
-                <p className="empty-state-title">{state.heading}</p>
-                {state.description && <p className="empty-state-description">{state.description}</p>}
-            </div>
-            {state.action && (
-                <Button
-                    variant="outline"
-                    className={cn('h-control', controlSurface)}
-                    render={<Link href={state.action.url} />}
-                >
-                    {state.action.label}
-                </Button>
-            )}
-        </div>
+        <EmptyState
+            icon={state.icon ? <Icon name={state.icon} /> : <ChartNoAxesColumnIcon />}
+            title={state.heading}
+            // The widget's own heading is the region's.
+            titleAs="p"
+            description={state.description}
+            actions={
+                state.action && (
+                    <Button
+                        variant="outline"
+                        className={cn('h-control', controlSurface)}
+                        render={<Link href={state.action.url} />}
+                    >
+                        {state.action.label}
+                    </Button>
+                )
+            }
+        />
     );
     return framed ? (
         <Card size="sm" data-halogen-card="">

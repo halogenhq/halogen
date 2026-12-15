@@ -118,8 +118,10 @@ function WidgetCard({ widget }: { widget: Widget }) {
             >
                 {widget.heading && widget.component !== 'TableWidget' && (
                     <div>
-                        <h2 className="section-title">{widget.heading}</h2>
-                        {widget.description && <p className="section-description">{widget.description}</p>}
+                        <h2 className="text-section-title">{widget.heading}</h2>
+                        {widget.description && (
+                            <p className="mt-0.5 text-sm text-muted-foreground">{widget.description}</p>
+                        )}
                     </div>
                 )}
                 {body}

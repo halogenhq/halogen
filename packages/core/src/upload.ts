@@ -5,26 +5,22 @@ import { isObject } from './json';
 import { errorMessage, fieldErrors, requestJson } from './writes';
 
 type Upload = {
-    /** The panel's path, whose `uploads` route takes the file. */
+    // The panel's path, whose `uploads` route takes the file.
     panelPath: string;
     target: UploadTarget;
-    /**
-     * The path of the field that uploads the file, a file upload or an editor that attaches it, in the form's schema: its
-     * name, or in a list's items, the list's name and its own, as `speakers.headshot`, and for a builder's blocks, the
-     * type of block between them, as `sections.sponsor.logo`, which every item shares.
-     */
+    // The path of the field that uploads the file, a file upload or an editor that attaches it, in the form's schema:
+    // its name, or in a list's items, the list's name and its own, as `speakers.headshot`, and for a builder's blocks,
+    // the type of block between them, as `sections.sponsor.logo`, which every item shares.
     field: string;
     file: File;
     signal?: AbortSignal;
-    /** Called with the percentage of the file that has uploaded. */
+    // Called with the percentage of the file that has uploaded.
     onProgress?: (progress: number) => void;
 };
 
-/**
- * Uploads a file for a field to `{panel}/uploads`, which validates it with the field's rules, and returns the token
- * that the form or the modal submits in the file's place. The upload is a background request, so it starts once no
- * save is in flight, which it would race for the session.
- */
+// Uploads a file for a field to `{panel}/uploads`, which validates it with the field's rules, and returns the token
+// that the form or the modal submits in the file's place. The upload is a background request, so it starts once no save
+// is in flight, which it would race for the session.
 export async function uploadFile({ panelPath, target, field, file, signal, onProgress }: Upload): Promise<string> {
     const request: UploadRequest = { ...target, field };
     const data = new FormData();
@@ -45,15 +41,13 @@ export async function uploadFile({ panelPath, target, field, file, signal, onPro
     return token;
 }
 
-/** The server's message for an upload that it rejected: the file's first error, such as a rule's, or else its message. */
+// The server's message for an upload that it rejected: the file's first error, such as a rule's, or else its message.
 export function uploadError(failure: unknown): string | undefined {
     return fieldErrors(failure)?.file ?? errorMessage(failure);
 }
 
-/**
- * The name that a stored file at `path` had on the user's computer, from `names`, the value of the field that keeps
- * them: an object of names by path for a list, or one file's name.
- */
+// The name that a stored file at `path` had on the user's computer, from `names`, the value of the field that keeps
+// them: an object of names by path for a list, or one file's name.
 export function storedFileName(names: unknown, path: string): string | undefined {
     if (typeof names === 'string') return names === '' ? undefined : names;
     if (!isObject(names)) return undefined;
@@ -61,10 +55,8 @@ export function storedFileName(names: unknown, path: string): string | undefined
     return typeof name === 'string' ? name : undefined;
 }
 
-/**
- * Runs the tasks given to the returned function at most `limit` at a time, in the order given, as a field's
- * `maxParallelUploads` uploads its files: each task starts once one before it ends.
- */
+// Runs the tasks given to the returned function at most `limit` at a time, in the order given, as a field's
+// `maxParallelUploads` uploads its files: each task starts once one before it ends.
 export function createUploadQueue(limit: number = Infinity): <T>(task: () => Promise<T>) => Promise<T> {
     let running = 0;
     const waiting: (() => void)[] = [];

@@ -4,10 +4,7 @@ import { Button } from '@/components/ui/button';
 import { SheetClose, SheetContent as RegistrySheetContent } from '@/components/ui/sheet';
 import { useTranslator } from '@/lib/i18n';
 
-/**
- * A sheet's content, as the registry draws it, with its close button named in the panel's language, where the
- * registry's says "Close" in English.
- */
+// The registry's close button says "Close" in English, so this one takes the panel's language.
 export function SheetContent({
     children,
     showCloseButton = true,

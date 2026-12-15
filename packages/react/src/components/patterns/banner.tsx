@@ -3,7 +3,6 @@ import { CircleAlertIcon, CircleCheckIcon, InfoIcon, TriangleAlertIcon } from 'l
 import type { ReactNode } from 'react';
 import { cn } from '@/lib/cn';
 
-/** A banner's tone. */
 export type BannerTone = 'info' | 'success' | 'warning' | 'danger';
 
 const TONES: Record<BannerTone, { color: Color; icon: typeof InfoIcon }> = {
@@ -13,10 +12,8 @@ const TONES: Record<BannerTone, { color: Color; icon: typeof InfoIcon }> = {
     danger: { color: 'danger', icon: CircleAlertIcon },
 };
 
-/**
- * A message across its region in its tone's surface, with its icon, title and text, and its actions at the end. A
- * warning or a danger banner is an alert, which a screen reader reads as it appears; the others are a status.
- */
+// A message across its region in its tone's surface, with its icon, title and text, and its actions at the end. A
+// warning or a danger banner is an alert, which a screen reader reads as it appears; the others are a status.
 export function Banner({
     tone = 'info',
     title,
@@ -39,7 +36,7 @@ export function Banner({
         >
             <Icon aria-hidden="true" />
             <div className="min-w-0">
-                {title && <p className="status-banner-title">{title}</p>}
+                {title && <p className="font-medium">{title}</p>}
                 {children}
             </div>
             {actions && <div data-banner-actions="">{actions}</div>}

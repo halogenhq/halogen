@@ -8,14 +8,13 @@
  */
 
 @utility selection-bar {
-    @apply flex min-w-0 items-center gap-2 rounded-lg bg-primary-subtle ps-3 text-sm text-foreground;
-    min-height: var(--control-h);
+    @apply flex min-w-0 items-center gap-2 min-h-control rounded-lg bg-primary-subtle ps-3 text-sm text-foreground;
     padding-block: calc((var(--control-h) - var(--control-h-sm)) / 2);
     padding-inline-end: calc((var(--control-h) - var(--control-h-sm)) / 2);
     box-shadow: inset 0 0 0 1px color-mix(in oklch, var(--primary) 30%, transparent);
 
     @media (pointer: coarse) {
-        --control-h-sm: calc(var(--control-h) - var(--spacing) * 2);
+        --control-h-sm: calc(var(--control-h) - --spacing(2));
     }
 
     & > [data-selection-count] {

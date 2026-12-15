@@ -2,7 +2,6 @@ import DOMPurify from 'dompurify';
 import {
     isBlankText,
     errorId,
-    proseClass,
     type FieldProps,
     type MarkdownEditor,
     type MarkdownEditorTool,
@@ -276,7 +275,7 @@ function Preview({ markdown }: { markdown: string }) {
     if (isBlankText(markdown)) {
         return <p className="text-sm text-muted-foreground">{t('forms.fields.editor.nothing_to_preview')}</p>;
     }
-    return <div className={proseClass} dangerouslySetInnerHTML={{ __html: html }} />;
+    return <div className="rich-content" dangerouslySetInnerHTML={{ __html: html }} />;
 }
 
 export function renderMarkdown(markdown: string): string {

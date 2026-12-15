@@ -12,7 +12,7 @@ import {
 } from '@halogenhq/core';
 import { Form, router, usePage } from '@inertiajs/react';
 import { CopyIcon, KeyRoundIcon, LoaderCircleIcon, MailIcon, ShieldCheckIcon, SmartphoneIcon } from 'lucide-react';
-import { useId, useRef, useState, type ReactNode } from 'react';
+import { useRef, useState, type ReactNode } from 'react';
 import { useActionRunner } from '@/components/actions/action-runner';
 import { OneTimeCodeInputField } from '@/components/fields/one-time-code-input';
 import { Icon } from '@/components/icon';
@@ -33,7 +33,7 @@ import {
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog';
-import { Field, FieldError, FieldGroup, FieldLabel, FieldSet } from '@/components/ui/field';
+import { Field, FieldError, FieldGroup, FieldLabel } from '@/components/ui/field';
 import { Input } from '@/components/ui/input';
 import { copyText } from '@/lib/clipboard';
 import { getJson, useJson } from '@/lib/http';
@@ -64,29 +64,26 @@ export function MultiFactorAuthentication({
 }) {
     const { panel } = usePage().props;
     const t = useTranslator();
-    const id = useId();
     const base = `${panel.path}/${BASE}`;
 
     return (
         <Section
             variant={variant}
-            title={<span id={id}>{t('auth.multi_factor.title')}</span>}
+            title={t('auth.multi_factor.title')}
             description={
                 state.isRequired
                     ? `${t('auth.multi_factor.description')} ${t('auth.multi_factor.is_required')}`
                     : t('auth.multi_factor.description')
             }
         >
-            <FieldSet aria-labelledby={id}>
-                <div className="flex flex-col divide-y">
-                    {state.app && <AppAuthentication base={base} app={state.app} />}
-                    {state.email && <EmailAuthentication base={base} email={state.email} />}
-                    {state.passkeys && <Passkeys base={base} passkeys={state.passkeys} />}
-                    {state.providers?.map((provider) => (
-                        <HostedProvider key={provider.id} base={base} provider={provider} />
-                    ))}
-                </div>
-            </FieldSet>
+            <div className="flex flex-col divide-y">
+                {state.app && <AppAuthentication base={base} app={state.app} />}
+                {state.email && <EmailAuthentication base={base} email={state.email} />}
+                {state.passkeys && <Passkeys base={base} passkeys={state.passkeys} />}
+                {state.providers?.map((provider) => (
+                    <HostedProvider key={provider.id} base={base} provider={provider} />
+                ))}
+            </div>
             <RecoveryCodesDialog />
         </Section>
     );
