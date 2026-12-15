@@ -17,10 +17,11 @@ import { RelationManagers } from '@/components/relation-managers/relation-manage
 import { RenderHook } from '@/components/render-hook';
 import { SubNavigation } from '@/components/sub-navigation';
 import { Widgets } from '@/components/widgets/widget';
+import AppLayout from '@/layouts/app-layout';
 import { cn } from '@/lib/cn';
 import { useTranslator } from '@/lib/i18n';
 import { lazyExport } from '@/lib/lazy';
-import type { LayoutProps } from '@/types';
+import type { PageLayout } from '@/types';
 
 type Props = WithOnceProps<ResourcesViewProps, 'resource'>;
 
@@ -95,31 +96,34 @@ export default function View({
     );
 }
 
-View.layout = (props: Props & SharedProps): LayoutProps => {
+View.layout = (props: Props & SharedProps): PageLayout => {
     const { resource, record, panel, headerActions, actionStates, discussion } = props;
     const t = translator(props);
     const name = recordTitle(resource, record);
-    return withHeading(
-        {
-            title: t('resources.pages.view.title', { title: name }),
-            maxContentWidth: resource.maxContentWidth,
-            breadcrumbs: [
-                ...breadcrumbItems(resource.breadcrumbs),
-                { title: resource.navigationLabel, href: `${panel.path}/${resource.slug}` },
-                { title: name },
-                { title: t('resources.pages.view.breadcrumb') },
-            ],
-            actions: (
-                <HeaderActions
-                    resource={resource}
-                    record={record}
-                    actions={headerActions}
-                    states={actionStates}
-                    choice="edit"
-                    controls={discussion && <DiscussionButton discussion={discussion} />}
-                />
-            ),
-        },
-        props.heading,
-    );
+    return [
+        AppLayout,
+        withHeading(
+            {
+                title: t('resources.pages.view.title', { title: name }),
+                maxContentWidth: resource.maxContentWidth,
+                breadcrumbs: [
+                    ...breadcrumbItems(resource.breadcrumbs),
+                    { title: resource.navigationLabel, href: `${panel.path}/${resource.slug}` },
+                    { title: name },
+                    { title: t('resources.pages.view.breadcrumb') },
+                ],
+                actions: (
+                    <HeaderActions
+                        resource={resource}
+                        record={record}
+                        actions={headerActions}
+                        states={actionStates}
+                        choice="edit"
+                        controls={discussion && <DiscussionButton discussion={discussion} />}
+                    />
+                ),
+            },
+            props.heading,
+        ),
+    ];
 };

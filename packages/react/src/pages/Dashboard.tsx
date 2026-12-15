@@ -17,8 +17,9 @@ import { Suspense } from '@/components/suspense';
 import { Card, CardHeader, CardTitle } from '@/components/ui/card';
 import { DashboardFilters, DashboardFilterTrigger } from '@/components/widgets/dashboard-filters';
 import { Widgets } from '@/components/widgets/widget';
+import AppLayout from '@/layouts/app-layout';
 import { lazyExport } from '@/lib/lazy';
-import type { LayoutProps } from '@/types';
+import type { PageLayout } from '@/types';
 
 type Props = DashboardProps;
 
@@ -87,7 +88,7 @@ function NavigationCards() {
     );
 }
 
-Dashboard.layout = (props: Props & SharedProps): LayoutProps => {
+Dashboard.layout = (props: Props & SharedProps): PageLayout => {
     const { dashboard } = props;
     const filters = dashboard?.filters && {
         dashboard,
@@ -109,10 +110,15 @@ Dashboard.layout = (props: Props & SharedProps): LayoutProps => {
     ) : (
         trigger || undefined
     );
-    return {
-        title: dashboard?.title ?? translator(props)('pages.dashboard.title'),
-        breadcrumbs: breadcrumbItems(props.breadcrumbs),
-        actions,
-        headerFilters: filters && !dashboard.filtersInModal && <DashboardFilters key={dashboard.url} {...filters} />,
-    };
+    return [
+        AppLayout,
+        {
+            title: dashboard?.title ?? translator(props)('pages.dashboard.title'),
+            breadcrumbs: breadcrumbItems(props.breadcrumbs),
+            actions,
+            headerFilters: filters && !dashboard.filtersInModal && (
+                <DashboardFilters key={dashboard.url} {...filters} />
+            ),
+        },
+    ];
 };

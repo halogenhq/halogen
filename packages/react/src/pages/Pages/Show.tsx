@@ -27,9 +27,10 @@ import { Widgets } from '@/components/widgets/widget';
 import { useFormStore } from '@/hooks/use-form-store';
 import { useUnsavedChanges } from '@/hooks/use-unsaved-changes';
 import { DiscussionButton } from '@/components/discussions/discussion-button';
+import AppLayout from '@/layouts/app-layout';
 import { useTranslator } from '@/lib/i18n';
 import { lazyExport } from '@/lib/lazy';
-import type { LayoutProps } from '@/types';
+import type { PageLayout } from '@/types';
 
 type Props = PagesShowProps;
 
@@ -133,17 +134,20 @@ export default function Show({
     );
 }
 
-Show.layout = (props: Props & SharedProps): LayoutProps => ({
-    title: props.page.title,
-    description: props.page.subheading ?? undefined,
-    breadcrumbs: breadcrumbItems(props.breadcrumbs),
-    actions:
-        props.page.headerActions?.length || props.discussion ? (
-            <PageHeaderActions
-                actions={props.page.headerActions ?? []}
-                states={props.actionStates ?? {}}
-                controls={props.discussion && <DiscussionButton discussion={props.discussion} />}
-            />
-        ) : undefined,
-    maxContentWidth: props.page.maxContentWidth,
-});
+Show.layout = (props: Props & SharedProps): PageLayout => [
+    AppLayout,
+    {
+        title: props.page.title,
+        description: props.page.subheading ?? undefined,
+        breadcrumbs: breadcrumbItems(props.breadcrumbs),
+        actions:
+            props.page.headerActions?.length || props.discussion ? (
+                <PageHeaderActions
+                    actions={props.page.headerActions ?? []}
+                    states={props.actionStates ?? {}}
+                    controls={props.discussion && <DiscussionButton discussion={props.discussion} />}
+                />
+            ) : undefined,
+        maxContentWidth: props.page.maxContentWidth,
+    },
+];

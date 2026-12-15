@@ -5,8 +5,9 @@ import { AuthLink } from '@/components/auth-link';
 import { SubmitButton } from '@/components/submit-button';
 import { FieldGroup } from '@/components/ui/field';
 import { useFormStore } from '@/hooks/use-form-store';
+import AuthLayout from '@/layouts/auth-layout';
 import { useTranslator } from '@/lib/i18n';
-import type { LayoutProps } from '@/types';
+import type { PageLayout } from '@/types';
 
 type Props = AuthRequestPasswordResetProps;
 
@@ -38,12 +39,15 @@ export default function RequestPasswordReset({ form, url, loginUrl }: Props) {
     );
 }
 
-RequestPasswordReset.layout = (props: SharedProps): LayoutProps => {
+RequestPasswordReset.layout = (props: SharedProps): PageLayout => {
     const t = translator(props);
-    return {
-        title: t('auth.password_reset.request.title'),
-        description: t('auth.password_reset.request.description', {
-            login: loginLabel(props.panel.loginField, t).toLowerCase(),
-        }),
-    };
+    return [
+        AuthLayout,
+        {
+            title: t('auth.password_reset.request.title'),
+            description: t('auth.password_reset.request.description', {
+                login: loginLabel(props.panel.loginField, t).toLowerCase(),
+            }),
+        },
+    ];
 };

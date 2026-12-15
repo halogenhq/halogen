@@ -15,9 +15,10 @@ import { RenderHook } from '@/components/render-hook';
 import { formWidth, ResourceForm } from '@/components/form/resource-form';
 import { SubNavigation } from '@/components/sub-navigation';
 import { Widgets } from '@/components/widgets/widget';
+import AppLayout from '@/layouts/app-layout';
 import { cn } from '@/lib/cn';
 import { useTranslator } from '@/lib/i18n';
-import type { LayoutProps } from '@/types';
+import type { PageLayout } from '@/types';
 
 type Props = WithOnceProps<ResourcesEditProps, 'resource'>;
 
@@ -75,32 +76,35 @@ export default function Edit({
     );
 }
 
-Edit.layout = (props: Props & SharedProps): LayoutProps => {
+Edit.layout = (props: Props & SharedProps): PageLayout => {
     const { resource, record, panel, headerActions, actionStates, canView, discussion } = props;
     const t = translator(props);
     const name = recordTitle(resource, record);
     const list = `${panel.path}/${resource.slug}`;
-    return withHeading(
-        {
-            title: t('resources.pages.edit.title', { title: name }),
-            maxContentWidth: resource.maxContentWidth,
-            breadcrumbs: [
-                ...breadcrumbItems(resource.breadcrumbs),
-                { title: resource.navigationLabel, href: list },
-                { title: name, href: canView ? recordUrl(list, resource, record) : undefined },
-                { title: t('resources.pages.edit.breadcrumb') },
-            ],
-            actions: (
-                <HeaderActions
-                    resource={resource}
-                    record={record}
-                    actions={headerActions}
-                    states={actionStates}
-                    choice="none"
-                    controls={discussion && <DiscussionButton discussion={discussion} />}
-                />
-            ),
-        },
-        props.heading,
-    );
+    return [
+        AppLayout,
+        withHeading(
+            {
+                title: t('resources.pages.edit.title', { title: name }),
+                maxContentWidth: resource.maxContentWidth,
+                breadcrumbs: [
+                    ...breadcrumbItems(resource.breadcrumbs),
+                    { title: resource.navigationLabel, href: list },
+                    { title: name, href: canView ? recordUrl(list, resource, record) : undefined },
+                    { title: t('resources.pages.edit.breadcrumb') },
+                ],
+                actions: (
+                    <HeaderActions
+                        resource={resource}
+                        record={record}
+                        actions={headerActions}
+                        states={actionStates}
+                        choice="none"
+                        controls={discussion && <DiscussionButton discussion={discussion} />}
+                    />
+                ),
+            },
+            props.heading,
+        ),
+    ];
 };

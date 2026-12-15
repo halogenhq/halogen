@@ -54,7 +54,7 @@ import Create from '@/pages/Resources/Create';
 import Edit from '@/pages/Resources/Edit';
 import Index from '@/pages/Resources/Index';
 import View from '@/pages/Resources/View';
-import type { LayoutProps } from '@/types';
+import type { LayoutProps, PageLayout } from '@/types';
 
 /*
  * A scene of `@halogenhq/conformance`, drawn with the components that the panel's pages draw it with, on a page of the
@@ -358,7 +358,7 @@ function ActionPage({ scene: { actions, open, resource, record } }: { scene: Act
 
 const RESOURCE_PAGES = { index: Index, create: Create, edit: Edit, view: View } as unknown as Record<
     ResourcePageScene['resourcePage'],
-    ComponentType<Record<string, unknown>> & { layout: (props: never) => LayoutProps }
+    ComponentType<Record<string, unknown>> & { layout: (props: never) => PageLayout }
 >;
 
 // Every ability and every action is allowed, as on the list (see `listProps`).
@@ -397,8 +397,9 @@ function resourcePageProps(scene: ResourcePageScene): Record<string, unknown> {
 function ResourcePage({ scene }: { scene: ResourcePageScene }) {
     const props = usePage().props as unknown as Record<string, unknown>;
     const Page = RESOURCE_PAGES[scene.resourcePage];
+    const [, layout] = Page.layout(props as never);
     return (
-        <AppLayout {...Page.layout(props as never)}>
+        <AppLayout {...layout}>
             <Page {...props} />
         </AppLayout>
     );
@@ -406,8 +407,9 @@ function ResourcePage({ scene }: { scene: ResourcePageScene }) {
 
 function DashboardView() {
     const props = usePage().props as unknown as Parameters<typeof DashboardPage.layout>[0];
+    const [, layout] = DashboardPage.layout(props);
     return (
-        <AppLayout {...DashboardPage.layout(props)}>
+        <AppLayout {...layout}>
             <DashboardPage {...props} />
         </AppLayout>
     );

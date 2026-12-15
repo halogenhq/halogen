@@ -22,6 +22,11 @@ const props: DashboardProps = {
     ],
 } as unknown as DashboardProps;
 
+function layoutOf(props: DashboardProps & SharedProps) {
+    const [, layout] = Dashboard.layout(props);
+    return layout;
+}
+
 describe('a dashboard in a cluster', () => {
     it("draws the cluster's sub-navigation beside its widgets and its breadcrumbs in the header", () => {
         vi.mocked(usePage).mockReturnValue({
@@ -41,7 +46,7 @@ describe('a dashboard in a cluster', () => {
         ).toEqual(['Metrics', 'Reports3']);
         expect(within(nav).getByRole('tab', { current: 'page' }).textContent).toBe('Metrics');
 
-        const layout = Dashboard.layout({ ...props, translations } as unknown as DashboardProps & SharedProps);
+        const layout = layoutOf({ ...props, translations } as unknown as DashboardProps & SharedProps);
         expect(layout.title).toBe('Metrics');
         expect(layout.breadcrumbs).toEqual([
             { title: 'Insights', href: 'http://localhost/admin/insights' },
@@ -73,8 +78,8 @@ describe("a dashboard's filters", () => {
     it("sits under the page header's title as a row of fields with Apply and Reset, and leaves the page's body to the widgets", () => {
         mockPage();
         const props = page({ filters });
-        expect(Dashboard.layout(props).actions).toBeUndefined();
-        render(<>{Dashboard.layout(props).headerFilters}</>);
+        expect(layoutOf(props).actions).toBeUndefined();
+        render(<>{layoutOf(props).headerFilters}</>);
         const form = screen.getByRole('form', { name: 'Filters' });
         expect((within(form).getByRole('textbox', { name: 'Query' }) as HTMLInputElement).value).toBe('rust');
         expect(
@@ -100,7 +105,7 @@ describe("a dashboard's filters", () => {
         mockPage();
         const visit = vi.spyOn(router, 'get').mockImplementation(() => {});
         try {
-            render(<>{Dashboard.layout(page({ filters })).headerFilters}</>);
+            render(<>{layoutOf(page({ filters })).headerFilters}</>);
             fireEvent.change(screen.getByRole('textbox'), { target: { value: 'draft' } });
             fireEvent.click(screen.getByRole('button', { name: 'Reset' }));
             expect(visit).toHaveBeenCalledWith('/admin', { filters: {} }, expect.anything());
@@ -113,15 +118,15 @@ describe("a dashboard's filters", () => {
     it('preserves the modal trigger for focus restoration when applied values change', () => {
         mockPage();
         const props = page({ filters, filtersInModal: true });
-        const { rerender } = render(<>{Dashboard.layout(props).actions}</>);
+        const { rerender } = render(<>{layoutOf(props).actions}</>);
         const trigger = screen.getByRole('button', { name: /^Filters/ });
-        rerender(<>{Dashboard.layout({ ...props, filters: {} }).actions}</>);
+        rerender(<>{layoutOf({ ...props, filters: {} }).actions}</>);
         expect(screen.getByRole('button', { name: 'Filters' })).toBe(trigger);
     });
 
     it("opens from a Filters button in the page header when they're in a modal", () => {
         mockPage();
-        render(<>{Dashboard.layout(page({ filters, filtersInModal: true })).actions}</>);
+        render(<>{layoutOf(page({ filters, filtersInModal: true })).actions}</>);
         expect(screen.getByRole('button', { name: /^Filters/ })).not.toBeNull();
         expect(screen.queryByRole('form')).toBeNull();
     });
@@ -131,7 +136,7 @@ describe("a dashboard's filters", () => {
         mockPage();
         const remove = { name: 'remove-bounced', label: 'Remove bounced readers', requiresConfirmation: true };
         const props = page({ filters, filtersInModal: true, headerActions: [remove] });
-        render(<>{Dashboard.layout({ ...props, actionStates: { 'remove-bounced': {} } } as typeof props).actions}</>);
+        render(<>{layoutOf({ ...props, actionStates: { 'remove-bounced': {} } } as typeof props).actions}</>);
         const toolbar = await screen.findByRole('group', { name: 'Page actions' });
         expect(within(toolbar).getByRole('button', { name: /^Filters/ })).not.toBeNull();
         expect(within(toolbar).getByRole('button', { name: 'Remove bounced readers' })).not.toBeNull();

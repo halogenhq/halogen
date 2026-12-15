@@ -29,9 +29,10 @@ import { RenderHook } from '@/components/render-hook';
 import { SubNavigation } from '@/components/sub-navigation';
 import { Widgets, widgetProp } from '@/components/widgets/widget';
 import { Button } from '@/components/ui/button';
+import AppLayout from '@/layouts/app-layout';
 import { cn } from '@/lib/cn';
 import { lazyExport } from '@/lib/lazy';
-import type { LayoutProps } from '@/types';
+import type { PageLayout } from '@/types';
 
 type Props = WithOnceProps<ResourcesIndexProps, 'resource'>;
 
@@ -207,38 +208,41 @@ function CreateInModal({ label }: { label: string }) {
     );
 }
 
-Index.layout = (props: Props & SharedProps): LayoutProps => {
+Index.layout = (props: Props & SharedProps): PageLayout => {
     const { resource, canCreate, headerActions, actionStates, panel, heading, simple } = props;
     const label = translator(props)('resources.actions.new', { label: resource.modelLabel });
     // A nested resource's list is a page of its parent record, under the parent's list and record, and a resource of a
     // cluster's under the cluster.
     const parents = breadcrumbItems(resource.breadcrumbs);
-    return withHeading(
-        {
-            title: resource.navigationLabel,
-            maxContentWidth: resource.maxContentWidth,
-            breadcrumbs: parents.length ? [...parents, { title: resource.navigationLabel }] : undefined,
-            actions: (
-                <ResourceHeaderActions
-                    resource={resource}
-                    actions={headerActions}
-                    states={actionStates}
-                    primary={
-                        canCreate &&
-                        (simple ? (
-                            <CreateInModal label={label} />
-                        ) : (
-                            <Button
-                                className={cn('h-control', colorClass('primary', 'solid'))}
-                                render={<CreateLink href={`${panel.path}/${resource.slug}/create`} />}
-                            >
-                                {label}
-                            </Button>
-                        ))
-                    }
-                />
-            ),
-        },
-        heading,
-    );
+    return [
+        AppLayout,
+        withHeading(
+            {
+                title: resource.navigationLabel,
+                maxContentWidth: resource.maxContentWidth,
+                breadcrumbs: parents.length ? [...parents, { title: resource.navigationLabel }] : undefined,
+                actions: (
+                    <ResourceHeaderActions
+                        resource={resource}
+                        actions={headerActions}
+                        states={actionStates}
+                        primary={
+                            canCreate &&
+                            (simple ? (
+                                <CreateInModal label={label} />
+                            ) : (
+                                <Button
+                                    className={cn('h-control', colorClass('primary', 'solid'))}
+                                    render={<CreateLink href={`${panel.path}/${resource.slug}/create`} />}
+                                >
+                                    {label}
+                                </Button>
+                            ))
+                        }
+                    />
+                ),
+            },
+            heading,
+        ),
+    ];
 };
