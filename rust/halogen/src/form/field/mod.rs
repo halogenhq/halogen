@@ -44,12 +44,12 @@ pub struct Field {
     visible_on: Vec<Operation>,
     disabled_on: Vec<Operation>,
     read_only: bool,
-    placeholder: Option<String>,
+    placeholder: Option<Label>,
     helper_text: Option<Text>,
     hint: Option<Text>,
     hint_color: Option<Color>,
     hint_icon: Option<Icon>,
-    hint_icon_tooltip: Option<String>,
+    hint_icon_tooltip: Option<Label>,
     hidden_label: bool,
     inline_label: bool,
     without_required_mark: bool,
@@ -549,14 +549,14 @@ impl Field {
             disabled_on: if disabled { Vec::new() } else { self.disabled_on.clone() },
             dehydrated_when_hidden: self.dehydrated_when_hidden,
             read_only: self.read_only,
-            placeholder: self.placeholder.clone(),
+            placeholder: self.placeholder.as_ref().map(Label::text),
             helper_text: self.helper_text.as_ref().and_then(Text::plain_text),
             helper_text_html: self.helper_text.as_ref().and_then(Text::html),
             hint: self.hint.as_ref().and_then(Text::plain_text),
             hint_html: self.hint.as_ref().and_then(Text::html),
             hint_color: self.hint_color,
             hint_icon: self.hint_icon,
-            hint_icon_tooltip: self.hint_icon_tooltip.clone(),
+            hint_icon_tooltip: self.hint_icon_tooltip.as_ref().map(Label::text),
             hidden_label: self.hidden_label,
             inline_label: self.inline_label,
             after_label: self.after_label.iter().map(Slot::to_schema).collect(),
@@ -649,7 +649,7 @@ impl Field {
         self.read_only = true;
     }
 
-    pub(crate) fn set_placeholder(&mut self, placeholder: String) {
+    pub(crate) fn set_placeholder(&mut self, placeholder: Label) {
         self.placeholder = Some(placeholder);
     }
 
@@ -669,7 +669,7 @@ impl Field {
         self.hint_icon = Some(icon);
     }
 
-    pub(crate) fn set_hint_icon_tooltip(&mut self, tooltip: String) {
+    pub(crate) fn set_hint_icon_tooltip(&mut self, tooltip: Label) {
         self.hint_icon_tooltip = Some(tooltip);
     }
 

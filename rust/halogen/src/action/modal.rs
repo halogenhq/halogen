@@ -2,6 +2,7 @@ use serde_json::{Map, Value};
 
 use super::ActionDefinition;
 use crate::entries::Infolist;
+use crate::i18n::Label;
 use crate::schema::{self, Alignment, SlideOverPosition};
 use crate::{Color, Icon, Width};
 
@@ -12,9 +13,9 @@ type TextFn<M> = dyn Fn(&M) -> String + Send + Sync;
 /// shows content, as every record shows it.
 #[derive(Default)]
 pub(super) struct Modal {
-    heading: Option<String>,
-    description: Option<String>,
-    submit_action_label: Option<String>,
+    pub(super) heading: Option<Label>,
+    pub(super) description: Option<Label>,
+    pub(super) submit_action_label: Option<Label>,
     icon: Option<Icon>,
     icon_color: Option<Color>,
     width: Option<Width>,
@@ -34,9 +35,9 @@ impl Modal {
 
     /// Sets the modal's keys of the action's schema.
     pub(super) fn apply(&self, action: &mut schema::Action) {
-        action.modal_heading = self.heading.clone();
-        action.modal_description = self.description.clone();
-        action.modal_submit_action_label = self.submit_action_label.clone();
+        action.modal_heading = self.heading.as_ref().map(Label::text);
+        action.modal_description = self.description.as_ref().map(Label::text);
+        action.modal_submit_action_label = self.submit_action_label.as_ref().map(Label::text);
         action.modal_icon = self.icon;
         action.modal_icon_color = self.icon_color;
         action.modal_width = self.width;
@@ -103,7 +104,7 @@ impl<M> Default for RecordModal<M> {
 impl<M: 'static, I: 'static> ActionDefinition<M, I> {
     /// The modal's heading, which defaults to the action's label, followed by the record's title for a
     /// record action, as `Publish “Hello”`.
-    pub fn modal_heading(mut self, heading: impl Into<String>) -> Self {
+    pub fn modal_heading(mut self, heading: impl Into<Label>) -> Self {
         self.modal.heading = Some(heading.into());
         self
     }
@@ -118,7 +119,7 @@ impl<M: 'static, I: 'static> ActionDefinition<M, I> {
     /// The text under the modal's heading, such as what the action changes. Unless this or
     /// [`modal_description_with`](Self::modal_description_with) sets it, a confirmation, which has no
     /// fields, content or footer actions, asks whether to go on, and any other modal has none.
-    pub fn modal_description(mut self, description: impl Into<String>) -> Self {
+    pub fn modal_description(mut self, description: impl Into<Label>) -> Self {
         self.modal.description = Some(description.into());
         self
     }
@@ -148,7 +149,7 @@ impl<M: 'static, I: 'static> ActionDefinition<M, I> {
 
     /// The label of the modal's button that runs the action, which defaults to the action's label,
     /// so that the button says what it does.
-    pub fn modal_submit_action_label(mut self, label: impl Into<String>) -> Self {
+    pub fn modal_submit_action_label(mut self, label: impl Into<Label>) -> Self {
         self.modal.submit_action_label = Some(label.into());
         self
     }

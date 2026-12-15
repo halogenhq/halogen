@@ -1,6 +1,7 @@
 use std::marker::PhantomData;
 
 use super::content;
+use crate::i18n::Label;
 use crate::schema::{self, ColumnSpan, Icon, Responsive, Visibility};
 
 /// A placeholder among a form's components for something that has nothing to show yet, with an
@@ -14,7 +15,7 @@ use crate::schema::{self, ColumnSpan, Icon, Responsive, Visibility};
 /// ```
 pub struct EmptyState<M> {
     heading: String,
-    description: Option<String>,
+    description: Option<Label>,
     icon: Option<Icon>,
     column_span: Responsive<ColumnSpan>,
     column_start: Responsive<u8>,
@@ -49,7 +50,7 @@ impl<M> EmptyState<M> {
     }
 
     /// Shows `description` under the heading, such as what to do next.
-    pub fn description(mut self, description: impl Into<String>) -> Self {
+    pub fn description(mut self, description: impl Into<Label>) -> Self {
         self.description = Some(description.into());
         self
     }
@@ -63,7 +64,7 @@ impl<M> EmptyState<M> {
     fn to_builtin(&self) -> schema::EmptyState {
         schema::EmptyState {
             heading: self.heading.clone(),
-            description: self.description.clone(),
+            description: self.description.as_ref().map(Label::text),
             icon: self.icon,
             column_span: self.column_span,
             column_start: self.column_start,

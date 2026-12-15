@@ -1,6 +1,6 @@
 use std::collections::BTreeSet;
 
-use laravel::time::Span;
+use laravel::time::ZonedDateTimeArithmetic;
 
 use super::TestPanel;
 use crate::Resource;
@@ -33,7 +33,7 @@ pub struct TestAccessToken<'a, U, T> {
     name: String,
     scopes: BTreeSet<Scope>,
     resources: Vec<String>,
-    expires_in: Option<Span>,
+    expires_in: Option<ZonedDateTimeArithmetic>,
 }
 
 impl<'a, U, T> std::fmt::Debug for TestAccessToken<'a, U, T> {
@@ -81,8 +81,8 @@ impl<U: PanelUser, T> TestAccessToken<'_, U, T> {
     }
 
     /// Stops the token after `lifetime`, such as `30.days()`, within the panel's longest.
-    pub fn expires_in(mut self, lifetime: Span) -> Self {
-        self.expires_in = Some(lifetime);
+    pub fn expires_in(mut self, lifetime: impl Into<ZonedDateTimeArithmetic>) -> Self {
+        self.expires_in = Some(lifetime.into());
         self
     }
 

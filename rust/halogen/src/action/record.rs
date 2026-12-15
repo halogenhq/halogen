@@ -9,7 +9,7 @@ use schemars::Schema;
 use serde_json::{Map, Value};
 
 use super::builtin::{Replica, ReplicateAction, ViewAction, assert_not_builtin};
-use super::definition::{ActionDefinition, Authorization, Denied, PerRecord, RateLimit, RecordFn};
+use super::definition::{ActionDefinition, Authorization, Denied, PerRecord, RateLimit, RecordFn, Words};
 use super::impersonate::ImpersonateAction;
 use super::modal::RecordModal;
 use super::queued::assert_queueable;
@@ -34,8 +34,8 @@ pub struct RecordAction<R: ModelResource> {
     /// The action's type, or the call that built a URL action from its label, which a duplicate
     /// ID's panic names.
     source: Cow<'static, str>,
-    /// The trigger's label, which each request words in its locale.
-    label: Option<Label>,
+    /// The action's words, which each request words in its locale.
+    words: Words,
     visible: Option<Box<RecordFn<R::Model>>>,
     disabled: Option<Box<RecordFn<R::Model>>>,
     authorization: Authorization,
@@ -158,7 +158,7 @@ impl<R: ModelResource> RecordAction<R> {
             })
             .collect();
         let width = definition.modal.width();
-        let label = definition.trigger_label();
+        let words = definition.words();
         let mut schema = definition.to_schema(A::NAME);
         schema.modal_content = record_modal.content_schema();
         // The modal loads its footer actions' states on its record, which hide or disable them.
@@ -174,7 +174,7 @@ impl<R: ModelResource> RecordAction<R> {
         Self {
             schema,
             source: Cow::Borrowed(type_name::<A>()),
-            label,
+            words,
             visible: definition.visible,
             disabled: definition.disabled,
             authorization: definition.authorization,
@@ -206,7 +206,7 @@ impl<R: ModelResource> RecordAction<R> {
         assert_not_builtin::<UrlAction<R::Model>>(&action.name);
         let schema = action.to_schema();
         let source = Cow::Owned(action.source());
-        let label = action.trigger_label();
+        let words = action.words();
         let url = action.url.unwrap_or_else(|| {
             panic!(
                 "the URL action `{}` has no URL: give it one with `.url_with(|record| ..)`",
@@ -220,7 +220,7 @@ impl<R: ModelResource> RecordAction<R> {
         Self {
             schema,
             source,
-            label,
+            words,
             visible: action.visible,
             disabled: None,
             authorization: Authorization::default(),
@@ -262,12 +262,13 @@ impl<R: ModelResource> RecordAction<R> {
 
     /// The action's schema as every record shows it, with its label in the request's locale.
     pub(crate) fn localized_schema(&self) -> schema::Action {
-        super::definition::localized(self.schema.clone(), self.label.as_ref())
+        super::definition::localized(self.schema.clone(), &self.words)
     }
 
     /// The action's label in the request's locale.
     fn label_text(&self) -> String {
-        self.label
+        self.words
+            .label
             .as_ref()
             .map_or_else(|| self.schema.label.clone(), Label::text)
     }

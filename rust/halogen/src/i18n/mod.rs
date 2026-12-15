@@ -36,6 +36,8 @@ mod catalog;
 mod format;
 mod timezone;
 
+#[cfg(test)]
+pub(crate) use catalog::tests::Forge as TestCatalog;
 pub use catalog::{Catalog, Label, Messages};
 pub(crate) use catalog::{CatalogCheck, problems as catalog_problems};
 pub use format::formatting_locale;

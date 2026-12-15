@@ -162,7 +162,7 @@ impl NotificationAction {
             icon: self.trigger.icon,
             color: self.trigger.color,
             view: self.trigger.view,
-            tooltip: self.trigger.tooltip,
+            tooltip: self.trigger.tooltip.as_ref().map(crate::i18n::Label::text),
             url: self.url,
             run_url: self.run_url,
             open_url_in_new_tab: self.open_url_in_new_tab,

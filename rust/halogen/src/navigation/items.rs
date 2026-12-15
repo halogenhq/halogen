@@ -16,7 +16,7 @@ use crate::page::PanelPage;
 use crate::panel::AnyPanel;
 use crate::resource::{BoxAbility, BoxFuture};
 use crate::schema::{self, Color, Icon};
-use crate::{Cluster, HasLabel, Resource};
+use crate::{Cluster, Resource};
 
 /// A URL for a user, such as a [`NavigationItem`]'s or the panel's home.
 pub(crate) type BoxUrl<U> = Arc<dyn Fn(&U) -> laravel::Result<String> + Send + Sync>;
@@ -130,7 +130,7 @@ pub struct NavigationItem<U> {
     pub(super) target: Target<U>,
     pub(super) icon: Option<Icon>,
     pub(super) active_icon: Option<Icon>,
-    pub(super) group: Option<String>,
+    pub(super) group: Option<Label>,
     pub(super) parent: Option<Registered>,
     pub(super) sort: Option<i32>,
     pub(super) visible: Option<BoxAbility<U>>,
@@ -271,8 +271,8 @@ impl<U: PanelUser> NavigationItem<U> {
     /// which has no label, or in its resource's or page's group.
     ///
     /// [`NavigationGroup`]: super::NavigationGroup
-    pub fn group(mut self, group: impl HasLabel) -> Self {
-        self.group = Some(group.label());
+    pub fn group(mut self, group: impl Into<Label>) -> Self {
+        self.group = Some(group.into());
         self
     }
 

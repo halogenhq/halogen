@@ -8,6 +8,7 @@ use serde_json::{Map, Value};
 use super::repeater::{AnyForm, ItemForm, ItemKind, Items, MAX_ITEMS_FOR_PROCESSING, check_item_form};
 use crate::action::Input;
 use crate::form::{Field, FieldAccess, Form, FormValue, Operation, Responsive, RuleKind, Width, field};
+use crate::i18n::Label;
 use crate::model_column::ModelColumn;
 use crate::resource::BoxFuture;
 use crate::schema::Alignment;
@@ -62,7 +63,7 @@ pub struct Builder<M, E> {
     max_items_for_processing: Option<usize>,
     min_items: Option<u32>,
     max_items: Option<u32>,
-    add_action_label: Option<String>,
+    add_action_label: Option<Label>,
     add_action_alignment: Option<Alignment>,
     add_between: bool,
     without_adding: bool,
@@ -173,9 +174,10 @@ impl<M, E: Blocks> Builder<M, E> {
         let form = build(Form::new().columns(1));
         check_item_form(&form, &format!("`{name}` builder's `{}` blocks", block.name), false);
         let schema = form.to_schema();
+        let label = block.custom_label.unwrap_or_else(|| block.label.into());
         self.schemas.push(schema::BuilderBlock {
             name: block.name.into(),
-            label: block.label.into(),
+            label: String::new(),
             icon: block.icon,
             group: block.group.map(Into::into),
             max_items: block.max_items,
@@ -184,7 +186,7 @@ impl<M, E: Blocks> Builder<M, E> {
         });
         self.blocks.push(BlockForm {
             name: block.name,
-            label: block.label,
+            label,
             max_items: block.max_items,
             form: Arc::new(form),
         });
@@ -231,7 +233,7 @@ impl<M, E> Builder<M, E> {
     }
 
     /// Labels the button that adds a block with `label`, rather than "Add to" and the field's label.
-    pub fn add_action_label(mut self, label: impl Into<String>) -> Self {
+    pub fn add_action_label(mut self, label: impl Into<Label>) -> Self {
         self.add_action_label = Some(label.into());
         self
     }
@@ -358,10 +360,18 @@ impl<M, E> Builder<M, E> {
     fn to_builtin(&self) -> schema::Builder {
         schema::Builder {
             field: self.field.base(),
-            blocks: self.schemas.clone(),
+            blocks: self
+                .schemas
+                .iter()
+                .zip(&self.blocks)
+                .map(|(schema, block)| schema::BuilderBlock {
+                    label: block.label.text(),
+                    ..schema.clone()
+                })
+                .collect(),
             min_items: self.min_items,
             max_items: self.max_items,
-            add_action_label: self.add_action_label.clone(),
+            add_action_label: self.add_action_label.as_ref().map(Label::text),
             add_action_alignment: self.add_action_alignment,
             add_between: self.add_between,
             without_adding: self.without_adding,
@@ -392,6 +402,7 @@ field!(Builder<E>);
 pub struct Block<E, B> {
     name: &'static str,
     label: &'static str,
+    custom_label: Option<Label>,
     icon: Option<Icon>,
     group: Option<&'static str>,
     max_items: Option<u32>,
@@ -404,6 +415,7 @@ impl<E, B> std::fmt::Debug for Block<E, B> {
             .debug_struct("Block")
             .field("name", &self.name)
             .field("label", &self.label)
+            .field("custom_label", &self.custom_label)
             .field("group", &self.group)
             .field("max_items", &self.max_items)
             .finish_non_exhaustive()
@@ -417,6 +429,7 @@ impl<E, B> Block<E, B> {
         Self {
             name,
             label,
+            custom_label: None,
             icon: None,
             group: None,
             max_items: None,
@@ -424,9 +437,10 @@ impl<E, B> Block<E, B> {
         }
     }
 
-    /// Names the block `label` in the picker and on its items, rather than the variant's label.
-    pub fn label(mut self, label: &'static str) -> Self {
-        self.label = label;
+    /// Names the block `label`, words or a catalog's key, in the picker, on its items and in its
+    /// errors, rather than the variant's label.
+    pub fn label(mut self, label: impl Into<Label>) -> Self {
+        self.custom_label = Some(label.into());
         self
     }
 
@@ -494,7 +508,7 @@ impl<E: Blocks> BlockList for Option<Json<Vec<E>>> {
 #[derive(Clone)]
 struct BlockForm {
     name: &'static str,
-    label: &'static str,
+    label: Label,
     max_items: Option<u32>,
     form: Arc<dyn AnyForm>,
 }
@@ -575,7 +589,11 @@ impl ItemForm for BlockForms {
             };
             let of_type = |item: &&Value| item.get("type").and_then(Value::as_str) == Some(block.name);
             if items.iter().filter(of_type).count() > max as usize {
-                let most = format!("{max} {} {}", block.label, if max == 1 { "block" } else { "blocks" });
+                let most = format!(
+                    "{max} {} {}",
+                    block.label.text(),
+                    if max == 1 { "block" } else { "blocks" }
+                );
                 errors.add(field.name(), format!("The {attribute} field holds at most {most}."));
             }
         }
@@ -842,6 +860,16 @@ mod tests {
                 &json!(true)
             )
         );
+    }
+
+    #[test]
+    fn a_blocks_label_may_be_a_catalogs_key() {
+        let builder = Builder::<Post, ContentBlock>::new(Content).block(
+            ContentBlock::HEADING.label(crate::i18n::TestCatalog::Calendar),
+            |block| block,
+        );
+        let schema = serde_json::to_value(FormComponent::<Post>::to_schema(&builder)).unwrap();
+        assert_eq!(schema["blocks"][0]["label"], json!("Calendar"));
     }
 
     #[test]

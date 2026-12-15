@@ -6,12 +6,11 @@ use std::marker::PhantomData;
 use laravel::auth::Access;
 use serde_json::{Map, Value};
 
-use super::definition::{self, RecordFn};
+use super::definition::{self, RecordFn, Words};
 use super::run::{assert_no_uploads, check_modal};
 use super::{ActionDefinition, ActionName, ActionResult, Input, RateLimit, Relationships, assert_not_builtin};
 use crate::form::Form;
 use crate::http::PanelUser;
-use crate::i18n::Label;
 use crate::resource::BoxFuture;
 use crate::schema;
 
@@ -66,8 +65,8 @@ pub trait UserMenuAction<U: PanelUser>: ActionName + Send + Sync + 'static {
 /// An action of the user menu with its type erased, which `MenuItem::action` made.
 pub(crate) struct MenuAction<U> {
     schema: schema::Action,
-    /// The trigger's label, which each request words in its locale.
-    label: Option<Label>,
+    /// The action's words, which each request words in its locale.
+    words: Words,
     visible: Option<Box<RecordFn<()>>>,
     disabled: Option<Box<RecordFn<()>>>,
     rate_limit: Option<RateLimit>,
@@ -121,7 +120,7 @@ impl<U: PanelUser> MenuAction<U> {
         );
         Self {
             schema: definition.to_schema(A::NAME),
-            label: definition.trigger_label(),
+            words: definition.words(),
             visible: definition.visible,
             disabled: definition.disabled,
             rate_limit: definition.rate_limit,
@@ -143,7 +142,7 @@ impl<U: PanelUser> MenuAction<U> {
         if !self.is_visible() || !self.runner.authorize(user).await?.allowed() {
             return Ok(None);
         }
-        let mut action = definition::localized(self.schema.clone(), self.label.as_ref());
+        let mut action = definition::localized(self.schema.clone(), &self.words);
         action.schema = self.runner.modal_for(user).await?;
         Ok(Some(action))
     }

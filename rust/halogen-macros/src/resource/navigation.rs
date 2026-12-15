@@ -67,7 +67,7 @@ impl Navigation {
         let Declaration { args, manager, .. } = *declaration;
         let group = match &args.navigation_group {
             Some(group) => {
-                quote_spanned!(group.span()=> ::core::option::Option::Some(::halogen::HasLabel::label(&#group)))
+                quote_spanned!(group.span()=> ::core::option::Option::Some(::core::convert::Into::into(#group)))
             }
             None => quote!(::core::option::Option::None),
         };
@@ -104,9 +104,7 @@ impl Navigation {
             Some(_) => (
                 quote!(::halogen::ResourceConfiguration::navigation_icon(&self.configuration).or(#declared_icon)),
                 quote!(
-                    ::halogen::ResourceConfiguration::navigation_group(&self.configuration)
-                        .map(|group| group.text())
-                        .or_else(|| #group)
+                    ::halogen::ResourceConfiguration::navigation_group(&self.configuration).or_else(|| #group)
                 ),
                 quote!(::halogen::ResourceConfiguration::navigation_sort(&self.configuration).or(#declared_sort)),
             ),

@@ -172,7 +172,7 @@ impl Preset {
                 Location::Origin => problems.push(format!(
                     "`{path}` loads `{url}` from an origin that the panel's Content Security Policy doesn't allow \
                      for `{}`: embed the file in the theme, or allow the origin with \
-                     `content_security_policy(|csp| csp.add(Directive::{directive:?}, [..]))`",
+                     `content_security_policy(Directive::{directive:?}, [..])`",
                     directive.name()
                 )),
                 Location::Public => problems.push(format!(

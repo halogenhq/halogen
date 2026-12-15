@@ -1,3 +1,4 @@
+use super::definition::Words;
 use crate::i18n::Label;
 use crate::schema::{self, ActionSize, ActionView, ContainerSize, IconPosition};
 use crate::{Badge, Color, Icon};
@@ -10,7 +11,7 @@ pub(crate) struct Trigger {
     pub(crate) icon: Option<Icon>,
     pub(crate) color: Option<Color>,
     pub(crate) view: Option<ActionView>,
-    pub(crate) tooltip: Option<String>,
+    pub(crate) tooltip: Option<Label>,
     pub(crate) outlined: bool,
     pub(crate) size: Option<ActionSize>,
     pub(crate) icon_position: Option<IconPosition>,
@@ -25,12 +26,21 @@ impl Trigger {
         action.icon = self.icon;
         action.color = self.color;
         action.view = self.view;
-        action.tooltip.clone_from(&self.tooltip);
+        action.tooltip = self.tooltip.as_ref().map(Label::text);
         action.outlined = self.outlined;
         action.size = self.size;
         action.icon_position = self.icon_position;
         action.labeled_from = self.labeled_from;
         action.badge = self.badge.clone().map(Badge::into_schema);
+    }
+
+    /// The trigger's label and tooltip, which each request words in its locale.
+    pub(crate) fn words(&self) -> Words {
+        Words {
+            label: self.label.clone(),
+            tooltip: self.tooltip.clone(),
+            ..Words::default()
+        }
     }
 
     /// The schema of a group whose trigger this is, with no actions yet.
@@ -40,7 +50,7 @@ impl Trigger {
             icon: self.icon,
             color: self.color,
             view: self.view,
-            tooltip: self.tooltip.clone(),
+            tooltip: self.tooltip.as_ref().map(Label::text),
             outlined: self.outlined,
             size: self.size,
             icon_position: self.icon_position,
@@ -94,8 +104,9 @@ macro_rules! trigger_methods {
             self
         }
 
-        /// The text that shows when the pointer or the focus rests on the trigger.
-        pub fn tooltip(mut self, tooltip: impl Into<String>) -> Self {
+        /// The text that shows when the pointer or the focus rests on the trigger, words or a
+        /// catalog's key.
+        pub fn tooltip(mut self, tooltip: impl Into<$crate::i18n::Label>) -> Self {
             self.trigger.tooltip = Some(tooltip.into());
             self
         }

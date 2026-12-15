@@ -390,7 +390,7 @@ fn navigation_methods(parts: &ResourceImpl) -> TokenStream {
             #navigation_icon
         }
 
-        fn navigation_group(&self) -> ::core::option::Option<::std::string::String> {
+        fn navigation_group(&self) -> ::core::option::Option<::halogen::i18n::Label> {
             #navigation_group
         }
 

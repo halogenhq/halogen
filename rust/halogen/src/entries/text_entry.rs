@@ -10,6 +10,7 @@ use super::relation::{aggregate_key, column_of, related_column};
 use super::{EntryBase, EntryKind, EntryRelation, entry, entry_component, form_entry};
 use crate::form::fields::rich_editor::{rewrite_images, sanitize_html};
 use crate::form::{self, FileStorage, FileVisibility, List};
+use crate::i18n::Label;
 use crate::model_column::{DateTime, HasRelation, ModelColumn, Numeric, RelationValue, Text};
 use crate::resource::BoxFuture;
 use crate::schema::{
@@ -43,6 +44,8 @@ use crate::table::{Aggregated, Computed, Counted, Related, Stored};
 pub struct TextEntry<M, V, S = Stored> {
     entry: EntryBase<M>,
     builtin: schema::TextEntry,
+    prefix: Option<Label>,
+    suffix: Option<Label>,
     /// A relationship entry's relation, and the related model's column that it shows.
     relation: Option<(TypeId, &'static str)>,
     /// An aggregate entry's relation, and what it computes of the related records.
@@ -167,6 +170,8 @@ impl<M, V, S> TextEntry<M, V, S> {
         Self {
             entry,
             builtin: schema::TextEntry::default(),
+            prefix: None,
+            suffix: None,
             relation,
             aggregate: None,
             rendering: None,
@@ -363,14 +368,14 @@ impl<M, V, S> TextEntry<M, V, S> {
     }
 
     /// Shows `prefix` before the value, such as a currency sign.
-    pub fn prefix(mut self, prefix: impl Into<String>) -> Self {
-        self.builtin.prefix = Some(prefix.into());
+    pub fn prefix(mut self, prefix: impl Into<Label>) -> Self {
+        self.prefix = Some(prefix.into());
         self
     }
 
     /// Shows `suffix` after the value, such as a unit.
-    pub fn suffix(mut self, suffix: impl Into<String>) -> Self {
-        self.builtin.suffix = Some(suffix.into());
+    pub fn suffix(mut self, suffix: impl Into<Label>) -> Self {
+        self.suffix = Some(suffix.into());
         self
     }
 
@@ -628,6 +633,8 @@ impl<M: 'static, V, S> EntryKind<M> for TextEntry<M, V, S> {
     fn to_builtin(&self) -> schema::Component {
         schema::TextEntry {
             entry: self.entry.to_schema(),
+            prefix: self.prefix.as_ref().map(Label::text),
+            suffix: self.suffix.as_ref().map(Label::text),
             ..self.builtin.clone()
         }
         .into()

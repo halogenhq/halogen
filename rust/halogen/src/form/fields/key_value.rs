@@ -5,6 +5,7 @@ use laravel::db::Json;
 use serde_json::{Map, Value};
 
 use crate::form::{Field, FormValue, field};
+use crate::i18n::Label;
 use crate::model_column::{ModelColumn, TextMap};
 use crate::schema;
 
@@ -17,10 +18,10 @@ use crate::schema;
 /// ```
 pub struct KeyValue<M> {
     field: Field,
-    key_label: Option<String>,
-    value_label: Option<String>,
-    key_placeholder: Option<String>,
-    value_placeholder: Option<String>,
+    key_label: Option<Label>,
+    value_label: Option<Label>,
+    key_placeholder: Option<Label>,
+    value_placeholder: Option<Label>,
     without_adding: bool,
     without_deleting: bool,
     without_editing_keys: bool,
@@ -69,25 +70,25 @@ impl<M> KeyValue<M> {
     }
 
     /// Heads the keys' column with `label`, rather than "Key".
-    pub fn key_label(mut self, label: impl Into<String>) -> Self {
+    pub fn key_label(mut self, label: impl Into<Label>) -> Self {
         self.key_label = Some(label.into());
         self
     }
 
     /// Heads the values' column with `label`, rather than "Value".
-    pub fn value_label(mut self, label: impl Into<String>) -> Self {
+    pub fn value_label(mut self, label: impl Into<Label>) -> Self {
         self.value_label = Some(label.into());
         self
     }
 
     /// Shows `placeholder` in an empty key.
-    pub fn key_placeholder(mut self, placeholder: impl Into<String>) -> Self {
+    pub fn key_placeholder(mut self, placeholder: impl Into<Label>) -> Self {
         self.key_placeholder = Some(placeholder.into());
         self
     }
 
     /// Shows `placeholder` in an empty value.
-    pub fn value_placeholder(mut self, placeholder: impl Into<String>) -> Self {
+    pub fn value_placeholder(mut self, placeholder: impl Into<Label>) -> Self {
         self.value_placeholder = Some(placeholder.into());
         self
     }
@@ -120,10 +121,10 @@ impl<M> KeyValue<M> {
     fn to_builtin(&self) -> schema::KeyValue {
         schema::KeyValue {
             field: self.field.base(),
-            key_label: self.key_label.clone(),
-            value_label: self.value_label.clone(),
-            key_placeholder: self.key_placeholder.clone(),
-            value_placeholder: self.value_placeholder.clone(),
+            key_label: self.key_label.as_ref().map(Label::text),
+            value_label: self.value_label.as_ref().map(Label::text),
+            key_placeholder: self.key_placeholder.as_ref().map(Label::text),
+            value_placeholder: self.value_placeholder.as_ref().map(Label::text),
             without_adding: self.without_adding,
             without_deleting: self.without_deleting,
             without_editing_keys: self.without_editing_keys,

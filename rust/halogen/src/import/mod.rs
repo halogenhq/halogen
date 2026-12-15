@@ -47,6 +47,7 @@ pub use workflow::{BATCH_CHUNKS, DurableImport, IMPORTED_ROWS_TABLE, ImportedRow
 use crate::export::{self, file_path, owner, work_directory};
 use crate::form::{Form, FormValue, disk};
 use crate::http::PanelUser;
+use crate::i18n::Label;
 use crate::panel::AnyPanel;
 use crate::relation_manager::{Managed, reach};
 use crate::resource::ResourceAbility;
@@ -377,12 +378,15 @@ impl<M: 'static> ImportAction<M> {
                 .iter()
                 .map(|column| schema::ImportColumn {
                     name: column.name.into(),
-                    label: column.label.clone().unwrap_or_else(|| {
-                        form.fields()
-                            .find(|field| field.name() == column.name)
-                            .map(|field| field.label())
-                            .unwrap_or_else(|| column.name.into())
-                    }),
+                    label: column.label.as_ref().map_or_else(
+                        || {
+                            form.fields()
+                                .find(|field| field.name() == column.name)
+                                .map(|field| field.label())
+                                .unwrap_or_else(|| column.name.into())
+                        },
+                        Label::text,
+                    ),
                     required_mapping: column.required_mapping,
                     guesses: column.guesses.clone(),
                     example: column.example.clone(),

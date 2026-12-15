@@ -1,4 +1,5 @@
 use super::{EntryBase, EntryKind, entry, entry_component, form_entry};
+use crate::i18n::Label;
 use crate::model_column::{ModelColumn, TextMap};
 use crate::schema;
 
@@ -10,7 +11,8 @@ use crate::schema;
 /// ```
 pub struct KeyValueEntry<M> {
     entry: EntryBase<M>,
-    builtin: schema::KeyValueEntry,
+    key_label: Option<Label>,
+    value_label: Option<Label>,
 }
 
 impl<M> std::fmt::Debug for KeyValueEntry<M> {
@@ -28,19 +30,20 @@ impl<M> KeyValueEntry<M> {
     {
         Self {
             entry: EntryBase::new(column.name()),
-            builtin: schema::KeyValueEntry::default(),
+            key_label: None,
+            value_label: None,
         }
     }
 
     /// Sets the heading of the keys' column, which defaults to "Key".
-    pub fn key_label(mut self, label: impl Into<String>) -> Self {
-        self.builtin.key_label = Some(label.into());
+    pub fn key_label(mut self, label: impl Into<Label>) -> Self {
+        self.key_label = Some(label.into());
         self
     }
 
     /// Sets the heading of the values' column, which defaults to "Value".
-    pub fn value_label(mut self, label: impl Into<String>) -> Self {
-        self.builtin.value_label = Some(label.into());
+    pub fn value_label(mut self, label: impl Into<Label>) -> Self {
+        self.value_label = Some(label.into());
         self
     }
 }
@@ -57,7 +60,8 @@ impl<M: 'static> EntryKind<M> for KeyValueEntry<M> {
     fn to_builtin(&self) -> schema::Component {
         schema::KeyValueEntry {
             entry: self.entry.to_schema(),
-            ..self.builtin.clone()
+            key_label: self.key_label.as_ref().map(Label::text),
+            value_label: self.value_label.as_ref().map(Label::text),
         }
         .into()
     }

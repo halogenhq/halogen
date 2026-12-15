@@ -352,8 +352,8 @@ pub struct Table<M> {
     layout: Vec<ColumnLayout>,
     content_grid: Option<Responsive<u8>>,
     column_groups: Vec<schema::ColumnGroup>,
-    heading: Option<String>,
-    description: Option<String>,
+    heading: Option<Label>,
+    description: Option<Label>,
     striped: bool,
     column_borders: bool,
     without_stacked_on_mobile: bool,
@@ -399,8 +399,8 @@ impl<M> std::fmt::Debug for Table<M> {
 /// What a list says when it has no records at all.
 #[derive(Debug, Clone, Default)]
 struct EmptyState {
-    heading: Option<String>,
-    description: Option<String>,
+    heading: Option<Label>,
+    description: Option<Label>,
     icon: Option<Icon>,
     /// The names of the list page's header actions that it offers.
     actions: Vec<&'static str>,

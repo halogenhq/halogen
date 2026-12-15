@@ -8,6 +8,7 @@ use crate::action::form_action::FormActionEntry;
 use crate::entries::Entry;
 use crate::form::state::{Reach, StateHook, StateUpdated};
 use crate::form::{Field, FieldAccess, FormComponent, IntoComponents, Operation, Restriction};
+use crate::i18n::Label;
 use crate::schema::{self, ColumnSpan, Icon, Responsive, Visibility, names};
 
 /// A form filled in one step at a time, which submits on its last step.
@@ -34,7 +35,7 @@ use crate::schema::{self, ColumnSpan, Icon, Responsive, Visibility, names};
 pub struct Wizard<C: ?Sized> {
     skippable_on: Vec<Operation>,
     start_on_step: Option<usize>,
-    submit_label: Option<String>,
+    submit_label: Option<Label>,
     completed_icon: Option<Icon>,
     column_span: Responsive<ColumnSpan>,
     column_start: Responsive<u8>,
@@ -94,7 +95,7 @@ impl<C: ?Sized> Wizard<C> {
 
     /// Writes `label` on the button that submits the form on the last step, rather than the page's
     /// own, as in "Schedule the issue".
-    pub fn submit_label(mut self, label: impl Into<String>) -> Self {
+    pub fn submit_label(mut self, label: impl Into<Label>) -> Self {
         self.submit_label = Some(label.into());
         self
     }
@@ -144,7 +145,7 @@ impl<C: ?Sized> Wizard<C> {
         schema::Wizard {
             skippable_on: self.skippable_on.clone(),
             start_step: start,
-            submit_label: self.submit_label.clone(),
+            submit_label: self.submit_label.as_ref().map(Label::text),
             completed_icon: self.completed_icon,
             column_span: self.column_span,
             column_start: self.column_start,
@@ -189,7 +190,7 @@ impl<C: ?Sized> Default for Wizard<C> {
 /// its own. A step that its expressions hide is skipped.
 pub struct Step<C: ?Sized> {
     label: String,
-    description: Option<String>,
+    description: Option<Label>,
     icon: Option<Icon>,
     columns: Responsive<u8>,
     shown: Shown,
@@ -223,7 +224,7 @@ impl<C: ?Sized> Step<C> {
     }
 
     /// Shows `description` below the label.
-    pub fn description(mut self, description: impl Into<String>) -> Self {
+    pub fn description(mut self, description: impl Into<Label>) -> Self {
         self.description = Some(description.into());
         self
     }
@@ -333,7 +334,7 @@ impl<M: 'static> Step<dyn FormComponent<M>> {
         Some(schema::Step {
             key: names::kebab(&self.label),
             label: self.label.clone(),
-            description: self.description.clone(),
+            description: self.description.as_ref().map(Label::text),
             icon: self.icon,
             columns: self.columns,
             visibility: self.shown.visibility.clone(),

@@ -6,6 +6,7 @@ use std::time::Duration;
 
 use laravel::auth::Authenticatable;
 use laravel::http::StatusCode;
+use laravel::time::ZonedDateTimeArithmetic;
 use serde::Serialize;
 
 use super::{AnyPanel, Panel};
@@ -128,7 +129,8 @@ impl<U: Authenticatable + Serialize, I: PanelId> Panel<U, I> {
     /// How often the bell reloads the unread count of the users'
     /// [`database_notifications`](Self::database_notifications). It defaults to 30 seconds. The panel
     /// fails to boot when `interval` is shorter than a millisecond.
-    pub fn database_notifications_polling_interval(mut self, interval: Duration) -> Self {
+    pub fn database_notifications_polling_interval(mut self, interval: impl Into<ZonedDateTimeArithmetic>) -> Self {
+        let interval = crate::time::exact(interval);
         self.checks.sets("database_notifications_polling_interval");
         if interval.as_millis() == 0 {
             self.checks

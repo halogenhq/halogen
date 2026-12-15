@@ -127,8 +127,7 @@ fn a_theme_that_loads_what_the_panel_cannot_serve_fails_the_boot() {
     }
 
     // An origin that the panel's policy allows loads.
-    let report =
-        boot_report(&panel().content_security_policy(|csp| csp.add(Directive::FontSrc, ["https://fonts.example.com"])));
+    let report = boot_report(&panel().content_security_policy(Directive::FontSrc, ["https://fonts.example.com"]));
     assert!(!report.contains("https://fonts.example.com"), "{report}");
 }
 

@@ -101,11 +101,14 @@ impl PanelPage for AudienceDashboard {
 
     const SLUG: &'static str = "audience";
     const NAVIGATION_ICON: Option<Icon> = Some(Icon::ChartLine);
-    const NAVIGATION_GROUP: Option<&'static (dyn halogen::HasLabel + Sync)> = Some(&Desk::Audience);
     const NAVIGATION_SORT: Option<i32> = Some(0);
 
     fn title() -> Label {
         "Audience".into()
+    }
+
+    fn navigation_group() -> Option<Label> {
+        Some(Desk::Audience.into())
     }
 
     // The item leads its desk, whose name it would repeat.

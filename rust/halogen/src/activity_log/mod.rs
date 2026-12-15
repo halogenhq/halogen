@@ -78,7 +78,7 @@ pub(crate) mod timeline;
 
 use std::sync::Arc;
 
-use laravel::time::Span;
+use laravel::time::ZonedDateTimeArithmetic;
 
 pub use self::page::ActivityUrl;
 pub use self::store::{
@@ -109,7 +109,7 @@ pub enum ActivityReach {
 pub(crate) struct ActivityLog<U> {
     pub(crate) store: Arc<dyn store::UserActivity<U>>,
     pub(crate) page: Option<BoxAbility<U>>,
-    pub(crate) retention: Option<Span>,
+    pub(crate) retention: Option<ZonedDateTimeArithmetic>,
 }
 
 impl<U> Clone for ActivityLog<U> {

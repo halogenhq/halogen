@@ -18,6 +18,7 @@ use serde_json::Value;
 
 use super::Stat;
 use crate::form::to_wire;
+use crate::i18n::Label;
 use crate::model_column::{DateTime, HasKey, HasQuery, KeyOf, ModelColumn, Text, label_for};
 use crate::resource::{BoxFuture, Labels};
 use crate::schema::{Interval, StatComparison};
@@ -610,9 +611,10 @@ impl Stat {
 }
 
 impl<M: Aggregates> StatAggregate<M> {
-    /// The stat's label, which defaults to the column's name, or for a count, the model's in plural.
-    pub fn label(mut self, label: impl Into<String>) -> Self {
-        self.label = Some(label.into());
+    /// The stat's label, words or a catalog's key in the request's locale, which defaults to the
+    /// column's name, or for a count, the model's in plural.
+    pub fn label(mut self, label: impl Into<Label>) -> Self {
+        self.label = Some(label.into().text());
         self
     }
 

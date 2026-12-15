@@ -5,6 +5,7 @@
 use std::marker::PhantomData;
 
 use super::content;
+use crate::i18n::Label;
 use crate::schema::{self, Color, ColumnSpan, Responsive, Visibility};
 
 /// A line of text among a form's components, in the muted text's color unless
@@ -75,7 +76,7 @@ content!(Text, "text");
 pub struct Icon<M> {
     icon: schema::Icon,
     color: Option<Color>,
-    label: Option<String>,
+    label: Option<Label>,
     column_span: Responsive<ColumnSpan>,
     column_start: Responsive<u8>,
     column_order: Responsive<i16>,
@@ -114,7 +115,7 @@ impl<M> Icon<M> {
     }
 
     /// Says what the icon means, for assistive technology and in a tooltip.
-    pub fn label(mut self, label: impl Into<String>) -> Self {
+    pub fn label(mut self, label: impl Into<Label>) -> Self {
         self.label = Some(label.into());
         self
     }
@@ -123,7 +124,7 @@ impl<M> Icon<M> {
         schema::prime::Icon {
             icon: self.icon,
             color: self.color,
-            label: self.label.clone(),
+            label: self.label.as_ref().map(Label::text),
             column_span: self.column_span,
             column_start: self.column_start,
             column_order: self.column_order,

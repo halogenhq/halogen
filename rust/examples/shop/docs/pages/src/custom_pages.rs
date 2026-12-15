@@ -6,7 +6,7 @@ pub mod declare_page_handlers {
 
     use halogen::custom::{CustomPage, PageHandler, PageHandlers};
     use halogen::i18n::Label;
-    use halogen::{HasLabel, Icon, PanelPage};
+    use halogen::{Icon, PanelPage};
     use laravel::auth::{Ability, Access};
     use laravel::time::ToSpan;
     use serde::Serialize;
@@ -38,11 +38,13 @@ pub mod declare_page_handlers {
         type User = User;
         const SLUG: &'static str = "scan-to-ship";
         const NAVIGATION_ICON: Option<Icon> = Some(Icon::ScanBarcode);
-        const NAVIGATION_GROUP: Option<&'static (dyn HasLabel + Sync)> =
-            Some(&Department::Sales);
 
         fn title() -> Label {
             "Scan to ship".into()
+        }
+
+        fn navigation_group() -> Option<Label> {
+            Some(Department::Sales.into())
         }
     }
 
