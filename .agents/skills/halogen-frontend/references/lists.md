@@ -53,6 +53,8 @@ Load the `table-state` skill first. `@tanstack/table-core` ships others, unlinke
 - A visit keeps the state and the scroll, replaces the history entry and asks for `RECORD_PROPS` with the props that read the query.
 - An embedded table keeps its query under its namespace, and reloads its own prop.
 - The URL comes first, then the user's default view, then the query that the browser remembers.
+- **The remembered query** is in core's `remembered-query.ts`, by user, tenant and path. `PanelLink` and the command palette put it in the link (`rememberedUrl`), so the click and the prefetch ask for the list as the user left it. A list that opens on a default view of the user's remembers none.
+- **A redirect to the bare list** is the one arrival that visits again, with `arrivalQuery`. A list loaded by its address shows what the address says.
 - A sort has up to `MAX_SORT_LEVELS` levels. Only the first column has an `aria-sort`.
 - The result of a visit is announced once it settles, with the limit that a capped count or search has.
 
