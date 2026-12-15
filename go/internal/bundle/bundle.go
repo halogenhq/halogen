@@ -1,7 +1,8 @@
 // Package bundle reads a renderer's built bundle as a panel serves it: the
 // files that every bundle builds, its content hash, and Vite's manifest of
-// its chunks, from which the root view preloads the first page. Its
-// Manifest is the one that the asset modules and the test kit read too.
+// its chunks, from which the root view preloads the first page and
+// prefetches the others. Its Manifest is the one that the asset modules and
+// the test kit read too.
 package bundle
 
 import (
@@ -217,19 +218,44 @@ func (b *Bundle) Hash() string {
 func (b *Bundle) Preloads(component string) []string {
 	var files []string
 	b.manifest.Imported(b.entry, false, &files)
-	if component == string(schema.PageComponentError) {
-		return files
+	if component != string(schema.PageComponentError) {
+		b.page(component, &files)
 	}
-	key, ok := PageEntry(b.pages, b.extension, component)
-	if !ok {
-		return files
-	}
-	page, ok := b.manifest[key]
-	if !ok || slices.Contains(files, page.File) {
-		return files
-	}
-	files = append(files, page.File)
-	b.manifest.Imported(page, false, &files)
 
 	return files
+}
+
+// Prefetches returns the files of the bundle that a visit to another of the
+// panel's pages loads beyond those that Preloads returns for component, each
+// once, for the browser to fetch once it is idle. A visit opens none of the
+// pages of a guest, of an OAuth client or of a failure, so it has none of
+// theirs.
+func (b *Bundle) Prefetches(component string) []string {
+	files := b.Preloads(component)
+	preloaded := len(files)
+	for _, other := range schema.PageComponents() {
+		name := string(other)
+		if other == schema.PageComponentError || strings.HasPrefix(name, "Halogen/Auth/") ||
+			strings.HasPrefix(name, "Halogen/OAuth/") {
+			continue
+		}
+		b.page(name, &files)
+	}
+
+	return files[preloaded:]
+}
+
+// page appends the chunk of the page component and the chunks it imports to
+// files, each once.
+func (b *Bundle) page(component string, files *[]string) {
+	key, ok := PageEntry(b.pages, b.extension, component)
+	if !ok {
+		return
+	}
+	page, ok := b.manifest[key]
+	if !ok || slices.Contains(*files, page.File) {
+		return
+	}
+	*files = append(*files, page.File)
+	b.manifest.Imported(page, false, files)
 }

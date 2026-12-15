@@ -1,10 +1,11 @@
 //! The renderer contract, through a fixture renderer over a static bundle: a panel boots with it,
 //! serves its bundle under its namespace, links its files from the root view with a preload of the
-//! first page's chunks, and resolves the import map to Halogen's neutral specifiers and the
-//! fixture's alone, beside the chunks of the host's embedded asset module from its Vite manifest; the
-//! framework's debug page of a server error takes the panel's policy with the rest; and the boot
-//! fails, naming the cause, without a renderer, with a bundle whose `version.json` is of another
-//! schema version, and with a bundle that lacks a file of the contract.
+//! first page's chunks and a prefetch of the panel's other pages', and resolves the import map to
+//! Halogen's neutral specifiers and the fixture's alone, beside the chunks of the host's embedded
+//! asset module from its Vite manifest; the framework's debug page of a server error takes the
+//! panel's policy with the rest; and the boot fails, naming the cause, without a renderer, with a
+//! bundle whose `version.json` is of another schema version, and with a bundle that lacks a file of
+//! the contract.
 
 use halogen::{AssetModule, Panel, Renderer, any_user, schema};
 use laravel::embed::Embedded;
@@ -85,7 +86,34 @@ async fn the_root_view_preloads_the_first_pages_chunks_before_the_script(app: Ap
     let script = html.find(r#"<script type="module" src="#).expect("the script");
     assert!(shell < page && page < form && form < script, "{html}");
     assert_eq!(html.matches("assets/shell.js").count(), 1, "{html}");
-    assert!(!html.contains("assets/Dashboard.js"), "{html}");
+}
+
+/// The files of the bundle that `html` prefetches, in order.
+fn prefetched(html: &str) -> Vec<&str> {
+    html.split(r#"<link rel="prefetch" as="script" href="http://localhost/vendor/halogen-fixture/"#)
+        .skip(1)
+        .map(|rest| &rest[..rest.find('"').expect("a closing quote")])
+        .collect()
+}
+
+#[laravel::test(app = create)]
+async fn the_root_view_prefetches_the_panels_other_pages(app: Application) {
+    // A guest's next page is one of the panel's: the login page has the chunk of each, but no guest page's, nor the
+    // error page's, nor the shared chunk, which it preloads.
+    let html = app.get("/admin/login").await.assert_ok().text();
+    assert_eq!(
+        prefetched(&html),
+        [
+            "assets/Dashboard.js",
+            "assets/Pages-Show.js",
+            "assets/Resources-Index.js",
+            "assets/Resources-Create.js",
+            "assets/Resources-Edit.js",
+            "assets/Resources-View.js",
+            "assets/Resources-Related.js",
+            "assets/Activity-Index.js",
+        ]
+    );
 }
 
 #[laravel::test(app = create)]

@@ -87,7 +87,7 @@ pub trait Renderer: Send + Sync + 'static {
 
     /// The directory of its pages' sources, as its Vite manifest keys them, such as `src/pages`: the
     /// page `Halogen/Resources/Index` is the manifest's entry `src/pages/Resources/Index.js`, whose
-    /// chunks the root view preloads with the first page.
+    /// chunks the root view preloads when the panel opens on it, and prefetches otherwise.
     const PAGES: &'static str;
 
     /// Its generator stubs, by the contract's names: `component.field`, `component.column`,
@@ -112,7 +112,7 @@ pub(crate) struct PanelRenderer {
     stubs: &'static [(&'static str, &'static str)],
     assets: Embedded,
     shared_modules: &'static [(&'static str, &'static str)],
-    preloads: fn(&str) -> Vec<String>,
+    chunks: fn(&str) -> PageChunks,
     pub(crate) routes: fn(&mut Router),
 }
 
@@ -133,7 +133,7 @@ impl PanelRenderer {
             stubs: R::STUBS,
             assets: R::ASSETS,
             shared_modules: R::SHARED_MODULES,
-            preloads: preloads::<R>,
+            chunks: chunks::<R>,
             routes: crate::http::routes::assets::<R>,
         }
     }
@@ -180,12 +180,19 @@ impl PanelRenderer {
     }
 
     // Without the `?id=` of `url`, as the entry's relative imports resolve, so that the browser fetches each once.
-    pub(crate) fn preloads(&self, component: &str) -> Vec<String> {
+    pub(crate) fn chunks(&self, component: &str) -> PageChunks {
         let namespace = self.namespace();
-        (self.preloads)(component)
-            .into_iter()
-            .map(|file| laravel::url::to(&format!("/vendor/{namespace}/{file}")))
-            .collect()
+        let urls = |files: Vec<String>| -> Vec<String> {
+            files
+                .into_iter()
+                .map(|file| laravel::url::to(&format!("/vendor/{namespace}/{file}")))
+                .collect()
+        };
+        let PageChunks { preloads, prefetches } = (self.chunks)(component);
+        PageChunks {
+            preloads: urls(preloads),
+            prefetches: urls(prefetches),
+        }
     }
 
     pub(crate) fn shared_modules(&self) -> impl Iterator<Item = (&'static str, &'static str)> {
@@ -303,24 +310,49 @@ pub(crate) fn page_entry(pages: &str, extension: &str, component: &str) -> Optio
     Some(format!("{pages}/{name}.{extension}"))
 }
 
-// In the order of Vite's backend integration guide. The error page adds none, since its layout depends on whether the
-// panel admits the user.
-fn preloads<R: Renderer>(component: &str) -> Vec<String> {
+#[derive(Debug, Default)]
+pub(crate) struct PageChunks {
+    // What the first page loads before it paints.
+    pub(crate) preloads: Vec<String>,
+    // What a visit to another of the panel's pages loads beyond them, which the browser fetches once it is idle.
+    pub(crate) prefetches: Vec<String>,
+}
+
+// In the order of Vite's backend integration guide. The error page preloads none of its own, since its layout depends
+// on whether the panel admits the user.
+fn chunks<R: Renderer>(component: &str) -> PageChunks {
     let Some(manifest) = manifest::<R>() else {
-        return Vec::new();
+        return PageChunks::default();
     };
-    let mut files = Vec::new();
+    let page = |component: &str, files: &mut Vec<String>| {
+        let chunk = page_entry(R::PAGES, R::EXTENSION, component).and_then(|key| manifest.get(&key));
+        if let Some(chunk) = chunk.filter(|chunk| !files.contains(&chunk.file)) {
+            files.push(chunk.file.clone());
+            imported(&manifest, chunk, Imports::Static, files);
+        }
+    };
+    let mut preloads = Vec::new();
     if let Some(entry) = manifest.values().find(|chunk| chunk.is_entry && chunk.file == ENTRY) {
-        imported(&manifest, entry, Imports::Static, &mut files);
+        imported(&manifest, entry, Imports::Static, &mut preloads);
     }
-    let page = page_entry(R::PAGES, R::EXTENSION, component)
-        .filter(|_| component != PageComponent::Error.as_str())
-        .and_then(|key| manifest.get(&key));
-    if let Some(page) = page.filter(|page| !files.contains(&page.file)) {
-        files.push(page.file.clone());
-        imported(&manifest, page, Imports::Static, &mut files);
+    if component != PageComponent::Error.as_str() {
+        page(component, &mut preloads);
     }
-    files
+    let mut files = preloads.clone();
+    for other in PageComponent::ALL.map(PageComponent::as_str) {
+        if is_panel_page(other) {
+            page(other, &mut files);
+        }
+    }
+    let prefetches = files.split_off(preloads.len());
+    PageChunks { preloads, prefetches }
+}
+
+// A visit opens one without loading the document again. The others are a guest's, an OAuth client's or a failure's.
+fn is_panel_page(component: &str) -> bool {
+    component != PageComponent::Error.as_str()
+        && !component.starts_with("Halogen/Auth/")
+        && !component.starts_with("Halogen/OAuth/")
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

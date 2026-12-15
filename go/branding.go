@@ -539,8 +539,7 @@ func (p *Panel[U]) rootViewData(r *web.Request) {
 	inertia.ViewData(r, "stylesheet", stylesheet)
 	inertia.ViewData(r, "stylesheets", p.stylesheetLinks(append(p.themeLinks(r), stylesheets...)))
 	inertia.ViewData(r, "branding", p.look.head(r, p.path, dark))
-	inertia.ViewData(r, "preloads", func(component string) []string {
-		files := p.assets.bundle.Preloads(component)
+	links := func(files []string) []string {
 		links := make([]string, len(files))
 		for i, file := range files {
 			// The URL that the entry's own import resolves to, with no ?id=,
@@ -548,7 +547,9 @@ func (p *Panel[U]) rootViewData(r *web.Request) {
 			links[i] = urls.To(r, "vendor/"+namespace+"/"+file)
 		}
 		return links
-	})
+	}
+	inertia.ViewData(r, "preloads", func(component string) []string { return links(p.assets.bundle.Preloads(component)) })
+	inertia.ViewData(r, "prefetches", func(component string) []string { return links(p.assets.bundle.Prefetches(component)) })
 }
 
 func askForScheme(res *web.Response) *web.Response {
