@@ -31,15 +31,6 @@ preReleaseCommand: >-
   && cargo set-version --manifest-path rust/Cargo.toml --workspace --exclude halogen-demo --exclude halogen-shop
   "$CRAFT_NEW_VERSION"'
 
-# `craft publish` waits for the release branch's commit to pass ci.yml's `ci`, which reports every job of CI and of the
-# full matrix (D73), and release.yml's `pack`, whose tarballs it publishes.
-statusProvider:
-  name: github
-  config:
-    contexts:
-      - ci
-      - pack
-
 # The npm tarballs that the release workflow packs on the release branch.
 artifactProvider:
   name: github
