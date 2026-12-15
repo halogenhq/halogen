@@ -83,14 +83,14 @@ export {
 } from './field-text';
 export { type FieldConflict } from './form-merge';
 export { resolveForm, itemPatches } from './form-patches';
-export {
-    createFormSession,
-    type FormSession,
-    type FormSessionOptions,
-    type FormStore,
-    type FormEndpoint,
-    type LiveEndpoint,
-    type ActionsEndpoint,
+// The session itself is `./form-session`'s, so that the shell doesn't load it.
+export type {
+    FormSession,
+    FormSessionOptions,
+    FormStore,
+    FormEndpoint,
+    LiveEndpoint,
+    ActionsEndpoint,
 } from './form-session';
 export {
     type FormValues,

@@ -1,4 +1,9 @@
-import { createFormSession, type FormSession, type FormSessionOptions, type FormStore } from '@halogenhq/core';
+import {
+    createFormSession,
+    type FormSession,
+    type FormSessionOptions,
+    type FormStore,
+} from '@halogenhq/core/form-session';
 import { useState, useSyncExternalStore } from 'react';
 import { useTranslator } from '@/lib/i18n';
 import { toast } from '@/lib/toast';
