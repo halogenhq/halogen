@@ -35,9 +35,10 @@ pub(super) async fn down(
         ));
         return Ok(1);
     }
-    let secret = match with_secret {
-        true => Some(laravel::str::random(32)),
-        false => secret,
+    let secret = if with_secret {
+        Some(laravel::str::random(32))
+    } else {
+        secret
     };
     if let Some(secret) = &secret
         && !is_url_segment(secret)
