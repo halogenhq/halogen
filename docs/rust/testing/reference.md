@@ -81,8 +81,8 @@ Choose the helper of the action's placement and pass its declared input type. Wh
 |---|---|
 | [`call_action::<OrderResource, MarkAsShipped>(key, input)`](https://docs.rs/halogen/latest/halogen/testing/struct.TestPanel.html#method.call_action) | `POST /admin/orders/{key}/actions/mark-as-shipped`, with the input as JSON and the record's version when `versions` gives it |
 | [`call_footer_action::<ProductResource, Restock, RestockAndActivate>(key, input)`](https://docs.rs/halogen/latest/halogen/testing/struct.TestPanel.html#method.call_footer_action) | `POST /admin/products/{key}/actions/restock.restock-and-activate`, an extra footer action of Restock's modal, with its own input, under its own authorization |
-| [`action_modal::<OrderResource, ChangeCustomer>(key, version)`](https://docs.rs/halogen/latest/halogen/testing/struct.TestPanel.html#method.action_modal) | `GET /admin/orders?action=change-customer&record={key}`, the list's partial reload of its `actionModal` prop, for the version that `asset_version` reads |
-| [`footer_action_modal::<R, A, F>(key, parent, version)`](https://docs.rs/halogen/latest/halogen/testing/struct.TestPanel.html#method.footer_action_modal) | The same for the footer action `F`'s modal, as `action={action}.{footer}` with the parent modal's input as JSON |
+| [`action_modal::<OrderResource, ChangeCustomer>(key)`](https://docs.rs/halogen/latest/halogen/testing/struct.TestPanel.html#method.action_modal) | `GET /admin/orders/action-modal?action=change-customer&record={key}`, what the modal reads of its record as it opens |
+| [`footer_action_modal::<R, A, F>(key, parent)`](https://docs.rs/halogen/latest/halogen/testing/struct.TestPanel.html#method.footer_action_modal) | The same for the footer action `F`'s modal, as `action={action}.{footer}` with the parent modal's input as JSON |
 | [`call_resource_action::<R, A>(input)`](https://docs.rs/halogen/latest/halogen/testing/struct.TestPanel.html#method.call_resource_action) | `POST /admin/{resource}/actions/{action}`, an action on no record |
 | [`call_bulk_action::<OrderResource, MarkSelectedAsShipped>(keys, input)`](https://docs.rs/halogen/latest/halogen/testing/struct.TestPanel.html#method.call_bulk_action) | `POST /admin/orders/bulk-actions/mark-selected-as-shipped`, with `{ "keys": [...], "input": {...} }` |
 | [`call_bulk_action_on_matching::<R, A>(input)`](https://docs.rs/halogen/latest/halogen/testing/struct.TestPanel.html#method.call_bulk_action_on_matching) | The same, with `{ "all": true, "input": {...} }` over the query string's matches |
@@ -172,7 +172,7 @@ Set query and context before selecting a request helper.
 
 ## Assertions on a page
 
-`assert_halogen()` reads a full visit, and `assert_halogen_partial_reload()` a partial reload, such as `action_modal`'s. With `contract-checks`, both validate the props against the component's contract. `resource::<R>()` types the page, so its columns, fields and entries are those of `R`'s model.
+`assert_halogen()` reads a full visit, and `assert_halogen_partial_reload()` a partial reload, such as a relation manager's `reload`. With `contract-checks`, both validate the props against the component's contract. `resource::<R>()` types the page, so its columns, fields and entries are those of `R`'s model.
 
 | Assertion | Passes when |
 |---|---|
@@ -236,6 +236,7 @@ Read a global search answer through `assert_global_search()`, then check the res
 | [`assert_options()`](https://docs.rs/halogen/latest/halogen/testing/trait.AssertsHalogenJson.html#tymethod.assert_options) | The `SelectOption`s that `options`, `filter_options`, `column_options`, `page_options`, `dashboard_options` and `record_page_options` answer |
 | [`assert_option_page()`](https://docs.rs/halogen/latest/halogen/testing/trait.AssertsHalogenJson.html#tymethod.assert_option_page) | An [`OptionPage`](https://docs.rs/halogen/latest/halogen/testing/struct.OptionPage.html): the page of options that a select's **Load more** asks for with `page`, with `current_page`, `last_page`, `per_page` and the search's `total` |
 | [`assert_option_form()`](https://docs.rs/halogen/latest/halogen/testing/trait.AssertsHalogenJson.html#tymethod.assert_option_form) | The `OptionForm` that `option_form` and `edit_option_form` answer |
+| [`assert_action_modal()`](https://docs.rs/halogen/latest/halogen/testing/trait.AssertsHalogenJson.html#tymethod.assert_action_modal) | What `action_modal` and `footer_action_modal` read: the modal's heading, description, content, `fill`, option labels and footer actions |
 | [`assert_upload_token()`](https://docs.rs/halogen/latest/halogen/testing/trait.AssertsHalogenJson.html#tymethod.assert_upload_token) | The token that each upload helper answers, which a save submits in the file's place |
 | [`assert_halogen_invalid(columns)`](https://docs.rs/halogen/latest/halogen/testing/trait.AssertsHalogenJson.html#tymethod.assert_halogen_invalid) | A `422` whose `ValidationErrorResponse` has an error on the field of each of `columns`, such as `[Customer::email]`, from a request that sends JSON, such as an option form's save or a cell's write |
 | [`assert_upload_invalid()`](https://docs.rs/halogen/latest/halogen/testing/trait.AssertsHalogenJson.html#tymethod.assert_upload_invalid) | A `422` whose `ValidationErrorResponse` has an error on the uploaded `file` |

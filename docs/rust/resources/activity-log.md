@@ -84,7 +84,7 @@ The queued `RequestProductIndex` job imports `halogen::store::ActivityLogStore` 
 
 ::include[../../../rust/examples/shop/docs/resources-data/tests/samples/activity_log.rs#resources/activity-log/7]{meta='title="src/jobs/request_product_index.rs"'}
 
-A job that a request dispatches carries its actor, panel and origin. This store has no tenant; tenant work gives the tenant's key too. Once a record is deleted, its history relies on that stored key, since Halogen can no longer check the record's scope and policy.
+A job that a request dispatches carries its actor, panel and origin. This store has no tenant; tenant work gives the tenant's key too. Once a record is deleted, its history relies on that stored key, since Halogen has no record left to check against its scope and policy.
 
 ## Prune and verify history
 

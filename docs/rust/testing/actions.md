@@ -56,9 +56,9 @@ Expect `403` for a disabled or denied action, `404` for a missing action and `42
 
 ## Open an action's modal
 
-A modal loads in a partial reload, which sends the panel's asset version. Read it with `app.halogen::<User>().asset_version().await`. Call `action_modal::<R, A>(key, &version)` and inspect `actionModal` through `assert_halogen_partial_reload()`. Check the content, initial values and `footerActions`. Try the same request as a denied user and expect `403`.
+A modal reads what it shows of its record as JSON while it opens. Call `action_modal::<R, A>(key)` and read the answer with `assert_action_modal()`, which returns the heading, the description, the content, the `fill` of the fields and the `footer_actions`. Try the same request as a denied user and expect `403`.
 
-To open a footer action, pass the parent's input to `footer_action_modal::<R, A, F>(key, parent, &version)`, even if incomplete. Execute it with `call_footer_action::<R, A, F>(key, input)`. The footer action has its own authorization at the parent's endpoint. For a file field in the modal, [upload with `action_upload`](forms.md#upload-a-file) and put the token in the input.
+To open a footer action, pass the parent's input to `footer_action_modal::<R, A, F>(key, parent)`, even if incomplete: invalid input answers `422` with its fields' errors. Execute it with `call_footer_action::<R, A, F>(key, input)`. The footer action has its own authorization at the parent's endpoint. For a file field in the modal, [upload with `action_upload`](forms.md#upload-a-file) and put the token in the input.
 
 ## Test a halted run
 
@@ -90,7 +90,7 @@ Turn the run into a Precognition request with `precognitive()`, or with `precogn
 
 ## Open an action from a link
 
-Build `action_url::<A>(&key)` inside the panel's scope. Follow it and reload `actionModal`. A denied action or one without a modal should open nothing.
+Build `action_url::<A>(&key)` inside the panel's scope. Follow it, and read the modal that it opens with `action_modal`. A denied action answers `403` and opens nothing.
 
 ## Run one action in several panels
 

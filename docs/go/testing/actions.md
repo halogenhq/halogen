@@ -49,9 +49,9 @@ An action that the place doesn't register answers `404`, a denied or disabled ru
 
 ## Open an action's modal
 
-`halogentest.ActionModal(t, browser, page, name, key)` loads the modal of the record action `name` on the record whose route key is `key` from the page at `page`, as the page does when the modal opens: a partial reload of its `actionModal` prop. It returns the modal's heading, description and the input its fields start from, under the run's authorization, so a denied user's reload fails.
+`halogentest.ActionModal(t, browser, list, name, key)` reads what the modal of the record action `name` shows of the record whose route key is `key`, as the modal does while it opens: `GET {list}/action-modal`, where `list` is the path of the resource's list or of a relation manager. It returns the modal's heading, description, content and the input its fields start from, under the run's authorization, so a denied user's read fails the test.
 
-`halogentest.FooterActionModal(t, browser, page, name, footer, key, parent)` opens the modal of a footer action, filled from the parent modal's `parent` input. `CallFooterAction(browser, record, name, footer, input)` runs it at the parent's endpoint under the footer action's own authorization.
+`halogentest.FooterActionModal(t, browser, list, name, footer, key, parent)` returns the response to the same read for a footer action, filled from the parent modal's `parent` input. Invalid input answers `422` with its fields' errors. `CallFooterAction(browser, record, name, footer, input)` runs it at the parent's endpoint under the footer action's own authorization.
 
 ## Test a halted run
 

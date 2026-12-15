@@ -48,7 +48,7 @@ For Orders, user means `&User` and record means `&Order`. Tenant and resource sc
 | `create` | User | Required | Create, store and related option creation |
 | `update` | User, record | Required | Edit, update, editable cells and association changes |
 | `delete` | User, record | Required | Single and bulk deletion |
-| `view` | User, record | Required with `view = true`, otherwise reads use `update` | View and related pages |
+| `view` | User, record | Optional: without it, reads use `update` | View and related pages |
 | `restore` | User, record | Required for soft deletes | Restore and undo deletion |
 | `force_delete` | User, record | Required for soft deletes | Permanent deletion |
 | `reorder` | User | Required for reorderable tables | Drag controls and writes |

@@ -20,7 +20,7 @@ On the registered customer resource, list both columns in `globally_searchable_a
 
 ::include[../../../rust/examples/shop/docs/resources-data/src/global_search.rs#resources/global-search/1]{meta='title="src/admin/resources/customers.rs"'}
 
-Results use the navigation label as their group and the record title as their link text. With `view = true`, an allowed View page takes precedence. Otherwise the link opens Edit. Search skips resources without declared search attributes.
+Results use the navigation label as their group and the record title as their link text. When the policy has a `view`, the link opens the View page for the users it allows, and otherwise Edit. Search skips resources without declared search attributes.
 
 ## Match related values
 

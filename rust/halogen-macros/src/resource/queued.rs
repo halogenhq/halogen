@@ -43,7 +43,7 @@ pub(super) fn notify() -> TokenStream {
         impl<T> CannotSend for &Notifies<'_, T> {
             fn can_send(&self) -> ::laravel::Result<()> {
                 ::core::result::Result::Err(::laravel::Error::msg(
-                    "the panel's user doesn't receive database notifications: add `#[halogen::database_notification]`",
+                    "the panel's user doesn't receive database notifications: derive `halogen::DatabaseNotificationStore` on the notification's model",
                 ))
             }
 

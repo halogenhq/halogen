@@ -26,7 +26,7 @@ Without `infolist`, the View page shows the form, read-only: choices show their 
 
 ## Separate reading from editing
 
-The View page asks the policy's `view` when the policy has one, and its `update` when it doesn't. This `OrderPolicy` has a `view` of its own, so staff read the shipped orders that they may no longer edit: staff edit the open orders alone, and admins any order.
+The View page asks the policy's `view` when the policy has one, and its `update` when it doesn't. This `OrderPolicy` has a `view` of its own, so staff read the shipped orders that they can't edit: staff edit the open orders alone, and admins any order.
 
 ::include[../../../rust/examples/shop/docs/resources/src/view_page.rs#resources/view-page/2]{meta='title="src/models/order.rs"'}
 

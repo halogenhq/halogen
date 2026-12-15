@@ -40,7 +40,7 @@ error[E0407]: method `rule` is not a member of trait `halogen::ResourceHooks`
 | [Access](#policy-and-user) | `policy`, `user` | Policy required, user `crate::models::User` |
 | [Names](#names) | `slug`, `model_label`, `plural_model_label`, `navigation_label` | Derived from model or row |
 | [Navigation](#navigation) | `navigation`, `navigation_icon`, `navigation_active_icon`, `navigation_group`, `navigation_parent_item`, `navigation_sort` | Visible with no explicit placement |
-| [Pages](#page-shape) | `simple`, `view`, `max_content_width`, `without_sticky_form_actions` | Full pages, shared Update check, panel width, sticky actions |
+| [Pages](#page-shape) | `simple`, `max_content_width`, `without_sticky_form_actions` | Full pages, panel width, sticky actions |
 | [Identity](#record-identity) | `record_title_attribute`, `version`, `without_version_check` | Route key and timestamp or hash |
 | [Registrations](#registrations) | `configuration` | One registration |
 | [Writes](#write-behaviour) | `database_transactions`, `autosave`, `input`, `soft_deletes` | Panel transaction setting, no autosave, no extra input, no trash |
@@ -48,7 +48,7 @@ error[E0407]: method `rule` is not a member of trait `halogen::ResourceHooks`
 | [Search](#search) | `globally_searchable_attributes`, `global_search_results_limit`, `global_search_sort`, `split_global_search_terms` | Off until configured, ten results, position zero, table term splitting |
 | [Hierarchy](#hierarchy-and-tenancy) | `cluster`, `parent`, `parent_relationship`, `tenant`, `tenant_ownership_relationship`, `without_tenant_scope`, `requires_tenant_subscription` | No parent or cluster, subscription follows panel |
 
-A flag such as `simple` stands alone, and a boolean argument such as `view = true` takes its value. The macro refuses an argument given twice, and for an unknown one it lists the names it accepts.
+A flag such as `simple` stands alone, and a boolean argument such as `navigation = false` takes its value. The macro refuses an argument given twice, and for an unknown one it suggests the closest name it accepts.
 
 ### Record source
 
@@ -70,7 +70,7 @@ An icon is a variant of `Icon`. `navigation_group` takes the group's label, usua
 
 ### Page shape
 
-[`simple`](simple-resources.md) creates and edits records in modals of the list, which have no page header, in place of the [Create](create-page.md) and [Edit](edit-page.md) pages. `view = true` gives the [View](view-page.md) page an ability of its own. `max_content_width` sets the pages' width, and `without_sticky_form_actions` puts the form's actions below it.
+[`simple`](simple-resources.md) creates and edits records in modals of the list, which have no page header, in place of the [Create](create-page.md) and [Edit](edit-page.md) pages. The [View](view-page.md) page takes no argument: the policy's `view` authorizes it, or `update` when the policy has none. `max_content_width` sets the pages' width, and `without_sticky_form_actions` puts the form's actions below it.
 
 ### Record identity
 

@@ -21,8 +21,8 @@ The [panel access rule](../users-and-access/panel-access.md) admits a user to th
 |---|---|
 | `view_any` | List access, search and the resource's navigation item |
 | `create` | Opening Create and storing a record |
-| `update` | Opening Edit, saving and, by default, viewing a record |
-| `view` | Viewing a record independently when the resource sets `view = true` |
+| `update` | Opening Edit, saving and, for a policy without `view`, viewing a record |
+| `view` | Viewing a record, when the policy has it |
 | `delete` | Deleting a reachable record |
 | `restore`, `force_delete` | Recovering or permanently deleting a trashed record |
 

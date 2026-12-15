@@ -199,7 +199,7 @@ Columns take the model's typed columns too, and [Tables, queries and filters](..
 | `IconColumn`, `ImageColumn`, `ColorColumn` | The same names |
 | `ToggleColumn`, `CheckboxColumn`, `SelectColumn`, `TextInputColumn` | The same names, writing through the form field of their name |
 | `->searchable(isIndividual: true)` | `.searchable_individually()`, read from `search_columns[col]` |
-| `->searchUsing(..)`, Scout | `.search_mode(SearchMode::FullText)`, `Trigram` or `Engine`, or `.search_with(\|query, user: &User, search: &str\| ..)` |
+| `->searchUsing(..)`, Scout | `.search_mode(SearchMode::FullText)` or `Trigram`, `.search_engine(Product::search)`, or `.search_with(\|query, user: &User, search: &str\| ..)` |
 | `->defaultSort('placed_at', 'desc')` | `.default_sort_by([Sort::desc(Order::placed_at)])` |
 | `->sortable(query: fn ..)` | `Sort::named("name", ..).query_with(\|query, direction\| ..)` |
 | `->groups([Group::make('status')])`, `->defaultGroup(..)` | `.groups((Group::new(Order::status).labels(OrderStatus::options()),))`, `.default_group(..)` |

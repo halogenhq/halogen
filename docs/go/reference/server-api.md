@@ -72,6 +72,8 @@ A `Resource` keeps its builder methods, its URL helpers (`IndexURL`, `CreateURL`
 
 A table source lists rows, and a record store implements one interface per operation it offers. `StoreUpdater`, for one, receives the key, the version, the validated form data and the user, and returns a `Stored` that tells a save from a stale edit. `NewStoreResource` returns a `StoreResource`, whose setters are the ones a store serves: a query scope, soft deletes, global search, relation managers, exports, imports, tenant ownership and the other features that read a model's table aren't among them.
 
+## The stores
+
 The store of each optional feature is an interface of the root package, which the panel's setter takes: `Discussions`, `CollaborationDrafts`, `DatabaseNotifications` and `SavedViews`. The package of the same name implements it over a database table, as `savedviews.New("saved_views")` does, and an application may pass its own implementation. A `DiscussionStore` of the application's own registers `discussions.NewChannel()` once, in its package or in `laravel.Options.NotificationChannels`, which lets the queue deliver the messages' notifications. A nil store, such as a `*savedviews.Views` that was never set, leaves its feature off.
 
 ## Declarations and builders [#the-macros]

@@ -36,7 +36,7 @@ Export `SavedView` from your models module and bring it into scope beside `User`
 
 The query holds the global and column searches, the filters, the sorts, the grouping, the open tab and the page size. The layout holds the columns' visibility, order, pins and widths, and the density. Applying a view puts its query in the URL, without the page or the cursor.
 
-Halogen drops the names that no longer exist when it saves or applies a view. A view whose filters have all gone still keeps the table's default filters off.
+When it saves or applies a view, Halogen drops the names that the table lacks. A view whose filters have all gone still keeps the table's default filters off.
 
 ## Save, rename and set a default
 

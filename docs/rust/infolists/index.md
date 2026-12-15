@@ -26,7 +26,7 @@ flowchart LR
 
 ## An infolist in a resource
 
-This `ProductResource` gives each page a different job. The form edits the name and the table searches it. The `infolist` method takes and returns `Infolist<Product>` and supplies the read-only details. With `view = true`, `ProductPolicy::view` controls access.
+This `ProductResource` gives each page a different job. The form edits the name and the table searches it. The `infolist` method takes and returns `Infolist<Product>` and supplies the read-only details. `ProductPolicy::view` controls who reads them.
 
 ::include[../../../rust/examples/shop/docs/infolists/src/index.rs#infolists/index/2]{meta='title="src/admin/resources/products.rs"'}
 
