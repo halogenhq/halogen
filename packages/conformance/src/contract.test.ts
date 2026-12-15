@@ -42,15 +42,16 @@ describe('the contract', () => {
         }
     });
 
-    type Union = { oneOf: { allOf: [unknown, { properties: { component: { const: string } } }] }[] };
+    type Union = { oneOf: { allOf: [{ properties: { component: { const: string } } }, unknown] }[] };
     const { $defs } = json(join(contract, 'schema.schema.json')) as {
         $defs: Record<'BuiltinComponent' | 'BuiltinColumn' | 'BuiltinFilter', Union> &
             Record<'BuiltinComponentName' | 'BuiltinColumnName' | 'BuiltinFilterName', { enum: string[] }>;
     };
     it.each(['BuiltinComponent', 'BuiltinColumn', 'BuiltinFilter'] as const)(
-        '%s reserves exactly its union tags',
+        // A validator leaves a branch at its tag, before the nested components of its type.
+        '%s reserves exactly its union tags, which its branches check first',
         (union) => {
-            const tags = $defs[union].oneOf.map((member) => member.allOf[1].properties.component.const);
+            const tags = $defs[union].oneOf.map((member) => member.allOf[0].properties.component.const);
             expect([...$defs[`${union}Name`].enum].sort()).toEqual(tags.sort());
         },
     );

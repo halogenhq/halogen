@@ -5679,30 +5679,30 @@ export type BuiltinActionName =
  * via the `definition` "BuiltinColumn".
  */
 export type BuiltinColumn =
-    | (TextColumn & {
+    | ({
           component: 'TextColumn';
-      })
-    | (IconColumn & {
+      } & TextColumn)
+    | ({
           component: 'IconColumn';
-      })
-    | (ImageColumn & {
+      } & IconColumn)
+    | ({
           component: 'ImageColumn';
-      })
-    | (ColorColumn & {
+      } & ImageColumn)
+    | ({
           component: 'ColorColumn';
-      })
-    | (ToggleColumn & {
+      } & ColorColumn)
+    | ({
           component: 'ToggleColumn';
-      })
-    | (CheckboxColumn & {
+      } & ToggleColumn)
+    | ({
           component: 'CheckboxColumn';
-      })
-    | (SelectColumn & {
+      } & CheckboxColumn)
+    | ({
           component: 'SelectColumn';
-      })
-    | (TextInputColumn & {
+      } & SelectColumn)
+    | ({
           component: 'TextInputColumn';
-      });
+      } & TextInputColumn);
 /**
  * A column that shows its value as text, or as a badge, a number in the viewer's locale and a
  * timestamp as a date. A list shows its items, separated by commas or one per line.
@@ -6035,153 +6035,153 @@ export type TextInputColumn = ColumnBase & {
  * via the `definition` "BuiltinComponent".
  */
 export type BuiltinComponent =
-    | (TextInput & {
+    | ({
           component: 'TextInput';
-      })
-    | (Textarea & {
+      } & TextInput)
+    | ({
           component: 'Textarea';
-      })
-    | (Select & {
+      } & Textarea)
+    | ({
           component: 'Select';
-      })
-    | (Toggle & {
+      } & Select)
+    | ({
           component: 'Toggle';
-      })
-    | (DateTimePicker & {
+      } & Toggle)
+    | ({
           component: 'DateTimePicker';
-      })
-    | (Checkbox & {
+      } & DateTimePicker)
+    | ({
           component: 'Checkbox';
-      })
-    | (Radio & {
+      } & Checkbox)
+    | ({
           component: 'Radio';
-      })
-    | (Hidden & {
+      } & Radio)
+    | ({
           component: 'Hidden';
-      })
-    | (TextEntry & {
+      } & Hidden)
+    | ({
           component: 'TextEntry';
-      })
-    | (Section & {
+      } & TextEntry)
+    | ({
           component: 'Section';
-      })
-    | (Grid & {
+      } & Section)
+    | ({
           component: 'Grid';
-      })
-    | (ToggleButtons & {
+      } & Grid)
+    | ({
           component: 'ToggleButtons';
-      })
-    | (TagsInput & {
+      } & ToggleButtons)
+    | ({
           component: 'TagsInput';
-      })
-    | (KeyValue & {
+      } & TagsInput)
+    | ({
           component: 'KeyValue';
-      })
-    | (ColorPicker & {
+      } & KeyValue)
+    | ({
           component: 'ColorPicker';
-      })
-    | (TimePicker & {
+      } & ColorPicker)
+    | ({
           component: 'TimePicker';
-      })
-    | (CheckboxList & {
+      } & TimePicker)
+    | ({
           component: 'CheckboxList';
-      })
-    | (Fieldset & {
+      } & CheckboxList)
+    | ({
           component: 'Fieldset';
-      })
-    | (Group & {
+      } & Fieldset)
+    | ({
           component: 'Group';
-      })
-    | (Callout & {
+      } & Group)
+    | ({
           component: 'Callout';
-      })
-    | (Tabs & {
+      } & Callout)
+    | ({
           component: 'Tabs';
-      })
-    | (Tab & {
+      } & Tabs)
+    | ({
           component: 'Tab';
-      })
-    | (Wizard & {
+      } & Tab)
+    | ({
           component: 'Wizard';
-      })
-    | (Step & {
+      } & Wizard)
+    | ({
           component: 'Step';
-      })
-    | (FileUpload & {
+      } & Step)
+    | ({
           component: 'FileUpload';
-      })
-    | (IconEntry & {
+      } & FileUpload)
+    | ({
           component: 'IconEntry';
-      })
-    | (KeyValueEntry & {
+      } & IconEntry)
+    | ({
           component: 'KeyValueEntry';
-      })
-    | (ImageEntry & {
+      } & KeyValueEntry)
+    | ({
           component: 'ImageEntry';
-      })
-    | (RepeatableEntry & {
+      } & ImageEntry)
+    | ({
           component: 'RepeatableEntry';
-      })
-    | (RichEditor & {
+      } & RepeatableEntry)
+    | ({
           component: 'RichEditor';
-      })
-    | (MarkdownEditor & {
+      } & RichEditor)
+    | ({
           component: 'MarkdownEditor';
-      })
-    | (Repeater & {
+      } & MarkdownEditor)
+    | ({
           component: 'Repeater';
-      })
-    | (Builder & {
+      } & Repeater)
+    | ({
           component: 'Builder';
-      })
-    | (Actions & {
+      } & Builder)
+    | ({
           component: 'Actions';
-      })
-    | (DateRangePicker & {
+      } & Actions)
+    | ({
           component: 'DateRangePicker';
-      })
-    | (Slider & {
+      } & DateRangePicker)
+    | ({
           component: 'Slider';
-      })
-    | (CodeEditor & {
+      } & Slider)
+    | ({
           component: 'CodeEditor';
-      })
-    | (Flex & {
+      } & CodeEditor)
+    | ({
           component: 'Flex';
-      })
-    | (FusedGroup & {
+      } & Flex)
+    | ({
           component: 'FusedGroup';
-      })
-    | (EmptyState & {
+      } & FusedGroup)
+    | ({
           component: 'EmptyState';
-      })
-    | (AiAccess & {
+      } & EmptyState)
+    | ({
           component: 'AiAccess';
-      })
-    | (TextPrime & {
+      } & AiAccess)
+    | ({
           component: 'Text';
-      })
-    | (IconPrime & {
+      } & TextPrime)
+    | ({
           component: 'Icon';
-      })
-    | (ImagePrime & {
+      } & IconPrime)
+    | ({
           component: 'Image';
-      })
-    | (UnorderedList & {
+      } & ImagePrime)
+    | ({
           component: 'UnorderedList';
-      })
-    | (TreeSelect & {
+      } & UnorderedList)
+    | ({
           component: 'TreeSelect';
-      })
-    | (ColorEntry & {
+      } & TreeSelect)
+    | ({
           component: 'ColorEntry';
-      })
-    | (CodeEntry & {
+      } & ColorEntry)
+    | ({
           component: 'CodeEntry';
-      })
-    | (OneTimeCodeInput & {
+      } & CodeEntry)
+    | ({
           component: 'OneTimeCodeInput';
-      });
+      } & OneTimeCodeInput);
 /**
  * A single-line input of text or a number. A number input's value is a JSON number, or `null` for
  * an empty input.
@@ -8265,24 +8265,24 @@ export type OneTimeCodeInput = FieldBase & {
  * via the `definition` "BuiltinFilter".
  */
 export type BuiltinFilter =
-    | (TernaryFilter & {
+    | ({
           component: 'TernaryFilter';
-      })
-    | (TrashedFilter & {
+      } & TernaryFilter)
+    | ({
           component: 'TrashedFilter';
-      })
-    | (SelectFilter & {
+      } & TrashedFilter)
+    | ({
           component: 'SelectFilter';
-      })
-    | (QueryFilter & {
+      } & SelectFilter)
+    | ({
           component: 'QueryFilter';
-      })
-    | (QueryBuilder & {
+      } & QueryFilter)
+    | ({
           component: 'QueryBuilder';
-      })
-    | (DateFilter & {
+      } & QueryBuilder)
+    | ({
           component: 'DateFilter';
-      });
+      } & DateFilter);
 /**
  * A filter of three choices: the records whose column is true, or holds a value, those whose column
  * is false, or holds none, and all of them, `filter[name]=1`, `0` or nothing.
@@ -8902,12 +8902,12 @@ export type Filter = BuiltinFilter | CustomFilter | OpenFilter;
  * via the `definition` "FiltersFormComponent".
  */
 export type FiltersFormComponent =
-    | (FiltersFormGrid & {
+    | ({
           kind: 'grid';
-      })
-    | (FiltersFormSection & {
+      } & FiltersFormGrid)
+    | ({
           kind: 'section';
-      });
+      } & FiltersFormSection);
 /**
  * Where a table shows its filters, under Filament's names. Where the table's container is too
  * narrow for a layout beside or above the records, the layout becomes the Filters button, while the

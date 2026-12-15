@@ -31,9 +31,15 @@ const (
 type contractValidator struct {
 	mu       sync.Mutex
 	compiler *jsonschema.Compiler
-	schemas  map[string]*jsonschema.Schema
+	schemas  map[string]contractSchema
 	pages    map[string]string
 	files    map[string]map[string]any
+}
+
+type contractSchema struct {
+	definition *jsonschema.Schema
+	// refuses accepts the values that definition refuses.
+	refuses *jsonschema.Schema
 }
 
 var loadContract = sync.OnceValues(func() (*contractValidator, error) {
@@ -75,7 +81,7 @@ var loadContract = sync.OnceValues(func() (*contractValidator, error) {
 
 	return &contractValidator{
 		compiler: compiler,
-		schemas:  map[string]*jsonschema.Schema{},
+		schemas:  map[string]contractSchema{},
 		pages:    pages,
 		files:    files,
 	}, nil
@@ -162,23 +168,20 @@ func (c *contractValidator) validate(
 	value []byte,
 	compile func(*jsonschema.Compiler) (*jsonschema.Schema, error),
 ) error {
-	c.mu.Lock()
-	compiled, ok := c.schemas[key]
-	if !ok {
-		var err error
-		compiled, err = compile(c.compiler)
-		if err != nil {
-			c.mu.Unlock()
-			return fmt.Errorf("the contract's %s doesn't compile: %w", key, err)
-		}
-		c.schemas[key] = compiled
+	compiled, err := c.schema(key, compile)
+	if err != nil {
+		return fmt.Errorf("the contract's %s doesn't compile: %w", key, err)
 	}
-	c.mu.Unlock()
 	instance, err := jsonschema.UnmarshalJSON(bytes.NewReader(value))
 	if err != nil {
 		return fmt.Errorf("the value isn't JSON: %w", err)
 	}
-	err = compiled.Validate(instance)
+	// The validator leaves a union's branch at its first error only inside a `not`. Outside one it collects every error
+	// of every branch, at each level of nested components.
+	if compiled.refuses.Validate(instance) != nil {
+		return nil
+	}
+	err = compiled.definition.Validate(instance)
 	var invalid *jsonschema.ValidationError
 	if !errors.As(err, &invalid) {
 		return err
@@ -187,6 +190,33 @@ func (c *contractValidator) validate(
 	collect(invalid.BasicOutput(), &problems)
 
 	return fmt.Errorf("it isn't what Halogen's contract describes as %s:\n%s", key, strings.Join(problems, "\n"))
+}
+
+func (c *contractValidator) schema(
+	key string,
+	compile func(*jsonschema.Compiler) (*jsonschema.Schema, error),
+) (contractSchema, error) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	if compiled, ok := c.schemas[key]; ok {
+		return compiled, nil
+	}
+	definition, err := compile(c.compiler)
+	if err != nil {
+		return contractSchema{}, err
+	}
+	location := fmt.Sprintf("https://halogenhq.dev/halogentest/refuses/%d", len(c.schemas))
+	document := map[string]any{"not": map[string]any{"$ref": definition.Location}}
+	if err := c.compiler.AddResource(location, document); err != nil {
+		return contractSchema{}, err
+	}
+	refuses, err := c.compiler.Compile(location)
+	if err != nil {
+		return contractSchema{}, err
+	}
+	c.schemas[key] = contractSchema{definition: definition, refuses: refuses}
+
+	return c.schemas[key], nil
 }
 
 func collect(unit *jsonschema.OutputUnit, problems *[]string) {
