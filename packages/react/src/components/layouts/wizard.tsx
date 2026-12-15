@@ -3,9 +3,10 @@ import { stepper } from '@halogenhq/core/stepper';
 import { announce } from '@ui-sdk/core';
 import { createParts } from '@ui-sdk/react/primitive';
 import { CheckIcon } from 'lucide-react';
-import { createContext, Fragment, use, useId, useRef, useState, type ReactNode } from 'react';
+import { Fragment, use, useId, useRef, useState, type ReactNode } from 'react';
 import { controlSurface } from '@/components/fields/control-state';
 import { Icon } from '@/components/icon';
+import { WizardActions } from '@/components/layouts/wizard-actions';
 import { SubmitButton } from '@/components/submit-button';
 import { Button } from '@/components/ui/button';
 import { useFocusFirstError } from '@/hooks/use-focus-first-error';
@@ -14,15 +15,6 @@ import { cn } from '@/lib/cn';
 import { useTranslator } from '@/lib/i18n';
 
 const parts = createParts(stepper, { root: 'ol', step: 'button' });
-
-// The wizard shows the form's `submit` buttons on its last step, in place of "Next", and its `cancel` button on every
-// step. A form that isn't the page's, such as an action's modal, sets `local`: its wizard keeps the open step to itself
-// rather than in the URL.
-export const WizardActions = createContext<{
-    submit: (label?: string) => ReactNode;
-    cancel: ReactNode;
-    local?: boolean;
-} | null>(null);
 
 type Props = {
     component: Wizard;

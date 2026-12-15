@@ -4,13 +4,13 @@ Core decides what a form holds, shows and sends. The renderer draws it.
 
 ## The session
 
-`createFormSession(options)` in `packages/core/src/form-session.ts` returns `subscribe`, `getSnapshot` and `setOptions`. The snapshot is the `FormStore` that every field reads. `useFormStore({ components, operation, record, endpoint, live, actions, draft })` binds it: it adds the translator and the toast, passes the options of each render to `setOptions`, and reads the store with `useSyncExternalStore`.
+`createFormSession(options)` in `packages/core/src/form-session.ts` returns `subscribe`, `getSnapshot` and `setOptions`. The snapshot is the `FormStore` that every field reads. `useFormStore({ components, operation, record, endpoint, live, actions, draft, draftKey, autosave })` binds it: it adds the translator and the toast, passes the options of each render to `setOptions`, and reads the store with `useSyncExternalStore`.
 
 Three rules keep that binding cheap:
 
 - Between two changes `getSnapshot` returns the same object. Its cache depends on the identity of the components, the operation, the record, the actions' states and the translator, and on whether an endpoint is there.
 - `setOptions` tells no listener. The methods read the options when they run, so an endpoint written inline rebuilds nothing.
-- The first listener starts following the page's requests and the last one stops. A session that nobody follows sends nothing.
+- The first listener starts following the page's requests and events, and the last one stops them and every timer. A session that nobody follows sends and writes nothing.
 
 | Module | What it decides |
 |---|---|
@@ -19,6 +19,16 @@ Three rules keep that binding cheap:
 | `form-patches.ts` | What the conditions and the server's patches make of each field, nested items included |
 | `form-merge.ts` | The three-way merges: a save that another overtook, a record that changed while open, a partial save, what is typed during a save |
 | `field-text.ts` | The required mark, the count of characters, and the ids that join a control with its help and its error |
+
+## Drafts and autosave
+
+The session owns both timers, and a renderer passes `draftKey` and `autosave` and draws `isDirty` and `autosave`'s status.
+
+- **A draft** is the history entry's remembered state. Each write clones and encrypts the whole page, so one goes out `DRAFT_PAUSE` after the last change, before a visit (Inertia's `before`) and when the page becomes hidden (`visibilitychange`), never per keystroke.
+- **A page that lands** (`success`, `error`, `clientVisit`) carries the state that Inertia read before it, so the draft is kept or forgotten again.
+- **Back and forward** (`popstate`) drop the waiting write, since the browser already stands on the other page's entry.
+- **A running save** forgets the draft, and a failed one, or one that an expired session refused, remembers it again. Passwords, uploads and the lists that hold them are never kept.
+- **The autosave** waits `delay` after the last change that isn't to a field of `except`, where a live form puts its shared documents. Neither the form as it opens nor a restored draft starts it, and a failed one waits for the next change.
 
 ## Saving
 
@@ -35,7 +45,7 @@ A live field sends the form's state on change, on blur or after its debounce, an
 ## Drawing
 
 - **`form-field.tsx`** gives a control its context, its label, its help and its placeholder. **`form-renderer.tsx`** draws the layouts, the content and the cards.
-- **`form-chunks.ts`** maps each control that isn't in the form's own chunk. `preload` starts every chunk that the schema draws as the form mounts, those in a lazy layout included.
+- **`form-chunks.ts`** maps each control that isn't in the form's own chunk. `preload` starts every chunk that the schema draws, those in a lazy layout included: as the page resolves, as the user reaches for an action, and as a form mounts that neither knew of.
 - **A placeholder** has the size of what it stands for.
 - **`pageCards`** puts each section on its own and the components between them in one card, on forms and infolists.
 - **`grid.ts`** turns a schema's columns into container-sized tracks.

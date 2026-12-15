@@ -14,7 +14,6 @@ import { registeredEditorExtensions } from '@halogenhq/core/registry';
 import { editorUrl } from '@halogenhq/core/rich-content';
 import { uploadError, uploadFile } from '@halogenhq/core/upload';
 import type { FormDataConvertible } from '@inertiajs/core';
-import { usePage } from '@inertiajs/react';
 import type { AnyExtension } from '@tiptap/core';
 import { Details, DetailsContent, DetailsSummary } from '@tiptap/extension-details';
 import Highlight from '@tiptap/extension-highlight';
@@ -37,6 +36,7 @@ import { Field, FieldError } from '@/components/ui/field';
 import { cn } from '@/lib/cn';
 import { useTranslator } from '@/lib/i18n';
 import { lazyExport } from '@/lib/lazy';
+import { useAuth, usePanel } from '@/lib/panel-context';
 import { CustomBlock, type BlockEdit } from './custom-block';
 import { AttachedImage, Grid, GridColumn, Lead, Small, TextColorMark } from './extensions';
 import { editorTriggers, MentionNode, mergeTagNode, tiptapAdapter, triggerMenuKeys } from './mentions';
@@ -128,7 +128,8 @@ function EditorField({
     plugins,
 }: Props & { plugins: AnyExtension[] }) {
     const { name, label, placeholder, readOnly, nullable, json, toolbarButtons } = component;
-    const { panel, auth } = usePage().props;
+    const panel = usePanel();
+    const auth = useAuth();
     const t = useTranslator();
     const live = useLiveFields();
     const locked = disabled || !!readOnly;

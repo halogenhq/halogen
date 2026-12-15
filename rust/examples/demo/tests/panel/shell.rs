@@ -207,6 +207,7 @@ async fn every_page_runs_only_the_scripts_that_carry_its_nonce(app: Application)
         "<script type=\"module\"",
         "<script type=\"importmap\"",
         "<link rel=\"modulepreload\"",
+        "<link rel=\"prefetch\"",
     ] {
         let start = html.find(tag).unwrap_or_else(|| panic!("{tag} in {html}"));
         let end = start + html[start..].find('>').expect("the tag's end");
@@ -242,7 +243,7 @@ async fn the_first_page_preloads_its_chunks_beside_the_bundle(app: Application) 
     // Vite names a chunk by its content, so it needs no `?id=` to be cached for good.
     assert!(!html.contains(&format!("{list}?id=")), "{html}");
 
-    // The dashboard preloads its own page, not the list's.
+    // The dashboard preloads its own page, and prefetches the list's.
     let dashboard = app
         .get("/admin/forge")
         .acting_as_past_challenge(&editor)
@@ -250,6 +251,9 @@ async fn the_first_page_preloads_its_chunks_beside_the_bundle(app: Application) 
         .assert_ok()
         .text();
     assert!(!dashboard.contains(&preload), "{dashboard}");
+    let prefetch = format!(r#"<link rel="prefetch" as="script" href="http://localhost/vendor/halogen-react/{list}""#);
+    assert!(dashboard.contains(&prefetch), "{dashboard}");
+    assert!(!html.contains(&prefetch), "{html}");
     Ok(())
 }
 

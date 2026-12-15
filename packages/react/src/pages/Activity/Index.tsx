@@ -1,8 +1,9 @@
-import type { ActivityEntry, ActivityIndexProps, SharedProps } from '@halogenhq/core';
+import type { ActivityEntry, ActivityIndexProps, ResourceRecord, SharedProps } from '@halogenhq/core';
 import { ActivityChanges } from '@/components/activity-timeline';
 import { DataTable } from '@/components/table/data-table';
+import AppLayout from '@/layouts/app-layout';
 import { useTranslator } from '@/lib/i18n';
-import type { LayoutProps } from '@/types';
+import type { PageLayout } from '@/types';
 
 type Props = ActivityIndexProps;
 
@@ -16,9 +17,13 @@ export default function Index({ resource, records, can, recordUrls, query }: Pro
             can={can}
             recordUrls={recordUrls}
             query={query}
-            renderExpansion={(record) => <EntryChanges entry={record.entry as ActivityEntry} />}
+            renderExpansion={entryChanges}
         />
     );
+}
+
+function entryChanges(record: ResourceRecord) {
+    return <EntryChanges entry={record.entry as ActivityEntry} />;
 }
 
 function EntryChanges({ entry }: { entry: ActivityEntry }) {
@@ -34,7 +39,10 @@ function EntryChanges({ entry }: { entry: ActivityEntry }) {
     );
 }
 
-Index.layout = ({ resource }: Props & SharedProps): LayoutProps => ({
-    title: resource.navigationLabel,
-    maxContentWidth: resource.maxContentWidth,
-});
+Index.layout = ({ resource }: Props & SharedProps): PageLayout => [
+    AppLayout,
+    {
+        title: resource.navigationLabel,
+        maxContentWidth: resource.maxContentWidth,
+    },
+];

@@ -309,19 +309,20 @@ describe("a session's save", () => {
     });
 
     it('starts over from the record as saved, and keeps what the user typed while the autosave ran', async () => {
+        vi.useFakeTimers();
         const { store } = open({
             components: post,
             operation: 'edit',
             record,
             endpoint: { method: 'patch', url: '/p/1' },
+            autosave: { delay: 1000 },
         });
-        const finished = vi.fn();
         store().setValue('title', 'Hello, world');
-        store().autosave?.(finished);
+        vi.advanceTimersByTime(1000);
         expect(visits[0].url).toBe('/p/1?_autosave=1');
         store().setValue('excerpt', 'Short, and more');
         await land(visits[0], page({ record: { title: 'Hello, world', excerpt: 'Short', version: 2 } }));
-        expect(finished).toHaveBeenCalledWith(true);
+        expect(store().autosave).toBe('saved');
         expect(store().values).toEqual({ title: 'Hello, world', excerpt: 'Short, and more' });
         expect(store().isDirty).toBe(true);
         store().submit('patch', '/admin/posts/1');

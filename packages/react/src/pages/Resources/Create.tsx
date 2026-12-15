@@ -9,7 +9,8 @@ import { withHeading } from '@halogenhq/core/heading';
 import { ResourceHeaderActions } from '@/components/actions/header-actions';
 import { ResourceForm } from '@/components/form/resource-form';
 import { SubNavigation } from '@/components/sub-navigation';
-import type { LayoutProps } from '@/types';
+import AppLayout from '@/layouts/app-layout';
+import type { PageLayout } from '@/types';
 
 type Props = WithOnceProps<ResourcesCreateProps, 'resource'>;
 
@@ -21,28 +22,31 @@ export default function Create({ resource, optionLabels, formActions, subNavigat
     );
 }
 
-Create.layout = (props: Props & SharedProps): LayoutProps => {
+Create.layout = (props: Props & SharedProps): PageLayout => {
     const { resource, panel, headerActions, actionStates } = props;
     const t = translator(props);
-    return withHeading(
-        {
-            // The label as the resource words it: a title-cased "Tạo Bài Viết" reads wrong in most languages.
-            title: t('resources.pages.create.title', { label: resource.modelLabel }),
-            breadcrumbs: [
-                ...breadcrumbItems(resource.breadcrumbs),
-                { title: resource.navigationLabel, href: `${panel.path}/${resource.slug}` },
-                { title: t('resources.pages.create.breadcrumb') },
-            ],
-            maxContentWidth: resource.maxContentWidth,
-            actions: (
-                <ResourceHeaderActions
-                    resource={resource}
-                    actions={headerActions}
-                    states={actionStates}
-                    choice="none"
-                />
-            ),
-        },
-        props.heading,
-    );
+    return [
+        AppLayout,
+        withHeading(
+            {
+                // The label as the resource words it: a title-cased "Tạo Bài Viết" reads wrong in most languages.
+                title: t('resources.pages.create.title', { label: resource.modelLabel }),
+                breadcrumbs: [
+                    ...breadcrumbItems(resource.breadcrumbs),
+                    { title: resource.navigationLabel, href: `${panel.path}/${resource.slug}` },
+                    { title: t('resources.pages.create.breadcrumb') },
+                ],
+                maxContentWidth: resource.maxContentWidth,
+                actions: (
+                    <ResourceHeaderActions
+                        resource={resource}
+                        actions={headerActions}
+                        states={actionStates}
+                        choice="none"
+                    />
+                ),
+            },
+            props.heading,
+        ),
+    ];
 };

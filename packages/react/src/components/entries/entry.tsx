@@ -9,7 +9,7 @@ import {
     type EntryComponent,
     isPanelUrl,
 } from '@halogenhq/core';
-import { Link, usePage } from '@inertiajs/react';
+import { Link } from '@inertiajs/react';
 import { type ReactNode } from 'react';
 import { Suspense } from '@/components/suspense';
 import { ColorEntryContent } from '@/components/entries/color-entry';
@@ -25,6 +25,7 @@ import { Skeleton } from '@/components/ui/skeleton';
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
 import { cn } from '@/lib/cn';
 import { lazyExport } from '@/lib/lazy';
+import { usePanel } from '@/lib/panel-context';
 
 // Loaded on the first page that shows code, since it brings CodeMirror.
 const CodeEntryContent = lazyExport(() => import('@/components/entries/code-entry'), 'CodeEntryContent');
@@ -56,7 +57,7 @@ type Props = {
 // An entry has no control and no value in a form store. An inline label keeps a column of one width, which keeps the
 // values of an infolist's inline entries in line; a tooltip's trigger is the value's link, or a button around it.
 export function EntryView({ component, value, url, renderSchema, renderSuffixAction, nested, inForm }: Props) {
-    const { panel } = usePage().props;
+    const panel = usePanel();
     const { name, label, hiddenLabel, inlineLabel, helperText, tooltip, alignment } = component;
     const labelId = `${name}-label`;
     const shown = <EntryContent component={component} value={value} renderSchema={renderSchema} nested={nested} />;

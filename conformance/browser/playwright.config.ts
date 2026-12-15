@@ -2,7 +2,7 @@ import { createRequire } from 'node:module';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
-import { defineConfig } from '@playwright/test';
+import { defineConfig, type PlaywrightTestConfig } from '@playwright/test';
 
 import { backend } from './backend';
 import type { RendererOptions } from './support';
@@ -10,7 +10,7 @@ import type { RendererOptions } from './support';
 // Each renderer has its server, its projects, named after its ID, and its own screenshot baselines, Chromium's under
 // `__screenshots__/{renderer}/` and WebKit's under `__screenshots__/{renderer}-webkit/`. A scenario about one
 // renderer's internals carries the renderer's tag, such as `@react`, and runs only in that renderer's projects.
-const renderers = ['react'];
+export const renderers = ['react'];
 
 // The Forge serves on a free port from 8001 up, never on 8000: the first renderer on E2E_PORT, the next on the port
 // after. BASE_URL points the scenarios at a server already running instead, which must hold a fresh
@@ -19,7 +19,7 @@ const port = Number(process.env.E2E_PORT ?? 8001);
 const server = process.env.BASE_URL;
 // On `localhost` rather than an IP address, which WebAuthn refuses as a passkey's relying party: the panel's relying
 // party is the host the browser is on.
-const baseURL = (index: number) => server ?? `http://localhost:${port + index}`;
+export const baseURL = (index: number) => server ?? `http://localhost:${port + index}`;
 // The `log` mailer writes the emails, and so the links that `auth-pages.spec.ts` follows, to the server's stderr.
 process.env.SERVER_LOG ??= join(tmpdir(), `halogen-browser-${port}.log`);
 const forge = backend.console;
@@ -50,7 +50,9 @@ const playwright = (createRequire(import.meta.url)('@playwright/test/package.jso
 const browserPort = port + 1000;
 const image = inImage
     ? {}
-    : { connectOptions: { wsEndpoint: `ws://127.0.0.1:${browserPort}/`, exposeNetwork: '<loopback>' } };
+    : {
+          connectOptions: { wsEndpoint: `ws://127.0.0.1:${browserPort}/`, exposeNetwork: '<loopback>' },
+      };
 
 // The scenarios that hold the layout, the targets, the focus and the joined controls to the rules in WebKit too.
 const webkitLayout = ['reflow.spec.ts', 'focus-and-announcements.spec.ts', 'joined-controls.spec.ts'];
@@ -63,6 +65,43 @@ function database(): string {
     if (!url) throw new Error('Set DATABASE_URL to a database created for the run, such as postgres://127.0.0.1/e2e.');
     return url;
 }
+
+// The Reverb server, and a Forge for each renderer on a fresh seed, unless BASE_URL names one that already runs.
+export const servers: Extract<PlaywrightTestConfig['webServer'], unknown[]> = server
+    ? []
+    : [
+          {
+              command: `exec "${forge}" reverb:start`,
+              cwd: backend.app,
+              port: reverbPort,
+              env: {
+                  ...reverb,
+                  REVERB_SERVER_HOST: '127.0.0.1',
+                  REVERB_SERVER_PORT: String(reverbPort),
+                  DATABASE_URL: database(),
+                  PATH: '/usr/bin:/bin',
+              },
+              timeout: 60_000,
+          },
+          ...renderers.map((_, index) => ({
+              command: `"${forge}" migrate:fresh --seed --force && exec "${forge}" serve --port ${port + index} 2> "${process.env.SERVER_LOG}"`,
+              cwd: backend.app,
+              url: `${baseURL(index)}/admin/login`,
+              // Without Node on its PATH, which proves that the host needs none. The seed's passwords hash with
+              // bcrypt's fewest rounds, as Laravel's own tests hash them, so that a login takes milliseconds rather
+              // than most of a second in a debug build: the login throttle's scenario makes its attempts within
+              // the minute that the limit counts.
+              env: {
+                  ...reverb,
+                  APP_URL: baseURL(index),
+                  BCRYPT_ROUNDS: '4',
+                  DATABASE_URL: database(),
+                  QUEUE_CONNECTION: 'sync',
+                  PATH: '/usr/bin:/bin',
+              },
+              timeout: 180_000,
+          })),
+      ];
 
 // A renderer's projects leave out the other renderers' tags and the scenarios that the backend doesn't serve yet.
 const excluded = (renderer: string) => [
@@ -85,9 +124,10 @@ export default defineConfig<RendererOptions>({
     // a ring's tint or a hairline's shade pass.
     expect: { toHaveScreenshot: { threshold: 0.05 } },
     // Each renderer's setup, which logs the seeded staff in once and saves their sessions, under `.auth/`; then its
-    // screenshots in Chromium and then in WebKit, both in the image; then every scenario in Chromium; then the layout
-    // scenarios in the image's WebKit; and last the login throttle's scenario, the setup's teardown, which leaves the
-    // address over its limit. A selected project, as a shard's, runs the setup and its teardown with it.
+    // screenshots in Chromium and then in WebKit, both in the image; then every scenario in Chromium, apart from the
+    // trace, which `trace.config.ts` runs on a seed of its own; then the layout scenarios in the image's WebKit; and
+    // last the login throttle's scenario, the setup's teardown, which leaves the address over its limit. A selected
+    // project, as a shard's, runs the setup and its teardown with it.
     projects: [
         ...renderers.flatMap((renderer, index) => [
             {
@@ -124,7 +164,7 @@ export default defineConfig<RendererOptions>({
         ...renderers.map((renderer, index) => ({
             name: `${renderer}-chromium`,
             testMatch: '*.spec.ts',
-            testIgnore: ['visual.spec.ts', 'login-throttle.spec.ts'],
+            testIgnore: ['visual.spec.ts', 'login-throttle.spec.ts', 'trace.spec.ts'],
             dependencies: [`${renderer}-setup`],
             grepInvert: excluded(renderer),
             use: { renderer, baseURL: baseURL(index) },
@@ -138,43 +178,7 @@ export default defineConfig<RendererOptions>({
         })),
     ],
     webServer: [
-        ...(server
-            ? []
-            : [
-                  {
-                      command: `exec "${forge}" reverb:start`,
-                      cwd: backend.app,
-                      port: reverbPort,
-                      env: {
-                          ...reverb,
-                          REVERB_SERVER_HOST: '127.0.0.1',
-                          REVERB_SERVER_PORT: String(reverbPort),
-                          DATABASE_URL: database(),
-                          PATH: '/usr/bin:/bin',
-                      },
-                      timeout: 60_000,
-                  },
-              ]),
-        ...(server
-            ? []
-            : renderers.map((_, index) => ({
-                  command: `"${forge}" migrate:fresh --seed --force && exec "${forge}" serve --port ${port + index} 2> "${process.env.SERVER_LOG}"`,
-                  cwd: backend.app,
-                  url: `${baseURL(index)}/admin/login`,
-                  // Without Node on its PATH, which proves that the host needs none. The seed's passwords hash with
-                  // bcrypt's fewest rounds, as Laravel's own tests hash them, so that a login takes milliseconds rather
-                  // than most of a second in a debug build: the login throttle's scenario makes its attempts within
-                  // the minute that the limit counts.
-                  env: {
-                      ...reverb,
-                      APP_URL: baseURL(index),
-                      BCRYPT_ROUNDS: '4',
-                      DATABASE_URL: database(),
-                      QUEUE_CONNECTION: 'sync',
-                      PATH: '/usr/bin:/bin',
-                  },
-                  timeout: 180_000,
-              }))),
+        ...servers,
         ...(inImage
             ? []
             : [

@@ -10,14 +10,17 @@ import {
     type FormEndpoint,
     type LiveEndpoint,
     type OptionLabels,
+    type RecordModal as Modal,
     type Resource,
     type ResourceRecord,
 } from '@halogenhq/core';
+import { RECORD_MODAL, recordModalUrl } from '@halogenhq/core/record-modal';
+import { router, usePage } from '@inertiajs/react';
 import { useEffect, useState, type ReactNode } from 'react';
-import { ConflictDialog } from '@/components/form/conflict-dialog';
 import { controlSurface } from '@/components/fields/control-state';
 import { FormRenderer } from '@/components/form/form-renderer';
 import { SubmitButton } from '@/components/submit-button';
+import { Suspense } from '@/components/suspense';
 import { Button } from '@/components/ui/button';
 import { DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import {
@@ -32,7 +35,11 @@ import { Sheet, SheetFooter, SheetHeader, SheetTitle } from '@/components/ui/she
 import { useFormStore } from '@/hooks/use-form-store';
 import { cn } from '@/lib/cn';
 import { useTranslator } from '@/lib/i18n';
+import { lazyExport } from '@/lib/lazy';
 import { modalWidth } from '@/lib/modal-width';
+
+// Loaded with the first save that another overtook.
+const ConflictDialog = lazyExport(() => import('@/components/form/conflict-dialog'), 'ConflictDialog');
 
 // The submit button that saves the record and starts the form over for the next.
 const ANOTHER = 'another';
@@ -118,6 +125,38 @@ export function RelationManagerForm({ action, readOnly = false, onClosed, ...pro
                 ))}
             </ResponsiveDialogContent>
         </ResponsiveDialog>
+    );
+}
+
+type RecordModalProps = Pick<Props, 'resource' | 'action' | 'only'> & {
+    // The list's `recordModal` prop.
+    modal: Modal;
+};
+
+// The modal under the simple resource's own URL, which the list's URL opens (`recordModalUrl`). It closes on the
+// client, dropping the modal from the list's URL and its prop.
+export function RecordModal({ resource, modal, action, only }: RecordModalProps) {
+    const { props, url } = usePage();
+    return (
+        <RelationManagerForm
+            key={modal.record ? recordKey(resource, modal.record) : ''}
+            resource={resource}
+            managerUrl={`${props.panel.path}/${resource.slug}`}
+            record={modal.record ?? undefined}
+            optionLabels={modal.optionLabels}
+            fileUrls={modal.fileUrls}
+            lockedForm={modal.lockedForm ?? undefined}
+            only={only}
+            action={action}
+            onClosed={() =>
+                router.replace({
+                    url: recordModalUrl(url),
+                    preserveState: true,
+                    preserveScroll: true,
+                    props: (current) => ({ ...current, [RECORD_MODAL]: null }),
+                })
+            }
+        />
     );
 }
 
@@ -233,11 +272,13 @@ function ManagerForm({
             </FieldGroup>
             {footer(buttons)}
             {store.conflicts.length > 0 && (
-                <ConflictDialog
-                    conflicts={store.conflicts}
-                    onResolve={store.resolveConflicts}
-                    onDismiss={store.dismissConflicts}
-                />
+                <Suspense>
+                    <ConflictDialog
+                        conflicts={store.conflicts}
+                        onResolve={store.resolveConflicts}
+                        onDismiss={store.dismissConflicts}
+                    />
+                </Suspense>
             )}
         </form>
     );

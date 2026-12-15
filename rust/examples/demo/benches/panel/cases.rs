@@ -1,11 +1,14 @@
 //! What the bench measures at each scale: the visits the staff make most, as the panel's own pages make them (Inertia
 //! visits with the asset version), and the writes that touch the most rows.
 
+use std::io::Write;
 use std::sync::atomic::Ordering;
 use std::time::{Duration, Instant};
 
 use app::admin::resources::{CommentResource, PostResource, SubscriberResource};
 use app::models::{Post, Role, Subscriber, SubscriberStatus, User};
+use flate2::Compression;
+use flate2::write::GzEncoder;
 use halogen::action::DeleteBulkAction;
 use halogen::export::MAX_ROWS;
 use halogen::table::SortDirection;
@@ -17,7 +20,7 @@ use laravel::testing::{TestRequest, TestResponse};
 use laravel::time::ToSpan;
 use laravel::{queue, storage};
 
-use crate::plans;
+use crate::plans::{self, Planner};
 use crate::report::{Case, Failed, Scale, thousands};
 use crate::seed::forge;
 use crate::{HEAP, QUERIES, Settings};
@@ -29,7 +32,13 @@ const BULK_KEYS: u64 = 50;
 /// a page at a time, and they and the callback write the parts and the file as streams.
 const QUEUED_EXPORT_HEAP_KB: usize = 16 * 1024;
 
-pub async fn run(app: &Application, settings: &Settings, rows: u64, seed_seconds: f64) -> laravel::Result<Scale> {
+pub async fn run(
+    app: &Application,
+    settings: &Settings,
+    planner: &mut Planner,
+    rows: u64,
+    seed_seconds: f64,
+) -> laravel::Result<Scale> {
     let admin = staff(Role::Admin).await?;
     let moderator = staff(Role::Moderator).await?;
     let forge = forge().await?;
@@ -49,6 +58,7 @@ pub async fn run(app: &Application, settings: &Settings, rows: u64, seed_seconds
     let panel = || app.halogen::<User>().tenant(&forge);
     let mut run = Run {
         settings,
+        planner,
         indexes: plans::Indexes::of(&settings.engine).await?,
         scale: Scale {
             rows,
@@ -130,8 +140,10 @@ pub async fn run(app: &Application, settings: &Settings, rows: u64, seed_seconds
 
     // A reader the team adds from a meetup's sign-up sheet, who confirmed there.
     let last: i64 = Subscriber::query().max(Subscriber::id).await?.unwrap_or_default();
-    let samples = run
+    let mut sent = 0;
+    let stored = run
         .measure("subscribers: store", async |sample| {
+            sent += 1;
             Ok(panel()
                 .store::<SubscriberResource>(
                     FormData::new()
@@ -143,12 +155,12 @@ pub async fn run(app: &Application, settings: &Settings, rows: u64, seed_seconds
                 .acting_as_past_challenge(&moderator))
         })
         .await
-        .map(|case| case.samples as u64);
+        .is_some();
     let added = Subscriber::query().filter(Subscriber::id.gt(last)).delete().await?;
-    if samples.is_some_and(|samples| added != samples + 1) {
+    if stored && added != sent {
         run.fail(
             "subscribers: store",
-            format!("{added} subscribers were added, one per request expected"),
+            format!("{added} subscribers were added by {sent} requests"),
         );
     }
 
@@ -205,38 +217,40 @@ pub async fn run(app: &Application, settings: &Settings, rows: u64, seed_seconds
     .await;
     // A reader's dish, searched as an editor types it, without its accents, which the full-text index folds. No seeded
     // post names it, so the case files one and takes it away after.
-    let title = "Phở Hà Nội, from the stall to the stack";
-    let pho = create!(Post {
-        publication_id: forge.id,
-        user_id: admin.id,
-        title,
-        slug: "pho-ha-noi-from-the-stall-to-the-stack",
-        excerpt: Some(title.to_owned()),
-        content: Some(format!("<p>{title}.</p>")),
-    })
-    .await?;
-    let search_pho = || {
-        visit(
-            panel()
-                .search("pho")
-                .index::<PostResource>()
-                .acting_as_past_challenge(&admin),
-        )
-    };
-    run.visit("posts: search for pho", async |_| Ok(search_pho())).await;
-    let shown = search_pho().await;
-    let found = serde_json::from_str::<serde_json::Value>(&shown.text())
-        .ok()
-        .and_then(|page| {
-            page.pointer("/props/records/data")?
-                .as_array()
-                .map(|records| records.iter().any(|record| record["id"].as_i64() == Some(pho.id)))
+    if settings.measures("posts: search for pho") {
+        let title = "Phở Hà Nội, from the stall to the stack";
+        let pho = create!(Post {
+            publication_id: forge.id,
+            user_id: admin.id,
+            title,
+            slug: "pho-ha-noi-from-the-stall-to-the-stack",
+            excerpt: Some(title.to_owned()),
+            content: Some(format!("<p>{title}.</p>")),
         })
-        .unwrap_or_default();
-    if !found {
-        run.fail("posts: search for pho", format!("didn't find \"{title}\""));
+        .await?;
+        let search_pho = || {
+            visit(
+                panel()
+                    .search("pho")
+                    .index::<PostResource>()
+                    .acting_as_past_challenge(&admin),
+            )
+        };
+        run.visit("posts: search for pho", async |_| Ok(search_pho())).await;
+        let shown = search_pho().await;
+        let found = serde_json::from_str::<serde_json::Value>(&shown.text())
+            .ok()
+            .and_then(|page| {
+                page.pointer("/props/records/data")?
+                    .as_array()
+                    .map(|records| records.iter().any(|record| record["id"].as_i64() == Some(pho.id)))
+            })
+            .unwrap_or_default();
+        if !found {
+            run.fail("posts: search for pho", format!("didn't find \"{title}\""));
+        }
+        Post::query().filter(Post::id.eq(pho.id)).delete().await?;
     }
-    Post::query().filter(Post::id.eq(pho.id)).delete().await?;
 
     // The oldest posts, on the list's last page, which the list reads from its end.
     let total = Post::query().count().await?;
@@ -371,6 +385,7 @@ async fn staff(role: Role) -> laravel::Result<User> {
 
 struct Run<'a> {
     settings: &'a Settings,
+    planner: &'a mut Planner,
     indexes: Option<plans::Indexes>,
     scale: Scale,
 }
@@ -383,8 +398,7 @@ impl Run<'_> {
         name: &str,
         request: impl AsyncFnMut(usize) -> laravel::Result<TestRequest>,
     ) -> Option<&mut Case> {
-        let case = self.sample(name, Answer::Page, request, async || Ok(())).await;
-        self.record(name, case)
+        self.case(name, Answer::Page, request, async || Ok(())).await
     }
 
     /// Measures the write or the download `name`, which the panel answers with a redirect or a file, and returns its
@@ -405,14 +419,22 @@ impl Run<'_> {
         request: impl AsyncFnMut(usize) -> laravel::Result<TestRequest>,
         then: impl AsyncFnMut() -> laravel::Result<()>,
     ) -> Option<&mut Case> {
-        let case = self.sample(name, Answer::Done, request, then).await;
-        self.record(name, case)
+        self.case(name, Answer::Done, request, then).await
     }
 
-    /// Keeps the numbers of the case `name`, and fails it when it didn't answer, or when one of its plans lacks
-    /// an index that it counts on.
-    fn record(&mut self, name: &str, case: laravel::Result<Case>) -> Option<&mut Case> {
-        match case {
+    /// Samples the case `name` when `BENCH_CASES` leaves it in, keeps its numbers, and fails it when it didn't answer,
+    /// or when one of its plans lacks an index that it counts on.
+    async fn case(
+        &mut self,
+        name: &str,
+        answer: Answer,
+        request: impl AsyncFnMut(usize) -> laravel::Result<TestRequest>,
+        then: impl AsyncFnMut() -> laravel::Result<()>,
+    ) -> Option<&mut Case> {
+        if !self.settings.measures(name) {
+            return None;
+        }
+        match self.sample(name, answer, request, then).await {
             Ok(case) => {
                 let (engine, rows, indexes) = (&self.settings.engine, self.scale.rows, self.indexes.as_ref());
                 if let Err(error) = plans::check(engine, name, rows, &case.plans, indexes) {
@@ -440,7 +462,7 @@ impl Run<'_> {
     /// and caches as a running server has them, until the case has its most samples, or at least its fewest and its
     /// time is up. Only sending the request and `then` count: `request` may write the rows the request needs first.
     async fn sample(
-        &self,
+        &mut self,
         name: &str,
         answer: Answer,
         mut request: impl AsyncFnMut(usize) -> laravel::Result<TestRequest>,
@@ -454,24 +476,35 @@ impl Run<'_> {
         } = *self.settings;
         let started = Instant::now();
         let first = request(0).await?;
-        let (response, statements) = plans::capture(async { first.await }).await;
+        let (response, statements) = self.planner.capture(async { first.await }).await?;
         check(&response, answer)?;
         then().await?;
+        // A capture that closed the connections leaves the pools cold, which only a quick request's samples would show.
+        let mut sent = 1;
+        if self.planner.reconnects() && started.elapsed() < Duration::from_secs_f64(case_seconds) {
+            check(&request(sent).await?.await, answer)?;
+            then().await?;
+            sent += 1;
+        }
 
-        let (mut times, mut queries, mut heap) = (Vec::new(), Vec::new(), Vec::new());
+        let (mut times, mut queries) = (Vec::new(), Vec::new());
+        let (mut heap, mut allocations, mut allocated) = (Vec::new(), Vec::new(), Vec::new());
         let mut payload = None;
         while times.len() < max_samples
             && (times.len() < min_samples || started.elapsed() < Duration::from_secs_f64(case_seconds))
         {
-            let request = request(times.len() + 1).await?;
+            let request = request(times.len() + sent).await?;
             QUERIES.store(0, Ordering::Relaxed);
-            let live = HEAP.start();
+            let start = HEAP.start();
             let began = Instant::now();
             let response = request.await;
             check(&response, answer)?;
             then().await?;
             times.push(began.elapsed());
-            heap.push(HEAP.peak_since(live));
+            let taken = HEAP.since(&start);
+            heap.push(taken.peak);
+            allocations.push(taken.calls);
+            allocated.push(taken.bytes);
             queries.push(QUERIES.load(Ordering::Relaxed));
             payload.get_or_insert_with(|| response.text().into_bytes());
         }
@@ -484,11 +517,14 @@ impl Run<'_> {
             p50_ms: millis(percentile(&times, 50)),
             p99_ms: millis(percentile(&times, 99)),
             queries: *percentile(&sorted(queries), 50),
+            rows_read: plans::rows_read(&statements),
             bytes: payload.len(),
-            gzip_bytes: crate::bundle::gzip_len(&payload),
+            gzip_bytes: gzip_len(&payload),
             peak_heap_kb: percentile(&sorted(heap), 50) / 1024,
+            allocations: *percentile(&sorted(allocations), 50),
+            allocated_kb: percentile(&sorted(allocated), 50) / 1024,
             rows: None,
-            plans: plans::explain(&self.settings.engine, statements).await,
+            plans: self.planner.explain(statements).await,
         })
     }
 }
@@ -532,4 +568,11 @@ fn percentile<T>(values: &[T], percent: usize) -> &T {
 
 fn millis(duration: &Duration) -> f64 {
     (duration.as_secs_f64() * 10_000.0).round() / 10.0
+}
+
+/// The size of `bytes` compressed as a server compresses them, with gzip's default level.
+fn gzip_len(bytes: &[u8]) -> usize {
+    let mut encoder = GzEncoder::new(Vec::new(), Compression::default());
+    encoder.write_all(bytes).expect("compressing into memory");
+    encoder.finish().expect("compressing into memory").len()
 }

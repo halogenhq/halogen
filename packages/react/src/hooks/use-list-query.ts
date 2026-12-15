@@ -21,10 +21,11 @@ import {
     withoutNamespace,
     type ListParams,
 } from '@halogenhq/core/table';
-import { router, usePage } from '@inertiajs/react';
+import { router } from '@inertiajs/react';
 import { announce } from '@ui-sdk/core';
 import { useEffect, useEffectEvent, useMemo, useRef, useState } from 'react';
 import { useTranslator } from '@/lib/i18n';
+import { useAuth, usePanel } from '@/lib/panel-context';
 import type { ClientTable } from '@/lib/table-features';
 
 // How long, in milliseconds, the records of the table's last visit stay before their summary is announced, so that quick
@@ -64,7 +65,8 @@ export function useListQuery({
     client,
     infinite,
 }: Options) {
-    const { panel, auth } = usePage().props;
+    const panel = usePanel();
+    const auth = useAuth();
     const t = useTranslator();
     const { search, searchColumns } = query;
     const querySearches = useMemo(() => searchesOf({ search, searchColumns }), [search, searchColumns]);

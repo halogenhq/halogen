@@ -1,0 +1,81 @@
+{
+    "$schema": "../case.schema.json",
+    "description": "A file of the renderer's bundle goes out with Brotli to a browser that accepts it, with gzip to one that accepts only gzip, and as it is to one that accepts neither, under one content type and with a Vary that keeps a cache from mixing them.",
+    "steps": [
+        {
+            "request": {
+                "method": "GET",
+                "path": "/admin/login"
+            },
+            "response": {
+                "status": 200,
+                "component": "Halogen/Auth/Login"
+            }
+        },
+        {
+            "request": {
+                "method": "GET",
+                "path": "/vendor/halogen-{renderer}/app.css",
+                "headers": {
+                    "accept-encoding": "gzip, deflate, br, zstd"
+                }
+            },
+            "response": {
+                "status": 200,
+                "headers": {
+                    "content-type": "text/css; charset=utf-8",
+                    "content-encoding": "br",
+                    "vary": "Accept-Encoding"
+                }
+            }
+        },
+        {
+            "request": {
+                "method": "GET",
+                "path": "/vendor/halogen-{renderer}/app.css",
+                "headers": {
+                    "accept-encoding": "gzip"
+                }
+            },
+            "response": {
+                "status": 200,
+                "headers": {
+                    "content-type": "text/css; charset=utf-8",
+                    "content-encoding": "gzip",
+                    "vary": "Accept-Encoding"
+                }
+            }
+        },
+        {
+            "request": {
+                "method": "GET",
+                "path": "/vendor/halogen-{renderer}/app.css",
+                "headers": {
+                    "accept-encoding": "br;q=0, gzip"
+                }
+            },
+            "response": {
+                "status": 200,
+                "headers": {
+                    "content-type": "text/css; charset=utf-8",
+                    "content-encoding": "gzip",
+                    "vary": "Accept-Encoding"
+                }
+            }
+        },
+        {
+            "request": {
+                "method": "GET",
+                "path": "/vendor/halogen-{renderer}/app.css"
+            },
+            "response": {
+                "status": 200,
+                "headers": {
+                    "content-type": "text/css; charset=utf-8",
+                    "content-encoding": null,
+                    "vary": "Accept-Encoding"
+                }
+            }
+        }
+    ]
+}

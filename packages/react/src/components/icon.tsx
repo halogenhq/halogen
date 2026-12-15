@@ -1,9 +1,9 @@
 import type { IconAlias, Icon as IconName } from '@halogenhq/core';
 import { registeredIcon } from '@halogenhq/core/registry';
-import { usePage } from '@inertiajs/react';
 import { Icon as NodeIcon, type LucideIcon, type LucideIconNode, type LucideProps } from 'lucide-react';
 import { Loading, Suspense } from '@/components/suspense';
 import { lazyExport } from '@/lib/lazy';
+import { usePanel } from '@/lib/panel-context';
 
 // Loaded on first use, since `DynamicIcon` brings the map of every icon to its chunk.
 const DynamicIcon = lazyExport(() => import('lucide-react/dynamic'), 'DynamicIcon');
@@ -50,6 +50,6 @@ export function AliasedIcon({
     fallback: Fallback,
     ...props
 }: LucideProps & { alias: IconAlias; fallback: LucideIcon }) {
-    const icon = usePage().props.panel?.icons?.[alias];
+    const icon = usePanel()?.icons?.[alias];
     return icon ? <Icon {...props} name={icon} /> : <Fallback {...props} />;
 }

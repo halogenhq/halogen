@@ -135,9 +135,9 @@ Props that read the same rows share one `sync.OnceValues`, so a partial reload o
 
 ## The root view and the renderer
 
-`views/app.html` paints the panel's layout, or the login card, before the bundle runs, from the props that `layout.Of` reads. It loads the entry's chunks from Vite's manifest, and the import map that gives every asset module the panel's one core, registry and framework.
+`views/app.html` paints the panel's layout, or the login card, before the bundle runs, from the props that `layout.Of` reads. It preloads the chunks of the entry and of the first page from Vite's manifest (`Bundle.Preloads` in `internal/bundle`), prefetches those of the panel's other pages (`Bundle.Prefetches`), and writes the import map that gives every asset module the panel's one core, registry and framework.
 
-A `Renderer` returns its `RendererBundle`: an ID, its npm package, its built files and the stubs of the generators. `Check` refuses a bundle built for another schema version, which `version.json` records. The package itself serves the files under `/vendor/halogen-<id>/`, as `react.React` does. Nothing in the module outside `react` and the examples names a UI framework, which `npm run neutrality:check` holds.
+A `Renderer` returns its `RendererBundle`: an ID, its npm package, its built files and the stubs of the generators. `Check` refuses a bundle built for another schema version, which `version.json` records. The package itself serves the files under `/vendor/halogen-<id>/`. `react.React` does so on a route of its own: a browser that accepts Brotli gets the copy that the build wrote beside a file (`bundle.Brotli`), and any other file is compressed with gzip on the request. `conformance/http/assets/` holds what both editions answer there. Nothing in the module outside `react` and the examples names a UI framework, which `npm run neutrality:check` holds.
 
 The panel's Inertia version is a hash of the bundle, its stylesheets, its theme and its asset modules.
 

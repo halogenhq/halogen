@@ -104,7 +104,7 @@ An asset module registers without importing a framework, and the import map give
 
 | Path in `packages/react/src` | What it holds |
 |---|---|
-| `app.tsx` | The Inertia app: the page's and the layout's resolve, the asset modules, the toasts, the failed visits |
+| `app.tsx` | The Inertia app: the page's resolve, the asset modules, the toasts, the failed visits |
 | `index.ts`, `css/app.css` | The host's API and stylesheet |
 | `pages/`, `layouts/` | A file per page of the contract, the panel's layout and the guests' |
 | `components/shell/` | The sidebar, the bars, the palette, the user's and the tenant's menus |
@@ -112,14 +112,14 @@ An asset module registers without importing a framework, and the import map give
 | `components/table/`, `columns/`, `filters/`, `widgets/`, `relation-managers/` | Lists, dashboards and related records |
 | `components/actions/`, `discussions/` | Actions with their modals, and a record's discussion |
 | `components/patterns/`, `components/ui/` | The shared compositions, and shadcn's registry output, unedited |
-| `hooks/`, `lib/` | Bindings of core, `registry.ts`, `http.ts`, `toast.ts`, `pages.ts`, `cn.ts` |
+| `hooks/`, `lib/` | Bindings of core, `registry.ts`, `http.ts`, `toast.ts`, `pages.ts`, `page-chunks.ts`, `cn.ts` |
 | `../preview/`, `../stubs/` | The docs' frame, and the source of the generators' templates |
 
 - **Names.** Pages are PascalCase, after their page component. Everything else is kebab-case with named exports, and pages and layouts are default exports.
-- **Pages.** `lib/pages.ts` has a loader for each `PageComponent`, and `tsc` fails without one.
-- **Lazy parts.** `lazyExport(() => import('./part'), 'Part')` of `lib/lazy.ts`, under `@/components/suspense`, never React's own `Suspense`: that boundary's fallback counts as loading, which the preview frame and the tests wait for. Mount `Loading` beside an import that no boundary covers.
+- **Pages.** `lib/pages.ts` has a loader for each `PageComponent`, and `tsc` fails without one. A page imports its layout and sets it as Inertia's `layout`, with the layout's props from its own.
+- **Lazy parts.** `lazyExport(() => import('./part'), 'Part')` of `lib/lazy.ts`, under `@/components/suspense`, never React's own `Suspense`: that boundary's fallback counts as loading, which the preview frame and the tests wait for. Mount `Loading` beside an import that no boundary covers. A part that the response names also starts before it draws ([The bundle](#the-bundle)), and its fallback has its size.
 - **JSON.** `getJson` and `useJson` of `lib/http.ts`, over core's `requestJson`, which sends the XSRF token and waits for a write in flight.
-- **Classes.** `cn` comes from `@/lib/cn`, which knows the preset's names. A name that the preset gains joins it there, and `cn.test.ts` compares the two.
+- **Classes.** One `cn`, from `@/lib/cn`, merges every class, the registry's components included, whose `cn` package the Vite configs alias to it. Its tables come from core's preset: `npm run cn:tables` writes `lib/cn-tables.gen.ts`, after any change to a name in `preset.css`. `cn.config.mjs` holds only what the preset's `@theme` can't say.
 - **Sizes.** Content follows its container (`@container`), never the window. `useIsBelow(screen)` is for what must switch with the window, as a popover that becomes a sheet on a phone.
 - **Files** split by concern near 600 lines. A module that one side loads lazily has no static import on the eager side.
 - **React Compiler** stays off.
@@ -130,10 +130,13 @@ An asset module registers without importing a framework, and the import map give
 
 The layout stays mounted across visits, with the sidebar's scroll, groups and focus.
 
-- **A page resolves** with its layout, the panel's asset modules and the code of the render hooks that paint with it. `renderHooksOn(page)` picks the hooks by page and resource.
+- **A page resolves** with the panel's asset modules and the code of the render hooks that paint with it. `renderHooksOn(page)` picks the hooks by page and resource. Its layout is an import of its own, so the manifest lists it and the backends preload it. Only the error page's is chosen as it resolves.
 - **A hook with `propsKey`** gets its props from the optional `renderHookProps`, once it scrolls into view. The heading's hooks load with the page all the same.
 - **An error page** draws in the layout for a member, and alone for a guest.
 - **A slow visit** to another page shows that page's skeleton after `SLOW_VISIT_DELAY`. `awaitsAnotherPage` leaves out prefetches, partial reloads and writes.
+- **What the pages share** has contexts of its own in `lib/panel-context.tsx`: `usePanel`, `useAuth`, `useLocale` (which `useTranslator`, `useTimeZone` and `useFormattingLocale` read) and `usePlace`. `usePage` renders its component on every response, so it is for a prop that no context holds.
+- **`PanelProvider`** provides them, in both layouts and around a page without one, and keeps the identity of what a response brings unchanged (`useKept`, over core's `keepSame`).
+- **The shell's parts** are memoized, and take what they show. `app-layout-renders.test.tsx` counts their renders.
 - **The focus** moves to the new page's heading (`use-route-focus.ts`).
 - **The sidebar** docks at the panel's breakpoint, which `use-shell-sidebar.ts` decides, since the registry's is fixed. `navigationPlace` says where the navigation goes.
 - **Sticky parts** sit at `--sticky-offset`, so that the focus is never under a bar.
@@ -188,15 +191,38 @@ Inertia's live props run over the Pusher protocol, which Reverb speaks (D28, D33
 `packages/react/vite.config.ts` builds `dist/panel`, served under `/vendor/halogen-react/`: `app.js`, `app.css`, `fonts.css`, the modules under `runtime/` that the import map shares, `version.json`, `manifest.json` and hashed assets. `writing-laravel-rust-packages` describes what the crate does with each.
 
 - **The shared modules** are core, its registry, Inertia's core and React adapter, the renderer's host API, TipTap's core and React itself. A module that a host must share joins the config and both backends' lists.
-- **Splitting** is `import()` and Rolldown's groups, with no plugin of ours. A form loads the controls that its schema has (`form/form-chunks.ts`), an icon its own drawing, and the palette, the sheets, the modals, the filters, the menus of a list and the charts load when they open or show.
-- **A preload list** grows with each chunk (P38), so a split must save more than it costs.
+- **Groups.** `codeSplitting.groups` cuts what pages share by what a page is, with no plugin of ours: `react`, the named `icons`, `app`, `base`, `form`, `panel`, `lists`, `record` and `table`. A group takes the modules that its `test` names with all that they import, except what a group above it took, so chunks import upwards alone. Login stops at `form`. A list takes `panel`, `lists` and `table` beyond `base`, and Create, Edit and View `form`, `panel` and `record`.
+- **A page's module is in no group,** since the manifest must keep its key for the backends to preload it.
+- **A module that moves between families** can make a page load a group that it has no other use for. Name it in the `test` of the highest group whose pages all use it. The page's budget shows the miss.
+- **Lazy parts** stay out of the groups: a control, an editor, a chart, a table inside a page, a dialog, a menu, a filter. A split must save more than its request costs, so a part that every page of a family draws belongs to the family.
 - **Fonts** stay files, since the policy refuses `data:` URLs.
+
+### When code loads
+
+| Code | Starts |
+|---|---|
+| The entry, the page and its layout | With the document: both backends write a `modulepreload` for each chunk of their static closure |
+| The panel's other pages | When the browser is idle, by the document's `prefetch` links |
+| The controls, charts and tables that the props name | With the page's own code: `resolve` calls `startChunks` of `lib/page-chunks.ts`, which waits for none. `form/form-chunks.ts` maps the controls |
+| An action's dialog | With the intent: `startsAction` of `actions/action-chunks.ts` starts it on pointer down and focus. Its data starts with the click |
+| An icon that the panel names | As it draws, in a chunk of its own |
+
+A part that loads on use joins the map of its kind, so that one import serves both `lazyExport` and the early start.
+
+### Compression
+
+`vite-plugin-compression2` writes a Brotli copy beside each script and stylesheet of 1 KiB or more, `app.js.br`. Both backends send it to a browser that accepts Brotli, and any other file compressed on the request. There are no gzip copies and none of the icons: they would grow the crate, which crates.io caps at 10 MB, for clients and files that gain little.
 
 ### Budgets
 
-`packages/react/package.json` holds the `size-limit` entries: the shell's, 136.9 kB, and the list page's with its table, 37.8 kB, both gzipped. `conformance/browser/posts-table.spec.ts` holds the first load of the posts list and of the login. Those files are right when a number here isn't.
+| What | Where its limit is | Who measures it |
+|---|---|---|
+| The JavaScript that a page loads before it shows, for the entry, the login, the dashboard, a list, Create, Edit and View | `packages/react/.size-limit.js`, in kB of Brotli at level 11 | `npm run size --workspace @halogenhq/react` on a build, in the `frontend` job |
+| The round trips, requests and bytes of a page of The Forge, cold and repeated | `conformance/browser/trace-budgets.ts` | The trace (`testing-halogen`) |
+| What a letter, a selection, a poll and a badge response render | `resource-form.test.tsx`, `data-table-renders.test.tsx` and `app-layout-renders.test.tsx` | `npm test` |
 
-`npm run size --workspace @halogenhq/react` measures a build. A raised limit comes with its measurement and its reason in the commit. A new chunk on the first load joins the globs.
+- A page's size counts the static closure of the entry, the page and its layout in the bundle's Vite manifest, each shared file once. It names no chunk, so a split or a renamed file needs no change there. A page joins with its component.
+- A limit goes down with the work that lowers its number. A raised one comes with its measurement and its reason in the commit.
 
 ## The copies
 
@@ -224,9 +250,11 @@ The root's `npm run check` runs the neutrality check, Knip, the generated props 
 | `npx oxfmt --check`, `npx oxlint --deny-warnings` | Format and lints, from the package's directory |
 | `eslint-plugin-better-tailwindcss` | No arbitrary value or property in a class, no two-digit offset, and `data-[selected]:` rather than `data-selected:`. A size that is missing becomes a token or a utility |
 | `eslint-plugin-jsx-a11y`, the hooks' rules | The renderer's markup and effects |
+| `no-restricted-imports` in `packages/react/.oxlintrc.json` | `cn` from `@/lib/cn`, and no `usePage` in a list's table and columns |
 | Knip (`knip.jsonc`) | Unused files, exports and dependencies of every workspace |
 | `ui:check` | `components/ui` is what the pinned shadcn CLI writes |
-| `bundle:check` | The bundle has no `data-agent-` |
+| `cn:tables` | The merge tables are what `cn` writes from the preset |
+| `bundle:check` | The bundle has its Brotli copies, and no `data-agent-` |
 | Core's `contract:types`, conformance's `case:types` | The generated types are current |
 
 `bundle:check` belongs to the agent bridge's rule, which is in `halogen-components`.
@@ -236,7 +264,8 @@ The root's `npm run check` runs the neutrality check, Knip, the generated props 
 `testing-halogen` says where a test goes. For the packages:
 
 - **Environment.** Vitest runs in Node, and a suite that needs a document starts with `// @vitest-environment jsdom`.
-- **The setup** (`packages/react/vitest.setup.ts`) gives an English page, the stubs that UI SDK's testing guide asks for, and fails on UI SDK's development warnings. A media query follows `window.innerWidth`, so mock its getter to test a phone.
+- **The setup** (`packages/react/vitest.setup.ts`) gives an English page, the stubs that UI SDK's testing guide asks for, and fails on UI SDK's development warnings. A media query follows `window.innerWidth`, so mock its getter to test a phone. A component without a `PanelProvider` above it reads the mocked page.
+- **A count of renders** takes `PageContext` and `reload` of `src/test/page.ts` for the responses and `counted` of `src/test/commits.tsx` around each part, and unmocks `@/lib/panel-context`.
 - **A shipped component** is tested for what Halogen adds: its name, value, callback and submission, the focus after it closes, and the keys that a composition changes. UI SDK tests its own parts.
 - **A core primitive** is tested with `@ui-sdk/core/testing`: pointer, keys, tab stops, state attributes, server rendering and direction.
 - **A shared pattern** has its case in `patterns/patterns.test.tsx`, and a field its own test file.

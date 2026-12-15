@@ -7,8 +7,10 @@ import { act, cleanup, fireEvent, render, screen, within } from '@testing-librar
 import { createElement, type ComponentType } from 'react';
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import translations from '@halogenhq/core/lang/en.json';
+import AppLayout from '@/layouts/app-layout';
+import AuthLayout from '@/layouts/auth-layout';
 import type { CustomPage } from '@/lib/registry';
-import type { LayoutProps } from '@/types';
+import type { PageLayout } from '@/types';
 
 // The app's entry starts Inertia as it loads: the test takes the options it starts it with, and the order of its boot.
 const boot = vi.hoisted(() => [] as string[]);
@@ -32,13 +34,24 @@ vi.mock('@halogenhq/core', async (original) => {
 type Resolve = (
     name: string,
     page: Page<SharedPageProps>,
-) => Promise<ComponentType & { layout: (props: unknown) => LayoutProps }>;
+) => Promise<ComponentType & { layout: (props: unknown) => PageLayout | PageLayout[1] }>;
 let resolve: Resolve;
+let defaultLayout: (name: string, page: unknown) => ComponentType | null | undefined;
 
 beforeAll(async () => {
     await import('@/app');
-    ({ resolve } = vi.mocked(createInertiaApp).mock.calls[0][0] as unknown as { resolve: Resolve });
+    ({ resolve, layout: defaultLayout } = vi.mocked(createInertiaApp).mock.calls[0][0] as unknown as {
+        resolve: Resolve;
+        layout: typeof defaultLayout;
+    });
 });
+
+// The props of the panel's layout, which a page's own `layout` names.
+function panelLayout(layout: PageLayout | PageLayout[1]): PageLayout[1] {
+    if (!Array.isArray(layout)) throw new Error('the page names no layout');
+    expect(layout[0]).toBe(AppLayout);
+    return layout[1];
+}
 
 const share: Action = { name: 'share-calendar', label: 'Share the calendar', requiresConfirmation: false };
 
@@ -67,7 +80,7 @@ async function hostPage(name: string, headerActions: Action[], extra: object = {
         props,
         url: '/admin/calendar',
     } as unknown as Page<SharedPageProps>);
-    const layout = component.layout(props);
+    const layout = panelLayout(component.layout(props));
     await act(async () => {
         render(<header>{layout.actions}</header>);
     });
@@ -89,6 +102,32 @@ afterEach(() => {
 describe('the app', () => {
     it('counts the requests and follows the page before Inertia starts', () => {
         expect(boot).toEqual(['trackRequests', 'followPage', 'createInertiaApp']);
+    });
+});
+
+describe("a page's layout", () => {
+    const panel = { path: '/admin', loginField: 'email', navigation: [{ label: null, items: [] }] };
+    const visit = async (component: string, props: object) => {
+        const page = { component, url: '/admin', props: { panel, translations, ...props } };
+        const { layout } = await resolve(component, page as unknown as Page<SharedPageProps>);
+        return { own: layout(page.props), fallback: defaultLayout(component, page) };
+    };
+
+    it('is the one that the page imports', async () => {
+        const { own: login } = await visit('Halogen/Auth/Login', { form: { components: [] } });
+        expect(login).toEqual([AuthLayout, expect.objectContaining({ title: 'Log in to your account' })]);
+
+        const { own: activity } = await visit('Halogen/Activity/Index', { resource: { navigationLabel: 'Activity' } });
+        expect(activity).toEqual([AppLayout, { title: 'Activity' }]);
+    });
+
+    it("is the panel's on a member's error page, and none on anyone else's", async () => {
+        const error = { status: 404, message: '' };
+        const { own, fallback } = await visit('Halogen/Error', { error, auth: { user: { name: 'Ada' } } });
+        expect(own).toMatchObject({ title: 'Not found' });
+        expect(fallback).toBe(AppLayout);
+
+        expect((await visit('Halogen/Error', { error, auth: { user: null } })).fallback).toBeNull();
     });
 });
 
@@ -157,7 +196,7 @@ describe("a host's page that doesn't render", () => {
             url: '/admin/calendar',
         } as unknown as Page<SharedPageProps>);
         render(<Component />);
-        return Component.layout(props);
+        return panelLayout(Component.layout(props));
     }
 
     it('is the panel’s error page, which names the page and the asset module that failed to load', async () => {

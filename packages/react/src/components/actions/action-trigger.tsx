@@ -10,9 +10,10 @@ import {
     isPanelUrl,
     pathOf,
 } from '@halogenhq/core';
-import { Link, usePage } from '@inertiajs/react';
+import { Link } from '@inertiajs/react';
 import { LoaderCircleIcon } from 'lucide-react';
 import { createContext, use, useId, type ReactNode } from 'react';
+import { startsAction } from '@/components/actions/action-chunks';
 import { ActionIcon, actionLabel, builtinName } from '@/components/actions/builtin-actions';
 import { ActionButton, type ActionButtonProps } from '@/components/patterns/action-button';
 import { DropdownMenuItem } from '@/components/ui/dropdown-menu';
@@ -20,6 +21,7 @@ import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
 import { cn } from '@/lib/cn';
 import { useTranslator } from '@/lib/i18n';
+import { usePanel } from '@/lib/panel-context';
 
 type TriggerProps = {
     action: Action;
@@ -154,7 +156,7 @@ export function ActionTrigger({
     inline,
     hint,
 }: TriggerProps) {
-    const { panel } = usePage().props;
+    const panel = usePanel();
     const t = useTranslator();
     const container = use(PopupContainer) ?? undefined;
     const shown = onRecord(schema, state);
@@ -199,6 +201,7 @@ export function ActionTrigger({
                 disabled={state.disabled === true || running}
                 focusableWhenDisabled
                 aria-busy={running || undefined}
+                {...startsAction(schema)}
                 onClick={(event) => onRun(event.currentTarget)}
             >
                 {content}
@@ -265,7 +268,7 @@ type MenuItemProps = Omit<TriggerProps, 'view' | 'onRun'> & {
 };
 
 export function ActionMenuItem({ action: schema, state, running, onRun, bulk }: MenuItemProps) {
-    const { panel } = usePage().props;
+    const panel = usePanel();
     const t = useTranslator();
     const action = onRecord(schema, state);
     const content = (
@@ -297,6 +300,7 @@ export function ActionMenuItem({ action: schema, state, running, onRun, bulk }: 
             variant={variant}
             className={className}
             disabled={state.disabled === true || running}
+            {...startsAction(schema)}
             onSelect={onRun}
         >
             {content}

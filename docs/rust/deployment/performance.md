@@ -67,11 +67,13 @@ The cache key accounts for widget type, filters, user, location, table query and
 
 ## Use the panel's asset caching and compression
 
-Keep authenticated pages out of shared proxy caches. Content-hashed chunks, fonts and icons have a one-year immutable cache. Fixed-name entries and shared modules need the matching hash query for immutable caching. Otherwise they use `no-cache`.
+Keep authenticated pages out of shared proxy caches. Content-hashed chunks, fonts and icons have a one-year immutable cache. Fixed-name entries and shared modules need the matching hash query for immutable caching. Otherwise they use `no-cache`, and a browser that has the file asks with its `ETag` and gets a 304.
 
-Eligible HTML, Inertia responses and assets use Brotli or gzip. The compressor skips known bodies under 32 bytes, gRPC, event streams, non-SVG images and CSV, including streamed exports. An outer layer skips already compressed responses.
+The renderer's scripts and stylesheets arrive compressed with Brotli at its highest level, which its build ran once, so the server sends them without compressing. A browser that doesn't accept Brotli gets them with gzip, compressed on the request. Both carry `Vary: Accept-Encoding`, so a CDN in front of the panel can hold each encoding. Let it pass `Accept-Encoding` through.
 
-Keep optional controls in dynamic imports. Modal forms load on opening. The renderer's gzip limits are 135.6 kB for the shell, 36 kB for the reference posts page and table, and 357.8 kB for the full first load. These file groups can include chunks loaded later. Use browser requests to measure your own page.
+Eligible HTML and Inertia responses use Brotli or gzip on each request. The compressor skips known bodies under 32 bytes, gRPC, event streams, non-SVG images, fonts and CSV, including streamed exports. It leaves a response that has a `Content-Encoding` alone, as does an outer layer.
+
+The first page's code loads beside the bundle's script, and the browser [fetches the other pages' when it's idle](../panels/layout.md#understand-the-first-paint). Keep your own optional controls in dynamic imports, so that they load with the first page that has one. The renderer's [size budgets](../concepts/performance.md#browser-loading-and-budgets) cover what each page loads before it shows. Use browser requests to measure your own page.
 
 ## See also
 

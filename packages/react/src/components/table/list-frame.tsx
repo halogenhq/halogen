@@ -17,6 +17,7 @@ type Props = {
     resource: Resource;
     embedded: boolean;
     savedViews: SavedViews | null | undefined;
+    url: string;
     onLayout: (layout: TableLayout) => void;
     // The query's tab, or the table's default, or its first.
     tab: string | undefined;
@@ -34,6 +35,7 @@ export function ListFrame({
     resource,
     embedded,
     savedViews,
+    url,
     onLayout,
     tab,
     tabCounts,
@@ -64,7 +66,7 @@ export function ListFrame({
         <div data-halogen-table="" className="@container/list flex min-w-0 flex-col gap-4">
             {savedViews && (
                 <Suspense>
-                    <SavedViewLayout views={savedViews} onLayout={onLayout} />
+                    <SavedViewLayout views={savedViews} url={url} onLayout={onLayout} />
                 </Suspense>
             )}
             {(heading || resource.table.description) && (

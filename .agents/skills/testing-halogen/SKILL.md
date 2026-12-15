@@ -55,12 +55,13 @@ An agent runs the targeted check of the files it changed: a formatter, a linter,
 | `go-lint` | In `go/`, Go Shop, the Go Forge and its Redirects: `gofmt -l .`, `go generate ./schema` with no change, `go mod tidy -diff`, golangci-lint and govulncheck, as `go tool -modfile=<go/tools/go.mod>` |
 | `go-test` | `go test ./...` in each module, the applications on SQLite and PostgreSQL 18 |
 | `docs` | lychee offline, and `cargo test -p halogen-shop --test docs_pages` |
-| `e2e` | The browser suite, when the pull request carries the `e2e` label |
+| `e2e` | The browser suite and its trace, when the pull request carries the `e2e` label |
 
 Read `ci.yml` for the exact flags. The other workflows:
 
 - **`full.yml`**, nightly and on each push to a release branch: every engine of D41, each framework's latest release and its `0.x` branch, the browser suite on every engine with WebKit, the MSRV, the plugin templates, the skeleton with Halogen installed, `npm audit` and the links on the web.
-- **`bench.yml`**, weekly and by hand: each engine's report against its previous passing one, failing past the tolerances of `rust/examples/demo/benches/panel/report.rs`. After an intended cost, a dispatch with `compare` off makes the next baseline.
+- **`bench.yml`**, weekly and by hand: the Rust edition's bench on every engine and the Go edition's, with the same cases and rows, on PostgreSQL and SQLite. Each report is compared with the previous passing one of its edition and engine, and the run fails when queries or sizes grew past the tolerances of `rust/examples/demo/benches/panel/report.rs` or `go/examples/demo/bench/report_test.go`. Times are reported and never fail it. After an intended cost, a dispatch with `compare` off makes the next baseline. Its `profile` jobs put the functions behind the list's and the bell's CPU time and allocations in the summary. A case added to one edition's bench goes into the other's under the same name.
+- **`trace.yml`**, by hand on any branch: the browser suite's trace alone, whose tables and JSON files compare two commits.
 - **`snapshots.yml`**, on the `update snapshots` label: retakes the screenshots that differ and commits them to the branch.
 
 `rust-test` installs cargo-nextest, and the lints cargo-deny and cargo-machete, at the versions that `ci.yml` pins. Go's tools are in `go/tools/go.mod`.
@@ -119,7 +120,7 @@ A corpus file that a language neither builds nor lists fails the run. When a bui
 A case is `conformance/http/<area>/<name>.json`, in the format of `conformance/http/case.schema.json`. Write the expected values from the contract first, then run both editions.
 
 - **The case** has a `description`, a `persona` (a value of The Forge's `Role`, or nobody for a guest), an `env` that the application starts with, and ordered `steps`.
-- **A request** has a `method` and a `path`, and what it needs of `query`, `headers`, `from`, `json` or `form`, `files`, `inertia`, `version`, `partial`, `followRedirects` and a `persona` of its own.
+- **A request** has a `method` and a `path`, in which `{renderer}` stands for the ID of the renderer that drew the case's last page, and what it needs of `query`, `headers`, `from`, `json` or `form`, `files`, `inertia`, `version`, `partial`, `followRedirects` and a `persona` of its own.
 - **A response** has a `status` and what matters of `headers`, `redirect`, `component`, `props`, `flash`, `errors` and `json`. `"$any"` matches any value, `"$etc": true` allows more keys, a `null` header is absent, and everything else matches exactly.
 - **A difference on purpose** is the response's `rust` or `go`, with `replace` and a `note`.
 

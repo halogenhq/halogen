@@ -188,7 +188,7 @@ Use `userStorageKey(name, owner, path)` to scope a preference to a user, tenant 
 
 Storage can refuse a write. Keep the current value in your component so it lasts through the visit.
 
-Drafts use Inertia's remembered history state. Use `formDraftKey(slug, key?)` with `rememberDraft` and `restoreDraft`. Restoration checks the record version. Import `discussionDraftKey(url)` from `@halogenhq/core/discussions` for a discussion's draft.
+Drafts use Inertia's remembered history state. Pass `formDraftKey(slug, key?)` as the form session's `draftKey`, and it remembers the unsaved values half a second after the last change, before a visit and when the page becomes hidden. Read them with `restoreDraft`, which checks the record version, and forget them with `rememberDraft(key, fields, null, version)`. Import `discussionDraftKey(url)` from `@halogenhq/core/discussions` for a discussion's draft.
 
 ## The renderer's kit
 
@@ -206,7 +206,7 @@ Import these subpaths from `@halogenhq/core` with the feature that needs them.
 
 | Entry | Purpose |
 |---|---|
-| `./form-session` | Run a form's values, validation, live updates, conflicts and save with `createFormSession` |
+| `./form-session` | Run a form's values, validation, live updates, drafts, autosave, conflicts and save with `createFormSession` |
 | `./grid` | Turn a schema's responsive columns and spans into grid classes with `gridColumns`, `tracks` and `gridItem`, and lay out choices with `choiceLayout` |
 | `./date-time` | Convert a date and time picker's value between the wire and the panel's time zone with `partsOf` and `wireOf`, and list its `steppedTimes` |
 | `./number-input` | Read plain digits with `readNumber(text)` or localized input with `readNumber(text, locale, currency?)`. Display values with `numberInputText` and `currencyAffix`. |

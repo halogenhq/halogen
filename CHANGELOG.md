@@ -4,6 +4,27 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+### Added
+
+- `@halogenhq/core` exports `keepSame`, which keeps the identity of the values that a response brings unchanged.
+- A renderer's bundle can hold a Brotli copy beside a file, such as `app.js.br`, which a browser that accepts Brotli gets. The React renderer ships one for each script and stylesheet from 1 KiB.
+- The first page prefetches the code of the panel's other pages.
+- `{renderer}` in the path of an HTTP case is the ID of the renderer that drew the case's last page.
+
+### Changed
+
+- A form's draft is kept when typing pauses, before a visit and when the page becomes hidden, where each keystroke wrote it.
+- A list renders a row, with the host's columns in it, when its record, its actions or its columns change, and not with every response.
+- The React renderer's bundle is cut by page, so a page's first load fetches a few chunks where it fetched over a hundred. A page's layout loads beside it, its controls, charts and tables as it resolves, and an action's dialog from pointer down or focus.
+- `className` on a primitive of `@halogenhq/react` replaces the primitive's own class when it has one of the preset's names, as `h-control` does `h-8`.
+- The renderer's files have a weak `ETag` and `Vary: Accept-Encoding`, and a conditional request gets a 304 in both editions.
+- The form session keeps the draft under `draftKey` and autosaves after `autosave.delay`, options that `useFormStore` takes too. `FormStore.autosave` is the last autosave's status, where it was a function.
+
+### Fixed
+
+- A search, a filter or a tab that follows "select every matching record" leaves none of its rows selected.
+- An action that opens after another shows none of what the first read of its record.
+
 ## [0.4.0] - 2026-12-16
 
 [Upgrade to 0.4](https://halogenhq.dev/rust/docs/0.x/upgrade/0-4).

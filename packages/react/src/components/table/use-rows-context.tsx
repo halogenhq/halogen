@@ -15,25 +15,37 @@ import type { Row } from '@tanstack/react-table';
 import { useLayoutEffect, useMemo, useRef } from 'react';
 import { actionsOf } from '@/components/actions/action-group-menu';
 import type { ActionRunner } from '@/components/actions/action-runner';
-import { isShown, recordActionRun, RowActions, rowSlots } from '@/components/actions/record-actions';
+import {
+    actionUrl,
+    isShown,
+    recordActionRun,
+    RowActions,
+    rowSlots,
+    type SelectedRecords,
+} from '@/components/actions/record-actions';
 import { RenderHook } from '@/components/render-hook';
 import {
     forwardToRowLink,
     isRowClick,
     recordColor,
-    recordLinkColumn,
+    WithSelected,
     type RowsContextValue,
+    type RowState,
 } from '@/components/table/data-table-cells';
 import type { EmbeddedTable } from '@/components/table/data-table';
 import type { RowRules } from '@/components/table/use-row-target';
 import type { useRowExpansion } from '@/components/table/use-row-expansion';
-import type { BulkSelection } from '@/hooks/use-bulk-selection';
+import type { BulkSelection, SelectionTable } from '@/hooks/use-bulk-selection';
 import { useTranslator } from '@/lib/i18n';
 import type { ListFeatures } from '@/lib/table-features';
 
 const ROW_ACTIONS_LABELED_FROM: ContainerSize = '4xl';
 
 const NO_STATES: RecordActionStates[string] = {};
+
+type ListRow = Row<ListFeatures, ResourceRecord>;
+
+export type RowStateOf = (row: ListRow) => RowState;
 
 type Options = {
     resource: Resource;
@@ -44,8 +56,9 @@ type Options = {
     panelPath: string;
     embedded?: EmbeddedTable;
     runner: ActionRunner;
+    table: SelectionTable;
     selection: BulkSelection;
-    shownRows: Row<ListFeatures, ResourceRecord>[];
+    shownRows: ListRow[];
     linkColumns: string[];
     title: string | undefined;
     // A card's links take the focus themselves, since a card has no row to take it.
@@ -54,12 +67,15 @@ type Options = {
     rules: RowRules;
     expansion: ReturnType<typeof useRowExpansion>;
     hasRowHooks: boolean;
+    // The rows move by their handles, and set what a click on them does aside.
+    reordering: boolean;
     // Previews the record whose route key is given in the View modal.
     onPreview: (key: string) => void;
 };
 
-// What the rows' cells read of a visit's records, which keeps its identity while they stay, so that the rows a render
-// leaves as they were don't render again. What the rows only call as the user acts reads the latest render's.
+// What a list's rows share, which keeps its identity while a visit changes the records alone, and what each row shows
+// of its record, which the row compares with what it showed. What the rows only call as the user acts reads the latest
+// render's.
 export function useRowsContext({
     resource,
     records,
@@ -69,6 +85,7 @@ export function useRowsContext({
     panelPath,
     embedded,
     runner,
+    table,
     selection,
     shownRows,
     linkColumns,
@@ -78,18 +95,38 @@ export function useRowsContext({
     rules,
     expansion,
     hasRowHooks,
+    reordering,
     onPreview,
-}: Options): RowsContextValue {
+}: Options): { rows: RowsContextValue; stateOf: RowStateOf } {
     const t = useTranslator();
-    const latest = useRef({ run: runner.run, toggle: selection.toggle, onPreview, versions: recordVersions });
+    const runnerFor = (record: ResourceRecord) => embedded?.runnerFor(record) ?? runner;
+    const current = { runnerFor, selection, shownRows, onPreview, versions: recordVersions };
+    const latest = useRef(current);
     useLayoutEffect(() => {
-        latest.current = { run: runner.run, toggle: selection.toggle, onPreview, versions: recordVersions };
+        latest.current = current;
     });
-    // The rows' own runner keeps its identity while the action that spins stays.
-    const rowRunner = useMemo<ActionRunner>(
-        () => ({ run: (...args) => latest.current.run(...args), running: runner.running, modal: null }),
-        [runner.running],
-    );
+
+    const tableActions = useMemo(() => actionsOf(resource.table.recordActions), [resource.table.recordActions]);
+    const stateOf = (row: ListRow): RowState => {
+        const record = row.original;
+        const url = embedded?.recordUrl(record) ?? recordUrl(base, resource, record);
+        const actions = (!reordering && recordActions[row.id]) || NO_STATES;
+        const canSelect = row.getCanSelect();
+        const { running } = runnerFor(record);
+        return {
+            key: row.id,
+            record,
+            url,
+            target: reordering ? null : rules.rowTarget(record),
+            actions,
+            running: tableActions.some((action) => actionUrl(action, actions, url) === running) ? running : null,
+            canSelect,
+            canUpdate: !reordering && !embedded && resource.table.readOnly !== true && rules.allows(record, 'update'),
+            clicks: !reordering && rules.clicks(record, canSelect),
+            expanded: !!expansion.expanded[row.id],
+        };
+    };
+
     // A row's actions with an icon show it alone, with their label as its name and tooltip, until the table is as wide
     // as `ROW_ACTIONS_LABELED_FROM`, unless they set where their labels show themselves.
     const rowItems = useMemo(
@@ -101,133 +138,121 @@ export function useRowsContext({
     );
     // The rows' actions take the same slots on every row, which a slot keeps that any row of the page fills. Edit and
     // View only show inline where no row opens its record, as in a table without a record URL.
-    const rowsOpenRecords = useMemo(
-        () => records.data.some((record) => rules.rowTarget(record) !== null),
-        [records, rules],
-    );
+    const rowsOpenRecords = records.data.some((record) => rules.rowTarget(record) !== null);
     const slots = useMemo(() => rowSlots(rowItems, rowsOpenRecords), [rowItems, rowsOpenRecords]);
-    const reserved = useMemo(() => {
-        const fills = (item: ActionItem | undefined) =>
-            !!item && records.data.some((record) => isShown(item, recordActions[rules.key(record)] ?? NO_STATES));
-        return { primary: fills(slots.primary), menu: fills(slots.menu) };
-    }, [slots, records, recordActions, rules]);
-    const { rowSelection } = selection;
+    const fills = (item: ActionItem | undefined) =>
+        !!item && records.data.some((record) => isShown(item, recordActions[rules.key(record)] ?? NO_STATES));
+    const hasPrimary = fills(slots.primary);
+    const hasMenu = fills(slots.menu);
     const { expands, expandToggle, expansion: expansionOf, toggleExpanded } = expansion;
+    const tableProp = embedded?.prop;
+    const selectedRows = table.atoms.rowSelection;
 
-    return useMemo(() => {
-        const { key, allows, clicks } = rules;
-        const selected = Object.keys(rowSelection).filter((id) => rowSelection[id]);
-        const runnerFor = (record: ResourceRecord) => embedded?.runnerFor(record) ?? rowRunner;
-        const recordUrlOf = (record: ResourceRecord) =>
-            embedded?.recordUrl(record) ?? recordUrl(base, resource, record);
-        const tableActions = actionsOf(resource.table.recordActions);
-        const rowsByKey = new Map(shownRows.map((row) => [row.id, row]));
+    const rows = useMemo((): RowsContextValue => {
+        const runnerOf = ({ record, running }: RowState): ActionRunner => ({
+            run: (...args) => latest.current.runnerFor(record).run(...args),
+            running,
+            modal: null,
+        });
+        const runOf = (row: RowState, selected?: SelectedRecords) => ({
+            states: row.actions,
+            resource,
+            record: row.record,
+            recordUrl: row.url,
+            runner: runnerOf(row),
+            selected,
+            tableProp,
+        });
+        const toggleRow = (key: string) => latest.current.selection.toggleRow(key);
+        const readsSelection = tableActions.some((action) => action.selectedRecordsField);
         const recordClick = resource.table.recordClick ?? 'page';
         return {
-            target: rules.rowTarget,
-            selectRow: (id, checked, range) =>
-                latest.current.toggle(
-                    id,
-                    checked,
+            selection: selectedRows,
+            selectRow: (key, isSelected, range) =>
+                latest.current.selection.toggle(
+                    key,
+                    isSelected,
                     range,
-                    shownRows.filter((row) => row.getCanSelect()).map((row) => row.id),
+                    latest.current.shownRows.filter((row) => row.getCanSelect()).map((row) => row.id),
                 ),
-            linkColumn: (record) => recordLinkColumn(linkColumns, record),
+            toggleRow,
+            selectPage: (isSelected) => latest.current.selection.togglePage(isSelected),
+            linkColumns,
             title,
             panelPath,
             focusableLinks: cards,
             newTab: resource.table.openRecordUrlInNewTab === true,
-            columnAction: (record, name) => {
+            columnAction: (row, name, selected) => {
                 const action = tableActions.find((candidate) => candidate.name === name);
                 const { states, run } = recordActionRun(
-                    {
-                        items: resource.table.recordActions,
-                        states: recordActions[key(record)] ?? NO_STATES,
-                        resource,
-                        record,
-                        recordUrl: recordUrlOf(record),
-                        runner: runnerFor(record),
-                        selected,
-                        tableProp: embedded?.prop,
-                    },
+                    { items: resource.table.recordActions, ...runOf(row, selected) },
                     t,
                 );
                 if (!action || !states[name] || states[name].disabled) return null;
                 return { label: action.label, run: (trigger) => run(action, trigger) };
             },
-            edit: (record, column) => {
-                if (embedded || resource.table.readOnly === true || !allows(record, 'update')) return null;
-                if (cellState(record, column.name)?.disabled === true) return null;
-                const rowKey = key(record);
+            readsSelection: (name) => !!tableActions.find((action) => action.name === name)?.selectedRecordsField,
+            edit: (row, column) => {
+                if (!row.canUpdate || cellState(row.record, column.name)?.disabled === true) return null;
                 return {
-                    url: `${recordUrl(base, resource, record)}/columns/${encodeURIComponent(column.name)}`,
+                    url: `${row.url}/columns/${encodeURIComponent(column.name)}`,
                     optionsUrl: `${base}/columns/${encodeURIComponent(column.name)}/options`,
                     slug: resource.slug,
                     keyName: resource.recordRouteKeyName,
-                    key: rowKey,
+                    key: row.key,
                     // A write that waited for another sends the version that the latest visit brought.
-                    version: () => latest.current.versions[rowKey],
+                    version: () => latest.current.versions[row.key],
                     // A reload of every page that the list joined would lose its scroll, so the write reloads its row.
                     only: infinite ? ROW_PROPS : undefined,
                 };
             },
             expandToggle,
-            actions: (record, inline) => {
-                const actions = (
+            actions: (row, inline) => {
+                const shown = (selected?: SelectedRecords) => (
                     <RowActions
                         items={rowItems}
-                        states={recordActions[key(record)] ?? NO_STATES}
-                        resource={resource}
-                        record={record}
-                        recordUrl={recordUrlOf(record)}
-                        runner={runnerFor(record)}
+                        {...runOf(row, selected)}
                         view="link"
                         slots={slots}
-                        reserved={reserved}
-                        selected={selected}
-                        tableProp={embedded?.prop}
+                        reserved={{ primary: hasPrimary, menu: hasMenu }}
                         inline={inline}
                     />
                 );
+                const actions = readsSelection ? <WithSelected>{shown}</WithSelected> : shown();
                 if (!hasRowHooks) return actions;
                 return (
                     <div className="flex items-center justify-end gap-3">
-                        <RenderHook hook="tableRecordActionsBefore" recordKey={key(record)} />
+                        <RenderHook hook="tableRecordActionsBefore" recordKey={row.key} />
                         {actions}
-                        <RenderHook hook="tableRecordActionsAfter" recordKey={key(record)} />
+                        <RenderHook hook="tableRecordActionsAfter" recordKey={row.key} />
                     </div>
                 );
             },
             expands,
             expansion: expansionOf,
-            row: (record) => rowsByKey.get(key(record)),
             tint: (record, index) => {
                 const color = recordColor(record);
                 if (color) return colorClass(color, 'tint');
                 return resource.table.striped && index % 2 === 1 ? 'bg-inset' : undefined;
             },
-            clicks,
-            click: (event, record, toggleSelected) => {
+            click: (event, row) => {
                 if (recordClick === 'page') return forwardToRowLink(event);
-                if (event.type !== 'click' || !isRowClick(event) || !clicks(record, true)) return;
-                if (recordClick === 'select') toggleSelected();
-                else if (recordClick === 'expand') toggleExpanded(key(record));
-                else latest.current.onPreview(key(record));
+                if (event.type !== 'click' || !isRowClick(event) || !row.clicks) return;
+                if (recordClick === 'select') toggleRow(row.key);
+                else if (recordClick === 'expand') toggleExpanded(row.key);
+                else latest.current.onPreview(row.key);
             },
         };
     }, [
-        rules,
-        rowSelection,
-        embedded,
-        rowRunner,
-        base,
+        selectedRows,
         resource,
-        shownRows,
+        tableActions,
+        tableProp,
+        base,
         linkColumns,
         title,
         panelPath,
         cards,
-        recordActions,
         t,
         infinite,
         expands,
@@ -236,7 +261,9 @@ export function useRowsContext({
         toggleExpanded,
         rowItems,
         slots,
-        reserved,
+        hasPrimary,
+        hasMenu,
         hasRowHooks,
     ]);
+    return { rows, stateOf };
 }

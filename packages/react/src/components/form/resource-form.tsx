@@ -2,17 +2,15 @@ import {
     formDraftKey,
     failed,
     isBuiltin,
-    isLayout,
-    MAX_WIDTHS,
     recordKey,
     recordUrl,
     rememberDraft,
     resourceCacheTag,
     restoreDraft,
+    shownFields,
     type ActionsEndpoint,
     type Component,
     type FileUrls,
-    type Form,
     type FormEndpoint,
     type LiveEndpoint,
     type OptionLabels,
@@ -22,16 +20,16 @@ import {
 } from '@halogenhq/core';
 import { Link, usePage } from '@inertiajs/react';
 import { useEffect, useEffectEvent, useMemo, useRef, useState } from 'react';
-import { ConflictDialog } from '@/components/form/conflict-dialog';
 import { controlSurface } from '@/components/fields/control-state';
-import { FormActionsBar, type AutosaveStatus } from '@/components/form/form-actions-bar';
+import { FormActionsBar } from '@/components/form/form-actions-bar';
 import { FormRenderer } from '@/components/form/form-renderer';
 import { Banner } from '@/components/patterns/banner';
-import { WizardActions } from '@/components/layouts/wizard';
+import { hasWizard, WizardActions } from '@/components/layouts/wizard-actions';
 import { LiveFieldsContext, RecordPresence, type LiveFields } from '@/components/presence-avatars';
 import { RecordChangedBanner } from '@/components/record-changed-banner';
 import { RenderHook } from '@/components/render-hook';
 import { SubmitButton } from '@/components/submit-button';
+import { Suspense } from '@/components/suspense';
 import { Button } from '@/components/ui/button';
 import { fieldOf, useFieldFocus } from '@/hooks/use-field-focus';
 import { useFormStore } from '@/hooks/use-form-store';
@@ -39,7 +37,13 @@ import { useKeyBindings } from '@/hooks/use-key-bindings';
 import { useLiveRecord } from '@/hooks/use-live-record';
 import { useUnsavedChanges } from '@/hooks/use-unsaved-changes';
 import { cn } from '@/lib/cn';
+import { formWidth } from '@/lib/form-width';
 import { useTranslator } from '@/lib/i18n';
+import { lazyExport } from '@/lib/lazy';
+import { usePanel } from '@/lib/panel-context';
+
+// Loaded with the first save that another overtook.
+const ConflictDialog = lazyExport(() => import('@/components/form/conflict-dialog'), 'ConflictDialog');
 
 type Props = {
     resource: Resource;
@@ -56,11 +60,11 @@ type Props = {
 const ANOTHER = 'another';
 
 // A locked form, whose record the server refuses to save, shows no save button, binds no shortcut, never autosaves and
-// validates nothing, so that its wizard moves between steps freely. A failed autosave waits for the user's next change
-// before it tries again. A collaborative field's edits start no autosave: its shared draft keeps them, and only a save
-// publishes them. A save that the network fails goes again once when the browser is back online, which the record's
-// version keeps from overwriting a later save. A live form tells the others the field that its user is in, never its
-// value, and another user's save reloads the record alone, whose changes go into the fields that the user left alone.
+// validates nothing, so that its wizard moves between steps freely. A collaborative field's edits start no autosave: its
+// shared draft keeps them, and only a save publishes them. A save that the network fails goes again once when the
+// browser is back online, which the record's version keeps from overwriting a later save. A live form tells the others
+// the field that its user is in, never its value, and another user's save reloads the record alone, whose changes go
+// into the fields that the user left alone.
 export function ResourceForm(props: Props) {
     // Discarding a draft starts the form over, from the record's values.
     const [restarts, setRestarts] = useState(0);
@@ -77,7 +81,7 @@ function DraftedForm({
     onDiscard,
 }: Props & { onDiscard: () => void }) {
     const page = usePage();
-    const { panel } = page.props;
+    const panel = usePanel();
     const t = useTranslator();
     const base = `${panel.path}/${resource.slug}`;
     const invalidateCacheTags = resourceCacheTag(resource.slug);
@@ -103,6 +107,15 @@ function DraftedForm({
     const key = formDraftKey(resource.slug, record && recordKey(resource, record));
     const [draft] = useState(() => restoreDraft(key, record?.version));
     const locked = !!resource.form.locked;
+    const delay = record && !locked ? resource.autosave : undefined;
+    const channel = record ? (page.props as { presence?: string | null }).presence : undefined;
+    // The fields whose value is a shared document's, as a collaborative editor's is in a live form of a panel that
+    // broadcasts.
+    const isShared = !!channel && !!panel.broadcasting;
+    const shared = useMemo(
+        () => new Set(isShared ? collaborativeFields(resource.form.components) : []),
+        [isShared, resource.form.components],
+    );
     // A locked record takes no save, so its form validates nothing either, and its wizard moves freely between steps.
     const store = useFormStore({
         components: resource.form.components,
@@ -112,9 +125,10 @@ function DraftedForm({
         live,
         actions,
         draft,
+        draftKey: key,
+        autosave: delay === undefined ? undefined : { delay, except: shared },
     });
     useUnsavedChanges(store.isDirty);
-    const channel = record ? (page.props as { presence?: string | null }).presence : undefined;
     const presence = useFieldFocus(panel.broadcasting, channel, store.fields);
     const change = useLiveRecord(store, resource.slug, presence);
     const [reviewing, setReviewing] = useState(false);
@@ -134,58 +148,6 @@ function DraftedForm({
     const [submitter, setSubmitter] = useState<HTMLElement | null>(null);
     const save = useRef<HTMLButtonElement>(null);
     const wizard = hasWizard(resource.form.components);
-    const [autosave, setAutosave] = useState<AutosaveStatus | null>(null);
-
-    // A running save forgets the draft, and one that fails, which leaves the form dirty, remembers it again. A visit
-    // that stays on the page, such as the sidebar's badges or a tab written to the URL, writes the remembered state it
-    // read before it landed, which may hold a draft since saved or discarded, so after each new page the draft is
-    // remembered again, or forgotten again.
-    const unsaved = store.isDirty && !store.processing;
-    useEffect(() => {
-        if (!unsaved && !restoreDraft(key, record?.version)) return;
-        rememberDraft(key, store.fields, unsaved ? store.values : null, record?.version);
-    }, [unsaved, store.fields, store.values, key, record?.version, page]);
-
-    const delay = record && !locked ? (resource.autosave ?? undefined) : undefined;
-    // The fields whose value is a shared document's, as a collaborative editor's is in a live form of a panel that
-    // broadcasts, and the changes of the others, which each start the autosave's delay again.
-    const shared = useMemo(
-        () =>
-            new Set(
-                channel && panel.broadcasting
-                    ? store.fields.flatMap((field) =>
-                          isBuiltin(field) && field.component === 'RichEditor' && field.collaborative
-                              ? [field.name]
-                              : [],
-                      )
-                    : [],
-            ),
-        [channel, panel.broadcasting, store.fields],
-    );
-    const [changes, setChanges] = useState(0);
-    const seen = useRef(store.values);
-    useEffect(() => {
-        const before = seen.current;
-        seen.current = store.values;
-        const names = new Set([...Object.keys(before), ...Object.keys(store.values)]);
-        if ([...names].some((name) => !shared.has(name) && before[name] !== store.values[name])) {
-            setChanges((count) => count + 1);
-        }
-    }, [store.values, shared]);
-    // Reads the store as it is when the delay ends, rather than when the change that started it was made.
-    const saveOnItsOwn = useEffectEvent(() => {
-        if (!store.autosave || !store.isDirty || store.processing || store.uploading) return;
-        if (store.conflicts.length > 0) return;
-        setAutosave('saving');
-        store.autosave((saved) => setAutosave(saved ? 'saved' : 'failed'));
-    });
-    // Only a change on the page starts the delay: neither the form as it opens, a draft that it restored among them,
-    // nor a shared document's edits, which would otherwise reach the record once the delay since the form opened ends.
-    useEffect(() => {
-        if (delay === undefined || changes === 0) return;
-        const timer = setTimeout(() => saveOnItsOwn(), delay);
-        return () => clearTimeout(timer);
-    }, [delay, changes]);
 
     useKeyBindings(
         wizard || locked
@@ -211,7 +173,7 @@ function DraftedForm({
     }, [offline]);
 
     // A save that the user sent, rather than the autosave, shows on the button that sent it.
-    const sending = store.processing && autosave !== 'saving';
+    const sending = store.processing && store.autosave !== 'saving';
     const another = sending && submitter?.getAttribute('name') === ANOTHER;
     // A wizard may name the save button itself.
     const submit = (label?: string) =>
@@ -250,7 +212,6 @@ function DraftedForm({
                 const button = (event.nativeEvent as SubmitEvent).submitter;
                 setSubmitter(button);
                 setOffline(false);
-                setAutosave(null);
                 // The form keeps its values, unsaved, rather than Inertia's rejecting the visit.
                 const onNetworkError = () => {
                     setOffline(true);
@@ -355,47 +316,39 @@ function DraftedForm({
                     <FormActionsBar
                         sticky={!!resource.formActionsAreSticky}
                         isDirty={store.isDirty}
-                        autosave={autosave}
+                        autosave={store.autosave}
                     >
                         {submit()}
                         {cancel}
                     </FormActionsBar>
                 )}
             </div>
-            {store.conflicts.length > 0 && (
-                <ConflictDialog
-                    conflicts={store.conflicts}
-                    onResolve={store.resolveConflicts}
-                    onDismiss={store.dismissConflicts}
-                />
-            )}
-            {reviewing && store.recordConflicts.length > 0 && (
-                <ConflictDialog
-                    conflicts={store.recordConflicts}
-                    saves={false}
-                    onResolve={(theirs) => {
-                        store.resolveRecordConflicts(theirs);
-                        setReviewing(false);
-                    }}
-                    onDismiss={() => setReviewing(false)}
-                />
-            )}
+            <Suspense>
+                {store.conflicts.length > 0 && (
+                    <ConflictDialog
+                        conflicts={store.conflicts}
+                        onResolve={store.resolveConflicts}
+                        onDismiss={store.dismissConflicts}
+                    />
+                )}
+                {reviewing && store.recordConflicts.length > 0 && (
+                    <ConflictDialog
+                        conflicts={store.recordConflicts}
+                        saves={false}
+                        onResolve={(theirs) => {
+                            store.resolveRecordConflicts(theirs);
+                            setReviewing(false);
+                        }}
+                        onDismiss={() => setReviewing(false)}
+                    />
+                )}
+            </Suspense>
         </form>
     );
 }
 
-// The page's content width, which the form shares with the relation managers under it, or the narrower `maxWidth` that
-// the form sets.
-export function formWidth(form: Form) {
-    return cn('w-full min-w-0', form.maxWidth && MAX_WIDTHS[form.maxWidth]);
-}
-
-// The wizard shows the form's buttons, inside layouts or not.
-export function hasWizard(components: Component[]): boolean {
-    return components.some(
-        (component) =>
-            isBuiltin(component) &&
-            isLayout(component) &&
-            (component.component === 'Wizard' || hasWizard(component.children)),
+function collaborativeFields(components: Component[]): string[] {
+    return shownFields(components, 'edit').flatMap((field) =>
+        isBuiltin(field) && field.component === 'RichEditor' && field.collaborative ? [field.name] : [],
     );
 }

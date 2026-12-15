@@ -2,7 +2,7 @@ import { toastTranslator } from '@halogenhq/core';
 import { HttpNetworkError, type PendingVisit } from '@inertiajs/core';
 import { router } from '@inertiajs/react';
 import { WifiOffIcon } from 'lucide-react';
-import { useEffect, useSyncExternalStore } from 'react';
+import { memo, useEffect, useSyncExternalStore } from 'react';
 import { useTranslator } from '@/lib/i18n';
 import { preloadToasts, toast } from '@/lib/toast';
 
@@ -33,7 +33,7 @@ function requestUrl(url: URL | string): string {
 // A write that the network fails offers no Retry, since repeating one isn't always safe; a form handles its own save's
 // failure. A background reload, such as a poll's, fails quietly under the banner, and a prefetch is left to Inertia.
 // The toasts' code loads ahead, while the network is there.
-export function NetworkStatus() {
+export const NetworkStatus = memo(function NetworkStatus() {
     const t = useTranslator();
     const online = useOnline();
 
@@ -90,4 +90,4 @@ export function NetworkStatus() {
             )}
         </div>
     );
-}
+});

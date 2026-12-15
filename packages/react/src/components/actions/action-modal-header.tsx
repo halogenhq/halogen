@@ -6,7 +6,8 @@ import {
     type Translator,
 } from '@halogenhq/core';
 import { TriangleExclamationPointIcon } from 'lucide-react';
-import { type RunOptions } from '@/components/actions/action-runner';
+import type { ActionModalProps } from '@/components/actions/action-modal';
+import { runOptimistic, type RunOptions } from '@/components/actions/action-runner';
 import { actionLabel } from '@/components/actions/builtin-actions';
 import { Icon } from '@/components/icon';
 import { cn } from '@/lib/cn';
@@ -54,4 +55,10 @@ export function modalText(action: Action, options: RunOptions, t: Translator, mo
         description: options.description ?? modal?.description ?? action.modalDescription,
         submit: action.modalSubmitActionLabel ?? options.submit ?? actionLabel(action, t),
     };
+}
+
+// The page shows the outcome at once, so the modal closes as the run starts.
+export function optimistically({ url, slug, options, onOpenChange }: ActionModalProps, t: Translator) {
+    onOpenChange(false);
+    runOptimistic(url, slug, options, t);
 }

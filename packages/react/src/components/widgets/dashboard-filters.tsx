@@ -8,6 +8,7 @@ import { SubmitButton } from '@/components/submit-button';
 import { Button } from '@/components/ui/button';
 import { FieldGroup } from '@/components/ui/field';
 import { Popover, PopoverContent, PopoverTitle, PopoverTrigger } from '@/components/ui/popover';
+import { applied, FILTERS_ROW } from '@/components/widgets/dashboard-filters-loading';
 import { useIsBelow } from '@/hooks/use-breakpoint';
 import { useFormStore } from '@/hooks/use-form-store';
 import { cn } from '@/lib/cn';
@@ -46,7 +47,7 @@ export function DashboardFilterTrigger(props: Props) {
     const t = useTranslator();
     const phone = useIsBelow('sm');
     const [open, setOpen] = useState(false);
-    const active = Object.values(applied(props.values)).length;
+    const active = Object.keys(applied(props.values)).length;
     return (
         <div className="flex min-w-0 flex-col gap-2">
             <Popover presentation={phone ? 'sheet' : 'popover'} open={open} onOpenChange={setOpen}>
@@ -104,7 +105,7 @@ function FiltersForm({ dashboard, values, errors, optionLabels, onApplied, inlin
         <form
             aria-label={t('widgets.filters.label')}
             noValidate
-            className={inline ? 'flex min-w-0 flex-wrap items-end gap-x-field-x gap-y-field' : undefined}
+            className={inline ? FILTERS_ROW : undefined}
             onSubmit={(event) => {
                 event.preventDefault();
                 visit(dashboard, applied(store.submitted), onApplied);
@@ -122,14 +123,5 @@ function FiltersForm({ dashboard, values, errors, optionLabels, onApplied, inlin
                 </FieldGroup>
             )}
         </form>
-    );
-}
-
-// An empty filter is left out of the query string, so that its default holds.
-function applied(values: FormValues): FormValues {
-    return Object.fromEntries(
-        Object.entries(values).filter(
-            ([, value]) => value !== null && value !== '' && !(Array.isArray(value) && value.length === 0),
-        ),
     );
 }

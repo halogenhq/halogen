@@ -6,12 +6,12 @@ import {
     type Infolist,
     type RecordView as View,
 } from '@halogenhq/core';
-import { usePage } from '@inertiajs/react';
 import { useActionRunner } from '@/components/actions/action-runner';
 import { RecordActions } from '@/components/actions/record-actions';
 import { FormRenderer } from '@/components/form/form-renderer';
 import { InfolistRenderer } from '@/components/infolist-renderer';
 import { useFormStore } from '@/hooks/use-form-store';
+import { usePanel } from '@/lib/panel-context';
 
 // The record's page holds every entry in a card, and a modal holds them itself.
 type Place = { fillsPage?: boolean };
@@ -33,7 +33,7 @@ function RecordInfolist({
     lazyEntries,
     fillsPage,
 }: View & Place & { infolist: Infolist }) {
-    const { panel } = usePage().props;
+    const panel = usePanel();
     const base = `${panel.path}/${resource.slug}`;
     const runner = useActionRunner({ slug: resource.slug, resourceUrl: base, uploads: { resource: resource.slug } });
     const recordAction =
@@ -70,7 +70,7 @@ function RecordInfolist({
 }
 
 function ReadOnlyForm({ resource, record, optionLabels, fileUrls, entryUrls, fillsPage }: View & Place) {
-    const { panel } = usePage().props;
+    const panel = usePanel();
     const store = useFormStore({ components: resource.form.components, operation: 'view', record });
     return (
         <FormRenderer

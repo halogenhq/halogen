@@ -1,14 +1,12 @@
-import { recordTitle, type RecordView as View } from '@halogenhq/core';
+import type { RecordView } from '@halogenhq/core';
 import { router } from '@inertiajs/react';
-import { LoaderCircleIcon } from 'lucide-react';
 import { useEffect } from 'react';
-import { DIALOG_BODY, ResponsiveDialog, ResponsiveDialogContent } from '@/components/patterns/responsive-dialog';
-import { RecordView } from '@/components/record-view';
-import { DialogHeader, DialogTitle } from '@/components/ui/dialog';
-import { cn } from '@/lib/cn';
+import { chunks } from '@/components/actions/action-chunks';
+import { Suspense } from '@/components/suspense';
 import { useJson } from '@/lib/http';
-import { useTranslator } from '@/lib/i18n';
-import { modalWidth } from '@/lib/modal-width';
+import { lazyExport } from '@/lib/lazy';
+
+const RecordViewModal = lazyExport(chunks.view, 'RecordViewModal');
 
 export type ViewModalProps = {
     // The URL of the record's resource, under which the record's `record-view` answers what the modal shows.
@@ -24,47 +22,19 @@ export type ViewModalProps = {
 
 // The record's View page in a modal, for a `ViewAction` that opens in one or a row that previews its record: the
 // record's `record-view` endpoint answers its infolist with every lazy section's entries, or its form read-only,
-// under the policy's `view`, in a dialog from `sm` up and a bottom sheet below it. When it doesn't answer, the user
-// goes to the page instead.
-export function ViewModal({ resourceUrl, recordKey, open, onOpenChange, finalFocus, onClosed }: ViewModalProps) {
-    const t = useTranslator();
+// under the policy's `view`. The read starts as the modal opens, beside the modal's code rather than after it. When it
+// doesn't answer, the user goes to the page instead.
+export function ViewModal({ resourceUrl, recordKey, ...modal }: ViewModalProps) {
     const url = `${resourceUrl}/${encodeURIComponent(recordKey)}`;
-    const { data: view, error } = useJson<View>(`${url}/record-view`);
+    const { data: view, error } = useJson<RecordView>(`${url}/record-view`);
 
     useEffect(() => {
         if (error !== undefined) router.visit(url);
     }, [error, url]);
 
     return (
-        <ResponsiveDialog open={open} onOpenChange={onOpenChange} onOpenChangeComplete={(next) => !next && onClosed()}>
-            <ResponsiveDialogContent className={cn('@container', modalWidth(null, '2xl'))} finalFocus={finalFocus}>
-                {view ? (
-                    <ModalView {...view} />
-                ) : (
-                    <DialogHeader>
-                        <DialogTitle className="flex items-center gap-2">
-                            <LoaderCircleIcon className="animate-spin" />
-                            {t('resources.pages.view.breadcrumb')}
-                        </DialogTitle>
-                    </DialogHeader>
-                )}
-            </ResponsiveDialogContent>
-        </ResponsiveDialog>
-    );
-}
-
-function ModalView(props: View) {
-    const t = useTranslator();
-    return (
-        <>
-            <DialogHeader className="pe-8">
-                <DialogTitle>
-                    {t('resources.pages.view.title', { title: recordTitle(props.resource, props.record) })}
-                </DialogTitle>
-            </DialogHeader>
-            <div className={DIALOG_BODY}>
-                <RecordView {...props} fillsPage={false} />
-            </div>
-        </>
+        <Suspense>
+            <RecordViewModal view={view} {...modal} />
+        </Suspense>
     );
 }

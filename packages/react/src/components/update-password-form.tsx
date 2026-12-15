@@ -1,4 +1,4 @@
-import { Form, usePage } from '@inertiajs/react';
+import { Form } from '@inertiajs/react';
 import { EyeIcon, EyeOffIcon } from 'lucide-react';
 import { useState, type ComponentProps } from 'react';
 import { Section } from '@/components/patterns/section';
@@ -7,6 +7,7 @@ import { Field, FieldError, FieldGroup, FieldLabel } from '@/components/ui/field
 import { Input } from '@/components/ui/input';
 import { InputGroup, InputGroupAddon, InputGroupButton, InputGroupInput } from '@/components/ui/input-group';
 import { useTranslator } from '@/lib/i18n';
+import { usePanel } from '@/lib/panel-context';
 import { fieldSurface } from '@/components/fields/control-state';
 
 // The fields' ids differ from their names, since the profile above has its own `current_password`.
@@ -14,7 +15,7 @@ const fields = ['current_password', 'password', 'password_confirmation'] as cons
 
 // The fields clear after each try, so that no password stays in the page.
 export function UpdatePasswordForm() {
-    const { panel } = usePage().props;
+    const panel = usePanel();
     const t = useTranslator();
     const labels = {
         current_password: t('auth.profile.password.fields.current_password'),

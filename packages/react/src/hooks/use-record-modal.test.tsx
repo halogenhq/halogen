@@ -80,6 +80,20 @@ describe("a record's modal", () => {
     });
 });
 
+describe("a runner's one modal", () => {
+    it('drops what an earlier action read of its record', async () => {
+        client(async () => ({ status: 200, data: '{"heading":"Publish “Hello”?"}', headers: {} }));
+        const { result, rerender } = renderHook(
+            (action: { action: string; loads: boolean }) => useRecordModal({ ...options, ...action }),
+            { initialProps: { action: 'publish', loads: true } },
+        );
+        await waitFor(() => expect(result.current.modal).toBeDefined());
+
+        rerender({ action: 'archive', loads: false });
+        expect(result.current).toEqual({ loading: false });
+    });
+});
+
 describe("a footer action's modal", () => {
     it("sends the parent's input, and hands its invalid input to the parent's modal as it closes", async () => {
         const request = answer(422, { message: 'Invalid.', errors: { published_at: ['Pick a date.', 'Soon.'] } });

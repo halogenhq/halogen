@@ -1,10 +1,8 @@
+import type { AutosaveStatus } from '@halogenhq/core';
 import { CircleAlertIcon, CircleCheckIcon, LoaderCircleIcon } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { StickyActionBar } from '@/components/patterns/sticky-action-bar';
 import { useTranslator } from '@/lib/i18n';
-
-// A failed save leaves the form's changes unsaved.
-export type AutosaveStatus = 'saving' | 'saved' | 'failed';
 
 type Props = {
     // Stays at the bottom of the window while the form runs past it.

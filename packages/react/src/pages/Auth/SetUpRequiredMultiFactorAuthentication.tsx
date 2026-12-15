@@ -8,9 +8,10 @@ import { Link, router, usePage } from '@inertiajs/react';
 import { AuthLinkButton } from '@/components/auth-link';
 import { MultiFactorAuthentication } from '@/components/multi-factor-authentication';
 import { Button } from '@/components/ui/button';
+import AuthLayout from '@/layouts/auth-layout';
 import { cn } from '@/lib/cn';
 import { useTranslator } from '@/lib/i18n';
-import type { LayoutProps } from '@/types';
+import type { PageLayout } from '@/types';
 
 type Props = AuthSetUpRequiredMultiFactorAuthenticationProps;
 
@@ -40,10 +41,13 @@ export default function SetUpRequiredMultiFactorAuthentication({ multiFactorAuth
     );
 }
 
-SetUpRequiredMultiFactorAuthentication.layout = (props: SharedProps): LayoutProps => {
+SetUpRequiredMultiFactorAuthentication.layout = (props: SharedProps): PageLayout => {
     const t = translator(props);
-    return {
-        title: t('auth.multi_factor.set_up.title'),
-        description: t('auth.multi_factor.set_up.description'),
-    };
+    return [
+        AuthLayout,
+        {
+            title: t('auth.multi_factor.set_up.title'),
+            description: t('auth.multi_factor.set_up.description'),
+        },
+    ];
 };

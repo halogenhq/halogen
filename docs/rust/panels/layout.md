@@ -57,13 +57,15 @@ For a different arrangement, [choose a navigation position](navigation.md#choose
 
 Before scripts run, the server draws the authorized navigation, top bar and placeholders for the heading and content. It uses the saved theme and sidebar state. Account pages get a card placeholder. The renderer takes over when its bundle loads.
 
-The root view reads the embedded Vite manifest. It adds `modulepreload` links with the response's CSP nonce before the bundle script. The browser can fetch the entry's imports alongside the visited page's chunk and its imports. Error pages preload only the bundle's chunks.
+The root view links the code of the panel's pages from the bundle's manifest, each link with the response's CSP nonce. `modulepreload` links, before the bundle's script, let the browser fetch the visited page with its layout beside the script. `prefetch` links, after it, name what the panel's other pages add, which the browser fetches when it's idle. So the first visit from the login page to the dashboard, or from a list to a record, finds its code in the browser's cache. An error page preloads only the bundle's own chunks.
 
 ## Visits between pages
 
 Inertia keeps the layout mounted as it replaces page props. A link shows a pressed state immediately. If a visit to another page takes over 300 milliseconds, placeholders replace the outgoing page. The layout marks the content busy and announces **Loading**.
 
-Pagination, partial reloads and prefetches leave the content in place. A list can draw its create form immediately from the schema it holds. A [lazy table](../tables/large-tables.md#show-the-list-before-its-records) shows its frame and filters before the rows arrive.
+Pagination, partial reloads and prefetched visits leave the content in place. A list can draw its create form immediately from the schema it holds. A [lazy table](../tables/large-tables.md#show-the-list-before-its-records) shows its frame and filters before the rows arrive.
+
+The dialog of an action loads its code when the pointer presses its button or focus reaches it, and its data with the click. Charts, tables inside a page and the larger form controls load when the page has one, with a placeholder of the same size in their place.
 
 A visit to a different URL focuses the heading and announces the title. Reloading the same URL preserves focus. Cross-origin links load a full document. See [Where a panel spends its time](../concepts/performance.md) for the costs of deferred data and page code.
 

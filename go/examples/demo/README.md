@@ -66,10 +66,19 @@ A pull request runs them on SQLite and on PostgreSQL 18, and the nightly matrix 
 
 ## Running the benchmark
 
-The benchmark grows the subscribers and the posts to each size of `BENCH_ROWS`, 10,000 by default. It times the subscribers' and the posts' lists, a bulk delete and the posts' export, and reports each one's latency, queries and response size.
+The benchmark has the cases and the rows of [the Rust edition's](../../../rust/examples/demo/README.md#running-the-benchmark). It grows the subscribers, the posts and the comments to each size of `BENCH_ROWS`, 10,000 by default, then times the requests that the staff make most. It reports each one's latency, queries, response size and allocations, and the plans of its queries on PostgreSQL and SQLite. It empties the database, whose name must contain `bench`.
 
 ```sh
-BENCH_ROWS=10000,1000000 go test -tags bench ./bench -run '^$' -bench . -benchtime 50x
+DATABASE_URL=postgres://127.0.0.1/halogen_bench BENCH_ROWS=10000,1000000 \
+    go test -tags bench ./bench -run '^$' -bench . -benchtime 10s -timeout 0
 ```
 
-On a server, `DATABASE_URL` must name a database with `bench` in its name. The `bench` workflow runs it each week on PostgreSQL and SQLite.
+The head of `bench/bench_test.go` lists its variables. To profile one case on the rows that a run left, name it and let `go test` write the profile:
+
+```sh
+DATABASE_URL=postgres://127.0.0.1/halogen_bench BENCH_REUSE=1 \
+    go test -tags bench ./bench -run '^$' -bench '/^10000 rows$/^posts: list$' -benchtime 30s -cpuprofile cpu.pprof
+go tool pprof -top cpu.pprof
+```
+
+The `bench` workflow runs it each week on PostgreSQL and SQLite, and fails when a case's queries or response size grew since the last passing report.

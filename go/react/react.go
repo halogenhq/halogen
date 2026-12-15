@@ -9,6 +9,7 @@ import (
 	"io/fs"
 	"net/http"
 	"net/url"
+	"strconv"
 	"strings"
 	"time"
 
@@ -20,6 +21,7 @@ import (
 	"go.laravel.com/web"
 
 	"halogenhq.dev/halogen"
+	"halogenhq.dev/halogen/internal/bundle"
 )
 
 //go:embed all:dist
@@ -100,27 +102,37 @@ func stub(file string) string {
 	return string(content)
 }
 
-// Register serves the bundle at /vendor/halogen-react/, compressed, through a route of its own,
-// which answers before the framework's asset route and which no file of the application's
-// public/vendor/halogen-react/ shadows. The chunks under assets/, whose names carry their content's
-// hash, are cached for good at any URL, since the entry imports them by name with no ?id= (LG6); any
-// other file is cached for good at the ?id= that view.VendorAsset gives it, and revalidated
-// elsewhere.
+// Register serves the bundle at /vendor/halogen-react/ through a route of its own, which answers
+// before the framework's asset route and which no file of the application's
+// public/vendor/halogen-react/ shadows. A browser that accepts Brotli gets the copy that the build
+// compressed, and any other a file that the route compresses with gzip. The chunks under assets/,
+// whose names carry their content's hash, are cached for good at any URL, since the entry imports
+// them by name with no ?id= (LG6); any other file is cached for good at the ?id= that
+// view.VendorAsset gives it, and revalidated elsewhere.
 func (*React) Register(app *laravel.Registrar) error {
 	files := assets()
 	app.Assets(Namespace, files)
-	// Gzip, where Rust's panel sends Brotli or gzip: the browser accepts zstd too, which neither
-	// edition sends. Bodies from 32 bytes compress, as tower-http's default, so the icons' chunks do.
-	compress, err := gzhttp.NewWrapper(gzhttp.EnableZstd(false), gzhttp.MinSize(32))
+	// Bodies from 32 bytes compress, as tower-http's default, so the icons' chunks do, which the
+	// build leaves alone. A WOFF2 font is Brotli already.
+	compress, err := gzhttp.NewWrapper(
+		gzhttp.EnableZstd(false),
+		gzhttp.MinSize(32),
+		gzhttp.ContentTypeFilter(func(contentType string) bool {
+			return !strings.HasPrefix(contentType, "font/") && gzhttp.DefaultContentTypeFilter(contentType)
+		}),
+	)
 	if err != nil {
 		return err
 	}
 	app.Bare(func(route *routing.Router, _ *config.Config) {
 		route.Get("/vendor/"+Namespace+"/{file...}", func(req *web.Request) *web.Response {
 			name := req.PathValue("file")
-			contents, err := fs.ReadFile(files, name)
-			if err != nil {
-				return web.Abort(http.StatusNotFound)
+			contents, compressed := bundle.Brotli(files, name, req.Header)
+			if !compressed {
+				var err error
+				if contents, err = fs.ReadFile(files, name); err != nil {
+					return web.Abort(http.StatusNotFound)
+				}
 			}
 			versioned, _ := url.Parse(view.VendorAsset(req, Namespace, name))
 			id := versioned.Query().Get("id")
@@ -130,9 +142,14 @@ func (*React) Register(app *laravel.Registrar) error {
 			}
 
 			return web.WrapHandler(compress(http.HandlerFunc(func(w http.ResponseWriter, hr *http.Request) {
-				// Weak, since the gzipped body and the plain one are the same file.
+				// Weak, since the compressed body and the plain one are the same file.
 				w.Header().Set("ETag", `W/"`+id+`"`)
 				w.Header().Set("Cache-Control", cache)
+				if compressed {
+					// ServeContent leaves the length of an encoded body to the handler.
+					w.Header().Set("Content-Encoding", "br")
+					w.Header().Set("Content-Length", strconv.Itoa(len(contents)))
+				}
 				http.ServeContent(w, hr, name, time.Time{}, bytes.NewReader(contents))
 			})))(req)
 		})

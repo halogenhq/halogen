@@ -62,13 +62,18 @@ Overflowing header actions move into **More**, with destructive actions last. Be
 
 The panel's root view draws the navigation this user may see, the top bar and placeholders for content. The initial theme and sidebar state come from cookies. Account pages start with a card.
 
-The renderer package embeds its Vite manifest. Halogen uses it to preload the entry's imports and the requested page's chunk and imports. Each `modulepreload` link carries the response's CSP nonce. Error pages preload the entry's imports alone.
+The root view also links the code of the panel's pages, which it reads from the Vite manifest that the renderer's package embeds. Each link carries the response's CSP nonce:
+
+- `modulepreload` links, before the bundle's script, hold what the script imports and the requested page with its layout, which the browser fetches beside the script. An error page has only the script's imports.
+- `prefetch` links, after it, hold what the panel's other pages add, which the browser fetches when it's idle. The first visit from the login page to the dashboard, or from a list to a record, finds its code in the browser's cache.
 
 ## Visits between pages
 
-Inertia keeps the layout mounted between visits. A pressed link responds immediately. After 300 milliseconds waiting for a different page, the layout marks the content busy, shows placeholders and announces **Loading**. Pagination, partial reloads and prefetches keep the current content. The list can draw its create page from data it already has.
+Inertia keeps the layout mounted between visits. A pressed link responds immediately. After 300 milliseconds waiting for a different page, the layout marks the content busy, shows placeholders and announces **Loading**. Pagination, partial reloads and prefetched visits keep the current content. The list can draw its create page from data it already has.
 
-A lazy table displays the header and filters before the rows arrive. On a change of URL, focus moves to the page heading and the renderer announces the title. A reload of the same URL keeps focus. A cross-origin link loads a document.
+A lazy table displays the header and filters before the rows arrive. An action's dialog loads its code when the pointer presses its button or focus reaches it, and its data with the click. Charts, tables inside a page and the larger form controls load when the page has one, and a placeholder of the same size holds their place.
+
+On a change of URL, focus moves to the page heading and the renderer announces the title. A reload of the same URL keeps focus. A cross-origin link loads a document.
 
 ## See also
 

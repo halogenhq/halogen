@@ -23,6 +23,7 @@ import { Skeleton } from '@/components/ui/skeleton';
 import { useShellSidebar } from '@/hooks/use-shell-sidebar';
 import { cn } from '@/lib/cn';
 import { useTranslator } from '@/lib/i18n';
+import { usePanel } from '@/lib/panel-context';
 import { fieldSurface } from '@/components/fields/control-state';
 
 const ENTRY =
@@ -31,7 +32,7 @@ const ENTRY =
 // The list of tenants is the optional prop `tenants`, asked for once the menu opens, so that a visit never reads the
 // user's memberships. A search field can't sit in a menu, whose items take the focus from it, so this is a popover.
 export function TenantMenu({ placement }: { placement: 'sidebar' | 'topbar' }) {
-    const tenant = usePage().props.panel.tenant;
+    const { tenant } = usePanel();
     if (!tenant?.menu) return null;
     return (
         <>

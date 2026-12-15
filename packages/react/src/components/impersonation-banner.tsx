@@ -1,15 +1,16 @@
 import { afterRequests } from '@halogenhq/core';
-import { router, usePage } from '@inertiajs/react';
-import { useState } from 'react';
+import { router } from '@inertiajs/react';
+import { memo, useState } from 'react';
 import { controlSurface } from '@/components/fields/control-state';
 import { Banner } from '@/components/patterns/banner';
 import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/cn';
 import { useTranslator } from '@/lib/i18n';
+import { useAuth } from '@/lib/panel-context';
 
 // Every page shows it while another user acts as the logged-in one, as the shared `auth.impersonation` tells.
-export function ImpersonationBanner() {
-    const { auth } = usePage().props;
+export const ImpersonationBanner = memo(function ImpersonationBanner() {
+    const auth = useAuth();
     const t = useTranslator();
     const [stopping, setStopping] = useState(false);
     const impersonation = auth.impersonation;
@@ -46,4 +47,4 @@ export function ImpersonationBanner() {
             {t('auth.impersonation.banner', { name: auth.user.name })}
         </Banner>
     );
-}
+});

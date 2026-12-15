@@ -58,6 +58,7 @@
         {% endif %}
         {{ preloads }}
         <script type="module" src="{{ script }}" nonce="{{ csp_nonce() }}"></script>
+        {{ prefetches }}
         {{ inertia_head }}
     </head>
     <body class="h-full antialiased">

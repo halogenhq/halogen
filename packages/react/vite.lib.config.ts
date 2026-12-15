@@ -21,13 +21,20 @@ export default defineConfig({
             exclude: ['src/**/*.test.*', 'src/**/*.test-d.*', 'src/test/**', 'src/app.tsx'],
         }),
     ],
-    resolve: { alias: { '@': fileURLToPath(new URL('./src', import.meta.url)) } },
+    resolve: {
+        alias: [
+            { find: '@', replacement: fileURLToPath(new URL('./src', import.meta.url)) },
+            // The registry's components import the package's `cn`, and take the panel's.
+            { find: /^cn$/, replacement: fileURLToPath(new URL('./src/lib/cn.ts', import.meta.url)) },
+        ],
+    },
     build: {
         outDir: fileURLToPath(new URL('./dist', import.meta.url)),
         emptyOutDir: true,
         lib: { entry: { index: 'src/index.ts' }, formats: ['es'] },
         rolldownOptions: {
-            external: (id) => external.some((dependency) => id === dependency || id.startsWith(`${dependency}/`)),
+            external: (id) =>
+                id !== 'cn' && external.some((dependency) => id === dependency || id.startsWith(`${dependency}/`)),
         },
     },
 });

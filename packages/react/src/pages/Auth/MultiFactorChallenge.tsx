@@ -8,10 +8,11 @@ import { AuthLink, AuthLinkButton } from '@/components/auth-link';
 import { SubmitButton } from '@/components/submit-button';
 import { Button } from '@/components/ui/button';
 import { FieldError, FieldGroup, FieldSeparator } from '@/components/ui/field';
+import AuthLayout from '@/layouts/auth-layout';
 import { cn } from '@/lib/cn';
 import { useTranslator } from '@/lib/i18n';
 import { toast } from '@/lib/toast';
-import type { LayoutProps } from '@/types';
+import type { PageLayout } from '@/types';
 
 type Props = AuthMultiFactorChallengeProps;
 
@@ -150,10 +151,10 @@ function PasskeyChallenge({ url, provider, options }: { url: string; provider: s
     );
 }
 
-MultiFactorChallenge.layout = (props: Props & SharedProps): LayoutProps => {
+MultiFactorChallenge.layout = (props: Props & SharedProps): PageLayout => {
     const t = translator(props);
     const description = Object.hasOwn(DESCRIPTIONS, props.provider)
         ? DESCRIPTIONS[props.provider]
         : 'auth.multi_factor.challenge.code';
-    return { title: t('auth.multi_factor.challenge.title'), description: t(description) };
+    return [AuthLayout, { title: t('auth.multi_factor.challenge.title'), description: t(description) }];
 };

@@ -10,7 +10,6 @@ import {
 } from '@halogenhq/core';
 import { markdownImage, withImageSources } from '@halogenhq/core/rich-content';
 import { uploadError, uploadFile } from '@halogenhq/core/upload';
-import { usePage } from '@inertiajs/react';
 import { matchesShortcut } from '@ui-sdk/core';
 import {
     BoldIcon,
@@ -38,6 +37,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Textarea } from '@/components/ui/textarea';
 import { cn } from '@/lib/cn';
 import { useTranslator } from '@/lib/i18n';
+import { usePanel } from '@/lib/panel-context';
 
 // `insert` replaces `from..to`, then the selection is `select`.
 export type Edit = { from: number; to: number; insert: string; select: [number, number] };
@@ -81,7 +81,7 @@ export function MarkdownEditorField(props: Props) {
     const { component, value, onChange, onBlur, id, ariaDescribedBy, error, disabled, target, path, trackUpload } =
         props;
     const { name, label, required, placeholder, maxLength, minLength, readOnly, nullable } = component;
-    const { panel } = usePage().props;
+    const panel = usePanel();
     const t = useTranslator();
     const text = value == null ? '' : String(value);
     const locked = disabled || !!readOnly;

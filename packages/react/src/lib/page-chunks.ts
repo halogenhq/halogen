@@ -1,0 +1,74 @@
+import type { Component, InertiaPage, Operation, PageComponent, Widget } from '@halogenhq/core';
+import { chunks as controls, preload } from '@/components/form/form-chunks';
+import { isHalogenPage } from '@/lib/pages';
+
+// What only some of the panel's pages draw, each part from a chunk of its own.
+export const chunks = {
+    // Recharts brings its weight to it.
+    chart: () => import('@/components/widgets/chart'),
+    tableWidget: () => import('@/components/widgets/table'),
+    dashboardFilters: () => import('@/components/widgets/dashboard-filters'),
+    headerActions: () => import('@/components/actions/page-header-actions'),
+    relationManager: () => import('@/components/relation-managers/relation-manager-table'),
+    recordModal: () => import('@/components/relation-managers/relation-manager-form'),
+};
+
+type Props<Name extends PageComponent> = Extract<InertiaPage, { component: Name }>['props'];
+type Drawn = { components: Component[] };
+
+const starts: { [Name in PageComponent]?: (props: Props<Name>) => void } = {
+    'Halogen/Auth/Login': ({ form }) => startForm(form),
+    'Halogen/Auth/Register': ({ form }) => startForm(form),
+    'Halogen/Auth/RequestPasswordReset': ({ form }) => startForm(form),
+    'Halogen/Auth/ResetPassword': ({ form }) => startForm(form),
+    'Halogen/Dashboard': ({ dashboard }) => {
+        if (!dashboard) return;
+        startWidgets(dashboard.widgets);
+        if (dashboard.headerActions?.length) void chunks.headerActions();
+        if (!dashboard.filters) return;
+        void chunks.dashboardFilters();
+        startForm(dashboard.filters);
+    },
+    'Halogen/Pages/Show': ({ page, record, table, headerWidgets, footerWidgets }) => {
+        startWidgets([...headerWidgets, ...footerWidgets]);
+        startForm(page.form, !page.submit ? 'view' : record ? 'edit' : 'create');
+        if (table) void chunks.tableWidget();
+    },
+    'Halogen/Resources/Index': ({ resource, recordModal, headerWidgets, footerWidgets }) => {
+        startWidgets([...headerWidgets, ...footerWidgets]);
+        if (recordModal) startRecordModal(resource?.form, recordModal.record ? 'edit' : 'create');
+    },
+    'Halogen/Resources/Create': ({ resource }) => startForm(resource?.form),
+    'Halogen/Resources/Edit': ({ resource, relationManagers, headerWidgets, footerWidgets }) => {
+        startWidgets([...headerWidgets, ...footerWidgets]);
+        startForm(resource?.form, 'edit');
+        if (relationManagers.length > 0) void chunks.relationManager();
+    },
+    'Halogen/Resources/View': ({ resource, relationManagers, headerWidgets, footerWidgets, aiAccess }) => {
+        startWidgets([...headerWidgets, ...footerWidgets]);
+        startForm(resource?.infolist ?? resource?.form, 'view');
+        if (relationManagers.length > 0) void chunks.relationManager();
+        if (aiAccess) void controls.AiAccess();
+    },
+};
+
+// Starts the code of the controls, the charts and the tables that the page's props name, as the page's own code starts
+// rather than once React draws each of them. Nothing waits for it: each part shows its placeholder until it has loaded.
+export function startChunks({ component, props }: { component: string; props: object }) {
+    if (isHalogenPage(component)) (starts[component] as ((props: object) => void) | undefined)?.(props);
+}
+
+// A simple resource's form over its list.
+export function startRecordModal(form: Drawn | undefined, operation: Operation) {
+    void chunks.recordModal();
+    startForm(form, operation);
+}
+
+function startForm(form: Drawn | undefined, operation: Operation = 'create') {
+    if (form) preload(form.components, operation);
+}
+
+function startWidgets(widgets: Widget[]) {
+    if (widgets.some((widget) => widget.component === 'ChartWidget')) void chunks.chart();
+    if (widgets.some((widget) => widget.component === 'TableWidget')) void chunks.tableWidget();
+}

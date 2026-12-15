@@ -1,6 +1,7 @@
-import { recordKey, recordTitle, type Resource, type ResourceRecord } from '@halogenhq/core';
+import { recordTitle, type Resource, type ResourceRecord } from '@halogenhq/core';
 import { useCallback, useId, useMemo, useState, type ReactNode } from 'react';
 import { Suspense } from '@/components/suspense';
+import type { RowState } from '@/components/table/data-table-cells';
 import { lazyExport } from '@/lib/lazy';
 
 // A row's expansion, with the entries it shows, loads as it first shows.
@@ -33,40 +34,40 @@ export function useRowExpansion({ resource, base, embedded, renderExpansion }: O
             ),
         [single],
     );
-    return useMemo(() => {
+    // What draws a row's expansion keeps its identity as the user opens another's.
+    const drawn = useMemo(() => {
         const expansionId = (rowKey: string) => `${tableId}-expansion-${encodeURIComponent(rowKey)}`;
-        // `inline` on a card's first line, which its triggers keep to.
-        const expandToggle = (record: ResourceRecord, inline?: boolean) => {
-            const rowKey = recordKey(resource, record);
-            return (
+        return {
+            // `inline` on a card's first line, which its triggers keep to.
+            expandToggle: ({ key, record, expanded }: RowState, inline?: boolean) => (
                 <Suspense>
                     <ExpandToggle
-                        expanded={!!expanded[rowKey]}
-                        controls={expansionId(rowKey)}
+                        expanded={expanded}
+                        controls={expansionId(key)}
                         title={recordTitle(resource, record)}
-                        onToggle={() => toggleExpanded(rowKey)}
+                        onToggle={() => toggleExpanded(key)}
                         inline={inline}
                     />
                 </Suspense>
-            );
+            ),
+            expansion: ({ key, record, expanded }: RowState) =>
+                expanded &&
+                (renderExpansion ? (
+                    <div id={expansionId(key)}>{renderExpansion(record)}</div>
+                ) : (
+                    infolist && (
+                        <Suspense>
+                            <RowExpansion
+                                id={expansionId(key)}
+                                infolist={infolist}
+                                url={base}
+                                recordKey={key}
+                                title={recordTitle(resource, record)}
+                            />
+                        </Suspense>
+                    )
+                )),
         };
-        const expansion = (record: ResourceRecord, rowKey: string) =>
-            expanded[rowKey] &&
-            (renderExpansion ? (
-                <div id={expansionId(rowKey)}>{renderExpansion(record)}</div>
-            ) : (
-                infolist && (
-                    <Suspense>
-                        <RowExpansion
-                            id={expansionId(rowKey)}
-                            infolist={infolist}
-                            url={base}
-                            recordKey={rowKey}
-                            title={recordTitle(resource, record)}
-                        />
-                    </Suspense>
-                )
-            ));
-        return { expands, expanded, toggleExpanded, expandToggle, expansion };
-    }, [tableId, expands, expanded, toggleExpanded, resource, base, infolist, renderExpansion]);
+    }, [tableId, toggleExpanded, resource, base, infolist, renderExpansion]);
+    return { expands, expanded, toggleExpanded, ...drawn };
 }

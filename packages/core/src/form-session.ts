@@ -23,6 +23,7 @@ import {
 } from './form-values';
 import type { Translator } from './i18n';
 import { sameJson } from './json';
+import { rememberDraft, restoreDraft } from './remember';
 import { errorMessage, failed, isRequesting, isWriting, requestJson, subscribeToRequests } from './writes';
 import type {
     Component,
@@ -37,6 +38,12 @@ import type {
     RecordActionState,
     ResourceRecord,
 } from './contract.gen';
+
+// How long after the last change the draft is remembered, since each write clones and encrypts the whole page.
+export const DRAFT_PAUSE = 500;
+
+// A failed save leaves the form's changes unsaved.
+export type AutosaveStatus = 'saving' | 'saved' | 'failed';
 
 // A form's state as its fields read it, which a renderer binds to its own framework from the session's snapshot.
 export type FormStore = {
@@ -86,9 +93,8 @@ export type FormStore = {
     // Saves the fields `only` alone through the endpoint, as a section's `saveSection` does, and keeps the user's
     // changes to the others, unsaved. Only an edit page with an endpoint has it.
     saveAlone?: (only: string[]) => void;
-    // Saves as the edit page of an autosaving resource does, without a toast and where the page was scrolled, keeping
-    // what the user types meanwhile, unsaved. Only an edit page with an endpoint has it.
-    autosave?: (onFinish: (saved: boolean) => void) => void;
+    // Where the last autosave is, until the user saves the form.
+    autosave: AutosaveStatus | null;
     // The fields that both this form and a save that overtook it changed, which wait for the user's choice.
     conflicts: FieldConflict[];
     // Takes their values of the conflicting fields `theirs` names, keeps this form's of the others, and saves.
@@ -141,6 +147,10 @@ export type FormSessionOptions = {
     actions?: ActionsEndpoint;
     // The unsaved values that the page's history entry kept (`restoreDraft`), which differ from the record's, unsaved.
     draft?: FormValues;
+    // What the page's history entry keeps the unsaved values under (`formDraftKey`). A form without it keeps none.
+    draftKey?: string;
+    // Saves the edit page `delay` milliseconds after the last change, but one to the fields `except`.
+    autosave?: { delay: number; except?: ReadonlySet<string> };
     t: Translator;
     notify: (notification: Notification) => void;
 };
@@ -217,6 +227,11 @@ export function createFormSession(initial: FormSessionOptions): FormSession {
     let last: Submission | null = null;
     let defaultsSet = false;
     let validator: Validator | undefined;
+    let autosaved: AutosaveStatus | null = null;
+    // The values that the draft's and the autosave's timers follow, so that what the form opens with starts neither.
+    let followed = values;
+    let draftTimer: ReturnType<typeof setTimeout> | undefined;
+    let autosaveTimer: ReturnType<typeof setTimeout> | undefined;
 
     const listeners = new Set<() => void>();
     let stopFollowing: (() => void) | undefined;
@@ -231,6 +246,7 @@ export function createFormSession(initial: FormSessionOptions): FormSession {
     // A session nobody follows sends nothing, as a form that left the page.
     const pump = () => {
         if (listeners.size === 0) return;
+        followEdits();
         if (changed !== null && !isWriting()) sendChange();
         if (
             resubmit &&
@@ -245,6 +261,69 @@ export function createFormSession(initial: FormSessionOptions): FormSession {
             resubmit = null;
             send(submission);
         }
+    };
+
+    const followEdits = () => {
+        if (values === followed) return;
+        const before = followed;
+        followed = values;
+        if (options.draftKey !== undefined) {
+            clearTimeout(draftTimer);
+            draftTimer = setTimeout(keepDraft, DRAFT_PAUSE);
+        }
+        const { autosave } = options;
+        if (!autosave) return;
+        const names = Object.keys({ ...before, ...values });
+        if (names.some((name) => !autosave.except?.has(name) && before[name] !== values[name])) waitForAutosave();
+    };
+
+    // A running save forgets the draft, and one that fails, which leaves the form dirty, remembers it again. A form
+    // that left the page writes nothing, as the history's entry is another page's.
+    const keepDraft = () => {
+        clearTimeout(draftTimer);
+        draftTimer = undefined;
+        const { draftKey, record } = options;
+        if (draftKey === undefined || listeners.size === 0) return;
+        const unsaved = !processing && !sameJson(values, defaults);
+        if (!unsaved && !restoreDraft(draftKey, record?.version)) return;
+        rememberDraft(draftKey, fieldsOf(), unsaved ? values : null, record?.version);
+    };
+
+    const flushDraft = () => {
+        if (draftTimer !== undefined) keepDraft();
+    };
+
+    // A page that lands carries the remembered state that Inertia read before it, which may hold a draft since changed,
+    // saved or discarded, so the draft is kept or forgotten again.
+    const followPage = () => {
+        const stops = [
+            router.on('before', flushDraft),
+            router.on('success', keepDraft),
+            router.on('error', keepDraft),
+            router.on('clientVisit', keepDraft),
+        ];
+        const onVisibilityChange = () => {
+            if (document.visibilityState === 'hidden') flushDraft();
+        };
+        // Back and forward fire after the browser moved to the other page's entry, which the draft would overwrite. A
+        // link to a place on this page brings no state.
+        const onPopState = (event: PopStateEvent) => {
+            if (event.state === null) return;
+            clearTimeout(draftTimer);
+            draftTimer = undefined;
+        };
+        document.addEventListener('visibilitychange', onVisibilityChange);
+        window.addEventListener('popstate', onPopState);
+        return () => {
+            for (const stop of stops) stop();
+            document.removeEventListener('visibilitychange', onVisibilityChange);
+            window.removeEventListener('popstate', onPopState);
+        };
+    };
+
+    const waitForAutosave = () => {
+        clearTimeout(autosaveTimer);
+        autosaveTimer = setTimeout(saveOnItsOwn, options.autosave?.delay);
     };
 
     let memo: {
@@ -499,6 +578,7 @@ export function createFormSession(initial: FormSessionOptions): FormSession {
             ...visit,
             onStart: (pending) => {
                 processing = true;
+                keepDraft();
                 emit();
                 return visit?.onStart?.(pending);
             },
@@ -517,6 +597,7 @@ export function createFormSession(initial: FormSessionOptions): FormSession {
             },
             onFinish: (active) => {
                 processing = false;
+                keepDraft();
                 emit();
                 return visit?.onFinish?.(active);
             },
@@ -581,16 +662,34 @@ export function createFormSession(initial: FormSessionOptions): FormSession {
         precognition().validate(name, resolved().values[name], refusals());
     };
 
-    const submit: FormStore['submit'] = (method, url, visit, wrap) => send({ method, url, options: visit, wrap });
+    const submit: FormStore['submit'] = (method, url, visit, wrap) => {
+        if (autosaved) {
+            autosaved = null;
+            emit();
+        }
+        send({ method, url, options: visit, wrap });
+    };
 
     const saveAlone = (only: string[]) => {
         const { endpoint } = options;
         if (endpoint) send({ method: 'patch', url: `${endpoint.url}?_section=1`, options: endpoint.options, only });
     };
 
-    const autosave = (onFinish: (saved: boolean) => void) => {
-        const { endpoint } = options;
-        if (!endpoint) return;
+    // Without a toast and where the page was scrolled, keeping what the user types meanwhile, unsaved. A failed one waits
+    // for the user's next change, and the edits made while a save runs wait for another delay.
+    const saveOnItsOwn = () => {
+        const { autosave, endpoint, operation } = options;
+        if (!autosave || !endpoint || operation !== 'edit') return;
+        if (processing) {
+            waitForAutosave();
+            return;
+        }
+        if (uploads > 0 || conflicts.length > 0 || sameJson(values, defaults)) return;
+        const finish = (status: AutosaveStatus) => {
+            autosaved = status;
+            emit();
+        };
+        finish('saving');
         send({
             method: 'patch',
             url: `${endpoint.url}?_autosave=1`,
@@ -598,10 +697,10 @@ export function createFormSession(initial: FormSessionOptions): FormSession {
             options: {
                 ...endpoint.options,
                 preserveScroll: true,
-                onSuccess: (page) => onFinish(!failed(page)),
-                onError: () => onFinish(false),
+                onSuccess: (page) => finish(failed(page) ? 'failed' : 'saved'),
+                onError: () => finish('failed'),
                 onNetworkError: () => {
-                    onFinish(false);
+                    finish('failed');
                     return false;
                 },
             },
@@ -690,7 +789,7 @@ export function createFormSession(initial: FormSessionOptions): FormSession {
             setValue,
             submit,
             saveAlone: editing ? saveAlone : undefined,
-            autosave: editing ? autosave : undefined,
+            autosave: autosaved,
             conflicts,
             resolveConflicts,
             dismissConflicts,
@@ -710,7 +809,11 @@ export function createFormSession(initial: FormSessionOptions): FormSession {
     const subscribe = (listener: () => void) => {
         listeners.add(listener);
         if (listeners.size === 1) {
-            stopFollowing = subscribeToRequests(pump);
+            const stops = [subscribeToRequests(pump)];
+            if (options.draftKey !== undefined) stops.push(followPage());
+            stopFollowing = () => {
+                for (const stop of stops) stop();
+            };
             pump();
         }
         return () => {
@@ -719,6 +822,9 @@ export function createFormSession(initial: FormSessionOptions): FormSession {
             stopFollowing = undefined;
             clearTimeout(waiting?.timer);
             waiting = null;
+            clearTimeout(draftTimer);
+            draftTimer = undefined;
+            clearTimeout(autosaveTimer);
         };
     };
 

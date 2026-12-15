@@ -12,24 +12,40 @@ In `packages/react/src/components/table/`:
 | `use-list-table.tsx` | The TanStack table, its column definitions, the rows under their groups |
 | `use-table-layout.ts` | The viewer's layout, the columns that show, the pins |
 | `use-row-target.ts` | Where a row leads, whether it can be selected and whether a click does more |
-| `use-rows-context.tsx` | What the rows read of a visit: links, actions, edits |
+| `use-rows-context.tsx` | What every row shares, and the `RowState` of each: its record, link, actions and edits |
 | `use-row-expansion.tsx` | The expanded rows |
 | `data-table-grid.tsx`, `data-table-row.tsx`, `data-table-cells.tsx` | The table, its rows and its cells |
 | `data-table-cards.tsx`, `list-cards.tsx` | The same records as cards |
 | `list-toolbar.tsx`, `view-popover.tsx`, `list-frame.tsx` | The searches and the bar, the View menu, what stands around the list |
 
-`hooks/use-list-query.ts` makes the visits, announces their result and remembers the query.
+`hooks/use-list-query.ts` makes the visits, announces their result and remembers the query. `hooks/use-bulk-selection.ts` changes the selection.
 
 ## TanStack Table
 
 Load the `table-state` skill first. `@tanstack/table-core` ships others, unlinked since the dependency is indirect: `node_modules/@tanstack/table-core/skills/<name>/SKILL.md`.
 
-- **The state is controlled.** The query, the layout and the selection come from the page, and each `on…Change` turns an updater into a visit or a layout with `functionalUpdate`.
+- **The query and the layout are controlled.** They come from the page, and each `on…Change` turns an updater into a visit or a layout with `functionalUpdate`. TanStack compares a slice by identity, so each one is memoized.
+- **The selection is the table's own atom.** `useTable`'s selector leaves it out, and what shows it subscribes with `Subscribe`: a row's `tr`, its checkbox, the page's checkbox and the toolbar's row. `useBulkSelection` makes every change.
 - **Features** are declared once, in `lib/table-features.ts`. A client-side table adds its own in a chunk that it waits for.
-- **The column definitions** change with the schema alone. What a cell needs of a visit it reads from `RowsContext`, so a visit doesn't rebuild them.
-- **A row is memoized.** Its selection and expansion are passed as values, since `memo` can't see what a row's methods read (the skill's `references/reactivity.md`, "Hiding builder reads"). `data-table-renders.test.tsx` counts the renders.
-- **The toolbar holds the drafts** of the searches, so that a keystroke renders the toolbar alone. They follow `searched` when something else changes the query.
+- **The column definitions** change with the schema alone. A cell reads its record from `RowContext` and what the rows share from `RowsContext`, so a visit doesn't rebuild them.
 - **The store** stays TanStack Table's. `@tanstack/react-store` and `@tanstack/store` aren't dependencies.
+
+## What renders
+
+`data-table-renders.test.tsx` counts each of these with React's `<Profiler>`.
+
+| What happens | What renders |
+|---|---|
+| A response without the list's props, such as the navigation's badges | Nothing: `DataTable` is a `memo` |
+| A key typed in a search | The toolbar, which holds the searches' drafts. They follow `searched` when something else changes the query |
+| A checkbox | Its row's `tr` and checkbox, the page's checkbox and the selection bar, without the cells |
+| A poll | The list, and the rows and cards whose `RowState` or place changed |
+| Any response with records | The cells that show how long ago a moment was, which read `RecordsContext` |
+
+- **A row compares its `RowState`** field by field as JSON (`sameRow`), since each visit brings its records anew. What a cell shows of its record belongs in it, as a value. `memo` can't see what a row's methods read.
+- **`RowsContext` keeps its identity** while a visit changes the records alone. A handler reads the latest render through `latest`, and never while rendering.
+- **An action that reads the selection** renders as it starts and ends (`WithSelected`), and takes the keys as it runs.
+- **`usePage` stays out** of `components/table` and `components/columns`, which oxlint's `no-restricted-imports` checks. The page passes the value as a prop, or `lib/panel-context.tsx` provides it.
 
 ## The query
 
@@ -52,7 +68,7 @@ Load the `table-state` skill first. `@tanstack/table-core` ships others, unlinke
 
 ## Selection, groups, pages
 
-- A selection outlives a page and ends with the query. It is a list of keys, or everything that matches but the keys left out. Shift selects a range.
+- A selection outlives a page and ends with the search, the filters or the tab. It is a list of keys, or everything that matches but the keys left out. Shift selects a range.
 - The selection bar takes the toolbar's place at its height.
 - The server orders the groups and counts them. `joinGroups` joins those that span pages of an infinite list.
 - The pager follows the paginator that the server sent: with a total, without one, or with a cursor. A capped count reads as `1,000+`, with no last page.

@@ -13,7 +13,7 @@
 
 mod access;
 pub(crate) mod auth;
-mod etag;
+pub(crate) mod etag;
 pub(crate) mod handlers;
 pub(crate) mod openapi;
 pub(crate) mod problem;

@@ -4,6 +4,7 @@ import { http, router } from '@inertiajs/react';
 import { checkPattern, settle } from '@ui-sdk/core/testing';
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { chunks } from '@/components/actions/action-chunks';
 import { ActionGroupMenu } from '@/components/actions/action-group-menu';
 import { useActionRunner, type RunOptions } from '@/components/actions/action-runner';
 import { ActionTrigger } from '@/components/actions/action-trigger';
@@ -129,7 +130,7 @@ describe('RowActions', () => {
                         view="link"
                         slots={rowSlots(items, true)}
                         reserved={{ primary: true, menu: true }}
-                        selected={selected}
+                        selected={{ isEmpty: selected.length === 0, keys: () => selected }}
                     />
                     {runner.modal}
                 </>
@@ -198,7 +199,7 @@ describe('RowActions', () => {
                     view="link"
                     slots={rowSlots([copy], true)}
                     reserved={{ primary: true, menu: false }}
-                    selected={selected}
+                    selected={{ isEmpty: selected.length === 0, keys: () => selected }}
                 />
             );
         }
@@ -1128,6 +1129,25 @@ describe("the actions' menus and modals as WAI-ARIA's patterns", () => {
     });
 });
 
+describe("A modal's code", () => {
+    it.each(['pointerDown', 'focus'] as const)('starts with the %s on its trigger, before the click', (event) => {
+        const confirmation = vi.spyOn(chunks, 'confirmation');
+        renderActions([publish], { publish: {} });
+        expect(confirmation).not.toHaveBeenCalled();
+        fireEvent[event](screen.getByRole('button', { name: 'Publish' }));
+        expect(confirmation).toHaveBeenCalledTimes(1);
+        expect(screen.queryByRole('alertdialog')).toBeNull();
+    });
+
+    it('starts as the focus reaches its item in a menu', async () => {
+        const confirmation = vi.spyOn(chunks, 'confirmation');
+        renderActions([{ group: [archive, publish] }], { archive: {}, publish: {} });
+        await openMenu(screen.getByRole('button', { name: 'Open actions' }));
+        fireEvent.focus(await screen.findByRole('menuitem', { name: 'Publish' }));
+        expect(confirmation).toHaveBeenCalled();
+    });
+});
+
 describe('Authorization notification', () => {
     it("shows the policy's denial as a toast rather than running the action", () => {
         const post = vi.spyOn(router, 'post').mockImplementation(() => {});
@@ -1168,7 +1188,6 @@ describe('Deep links', () => {
         const request = vi.fn().mockRejectedValue(new Error('403'));
         vi.spyOn(http, 'getClient').mockReturnValue({ request } as unknown as ReturnType<typeof http.getClient>);
         renderAt('/admin/posts?action=publish&record=12', [publish]);
-        // The modal's chunk loads first, then asks the server, so the refusal comes once both have settled.
         await waitFor(() => expect(toast).toHaveBeenCalledWith(expect.objectContaining({ status: 'danger' })));
         expect(screen.queryByRole('alertdialog')).toBeNull();
     });

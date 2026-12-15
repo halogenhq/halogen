@@ -1,8 +1,8 @@
 import { trim, type GlobalSearchResultGroup } from '@halogenhq/core';
 import { HttpResponseError } from '@inertiajs/core';
-import { usePage } from '@inertiajs/react';
 import { useAsyncOptions } from '@ui-sdk/react/async-options';
 import { getJson } from '@/lib/http';
+import { usePanel } from '@/lib/panel-context';
 
 // The server's throttle refuses a search as `throttled`.
 export type GlobalSearchState = 'idle' | 'loading' | 'found' | 'throttled' | 'failed';
@@ -10,7 +10,7 @@ export type GlobalSearchState = 'idle' | 'loading' | 'found' | 'throttled' | 'fa
 // Each search asks `GET {panel}/global-search` as JSON, so the page's URL, history and props stay as they are, at once
 // rather than after a save in flight, as the user waits for it.
 export function useGlobalSearch() {
-    const { panel } = usePage().props;
+    const panel = usePanel();
     const options = panel.globalSearch;
     const search = useAsyncOptions<GlobalSearchResultGroup>(
         (query, { signal }) =>

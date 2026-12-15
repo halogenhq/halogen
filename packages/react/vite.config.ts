@@ -3,6 +3,7 @@ import react from '@vitejs/plugin-react';
 import { createRequire } from 'node:module';
 import { fileURLToPath } from 'node:url';
 import { defaultClientConditions, defineConfig, type Plugin } from 'vite';
+import { compression } from 'vite-plugin-compression2';
 import { VERSION } from '../core/src/version';
 
 // The modules that a host's asset module (`Panel::asset_module`) imports by bare specifier, which the page's import map
@@ -60,42 +61,107 @@ function schemaVersion(): Plugin {
     };
 }
 
-// Lucide's `DynamicIcon` loads each icon as its own chunk through a map of every icon, and an icon that the renderer
-// imports by name is a chunk of its own too, since the map imports it as well. Each icon chunk is named by its content
+// Lucide's `DynamicIcon` loads each icon as its own chunk through a map of every icon. The chunk is named by its content
 // hash, which the panel serves `immutable`, so a browser fetches an icon once per release and never revalidates it.
 const iconModule = /[\\/]lucide-react[\\/]dist[\\/]esm[\\/]icons[\\/]/;
 
-// The runtime that every icon chunk imports, with the React it needs, in a chunk that changes only with Lucide, React
-// or Rolldown, so the icon chunks keep their hashes, and the browser its cached copies, when the panel's code changes.
-const lucideRuntime = /[\\/]lucide-react[\\/]dist[\\/]esm[\\/](createLucideIcon|Icon|context|shared[\\/])/;
+// Matches a module by a part of its path, whatever separates the directories.
+const modules = (...paths: string[]) => new RegExp(paths.join('|').replaceAll('/', '[\\\\/]'));
 
-// The shell, `src/app.tsx` with everything it imports, which every page loads. In one chunk the first load is one
-// request after `app.js`, and its modules compress together; `app.js`, whose signature is strict, becomes the facade
-// that imports it.
-const shell = /[\\/]src[\\/]app\.tsx$/;
-
-// UI SDK's input and the form behavior that every control reads (the field's context, the text and toggle controls),
-// with the panel's field and input, in one chunk, which takes along the UI SDK kernel that they import. Split by the
-// controls that each lazy chunk uses, they load as several chunks that compress apart, and the posts list, View and
-// Edit each load more.
-const formControls =
-    /[\\/](@ui-sdk[\\/](react[\\/]dist[\\/](input|field-context|text-control)\.js$|core[\\/]dist[\\/](components[\\/]input|foundation[\\/]forms)[\\/])|src[\\/]components[\\/]ui[\\/](field|input)\.tsx$)/;
+// The bundle, cut by what a page is rather than by which chunks share a module. A group takes the modules that its
+// `test` names with all that they import, but what a group above it has taken: a chunk imports only chunks of the groups
+// above its own, so no two import each other. The pages stay out of the groups, since the backends look each one up in
+// the manifest to preload it, and so does what loads on use: a control, an editor, a dialog. A module that no `test`
+// names goes to the first group that imports it, so a page can come to load a group that it has no other use for. Its
+// budget catches that.
+const groups = [
+    // Changes with React and Lucide alone. The icons' chunks import Lucide's runtime, so they keep their hashes, and the
+    // browser its copies, when the panel's code changes.
+    {
+        name: 'react',
+        test: modules(
+            '/node_modules/(react|react-dom|scheduler|use-sync-external-store)/',
+            '/lucide-react/dist/esm/(createLucideIcon|Icon|context|shared/)',
+        ),
+    },
+    // The icons that the renderer imports by name. Only the map of every icon imports the others.
+    { name: 'icons', test: iconModule, minShareCount: 2 },
+    // What every page runs on, with Inertia and core, whose two entries the import map gives to a host's module.
+    { name: 'app', test: modules('/core/src/(index|registry)\\.ts$', '/react/src/app\\.tsx$') },
+    // What a guest page and the panel's layout both draw with: UI SDK's kernel and the primitives.
+    {
+        name: 'base',
+        test: modules(
+            '/@ui-sdk/core/dist/page/overlays/',
+            '/@ui-sdk/core/dist/foundation/(focus|number|platform)/',
+            '/@ui-sdk/core/dist/foundation/drag-and-drop/pointer\\.js$',
+            '/react/src/components/(brand-logo|icon|fields/grid|form/field-placeholder)\\.tsx$',
+            '/react/src/components/fields/control-state\\.ts$',
+            '/react/src/components/ui/(avatar|button|card|checkbox|collapsible|field|input|separator|skeleton|tooltip)\\.tsx$',
+            '/react/src/lib/(clipboard|format|writes)\\.ts$',
+        ),
+    },
+    // The form, and the layout of the guest pages. Login takes nothing from the groups below.
+    {
+        name: 'form',
+        test: modules(
+            '/react/src/components/(auth-link|submit-button|form/form-renderer)\\.tsx$',
+            '/react/src/hooks/use-form-store\\.ts$',
+            '/react/src/layouts/auth-layout\\.tsx$',
+        ),
+    },
+    // What the panel's pages share.
+    {
+        name: 'panel',
+        test: modules(
+            '/core/src/(discussions|heading|record-modal|rows|table-pagination)\\.ts$',
+            '/react/src/components/(create-link|sub-navigation|actions/header-actions|discussions/discussion-button|widgets/widget)\\.tsx$',
+            '/react/src/components/columns/(color|icon|image|text)-column\\.tsx$',
+            '/react/src/components/patterns/(empty-state|filter-button|responsive-dialog)\\.tsx$',
+            '/react/src/components/ui/(alert-dialog|badge|table)\\.tsx$',
+            '/react/src/hooks/use-row-navigation\\.ts$',
+            '/react/src/layouts/app-layout\\.tsx$',
+            '/react/src/lib/modal-width\\.ts$',
+        ),
+    },
+    // UI SDK's list box, behind the select and each combobox, and the drag and drop that reorders.
+    { name: 'lists', test: modules('/react/src/components/(fields/sortable|ui/select)\\.tsx$') },
+    // Create, Edit and View.
+    {
+        name: 'record',
+        test: modules(
+            '/react/src/components/(activity-timeline|record-view|form/resource-form|relation-managers/relation-managers)\\.tsx$',
+        ),
+    },
+    // The list, which a widget and a relation manager load on use.
+    { name: 'table', test: modules('/react/src/components/table/data-table\\.tsx$') },
+];
 
 // The contract's names of the stylesheet entries' CSS, which Rolldown names after the entries.
 const stylesheets: Record<string, string> = { 'stylesheet.css': 'app.css', 'fonts.css': 'fonts.css' };
 
-// Whether a chunk is one icon, or the facade of an icon that another chunk also imports statically.
-function isIcon(chunk: { facadeModuleId: string | null; moduleIds: string[] }): boolean {
-    const ids = chunk.facadeModuleId ? [chunk.facadeModuleId, ...chunk.moduleIds] : chunk.moduleIds;
-    return ids.length > 0 && ids.every((id) => iconModule.test(id));
+function isIcon({ facadeModuleId }: { facadeModuleId: string | null }): boolean {
+    return facadeModuleId !== null && iconModule.test(facadeModuleId);
 }
 
 export default defineConfig({
     base: '/vendor/halogen-react/',
     publicDir: false,
-    plugins: [react(), tailwindcss(), reactEntries(), schemaVersion()],
+    plugins: [
+        react(),
+        tailwindcss(),
+        reactEntries(),
+        schemaVersion(),
+        // Each script and stylesheet has its Brotli copy beside it, as `app.js.br`, which the backends serve as it is. An
+        // icon, under a kilobyte, gains nothing from one.
+        compression({ algorithms: ['brotliCompress'], include: /\.(js|css)$/, threshold: 1024 }),
+    ],
     resolve: {
-        alias: { '@': fileURLToPath(new URL('./src', import.meta.url)) },
+        alias: [
+            { find: '@', replacement: fileURLToPath(new URL('./src', import.meta.url)) },
+            // The registry's components import the package's `cn`, and take the panel's.
+            { find: /^cn$/, replacement: fileURLToPath(new URL('./src/lib/cn.ts', import.meta.url)) },
+        ],
         // `@halogenhq/core` resolves to its sources, so the panel bundles core's modules rather than its library build.
         conditions: ['@halogenhq/source', ...defaultClientConditions],
     },
@@ -107,9 +173,9 @@ export default defineConfig({
         manifest: 'manifest.json',
         // Every font is a file of its own: the panel's `font-src 'self'` refuses a `data:` URL.
         assetsInlineLimit: 0,
-        // An icon chunk needs only the icon runtime, which the sidebar has loaded, so the map of every icon lists no
-        // chunks to preload with it.
-        modulePreload: { resolveDependencies: (file, deps) => (file.startsWith('assets/icons/') ? [] : deps) },
+        // An icon needs only Lucide's runtime, which every page has loaded, so the map of every icon lists no chunks to
+        // preload with it.
+        modulePreload: { resolveDependencies: (file, deps) => (file.startsWith('assets/icons') ? [] : deps) },
         rolldownOptions: {
             preserveEntrySignatures: 'strict',
             input: {
@@ -130,13 +196,7 @@ export default defineConfig({
                     isIcon(chunk) ? 'assets/icons/[name]-[hash].js' : 'assets/[name]-[hash].js',
                 // The stylesheets take the contract's names, which the panel loads at their `?id=` hashes.
                 assetFileNames: (asset) => stylesheets[asset.names[0]] ?? 'assets/[name]-[hash][extname]',
-                codeSplitting: {
-                    groups: [
-                        { name: 'icon-runtime', test: lucideRuntime, priority: 1 },
-                        { name: 'app', test: shell },
-                        { name: 'field', test: formControls },
-                    ],
-                },
+                codeSplitting: { groups },
             },
         },
     },

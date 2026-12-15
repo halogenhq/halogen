@@ -1,1 +1,0 @@
-var e=`text-xs font-medium text-muted-foreground`;export{e as t};

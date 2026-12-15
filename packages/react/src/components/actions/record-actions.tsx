@@ -21,6 +21,11 @@ import { useTranslator } from '@/lib/i18n';
 import { optimisticRows } from '@/lib/optimistic-rows';
 import { toast } from '@/lib/toast';
 
+// Whether any record is selected, which the action's trigger shows, and the records' keys as the action runs.
+export type SelectedRecords = { isEmpty: boolean; keys: () => string[] };
+
+const NONE_SELECTED: SelectedRecords = { isEmpty: true, keys: () => [] };
+
 type Props = {
     // Such as the table's `recordActions`.
     items: ActionItem[];
@@ -40,7 +45,7 @@ type Props = {
     // A place that is a line of text, as an entry's suffix or a record's card, keeps the triggers that high.
     inline?: boolean;
     // For an action that reads the table's selection.
-    selected?: string[];
+    selected?: SelectedRecords;
     // The page prop of a table that another page embeds, such as a relation manager's `relationManager:comments`, whose
     // row shows an optimistic action's outcome. A list's rows are the page's own `records`.
     tableProp?: string;
@@ -167,17 +172,13 @@ export function recordActionRun(
         recordUrl,
         resourceUrl,
         runner,
-        selected = [],
+        selected = NONE_SELECTED,
         tableProp,
     }: RecordRunProps,
     t: Translator,
 ) {
-    const states = withSelection(given, actionsOf(items), selected, t);
-    // An action that shows its page in a modal opens the page's URL; any other runs at its endpoint, the record's or,
-    // for one that runs on no record, the resource's.
-    const url = (action: Action) =>
-        (action.inModal && states[action.name]?.url) ||
-        `${action.resourceAction && resourceUrl ? resourceUrl : recordUrl}/actions/${encodeURIComponent(action.name)}`;
+    const states = selected.isEmpty ? awaitingSelection(given, actionsOf(items), t) : given;
+    const url = (action: Action) => actionUrl(action, states, recordUrl, resourceUrl);
     const run = (action: Action, trigger: HTMLElement | null) => {
         const denial = states[action.name]?.authorizationNotification;
         if (denial) return void toast({ status: 'danger', title: denial });
@@ -193,9 +194,23 @@ export function recordActionRun(
                 tableProp,
             ),
         };
-        runner.run(action, url(action), trigger, field ? { ...options, input: { [field]: selected } } : options);
+        runner.run(action, url(action), trigger, field ? { ...options, input: { [field]: selected.keys() } } : options);
     };
     return { states, url, run };
+}
+
+// An action that shows its page in a modal opens the page's URL; any other runs at its endpoint, the record's or, for
+// one that runs on no record, the resource's.
+export function actionUrl(
+    action: Action,
+    states: Record<string, RecordActionState>,
+    recordUrl: string,
+    resourceUrl?: string,
+) {
+    return (
+        (action.inModal && states[action.name]?.url) ||
+        `${action.resourceAction && resourceUrl ? resourceUrl : recordUrl}/actions/${encodeURIComponent(action.name)}`
+    );
 }
 
 // What an optimistic action shows at once: the record's own patch from its state, or else the action's, over the row's
@@ -213,13 +228,11 @@ function optimisticRow(
 }
 
 // An action that reads the selection is disabled while nothing is selected.
-function withSelection(
+function awaitingSelection(
     states: Record<string, RecordActionState>,
     actions: Action[],
-    selected: string[],
     t: Translator,
 ): Record<string, RecordActionState> {
-    if (selected.length > 0) return states;
     const waiting = actions.filter((action) => action.selectedRecordsField && states[action.name]);
     if (waiting.length === 0) return states;
     const hint = { disabled: true, tooltip: t('table.selection.none') };

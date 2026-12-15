@@ -1,37 +1,41 @@
 //go:build bench
 
-// Package bench measures The Forge in Go at the Rust bench's scales: the
-// subscribers list that the community team works in, at its defaults,
-// searched and sorted, and a page of its readers deleted at once; the posts
-// list that the editors work in, at its defaults, searched, sorted and
-// filtered, with its bell reload; and the CSV of the whole posts list,
-// streamed up to the export's row cap and queued above it. Each page is an
-// Inertia visit with the asset version, as the panel's own pages make it.
-// It grows the readers and the posts to each scale of BENCH_ROWS in turn,
-// 10000 by default, and reports each case's median and 99th percentile
-// latency, the queries it runs, and the size of its response, whole and
-// gzipped:
+// Package bench measures The Forge in Go with the cases of the Rust edition's
+// bench (rust/examples/demo/benches/panel), under the same names and on the
+// same rows, so that the two editions' reports read side by side. Each page is
+// an Inertia visit with the asset version, as the panel's own pages make it:
 //
-//	BENCH_ROWS=10000,1000000 go test -tags bench ./bench -run '^$' -bench . -benchtime 50x
+//	DATABASE_URL=postgres://127.0.0.1/halogen_bench BENCH_ROWS=10000,1000000 \
+//		go test -tags bench ./bench -run '^$' -bench . -benchtime 10s -timeout 0
 //
-// A run on PostgreSQL, MySQL or MariaDB names a database whose name holds
-// "bench", which the test client copies for each scale.
+// The bench empties the database that DATABASE_URL names, whose name must hold
+// "bench", and grows the subscribers, the posts and the comments to each scale
+// of BENCH_ROWS in turn, 10000 by default. BENCH_REUSE=1 keeps the database that
+// an earlier run left. The tables go to stdout, and to the job's summary on
+// GitHub Actions. BENCH_OUT names the JSON report, and BENCH_BASELINE an earlier
+// one, against which the run fails where a case's queries or payload grew.
 package bench
 
 import (
 	"bytes"
+	"cmp"
 	"compress/gzip"
 	"context"
+	"encoding/json/v2"
 	"fmt"
+	"log/slog"
+	"math"
+	"net/http"
 	"os"
+	"path"
+	"path/filepath"
+	"runtime"
 	"slices"
 	"strconv"
 	"strings"
-	"sync/atomic"
 	"testing"
 	"time"
 
-	laravel "go.laravel.com"
 	"go.laravel.com/db"
 	"go.laravel.com/laraveltest"
 	"go.laravel.com/model"
@@ -42,30 +46,41 @@ import (
 	"halogenhq.dev/halogen/export"
 	"halogenhq.dev/halogen/halogentest"
 
+	"demo/bootstrap"
 	"demo/models"
-	"demo/tests"
 )
 
-// A page of the subscribers list, which selects the current page only.
-const bulkKeys = 50
+const (
+	// The tests' key, with which BENCH_REUSE=1 reads what an earlier run wrote.
+	key = "base64:dGhlLWZvcmdlLWNvbmZvcm1hbmNlLWNhc2VzLWtleSE="
 
-// Vietnamese and English names, with and without accents, as the community team's list holds them.
-var (
-	firstNames = []string{"An", "Bảo", "Chi", "Dũng", "Hà", "Hải", "Linh", "Minh", "Ngọc", "Phương", "Quân", "Thảo", "Anna", "Ben", "Clara", "David"}
-	lastNames  = []string{"Nguyễn", "Trần", "Lê", "Phạm", "Hoàng", "Huỳnh", "Phan", "Vũ", "Võ", "Đặng", "Bùi", "Đỗ", "Smith", "Jones", "Brown", "Wilson"}
-	subjects   = []string{"Rust", "Go", "PostgreSQL", "Kubernetes", "WebAssembly", "TypeScript", "SQLite", "React"}
+	subscribersURL = "/admin/forge/subscribers"
+	postsURL       = "/admin/forge/posts"
+
+	// A page of the subscribers list, which a bulk delete selects.
+	pageOfReaders = 50
 )
 
-// Every run seeds the same rows.
-type splitMix64 uint64
+func BenchmarkThePanel(b *testing.B) {
+	run := &report{Edition: "go"}
+	isFresh := os.Getenv("BENCH_REUSE") != "1"
+	for _, rows := range scales(b) {
+		b.Run(fmt.Sprintf("%d rows", rows), func(b *testing.B) {
+			s := open(b, rows, isFresh)
+			isFresh = false
+			run.Engine = s.conn.Dialect().String()
+			run.Server = server(b, s.ctx, s.conn)
+			run.Scales = append(run.Scales, s.scale)
 
-func (s *splitMix64) next() uint64 {
-	*s += 0x9e3779b97f4a7c15
-	z := uint64(*s)
-	z = (z ^ (z >> 30)) * 0xbf58476d1ce4e5b9
-	z = (z ^ (z >> 27)) * 0x94d049bb133111eb
-
-	return z ^ (z >> 31)
+			s.subscribers()
+			s.posts()
+			s.export()
+			// The moderator's default view redirects the list to its tab, which the browser follows.
+			s.visit("comments: list", s.moderator, "/admin/forge/comments")
+			s.visit("dashboard", s.admin, "/admin/forge")
+		})
+	}
+	run.publish(b)
 }
 
 // From BENCH_ROWS.
@@ -86,130 +101,413 @@ func scales(b *testing.B) []int {
 	return found
 }
 
-func forge(b *testing.B, n int) (*laraveltest.Client, models.Publication, *atomic.Int64) {
-	if url := os.Getenv("DATABASE_URL"); url != "" && !strings.HasPrefix(url, "sqlite") && !strings.Contains(url, "bench") {
-		b.Skip("the bench writes millions of rows, so it runs on SQLite or on a database whose name holds \"bench\"")
+// A suite is the cases at one scale. Each scale has an application of its own,
+// since a queue's fake stays in the application that it's installed in.
+type suite struct {
+	b                *testing.B
+	client           *laraveltest.Client
+	ctx              context.Context
+	conn             *db.DB
+	queries          *queryLog
+	publication      int64
+	version          string
+	admin, moderator *webtest.Client
+	scale            *scale
+	// Why the case that runs failed.
+	why string
+}
+
+func open(b *testing.B, rows int, isFresh bool) *suite {
+	url, _, _ := strings.Cut(os.Getenv("DATABASE_URL"), "?")
+	if !strings.Contains(path.Base(url), "bench") {
+		b.Fatal(`the bench empties its database, so DATABASE_URL names one whose name holds "bench"`)
 	}
-	queries := &atomic.Int64{}
-	client := tests.New(b, laraveltest.OptionFunc(func(_ testing.TB, options *laravel.Options) {
-		options.QueryListener = func(context.Context, db.ExecutedQuery) { queries.Add(1) }
+	_, file, _, _ := runtime.Caller(0)
+	queries := &queryLog{}
+	options := bootstrap.Options()
+	options.Logger = slog.New(slog.NewTextHandler(os.Stderr, &slog.HandlerOptions{Level: slog.LevelError}))
+	options.QueryListener = queries.listen
+	client := laraveltest.New(b, options, laraveltest.FakeDisk("local", "public"), laraveltest.Env(map[string]string{
+		"APP_BASE_PATH": filepath.Dir(filepath.Dir(file)),
+		"APP_NAME":      "The Forge",
+		"APP_ENV":       "production",
+		"APP_DEBUG":     "false",
+		// The host of httptest's requests, since production answers APP_URL's alone.
+		"APP_URL": "http://example.com",
+		"APP_KEY": key,
 	}))
+	if isFresh {
+		client.Command("migrate:fresh --seed --force").AssertSuccessful()
+	}
+
 	ctx := client.Context()
 	forge, err := model.Query[models.Publication]().WhereEq("slug", "forge").First(ctx)
 	if err != nil {
 		b.Fatal(err)
 	}
-	writers, err := model.Query[models.User]().Pluck[int64](ctx, "id")
-	if err != nil {
+	started := time.Now()
+	if err := grow(ctx, forge.ID, rows); err != nil {
 		b.Fatal(err)
 	}
-	sections, err := model.Query[models.Category]().Pluck[int64](ctx, "id")
-	if err != nil {
+	seeded := time.Since(started)
+
+	actAs := halogentest.ActAsFirst[models.User](b, ctx, "role")
+	admin := actAs(client.Client.NewBrowser(), "admin")
+	var dashboard inertiaPage
+	if err := json.Unmarshal([]byte(admin.Get("/admin/forge").Reload().Body), &dashboard); err != nil {
 		b.Fatal(err)
 	}
-	seed := splitMix64(n)
-	const batch = 5_000
-	readers := make([]models.Subscriber, 0, batch)
-	posts := make([]models.Post, 0, batch)
-	now := time.Now().UTC()
-	for i := range n {
-		first, last := firstNames[seed.next()%uint64(len(firstNames))], lastNames[seed.next()%uint64(len(lastNames))]
-		readers = append(readers, models.Subscriber{
-			PublicationID: forge.ID,
-			Email:         fmt.Sprintf("reader%d@bench.example", i),
-			FirstName:     first,
-			LastName:      &last,
-			Status:        []models.SubscriberStatus{models.SubscriberStatusPending, models.SubscriberStatusSubscribed, models.SubscriberStatusUnsubscribed}[seed.next()%3],
-			Interests:     db.JSON[[]string]{V: []string{"weekly"}},
+
+	return &suite{
+		b:           b,
+		client:      client,
+		ctx:         ctx,
+		conn:        db.From(ctx),
+		queries:     queries,
+		publication: forge.ID,
+		version:     dashboard.Version,
+		admin:       admin,
+		moderator:   actAs(client.Client.NewBrowser(), "moderator"),
+		scale:       &scale{Rows: rows, SeedSeconds: seeded.Seconds(), Cases: []*benchCase{}, Failed: []failed{}},
+	}
+}
+
+type inertiaPage struct {
+	Version       string              `json:"version"`
+	DeferredProps map[string][]string `json:"deferredProps"`
+}
+
+// The list loads its records after its page, so each visit is the partial
+// reload that the browser makes for them once the page is in, which runs the
+// list's queries.
+func (s *suite) subscribers() {
+	list := fmt.Sprintf("%s?per_page=%d", subscribersURL, pageOfReaders)
+	var page inertiaPage
+	if err := json.Unmarshal([]byte(s.inertia(s.moderator).Get(list).Body), &page); err != nil {
+		s.b.Fatal(err)
+	}
+	var records []string
+	for _, props := range page.DeferredProps {
+		if slices.Contains(props, "records") {
+			records = props
+		}
+	}
+	if records == nil {
+		s.b.Fatal("the subscribers list loads its records with its page")
+	}
+	reload := s.moderator.
+		WithHeader("X-Inertia-Partial-Component", "Halogen/Resources/Index").
+		WithHeader("X-Inertia-Partial-Data", strings.Join(records, ","))
+	readers := count(s.b, s.ctx, model.Query[models.Subscriber]())
+
+	s.visit("subscribers: list", reload, list)
+	s.visit("subscribers: search", reload, list+"&search=pham")
+	s.visit("subscribers: sort by name", reload, list+"&sort=first_name")
+	s.visit("subscribers: filter", reload, list+"&filter[status]=pending&filter[confirmed_at]=false")
+	// A page deep in the list, turned from the one before it, which carries the total that the list counted.
+	s.visit("subscribers: deep page", reload, fmt.Sprintf("%s&page=%d&total=%d", list, max(readers/pageOfReaders/2, 1), readers))
+
+	from := s.moderator.From(subscribersURL).WithoutRedirects()
+	// A reader the team adds from a meetup's sign-up sheet, who confirmed there.
+	s.run("subscribers: store", func(b *testing.B) {
+		last, sent := s.lastReader(b), 0
+		s.measure(b, "subscribers: store", func(n int) attempt {
+			sent++
+			reader := map[string]any{
+				"email":      fmt.Sprintf("added.%d.%d@bench.example.org", n, last),
+				"first_name": "Mai",
+				"status":     models.SubscriberStatusSubscribed,
+				"interests":  []string{"events"},
+			}
+			return attempt{send: func() *webtest.Response { return s.done(b, from.PostJSON(subscribersURL, reader)) }}
 		})
-		posts = append(posts, post(&seed, forge.ID, i, writers, sections, now))
-		if len(readers) == batch || i == n-1 {
-			if err := model.InsertMany(ctx, readers); err != nil {
-				b.Fatal(err)
+		if added := s.deleteReadersAfter(b, last); added != int64(sent) {
+			s.fatalf(b, "%d subscribers were added by %d requests", added, sent)
+		}
+	})
+	// A page of readers deleted at once, from rows added for each request and gone after it.
+	s.run("subscribers: bulk delete", func(b *testing.B) {
+		last := s.lastReader(b)
+		s.measure(b, "subscribers: bulk delete", func(n int) attempt {
+			first := s.lastReader(b)
+			leaving := make([]models.Subscriber, pageOfReaders)
+			for i := range leaving {
+				leaving[i] = models.Subscriber{
+					PublicationID: s.publication,
+					Email:         fmt.Sprintf("leaving.%d.%d.%d@bench.example.org", n, i, first),
+					FirstName:     "Leaving",
+					Interests:     db.JSON[[]string]{V: []string{}},
+				}
 			}
-			if err := model.InsertMany(ctx, posts); err != nil {
-				b.Fatal(err)
+			if err := model.InsertMany(s.ctx, leaving); err != nil {
+				s.fatalf(b, "%v", err)
 			}
-			readers, posts = readers[:0], posts[:0]
+			ids, err := model.Query[models.Subscriber]().Where("id", ">", first).Pluck[int64](s.ctx, "id")
+			if err != nil {
+				s.fatalf(b, "%v", err)
+			}
+			keys := make([]any, len(ids))
+			for i, id := range ids {
+				keys[i] = id
+			}
+			return attempt{send: func() *webtest.Response {
+				return s.done(b, halogentest.CallBulkAction(from, subscribersURL, "delete", keys, nil))
+			}}
+		})
+		if left := s.deleteReadersAfter(b, last); left > 0 {
+			s.fatalf(b, "%d selected subscribers were left", left)
 		}
-	}
-	// The planner reads the tables' statistics, as a database that holds
-	// them for a while has them.
-	for _, table := range []string{"subscribers", "posts"} {
-		analyze := "analyze " + table
-		if dialect := db.From(ctx).Dialect(); dialect == db.MySQL || dialect == db.MariaDB {
-			analyze = "analyze table " + table
-		}
-		if _, err := db.From(ctx).Exec(ctx, analyze); err != nil {
-			b.Fatal(err)
-		}
-	}
-
-	return client, forge, queries
+	})
 }
 
-// Half of them published and most filed in a section, up to three years back.
-func post(seed *splitMix64, publication int64, index int, writers, sections []int64, now time.Time) models.Post {
-	hash := seed.next()
-	subject := subjects[hash%uint64(len(subjects))]
-	title := fmt.Sprintf("What %s taught the desk, part %d", subject, index/200+1)
-	content := fmt.Sprintf("<p>%s.</p><h2>Where to start</h2><p>Begin with the smallest change that teaches you something about %s, measure it, and keep the notes.</p>", title, subject)
-	excerpt := fmt.Sprintf("How the team behind The Forge works with %s, and what it learned on the way.", subject)
-	created := now.Add(-time.Duration(hash>>16%(3*365*24*3600)) * time.Second)
-	published := hash%2 == 0
-	stage := []models.Stage{models.StagePitch, models.StageDraft, models.StageInReview}[hash>>4%3]
-	var publishedAt *time.Time
-	if published {
-		stage = models.StageReady
-		publishedAt = new(created.Add(24 * time.Hour))
-	}
-	var category *int64
-	if hash>>28%9 != 0 {
-		category = &sections[hash>>32%uint64(len(sections))]
+func (s *suite) lastReader(b *testing.B) int64 {
+	last, err := model.Query[models.Subscriber]().Max[int64](s.ctx, "id")
+	if err != nil {
+		s.fatalf(b, "%v", err)
 	}
 
-	return models.Post{
-		PublicationID: publication,
-		UserID:        writers[hash>>24%uint64(len(writers))],
-		CategoryID:    category,
-		Title:         title,
-		Slug:          fmt.Sprintf("bench-%d", index),
-		Excerpt:       &excerpt,
-		Content:       &content,
-		Stage:         stage,
-		Published:     published,
-		PublishedAt:   publishedAt,
-		Visibility:    models.VisibilityPublic,
-		ReadingTime:   new(int32(4 + hash%15)),
-		CreatedAt:     created,
-		UpdatedAt:     created,
+	return last
+}
+
+func (s *suite) deleteReadersAfter(b *testing.B, last int64) int64 {
+	deleted, err := model.Query[models.Subscriber]().Where("id", ">", last).Delete(s.ctx)
+	if err != nil {
+		s.fatalf(b, "%v", err)
+	}
+
+	return deleted
+}
+
+func (s *suite) posts() {
+	s.visit("posts: list", s.admin, postsURL)
+	s.visit("posts: search", s.admin, postsURL+"?search=kubernetes")
+	s.visit("posts: search an author", s.admin, postsURL+"?search=linh+tran")
+	// A reader's dish, searched as an editor types it, without its accents, which the full-text index folds. No seeded
+	// post names it.
+	s.run("posts: search for pho", func(b *testing.B) {
+		const title = "Phở Hà Nội, from the stall to the stack"
+		writer, err := model.Query[models.User]().OrderBy("id").Value[int64](s.ctx, "id")
+		if err != nil {
+			s.fatalf(b, "%v", err)
+		}
+		pho := models.Post{PublicationID: s.publication, UserID: writer, Title: title, Excerpt: new(title), Content: new("<p>" + title + ".</p>")}
+		if err := model.Create(s.ctx, &pho); err != nil {
+			s.fatalf(b, "%v", err)
+		}
+		found := s.page(b, "posts: search for pho", s.admin, postsURL+"?search=pho")
+		if _, err := model.Query[models.Post]().WhereEq("id", pho.ID).Delete(s.ctx); err != nil {
+			s.fatalf(b, "%v", err)
+		}
+		if !strings.Contains(found.body, "from the stall to the stack") {
+			s.fatalf(b, "didn't find %q", title)
+		}
+	})
+
+	total := count(s.b, s.ctx, model.Query[models.Post]())
+	// The oldest posts, on the list's last page, which the list reads from its end.
+	s.visit("posts: last page", s.admin, fmt.Sprintf("%s?page=%d&total=%d", postsURL, (total+9)/10, total))
+	s.visit("posts: sort by title", s.admin, postsURL+"?sort=title")
+	s.visit("posts: filter", s.admin, postsURL+"?filter[published]=true")
+	s.visit("posts: bell reload", s.admin.
+		WithHeader("X-Inertia-Partial-Component", "Halogen/Resources/Index").
+		WithHeader("X-Inertia-Partial-Data", "unreadDatabaseNotificationsCount"), postsURL)
+	last, err := model.Query[models.Post]().Max[int64](s.ctx, "id")
+	if err != nil {
+		s.b.Fatal(err)
+	}
+	s.visit("posts: edit", s.admin, fmt.Sprintf("%s/%d/edit", postsURL, last))
+}
+
+// The CSV of the whole list: streamed up to the export's row cap, and above it
+// queued, when the sample runs the plan, the batch's jobs and the job that
+// finishes the file one after the other, as a worker would. A user starts ten
+// exports a minute, so each sample starts a minute after the last, once the
+// last sample's file is gone from the files disk.
+func (s *suite) export() {
+	total := count(s.b, s.ctx, model.Query[models.Post]())
+	isQueued := total > export.MaxRows
+	name := "posts: export"
+	if isQueued {
+		name = "posts: queued export"
+	}
+	s.run(name, func(b *testing.B) {
+		var fake *queuetest.Fake
+		if isQueued {
+			fake = queuetest.New(s.client)
+		}
+		list := s.admin.From(postsURL)
+		exported := s.measure(b, name, func(int) attempt {
+			s.client.Travel(61 * time.Second)
+			if err := s.client.Disk("local").DeleteDirectory(s.ctx, "halogen-files"); err != nil {
+				s.fatalf(b, "%v", err)
+			}
+			next := attempt{send: func() *webtest.Response {
+				return s.done(b, halogentest.Export(list, postsURL, halogentest.ExportChoice{}))
+			}}
+			if isQueued {
+				next.then = func() { s.runExport(b, fake, (total+halogen.ExportRangeRows-1)/halogen.ExportRangeRows) }
+			}
+
+			return next
+		})
+		exported.Rows = total
+	})
+}
+
+func (s *suite) runExport(b *testing.B, fake *queuetest.Fake, ranges int) {
+	queuetest.Attempt(b, s.ctx, halogentest.QueuedExportPlan(b, fake, "posts")).AssertSucceeded()
+	batches := fake.Batches()
+	if len(batches) == 0 {
+		s.fatalf(b, "the export's plan queued no batch")
+	}
+	batch := batches[len(batches)-1]
+	if batch.Name != "halogen.export.posts" || len(batch.Jobs) != ranges {
+		s.fatalf(b, "the plan queued %s in %d ranges, not the posts in %d", batch.Name, len(batch.Jobs), ranges)
+	}
+	for _, job := range batch.Jobs {
+		queuetest.Attempt(b, s.ctx, job).AssertSucceeded()
+	}
+	halogentest.RunBatchThen(b, s.ctx, batch)
+	queuetest.Attempt(b, s.ctx, halogentest.QueuedExportFinish(b, fake, "posts")).AssertSucceeded()
+}
+
+func count[T any](b *testing.B, ctx context.Context, query *model.Builder[T]) int {
+	total, err := query.Count(ctx)
+	if err != nil {
+		b.Fatal(err)
+	}
+
+	return total
+}
+
+// An attempt is the request of a sample, and what finishes its work after its
+// response, within the sample's time.
+type attempt struct {
+	send func() *webtest.Response
+	then func()
+}
+
+func (s *suite) run(name string, measure func(b *testing.B)) {
+	s.why = "failed as the run's output says"
+	if !s.b.Run(name, measure) {
+		s.scale.Failed = append(s.scale.Failed, failed{Name: name, Error: s.why})
 	}
 }
 
-func measure(b *testing.B, queries *atomic.Int64, visit func() *webtest.Response) {
-	measureEach(b, queries, func(int) func() *webtest.Response { return visit })
+func (s *suite) fatalf(b *testing.B, format string, arguments ...any) {
+	b.Helper()
+	s.why = fmt.Sprintf(format, arguments...)
+	b.Fatal(s.why)
 }
 
-// What prepare does stays out of the time and the queries.
-func measureEach(b *testing.B, queries *atomic.Int64, prepare func(sample int) func() *webtest.Response) {
+func (s *suite) visit(name string, browser *webtest.Client, url string) {
+	s.run(name, func(b *testing.B) { s.page(b, name, browser, url) })
+}
+
+func (s *suite) page(b *testing.B, name string, browser *webtest.Client, url string) *benchCase {
+	browser = s.inertia(browser)
+
+	return s.measure(b, name, func(int) attempt {
+		return attempt{send: func() *webtest.Response {
+			response := browser.Get(url)
+			if response.Status != http.StatusOK || response.Header.Get("X-Inertia") != "true" {
+				s.refused(b, response)
+			}
+
+			return response
+		}}
+	})
+}
+
+func (s *suite) inertia(browser *webtest.Client) *webtest.Client {
+	return browser.WithHeader("X-Inertia", "true").WithHeader("X-Inertia-Version", s.version)
+}
+
+// The redirect or the file of a write.
+func (s *suite) done(b *testing.B, response *webtest.Response) *webtest.Response {
+	if response.Status < http.StatusOK || response.Status >= http.StatusBadRequest {
+		s.refused(b, response)
+	}
+
+	return response
+}
+
+func (s *suite) refused(b *testing.B, response *webtest.Response) {
+	b.Helper()
+	why := response.Header.Get("Location")
+	if response.Cause != nil {
+		why = response.Cause.Error()
+	}
+	s.fatalf(b, "answered %d %s", response.Status, why)
+}
+
+// measure samples a case until the time of -benchtime is up. What prepare does
+// stays out of its numbers.
+func (s *suite) measure(b *testing.B, name string, prepare func(n int) attempt) *benchCase {
+	// The first request warms the pools and the caches as a running server has them, and its queries are explained.
+	first := prepare(0)
+	statements := s.queries.capture(func() { first.send() })
+	if first.then != nil {
+		first.then()
+	}
+
 	var took []time.Duration
-	var ran int64
+	var queries []int64
+	var allocations, allocated []uint64
 	var body string
+	var before, after runtime.MemStats
 	for b.Loop() {
 		b.StopTimer()
-		visit := prepare(len(took))
+		next := prepare(len(took) + 1)
+		ran := s.queries.ran.Load()
+		runtime.ReadMemStats(&before)
 		b.StartTimer()
-		before := queries.Load()
-		start := time.Now()
-		response := visit()
-		took = append(took, time.Since(start))
-		ran += queries.Load() - before
+		started := time.Now()
+		response := next.send()
+		if next.then != nil {
+			next.then()
+		}
+		elapsed := time.Since(started)
+		b.StopTimer()
+		runtime.ReadMemStats(&after)
+		took = append(took, elapsed)
+		queries = append(queries, s.queries.ran.Load()-ran)
+		allocations = append(allocations, after.Mallocs-before.Mallocs)
+		allocated = append(allocated, after.TotalAlloc-before.TotalAlloc)
 		body = response.Body
+		b.StartTimer()
 	}
-	slices.Sort(took)
-	percentile := func(p float64) float64 {
-		return float64(took[min(len(took)-1, int(p*float64(len(took))))].Microseconds()) / 1000
+
+	measured := &benchCase{
+		Name:        name,
+		Samples:     len(took),
+		P50:         milliseconds(percentile(took, 50)),
+		P99:         milliseconds(percentile(took, 99)),
+		Queries:     percentile(queries, 50),
+		Bytes:       len(body),
+		GzipBytes:   gzipped(b, body),
+		Allocations: percentile(allocations, 50),
+		AllocatedKB: percentile(allocated, 50) / 1024,
+		Plans:       explain(s.ctx, s.conn, statements),
+		body:        body,
 	}
+	s.scale.Cases = append(s.scale.Cases, measured)
+
+	return measured
+}
+
+// By nearest rank.
+func percentile[T cmp.Ordered](values []T, percent int) T {
+	sorted := slices.Sorted(slices.Values(values))
+
+	return sorted[max((len(sorted)*percent+99)/100, 1)-1]
+}
+
+func milliseconds(elapsed time.Duration) float64 {
+	return math.Round(elapsed.Seconds()*10_000) / 10
+}
+
+func gzipped(b *testing.B, body string) int {
 	var zipped bytes.Buffer
 	writer := gzip.NewWriter(&zipped)
 	if _, err := writer.Write([]byte(body)); err != nil {
@@ -218,135 +516,6 @@ func measureEach(b *testing.B, queries *atomic.Int64, prepare func(sample int) f
 	if err := writer.Close(); err != nil {
 		b.Fatal(err)
 	}
-	b.ReportMetric(percentile(0.5), "p50-ms")
-	b.ReportMetric(percentile(0.99), "p99-ms")
-	b.ReportMetric(float64(ran)/float64(len(took)), "queries/op")
-	b.ReportMetric(float64(len(body)), "resp-B")
-	b.ReportMetric(float64(zipped.Len()), "resp-gzip-B")
-}
 
-func BenchmarkThePanel(b *testing.B) {
-	for _, n := range scales(b) {
-		b.Run(fmt.Sprintf("%d rows", n), func(b *testing.B) {
-			client, publication, queries := forge(b, n)
-			ctx := client.Context()
-			actAs := halogentest.ActAsFirst[models.User](b, ctx, "role")
-			moderator := actAs(client.Client.NewBrowser(), "moderator")
-			admin := actAs(client.Client.NewBrowser(), "admin")
-
-			for _, c := range []struct{ name, query string }{
-				{"list", ""},
-				{"search", "?search=pham"},
-				{"sort by name", "?sort=first_name"},
-			} {
-				page := moderator.Get("/admin/forge/subscribers" + c.query).AssertOK()
-				b.Run("subscribers: "+c.name, func(b *testing.B) {
-					measure(b, queries, page.Reload)
-				})
-			}
-			// A page of readers deleted at once, from rows added for each
-			// sample and gone after it.
-			b.Run("subscribers: bulk delete", func(b *testing.B) {
-				list := moderator.From("/admin/forge/subscribers")
-				measureEach(b, queries, func(sample int) func() *webtest.Response {
-					leaving := make([]models.Subscriber, bulkKeys)
-					for i := range leaving {
-						leaving[i] = models.Subscriber{
-							PublicationID: publication.ID,
-							Email:         fmt.Sprintf("leaving.%d.%d@bench.example", sample, i),
-							FirstName:     "Leaving",
-							Interests:     db.JSON[[]string]{V: []string{}},
-						}
-					}
-					if err := model.InsertMany(ctx, leaving); err != nil {
-						b.Fatal(err)
-					}
-					keys, err := model.Query[models.Subscriber]().WhereEq("first_name", "Leaving").Pluck[int64](ctx, "id")
-					if err != nil {
-						b.Fatal(err)
-					}
-					routeKeys := make([]any, len(keys))
-					for i, key := range keys {
-						routeKeys[i] = key
-					}
-
-					return func() *webtest.Response {
-						return halogentest.CallBulkAction(list, "/admin/forge/subscribers", "delete", routeKeys, nil).AssertRedirect("/admin/forge/subscribers")
-					}
-				})
-				left, err := model.Query[models.Subscriber]().WhereEq("first_name", "Leaving").Count(ctx)
-				if err != nil {
-					b.Fatal(err)
-				}
-				if left > 0 {
-					b.Errorf("%d selected subscribers were left", left)
-				}
-			})
-
-			for _, c := range []struct{ name, query string }{
-				{"list", ""},
-				{"search", "?search=kubernetes"},
-				{"sort by title", "?sort=title"},
-				{"filter", "?filter[published]=true"},
-			} {
-				page := admin.Get("/admin/forge/posts" + c.query).AssertOK()
-				b.Run("posts: "+c.name, func(b *testing.B) {
-					measure(b, queries, page.Reload)
-				})
-			}
-			page := admin.Get("/admin/forge/posts").AssertOK()
-			b.Run("posts: bell reload", func(b *testing.B) {
-				measure(b, queries, func() *webtest.Response { return page.ReloadOnly("unreadDatabaseNotificationsCount") })
-			})
-
-			// The CSV of the whole list: streamed up to the export's row
-			// cap, and above it queued, when the sample runs the plan, the
-			// batch's jobs and the job that finishes the file one after the
-			// other, as a worker would. A user starts ten exports a minute,
-			// so each sample starts a minute after the last, once the last
-			// sample's file is gone from the files disk.
-			posts, err := model.Query[models.Post]().Count(ctx)
-			if err != nil {
-				b.Fatal(err)
-			}
-			queued := posts > export.MaxRows
-			name := "posts: export"
-			var fake *queuetest.Fake
-			if queued {
-				name = "posts: queued export"
-				fake = queuetest.New(client)
-			}
-			ranges := int((posts + halogen.ExportRangeRows - 1) / halogen.ExportRangeRows)
-			choice := halogentest.ExportChoice{Columns: []string{"id", "title", "canonical_url"}}
-			b.Run(name, func(b *testing.B) {
-				list := admin.From("/admin/forge/posts")
-				measureEach(b, queries, func(int) func() *webtest.Response {
-					client.Travel(61 * time.Second)
-					if err := client.Disk("local").DeleteDirectory(ctx, "halogen-files"); err != nil {
-						b.Fatal(err)
-					}
-
-					return func() *webtest.Response {
-						if !queued {
-							return halogentest.Export(list, "/admin/forge/posts", choice).AssertOK()
-						}
-						response := halogentest.Export(list, "/admin/forge/posts", choice).AssertRedirect("/admin/forge/posts")
-						client.Attempt(halogentest.QueuedExportPlan(b, fake, "posts")).AssertSucceeded()
-						batches := fake.Batches()
-						batch := batches[len(batches)-1]
-						if batch.Name != "halogen.export.posts" || len(batch.Jobs) != ranges {
-							b.Fatalf("the plan queued %s in %d ranges, not the posts in %d", batch.Name, len(batch.Jobs), ranges)
-						}
-						for _, job := range batch.Jobs {
-							client.Attempt(job).AssertSucceeded()
-						}
-						halogentest.RunBatchThen(b, ctx, batch)
-						client.Attempt(halogentest.QueuedExportFinish(b, fake, "posts")).AssertSucceeded()
-
-						return response
-					}
-				})
-			})
-		})
-	}
+	return zipped.Len()
 }
