@@ -77,10 +77,26 @@ followPage();
 
 | Function | Events and consumers |
 |---|---|
-| `trackVisits()` | Counts the router's visits from `start` to `finish`, for the functions below, and marks each write visit for the server with `X-Halogen-Write` |
+| `trackVisits()` | Counts the router's visits from `start` to `finish`, for the functions below |
 | `followPage()` | Reads the shared props on `navigate` for `toastTranslator`, `toastPanelPath` and `toastPlacement`. |
 
-Each function returns a callback that stops its listeners. Calling it again while the listeners are active returns the same callback. Without tracking, writes have no pending visits to wait for, and the page after a write can miss its toasts. Without page props, the toaster lacks the panel path and displays catalog keys.
+Each function returns a callback that stops its listeners. Calling it again while the listeners are active returns the same callback. Without tracking, writes have no pending visits to wait for. Without page props, the toaster lacks the panel path and displays catalog keys.
+
+### The visits that save the session
+
+Pass core's `visitOptions` to `createInertiaApp`, as Inertia's [global visit options](https://laravel.com/inertia/docs/v3/the-basics/manual-visits).
+
+```tsx {title="app.tsx"}
+import { visitOptions } from '@halogenhq/core';
+
+void createInertiaApp({
+    defaults: { visitOptions },
+});
+```
+
+It sends `X-Halogen-Save-Session: true` with each write and with each visit that asks for part of the page, unless the visit is async. The server [saves the session](renderer-contract.md#requests) for those requests, which extends it and gives the page its toasts.
+
+A reload that your component sends by itself, such as on a timer, has to be async, or a page that nobody looks at stays logged in. `router.reload` is. With `router.visit` and `router.get`, set `async: true`.
 
 ### The order of visits
 

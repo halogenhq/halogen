@@ -68,7 +68,7 @@ A trusted proxy lets the application recover the client address for throttling a
 
 ## Run one write of a session at a time
 
-A request that writes the session reads the whole of it first and saves the whole of it at the end. If two overlapped, the last to finish would undo what the other saved, such as a logout. So a form post, an action, a login and a visit to a page hold a cache lock while they use a server-side session. Choose the maximum hold time and the wait separately.
+A request that writes the session reads the whole of it first and saves the whole of it at the end. If two overlapped, the last to finish would undo what the other saved, such as a logout. So a form post, an action, a login, a visit to a page and a search or a filter on a list hold a cache lock while they use a server-side session. Choose the maximum hold time and the wait separately.
 
 | Panel method | Default | Effect |
 |---|---|---|
@@ -78,9 +78,19 @@ A request that writes the session reads the whole of it first and saves the whol
 
 A write that waits too long receives `423 Locked` and `Retry-After: 1`, and the renderer shows a toast. An action that outlives its lock can overlap the next write. Requests without a session cookie and sessions using the `cookie` driver take no lock. A `memory` cache coordinates only one process.
 
-The other requests only read the session. They're the partial reloads, such as a poll's, a filter's or a deferred widget's, Precognition requests, reads that answer JSON, uploads, a discussion's messages and the authorization of broadcast channels. They take no lock, run beside each other and beside a write, and save nothing. The toast of a save waits for the page that the save leads to.
+The requests that the page sends by itself only read the session, such as a poll's or a deferred widget's. They take no lock, run beside each other and beside a write, and save nothing. The toast of a save waits for the page that the save leads to.
 
-They don't extend the session either. It ends `SESSION_LIFETIME` minutes after its last write or page visit, even in a tab whose list polls, and that tab's next request leads to the login page.
+The session ends `SESSION_LIFETIME` minutes after the last request that saved it, so it lasts while someone works in the panel and ends on time in a tab that only polls. That tab's next request leads to the login page.
+
+| Request | Extends the session |
+|---|---|
+| A visit to a page, a form post, an action, an autosave, a login | Yes |
+| A search, a filter, a sort, a page or a tab that someone picks on a list | Yes |
+| A poll, a live update, a badge, a deferred widget, a chart's filter, the rows that scrolling loads | No |
+| Validation as someone types, an upload | No |
+| A read that answers JSON, a discussion's messages, a broadcast channel's authorization | No |
+
+When the session ends, an open form keeps its values only until its next save or its page's next poll, such as the bell's. Both lead to the login page, and the save writes nothing. Choose a `SESSION_LIFETIME` longer than your longest form takes to fill in, or [autosave](../forms/drafts-and-autosave.md#autosave-the-edit-page) the edit page. A user who logged in with **Remember me** is logged in again instead and goes on.
 
 ## Hold the panels in maintenance
 
@@ -139,7 +149,7 @@ Set `Panel::domain` to restrict a panel to one host. Panels on different domains
 | Panel requests return `400` | The explicit host list. |
 | Everyone loses their session on release | The key on each instance. |
 | Toasts say that a request waited too long | Slow writes in the same session and cache latency. |
-| Users are logged out while a page is open | `SESSION_LIFETIME`, which a polling list doesn't extend. |
+| Users are logged out while a page is open | `SESSION_LIFETIME`, which [polls and typing in a form don't extend](#run-one-write-of-a-session-at-a-time). |
 | Maintenance commands have no visible effect | The cache store used by the console and by each server. |
 
 ## See also

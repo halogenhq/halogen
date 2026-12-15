@@ -112,9 +112,16 @@ Preserve omission on partial visits. Support once schemas, optional modal props,
 
 ## Requests
 
-The server saves the session for a write and for a visit to a whole page. A partial reload, a Precognition request and a read that answers JSON only read it, so they run side by side. They take no toast and no error out of the session, and don't extend it.
+The server saves the session for a write and for a visit to a whole page, which extends it and takes its toasts and errors. Any other request only reads it: a partial reload, a Precognition request, an upload and a read that answers JSON. Those run side by side, leave the toasts for the next page and let an idle session end on time.
 
-The page after a write is the exception, since the renderer may ask for it in part. Send `X-Halogen-Write: true` with every write visit. The browser repeats the header on the request that follows the redirect, which then carries the write's toasts and errors. Core's [`trackVisits`](javascript-core.md#follow-visits-and-the-page) sends it.
+Send `X-Halogen-Save-Session: true` with a partial reload that saves the session too. Core's [`visitOptions`](javascript-core.md#the-visits-that-save-the-session) decides it for every visit.
+
+| Visit | Sends the header |
+|---|---|
+| A write | Yes. The browser repeats the header on the request that follows the redirect, which carries the write's toasts and errors even when the renderer asks for part of that page. |
+| A synchronous visit with `only`, `except` or `reset`, such as a search, a filter or a tab | Yes, as the user starts it |
+| An async reload, such as a poll's, a deferred prop's or a live update's | No |
+| A whole page | No. The server saves the session without it, and a click whose headers differ from its prefetch's fetches the page again. |
 
 | Request | When it goes |
 |---|---|

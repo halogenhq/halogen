@@ -31,7 +31,7 @@ A policy denial's message, or one written for the user with `web.Errorf`, such a
 
 ## Preserve input after a failure
 
-Validation failures retain input and mark fields. Other failed saves go back to their page with a danger toast, so the form keeps its input. An Inertia visit whose session expired stays on its form with **The page expired, so nothing was saved. Try again.** Any other request, a Precognition request among them, keeps Laravel for Go's `403` with its `X-CSRF-Error: token-mismatch` header.
+Validation failures retain input and mark fields. Other failed saves go back to their page with a danger toast, so the form keeps its input. An Inertia visit whose CSRF token expired stays on its form with **The page expired, so nothing was saved. Try again.** A save in an [ended session](../deployment/deployment.md#run-one-write-of-a-session-at-a-time) leads to the login page. Any other request, a Precognition request among them, keeps Laravel for Go's `403` with its `X-CSRF-Error: token-mismatch` header.
 
 An `ErrorNotification` for `403` doesn't replace the expiry message.
 

@@ -70,7 +70,7 @@ A throttle that counts per client address sees the client's address only through
 
 The framework reads a session before a request and saves all of it afterwards. When two writes of one session overlap, the one that finishes last saves what it read before the other wrote, which can undo a logout or lose a toast.
 
-The panel holds a lock in the cache store around each request that writes the session, as Laravel's `Route::block()` does, so the second write reads what the first saved. A form post, an action, a login and a visit to a page write it. Each waits up to 10 seconds for the lock and holds it for up to 10 seconds. One that waits longer answers `423 Locked` with `Retry-After: 1`, and the renderer shows a toast. An action that runs longer than the lock lets the next write of its session in.
+The panel holds a lock in the cache store around each request that writes the session, as Laravel's `Route::block()` does, so the second write reads what the first saved. A form post, an action, a login, a visit to a page and a search or a filter on a list write it. Each waits up to 10 seconds for the lock and holds it for up to 10 seconds. One that waits longer answers `423 Locked` with `Retry-After: 1`, and the renderer shows a toast. An action that runs longer than the lock lets the next write of its session in.
 
 | Setter | Default | Does |
 |---|---|---|
@@ -80,9 +80,19 @@ The panel holds a lock in the cache store around each request that writes the se
 
 A request without a session cookie takes no lock, and neither does any request under the `cookie` session driver. The lock holds across servers that share the cache store, while the `memory` store's locks hold inside one process.
 
-The other requests only read the session: the partial reloads, such as a poll's, a filter's or a deferred widget's, Precognition requests, reads that answer JSON, uploads, a discussion's messages and the authorization of broadcast channels. They take no lock, run beside each other and beside a write, and save nothing, so the toast of a save waits for the page that the save leads to.
+The requests that the page sends by itself, such as a poll's or a deferred widget's, only read the session. They take no lock, run beside each other and beside a write, and save nothing, so the toast of a save waits for the page that the save leads to.
 
-They don't extend the session either. It ends `SESSION_LIFETIME` minutes after its last write or page visit, even in a tab whose list polls, and that tab's next request leads to the login page.
+The session ends `SESSION_LIFETIME` minutes after the last request that saved it. It lasts while someone works in the panel, and ends on time in a tab that only polls, whose next request leads to the login page.
+
+| Request | Extends the session |
+|---|---|
+| A visit to a page, a form post, an action, an autosave, a login | Yes |
+| A search, a filter, a sort, a page or a tab that someone picks on a list | Yes |
+| A poll, a live update, a badge, a deferred widget, a chart's filter, the rows that scrolling loads | No |
+| Validation as someone types, an upload | No |
+| A read that answers JSON, a discussion's messages, a broadcast channel's authorization | No |
+
+When the session ends, an open form keeps its values only until its next save or its page's next poll, such as the bell's. Both lead to the login page, and the save writes nothing. Choose a `SESSION_LIFETIME` longer than your longest form takes to fill in, or [autosave](../forms/drafts-and-autosave.md#autosave-the-edit-page) the edit page. A user who logged in with **Remember me** is logged in again instead and goes on.
 
 ## Hold the panels in maintenance
 
@@ -127,7 +137,7 @@ Keep the workers and the scheduler under process management. The queue carries m
 | A release logs everyone out | The encryption key on each instance |
 | Toasts say that a request waited too long | A write of the same session that runs past the lock's wait, or a slow cache store |
 | A toast disappears when two tabs save at once | The `cookie` session driver, or the `memory` cache store across several servers |
-| Users are logged out while a page is open | `SESSION_LIFETIME`, which a polling list doesn't extend |
+| Users are logged out while a page is open | `SESSION_LIFETIME`, which [polls and typing in a form don't extend](#run-one-write-of-a-session-at-a-time) |
 
 ## See also
 
