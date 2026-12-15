@@ -367,7 +367,7 @@ function Passkeys({ base, passkeys }: { base: string; passkeys: RegisteredPasske
     const t = useTranslator();
     const [adding, setAdding] = useState(false);
     const [removing, setRemoving] = useState<RegisteredPasskey | null>(null);
-    const date = (text: string) => formatDate('date', text, { timeZone: panel.timezone })?.text ?? text;
+    const date = (text: string) => formatDate(text, { format: 'date', timeZone: panel.timezone })?.text ?? text;
 
     return (
         <Factor

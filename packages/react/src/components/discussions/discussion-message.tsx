@@ -28,7 +28,8 @@ export function DiscussionMessage({
     children?: ReactNode;
 }) {
     const t = useTranslator();
-    const date = formatDate('since', message.createdAt, {
+    const date = formatDate(message.createdAt, {
+        format: 'since',
         locale: useFormattingLocale(),
         timeZone: useTimeZone(),
     });

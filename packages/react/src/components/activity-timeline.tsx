@@ -75,7 +75,8 @@ function Timeline() {
 
 function ActivityItem({ entry }: { entry: ActivityEntry }) {
     const t = useTranslator();
-    const date = formatDate('since', entry.createdAt, {
+    const date = formatDate(entry.createdAt, {
+        format: 'since',
         locale: useFormattingLocale(),
         timeZone: useTimeZone(),
     });

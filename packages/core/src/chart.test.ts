@@ -7,31 +7,31 @@ const chart = (overrides: Partial<Chart>): Chart => ({ type: 'bar', labels: [], 
 describe('formatBucket', () => {
     it('shows a day, a week, a month and a year as the calendar day they start on, whatever the zone', () => {
         const options = { locale: 'en-US', timeZone: 'Pacific/Honolulu' };
-        expect(formatBucket('2026-12-03', 'day', options)).toBe('Dec 3');
-        expect(formatBucket('2026-11-30', 'week', options)).toBe('Nov 30');
-        expect(formatBucket('2026-12-01', 'month', options)).toBe('Dec 2026');
-        expect(formatBucket('2026-01-01', 'year', options)).toBe('2026');
-        expect(formatBucket('2026-12-03', 'day', { ...options, style: 'long' })).toBe('Dec 3, 2026');
-        expect(formatBucket('2026-12-01', 'month', { ...options, style: 'long' })).toBe('December 2026');
+        expect(formatBucket('2026-12-03', { ...options, interval: 'day' })).toBe('Dec 3');
+        expect(formatBucket('2026-11-30', { ...options, interval: 'week' })).toBe('Nov 30');
+        expect(formatBucket('2026-12-01', { ...options, interval: 'month' })).toBe('Dec 2026');
+        expect(formatBucket('2026-01-01', { ...options, interval: 'year' })).toBe('2026');
+        expect(formatBucket('2026-12-03', { interval: 'day', ...options, style: 'long' })).toBe('Dec 3, 2026');
+        expect(formatBucket('2026-12-01', { interval: 'month', ...options, style: 'long' })).toBe('December 2026');
     });
 
     it("shows an hour and a minute in the page's time zone", () => {
         const options = { locale: 'en-US', timeZone: 'Asia/Ho_Chi_Minh' };
-        expect(formatBucket('2026-12-03T10:00:00Z', 'hour', options)).toBe('Dec 3, 5 PM');
-        expect(formatBucket('2026-12-03T10:30:00Z', 'minute', options)).toBe('5:30 PM');
-        expect(formatBucket('2026-12-03T10:30:00Z', 'minute', { ...options, style: 'long' })).toBe(
+        expect(formatBucket('2026-12-03T10:00:00Z', { ...options, interval: 'hour' })).toBe('Dec 3, 5 PM');
+        expect(formatBucket('2026-12-03T10:30:00Z', { ...options, interval: 'minute' })).toBe('5:30 PM');
+        expect(formatBucket('2026-12-03T10:30:00Z', { interval: 'minute', ...options, style: 'long' })).toBe(
             'Dec 3, 2026, 5:30 PM',
         );
     });
 
     it('writes the label in the locale', () => {
-        expect(formatBucket('2026-12-03', 'day', { locale: 'vi' })).toBe('3 thg 12');
+        expect(formatBucket('2026-12-03', { interval: 'day', locale: 'vi' })).toBe('3 thg 12');
     });
 
     it("leaves a label that isn't a trend's bucket as it is", () => {
-        expect(formatBucket('News', null)).toBe('News');
-        expect(formatBucket('News', 'day')).toBe('News');
-        expect(formatBucket('2026-12-03', 'hour')).toBe('2026-12-03');
+        expect(formatBucket('News', { interval: null })).toBe('News');
+        expect(formatBucket('News', { interval: 'day' })).toBe('News');
+        expect(formatBucket('2026-12-03', { interval: 'hour' })).toBe('2026-12-03');
     });
 });
 
@@ -56,9 +56,18 @@ describe('isChartEmpty', () => {
 
 describe('comparisonChange', () => {
     it('signs the change as a percentage, and says which way it went', () => {
-        expect(comparisonChange({ change: 0.12, days: 30 }, 'en-US')).toEqual({ text: '+12%', direction: 'up' });
-        expect(comparisonChange({ change: -0.255, days: 30 }, 'en-US')).toEqual({ text: '-25.5%', direction: 'down' });
-        expect(comparisonChange({ change: 0, days: 30 }, 'en-US')).toEqual({ text: '0%', direction: 'flat' });
+        expect(comparisonChange({ change: 0.12, days: 30 }, { locale: 'en-US' })).toEqual({
+            text: '+12%',
+            direction: 'up',
+        });
+        expect(comparisonChange({ change: -0.255, days: 30 }, { locale: 'en-US' })).toEqual({
+            text: '-25.5%',
+            direction: 'down',
+        });
+        expect(comparisonChange({ change: 0, days: 30 }, { locale: 'en-US' })).toEqual({
+            text: '0%',
+            direction: 'flat',
+        });
         expect(comparisonChange({ change: null, days: 30 })).toBeNull();
     });
 });

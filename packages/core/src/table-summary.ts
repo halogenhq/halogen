@@ -42,7 +42,7 @@ export function summaryTexts(
         const value = values?.[summarizer.kind];
         let written: string;
         if (summarizer.kind === 'count') {
-            written = formatNumber(value ?? 0, { locale }, locale) ?? t('table.summary.none');
+            written = formatNumber(value ?? 0, { locale }) ?? t('table.summary.none');
         } else if (summarizer.kind === 'range') {
             const range = values?.range;
             written =
@@ -59,11 +59,12 @@ export function summaryTexts(
 /** A value of the column as text: a number in its number format, a moment in its date format, or text as it is. */
 function valueText(column: TextColumn, value: unknown, locale: string, timeZone: string | undefined): string | null {
     if (value === null || value === undefined) return null;
-    const number = formatNumber(value, { ...column.numeric, locale }, locale);
+    const number = formatNumber(value, { ...column.numeric, locale });
     if (number !== null && (column.numeric || typeof value === 'number')) return number;
     if (column.format && typeof value === 'string') {
         const format: DateFormat = column.format === 'since' ? 'dateTime' : column.format;
-        const date = formatDate(format, value, {
+        const date = formatDate(value, {
+            format,
             locale,
             timeZone: column.timezone ?? timeZone,
             dateStyle: column.dateStyle ?? undefined,

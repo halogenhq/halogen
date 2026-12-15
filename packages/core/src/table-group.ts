@@ -68,5 +68,5 @@ export function groupId(group: RecordGroup): string {
 export function groupTitle(group: RecordGroup, spec: TableGroup | undefined, t: Translator, locale: string): string {
     if (group.title === null) return t('table.group.blank');
     if (!spec?.date) return group.title;
-    return formatDate('date', group.title, { locale, dateStyle: 'full' })?.text ?? group.title;
+    return formatDate(group.title, { format: 'date', locale, dateStyle: 'full' })?.text ?? group.title;
 }

@@ -95,7 +95,8 @@ export function TextColumnCell({
     const format: TextFormat = own?.color ? { ...column, colors: [], color: own.color } : column;
     const dateTooltip =
         column.dateTooltip && typeof state === 'string'
-            ? formatDate(column.dateTooltip, state, {
+            ? formatDate(state, {
+                  format: column.dateTooltip,
                   locale,
                   timeZone: column.timezone ?? timeZone,
                   dateStyle: column.dateStyle ?? undefined,
@@ -310,11 +311,12 @@ function formatted(options: TextFormat, item: unknown, timeZone: string, locale:
     const label = forValue(options.labels, item)?.label;
     if (label !== undefined) return <Cut text={label} options={options} />;
     if (typeof item === 'boolean') return t(item ? 'values.true' : 'values.false');
-    const number = options.numeric && formatNumber(item, options.numeric, locale);
+    const number = options.numeric && formatNumber(item, { locale, ...options.numeric });
     if (number) return number;
     const date =
         options.format && typeof item === 'string'
-            ? formatDate(options.format, item, {
+            ? formatDate(item, {
+                  format: options.format,
                   locale,
                   timeZone,
                   dateStyle: options.dateStyle ?? undefined,

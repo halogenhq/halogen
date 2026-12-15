@@ -106,7 +106,7 @@ export function AiAccess({ state }: { state: AiAccessState }) {
 
 function useDate() {
     const { panel } = usePage().props;
-    return (text: string) => formatDate('date', text, { timeZone: panel.timezone })?.text ?? text;
+    return (text: string) => formatDate(text, { format: 'date', timeZone: panel.timezone })?.text ?? text;
 }
 
 /** What a grant lets a client do: its scopes, and the resources they cover or all of them. */

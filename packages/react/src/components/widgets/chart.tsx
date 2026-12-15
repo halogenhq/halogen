@@ -159,19 +159,16 @@ function Filter({ data, name, prop, heading }: Props) {
     );
 }
 
-/**
- * The chart's formatters: of its bucket labels, short on the axis and long elsewhere, of its values, in its `yAxis`
- * format, and of a scatter's other coordinates, in the chart's own locale or else the page's formatting locale.
- */
 function useFormats(data: Chart) {
     const pageLocale = useFormattingLocale();
     const locale = data.locale ?? pageLocale;
     const timeZone = useTimeZone();
     return {
-        label: (label: unknown) => formatBucket(String(label), data.interval, { locale, timeZone }),
-        longLabel: (label: unknown) => formatBucket(String(label), data.interval, { locale, timeZone, style: 'long' }),
-        value: (value: unknown) => formatNumber(value, data.yAxis ?? {}, locale) ?? String(value ?? ''),
-        number: (value: unknown) => formatNumber(value, {}, locale) ?? String(value ?? ''),
+        label: (label: unknown) => formatBucket(String(label), { interval: data.interval, locale, timeZone }),
+        longLabel: (label: unknown) =>
+            formatBucket(String(label), { interval: data.interval, locale, timeZone, style: 'long' }),
+        value: (value: unknown) => formatNumber(value, { locale, ...data.yAxis }) ?? String(value ?? ''),
+        number: (value: unknown) => formatNumber(value, { locale }) ?? String(value ?? ''),
     };
 }
 

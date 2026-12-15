@@ -112,7 +112,8 @@ function Item({ stored, panelPath, onMark, onRemove, onAction, onClose }: ItemPr
     const t = useTranslator();
     const title = useId();
     const { notification, readAt } = stored;
-    const date = formatDate('since', stored.createdAt, {
+    const date = formatDate(stored.createdAt, {
+        format: 'since',
         locale: useFormattingLocale(),
         timeZone: useTimeZone(),
     });
