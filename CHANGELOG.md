@@ -23,6 +23,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - The form session keeps the draft under `draftKey` and autosaves after `autosave.delay`, options that `useFormStore` takes too. `FormStore.autosave` is the last autosave's status, where it was a function.
 - A full-text search reads the index and each column or relationship beside it apart, as a union of keys, and ranks in both editions only what the index finds. Go reads a page's keys first, and then its records.
 - What a full-text search finds outside its index follows in the table's default sort, where it followed by key alone.
+- Go: a list whose records belong to a tenant through a parent looks up each record's parent, where SQLite listed every parent's key first.
 - A sort by a nullable column orders by the column alone where the engine's own order puts the missing values where the list wants them, so an index on the column serves it.
 
 ### Fixed
