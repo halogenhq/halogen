@@ -55,12 +55,13 @@ An agent runs the targeted check of the files it changed: a formatter, a linter,
 | `go-lint` | In `go/`, Go Shop, the Go Forge and its Redirects: `gofmt -l .`, `go generate ./schema` with no change, `go mod tidy -diff`, golangci-lint and govulncheck, as `go tool -modfile=<go/tools/go.mod>` |
 | `go-test` | `go test ./...` in each module, the applications on SQLite and PostgreSQL 18 |
 | `docs` | lychee offline, and `cargo test -p halogen-shop --test docs_pages` |
-| `e2e` | The browser suite, when the pull request carries the `e2e` label |
+| `e2e` | The browser suite and its trace, when the pull request carries the `e2e` label |
 
 Read `ci.yml` for the exact flags. The other workflows:
 
 - **`full.yml`**, nightly and on each push to a release branch: every engine of D41, each framework's latest release and its `0.x` branch, the browser suite on every engine with WebKit, the MSRV, the plugin templates, the skeleton with Halogen installed, `npm audit` and the links on the web.
 - **`bench.yml`**, weekly and by hand: each engine's report against its previous passing one, failing past the tolerances of `rust/examples/demo/benches/panel/report.rs`. After an intended cost, a dispatch with `compare` off makes the next baseline.
+- **`trace.yml`**, by hand on any branch: the browser suite's trace alone, whose tables and JSON files compare two commits.
 - **`snapshots.yml`**, on the `update snapshots` label: retakes the screenshots that differ and commits them to the branch.
 
 `rust-test` installs cargo-nextest, and the lints cargo-deny and cargo-machete, at the versions that `ci.yml` pins. Go's tools are in `go/tools/go.mod`.

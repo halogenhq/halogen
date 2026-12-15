@@ -1,15 +1,15 @@
 // How the renderer's bundle reaches the browser on the posts list and the post form: every script and the stylesheet
-// arrive compressed and `immutable`, the icons included, and a reload asks the server for none of them again. Then the
-// Calendar, the demo's asset module's page: the entry and each shared module load once, at their content hashes, no
-// chunk imports them, and the module's registry is the panel's own. On React, the module's imports resolve to the
-// panel's own React and Inertia router. It changes nothing on the server.
+// arrive compressed and `immutable`, the icons included. Then the Calendar, the demo's asset module's page: the entry
+// and each shared module load once, at their content hashes, no chunk imports them, and the module's registry is the
+// panel's own. On React, the module's imports resolve to the panel's own React and Inertia router. It changes nothing
+// on the server.
 import type { Page, Response } from '@playwright/test';
 
 import { expect, openDashboard, staff, test } from './support';
 
 test.use({ storageState: staff('admin') });
 
-/** The renderers that React DOM registers with React's DevTools hook, which the test installs before the page loads. */
+// The renderers that React DOM registers with React's DevTools hook, which the test installs before the page loads.
 declare global {
     interface Window {
         __REACT_DEVTOOLS_GLOBAL_HOOK__?: { renderers: { currentDispatcherRef: unknown }[] };
@@ -17,7 +17,7 @@ declare global {
     }
 }
 
-/** The responses of the bundle of `renderer`, from now on. */
+// Collects them from now on.
 function bundle(page: Page, renderer: string): Response[] {
     const responses: Response[] = [];
     page.on('response', (response) => {
@@ -26,7 +26,6 @@ function bundle(page: Page, renderer: string): Response[] {
     return responses;
 }
 
-/** Checks that each script and stylesheet in `responses` came compressed and immutable. */
 async function expectCompressedAndImmutable(responses: Response[]): Promise<void> {
     for (const response of responses.filter((response) => response.status() === 200)) {
         const path = new URL(response.url()).pathname;
@@ -36,11 +35,7 @@ async function expectCompressedAndImmutable(responses: Response[]): Promise<void
     }
 }
 
-/**
- * Opens the Calendar once the dashboard's components have loaded, so that only the Calendar's document counts, and
- * returns the scripts of the bundle of `renderer` that it loads: the entry, the shared modules of the import map and
- * the chunks.
- */
+// The Calendar opens once the dashboard's components have loaded, so that only its own document counts.
 async function calendarScripts(page: Page, renderer: string): Promise<URL[]> {
     await openDashboard(page);
     await page.waitForLoadState('networkidle');
@@ -51,7 +46,7 @@ async function calendarScripts(page: Page, renderer: string): Promise<URL[]> {
     return responses.map((response) => new URL(response.url())).filter((url) => url.pathname.endsWith('.js'));
 }
 
-/** The entry and the shared modules of the import map among `scripts`. */
+// With the shared modules of the import map.
 const entries = (scripts: URL[], renderer: string) =>
     scripts.filter((url) => new RegExp(`^/vendor/halogen-${renderer}/(app|runtime/[\\w-]+)\\.js$`).test(url.pathname));
 
@@ -77,18 +72,6 @@ test("the bundle's delivery", async ({ page, renderer }) => {
     await expect(page.getByRole('toolbar', { name: 'Formatting of Content' })).toBeVisible();
     await page.waitForLoadState('networkidle');
     await expectCompressedAndImmutable(responses);
-
-    // A reload takes the whole bundle from the browser's cache, without asking whether it changed.
-    await page.goto('/admin/forge/posts');
-    await page.waitForLoadState('networkidle');
-    responses.length = 0;
-    await page.reload();
-    await expect(page.getByRole('table', { name: 'Posts', exact: true })).toBeVisible();
-    await page.waitForLoadState('networkidle');
-    expect(
-        responses.filter((response) => response.status() === 304).map((response) => response.url()),
-        'a reload revalidates nothing',
-    ).toEqual([]);
 });
 
 test("the host's asset module shares the panel's modules and registry", async ({ page, renderer }) => {

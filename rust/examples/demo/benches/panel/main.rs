@@ -10,9 +10,8 @@
 //! It then grows the subscribers, the posts and the comments to each scale of `BENCH_ROWS` in turn, and at each
 //! measures the cases of `cases.rs`: each request's latency (p50 and p99), its queries, its payload and the heap it
 //! takes, with the plans of its queries on PostgreSQL and SQLite (`plans.rs`), and fails a case whose page or count
-//! plans without an index it counts on. It also measures the initial JavaScript of each page of the renderer's
-//! embedded bundle. Build it with the engine's feature, as `--no-default-features --features mysql` for MySQL and
-//! MariaDB.
+//! plans without an index it counts on. Build it with the engine's feature, as `--no-default-features --features
+//! mysql` for MySQL and MariaDB.
 //!
 //! | Variable | Default | |
 //! |---|---|---|
@@ -27,7 +26,6 @@
 //!
 //! The tables go to stdout, and to the job's summary on GitHub Actions.
 
-mod bundle;
 mod cases;
 mod heap;
 mod plans;
@@ -40,7 +38,6 @@ use std::process::ExitCode;
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::time::Instant;
 
-use halogen_react::React;
 use laravel::testing::prelude::*;
 
 use crate::report::Report;
@@ -120,7 +117,6 @@ async fn run(settings: Settings) -> laravel::Result<bool> {
         let report = Report {
             engine: settings.engine.clone(),
             scales,
-            bundle: bundle::pages::<React>()?,
         };
 
         report.write(&settings.out)?;
