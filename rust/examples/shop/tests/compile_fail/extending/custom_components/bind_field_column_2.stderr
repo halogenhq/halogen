@@ -14,7 +14,7 @@ help: the trait `HoldsValue<V>` is implemented for `Option<V>`
    | impl<V> HoldsValue<V> for Option<V> {}
    | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 note: required by a bound in `halogen::custom::CustomField::new`
-  --> $WORKSPACE/halogen/src/custom.rs
+  --> $WORKSPACE/halogen/src/custom/components.rs
    |
    | pub trait CustomField: 'static {
 ...
