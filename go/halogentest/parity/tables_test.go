@@ -5,8 +5,6 @@ import (
 	"testing"
 	"time"
 
-	"go.laravel.com/pagination"
-
 	"halogenhq.dev/halogen"
 	"halogenhq.dev/halogen/action"
 	"halogenhq.dev/halogen/export"

@@ -132,15 +132,34 @@ pub fn resource_page_scene<R>() -> Scene
 where
     R: ModelResource + Resource<User> + Default + 'static,
 {
-    Scene::Page(Box::new(|scene: &Value| {
+    page_scene::<R>(|panel| panel)
+}
+
+/// A resource page's sample whose resource relates to `C`'s model, in a panel that registers
+/// Shop's `C` beside it, as the panel needs for each relationship.
+pub fn resource_page_scene_beside<R, C>() -> Scene
+where
+    R: ModelResource + Resource<User> + Default + 'static,
+    C: Resource<User> + Default + 'static,
+{
+    page_scene::<R>(|panel| panel.resource::<C>())
+}
+
+fn page_scene<R>(register: fn(Panel<User>) -> Panel<User>) -> Scene
+where
+    R: ModelResource + Resource<User> + Default + 'static,
+{
+    Scene::Page(Box::new(move |scene: &Value| {
         let runtime = tokio::runtime::Builder::new_current_thread()
             .enable_all()
             .build()
             .map_err(|error| error.to_string())?;
         runtime.block_on(async {
-            let panel = Panel::new(AdminPolicy::view_panel)
-                .renderer::<React>()
-                .resource::<R>();
+            let panel = register(
+                Panel::new(AdminPolicy::view_panel)
+                    .renderer::<React>()
+                    .resource::<R>(),
+            );
             let app = app::testing::create_with(panel);
             app.scope(async || page_parts::<R>(&app, scene).await).await
         })

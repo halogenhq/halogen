@@ -91,6 +91,7 @@
             "request": {
                 "method": "POST",
                 "path": "/admin/forge/meetups/6/agenda-items/21/actions/delete",
+                "json": {},
                 "inertia": true,
                 "from": "/admin/forge/meetups/6/agenda-items/21/edit"
             },
@@ -173,7 +174,8 @@
             "request": {
                 "method": "POST",
                 "path": "/admin/forge/meetups/6/agenda-items/18/actions/delete",
-                "persona": "moderator"
+                "persona": "moderator",
+                "json": {}
             },
             "response": {
                 "status": 403

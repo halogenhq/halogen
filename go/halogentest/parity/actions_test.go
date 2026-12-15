@@ -319,7 +319,7 @@ func layoutOptionsWithActions(t testing.TB) []halogentest.Parts {
 		)
 	}))}
 
-	return append([]any{flex, others[0], content}, others[1:]...)
+	return append([]halogentest.Parts{flex, others[0], content}, others[1:]...)
 }
 
 // managerOf returns the posts' resource as a relation manager's table

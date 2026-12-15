@@ -70,7 +70,8 @@
             "request": {
                 "method": "POST",
                 "path": "/admin/forge/issues/6/actions/delete",
-                "persona": "viewer"
+                "persona": "viewer",
+                "json": {}
             },
             "response": {
                 "status": 403
@@ -80,6 +81,7 @@
             "request": {
                 "method": "POST",
                 "path": "/admin/forge/issues/6/actions/delete",
+                "json": {},
                 "inertia": true,
                 "from": "/admin/forge/issues/6/edit"
             },

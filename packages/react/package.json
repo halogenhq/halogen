@@ -128,7 +128,7 @@
     },
     "size-limit": [
         {
-            "name": "The shell (132.57 to 137.04 kB after waves V to Y, splitting host pages, P72's fixes and P73 Q1 to Q3)",
+            "name": "The shell (132.57 to 136.63 kB after waves V to Y, splitting host pages, P72's fixes and P73 Q1 and Q2)",
             "path": [
                 "dist/panel/app.js",
                 "dist/panel/assets/app-????????.js",
@@ -136,10 +136,10 @@
                 "dist/panel/assets/icon-runtime-*.js"
             ],
             "gzip": true,
-            "limit": "137.3 kB"
+            "limit": "136.9 kB"
         },
         {
-            "name": "The posts list's page and table (34.19 to 37.09 kB with wave X and Y table features, P72's fixes and the list's parts)",
+            "name": "The posts list's page and table (34.19 to 37.11 kB with wave X and Y table features, P72's fixes and the list's parts)",
             "path": [
                 "dist/panel/assets/Index-*.js",
                 "dist/panel/assets/data-table-????????.js"
@@ -156,7 +156,7 @@
                 "dist/panel/assets/icons/{arrow-down,arrow-left,arrow-up,arrow-up-down,bell,bell-off,bookmark,chart-no-axes-column,check,chevron-down,chevron-left,chevron-right,chevrons-left,chevrons-right,chevrons-up-down,circle-check,circle-question-mark,circle-x,copy,download,ellipsis,eye,file-text,funnel,inbox,info,layout-grid,link,link-broken,loader-circle,log-out,minus,monitor,moon,panel-left,pencil,plus,search,search-x,settings-2,sun,trash,triangle-exclamation-point,upload,wifi-off,x}-????????.js"
             ],
             "gzip": true,
-            "limit": "359.2 kB"
+            "limit": "358.6 kB"
         }
     ],
     "engines": {

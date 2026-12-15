@@ -56,7 +56,7 @@ func TestAReadOnlyTableOffersAndRunsNoneOfItsActions(t *testing.T) {
 
 func TestAnEmptyListOffersOnlyItsListsHeaderActions(t *testing.T) {
 	store := editableClippings{versions: map[string]string{}}
-	resource := func() *halogen.Resource[clipping, staffer] {
+	resource := func() *halogen.StoreResource[clipping, staffer] {
 		return clippingResource(store).WithoutCreatePage().WithoutViewPage().EditHeaderActions().
 			Table(func(c *clipping) *table.Table {
 				return table.New(table.NewTextColumn(&c.Name)).EmptyStateAction[bookmark]()

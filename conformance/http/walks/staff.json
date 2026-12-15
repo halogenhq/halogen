@@ -56,7 +56,8 @@
             "request": {
                 "method": "POST",
                 "path": "/admin/forge/staff/3/actions/delete",
-                "persona": "editor"
+                "persona": "editor",
+                "json": {}
             },
             "response": {
                 "status": 403
