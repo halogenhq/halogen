@@ -5,7 +5,6 @@ mod smoke_test_resource {
     use app::admin::resources::{OrderResource, ProductResource};
     use app::models::{Order, Product, User};
     use halogen::testing::assert_resource_smoke;
-    use halogen::testing::prelude::*;
     use laravel::testing::prelude::*;
 
     #[laravel::test]

@@ -7,7 +7,6 @@ mod request_checks_schema_snapshots {
 
     use app::admin::resources::ProductResource;
     use app::models::{Product, User};
-    use halogen::testing::prelude::*;
     use halogen::testing::{assert_resource_smoke, assert_schema_snapshot};
     use laravel::testing::prelude::*;
 
