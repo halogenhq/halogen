@@ -1,12 +1,14 @@
 package table
 
 import (
+	"context"
 	"errors"
 	"fmt"
 	"slices"
 	"strconv"
 	"strings"
 
+	"halogenhq.dev/halogen/i18n"
 	"halogenhq.dev/halogen/internal/grid"
 	"halogenhq.dev/halogen/schema"
 )
@@ -138,8 +140,8 @@ func NewFiltersSection(heading string) *FiltersSection {
 }
 
 // Description sets the text under the heading.
-func (s *FiltersSection) Description(description string) *FiltersSection {
-	s.description = description
+func (s *FiltersSection) Description[T i18n.Words](description T) *FiltersSection {
+	s.description = i18n.LabelOf(description).Message(context.Background())
 
 	return s
 }

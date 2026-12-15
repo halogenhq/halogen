@@ -62,7 +62,7 @@ func (a *UserMenuAction[U, I]) BindMenuAction(target bind.ActionTarget) (*bind.A
 	}
 	a.trigger.apply(&bound.Schema, "")
 	a.bindLabel(bound)
-	a.modal.apply(&bound.Schema)
+	a.modal.apply(bound)
 
 	return bound, nil
 }

@@ -101,6 +101,35 @@ func TestAFormDisabledWhenAnExpressionHoldsResolvesItOverItsFields(t *testing.T)
 	}
 }
 
+func TestAComponentsOwnTextsReadInEachRequest(t *testing.T) {
+	catalog := i18n.NewCatalog("forge", "unit", "note").
+		Messages("en", []byte(`{"unit": "words", "note": "Readers see it first."}`)).
+		Messages("vi", []byte(`{"unit": "chữ", "note": "Độc giả thấy nó trước."}`))
+	bound, err := bindForm(t, func(s *story) *form.Form {
+		return form.New(
+			form.NewSection("Summary").Description(catalog.Label("note")).Schema(form.NewTextInput(&s.Status)),
+			form.NewTextInput(&s.Title).Suffix(catalog.Label("unit")).Prefix("~"),
+		)
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := component(t, bound, 1)["suffix"]; got != "words" {
+		t.Errorf("the suffix at boot is %v", got)
+	}
+	adjusted, err := bind.Adjust(i18n.WithLocale(context.Background(), "vi"), bound.Adjustments, bound.Schema)
+	if err != nil {
+		t.Fatal(err)
+	}
+	bound.Schema = adjusted
+	if section := component(t, bound, 0); section["description"] != "Độc giả thấy nó trước." {
+		t.Errorf("the section in vi is %v", section)
+	}
+	if title := component(t, bound, 1); title["suffix"] != "chữ" || title["prefix"] != "~" {
+		t.Errorf("the title in vi is %v", title)
+	}
+}
+
 func TestTheTextsOfACatalogAndThePanelsDefaultsReadInEachRequest(t *testing.T) {
 	catalog := i18n.NewCatalog("forge", "headline").
 		Messages("en", []byte(`{"headline": "Headline"}`)).

@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 
+	"halogenhq.dev/halogen/i18n"
 	"halogenhq.dev/halogen/internal/bind"
 	"halogenhq.dev/halogen/internal/grid"
 	"halogenhq.dev/halogen/internal/names"
@@ -22,6 +23,7 @@ type Wizard struct {
 	skippableOn   []schema.Operation
 	startOnStep   int
 	submitLabel   string
+	texts         textKeys
 	completedIcon schema.Icon
 }
 
@@ -67,9 +69,11 @@ func (w *Wizard) StartOnStep(position int) *Wizard {
 }
 
 // SubmitLabel writes label on the button that submits the form on the last
-// step, rather than the page's own.
-func (w *Wizard) SubmitLabel(label string) *Wizard {
-	w.submitLabel = label
+// step, rather than the page's own: words, or a catalog's label.
+func (w *Wizard) SubmitLabel[T i18n.Words](label T) *Wizard {
+	var key *i18n.Label
+	w.submitLabel, key = wordsOf(label)
+	w.texts.set("submitLabel", key)
 
 	return w
 }
@@ -94,6 +98,7 @@ func (w *Wizard) bindWithin(probe *bind.Probe, outer visibility) (schema.Compone
 			continue
 		}
 		gate(&child, step, shown)
+		markTexts(&child, outer, step.texts)
 		children = append(children, child)
 		inputs = append(inputs, bound...)
 	}
@@ -111,7 +116,10 @@ func (w *Wizard) bindWithin(probe *bind.Probe, outer visibility) (schema.Compone
 		wizard.StartStep = new(w.steps[w.startOnStep-1].key())
 	}
 
-	return builtin(schema.BuiltinComponent{Wizard: wizard}, inputs, problems...)
+	component, inputs, err := builtin(schema.BuiltinComponent{Wizard: wizard}, inputs, problems...)
+	markTexts(&component, outer, w.texts)
+
+	return component, inputs, err
 }
 
 // Step is one step of a [Wizard], which lays its components out in its own
@@ -121,6 +129,7 @@ type Step struct {
 
 	label           string
 	description     string
+	texts           textKeys
 	icon            schema.Icon
 	columns         *schema.Responsive[int]
 	components      []Component
@@ -143,9 +152,12 @@ func (s *Step) Schema(components ...Component) *Step {
 	return s
 }
 
-// Description sets the text under the step's name.
-func (s *Step) Description(description string) *Step {
-	s.description = description
+// Description sets the text under the step's name: words, or a catalog's
+// label.
+func (s *Step) Description[T i18n.Words](description T) *Step {
+	var key *i18n.Label
+	s.description, key = wordsOf(description)
+	s.texts.set("description", key)
 
 	return s
 }

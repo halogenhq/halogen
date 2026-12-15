@@ -66,18 +66,21 @@ type entry[C any] struct {
 	model     reflect.Type
 	compute   func(record any) any
 
-	label           string
-	labelKey        *i18n.Label
-	hiddenLabel     bool
-	inlineLabel     bool
-	hiddenOn        []schema.Operation
-	visibleOn       []schema.Operation
-	visibleFor      func(ctx context.Context) (bool, error)
-	visible         func(record any) bool
-	visibleModel    reflect.Type
-	placeholder     string
-	helperText      string
-	tooltip         string
+	label        string
+	labelKey     *i18n.Label
+	hiddenLabel  bool
+	inlineLabel  bool
+	hiddenOn     []schema.Operation
+	visibleOn    []schema.Operation
+	visibleFor   func(ctx context.Context) (bool, error)
+	visible      func(record any) bool
+	visibleModel reflect.Type
+	placeholder  string
+	helperText   string
+	tooltip      string
+	// texts are the catalog's labels of the entry's texts by their prop,
+	// which each request reads in its locale.
+	texts           map[string]*i18n.Label
 	alignment       schema.Alignment
 	url             func(record any) string
 	urlModel        reflect.Type
@@ -122,13 +125,28 @@ func ofComputed[M any, C any](e *entry[C], self C, binder form.EntryBinder, name
 // Label sets the label, words or a catalog's key, which defaults to the
 // entry's name in words.
 func (e *entry[C]) Label[T i18n.Words](label T) C {
-	if key, ok := any(label).(i18n.Label); ok {
-		e.label, e.labelKey = key.Message(context.Background()), &key
-	} else {
-		e.label, e.labelKey = any(label).(string), nil
-	}
+	e.label, e.labelKey = wordsOf(label)
 
 	return e.self
+}
+
+// wordsOf returns words as they read at boot, a catalog's label's message
+// in en, with the label that a request reads in its locale.
+func wordsOf[T i18n.Words](words T) (string, *i18n.Label) {
+	if label, ok := any(words).(i18n.Label); ok {
+		return label.Message(context.Background()), &label
+	}
+
+	return any(words).(string), nil
+}
+
+// setText records label as the entry's text of prop, nil for words, the
+// same in every locale.
+func (e *entry[C]) setText(prop string, label *i18n.Label) {
+	if e.texts == nil {
+		e.texts = map[string]*i18n.Label{}
+	}
+	e.texts[prop] = label
 }
 
 // HiddenLabel reads the label out to screen readers alone.
@@ -178,23 +196,32 @@ func (e *entry[C]) VisibleFunc[M any](visible func(record *M) bool) C {
 	return e.self
 }
 
-// Placeholder sets the text shown when the entry has no value.
-func (e *entry[C]) Placeholder(placeholder string) C {
-	e.placeholder = placeholder
+// Placeholder sets the text shown when the entry has no value: words, or a
+// catalog's label, which reads in the request's locale.
+func (e *entry[C]) Placeholder[T i18n.Words](placeholder T) C {
+	var key *i18n.Label
+	e.placeholder, key = wordsOf(placeholder)
+	e.setText("placeholder", key)
 
 	return e.self
 }
 
-// HelperText sets the text shown under the value.
-func (e *entry[C]) HelperText(text string) C {
-	e.helperText = text
+// HelperText sets the text shown under the value: words, or a catalog's
+// label.
+func (e *entry[C]) HelperText[T i18n.Words](text T) C {
+	var key *i18n.Label
+	e.helperText, key = wordsOf(text)
+	e.setText("helperText", key)
 
 	return e.self
 }
 
-// Tooltip sets the text shown on hover or focus of the value.
-func (e *entry[C]) Tooltip(tooltip string) C {
-	e.tooltip = tooltip
+// Tooltip sets the text shown on hover or focus of the value: words, or a
+// catalog's label.
+func (e *entry[C]) Tooltip[T i18n.Words](tooltip T) C {
+	var key *i18n.Label
+	e.tooltip, key = wordsOf(tooltip)
+	e.setText("tooltip", key)
 
 	return e.self
 }
@@ -427,15 +454,27 @@ func (e *entry[C]) bind(probe *bind.Probe, place bind.EntryPlace) (bound, error)
 }
 
 // props returns the props that the entry takes for each request: its label
-// in the request's locale, when a catalog's key gives it.
+// and its texts in the request's locale, when a catalog's key gives them.
 func (e *entry[C]) props() func(ctx context.Context) (map[string]any, error) {
-	if e.labelKey == nil {
+	labels := map[string]i18n.Label{}
+	if e.labelKey != nil {
+		labels["label"] = *e.labelKey
+	}
+	for prop, label := range e.texts {
+		if label != nil {
+			labels[prop] = *label
+		}
+	}
+	if len(labels) == 0 {
 		return nil
 	}
-	key := *e.labelKey
 
 	return func(ctx context.Context) (map[string]any, error) {
-		return map[string]any{"label": key.Message(ctx)}, nil
+		props := make(map[string]any, len(labels))
+		for prop, label := range labels {
+			props[prop] = label.Message(ctx)
+		}
+		return props, nil
 	}
 }
 

@@ -360,8 +360,8 @@ func NewTextConstraint[V any](field *V) *TextConstraint {
 
 // Label sets what the builder calls the constraint, its column's name in
 // sentence case without it.
-func (c *TextConstraint) Label(label string) *TextConstraint {
-	c.label = label
+func (c *TextConstraint) Label[T i18n.Words](label T) *TextConstraint {
+	c.label = i18n.LabelOf(label).Message(context.Background())
 
 	return c
 }
@@ -414,8 +414,8 @@ func NewNumberConstraint[V any](field *V) *NumberConstraint {
 }
 
 // Label sets what the builder calls the constraint.
-func (c *NumberConstraint) Label(label string) *NumberConstraint {
-	c.label = label
+func (c *NumberConstraint) Label[T i18n.Words](label T) *NumberConstraint {
+	c.label = i18n.LabelOf(label).Message(context.Background())
 
 	return c
 }
@@ -471,8 +471,8 @@ func NewDateConstraint[V any](field *V) *DateConstraint {
 }
 
 // Label sets what the builder calls the constraint.
-func (c *DateConstraint) Label(label string) *DateConstraint {
-	c.label = label
+func (c *DateConstraint) Label[T i18n.Words](label T) *DateConstraint {
+	c.label = i18n.LabelOf(label).Message(context.Background())
 
 	return c
 }
@@ -546,8 +546,8 @@ func NewBooleanConstraint[V any](field *V) *BooleanConstraint {
 }
 
 // Label sets what the builder calls the constraint.
-func (c *BooleanConstraint) Label(label string) *BooleanConstraint {
-	c.label = label
+func (c *BooleanConstraint) Label[T i18n.Words](label T) *BooleanConstraint {
+	c.label = i18n.LabelOf(label).Message(context.Background())
 
 	return c
 }
@@ -577,8 +577,8 @@ func NewSelectConstraint[V any](field *V) *SelectConstraint {
 }
 
 // Label sets what the builder calls the constraint.
-func (c *SelectConstraint) Label(label string) *SelectConstraint {
-	c.label = label
+func (c *SelectConstraint) Label[T i18n.Words](label T) *SelectConstraint {
+	c.label = i18n.LabelOf(label).Message(context.Background())
 
 	return c
 }
@@ -643,8 +643,8 @@ func NewRelationshipConstraint[R any](relation *R) *RelationshipConstraint {
 
 // Label sets what the builder calls the constraint, its relationship's name
 // without it.
-func (c *RelationshipConstraint) Label(label string) *RelationshipConstraint {
-	c.label = label
+func (c *RelationshipConstraint) Label[T i18n.Words](label T) *RelationshipConstraint {
+	c.label = i18n.LabelOf(label).Message(context.Background())
 
 	return c
 }

@@ -1,6 +1,7 @@
 package table
 
 import (
+	"context"
 	"errors"
 	"fmt"
 	"reflect"
@@ -35,8 +36,8 @@ type summarizer[S any] struct {
 }
 
 // Label heads the summary's value with label rather than its kind's word.
-func (s *summarizer[S]) Label(label string) S {
-	s.s.label = label
+func (s *summarizer[S]) Label[T i18n.Words](label T) S {
+	s.s.label = i18n.LabelOf(label).Message(context.Background())
 
 	return s.self
 }

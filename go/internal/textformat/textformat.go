@@ -4,6 +4,7 @@
 package textformat
 
 import (
+	"context"
 	"errors"
 	"fmt"
 	"reflect"
@@ -34,6 +35,32 @@ type Formatter[S any] struct {
 	format    schema.TextFormat
 	rendering rendering
 	problems  []error
+	// texts are the catalog's labels of the prefix and the suffix by their
+	// prop, which each request reads in its locale.
+	texts map[string]*i18n.Label
+}
+
+// Texts returns the catalog's labels of f's prefix and suffix by their prop,
+// nil for words, which the column or the entry reads in each request's
+// locale.
+func Texts[S any](f *Formatter[S]) map[string]*i18n.Label {
+	return f.texts
+}
+
+// setText records the text of prop as words, at boot, and as label, which
+// a request reads in its locale.
+func (f *Formatter[S]) setText(prop string, words *string, label any) {
+	switch label := label.(type) {
+	case i18n.Label:
+		*words = label.Message(context.Background())
+		if f.texts == nil {
+			f.texts = map[string]*i18n.Label{}
+		}
+		f.texts[prop] = &label
+	case string:
+		*words = label
+		delete(f.texts, prop)
+	}
 }
 
 // Init makes self the value that f's setters return.
@@ -250,16 +277,22 @@ func (f *Formatter[S]) Locale(locale string) S {
 	return f.self
 }
 
-// Prefix shows prefix before the value, such as a currency sign.
-func (f *Formatter[S]) Prefix(prefix string) S {
-	f.format.Prefix = textOrNil(prefix)
+// Prefix shows prefix before the value, such as a currency sign: words, or
+// a catalog's label, which reads in the request's locale.
+func (f *Formatter[S]) Prefix[T i18n.Words](prefix T) S {
+	var words string
+	f.setText("prefix", &words, any(prefix))
+	f.format.Prefix = textOrNil(words)
 
 	return f.self
 }
 
-// Suffix shows suffix after the value, such as a unit.
-func (f *Formatter[S]) Suffix(suffix string) S {
-	f.format.Suffix = textOrNil(suffix)
+// Suffix shows suffix after the value, such as a unit: words, or a
+// catalog's label.
+func (f *Formatter[S]) Suffix[T i18n.Words](suffix T) S {
+	var words string
+	f.setText("suffix", &words, any(suffix))
+	f.format.Suffix = textOrNil(words)
 
 	return f.self
 }

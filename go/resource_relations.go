@@ -42,7 +42,7 @@ func (pg *resourcePages[U]) relatedPage(r *web.Request, manager relationManaging
 	if err != nil {
 		return web.Fail(err)
 	}
-	tab := manager.tab()
+	tab := manager.tab(r.Context())
 	frame, err := pg.recordFrame(r, mp.owner, key, tab.Name, tab.Label)
 	if err != nil {
 		return web.Fail(err)

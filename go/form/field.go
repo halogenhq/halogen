@@ -54,6 +54,7 @@ type field[F any] struct {
 	hintIcon            schema.Icon
 	hintColor           schema.Color
 	hintIconTooltip     string
+	hintIconTooltipKey  *i18n.Label
 	hiddenLabel         bool
 	inlineLabel         bool
 	withoutRequiredMark bool
@@ -279,9 +280,9 @@ func (f *field[F]) HintIcon(icon schema.Icon) F {
 }
 
 // HintIconTooltip sets the tooltip of the hint's icon, which then shows as a
-// button that the keyboard reaches.
-func (f *field[F]) HintIconTooltip(tooltip string) F {
-	f.hintIconTooltip = tooltip
+// button that the keyboard reaches: words, or a catalog's label.
+func (f *field[F]) HintIconTooltip[T i18n.Words](tooltip T) F {
+	f.hintIconTooltip, f.hintIconTooltipKey = wordsOf(tooltip)
 
 	return f.self
 }

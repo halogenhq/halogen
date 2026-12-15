@@ -5,6 +5,7 @@ import (
 	"errors"
 
 	"halogenhq.dev/halogen/i18n"
+	"halogenhq.dev/halogen/internal/bind"
 	"halogenhq.dev/halogen/internal/markdown"
 	"halogenhq.dev/halogen/schema"
 )
@@ -165,5 +166,53 @@ func (p presentation) apply(base *schema.FieldBase) {
 	base.BelowContent = p.belowContent
 	if p.liveValidation != nil && *p.liveValidation {
 		base.LiveValidation = new(true)
+	}
+}
+
+// textKeys are the catalog's labels of a component's own texts, by their
+// prop, which each request reads in its locale.
+type textKeys map[string]*i18n.Label
+
+// set records label as the text of prop, nil for words, the same in every
+// locale.
+func (t *textKeys) set(prop string, label *i18n.Label) {
+	if *t == nil {
+		*t = textKeys{}
+	}
+	(*t)[prop] = label
+}
+
+// requestTexts returns the labels, which a field's requestProps reads.
+func (t textKeys) requestTexts() map[string]*i18n.Label {
+	return t
+}
+
+// props returns the props that read the labels in the request's locale, as
+// a layout's adjustment takes them, or nil when no catalog gives one.
+func (t textKeys) props() func(ctx context.Context) (map[string]any, error) {
+	labels := map[string]i18n.Label{}
+	for prop, label := range t {
+		if label != nil {
+			labels[prop] = *label
+		}
+	}
+	if len(labels) == 0 {
+		return nil
+	}
+
+	return func(ctx context.Context) (map[string]any, error) {
+		props := make(map[string]any, len(labels))
+		for prop, label := range labels {
+			props[prop] = label.Message(ctx)
+		}
+		return props, nil
+	}
+}
+
+// markTexts gives component, within outer's form, the props that read the
+// labels of texts in the request's locale, when a catalog gives one.
+func markTexts(component *schema.Component, outer visibility, texts textKeys) {
+	if props := texts.props(); props != nil && outer.adjusting != nil {
+		outer.adjusting.mark(component, bind.Adjustment{Props: props})
 	}
 }

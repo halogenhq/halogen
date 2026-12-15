@@ -13,6 +13,7 @@ import (
 	"go.laravel.com/web"
 
 	"halogenhq.dev/halogen/form"
+	"halogenhq.dev/halogen/i18n"
 	"halogenhq.dev/halogen/internal/bind"
 	"halogenhq.dev/halogen/internal/names"
 	"halogenhq.dev/halogen/internal/validate"
@@ -60,6 +61,9 @@ type Definition[M, I any] struct {
 	deniedMessage        string
 	successTitle         string
 	failureTitle         string
+	deniedMessageKey     *i18n.Label
+	successTitleKey      *i18n.Label
+	failureTitleKey      *i18n.Label
 }
 
 func newDefinition[M, I any]() *Definition[M, I] {
@@ -375,7 +379,7 @@ func (d *Definition[M, I]) bind(name string) (*bind.Action, error) {
 	d.trigger.apply(&action.Schema, defaultLabel(name))
 	d.bindLabel(action)
 	d.bindStyle(action)
-	d.modal.apply(&action.Schema)
+	d.modal.apply(action)
 	if len(d.keyBindings) > 0 {
 		action.Schema.KeyBindings = new(written(d.keyBindings))
 	}

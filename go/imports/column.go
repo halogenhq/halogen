@@ -1,8 +1,10 @@
 package imports
 
 import (
+	"context"
 	"fmt"
 
+	"halogenhq.dev/halogen/i18n"
 	"halogenhq.dev/halogen/internal/bind"
 )
 
@@ -44,8 +46,8 @@ func NewRelationshipColumn[V any](relation *V, title string) *Column {
 
 // Label sets the column's label, which the dialog matches the file's
 // headers with, rather than its form field's.
-func (c *Column) Label(label string) *Column {
-	c.label = label
+func (c *Column) Label[T i18n.Words](label T) *Column {
+	c.label = i18n.LabelOf(label).Message(context.Background())
 
 	return c
 }

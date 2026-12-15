@@ -113,7 +113,7 @@ func (a *PanelResourceAction[U, I]) BindAction(target bind.ActionTarget) (bind.A
 	}
 	a.trigger.apply(&bound.Schema, "")
 	a.bindLabel(bound)
-	a.modal.apply(&bound.Schema)
+	a.modal.apply(bound)
 	bound.Kind = bind.ActionPage
 	bound.Schema.ResourceAction = new(true)
 	bound.Ability = string(a.ability)
@@ -170,7 +170,7 @@ func (a *PanelRecordAction[U, I]) BindAction(target bind.ActionTarget) (bind.Act
 	}
 	a.trigger.apply(&bound.Schema, "")
 	a.bindLabel(bound)
-	a.modal.apply(&bound.Schema)
+	a.modal.apply(bound)
 	bound.Kind = bind.ActionRecord
 	bound.Ability = string(a.ability)
 	bound.Handle = func(ctx context.Context, record any, input any) (*bind.Result, error) {
@@ -225,7 +225,7 @@ func (a *PanelBulkAction[U, I]) BindAction(target bind.ActionTarget) (bind.Actio
 	}
 	a.trigger.apply(&bound.Schema, "")
 	a.bindLabel(bound)
-	a.modal.apply(&bound.Schema)
+	a.modal.apply(bound)
 	bound.Kind = bind.ActionBulk
 	bound.Schema.DeselectRecordsAfterCompletion = new(true)
 	bound.Ability = string(a.ability)

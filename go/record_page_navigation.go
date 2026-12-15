@@ -163,7 +163,7 @@ func (pg *resourcePages[U]) recordSubNavigation(r *web.Request, record any, key,
 			allowed, err = can(schema.RecordAbilityUpdate)
 			item = schema.SubNavigationItem{Label: pg.panel.trans(r, "resources.pages.edit.breadcrumb", nil), Icon: "pencil", URL: base + "/edit"}
 		case sub.relation != nil:
-			tab := sub.relation.tab()
+			tab := sub.relation.tab(r.Context())
 			sub.key = tab.Name
 			if allowed, err = can(schema.RecordAbilityView); allowed && err == nil {
 				related, ok := pg.panel.resourceOf(sub.relation.relatedModel())

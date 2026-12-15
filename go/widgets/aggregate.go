@@ -18,6 +18,7 @@ import (
 	"go.laravel.com/model"
 	"go.laravel.com/numeric"
 
+	"halogenhq.dev/halogen/i18n"
 	"halogenhq.dev/halogen/internal/bind"
 	"halogenhq.dev/halogen/internal/dialect"
 	"halogenhq.dev/halogen/internal/names"
@@ -148,8 +149,8 @@ func NewStatAggregate[M any](query *model.Builder[M]) *StatAggregate[M] {
 
 // Label sets the stat's label, in place of the model's name in the plural
 // for a count, or the column's label.
-func (s *StatAggregate[M]) Label(label string) *StatAggregate[M] {
-	s.label = label
+func (s *StatAggregate[M]) Label[T i18n.Words](label T) *StatAggregate[M] {
+	s.label = i18n.LabelOf(label).Message(context.Background())
 
 	return s
 }

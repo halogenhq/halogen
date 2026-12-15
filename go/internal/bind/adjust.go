@@ -107,6 +107,8 @@ const (
 	TableFilter
 	TableTab
 	TableGroup
+	// TableSelf is the table's own texts, such as its heading.
+	TableSelf
 )
 
 // TableAdjustment is what one of a table's columns, filters, tabs or groups, the
@@ -118,6 +120,10 @@ type TableAdjustment struct {
 	Index int
 	// Label, when set, returns the label for the request on ctx.
 	Label func(ctx context.Context) string
+	// Texts, when set, return the column's, the filter's or the table's
+	// words by their prop, such as a placeholder from a catalog, for the
+	// request on ctx.
+	Texts map[string]func(ctx context.Context) string
 	// Form are what the components of the filter's form change.
 	Form []Adjustment
 }
@@ -136,21 +142,30 @@ func AdjustTable(ctx context.Context, adjustments []TableAdjustment, table schem
 	for _, adjustment := range adjustments {
 		switch adjustment.Part {
 		case TableColumn:
-			if adjustment.Label == nil {
-				continue
+			column := &table.Columns[adjustment.Index]
+			texts := adjustment.Texts
+			if adjustment.Label != nil {
+				texts = maps.Clone(texts)
+				if texts == nil {
+					texts = map[string]func(ctx context.Context) string{}
+				}
+				texts["label"] = adjustment.Label
 			}
-			label, err := json.Marshal(adjustment.Label(ctx))
+			props, err := textProps(ctx, column.Props, texts)
 			if err != nil {
 				return schema.Table{}, err
 			}
-			column := &table.Columns[adjustment.Index]
-			column.Props = maps.Clone(column.Props)
-			column.Props["label"] = label
+			column.Props = props
 		case TableFilter:
 			filter := &table.Filters[adjustment.Index]
 			if adjustment.Label != nil {
 				filter.Label = adjustment.Label(ctx)
 			}
+			props, err := textProps(ctx, filter.Props, adjustment.Texts)
+			if err != nil {
+				return schema.Table{}, err
+			}
+			filter.Props = props
 			if len(adjustment.Form) == 0 {
 				continue
 			}
@@ -176,10 +191,47 @@ func AdjustTable(ctx context.Context, adjustments []TableAdjustment, table schem
 			if adjustment.Label != nil {
 				table.Groups[adjustment.Index].Label = adjustment.Label(ctx)
 			}
+		case TableSelf:
+			for prop, text := range adjustment.Texts {
+				words := text(ctx)
+				switch prop {
+				case "heading":
+					table.Heading = &words
+				case "description":
+					table.Description = &words
+				case "searchPlaceholder":
+					table.SearchPlaceholder = &words
+				case "emptyStateHeading":
+					table.EmptyStateHeading = &words
+				case "emptyStateDescription":
+					table.EmptyStateDescription = &words
+				}
+			}
 		}
 	}
 
 	return table, nil
+}
+
+// textProps returns props with each of texts in the locale of ctx, a copy
+// when it changes any.
+func textProps(ctx context.Context, props map[string]jsontext.Value, texts map[string]func(ctx context.Context) string) (map[string]jsontext.Value, error) {
+	if len(texts) == 0 {
+		return props, nil
+	}
+	props = maps.Clone(props)
+	if props == nil {
+		props = map[string]jsontext.Value{}
+	}
+	for prop, text := range texts {
+		encoded, err := json.Marshal(text(ctx))
+		if err != nil {
+			return nil, err
+		}
+		props[prop] = encoded
+	}
+
+	return props, nil
 }
 
 // adjusted returns components, at path in the form, without the dropped ones

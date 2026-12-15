@@ -122,8 +122,8 @@ func (s *Stat) URL(url string) *Stat {
 }
 
 // Description sets the text under the stat's value.
-func (s *Stat) Description(description string) *Stat {
-	s.stat.Description = &description
+func (s *Stat) Description[T i18n.Words](description T) *Stat {
+	s.stat.Description = new(i18n.LabelOf(description).Message(context.Background()))
 
 	return s
 }
@@ -208,8 +208,8 @@ func NewEmptyState(heading string) *EmptyState {
 }
 
 // Description sets the text under the heading.
-func (e *EmptyState) Description(description string) *EmptyState {
-	e.state.Description = &description
+func (e *EmptyState) Description[T i18n.Words](description T) *EmptyState {
+	e.state.Description = new(i18n.LabelOf(description).Message(context.Background()))
 
 	return e
 }

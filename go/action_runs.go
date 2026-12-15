@@ -267,7 +267,7 @@ func (pg *resourcePages[U]) triggerState(r *web.Request, action *bind.Action, re
 	if denial != nil {
 		message, ok := denialMessage(denial)
 		if !ok && action.DeniedMessage != "" && denial.Status == http.StatusForbidden {
-			message, ok = action.DeniedMessage, true
+			message, ok = action.Text(r.Context(), "deniedMessage", action.DeniedMessage), true
 		}
 		switch {
 		case ok && action.Denied == bind.DeniedTooltip:

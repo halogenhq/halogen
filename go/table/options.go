@@ -7,6 +7,7 @@ import (
 	"slices"
 
 	"halogenhq.dev/halogen/entries"
+	"halogenhq.dev/halogen/i18n"
 	"halogenhq.dev/halogen/internal/bind"
 	"halogenhq.dev/halogen/internal/grid"
 	"halogenhq.dev/halogen/schema"
@@ -53,16 +54,22 @@ func (t *Table) ResponsiveContentGrid(columns schema.Responsive[int]) *Table {
 	return t
 }
 
-// Heading sets the heading above the table.
-func (t *Table) Heading(heading string) *Table {
-	t.heading = heading
+// Heading sets the heading above the table: words, or a catalog's label,
+// which reads in the request's locale.
+func (t *Table) Heading[T i18n.Words](heading T) *Table {
+	var key *i18n.Label
+	t.heading, key = wordsOf(heading)
+	t.texts.set("heading", key)
 
 	return t
 }
 
-// Description sets the text under the table's Heading.
-func (t *Table) Description(description string) *Table {
-	t.description = description
+// Description sets the text under the table's Heading: words, or a
+// catalog's label.
+func (t *Table) Description[T i18n.Words](description T) *Table {
+	var key *i18n.Label
+	t.description, key = wordsOf(description)
+	t.texts.set("description", key)
 
 	return t
 }

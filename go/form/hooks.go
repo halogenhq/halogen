@@ -6,6 +6,7 @@ import (
 	"encoding/json/v2"
 	"errors"
 	"fmt"
+	"maps"
 	"reflect"
 
 	"halogenhq.dev/halogen/i18n"
@@ -234,25 +235,39 @@ func hydrate(hooks []typedHook, stored jsontext.Value) (jsontext.Value, error) {
 // that takes none.
 func (f *field[F]) requestProps() func(ctx context.Context) (map[string]any, error) {
 	texts := map[string]i18n.Label{}
-	for prop, label := range map[string]*i18n.Label{
-		"label":       f.labelKey,
-		"placeholder": f.placeholderKey,
-		"helperText":  f.helperTextKey,
-		"hint":        f.hintKey,
-	} {
+	labels := map[string]*i18n.Label{
+		"label":           f.labelKey,
+		"placeholder":     f.placeholderKey,
+		"helperText":      f.helperTextKey,
+		"hint":            f.hintKey,
+		"hintIconTooltip": f.hintIconTooltipKey,
+	}
+	if own, ok := any(f.self).(interface{ requestTexts() map[string]*i18n.Label }); ok {
+		maps.Copy(labels, own.requestTexts())
+	}
+	for prop, label := range labels {
 		if label != nil {
 			texts[prop] = *label
 		}
 	}
+	var ownProps func(ctx context.Context) map[string]any
+	if own, ok := any(f.self).(interface {
+		requestOwnProps() func(ctx context.Context) map[string]any
+	}); ok {
+		ownProps = own.requestOwnProps()
+	}
 	liveByDefault := f.presentation.liveValidation == nil
 	seconds, followsSeconds := any(f.self).(interface{ followsSeconds() bool })
 	secondsByDefault := followsSeconds && seconds.followsSeconds()
-	if len(texts) == 0 && !liveByDefault && !secondsByDefault {
+	if len(texts) == 0 && ownProps == nil && !liveByDefault && !secondsByDefault {
 		return nil
 	}
 
 	return func(ctx context.Context) (map[string]any, error) {
 		props := map[string]any{}
+		if ownProps != nil {
+			maps.Copy(props, ownProps(ctx))
+		}
 		for prop, label := range texts {
 			props[prop] = label.Message(ctx)
 		}
