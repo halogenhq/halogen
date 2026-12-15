@@ -20,12 +20,12 @@ pub(crate) fn expand(item: TokenStream) -> syn::Result<TokenStream> {
             "`halogen::Input` derives on a struct with named fields, such as `struct PublishInput { note: String }`",
         ));
     };
-    let Fields::Named(fields) = &data.fields else {
+    if !matches!(data.fields, Fields::Named(_)) {
         return Err(syn::Error::new_spanned(
             &data.fields,
             "`halogen::Input` derives on a struct with named fields, such as `struct PublishInput { note: String }`",
         ));
-    };
+    }
 
     let container = crate::serde_names::container(&input)?;
     let Data::Struct(_, serde_fields) = &container.data else {

@@ -1,7 +1,7 @@
 use darling::FromDeriveInput;
 use proc_macro2::TokenStream;
 use quote::quote;
-use syn::{DeriveInput, Fields, ItemStruct, Path, Type};
+use syn::{DeriveInput, Fields, ItemStruct, Type};
 
 /// The columns of the notifications table, as `halogen:install --notifications` writes its model.
 const COLUMNS: [&str; 5] = ["id", "user_id", "data", "read_at", "created_at"];
