@@ -66,6 +66,7 @@
             "request": {
                 "method": "POST",
                 "path": "/admin/forge/subscribers/1/actions/delete",
+                "json": {},
                 "inertia": true,
                 "from": "/admin/forge/subscribers/1/edit"
             },

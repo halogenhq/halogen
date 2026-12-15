@@ -56,7 +56,8 @@
             "request": {
                 "method": "POST",
                 "path": "/admin/forge/posts/2/actions/delete",
-                "persona": "moderator"
+                "persona": "moderator",
+                "json": {}
             },
             "response": {
                 "status": 403
@@ -76,7 +77,8 @@
             "request": {
                 "method": "POST",
                 "path": "/admin/forge/posts/2/actions/delete",
-                "persona": "viewer"
+                "persona": "viewer",
+                "json": {}
             },
             "response": {
                 "status": 403

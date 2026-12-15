@@ -44,7 +44,8 @@
             "request": {
                 "method": "POST",
                 "path": "/admin/forge/categories/news/actions/delete",
-                "persona": "viewer"
+                "persona": "viewer",
+                "json": {}
             },
             "response": {
                 "status": 403

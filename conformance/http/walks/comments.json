@@ -6,7 +6,10 @@
         {
             "request": {
                 "method": "GET",
-                "path": "/admin/forge/comments"
+                "path": "/admin/forge/comments",
+                "query": {
+                    "tab": "pending"
+                }
             },
             "response": {
                 "status": 200,
@@ -56,7 +59,8 @@
             "request": {
                 "method": "POST",
                 "path": "/admin/forge/comments/1/actions/delete",
-                "persona": "author"
+                "persona": "author",
+                "json": {}
             },
             "response": {
                 "status": 403
@@ -76,7 +80,8 @@
             "request": {
                 "method": "POST",
                 "path": "/admin/forge/comments/1/actions/delete",
-                "persona": "viewer"
+                "persona": "viewer",
+                "json": {}
             },
             "response": {
                 "status": 403

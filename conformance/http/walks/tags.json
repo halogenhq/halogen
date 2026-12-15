@@ -44,7 +44,8 @@
             "request": {
                 "method": "POST",
                 "path": "/admin/forge/tags/1/actions/delete",
-                "persona": "viewer"
+                "persona": "viewer",
+                "json": {}
             },
             "response": {
                 "status": 403
@@ -54,6 +55,7 @@
             "request": {
                 "method": "POST",
                 "path": "/admin/forge/tags/1/actions/delete",
+                "json": {},
                 "inertia": true,
                 "from": "/admin/forge/tags"
             },

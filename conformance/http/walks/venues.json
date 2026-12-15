@@ -70,7 +70,8 @@
             "request": {
                 "method": "POST",
                 "path": "/admin/forge/venues/1/actions/delete",
-                "persona": "viewer"
+                "persona": "viewer",
+                "json": {}
             },
             "response": {
                 "status": 403
