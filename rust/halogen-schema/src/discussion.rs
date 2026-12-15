@@ -38,6 +38,25 @@ pub struct DiscussionUser {
     pub avatar_url: Option<String>,
 }
 
+/// The JSON body of a message, `POST {record}/discussion`, or of its edit,
+/// `PATCH {record}/discussion/{message}`, which keeps the message's place in its thread and sends
+/// no `parent_id`.
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct DiscussionMessageWrite {
+    /// The message, as Markdown.
+    pub body: String,
+    /// The ID of the message that it replies to, or none for a message of its own.
+    #[serde(
+        default,
+        skip_serializing_if = "Option::is_none",
+        with = "serde_with::rust::double_option"
+    )]
+    pub parent_id: Option<Option<String>>,
+    /// The keys of the users whom the message mentions.
+    pub mentions: Vec<Value>,
+}
+
 /// A message of a discussion, as a reader sees it.
 #[serde_with::skip_serializing_none]
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]

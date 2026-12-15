@@ -3,10 +3,12 @@ import { router } from '@inertiajs/react';
 import { useState, type ReactNode } from 'react';
 import { controlSurface } from '@/components/fields/control-state';
 import { FormRenderer } from '@/components/form/form-renderer';
-import { FilterTrigger } from '@/components/patterns/filter-trigger';
+import { FilterButton } from '@/components/patterns/filter-button';
 import { SubmitButton } from '@/components/submit-button';
 import { Button } from '@/components/ui/button';
 import { FieldGroup } from '@/components/ui/field';
+import { Popover, PopoverContent, PopoverTitle, PopoverTrigger } from '@/components/ui/popover';
+import { useIsBelow } from '@/hooks/use-breakpoint';
 import { useFormStore } from '@/hooks/use-form-store';
 import { cn } from '@/lib/cn';
 import { useTranslator } from '@/lib/i18n';
@@ -39,23 +41,37 @@ export function DashboardFilters(props: Props) {
     );
 }
 
+// The filters behind a button, in a popover or a phone's sheet, which closes once they apply.
 export function DashboardFilterTrigger(props: Props) {
     const t = useTranslator();
+    const phone = useIsBelow('sm');
     const [open, setOpen] = useState(false);
     const active = Object.values(applied(props.values)).length;
     return (
-        <FilterTrigger
-            count={active}
-            onReset={() => visit(props.dashboard, {}, () => setOpen(false))}
-            open={open}
-            onOpenChange={setOpen}
-        >
-            <FiltersForm key={JSON.stringify(props.values)} {...props} onApplied={() => setOpen(false)}>
-                <Button type="submit" className={cn('h-control self-end', colorClass('primary', 'solid'))}>
-                    {t('widgets.filters.apply')}
-                </Button>
-            </FiltersForm>
-        </FilterTrigger>
+        <div className="flex min-w-0 flex-col gap-2">
+            <Popover presentation={phone ? 'sheet' : 'popover'} open={open} onOpenChange={setOpen}>
+                <PopoverTrigger render={<FilterButton count={active} className="self-start" />} />
+                <PopoverContent align="start" className="responsive-dialog w-80">
+                    <div className="flex items-center justify-between gap-2">
+                        <PopoverTitle>{t('table.filters.label')}</PopoverTitle>
+                        {active > 0 && (
+                            <Button
+                                variant="ghost"
+                                size="sm"
+                                onClick={() => visit(props.dashboard, {}, () => setOpen(false))}
+                            >
+                                {t('table.filters.reset')}
+                            </Button>
+                        )}
+                    </div>
+                    <FiltersForm key={JSON.stringify(props.values)} {...props} onApplied={() => setOpen(false)}>
+                        <Button type="submit" className={cn('h-control self-end', colorClass('primary', 'solid'))}>
+                            {t('widgets.filters.apply')}
+                        </Button>
+                    </FiltersForm>
+                </PopoverContent>
+            </Popover>
+        </div>
     );
 }
 

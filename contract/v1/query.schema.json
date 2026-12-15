@@ -155,6 +155,45 @@
             ],
             "type": "object"
         },
+        "SavedViewWrite": {
+            "additionalProperties": false,
+            "description": "The JSON body that saves a list's state as a view, `POST {resource}/saved-views`, which needs a `name`, or changes one of the user's views, `PATCH {resource}/saved-views/{id}`, which keeps what it leaves out. Sharing a view takes the policy's `share_views`.",
+            "properties": {
+                "isDefault": {
+                    "description": "Whether a visit to the list without a query applies the view.",
+                    "type": "boolean"
+                },
+                "layout": {
+                    "anyOf": [
+                        {
+                            "$ref": "#/$defs/TableLayout"
+                        },
+                        {
+                            "type": "null"
+                        }
+                    ],
+                    "description": "The layout of the list's columns, or none to leave the viewer's as it is."
+                },
+                "name": {
+                    "description": "The view's name.",
+                    "maxLength": 255,
+                    "type": "string"
+                },
+                "query": {
+                    "description": "The list's query string, without its `?`, or none for the list's defaults.",
+                    "maxLength": 8000,
+                    "type": [
+                        "string",
+                        "null"
+                    ]
+                },
+                "shared": {
+                    "description": "Whether the team sees the view.",
+                    "type": "boolean"
+                }
+            },
+            "type": "object"
+        },
         "SavedViews": {
             "additionalProperties": false,
             "description": "The views of a list that a user may apply: their own, then those that others share with the\nteam, each in name order.",

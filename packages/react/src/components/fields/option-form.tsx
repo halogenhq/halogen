@@ -1,5 +1,4 @@
 import { shownFields, type OptionForm, type SelectOption } from '@halogenhq/core';
-import { http } from '@inertiajs/react';
 import { useEffect, useState } from 'react';
 import { controlSurface } from '@/components/fields/control-state';
 import { FormRenderer } from '@/components/form/form-renderer';
@@ -11,6 +10,7 @@ import { FieldGroup } from '@/components/ui/field';
 import { Skeleton } from '@/components/ui/skeleton';
 import { useFormStore } from '@/hooks/use-form-store';
 import { cn } from '@/lib/cn';
+import { useJson } from '@/lib/http';
 import { useTranslator } from '@/lib/i18n';
 import { modalWidth } from '@/lib/modal-width';
 
@@ -36,18 +36,9 @@ export function OptionFormDialog({ url, title, draft, onSaved, onClosed }: Props
     const t = useTranslator();
     const [open, setOpen] = useState(true);
     const [busy, setBusy] = useState(false);
-    const [form, setForm] = useState<OptionForm | null>(null);
-    const [failed, setFailed] = useState(false);
-
-    useEffect(() => {
-        const controller = new AbortController();
-        // Inertia's client, which sends the XSRF token and runs the app's request handlers.
-        http.getClient()
-            .request({ method: 'get', url, headers: { Accept: 'application/json' }, signal: controller.signal })
-            .then((response) => setForm(JSON.parse(response.data) as OptionForm))
-            .catch(() => !controller.signal.aborted && setFailed(true));
-        return () => controller.abort();
-    }, [url]);
+    // The user opened the modal, so the form loads at once, even while a save is in flight.
+    const { data: form, error } = useJson<OptionForm>(url, { background: false });
+    const failed = error !== undefined;
 
     return (
         // A dialog renders in place, so the page's form would hold this one's form: the body holds it instead.

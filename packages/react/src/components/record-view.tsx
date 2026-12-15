@@ -3,12 +3,8 @@ import {
     recordUrl,
     type ActionView,
     type EntryAction,
-    type EntryStates,
-    type FileUrls,
     type Infolist,
-    type OptionLabels,
-    type Resource,
-    type ResourceRecord,
+    type RecordView as View,
 } from '@halogenhq/core';
 import { usePage } from '@inertiajs/react';
 import { useActionRunner } from '@/components/actions/action-runner';
@@ -17,20 +13,6 @@ import { FormRenderer } from '@/components/form/form-renderer';
 import { InfolistRenderer } from '@/components/infolist-renderer';
 import { useFormStore } from '@/hooks/use-form-store';
 
-export type RecordViewProps = {
-    resource: Resource;
-    /** The record, with the states of the entries that the page shows outside lazy sections. */
-    record: ResourceRecord;
-    /** The labels of the records that the form's relationship fields have chosen, which only the form needs. */
-    optionLabels?: OptionLabels;
-    /** The URLs of the files that the form's file fields hold, by field and then by path, which only the form needs. */
-    fileUrls?: FileUrls;
-    /** The URLs that the record's entries link to, by name. */
-    entryUrls: Record<string, string>;
-    /** The states of the entries of the infolist's lazy sections that have loaded, by section key. */
-    lazyEntries?: Record<string, EntryStates>;
-};
-
 /** Where a record view shows: on its page, which holds every entry in a card, or in a modal, which holds them itself. */
 type Place = { fillsPage?: boolean };
 
@@ -38,7 +20,7 @@ type Place = { fillsPage?: boolean };
  * What the View page shows of a record: the resource's infolist, or without one, its form read-only, where each field
  * shows its value as an entry would, and nothing submits.
  */
-export function RecordView({ resource, fillsPage = true, ...props }: RecordViewProps & Place) {
+export function RecordView({ resource, fillsPage = true, ...props }: View & Place) {
     if (resource.infolist) {
         return <RecordInfolist resource={resource} infolist={resource.infolist} fillsPage={fillsPage} {...props} />;
     }
@@ -56,10 +38,10 @@ function RecordInfolist({
     entryUrls,
     lazyEntries,
     fillsPage,
-}: RecordViewProps & Place & { infolist: Infolist }) {
+}: View & Place & { infolist: Infolist }) {
     const { panel } = usePage().props;
     const base = `${panel.path}/${resource.slug}`;
-    const runner = useActionRunner(resource.slug, base, undefined, 'resource');
+    const runner = useActionRunner({ slug: resource.slug, resourceUrl: base, uploads: { resource: resource.slug } });
     const recordAction =
         (view?: ActionView, inline?: boolean) =>
         ({ action, state }: EntryAction) =>
@@ -93,7 +75,7 @@ function RecordInfolist({
     );
 }
 
-function ReadOnlyForm({ resource, record, optionLabels, fileUrls, entryUrls, fillsPage }: RecordViewProps & Place) {
+function ReadOnlyForm({ resource, record, optionLabels, fileUrls, entryUrls, fillsPage }: View & Place) {
     const { panel } = usePage().props;
     const store = useFormStore({ components: resource.form.components, operation: 'view', record });
     return (

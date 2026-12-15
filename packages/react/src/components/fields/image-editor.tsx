@@ -14,15 +14,9 @@ import {
 import { FlipHorizontal2Icon, FlipVertical2Icon, RotateCwIcon } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { controlSurface } from '@/components/fields/control-state';
+import { DialogContent } from '@/components/patterns/dialog';
 import { Button } from '@/components/ui/button';
-import {
-    Dialog,
-    DialogContent,
-    DialogDescription,
-    DialogFooter,
-    DialogHeader,
-    DialogTitle,
-} from '@/components/ui/dialog';
+import { Dialog, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group';
 import { cn } from '@/lib/cn';
 import { useTranslator } from '@/lib/i18n';

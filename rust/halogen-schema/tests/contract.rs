@@ -11,11 +11,11 @@ use halogen_schema::contract::{BASE, FILES, file};
 use halogen_schema::props::{
     AuthConfirmPasswordProps, AuthLoginProps, AuthMultiFactorChallengeProps,
     AuthSetUpRequiredMultiFactorAuthenticationProps, DashboardProps, PagesShowProps, ResourcesEditProps,
-    ResourcesIndexProps, ResourcesRelatedProps, ResourcesViewProps, SharedProps,
+    ResourcesIndexProps, ResourcesViewProps, SavedViewWrite, SharedProps,
 };
 use halogen_schema::{
-    BuiltinColumn, BuiltinComponent, BuiltinFilter, Dashboard, Form, Infolist, Operation, OptionForm, Panel, Resource,
-    Widget,
+    BuiltinColumn, BuiltinComponent, BuiltinFilter, Dashboard, DiscussionMessageWrite, Form, Infolist, Operation,
+    OptionForm, Panel, Resource, Widget,
 };
 use jsonschema::{Draft, Registry, Validator};
 use serde::Serialize;
@@ -271,7 +271,6 @@ fn presence_round_trip(name: &str) -> Read {
         "PagesShowProps" => round_trip::<PagesShowProps>,
         "ResourcesEditProps" => round_trip::<ResourcesEditProps>,
         "ResourcesIndexProps" => round_trip::<ResourcesIndexProps>,
-        "ResourcesRelatedProps" => round_trip::<ResourcesRelatedProps>,
         "ResourcesViewProps" => round_trip::<ResourcesViewProps>,
         "SharedProps" => round_trip::<SharedProps>,
         "Panel" => round_trip::<Panel>,
@@ -279,6 +278,8 @@ fn presence_round_trip(name: &str) -> Read {
         "BuiltinComponent" => round_trip::<BuiltinComponent>,
         "BuiltinColumn" => round_trip::<BuiltinColumn>,
         "BuiltinFilter" => round_trip::<BuiltinFilter>,
+        "SavedViewWrite" => round_trip::<SavedViewWrite>,
+        "DiscussionMessageWrite" => round_trip::<DiscussionMessageWrite>,
         // A host's custom page has no type of Halogen's: its props are the host's own.
         "HostPageProps" => |_| Ok(()),
         name => panic!("the presence cases of `{name}` have no Rust type"),

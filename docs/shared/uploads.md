@@ -1,6 +1,6 @@
 ---
 title: "Upload requests, tokens and values"
-description: Multipart upload context, opaque session-bound tokens, saved file values and preview URLs.
+description: Multipart upload targets, opaque session-bound tokens, saved file values and preview URLs.
 type: reference
 related:
   - shared/records
@@ -12,23 +12,39 @@ A file upload returns an opaque token. The form submits that token where it woul
 
 ## Upload request
 
-Send multipart data to `POST {panel}/uploads` with `file` and the context fields below. The request uses the panel session and CSRF protection.
+Send multipart data to `POST {panel}/uploads` with the `file`, the `field` that takes it and the fields of its [target](#what-an-upload-is-for). The request uses the panel session and CSRF protection.
 
-| Field | Required | Meaning |
-|---|---|---|
-| `field` | Yes | Declared field path, including repeater or builder paths |
-| `resource` | For a resource form | Resource slug |
-| `page` | For a schema page | Page slug |
-| `action` | For an action form | Action ID |
-| `record` | When editing or acting on a record | Record route key as text |
+`field` is the field's declared path. A field in a repeater item is named as `speakers.headshot`, and one in a builder's block with the block's type between, as `sections.sponsor.logo`.
 
-A product's manual upload can be sent with a session-aware HTTP client. This shell example assumes a cookie jar containing the session and its CSRF token in `SHOP_CSRF_TOKEN`:
+A product's manual can be sent with a session-aware HTTP client. This example assumes a cookie jar containing the session and its CSRF token in `SHOP_CSRF_TOKEN`:
 
 ```shell
-curl 'https://shop.example.com/admin/uploads'   --cookie shop-cookies.txt   --header "X-CSRF-TOKEN: $SHOP_CSRF_TOKEN"   --header 'Accept: application/json'   --form 'resource=products'   --form 'field=manual'   --form 'file=@manual.pdf'
+curl 'https://shop.example.com/admin/uploads' \
+  --cookie shop-cookies.txt \
+  --header "X-CSRF-TOKEN: $SHOP_CSRF_TOKEN" \
+  --header 'Accept: application/json' \
+  --form 'resource=products' \
+  --form 'field=manual' \
+  --form 'file=@manual.pdf'
 ```
 
-Only `field` is required by the structural `UploadRequest` definition. The handler also checks the form or action context and its authorization. A field path identifies a declared field rather than an arbitrary storage destination.
+## What an upload is for
+
+The contract's `UploadTarget` names the form or the modal that the file belongs to. It takes `resource` or `page`, never both.
+
+| The file belongs to | Fields |
+|---|---|
+| A resource's create form | `resource` |
+| A record's edit form | `resource`, `record` |
+| A resource action's modal | `resource`, `action` |
+| A record action's modal | `resource`, `record`, `action` |
+| A schema page's form | `page` |
+| A schema page's header action's modal | `page`, `action` |
+| A record page's form | `page`, its path on the record, as `products/12/shelf` |
+
+`resource` and `page` are paths under the panel, `record` is a route key as text and `action` an action's name. A footer action's modal names the action after the one it opens from, as `publish.schedule-post`. The home dashboard's `page` is empty.
+
+The server checks the target as it checks the form or the action: the user must be allowed to open it and to change the field. A refusal is a `403`, and a missing record, page or field a `404`. `UploadRequest` is the target with its `field`.
 
 ## Token response
 
@@ -36,7 +52,7 @@ Only `field` is required by the structural `UploadRequest` definition. The handl
 { "token": "opaque-upload-token" }
 ```
 
-The token binds to its upload purpose, field path and session. Keep it opaque. Moving a token between fields, records, users or purposes doesn't grant access to the file.
+The token binds to the upload's target, the field's path and the session. Keep it opaque. Moving a token between fields, records, users or targets doesn't grant access to the file.
 
 ## Submitted values
 
@@ -55,7 +71,7 @@ Those are record attributes illustrating the allowed value forms. A single-file 
 
 The declared field supplies file types, size limits, file-count limits, transformations and storage options. The server enforces the field's rules and upload authorization; browser restrictions are feedback. Upload quota checks and request limits can refuse the request before a form saves. A successful upload doesn't imply that the later record write passes authorization or validation.
 
-Render JSON `422` messages through the upload control. Handle `403` and throttling without discarding unrelated form values. See [File uploads](../rust/forms/file-upload.md) for declarations and storage choices.
+A file that breaks the field's rules is a `422` with its messages under `errors.file`. Show the first one in the upload control, which core's `uploadError` returns. Handle `403` and throttling without discarding unrelated form values. See [File uploads](../rust/forms/file-upload.md) for declarations and storage choices.
 
 ## Existing files
 
@@ -63,6 +79,7 @@ Edit and View props carry `fileUrls` by field and stored path. Use those URLs fo
 
 ## See also
 
-- Explanation: [Declarations and renderers](../rust/concepts/schema-and-renderers.md)
+- Reference: [Upload functions](javascript-core.md#feature-entries)
+- Reference: [HTTP routes](routes.md)
 - How-to: [Implement a renderer](write-a-renderer.md)
 - Testing: [Frontend conformance](frontend-conformance.md)

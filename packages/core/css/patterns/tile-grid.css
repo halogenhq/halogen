@@ -4,7 +4,6 @@
  */
 
 @utility tile-grid {
-    display: grid;
+    @apply grid gap-sections;
     grid-template-columns: repeat(auto-fit, minmax(min(var(--column-min), 100%), 1fr));
-    gap: var(--section-gap);
 }

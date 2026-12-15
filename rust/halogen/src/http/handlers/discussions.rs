@@ -492,7 +492,31 @@ fn json(value: impl serde::Serialize) -> laravel::Result<Response> {
 
 #[cfg(test)]
 mod tests {
+    use serde_json::json;
+
     use super::*;
+    use crate::schema::DiscussionMessageWrite;
+
+    #[test]
+    fn a_message_and_its_edit_read_the_contracts_body() {
+        let write = DiscussionMessageWrite {
+            body: "Ready, @Ada?".into(),
+            parent_id: Some(Some("01JF6Z3Q8M5W7X9Y2A4B6C8D0E".into())),
+            mentions: vec![json!(3)],
+        };
+        let message: StoreMessage = serde_json::from_value(serde_json::to_value(&write).unwrap()).unwrap();
+        assert_eq!(
+            (message.body.as_str(), message.parent_id.as_deref()),
+            ("Ready, @Ada?", Some("01JF6Z3Q8M5W7X9Y2A4B6C8D0E"))
+        );
+        assert_eq!(message.mentions, [json!(3)]);
+        let edit = DiscussionMessageWrite {
+            parent_id: None,
+            ..write
+        };
+        let edited: UpdateMessage = serde_json::from_value(serde_json::to_value(&edit).unwrap()).unwrap();
+        assert_eq!((edited.body.as_str(), edited.mentions.len()), ("Ready, @Ada?", 1));
+    }
 
     #[test]
     fn an_excerpt_is_one_line_cut_at_its_length() {

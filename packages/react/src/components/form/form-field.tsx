@@ -21,8 +21,8 @@ import {
     type FormStore,
     type Operation,
     type OptionLabels,
+    type UploadTarget,
 } from '@halogenhq/core';
-import type { UploadTarget } from '@halogenhq/core/upload';
 import type { ReactNode } from 'react';
 import { Suspense } from '@/components/suspense';
 import * as checkbox from '@/components/fields/checkbox';

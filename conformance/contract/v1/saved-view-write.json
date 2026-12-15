@@ -1,0 +1,54 @@
+{
+    "description": "The fields of `SavedViewWrite` that a view's save or change may leave out, send as `null` or send with a value.",
+    "ref": "query.schema.json#/$defs/SavedViewWrite",
+    "document": {
+        "name": "Ready to publish",
+        "query": "filter[status]=ready",
+        "layout": null,
+        "shared": true,
+        "isDefault": false
+    },
+    "cases": [
+        {
+            "field": "layout",
+            "state": "absent"
+        },
+        {
+            "field": "layout",
+            "state": "null"
+        },
+        {
+            "field": "layout",
+            "state": "value",
+            "value": {
+                "columnVisibility": {
+                    "excerpt": false
+                },
+                "columnOrder": [
+                    "title",
+                    "status"
+                ],
+                "pinned": [
+                    "title"
+                ],
+                "columnSizing": {
+                    "title": 320
+                },
+                "density": "compact"
+            }
+        },
+        {
+            "field": "query",
+            "state": "absent"
+        },
+        {
+            "field": "query",
+            "state": "null"
+        },
+        {
+            "field": "query",
+            "state": "value",
+            "value": "sort=-published_at&filter[status]=published"
+        }
+    ]
+}

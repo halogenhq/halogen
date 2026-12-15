@@ -32,7 +32,7 @@ export function NavUser({ placement }: { placement: 'sidebar' | 'topbar' }) {
     const { appearance, updateAppearance } = useAppearance();
     const t = useTranslator();
     const trigger = useRef<HTMLButtonElement>(null);
-    const runner = useActionRunner('user-menu', `${panel.path}/user-menu`);
+    const runner = useActionRunner({ slug: 'user-menu', resourceUrl: `${panel.path}/user-menu` });
     const menu = panel.userMenu;
     if (!auth.user) {
         const place = panel.withoutTopbar ? 'sidebar' : 'topbar';

@@ -58,10 +58,12 @@ export function WizardLayout(props: Props) {
                         className="flex flex-col gap-sections py-sections first:pt-0 last:pb-0"
                     >
                         <div>
-                            <h2 id={`${id}-${step.key}`} className="section-title">
+                            <h2 id={`${id}-${step.key}`} className="text-section-title">
                                 {step.label}
                             </h2>
-                            {step.description && <p className="section-description">{step.description}</p>}
+                            {step.description && (
+                                <p className="mt-0.5 text-sm text-muted-foreground">{step.description}</p>
+                            )}
                         </div>
                         {props.renderStep(step)}
                     </section>

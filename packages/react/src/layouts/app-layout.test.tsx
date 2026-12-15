@@ -4,10 +4,9 @@ import { router, usePage } from '@inertiajs/react';
 import { checkPattern } from '@ui-sdk/core/testing';
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import type { ReactNode } from 'react';
-import { readFileSync } from 'node:fs';
-import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import translations from '@halogenhq/core/lang/en.json';
+import contrast from '../../../core/css/contrast.json';
 import { TenantMenuPlaceholder } from '@/components/shell/app-sidebar';
 import AppLayout from '@/layouts/app-layout';
 
@@ -19,7 +18,7 @@ vi.mock('@inertiajs/react', async (original) => ({
     WhenVisible: ({ children }: { children: ReactNode }) => children,
 }));
 
-/** The newsroom's desk, with Categories under Posts. */
+// The newsroom's desk, with Categories under Posts.
 function newsroom(): NavigationGroup[] {
     return [
         {
@@ -104,7 +103,7 @@ describe("a page's own props", () => {
             </AppLayout>,
         );
         expect(screen.getByText('List')).toBeTruthy();
-        expect(document.querySelector('.page-header-filters')).toBeNull();
+        for (const row of document.querySelectorAll('.page-header-row')) expect(row.nextElementSibling).toBeNull();
     });
 });
 
@@ -241,7 +240,7 @@ describe('the sidebar', () => {
         expect(posts.innerHTML).toBe('12');
         expect(posts.className).toContain('text-sidebar-muted');
         expect(posts.className).not.toContain('primary');
-        expect(comments.className).toContain('text-warning-text');
+        expect(comments.className).toContain('text-(--tone-text) color-warning');
         const label = comments.firstElementChild!;
         expect(label.className).toBe('pointer-events-auto');
         expect(label.textContent).toBe('4Comments awaiting review');
@@ -265,22 +264,15 @@ describe('the sidebar', () => {
         for (const dot of [posts, comments]) expect(dot).toContain('bg-current');
         expect(posts).toContain('text-sidebar-muted');
         expect(`${posts} ${comments}`).not.toContain('bg-primary');
-        const css = (path: string) => readFileSync(join(process.cwd(), '../core/css', path), 'utf8');
-        const rail = /--sidebar:\s*var\(--([\w-]+)\)/.exec(css('tokens.css'))?.[1];
-        const { rules } = JSON.parse(css('contrast.json')) as {
-            rules: { ratio: number; opacity?: number; modes?: string[]; pairs: [string, string][] }[];
-        };
-        for (const dot of [posts, comments]) {
-            const tone = dot
-                .split(' ')
-                .find((name) => /^text-[\w-]+$/.test(name))!
-                .slice('text-'.length);
-            const held = rules.some(
+        expect(comments).toContain('text-(--tone-text) color-warning');
+        // The rail takes the inset tone (`tokens.test.ts`).
+        for (const tone of ['sidebar-muted', 'warning-text']) {
+            const held = contrast.rules.some(
                 (rule) =>
                     rule.ratio >= 3 &&
-                    !rule.opacity &&
-                    !rule.modes &&
-                    rule.pairs.some(([fore, back]) => fore === tone && (back === 'sidebar' || back === rail)),
+                    !('opacity' in rule) &&
+                    !('modes' in rule) &&
+                    rule.pairs.some(([fore, back]) => fore === tone && (back === 'sidebar' || back === 'inset')),
             );
             expect(held, `${tone} on the rail`).toBe(true);
         }
@@ -297,7 +289,7 @@ describe('the sidebar', () => {
         );
         const [group] = dots(menu.container);
         expect(dots(menu.container)).toHaveLength(1);
-        expect(group.split(' ')).toContain('text-danger-text');
+        expect(group).toContain('text-(--tone-text) color-danger');
     });
 
     it("visits a page of the panel in place, by its path or the application's absolute URL, and leaves for another site", () => {

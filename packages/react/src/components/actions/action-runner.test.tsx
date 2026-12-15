@@ -1,0 +1,81 @@
+// @vitest-environment jsdom
+import type { Action, UploadTarget } from '@halogenhq/core';
+import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { useActionRunner, type RunOptions, type UploadOwner } from '@/components/actions/action-runner';
+
+// What the modal's form hands its file fields to upload for.
+const targets = vi.fn();
+
+vi.mock('@/components/form/form-renderer', () => ({
+    FormRenderer: ({ files }: { files?: { target: UploadTarget } }) => {
+        targets(files?.target);
+        return null;
+    },
+}));
+
+afterEach(() => {
+    cleanup();
+    targets.mockClear();
+});
+
+const uploadSlides: Action = {
+    name: 'upload-slides',
+    label: 'Upload slides',
+    requiresConfirmation: false,
+    schema: [{ component: 'TextInput', name: 'note', label: 'Note', required: false }],
+};
+
+async function open(resourceUrl: string, url: string, uploads?: UploadOwner, options?: RunOptions) {
+    function Runner() {
+        const runner = useActionRunner({ slug: 'meetups', resourceUrl, uploads });
+        return (
+            <>
+                <button type="button" onClick={(event) => runner.run(uploadSlides, url, event.currentTarget, options)}>
+                    Run
+                </button>
+                {runner.modal}
+            </>
+        );
+    }
+    render(<Runner />);
+    await act(async () => {
+        fireEvent.click(screen.getByRole('button', { name: 'Run' }));
+    });
+    await waitFor(() => expect(targets).toHaveBeenCalled());
+    return targets.mock.lastCall?.[0] as UploadTarget | undefined;
+}
+
+describe("an action's modal uploads", () => {
+    it("for its resource's action, on the record that the run names", async () => {
+        const target = await open(
+            '/admin/meetups',
+            '/admin/meetups/7/actions/upload-slides',
+            { resource: 'meetups' },
+            { key: '7' },
+        );
+        expect(target).toEqual({ resource: 'meetups', action: 'upload-slides', record: '7' });
+    });
+
+    it('for an action of the resource that runs on no record', async () => {
+        const target = await open('/admin/meetups', '/admin/meetups/actions/upload-slides', { resource: 'meetups' });
+        expect(target).toEqual({ resource: 'meetups', action: 'upload-slides' });
+    });
+
+    it("for a schema page's header action", async () => {
+        const target = await open('/admin/profile', '/admin/profile/actions/upload-slides', { page: 'profile' });
+        expect(target).toEqual({ page: 'profile', action: 'upload-slides' });
+    });
+
+    it('for nothing when the runner names no owner, as a relation manager does', async () => {
+        const target = await open(
+            '/admin/meetups/7/relations/talks',
+            '/admin/meetups/7/relations/talks/3/actions/upload-slides',
+            undefined,
+            {
+                key: '3',
+            },
+        );
+        expect(target).toBeUndefined();
+    });
+});

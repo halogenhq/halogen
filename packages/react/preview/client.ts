@@ -3,20 +3,19 @@ import type { ActionModal, SelectOption } from '@halogenhq/core';
 import { HttpNetworkError, type HttpClient } from '@inertiajs/core';
 import { actionsOf } from '@/components/actions/action-group-menu';
 
-/** A docs page's preview: the scene that its sample emits, and the options that its selects search, by field. */
+// A docs page's preview: the scene that its sample emits, and the options that its selects search, by field.
 export type DocsPreview = Scene & { options?: Record<string, SelectOption[]> };
 
 export function previewClient(scene: DocsPreview): HttpClient {
     return {
-        async request({ url, params, headers }) {
-            if (isScene(scene, 'action') && headers?.['X-Inertia-Partial-Data'] === 'actionModal') {
-                const query = new URL(url, window.location.href).searchParams;
-                const action = actionsOf(scene.actions).find((item) => item.name === query.get('action'));
+        async request({ url, params }) {
+            if (isScene(scene, 'action') && url.endsWith('/action-modal')) {
+                const action = actionsOf(scene.actions).find((item) => item.name === params?.action);
                 if (action?.extraFooterActions?.length) {
-                    const actionModal: ActionModal = {
+                    const modal: ActionModal = {
                         footerActions: Object.fromEntries(action.extraFooterActions.map(({ name }) => [name, {}])),
                     };
-                    return { status: 200, headers: {}, data: JSON.stringify({ props: { actionModal } }) };
+                    return { status: 200, headers: {}, data: JSON.stringify(modal) };
                 }
             }
             const field = /\/fields\/([^/]+)\/options$/.exec(url)?.[1];

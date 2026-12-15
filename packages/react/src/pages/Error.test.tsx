@@ -55,7 +55,7 @@ describe('the error page', () => {
     it("says a guest's message on a page of its own, centred", () => {
         const { container } = renderError({}, null, { status: 410, message: 'The link expired.' });
         expect(screen.getByRole('heading', { level: 1, name: 'Expired' })).toBeTruthy();
-        expect(screen.getByText('The link expired.').className).toBe('page-description');
+        expect(screen.getByText('The link expired.').tagName).toBe('P');
         expect(container.querySelector('main')?.classList).toContain('text-center');
     });
 

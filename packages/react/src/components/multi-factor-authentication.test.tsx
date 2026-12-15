@@ -70,11 +70,11 @@ describe('MultiFactorAuthentication', () => {
 
     it("is a section card as wide as the profile's others, named for the factors it groups", () => {
         render(<MultiFactorAuthentication state={state()} />);
-        const group = screen.getByRole('group', { name: 'Multi-factor authentication' });
-        const section = group.closest('[data-halogen-section]')!;
+        const section = screen.getByRole('group', { name: 'Multi-factor authentication' });
+        expect(section.hasAttribute('data-halogen-section')).toBe(true);
         expect(section.className.split(' ')).toContain('section-card');
         expect(section.className).not.toContain('max-w-');
-        expect(section.querySelector('h2')!.className.split(' ')).toContain('section-title');
+        expect(section.querySelector('h2')!.classList).toContain('text-section-title');
     });
 
     it("keeps a factor's icon beside its name on a phone, with its buttons under the text", () => {

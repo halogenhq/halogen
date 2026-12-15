@@ -5,11 +5,11 @@ use std::fmt;
 
 use serde::de::{self, Deserializer, MapAccess, Visitor};
 use serde::{Deserialize, Serialize};
-use serde_json::Value;
+use serde_json::{Map, Value};
 
 use super::{RelationManagerProp, ResourceRecord, SharedProps, WidgetData, WidgetProp};
 use crate::{
-    ActionItem, ActionModal, ActivityPage, Breadcrumb, Discussion, EntryStates, Filter, FilterIndicator, Form, Icon,
+    ActionItem, ActivityPage, Breadcrumb, Discussion, EntryStates, Filter, FilterIndicator, Form, Icon,
     NavigationBadge, PageHeading, RecordActionState, Resource, SelectOption, SubNavigationItem, TableDensity, Widget,
 };
 
@@ -131,22 +131,6 @@ pub struct ResourcesIndexProps {
     /// user, by name.
     #[serde(default)]
     pub action_states: BTreeMap<String, RecordActionState>,
-    /// What the modal of the record action that the URL names shows of its record, which the page
-    /// asks for when the modal opens.
-    #[serde(
-        default,
-        skip_serializing_if = "Option::is_none",
-        with = "serde_with::rust::double_option"
-    )]
-    pub action_modal: Option<Option<ActionModal>>,
-    /// The states of the table's expansion's entries on the record that the query string's `expand`
-    /// names, which the page asks for as the record's row expands.
-    #[serde(
-        default,
-        skip_serializing_if = "Option::is_none",
-        with = "serde_with::rust::double_option"
-    )]
-    pub expansion: Option<Option<EntryStates>>,
     /// The widgets above the table that the user may see, which read its query.
     #[serde(default)]
     pub header_widgets: Vec<Widget>,
@@ -265,14 +249,6 @@ pub struct ResourcesEditProps {
     /// Whether the managers' tabs follow a first tab of the record's own, in one row.
     #[serde(default, skip_serializing_if = "crate::components::is_false")]
     pub relation_managers_combined: bool,
-    /// What the modal of the record action that the URL names shows, which the page asks for when
-    /// the modal opens.
-    #[serde(
-        default,
-        skip_serializing_if = "Option::is_none",
-        with = "serde_with::rust::double_option"
-    )]
-    pub action_modal: Option<Option<ActionModal>>,
     /// The widgets above the form that the user may see, which read the record's key.
     #[serde(default)]
     pub header_widgets: Vec<Widget>,
@@ -374,14 +350,6 @@ pub struct ResourcesViewProps {
     /// Whether the managers' tabs follow a first tab of the record's own, in one row.
     #[serde(default, skip_serializing_if = "crate::components::is_false")]
     pub relation_managers_combined: bool,
-    /// What the modal of the record action that the URL names shows, which the page asks for when
-    /// the modal opens.
-    #[serde(
-        default,
-        skip_serializing_if = "Option::is_none",
-        with = "serde_with::rust::double_option"
-    )]
-    pub action_modal: Option<Option<ActionModal>>,
     /// The widgets above the record that the user may see, which read its key.
     #[serde(default)]
     pub header_widgets: Vec<Widget>,
@@ -497,14 +465,6 @@ pub struct ResourcesRelatedProps {
     /// The badges of the owner record's sub-navigation, by item URL, which the page loads after it
     /// shows: those of the resources nested under the record. None when none of them has a badge.
     pub sub_navigation_badges: Option<BTreeMap<String, NavigationBadge>>,
-    /// What the modal of the manager's row action that the URL names shows, which the page asks for
-    /// when the modal opens.
-    #[serde(
-        default,
-        skip_serializing_if = "Option::is_none",
-        with = "serde_with::rust::double_option"
-    )]
-    pub action_modal: Option<Option<ActionModal>>,
     /// The manager's table, under its prop.
     #[serde(flatten)]
     pub keyed: RecordKeyedProps,
@@ -837,6 +797,92 @@ pub struct RecordModal {
 /// edit and View pages preview them with. A private file's URL is signed, and expires.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct FileUrls(pub BTreeMap<String, BTreeMap<String, String>>);
+
+/// What a record's View page shows of it in a modal, `GET {resource}/record-view?record={key}`, under
+/// the policy's `view`: the record's infolist with every lazy section's entries, or else its form
+/// read-only with the labels and URLs that the form shows.
+#[serde_with::skip_serializing_none]
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct RecordView {
+    /// The resource, as the user may see it on the record.
+    pub resource: Resource,
+    /// The record, with the states of the entries that the infolist shows outside lazy sections.
+    pub record: ResourceRecord,
+    /// The labels of the records that the form's relationship fields have chosen, which only the
+    /// form needs.
+    pub option_labels: Option<OptionLabels>,
+    /// The URLs of the files that the form's file fields hold, which only the form needs.
+    pub file_urls: Option<FileUrls>,
+    /// The URLs that the record's entries link to, by name.
+    pub entry_urls: BTreeMap<String, String>,
+    /// The states of the entries of the infolist's lazy sections, by section key.
+    pub lazy_entries: Option<BTreeMap<String, EntryStates>>,
+}
+
+/// The records that a bulk action runs on.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(untagged)]
+pub enum BulkSelection {
+    /// The selected records by route key, with their versions as the page showed them for an action
+    /// that requires them.
+    Keys {
+        /// The route keys of the selected records.
+        keys: Vec<String>,
+        /// The selected records' versions, by route key.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        versions: Option<RecordVersions>,
+    },
+    /// Every record that the list's search, filters and tab match but those deselected since.
+    All {
+        /// Always `true`.
+        all: bool,
+        /// The route keys of the records deselected since.
+        except: Vec<String>,
+    },
+}
+
+/// The JSON body of a bulk action's run, `POST {resource}/bulk-actions/{action}` and a relation
+/// manager's: the records that it runs on, beside the modal's input.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct BulkActionRun {
+    /// The records that the action runs on.
+    #[serde(flatten)]
+    pub selection: BulkSelection,
+    /// The modal's input, by field.
+    pub input: Map<String, Value>,
+}
+
+/// The JSON body that saves a list's state as a view, `POST {resource}/saved-views`, which needs a
+/// `name`, or changes one of the user's views, `PATCH {resource}/saved-views/{id}`, which keeps what
+/// it leaves out.
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct SavedViewWrite {
+    /// The view's name.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub name: Option<String>,
+    /// The list's query string, without its `?`, or none for the list's defaults.
+    #[serde(
+        default,
+        skip_serializing_if = "Option::is_none",
+        with = "serde_with::rust::double_option"
+    )]
+    pub query: Option<Option<String>>,
+    /// The layout of the list's columns, or none to leave the viewer's as it is.
+    #[serde(
+        default,
+        skip_serializing_if = "Option::is_none",
+        with = "serde_with::rust::double_option"
+    )]
+    pub layout: Option<Option<TableLayout>>,
+    /// Whether the team sees the view.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub shared: Option<bool>,
+    /// Whether a visit to the list without a query applies the view.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub is_default: Option<bool>,
+}
 
 #[cfg(test)]
 mod tests {

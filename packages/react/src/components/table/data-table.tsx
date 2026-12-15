@@ -235,12 +235,11 @@ function ListTable({
     const tab = query.tab ?? resource.table.defaultTab ?? tabs[0]?.name;
     const labels = useFilterLabels(resource.table.filters, filters, base);
     const selection = useBulkSelection(query, records.data.filter(isSelectable).map(key));
-    const listRunner = useActionRunner(
-        resource.slug,
-        base,
-        embedded ? undefined : resource.table.recordActions,
-        embedded ? undefined : 'resource',
-    );
+    const listRunner = useActionRunner({
+        slug: resource.slug,
+        resourceUrl: base,
+        ...(!embedded && { deepLinks: resource.table.recordActions, uploads: { resource: resource.slug } }),
+    });
     // A reorderable table's rows move by their handles while the user reorders them, in the table's own order, which a
     // search, a filter or a sort ends.
     const reorderable = !!resource.table.reorderable && !embedded && !cards;
@@ -249,7 +248,7 @@ function ListTable({
     const reordering = reorderable && reorderingOn && inTableOrder;
     if (reorderingOn && !reordering) setReordering(false);
     // The View page of the record that a row previews, in a modal, which stays mounted as it closes.
-    const [preview, setPreview] = useState<{ url: string; open: boolean } | null>(null);
+    const [preview, setPreview] = useState<{ key: string; open: boolean } | null>(null);
     const { loading, visit, visitOptions, sortBy, applyFilters, changeFilter, reset, searched, commitSearch } =
         useListQuery({
             resource,
@@ -301,7 +300,7 @@ function ListTable({
         rules,
         expansion,
         hasRowHooks,
-        onPreview: (url) => setPreview({ url, open: true }),
+        onPreview: (key) => setPreview({ key, open: true }),
     });
     const shownContext = useMemo(
         () => (reordering ? { ...rowsContext, ...SET_ASIDE } : rowsContext),
@@ -487,7 +486,8 @@ function ListTable({
                     {preview && (
                         <Suspense>
                             <ViewModal
-                                url={preview.url}
+                                resourceUrl={base}
+                                recordKey={preview.key}
                                 open={preview.open}
                                 onOpenChange={(open) => setPreview({ ...preview, open })}
                                 finalFocus={() => null}

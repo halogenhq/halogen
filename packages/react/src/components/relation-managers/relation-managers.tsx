@@ -144,7 +144,7 @@ type SectionProps = {
 function ManagerSection({ tab, badge, heading, eager = false, wait, resource, record, readOnly }: SectionProps) {
     const id = useId();
     const title = heading && (
-        <h2 id={id} className="section-title flex items-center gap-2">
+        <h2 id={id} className="flex items-center gap-2 text-section-title">
             {tab.icon && <Icon name={tab.icon} className="size-4 text-muted-foreground" />}
             {tab.label}
             {badge && <TabBadge badge={badge} />}

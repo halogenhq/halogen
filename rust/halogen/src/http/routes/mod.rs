@@ -771,9 +771,12 @@ fn signed_resource_routes<U: PanelUser, I: PanelId>(route: &mut Router) {
 }
 
 /// The routes of the resources' lists and View pages, at `/{resource}` under the panel's path or a
-/// cluster's prefix, which a panel with guest access opens to guests.
+/// cluster's prefix, with the reads that they make apart from the page, a row's expansion and a
+/// record's View in a modal, which a panel with guest access opens to guests.
 fn readable_resource_routes<U: PanelUser, I: PanelId>(route: &mut Router) {
     route.get("/{resource}", resources::index::<U, I>);
+    route.get("/{resource}/expansion", resources::expansion::<U, I>);
+    route.get("/{resource}/record-view", resources::record_view::<U, I>);
     route.get("/{resource}/{key}", resources::show::<U, I>);
 }
 
@@ -798,6 +801,8 @@ fn resource_routes<U: PanelUser, I: PanelId>(route: &mut Router, has_saved_views
         .middleware(HandlePrecognitiveRequests);
     route.prefix(&format!("/{{{PARENT}}}/{{{PARENT_KEY}}}")).group(|route| {
         collection_routes::<U, I>(route, has_saved_views, import_uploads);
+        route.get("/{resource}/expansion", resources::expansion::<U, I>);
+        route.get("/{resource}/record-view", resources::record_view::<U, I>);
         route.get("/{resource}/{key}", resources::show::<U, I>);
         record_routes::<U, I>(route, import_uploads);
         record_page_routes::<U, I>(route);
@@ -811,6 +816,7 @@ fn collection_routes<U: PanelUser, I: PanelId>(
     import_uploads: LimitUploads,
 ) {
     route.get("/{resource}/create", resources::create::<U, I>);
+    route.get("/{resource}/action-modal", action_runs::modal::<U, I>);
     route.post("/{resource}/exports", exports::store::<U, I>);
     route.get("/{resource}/exports/{file}", exports::files::show::<U, I>);
     route
@@ -887,6 +893,10 @@ fn record_routes<U: PanelUser, I: PanelId>(route: &mut Router, import_uploads: L
             relation_managers::store::<U, I>,
         )
         .middleware(HandlePrecognitiveRequests);
+    route.get(
+        "/{resource}/{key}/relations/{relation}/action-modal",
+        relation_managers::modal::<U, I>,
+    );
     route.get(
         "/{resource}/{key}/relations/{relation}/{related}",
         relation_managers::edit::<U, I>,

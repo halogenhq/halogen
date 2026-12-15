@@ -7,8 +7,8 @@ use laravel::prelude::*;
 use serde::Serialize;
 use serde_json::{Map, Value};
 
-use super::relation_managers::{self, manager_props};
-use super::{action_runs, form_action_runs, saved_views};
+use super::relation_managers::manager_props;
+use super::{form_action_runs, saved_views};
 use crate::PanelId;
 use crate::cluster::member_props;
 use crate::errors::debug_detail;
@@ -37,12 +37,11 @@ use crate::{Notification, Panel, RedirectPage, Resource, ResourcePage};
 /// with what the user may do to each, its header's actions with what each is for the user, its
 /// widgets and its tabs' counts. Each prop that reads more than the schema is a closure, which runs
 /// only when the visit asks for its prop, so that a partial reload, such as the bell's or a widget's,
-/// lists no records. The states of the table's expansion on the record that the query string's
-/// `expand` names load as an optional prop, which a row asks for as it expands. A partial reload of
-/// a list that scrolls infinitely reads the row of the record that the query string's [`ROW`] names
-/// alone, which the list matches to the row it holds by its route key (see [`row_query`]). The values
-/// of the table's lazy columns load as an optional prop too, for the records that the query string's
-/// [`LAZY`] list names, or else for the page's.
+/// lists no records. A partial reload of a list that scrolls infinitely reads the row of the record
+/// that the query string's [`ROW`] names alone, which the list matches to the row it holds by its
+/// route key (see [`row_query`]). The values of the table's lazy columns load as an optional prop, for
+/// the records that the query string's [`LAZY`] list names, or else for the page's. A row's expansion
+/// loads apart from the page (see [`expansion`]).
 ///
 /// A table that is read-only for the user lists its records without their record actions, bulk
 /// actions and versions, so that no row offers an action or a selection. A panel with
@@ -104,8 +103,6 @@ pub(super) async fn list<U: PanelUser>(
     };
     let widgets = resource_props(panel, &user, &resource, Location::Index(query.clone()), query_string).await?;
     let filters = filters_prop(panel, &user, &resource, &schema);
-    let action_modal = action_runs::modal_prop(panel, &user, &resource, query_string);
-    let expansion = expansion_prop(Some(&user), &resource, query_string);
     let (header_actions, action_states) = header_props(&resource, &user, RecordLessPage::Index);
     let saved_views = saved_views::prop(panel, &user, &resource, &schema.table);
     let simple = resource.identity().is_simple();
@@ -177,8 +174,6 @@ pub(super) async fn list<U: PanelUser>(
             canCreate => inertia::lazy(async move || resource.authorization().can_create(&user).await),
             headerActions => header_actions,
             actionStates => action_states,
-            actionModal => action_modal,
-            expansion => expansion,
             savedViews => saved_views,
             simple => simple,
             recordModal => record_modal,
@@ -253,7 +248,6 @@ async fn guest_list<U: PanelUser>(
         canCreate => false,
         headerActions => Vec::<schema::ActionItem>::new(),
         actionStates => BTreeMap::<String, schema::RecordActionState>::new(),
-        expansion => expansion_prop(None, &resource, query_string),
         savedViews => inertia::null(),
         headerWidgets => Vec::<schema::Widget>::new(),
         footerWidgets => Vec::<schema::Widget>::new(),
@@ -454,22 +448,44 @@ fn lazy_states_prop<U: PanelUser>(
     .merge()
 }
 
-/// The states of the table's expansion's entries on the record that the query string's `expand`
-/// names, as an optional prop, which a row asks for as it expands. A request without a record, or
-/// for a table that doesn't expand, is a `404`.
-fn expansion_prop<U: PanelUser>(user: Option<&U>, resource: &Arc<dyn Resource<U>>, query: &str) -> Prop {
-    let key = form_urlencoded::parse(query.as_bytes())
-        .find(|(name, _)| name == "expand")
-        .map(|(_, key)| key.into_owned());
-    let (user, resource) = (user.cloned(), Arc::clone(resource));
-    inertia::optional(async move || {
-        let key = key.ok_or_else(|| laravel::abort(404))?;
-        resource
-            .reads()
-            .expansion(user.as_ref(), &key)
-            .await?
-            .ok_or_else(|| laravel::abort(404))
-    })
+/// The query string of a read of one of the resource's records: its route key.
+#[laravel::query]
+pub(crate) struct RecordQuery {
+    record: Option<String>,
+}
+
+impl RecordQuery {
+    /// The record's route key, a `404` without one.
+    fn key(self) -> laravel::Result<String> {
+        self.record.ok_or_else(|| laravel::abort(404))
+    }
+}
+
+/// The states of the table's expansion's entries on one record, `GET
+/// {panel}/{resource}/expansion?record={key}`, as [`schema::EntryStates`] in JSON, which a row asks
+/// for as it expands. The record is found within the list's query, under the policy's `view_any`, for
+/// a guest too on a panel with [`guest_access`](Panel::guest_access). A request without a record, for
+/// a record outside the query, or for a table that doesn't expand, is a `404`. The answer is never
+/// cached.
+pub(crate) async fn expansion<U: PanelUser, I: PanelId>(
+    panel: Inject<Panel<U, I>>,
+    Params(Segments(slug)): Params<Segments<String>>,
+    Query(query): Query<RecordQuery>,
+    request: Request,
+) -> laravel::Result<Response> {
+    let key = query.key()?;
+    let user = request.user::<U>().await?;
+    let resource = match &user {
+        Some(user) => panel.resource_at(user, &slug).await?,
+        None if panel.auth.guest_access => Arc::clone(panel.find(&slug)?),
+        None => return Err(laravel::abort(401)),
+    };
+    let states = resource
+        .reads()
+        .expansion(user.as_ref(), &key)
+        .await?
+        .ok_or_else(|| laravel::abort(404))?;
+    Ok(super::uncached(states))
 }
 
 /// The props of the header of the list or the create page, `page`: its actions, and what each is for
@@ -789,6 +805,109 @@ async fn guest_record_page<U: PanelUser>(
         .into_response())
 }
 
+/// What the record's View page shows of it in a modal, `GET {panel}/{resource}/record-view?record={key}`,
+/// as a [`RecordView`](schema::props::RecordView) in JSON, which a `ViewAction` that opens in one and
+/// a row that previews its record read: its infolist with every lazy section's entries, or else its
+/// form read-only with the labels of its relationship selects' records and its files' URLs, under the
+/// policy's `view`, as the View page shows them, and as a guest may see them on a panel with
+/// [`guest_access`](Panel::guest_access). A request without a record, or for one outside the user's
+/// query scope, is a `404`. The answer is never cached.
+pub(crate) async fn record_view<U: PanelUser, I: PanelId>(
+    panel: Inject<Panel<U, I>>,
+    Params(Segments(slug)): Params<Segments<String>>,
+    Query(query): Query<RecordQuery>,
+    request: Request,
+) -> laravel::Result<Response> {
+    let key = query.key()?;
+    let view = match request.user::<U>().await? {
+        Some(user) => member_record_view(&panel, &user, &panel.resource_at(&user, &slug).await?, &key).await?,
+        None if panel.auth.guest_access => guest_record_view(&panel, panel.find(&slug)?, &key).await?,
+        None => return Err(laravel::abort(401)),
+    };
+    Ok(super::uncached(view))
+}
+
+/// What the View page of the record whose key is `key` shows `user`, as [`record_view`] answers it.
+async fn member_record_view<U: PanelUser>(
+    panel: &AnyPanel<U>,
+    user: &U,
+    resource: &Arc<dyn Resource<U>>,
+    key: &str,
+) -> laravel::Result<schema::props::RecordView> {
+    let related = panel.entry_resources(&**resource);
+    let FormRecord {
+        mut record,
+        entry_urls,
+        can_view,
+        infolist,
+        ..
+    } = resource.reads().view_record(Some(user), key, &related).await?;
+    hydrate_extra_inputs(&resource.schema().form_fields(), &mut record)?;
+    let (mut shown, access) = visible_schema(&**resource, user).await?;
+    if infolist.is_some() {
+        shown.infolist = infolist;
+    }
+    let mut view = schema::props::RecordView {
+        entry_urls,
+        ..schema::props::RecordView::default()
+    };
+    match &shown.infolist {
+        Some(infolist) => {
+            let mut lazy_entries = BTreeMap::new();
+            for section in infolist.lazy_sections() {
+                let entries = resource
+                    .reads()
+                    .lazy_entries(Some(user), key, section, &related)
+                    .await?;
+                lazy_entries.insert(section.to_owned(), entries);
+            }
+            view.lazy_entries = (!lazy_entries.is_empty()).then_some(lazy_entries);
+        }
+        None => {
+            hide_fields(&access, &mut record);
+            let labels = option_labels(panel, user, &**resource, &shown, &record, Operation::View).await?;
+            let files = file_urls(resource.schema().form_fields(), &record, can_view).await?;
+            view.option_labels = Some(serde_json::from_value(Value::Object(labels))?);
+            view.file_urls = Some(serde_json::from_value(Value::Object(files))?);
+        }
+    }
+    view.record = serde_json::from_value(record)?;
+    view.resource = shown;
+    Ok(view)
+}
+
+/// What the View page of the record whose key is `key` shows a guest, as [`guest_record_page`] shows
+/// it, with every lazy section's entries.
+async fn guest_record_view<U: PanelUser>(
+    panel: &AnyPanel<U>,
+    resource: &Arc<dyn Resource<U>>,
+    key: &str,
+) -> laravel::Result<schema::props::RecordView> {
+    let related = panel.entry_resources(&**resource);
+    let FormRecord {
+        record,
+        entry_urls,
+        infolist,
+        ..
+    } = resource.reads().view_record(None, key, &related).await?;
+    let mut shown = guest_schema(&**resource).await?;
+    shown.infolist = infolist;
+    let mut lazy_entries = BTreeMap::new();
+    if let Some(infolist) = &shown.infolist {
+        for section in infolist.lazy_sections() {
+            let entries = resource.reads().lazy_entries(None, key, section, &related).await?;
+            lazy_entries.insert(section.to_owned(), entries);
+        }
+    }
+    Ok(schema::props::RecordView {
+        resource: shown,
+        record: serde_json::from_value(record)?,
+        entry_urls,
+        lazy_entries: (!lazy_entries.is_empty()).then_some(lazy_entries),
+        ..schema::props::RecordView::default()
+    })
+}
+
 /// The edit page, under the policy's `update`, with its header's actions, `ViewAction` and
 /// `DeleteAction` by default, and its relation managers.
 pub(crate) async fn edit<U: PanelUser, I: PanelId>(
@@ -950,12 +1069,7 @@ async fn record_page<U: PanelUser>(
         .with("headerActions", header_actions)
         .with("actionStates", action_states)
         .with("canView", can_view)
-        .with("relationManagers", tabs)
-        .with(
-            "actionModal",
-            relation_managers::modal_prop(panel, user, resource, key, query_string)
-                .unwrap_or_else(|| action_runs::modal_prop(panel, user, resource, query_string)),
-        );
+        .with("relationManagers", tabs);
     Ok(inertia::render(
         component,
         props.into_iter().chain(managers).chain(widgets).collect::<Props>(),

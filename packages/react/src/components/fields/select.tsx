@@ -1,13 +1,6 @@
-import {
-    afterWrites,
-    errorId,
-    type FieldProps,
-    type OptionLabels,
-    type Select,
-    type SelectOption,
-} from '@halogenhq/core';
+import { errorId, type FieldProps, type OptionLabels, type Select, type SelectOption } from '@halogenhq/core';
 import type { FormDataConvertible } from '@inertiajs/core';
-import { http } from '@inertiajs/react';
+import { useAsyncOptions } from '@ui-sdk/react/async-options';
 import { SelectClear } from '@ui-sdk/react/select';
 import { useEffect, useRef, useState } from 'react';
 import { FieldHeading, FieldHelperText } from '@/components/fields/field-label';
@@ -29,6 +22,7 @@ import { Combobox, useComboboxAnchor } from '@/components/ui/combobox';
 import { Field, FieldDescription, FieldError } from '@/components/ui/field';
 import { Select as SelectRoot, SelectContent, SelectValue } from '@/components/ui/select';
 import { useListAnnouncement } from '@/hooks/use-list-announcement';
+import { getJson } from '@/lib/http';
 import { useTranslator } from '@/lib/i18n';
 
 /**
@@ -214,9 +208,10 @@ type DependentOptions = { options: SelectOption[]; loading: boolean; loaded: boo
 /**
  * The options of a dependent select, from the field-options endpoint at `url` for the value of its parent, which it
  * sends as `?parent=3`, or for the values of its parents, which it sends as `?parent[]=3&parent[]=en`: at once for the
- * values the form starts with, and a moment after a parent changes, which drops the choices that the new options don't
+ * values the form starts with, and once a parent's changes pause, which drops the choices that the new options don't
  * include. While a parent has no value, `parents` is `null` and there are no options. `null` for a select whose
- * options don't depend on a field. A request waits for a save in flight (see `afterWrites`).
+ * options don't depend on a field. UI SDK's async options wait for the pause and abort the load that a newer one
+ * replaces, and each load waits for a save in flight (see `getJson`).
  */
 function useDependentOptions(
     url: string | null,
@@ -224,63 +219,44 @@ function useDependentOptions(
     value: FormDataConvertible,
     onChange: (value: FormDataConvertible) => void,
 ): DependentOptions | null {
-    // The parents' values as one string, so that the effect runs again only when one of them changes.
-    const parent = parents === null ? null : JSON.stringify(parents);
-    const [state, setState] = useState<DependentOptions>({
-        options: [],
-        loading: parent !== null,
-        loaded: parent === null,
-        failed: false,
-    });
+    // The parents' values as the query that the options load for, empty while one has no value.
+    const parent = parents === null ? '' : JSON.stringify(parents);
+    const found = useAsyncOptions<SelectOption>(
+        (query, { signal }) =>
+            url === null
+                ? Promise.resolve([])
+                : getJson<SelectOption[]>(url, { params: { parent: JSON.parse(query) as string | string[] }, signal }),
+        // An empty query, as while a parent has no value, clears the options at once and loads nothing.
+        { debounce: DEBOUNCE_MS, query: parent, immediate: url !== null && parent !== '', minLength: 1 },
+    );
     // The choice the form starts with stands until a parent changes, as the server keeps it alongside its parents.
     const initial = useRef(parent);
     const changed = useRef(false);
+    const [loaded, setLoaded] = useState(false);
     const latest = useRef({ value, onChange });
     useEffect(() => {
         latest.current = { value, onChange };
     });
-
+    const { setQuery } = found;
     useEffect(() => {
-        if (url === null) return;
-        changed.current ||= parent !== initial.current;
-        const settle = (options: SelectOption[], failed = false) => {
-            setState({ options, loading: false, loaded: true, failed });
-            if (!changed.current || failed) return;
-            const kept = offered(latest.current.value, options);
-            if (kept !== latest.current.value) latest.current.onChange(kept);
-        };
-        if (parent === null) {
-            settle([]);
-            return;
-        }
-        setState((state) => ({ ...state, loading: true }));
-        const controller = new AbortController();
-        const timer = setTimeout(
-            async () => {
-                try {
-                    await afterWrites();
-                    // Inertia's client, which sends the XSRF token and runs the app's request handlers.
-                    const response = await http.getClient().request({
-                        method: 'get',
-                        url,
-                        params: { parent: JSON.parse(parent) as string | string[] },
-                        headers: { Accept: 'application/json' },
-                        signal: controller.signal,
-                    });
-                    settle(JSON.parse(response.data) as SelectOption[]);
-                } catch {
-                    if (!controller.signal.aborted) settle([], true);
-                }
-            },
-            changed.current ? DEBOUNCE_MS : 0,
-        );
-        return () => {
-            clearTimeout(timer);
-            controller.abort();
-        };
+        if (url === null || (parent === initial.current && !changed.current)) return;
+        changed.current = true;
+        setQuery(parent);
     }, [url, parent]);
+    // The options of the parents that the form holds have come, or failed to.
+    const settled = found.status !== 'loading' && found.query === parent;
+    useEffect(() => {
+        if (!settled) return;
+        setLoaded(true);
+        if (!changed.current || found.status === 'error') return;
+        const kept = offered(latest.current.value, found.items);
+        if (kept !== latest.current.value) latest.current.onChange(kept);
+    }, [settled, found.items]);
 
-    return url === null ? null : state;
+    if (url === null) return null;
+    const failed = found.status === 'error';
+    // A failed load keeps the items of the parents before, which these don't offer.
+    return { options: failed ? [] : found.items, loading: found.status === 'loading', loaded, failed };
 }
 
 /** The choices of `value` among `options`: the value itself when it chooses none other, or else without the others. */

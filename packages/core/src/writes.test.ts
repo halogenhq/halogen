@@ -1,11 +1,14 @@
 // @vitest-environment jsdom
 import { http, HttpNetworkError, HttpResponseError, type HttpRequestConfig, type HttpResponse } from '@inertiajs/core';
-import { beforeAll, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import {
     afterRequests,
     afterWrites,
+    errorMessage,
+    fieldErrors,
     isRequesting,
     isWriting,
+    requestJson,
     retryingLockedSession,
     trackRequests,
     withRecordOrder,
@@ -297,5 +300,73 @@ describe('withRecordOrder', () => {
     it('keeps a record that the keys leave out after the others', () => {
         const records = { data: [{ id: 1 }, { id: 2 }, { id: 3 }] };
         expect(withRecordOrder(records, 'id', ['3', '1']).data).toEqual([{ id: 3 }, { id: 1 }, { id: 2 }]);
+    });
+});
+
+describe('requestJson', () => {
+    const answering = (data: string) => {
+        const request = vi.fn(async (_config: HttpRequestConfig) => ({ status: 200, data, headers: {} }));
+        vi.spyOn(http, 'getClient').mockReturnValue({ request });
+        return request;
+    };
+
+    afterEach(() => vi.restoreAllMocks());
+
+    it('asks for JSON, sends its data as it is and reads the answer', async () => {
+        const request = answering('{"token":"t-1"}');
+        const data = new FormData();
+        await expect(requestJson({ method: 'post', url: '/admin/uploads', data })).resolves.toEqual({ token: 't-1' });
+        const [config] = request.mock.calls[0];
+        expect(config.data).toBe(data);
+        expect(config.headers).toEqual({ Accept: 'application/json' });
+    });
+
+    it('reads an empty answer as nothing', async () => {
+        answering('');
+        await expect(requestJson({ method: 'delete', url: '/admin/comments/undo/01J' })).resolves.toBeUndefined();
+    });
+
+    it('waits for a write in flight in the background, and sends nothing once its signal aborts', async () => {
+        const request = answering('[]');
+        fire('start', 'post');
+        const waiting = requestJson({ method: 'get', url: '/admin/posts/fields/tags/options' }, { background: true });
+        await Promise.resolve();
+        expect(request, 'the write goes first').not.toHaveBeenCalled();
+        const controller = new AbortController();
+        const aborted = requestJson(
+            { method: 'get', url: '/admin/global-search', signal: controller.signal },
+            {
+                background: true,
+            },
+        );
+        controller.abort();
+        fire('finish', 'post');
+        await expect(waiting).resolves.toEqual([]);
+        await expect(aborted).rejects.toMatchObject({ name: 'AbortError' });
+        expect(request).toHaveBeenCalledTimes(1);
+    });
+});
+
+describe('errorMessage and fieldErrors', () => {
+    const failure = (status: number, body: unknown) =>
+        new HttpResponseError('Failed', { status, data: JSON.stringify(body), headers: {} });
+
+    it("read a refusal's message, from a failed request or the body that Precognition parsed", () => {
+        expect(errorMessage(failure(403, { message: 'An editor publishes your posts.' }))).toBe(
+            'An editor publishes your posts.',
+        );
+        expect(errorMessage({ message: 'Locked.' })).toBe('Locked.');
+        expect(errorMessage(failure(500, 'oops'))).toBeUndefined();
+        expect(errorMessage(new Error('offline'))).toBeUndefined();
+    });
+
+    it("read the first message of each field of a 422's errors", () => {
+        const invalid = failure(422, {
+            message: 'The publish at field must be a valid date.',
+            errors: { published_at: ['The publish at field must be a valid date.', 'Too soon.'] },
+        });
+        expect(fieldErrors(invalid)).toEqual({ published_at: 'The publish at field must be a valid date.' });
+        expect(fieldErrors(failure(403, { message: 'No.' }))).toBeUndefined();
+        expect(fieldErrors(failure(422, { message: 'Invalid.', errors: {} }))).toBeUndefined();
     });
 });

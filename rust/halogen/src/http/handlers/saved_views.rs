@@ -286,7 +286,33 @@ fn notify<U: PanelUser>(panel: &AnyPanel<U>, key: &str) -> laravel::Result<()> {
 
 #[cfg(test)]
 mod tests {
+    use serde_json::json;
+
     use super::*;
+    use crate::schema::props::SavedViewWrite;
+
+    #[test]
+    fn a_views_save_and_change_read_the_contracts_body() {
+        let write = SavedViewWrite {
+            name: Some("Ready".into()),
+            query: Some(Some("filter[status]=ready".into())),
+            layout: Some(None),
+            shared: Some(true),
+            is_default: Some(false),
+        };
+        let body = serde_json::to_value(&write).unwrap();
+        let stored: StoreSavedView = serde_json::from_value(body.clone()).unwrap();
+        assert_eq!(
+            (stored.name.as_str(), stored.query.as_deref()),
+            ("Ready", Some("filter[status]=ready"))
+        );
+        assert!(stored.layout.is_none() && stored.shared && !stored.is_default);
+        let changed: UpdateSavedView = serde_json::from_value(body).unwrap();
+        assert_eq!(changed.name.present().map(String::as_str), Some("Ready"));
+        assert!(changed.layout.is_null());
+        let cleared: UpdateSavedView = serde_json::from_value(json!({ "query": null })).unwrap();
+        assert!(cleared.query.is_null() && cleared.name.is_missing() && cleared.shared.is_missing());
+    }
 
     #[test]
     fn a_nested_lists_views_are_kept_by_its_declared_path_under_every_parent_record() {

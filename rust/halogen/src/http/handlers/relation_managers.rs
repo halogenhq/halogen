@@ -9,13 +9,13 @@
 use std::collections::BTreeMap;
 use std::sync::Arc;
 
-use laravel::inertia::{self, Prop, Props};
+use laravel::inertia::{self, Props};
 use laravel::prelude::*;
 use laravel::validation::{Rule, Rules, ValidRequest};
 use serde::Serialize;
 use serde_json::{Map, Value};
 
-use super::action_runs::sent_version;
+use super::action_runs::{ModalQuery, sent_version};
 use super::bulk_action_runs::{
     BulkActionRun, bulk_response, bulk_undo, queued_response, refuses_all, selected_up_to, succeeded,
 };
@@ -151,51 +151,25 @@ async fn badges<U: PanelUser>(
     Ok(badges)
 }
 
-/// The `actionModal` prop of the edit page when its query string's `relation` names one of its
-/// managers: what the modal of the manager's row action that `action` names shows of the related
-/// record whose route key is `record`, as [`action_runs::modal_prop`](super::action_runs::modal_prop)
-/// gives it of a resource's own records. The manager is bound, and the record found and authorized,
-/// as for a run of the action. None without `relation`.
-pub(super) fn modal_prop<U: PanelUser>(
-    panel: &AnyPanel<U>,
-    user: &U,
-    resource: &Arc<dyn Resource<U>>,
-    key: &str,
-    query: &str,
-) -> Option<Prop> {
-    let (mut relation, mut action, mut record, mut input) = (None, None, None, None);
-    for (name, value) in form_urlencoded::parse(query.as_bytes()) {
-        let slot = match &*name {
-            RELATION => &mut relation,
-            "action" => &mut action,
-            "record" => &mut record,
-            "input" => &mut input,
-            _ => continue,
-        };
-        *slot = Some(value.into_owned());
-    }
-    let relation = relation?;
-    let (panel, user, slug, key) = (
-        panel.clone(),
-        user.clone(),
-        resource.identity().slug().to_owned(),
-        key.to_owned(),
-    );
-    Some(inertia::optional(async move || {
-        let (Some(action), Some(record)) = (action, record) else {
-            return Err(laravel::abort(404));
-        };
-        let input = input
-            .map(|input| serde_json::from_str::<Map<String, Value>>(&input))
-            .transpose()
-            .map_err(|_| laravel::abort(400))?;
-        let manager = bind(&panel, &user, &slug, &key, &relation).await?;
-        let related = panel.related_resources(&*manager);
-        manager
-            .actions()
-            .action_modal(&user, &record, &action, input, &related)
-            .await
-    }))
+/// What the modal of a manager's row action shows of the related record, `GET
+/// {panel}/{resource}/{key}/relations/{relation}/action-modal?action={name}&record={related}`, as
+/// [`action_runs::modal`](super::action_runs::modal) answers it of a resource's own records. The
+/// manager is bound to its owner, and the related record found and authorized, as for a run of the
+/// action.
+pub(crate) async fn modal<U: PanelUser, I: PanelId>(
+    panel: Inject<Panel<U, I>>,
+    Authenticated(user): Authenticated<U>,
+    Params(Segments((slug, key, relation))): Params<Segments<(String, String, String)>>,
+    Query(query): Query<ModalQuery>,
+) -> laravel::Result<Response> {
+    let (action, record, input) = query.into_parts()?;
+    let manager = bind(&panel, &user, &slug, &key, &relation).await?;
+    let related = panel.related_resources(&*manager);
+    let modal = manager
+        .actions()
+        .action_modal(&user, &record, &action, input, &related)
+        .await?;
+    Ok(super::uncached(modal))
 }
 
 /// A manager's table, as its tab receives it: the manager's schema, with the header actions that the

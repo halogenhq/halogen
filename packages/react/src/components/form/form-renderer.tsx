@@ -52,6 +52,7 @@ import * as fieldset from '@/components/layouts/fieldset';
 import * as flex from '@/components/layouts/flex';
 import * as fusedGroup from '@/components/layouts/fused-group';
 import { TableOfContents } from '@/components/layouts/table-of-contents';
+import { SectionBody } from '@/components/patterns/section';
 import { Skeleton } from '@/components/ui/skeleton';
 import { useFocusFirstError } from '@/hooks/use-focus-first-error';
 import { cn } from '@/lib/cn';
@@ -350,7 +351,7 @@ function Cards({ components, context }: { components: Component[]; context: Form
                 className="col-span-full min-w-0"
             >
                 <div data-halogen-card="" className="section-card">
-                    <div className="section-body">
+                    <SectionBody>
                         <grid.GridLayout columns={context.columns}>
                             <Items
                                 components={card.components}
@@ -359,7 +360,7 @@ function Cards({ components, context }: { components: Component[]; context: Form
                                 context={{ ...context, nested: true }}
                             />
                         </grid.GridLayout>
-                    </div>
+                    </SectionBody>
                 </div>
             </div>
         ),

@@ -58,7 +58,7 @@ This theme gives the active navigation item more weight and displays the text of
 | Attribute | Part | Value | States |
 |---|---|---|---|
 | `data-halogen-page-header` | Page heading and actions | Empty | |
-| `data-halogen-section` | Section of a form, infolist or modal | Empty | `expanded`, `collapsed` |
+| `data-halogen-section` | Section of a form, infolist, modal or the profile page | Empty | `expanded`, `collapsed` |
 | `data-halogen-card` | Card around fields, entries, a widget, a stat or guest page content | Empty | |
 | `data-halogen-tabs` | Tabs for a list or a record's relation managers | Empty | |
 | `data-halogen-tab` | Individual tab | Tab name | `active`, `inactive` |
@@ -70,7 +70,7 @@ This theme gives the active navigation item more weight and displays the text of
 
 | Attribute | Part | Value |
 |---|---|---|
-| `data-halogen-button` | Action trigger or panel button | `solid`, `outline`, `ghost`, `link`, `icon` or `badge` |
+| `data-halogen-button` | Action trigger or panel button | `solid`, `outline`, `link`, `icon` or `badge` |
 | `data-halogen-badge` | Column or entry badge, status badge or tab count | Empty |
 | `data-halogen-color` | Color on the same element as a button, badge or toast hook | `primary`, `gray`, `success`, `warning`, `danger`, `info` or `custom:<name>` |
 

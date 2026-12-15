@@ -1,5 +1,4 @@
-import { afterWrites, type SelectOption, type SelectOptionPaginator } from '@halogenhq/core';
-import { http } from '@inertiajs/react';
+import type { SelectOption, SelectOptionPaginator } from '@halogenhq/core';
 import { useAsyncOptions } from '@ui-sdk/react/async-options';
 import { ComboboxCreate } from '@ui-sdk/react/combobox';
 import { PencilIcon, PlusIcon } from 'lucide-react';
@@ -10,6 +9,7 @@ import { Chips, labelOf, Options, SearchInput } from '@/components/fields/select
 import { Combobox, useComboboxAnchor } from '@/components/ui/combobox';
 import { InputGroupButton } from '@/components/ui/input-group';
 import { useListAnnouncement } from '@/hooks/use-list-announcement';
+import { getJson } from '@/lib/http';
 import { useTranslator } from '@/lib/i18n';
 
 const OptionFormDialog = lazy(() =>
@@ -170,16 +170,10 @@ export function useRelatedSearch(
     const [total, setTotal] = useState<number>();
     const async = useAsyncOptions<SelectOption>(
         async (search, { signal, page }) => {
-            await afterWrites();
-            // Inertia's client, which sends the XSRF token and runs the app's request handlers.
-            const response = await http.getClient().request({
-                method: 'get',
-                url,
+            const found = await getJson<SelectOption[] | SelectOptionPaginator>(url, {
                 params: { ...params, ...(search === '' ? {} : { search }), page: page + 1 },
-                headers: { Accept: 'application/json' },
                 signal,
             });
-            const found = JSON.parse(response.data) as SelectOption[] | SelectOptionPaginator;
             if (Array.isArray(found)) {
                 setTotal(undefined);
                 return found;

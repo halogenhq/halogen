@@ -38,7 +38,7 @@ export function ViewPopover({ className, sheet, filters, activeFilters: active =
                 {t('table.view')}
                 {active > 0 && (
                     <>
-                        <span className="filter-count" aria-hidden="true">
+                        <span className="font-medium text-muted-foreground tabular-nums" aria-hidden="true">
                             {active}
                         </span>
                         <span className="sr-only">{t('table.filters.active', { count: active })}</span>

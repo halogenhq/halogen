@@ -17,6 +17,22 @@ type SavedView struct {
 	State TableState `json:"state"`
 }
 
+// SavedViewWrite is the JSON body that saves a list's state as a view, `POST
+// {resource}/saved-views`, which needs a Name, or changes one of the user's views, `PATCH
+// {resource}/saved-views/{id}`, which keeps what it leaves out.
+type SavedViewWrite struct {
+	// IsDefault is whether a visit to the list without a query applies the view.
+	IsDefault *bool `json:"isDefault,omitzero"`
+	// Layout is the layout of the list's columns, or null to leave the viewer's as it is.
+	Layout Nullable[TableLayout] `json:"layout,omitzero"`
+	// Name is the view's name.
+	Name *string `json:"name,omitzero"`
+	// Query is the list's query string, without its `?`, or null for the list's defaults.
+	Query Nullable[string] `json:"query,omitzero"`
+	// Shared is whether the team sees the view.
+	Shared *bool `json:"shared,omitzero"`
+}
+
 // SavedViews is the views of a list that a user may apply: their own, then those that others share
 // with the team, each in name order.
 type SavedViews struct {

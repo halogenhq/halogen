@@ -1,5 +1,4 @@
 import {
-    http,
     HttpResponseError,
     router,
     type FormDataConvertible,
@@ -24,7 +23,7 @@ import {
 } from './form-values';
 import type { Translator } from './i18n';
 import { sameJson } from './json';
-import { failed, isRequesting, isWriting, subscribeToRequests } from './writes';
+import { errorMessage, failed, isRequesting, isWriting, requestJson, subscribeToRequests } from './writes';
 import type {
     Component,
     Conflict,
@@ -320,22 +319,17 @@ export function createFormSession(initial: FormSessionOptions): FormSession {
         const request = ++latest;
         const sent = edits.count;
         asking++;
-        http.getClient()
-            .request({
-                method: 'post',
-                url: live.url,
-                data: { action: live.action, key: live.key, field: name, state: values },
-                headers: { Accept: 'application/json' },
-            })
-            .then((response) => {
-                if (request === latest) applyPatch(JSON.parse(response.data) as FormStatePatch, sent);
+        requestJson<FormStatePatch>({
+            method: 'post',
+            url: live.url,
+            data: { action: live.action, key: live.key, field: name, state: values },
+        })
+            .then((patch) => {
+                if (request === latest) applyPatch(patch, sent);
             })
             .catch((failure: unknown) => {
                 if (request !== latest || !(failure instanceof HttpResponseError)) return;
-                options.notify({
-                    status: 'danger',
-                    title: answerMessage(failure.response.data) ?? options.t('errors.error'),
-                });
+                options.notify({ status: 'danger', title: errorMessage(failure) ?? options.t('errors.error') });
             })
             .finally(() => {
                 asking--;
@@ -418,25 +412,19 @@ export function createFormSession(initial: FormSessionOptions): FormSession {
         const sent = edits.count;
         runningAction = action.name;
         emit();
-        http.getClient()
-            .request({
-                method: 'post',
-                url: `${actions.url}/${action.name}`,
-                data: { action: actions.action, key: actions.key, state: values },
-                headers: { Accept: 'application/json' },
-            })
-            .then((response) => {
-                const result = JSON.parse(response.data) as FormActionResult;
+        requestJson<FormActionResult>({
+            method: 'post',
+            url: `${actions.url}/${action.name}`,
+            data: { action: actions.action, key: actions.key, state: values },
+        })
+            .then((result) => {
                 applyPatch(result, sent);
                 if (result.notification) options.notify(result.notification);
                 if (result.redirect) router.visit(result.redirect);
             })
             .catch((failure: unknown) => {
                 if (!(failure instanceof HttpResponseError)) return;
-                options.notify({
-                    status: 'danger',
-                    title: answerMessage(failure.response.data) ?? options.t('errors.error'),
-                });
+                options.notify({ status: 'danger', title: errorMessage(failure) ?? options.t('errors.error') });
             })
             .finally(() => {
                 // The patch has applied, so a save that waited for the action sends the values it set.
@@ -564,7 +552,7 @@ export function createFormSession(initial: FormSessionOptions): FormSession {
     // shows its message, where Precognition would otherwise throw it.
     const refusals = (): ValidationConfig => {
         const refused = (response: { data: unknown }) =>
-            options.notify({ status: 'danger', title: answerMessage(response.data) ?? options.t('errors.error') });
+            options.notify({ status: 'danger', title: errorMessage(response.data) ?? options.t('errors.error') });
         return {
             onUnauthorized: refused,
             onForbidden: refused,
@@ -749,14 +737,4 @@ function drafted(fields: FormField[], initial: FormValues, draft: FormValues): F
         (values, name) => ({ ...values, ...derivedValues(fields, following, name, values), ...draft }),
         { ...initial, ...draft },
     );
-}
-
-// The `message` of an error answer's JSON body, as text or as Precognition parsed it.
-function answerMessage(data: unknown): string | undefined {
-    try {
-        const body = (typeof data === 'string' ? JSON.parse(data) : data) as { message?: unknown } | null;
-        return (typeof body?.message === 'string' && body.message) || undefined;
-    } catch {
-        return undefined;
-    }
 }

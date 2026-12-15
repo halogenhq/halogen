@@ -3,16 +3,16 @@ import {
     sameJson,
     cspNonce,
     errorId,
-    proseClass,
     type FieldProps,
     type MergeTag,
     type RichEditor,
     type RichEditorBlock,
     type TextColor,
+    type UploadTarget,
 } from '@halogenhq/core';
 import { registeredEditorExtensions } from '@halogenhq/core/registry';
 import { editorUrl } from '@halogenhq/core/rich-content';
-import { uploadError, uploadFile, type UploadTarget } from '@halogenhq/core/upload';
+import { uploadError, uploadFile } from '@halogenhq/core/upload';
 import type { FormDataConvertible } from '@inertiajs/core';
 import { usePage } from '@inertiajs/react';
 import type { AnyExtension } from '@tiptap/core';
@@ -232,8 +232,7 @@ function EditorField({
                     ...(disabled ? { 'aria-disabled': 'true' } : readOnly ? { 'aria-readonly': 'true' } : {}),
                     ...(ariaDescribedBy ? { 'aria-describedby': ariaDescribedBy } : {}),
                     class: cn(
-                        proseClass,
-                        'px-3 py-2 outline-none max-md:text-base',
+                        'rich-content px-3 py-2 outline-none max-md:text-base/relaxed',
                         editingClass,
                         'editor-placeholder',
                     ),

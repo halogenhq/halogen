@@ -356,3 +356,20 @@ async fn the_reserved_segments_are_those_of_the_registered_routes(app: Applicati
         assert!(TENANT_ROOT_SEGMENTS.contains(segment), "{segment}");
     }
 }
+
+#[laravel::test(app = application)]
+async fn a_resource_answers_its_json_reads_beside_its_pages_and_under_its_parent_records(app: Application) {
+    let uris: BTreeSet<String> = app.routes().iter().map(|route| route.uri.clone()).collect();
+    for path in [
+        "/{resource}/action-modal",
+        "/{resource}/expansion",
+        "/{resource}/record-view",
+        "/{resource}/{key}/relations/{relation}/action-modal",
+        "/{parent}/{parent_key}/{resource}/action-modal",
+        "/{parent}/{parent_key}/{resource}/expansion",
+        "/{parent}/{parent_key}/{resource}/record-view",
+    ] {
+        let uri = format!("/admin/{{tenant}}{path}");
+        assert!(uris.contains(&uri), "{uri} in {uris:#?}");
+    }
+}

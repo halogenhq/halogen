@@ -44,7 +44,7 @@ describe('DataTableTabs', () => {
         expect(screen.getByRole('tab', { name: 'All' }).getAttribute('aria-selected')).toBe('true');
         const drafts = screen.getByRole('tab', { name: /^Drafts/ });
         expect(drafts.textContent).toBe('Drafts4');
-        expect(screen.getByText('4').className).toContain('text-warning-text');
+        expect(screen.getByText('4').className).toContain('color-warning');
         fireEvent.click(drafts);
         expect(onChange).toHaveBeenCalledWith('drafts');
         expect(drafts.getAttribute('aria-selected')).toBe('true');
@@ -108,7 +108,7 @@ describe('DataTableTabs', () => {
         expect(colored.className).not.toContain('rounded-4xl');
         expect(colored.hasAttribute('data-slot')).toBe(false);
         const plain = screen.getByText('2');
-        expect(plain.className).toContain('bg-gray-subtle');
+        expect(plain.className).toContain('color-gray');
         expect(plain.hasAttribute('data-halogen-color')).toBe(false);
     });
 
@@ -119,8 +119,8 @@ describe('DataTableTabs', () => {
             </TabsRoot>,
         );
         const empty = screen.getByText('0');
-        expect(empty.className).toContain('bg-gray-subtle');
-        expect(empty.className).not.toContain('bg-warning-subtle');
+        expect(empty.className).toContain('color-gray');
+        expect(empty.className).not.toContain('color-warning');
         expect(empty.hasAttribute('data-halogen-color')).toBe(false);
     });
 

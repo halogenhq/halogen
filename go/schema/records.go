@@ -2,6 +2,30 @@ package schema
 
 import "encoding/json/jsontext"
 
+// BulkActionRun is the JSON body of a bulk action's run, `POST {resource}/bulk-actions/{action}`
+// and a relation manager's: the records that it runs on, beside the modal's input.
+type BulkActionRun struct {
+	BulkSelection
+
+	// Input is the modal's input, by field.
+	Input map[string]jsontext.Value `json:"input"`
+}
+
+// BulkSelection is the records that a bulk action runs on: the selected ones by route key in Keys,
+// with their versions for an action that requires them, or with All, every record that the list's
+// search, filters and tab match but those in Except, deselected since.
+type BulkSelection struct {
+	// All is whether the action runs on every record that the list's query matches.
+	All bool `json:"all,omitzero"`
+	// Except is the route keys of the records deselected since, with All.
+	Except []string `json:"except,omitzero"`
+	// Keys is the route keys of the selected records.
+	Keys []string `json:"keys,omitzero"`
+	// Versions is the selected records' versions as the page showed them, for an action that
+	// requires them.
+	Versions RecordVersions `json:"versions,omitzero"`
+}
+
 // BulkActionNames is the names of the bulk actions that each record of the list's page allows, by
 // route key. A record without any can't be selected.
 type BulkActionNames map[string][]string

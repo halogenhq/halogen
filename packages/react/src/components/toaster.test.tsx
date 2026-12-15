@@ -23,7 +23,7 @@ afterEach(async () => {
     cleanup();
 });
 
-/** Shows `notification` as `toast()` does, and waits for the region to show it. */
+// Shows `notification` as `toast()` does, and waits for the region to show it.
 async function show(notification: Parameters<typeof toast>[0]) {
     await act(async () => {
         await toast(notification);
@@ -93,7 +93,7 @@ describe('Toaster', () => {
         expect(document.getElementById(item.getAttribute('aria-describedby')!)?.textContent).toBe(
             'The post changed since you opened it.',
         );
-        expect(item.querySelector('[data-slot="toast-icon"]')?.className).toContain('text-danger');
+        expect(item.querySelector('[data-slot="toast-icon"]')?.className).toContain('color-danger');
     });
 
     it('announces a danger toast assertively and any other politely, once each', async () => {
@@ -178,7 +178,7 @@ describe('Toaster', () => {
             color: 'info',
         });
         const item = screen.getByText('Confirmation email sent').closest('[data-slot="toast"]') as HTMLElement;
-        expect(item.className).toContain('bg-info-subtle');
+        expect(item.className).toContain('color-info');
         expect(within(item).getByText('mai@example.com').tagName).toBe('STRONG');
         expect(document.getElementById(item.getAttribute('aria-describedby')!)?.textContent).toBe(
             'The link in it confirms mai@example.com.',

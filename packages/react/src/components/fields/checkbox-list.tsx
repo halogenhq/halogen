@@ -1,14 +1,5 @@
-import {
-    trim,
-    afterWrites,
-    descriptionId,
-    errorId,
-    type CheckboxList,
-    type FieldProps,
-    type SelectOption,
-} from '@halogenhq/core';
-import { http } from '@inertiajs/react';
-import { useEffect, useState } from 'react';
+import { trim, descriptionId, errorId, type CheckboxList, type FieldProps, type SelectOption } from '@halogenhq/core';
+import { useState } from 'react';
 import { controlState, fieldSurface } from '@/components/fields/control-state';
 import { FieldHeading, FieldHelperText } from '@/components/fields/field-label';
 import { ChoiceGrid, gridColumns } from '@/components/fields/grid';
@@ -17,6 +8,7 @@ import { Checkbox } from '@/components/ui/checkbox';
 import { Field, FieldContent, FieldDescription, FieldError, FieldLabel, FieldSet } from '@/components/ui/field';
 import { Input } from '@/components/ui/input';
 import { cn } from '@/lib/cn';
+import { useJson } from '@/lib/http';
 import { useTranslator } from '@/lib/i18n';
 
 /** The props of a checkbox list beside the field contract: the resource's URL, under which a relationship's loads. */
@@ -145,29 +137,6 @@ type RelatedOptions = { options: SelectOption[]; loaded: boolean; failed: boolea
  * flight, whose flashed errors the two requests would otherwise race for (see `afterWrites`).
  */
 function useRelatedOptions(url: string | null): RelatedOptions | null {
-    const [state, setState] = useState<RelatedOptions>({ options: [], loaded: false, failed: false });
-
-    useEffect(() => {
-        if (url === null) return;
-        const controller = new AbortController();
-        afterWrites()
-            // Inertia's client, which sends the XSRF token and runs the app's request handlers.
-            .then(() =>
-                http.getClient().request({
-                    method: 'get',
-                    url,
-                    headers: { Accept: 'application/json' },
-                    signal: controller.signal,
-                }),
-            )
-            .then((response) =>
-                setState({ options: JSON.parse(response.data) as SelectOption[], loaded: true, failed: false }),
-            )
-            .catch(() => {
-                if (!controller.signal.aborted) setState({ options: [], loaded: true, failed: true });
-            });
-        return () => controller.abort();
-    }, [url]);
-
-    return url === null ? null : state;
+    const { data, error, loading } = useJson<SelectOption[]>(url);
+    return url === null ? null : { options: data ?? [], loaded: !loading, failed: error !== undefined };
 }

@@ -1,7 +1,9 @@
 import {
     afterRequests,
     colorClass,
+    fieldErrors,
     formatDate,
+    requestJson,
     type AccessTokenItem,
     type AiAccessState,
     type AiClientItem,
@@ -12,7 +14,7 @@ import {
     type Translator,
 } from '@halogenhq/core';
 import { HttpResponseError } from '@inertiajs/core';
-import { http, router, usePage } from '@inertiajs/react';
+import { router, usePage } from '@inertiajs/react';
 import { BotIcon, CopyIcon, KeyRoundIcon } from 'lucide-react';
 import { useEffect, useId, useState, type ReactNode } from 'react';
 import { RequiredMark } from '@/components/fields/field-label';
@@ -87,21 +89,18 @@ export function AiAccessContent() {
  */
 export function AiAccess({ state }: { state: AiAccessState }) {
     const t = useTranslator();
-    const id = useId();
-    const own = state.isOwn;
-    // A region named by its title, which a page reaches among its others.
     return (
-        <div role="region" aria-labelledby={id}>
-            <Section
-                title={<span id={id}>{t('ai.title')}</span>}
-                description={t(own ? 'ai.description' : 'ai.record_description')}
-            >
-                <div className="flex flex-col gap-sections">
-                    {state.tokensUrl && <Tokens state={state} url={state.tokensUrl} />}
-                    {state.clientsUrl && <Clients state={state} url={state.clientsUrl} />}
-                </div>
-            </Section>
-        </div>
+        // A region, which a page reaches among its others.
+        <Section
+            role="region"
+            title={t('ai.title')}
+            description={t(state.isOwn ? 'ai.description' : 'ai.record_description')}
+        >
+            <div className="flex flex-col gap-sections">
+                {state.tokensUrl && <Tokens state={state} url={state.tokensUrl} />}
+                {state.clientsUrl && <Clients state={state} url={state.clientsUrl} />}
+            </div>
+        </Section>
     );
 }
 
@@ -369,13 +368,13 @@ function NewToken({ url, options, onDone }: { url: string; options: NewAccessTok
         setErrors({});
         await afterRequests();
         try {
-            const response = await http.getClient().request({
-                method: 'post',
-                url,
-                data: { name, scopes, resources: chosen ?? [], expiresInDays: Number(days) },
-                headers: { Accept: 'application/json' },
-            });
-            setCreated(JSON.parse(response.data) as CreatedAccessToken);
+            setCreated(
+                await requestJson<CreatedAccessToken>({
+                    method: 'post',
+                    url,
+                    data: { name, scopes, resources: chosen ?? [], expiresInDays: Number(days) },
+                }),
+            );
             // The list shows the new token behind the modal, which keeps its plain text out of the page's props.
             router.reload({ only: ['aiAccess'] });
         } catch (failure) {
@@ -385,16 +384,9 @@ function NewToken({ url, options, onDone }: { url: string; options: NewAccessTok
                 router.visit(options.confirmUrl);
                 return;
             }
-            if (status === 422 && failure instanceof HttpResponseError) {
-                const body = JSON.parse(failure.response.data) as { errors?: Record<string, string | string[]> };
-                setErrors(
-                    Object.fromEntries(
-                        Object.entries(body.errors ?? {}).map(([field, messages]) => [
-                            field,
-                            Array.isArray(messages) ? (messages[0] ?? '') : messages,
-                        ]),
-                    ),
-                );
+            const invalid = fieldErrors(failure);
+            if (invalid) {
+                setErrors(invalid);
             } else {
                 void toast({ status: 'danger', title: t('ai.tokens.failed') });
             }

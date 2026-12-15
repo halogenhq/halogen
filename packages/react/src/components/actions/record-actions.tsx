@@ -1,4 +1,5 @@
 import {
+    recordKey,
     recordTitle,
     type Action,
     type ActionGroup,
@@ -206,6 +207,7 @@ export function recordActionRun(
         const field = action.selectedRecordsField;
         const options = {
             ...wording(action, resource, record, t),
+            key: action.resourceAction && resourceUrl ? undefined : recordKey(resource, record),
             version: states[action.name]?.version,
             optimistic: optimisticRow(
                 resource,

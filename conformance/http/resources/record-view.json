@@ -1,0 +1,33 @@
+{
+    "$schema": "../case.schema.json",
+    "description": "A section opens in a modal, which reads the record's View as JSON: a viewer reads the News section, with its form that the modal shows read-only, and a section of another publication is missing from the Forge. No cache keeps the answer.",
+    "persona": "viewer",
+    "steps": [
+        {
+            "request": {
+                "method": "GET",
+                "path": "/admin/forge/categories/record-view",
+                "query": { "record": "news" },
+                "headers": { "Accept": "application/json" }
+            },
+            "response": {
+                "status": 200,
+                "headers": { "Cache-Control": "no-store" },
+                "json": {
+                    "resource": { "slug": "categories", "$etc": true },
+                    "record": { "name": "News", "slug": "news", "$etc": true },
+                    "$etc": true
+                }
+            }
+        },
+        {
+            "request": {
+                "method": "GET",
+                "path": "/admin/forge/categories/record-view",
+                "query": { "record": "firmware" },
+                "headers": { "Accept": "application/json" }
+            },
+            "response": { "status": 404 }
+        }
+    ]
+}

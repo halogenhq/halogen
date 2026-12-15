@@ -8,13 +8,20 @@ import {
     type FormValues,
     type OptionLabels,
     type Translator,
+    type UploadTarget,
 } from '@halogenhq/core';
-import { actionUploadTarget } from '@halogenhq/core/upload';
 import { router, usePage } from '@inertiajs/react';
 import { LoaderCircleIcon } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState, type ReactNode, type RefObject } from 'react';
 import { alignmentOf, ModalIcon, modalText } from '@/components/actions/action-modal-header';
-import { body, runAction, runOptimistic, runUrl, type RunOptions } from '@/components/actions/action-runner';
+import {
+    body,
+    runAction,
+    runOptimistic,
+    runUrl,
+    type RunOptions,
+    type UploadOwner,
+} from '@/components/actions/action-runner';
 import { DisabledTrigger } from '@/components/actions/action-trigger';
 import { ActionIcon, actionLabel } from '@/components/actions/builtin-actions';
 import { controlSurface } from '@/components/fields/control-state';
@@ -54,11 +61,14 @@ import { toast } from '@/lib/toast';
 export type ActionModalProps = {
     action: Action;
     url: string;
-    // Where the modal's relationship selects search their options.
+    // The action's name, as the modal reads its record and uploads under it: a footer action's after its parent's.
+    name: string;
+    // The resource's URL, or a relation manager's, under which the modal reads its record and its relationship selects
+    // search their options, unless the run's `optionsUrl` names another.
     resourceUrl: string;
     slug: string;
     // Who owns the action, for whose action the modal's file fields upload; without it they upload nothing.
-    uploads?: 'resource' | 'page';
+    uploads?: UploadOwner;
     options: RunOptions;
     open: boolean;
     onOpenChange: (open: boolean) => void;
@@ -73,20 +83,20 @@ export type ActionModalProps = {
 
 type ModalProps = ActionModalProps & { loaded: Loaded };
 
-// A modal that depends on its record, or that a deep link opens, asks the page for its record as a partial reload of
-// `actionModal`, which the server authorizes as the run.
+// A modal that depends on its record, or that a deep link opens, reads its record from the `action-modal` endpoint,
+// which the server authorizes as the run.
 export function ActionModal(props: ActionModalProps) {
-    const { action, url, open, options, parentInput, onOpenChange, onInvalid } = props;
-    const loads = action.recordModal === true || options.authorize === true;
-    const loaded = useRecordModal(
-        loads,
-        url,
-        options.modalFrom,
+    const { action, name, resourceUrl, open, options, parentInput, onOpenChange, onInvalid } = props;
+    const loaded = useRecordModal({
+        loads: action.recordModal === true || options.authorize === true,
+        resourceUrl,
+        action: name,
+        key: options.key,
         open,
         parentInput,
-        () => onOpenChange(false),
+        onFailed: () => onOpenChange(false),
         onInvalid,
-    );
+    });
     // A download action's run sends the browser to its file, which it saves while the page stays: the run is done.
     useEffect(() => (open ? router.on('location', () => succeeded(props)) : undefined), [open]);
     const shown = { ...props, open: open && !(options.authorize && loaded.loading), loaded };
@@ -314,6 +324,7 @@ function ActionForm(props: ActionFormProps) {
     const {
         action,
         url,
+        name,
         resourceUrl,
         slug,
         uploads,
@@ -350,7 +361,7 @@ function ActionForm(props: ActionFormProps) {
     const [stackedOpen, setStackedOpen] = useState(false);
     const content = loaded.modal?.content;
     const busy = store.processing || store.validating;
-    const target = uploads && actionUploadTarget(uploads, slug, resourceUrl, url);
+    const target = uploads && uploadTarget(uploads, name, options.key);
     useUnsavedChanges(store.isDirty);
     useEffect(() => {
         dirty.current = store.isDirty;
@@ -511,7 +522,7 @@ function ActionForm(props: ActionFormProps) {
                     <WizardActions value={{ submit: run, cancel, local: true }}>
                         <FormRenderer
                             store={store}
-                            resourceUrl={resourceUrl}
+                            resourceUrl={options.optionsUrl ?? resourceUrl}
                             optionLabels={loaded.modal?.optionLabels as OptionLabels | undefined}
                             columns={{}}
                             files={target && { target }}
@@ -525,12 +536,13 @@ function ActionForm(props: ActionFormProps) {
                 <ActionModal
                     action={stacked.action}
                     url={`${url}.${encodeURIComponent(stacked.action.name)}`}
+                    name={`${name}.${stacked.action.name}`}
                     resourceUrl={resourceUrl}
                     slug={slug}
                     uploads={uploads}
                     options={{
                         only: options.only,
-                        modalFrom: options.modalFrom,
+                        key: options.key,
                         onSuccess: () => {
                             onOpenChange(false);
                             options.onSuccess?.();
@@ -546,6 +558,12 @@ function ActionForm(props: ActionFormProps) {
             )}
         </>
     );
+}
+
+// What the modal's file fields upload for: the action of its owner, on the record that it runs on.
+function uploadTarget(owner: UploadOwner, action: string, key: string | undefined): UploadTarget {
+    if ('page' in owner) return { page: owner.page, action };
+    return { resource: owner.resource, action, ...(key !== undefined && { record: key }) };
 }
 
 function filled(components: Component[], fill: Record<string, unknown>): Record<string, unknown> {

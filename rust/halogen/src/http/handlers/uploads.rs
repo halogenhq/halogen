@@ -3,7 +3,6 @@ use laravel::http::UploadedFile;
 use laravel::prelude::*;
 use laravel::rate_limit::{self, Limit};
 use laravel::validation::{InvalidInput, Rules, ValidatesRequest};
-use serde::Serialize;
 
 use super::relation_pages::find_record_page;
 use crate::PanelId;
@@ -12,6 +11,7 @@ use crate::form::{FileRules, Operation, UploadTarget, keep_upload, pending_uploa
 use crate::http::PanelUser;
 use crate::page::{parse_record_page_path, record_page_path};
 use crate::panel::AnyPanel;
+use crate::schema::UploadToken;
 use crate::{Panel, collaboration};
 
 /// The context key of the rules that the upload's field checks it with, which `StoreUpload::rules`
@@ -88,12 +88,6 @@ async fn record_page_upload<U: PanelUser>(
     let rules = record_page.upload_rules(user, &owner, field).await?;
     let target = UploadTarget::RecordPage(record_page_path(slug, &key, page));
     Ok((target, rules))
-}
-
-/// The token of an upload, which the form submits in the file's place.
-#[derive(Serialize)]
-pub(crate) struct UploadToken {
-    token: String,
 }
 
 /// Uploads a file for a file field: `POST {panel}/uploads`, a multipart form of what the upload is
@@ -211,4 +205,53 @@ pub(crate) async fn store<U: PanelUser, I: PanelId>(
         })
         .await?;
     Ok(Json(UploadToken { token }))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::schema::{UploadRequest, UploadTarget as Target};
+
+    fn sent(request: UploadRequest) -> UploadFor {
+        serde_json::from_value(serde_json::to_value(request).unwrap()).unwrap()
+    }
+
+    #[test]
+    fn an_upload_reads_the_contracts_request() {
+        let upload = sent(UploadRequest {
+            target: Target::Resource {
+                resource: "posts".into(),
+                record: Some("12".into()),
+                action: Some("publish.schedule-post".into()),
+            },
+            field: "cover".into(),
+        });
+        assert_eq!(
+            (
+                upload.resource.as_deref(),
+                upload.page.as_deref(),
+                upload.record.as_deref()
+            ),
+            (Some("posts"), None, Some("12"))
+        );
+        assert_eq!(
+            (upload.action.as_deref(), upload.field.as_str()),
+            (Some("publish.schedule-post"), "cover")
+        );
+        let upload = sent(UploadRequest {
+            target: Target::Page {
+                page: "settings".into(),
+                action: None,
+            },
+            field: "logo".into(),
+        });
+        assert_eq!(
+            (
+                upload.resource.as_deref(),
+                upload.page.as_deref(),
+                upload.action.as_deref()
+            ),
+            (None, Some("settings"), None)
+        );
+    }
 }

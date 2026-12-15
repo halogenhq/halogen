@@ -1,17 +1,7 @@
-import type { SavedView, TableLayout } from './contract.gen';
+import type { SavedView } from './contract.gen';
 
 /** The query parameters that page through a list, which a view doesn't keep. */
 const PAGING = new Set(['page', 'cursor']);
-
-/** What the Views menu sends to save the list's state as a view, or into one. */
-export type SavedViewBody = {
-    name?: string;
-    /** The list's query string, without its `?`. */
-    query?: string;
-    layout?: TableLayout | null;
-    shared?: boolean;
-    isDefault?: boolean;
-};
 
 /** The address of a list's saved views, under `base`, the list's own: of one view with its `id`. */
 export function savedViewsUrl(base: string, id?: string): string {

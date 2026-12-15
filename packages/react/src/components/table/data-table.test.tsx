@@ -1,6 +1,5 @@
 // @vitest-environment jsdom
 import {
-    CELL_STATES,
     type Records,
     type RecordActionsPosition,
     type Resource,
@@ -438,19 +437,16 @@ describe('table options', () => {
         data[1].$color = 'danger';
         try {
             const rows = within(renderTable()).getAllByRole('row').slice(1);
-            expect(rows[1].className).toContain('bg-danger-subtle');
-            expect(rows[0].className).not.toContain('bg-danger-subtle');
+            expect(rows[1].className).toContain('color-danger');
+            expect(rows[0].className).not.toContain('color-danger');
         } finally {
             delete data[1].$color;
         }
     });
 
-    it('expands a row to its expansion, whose entries load as the list’s optional prop', async () => {
+    it('expands a row to its expansion, whose entries load from the resource as it expands', async () => {
         const request = vi.fn().mockResolvedValue({
-            data: JSON.stringify({
-                component: 'Halogen/Resources/Index',
-                props: { expansion: { values: { body: 'The whole comment' }, urls: {} } },
-            }),
+            data: JSON.stringify({ values: { body: 'The whole comment' }, urls: {} }),
         });
         vi.spyOn(http, 'getClient').mockReturnValue({ request } as unknown as ReturnType<typeof http.getClient>);
         const table = renderTable(undefined, {
@@ -463,10 +459,7 @@ describe('table options', () => {
         expect(toggle.getAttribute('aria-expanded')).toBe('true');
         expect(await screen.findByText('The whole comment')).not.toBeNull();
         expect(request).toHaveBeenCalledWith(
-            expect.objectContaining({
-                url: '/admin/posts?expand=1',
-                headers: expect.objectContaining({ 'X-Inertia-Partial-Data': 'expansion' }),
-            }),
+            expect.objectContaining({ url: '/admin/posts/expansion', params: { record: '1' } }),
         );
     });
 
@@ -504,7 +497,7 @@ describe('table options', () => {
     });
 
     it('keeps a row’s link in its next column where its title links to a URL of its own', () => {
-        const linked = [{ ...data[0], [CELL_STATES]: { title: { url: 'https://partners.example/rust' } } }, data[1]];
+        const linked = [{ ...data[0], $cells: { title: { url: 'https://partners.example/rust' } } }, data[1]];
         const table = renderTable(undefined, {}, { records: { ...records, data: linked } as unknown as Records });
         const [first, second] = within(table).getAllByRole('row').slice(1);
         expect(within(first).getByRole('link', { name: 'Rust in production' }).getAttribute('href')).toBe(
@@ -1330,7 +1323,7 @@ describe('editable cells', () => {
         ...records,
         data: [
             { id: 1, title: 'Rust in production', featured: false },
-            { id: 2, title: 'Draft: async traits', featured: false, [CELL_STATES]: { featured: { disabled: true } } },
+            { id: 2, title: 'Draft: async traits', featured: false, $cells: { featured: { disabled: true } } },
         ],
     } as unknown as Records;
 

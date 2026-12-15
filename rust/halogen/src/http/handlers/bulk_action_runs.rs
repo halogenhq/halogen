@@ -334,3 +334,36 @@ fn records<U: PanelUser>(panel: &AnyPanel<U>, group: &BulkReason) -> String {
         _ => named,
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use serde_json::json;
+
+    use super::*;
+    use crate::schema::props::{BulkSelection, RecordVersions};
+
+    #[test]
+    fn a_run_reads_the_contracts_body() {
+        let keys = crate::schema::props::BulkActionRun {
+            selection: BulkSelection::Keys {
+                keys: vec!["4".into(), "7".into()],
+                versions: Some(RecordVersions([("4".to_owned(), json!(2))].into())),
+            },
+            input: json!({ "reason": "spam" }).as_object().unwrap().clone(),
+        };
+        let run: BulkActionRun = serde_json::from_value(serde_json::to_value(keys).unwrap()).unwrap();
+        assert_eq!((run.keys, run.all), (vec!["4".to_owned(), "7".to_owned()], false));
+        assert_eq!(run.versions["4"], json!(2));
+        assert_eq!(run.input["reason"], json!("spam"));
+        let all = crate::schema::props::BulkActionRun {
+            selection: BulkSelection::All {
+                all: true,
+                except: vec!["3".into()],
+            },
+            input: Map::new(),
+        };
+        let run: BulkActionRun = serde_json::from_value(serde_json::to_value(all).unwrap()).unwrap();
+        assert!(run.all);
+        assert_eq!(run.except, ["3"]);
+    }
+}

@@ -20,7 +20,7 @@ describe('TagsInputField', () => {
         };
         expect(chip(base)).toContain('bg-secondary');
         expect(chip(base)).not.toContain('bg-muted');
-        expect(chip({ ...base, color: 'primary' } as FieldBase)).toContain('bg-primary-subtle');
+        expect(chip({ ...base, color: 'primary' } as FieldBase)).toContain('color-primary');
         controlled(['draft'], (props) => (
             <SelectField
                 component={{ ...base, options, multiple: true, searchable: true }}
@@ -142,7 +142,7 @@ describe('TagsInputField', () => {
         fireEvent.keyDown(input, { key: ' ' });
         expect(onChange).toHaveBeenLastCalledWith(['rust', 'axum']);
         const chip = screen.getByText('#axum', { exact: false });
-        expect(chip.closest('[data-slot="combobox-chip"]')?.className).toContain('bg-info-subtle');
+        expect(chip.closest('[data-slot="combobox-chip"]')?.className).toContain('color-info');
         fireEvent.change(input, { target: { value: 'tokio' } });
         fireEvent.keyDown(input, { key: 'Enter' });
         expect(onChange).toHaveBeenCalledTimes(1);

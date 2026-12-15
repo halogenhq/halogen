@@ -29,7 +29,7 @@ describe('NotificationActions', () => {
         expect(view.classList).not.toContain('h-auto');
         expect(view.classList).toContain('text-primary-text');
         const spam = screen.getByRole('link', { name: 'Spam' });
-        expect(spam.classList).toContain('text-danger-text');
+        expect(spam.classList).toContain('color-danger');
         expect(spam.classList).not.toContain('text-primary-text');
     });
 

@@ -7,14 +7,16 @@ import {
     afterWrites,
     isWriting,
     NOTIFICATION,
+    requestJson,
     type Broadcasting,
     type Notification,
     type SharedProps,
 } from '@halogenhq/core';
-import { configureLive, http } from '@inertiajs/core';
+import { configureLive } from '@inertiajs/core';
 import { pusher } from '@inertiajs/core/pusher';
 import { router } from '@inertiajs/react';
 import type Pusher from 'pusher-js';
+import type { ChannelAuthorizationCallback } from 'pusher-js';
 import { toast } from '@/lib/toast';
 
 let connected: Promise<Pusher> | undefined;
@@ -57,15 +59,14 @@ export function connectRealtime(broadcasting: Broadcasting): Promise<Pusher> {
                     const { signal } = authorizations;
                     void afterRequests()
                         .then(() =>
-                            http.getClient().request({
+                            requestJson<Parameters<ChannelAuthorizationCallback>[1]>({
                                 method: 'post',
                                 url,
                                 signal,
-                                data: JSON.stringify({ socket_id: socketId, channel_name: channelName }),
-                                headers: { Accept: 'application/json', 'content-type': 'application/json' },
+                                data: { socket_id: socketId, channel_name: channelName },
                             }),
                         )
-                        .then((response) => callback(null, JSON.parse(response.data)))
+                        .then((authorization) => callback(null, authorization))
                         .catch((error: unknown) =>
                             callback(error instanceof Error ? error : new Error(String(error)), null),
                         );

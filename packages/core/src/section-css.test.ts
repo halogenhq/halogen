@@ -1,20 +1,27 @@
-import { readFileSync } from 'node:fs';
-import { expect, it } from 'vitest';
+import { beforeAll, expect, it } from 'vitest';
+import { declarations, stylesheet } from '../test/stylesheet';
 
-const css = readFileSync(new URL('../css/patterns/section.css', import.meta.url), 'utf8');
+const header = "[data-slot='section-header']";
+const body = "[data-slot='section-body']";
+let css: string;
+
+beforeAll(async () => {
+    css = await stylesheet(['section-card']);
+});
 
 it("keeps a collapsed section's inset under its header, as its hidden body held it", () => {
-    const closed =
-        /&\[data-closed\] > \.section-header,\s*&\[data-closed\] > \.section-aside > \.section-header \{([^}]*)\}/;
-    expect(closed.exec(css)?.[1]).toContain('padding-bottom: var(--section-inset);');
+    const closed = '.section-card[data-closed]';
+    expect(
+        declarations(css, `${closed} > ${header}, ${closed} > .section-aside > ${header}`).get('padding-bottom'),
+    ).toBe('var(--section-inset)');
 });
 
 it("keeps a flat section's header, body and footer apart by the card's padding, which it has no inset for", () => {
-    const flat = /&\[data-variant='flat'\] \{([^}]*)\}/;
-    const rule = flat.exec(css)?.[1];
-    expect(rule).toContain('--section-inset: 0px;');
-    expect(rule).toContain('row-gap: var(--section-padding);');
-    expect(css).toMatch(
-        /& > \* > \.section-body \+ \*,\s*& > \.section-aside > \* > \.section-body \+ \* \{\s*padding-top: var\(--section-padding\);/,
-    );
+    const flat = ".section-card[data-variant='flat']";
+    const section = declarations(css, flat);
+    expect(section.get('--section-inset')).toBe('0px');
+    expect(section.get('row-gap')).toBe('var(--section-padding)');
+    expect(
+        declarations(css, `${flat} > * > ${body} + *, ${flat} > .section-aside > * > ${body} + *`).get('padding-top'),
+    ).toBe('var(--section-padding)');
 });
