@@ -26,11 +26,15 @@ func match(want, actual any, at string, problems *[]string) {
 				continue
 			}
 			value, ok := object[key]
-			if !ok {
+			switch absent := want[key] == "$absent"; {
+			case absent && ok:
+				*problems = append(*problems, fmt.Sprintf("%s.%s is %s, not absent", at, key, encode(value)))
+			case absent:
+			case !ok:
 				*problems = append(*problems, fmt.Sprintf("%s.%s is missing", at, key))
-				continue
+			default:
+				match(want[key], value, at+"."+key, problems)
 			}
-			match(want[key], value, at+"."+key, problems)
 		}
 		if !etc {
 			for _, key := range slices.Sorted(maps.Keys(object)) {

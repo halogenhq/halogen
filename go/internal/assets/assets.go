@@ -32,6 +32,8 @@ const ManifestFile = "manifest.json"
 type Module struct {
 	// Version is a hash of the module's file and of its manifest.
 	Version string
+	// Hash is the content hash of the module's own file.
+	Hash string
 	// Chunks are the paths of the chunks that it loads, in the directory
 	// that holds it, each once: those that its manifest's entry imports,
 	// statically or with import(), and those import in turn.
@@ -52,10 +54,11 @@ func Read(files fs.FS, entry string) (Module, error) {
 	if err != nil {
 		return Module{}, err
 	}
+	hash := bundle.ContentHash(content)
 	directory, file := path.Split(entry)
 	described, err := fs.ReadFile(files, directory+ManifestFile)
 	if errors.Is(err, fs.ErrNotExist) {
-		return Module{Version: bundle.ContentHash(content)}, nil
+		return Module{Version: hash, Hash: hash}, nil
 	}
 	if err != nil {
 		return Module{}, err
@@ -84,7 +87,12 @@ func Read(files fs.FS, entry string) (Module, error) {
 			preloads[i] = directory + preloads[i]
 		}
 
-		return Module{Version: bundle.ContentHash(append(content, described...)), Chunks: chunks, Preloads: preloads}, nil
+		return Module{
+			Version:  bundle.ContentHash(append(content, described...)),
+			Hash:     hash,
+			Chunks:   chunks,
+			Preloads: preloads,
+		}, nil
 	}
 
 	return Module{}, fmt.Errorf("has a %s beside it with no entry whose file is %s", ManifestFile, file)
@@ -101,12 +109,22 @@ func Hashes(paths []string, read func(path string) []byte) []string {
 	return hashes
 }
 
-// Registrar.Assets takes a namespace once per application, and panels that load one bundle serve it once.
+// An application takes a namespace and a route once, and its panels may load one bundle, one theme and one module.
 var served sync.Map
 
-type servedNamespace struct {
-	app       weak.Pointer[laravel.Registrar]
-	namespace string
+type servedName struct {
+	app  weak.Pointer[laravel.Registrar]
+	name string
+}
+
+func take(app *laravel.Registrar, name, owner string) (taker string, taken bool) {
+	key := servedName{app: weak.Make(app), name: name}
+	first, taken := served.LoadOrStore(key, owner)
+	if !taken {
+		runtime.AddCleanup(app, func(key servedName) { served.Delete(key) }, key)
+	}
+
+	return first.(string), taken
 }
 
 // Serve serves files, an embedded module's bundle, under namespace for
@@ -114,12 +132,7 @@ type servedNamespace struct {
 // serves it already in the application. Another owner's is left to
 // Registrar.Assets, which refuses a namespace that is taken.
 func Serve(app *laravel.Registrar, namespace, owner string, files fs.FS) {
-	key := servedNamespace{app: weak.Make(app), namespace: namespace}
-	taker, taken := served.LoadOrStore(key, owner)
-	if !taken {
-		runtime.AddCleanup(app, func(key servedNamespace) { served.Delete(key) }, key)
-	}
-	if !taken || taker != owner {
+	if taker, taken := take(app, namespace, owner); !taken || taker != owner {
 		app.Assets(namespace, files)
 	}
 }

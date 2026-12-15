@@ -1,6 +1,5 @@
 import {
     trim,
-    isWriting,
     type Chart,
     type ContainerSize,
     type ResponsiveCount,
@@ -9,8 +8,8 @@ import {
     type Widget,
 } from '@halogenhq/core';
 import { gridColumns, gridItem } from '@halogenhq/core/grid';
-import { Deferred, router, usePage, usePoll } from '@inertiajs/react';
-import { type CSSProperties, type ReactNode, useEffect } from 'react';
+import { Deferred, router, usePage } from '@inertiajs/react';
+import type { CSSProperties, ReactNode } from 'react';
 import { controlSurface } from '@/components/fields/control-state';
 import { Suspense } from '@/components/suspense';
 import { GridLayout } from '@/components/fields/grid';
@@ -20,11 +19,11 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/com
 import { Skeleton } from '@/components/ui/skeleton';
 import { StatsOverviewWidget } from '@/components/widgets/stats-overview';
 import { WhenShown } from '@/components/when-shown';
+import { usePolling } from '@/hooks/use-polling';
 import { cn } from '@/lib/cn';
 import { useTranslator } from '@/lib/i18n';
 import { lazyExport } from '@/lib/lazy';
 import { chunks } from '@/lib/page-chunks';
-import { useIsWriting } from '@/lib/writes';
 
 const ChartWidget = lazyExport(chunks.chart, 'ChartWidget');
 const TableWidget = lazyExport(chunks.tableWidget, 'TableWidget');
@@ -138,15 +137,8 @@ function WidgetCard({ widget }: { widget: Widget }) {
     );
 }
 
-// Pauses while a save is in flight, which would otherwise race it for the save's toast (see `isWriting`), and skips a
-// tick that a save beat.
 function Poll({ prop, interval }: { prop: string; interval: number }) {
-    const { start, stop } = usePoll(interval, { only: [prop], onBefore: () => !isWriting() }, { autoStart: false });
-    const writing = useIsWriting();
-    useEffect(() => {
-        if (writing) stop();
-        else start();
-    }, [writing, start, stop]);
+    usePolling(interval, () => ({ only: [prop] }), true);
     return null;
 }
 

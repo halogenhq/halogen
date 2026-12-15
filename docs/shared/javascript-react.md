@@ -177,8 +177,8 @@ Named parts such as `CardHeader`, `DialogTitle`, `FieldError` and `ComboboxItem`
 |---|---|
 | `useTranslator` | Returns the translator for the page's [catalog](catalog.md#browser-translation) |
 | `useFormattingLocale`, `useTimeZone` | Read the panel's locale for numbers and dates, and the request's time zone |
-| `useIsRequesting` | Reports whether an Inertia request is in flight |
-| `useUnsavedChanges` | Prompts before leaving a dirty form when the panel enables alerts |
+| `useIsWriting` | Reports whether a write is in flight, such as a save or an action |
+| `useUnsavedChanges` | Keeps the page of an [ended session](javascript-core.md#an-ended-session) while a form is dirty, and prompts before leaving the form when the panel enables alerts |
 | `useIsBelow` | Reports whether the window is narrower than a breakpoint |
 
 ## Toasts
@@ -192,6 +192,8 @@ export function showStockSaved(): Promise<void> {
     return toast({ status: 'success', title: 'Saved.' });
 }
 ```
+
+Give a toast an `id` to change it while it shows: another call with that `id` takes its place.
 
 In a translated application, put the message in your catalog. For a server write, let the panel show the [flashed notifications](flash-and-errors.md#flash-keys) in order. A second call to `toast` would repeat the message.
 

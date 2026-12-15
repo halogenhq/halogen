@@ -14,7 +14,7 @@ Before you write against Laravel for Go, read its guide for the version that the
 | Concern | Files |
 |---|---|
 | The panel and its settings | `panel.go`, `branding.go`, `sidebar.go`, `locale.go`, `icons.go`, `renderhook.go`, `panel_domain.go`, `panel_middleware.go`. `boot.go` gathers what keeps it from booting |
-| Requests | `stack.go`, the middleware and the session's lock; `routes.go`, every route; `share.go`, the shared props; `toasts.go`; `error_notifications.go`; `csp.go` |
+| Requests | `stack.go`, the middleware and the session's lock; `internal/panelsession`, which requests write the session; `routes.go`, every route; `share.go`, the shared props; `toasts.go`; `error_notifications.go`; `csp.go` |
 | Accounts | `login.go`, `password_reset.go`, `email_verification.go`, `account_pages.go`, `auth_options.go`. What a host configures is package `accounts`, the flows themselves `internal/accountflows` |
 | A resource | `resource.go`, its setters, policy and boot; `resource_*.go`, one file for each part; `resource_contract.go`, what the panel needs of it; `required_columns.go`; `store_resource.go` and `store.go`, records outside a model's table |
 | Its pages | `pages.go` and `page_view.go`, with `projection.go`, `states.go`, `options.go`, `option_form.go`, `summaries.go`, `list_groups.go`, `lazy_tables.go`, `scroll.go`, `editable_columns.go` and `reorderings.go` |
@@ -67,13 +67,18 @@ A resource that fails to boot is skipped by the checks that need it, so a test o
 
 The panel registers with `app.Bare` and composes its own stack, never the host's web group, whose Inertia middleware would disagree with the panel's on the asset version and answer every visit with a 409.
 
-1. The `Content-Security-Policy` header.
-2. The application's own `EncryptCookies` and `StartSession`, with the session's lock between them, which runs one request of a session at a time (D38). `Registrar.Middleware` hands the panel the application's `*laravel.Middleware`, whose `Web` it reads once the router asks for the routes, after the application's own changes. The framework has no public accessor for them (LG1).
-3. `auth.Session`, the locale, the panel's `inertia.Middleware` with its root view, shared props, version and error page, the panel on the context, the toasts' collector and the account flows' scope.
-4. The application's `ValidateCSRFToken`, inside Inertia, so that an expired page goes back with a toast. Last, the panel's `Middleware`.
+1. Compression (`internal/compression`), outermost, so that it takes what every other layer wrote: gzip for documents and JSON, and nothing for an image, a font, a CSV download or an event stream. A streamed response writes straight to the connection, past it.
+2. The `Content-Security-Policy` header.
+3. The application's own `EncryptCookies` and `StartSession`, with `panelsession.Write` between them, which runs one write of a session at a time under the session's lock (D38). `Registrar.Middleware` hands the panel the application's `*laravel.Middleware`, whose `Web` it reads once the router asks for the routes, after the application's own changes. The framework has no public accessor for them (LG1).
+4. `auth.Session`, and `panelsession.Ended`, which answers a write or a request that only reads the session with a `401` when nobody is logged in, so that the renderer can keep an unsaved form. It stands outside Inertia, whose error page would replace the form, and before the CSRF check, which an ended session fails. Then the locale, the panel's `inertia.Middleware` with its root view, shared props, version and error page, the panel on the context, the toasts' collector and the account flows' scope.
+5. The application's `ValidateCSRFToken`, inside Inertia, so that an expired page goes back with a toast. Last, the panel's `Middleware`.
+
+The panel's ability runs once per request and user, the first time that the route or a shared prop asks (`authorizeAccess`).
 
 Then `routes.go` groups the routes by guard: guests', signed in, and those of a member, who passed the panel's ability, the second factor and the verified email. With tenants, the resources and pages sit under the group that identifies the tenant.
 
+- A route that only reads the session registers through `reading(route)`: a read that answers JSON, an upload, a channel's authorization. A partial reload without `X-Halogen-Save-Session` and a Precognition request read on any route. The renderer sends the header with a write and with a visit that the user starts on the page, such as a filter's. A whole page writes, since it ages the flash. `panelsession.Start` saves nothing for a read, so it takes no toast and doesn't extend the session, and a handler that writes the session in one fails the request in tests and under `APP_DEBUG`. Code that may run in both asks `halogen.IsSessionReadOnly`.
+- A route that a guest uses registers through `open`, which leaves `panelsession.Ended` out: the login, the password reset, the second factor's challenge, the language, an extension's own. Under any other router a guest's write gets the `401`. The lists that `GuestAccess` opens go through `Ended.Opens`.
 - A route is named `halogen.<panel>.<slug>.<verb>` and composed with `Prefix` and `Name`. `routeParams` adds the tenant to a URL that you build.
 - The router refuses two patterns that are equally specific. Where `{record}/{child}` meets a fixed segment, the segment is a parameter that `routing.In` keeps to its value, as the option forms' routes do. A record's reads sit under its key, so no record's key can hide one.
 - A handler that a nested resource or a relation manager shares reads its pages through `pages.resolve(r)`.
@@ -129,7 +134,7 @@ An action is a host's type whose methods declare it (`Definition`, `Authorize`, 
 
 A page's props are a type of `internal/pages`, named after the contract's definition and rendered with `inertia.RenderPage`, or with `pages.Render` when some names are known only as the page renders, such as `widget:{name}` (LG22). A field is a type of `schema`, or an `*inertia.Prop` with `omitzero` where the prop is lazy, deferred, optional, once or live. It never repeats a shared prop, which it would replace.
 
-Props that read the same rows share one `sync.OnceValues`, so a partial reload of a badge reads no record. `share` leaves the user out until the panel admits them, since an error page shares the same props.
+Props that read the same rows share one `sync.OnceValues`, so a partial reload of a badge reads no record. A once prop's key is a hash of its contents, never a value of the process, so that every instance of a deploy agrees on it. `share` leaves the user out until the panel admits them, since an error page shares the same props.
 
 `halogen.NewNotification(title).Send(ctx)` adds a toast to the request's list, which the collector flashes as `toasts`. Never flash one yourself. Its words are a key of core's catalog, read in the request's locale. `go/lang/en.json` is CI's copy of it, and another locale's file belongs to the application, as The Forge's `resources/lang/halogen/vi.json` does.
 
@@ -137,7 +142,11 @@ Props that read the same rows share one `sync.OnceValues`, so a partial reload o
 
 `views/app.html` paints the panel's layout, or the login card, before the bundle runs, from the props that `layout.Of` reads. It preloads the chunks of the entry and of the first page from Vite's manifest (`Bundle.Preloads` in `internal/bundle`), prefetches those of the panel's other pages (`Bundle.Prefetches`), and writes the import map that gives every asset module the panel's one core, registry and framework.
 
-A `Renderer` returns its `RendererBundle`: an ID, its npm package, its built files and the stubs of the generators. `Check` refuses a bundle built for another schema version, which `version.json` records. The package itself serves the files under `/vendor/halogen-<id>/`. `react.React` does so on a route of its own: a browser that accepts Brotli gets the copy that the build wrote beside a file (`bundle.Brotli`), and any other file is compressed with gzip on the request. `conformance/http/assets/` holds what both editions answer there. Nothing in the module outside `react` and the examples names a UI framework, which `npm run neutrality:check` holds.
+A `Renderer` returns its `RendererBundle`: an ID, its npm package, its built files and the stubs of the generators. `Check` refuses a bundle built for another schema version, which `version.json` records. The package itself serves the files under `/vendor/halogen-<id>/`. `react.React` does so on a route of its own: a browser that accepts Brotli gets the copy that the build wrote beside a file (`bundle.Brotli`), and any other file is compressed with gzip on the request. Nothing in the module outside `react` and the examples names a UI framework, which `npm run neutrality:check` holds.
+
+The host's files that the panel's pages load from the public directory get routes too (`assets.ServePublic`): the theme, the stylesheets, and a public asset module with its chunks. The framework would serve them uncompressed and with no `Cache-Control`. Each is compressed with gzip once, and immutable at its content hash, or at its own name when that holds one. In debug mode a file is read again, and `assets.CurrentURL` gives the page its hash of the moment.
+
+Both kinds answer through `bundle.File`, and `conformance/http/assets/` holds what both editions answer.
 
 The panel's Inertia version is a hash of the bundle, its stylesheets, its theme and its asset modules.
 

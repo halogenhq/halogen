@@ -9,7 +9,7 @@ related:
   - shared/catalog
 ---
 
-A write reports its result through redirect flash or a JSON response. The page's validation errors and the API's problem details are separate representations.
+A write reports its result through redirect flash or a JSON response. The flash goes to the page that the write leads to, and a [request that only reads the session](renderer-contract.md#requests), such as a poll, leaves it there. The page's validation errors and the API's problem details are separate representations.
 
 ## Flash keys
 
@@ -52,7 +52,7 @@ Every error list in a `ValidationErrorResponse` contains at least one string. Re
 
 ## Precognition
 
-A validating request sends `Precognition: true`. `Precognition-Validate-Only` names fields separated by commas. Responses carry `Precognition: true`; successful validation returns `204` with `Precognition-Success: true`. Refused requests can still answer `403`, and invalid input answers `422` with the validation body above. Validation success doesn't mean a write occurred.
+A validating request sends `Precognition: true`. `Precognition-Validate-Only` names fields separated by commas. Responses carry `Precognition: true`; successful validation returns `204` with `Precognition-Success: true`. Refused requests can still answer `401` or `403`, and invalid input answers `422` with the validation body above. Validation success doesn't mean a write occurred.
 
 ## Conflicts and bulk outcomes
 
@@ -62,7 +62,7 @@ A stale browser save writes nothing. Its `conflict` flash supplies `theirs` and 
 
 ## Request errors
 
-A general JSON error is a closed `{"message":"…"}` object. A CSRF mismatch is `403` with `X-CSRF-Error: token-mismatch`. An Inertia visit receives a `303` back to its page with the translated `errors.expired` toast instead.
+A general JSON error is a closed `{"message":"…"}` object. A `401` says that nobody is logged in, as once the [session has ended](renderer-contract.md#requests). A write and a request that the page sends by itself get it, Inertia's among them. Its message isn't worded for the user. A CSRF mismatch is `403` with `X-CSRF-Error: token-mismatch`. An Inertia visit receives a `303` back to its page with the translated `errors.expired` toast instead.
 
 A failed page visit renders `Halogen/Error` with `error.status` and `error.message`. Network feedback and panel error-notification preferences determine transient feedback. Don't translate an authorization denial into an apparent successful save.
 

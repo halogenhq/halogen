@@ -327,7 +327,7 @@ func (d *Dashboard[U, F]) routes(route *routing.Router, panel *Panel[U]) {
 		name = "dashboards." + d.slug + "."
 		route.Get(d.path(), func(r *web.Request) *web.Response { return d.show(r, panel) }).Name("dashboards." + d.slug)
 	}
-	route.Get(d.path()+"/fields/{field}/options", func(r *web.Request) *web.Response { return d.options(r, panel) }).Name(name + "fields.options")
+	reading(route).Get(d.path()+"/fields/{field}/options", func(r *web.Request) *web.Response { return d.options(r, panel) }).Name(name + "fields.options")
 	route.Post(d.path()+"/actions/{action}", func(r *web.Request) *web.Response { return d.runAction(r, panel) }).
 		Name(name + "actions").Middleware(web.MiddlewareFunc(handlePrecognitiveRequests))
 }

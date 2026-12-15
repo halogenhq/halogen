@@ -186,7 +186,7 @@ function TenantSwitcher({ open, onVisit }: { open: boolean; onVisit: () => void 
     useEffect(() => {
         if (!open || loaded || fetching.current) return;
         fetching.current = true;
-        // A save in flight would race the reload for its flashed toast.
+        // The page that a save in flight lands on would replace what loads before it.
         void afterWrites().then(() =>
             router.reload({ only: ['tenants'], preserveErrors: true, onFinish: () => (fetching.current = false) }),
         );

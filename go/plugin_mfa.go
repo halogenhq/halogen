@@ -21,6 +21,7 @@ import (
 	"halogenhq.dev/halogen/internal/bind"
 	"halogenhq.dev/halogen/internal/names"
 	"halogenhq.dev/halogen/internal/pages"
+	"halogenhq.dev/halogen/internal/panelsession"
 	"halogenhq.dev/halogen/schema"
 )
 
@@ -194,10 +195,7 @@ func (p *Panel[U]) requireFactor(r *web.Request, path, key string) *web.Response
 	if r.ExpectsJSON() {
 		return web.Fail(web.Errorf(http.StatusForbidden, "%s", p.trans(r, key, nil)))
 	}
-	if r.Method == http.MethodGet && !r.IsPrefetch() {
-		r.Session().Put(p.intendedKey(), r.FullURL())
-	}
-	return web.Redirect(urls.To(r, p.path+path))
+	return panelsession.Detour(r, p.intendedKey(), web.Redirect(urls.To(r, p.path+path)))
 }
 
 type factorAnswer struct {
@@ -232,7 +230,7 @@ func (p *Panel[U]) challenge(r *web.Request) *web.Response {
 	logged := user != nil
 	var remember bool
 	if logged {
-		if err := auth.Authorize(r, p.access()); err != nil {
+		if err := p.authorizeAccess(r); err != nil {
 			return web.Fail(err)
 		}
 		if p.factorGate(r, user) != challengePath {

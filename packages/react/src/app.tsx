@@ -2,18 +2,19 @@ import {
     isObject,
     cspNonce,
     followPage,
+    followSession,
     hasToasts,
     isMember,
     isSafeUrl,
     refusalToast,
-    retryingLockedSession,
     subscribeToToasts,
-    trackRequests,
+    trackVisits,
     translator,
+    visitOptions,
     type SharedProps,
 } from '@halogenhq/core';
 import { defineHalogenElement, loadAssetModules, registeredElement } from '@halogenhq/core/registry';
-import { xhrHttpClient, type Page, type SharedPageProps } from '@inertiajs/core';
+import type { Page, SharedPageProps } from '@inertiajs/core';
 import { createInertiaApp, router } from '@inertiajs/react';
 import { useSyncExternalStore, type ComponentType } from 'react';
 import { Suspense } from '@/components/suspense';
@@ -23,7 +24,7 @@ import { lazyExport } from '@/lib/lazy';
 import { startChunks } from '@/lib/page-chunks';
 import { loadHostComponent } from '@/lib/registry';
 import { isHalogenPage, pages } from '@/lib/pages';
-import { toast } from '@/lib/toast';
+import { dismissToast, toast } from '@/lib/toast';
 import type { PageLayout } from '@/types';
 
 // `name` is such as `Halogen/Resources/Index`.
@@ -52,8 +53,9 @@ function followLocale({ detail: { page } }: { detail: { page: Page<SharedPagePro
     document.documentElement.dir = translations?.['layout.direction'] ?? 'ltr';
 }
 initializeAppearance();
-trackRequests();
+trackVisits();
 followPage();
+followSession({ show: toast, dismiss: dismissToast });
 router.on('navigate', followLocale);
 router.on('success', followLocale);
 // Every toast that the request sent, in its order, such as a save's and its hook's.
@@ -119,8 +121,8 @@ void createInertiaApp({
     },
     layout: (name, page) => (layoutOf(name, page as Page<SharedPageProps>) ? errorLayout : null),
     title: (title) => title,
-    http: retryingLockedSession(xhrHttpClient),
     strictMode: true,
+    defaults: { visitOptions },
     progress: { color: 'var(--primary)' },
     // The progress bar's and the error dialog's `<style>` elements, which the strict `style-src-elem` refuses without it.
     nonce: cspNonce,

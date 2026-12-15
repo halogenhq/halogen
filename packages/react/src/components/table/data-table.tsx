@@ -16,7 +16,7 @@ import type {
     TableQuery,
     TableSummaries,
 } from '@halogenhq/core';
-import { GROUP, groupParam, listsTableOrder, RECORD_PROPS } from '@halogenhq/core/table';
+import { GROUP, groupParam, listsTableOrder, opensDefaultView, RECORD_PROPS } from '@halogenhq/core/table';
 import { besideFrom, sidebarSide } from '@halogenhq/core/filters';
 import { router } from '@inertiajs/react';
 import { memo, use, useRef, useState, type ReactNode } from 'react';
@@ -240,6 +240,7 @@ function ListTable({
     if (reorderingOn && !reordering) setReordering(false);
     // The View page of the record that a row previews, in a modal, which stays mounted as it closes.
     const [preview, setPreview] = useState<{ key: string; open: boolean } | null>(null);
+    const views = embedded ? null : savedViews;
     const { loading, visit, visitOptions, sortBy, applyFilters, changeFilter, reset, searched, commitSearch } =
         useListQuery({
             resource,
@@ -247,6 +248,7 @@ function ListTable({
             query,
             records,
             searchCapped,
+            hasDefaultView: !!views && opensDefaultView(views.views),
             filters,
             tab,
             embedded,
@@ -309,7 +311,6 @@ function ListTable({
     const hasFilters = resource.table.filters.length > 0;
     const beside = hasFilters ? besideFrom(filtersLayout) : null;
     const filtersSide = beside ? sidebarSide(filtersLayout) : null;
-    const keepsViews = !!savedViews && !embedded;
     const filterProps = {
         table: resource.table,
         layout: filtersLayout,
@@ -409,7 +410,7 @@ function ListTable({
                 title={title}
                 onSort={sortBy}
                 onGroup={(group) => visit({ [GROUP]: groupParam(resource.table, group), page: undefined })}
-                savedViews={keepsViews ? savedViews : null}
+                savedViews={views}
                 url={url}
                 onApplyView={(view) => router.visit(view, visitOptions)}
                 searched={searched}
@@ -464,7 +465,7 @@ function ListTable({
             ref={list}
             resource={resource}
             embedded={!!embedded}
-            savedViews={keepsViews ? savedViews : null}
+            savedViews={views}
             url={url}
             onLayout={setLayout}
             tab={tab}

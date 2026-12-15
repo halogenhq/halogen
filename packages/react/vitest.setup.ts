@@ -1,4 +1,4 @@
-import { followPage, trackRequests } from '@halogenhq/core';
+import { followPage, trackVisits } from '@halogenhq/core';
 import { configure } from '@testing-library/react';
 import { afterEach, inject, vi } from 'vitest';
 import translations from '@halogenhq/core/lang/en.json';
@@ -8,7 +8,7 @@ declare global {
 }
 
 // What the app's entry starts before Inertia, which the components' writes and toasts read.
-trackRequests();
+trackVisits();
 followPage();
 
 // A component's first lazy chunk can take past Testing Library's one second to load on a busy CI runner.

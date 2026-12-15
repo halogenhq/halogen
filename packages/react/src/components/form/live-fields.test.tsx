@@ -196,17 +196,17 @@ describe('a live field', () => {
         expect(post.mock.calls[0][1]).toMatchObject({ venue: 'Toong', capacity: 120 });
     });
 
-    it('saves once the reloads in flight have finished', () => {
+    it('saves once the visit in flight has finished', () => {
         const form = renderForm();
         const post = vi.spyOn(router, 'post').mockImplementation(() => {});
-        const reload = (name: 'start' | 'finish') =>
+        const visit = (name: 'start' | 'finish') =>
             act(() => {
                 document.dispatchEvent(new CustomEvent(`inertia:${name}`, { detail: { visit: { method: 'get' } } }));
             });
-        reload('start');
+        visit('start');
         act(() => form.store.submit('post', '/admin/meetups'));
-        expect(post, 'the save waits for the reload').not.toHaveBeenCalled();
-        reload('finish');
+        expect(post, 'the save waits for the visit').not.toHaveBeenCalled();
+        visit('finish');
         expect(post).toHaveBeenCalledOnce();
     });
 

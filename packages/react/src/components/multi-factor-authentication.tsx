@@ -232,7 +232,7 @@ function AppAuthentication({ base, app }: { base: string; app: AppAuthentication
 // The dialog asks for the new secret as it opens, which never enters the page's props.
 function AppSetUp({ base, length, onDone }: { base: string; length: number; onDone: () => void }) {
     const t = useTranslator();
-    const { data: secret, error } = useJson<AppAuthenticationSecret>(`${base}/app/create`, { background: false });
+    const { data: secret, error } = useJson<AppAuthenticationSecret>(`${base}/app/create`);
     const failed = error !== undefined;
 
     return (
@@ -445,9 +445,7 @@ function AddPasskey({ base, onDone }: { base: string; onDone: () => void }) {
     const add = async () => {
         setPending(true);
         try {
-            const options = await getJson<Parameters<typeof createPasskey>[0]>(`${base}/passkeys/create`, {
-                background: false,
-            });
+            const options = await getJson<Parameters<typeof createPasskey>[0]>(`${base}/passkeys/create`);
             const credential = await createPasskey(options);
             if (!credential) {
                 void toast({ status: 'danger', title: t('auth.multi_factor.passkey.failed') });

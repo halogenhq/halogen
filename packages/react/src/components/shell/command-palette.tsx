@@ -1,4 +1,4 @@
-import { storageOwnerKey, type Translator, isPanelUrl } from '@halogenhq/core';
+import { rememberedUrl, storageOwnerKey, type Translator, isPanelUrl } from '@halogenhq/core';
 import { RECORD_MODAL_VISIT, recordModalUrl } from '@halogenhq/core/record-modal';
 import { router, usePage } from '@inertiajs/react';
 import { CommandInput, CommandStatus, type ListFilter } from '@ui-sdk/react/command';
@@ -99,7 +99,7 @@ export function CommandPalette({ open, onOpenChange, onShowShortcuts }: Props) {
     const visit = (url: string, newTab = false) =>
         select(() => {
             if (newTab) window.open(url, '_blank', 'noopener,noreferrer');
-            else if (isPanelUrl(url, panel.path)) router.visit(url);
+            else if (isPanelUrl(url, panel.path)) router.visit(rememberedUrl({ auth, panel }, url));
             else window.location.assign(url);
         });
     // A simple resource's list opens its create modal over itself, keeping its query, rather than loading again.

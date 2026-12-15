@@ -134,7 +134,7 @@ func (pg *Page[D, U]) partRoutes(p *Panel[U], route *routing.Router) {
 		return
 	}
 	route.Post(path+"/form-actions/{action}", func(r *web.Request) *web.Response { return pg.formAction(p, r) }).Name(name + ".form-actions")
-	route.Post(path+"/form-state", pg.formState).Name(name + ".form-state").Middleware(precognitionThrottle)
+	reading(route).Post(path+"/form-state", pg.formState).Name(name + ".form-state").Middleware(precognitionThrottle)
 }
 
 func (pg *Page[D, U]) submitter(ctx context.Context) (schema.Operation, error) {

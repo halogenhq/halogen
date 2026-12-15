@@ -1,6 +1,6 @@
 import '@halogenhq/core/fonts.css';
 import '@/css/app.css';
-import { followPage, trackRequests } from '@halogenhq/core';
+import { followPage, trackVisits } from '@halogenhq/core';
 import { createInertiaApp, http, router } from '@inertiajs/react';
 import { useEffect, type ReactNode } from 'react';
 import { previewClient, type DocsPreview } from './client';
@@ -44,7 +44,7 @@ const scene = await load();
 
 router.on('before', () => false);
 http.setClient(previewClient(scene));
-trackRequests();
+trackVisits();
 followPage();
 const { url, props } = scenePage(scene);
 

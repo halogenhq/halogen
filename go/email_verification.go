@@ -16,6 +16,7 @@ import (
 	"go.laravel.com/web"
 
 	"halogenhq.dev/halogen/internal/pages"
+	"halogenhq.dev/halogen/internal/panelsession"
 	"halogenhq.dev/halogen/schema"
 )
 
@@ -77,7 +78,7 @@ func (p *Panel[U]) emailVerificationRoutes(signedIn *routing.Router) *routing.Ro
 func (p *Panel[U]) requireVerifiedEmail(r *web.Request, next web.Next) *web.Response {
 	if user := auth.User[U](r); user == nil || isVerified(user) {
 		// A profile's save that kept the address verified needs no link.
-		if r.HasSession() && r.Session().Has(sendLinkKey) {
+		if r.HasSession() && !panelsession.IsReadOnly(r) && r.Session().Has(sendLinkKey) {
 			r.Session().Forget(sendLinkKey)
 		}
 		return next(r)
@@ -85,11 +86,8 @@ func (p *Panel[U]) requireVerifiedEmail(r *web.Request, next web.Next) *web.Resp
 	if r.ExpectsJSON() {
 		return web.Fail(&web.Error{Status: http.StatusForbidden, Message: p.trans(r, "auth.email_verification.unverified", nil)})
 	}
-	if r.Method == http.MethodGet && !r.IsPrefetch() && r.HasSession() {
-		r.Session().Put(p.intendedKey(), r.FullURL())
-	}
 
-	return web.Redirect(p.emailVerificationURL(r))
+	return panelsession.Detour(r, p.intendedKey(), web.Redirect(p.emailVerificationURL(r)))
 }
 
 func (p *Panel[U]) showEmailVerificationPrompt(r *web.Request) *web.Response {

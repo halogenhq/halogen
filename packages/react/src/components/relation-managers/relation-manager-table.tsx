@@ -75,7 +75,6 @@ function ManagerTable({ name, owner, record, readOnly, heading, table }: Props &
         try {
             const form = await getJson<Opened>(relatedUrl(related), {
                 params: viewing ? { operation: 'view' } : {},
-                background: false,
             });
             setOpened({ ...form, action, readOnly: viewing });
         } catch {

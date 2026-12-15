@@ -1,13 +1,20 @@
 // A live record form (S-CA-01, S-CA-05, S-CA-06, D55): the edit page's `record` prop is live on the record's channel,
 // and each save that another browser makes reloads it alone, so that the user's projection and policy still run on
 // the server, and the form merges it field by field.
-import type { FormStore, FormValues, PresenceMember, ResourceRecord } from '@halogenhq/core';
+import {
+    RECORDS_CHANGED,
+    yieldToWrites,
+    type FormStore,
+    type FormValues,
+    type PresenceMember,
+    type RecordsChanged,
+    type ResourceRecord,
+} from '@halogenhq/core';
 import { router } from '@inertiajs/react';
 import { useEffect, useRef, useState } from 'react';
 import type { Presence } from '@/hooks/use-field-focus';
 import { useFormSelector } from '@/hooks/use-form-store';
-import { RECORDS_CHANGED, type RecordsChanged } from '@halogenhq/core';
-import { useIsRequesting } from '@/lib/writes';
+import { useIsWriting } from '@/lib/writes';
 
 // The last write that another user made of the record.
 export type RecordChange = {
@@ -16,13 +23,14 @@ export type RecordChange = {
     deleted: boolean;
 };
 
-// The form holds back the reload that Inertia would make, and reloads the record itself once no request of the page's
-// is in flight, from the values it has as the reload begins, so that the text typed while it runs stays. A deleted
-// record isn't reloaded, nor is any other prop of its page from then on.
+// The form holds back the reload that Inertia would make, and reloads the record itself once no write is in flight, from
+// the values it has as the reload begins, so that the text typed while it runs stays. A write that overtakes the reload
+// may save over the version it read, so the reload starts again after it. A deleted record isn't reloaded, nor is any
+// other prop of its page from then on.
 export function useLiveRecord(store: FormStore, resource: string, presence: Presence): RecordChange | null {
     const [change, setChange] = useState<RecordChange | null>(null);
     const [stale, setStale] = useState(false);
-    const requesting = useIsRequesting();
+    const writing = useIsWriting();
     const members = useRef(presence);
     const gone = useRef(false);
     useEffect(() => {
@@ -58,20 +66,23 @@ export function useLiveRecord(store: FormStore, resource: string, presence: Pres
     }, [merges]);
 
     useEffect(() => {
-        if (!stale || requesting || processing) return;
+        if (!stale || writing || processing) return;
         setStale(false);
         let snapshot: FormValues = {};
-        router.reload({
-            only: ['record'],
-            onStart: () => {
-                snapshot = store.getSnapshot().values;
-            },
-            onSuccess: (page) => {
-                const record = (page.props as { record?: ResourceRecord }).record;
-                if (record) store.mergeRecord(record, snapshot);
-            },
-        });
-    }, [store, stale, requesting, processing]);
+        router.reload(
+            yieldToWrites({
+                only: ['record'],
+                onStart: () => {
+                    snapshot = store.getSnapshot().values;
+                },
+                onSuccess: (page) => {
+                    const record = (page.props as { record?: ResourceRecord }).record;
+                    if (record) store.mergeRecord(record, snapshot);
+                },
+                onCancel: () => setStale(true),
+            }),
+        );
+    }, [store, stale, writing, processing]);
 
     return change;
 }

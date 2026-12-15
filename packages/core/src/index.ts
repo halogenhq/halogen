@@ -40,6 +40,7 @@ export {
     removeStorage,
     forgetUserStorage,
 } from './user-storage';
+export { rememberedQuery, rememberQuery, rememberedUrl, subscribeToRememberedQueries } from './remembered-query';
 export { cspNonce } from './csp';
 export { isPanelUrl, isSafeUrl, pathOf } from './url';
 export { openDatabaseNotifications } from './toast';
@@ -134,20 +135,23 @@ export {
 } from './toast';
 export { CSS_HOOKS, HOOK_STATE, CHART_LABELS_HOOK, type CssHook } from './css-hooks';
 export { UNDO_ACTION, undoUrl, forgetUndo } from './undo';
+export { endSession, followSession, holdUnsavedForm } from './session-ended';
 export { MAX_WIDTHS, fieldWidth } from './width';
 export {
-    trackRequests,
-    retryingLockedSession,
+    visitOptions,
+    trackVisits,
     isWriting,
-    isRequesting,
-    subscribeToRequests,
+    isVisiting,
+    subscribeToVisits,
     afterWrites,
-    afterRequests,
+    afterVisits,
+    yieldToWrites,
     withRecordPatch,
     withRecordsPatch,
     withRecordOrder,
     failed,
     requestJson,
+    isUnauthenticated,
     errorMessage,
     fieldErrors,
 } from './writes';

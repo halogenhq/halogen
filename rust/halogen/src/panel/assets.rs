@@ -1,11 +1,13 @@
 use std::borrow::Cow;
 
 use laravel::config::Config;
+use laravel::config::app::App;
 
 use super::{AnyPanel, Panel};
 use crate::PanelUser;
 use crate::panel_id::PanelId;
 use crate::plugin::{AssetModule, Stylesheet};
+use crate::public_file::PublicFile;
 use crate::render_hook::{HookComponent, HookRegistration, RegisteredHook};
 use crate::schema::{self, RenderHook};
 
@@ -53,10 +55,10 @@ impl<U: PanelUser, I: PanelId> Panel<U, I> {
     /// registry.
     ///
     /// The module's file is in the application's `public` directory, with the Vite manifest of its
-    /// build beside it, whose hash the page loads it with, as `?id=`, and which a deploy that changes
-    /// it or a chunk reloads the open pages for. A
-    /// [`Plugin`] embeds its bundle with [`AssetModule::embedded`] instead, and lists what its module
-    /// registers, which its boot checks:
+    /// build beside it. The page loads it at its content hash, as `?id=`, and the panel serves it and
+    /// its chunks compressed, for the browser to keep for good. A deploy that changes it or a chunk
+    /// reloads the open pages. A [`Plugin`] embeds its bundle with [`AssetModule::embedded`] instead,
+    /// and lists what its module registers, which its boot checks:
     /// `AssetModule::embedded::<CustomElements>("redirects", laravel::embed!("dist"), "redirects.js").components(["RedirectsNotice"])`.
     ///
     /// The panel fails to boot when the module's file isn't in the public directory or the bundle, or
@@ -78,7 +80,7 @@ impl<U: PanelUser, I: PanelId> Panel<U, I> {
     /// Links the stylesheet at `url` from every page, after Halogen's own stylesheet, so that its
     /// rules win over the panel's at equal specificity, as Filament's `Panel::assets` does with a
     /// `Css` asset: a path of the public directory, such as `/build/print.css`, which the page loads
-    /// at its content hash, or a URL on another origin, such as a web font's, which the panel's
+    /// at its content hash and the panel serves compressed, as its [`theme`](Self::theme), or a URL on another origin, such as a web font's, which the panel's
     /// [`content_security_policy`](Self::content_security_policy) must allow in `style-src`. A
     /// plugin's stylesheets come with its asset module ([`AssetModule::stylesheets`]).
     ///
@@ -155,6 +157,19 @@ pub(crate) fn problems<U: PanelUser>(panel: &AnyPanel<U>, config: Option<&Config
         );
     }
     problems
+}
+
+// The theme, the stylesheets and the asset modules with their chunks, which the panel's own routes serve.
+pub(crate) fn public_files<U: PanelUser>(panel: &AnyPanel<U>, app: &App) -> Vec<PublicFile> {
+    let stylesheets = panel.stylesheets();
+    panel
+        .branding
+        .host_theme
+        .iter()
+        .chain(stylesheets.iter().filter_map(Stylesheet::public))
+        .cloned()
+        .chain(panel.loaded_modules().flat_map(|module| module.public_files(app)))
+        .collect()
 }
 
 fn manifest_problems<U: PanelUser>(panel: &AnyPanel<U>) -> Vec<String> {

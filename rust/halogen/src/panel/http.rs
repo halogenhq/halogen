@@ -157,7 +157,8 @@ impl<U: Send + Sync + 'static, I: PanelId> Panel<U, I> {
 impl<U: PanelUser, I: PanelId> Panel<U, I> {
     /// Adds middleware to every route of the panel, its login page included. It runs after
     /// Halogen's own, inside the session, the locale, Inertia, the CSRF check and the Content Security
-    /// Policy, so it can read the request's nonce with `laravel::view::csp_nonce()`.
+    /// Policy, so it can read the request's nonce with `laravel::view::csp_nonce()`. One that writes
+    /// the session asks [`is_session_read_only`](crate::is_session_read_only) first.
     pub fn middleware(mut self, middleware: impl IntoMiddleware) -> Self {
         self.http.middleware.append(middleware);
         self
@@ -234,7 +235,8 @@ impl<U: PanelUser, I: PanelId> Panel<U, I> {
     }
 
     /// Adds middleware to the routes of logged-in users, which runs after the panel lets the user
-    /// in.
+    /// in. One that writes the session asks
+    /// [`is_session_read_only`](crate::is_session_read_only) first.
     pub fn auth_middleware(mut self, middleware: impl IntoMiddleware) -> Self {
         self.http.auth_middleware.append(middleware);
         self
@@ -249,16 +251,20 @@ impl<U: PanelUser, I: PanelId> Panel<U, I> {
         self
     }
 
-    /// Holds the lock that runs one request of a session at a time for at most `lock`, rather than
-    /// 10 seconds, as in `.session_lock(30.seconds())`: a request that runs longer lets the next
-    /// request of its session in.
+    /// Holds the lock that runs one write of a session at a time for at most `lock`, rather than 10
+    /// seconds, as in `.session_lock(30.seconds())`: a write that runs longer lets the next one of its
+    /// session in.
     ///
-    /// The panel's requests hold the lock as Laravel's `Route::block()` does, from before the session is
-    /// read until after it is written back, so that of two requests of one session, such as a save and
-    /// the poll of a list, the second reads what the first wrote rather than writing back what it read
-    /// before. The lock lives in the default cache store, which every process of the application must
-    /// share: the `memory` store's locks hold within one process, and the `discard` store's never do.
-    /// The `cookie` session driver keeps the session in the browser, so its requests take no lock.
+    /// The panel's writes and the visits that the user makes, to a page or on it, as a filter's is, hold
+    /// the lock as Laravel's `Route::block()` does, from before the session is read until after it is
+    /// written back, so that of two that overlap, the second reads what the first wrote rather than
+    /// writing back what it read before. A request that only reads the session, such as a poll or a
+    /// deferred prop's, takes no lock and writes nothing back, so it neither waits nor extends the
+    /// session's lifetime ([`is_session_read_only`](crate::is_session_read_only)).
+    ///
+    /// The lock lives in the default cache store, which every process of the application must share:
+    /// the `memory` store's locks hold within one process, and the `discard` store's never do. The
+    /// `cookie` session driver keeps the session in the browser, so its requests take no lock.
     ///
     /// # Panics
     ///
@@ -275,19 +281,19 @@ impl<U: PanelUser, I: PanelId> Panel<U, I> {
         self
     }
 
-    /// Lets a request wait at most `wait` for the lock that another request of its session holds,
-    /// rather than 10 seconds, as in `.session_lock_wait(5.seconds())`. A request that doesn't get it
-    /// in time answers `423 Locked` with `Retry-After: 1`, after which the renderer sends a visit once
-    /// more. A wait of zero, or a negative one, answers at once.
+    /// Lets a write wait at most `wait` for the lock that another write of its session holds, rather
+    /// than 10 seconds, as in `.session_lock_wait(5.seconds())`. A write that doesn't get it in time
+    /// answers `423 Locked` with `Retry-After: 1`, and the page says so in a toast. A wait of zero, or a
+    /// negative one, answers at once.
     pub fn session_lock_wait(mut self, wait: impl Into<ZonedDateTimeArithmetic>) -> Self {
         self.checks.sets("session_lock_wait");
         self.http.session_lock.get_or_insert_default().wait = crate::time::exact(wait);
         self
     }
 
-    /// Lets the requests of one session overlap, as they do outside the panel: each writes back the
-    /// whole session it read, so of two that overlap, the one that ends last undoes what the other
-    /// wrote, such as a save's toast or a logout.
+    /// Lets the writes of one session overlap, as they do outside the panel: each writes back the whole
+    /// session it read, so of two that overlap, the one that ends last undoes what the other wrote, such
+    /// as a save's toast or a logout.
     pub fn without_session_lock(mut self) -> Self {
         self.checks.sets("without_session_lock");
         self.http.session_lock = None;

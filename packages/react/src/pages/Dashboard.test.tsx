@@ -3,7 +3,7 @@ import type { DashboardProps, Form, SharedProps } from '@halogenhq/core';
 import { router, usePage } from '@inertiajs/react';
 import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import type { ReactNode } from 'react';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi, type MockInstance } from 'vitest';
 import translations from '@halogenhq/core/lang/en.json';
 import { DashboardFiltersLoading } from '@/components/widgets/dashboard-filters-loading';
 import Dashboard from '@/pages/Dashboard';
@@ -54,6 +54,52 @@ describe('a dashboard in a cluster', () => {
             { title: 'Insights', href: 'http://localhost/admin/insights' },
             { title: 'Metrics', href: undefined },
         ]);
+    });
+});
+
+describe("a dashboard's remembered filters", () => {
+    const KEY = 'halogen:dashboard:7:/admin';
+    const RANGE = 'filters%5Brange%5D=30';
+    let visit: MockInstance<typeof router.visit>;
+    beforeEach(() => {
+        visit = vi.spyOn(router, 'visit').mockImplementation(() => {});
+    });
+    afterEach(() => {
+        visit.mockRestore();
+        localStorage.clear();
+        window.history.replaceState(null, '', '/');
+    });
+
+    function draw(url: string, dashboard: object, filterErrors?: Record<string, string>) {
+        window.history.replaceState(null, '', url);
+        vi.mocked(usePage).mockReturnValue({
+            url,
+            props: { panel: { path: '/admin', locale: 'en' }, auth: { user: { id: 7 } }, translations },
+        } as unknown as ReturnType<typeof usePage>);
+        const props = { dashboard: { title: 'Home', url: '/admin', widgets: [], ...dashboard }, filterErrors };
+        render(<Dashboard {...(props as unknown as DashboardProps)} />);
+    }
+
+    it('are what it last showed, which a link carries and a redirect to the bare page returns to', () => {
+        draw(`/admin?${RANGE}&range=ignored`, { persistFilters: true });
+        expect(visit).not.toHaveBeenCalled();
+        expect(localStorage.getItem(KEY)).toBe(RANGE);
+        cleanup();
+
+        draw('/admin', { persistFilters: true });
+        expect(visit.mock.calls.map(([url]) => url)).toEqual([`/admin?${RANGE}`]);
+        expect(localStorage.getItem(KEY)).toBe(RANGE);
+    });
+
+    it('leave out the ones that failed, and are none of a dashboard that keeps none', () => {
+        localStorage.setItem(KEY, RANGE);
+        draw('/admin?filters%5Brange%5D=never', { persistFilters: true }, { range: 'Pick a range.' });
+        expect(localStorage.getItem(KEY)).toBe(RANGE);
+        cleanup();
+
+        draw('/admin', {});
+        expect(visit).not.toHaveBeenCalled();
+        expect(localStorage.getItem(KEY)).toBeNull();
     });
 });
 

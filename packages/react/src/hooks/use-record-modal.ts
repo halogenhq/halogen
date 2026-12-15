@@ -1,7 +1,9 @@
 import {
     describeError,
+    endSession,
     errorMessage,
     fieldErrors,
+    isUnauthenticated,
     type ActionModal,
     type FormValues,
     type Notification,
@@ -57,6 +59,7 @@ export function useRecordModal({
     const fail = useEffectEvent((failure: unknown) => {
         const errors = fieldErrors(failure);
         if (errors && onInvalid) onInvalid(errors);
+        else if (isUnauthenticated(failure)) endSession();
         else void toast(refusal(t, failure));
         onFailed();
     });

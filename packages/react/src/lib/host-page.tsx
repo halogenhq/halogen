@@ -17,7 +17,7 @@ import { pages } from '@/lib/pages';
 import type { CustomPage } from '@/lib/registry';
 import type { PageLayout } from '@/types';
 
-type HostPage = ComponentType<never> & { layout: (props: never) => PageLayout };
+type HostPage = ComponentType<any> & { layout: (props: any) => PageLayout };
 
 // A stable wrapper keeps a host page mounted across visits.
 const hostPages = new Map<string, HostPage>();
@@ -67,7 +67,7 @@ const hostLayout =
 
 export async function hostPage(name: string): Promise<ComponentType> {
     const made = hostPages.get(name);
-    if (made) return made as ComponentType;
+    if (made) return made;
     let wrapper: HostPage;
     if (registeredElement(name)) {
         wrapper = Object.assign(
@@ -98,7 +98,7 @@ export async function hostPage(name: string): Promise<ComponentType> {
         );
     }
     hostPages.set(name, wrapper);
-    return wrapper as ComponentType;
+    return wrapper;
 }
 
 async function missingPage(name: string, isBroken: boolean): Promise<ComponentType> {

@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import type { Action, RenderHookProps } from '@halogenhq/core';
+import { visitOptions, type Action, type RenderHookProps } from '@halogenhq/core';
 import { registerHalogenComponent, registerHalogenPage } from '@halogenhq/core/registry';
 import type { Page, SharedPageProps } from '@inertiajs/core';
 import { createInertiaApp, router, usePage } from '@inertiajs/react';
@@ -26,8 +26,12 @@ vi.mock('@halogenhq/core', async (original) => {
     const core = await original<typeof import('@halogenhq/core')>();
     return {
         ...core,
-        trackRequests: () => (boot.push('trackRequests'), core.trackRequests()),
+        trackVisits: () => (boot.push('trackVisits'), core.trackVisits()),
         followPage: () => (boot.push('followPage'), core.followPage()),
+        followSession: (toasts: Parameters<typeof core.followSession>[0]) => (
+            boot.push('followSession'),
+            core.followSession(toasts)
+        ),
     };
 });
 
@@ -37,12 +41,18 @@ type Resolve = (
 ) => Promise<ComponentType & { layout: (props: unknown) => PageLayout | PageLayout[1] }>;
 let resolve: Resolve;
 let defaultLayout: (name: string, page: unknown) => ComponentType | null | undefined;
+let defaults: unknown;
 
 beforeAll(async () => {
     await import('@/app');
-    ({ resolve, layout: defaultLayout } = vi.mocked(createInertiaApp).mock.calls[0][0] as unknown as {
+    ({
+        resolve,
+        layout: defaultLayout,
+        defaults,
+    } = vi.mocked(createInertiaApp).mock.calls[0][0] as unknown as {
         resolve: Resolve;
         layout: typeof defaultLayout;
+        defaults: unknown;
     });
 });
 
@@ -100,8 +110,12 @@ afterEach(() => {
 });
 
 describe('the app', () => {
-    it('counts the requests and follows the page before Inertia starts', () => {
-        expect(boot).toEqual(['trackRequests', 'followPage', 'createInertiaApp']);
+    it('counts the visits and follows the page and the session before Inertia starts', () => {
+        expect(boot).toEqual(['trackVisits', 'followPage', 'followSession', 'createInertiaApp']);
+    });
+
+    it("sends core's headers with each visit", () => {
+        expect(defaults).toEqual({ visitOptions });
     });
 });
 

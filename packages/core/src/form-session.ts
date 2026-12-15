@@ -27,7 +27,16 @@ import type { Translator } from './i18n';
 import { sameItems, sameValues } from './json';
 import { keepLast } from './keep-last';
 import { rememberDraft, restoreDraft } from './remember';
-import { errorMessage, failed, isRequesting, isWriting, requestJson, subscribeToRequests } from './writes';
+import { endSession } from './session-ended';
+import {
+    errorMessage,
+    failed,
+    isUnauthenticated,
+    isVisiting,
+    isWriting,
+    requestJson,
+    subscribeToVisits,
+} from './writes';
 import type {
     Component,
     Conflict,
@@ -130,7 +139,7 @@ export function createFormSession(initial: FormSessionOptions): FormSession {
     // request sent before names the items by where they were.
     let moves: { edit: number; list: string; from: number[] }[] = [];
     let following = followers(fieldsOf(), values);
-    // A save that waits for the save it merged, or for the live changes, validations, actions and requests before it.
+    // A save that waits for the save it merged, or for the live changes, validations, actions and visits before it.
     let resubmit: Submission | null = null;
     let last: Submission | null = null;
     let defaultsSet = false;
@@ -167,7 +176,7 @@ export function createFormSession(initial: FormSessionOptions): FormSession {
             asking === 0 &&
             !validating &&
             runningAction === null &&
-            !isRequesting()
+            !isVisiting()
         ) {
             const submission = resubmit;
             resubmit = null;
@@ -283,6 +292,15 @@ export function createFormSession(initial: FormSessionOptions): FormSession {
         emit();
     };
 
+    const tellRefusal = (refusal: unknown) =>
+        options.notify({ status: 'danger', title: errorMessage(refusal) ?? options.t('errors.error') });
+
+    // The renderer tells of the network's failures itself.
+    const tellFailure = (failure: unknown) => {
+        if (isUnauthenticated(failure)) endSession();
+        else if (failure instanceof HttpResponseError) tellRefusal(failure);
+    };
+
     const sendChange = () => {
         const { live } = options;
         const name = changed;
@@ -300,8 +318,7 @@ export function createFormSession(initial: FormSessionOptions): FormSession {
                 if (request === latest) applyPatch(patch, sent);
             })
             .catch((failure: unknown) => {
-                if (request !== latest || !(failure instanceof HttpResponseError)) return;
-                options.notify({ status: 'danger', title: errorMessage(failure) ?? options.t('errors.error') });
+                if (request === latest) tellFailure(failure);
             })
             .finally(() => {
                 asking--;
@@ -377,7 +394,7 @@ export function createFormSession(initial: FormSessionOptions): FormSession {
             });
             return;
         }
-        // A save that runs would race the action for the session, as a live change would.
+        // The record that a running save lands with would replace the values that the action sets.
         if (!actions || runningAction || isWriting() || processing) return;
         const state = actions.states[action.name];
         if (!state || state.disabled) return;
@@ -394,10 +411,7 @@ export function createFormSession(initial: FormSessionOptions): FormSession {
                 if (result.notification) options.notify(result.notification);
                 if (result.redirect) router.visit(result.redirect);
             })
-            .catch((failure: unknown) => {
-                if (!(failure instanceof HttpResponseError)) return;
-                options.notify({ status: 'danger', title: errorMessage(failure) ?? options.t('errors.error') });
-            })
+            .catch(tellFailure)
             .finally(() => {
                 // The patch has applied, so a save that waited for the action sends the values it set.
                 runningAction = null;
@@ -454,10 +468,9 @@ export function createFormSession(initial: FormSessionOptions): FormSession {
     const send = (submission: Submission) => {
         const { method, url, options: visit, wrap, only } = submission;
         if (uploads > 0) return;
-        // A live change that waits or waits for its answer goes first, and so does a validation and any other request
-        // in flight, such as the badges that the page reloads as a save lands on it (see `isRequesting`). A form
-        // action's request counts as answered before its patch applies, so the save waits for the action itself.
-        if (flush() || changed !== null || asking > 0 || validating || runningAction !== null || isRequesting()) {
+        // A live change that waits or waits for its answer goes first, as the save sends the values it sets, and so do a
+        // validation, whose errors would land over the save's, a form action, and a visit in flight (`isVisiting`).
+        if (flush() || changed !== null || asking > 0 || validating || runningAction !== null || isVisiting()) {
             resubmit = submission;
             return;
         }
@@ -525,10 +538,9 @@ export function createFormSession(initial: FormSessionOptions): FormSession {
     // A validation that the server refuses rather than answers, such as a policy's denial or a locked record's 409,
     // shows its message, where Precognition would otherwise throw it.
     const refusals = (): ValidationConfig => {
-        const refused = (response: { data: unknown }) =>
-            options.notify({ status: 'danger', title: errorMessage(response.data) ?? options.t('errors.error') });
+        const refused = (response: { data: unknown }) => tellRefusal(response.data);
         return {
-            onUnauthorized: refused,
+            onUnauthorized: () => endSession(),
             onForbidden: refused,
             onNotFound: refused,
             onConflict: refused,
@@ -597,6 +609,7 @@ export function createFormSession(initial: FormSessionOptions): FormSession {
                 preserveScroll: true,
                 onSuccess: (page) => finish(failed(page) ? 'failed' : 'saved'),
                 onError: () => finish('failed'),
+                onHttpException: () => finish('failed'),
                 onNetworkError: () => {
                     finish('failed');
                     return false;
@@ -706,7 +719,7 @@ export function createFormSession(initial: FormSessionOptions): FormSession {
     const subscribe = (listener: () => void) => {
         listeners.add(listener);
         if (listeners.size === 1) {
-            const stops = [subscribeToRequests(pump)];
+            const stops = [subscribeToVisits(pump)];
             if (options.draftKey !== undefined) stops.push(followPage());
             stopFollowing = () => {
                 for (const stop of stops) stop();

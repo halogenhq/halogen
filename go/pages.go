@@ -22,7 +22,6 @@ import (
 	"go.laravel.com/web"
 
 	"halogenhq.dev/halogen/internal/bind"
-	"halogenhq.dev/halogen/internal/bundle"
 	"halogenhq.dev/halogen/internal/optional"
 	"halogenhq.dev/halogen/internal/pages"
 	"halogenhq.dev/halogen/internal/upload"
@@ -840,12 +839,12 @@ func (pg *resourcePages[U]) recordSchemaProp(r *web.Request, record any) (*inert
 
 func (p *Panel[U]) onceSchema(declared schema.Resource) (*inertia.Prop, error) {
 	p.broadcasting.liveTable(&declared.Table)
-	encoded, err := json.Marshal(declared, json.Deterministic(true))
+	key, err := onceKey("schema."+declared.Slug, declared)
 	if err != nil {
 		return nil, err
 	}
 
-	return inertia.Once(declared).As("halogen.schema." + declared.Slug + "." + bundle.ContentHash(encoded)), nil
+	return inertia.Once(declared).As(key), nil
 }
 
 func (pg *resourcePages[U]) writes(r *web.Request, record any, ability schema.RecordAbility) (anyResource, error) {

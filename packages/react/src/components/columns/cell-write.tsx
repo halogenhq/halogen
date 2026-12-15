@@ -1,4 +1,4 @@
-import { afterRequests, resourceCacheTag, withRecordPatch, type Column, type Records } from '@halogenhq/core';
+import { afterVisits, resourceCacheTag, withRecordPatch, type Column, type Records } from '@halogenhq/core';
 import type { FormDataConvertible } from '@inertiajs/core';
 import { router } from '@inertiajs/react';
 import { useState, type ReactNode } from 'react';
@@ -19,11 +19,11 @@ export type CellEdit = {
     only?: string[];
 };
 
-// Waits for the requests in flight, as every write does (see `isRequesting`), then shows the value at once, unless the
-// column is `withoutOptimistic`, and rolls it back when the server refuses it.
+// Waits for a write or a visit in flight, as every write does (see `afterVisits`), then shows the value at once, unless
+// the column is `withoutOptimistic`, and rolls it back when the server refuses it.
 export function cellWrite(edit: CellEdit, column: Column): CellWrite {
     return (value, onError) =>
-        void afterRequests().then(() =>
+        void afterVisits().then(() =>
             router.patch(
                 edit.url,
                 { value, version: edit.version() ?? null },

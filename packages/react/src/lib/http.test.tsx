@@ -1,14 +1,9 @@
 // @vitest-environment jsdom
-import { trackRequests } from '@halogenhq/core';
 import type { HttpRequestConfig } from '@inertiajs/core';
 import { http } from '@inertiajs/react';
 import { cleanup, renderHook, waitFor } from '@testing-library/react';
-import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { getJson, useJson } from '@/lib/http';
-
-beforeAll(() => {
-    trackRequests();
-});
 
 afterEach(() => {
     cleanup();
@@ -21,24 +16,14 @@ function client(request: (config: HttpRequestConfig) => Promise<{ status: number
     return mocked;
 }
 
-function fire(name: 'start' | 'finish', method: string) {
-    document.dispatchEvent(new CustomEvent(`inertia:${name}`, { detail: { visit: { method } } }));
-}
-
 describe('getJson', () => {
-    it('reads the JSON of a GET once no write is in flight, and at once when it asks to', async () => {
+    it('reads the JSON of a GET', async () => {
         const request = client(async () => ({ status: 200, data: '[{"value":"7","label":"Ann"}]', headers: {} }));
-        fire('start', 'patch');
-        const background = getJson('/admin/posts/fields/tags/options', { params: { search: 'an' } });
-        const now = getJson('/admin/global-search', { params: { search: 'an' }, background: false });
-        await Promise.resolve();
-        expect(request).toHaveBeenCalledTimes(1);
-        expect(request).toHaveBeenCalledWith(expect.objectContaining({ method: 'get', url: '/admin/global-search' }));
-        fire('finish', 'patch');
-        await expect(background).resolves.toEqual([{ value: '7', label: 'Ann' }]);
-        await expect(now).resolves.toEqual([{ value: '7', label: 'Ann' }]);
-        expect(request).toHaveBeenLastCalledWith(
+        const options = await getJson('/admin/posts/fields/tags/options', { params: { search: 'an' } });
+        expect(options).toEqual([{ value: '7', label: 'Ann' }]);
+        expect(request).toHaveBeenCalledExactlyOnceWith(
             expect.objectContaining({
+                method: 'get',
                 url: '/admin/posts/fields/tags/options',
                 params: { search: 'an' },
                 headers: { Accept: 'application/json' },

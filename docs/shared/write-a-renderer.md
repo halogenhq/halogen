@@ -25,13 +25,15 @@ Keep framework-specific controls, page resolution and rendering in the renderer'
 
 Create a typed map for every generated `PageComponent`. Each page takes its generated core props type. Honor Inertia's retained, deferred, optional and partial props as [Page components](pages.md) describes.
 
+Call core's `trackVisits`, `followPage` and [`followSession`](javascript-core.md#an-ended-session) before the first visit, pass its [`visitOptions`](javascript-core.md#the-visits-that-save-the-session) to `createInertiaApp`, and keep the order that [the server expects of requests](renderer-contract.md#requests).
+
 Load `panel.assetModules` before the first page resolves. For an application's page, read `registeredPage` or the custom-element registration and keep the panel's persistent layout. Provide the title, breadcrumbs, width and authorized header actions.
 
 ## Draw the schema
 
 Render every built-in component and its states from the frozen corpus. Use container dimensions for responsive schema values, not the viewport's. Keep field labels, helper text and errors connected to their controls.
 
-Use core's form state and expression semantics. Hidden or disabled exclusions settle the same way in the browser and on the server. Keep request serialization, version tokens, optimistic rollback and validation feedback aligned with the contract.
+Use core's form state and expression semantics. Hidden or disabled exclusions settle the same way in the browser and on the server. Keep request serialization, version tokens, optimistic rollback and validation feedback aligned with the contract. Hold a form with `holdUnsavedForm` while its values aren't saved, so that the page outlives its session.
 
 A missing custom component shows an explanation in its region. A missing custom page shows the layout's error page. Never omit an unsupported built-in without a word.
 

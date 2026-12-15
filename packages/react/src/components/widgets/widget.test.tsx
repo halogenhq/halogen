@@ -27,25 +27,27 @@ function fire(name: 'start' | 'finish', method: string) {
 }
 
 describe('Widgets', () => {
-    it("pauses a widget's poll while a save is in flight, and skips a tick that a save beat", () => {
+    it("stops a widget's poll while a save is in flight, and cancels the reload that the save overtakes", () => {
         const poll = { start: vi.fn(), stop: vi.fn(), destroy: vi.fn() };
+        const cancel = vi.fn();
         const spy = vi.spyOn(router, 'poll').mockReturnValue(poll as unknown as ReturnType<typeof router.poll>);
         render(<Widgets widgets={[{ name: 'posts', component: 'StatsOverviewWidget', pollingInterval: 5000 }]} />);
 
-        const [interval, request] = spy.mock.calls[0];
+        const [interval, request, { mode }] = spy.mock.calls[0] as Required<Parameters<typeof router.poll>>;
         const options = (typeof request === 'function' ? request() : request) as VisitOptions;
         expect(interval).toBe(5000);
+        expect(mode, 'one reload at a time').toBe('rest');
         expect(options.only).toEqual(['widget:posts']);
         expect(poll.start).toHaveBeenCalledTimes(1);
-        expect(options.onBefore?.({} as never)).toBe(true);
+        options.onCancelToken?.({ cancel });
 
         fire('start', 'patch');
         expect(poll.stop).toHaveBeenCalledTimes(1);
-        expect(options.onBefore?.({} as never)).toBe(false);
+        expect(cancel).toHaveBeenCalled();
+        options.onFinish?.({} as never);
 
         fire('finish', 'patch');
         expect(poll.start).toHaveBeenCalledTimes(2);
-        expect(options.onBefore?.({} as never)).toBe(true);
     });
 
     it('asks for a chart once it scrolls into view, after a save in flight', () => {

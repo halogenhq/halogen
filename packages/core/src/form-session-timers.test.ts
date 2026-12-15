@@ -260,6 +260,19 @@ describe('autosave', () => {
         expect(saves).toHaveLength(2);
     });
 
+    it("failed once the server refuses it, whose answer the renderer's listener takes", async () => {
+        const { session, form } = open({ autosave });
+        type(session, ['Spring i']);
+        vi.runAllTimers();
+        await start(saves[0]);
+        const response = { status: 401, data: '{"message":"Unauthenticated."}', headers: {} };
+        expect(saves[0].options.onHttpException?.(response)).not.toBe(false);
+        await finish(saves[0]);
+        expect(form().autosave).toBe('failed');
+        expect(form().values.title).toBe('Spring i');
+        expect(form().isDirty).toBe(true);
+    });
+
     it('saves what the user typed while a save ran', async () => {
         const { session, form } = open({ autosave });
         type(session, ['Spring i']);

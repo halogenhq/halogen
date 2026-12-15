@@ -1,6 +1,7 @@
 use laravel::http::{Middleware, Next};
 use laravel::prelude::*;
 
+use super::{is_session_read_only, whole_page};
 use crate::page::{SubPage, relation_slug};
 use crate::panel::AnyPanel;
 use crate::schema::Status;
@@ -63,7 +64,10 @@ impl<U: PanelUser, P: PanelId> Middleware for RequireTenantSubscription<U, P> {
             .map(|current| current.name)
             .unwrap_or_default();
         let message = panel.trans("tenancy.billing.unsubscribed", &[("tenant", &tenant)]);
-        if request.expects_json() {
+        if let Some(page) = whole_page(&request) {
+            return Ok(laravel::inertia::location(page)?.into_response());
+        }
+        if request.expects_json() || is_session_read_only(&request) {
             return Err(laravel::abort_with(402, message));
         }
         Notification::new(message).status(Status::Warning).send()?;

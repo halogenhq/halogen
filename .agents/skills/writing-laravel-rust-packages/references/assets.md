@@ -2,21 +2,29 @@
 
 `laravel::embed!` reads a directory as the crate compiles and skips dotfiles. A missing directory is a compile error, so each renderer's `dist/` is committed, as CI's copy of the npm build (`halogen-frontend` has the table of copies). With `APP_DEBUG` the files are read from disk while the directory exists, so a watching build needs no Rust rebuild.
 
-## The bundle's route
+## The files' routes
 
 The framework's asset route marks a file immutable only at the `?id=<hash>` of `vendor_asset` (U27), but the bundle's chunks import each other by hashed names without it. The panel therefore serves `/vendor/halogen-{id}/{*path}` itself (`http/handlers/assets.rs`):
 
 - A file under `assets/` is immutable at any URL, any other file at its `?id=` alone.
 - A browser that accepts Brotli gets the copy that the renderer's build wrote beside the file, `app.js.br`, with the file's own content type. The middleware compresses any other file on the request.
 - Each response has `Vary: Accept-Encoding` and a weak `ETag` of the file's hash, the same in every encoding. `If-None-Match` is answered with a 304.
-- What both editions answer is in `conformance/http/assets/`.
 - `routing().assets(..)` still registers the namespace, for `vendor_asset`. The panel's route answers first.
+
+The host's files in `public/` that the panel's pages load get routes too: the theme, the `Panel::stylesheet`s, and a public asset module with the chunks and the stylesheets of its manifest (`Panel::public_files` in `panel/assets.rs`). The framework serves `public/` with no `Cache-Control` and no compression, and a route answers before it does, so the URL and the host's declaration stay as they are.
+
+- **`PublicFile`** (`public_file.rs`) reads a file once, hashes it, and compresses it with Brotli for the first browser that asks. With `APP_DEBUG` it reads the file on every request and leaves the compression to the middleware.
+- A chunk is immutable at its own name, any other file at its `?id=` alone.
+- Two panels that load one file share its route (`routes_once` in `panel/provider.rs`), since a router refuses a second one.
+- A public file that no page names stays the framework's to serve.
+
+Both kinds answer through `respond` in `http/handlers/assets.rs`, and `conformance/http/assets/` holds what both editions answer.
 
 ## Stylesheets and themes
 
 The page links `fonts.css`, then the renderer's `app.css` or the host's theme in its place, then each theme preset, the asset modules' stylesheets and the `Panel::stylesheet`s. The branding's fonts and its nonced `<style>` follow. A later one wins at equal specificity.
 
-- **A host's theme.** `Panel::theme(url)` names a file of the public directory, the Tailwind build that `make:halogen-theme` sets up (`panel/branding/mod.rs`, `HostTheme`). The boot refuses a missing file. Its hash is read once, or on every request with `APP_DEBUG`.
+- **A host's theme.** `Panel::theme(url)` names a file of the public directory, the Tailwind build that `make:halogen-theme` sets up (`panel/branding/mod.rs`). The boot refuses a missing file. It is a `PublicFile`, linked at its content hash.
 - **A theme crate** implements `halogen::Theme` (`theme.rs`): an `ID`, `ASSETS` with a `theme.css`, an optional `DENSITY` and `colors()`.
   - `Panel::theme_preset::<T>()` serves its files at `/vendor/{ID}/`. The panel's own `colors` and `density` win over the theme's.
   - The boot refuses an ID under `halogen`, files without `theme.css`, and a stylesheet that loads a missing file or an origin which the panel's policy doesn't allow.
@@ -33,7 +41,7 @@ An asset module is the script that registers a host's or a plugin's components a
 - **`.schema(version)`** is the schema version that a plugin's bundle was built for, which the boot compares with Halogen's.
 - **`.stylesheets([..])`** joins its stylesheets. A plugin's own imports core's `plugin.css`.
 - **Its manifest.** Vite writes a `manifest.json` beside the module.
-  - The module's version hashes its file and that manifest, or the file alone without one.
+  - The page loads the module at its content hash. The hash that joins the panel's Inertia version covers the file and that manifest, so a change to any chunk reloads the open pages.
   - The page preloads the module and its static imports.
   - The boot refuses a manifest without the module's entry, or one that lists a missing chunk.
 - **Its chunks.** An embedded module's chunks map to their `?id=` URLs in the import map, since the vendor route caches nothing else. A public module's chunks load at their hashed names.

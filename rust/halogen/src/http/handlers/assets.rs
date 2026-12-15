@@ -1,34 +1,68 @@
-use std::borrow::Cow;
-
 use laravel::http::{HeaderMap, header};
 use laravel::prelude::*;
 use mime_guess::mime;
 
 use crate::Renderer;
 use crate::api::etag::none_match_fails;
+use crate::public_file::PublicFile;
 use crate::renderer::{bundle_file, namespace};
+
+struct File<'a> {
+    path: &'a str,
+    hash: &'a str,
+    is_named_by_content: bool,
+}
 
 // Vite names every file in `assets/` by its content hash, and the chunks import each other by those names, so they are
 // immutable at any URL.
 //
-// A client that accepts Brotli gets the copy that the build compressed, `app.js.br` beside `app.js`. Any other gets the
-// plain file, as does each file that the renderer ships no copy of, which the route's middleware compresses.
+// A client that accepts Brotli gets the copy that the build compressed, `app.js.br` beside `app.js`.
 pub(crate) async fn show<R: Renderer>(Params(path): Params<String>, request: Request) -> laravel::Result<Response> {
     let plain = bundle_file::<R>(&path).ok_or_else(|| laravel::abort(404))?;
     let url = laravel::url::vendor_asset(&namespace(R::ID), &path);
-    let hash = url.split_once("?id=").map_or("", |(_, hash)| hash);
-    let versioned = path.starts_with("assets/")
+    let file = File {
+        path: &path,
+        hash: url.split_once("?id=").map_or("", |(_, hash)| hash),
+        is_named_by_content: path.starts_with("assets/"),
+    };
+    Ok(respond(&request, &file, plain, || {
+        bundle_file::<R>(&format!("{path}.br"))
+    }))
+}
+
+// With `APP_DEBUG` the file is read for each request, so only the route's middleware compresses it.
+pub(crate) async fn public(file: PublicFile, request: Request) -> laravel::Result<Response> {
+    let contents = file.contents().ok_or_else(|| laravel::abort(404))?;
+    let served = File {
+        path: file.url(),
+        hash: &contents.hash,
+        is_named_by_content: file.is_named_by_content(),
+    };
+    Ok(respond(&request, &served, contents.plain.clone(), || {
+        (!laravel::config().app.debug).then(|| contents.brotli()).flatten()
+    }))
+}
+
+// The plain file goes to a client that doesn't accept Brotli, as does each file that has no Brotli copy, and the
+// route's middleware compresses it.
+fn respond<B: IntoResponse>(
+    request: &Request,
+    file: &File<'_>,
+    plain: B,
+    brotli: impl FnOnce() -> Option<B>,
+) -> Response {
+    let versioned = file.is_named_by_content
         || request
             .uri()
             .query()
-            .is_some_and(|query| query.split('&').any(|pair| pair.strip_prefix("id=") == Some(hash)));
+            .is_some_and(|query| query.split('&').any(|pair| pair.strip_prefix("id=") == Some(file.hash)));
     let cache_control = if versioned {
         "public, max-age=31536000, immutable"
     } else {
         "no-cache"
     };
     // Weak, since the compressed body and the plain one are the same file.
-    let etag = format!("W/\"{hash}\"");
+    let etag = format!("W/\"{}\"", file.hash);
     let headers = [
         (header::CACHE_CONTROL, cache_control),
         (header::ETAG, etag.as_str()),
@@ -36,24 +70,17 @@ pub(crate) async fn show<R: Renderer>(Params(path): Params<String>, request: Req
     ];
     if request
         .header(header::IF_NONE_MATCH)
-        .is_some_and(|asked| none_match_fails(asked, hash))
+        .is_some_and(|asked| none_match_fails(asked, file.hash))
     {
-        return Ok((StatusCode::NOT_MODIFIED, headers).into_response());
+        return (StatusCode::NOT_MODIFIED, headers).into_response();
     }
-    let compressed = accepts_brotli(request.headers())
-        .then(|| bundle_file::<R>(&format!("{path}.br")))
-        .flatten();
-    let brotli = compressed.is_some();
-    let content_type = [(header::CONTENT_TYPE, content_type(&path))];
-    let response = match compressed.unwrap_or(plain) {
-        Cow::Borrowed(contents) => (headers, content_type, contents).into_response(),
-        Cow::Owned(contents) => (headers, content_type, contents).into_response(),
-    };
-    Ok(if brotli {
-        response.with_header(header::CONTENT_ENCODING, "br")
-    } else {
-        response
-    })
+    let content_type = [(header::CONTENT_TYPE, content_type(file.path))];
+    match accepts_brotli(request.headers()).then(brotli).flatten() {
+        Some(brotli) => (headers, content_type, brotli)
+            .into_response()
+            .with_header(header::CONTENT_ENCODING, "br"),
+        None => (headers, content_type, plain).into_response(),
+    }
 }
 
 // A weight of zero refuses the coding (RFC 9110, section 12.4.2).
