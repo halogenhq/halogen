@@ -84,7 +84,7 @@ const formControls =
 // The contract's names of the stylesheet entries' CSS, which Rolldown names after the entries.
 const stylesheets: Record<string, string> = { 'stylesheet.css': 'app.css', 'fonts.css': 'fonts.css' };
 
-/** Whether a chunk is one icon, or the facade of an icon that another chunk also imports statically. */
+// Whether a chunk is one icon, or the facade of an icon that another chunk also imports statically.
 function isIcon(chunk: { facadeModuleId: string | null; moduleIds: string[] }): boolean {
     const ids = chunk.facadeModuleId ? [chunk.facadeModuleId, ...chunk.moduleIds] : chunk.moduleIds;
     return ids.length > 0 && ids.every((id) => iconModule.test(id));

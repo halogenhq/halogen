@@ -37,6 +37,7 @@ import { DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/di
 import { Field, FieldError, FieldGroup, FieldLabel } from '@/components/ui/field';
 import { Input } from '@/components/ui/input';
 import { copyText } from '@/lib/clipboard';
+import { useFormattingLocale, useTimeZone } from '@/lib/format';
 import { getJson, useJson } from '@/lib/http';
 import { useTranslator } from '@/lib/i18n';
 import { toast } from '@/lib/toast';
@@ -353,11 +354,12 @@ function EmailAuthentication({ base, email }: { base: string; email: EmailAuthen
 }
 
 function Passkeys({ base, passkeys }: { base: string; passkeys: RegisteredPasskey[] }) {
-    const { panel } = usePage().props;
     const t = useTranslator();
+    const locale = useFormattingLocale();
+    const timeZone = useTimeZone();
     const [adding, setAdding] = useState(false);
     const [removing, setRemoving] = useState<RegisteredPasskey | null>(null);
-    const date = (text: string) => formatDate(text, { format: 'date', timeZone: panel.timezone })?.text ?? text;
+    const date = (text: string) => formatDate(text, { format: 'date', locale, timeZone })?.text ?? text;
 
     return (
         <Factor

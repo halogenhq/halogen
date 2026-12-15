@@ -48,6 +48,7 @@ import {
 import { Input } from '@/components/ui/input';
 import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group';
 import { copyText } from '@/lib/clipboard';
+import { useFormattingLocale, useTimeZone } from '@/lib/format';
 import { useTranslator } from '@/lib/i18n';
 import { toast } from '@/lib/toast';
 import { controlSurface, fieldSurface } from '@/components/fields/control-state';
@@ -97,8 +98,9 @@ export function AiAccess({ state }: { state: AiAccessState }) {
 }
 
 function useDate() {
-    const { panel } = usePage().props;
-    return (text: string) => formatDate(text, { format: 'date', timeZone: panel.timezone })?.text ?? text;
+    const locale = useFormattingLocale();
+    const timeZone = useTimeZone();
+    return (text: string) => formatDate(text, { format: 'date', locale, timeZone })?.text ?? text;
 }
 
 function grantText(t: Translator, grant: AiGrantSummary) {

@@ -17,7 +17,10 @@ vi.mock('@inertiajs/react', async (original) => ({
     usePage: () => ({
         component: 'Halogen/Pages/Show',
         url: page.url,
-        props: { panel: { locale: 'en', path: '/admin/forge', timezone: 'UTC' }, translations },
+        props: {
+            panel: { locale: 'en', formattingLocale: 'en-GB', path: '/admin/forge', timezone: 'UTC' },
+            translations,
+        },
     }),
 }));
 
@@ -217,6 +220,7 @@ describe('AiAccess', () => {
         expect(screen.queryByText('Personal access tokens')).toBeNull();
         expect(screen.queryByRole('button', { name: 'New token' })).toBeNull();
         expect(screen.getByText('Managed by https://idp.example.com')).toBeTruthy();
+        expect(screen.getByText('Connected 9 Dec 2026', { exact: false })).toBeTruthy();
         fireEvent.click(screen.getByRole('button', { name: 'Revoke Claude' }));
         fireEvent.click(screen.getByRole('button', { name: 'Revoke' }));
         await waitFor(() =>

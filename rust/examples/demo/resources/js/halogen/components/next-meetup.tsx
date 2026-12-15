@@ -1,14 +1,9 @@
 import { formatDate, type CustomWidgetProps } from '@halogenhq/core';
-import { DescriptionList, StatusBadge, useTimeZone } from '@halogenhq/react';
+import { DescriptionList, StatusBadge, useFormattingLocale, useTimeZone } from '@halogenhq/react';
 import { Link } from '@inertiajs/react';
 import type { NextMeetupData } from '../next-meetup.schema';
 import { PlaceLink } from './location';
 
-/**
- * The next meetup on the dashboard: its title, whether it meets at a venue or online, when it starts and where, with
- * its venue's map and a link to its month on the Calendar. The panel's status badge marks how it meets, and its
- * description list sets out when and where, as a View page does.
- */
 export default function NextMeetup({ data }: CustomWidgetProps<NextMeetupData>) {
     if (!data.title) {
         return <p className="text-sm text-muted-foreground">No meetup is planned.</p>;
@@ -35,10 +30,10 @@ export default function NextMeetup({ data }: CustomWidgetProps<NextMeetupData>) 
     );
 }
 
-/** When the meetup starts, as the panel's date-time columns show it, in the panel's time zone. */
 function When({ startsAt }: { startsAt: string | null }) {
+    const locale = useFormattingLocale();
     const timeZone = useTimeZone();
-    const date = startsAt ? formatDate(startsAt, { format: 'dateTime', timeZone }) : null;
+    const date = startsAt ? formatDate(startsAt, { format: 'dateTime', locale, timeZone }) : null;
     return date ? (
         <time dateTime={date.machine} title={date.full}>
             {date.text}

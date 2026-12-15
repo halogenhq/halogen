@@ -12,7 +12,7 @@ vi.mock('@inertiajs/react', async (original) => ({
     ...(await original<typeof import('@inertiajs/react')>()),
     usePage: () => ({
         component: 'Halogen/Pages/Show',
-        props: { panel: { locale: 'en', path: '/admin', timezone: 'UTC' }, translations },
+        props: { panel: { locale: 'en', formattingLocale: 'en-GB', path: '/admin', timezone: 'UTC' }, translations },
         flash: page.flash,
     }),
 }));
@@ -53,6 +53,7 @@ describe('MultiFactorAuthentication', () => {
         expect(screen.getByRole('button', { name: 'New recovery codes' })).toBeTruthy();
         expect(screen.getAllByRole('button', { name: 'Turn on' })).toHaveLength(1);
         expect(screen.getByText('Laptop')).toBeTruthy();
+        expect(screen.getByText('Added 4 Mar 2026')).toBeTruthy();
         expect(screen.getAllByText('On')).toHaveLength(2);
         expect(screen.getByText('Off')).toBeTruthy();
     });

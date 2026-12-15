@@ -149,6 +149,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - Go: a simple page of a table source or of the Activity page links its next and previous pages with the list's search, sort and filters.
 - The generators edit a file whose strings or comments hold braces, parentheses or declarations, and a panel whose calls span lines or carry a comment.
 - A cached widget's key no longer depends on the toolchain that built the application.
+- The dates of access tokens, connected AI clients and passkeys follow the panel's formatting locale, not the browser's.
+- The table of contents marks a section whose heading holds a line break.
 
 ## [0.3.0] - 2026-12-15
 
