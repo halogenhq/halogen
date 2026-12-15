@@ -16,7 +16,7 @@ help: the trait `ModelColumn<support::User>` is not implemented for `laravel::mo
   = help: for that trait implementation, expected `Post`, found `support::User`
   = note: there are multiple different versions of crate `laravel` in the dependency graph
   = help: you can use `cargo tree` to explore your dependency tree
-note: required by a bound in `SelectFilter::<M>::relationship`
+note: required by a bound in `halogen::table::SelectFilter::<M>::relationship`
  --> $WORKSPACE/halogen/src/table/filters/select_filter.rs
   |
   | impl<M> SelectFilter<M> {
