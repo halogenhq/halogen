@@ -622,9 +622,9 @@ fn associated_types(args: &Args, manager: Option<&Manager>) -> Vec<ImplItem> {
 }
 
 /// The resource's struct, of the fields of `new`'s parts with `fields`, and its `items` in a `const`
-/// block that names its model `ResourceModel`, beside `block`, the `impl` of its hooks, and the
-/// inherent `impl` of its `marked` methods. A resource generic over the user declares its struct with
-/// the block's generics, and each of its items that names the user declares the parameter.
+/// block that names its model `ResourceModel`, beside `block`, the `impl` of its hooks. A resource
+/// generic over the user declares its struct with the block's generics, and each of its items that
+/// names the user declares the parameter.
 fn expansion(
     declaration: &Declaration,
     block: &ItemImpl,
@@ -755,7 +755,7 @@ mod tests {
     use super::*;
 
     #[test]
-    fn the_attribute_goes_on_the_hooks_impl_and_moves_the_marked_methods_out_of_it() {
+    fn the_attribute_goes_on_the_hooks_impl() {
         let inherent = expand(
             quote!(model = Post, policy = PostPolicy),
             quote!(

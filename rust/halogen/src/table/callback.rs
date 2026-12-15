@@ -163,7 +163,7 @@ impl SortCallback {
         Self {
             name,
             order: Arc::new(move |query, direction| match query.downcast::<Q>() {
-                Ok(query) => Box::new(order(*query, direction)),
+                Ok(query) => Box::new(order(*query, direction)) as Box<dyn Any + Send>,
                 Err(query) => query,
             }),
         }

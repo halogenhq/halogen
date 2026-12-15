@@ -742,7 +742,7 @@ impl<M: crate::model_column::HasQuery> Table<M> {
     {
         self.search_callback = Some(QueryClosure::new(
             move |query: M::Query, user: &U, argument: &Argument| match argument {
-                Argument::Search(text) => search(query, user, text),
+                Argument::Search(text) => search(query, user, text.as_str()),
                 _ => query,
             },
         ));
