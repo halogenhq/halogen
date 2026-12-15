@@ -21,9 +21,9 @@ Use this `Infolist<Order>` builder in the order resource. It gives the order num
 
 ::include[../../../rust/examples/shop/docs/infolists/src/text_entry.rs#infolists/text-entry/1]{meta='title="src/admin/resources/orders.rs" preview="An order’s number as a heading over its status badge, customer, total in dollars, how long ago it was placed and its notes."'}
 
-**Binds to:** Scalar and list columns, related columns, aggregates and serializable results of `TextEntry::computed`.
+**Binds to:** scalar and list columns, related columns, aggregates and serializable results of `TextEntry::computed`.
 
-**Compiles only on:** The value types each formatter supports. Date methods require `DateTime`, number methods require `Numeric` and rich text requires `Text`. The order number is a string even when it contains only digits.
+**Compiles only on:** the value types each formatter supports. Date methods require `DateTime`, number methods require `Numeric` and rich text requires `Text`. The order number is a string even when it contains only digits.
 
 <details>
 <summary>Why the order number can't display a date and time</summary>
@@ -40,52 +40,52 @@ error[E0277]: a date component can't show a column of type `String`
 
 | Option | Method | Takes | Does |
 |---|---|---|---|
-| [Prefix](#prefix) | `prefix` | `impl Into<String>` | Put text before a value. |
-| [Suffix](#suffix) | `suffix` | `impl Into<String>` | Add a unit or other trailing text. |
-| [Visible value limit](#limit) | `limit` | `u32` | Shorten by character count. |
-| [Word limit](#words) | `words` | `u32` | Stop at a word boundary. |
-| [Line limit](#line_clamp) | `line_clamp` | `u8` | Cap the displayed lines. |
-| [Single line](#without_wrap) | `without_wrap` | None | Clip at the available width. |
-| [Size](#size) | `size` | `TextSize` | Choose text size. |
-| [Weight](#weight) | `weight` | `FontWeight` | Choose font weight. |
-| [Font family](#font_family) | `font_family` | `FontFamily` | Select a theme font. |
-| [Icon](#icon) | `icon` | `Icon` | Add a symbol. |
-| [Icon color](#icon_color) | `icon_color` | `Color` | Set the symbol tone. |
-| [Icon position](#icon_position) | `icon_position` | `IconPosition` | Place the symbol relative to the value. |
-| [Clipboard copying](#copyable) | `copyable` | None | Let users copy the value. |
-| [Badges](#badge) | `badge` | None | Show a badge for each item. |
-| [Fallback color](#color) | `color` | `Color` | Choose a default tone. |
-| [Value colors](#colors) | `colors` | value and `Color` pairs | Map individual values to tones. |
-| [Value labels](#labels) | `labels` | value and label pairs | Name stored values. |
-| [Calendar date](#date) | `date` | None | Show the date alone. |
-| [Date and time](#date_time) | `date_time` | None | Include both date and clock. |
-| [Clock time](#time) | `time` | None | Show the clock alone. |
-| [Relative time](#since) | `since` | None | Describe elapsed or remaining time. |
-| [Date detail](#date_style) | `date_style` | `DateStyle` | Choose calendar detail. |
-| [Time detail](#time_style) | `time_style` | `DateStyle` | Choose clock detail. |
-| [Calendar date tooltip](#date_tooltip) | `date_tooltip` | None | Give the date on hover or focus. |
-| [Date and time tooltip](#date_time_tooltip) | `date_time_tooltip` | None | Give an absolute timestamp. |
-| [Clock time tooltip](#time_tooltip) | `time_tooltip` | None | Give the clock time. |
-| [Relative time tooltip](#since_tooltip) | `since_tooltip` | None | Show elapsed or remaining time. |
-| [Time zone](#timezone) | `timezone` | IANA zone | Display a timestamp in a named zone. |
-| [Decimal places](#numeric) | `numeric` | `u8` | Fix the number of fractional digits. |
-| [Currency](#money) | `money` | ISO 4217 code | Show an amount in a currency. |
-| [Formatting locale](#locale) | `locale` | BCP 47 tag | Choose the number conventions. |
-| [Lines of values](#list) | `list` | None | Start each item on a line. |
-| [Bullet points](#bulleted) | `bulleted` | None | Add a bullet to each line. |
-| [Visible item limit](#limit_list) | `limit_list` | `u32` | Count items beyond the visible subset. |
-| [List expansion](#expandable_limited_list) | `expandable_limited_list` | None | Reveal or collapse remaining items. |
-| [Text separator](#separator) | `separator` | `impl Into<String>` | Split a string into display items. |
-| [Markdown](#markdown) | `markdown` | None | Convert Markdown to safe HTML. |
-| [HTML](#html) | `html` | None | Display sanitized HTML. |
-| [Attachments disk](#file_attachments_disk) | `file_attachments_disk` | disk name | Resolve image paths in rich text. |
-| [Attachments visibility](#file_attachments_visibility) | `file_attachments_visibility` | `FileVisibility` | Choose public or signed image links. |
+| [Prefix](#prefix) | `prefix` | `impl Into<Label>` | Puts text before a value. |
+| [Suffix](#suffix) | `suffix` | `impl Into<Label>` | Adds a unit or other trailing text. |
+| [Visible value limit](#limit) | `limit` | `u32` | Shortens by character count. |
+| [Word limit](#words) | `words` | `u32` | Stops at a word boundary. |
+| [Line limit](#line_clamp) | `line_clamp` | `u8` | Caps the displayed lines. |
+| [Single line](#without_wrap) | `without_wrap` | None | Clips at the available width. |
+| [Size](#size) | `size` | `TextSize` | Chooses the text size. |
+| [Weight](#weight) | `weight` | `FontWeight` | Chooses the font weight. |
+| [Font family](#font_family) | `font_family` | `FontFamily` | Selects a theme font. |
+| [Icon](#icon) | `icon` | `Icon` | Adds a symbol. |
+| [Icon color](#icon_color) | `icon_color` | `Color` | Sets the symbol's tone. |
+| [Icon position](#icon_position) | `icon_position` | `IconPosition` | Places the symbol relative to the value. |
+| [Clipboard copying](#copyable) | `copyable` | None | Lets users copy the value. |
+| [Badges](#badge) | `badge` | None | Shows a badge for each item. |
+| [Fallback color](#color) | `color` | `Color` | Chooses a default tone. |
+| [Value colors](#colors) | `colors` | pairs of a value and a `Color` | Maps individual values to tones. |
+| [Value labels](#labels) | `labels` | pairs of a value and a label | Names stored values. |
+| [Calendar date](#date) | `date` | None | Shows the date alone. |
+| [Date and time](#date_time) | `date_time` | None | Includes both date and clock. |
+| [Clock time](#time) | `time` | None | Shows the clock alone. |
+| [Relative time](#since) | `since` | None | Describes elapsed or remaining time. |
+| [Date detail](#date_style) | `date_style` | `DateStyle` | Chooses calendar detail. |
+| [Time detail](#time_style) | `time_style` | `DateStyle` | Chooses clock detail. |
+| [Calendar date tooltip](#date_tooltip) | `date_tooltip` | None | Gives the date on hover or focus. |
+| [Date and time tooltip](#date_time_tooltip) | `date_time_tooltip` | None | Gives an absolute timestamp. |
+| [Clock time tooltip](#time_tooltip) | `time_tooltip` | None | Gives the clock time. |
+| [Relative time tooltip](#since_tooltip) | `since_tooltip` | None | Shows elapsed or remaining time. |
+| [Time zone](#timezone) | `timezone` | an IANA zone | Displays a timestamp in a named zone. |
+| [Decimal places](#numeric) | `numeric` | `u8` | Fixes the number of fractional digits. |
+| [Currency](#money) | `money` | an ISO 4217 code | Shows an amount in a currency. |
+| [Formatting locale](#locale) | `locale` | a BCP 47 tag | Chooses the number conventions. |
+| [Lines of values](#list) | `list` | None | Starts each item on a line. |
+| [Bullet points](#bulleted) | `bulleted` | None | Adds a bullet to each line. |
+| [Visible item limit](#limit_list) | `limit_list` | `u32` | Counts items beyond the visible subset. |
+| [List expansion](#expandable_limited_list) | `expandable_limited_list` | None | Reveals or collapses remaining items. |
+| [Text separator](#separator) | `separator` | `impl Into<String>` | Splits a string into display items. |
+| [Markdown](#markdown) | `markdown` | None | Converts Markdown to safe HTML. |
+| [HTML](#html) | `html` | None | Displays sanitized HTML. |
+| [Attachments disk](#file_attachments_disk) | `file_attachments_disk` | a disk's name | Resolves image paths in rich text. |
+| [Attachments visibility](#file_attachments_visibility) | `file_attachments_visibility` | `FileVisibility` | Chooses public or signed image links. |
 
 Use [entry options](entry-basics.md) for labels, grid position, access, links and actions.
 
 ## Text
 
-Place individual entries in the tuple you pass to `infolist.components`. Each formatter changes the presentation while preserving the model value.
+Place individual entries in the tuple you pass to `infolist.components`. Each formatter changes the presentation while preserving the model value. A prefix and a suffix take words or a [catalog key](../panels/languages.md#label-your-own-fields-from-a-catalog).
 
 ### Prefix
 
@@ -165,7 +165,7 @@ Import `halogen::Icon` and add a map pin to the shipping country in the order in
 
 ### Icon color [#icon_color]
 
-With `halogen::Color` in scope, use `icon_color` to set the pin to `Color::Success` independently of the text. The default icon uses the muted text colour.
+With `halogen::Color` in scope, use `icon_color` to set the pin to `Color::Success` independently of the text. The default icon uses the muted text color.
 
 ::include[../../../rust/examples/shop/docs/infolists/src/text_entry.rs#infolists/text-entry/12]{meta='title="src/admin/resources/orders.rs" preview="A green map pin precedes United States in Shipping country."'}
 
@@ -197,7 +197,7 @@ Use `badge()` to distinguish a status from the surrounding text. Badges start gr
 
 ### Fallback color [#color]
 
-Set `color` to cover values without a matching colour in the map. This `Infolist<Product>` uses `halogen::Color::Success` for every product name.
+Set `color` to cover values without a matching color in the map. This `Infolist<Product>` uses `halogen::Color::Success` for every product name.
 
 ::include[../../../rust/examples/shop/docs/infolists/src/text_entry.rs#infolists/text-entry/15]{meta='title="src/admin/resources/products.rs" preview="A Name entry shows Aria Wireless Headphones in green."'}
 
@@ -205,7 +205,7 @@ Set `color` to cover values without a matching colour in the map. This `Infolist
 
 ### Value colors [#colors]
 
-Pass pairs of typed values and `Color` tokens to `colors`. A later pair replaces an earlier colour for the same key. `OrderStatus::colors()` lets the list and View page share a palette.
+Pass pairs of typed values and `Color` tokens to `colors`. A later pair replaces an earlier color for the same key. `OrderStatus::colors()` lets the list and View page share a palette.
 
 [API reference](https://docs.rs/halogen/latest/halogen/entries/struct.TextEntry.html#method.colors)
 
@@ -367,9 +367,9 @@ Add `expandable_limited_list()` alongside `limit_list` to let users reveal and c
 
 ### Text separator [#separator]
 
-::include[../../../rust/examples/shop/docs/infolists/src/text_entry.rs#infolists/text-entry/30]{meta='title="src/admin/resources/products.rs" preview="A Keywords entry showing the headphones’ keywords as four badges: over-ear, noise cancelling, bluetooth and travel."'}
-
 Use `separator` when the product stores keywords in one string. The renderer splits at commas, trims each item and drops empty items. The component below shows the keywords as badges.
+
+::include[../../../rust/examples/shop/docs/infolists/src/text_entry.rs#infolists/text-entry/30]{meta='title="src/admin/resources/products.rs" preview="A Keywords entry showing the headphones’ keywords as four badges: over-ear, noise cancelling, bluetooth and travel."'}
 
 [API reference](https://docs.rs/halogen/latest/halogen/entries/struct.TextEntry.html#method.separator)
 

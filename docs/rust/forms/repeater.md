@@ -67,36 +67,36 @@ error[E0277]: `halogen::form::TagsInput<Customer>` isn't a component of a `Form<
 
 | Option | Method | Takes | Does |
 |---|---|---|---|
-| [Item fields](#schema) | `schema` | `FnOnce(Form<T>) -> Form<T>` | Define one item form. |
-| [Table rows](#table) | `table` | `TableColumn`s | Present items as rows. |
-| [Item columns](#grid) | `grid` | columns | Lay cards out in columns. |
-| [Single-field items](#simple) | `simple` | one field | Show one field per item. |
-| [Reduced spacing](#compact) | `compact` | None | Reduce spacing. |
-| [Item heading value](#item_label) | `item_label` | a column of `T` | Use a field value as the heading. |
-| [Item positions](#item_numbers) | `item_numbers` | None | Number labelled items. |
-| [Wrapped item headings](#without_item_label_truncation) | `without_item_label_truncation` | None | Wrap long headings. |
-| [Add-button label](#add_action_label) | `add_action_label` | `impl Into<String>` | Name the add button. |
-| [Add-button position](#add_action_alignment) | `add_action_alignment` | `Alignment` | Align the add button. |
-| [Insertion between items](#add_between) | `add_between` | None | Insert between cards. |
-| [Minimum count](#min_items) | `min_items` | `u32` | Set the minimum count. |
-| [Maximum count](#max_items) | `max_items` | `u32` | Set the maximum count. |
-| [Initial item count](#default_items) | `default_items` | `u32` | Choose the starting count. |
-| [Copying items](#cloneable) | `cloneable` | None | Duplicate an item. |
-| [Folding items](#collapsible) | `collapsible` | None | Allow folding. |
-| [Initially folded items](#collapsed) | `collapsed` | None | Start folded. |
-| [Insertion controls](#without_adding) | `without_adding` | None | Hide insertion controls. |
-| [Removal controls](#without_deleting) | `without_deleting` | None | Prevent removal through the control. |
-| [Confirmation before removal](#requires_delete_confirmation) | `requires_delete_confirmation` | None | Confirm removal. |
-| [Actions on item values](#extra_item_actions) | `extra_item_actions` | `ClientAction<T>`s | Run a local action on an item. |
-| [Fixed insertion order](#without_reordering) | `without_reordering` | None | Hide movement controls. |
-| [Movement buttons](#reorderable_with_buttons) | `reorderable_with_buttons` | None | Offer up and down buttons. |
-| [Processing limit](#max_items_for_processing) | `max_items_for_processing` | `usize` | Bound processing work. |
-| [Unbounded processing](#without_max_items_for_processing) | `without_max_items_for_processing` | None | Lift the processing cap. |
-| [Persistent item positions](#order_column) | `order_column` | an integer column | Store related positions. |
-| [Hooks on related records](#hooks-on-related-records) | `after_create` | `async Fn(&N, &U) -> laravel::Result<()>` | Run after an insert. |
-| [Hooks on related records](#hooks-on-related-records) | `after_save` | `async Fn(&N, &U) -> laravel::Result<()>` | Run after a change. |
-| [Hooks on related records](#hooks-on-related-records) | `before_delete` | `async Fn(&N, &U) -> laravel::Result<()>` | Run before removal. |
-| [Hooks on related records](#hooks-on-related-records) | `after_delete` | `async Fn(&N, &U) -> laravel::Result<()>` | Run after removal. |
+| [Item fields](#schema) | `schema` | `FnOnce(Form<T>) -> Form<T>` | Defines one item form. |
+| [Table rows](#table) | `table` | `TableColumn`s | Presents items as rows. |
+| [Item columns](#grid) | `grid` | a number, or a `Responsive` value | Lays cards out in columns. |
+| [Single-field items](#simple) | `simple` | one field | Shows one field per item. |
+| [Reduced spacing](#compact) | `compact` | None | Reduces spacing. |
+| [Item heading value](#item_label) | `item_label` | a column of `T` | Uses a field value as the heading. |
+| [Item positions](#item_numbers) | `item_numbers` | None | Numbers labelled items. |
+| [Wrapped item headings](#without_item_label_truncation) | `without_item_label_truncation` | None | Wraps long headings. |
+| [Add-button label](#add_action_label) | `add_action_label` | `impl Into<Label>` | Names the add button. |
+| [Add-button position](#add_action_alignment) | `add_action_alignment` | `Alignment` | Aligns the add button. |
+| [Insertion between items](#add_between) | `add_between` | None | Inserts between cards. |
+| [Minimum count](#min_items) | `min_items` | `u32` | Sets the minimum count. |
+| [Maximum count](#max_items) | `max_items` | `u32` | Sets the maximum count. |
+| [Initial item count](#default_items) | `default_items` | `u32` | Chooses the starting count. |
+| [Copying items](#cloneable) | `cloneable` | None | Duplicates an item. |
+| [Folding items](#collapsible) | `collapsible` | None | Allows folding. |
+| [Initially folded items](#collapsed) | `collapsed` | None | Starts folded. |
+| [Insertion controls](#without_adding) | `without_adding` | None | Hides insertion controls. |
+| [Removal controls](#without_deleting) | `without_deleting` | None | Prevents removal through the control. |
+| [Confirmation before removal](#requires_delete_confirmation) | `requires_delete_confirmation` | None | Confirms removal. |
+| [Actions on item values](#extra_item_actions) | `extra_item_actions` | `ClientAction<T>`s | Runs a local action on an item. |
+| [Fixed insertion order](#without_reordering) | `without_reordering` | None | Hides movement controls. |
+| [Movement buttons](#reorderable_with_buttons) | `reorderable_with_buttons` | None | Offers up and down buttons. |
+| [Processing limit](#max_items_for_processing) | `max_items_for_processing` | `usize` | Bounds processing work. |
+| [Unbounded processing](#without_max_items_for_processing) | `without_max_items_for_processing` | None | Lifts the processing cap. |
+| [Persistent item positions](#order_column) | `order_column` | an integer column | Stores related positions. |
+| [Hooks on related records](#hooks-on-related-records) | `after_create` | `async Fn(&N, &U) -> laravel::Result<()>` | Runs after an insert. |
+| [Hooks on related records](#hooks-on-related-records) | `after_save` | `async Fn(&N, &U) -> laravel::Result<()>` | Runs after a change. |
+| [Hooks on related records](#hooks-on-related-records) | `before_delete` | `async Fn(&N, &U) -> laravel::Result<()>` | Runs before removal. |
+| [Hooks on related records](#hooks-on-related-records) | `after_delete` | `async Fn(&N, &U) -> laravel::Result<()>` | Runs after removal. |
 
 See [Field basics](field-basics.md) for shared settings and [Validation rules](validation-rules.md) for list and field errors.
 
@@ -192,7 +192,7 @@ Adding, copying and removing items changes the unsaved list. The server checks c
 
 ### Add-button label [#add_action_label]
 
-`add_action_label` tells the user exactly what **Add address** inserts.
+`add_action_label` tells the user exactly what **Add address** inserts. It takes words or a [catalog key](../panels/languages.md#label-your-own-fields-from-a-catalog).
 
 ::include[../../../rust/examples/shop/docs/forms-rich-fields/src/repeater.rs#forms/repeater/14]{meta='preview="Home and Office address cards above an Add address button."'}
 
