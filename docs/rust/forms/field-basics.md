@@ -28,34 +28,34 @@ A field binds a control to a typed value. Its shared options tell the user what 
 
 | Option | Method | Takes | Does |
 |---|---|---|---|
-| [Field label](#label) | `label` | text or a catalog key | Name the control. |
-| [Accessible-only label](#hidden_label) | `hidden_label` |  | Keep the accessible name alone. |
-| [Label beside the input](#inline_label) | `inline_label` |  | Move the label beside a wide input. |
-| [Empty input hint](#placeholder) | `placeholder` | `impl Into<String>` | Show an example until entry starts. |
-| [Supporting text](#helper_text) | `helper_text` | text or `Text::markdown` | Explain the value below the control. |
-| [Label-row hint](#hint) | `hint` | text or `Text::markdown` | Add a short label-row description. |
-| [Hint icon](#hint_icon) | `hint_icon` | `Icon` | Show an icon by the hint. |
-| [Hint color](#hint_color) | `hint_color` | `Color` | Colour the hint and icon. |
-| [Hint explanation](#hint_icon_tooltip) | `hint_icon_tooltip` | `impl Into<String>` | Explain the icon on hover and focus. |
-| [Content after the label](#after_label) | `after_label` | `Slot` | Add content before the hint. |
-| [Content below the input](#below_content) | `below_content` | `Slot` | Place content below the help. |
-| [Required value](#required) | `required` | None | Require Create and Edit input. |
-| [Operation-specific requirement](#required_on) | `required_on` | `Operation` | Require a value on one operation. |
-| [Hidden required mark](#without_required_mark) | `without_required_mark` | None | Keep the rule without the label mark. |
-| [Initial value](#default) | `default` | A value compatible with the column | Start Create with a fixed value. |
-| [Initial value from the user](#default_with) | `default_with` | `Fn(&User) -> V`, with a compatible return type | Calculate a value for the signed-in user. |
-| [Excluded operation](#hidden_on) | `hidden_on` | `Operation` | Exclude one operation. |
-| [Included operations](#visible_on) | `visible_on` | `Operation` | Include specific operations. |
-| [Disabled control](#disabled) | `disabled` | None | Prevent editing and writing. |
-| [Operation-specific disabling](#disabled_on) | `disabled_on` | `Operation` for `disabled_on` | Disable on one operation. |
-| [Read-only value](#read_only) | `read_only` | None | Display a value without accepting edits. |
-| [Initial focus](#autofocus) | `autofocus` | None | Focus on open. |
-| [Grid span](#column_span) | `column_span` | a number or `Responsive` | Set the field width in columns. |
-| [Full grid row](#column_span_full) | `column_span_full` | None | Use an entire row. |
-| [Starting grid column](#column_start) | `column_start` | a number or `Responsive` | Choose the first occupied column. |
-| [Visual grid order](#column_order) | `column_order` | a number or `Responsive` | Change visual placement. |
-| [Server action beside the hint](#hint_action) | `hint_action` | Action type parameter | Run a server action. |
-| [Browser action beside the hint](#hint_client_action) | `hint_client_action` | `ClientAction` | Run a browser action. |
+| [Field label](#label) | `label` | `impl Into<Label>` | Names the control. |
+| [Accessible-only label](#hidden_label) | `hidden_label` | None | Keeps the accessible name alone. |
+| [Label beside the input](#inline_label) | `inline_label` | None | Moves the label beside a wide input. |
+| [Empty input hint](#placeholder) | `placeholder` | `impl Into<Label>` | Shows an example until entry starts. |
+| [Supporting text](#helper_text) | `helper_text` | `impl Into<Text>` | Explains the value below the control. |
+| [Label-row hint](#hint) | `hint` | `impl Into<Text>` | Adds a short label-row description. |
+| [Hint icon](#hint_icon) | `hint_icon` | `Icon` | Shows an icon by the hint. |
+| [Hint color](#hint_color) | `hint_color` | `Color` | Colors the hint and icon. |
+| [Hint explanation](#hint_icon_tooltip) | `hint_icon_tooltip` | `impl Into<Label>` | Explains the icon on hover and focus. |
+| [Content after the label](#after_label) | `after_label` | `Slot` | Adds content before the hint. |
+| [Content below the input](#below_content) | `below_content` | `Slot` | Places content below the help. |
+| [Required value](#required) | `required` | None | Requires Create and Edit input. |
+| [Operation-specific requirement](#required_on) | `required_on` | `Operation` | Requires a value on one operation. |
+| [Hidden required mark](#without_required_mark) | `without_required_mark` | None | Keeps the rule without the label mark. |
+| [Initial value](#default) | `default` | a value compatible with the column | Starts Create with a fixed value. |
+| [Initial value from the user](#default_with) | `default_with` | `Fn(&User) -> V`, with a compatible return type | Calculates a value for the signed-in user. |
+| [Excluded operation](#hidden_on) | `hidden_on` | `Operation` | Excludes one operation. |
+| [Included operations](#visible_on) | `visible_on` | `Operation` | Includes specific operations. |
+| [Disabled control](#disabled) | `disabled` | None | Prevents editing and writing. |
+| [Operation-specific disabling](#disabled_on) | `disabled_on` | `Operation` | Disables the control on one operation. |
+| [Read-only value](#read_only) | `read_only` | None | Displays a value without accepting edits. |
+| [Initial focus](#autofocus) | `autofocus` | None | Takes the focus on open. |
+| [Grid span](#column_span) | `column_span` | a number, or a `Responsive` value | Sets the field width in columns. |
+| [Full grid row](#column_span_full) | `column_span_full` | None | Uses an entire row. |
+| [Starting grid column](#column_start) | `column_start` | a number, or a `Responsive` value | Chooses the first occupied column. |
+| [Visual grid order](#column_order) | `column_order` | a number, or a `Responsive` value | Changes visual placement. |
+| [Server action beside the hint](#hint_action) | `hint_action` | an action type | Runs a server action. |
+| [Browser action beside the hint](#hint_client_action) | `hint_client_action` | `ClientAction` | Runs a browser action. |
 
 See [Validation rules](validation-rules.md) for constraints. Use [expressions](expressions.md) for conditions, [abilities](field-authorization.md) for access and [transformation hooks](transforming-values.md) or [live fields](live-fields.md) to change values.
 
@@ -63,9 +63,11 @@ See [Validation rules](validation-rules.md) for constraints. Use [expressions](e
 
 Halogen turns the column name into a sentence-case label. Keep a label even when the input has a placeholder. Helper text and hints contribute to the accessible description.
 
+Every text here takes words or a [catalog key](../panels/languages.md#label-your-own-fields-from-a-catalog), which resolves in the request's locale. Helper text and hints also take `Text::markdown`, which Halogen sanitizes.
+
 ### Field label [#label]
 
-`TextInput::label` replaces **Number** with **Order number** in this order form. You can also pass a catalog key that resolves in the request locale.
+`TextInput::label` replaces **Number** with **Order number** in this order form.
 
 ::include[../../../rust/examples/shop/docs/forms/src/field_basics.rs#forms/field-basics/2]{meta='title="src/admin/resources/orders.rs" preview="A text input labelled Order number in place of the column’s name, holding the order’s number 10263."'}
 
@@ -97,7 +99,7 @@ The **Product name** section already identifies its only input. `hidden_label` r
 
 ### Supporting text [#helper_text]
 
-The stock input keeps the reorder threshold visible below the control. `helper_text` accepts plain text or sanitized `Text::markdown`.
+The stock input keeps the reorder threshold visible below the control.
 
 ::include[../../../rust/examples/shop/docs/forms/src/field_basics.rs#forms/field-basics/6]{meta='title="src/admin/resources/products.rs" preview="A Stock input holding 25 with the helper text Reordered below 10 units under the box."'}
 
@@ -105,7 +107,7 @@ The stock input keeps the reorder threshold visible below the control. `helper_t
 
 ### Label-row hint [#hint]
 
-Put a short explanation at the end of the label row. The shipping country hint explains which address to use. Hints accept text or sanitized Markdown.
+Put a short explanation at the end of the label row. The shipping country hint explains which address to use.
 
 ::include[../../../rust/examples/shop/docs/forms/src/field_basics.rs#forms/field-basics/7]{meta='title="src/admin/resources/orders.rs" preview="A Shipping country input holding United States, with the hint Where the parcel goes at the end of its label row."'}
 
@@ -121,7 +123,7 @@ Import `halogen::Icon` to add a lock beside **Set by the store**. The icon can a
 
 ### Hint color [#hint_color]
 
-`Color::Warning` draws attention to the tax included in the price. The colour applies to both hint and icon.
+`Color::Warning` draws attention to the tax included in the price. The color applies to both hint and icon.
 
 ::include[../../../rust/examples/shop/docs/forms/src/field_basics.rs#forms/field-basics/9]{meta='title="src/admin/resources/products.rs" preview="A Price input holding 249.00, with an amber Includes tax hint at the end of its label row."'}
 
@@ -137,7 +139,7 @@ Hovering over or focusing the lock explains when the store assigns the order num
 
 ### Content after the label [#after_label]
 
-Add a text or icon `Slot` between the label and hint. Here a grey globe and **Public** identify the name customers see. A character counter in this position panics during construction.
+Add a text or icon `Slot` between the label and hint. Here a gray globe and **Public** identify the name customers see. A character counter in this position panics during construction.
 
 ::include[../../../rust/examples/shop/docs/forms/src/field_basics.rs#forms/field-basics/11]{meta='preview="A Name input holding Aria Wireless Headphones with a gray globe icon and Public after its label."'}
 
