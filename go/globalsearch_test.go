@@ -8,6 +8,7 @@ import (
 	"time"
 
 	laravel "go.laravel.com"
+	"go.laravel.com/auth"
 	"go.laravel.com/laraveltest"
 
 	"halogenhq.dev/halogen"
@@ -44,7 +45,7 @@ func (unsafeHelp) Results(context.Context, *member, string) ([]halogen.GlobalSea
 func TestAProvidersResultsComeAsAGroupOfTheirOwnAfterTheResources(t *testing.T) {
 	renderer := halogentest.NewFixtureRenderer()
 	help := halogentest.NewFakeGlobalSearchProvider[member]("help-center", "Help center").Result("Writing a post", "/help/posts")
-	panel := halogen.NewPanel("admin", func(context.Context, *member) error { return nil }).Renderer(renderer).
+	panel := halogen.NewPanel("admin", func() auth.Ability[member] { return func(context.Context, *member) error { return nil } }).Renderer(renderer).
 		GlobalSearchProviders(help, unsafeHelp{}).
 		GlobalSearchKeyBindings("mod+k", "/")
 	client := laraveltest.New(t, laravel.Options{Packages: []laravel.Package{renderer, panel}})
@@ -62,14 +63,14 @@ func TestAProvidersResultsComeAsAGroupOfTheirOwnAfterTheResources(t *testing.T) 
 }
 
 func TestAPaletteThatWaitsPastFiveSecondsStopsTheBoot(t *testing.T) {
-	message := boot(t, halogen.NewPanel("admin", everyone()).GlobalSearchDebounce(6*time.Second))
+	message := boot(t, halogen.NewPanel("admin", everyone).GlobalSearchDebounce(6*time.Second))
 	if want := "halogen: the admin panel: GlobalSearchDebounce must be between zero and five seconds"; !strings.Contains(message, want) {
 		t.Errorf("the boot error doesn't say %q:\n%s", want, message)
 	}
 }
 
 func TestAPanelRefusesProvidersThatItCantSearchWith(t *testing.T) {
-	message := boot(t, halogen.NewPanel("admin", everyone()).
+	message := boot(t, halogen.NewPanel("admin", everyone).
 		GlobalSearchProviders(
 			halogentest.NewFakeGlobalSearchProvider[user]("Help Center", "Help"),
 			halogentest.NewFakeGlobalSearchProvider[user]("docs", "Docs"),

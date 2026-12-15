@@ -14,7 +14,7 @@ import (
 
 // Panel identifies colleagues by name and role.
 func Panel() *halogen.Panel[models.User] {
-	return halogen.NewPanel("admin", policies.ViewPanel()).Renderer(react.New()).
+	return halogen.NewPanel("admin", policies.ViewPanel).Renderer(react.New()).
 		Broadcasting().UserNameFunc(func(user *models.User) string {
 		return fmt.Sprintf("%s (%s)", user.Name, user.Role)
 	})

@@ -14,7 +14,7 @@
 //		Packages: []laravel.Package{
 //			notifications,
 //			discussions,
-//			halogen.NewPanel("admin", policies.ViewPanel()).
+//			halogen.NewPanel("admin", policies.ViewPanel).
 //				DatabaseNotifications(notifications).
 //				Discussions(discussions),
 //		},

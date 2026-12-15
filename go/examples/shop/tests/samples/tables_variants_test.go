@@ -75,7 +75,7 @@ func TestTheCustomersListCanOptOutOfSavedViews(t *testing.T) {
 
 func TestTheProductCheckboxWritesTheFeaturedFlag(t *testing.T) {
 	client := tests.New(t, laraveltest.OptionFunc(func(_ testing.TB, options *laravel.Options) {
-		panel := halogen.NewPanel("admin", policies.ViewPanel()).Renderer(react.New()).Resources(checkbox.Products())
+		panel := halogen.NewPanel("admin", policies.ViewPanel).Renderer(react.New()).Resources(checkbox.Products())
 		options.Packages = []laravel.Package{react.New(), panel}
 	}))
 	owner := client.Create(factories.User)

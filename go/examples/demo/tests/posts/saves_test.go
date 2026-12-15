@@ -206,7 +206,7 @@ func desk() *halogen.Panel[models.User] {
 		return nil
 	}
 
-	return halogen.NewPanel("desk", policies.ViewPanel()).
+	return halogen.NewPanel("desk", policies.ViewPanel).
 		Renderer(react.New()).
 		Tenant[models.Publication]().
 		Resources(halogen.NewResource[models.Post, models.User]().

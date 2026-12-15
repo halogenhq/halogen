@@ -34,7 +34,7 @@ func TestAPageTakesNoSlugOfAResourceOrOfThePanelsOwn(t *testing.T) {
 			Form(func(p *preferences) *form.Form { return form.New(form.NewTextInput(&p.Theme)) })
 	}
 
-	message := boot(t, halogen.NewPanel("admin", everyone()).
+	message := boot(t, halogen.NewPanel("admin", everyone).
 		Renderer(halogentest.NewFixtureRenderer()).
 		Resources(tags).
 		Pages(page("Tags"), page("Password"), page("Preferences"), page("Preferences")))
@@ -46,7 +46,7 @@ func TestAPageTakesNoSlugOfAResourceOrOfThePanelsOwn(t *testing.T) {
 }
 
 func TestAPageNeedsATitleAndAnAbility(t *testing.T) {
-	message := boot(t, halogen.NewPanel("admin", everyone()).
+	message := boot(t, halogen.NewPanel("admin", everyone).
 		Renderer(halogentest.NewFixtureRenderer()).
 		Pages(halogen.NewPage[preferences, user]("", everyone), halogen.NewPage[preferences, user]("Preferences", nil)))
 	if !strings.Contains(message, "a schema page has no title") || !strings.Contains(message, "the preferences page has no access ability") {
@@ -129,7 +129,7 @@ func greetingsClient(t *testing.T, waves *int) func(who staffer) *webtest.Client
 		HeaderActions(action.NewPageAction(wave{waves})).
 		HeaderWidgets(widgets.New(sent{})).
 		FooterWidgets(widgets.New(received{}))
-	panel := halogen.NewPanel("admin", everyone()).Renderer(renderer).Pages(page)
+	panel := halogen.NewPanel("admin", everyone).Renderer(renderer).Pages(page)
 	client := laraveltest.New(t, laravel.Options{Packages: []laravel.Package{panel, renderer}})
 
 	return func(who staffer) *webtest.Client {
@@ -214,7 +214,7 @@ func TestAReadOnlyPageRefusesWhatSendsItsState(t *testing.T) {
 	})
 	renderer := halogentest.NewFixtureRenderer()
 	_, err := laravel.New(laravel.Options{Packages: []laravel.Package{
-		halogen.NewPanel("admin", func(context.Context, *staffer) error { return nil }).Renderer(renderer).Pages(page),
+		halogen.NewPanel("admin", func() auth.Ability[staffer] { return func(context.Context, *staffer) error { return nil } }).Renderer(renderer).Pages(page),
 		renderer,
 	}})
 	if err == nil {
@@ -246,7 +246,7 @@ func TestAReadOnlyPagesEntriesShowWhatItsMountReads(t *testing.T) {
 		}).
 		MountFunc(func(context.Context, *staffer) (*overview, error) { return &overview{Visits: 3}, nil })
 	cluster := halogen.NewCluster("Website").NavigationGroup("Administration")
-	panel := halogen.NewPanel("admin", func(context.Context, *staffer) error { return nil }).Renderer(renderer).Pages(page.Cluster(cluster))
+	panel := halogen.NewPanel("admin", func() auth.Ability[staffer] { return func(context.Context, *staffer) error { return nil } }).Renderer(renderer).Pages(page.Cluster(cluster))
 	if cluster.GroupLabel() != "Administration" {
 		t.Errorf("the cluster's group is %q", cluster.GroupLabel())
 	}

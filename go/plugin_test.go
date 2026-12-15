@@ -44,7 +44,7 @@ func (snakePlugin) Schema() int                   { return 1 }
 func (snakePlugin) Register(*halogen.Panel[user]) {}
 
 func TestAPluginsProblemsNameThePlugin(t *testing.T) {
-	panel := halogen.NewPanel("admin", everyone()).
+	panel := halogen.NewPanel("admin", everyone).
 		ContentSecurityPolicy(func(csp *halogen.ContentSecurityPolicy) *halogen.ContentSecurityPolicy {
 			return csp.Add(halogen.DirectiveImgSrc, "https://cdn.example.com")
 		}).
@@ -63,7 +63,7 @@ func TestAPluginsProblemsNameThePlugin(t *testing.T) {
 }
 
 func TestAPanelRefusesPluginsThatCollideOrWereBuiltForAnotherSchema(t *testing.T) {
-	message := boot(t, halogen.NewPanel("admin", everyone()).
+	message := boot(t, halogen.NewPanel("admin", everyone).
 		Plugins(redirects{schema: 2}, redirects{}, otherRedirects{}, snakePlugin{}))
 	for _, want := range []string{
 		"the redirects plugin (halogen_test.redirects) was built for schema version 2, but this Halogen's is version 1: update it to a release built for version 1",
@@ -95,7 +95,7 @@ func TestAPanelRefusesSlugsThatItsOwnPathsOrAnotherPageTake(t *testing.T) {
 	posts := halogen.NewResource[post, user]().Policy(open[post]()).Slug("uploads").
 		Table(func(p *post) *table.Table { return table.New(table.NewTextColumn(&p.Title)) })
 
-	message := boot(t, halogen.NewPanel("admin", everyone()).Resources(posts).CustomPages(
+	message := boot(t, halogen.NewPanel("admin", everyone).Resources(posts).CustomPages(
 		halogen.NewCustomPage(reports{"uploads"}),
 		halogen.NewCustomPage(reports{"logout"}),
 		halogen.NewCustomPage(reports{"login/help"}),

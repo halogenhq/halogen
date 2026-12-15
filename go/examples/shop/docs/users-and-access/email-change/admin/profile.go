@@ -11,7 +11,7 @@ import (
 	"go.laravel.com/web"
 
 	"halogenhq.dev/halogen"
-	"halogenhq.dev/halogen/auth"
+	"halogenhq.dev/halogen/accounts"
 	"halogenhq.dev/halogen/form"
 	"halogenhq.dev/halogen/schema"
 
@@ -59,7 +59,7 @@ func saveProfile(ctx context.Context, user *models.User, profile Profile) (*halo
 				{Field: "email", Messages: []string{"This address is already in use."}},
 			}}
 		}
-		if err := auth.RequestEmailChange(ctx, user, profile.Email); err != nil {
+		if err := accounts.RequestEmailChange(ctx, user, profile.Email); err != nil {
 			return nil, err
 		}
 	}

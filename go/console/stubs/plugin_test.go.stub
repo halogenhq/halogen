@@ -5,6 +5,8 @@ import (
 	"os"
 	"testing"
 
+	"go.laravel.com/auth"
+
 	"halogenhq.dev/halogen"
 	"halogenhq.dev/halogen/halogentest"
 	"{{.RendererImport}}"
@@ -19,7 +21,9 @@ import (
 // schemas and props that aren't what the contract and the components'
 // schemas in resources/js/halogen describe.
 func Test{{.Plugin}}Conforms(t *testing.T) {
-	panel := halogen.NewPanel[models.User]("{{.ID}}", func(context.Context, *models.User) error { return nil }).
+	panel := halogen.NewPanel("{{.ID}}", func() auth.Ability[models.User] {
+		return func(context.Context, *models.User) error { return nil }
+	}).
 		Renderer({{.Renderer}}).
 		Plugins(plugins.{{.Plugin}}{})
 

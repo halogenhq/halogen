@@ -1,4 +1,4 @@
-package auth
+package accountflows
 
 import (
 	"context"
@@ -10,17 +10,17 @@ import (
 	"go.laravel.com/urls"
 	"go.laravel.com/web"
 
+	"halogenhq.dev/halogen/internal/accountsession"
 	"halogenhq.dev/halogen/internal/grid"
 	"halogenhq.dev/halogen/internal/pages"
 	"halogenhq.dev/halogen/schema"
 )
 
-// GuestAccess opens resource lists and View pages under their guest policies.
-func (a *Accounts[U, P]) GuestAccess() P { a.guests = true; return a.panel }
-
-// RegisterGuestReads identifies resource routes by registered name, excluding other GET endpoints.
-func (a *Accounts[U, P]) RegisterGuestReads(prefix string) {
-	if !a.guests {
+// RegisterGuestReads opens the list and the View page of the resource whose
+// routes' names start with prefix to guests, when the panel has
+// GuestAccess.
+func (a *Accounts[U]) RegisterGuestReads(prefix string) {
+	if !a.GuestAccess {
 		return
 	}
 	if a.reads == nil {
@@ -30,22 +30,26 @@ func (a *Accounts[U, P]) RegisterGuestReads(prefix string) {
 	a.reads[prefix+".show"] = true
 }
 
-// IsGuestRead reports a public resource visit without an authenticated user.
-func (a *Accounts[U, P]) IsGuestRead(r *web.Request) bool {
-	return a.guests && (r.Method == http.MethodGet || r.Method == http.MethodHead) && a.reads[r.Route().Name] && !auth.Check(r)
+// IsGuestRead reports whether r is a guest's read of a resource's list or
+// View page.
+func (a *Accounts[U]) IsGuestRead(r *web.Request) bool {
+	return a.GuestAccess && (r.Method == http.MethodGet || r.Method == http.MethodHead) && a.reads[r.Route().Name] && !auth.Check(r)
 }
 
-// MembersOnly leaves guest reads to the resource's explicit read policies.
-func (a *Accounts[U, P]) MembersOnly(guard web.MiddlewareFunc) web.MiddlewareFunc {
-	if !a.guests {
+// MembersOnly runs guard on every request but a guest's read, which the
+// resource's guest policies decide, and which goes to the login page when
+// they refuse it.
+func (a *Accounts[U]) MembersOnly(guard web.MiddlewareFunc) web.MiddlewareFunc {
+	if !a.GuestAccess {
 		return guard
 	}
+
 	return func(r *web.Request, next web.Next) *web.Response {
 		if a.IsGuestRead(r) {
 			response := next(r)
 			if response.Status == http.StatusForbidden && r.Method == http.MethodGet && !r.IsPrefetch() && !r.ExpectsJSON() {
-				r.Session().Put(a.Intended, r.FullURL())
-				return web.Redirect(urls.To(r, a.Login))
+				r.Session().Put(a.services.Intended, r.FullURL())
+				return web.Redirect(urls.To(r, a.services.Login))
 			}
 			return response
 		}
@@ -53,7 +57,9 @@ func (a *Accounts[U, P]) MembersOnly(guard web.MiddlewareFunc) web.MiddlewareFun
 	}
 }
 
-// AuthorizeList runs a policy accepting an optional user or the ordinary members' policy.
+// AuthorizeList runs guest, the policy that takes an optional user, or
+// else member, the ordinary members' policy, and refuses a list that has
+// neither as missing.
 func AuthorizeList[U any](ctx context.Context, guest func() auth.GuestAbility[U], member func() auth.Ability[U]) error {
 	if guest != nil {
 		return auth.Authorize(ctx, guest())
@@ -61,16 +67,19 @@ func AuthorizeList[U any](ctx context.Context, guest func() auth.GuestAbility[U]
 	if member == nil {
 		return auth.DenyAsNotFound()
 	}
+
 	return auth.Authorize(ctx, member())
 }
 
-// IsGuest reports a public resource visit in a panel request.
+// IsGuest reports whether ctx is a guest's read of a resource.
 func IsGuest(ctx context.Context) bool {
-	current, _ := ctx.Value(requestKey{}).(*accountRequest)
-	return current != nil && current.guest
+	scope := accountsession.From(ctx)
+
+	return scope != nil && scope.Guest
 }
 
-// GuestSchema leaves a guest the table and infolist without the member's form or commands.
+// GuestSchema leaves a guest the table and the infolist, without the
+// member's form, actions, saved views or relationship filters.
 func GuestSchema(resource schema.Resource) schema.Resource {
 	resource.Form = schema.Form{Columns: grid.Columns(1)}
 	table := &resource.Table
@@ -84,11 +93,13 @@ func GuestSchema(resource schema.Resource) schema.Resource {
 		}
 	}
 	table.Filters = filters
+
 	return resource
 }
 
-// GuestQuery removes relationship filters whose options are records.
-func (a *Accounts[U, P]) GuestQuery(r *web.Request, query schema.TableQuery, table schema.Table) schema.TableQuery {
+// GuestQuery removes from a guest's query the filters that the guest's
+// table leaves out.
+func (a *Accounts[U]) GuestQuery(r *web.Request, query schema.TableQuery, table schema.Table) schema.TableQuery {
 	if a.IsGuestRead(r) {
 		for name := range query.Filters {
 			if name == "tab" {
@@ -99,11 +110,13 @@ func (a *Accounts[U, P]) GuestQuery(r *web.Request, query schema.TableQuery, tab
 			}
 		}
 	}
+
 	return query
 }
 
-// GuestList keeps the table's deferred reads and discards the member's action and saved view props.
-func (a *Accounts[U, P]) GuestList(page pages.ResourcesIndex, simple bool) *web.Response {
+// GuestList renders a guest's list, which keeps the table's deferred reads
+// and leaves out the member's actions, versions and saved views.
+func (a *Accounts[U]) GuestList(page pages.ResourcesIndex, simple bool) *web.Response {
 	page.RecordActions, page.BulkActions, page.RecordVersions, page.SavedViews = pages.Null(), pages.Null(), pages.Null(), pages.Null()
 	page.CanCreate = pages.Value(false)
 	page.ActionStates = map[string]schema.RecordActionState{}
@@ -111,13 +124,14 @@ func (a *Accounts[U, P]) GuestList(page pages.ResourcesIndex, simple bool) *web.
 	if simple {
 		page.Simple = new(true)
 	}
+
 	return inertia.RenderPage(page)
 }
 
-// GuestView gives a guest the record's View page with its infolist and lazy
-// sections alone, or, for a resource without an infolist, with the form
-// that form fills, read-only, with no action.
-func (a *Accounts[U, P]) GuestView(r *web.Request, record any, attributes schema.ResourceRecord, entries, form func(*web.Request, any, *pages.ResourcesView) error) *web.Response {
+// GuestView renders a guest's View page of record with its infolist and
+// lazy sections alone, which entries fills, or, for a resource without an
+// infolist, with the form that form fills, read-only, with no action.
+func (a *Accounts[U]) GuestView(r *web.Request, record any, attributes schema.ResourceRecord, entries, form func(*web.Request, any, *pages.ResourcesView) error) *web.Response {
 	page := pages.ResourcesView{
 		Record:        attributes,
 		CanView:       true,
@@ -132,5 +146,6 @@ func (a *Accounts[U, P]) GuestView(r *web.Request, record any, attributes schema
 			return web.Fail(err)
 		}
 	}
+
 	return inertia.RenderPage(page)
 }

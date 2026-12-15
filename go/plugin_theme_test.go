@@ -7,6 +7,7 @@ import (
 	"testing/fstest"
 
 	laravel "go.laravel.com"
+	"go.laravel.com/auth"
 	"go.laravel.com/laraveltest"
 
 	"halogenhq.dev/halogen"
@@ -22,7 +23,7 @@ func soft() *halogen.Theme {
 func TestAThemePresetLayersOverTheRenderersStylesheetOnce(t *testing.T) {
 	renderer := halogentest.NewFixtureRenderer()
 	theme := soft()
-	panel := halogen.NewPanel("admin", func(context.Context, *member) error { return nil }).Renderer(renderer).
+	panel := halogen.NewPanel("admin", func() auth.Ability[member] { return func(context.Context, *member) error { return nil } }).Renderer(renderer).
 		ThemePreset(theme).ThemePreset(theme)
 	client := laraveltest.New(t, laravel.Options{Packages: []laravel.Package{panel, renderer}})
 
@@ -37,7 +38,7 @@ func TestAThemePresetLayersOverTheRenderersStylesheetOnce(t *testing.T) {
 	}
 	client.Get("/vendor/soft-theme/theme.css").AssertOK()
 
-	compact := halogen.NewPanel("admin", func(context.Context, *member) error { return nil }).Renderer(renderer).
+	compact := halogen.NewPanel("admin", func() auth.Ability[member] { return func(context.Context, *member) error { return nil } }).Renderer(renderer).
 		Density(schema.DensityComfortable).ThemePreset(soft())
 	laraveltest.New(t, laravel.Options{Packages: []laravel.Package{compact, renderer}}).
 		Get("/admin/login").AssertOK().AssertProp("panel.density", "comfortable")
@@ -45,7 +46,7 @@ func TestAThemePresetLayersOverTheRenderersStylesheetOnce(t *testing.T) {
 
 func TestAPanelRefusesThemesItCantServe(t *testing.T) {
 	renderer := halogentest.NewFixtureRenderer()
-	err := halogen.NewPanel("admin", func(context.Context, *member) error { return nil }).Renderer(renderer).
+	err := halogen.NewPanel("admin", func() auth.Ability[member] { return func(context.Context, *member) error { return nil } }).Renderer(renderer).
 		ThemePreset(halogen.NewTheme("halogen-soft", fstest.MapFS{"theme.css": {}})).
 		ThemePreset(halogen.NewTheme("bare", fstest.MapFS{"fonts/inter.woff2": {}})).
 		ThemePreset(halogen.NewTheme("tests", fstest.MapFS{"theme.css": {}})).

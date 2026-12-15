@@ -33,7 +33,7 @@ func TestAPanelRefusesAWidgetThatAPageShowsInItsHeaderAndItsFooter(t *testing.T)
 		HeaderWidgets(widgets.New(tally{}).On(widgets.PageIndex, widgets.PageView)).
 		FooterWidgets(widgets.New(tally{}).On(widgets.PageView))
 
-	message := boot(t, halogen.NewPanel("admin", everyone()).Resources(posts))
+	message := boot(t, halogen.NewPanel("admin", everyone).Resources(posts))
 	if !strings.Contains(message, "shows the tally widget in both its header and its footer on its View page") {
 		t.Errorf("the boot error doesn't name the page that shows the widget twice:\n%s", message)
 	}
@@ -42,7 +42,7 @@ func TestAPanelRefusesAWidgetThatAPageShowsInItsHeaderAndItsFooter(t *testing.T)
 func TestAPanelRefusesADashboardWithoutATitleAndAWidgetPlacedOnAResourcesPage(t *testing.T) {
 	desk := halogen.NewDashboard[user, struct{}]("desk").Widgets(widgets.New(tally{}).On(widgets.PageIndex))
 
-	message := boot(t, halogen.NewPanel("admin", everyone()).Dashboards(desk))
+	message := boot(t, halogen.NewPanel("admin", everyone).Dashboards(desk))
 	for _, problem := range []string{
 		"it is at desk and has no title",
 		"its widget tally is placed on a resource's page with On",
@@ -54,7 +54,7 @@ func TestAPanelRefusesADashboardWithoutATitleAndAWidgetPlacedOnAResourcesPage(t 
 }
 
 func TestAPanelRefusesWidgetsWithoutAHomeDashboard(t *testing.T) {
-	message := boot(t, halogen.NewPanel("admin", everyone()).Widgets(widgets.New(tally{})))
+	message := boot(t, halogen.NewPanel("admin", everyone).Widgets(widgets.New(tally{})))
 	if !strings.Contains(message, "the admin panel's widgets show on its home dashboard, which it has none of") {
 		t.Errorf("the boot error doesn't refuse the panel's widgets:\n%s", message)
 	}
@@ -74,7 +74,7 @@ func TestAPanelRefusesTwoWidgetsOfOneNameAndAWidgetPlacedTwice(t *testing.T) {
 	desk := halogen.NewDashboard[user, struct{}]("desk").Title("Desk").Widgets(widgets.New(tally{}), widgets.New(count{}))
 	home := halogen.NewDashboard[user, struct{}]("").Widgets(widgets.New(tally{}), widgets.New(tally{}))
 
-	message := boot(t, halogen.NewPanel("admin", everyone()).Dashboards(home, desk))
+	message := boot(t, halogen.NewPanel("admin", everyone).Dashboards(home, desk))
 	for _, problem := range []string{
 		"its widgets halogen_test.tally and halogen_test.count share the name tally: give one of them another with a Name method",
 		"its widgets place the tally widget twice: place it once",
@@ -107,7 +107,7 @@ func TestADashboardRefusesHeaderActionsThatClashOrRepeat(t *testing.T) {
 		action.NewPageAction(sweep{action.NewKeyBinding(action.KeyK).Primary()}),
 	)
 
-	message := boot(t, halogen.NewPanel("admin", everyone()).Dashboards(desk))
+	message := boot(t, halogen.NewPanel("admin", everyone).Dashboards(desk))
 	for _, problem := range []string{
 		"its header's actions sweep and tidy both bind p: give each its own",
 		"its header's sweep action binds mod+k, which opens the command palette: give it another key",
@@ -132,11 +132,11 @@ func TestADashboardsColumnsFollowTheContainersSize(t *testing.T) {
 	}
 
 	none := halogen.NewDashboard[user, struct{}]("none").Title("None").ResponsiveColumns(schema.NewResponsive(1).From(schema.ContainerSizeXL, 0))
-	if message := boot(t, halogen.NewPanel("admin", everyone()).Dashboards(none)); !strings.Contains(message, "its grid has 0 columns from xl: give ResponsiveColumns 1 to 255 at each size") {
+	if message := boot(t, halogen.NewPanel("admin", everyone).Dashboards(none)); !strings.Contains(message, "its grid has 0 columns from xl: give ResponsiveColumns 1 to 255 at each size") {
 		t.Errorf("the boot error doesn't refuse a size without columns:\n%s", message)
 	}
 	wide := halogen.NewDashboard[user, struct{}]("wide").Title("Wide").Columns(256)
-	if message := boot(t, halogen.NewPanel("admin", everyone()).Dashboards(wide)); !strings.Contains(message, "its grid has 256 columns") {
+	if message := boot(t, halogen.NewPanel("admin", everyone).Dashboards(wide)); !strings.Contains(message, "its grid has 256 columns") {
 		t.Errorf("the boot error doesn't refuse too many columns:\n%s", message)
 	}
 }
@@ -159,7 +159,7 @@ func homeClient(t *testing.T, panel *halogen.Panel[staffer], renderer *halogente
 
 func TestAPanelWhoseHomeIsAnotherPageLeadsThereAndItsLogoToo(t *testing.T) {
 	reports := halogen.NewDashboard[staffer, struct{}]("reports").Title("Reports").Widgets(widgets.New(figures{}))
-	panel := halogen.NewPanel("admin", func(context.Context, *staffer) error { return nil }).Dashboards(reports).HomeURL("/admin/reports")
+	panel := halogen.NewPanel("admin", func() auth.Ability[staffer] { return func(context.Context, *staffer) error { return nil } }).Dashboards(reports).HomeURL("/admin/reports")
 	client, member := homeClient(t, panel, halogentest.NewFixtureRenderer())
 
 	member.Get("/admin").AssertRedirect("/admin/reports")
@@ -177,7 +177,7 @@ func TestAPanelsHomeURLFuncBuildsTheHomeForTheMemberAlone(t *testing.T) {
 	posts := halogen.NewResource[post, staffer]().
 		Policy(halogen.Policy[post, staffer]{ViewAny: all, Create: all, Update: each, Delete: each}).
 		Table(func(p *post) *table.Table { return table.New(table.NewTextColumn(&p.Title)) })
-	panel := halogen.NewPanel("admin", all()).Resources(posts).
+	panel := halogen.NewPanel("admin", all).Resources(posts).
 		HomeURLFunc(func(ctx context.Context, _ *staffer) (string, error) { return posts.IndexURL(ctx) })
 	client, member := homeClient(t, panel, halogentest.NewFixtureRenderer())
 
@@ -188,7 +188,7 @@ func TestAPanelsHomeURLFuncBuildsTheHomeForTheMemberAlone(t *testing.T) {
 func TestAPanelRefusesAHomeDashboardBesideAHomeURL(t *testing.T) {
 	home := halogen.NewDashboard[user, struct{}]("").Widgets(widgets.New(tally{}))
 
-	message := boot(t, halogen.NewPanel("admin", everyone()).Dashboards(home).HomeURL("/admin/reports"))
+	message := boot(t, halogen.NewPanel("admin", everyone).Dashboards(home).HomeURL("/admin/reports"))
 	if want := "halogen: the admin panel has a home dashboard and a HomeURL, which both claim the panel's own path: give the dashboard a slug, or drop the HomeURL"; !strings.Contains(message, want) {
 		t.Errorf("the boot error doesn't say %q:\n%s", want, message)
 	}
@@ -197,7 +197,7 @@ func TestAPanelRefusesAHomeDashboardBesideAHomeURL(t *testing.T) {
 func TestOnlyTheHomeDashboardLeavesOutThePanelsWidgets(t *testing.T) {
 	home := halogen.NewDashboard[user, struct{}]("").WithoutPanelWidgets("tally", "uptime")
 	desk := halogen.NewDashboard[user, struct{}]("desk").Title("Desk").WithoutPanelWidgets("tally")
-	message := boot(t, halogen.NewPanel("admin", everyone()).Dashboards(home, desk).Widgets(widgets.New(tally{})))
+	message := boot(t, halogen.NewPanel("admin", everyone).Dashboards(home, desk).Widgets(widgets.New(tally{})))
 	for _, want := range []string{
 		`the admin panel's dashboard at "/desk" leaves out the panel's widget tally, which only the home dashboard shows: drop its WithoutPanelWidgets`,
 		"the admin panel's home dashboard leaves out the widget uptime, which the panel's Widgets don't add",

@@ -12,7 +12,7 @@ import (
 // Panel returns the shop's panel, whose create pages open the new record's
 // View page and whose edit pages go back to the list.
 func Panel() *halogen.Panel[models.User] {
-	return halogen.NewPanel("admin", policies.ViewPanel()).
+	return halogen.NewPanel("admin", policies.ViewPanel).
 		Renderer(react.New()).
 		ResourceCreatePageRedirect(halogen.RedirectPageView).
 		ResourceEditPageRedirect(halogen.RedirectPageIndex)

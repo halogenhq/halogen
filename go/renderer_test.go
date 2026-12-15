@@ -81,7 +81,7 @@ func (r staleRenderer) Bundle() halogen.RendererBundle {
 }
 
 func TestTheBootRefusesARendererThatCantDrawThePanel(t *testing.T) {
-	err := halogen.NewPanel("admin", everyone()).Renderer(staleRenderer{"stale"}).Check()
+	err := halogen.NewPanel("admin", everyone).Renderer(staleRenderer{"stale"}).Check()
 	for _, want := range []string{
 		"halogen: the admin panel: the renderer stale was built for schema version 0, but this Halogen's is version 1",
 		"halogen: the admin panel: the renderer stale's bundle has no app.css, fonts.css, manifest.json, runtime/halogen-core.js, the entry of @halogenhq/core",
@@ -90,7 +90,7 @@ func TestTheBootRefusesARendererThatCantDrawThePanel(t *testing.T) {
 			t.Errorf("the boot doesn't refuse with %q:\n%v", want, err)
 		}
 	}
-	err = halogen.NewPanel("admin", everyone()).Renderer(staleRenderer{"../stale"}).Check()
+	err = halogen.NewPanel("admin", everyone).Renderer(staleRenderer{"../stale"}).Check()
 	if want := `halogen: the admin panel: the renderer's ID "../stale" isn't a plain name`; err == nil || !strings.Contains(err.Error(), want) {
 		t.Errorf("the boot doesn't refuse with %q:\n%v", want, err)
 	}

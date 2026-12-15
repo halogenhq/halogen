@@ -15,7 +15,7 @@ import (
 	"go.laravel.com/web"
 
 	"halogenhq.dev/halogen"
-	"halogenhq.dev/halogen/auth"
+	"halogenhq.dev/halogen/accounts"
 	"halogenhq.dev/halogen/form"
 	"halogenhq.dev/halogen/i18n"
 	"halogenhq.dev/halogen/react"
@@ -45,12 +45,12 @@ func Panel() *halogen.Panel[models.User] {
 	renderer := react.New()
 	drafts := Drafts()
 
-	return halogen.NewPanel("write", policies.ViewPortal()).
+	return halogen.NewPanel("write", policies.ViewPortal).
 		Path(Path).
 		Renderer(renderer).
 		Favicon("/favicon.ico").
 		WithoutLogin().
-		Registration(auth.NewRegistration(signUpForm, registerContributor)).
+		Registration(accounts.NewRegistration(signUpForm, registerContributor)).
 		EmailVerification().
 		Tenant[models.Publication]().
 		// The portal has no dashboard: a writer comes to write.

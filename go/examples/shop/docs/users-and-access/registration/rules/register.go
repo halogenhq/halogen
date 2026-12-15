@@ -10,7 +10,7 @@ import (
 	"go.laravel.com/hash"
 	"go.laravel.com/model"
 
-	"halogenhq.dev/halogen/auth"
+	"halogenhq.dev/halogen/accounts"
 	"halogenhq.dev/halogen/form"
 
 	"shop/models"
@@ -25,8 +25,8 @@ type SignUp struct {
 
 // RegisterPage returns the sign-up page, which takes a work address and the
 // team's rules.
-func RegisterPage() *auth.Registration[models.User] {
-	return auth.NewRegistration(registerForm, registerAccount)
+func RegisterPage() *accounts.Registration[models.User] {
+	return accounts.NewRegistration(registerForm, registerAccount)
 }
 
 func registerForm(p *SignUp) *form.Form {

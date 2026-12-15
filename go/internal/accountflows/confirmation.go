@@ -1,0 +1,221 @@
+package accountflows
+
+import (
+	"cmp"
+	"context"
+	"errors"
+	"net/http"
+	"net/url"
+	"path"
+	"slices"
+	"strings"
+
+	"go.laravel.com/auth"
+	"go.laravel.com/date"
+	"go.laravel.com/inertia"
+	"go.laravel.com/rate"
+	"go.laravel.com/urls"
+	"go.laravel.com/web"
+
+	"halogenhq.dev/halogen/accounts"
+	"halogenhq.dev/halogen/internal/accountsession"
+	"halogenhq.dev/halogen/internal/pages"
+	"halogenhq.dev/halogen/schema"
+)
+
+// Scope puts the request's account scope on its context, for the public
+// accounts package and the guests' reads, and sends a visit that a page or
+// an action locked for a password confirmation to confirm it.
+func (a *Accounts[U]) Scope(r *web.Request, next web.Next) *web.Response {
+	scope := &accountsession.Scope{
+		Request: r,
+		Guest:   a.IsGuestRead(r),
+		Path:    a.services.Path,
+		Require: a.ConfirmationRequired,
+		Switch:  func(ctx context.Context, target any) error { return a.authorizeSwitch(ctx, target.(*U)) },
+	}
+	if a.EmailChangeVerification {
+		scope.Change = func(r *web.Request, user any, email string) error {
+			return a.requestChange(r, user.(accounts.HasEmailChangeVerification), email)
+		}
+	}
+	if r.HasSession() && auth.Check(r) {
+		if last, ok := r.Session().Value[accountsession.Confirmed](accountsession.ConfirmedKey); ok && last.User == auth.ID(r) {
+			age := date.Now(r).Sub(last.At)
+			scope.Recent = age >= 0 && age < a.ConfirmationTimeout
+		}
+	}
+	response := next(r.WithContext(accountsession.With(r.Context(), scope)))
+	if scope.Destination == "" || response.Status != http.StatusLocked || (r.ExpectsJSON() && r.Header.Get("X-Inertia") == "") {
+		return response
+	}
+	r.Session().Put(a.services.Intended, scope.Destination)
+
+	return web.Redirect(urls.To(r, a.services.Path+"/confirm-password")).WithStatus(http.StatusSeeOther)
+}
+
+// isPasswordConfirmed reports whether the user of ctx confirmed their
+// password within the panel's window.
+func isPasswordConfirmed(ctx context.Context) bool {
+	scope := accountsession.From(ctx)
+
+	return scope != nil && scope.Recent
+}
+
+// CheckAction refuses action until the user confirms their password, when
+// the action requires a confirmation and allowed, its authorization, lets
+// it run. A precognitive request only validates, so it passes.
+func (a *Accounts[U]) CheckAction(r *web.Request, action schema.Action, allowed error, precognitive bool) error {
+	if allowed != nil || precognitive || action.RequiresPasswordConfirmation == nil || !*action.RequiresPasswordConfirmation || isPasswordConfirmed(r) {
+		return allowed
+	}
+
+	return a.ConfirmationRequired(r, action.Name)
+}
+
+// ConfirmationRequired refuses r until the user confirms their password,
+// and remembers the page to return to, which reopens the action named
+// action, without keeping a submitted body.
+func (a *Accounts[U]) ConfirmationRequired(r *web.Request, action string) error {
+	if scope := accountsession.From(r); scope != nil {
+		target := r.Referer()
+		if action == "" && r.Method == http.MethodGet {
+			target = r.URL.RequestURI()
+		}
+		scope.Destination = urls.To(r, returnTo(a.services.Path, target, r.URL.Path, action, r.PathValue("record")))
+	}
+
+	return web.Errorf(http.StatusLocked, "%s", a.services.Trans(r, "auth.password_confirmation.required", nil))
+}
+
+func returnTo(panel, referer, run, action, record string) string {
+	page, err := url.Parse(referer)
+	if err != nil || (page.Path != panel && !strings.HasPrefix(page.Path, panel+"/")) || path.Clean(page.Path) != page.Path || strings.Contains(page.Path, "\\") {
+		return panel
+	}
+	if record != "" && action != "" && run == page.Path+"/"+record+"/actions/"+action {
+		query := page.Query()
+		query.Del("action")
+		query.Del("record")
+		page.RawQuery = query.Encode()
+		if page.RawQuery != "" {
+			page.RawQuery += "&"
+		}
+		page.RawQuery += "action=" + url.QueryEscape(action) + "&record=" + url.QueryEscape(record)
+	}
+
+	return page.RequestURI()
+}
+
+func (a *Accounts[U]) enabled(user *U) []string {
+	if a.services.Factors == nil {
+		return nil
+	}
+
+	return a.services.Factors.Enabled(user)
+}
+
+func (a *Accounts[U]) showConfirmation(r *web.Request) *web.Response {
+	user := auth.User[U](r)
+	intended, _ := r.Session().Value[string](a.services.Intended)
+	props := pages.AuthConfirmPassword{URL: urls.To(r, a.services.Path+"/confirm-password"), CancelURL: cmp.Or(intended, urls.To(r, a.services.Path)), Providers: []schema.MultiFactorChallengeProvider{}, Provider: schema.Null[string](), ResendURL: schema.Null[string]()}
+	enabled := a.enabled(user)
+	if len(enabled) > 0 {
+		selected := r.URL.Query().Get("provider")
+		if !slices.Contains(enabled, selected) {
+			selected = enabled[0]
+		}
+		props.Provider = schema.NewNullable(selected)
+		for _, id := range enabled {
+			props.Providers = append(props.Providers, schema.MultiFactorChallengeProvider{ID: id, Label: a.services.Trans(r, "auth.multi_factor."+id+".label", nil), Input: schema.MultiFactorChallengeInput{Type: schema.MultiFactorChallengeInputTypeCode, Length: new(6)}})
+		}
+		if selected == "email" && !r.IsPrefetch() {
+			if !IsPrepared(r, *user) {
+				err := a.services.Factors.SendEmailCode(r, a.services.Path, user)
+				if _, limited := errors.AsType[*rate.TooManyAttemptsError](err); err != nil && !limited {
+					return web.Fail(err)
+				}
+				MarkPrepared(r, *user)
+			}
+			props.ResendURL = schema.NewNullable(props.URL + "/codes")
+		}
+	}
+
+	return inertia.RenderPage(props)
+}
+
+func (a *Accounts[U]) resend(r *web.Request) *web.Response {
+	var answer struct {
+		Provider string `json:"provider"`
+	}
+	if err := r.ValidateInto(&answer); err != nil {
+		return web.Fail(err)
+	}
+	user := auth.User[U](r)
+	if answer.Provider != "email" || !slices.Contains(a.enabled(user), "email") {
+		return web.Abort(404)
+	}
+	if err := a.services.Factors.SendEmailCode(r, a.services.Path, user); err != nil {
+		return web.Fail(err)
+	}
+	MarkPrepared(r, *user)
+	a.notify(r, a.services.Trans(r, "auth.multi_factor.challenge.code_sent", nil), schema.StatusSuccess, false)
+
+	return web.Back()
+}
+
+func (a *Accounts[U]) confirm(r *web.Request) *web.Response {
+	var answer struct {
+		Password string `json:"password"`
+		Provider string `json:"provider"`
+		Code     string `json:"code"`
+	}
+	if err := r.ValidateInto(&answer); err != nil {
+		return web.Fail(err)
+	}
+	panel := a.services.Path
+	user := auth.User[U](r)
+	enabled := a.enabled(user)
+	field, key := "password", "auth.password_confirmation.invalid"
+	if len(enabled) > 0 {
+		field, key = "code", "auth.multi_factor.challenge.invalid"
+	}
+	limits := []bucket{{"halogen.password_confirmation:" + panel + "|" + auth.ID(r) + "|" + r.IP(), rate.PerMinute(5)}, {"halogen.password_confirmation.ip:" + r.IP(), a.services.LoginLimit}}
+	for _, b := range limits {
+		if _, err := rate.Check(r, b.key, b.limit); err != nil {
+			return a.rateError(r, field, err)
+		}
+	}
+	var valid bool
+	var err error
+	if len(enabled) == 0 {
+		valid = answer.Password != "" && auth.CheckPassword(r, answer.Password)
+	} else if id := cmp.Or(answer.Provider, enabled[0]); answer.Code != "" && slices.Contains(enabled, id) {
+		switch id {
+		case "app":
+			valid, err = a.services.Factors.VerifyApp(r, user, answer.Code, "")
+		case "email":
+			valid, err = a.services.Factors.VerifyEmailCode(r, panel, user, answer.Code)
+		}
+	}
+	if err != nil {
+		return web.Fail(err)
+	}
+	if !valid {
+		for _, b := range limits {
+			if err := rate.Hit(r, b.key, b.limit); err != nil {
+				return web.Fail(err)
+			}
+		}
+		dispatch(r, accounts.PasswordConfirmationFailed{Panel: panel, Actor: auth.ID(r), IP: r.IP()})
+		return web.Invalid(field, a.services.Trans(r, key, nil))
+	}
+	if err := rate.Clear(r, limits[0].key); err != nil {
+		return web.Fail(err)
+	}
+	r.Session().Put(accountsession.ConfirmedKey, accountsession.Confirmed{User: auth.ID(r), At: date.Now(r)})
+	r.Session().Forget(preparedKey)
+	dispatch(r, accounts.PasswordConfirmed{Panel: panel, Actor: auth.ID(r), IP: r.IP()})
+
+	return a.services.RedirectIntended(r)
+}

@@ -16,7 +16,7 @@ import (
 // Panel keeps 64 MiB of each user's unsaved uploads on the private local
 // disk, and its exports for two days.
 func Panel() *halogen.Panel[models.User] {
-	return halogen.NewPanel("admin", policies.ViewPanel()).
+	return halogen.NewPanel("admin", policies.ViewPanel).
 		Renderer(react.New()).
 		MaxPendingUploadBytes(64 << 20).
 		FilesDisk("local").

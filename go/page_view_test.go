@@ -6,6 +6,7 @@ import (
 	"testing"
 
 	laravel "go.laravel.com"
+	"go.laravel.com/auth"
 	"go.laravel.com/laraveltest"
 	"go.laravel.com/storage"
 	"go.laravel.com/webtest"
@@ -80,7 +81,7 @@ func TestASectionsHeaderShowsTheRecordActionsThatTheRecordOffers(t *testing.T) {
 				).
 				Schema(infolist.NewTextEntry(&c.Note)))
 		})
-	panel := halogen.NewPanel("admin", func(context.Context, *staffer) error { return nil }).Renderer(renderer).Resources(resource)
+	panel := halogen.NewPanel("admin", func() auth.Ability[staffer] { return func(context.Context, *staffer) error { return nil } }).Renderer(renderer).Resources(resource)
 	client := laraveltest.New(t, laravel.Options{Packages: []laravel.Package{panel, renderer}})
 	editor := client.ActingAs(&staffer{ID: 1})
 
@@ -132,7 +133,7 @@ func TestAViewPageLeavesOutTheLayoutsAndTheMissingImagesOfItsRecord(t *testing.T
 				form.NewSection("Caption").VisibleFunc(func(c *clipping) bool { return c.Note != "" }).Schema(infolist.NewTextEntry(&c.Note)),
 			)
 		})
-	panel := halogen.NewPanel("admin", func(context.Context, *staffer) error { return nil }).Renderer(renderer).Resources(resource)
+	panel := halogen.NewPanel("admin", func() auth.Ability[staffer] { return func(context.Context, *staffer) error { return nil } }).Renderer(renderer).Resources(resource)
 	client := laraveltest.New(t, laravel.Options{Packages: []laravel.Package{panel, renderer}}, laraveltest.FakeDisk("public"))
 	ctx := client.Context()
 	if err := storage.Use("public").Put(ctx, "hanoi.png", []byte("png")); err != nil {

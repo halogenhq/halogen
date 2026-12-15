@@ -70,14 +70,14 @@ func TestTheNewOrderLinkLeadsTheSalesGroup(t *testing.T) {
 }
 
 func TestTheOrdersCountTheirPendingOnes(t *testing.T) {
-	halogentest.AssertPanelBoots(t, halogen.NewPanel("admin", policies.ViewPanel()).Renderer(react.New()).
+	halogentest.AssertPanelBoots(t, halogen.NewPanel("admin", policies.ViewPanel).Renderer(react.New()).
 		DatabaseNotifications(shop.Notifications).
 		Resources(badge.Orders(), shop.Customers(), shop.OrderItems(), shop.Products(), shop.Categories(), shop.Tags()))
 }
 
 func TestTheCategoriesShowUnderTheProducts(t *testing.T) {
 	products := shop.Products()
-	declared := halogen.NewPanel("admin", policies.ViewPanel()).Renderer(react.New()).
+	declared := halogen.NewPanel("admin", policies.ViewPanel).Renderer(react.New()).
 		Resources(products, parent.Categories(products), shop.Tags())
 	assertHolds(t, sidebar(t, declared, false), `"activeIcon":"folder-open"`, `"children"`)
 	assertHolds(t, sidebar(t, parentitem.Panel(), false), `"children"`)
@@ -99,17 +99,17 @@ func TestTheBootRefusesAnItemOfAnUnregisteredResourceAndAParentInAnotherGroup(t 
 		want  string
 	}{
 		{
-			halogen.NewPanel("admin", policies.ViewPanel()).Renderer(react.New()).Resources(products, shop.Tags()).
+			halogen.NewPanel("admin", policies.ViewPanel).Renderer(react.New()).Resources(products, shop.Tags()).
 				NavigationItems(navigation.NewResourceItem[models.User](shop.Categories())),
 			"which the panel doesn't register: add it to the panel",
 		},
 		{
-			halogen.NewPanel("admin", policies.ViewPanel()).Renderer(react.New()).
+			halogen.NewPanel("admin", policies.ViewPanel).Renderer(react.New()).
 				Resources(products, parent.Categories(products).NavigationGroup("Shelves"), shop.Tags()),
 			"which is in another group: give both one NavigationGroup",
 		},
 		{
-			halogen.NewPanel("admin", policies.ViewPanel()).Renderer(react.New()).TopNavigation().WithoutTopbar().WithoutNavigation(),
+			halogen.NewPanel("admin", policies.ViewPanel).Renderer(react.New()).TopNavigation().WithoutTopbar().WithoutNavigation(),
 			"which leave its user menu no place",
 		},
 	} {

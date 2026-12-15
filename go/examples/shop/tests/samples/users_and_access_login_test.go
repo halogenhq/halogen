@@ -24,8 +24,8 @@ func TestTheBootRefusesASlugOfTwoSegmentsAndAnEmptyTimebox(t *testing.T) {
 		panel *halogen.Panel[models.User]
 		want  string
 	}{
-		{halogen.NewPanel("admin", policies.ViewPanel()).Renderer(react.New()).LoginRouteSlug("sign/in"), "isn't one path segment"},
-		{halogen.NewPanel("admin", policies.ViewPanel()).Renderer(react.New()).Timebox(0), "isn't positive"},
+		{halogen.NewPanel("admin", policies.ViewPanel).Renderer(react.New()).LoginRouteSlug("sign/in"), "isn't one path segment"},
+		{halogen.NewPanel("admin", policies.ViewPanel).Renderer(react.New()).Timebox(0), "isn't positive"},
 	} {
 		err := tc.panel.Check()
 		if err == nil || !strings.Contains(err.Error(), tc.want) {

@@ -12,7 +12,7 @@ import (
 // Panel keeps the team's discussions and tells them by notification who
 // mentioned or answered them.
 func Panel() *halogen.Panel[models.User] {
-	return halogen.NewPanel("admin", policies.ViewPanel()).
+	return halogen.NewPanel("admin", policies.ViewPanel).
 		Renderer(react.New()).
 		DatabaseNotifications(Notifications).
 		Discussions(Discussions).

@@ -17,7 +17,7 @@ import (
 // Panel serves each store under its slug, and its pages once the store
 // subscribes.
 func Panel() *halogen.Panel[models.User] {
-	return halogen.NewPanel("shops", policies.ViewPanel()).
+	return halogen.NewPanel("shops", policies.ViewPanel).
 		Renderer(react.New()).
 		Tenant[models.Store]().
 		TenantBillingProvider(billing.Subscriptions{}).

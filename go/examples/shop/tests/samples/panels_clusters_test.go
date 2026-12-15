@@ -23,7 +23,7 @@ import (
 )
 
 func catalogPanel() *halogen.Panel[models.User] {
-	return halogen.NewPanel("admin", policies.ViewPanel()).Renderer(react.New()).
+	return halogen.NewPanel("admin", policies.ViewPanel).Renderer(react.New()).
 		Resources(admin.Products(), admin.Categories(), shop.Tags()).
 		Plugins((&plugins.LowStock{}).Cluster(admin.CatalogCluster))
 }
@@ -58,11 +58,11 @@ func TestTheBootRefusesAHomeDashboardInAClusterAndTwoClustersAtOneSlug(t *testin
 		panel *halogen.Panel[models.User]
 		want  string
 	}{
-		{halogen.NewPanel("admin", policies.ViewPanel()).Renderer(react.New()).
+		{halogen.NewPanel("admin", policies.ViewPanel).Renderer(react.New()).
 			Dashboards(shop.ShopDashboard().Cluster(admin.CatalogCluster)), "a home dashboard cannot join a cluster"},
-		{halogen.NewPanel("admin", policies.ViewPanel()).Renderer(react.New()).
+		{halogen.NewPanel("admin", policies.ViewPanel).Renderer(react.New()).
 			Resources(admin.Products(), shop.Categories().Cluster(halogen.NewCluster("Catalog")), shop.Tags()), "share the slug"},
-		{halogen.NewPanel("admin", policies.ViewPanel()).Renderer(react.New()).
+		{halogen.NewPanel("admin", policies.ViewPanel).Renderer(react.New()).
 			Resources(shop.Products().Cluster(halogen.NewCluster("Catalog").Slug("Catalog")), shop.Categories(), shop.Tags()),
 			`halogen: the admin panel's cluster "Catalog" has the slug "Catalog", which isn't in kebab case: set one with Slug, such as "catalog"`},
 	} {

@@ -44,7 +44,7 @@ func TestAWizardInAModalValidatesEachStepBeforeTheRun(t *testing.T) {
 	var scheduled []meetupPlan
 	count := 0
 	renderer := halogentest.NewFixtureRenderer()
-	panel := halogen.NewPanel("admin", func(context.Context, *staffer) error { return nil }).Renderer(renderer).CustomPages(
+	panel := halogen.NewPanel("admin", func() auth.Ability[staffer] { return func(context.Context, *staffer) error { return nil } }).Renderer(renderer).CustomPages(
 		halogen.NewCustomPage(tallyPage{&count}).HeaderActions(action.NewPageAction(scheduleMeetup{&scheduled})),
 	).AssetModules(testModule(renderer).Pages("Tally"))
 	client := laraveltest.New(t, laravel.Options{Packages: []laravel.Package{panel, renderer}})

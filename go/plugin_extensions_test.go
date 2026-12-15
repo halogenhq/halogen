@@ -7,6 +7,7 @@ import (
 	"strings"
 	"testing"
 
+	"go.laravel.com/auth"
 	"go.laravel.com/routing"
 	"go.laravel.com/web"
 
@@ -70,7 +71,7 @@ func TestPluginBootAndPanelExtensions(t *testing.T) {
 func TestPluginSettingsStylesheetsAndBundleAreCheckedTogether(t *testing.T) {
 	renderer := halogentest.NewFixtureRenderer()
 	module := testModule(renderer).Components("BannerNotice").Schema(schema.VersionNumber + 1)
-	panel := halogen.NewPanel("admin", func(context.Context, *member) error { return nil }).Renderer(renderer).
+	panel := halogen.NewPanel("admin", func() auth.Ability[member] { return func(context.Context, *member) error { return nil } }).Renderer(renderer).
 		Plugins(reportsPlugin{module: module}).
 		Stylesheet("https://styles.example.org/print.css").Stylesheet("/../private.css")
 	err := panel.Check()

@@ -21,7 +21,7 @@ import (
 // Panel offers English and Spanish in the user menu, and keeps a member's
 // choice with their settings.
 func Panel() *halogen.Panel[models.User] {
-	return halogen.NewPanel("admin", policies.ViewPanel()).
+	return halogen.NewPanel("admin", policies.ViewPanel).
 		Renderer(react.New()).
 		Translations("es", []byte(`{"resources.created": "Creado."}`)).
 		Locales("en", "es").

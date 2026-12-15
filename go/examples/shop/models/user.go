@@ -3,10 +3,12 @@
 package models
 
 import (
+	"context"
 	"strconv"
 	"time"
 
 	"go.laravel.com/auth"
+	"go.laravel.com/auth/social"
 	"go.laravel.com/crypt"
 	"go.laravel.com/mail"
 )
@@ -99,3 +101,18 @@ func (u User) MailAddress() mail.Address {
 }
 
 //#endregion users-and-access/password-reset/2
+
+//#region users-and-access/social-login/3
+
+// FindForSocialLogin finds the member whose address is the provider's
+// verified address, or none.
+func (User) FindForSocialLogin(ctx context.Context, profile *social.Profile) (*User, error) {
+	email := profile.VerifiedEmail()
+	if email == "" {
+		return nil, nil
+	}
+
+	return auth.ModelUsers[User]{}.FindForLogin(ctx, email)
+}
+
+//#endregion users-and-access/social-login/3

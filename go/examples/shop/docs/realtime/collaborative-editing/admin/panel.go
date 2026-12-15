@@ -11,7 +11,7 @@ import (
 
 // Panel broadcasts its writes and keeps the collaborative fields' drafts.
 func Panel() *halogen.Panel[models.User] {
-	return halogen.NewPanel("admin", policies.ViewPanel()).
+	return halogen.NewPanel("admin", policies.ViewPanel).
 		Renderer(react.New()).
 		Broadcasting().
 		CollaborationDrafts(CollaborationDrafts)

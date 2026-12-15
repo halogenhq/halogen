@@ -17,7 +17,7 @@ var shopMark = schema.CustomIcon("shop-mark")
 
 // Panel returns the shop's panel, with its mark beside its home.
 func Panel() *halogen.Panel[models.User] {
-	return halogen.NewPanel("admin", policies.ViewPanel()).
+	return halogen.NewPanel("admin", policies.ViewPanel).
 		Renderer(react.New()).
 		Icons(map[schema.IconAlias]schema.Icon{schema.IconAliasDashboardNavigationItem: shopMark})
 }

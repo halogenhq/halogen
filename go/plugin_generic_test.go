@@ -38,7 +38,7 @@ func keptLinks[U linkKeeper]() *halogen.Resource[post, U] {
 }
 
 func TestAPluginsResourceTakesTheHostsUserType(t *testing.T) {
-	panel := halogen.NewPanel("admin", func(context.Context, *keeper) error { return nil }).
+	panel := halogen.NewPanel("admin", func() auth.Ability[keeper] { return func(context.Context, *keeper) error { return nil } }).
 		Renderer(halogentest.NewFixtureRenderer()).Resources(keptLinks[keeper]())
 	halogentest.AssertPanelBoots(t, panel)
 	allowed, err := panel.Allows(context.Background(), &keeper{}, halogen.PanelAbility{Subject: "kept-links", PolicyAbility: halogen.PolicyAbility{Name: "postPolicy::view_any"}})

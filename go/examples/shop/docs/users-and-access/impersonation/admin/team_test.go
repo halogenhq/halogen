@@ -8,7 +8,7 @@ import (
 	"go.laravel.com/eventtest"
 	"go.laravel.com/laraveltest"
 
-	"halogenhq.dev/halogen/auth"
+	"halogenhq.dev/halogen/accounts"
 	"halogenhq.dev/halogen/halogentest"
 	"halogenhq.dev/halogen/react"
 
@@ -29,7 +29,7 @@ func TestAdminReturnsFromStaffAccount(t *testing.T) {
 	run := browser.WithHeader("X-Inertia", "true").
 		PostJSON("/admin/team/2/actions/impersonate", map[string]any{})
 	browser.Get(halogentest.ImpersonationURL(t, run)).AssertRedirect("/admin")
-	halogentest.AssertSecurityEvent(t, events, func(e auth.ImpersonationStarted) bool {
+	halogentest.AssertSecurityEvent(t, events, func(e accounts.ImpersonationStarted) bool {
 		return e.Actor == "1" && e.Impersonated == "2"
 	})
 	halogentest.AssertImpersonating(t, browser.Get("/admin").AssertOK(),
@@ -39,7 +39,7 @@ func TestAdminReturnsFromStaffAccount(t *testing.T) {
 	browser.Delete("/admin/impersonation").AssertRedirect("/admin")
 	restored := browser.Get("/admin/team").AssertOK().AssertProp("auth.user.name", "Olivia Martin")
 	halogentest.AssertNotImpersonating(t, restored)
-	halogentest.AssertSecurityEvent(t, events, func(e auth.ImpersonationStopped) bool {
+	halogentest.AssertSecurityEvent(t, events, func(e accounts.ImpersonationStopped) bool {
 		return e.Actor == "1" && e.Impersonated == "2"
 	})
 }

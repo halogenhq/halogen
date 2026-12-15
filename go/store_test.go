@@ -95,7 +95,7 @@ func clippingResource(store halogen.TableSource[clipping, staffer]) *halogen.Sto
 }
 
 func TestAStoreResourceRefusesPagesAndActionsThatItsStoreCantServe(t *testing.T) {
-	message := boot(t, halogen.NewPanel("admin", everyone()).Resources(halogen.NewStoreResource[clipping, user](listedClippings{}, func(c *clipping) *string { return &c.Name }).
+	message := boot(t, halogen.NewPanel("admin", everyone).Resources(halogen.NewStoreResource[clipping, user](listedClippings{}, func(c *clipping) *string { return &c.Name }).
 		Policy(halogen.Policy[clipping, user]{ViewAny: func() auth.Ability[user] { return everyone() }, Create: func() auth.Ability[user] { return everyone() }, Update: func(*clipping) auth.Ability[user] { return everyone() }, Delete: func(*clipping) auth.Ability[user] { return everyone() }}).
 		Form(func(c *clipping) *form.Form { return form.New(form.NewTextInput(&c.Note)) }).
 		Table(func(c *clipping) *table.Table { return table.New(table.NewTextColumn(&c.Note).Sortable()) })))
@@ -192,7 +192,7 @@ func TestAStoreResourcesBulkActionRunsOnEachRecordAsTheListShowedIt(t *testing.T
 		versions:  map[string]string{"hanoi.png": "7:1024", "hue.png": "3:2048"},
 	}
 	renderer := halogentest.NewFixtureRenderer()
-	panel := halogen.NewPanel("admin", func(context.Context, *staffer) error { return nil }).Renderer(renderer).
+	panel := halogen.NewPanel("admin", func() auth.Ability[staffer] { return func(context.Context, *staffer) error { return nil } }).Renderer(renderer).
 		Resources(clippingResource(store).WithoutViewPage().WithoutCreatePage().
 			RecordActions(action.NewEditAction(), action.NewRecordAction(star{})).EditHeaderActions().
 			ToolbarActions(action.NewBulkAction(renote{store})))
@@ -237,7 +237,7 @@ func TestAStoreResourceSavesThroughItsStoreAndRefusesAStaleSave(t *testing.T) {
 		versions:  map[string]string{"hanoi.png": "7:1024", "hue.png": "3:2048"},
 	}
 	renderer := halogentest.NewFixtureRenderer()
-	panel := halogen.NewPanel("admin", func(context.Context, *staffer) error { return nil }).Renderer(renderer).
+	panel := halogen.NewPanel("admin", func() auth.Ability[staffer] { return func(context.Context, *staffer) error { return nil } }).Renderer(renderer).
 		Resources(clippingResource(store).WithoutViewPage().WithoutCreatePage().
 			RecordActions(action.NewEditAction()).EditHeaderActions())
 	client := laraveltest.New(t, laravel.Options{Packages: []laravel.Package{panel, renderer}})
@@ -316,7 +316,7 @@ func TestAStoreTakesThePathsOfItsFormsUploadsNeverTheirTokens(t *testing.T) {
 	allowed := func(context.Context, *staffer) error { return nil }
 	all := func() auth.Ability[staffer] { return allowed }
 	each := func(*scan) auth.Ability[staffer] { return allowed }
-	panel := halogen.NewPanel("admin", allowed).Renderer(renderer).
+	panel := halogen.NewPanel("admin", all).Renderer(renderer).
 		Resources(halogen.NewStoreResource(scans{&rows}, func(s *scan) *string { return &s.Name }).
 			Policy(halogen.Policy[scan, staffer]{ViewAny: all, Create: all, Update: each, Delete: each}).
 			WithoutViewPage().
@@ -368,7 +368,7 @@ func TestAStoreResourcesRecordsCarryTheirTitleAndTheirPagesTheirHeadings(t *test
 		versions:  map[string]string{"hanoi.png": "7:1024"},
 	}
 	renderer := halogentest.NewFixtureRenderer()
-	panel := halogen.NewPanel("admin", func(context.Context, *staffer) error { return nil }).Renderer(renderer).
+	panel := halogen.NewPanel("admin", func() auth.Ability[staffer] { return func(context.Context, *staffer) error { return nil } }).Renderer(renderer).
 		Resources(clippingResource(store).WithoutCreatePage().RecordActions(action.NewEditAction()).EditHeaderActions().
 			RecordTitleFunc(func(c *clipping) string { return "Clipping " + c.Name + " of " + c.Note }).
 			RecordHeadingFunc(func(_ context.Context, operation schema.Operation, _ *staffer, c *clipping) (schema.PageHeading, error) {
@@ -417,7 +417,7 @@ func TestARecordPageOpensToItsAbilityAndKeepsToItsRecordsVersion(t *testing.T) {
 			return "Note on " + c.Name + ": " + data.Note
 		})
 	renderer := halogentest.NewFixtureRenderer()
-	panel := halogen.NewPanel("admin", func(context.Context, *staffer) error { return nil }).Renderer(renderer).
+	panel := halogen.NewPanel("admin", func() auth.Ability[staffer] { return func(context.Context, *staffer) error { return nil } }).Renderer(renderer).
 		Resources(clippingResource(store).WithoutCreatePage().RecordActions(action.NewEditAction()).EditHeaderActions().
 			RecordSubNavigation(halogen.NewSubNavigation[clipping, staffer]().View().Edit().Page(note)))
 	client := laraveltest.New(t, laravel.Options{Packages: []laravel.Package{panel, renderer}})
@@ -463,7 +463,7 @@ func (c foundClippings) Find(_ context.Context, key string, _ *staffer) (*clippi
 func TestAStoreResourceWithoutAnEditPageShowsItsRecordsAlone(t *testing.T) {
 	store := foundClippings{clippings{rows: []clipping{{Name: "hanoi.png", Note: "Old Quarter"}}}}
 	renderer := halogentest.NewFixtureRenderer()
-	panel := halogen.NewPanel("admin", func(context.Context, *staffer) error { return nil }).Renderer(renderer).
+	panel := halogen.NewPanel("admin", func() auth.Ability[staffer] { return func(context.Context, *staffer) error { return nil } }).Renderer(renderer).
 		Resources(clippingResource(store).WithoutCreatePage().WithoutEditPage().RecordActions(action.NewViewAction()))
 	client := laraveltest.New(t, laravel.Options{Packages: []laravel.Package{panel, renderer}})
 	editor := client.ActingAs(&staffer{ID: 1})
@@ -502,7 +502,7 @@ func TestAGuestSeesTheFormReadOnlyOfAResourceWithoutAnInfolist(t *testing.T) {
 		Form(func(c *clipping) *form.Form { return form.New(form.NewTextInput(&c.Note)) }).
 		Table(func(c *clipping) *table.Table { return table.New(table.NewTextColumn(&c.Name).Sortable()) })
 	renderer := halogentest.NewFixtureRenderer()
-	panel := halogen.NewPanel("public", func(context.Context, *staffer) error { return nil }).Renderer(renderer).GuestAccess().Resources(resource)
+	panel := halogen.NewPanel("public", func() auth.Ability[staffer] { return func(context.Context, *staffer) error { return nil } }).Renderer(renderer).GuestAccess().Resources(resource)
 	client := laraveltest.New(t, laravel.Options{Packages: []laravel.Package{panel, renderer}})
 
 	page := client.NewBrowser().Get("/public/clippings/hanoi.png").AssertOK().
@@ -544,12 +544,13 @@ func TestAStoreResourcesPolicyNeedsTheAbilitiesOfItsPagesAndActionsAlone(t *test
 func TestAViewOnlyStoreResourceOffersNothingThatItsPolicyLeavesOut(t *testing.T) {
 	store := foundClippings{clippings{rows: []clipping{{Name: "hanoi.png", Note: "Old Quarter"}}}}
 	allowed := func(context.Context, *staffer) error { return nil }
+	all := func() auth.Ability[staffer] { return allowed }
 	var ran []string
 	renderer := halogentest.NewFixtureRenderer()
-	panel := halogen.NewPanel("admin", allowed).Renderer(renderer).
+	panel := halogen.NewPanel("admin", all).Renderer(renderer).
 		Resources(halogen.NewStoreResource(store, func(c *clipping) *string { return &c.Name }).
 			Policy(halogen.Policy[clipping, staffer]{
-				ViewAny: func() auth.Ability[staffer] { return allowed },
+				ViewAny: all,
 				View:    func(*clipping) auth.Ability[staffer] { return allowed },
 			}).
 			WithoutCreatePage().WithoutEditPage().

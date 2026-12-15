@@ -72,7 +72,7 @@ func Catalog() *halogen.Resource[models.Product, models.User] {
 
 // Panel opens the catalog to guests.
 func Panel() *halogen.Panel[models.User] {
-	return halogen.NewPanel("admin", policies.ViewPanel()).
+	return halogen.NewPanel("admin", policies.ViewPanel).
 		Renderer(react.New()).
 		GuestAccess().
 		Resources(Catalog())

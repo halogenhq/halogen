@@ -17,7 +17,7 @@ import (
 // List it in Packages in bootstrap/app.go, after {{.RendererName}}.New(){{if .Listed}} and
 // {{.Listed}}{{end}}.
 func Panel() *halogen.Panel[models.User] {
-	return halogen.NewPanel("{{.ID}}", viewPanel()).
+	return halogen.NewPanel("{{.ID}}", viewPanel).
 		Renderer({{.RendererName}}.New()){{range .Setters}}.
 		{{slice . 1}}{{end}}
 }

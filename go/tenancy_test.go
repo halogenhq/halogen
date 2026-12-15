@@ -97,7 +97,7 @@ func remarks() *halogen.Resource[remark, editor] {
 
 // magazines returns a panel whose tenants are magazines, with a renderer.
 func magazines() *halogen.Panel[editor] {
-	return halogen.NewPanel("admin", editors()).Renderer(halogentest.NewFixtureRenderer()).Tenant[magazine]()
+	return halogen.NewPanel("admin", editors).Renderer(halogentest.NewFixtureRenderer()).Tenant[magazine]()
 }
 
 // refuses asserts that an application with panel fails to start, saying each of want.
@@ -123,7 +123,7 @@ func TestAPanelWithTenantsBoots(t *testing.T) {
 }
 
 func TestTheTenancySettersNeedTenants(t *testing.T) {
-	panel := halogen.NewPanel("admin", editors()).Renderer(halogentest.NewFixtureRenderer()).
+	panel := halogen.NewPanel("admin", editors).Renderer(halogentest.NewFixtureRenderer()).
 		TenantRoutePrefix("magazine").TenantDomain("{tenant}.example.com").RequiresTenantSubscription()
 	refuses(t, panel,
 		"it sets TenantRoutePrefix without tenants",
@@ -211,7 +211,7 @@ func TestEveryResourceOfAPanelWithTenantsSaysWhoseItsRecordsAre(t *testing.T) {
 		Table(func(a *article) *table.Table { return table.New(table.NewTextColumn(&a.Title)) })
 	refuses(t, magazines().Resources(shared),
 		"the admin panel's articles resource doesn't say which tenant owns its records")
-	refuses(t, halogen.NewPanel("admin", editors()).Renderer(halogentest.NewFixtureRenderer()).Resources(articles()),
+	refuses(t, halogen.NewPanel("admin", editors).Renderer(halogentest.NewFixtureRenderer()).Resources(articles()),
 		"articles resource's records belong to tenants, and the admin panel has none")
 }
 
@@ -294,7 +294,7 @@ func TestATenantsRecordsAreQueriedUnderATenantAlone(t *testing.T) {
 	if _, err := panel.InTenant(context.Background(), &article{ID: 1}); err == nil || err.Error() != "halogen: the admin panel's tenants are *halogen_test.magazine, not *halogen_test.article" {
 		t.Errorf("a tenant of another model enters with %v", err)
 	}
-	if _, err := halogen.NewPanel("admin", editors()).InTenant(context.Background(), &magazine{ID: 1}); err == nil || err.Error() != "halogen: the admin panel has no tenants: name them with Tenant" {
+	if _, err := halogen.NewPanel("admin", editors).InTenant(context.Background(), &magazine{ID: 1}); err == nil || err.Error() != "halogen: the admin panel has no tenants: name them with Tenant" {
 		t.Errorf("a panel without tenants enters one with %v", err)
 	}
 }

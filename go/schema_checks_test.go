@@ -21,7 +21,7 @@ func colored(color schema.Color, icon schema.Icon) *halogen.Resource[book, user]
 }
 
 func TestAPanelRefusesAColorItDoesntRegisterAndAnIconItCantDraw(t *testing.T) {
-	message := boot(t, halogen.NewPanel("admin", everyone()).
+	message := boot(t, halogen.NewPanel("admin", everyone).
 		Colors(halogen.NewColors().Register("teal", "#0d9488")).
 		Resources(colored(schema.CustomColor("plum"), "not-a-lucide-icon")))
 	for _, want := range []string{
@@ -33,7 +33,7 @@ func TestAPanelRefusesAColorItDoesntRegisterAndAnIconItCantDraw(t *testing.T) {
 		}
 	}
 
-	message = boot(t, halogen.NewPanel("admin", everyone()).Resources(colored("custom:Plum", "custom:Shop Mark")))
+	message = boot(t, halogen.NewPanel("admin", everyone).Resources(colored("custom:Plum", "custom:Shop Mark")))
 	for _, want := range []string{
 		`the admin panel's books resource names the color custom:Plum, whose name isn't in kebab case: name it with schema.CustomColor`,
 		`the admin panel's books resource names the custom icon "Shop Mark", whose name isn't in kebab case: name it with schema.CustomIcon`,
@@ -52,14 +52,14 @@ func TestAPanelRefusesAnIconItCantDrawBesideAFieldsHint(t *testing.T) {
 		}).
 		Table(func(b *book) *table.Table { return table.New(table.NewTextColumn(&b.Title)) })
 
-	message := boot(t, halogen.NewPanel("admin", everyone()).Resources(books))
+	message := boot(t, halogen.NewPanel("admin", everyone).Resources(books))
 	if want := `the admin panel's books resource names the icon "not-a-lucide-icon", which isn't one of Lucide 1.85.0's`; !strings.Contains(message, want) {
 		t.Errorf("the boot error doesn't say %q:\n%s", want, message)
 	}
 }
 
 func TestAPanelDrawsItsRegisteredColorsLucidesIconsAndCustomOnes(t *testing.T) {
-	message := boot(t, halogen.NewPanel("admin", everyone()).
+	message := boot(t, halogen.NewPanel("admin", everyone).
 		Colors(halogen.NewColors().Register("teal", "#0d9488")).
 		Icons(map[schema.IconAlias]schema.Icon{schema.IconAliasDashboardNavigationItem: schema.CustomIcon("shop-mark")}).
 		Resources(colored(schema.CustomColor("teal"), schema.IconBookOpen)))
@@ -94,7 +94,7 @@ func (blank) Handle(context.Context, *book, *user, photo) (*action.Result, error
 }
 
 func TestAPanelRefusesAnActionWithoutALabel(t *testing.T) {
-	message := boot(t, halogen.NewPanel("admin", everyone()).Resources(books().RecordActions(action.NewRecordAction(blank{}))))
+	message := boot(t, halogen.NewPanel("admin", everyone).Resources(books().RecordActions(action.NewRecordAction(blank{}))))
 	if want := `the admin panel's books resource has an empty label on the action blank's modal's path (TextInput), the action blank: give each a label, as in Label("Publish")`; !strings.Contains(message, want) {
 		t.Errorf("the boot error doesn't say %q:\n%s", want, message)
 	}
@@ -108,11 +108,11 @@ func TestAPanelRefusesASelectOfRecordsThatItHasNoResourceOf(t *testing.T) {
 		}).
 		Table(func(p *plaque) *table.Table { return table.New(table.NewTextColumn(&p.Label)) })
 
-	message := boot(t, halogen.NewPanel("admin", everyone()).Resources(plaques))
+	message := boot(t, halogen.NewPanel("admin", everyone).Resources(plaques))
 	if want := "the admin panel's plaques resource: its shelf_id field relates to halogen_test.shelf, which the panel has no resource of: add that model's resource, whose query scope and policy bound the records it offers and writes"; !strings.Contains(message, want) {
 		t.Errorf("the boot error doesn't say %q:\n%s", want, message)
 	}
-	if message := boot(t, halogen.NewPanel("admin", everyone()).Resources(plaques, shelves())); strings.Contains(message, "relates to") {
+	if message := boot(t, halogen.NewPanel("admin", everyone).Resources(plaques, shelves())); strings.Contains(message, "relates to") {
 		t.Errorf("a select of records that the panel has a resource of fails:\n%s", message)
 	}
 }

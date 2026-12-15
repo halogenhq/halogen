@@ -16,7 +16,7 @@ import (
 	"go.laravel.com/model"
 	"go.laravel.com/webtest"
 
-	"halogenhq.dev/halogen/auth"
+	"halogenhq.dev/halogen/accounts"
 	"halogenhq.dev/halogen/halogentest"
 
 	"demo/models"
@@ -178,7 +178,7 @@ func TestEmailCodesAreBoundToTheBrowserExpireAndAreReplaced(t *testing.T) {
 	for range 2 {
 		browser.Get(challenge).AssertOK().AssertProp("provider", "email")
 	}
-	emails.AssertQueuedTimes[auth.EmailAuthenticationCode](1)
+	emails.AssertQueuedTimes[accounts.EmailAuthenticationCode](1)
 	code := halogentest.EmailAuthenticationCode(t, emails, author)
 	passwordStep(client, author).PostJSON(challenge, map[string]string{"code": code}).AssertUnprocessable()
 	client.Travel(5 * time.Minute)
@@ -189,7 +189,7 @@ func TestEmailCodesAreBoundToTheBrowserExpireAndAreReplaced(t *testing.T) {
 	resend().AssertRedirect(challenge)
 	resend().AssertRedirect(challenge)
 	resend().AssertStatus(429)
-	emails.AssertQueuedTimes[auth.EmailAuthenticationCode](3)
+	emails.AssertQueuedTimes[accounts.EmailAuthenticationCode](3)
 	browser.PostJSON(challenge, map[string]string{"code": halogentest.EmailAuthenticationCode(t, emails, author)}).AssertRedirect("/admin")
 	browser.Get("/admin/forge").AssertOK()
 }

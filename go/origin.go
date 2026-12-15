@@ -190,7 +190,7 @@ func restoreRequest[U auth.Authenticatable](ctx context.Context, at origin, user
 // they may still access the run's tenant, with the tenant on it.
 func (p *Panel[U]) admitAgain(req *web.Request, user *U) (context.Context, error) {
 	ctx := req.Context()
-	if err := auth.Authorize(ctx, p.access); err != nil {
+	if err := auth.Authorize(ctx, p.access()); err != nil {
 		return nil, err
 	}
 	if p.tenancy != nil {

@@ -129,7 +129,7 @@ func (p *Panel[U]) stack() web.Stack {
 		},
 		web.MiddlewareFunc(p.rootView),
 		web.MiddlewareFunc(collectToasts),
-		web.MiddlewareFunc(p.AccountRequest),
+		web.MiddlewareFunc(p.accounts.Scope),
 	)
 	if csrf != nil {
 		stack = append(stack, web.MiddlewareFunc(p.expirePage(csrf)))
@@ -247,7 +247,7 @@ func (p *Panel[U]) admit(r *web.Request, next web.Next) *web.Response {
 	denied := func() {
 		dispatch(r, AuthorizationDenied{Panel: p.path, Actor: auth.ID(r), Method: r.Method, Path: r.URL.Path})
 	}
-	if err := auth.Authorize(r, p.access); err != nil {
+	if err := auth.Authorize(r, p.access()); err != nil {
 		if web.StatusOf(err) == http.StatusForbidden {
 			denied()
 		}

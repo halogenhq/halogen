@@ -62,8 +62,8 @@ func (p *Panel[U]) showLogin(r *web.Request) *web.Response {
 		Form:                    accountForm(p.account.login, p.loginForm(r)),
 		URL:                     p.loginURL(r),
 		RequestPasswordResetURL: p.requestPasswordResetURL(r),
-		RegistrationURL:         p.RegistrationURL(r),
-		SocialProviders:         p.SocialProviders(r),
+		RegistrationURL:         p.accounts.RegistrationURL(r),
+		SocialProviders:         p.accounts.SocialButtons(r),
 	})
 }
 
@@ -194,7 +194,7 @@ func (p *Panel[U]) login(r *web.Request) *web.Response {
 		// A user whom the panel's access ability refuses fails as a wrong
 		// password does, so the login page tells no one who has an account.
 		if found != nil {
-			allowed, err := isAllowed(auth.Authorize(auth.WithUser(r, found), p.access))
+			allowed, err := isAllowed(auth.Authorize(auth.WithUser(r, found), p.access()))
 			if err != nil || allowed {
 				user = found
 				return err

@@ -16,7 +16,7 @@ import (
 	"golang.org/x/text/language"
 
 	"halogenhq.dev/halogen"
-	"halogenhq.dev/halogen/auth"
+	"halogenhq.dev/halogen/accounts"
 	"halogenhq.dev/halogen/form"
 	"halogenhq.dev/halogen/react"
 	"halogenhq.dev/halogen/schema"
@@ -58,7 +58,7 @@ func Panel() *halogen.Panel[models.User] {
 
 	renderer := react.New()
 
-	return halogen.NewPanel("admin", policies.ViewPanel()).
+	return halogen.NewPanel("admin", policies.ViewPanel).
 		Renderer(renderer).
 		BrandLogo("/logo.svg").
 		DarkModeBrandLogo("/logo-dark.svg").
@@ -87,7 +87,7 @@ func Panel() *halogen.Panel[models.User] {
 		// and verify their email before they use the panel.
 		PasswordReset().
 		EmailVerification().
-		EmailChangeVerification().Impersonation().SocialLogin(staffGitHub, auth.NewProvider("github")).
+		EmailChangeVerification().Impersonation().SocialLogin(accounts.NewProvider("github")).
 		Login(StaffLogin()).
 		FormDefaults(halogen.NewFormDefaults().WithoutSeconds()).
 		UserNameFunc(func(u *models.User) string { return u.Name + " (" + u.Role.Label() + ")" }).
@@ -145,14 +145,14 @@ func Panel() *halogen.Panel[models.User] {
 		// A draft that nobody touched for a month goes with halogen:prune.
 		CollaborationDrafts(Drafts).
 		SavedViews(SavedViews).
-		ActivityLog(Activity).ActivityLogPage(viewActivity()).ActivityLogRetention(365 * 24 * time.Hour).
+		ActivityLog(Activity).ActivityLogPage(viewActivity).ActivityLogRetention(365 * 24 * time.Hour).
 		Broadcasting().
 		Resources(newsroom(posts, meetups, agenda)...).
 		Dashboards(dashboards(meetups)...).
 		Pages(SettingsPage()).
 		Profile(ProfilePage()).
-		MultiFactorAuthentication(auth.NewMultiFactorAuthentication[models.User]().
-			App(auth.NewAppAuthentication().Recoverable()).Email(auth.NewEmailAuthentication()).
+		MultiFactorAuthentication(accounts.NewMultiFactorAuthentication[models.User]().
+			App(accounts.NewAppAuthentication().Recoverable()).Email(accounts.NewEmailAuthentication()).
 			RequiredFor(func(u *models.User) bool { return u.Role.CanEdit() })).
 		CustomPages(Calendar(posts, meetups)).
 		// The asset module that the Rust edition's Vite config builds from

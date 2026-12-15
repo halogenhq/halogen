@@ -19,7 +19,7 @@ var Notifications = databasenotifications.New("notifications")
 // Panel returns the shop's panel, whose bell holds each member's
 // notifications.
 func Panel() *halogen.Panel[models.User] {
-	return halogen.NewPanel("admin", policies.ViewPanel()).
+	return halogen.NewPanel("admin", policies.ViewPanel).
 		Renderer(react.New()).
 		DatabaseNotifications(Notifications)
 }

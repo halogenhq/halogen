@@ -13,7 +13,7 @@ import (
 
 // Panel lets the team in, and React draws its pages.
 func Panel() *halogen.Panel[models.User] {
-	return halogen.NewPanel("admin", policies.ViewPanel()).Renderer(react.New())
+	return halogen.NewPanel("admin", policies.ViewPanel).Renderer(react.New())
 }
 
 //#endregion panels/configuration/1

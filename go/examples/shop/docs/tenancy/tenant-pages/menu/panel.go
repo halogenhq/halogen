@@ -15,7 +15,7 @@ import (
 
 // Panel links the storefront from the tenant menu.
 func Panel() *halogen.Panel[models.User] {
-	return halogen.NewPanel("shops", policies.ViewPanel()).
+	return halogen.NewPanel("shops", policies.ViewPanel).
 		Renderer(react.New()).
 		Tenant[models.Store]().
 		TenantMenuItems(navigation.NewMenuItem[models.User]("Storefront").

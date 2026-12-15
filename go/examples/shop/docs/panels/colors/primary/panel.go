@@ -12,7 +12,7 @@ import (
 
 // Panel returns the shop's panel in its blue.
 func Panel() *halogen.Panel[models.User] {
-	return halogen.NewPanel("admin", policies.ViewPanel()).
+	return halogen.NewPanel("admin", policies.ViewPanel).
 		Renderer(react.New()).
 		//#region panels/colors/3
 		Colors(halogen.NewColors().Primary("#3654d5"))

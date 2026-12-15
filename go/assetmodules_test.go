@@ -52,7 +52,7 @@ export { label };
 }`)},
 		"extensions.css": {Data: []byte(`.report { color: red; }`)},
 	}
-	panel := halogen.NewPanel("admin", everyone()).Renderer(renderer).AssetModules(
+	panel := halogen.NewPanel("admin", everyone).Renderer(renderer).AssetModules(
 		halogen.NewEmbeddedAssetModule(renderer, "reports", files, "extensions.js").Stylesheets("extensions.css"),
 	)
 	client := laraveltest.New(t, laravel.Options{Packages: []laravel.Package{panel, renderer}})
@@ -82,7 +82,7 @@ func TestAModuleWithoutAManifestIsOneFile(t *testing.T) {
 		"redirects.js":        {Data: []byte(`import './redirects-notice.js';`)},
 		"redirects-notice.js": {Data: []byte(`export {};`)},
 	}
-	panel := halogen.NewPanel("admin", everyone()).Renderer(renderer).AssetModules(
+	panel := halogen.NewPanel("admin", everyone).Renderer(renderer).AssetModules(
 		halogen.NewEmbeddedAssetModule(renderer, "redirects", files, "redirects.js"),
 	)
 	client := laraveltest.New(t, laravel.Options{Packages: []laravel.Package{panel, renderer}})
@@ -106,7 +106,7 @@ func TestAPanelWithoutAssetModulesHasNoImportMap(t *testing.T) {
 func TestTheBootRefusesWhatTheAssetModulesCantLoad(t *testing.T) {
 	renderer := halogentest.NewFixtureRenderer()
 	other := otherRenderer{halogentest.NewFixtureRenderer()}
-	panel := halogen.NewPanel("admin", everyone()).Renderer(renderer).
+	panel := halogen.NewPanel("admin", everyone).Renderer(renderer).
 		RenderHooks(halogen.NewRenderHook[user](schema.RenderHookBodyEnd, "ForgeBanner")).
 		Pages(halogen.NewPage[preferences, user]("Preferences", everyone).Form(func(p *preferences) *form.Form {
 			return form.New(infolist.NewCustomEntry(&p.Theme, "ThemeSwatch"))
@@ -144,19 +144,19 @@ func TestTheBootRefusesWhatTheAssetModulesCantLoad(t *testing.T) {
 func TestAPluginsCustomElementsStandInOnlyForARendererThatItHasNoModuleOf(t *testing.T) {
 	renderer := halogentest.NewFixtureRenderer()
 	elements := testModule(halogen.CustomElements{}).Components("BannerNotice").Schema(schema.VersionNumber)
-	if err := halogen.NewPanel("admin", everyone()).Renderer(renderer).Plugins(banner{[]*halogen.AssetModule{elements}}).Check(); err != nil {
+	if err := halogen.NewPanel("admin", everyone).Renderer(renderer).Plugins(banner{[]*halogen.AssetModule{elements}}).Check(); err != nil {
 		t.Errorf("a plugin's custom elements don't draw its component: %v", err)
 	}
 
 	ownModule := halogen.NewEmbeddedAssetModule(renderer, "banner", fstest.MapFS{"banner.js": {}}, "banner.js").Schema(schema.VersionNumber)
-	err := halogen.NewPanel("admin", everyone()).Renderer(renderer).Plugins(banner{[]*halogen.AssetModule{elements, ownModule}}).Check()
+	err := halogen.NewPanel("admin", everyone).Renderer(renderer).Plugins(banner{[]*halogen.AssetModule{elements, ownModule}}).Check()
 	want := "the admin panel's banner plugin's bodyEnd render hook renders the component BannerNotice, which its asset modules for the renderer fixture don't list"
 	if err == nil || !strings.Contains(err.Error(), want) {
 		t.Errorf("the boot doesn't refuse with %q:\n%v", want, err)
 	}
 
 	unversioned := testModule(halogen.CustomElements{}).Components("BannerNotice")
-	err = halogen.NewPanel("admin", everyone()).Renderer(renderer).Plugins(banner{[]*halogen.AssetModule{unversioned}}).Check()
+	err = halogen.NewPanel("admin", everyone).Renderer(renderer).Plugins(banner{[]*halogen.AssetModule{unversioned}}).Check()
 	want = "the admin panel's banner plugin's asset module tests/tests.js doesn't say which schema version its bundle was built for: list it, as in Schema(1)"
 	if err == nil || !strings.Contains(err.Error(), want) {
 		t.Errorf("the boot doesn't refuse with %q:\n%v", want, err)
@@ -179,7 +179,7 @@ func TestPanelsThatLoadOnePluginsBundleServeItOnce(t *testing.T) {
 	client.Get("/vendor/banner/banner.js").AssertOK()
 
 	// Another owner's bundle can't take the namespace.
-	host := halogen.NewPanel("reports", everyone()).Renderer(renderer).
+	host := halogen.NewPanel("reports", everyone).Renderer(renderer).
 		AssetModules(halogen.NewEmbeddedAssetModule(renderer, "banner", fstest.MapFS{"reports.js": {}}, "reports.js"))
 	_, err := laravel.New(laravel.Options{Packages: []laravel.Package{panel("admin"), host, renderer}})
 	if err == nil || !strings.Contains(err.Error(), "the assets namespace banner is already taken by another package") {
@@ -189,7 +189,7 @@ func TestPanelsThatLoadOnePluginsBundleServeItOnce(t *testing.T) {
 
 func TestAModuleOfThePublicDirectoryMustBeBuilt(t *testing.T) {
 	renderer := halogentest.NewFixtureRenderer()
-	panel := halogen.NewPanel("admin", everyone()).Renderer(renderer).AssetModules(halogen.NewAssetModule(renderer, "/build/missing.js"))
+	panel := halogen.NewPanel("admin", everyone).Renderer(renderer).AssetModules(halogen.NewAssetModule(renderer, "/build/missing.js"))
 	_, err := laravel.New(laravel.Options{Packages: []laravel.Package{panel, renderer}})
 	if err == nil || !strings.Contains(err.Error(), "the asset module /build/missing.js isn't in the public directory") {
 		t.Errorf("the panel registers a module that isn't built: %v", err)

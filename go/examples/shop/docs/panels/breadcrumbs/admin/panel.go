@@ -13,7 +13,7 @@ import (
 
 // Panel leaves the breadcrumbs out of every page's header.
 func Panel() *halogen.Panel[models.User] {
-	return halogen.NewPanel("admin", policies.ViewPanel()).
+	return halogen.NewPanel("admin", policies.ViewPanel).
 		Renderer(react.New()).
 		WithoutBreadcrumbs()
 }

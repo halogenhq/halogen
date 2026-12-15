@@ -61,7 +61,7 @@ func TestAPanelRefusesAManagerWhoseLinksDontFitItsRelation(t *testing.T) {
 	plaque := halogen.NewHasOneRelationManager[user](func(s *shelf) **pin { return &s.Plaque }).
 		RecordActions(action.NewDetachAction())
 
-	message := boot(t, halogen.NewPanel("admin", everyone()).Resources(shelves(bookshelf, pins, plaque), books()))
+	message := boot(t, halogen.NewPanel("admin", everyone).Resources(shelves(bookshelf, pins, plaque), books()))
 	for _, want := range []string{
 		"its attach action links through a join table, which the books relation, a has_many, has none of: use action.NewAssociateAction",
 		"its detach action links through a join table, which the books relation, a has_many, has none of: use action.NewDissociateAction",
@@ -77,7 +77,7 @@ func TestAPanelRefusesAManagerWhoseLinksDontFitItsRelation(t *testing.T) {
 func TestAPanelRefusesAManagerWithoutTheResourceOfItsRecords(t *testing.T) {
 	pins := halogen.NewRelationManager[user](func(s *shelf) *[]pin { return &s.Pins })
 
-	message := boot(t, halogen.NewPanel("admin", everyone()).Resources(shelves(pins), books()))
+	message := boot(t, halogen.NewPanel("admin", everyone).Resources(shelves(pins), books()))
 	if want := "the admin panel's shelves resource's pins relation manager: the panel has no resource of pin"; !strings.Contains(message, want) {
 		t.Errorf("the boot error doesn't say %q:\n%s", want, message)
 	}
@@ -144,7 +144,7 @@ func TestAPanelRefusesUploadsInAManagersModal(t *testing.T) {
 		Table(func(b *book) *table.Table { return table.New(table.NewTextColumn(&b.Title)) }).
 		RecordActions(action.NewRecordAction(photograph{}))
 
-	message := boot(t, halogen.NewPanel("admin", everyone()).Resources(shelves(bookshelf), books()))
+	message := boot(t, halogen.NewPanel("admin", everyone).Resources(shelves(bookshelf), books()))
 	if want := "the admin panel's shelves resource's books relation manager: its photograph action's modal uploads files, which a relation manager's actions take none of: run it from the related resource's own pages"; !strings.Contains(message, want) {
 		t.Errorf("the boot error doesn't say %q:\n%s", want, message)
 	}
@@ -169,7 +169,7 @@ func TestAPanelRefusesADownloadInAManagersRows(t *testing.T) {
 		Table(func(b *book) *table.Table { return table.New(table.NewTextColumn(&b.Title)) }).
 		RecordActions(action.NewRecordAction(receipt{}))
 
-	message := boot(t, halogen.NewPanel("admin", everyone()).Resources(shelves(bookshelf), books()))
+	message := boot(t, halogen.NewPanel("admin", everyone).Resources(shelves(bookshelf), books()))
 	if want := "the admin panel's shelves resource's books relation manager: its receipt action downloads a file, which a relation manager's rows can't: run it from the related resource's own pages"; !strings.Contains(message, want) {
 		t.Errorf("the boot error doesn't say %q:\n%s", want, message)
 	}
@@ -184,7 +184,7 @@ func TestAPanelRefusesAReorderableManager(t *testing.T) {
 	policy := open[book]()
 	policy.Reorder = func() auth.Ability[user] { return everyone() }
 
-	message := boot(t, halogen.NewPanel("admin", everyone()).Resources(shelves(bookshelf), books().Policy(policy)))
+	message := boot(t, halogen.NewPanel("admin", everyone).Resources(shelves(bookshelf), books().Policy(policy)))
 	if want := "the admin panel's shelves resource's books relation manager: its table is Reorderable, which orders every record of the related resource's scope: reorder the related records in their own resource"; !strings.Contains(message, want) {
 		t.Errorf("the boot error doesn't say %q:\n%s", want, message)
 	}
@@ -194,7 +194,7 @@ func TestAPanelRefusesAManagersExportOrImportThatItHasNot(t *testing.T) {
 	bookshelf := halogen.NewRelationManager[user](func(s *shelf) *[]book { return &s.Books }).
 		HeaderActions(action.NewExportAction(), action.NewImportAction())
 
-	message := boot(t, halogen.NewPanel("admin", everyone()).Resources(shelves(bookshelf), books()))
+	message := boot(t, halogen.NewPanel("admin", everyone).Resources(shelves(bookshelf), books()))
 	for _, want := range []string{
 		"its header holds the export action, but the manager has no export: give it one with Export",
 		"its header holds the import action, but the manager has no import: give it one with Import",
@@ -262,7 +262,7 @@ func TestAPanelRefusesAFormActionInAManagersForm(t *testing.T) {
 		}).
 		Table(func(b *book) *table.Table { return table.New(table.NewTextColumn(&b.Title)) })
 
-	message := boot(t, halogen.NewPanel("admin", everyone()).Resources(shelves(bookshelf), books()))
+	message := boot(t, halogen.NewPanel("admin", everyone).Resources(shelves(bookshelf), books()))
 	if want := "the admin panel's shelves resource's books relation manager: its form can't run the form actions retitle: only a resource's create and edit forms and the form of a schema page that submits run them"; !strings.Contains(message, want) {
 		t.Errorf("the boot error doesn't say %q:\n%s", want, message)
 	}
@@ -272,7 +272,7 @@ func TestAPanelRefusesAManagerThatLoadsItsTableAfterItsTab(t *testing.T) {
 	bookshelf := halogen.NewRelationManager[user](func(s *shelf) *[]book { return &s.Books }).
 		Table(func(b *book) *table.Table { return table.New(table.NewTextColumn(&b.Title)).LazyLoaded() })
 
-	message := boot(t, halogen.NewPanel("admin", everyone()).Resources(shelves(bookshelf), books()))
+	message := boot(t, halogen.NewPanel("admin", everyone).Resources(shelves(bookshelf), books()))
 	if want := "the admin panel's shelves resource's books relation manager: its table can't load its records after its tab: a relation manager's tab loads them as it opens. Remove LazyLoaded()"; !strings.Contains(message, want) {
 		t.Errorf("the boot error doesn't say %q:\n%s", want, message)
 	}

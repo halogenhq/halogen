@@ -8,6 +8,10 @@ import (
 	"slices"
 	"strings"
 	"time"
+
+	"go.laravel.com/auth/social"
+
+	"halogenhq.dev/halogen/accounts"
 )
 
 // defaultTimebox is the timebox unless the panel's Timebox sets one: above
@@ -110,6 +114,71 @@ func (p *Panel[U]) WithoutLogin() *Panel[U] {
 	return p
 }
 
+// Registration offers sign-up on the login page, at {panel}/register unless
+// RegistrationRouteSlug sets another path, with page's form and the two
+// password fields that the panel adds.
+func (p *Panel[U]) Registration(page *accounts.Registration[U]) *Panel[U] {
+	p.checks.sets("Registration")
+	p.accounts.Registration = page
+
+	return p
+}
+
+// SocialLogin offers a login with each of providers on the login page, for
+// the users whom U's FindForSocialLogin finds by the provider's profile:
+//
+//	panel.SocialLogin(accounts.NewProvider(social.GitHub))
+//
+// The panel then checks their access and second factor as after a
+// password. A user type without FindForSocialLogin doesn't compile.
+func (p *Panel[U]) SocialLogin[PU interface {
+	*U
+	accounts.HasSocialLogin[U]
+}](providers ...*accounts.Provider) *Panel[U] {
+	p.checks.sets("SocialLogin")
+	p.accounts.SocialProviders = append([]*accounts.Provider{}, providers...)
+	p.accounts.FindForSocialLogin = func(ctx context.Context, profile *social.Profile) (*U, error) {
+		return PU(new(U)).FindForSocialLogin(ctx, profile)
+	}
+
+	return p
+}
+
+// GuestAccess opens the resources' lists and View pages to guests, under
+// each resource's guest policies.
+func (p *Panel[U]) GuestAccess() *Panel[U] {
+	p.accounts.GuestAccess = true
+
+	return p
+}
+
+// Impersonation lets the users whose CanImpersonate allows it act as
+// another user, through accounts.NewImpersonateAction's signed link, until
+// the banner's stop action returns them.
+func (p *Panel[U]) Impersonation() *Panel[U] {
+	p.accounts.Impersonation = true
+
+	return p
+}
+
+// EmailChangeVerification keeps a user's address until they follow the
+// link that accounts.RequestEmailChange sends the new one, and sends the
+// old one a link that undoes the change.
+func (p *Panel[U]) EmailChangeVerification() *Panel[U] {
+	p.accounts.EmailChangeVerification = true
+
+	return p
+}
+
+// PasswordConfirmation sets how long a user's password confirmation lasts,
+// three hours unless set, for the pages and actions that require one.
+func (p *Panel[U]) PasswordConfirmation(timeout time.Duration) *Panel[U] {
+	p.checks.sets("PasswordConfirmation")
+	p.accounts.ConfirmationTimeout = timeout
+
+	return p
+}
+
 // loginPath returns where a guest logs in: the panel's login page, or else
 // the panel's own path, which takes them to the application's.
 func (p *Panel[U]) loginPath() string {
@@ -135,7 +204,7 @@ func (p *Panel[U]) loginProblems() []error {
 	if p.account.login != nil {
 		problems = append(problems, fmt.Errorf("halogen: the %s panel has a Login page and WithoutLogin, which leaves it no login page to show: drop one of them", p.id))
 	}
-	if p.HasSocialLogin() {
+	if p.accounts.HasSocialProviders() {
 		problems = append(problems, fmt.Errorf("halogen: the %s panel has a social login and no login page, where its buttons show: drop WithoutLogin", p.id))
 	}
 

@@ -13,7 +13,7 @@ import (
 )
 
 func TestTheWidgetsLoadAsTheySay(t *testing.T) {
-	halogentest.AssertPanelBoots(t, halogen.NewPanel("admin", policies.ViewPanel()).Renderer(react.New()).
+	halogentest.AssertPanelBoots(t, halogen.NewPanel("admin", policies.ViewPanel).Renderer(react.New()).
 		Dashboards(halogen.NewDashboard[models.User, struct{}]("").Widgets(ordersToShip(), revenuePerWeek())).
 		DatabaseNotifications(shop.Notifications).
 		Resources(shop.Orders(), shop.Customers(), shop.OrderItems(), shop.Products(), shop.Categories(), shop.Tags()))

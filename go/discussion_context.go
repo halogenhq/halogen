@@ -292,7 +292,7 @@ func (p *Panel[U]) storedDiscussion(ctx context.Context, contextType, key string
 // another user, whose request asks.
 func (p *Panel[U]) reach(ctx context.Context, user *U, contextType, key, tenant string) (*discussionContext, error) {
 	ctx = auth.WithUser(ctx, user)
-	if allowed, err := isAllowed(auth.Authorize(ctx, p.access)); !allowed || err != nil {
+	if allowed, err := isAllowed(auth.Authorize(ctx, p.access())); !allowed || err != nil {
 		return nil, err
 	}
 	if p.tenancy != nil {

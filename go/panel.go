@@ -17,7 +17,8 @@ import (
 	"go.laravel.com/rate"
 	"go.laravel.com/routing"
 
-	factors "halogenhq.dev/halogen/auth"
+	"halogenhq.dev/halogen/accounts"
+	"halogenhq.dev/halogen/internal/accountflows"
 	"halogenhq.dev/halogen/internal/bind"
 	"halogenhq.dev/halogen/internal/layout"
 	"halogenhq.dev/halogen/internal/names"
@@ -32,7 +33,7 @@ var views embed.FS
 // of type U whom its access ability lets in. A panel is a Laravel package:
 // list it in laravel.Options.Packages, beside its renderer.
 type Panel[U auth.Authenticatable] struct {
-	factors.Accounts[U, *Panel[U]]
+	accounts              *accountflows.Accounts[U]
 	activity              panelActivity[U]
 	discussions           panelDiscussions[U]
 	collaboration         panelCollaboration
@@ -46,7 +47,7 @@ type Panel[U auth.Authenticatable] struct {
 	brandName             string
 	loginField            string
 	userName              func(user *U) string
-	access                auth.Ability[U]
+	access                func() auth.Ability[U]
 	renderer              Renderer
 	rendererBundle        RendererBundle
 	resources             []resourceFor[U]
@@ -77,7 +78,8 @@ type Panel[U auth.Authenticatable] struct {
 	savedViews            SavedViewStore
 	pages                 []PanelPage[U]
 	profile               PanelPage[U]
-	mfa                   *factors.MultiFactorAuthentication[U]
+	mfa                   *accounts.MultiFactorAuthentication[U]
+	factors               *accountflows.MultiFactor[U]
 	factorActions         map[string][]*bind.Action
 	passwordReset         bool
 	account               accountOptions
@@ -99,15 +101,15 @@ type Panel[U auth.Authenticatable] struct {
 }
 
 // NewPanel returns the panel id, served at /id, which lets in the users whom
-// access allows, such as a shop's team:
+// the ability that access returns allows, such as a shop's team, passed as
+// the policy's function:
 //
-//	halogen.NewPanel("admin", policies.ViewPanel())
+//	halogen.NewPanel("admin", policies.ViewPanel)
 //
 // A guest goes to the panel's login page, at /id/login, and a user whom
 // access denies gets its denial.
-func NewPanel[U auth.Authenticatable](id string, access auth.Ability[U]) *Panel[U] {
-	p := &Panel[U]{id: id, path: "/" + id, loginField: "email", access: access, encryptHistory: true}
-	p.Accounts = factors.NewAccounts[U](p, p.checks.sets)
+func NewPanel[U auth.Authenticatable](id string, access func() auth.Ability[U]) *Panel[U] {
+	p := &Panel[U]{id: id, path: "/" + id, loginField: "email", access: access, encryptHistory: true, accounts: accountflows.New[U]()}
 	p.shell.clusterTarget = p.clusterTarget
 
 	return p

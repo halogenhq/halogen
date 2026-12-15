@@ -165,7 +165,7 @@ func (p *Panel[U]) requestResetLink(r *web.Request) error {
 	}
 	dispatch(r, PasswordResetRequested{Panel: p.path, Login: login, IP: r.IP()})
 	err = auth.SendResetLinkWith(r, login, func(ctx context.Context, user *U, link string) error {
-		if allowed, err := isAllowed(auth.Authorize(auth.WithUser(ctx, user), p.access)); err != nil || !allowed {
+		if allowed, err := isAllowed(auth.Authorize(auth.WithUser(ctx, user), p.access())); err != nil || !allowed {
 			return err
 		}
 		recipient, _ := any(user).(mail.Recipient)
@@ -206,7 +206,7 @@ func (p *Panel[U]) showResetPassword(r *web.Request) *web.Response {
 	login := r.URL.Query().Get("email")
 	valid := false
 	if user, err := auth.ValidateResetToken[U](r, login, token); err == nil && user != nil {
-		allowed, err := isAllowed(auth.Authorize(auth.WithUser(r, user), p.access))
+		allowed, err := isAllowed(auth.Authorize(auth.WithUser(r, user), p.access()))
 		if err != nil {
 			return web.Fail(err)
 		}
@@ -273,7 +273,7 @@ func (p *Panel[U]) resetPassword(r *web.Request) *web.Response {
 	if err != nil || user == nil {
 		return invalid
 	}
-	if allowed, err := isAllowed(auth.Authorize(auth.WithUser(r, user), p.access)); err != nil || !allowed {
+	if allowed, err := isAllowed(auth.Authorize(auth.WithUser(r, user), p.access())); err != nil || !allowed {
 		return invalid
 	}
 	if user, err = auth.ResetPassword[U](r, login, form.Token, form.Password); err != nil {

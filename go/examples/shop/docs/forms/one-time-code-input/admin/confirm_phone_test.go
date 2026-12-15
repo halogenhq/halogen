@@ -28,7 +28,7 @@ func TestPhoneCode(t *testing.T) {
 	}}
 	client := tests.New(t, laraveltest.OptionFunc(func(_ testing.TB, options *laravel.Options) {
 		customers := Customers().RecordActions(action.NewRecordAction(confirm))
-		panel := halogen.NewPanel("admin", policies.ViewPanel()).Renderer(react.New()).
+		panel := halogen.NewPanel("admin", policies.ViewPanel).Renderer(react.New()).
 			DatabaseNotifications(Notifications).Resources(customers)
 		options.Packages = []laravel.Package{react.New(), Notifications, panel}
 	}))

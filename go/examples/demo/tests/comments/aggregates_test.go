@@ -52,7 +52,7 @@ func TestTrashAppliesToAggregatesAndCountOrderWithoutAManager(t *testing.T) {
 		Policy(halogen.Policy[models.Comment, models.User]{
 			ViewAny: policies.ViewAnyComments, Create: policies.CreateComment, Update: policies.ModerateComment, Delete: policies.ModerateComment, Restore: policies.RestoreComment, ForceDelete: policies.ForceDeleteComment,
 		}).Table(func(c *models.Comment) *table.Table { return table.New(table.NewTextColumn(&c.Body)) })
-	panel := halogen.NewPanel("audit", policies.ViewPanel()).Renderer(react.New()).Tenant[models.Publication]().Resources(posts, comments)
+	panel := halogen.NewPanel("audit", policies.ViewPanel).Renderer(react.New()).Tenant[models.Publication]().Resources(posts, comments)
 	client := tests.New(t, laraveltest.OptionFunc(func(_ testing.TB, options *laravel.Options) { options.Packages = append(options.Packages, panel) }))
 	admin := halogentest.ActAsFirst[models.User](t, client.Context(), "role")(client.Client.NewBrowser(), "admin")
 	halogentest.CallAction(admin.From(queue).WithoutRedirects(), queue+"/1", "delete", nil).AssertFound()

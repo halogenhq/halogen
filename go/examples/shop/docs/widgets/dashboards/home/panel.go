@@ -16,7 +16,7 @@ import (
 // Panel returns the shop's panel, whose home is the orders list, with the
 // lines that each order holds.
 func Panel() *halogen.Panel[models.User] {
-	return halogen.NewPanel("admin", policies.ViewPanel()).
+	return halogen.NewPanel("admin", policies.ViewPanel).
 		Renderer(react.New()).
 		HomeURLFunc(func(ctx context.Context, _ *models.User) (string, error) {
 			return Orders().IndexURL(ctx)

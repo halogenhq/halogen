@@ -51,7 +51,7 @@ func TestAMembersChoiceIsSavedWithTheirSettings(t *testing.T) {
 
 func TestTheBootRefusesMissingMessages(t *testing.T) {
 	panel := func() *halogen.Panel[models.User] {
-		return halogen.NewPanel("admin", policies.ViewPanel()).Renderer(react.New())
+		return halogen.NewPanel("admin", policies.ViewPanel).Renderer(react.New())
 	}
 	partial := i18n.NewCatalog("shop", catalog.ShopTextInStock, catalog.ShopTextLowStock).
 		Messages("en", []byte(`{"in_stock": "In stock", "low_stock": ":count left"}`)).
