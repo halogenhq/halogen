@@ -85,23 +85,16 @@ type Stored[R any] struct {
 	Stale  bool
 }
 
-// recordStore is a resource's store, as NewStoreResource binds it.
 type recordStore[M any, U auth.Authenticatable] struct {
 	source TableSource[M, U]
 	key    func(probe *bind.Probe, p *M) (bind.Field, error)
-	// table is the resource's table over the store, which Boot binds.
-	table *SourceTable[M, U]
+	table  *SourceTable[M, U]
 }
 
-// storeName returns the name of the store's type, which its problems name.
 func (s *recordStore[M, U]) storeName() string {
 	return reflect.TypeOf(s.source).String()
 }
 
-// storeProblems returns what the resource does with its records that its
-// store can't, each naming the resource's page or action, the store's
-// missing method and the opt-out of a page, and the abilities that its
-// pages and its Delete action need of its policy.
 func (r *Resource[M, U]) storeProblems() []error {
 	store := r.records
 	_, finds := store.source.(StoreFinder[M, U])
@@ -170,9 +163,7 @@ func (r *Resource[M, U]) storeProblems() []error {
 	)...)
 }
 
-// bootStore binds the resource's table to its store, with the key column
-// that ends every sort, and returns what the table claims that the store
-// can't do.
+// The key column ends every sort.
 func (r *Resource[M, U]) bootStore(table bind.Table) []error {
 	r.records.table = &SourceTable[M, U]{source: r.records.source, key: r.keyColumn, list: table, title: r.titleFunc}
 	problems := r.storeProblems()
@@ -183,8 +174,6 @@ func (r *Resource[M, U]) bootStore(table bind.Table) []error {
 	return problems
 }
 
-// findStored returns the record whose route key is key from the store, or a
-// 404 when it finds none.
 func (r *Resource[M, U]) findStored(ctx context.Context, key string) (any, error) {
 	finder, ok := r.records.source.(StoreFinder[M, U])
 	if !ok {
@@ -201,18 +190,13 @@ func (r *Resource[M, U]) findStored(ctx context.Context, key string) (any, error
 	return record, nil
 }
 
-// storedKey returns record's key, as the store names it.
 func (r *Resource[M, U]) storedKey(record *M) (string, error) {
 	key, err := columnValue(record, r.keyColumn)
 
 	return fmt.Sprint(key), err
 }
 
-// createStored validates the request's input against the create page's
-// fields, and creates a record of them through the store, between the
-// resource's create hooks. The store takes the paths of the files that the
-// form's uploads are stored as, never their tokens, and a store that fails
-// leaves the uploads for another try.
+// The store gets the files' paths, never their tokens, and a store that fails leaves the uploads for another try.
 func (r *Resource[M, U]) createStored(req *web.Request) (_ any, err error) {
 	creator, ok := r.records.source.(StoreCreator[M, U])
 	if !ok {
@@ -269,14 +253,7 @@ func (r *Resource[M, U]) createStored(req *web.Request) (_ any, err error) {
 	return record, event.Dispatch(req, RecordCreated{Panel: panelOf(req), Resource: r.labels.Slug, Key: key, Actor: auth.ID(req), Changes: changes})
 }
 
-// updateStored validates the request's input against the edit page's
-// fields and writes them over record through the store, between the
-// resource's save hooks. A save that carries a version other than the
-// record's, which a store without versions hashes from the record as the
-// edit page shows it, or that the store finds stale, writes nothing and
-// fails with a *ConflictError that holds the current record and version.
-// The store takes the paths of the files that the form's uploads are stored
-// as, as a create does.
+// A store without versions is compared by a hash of the record as the edit page shows it.
 func (r *Resource[M, U]) updateStored(req *web.Request, stored *M) (err error) {
 	updater, ok := r.records.source.(StoreUpdater[M, U])
 	if !ok {
@@ -352,8 +329,6 @@ func (r *Resource[M, U]) updateStored(req *web.Request, stored *M) (err error) {
 	return event.Dispatch(req, RecordUpdated{Panel: panelOf(req), Resource: r.labels.Slug, Key: key, Actor: auth.ID(req), Changes: changes})
 }
 
-// checkStoredVersion fails with a *ConflictError when sent isn't the
-// version of stored, as the edit page shows it.
 func (r *Resource[M, U]) checkStoredVersion(ctx context.Context, stored *M, sent string) error {
 	attributes, err := r.editAttributes(stored)
 	if err != nil {
@@ -370,9 +345,6 @@ func (r *Resource[M, U]) checkStoredVersion(ctx context.Context, stored *M, sent
 	return r.storedConflict(ctx, stored)
 }
 
-// storedConflict returns the conflict of a save that current, the record as
-// the store keeps it now, overtook: its values of the fields that the user
-// sees, and its version.
 func (r *Resource[M, U]) storedConflict(ctx context.Context, current *M) error {
 	theirs, err := r.editAttributes(current)
 	if err != nil {
@@ -391,7 +363,6 @@ func (r *Resource[M, U]) storedConflict(ctx context.Context, current *M) error {
 	return &ConflictError{Conflict: schema.Conflict{Theirs: theirs, Version: version}}
 }
 
-// deleteStored deletes record through the store.
 func (r *Resource[M, U]) deleteStored(ctx context.Context, record *M) error {
 	deleter, ok := r.records.source.(StoreDeleter[U])
 	if !ok {
@@ -405,8 +376,6 @@ func (r *Resource[M, U]) deleteStored(ctx context.Context, record *M) error {
 	return deleter.Delete(ctx, key, auth.User[U](ctx))
 }
 
-// storedVersion returns record's version as its store gives it, and false
-// for a store without versions.
 func (r *Resource[M, U]) storedVersion(record *M) (schema.RecordVersion, bool) {
 	versioner, ok := r.records.source.(StoreVersioner[M])
 	if !ok {
@@ -416,7 +385,6 @@ func (r *Resource[M, U]) storedVersion(record *M) (schema.RecordVersion, bool) {
 	return schema.StringVersion(versioner.Version(record)), true
 }
 
-// storedListing returns the page of the store's records that query asks for.
 func (r *Resource[M, U]) storedListing(req *web.Request, query schema.TableQuery) (recordList, error) {
 	return r.records.table.read(req, query, "page")
 }

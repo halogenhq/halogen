@@ -93,7 +93,7 @@ type CalendarPage struct {
 // badge.
 func Calendar(posts *halogen.Resource[models.Post, models.User], meetups *halogen.Resource[models.Meetup, models.User]) *halogen.CustomPage[models.User] {
 	return halogen.NewCustomPage(CalendarPage{posts: posts, meetups: meetups}).
-		NavigationIcon("calendar").
+		NavigationIcon(schema.IconCalendar).
 		NavigationGroup(deskEvents).
 		NavigationSort(3).
 		MaxContentWidth(schema.WidthFull).
@@ -192,8 +192,7 @@ func (c CalendarPage) Props(ctx context.Context, user *models.User, query Calend
 	return props, nil
 }
 
-// postURL returns a post's View page, or for a contributor, who opens
-// none, the edit page of their own post.
+// A contributor opens no View page, so their own post leads to its edit page.
 func (c CalendarPage) postURL(ctx context.Context, user *models.User, post *models.Post) (*string, error) {
 	views, err := auth.Allows(ctx, user, policies.ViewPost(post))
 	if err != nil {
@@ -212,7 +211,6 @@ func (c CalendarPage) postURL(ctx context.Context, user *models.User, post *mode
 	return &url, err
 }
 
-// timedEvent is an event with its time, which orders the day's events.
 type timedEvent struct {
 	at    time.Time
 	event CalendarEvent
@@ -222,9 +220,7 @@ func newEvent(kind, title string, at time.Time, url *string, meetup *int64) Cale
 	return CalendarEvent{Kind: kind, Title: title, At: at.UTC().Format(time.RFC3339Nano), URL: url, Meetup: meetup}
 }
 
-// weeks returns the weeks from the Monday on or before the month's first
-// day to the Sunday on or after its last, with each of events, in time
-// order, on its day in zone.
+// Whole weeks from Monday to Sunday, so the first and the last reach into the months beside.
 func weeks(first date.Date, events []timedEvent, zone *time.Location) [][]CalendarDay {
 	last := first.AddMonths(1).AddDays(-1)
 	monday := first.AddDays(-sinceMonday(first))
@@ -245,7 +241,6 @@ func weeks(first date.Date, events []timedEvent, zone *time.Location) [][]Calend
 	return weeks
 }
 
-// sinceMonday returns how many days day is after the Monday of its week.
 func sinceMonday(day date.Date) int {
 	return (int(day.Weekday()) + 6) % 7
 }
@@ -267,7 +262,6 @@ func WeekBadge[T i18n.Words](tooltip T) func(ctx context.Context, user *models.U
 	}
 }
 
-// weekBadge counts the meetups of the next seven days, with tooltip.
 func weekBadge(ctx context.Context, tooltip string) (*schema.NavigationBadge, error) {
 	zone := i18n.Timezone(ctx)
 	today := date.TodayIn(ctx, zone)
@@ -347,7 +341,6 @@ func (MoveMeetup) Handle(ctx context.Context, user *models.User, input MoveMeetu
 	return MovedMeetup{Message: fmt.Sprintf("%s moves to %s.", meetup.Title, input.Day.Format("Monday 2 January"))}, nil
 }
 
-// canMoveMeetups reports whether user organises meetups.
 func canMoveMeetups(user *models.User) bool {
 	return user.Role.CanModerate()
 }

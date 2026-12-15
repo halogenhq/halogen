@@ -12,8 +12,6 @@ import (
 	"halogenhq.dev/halogen/schema"
 )
 
-// recordStyle is how a record action's trigger shows on each record, in
-// place of its label, icon, color and badge.
 type recordStyle[M any] struct {
 	label func(record *M) string
 	icon  func(record *M) schema.Icon
@@ -25,8 +23,6 @@ func (s recordStyle[M]) isSet() bool {
 	return s.label != nil || s.icon != nil || s.color != nil || s.badge != nil
 }
 
-// countBadge is the badge that an action on no record reads for the user
-// on each request, over the user type that it takes.
 type countBadge struct {
 	user  reflect.Type
 	badge func(ctx context.Context) (*schema.NavigationBadge, error)
@@ -87,7 +83,7 @@ func (d *Definition[M, I]) BadgeFunc(badge func(record *M) *schema.NavigationBad
 //		if err != nil || pending == 0 {
 //			return nil, err
 //		}
-//		return &schema.NavigationBadge{Label: strconv.Itoa(pending), Color: halogen.ColorWarning}, nil
+//		return &schema.NavigationBadge{Label: strconv.Itoa(pending), Color: schema.ColorWarning}, nil
 //	})
 //
 // Only an action on no record, a resource's or a page's, reads one: a
@@ -106,7 +102,7 @@ func (d *Definition[M, I]) CountBadgeFunc[U any](badge func(ctx context.Context,
 // AuthorizationNotification show of a denial that gives no message of its
 // own, such as auth.Allow(false), which otherwise hides the action.
 func (d *Definition[M, I]) AuthorizationMessage[L i18n.Words](message L) *Definition[M, I] {
-	d.deniedMessage, d.deniedMessageKey = wordsOf(message)
+	d.deniedMessage, d.deniedMessageKey = i18n.WordsOf(message)
 
 	return d
 }
@@ -114,7 +110,7 @@ func (d *Definition[M, I]) AuthorizationMessage[L i18n.Words](message L) *Defini
 // SuccessNotificationTitle sets the title of a bulk run's toast when it ran
 // on every selected record, in place of the panel's count of them.
 func (d *Definition[M, I]) SuccessNotificationTitle[L i18n.Words](title L) *Definition[M, I] {
-	d.successTitle, d.successTitleKey = wordsOf(title)
+	d.successTitle, d.successTitleKey = i18n.WordsOf(title)
 
 	return d
 }
@@ -123,18 +119,16 @@ func (d *Definition[M, I]) SuccessNotificationTitle[L i18n.Words](title L) *Defi
 // skipped or failed on some of the selected records, in place of the
 // panel's count of them. The toast's body still counts them by reason.
 func (d *Definition[M, I]) FailureNotificationTitle[L i18n.Words](title L) *Definition[M, I] {
-	d.failureTitle, d.failureTitleKey = wordsOf(title)
+	d.failureTitle, d.failureTitleKey = i18n.WordsOf(title)
 
 	return d
 }
 
-// bindStyle sets what action shows of a denial without a message and of a
-// bulk run, and binds its trigger's style on each record.
 func (d *Definition[M, I]) bindStyle(action *bind.Action) {
 	action.DeniedMessage, action.SuccessTitle, action.FailureTitle = d.deniedMessage, d.successTitle, d.failureTitle
-	action.SetText("deniedMessage", messageOf(d.deniedMessageKey))
-	action.SetText("successTitle", messageOf(d.successTitleKey))
-	action.SetText("failureTitle", messageOf(d.failureTitleKey))
+	action.SetText("deniedMessage", bind.MessageOf(d.deniedMessageKey))
+	action.SetText("successTitle", bind.MessageOf(d.successTitleKey))
+	action.SetText("failureTitle", bind.MessageOf(d.failureTitleKey))
 	if !d.style.isSet() {
 		return
 	}
@@ -158,8 +152,6 @@ func (d *Definition[M, I]) bindStyle(action *bind.Action) {
 	}
 }
 
-// recordStyleProblem says why an action on no record or on a selection
-// can't have the trigger's style of each record, or "" when it has none.
 func (d *Definition[M, I]) recordStyleProblem(name, kind string) error {
 	if !d.style.isSet() {
 		return nil
@@ -168,9 +160,7 @@ func (d *Definition[M, I]) recordStyleProblem(name, kind string) error {
 	return fmt.Errorf("the %s action runs on %s, so it has no one record for LabelFunc, IconFunc, ColorFunc or BadgeFunc: give it a Label, an Icon, a Color or a CountBadge", name, kind)
 }
 
-// bindCountBadge binds the badge that action reads for each request's user,
-// of the user type user, or refuses a record action's: it reads its badge
-// on each record.
+// A record action reads its badge on each record, with BadgeFunc.
 func (d *Definition[M, I]) bindCountBadge(action *bind.Action, user reflect.Type, recordLess bool) error {
 	if d.countBadge == nil {
 		return nil

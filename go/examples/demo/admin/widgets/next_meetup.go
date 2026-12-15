@@ -30,6 +30,7 @@ type NextMeetupData struct {
 	CalendarURL *string `json:"calendarUrl"`
 }
 
+// Component is the name that halogen-extensions.ts registers the card by.
 func (NextMeetupData) Component() string { return "NextMeetup" }
 
 // NextMeetup is the next meetup, with its venue's place on the map and a
@@ -39,10 +40,13 @@ type NextMeetup struct {
 	Calendar func(ctx context.Context) (string, error)
 }
 
+// Heading titles the card, also while no meetup is planned.
 func (NextMeetup) Heading(*widgets.Context[models.User, DashboardFilters]) string {
 	return "Next meetup"
 }
 
+// Content finds the first meetup that hasn't started, and links its month in
+// the user's time zone.
 func (w NextMeetup) Content(ctx context.Context, _ *widgets.Context[models.User, DashboardFilters]) (*widgets.Custom[NextMeetupData], error) {
 	meetup, err := model.Query[models.Meetup]().
 		WhereGe("starts_at", date.Now(ctx).UTC()).

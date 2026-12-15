@@ -109,7 +109,6 @@ func (s *State) SetDisabled[V any](field *V, disabled bool) {
 	s.change(field, func(patch *schema.FieldPatch) { patch.Disabled = &disabled })
 }
 
-// change applies set to what the patch changes of field's field.
 func (s *State) change(field any, set func(patch *schema.FieldPatch)) {
 	column, ok := s.column(field)
 	if !ok {
@@ -123,8 +122,6 @@ func (s *State) change(field any, set func(patch *schema.FieldPatch)) {
 	s.patch.Fields[column] = patch
 }
 
-// column returns the column of field, a pointer into the model that the
-// form's function receives, and records a problem for any other pointer.
 func (s *State) column(field any) (string, bool) {
 	column, err := s.probe.Resolve(field)
 	if err != nil {
@@ -135,8 +132,6 @@ func (s *State) column(field any) (string, bool) {
 	return column.Column, true
 }
 
-// live is when a live field sends its form's state: as its value changes,
-// unless it waits for the user to leave it or to stop typing.
 type live struct {
 	onBlur   bool
 	debounce time.Duration
@@ -199,8 +194,6 @@ func (f *field[F]) AfterStateUpdated(hook func(ctx context.Context, state *State
 	return f.self
 }
 
-// wire returns when the field sends its form's state, or nil for a field
-// without an AfterStateUpdated, which has nothing to send it for.
 func (l live) wire(hooked bool) *schema.LiveField {
 	if !hooked {
 		return nil
@@ -216,7 +209,6 @@ func (l live) wire(hooked bool) *schema.LiveField {
 	return field
 }
 
-// stateUpdated returns the bound form of hook over probe.
 func stateUpdated(probe *bind.Probe, hook func(ctx context.Context, state *State) error) func(context.Context, schema.Operation, map[string]jsontext.Value) (schema.FormStatePatch, error) {
 	if hook == nil {
 		return nil

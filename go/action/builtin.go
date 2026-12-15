@@ -11,8 +11,6 @@ import (
 	"halogenhq.dev/halogen/internal/bind"
 )
 
-// builtin is a built-in action, whose authorization and run the panel gives
-// it from the resource's policy and pages.
 type builtin[T any] struct {
 	trigger[T]
 	modal[T]
@@ -29,9 +27,6 @@ func (b *builtin[T]) InModal() T {
 	return b.trigger.self
 }
 
-// bind returns the built-in as Halogen declares it, with what its
-// definition sets. Its label is its catalog key's in the request's locale,
-// unless the definition sets one.
 func (b *builtin[T]) bind(kind bind.ActionKind) *bind.Action {
 	action := bind.NewBuiltinAction(b.kind, kind)
 	if b.label != "" {
@@ -93,8 +88,6 @@ func (a *EditAction) BindAction(target bind.ActionTarget) (bind.ActionItem, erro
 	return bind.ActionItem{Action: action}, nil
 }
 
-// checkWrite fails for a write of setter that isn't a
-// func(context.Context, *M, args...) error over the model M.
 func checkWrite(write any, model reflect.Type, setter string, args ...reflect.Type) error {
 	if model == nil {
 		return nil

@@ -11,7 +11,6 @@ import (
 	"halogenhq.dev/halogen/schema"
 )
 
-// statement downloads a note's statement.
 type statement struct{}
 
 func (statement) Definition(d *Definition[note, struct{}]) *Definition[note, struct{}] {
@@ -102,7 +101,6 @@ func TestAResultCarriesItsDataAsJSON(t *testing.T) {
 	}
 }
 
-// toast is a run's toast that a nil pointer leaves unset.
 type toast struct{ title string }
 
 func (t *toast) Toast() schema.Notification { return schema.Notification{Title: t.title} }

@@ -112,8 +112,7 @@ func EditPublicationProfile() *halogen.Page[PublicationProfile, models.User] {
 		})
 }
 
-// currentPublication returns the title that the request's URL names, which
-// the panel checked the user belongs to.
+// The panel checked that the user belongs to it.
 func currentPublication(ctx context.Context) (models.Publication, error) {
 	key, ok := tenancy.Key[int64](ctx)
 	if !ok {

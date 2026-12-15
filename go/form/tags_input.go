@@ -75,7 +75,7 @@ func (t *TagsInput) Suggestions(suggestions ...string) *TagsInput {
 // hold.
 func (t *TagsInput) TagPrefix[T i18n.Words](prefix T) *TagsInput {
 	var key *i18n.Label
-	t.tagPrefix, key = wordsOf(prefix)
+	t.tagPrefix, key = i18n.WordsOf(prefix)
 	t.set("tagPrefix", key)
 
 	return t
@@ -85,7 +85,7 @@ func (t *TagsInput) TagPrefix[T i18n.Words](prefix T) *TagsInput {
 // hold.
 func (t *TagsInput) TagSuffix[T i18n.Words](suffix T) *TagsInput {
 	var key *i18n.Label
-	t.tagSuffix, key = wordsOf(suffix)
+	t.tagSuffix, key = i18n.WordsOf(suffix)
 	t.set("tagSuffix", key)
 
 	return t
@@ -179,7 +179,7 @@ func (t *TagsInput) bind(probe *bind.Probe) (schema.Component, []bind.Input, err
 		problems = append(problems, fmt.Errorf("the %s tags input joins its tags with a separator, which takes a text column, not one of type %s: use NewTagsInput", column.Column, column.Type))
 	case t.separated && strings.TrimSpace(t.separator) == "":
 		problems = append(problems, fmt.Errorf("the separator of the %s tags input must hold more than whitespace", column.Column))
-	case !t.separated && !isList(column.Type):
+	case !t.separated && !bind.IsList(column.Type):
 		problems = append(problems, fmt.Errorf("the %s tags input collects a list, which its column, of type %s, can't hold: use a list column, such as a db.JSON[[]string], or NewSeparatedTagsInput", column.Column, column.Type))
 	}
 	var own []validation.Rule
@@ -199,7 +199,7 @@ func (t *TagsInput) bind(probe *bind.Probe) (schema.Component, []bind.Input, err
 	if t.separated {
 		t.defaultWire = reflect.TypeFor[[]string]()
 	}
-	if !t.separated && isList(column.Type) {
+	if !t.separated && bind.IsList(column.Type) {
 		t.defaultUnlessSet([]string{})
 	}
 	resolved, err := t.resolve(probe, own...)
@@ -239,10 +239,7 @@ func (t *TagsInput) bind(probe *bind.Probe) (schema.Component, []bind.Input, err
 	return component, []bind.Input{input}, err
 }
 
-// dehydrate writes the tags, which each tag's cleaning trimmed unless the
-// field keeps their whitespace, without the empty ones, to column: as the
-// list, or joined by the separator, null for none in a nullable text
-// column.
+// A nullable text column without tags is null.
 func (t *TagsInput) dehydrate(wire, column reflect.Value) error {
 	var tags []string
 	for _, tag := range wire.Interface().([]string) {
@@ -273,7 +270,6 @@ func (t *TagsInput) dehydrate(wire, column reflect.Value) error {
 	return nil
 }
 
-// format splits the text that the column stores into its tags.
 func (t *TagsInput) format(stored jsontext.Value) (jsontext.Value, error) {
 	var text *string
 	if len(stored) > 0 {

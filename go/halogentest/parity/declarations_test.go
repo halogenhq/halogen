@@ -14,9 +14,7 @@ import (
 	"halogenhq.dev/halogen/table"
 )
 
-// declarations are Go's declarations of the files of the schema corpus, by
-// their paths under conformance/corpus: each builds the builder's part of the
-// cases of its file with Go's builders.
+// Each builds the builder's part of the cases of a file of conformance/corpus, by its path.
 var declarations = halogentest.Declarations{
 	"v1/resource-names.json": resourceNames,
 }
@@ -32,8 +30,6 @@ type staff struct {
 	Password string  `json:"password"`
 }
 
-// post is a story of the magazine, which the forms' and the tables'
-// declarations build on.
 type post struct {
 	DeletedAt   *time.Time        `json:"deleted_at"`
 	Position    int64             `json:"position"`
@@ -76,8 +72,7 @@ type HTTPLogEntry struct {
 	Path string `json:"path"`
 }
 
-// allowAll is the policy of a case's resource, which lets every user do
-// everything, since a resource refuses to boot without a complete policy.
+// A resource refuses to boot without a complete policy.
 func allowAll[M any]() halogen.Policy[M, staff] {
 	everyone := func() auth.Ability[staff] { return func(context.Context, *staff) error { return nil } }
 	each := func(*M) auth.Ability[staff] { return everyone() }
@@ -85,8 +80,7 @@ func allowAll[M any]() halogen.Policy[M, staff] {
 	return halogen.Policy[M, staff]{ViewAny: everyone, Create: everyone, Update: each, Delete: each}
 }
 
-// resourceNames is a resource whose slug and labels derive from its model's
-// name by the contract's naming rule, with no actions.
+// Its slug and labels derive from its model's name by the contract's naming rule.
 func resourceNames(t testing.TB) []halogentest.Parts {
 	resource := halogen.NewResource[HTTPLogEntry, staff]().
 		Policy(allowAll[HTTPLogEntry]()).

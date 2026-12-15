@@ -9,6 +9,7 @@ import (
 	"go.laravel.com/model"
 
 	"halogenhq.dev/halogen"
+	"halogenhq.dev/halogen/schema"
 	"halogenhq.dev/halogen/widgets"
 
 	"demo/models"
@@ -22,6 +23,7 @@ type VenueActivity struct {
 	Meetups *halogen.Resource[models.Meetup, models.User]
 }
 
+// Content counts the meetups already held, whose reserved seats are final.
 func (w VenueActivity) Content(ctx context.Context, c *widgets.Context[models.User, struct{}]) (*widgets.StatsOverview, error) {
 	venue, err := strconv.ParseInt(c.RecordKey(), 10, 64)
 	if err != nil {
@@ -37,7 +39,7 @@ func (w VenueActivity) Content(ctx context.Context, c *widgets.Context[models.Us
 	if !hosted {
 		empty := widgets.NewEmptyState("No meetups held yet").
 			Description("The meetups that the venue hosts show here once they have taken place.").
-			Icon("calendar-days")
+			Icon(schema.IconCalendarDays)
 		if auth.Authorize(ctx, policies.CreateMeetup()) == nil {
 			url, err := w.Meetups.CreateURL(ctx)
 			if err != nil {

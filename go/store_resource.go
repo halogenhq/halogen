@@ -58,13 +58,10 @@ func (s *StoreResource[R, U]) Labels() Labels {
 	return s.resource.Labels()
 }
 
-// panelResource returns the resource that the panel reads.
 func (s *StoreResource[R, U]) panelResource() resourceFor[U] {
 	return s.resource
 }
 
-// storedResource returns the resource that the panel reads, whatever its
-// user type.
 func (s *StoreResource[R, U]) storedResource() anyResource {
 	return s.resource
 }

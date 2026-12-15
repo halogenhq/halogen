@@ -123,7 +123,6 @@ func NewRelatedSearch[R any](relation **R, column string) *RelatedSearch {
 	return &RelatedSearch{relation: relation, column: column}
 }
 
-// bind resolves the related column over probe.
 func (s *RelatedSearch) bind(probe *bind.Probe) (bind.RelatedColumn, error) {
 	relation, err := probe.Relation(s.relation)
 	if err != nil {
@@ -148,9 +147,7 @@ func (s *RelatedSearch) bind(probe *bind.Probe) (bind.RelatedColumn, error) {
 	}, nil
 }
 
-// searchProblem returns what the table's search mode asks of it that it
-// can't have: a full-text search, which orders what it finds by relevance,
-// on a table that pages by cursor, which orders by columns alone.
+// A full-text search orders what it finds by relevance, and a cursor pages by columns alone.
 func (t *Table) searchProblem() error {
 	contains := t.searchMode == "" || t.searchMode == schema.SearchModeContains
 	switch {
@@ -168,7 +165,6 @@ func (t *Table) searchProblem() error {
 	return fmt.Errorf("the table orders what its full-text search finds by relevance, which CursorPaginate() can't page by: remove SearchMode(schema.SearchModeFullText) or CursorPaginate()")
 }
 
-// searchModeName returns the name of mode's constant after SearchMode.
 func searchModeName(mode schema.SearchMode) string {
 	switch mode {
 	case schema.SearchModeTrigram:
@@ -182,10 +178,6 @@ func searchModeName(mode schema.SearchMode) string {
 	return "Contains"
 }
 
-// searching records in table what the table's search mode asks of the
-// list: its mode, its language, the columns of each column's own search
-// that match their exact text, and the searchable text columns that the
-// search folds, which a full-text index covers.
 func (t *Table) searching(table *bind.Table) {
 	for name, searched := range table.Individual {
 		for _, column := range searched.Columns {

@@ -9,7 +9,7 @@ import (
 // ColoredShippingNotification shows the truck in the panel's primary color.
 func ColoredShippingNotification() *halogen.Notification {
 	return halogen.NewNotification("Order #10263 shipped").
-		Icon("truck").
+		Icon(schema.IconTruck).
 		IconColor(schema.ColorPrimary)
 }
 

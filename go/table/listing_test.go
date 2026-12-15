@@ -22,8 +22,6 @@ import (
 	"halogenhq.dev/halogen/table"
 )
 
-// newsroom is a fixture of relationship columns: a desk's writer, its
-// stories' count, sum, average and existence.
 type newsroom struct {
 	ID            int64    `json:"id"`
 	Name          string   `json:"name"`
@@ -155,7 +153,6 @@ func TestADateFilterKeepsItsRangeOfDaysInTheRequestsZone(t *testing.T) {
 	}
 }
 
-// span is the input of a query filter's form.
 type span struct {
 	Min *int `json:"min"`
 	Max *int `json:"max"`
@@ -241,7 +238,7 @@ func TestAQueryFilterNarrowsTheListByItsFormsInput(t *testing.T) {
 	}
 }
 
-// pick is the input of a query filter's form whose fields hold lists.
+// Its fields hold lists.
 type pick struct {
 	Stages []string `json:"stages"`
 	Topics string   `json:"topics"`
@@ -282,7 +279,7 @@ func TestAQueryFilterReadsTheListsThatItsFieldsHold(t *testing.T) {
 	}
 }
 
-// widen is a form action that a filter's form can't run.
+// A filter's form can't run it.
 type widen struct{}
 
 func (widen) Definition(d *action.Definition[span, struct{}]) *action.Definition[span, struct{}] {

@@ -16,6 +16,7 @@ import (
 	"halogenhq.dev/halogen/action"
 	"halogenhq.dev/halogen/navigation"
 	"halogenhq.dev/halogen/react"
+	"halogenhq.dev/halogen/schema"
 
 	"shop/models"
 	"shop/policies"
@@ -25,8 +26,8 @@ import (
 func Panel() *halogen.Panel[models.User] {
 	return halogen.NewPanel("admin", policies.ViewPanel).Renderer(react.New()).
 		UserMenuItems(
-			navigation.NewMenuItem[models.User]("Storefront").URL("https://shop.example.com").Icon("store").OpenURLInNewTab(),
-			navigation.NewMenuItem[models.User]("Help center").URL("https://help.shop.example.com").Icon("life-buoy").OpenURLInNewTab(),
+			navigation.NewMenuItem[models.User]("Storefront").URL("https://shop.example.com").Icon(schema.IconStore).OpenURLInNewTab(),
+			navigation.NewMenuItem[models.User]("Help center").URL("https://help.shop.example.com").Icon(schema.IconLifeBuoy).OpenURLInNewTab(),
 		).
 		UserMenuItems(navigation.NewActionMenuItem[models.User](action.NewUserMenuAction(CancelUnpaidOrders{})))
 }
@@ -36,7 +37,7 @@ type CancelUnpaidOrders struct{}
 
 // Definition asks the admin to confirm the cutoff.
 func (CancelUnpaidOrders) Definition(d *action.Definition[struct{}, struct{}]) *action.Definition[struct{}, struct{}] {
-	return d.Label("Cancel unpaid orders").Icon("circle-x").Color("danger").
+	return d.Label("Cancel unpaid orders").Icon(schema.IconCircleX).Color("danger").
 		RequiresConfirmation().ModalDescription("Cancel orders pending for more than 7 days.")
 }
 

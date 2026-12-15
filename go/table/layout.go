@@ -145,7 +145,6 @@ func (t *Table) ColumnGroup(group *ColumnGroup) *Table {
 	return t
 }
 
-// layoutColumns returns the columns that part holds, in order.
 func layoutColumns(part LayoutComponent) []Column {
 	var parts []LayoutComponent
 	switch part := part.(type) {
@@ -166,9 +165,6 @@ func layoutColumns(part LayoutComponent) []Column {
 	return columns
 }
 
-// columnsLayout returns parts as the schema lays them out, each column by
-// the name that names gives it, without a column that the table leaves out
-// and the layouts that are left without one.
 func columnsLayout(parts []LayoutComponent, names map[Column]string) []schema.ColumnLayout {
 	layout := make([]schema.ColumnLayout, 0, len(parts))
 	for _, part := range parts {
@@ -201,9 +197,6 @@ func columnsLayout(parts []LayoutComponent, names map[Column]string) []schema.Co
 	return bind.ShownLayout(layout, func(string) bool { return true })
 }
 
-// columnGroups returns the table's groups as the schema heads them, over
-// the columns that names gives names to, without the groups left without
-// one.
 func columnGroups(groups []*ColumnGroup, names map[Column]string) []schema.ColumnGroup {
 	var headed []schema.ColumnGroup
 	for _, group := range groups {

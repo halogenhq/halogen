@@ -89,8 +89,6 @@ func (m *MakeImporter) Run(ctx context.Context, c *console.Console) error {
 	return nil
 }
 
-// importerData returns what the stub writes of the import of model's
-// resource, which a file of the panel's package in dir declares.
 func importerData(models map[string]modelStruct, model, dir string) (map[string]any, error) {
 	read, ok := models[model]
 	if !ok {
@@ -131,21 +129,13 @@ func importerData(models map[string]modelStruct, model, dir string) (map[string]
 	}, nil
 }
 
-// formField is a field of a resource's form: the probe's field it writes,
-// and for a relationship's select the relationship and the related
-// model's column that labels its records.
 type formField struct {
 	name     string
 	relation string
 	title    string
 }
 
-// formFields finds the resource of model among the panel package's files in
-// dir, a function that returns a *halogen.Resource[models.<model>, ...],
-// and returns its name with the fields that its form writes, in their
-// order: each form.NewX(&p.Field) in a function of its file over a
-// *models.<model>, such as the form's or a section's that it calls, but a
-// hidden field's, which keeps a value rather than taking one.
+// A hidden field is left out, since it keeps a value rather than taking one.
 func formFields(dir, model string) (string, []formField, error) {
 	entries, err := os.ReadDir(dir)
 	if err != nil {
@@ -233,7 +223,6 @@ func fieldsOf(file *ast.File, model string) []formField {
 	return fields
 }
 
-// probeField returns Field of an argument &probe.Field.
 func probeField(argument ast.Expr, probe string) string {
 	address, ok := argument.(*ast.UnaryExpr)
 	if !ok || address.Op != token.AND {
@@ -250,8 +239,6 @@ func probeField(argument ast.Expr, probe string) string {
 	return selector.Sel.Name
 }
 
-// constructorOf returns the form.NewX call that a chain of setters starts
-// from, as form.NewSelect(&p.CategoryID) of its .Relationship(...).
 func constructorOf(chain ast.Expr) *ast.CallExpr {
 	for {
 		call, ok := chain.(*ast.CallExpr)

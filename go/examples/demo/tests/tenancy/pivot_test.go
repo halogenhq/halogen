@@ -33,8 +33,7 @@ func anyoneOf(*models.User) auth.Ability[models.User] {
 	return anyone()
 }
 
-// rosterDesk returns the fixture panel, whose roster is owned through the
-// staff's titles.
+// Its roster is owned through the staff's titles.
 func rosterDesk() *halogen.Panel[models.User] {
 	roster := halogen.NewResource[models.User, models.User]().
 		Slug("roster").

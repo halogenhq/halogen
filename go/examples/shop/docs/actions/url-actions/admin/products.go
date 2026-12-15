@@ -18,7 +18,7 @@ import (
 // drafts, with how many there are.
 func Drafts(products *halogen.Resource[models.Product, models.User]) *action.ResourceURLAction[models.User] {
 	return action.NewResourceURLAction[models.User]("Drafts").
-		Icon("pencil").
+		Icon(schema.IconPencil).
 		Badge().
 		Color(schema.ColorGray).
 		URLFunc(func(ctx context.Context, _ *models.User) (string, error) {

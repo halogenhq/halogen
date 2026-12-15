@@ -43,7 +43,7 @@ type RelationManager[O, R any, U auth.Authenticatable] struct {
 	badge    func(ctx context.Context, owner *O) (*schema.NavigationBadge, error)
 	visible  func(owner *O) bool
 	header   []action.Item
-	// headerDeclared says that HeaderActions replaced the header's default.
+	// Set once HeaderActions replaced the header's default.
 	headerDeclared bool
 
 	// What the panel resolves, once for each resource of R it binds to.
@@ -84,8 +84,6 @@ func newRelationManager[U auth.Authenticatable, O, R any](relation func(owner *O
 	}
 }
 
-// createAction is a manager's default Create, which package action's
-// NewCreateAction gives a host to restyle.
 type createAction struct{}
 
 func (createAction) BindAction(bind.ActionTarget) (bind.ActionItem, error) {
@@ -95,7 +93,7 @@ func (createAction) BindAction(bind.ActionTarget) (bind.ActionItem, error) {
 // Title sets the text of the manager's tab and heading: words, or a
 // catalog's label, which reads in the request's locale.
 func (m *RelationManager[O, R, U]) Title[T i18n.Words](title T) *RelationManager[O, R, U] {
-	m.title, m.titleKey = wordsOf(title)
+	m.title, m.titleKey = i18n.WordsOf(title)
 
 	return m
 }
@@ -377,8 +375,6 @@ func (m *RelationManager[O, R, U]) headerActions() []bind.ActionItem {
 	return m.headerSet
 }
 
-// resolve reads the manager's relation from the owner's model, and binds
-// its header's actions, once.
 func (m *RelationManager[O, R, U]) resolve() error {
 	if m.booted {
 		return m.bootErr
@@ -477,9 +473,6 @@ func (m *RelationManager[O, R, U]) resolveOnce() []error {
 	return problems
 }
 
-// defaultTransfers returns the built-in Export and Import that the default
-// header shows after Create, for the export and the import that the
-// manager has.
 func (m *RelationManager[O, R, U]) defaultTransfers() []action.Item {
 	var items []action.Item
 	if m.declared.exporter != nil {
@@ -492,15 +485,12 @@ func (m *RelationManager[O, R, U]) defaultTransfers() []action.Item {
 	return items
 }
 
-// builtinItem is a header's built-in action that names nothing more.
 type builtinItem bind.Builtin
 
 func (b builtinItem) BindAction(bind.ActionTarget) (bind.ActionItem, error) {
 	return bind.ActionItem{Action: bind.NewBuiltinAction(bind.Builtin(b), bind.ActionPage)}, nil
 }
 
-// unbound returns the records' resource that the manager booted with
-// related, before it is bound to an owner record, or nil.
 func (m *RelationManager[O, R, U]) unbound(related anyResource) anyResource {
 	resource, ok := related.(*Resource[R, U])
 	if !ok {
@@ -513,13 +503,10 @@ func (m *RelationManager[O, R, U]) unbound(related anyResource) anyResource {
 	return nil
 }
 
-// hasTransfers reports whether the manager exports or imports records.
 func (m *RelationManager[O, R, U]) hasTransfers() bool {
 	return m.declared.exporter != nil || m.declared.importer != nil
 }
 
-// transferDisks returns the disks that the manager's export and import
-// name, each after what names it, once the manager is booted.
 func (m *RelationManager[O, R, U]) transferDisks() [][2]string {
 	var disks [][2]string
 	for _, inner := range m.bound {
@@ -535,8 +522,7 @@ func (m *RelationManager[O, R, U]) transferDisks() [][2]string {
 	return disks
 }
 
-// rowActions returns the actions of the manager's rows and toolbar, bound
-// over R, for the checks that depend on the relation.
+// The checks that depend on the relation read the actions bound over R.
 func (m *RelationManager[O, R, U]) rowActions() []*bind.Action {
 	probe, _ := bind.NewProbe[R]()
 	target := bind.ActionTarget{Probe: probe, Model: reflect.TypeFor[R](), User: reflect.TypeFor[U]()}
@@ -555,10 +541,7 @@ func (m *RelationManager[O, R, U]) rowActions() []*bind.Action {
 	return actions
 }
 
-// linkProblem refuses a built-in that the relation's kind can't run:
-// attaching and detaching need a belongs_to_many, associating and
-// dissociating a has_one or a has_many, and dissociating a foreign key that
-// holds NULL.
+// Attach and Detach need a belongs_to_many, Associate and Dissociate a has_one or a has_many whose key may be NULL.
 func (m *RelationManager[O, R, U]) linkProblem(builtin bind.Builtin) error {
 	relation := m.resolved
 	switch builtin {
@@ -578,8 +561,6 @@ func (m *RelationManager[O, R, U]) linkProblem(builtin bind.Builtin) error {
 	return nil
 }
 
-// picker returns the records that an Attach's or an Associate's modal
-// picks from, titled by the manager's record title attribute.
 func (m *RelationManager[O, R, U]) picker(picked *bind.Picker) (bind.Records, error) {
 	if m.declared.title == nil {
 		return bind.Records{}, fmt.Errorf("it picks records by their title: name the column with the manager's RecordTitleAttribute")
@@ -606,9 +587,6 @@ func (m *RelationManager[O, R, U]) picker(picked *bind.Picker) (bind.Records, er
 	return bind.NewRecords(choices)
 }
 
-// boot binds the manager to related, the panel's resource of R, whose
-// policy and scope bound the manager's records: a resource of R that the
-// manager copies them from, with the manager's own form, table and actions.
 func (m *RelationManager[O, R, U]) boot(related anyResource) error {
 	if err := m.resolve(); err != nil {
 		return err
@@ -655,8 +633,6 @@ func (m *RelationManager[O, R, U]) boot(related anyResource) error {
 	return nil
 }
 
-// bind returns the resource of the owner's related records, within
-// related's scope, which the manager booted with.
 func (m *RelationManager[O, R, U]) bind(related anyResource, owner any) (anyResource, error) {
 	inner, ok := m.bound[related.(*Resource[R, U])]
 	if !ok {
@@ -668,8 +644,6 @@ func (m *RelationManager[O, R, U]) bind(related anyResource, owner any) (anyReso
 	return &bound, nil
 }
 
-// binding returns how the manager's resource reaches owner's related
-// records, and links and unlinks them.
 func (m *RelationManager[O, R, U]) binding(owner *O) *relationBinding[R] {
 	name := m.resolved.Name
 	binding := &relationBinding[R]{
@@ -703,24 +677,15 @@ func (m *RelationManager[O, R, U]) binding(owner *O) *relationBinding[R] {
 	return binding
 }
 
-// relationBinding is how a relation manager's resource reaches its owner's
-// related records: its reads keep to them, a create relates the record to
-// the owner, and the manager's built-ins link and unlink records.
 type relationBinding[M any] struct {
-	// related returns the owner's related records.
 	related func() *model.Builder[M]
-	// fill sets the owner's key on a record before a create inserts it.
-	fill func(record *M) error
-	// created relates a record, by its key, to the owner once a create has
-	// inserted it.
+	// Runs before a create inserts the record, and created after it.
+	fill                  func(record *M) error
 	created               func(ctx context.Context, key any) error
 	attach, detach        func(ctx context.Context, key any) error
 	associate, dissociate func(ctx context.Context, record *M) error
-	// pickers are the records that each linking header action picks from.
-	pickers map[string]bind.Records
-	// at is where the manager sits, which its export's and import's routes
-	// and files name: its owner's resource, the owner record's route key
-	// and the relation.
+	pickers               map[string]bind.Records
+	// Its export's and import's routes and files name it.
 	at origin
 }
 
@@ -765,14 +730,11 @@ type RelationManagerItem interface {
 	registered() []registeredManager
 }
 
-// registeredManager is a manager of a resource's record pages, with the
-// group whose tab holds it.
 type registeredManager struct {
 	manager relationManaging
 	group   *RelationGroup
 }
 
-// relationManaging is a relation manager, whatever its models.
 type relationManaging interface {
 	RelationManagerItem
 	name() string
@@ -816,20 +778,14 @@ func (r *Resource[M, U]) CombineRelationManagersWithFormTabs() *Resource[M, U] {
 	return r
 }
 
-// relationManagers returns the resource's relation managers, as it
-// registers them.
 func (r *Resource[M, U]) relationManagers() []registeredManager {
 	return r.withRelationPages(r.managers)
 }
 
-// isCombinedWithFormTabs reports whether the record's form is the first of
-// the managers' tabs.
 func (r *Resource[M, U]) isCombinedWithFormTabs() bool {
 	return r.combineManagers
 }
 
-// managerProblems resolves the resource's relation managers, each over its
-// owner's model, M.
 func (r *Resource[M, U]) managerProblems() []error {
 	var problems []error
 	names := map[string]bool{}
@@ -856,9 +812,7 @@ func (r *Resource[M, U]) managerProblems() []error {
 	return problems
 }
 
-// linkBase returns the records that action may link to the resource's
-// owner: those of the related resource's scope that the owner isn't related
-// to yet, unless the action allows duplicates.
+// A record that the owner is related to already is left out, unless the action allows duplicates.
 func (r *Resource[M, U]) linkBase(ctx context.Context, action *bind.Action) *model.Builder[M] {
 	base := r.untrashed(r.scope(ctx))
 	if !action.Picker.AllowDuplicates {
@@ -874,8 +828,6 @@ func (r *Resource[M, U]) linkable(ctx context.Context, action *bind.Action, sear
 	return records.Options(ctx, bind.OptionsQuery{Base: r.linkBase(ctx, action), Search: search})
 }
 
-// lockLinkable returns the record whose key is key, read and locked in
-// ctx's transaction, when action may link it, or nil.
 func (r *Resource[M, U]) lockLinkable(ctx context.Context, action *bind.Action, key string) (any, error) {
 	records := r.relation.pickers[action.Schema.Name]
 	keys, err := records.Parse([]string{key})
@@ -900,8 +852,6 @@ func (r *Resource[M, U]) lockLinkable(ctx context.Context, action *bind.Action, 
 	return &record, nil
 }
 
-// linkRecord links record to the resource's owner, as the built-in Attach
-// or Associate does.
 func (r *Resource[M, U]) linkRecord(ctx context.Context, builtin bind.Builtin, record any) error {
 	switch builtin {
 	case bind.BuiltinAttach:
@@ -917,8 +867,7 @@ func (r *Resource[M, U]) linkRecord(ctx context.Context, builtin bind.Builtin, r
 	return fmt.Errorf("halogen: %s links no record", builtin)
 }
 
-// unlink unlinks record from the resource's owner, as the built-in Detach
-// or Dissociate does. The record itself stays.
+// The record itself stays.
 func (r *Resource[M, U]) unlink(ctx context.Context, builtin bind.Builtin, record any) error {
 	switch builtin {
 	case bind.BuiltinDetach:

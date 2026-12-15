@@ -29,7 +29,6 @@ type Tab struct {
 	problems    []error
 }
 
-// tabConstraint keeps a tab's records to those whose column is as is says.
 type tabConstraint struct {
 	ptr any
 	is  Is
@@ -79,7 +78,7 @@ func NewTab(name string) *Tab {
 // Label sets the tab's label: words, or a catalog's label, which reads in
 // the request's locale.
 func (t *Tab) Label[T i18n.Words](label T) *Tab {
-	t.label, t.labelKey = wordsOf(label)
+	t.label, t.labelKey = i18n.WordsOf(label)
 
 	return t
 }

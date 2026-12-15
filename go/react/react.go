@@ -82,7 +82,6 @@ func (*React) Bundle() halogen.RendererBundle {
 	}
 }
 
-// assets returns the embedded bundle.
 func assets() fs.FS {
 	files, err := fs.Sub(dist, "dist")
 	if err != nil {
@@ -92,7 +91,6 @@ func assets() fs.FS {
 	return files
 }
 
-// stub returns the embedded stub file.
 func stub(file string) string {
 	content, err := stubs.ReadFile("stubs/" + file)
 	if err != nil {

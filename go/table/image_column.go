@@ -3,8 +3,6 @@ package table
 import (
 	"errors"
 	"fmt"
-	"reflect"
-	"strings"
 
 	"halogenhq.dev/halogen/form"
 	"halogenhq.dev/halogen/i18n"
@@ -13,7 +11,7 @@ import (
 	"halogenhq.dev/halogen/schema"
 )
 
-// maxRing is the widest ring around a stacked image, in CSS pixels.
+// In CSS pixels.
 const maxRing = 8
 
 // ImageColumn is a column that shows the image at its value's URL, or a
@@ -45,7 +43,7 @@ func NewImageColumn[V any](field *V) *ImageColumn {
 // Alt sets the text alternative of each image, such as "Cover": words, or a
 // catalog's label, which reads in the request's locale.
 func (c *ImageColumn) Alt[T i18n.Words](alt T) *ImageColumn {
-	words, key := wordsOf(alt)
+	words, key := i18n.WordsOf(alt)
 	c.builtin.Alt = &words
 	c.texts.set("alt", key)
 
@@ -185,7 +183,7 @@ func (c *ImageColumn) bind(probe *bind.Probe) (bound, error) {
 	case described && decorative:
 		problems = append(problems, fmt.Errorf("the %s column's images have a text alternative and are decorative: keep one", name))
 	}
-	if c.list && shown.computed == nil && !isList(shown.field.Type) {
+	if c.list && shown.computed == nil && !bind.IsList(shown.field.Type) {
 		problems = append(problems, fmt.Errorf("the %s column shows one image, a %s, which Stacked, Limit, Ring, Overlap and Wrap don't apply to: use a list column", name, shown.field.Type))
 	}
 	if c.ring > maxRing {
@@ -195,19 +193,4 @@ func (c *ImageColumn) bind(probe *bind.Probe) (bound, error) {
 	image.ColumnBase = base
 
 	return bound{base: &image.ColumnBase, label: c.labelKey, source: shown, image: true, storage: c.storage, builtin: schema.BuiltinColumn{ImageColumn: &image}}, errors.Join(problems...)
-}
-
-// isList reports whether a column of type t holds a list, such as a
-// []string or a db.JSON[[]string].
-func isList(t reflect.Type) bool {
-	if t.Kind() == reflect.Pointer {
-		t = t.Elem()
-	}
-	if t.Kind() == reflect.Struct && t.PkgPath() == "go.laravel.com/db" && strings.HasPrefix(t.Name(), "JSON[") {
-		if field, ok := t.FieldByName("V"); ok {
-			t = field.Type
-		}
-	}
-
-	return t.Kind() == reflect.Slice || t.Kind() == reflect.Array
 }

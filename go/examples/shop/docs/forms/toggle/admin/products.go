@@ -78,7 +78,7 @@ func AdminsFeatureForm(p *models.Product) *form.Form {
 // product isn't featured.
 func StarredForm(p *models.Product) *form.Form {
 	return form.New(
-		form.NewToggle(&p.Featured).OnIcon("star").OffIcon("star-off"),
+		form.NewToggle(&p.Featured).OnIcon(schema.IconStar).OffIcon(schema.IconStarOff),
 	)
 }
 

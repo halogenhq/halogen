@@ -65,7 +65,7 @@ func NewRelationshipGroup[R any](relation **R, column string) *Group {
 // name in sentence case without one, or a group by a related record's, its
 // relationship's name.
 func (g *Group) Label[T i18n.Words](label T) *Group {
-	g.label, g.labelKey = wordsOf(label)
+	g.label, g.labelKey = i18n.WordsOf(label)
 
 	return g
 }
@@ -119,7 +119,6 @@ func (t *Table) DefaultGroup(group *Group) *Table {
 	return t
 }
 
-// same reports whether g and other group by one column.
 func (g *Group) same(other *Group) bool {
 	if g.relation != nil {
 		return g.relation == other.relation && g.relatedColumn == other.relatedColumn
@@ -128,8 +127,6 @@ func (g *Group) same(other *Group) bool {
 	return g.ptr == other.ptr
 }
 
-// bind resolves the group over probe, of a table whose model's columns that
-// may hold NULL are nullable.
 func (g *Group) bind(probe *bind.Probe, nullable []string) (schema.TableGroup, bind.Group, error) {
 	var bound bind.Group
 	var label string
@@ -196,7 +193,6 @@ func (g *Group) bind(probe *bind.Probe, nullable []string) (schema.TableGroup, b
 	return shown, bound, nil
 }
 
-// bindGroups binds the table's groups into table.
 func (t *Table) bindGroups(probe *bind.Probe, table *bind.Table, hidden []string) error {
 	var problems []error
 	for _, declared := range t.groups {
@@ -217,7 +213,7 @@ func (t *Table) bindGroups(probe *bind.Probe, table *bind.Table, hidden []string
 		}
 		table.Groups = append(table.Groups, bound)
 		table.Schema.Groups = append(table.Schema.Groups, group)
-		adjust(table, bind.TableAdjustment{Part: bind.TableGroup, Index: len(table.Schema.Groups) - 1, Label: messageOf(declared.labelKey)})
+		adjust(table, bind.TableAdjustment{Part: bind.TableGroup, Index: len(table.Schema.Groups) - 1, Label: bind.MessageOf(declared.labelKey)})
 		if declared == t.defaultGroup {
 			table.Schema.DefaultGroup = &schema.DefaultSort{Column: bound.Name, Descending: declared.descending}
 		}

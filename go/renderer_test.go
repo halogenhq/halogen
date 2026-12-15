@@ -14,7 +14,6 @@ func TestTheFixtureRendererConforms(t *testing.T) {
 	halogentest.AssertRendererConforms(t, halogentest.NewFixtureRenderer())
 }
 
-// fixtureBundle returns the fixture renderer's bundle with its assets changed by change.
 func fixtureBundle(change func(assets fstest.MapFS)) halogen.RendererBundle {
 	built := halogentest.NewFixtureRenderer().Bundle()
 	assets := maps.Clone(built.Assets.(fstest.MapFS))
@@ -66,8 +65,7 @@ func TestARendererBundleWithoutTheEntryInItsManifestFails(t *testing.T) {
 	}
 }
 
-// staleRenderer is a renderer of another schema version, whose bundle lacks
-// files of the contract, under an ID that no vendor namespace takes.
+// Another schema version's, whose bundle lacks files of the contract, under an ID that no vendor namespace takes.
 type staleRenderer struct {
 	id string
 }

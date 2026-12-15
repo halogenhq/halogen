@@ -35,25 +35,16 @@ func (p *Panel[U]) NavigationFunc(build func(user *U) *navigation.Builder[U]) *P
 	return p
 }
 
-// navigationTarget is a resource or a page of the panel, which a navigation
-// item may stand for or nest under.
 type navigationTarget struct {
 	value  any
 	name   string
 	group  i18n.Label
 	parent any
-	// own is whether the panel adds the target's item itself, which a
-	// resource's WithoutNavigation turns off.
-	own bool
-	// entry returns the target's own item for the user on ctx, and false
-	// when they may not open it.
+	// False with a resource's WithoutNavigation.
+	own   bool
 	entry func(ctx context.Context) (navigationEntry, bool, error)
 }
 
-// targets returns the resources and the pages whose items lead under base,
-// in the panel's order: the resources, the dashboards, the pages and the
-// custom pages, each cluster's in place of its first member's, and no
-// nested resource's, which its parent record's pages lead to.
 func (s *panelShell[U]) targets(base string, resources []resourceFor[U], pages []PanelPage[U], customPages []*CustomPage[U]) []navigationTarget {
 	var targets []navigationTarget
 	var clusters []*Cluster
@@ -138,12 +129,6 @@ func (s *panelShell[U]) targets(base string, resources []resourceFor[U], pages [
 	return targets
 }
 
-// entries returns the sidebar's items that the user on ctx may see, before
-// they join their groups and parents, and the groups that they join: those
-// that the panel's NavigationFunc builds for a member, or else the panel's
-// own, where the items of the resources and the pages come in the panel's
-// order, each in place of the item that the panel adds for it, then the
-// panel's other items.
 func (s *panelShell[U]) entries(ctx context.Context, targets []navigationTarget) ([]navigationEntry, []*navigation.Group, error) {
 	var entries []navigationEntry
 	add := func(entry navigationEntry, ok bool, err error) error {
@@ -191,9 +176,6 @@ func (s *panelShell[U]) entries(ctx context.Context, targets []navigationTarget)
 	return entries, s.groups, nil
 }
 
-// itemEntry returns item as the user on ctx sees it, over the item of the
-// resource or the page that it stands for, and false when its VisibleFor,
-// or the policy of its resource or page, hides it from them.
 func (s *panelShell[U]) itemEntry(ctx context.Context, targets []navigationTarget, item *navigation.Item[U]) (navigationEntry, bool, error) {
 	if err := item.Problem(); err != nil {
 		return navigationEntry{}, false, fmt.Errorf("halogen: %w", err)
@@ -231,7 +213,6 @@ func (s *panelShell[U]) itemEntry(ctx context.Context, targets []navigationTarge
 	return entry, true, nil
 }
 
-// ownItem returns the panel's item that stands for target, or nil.
 func (s *panelShell[U]) ownItem(target any) *navigation.Item[U] {
 	index := slices.IndexFunc(s.items, func(item *navigation.Item[U]) bool { return sameTarget(targetOf[U](item.Target()), target) })
 	if index < 0 {
@@ -241,11 +222,6 @@ func (s *panelShell[U]) ownItem(target any) *navigation.Item[U] {
 	return s.items[index]
 }
 
-// itemProblems returns what keeps the panel's own items from showing as
-// set: an item without a label or a URL, an item that names a resource or a
-// page that the panel doesn't register, two items that name one, and a
-// parent, which an item or a resource names, that the item can't nest
-// under.
 func (s *panelShell[U]) itemProblems(targets []navigationTarget) []error {
 	var problems []error
 	type child struct {
@@ -321,8 +297,7 @@ func (s *panelShell[U]) itemProblems(targets []navigationTarget) []error {
 	return problems
 }
 
-// sameTarget reports whether a and b are one resource or page, which a
-// value whose type can't be compared never is.
+// A value whose type can't be compared is never the same.
 func sameTarget(a, b any) bool {
 	if a == nil || b == nil {
 		return false
@@ -332,8 +307,6 @@ func sameTarget(a, b any) bool {
 	return kind == reflect.TypeOf(b) && kind.Comparable() && a == b
 }
 
-// targetOf returns target, a resource or a page that a navigation item
-// names, as the panel holds it: a resource as the panel reads it.
 func targetOf[U auth.Authenticatable](target any) any {
 	if resource, ok := target.(PanelResource[U]); ok {
 		return resource.panelResource()
@@ -342,7 +315,6 @@ func targetOf[U auth.Authenticatable](target any) any {
 	return target
 }
 
-// targetName names target, which the panel doesn't register, in a problem.
 func targetName(target any) string {
 	if resource, ok := target.(anyResource); ok {
 		return "the " + resource.Labels().Slug + " resource"

@@ -17,9 +17,7 @@ import (
 	"demo/tests"
 )
 
-// componentSchema returns the <name>.schema.json of a component of the
-// asset module, which the Rust edition's Forge keeps beside its sources and
-// this one loads from its build.
+// The Rust edition's Forge keeps the file beside its sources, and this one loads it from its build.
 func componentSchema(t *testing.T, name string) []byte {
 	t.Helper()
 	schema, err := os.ReadFile("../../../../../rust/examples/demo/resources/js/halogen/" + name + ".schema.json")

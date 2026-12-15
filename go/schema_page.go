@@ -61,7 +61,7 @@ type Page[D any, U auth.Authenticatable] struct {
 	redirect        func(ctx context.Context, user *U, data D) (string, error)
 	subscription    *bool
 	heading         func(ctx context.Context, user *U, data *D) string
-	// versions keeps a record page's form to its record's version.
+	// Keeps a record page's form to its record's version.
 	versions        *pageVersions
 	subheadingFunc  func(user *U, data *D) string
 	submitLabelFunc func(user *U, data *D) string
@@ -84,8 +84,6 @@ type Page[D any, U auth.Authenticatable] struct {
 	table        func(*web.Request) (schema.TableWidgetData, error)
 }
 
-// pageNavigation is where the sidebar shows a page's item, and its label
-// when it isn't the page's title.
 type pageNavigation struct {
 	icon    schema.Icon
 	group   i18n.Label
@@ -98,7 +96,7 @@ type pageNavigation struct {
 // which reads in the request's locale, at the slug that the naming rule
 // gives the title's words, which the users whom access allows open.
 func NewPage[D any, U auth.Authenticatable, T i18n.Words](title T, access func() auth.Ability[U]) *Page[D, U] {
-	words, label := wordsOf(title)
+	words, label := i18n.WordsOf(title)
 
 	return &Page[D, U]{title: words, titleLabel: label, slug: names.Kebab(words), access: access}
 }
@@ -122,7 +120,7 @@ func (pg *Page[D, U]) Cluster(c *Cluster) *Page[D, U] {
 // Subheading sets the line under the page's heading: words, or a catalog's
 // label, which reads in the request's locale.
 func (pg *Page[D, U]) Subheading[T i18n.Words](subheading T) *Page[D, U] {
-	pg.subheading, pg.subheadingKey = wordsOf(subheading)
+	pg.subheading, pg.subheadingKey = i18n.WordsOf(subheading)
 
 	return pg
 }
@@ -131,7 +129,7 @@ func (pg *Page[D, U]) Subheading[T i18n.Words](subheading T) *Page[D, U] {
 // submitting does: "Save changes" unless set. It takes words, or a
 // catalog's label, which reads in the request's locale.
 func (pg *Page[D, U]) SubmitLabel[T i18n.Words](label T) *Page[D, U] {
-	pg.submitLabel, pg.submitLabelKey = wordsOf(label)
+	pg.submitLabel, pg.submitLabelKey = i18n.WordsOf(label)
 
 	return pg
 }
@@ -171,7 +169,7 @@ func (pg *Page[D, U]) NavigationSort(sort int) *Page[D, U] {
 // title unless set: words, or a catalog's label, which reads in the
 // request's locale.
 func (pg *Page[D, U]) NavigationLabel[T i18n.Words](label T) *Page[D, U] {
-	pg.navigation.label = wordsFunc(label)
+	pg.navigation.label = i18n.LabelOf(label).Message
 
 	return pg
 }
@@ -185,8 +183,6 @@ func (pg *Page[D, U]) NavigationBadgeFunc(badge func(ctx context.Context, user *
 	return pg
 }
 
-// navigationBadge returns the function that reads the badge of the page's
-// item for the user on ctx, nil when it has none.
 func (pg *Page[D, U]) navigationBadge() func(ctx context.Context) (*schema.NavigationBadge, error) {
 	if pg.badge == nil || pg.navigation.without {
 		return nil
@@ -241,7 +237,6 @@ func (pg *Page[D, U]) SubmitFor(ability func() auth.Ability[U]) *Page[D, U] {
 	return pg
 }
 
-// badgedPage is a schema page whose item may show a badge.
 type badgedPage interface {
 	navigationBadge() func(ctx context.Context) (*schema.NavigationBadge, error)
 }
@@ -261,8 +256,6 @@ type PanelPage[U auth.Authenticatable] interface {
 
 func (pg *Page[D, U]) pageSlug() string { return pg.path() }
 
-// path returns the page's path under the panel: its slug, under its
-// cluster's.
 func (pg *Page[D, U]) path() string {
 	if pg.in != nil {
 		return pg.in.path(pg.slug)
@@ -277,7 +270,6 @@ func (pg *Page[D, U]) uploadInputs() []bind.Input {
 	return append(slices.Clone(pg.inputs), modalInputs(pg.boundHeader)...)
 }
 
-// pageTitle returns the page's title in the locale of ctx.
 func (pg *Page[D, U]) pageTitle(ctx context.Context) string {
 	if pg.titleLabel != nil {
 		return pg.titleLabel.Message(ctx)
@@ -292,7 +284,6 @@ func (pg *Page[D, U]) sidebarPlace() (name string, group i18n.Label) {
 	return "the " + pg.path() + " page", pg.navigation.group
 }
 
-// boot resolves the page's form over its data, once.
 func (pg *Page[D, U]) boot() error {
 	if pg.booted {
 		return pg.bootErr
@@ -326,25 +317,20 @@ func (pg *Page[D, U]) boot() error {
 	return pg.bootErr
 }
 
-// allows returns nil when the user on ctx may open the page.
 func (pg *Page[D, U]) allows(ctx context.Context) error {
 	return authorizeWith(ctx, grantedWith(ctx, pg.ability(), pg.access))
 }
 
-// submitDenial returns the message of the denial that keeps the user on ctx
-// from submitting the form, or nil when they may.
+// Nil when they may submit.
 func (pg *Page[D, U]) submitDenial(ctx context.Context) (*string, error) {
 	err := authorizeWith(ctx, pg.submitAccess)
 	if denial, ok := errors.AsType[*auth.Denial](err); ok {
-		message := denial.Error()
-		return &message, nil
+		return new(denial.Error()), nil
 	}
 
 	return nil, err
 }
 
-// navigationEntry returns the page's item in the sidebar under base, unless
-// the page leaves the sidebar or the user on ctx may not open it.
 func (pg *Page[D, U]) navigationEntry(ctx context.Context, base string) (navigationEntry, bool, error) {
 	if pg.navigation.without {
 		return navigationEntry{}, false, nil
@@ -368,10 +354,6 @@ func (pg *Page[D, U]) navigationEntry(ctx context.Context, base string) (navigat
 	}}, true, nil
 }
 
-// routes registers the page at its slug, halogen.<panel>.<slug>.show, its
-// header actions' runs, halogen.<panel>.<slug>.actions, and with a submit,
-// halogen.<panel>.<slug>.update, with its form's actions' runs and its live
-// fields' changes, form-actions and form-state.
 func (pg *Page[D, U]) routes(p *Panel[U], route *routing.Router) {
 	path, name := "/"+pg.path(), dotted(pg.path())
 	route.Get(path, func(r *web.Request) *web.Response { return pg.show(p, r) }).Name(name + ".show")
@@ -383,9 +365,6 @@ func (pg *Page[D, U]) routes(p *Panel[U], route *routing.Router) {
 	p.pageDiscussionRoutes(route, pg)
 }
 
-// operation returns the operation of the page's form: a page that submits
-// for the user edits the data that its mount gave, or creates it from its
-// fields' defaults, and one that doesn't shows it read-only.
 func (pg *Page[D, U]) operation(mounted, submits bool) schema.Operation {
 	switch {
 	case pg.submit == nil || !submits:
@@ -397,8 +376,6 @@ func (pg *Page[D, U]) operation(mounted, submits bool) schema.Operation {
 	return schema.OperationCreate
 }
 
-// mounted returns the data that the page's mount gives the user on ctx, or
-// nil.
 func (pg *Page[D, U]) mounted(ctx context.Context) (*D, error) {
 	if pg.mount == nil {
 		return nil, nil
@@ -407,10 +384,7 @@ func (pg *Page[D, U]) mounted(ctx context.Context) (*D, error) {
 	return pg.mount(ctx, auth.User[U](ctx))
 }
 
-// show renders the page, GET {panel}/{slug}, under its access ability: its
-// form as the user may see it, read-only under the submit's denial, and the
-// data that its mount gives as the record, with only the form's fields other
-// than passwords and without those hidden from the user.
+// A password's value never reaches the page.
 func (pg *Page[D, U]) show(p *Panel[U], r *web.Request) *web.Response {
 	if err := pg.allows(r); err != nil {
 		return web.Fail(err)
@@ -513,8 +487,6 @@ func (pg *Page[D, U]) show(p *Panel[U], r *web.Request) *web.Response {
 	return pages.Render(props, widgets)
 }
 
-// record returns what the form shows of data: its fields other than
-// passwords, as each formats its value, without those that access hides.
 func (pg *Page[D, U]) record(data *D, access bind.Access) (schema.ResourceRecord, error) {
 	all, err := wireRecord(data)
 	if err != nil {
@@ -547,9 +519,6 @@ func (pg *Page[D, U]) record(data *D, access bind.Access) (schema.ResourceRecord
 	return record, nil
 }
 
-// showEntries adds the states of the form's entries that the user sees on
-// the page of operation to record, and their URLs to urls, as a resource's
-// form shows its entries beside its fields.
 func (pg *Page[D, U]) showEntries(ctx context.Context, data *D, record schema.ResourceRecord, urls map[string]string, operation schema.Operation) error {
 	hidden, err := hiddenEntries(ctx, pg.entries, data)
 	if err != nil {
@@ -574,13 +543,6 @@ func (pg *Page[D, U]) showEntries(ctx context.Context, data *D, record schema.Re
 	return nil
 }
 
-// update submits the page's form, PATCH {panel}/{slug}, under its access
-// ability and the submit's, whose denial is a 403 with its message, to its
-// submit with the data that the fields' rules validated, in the panel's
-// database transaction when it has one, then shows its toast, or the
-// panel's "Saved.", and leads back to the page. A current password that ran
-// out of guesses is a 429 with a toast that tells when to try again. A
-// precognitive request validates the input and submits nothing.
 func (pg *Page[D, U]) update(p *Panel[U], r *web.Request) *web.Response {
 	if err := pg.allows(r); err != nil {
 		return web.Fail(err)
@@ -677,9 +639,6 @@ func (pg *Page[D, U]) update(p *Panel[U], r *web.Request) *web.Response {
 	return web.RedirectRoute(p.routeName(pg.path(), "show"), routeParams(r)...)
 }
 
-// failed answers a submit that failed: invalid input as the framework's
-// 422, a current password out of guesses as a 429 with a toast, and any
-// other failure as the panel's, a danger toast back on the page.
 func (pg *Page[D, U]) failed(p *Panel[U], r *web.Request, err error) *web.Response {
 	if tooMany, ok := errors.AsType[*rate.TooManyAttemptsError](err); ok {
 		p.throttledToast(r, tooMany)
@@ -692,8 +651,6 @@ func (pg *Page[D, U]) failed(p *Panel[U], r *web.Request, err error) *web.Respon
 	return p.failure(r, err)
 }
 
-// uploadField returns the file field at path of the page's form, which the
-// user on ctx may open and submit: a 404 when path names none.
 func (pg *Page[D, U]) uploadField(ctx context.Context, path string) (bind.Input, error) {
 	if pg.submit == nil {
 		return bind.Input{}, web.Errorf(http.StatusNotFound, "Not Found")
@@ -712,8 +669,6 @@ func (pg *Page[D, U]) uploadField(ctx context.Context, path string) (bind.Input,
 	return upload.FieldAt(ctx, pg.inputs, path, pg.operation(data != nil, true))
 }
 
-// throttledToast sends the toast of a request over its limit, which tells
-// when to try again.
 func (p *Panel[U]) throttledToast(ctx context.Context, tooMany *rate.TooManyAttemptsError) {
 	seconds := strconv.FormatInt(int64(max((tooMany.RetryAfter+time.Second-1)/time.Second, 1)), 10)
 	NewNotification(p.trans(ctx, "actions.throttled.title", nil)).
@@ -742,9 +697,6 @@ func (p *Panel[U]) Profile(page PanelPage[U]) *Panel[U] {
 	return p.Pages(page)
 }
 
-// pageProblems returns what keeps the panel's pages from registering: their
-// own problems, and a slug that another page, a resource or one of the
-// panel's own paths takes.
 func (p *Panel[U]) pageProblems() []error {
 	var problems []error
 	taken := p.accountSlugs()
@@ -766,14 +718,12 @@ func (p *Panel[U]) pageProblems() []error {
 	return problems
 }
 
-// pageRoutes registers each page's routes under its slug.
 func (p *Panel[U]) pageRoutes(route *routing.Router) {
 	for _, page := range p.pages {
 		page.routes(p, route)
 	}
 }
 
-// pageBySlug returns the panel's page whose slug is slug, or nil.
 func (p *Panel[U]) pageBySlug(slug string) PanelPage[U] {
 	for _, page := range p.pages {
 		if page.pageSlug() == slug {
@@ -784,8 +734,6 @@ func (p *Panel[U]) pageBySlug(slug string) PanelPage[U] {
 	return nil
 }
 
-// profileItem returns the user menu's link to the profile under base, when
-// the user on ctx may open it.
 func (p *Panel[U]) profileItem(ctx context.Context, base string) (schema.MenuItem, bool, error) {
 	if p.profile == nil {
 		return schema.MenuItem{}, false, nil
@@ -794,13 +742,11 @@ func (p *Panel[U]) profileItem(ctx context.Context, base string) (schema.MenuIte
 	if err != nil || !allowed {
 		return schema.MenuItem{}, false, err
 	}
-	url := base + "/" + p.profile.pageSlug()
 
-	return schema.MenuItem{Label: p.profile.pageTitle(ctx), URL: &url, Icon: cmp.Or(p.profile.pageIcon(), "circle-user")}, true, nil
+	return schema.MenuItem{Label: p.profile.pageTitle(ctx), URL: new(base + "/" + p.profile.pageSlug()), Icon: cmp.Or(p.profile.pageIcon(), schema.IconCircleUser)}, true, nil
 }
 
-// sidebarPages returns the panel's pages but its profile, which leads the
-// user menu instead, and the tenant's pages, which the tenant menu links.
+// The user menu leads to the profile, and the tenant menu to the tenant's pages.
 func (p *Panel[U]) sidebarPages() []PanelPage[U] {
 	return slices.DeleteFunc(slices.Clone(p.pages), func(page PanelPage[U]) bool { return page == p.profile || p.isTenantPage(page) })
 }

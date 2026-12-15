@@ -12,9 +12,7 @@ import (
 	"halogenhq.dev/halogen/schema"
 )
 
-// requiredColumns returns the columns of model that a create must set: each
-// but a pointer, the key, the timestamps and a column tagged db:",default",
-// whose zero value an insert would otherwise write.
+// The zero value of any other column is inserted as it is, rather than refused.
 func requiredColumns(model reflect.Type, key string) []string {
 	var required []string
 	for _, field := range db.Fields(model) {
@@ -32,12 +30,6 @@ func requiredColumns(model reflect.Type, key string) []string {
 	return required
 }
 
-// leftOut returns the fields of inputs whose columns are among required
-// and that a create could leave out: shown on create but not required
-// there, or hidden, disabled or read-only on create, or one that an
-// expression or a policy can hide or lock. A column that a field gives a
-// value without the user, by its default or its fill on create, needs no
-// other.
 func leftOut(inputs []bind.Input, required []string) []string {
 	given := map[string]bool{}
 	for _, input := range inputs {
@@ -62,11 +54,7 @@ func leftOut(inputs []bind.Input, required []string) []string {
 	return fields
 }
 
-// requiredColumnsProblem returns the problem of a form that a create could
-// submit without a column of the model that takes no empty value, or nil,
-// as for a resource that creates nothing.
-// The panel checks it as it registers the resource, so that Boot alone
-// still draws a form of a field or two, as a docs sample's.
+// The panel checks it as it registers the resource, so that Boot alone still draws a form of a field or two.
 func (r *Resource[M, U]) requiredColumnsProblem() error {
 	if r.withoutCreate || r.records != nil {
 		return nil

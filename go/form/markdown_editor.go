@@ -7,12 +7,12 @@ import (
 
 	"halogenhq.dev/halogen/internal/bind"
 	"halogenhq.dev/halogen/internal/files"
+	"halogenhq.dev/halogen/internal/optional"
 	"halogenhq.dev/halogen/richcontent"
 	"halogenhq.dev/halogen/schema"
 )
 
-// defaultMarkdownToolbar is the toolbar of a Markdown editor that sets
-// none, as Filament's without its attachments.
+// As Filament's, without its attachments.
 var defaultMarkdownToolbar = [][]schema.MarkdownEditorTool{
 	{schema.MarkdownEditorToolBold, schema.MarkdownEditorToolItalic, schema.MarkdownEditorToolStrike, schema.MarkdownEditorToolLink},
 	{schema.MarkdownEditorToolHeading},
@@ -145,9 +145,9 @@ func (e *MarkdownEditor) bind(probe *bind.Probe) (schema.Component, []bind.Input
 	editor := &schema.MarkdownEditor{
 		FieldBase:      resolved.base,
 		ToolbarButtons: e.toolbar,
-		MinHeight:      textOrNil(e.minHeight),
-		MaxHeight:      textOrNil(e.maxHeight),
-		Nullable:       flagOn(isNullable(resolved.field.Type)),
+		MinHeight:      optional.Of(e.minHeight),
+		MaxHeight:      optional.Of(e.maxHeight),
+		Nullable:       optional.Of(isNullable(resolved.field.Type)),
 	}
 	editor.MinLength, editor.MaxLength = e.lengths()
 	input := resolved.input
@@ -158,8 +158,7 @@ func (e *MarkdownEditor) bind(probe *bind.Probe) (schema.Component, []bind.Input
 		if e.upload.Rules.MaxSize > 0 {
 			editor.FileAttachmentsMaxSize = new(int(e.upload.Rules.MaxSize))
 		}
-		upload := e.upload
-		input.Upload = &upload
+		input.Upload = new(e.upload)
 		input.Content = &bind.Content{Format: richcontent.FormatMarkdown}
 	}
 	component, err := schema.ComponentOf(schema.BuiltinComponent{MarkdownEditor: editor})

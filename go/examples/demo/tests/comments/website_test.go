@@ -19,8 +19,6 @@ import (
 // in the title's queue with the address it came from, and the website
 // announces it on the title's comments channel, which the queue follows.
 
-// publicPost creates a published post of The Forge's that anyone reads,
-// changed by change.
 func publicPost(t *testing.T, ctx context.Context, title string, change func(p *models.Post)) *models.Post {
 	t.Helper()
 	forge, err := model.Query[models.Publication]().WhereEq("slug", "forge").First(ctx)
@@ -31,8 +29,7 @@ func publicPost(t *testing.T, ctx context.Context, title string, change func(p *
 	if err != nil {
 		t.Fatal(err)
 	}
-	published := date.Now(ctx).Add(-time.Hour)
-	post := models.Post{PublicationID: forge.ID, UserID: author.ID, Title: title, Slug: models.Slug(title), Published: true, PublishedAt: &published, Visibility: models.VisibilityPublic}
+	post := models.Post{PublicationID: forge.ID, UserID: author.ID, Title: title, Slug: models.Slug(title), Published: true, PublishedAt: new(date.Now(ctx).Add(-time.Hour)), Visibility: models.VisibilityPublic}
 	if change != nil {
 		change(&post)
 	}

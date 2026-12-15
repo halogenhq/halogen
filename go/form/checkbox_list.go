@@ -178,7 +178,7 @@ func (c *CheckboxList) bind(probe *bind.Probe) (schema.Component, []bind.Input, 
 		return schema.Component{}, nil, err
 	}
 	var problems []error
-	if !isList(column.Type) {
+	if !bind.IsList(column.Type) {
 		problems = append(problems, fmt.Errorf("the %s checkbox list chooses several values, which its column, of type %s, can't hold: use a list column, such as a db.JSON[[]string]", column.Column, column.Type))
 	}
 	if c.relationship == nil && len(c.options) == 0 {
@@ -202,7 +202,7 @@ func (c *CheckboxList) bind(probe *bind.Probe) (schema.Component, []bind.Input, 
 	if c.relationship == nil {
 		own = append(own, c.rule())
 	}
-	if isList(column.Type) {
+	if bind.IsList(column.Type) {
 		c.defaultUnlessSet([]string{})
 	}
 	resolved, err := c.resolve(probe, own...)

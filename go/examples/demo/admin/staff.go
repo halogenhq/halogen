@@ -116,10 +116,8 @@ func Staff(posts *halogen.Resource[models.Post, models.User]) *halogen.Resource[
 		RecordSubNavigation(halogen.NewSubNavigation[models.User, models.User]().View().Edit().Page(ContactDetails()).Page(accessPage()))
 }
 
-// roles are the magazine's roles, in the order the role's select lists them.
 var roles = []models.Role{models.RoleAdmin, models.RoleEditor, models.RoleAuthor, models.RoleContributor, models.RoleModerator, models.RoleViewer}
 
-// roleLabels returns the label of each role, by its value.
 func roleLabels() []schema.ValueLabel {
 	labels := make([]schema.ValueLabel, len(roles))
 	for i, role := range roles {
@@ -138,7 +136,7 @@ type DownloadFeeStatement struct{}
 
 // Definition labels the action and lets it answer with the file.
 func (DownloadFeeStatement) Definition(d *action.Definition[models.User, struct{}]) *action.Definition[models.User, struct{}] {
-	return d.Label("Download fee statement").Icon("download").Downloads()
+	return d.Label("Download fee statement").Icon(schema.IconDownload).Downloads()
 }
 
 // Authorize lets the admins, who see the fees, download a statement.
@@ -177,8 +175,7 @@ func (DownloadFeeStatement) Handle(ctx context.Context, member *models.User, _ *
 	}), nil
 }
 
-// handedOver refuses to delete a staff member who still writes posts, which
-// go with them: their posts are handed over first.
+// A staff member's posts go with them, so they are handed over first.
 func handedOver(ctx context.Context, member *models.User) error {
 	posts, err := model.Query[models.Post]().Where("user_id", "=", member.ID).Count(ctx)
 	if err != nil {
@@ -202,7 +199,7 @@ func handedOver(ctx context.Context, member *models.User) error {
 // toasts open.
 func StaffPosts(posts *halogen.Resource[models.Post, models.User]) *halogen.RelationManager[models.User, models.Post, models.User] {
 	return halogen.NewRelationManager[models.User](func(u *models.User) *[]models.Post { return &u.Posts }).
-		Icon("newspaper").
+		Icon(schema.IconNewspaper).
 		AfterCreate(uniqueSlug).
 		AfterSave(uniqueSlug).
 		RecordTitleAttribute(func(p *models.Post) *string { return &p.Title }).
@@ -245,7 +242,7 @@ func StaffPosts(posts *halogen.Resource[models.Post, models.User]) *halogen.Rela
 func Reviews() *halogen.RelationManager[models.User, models.Post, models.User] {
 	return halogen.NewRelationManager[models.User](func(u *models.User) *[]models.Post { return &u.ReviewedPosts }).
 		Title("Reviews").
-		Icon("clipboard-check").
+		Icon(schema.IconClipboardCheck).
 		RecordTitleAttribute(func(p *models.Post) *string { return &p.Title }).
 		BadgeFunc(func(ctx context.Context, owner *models.User) (*schema.NavigationBadge, error) {
 			awaiting, err := model.Related[models.Post](owner, "reviewed_posts").Where("published", "=", false).Count(ctx)
@@ -273,7 +270,6 @@ func Reviews() *halogen.RelationManager[models.User, models.Post, models.User] {
 		RecordActions(action.NewViewAction(), action.NewDissociateAction())
 }
 
-// stageLabels returns the label of each stage, by its value.
 func stageLabels() []schema.ValueLabel {
 	labels := make([]schema.ValueLabel, len(workflow))
 	for i, stage := range workflow {
@@ -283,7 +279,6 @@ func stageLabels() []schema.ValueLabel {
 	return labels
 }
 
-// stageValueColors returns the color of each stage's badge, by its value.
 func stageValueColors() []schema.ValueColor {
 	colors := make([]schema.ValueColor, len(workflow))
 	for i, stage := range workflow {

@@ -38,9 +38,8 @@ func (p Publication) TenantAvatarURL() *string {
 	if p.Logo == nil {
 		return nil
 	}
-	url := "/storage/" + *p.Logo
 
-	return &url
+	return new("/storage/" + *p.Logo)
 }
 
 // CurrentTenantLabel heads the title's name in the tenant menu, which tells it

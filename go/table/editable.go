@@ -14,10 +14,6 @@ import (
 	"halogenhq.dev/halogen/schema"
 )
 
-// editable is what every editable column shares: a cell that writes its
-// column through the resource's form field of the same name, with
-// PATCH {panel}/{resource}/{record}/columns/{column}, under the policy's
-// update, the field's rules and the row's version.
 type editable[C any] struct {
 	self              C
 	disabledModel     reflect.Type
@@ -48,8 +44,6 @@ func (e *editable[C]) WithoutOptimistic() C {
 	return e.self
 }
 
-// bindEditable checks the column's functions over probe and returns what
-// the list and the column's writes read of it, with the cell's state.
 func (e *editable[C]) bindEditable(probe *bind.Probe, column string, editable bind.Editable) (bind.Editable, func(record any) *schema.CellState, *bool, error) {
 	var optimistic *bool
 	if e.withoutOptimistic {
@@ -76,7 +70,7 @@ func (e *editable[C]) bindEditable(probe *bind.Probe, column string, editable bi
 // ToggleColumn is a switch in each row that writes the record's boolean
 // column as it is flipped:
 //
-//	table.NewToggleColumn(&p.Featured).OnIcon("pin").OffIcon("pin-off")
+//	table.NewToggleColumn(&p.Featured).OnIcon(schema.IconPin).OffIcon(schema.IconPinOff)
 type ToggleColumn struct {
 	column[*ToggleColumn]
 	editable[*ToggleColumn]
@@ -234,7 +228,7 @@ func (c *SelectColumn) SearchableOptions() *SelectColumn {
 // catalog's label, which reads in the request's locale.
 func (c *SelectColumn) Placeholder[T i18n.Words](placeholder T) *SelectColumn {
 	var key *i18n.Label
-	c.placeholder, key = wordsOf(placeholder)
+	c.placeholder, key = i18n.WordsOf(placeholder)
 	c.texts.set("placeholder", key)
 
 	return c
@@ -361,7 +355,7 @@ func (c *TextInputColumn) Step(step float64) *TextInputColumn {
 // catalog's label.
 func (c *TextInputColumn) Placeholder[T i18n.Words](placeholder T) *TextInputColumn {
 	var key *i18n.Label
-	c.placeholder, key = wordsOf(placeholder)
+	c.placeholder, key = i18n.WordsOf(placeholder)
 	c.texts.set("placeholder", key)
 
 	return c
@@ -371,7 +365,7 @@ func (c *TextInputColumn) Placeholder[T i18n.Words](placeholder T) *TextInputCol
 // a catalog's label.
 func (c *TextInputColumn) Prefix[T i18n.Words](prefix T) *TextInputColumn {
 	var key *i18n.Label
-	c.prefix, key = wordsOf(prefix)
+	c.prefix, key = i18n.WordsOf(prefix)
 	c.texts.set("prefix", key)
 
 	return c
@@ -381,7 +375,7 @@ func (c *TextInputColumn) Prefix[T i18n.Words](prefix T) *TextInputColumn {
 // label.
 func (c *TextInputColumn) Suffix[T i18n.Words](suffix T) *TextInputColumn {
 	var key *i18n.Label
-	c.suffix, key = wordsOf(suffix)
+	c.suffix, key = i18n.WordsOf(suffix)
 	c.texts.set("suffix", key)
 
 	return c
@@ -468,8 +462,6 @@ func (c *TextInputColumn) bind(probe *bind.Probe) (bound, error) {
 	return bound{base: &input.ColumnBase, label: c.labelKey, source: shown, cell: cell, editable: &editable, builtin: schema.BuiltinColumn{TextInputColumn: input}}, errors.Join(problems...)
 }
 
-// resolveEditable resolves an editable column, which writes a column of the
-// record itself.
 func (c *column[C]) resolveEditable(probe *bind.Probe) (source, schema.ColumnBase, error) {
 	if c.kind != kindField {
 		return source{}, schema.ColumnBase{}, errors.New("an editable column writes a column of the record: give it a field of the probe")
@@ -478,7 +470,6 @@ func (c *column[C]) resolveEditable(probe *bind.Probe) (source, schema.ColumnBas
 	return c.resolve(probe)
 }
 
-// checkBoolean returns a problem when field's column isn't a bool.
 func checkBoolean(field bind.Field) error {
 	value := field.Type
 	if value.Kind() == reflect.Pointer {
@@ -491,7 +482,6 @@ func checkBoolean(field bind.Field) error {
 	return nil
 }
 
-// isScalarKind reports whether kind is text, a bool or a number.
 func isScalarKind(kind reflect.Kind) bool {
 	switch kind {
 	case reflect.String, reflect.Bool,

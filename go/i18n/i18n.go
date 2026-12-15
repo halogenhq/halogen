@@ -91,8 +91,6 @@ func (t *Translator) Add(locale string, catalog []byte) error {
 	return nil
 }
 
-// isKnown reports whether english has a message for key, or for the plural
-// message that key is a form of.
 func isKnown(english map[string]string, key string) bool {
 	if _, ok := english[key]; ok {
 		return true
@@ -244,7 +242,6 @@ func Replace(message string, replace map[string]string) string {
 	return text.String()
 }
 
-// isAlphanumeric reports whether c is an ASCII letter or digit.
 func isAlphanumeric(c rune) bool {
 	return 'a' <= c && c <= 'z' || 'A' <= c && c <= 'Z' || '0' <= c && c <= '9'
 }

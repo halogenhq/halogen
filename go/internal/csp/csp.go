@@ -22,8 +22,6 @@ import (
 // reports.
 const ReportGroup = "halogen-csp"
 
-// directives are the directives that take a host's sources, in the header's
-// order.
 var directives = []string{
 	"script-src", "style-src", "img-src", "font-src", "connect-src", "media-src", "frame-src", "worker-src", "frame-ancestors",
 }
@@ -127,16 +125,11 @@ func StoreReport(r *web.Request) *web.Response {
 	return web.NoContent()
 }
 
-// violation is what the panel logs of one violation: never a query string,
-// which may hold what a user searched for, nor the sample of the refused
-// code.
+// Never a query string, which may hold what a user searched for, nor the sample of the refused code.
 type violation struct {
 	page, directive, blocked, source, disposition string
 }
 
-// violations returns the violations of a report's body: a Reporting API
-// list of csp-violation reports, or a report-uri object, and false for
-// anything else.
 func violations(body []byte) ([]violation, bool) {
 	var list []struct {
 		Type string                    `json:"type"`
@@ -161,8 +154,6 @@ func violations(body []byte) ([]violation, bool) {
 	return nil, false
 }
 
-// violationOf reads a violation from report, under the Reporting API's
-// names or report-uri's.
 func violationOf(report map[string]jsontext.Value) violation {
 	text := func(keys ...string) string {
 		for _, key := range keys {

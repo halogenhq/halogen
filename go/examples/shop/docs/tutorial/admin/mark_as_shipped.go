@@ -9,6 +9,7 @@ import (
 	"go.laravel.com/model"
 
 	"halogenhq.dev/halogen/action"
+	"halogenhq.dev/halogen/schema"
 
 	"shop/models"
 	"shop/policies"
@@ -19,7 +20,7 @@ type MarkAsShipped struct{}
 
 // Definition shows the action with a truck.
 func (MarkAsShipped) Definition(d *action.Definition[models.Order, struct{}]) *action.Definition[models.Order, struct{}] {
-	return d.Icon("truck").Optimistic(shipped)
+	return d.Icon(schema.IconTruck).Optimistic(shipped)
 }
 
 // Authorize lets the team ship an open order.
@@ -54,7 +55,7 @@ type MarkSelectedAsShipped struct{}
 // Definition clears the selection after shipping.
 func (MarkSelectedAsShipped) Definition(d *action.Definition[models.Order, struct{}]) *action.Definition[models.Order, struct{}] {
 	return d.Label("Mark as shipped").
-		Icon("truck").
+		Icon(schema.IconTruck).
 		DeselectRecordsAfterCompletion().
 		Optimistic(shipped)
 }

@@ -17,7 +17,6 @@ import (
 	"halogenhq.dev/halogen/schema"
 )
 
-// story is a post with the fields whose states the form's assertions read.
 type story struct {
 	ID          int64      `json:"id"`
 	Title       string     `json:"title"`
@@ -28,9 +27,8 @@ type story struct {
 	Featured    bool       `json:"featured"`
 }
 
-// storyForm returns the components of a story's form: a publication date shown only while the
-// story is published, a title fixed once created, a word count that a published story locks, and
-// two flags that hide each other.
+// The date shows only while the story is published, a title is fixed once created, a published story locks the words,
+// and each of two flags hides the other.
 func storyForm(t *testing.T) []any {
 	t.Helper()
 	probe, s := bind.NewProbe[story]()
@@ -65,8 +63,6 @@ func storyForm(t *testing.T) []any {
 	return components
 }
 
-// formPage returns an Inertia response with the contract's edit page of a story, whose record is
-// record and whose errors prop is errors.
 func formPage(t *testing.T, record, errors map[string]any) *webtest.Response {
 	t.Helper()
 	data, err := os.ReadFile("../../conformance/contract/v1/resources-edit-props.json")
@@ -93,7 +89,6 @@ func formPage(t *testing.T, record, errors map[string]any) *webtest.Response {
 	return &webtest.Response{Status: http.StatusOK, Header: http.Header{"X-Inertia": {"true"}}, Body: string(body)}
 }
 
-// recorder is a test that keeps the failures that it is told of.
 type recorder struct {
 	testing.TB
 	failures []string
@@ -143,8 +138,7 @@ func TestAFormPageReportsTheErrorsThatItShowsAndThoseItLacks(t *testing.T) {
 	}
 }
 
-// meetupForm is a meetup's form: a repeater of speakers and a builder of sections, with a speaker's
-// fields that the other fields of their item hide and disable.
+// The other fields of a speaker's item hide and disable some of its fields.
 const meetupForm = `[
 	{ "component": "TextInput", "name": "title" },
 	{ "component": "Section", "children": [{
@@ -170,7 +164,6 @@ const meetupForm = `[
 	] }
 ]`
 
-// decoded returns source, JSON, as a T.
 func decoded[T any](t *testing.T, source string) T {
 	t.Helper()
 	var value T
@@ -181,7 +174,6 @@ func decoded[T any](t *testing.T, source string) T {
 	return value
 }
 
-// started returns the form of components as operation's page starts it on record, if any.
 func started(t *testing.T, components string, operation schema.Operation, record string) *formState {
 	t.Helper()
 	var values map[string]any

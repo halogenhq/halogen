@@ -17,11 +17,9 @@ import (
 )
 
 const (
-	// mergeAttempts is how many times an update is merged again into a
-	// draft that another update changed meanwhile.
+	// An update is merged again when another one changed the draft meanwhile.
 	mergeAttempts = 5
-	// fragment is the fragment of the Yjs document that the editor binds,
-	// as TipTap's Collaboration names it.
+	// As TipTap's Collaboration names the fragment that the editor binds.
 	fragment = "default"
 )
 
@@ -87,8 +85,6 @@ func Merge(ctx context.Context, store Store, document collaboration.Document, up
 	return false, changedMeanwhile(document)
 }
 
-// changedMeanwhile is the error of a draft that kept changing under its
-// merges.
 func changedMeanwhile(document collaboration.Document) error {
 	return fmt.Errorf("halogen: the draft of %s of the record %s changed under %d merges in a row", document.Field, document.Key, mergeAttempts)
 }
@@ -98,9 +94,7 @@ func InvalidUpdate() error {
 	return web.Errorf(http.StatusUnprocessableEntity, "The update isn't a Yjs update.")
 }
 
-// settle puts attachments in the document's draft, again over a draft
-// that another update changed since it was read, and returns the update that
-// did it: none when the draft is gone or holds none of their tokens.
+// It settles again when another update changed the draft since it was read.
 func settle(ctx context.Context, store Store, document collaboration.Document, attachments map[string]upload.Attachment) ([]byte, error) {
 	for range mergeAttempts {
 		draft, err := store.Find(ctx, document)
@@ -127,10 +121,6 @@ func settle(ctx context.Context, store Store, document collaboration.Document, a
 	return nil, changedMeanwhile(document)
 }
 
-// settledImages returns the update that makes each image of the document
-// state whose id is the token of one of attachments hold the attachment's
-// path in its id, and its URL in its src, or no src without one: none when
-// no image holds one of the tokens.
 func settledImages(state []byte, attachments map[string]upload.Attachment) ([]byte, error) {
 	doc := crdt.New()
 	if err := crdt.ApplyUpdateV1(doc, state, nil); err != nil {
@@ -165,7 +155,6 @@ func settledImages(state []byte, attachments map[string]upload.Attachment) ([]by
 	return crdt.EncodeStateAsUpdateV1(doc, before), nil
 }
 
-// images returns the images of fragment at any depth, in document order.
 func images(fragment *crdt.YXmlFragment) []*crdt.YXmlElement {
 	var found []*crdt.YXmlElement
 	for _, node := range fragment.Children() {

@@ -14,6 +14,7 @@ import (
 	"go.laravel.com/inertia"
 	"go.laravel.com/rate"
 	"go.laravel.com/routing"
+	"go.laravel.com/str"
 	"go.laravel.com/urls"
 	"go.laravel.com/validation"
 	"go.laravel.com/validation/rule"
@@ -33,13 +34,10 @@ import (
 // an attempt over either is refused on the login field with the seconds to
 // wait, whatever its password, so that the form stays.
 
-// loginLimit is how many failed logins a login may make from an address,
-// as Laravel's login throttle allows, and an address whatever the login,
-// unless the panel's LoginRateLimit says otherwise.
+// A minute, as Laravel's login throttle allows, for a login from an address and for an address whatever the login.
 var loginLimit = rate.PerMinute(5)
 
-// loginTurn is how long one login from an address holds the address's turn
-// at most, and how long the next waits for it.
+// The next login from the address waits as long for its turn.
 const loginTurn = 10 * time.Second
 
 // LoginRateLimit throttles the failed logins from one IP address, whatever
@@ -56,7 +54,6 @@ func (p *Panel[U]) LoginRateLimit(limit rate.Limit) *Panel[U] {
 	return p
 }
 
-// showLogin answers the login page.
 func (p *Panel[U]) showLogin(r *web.Request) *web.Response {
 	return inertia.RenderPage(pages.AuthLogin{
 		Form:                    accountForm(p.account.login, p.loginForm(r)),
@@ -67,8 +64,6 @@ func (p *Panel[U]) showLogin(r *web.Request) *web.Response {
 	})
 }
 
-// requestPasswordResetURL returns the page that asks for a reset link, in a
-// panel that resets passwords.
 func (p *Panel[U]) requestPasswordResetURL(ctx context.Context) schema.Nullable[string] {
 	if !p.passwordReset {
 		return schema.Null[string]()
@@ -77,8 +72,6 @@ func (p *Panel[U]) requestPasswordResetURL(ctx context.Context) schema.Nullable[
 	return schema.NewNullable(urls.To(ctx, p.path+"/"+p.requestPasswordResetSlug()))
 }
 
-// loginForm returns the login form: the login, as an email address when the
-// panel's users log in with one, the password, and "Remember me".
 func (p *Panel[U]) loginForm(ctx context.Context) schema.Form {
 	login := p.loginInputSchema(ctx)
 	login.Autofocus = new(true)
@@ -102,19 +95,14 @@ func (p *Panel[U]) loginForm(ctx context.Context) schema.Form {
 	return schema.Form{Columns: grid.Columns(1), Components: components}
 }
 
-// loginLabel returns the login field's label: "Email address", or the
-// field's name in words.
 func (p *Panel[U]) loginLabel(ctx context.Context) string {
 	if p.loginField == "email" {
 		return p.trans(ctx, "auth.login.fields.email", nil)
 	}
 
-	return upperFirst(strings.ReplaceAll(p.loginField, "_", " "))
+	return str.UpperFirst(strings.ReplaceAll(p.loginField, "_", " "))
 }
 
-// loginInput returns a login's input, a struct whose fields bind the
-// panel's login field, the password and "Remember me", and pointers to the
-// three.
 func (p *Panel[U]) loginInput() (input any, login, password *string, remember *bool) {
 	t := reflect.StructOf([]reflect.StructField{
 		{Name: "Login", Type: reflect.TypeFor[string](), Tag: reflect.StructTag(`json:"` + p.loginField + `"`)},
@@ -127,11 +115,7 @@ func (p *Panel[U]) loginInput() (input any, login, password *string, remember *b
 	return value.Interface(), fields.Field(0).Addr().Interface().(*string), fields.Field(1).Addr().Interface().(*string), fields.Field(2).Addr().Interface().(*bool)
 }
 
-// login logs the user in from the login page's form, throttled, and sends
-// them to the page they asked for before they logged in, or else to the
-// panel. An attempt that the throttle lets through answers once the
-// panel's timebox has passed since it came in, whether the account exists,
-// the password matches or the panel denies the user.
+// An attempt answers once the timebox has passed, whether or not the account exists, so that its time tells nothing.
 func (p *Panel[U]) login(r *web.Request) *web.Response {
 	started := time.Now()
 	input, login, password, remember := p.loginInput()
@@ -226,16 +210,12 @@ func (p *Panel[U]) login(r *web.Request) *web.Response {
 	return p.afterPassword(r, user, *remember)
 }
 
-// throttled returns the message of a login over its limit, which names the
-// seconds to wait, rounded up.
 func (p *Panel[U]) throttled(ctx context.Context, wait time.Duration) string {
 	seconds := max((wait+time.Second-1)/time.Second, 1)
 
 	return p.transChoice(ctx, "auth.throttled", int(seconds))
 }
 
-// logout logs the user out, clears the pages that the browser's history
-// keeps of the panel, and goes to the login page.
 func (p *Panel[U]) logout(r *web.Request) *web.Response {
 	actor := auth.ID(r)
 	if err := auth.Logout(r); err != nil {
@@ -247,8 +227,7 @@ func (p *Panel[U]) logout(r *web.Request) *web.Response {
 	return p.redirectAcross(p.ownURL(r, p.loginPath()))
 }
 
-// dispatch logs and dispatches a security event, whose listeners' failure,
-// such as an audit log's, reports itself rather than fail the request.
+// A listener's failure, such as an audit log's, is reported rather than failing the request.
 func dispatch(r *web.Request, e any) {
 	if logged, ok := e.(securityEvent); ok {
 		logged.log(r)
@@ -258,13 +237,7 @@ func dispatch(r *web.Request, e any) {
 	}
 }
 
-// accountRoutes registers the routes of the user's own account under the
-// panel's route: a member's password, with a profile, notifications and
-// queued runs, under the panel, or in a panel with tenants under each
-// tenant, the path that its pages reach them by, and the password outside
-// any tenant too. The router takes /{tenant}/database-notifications and
-// /database-notifications/{id} as equally specific, so a panel with tenants
-// keeps its notifications and queued runs under its tenants alone.
+// The router takes /{tenant}/database-notifications and /database-notifications/{id} as equally specific.
 func (p *Panel[U]) accountRoutes(_ *routing.Router, member *routing.Router) {
 	p.userMenuRoute(member).Name("user-menu.actions")
 	if p.tenancy == nil {
@@ -279,8 +252,6 @@ func (p *Panel[U]) accountRoutes(_ *routing.Router, member *routing.Router) {
 	})
 }
 
-// ownRoutes registers the user's password, notifications and queued runs,
-// and the authorization of the panel's channels, under route.
 func (p *Panel[U]) ownRoutes(route *routing.Router) {
 	p.passwordRoutes(route)
 	p.notificationRoutes(route)
@@ -288,30 +259,20 @@ func (p *Panel[U]) ownRoutes(route *routing.Router) {
 	p.broadcastingRoutes(route)
 }
 
-// passwordRoutes registers the password update, PUT password, in a panel
-// with a profile, whose page offers it.
 func (p *Panel[U]) passwordRoutes(route *routing.Router) {
 	if p.profile != nil {
 		route.Put("/password", p.updatePassword)
 	}
 }
 
-// currentPasswordLimit is how many current passwords a user may try a
-// minute in a panel, through the password update and the fields that take
-// the current password alike.
+// A minute, through the password update and the fields that take the current password alike.
 var currentPasswordLimit = rate.PerMinute(5)
 
-// passwordUpdate is the profile's form that changes the user's password.
 type passwordUpdate struct {
 	CurrentPassword string `json:"current_password"`
 	Password        string `json:"password"`
 }
 
-// updatePassword changes the user's password, PUT {panel}/password, after
-// checking their current one, five tries a minute under the budget that
-// the profile's current password fields share: one over it is a 429 with a
-// toast that tells when to try again. This session stays logged in, and
-// the user's other sessions end.
 func (p *Panel[U]) updatePassword(r *web.Request) *web.Response {
 	if _, err := rate.Attempt(r, currentPasswordKey(r), currentPasswordLimit); err != nil {
 		if tooMany, ok := errors.AsType[*rate.TooManyAttemptsError](err); ok {
@@ -338,8 +299,6 @@ func (p *Panel[U]) updatePassword(r *web.Request) *web.Response {
 	return web.Back()
 }
 
-// currentPasswordKey is the counter of the current passwords that the user
-// on ctx tried in the panel.
 func currentPasswordKey(ctx context.Context) string {
 	return "halogen.password:" + panelOf(ctx) + "|" + auth.ID(ctx)
 }

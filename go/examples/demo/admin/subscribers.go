@@ -64,7 +64,7 @@ func Subscribers() *halogen.Resource[models.Subscriber, models.User] {
 		// double opt-in, the editions they read and where they subscribed.
 		Infolist(func(s *models.Subscriber) *entries.Infolist {
 			return entries.New(
-				entries.NewTextEntry(&s.Email).Icon("mail").InlineLabel().Copyable(),
+				entries.NewTextEntry(&s.Email).Icon(schema.IconMail).InlineLabel().Copyable(),
 				entries.NewTextEntry(&s.Status).Badge().Labels(statusLabels()...).Colors(statusColors()...),
 				entries.NewComputedTextEntry("editions", func(s *models.Subscriber) any {
 					names := make([]string, len(s.Interests.V))
@@ -196,7 +196,7 @@ func (UnsubscribeSelected) Handle(ctx context.Context, subscriber *models.Subscr
 	return model.Update(ctx, subscriber, db.Values{"status": models.SubscriberStatusUnsubscribed})
 }
 
-// subscriberStatuses are the places of a reader in the double opt-in.
+// In the order of the double opt-in.
 var subscriberStatuses = []schema.SelectOption{
 	form.Option(string(models.SubscriberStatusPending), "Pending"),
 	form.Option(string(models.SubscriberStatusSubscribed), "Subscribed"),
@@ -204,10 +204,8 @@ var subscriberStatuses = []schema.SelectOption{
 	form.Option(string(models.SubscriberStatusBounced), "Bounced"),
 }
 
-// locales are the languages the newsletter is written in.
 var locales = []schema.SelectOption{form.Option("en", "English"), form.Option("vi", "Vietnamese")}
 
-// editions returns the newsletter's editions as options.
 func editions() []schema.SelectOption {
 	options := make([]schema.SelectOption, len(models.Editions))
 	for i, edition := range models.Editions {
@@ -217,8 +215,7 @@ func editions() []schema.SelectOption {
 	return options
 }
 
-// edition returns the name of the edition key, or the key of one that the
-// newsletter no longer has.
+// The key of an edition that the newsletter no longer has.
 func edition(key string) string {
 	for _, edition := range models.Editions {
 		if edition.Key == key {
@@ -229,7 +226,6 @@ func edition(key string) string {
 	return key
 }
 
-// statusColors returns the color of each reader's status that has one.
 func statusColors() []schema.ValueColor {
 	return []schema.ValueColor{
 		table.ValueColor(models.SubscriberStatusPending, schema.ColorWarning),
@@ -238,7 +234,6 @@ func statusColors() []schema.ValueColor {
 	}
 }
 
-// statusLabels returns the label of each reader's status, by its value.
 func statusLabels() []schema.ValueLabel {
 	labels := make([]schema.ValueLabel, len(subscriberStatuses))
 	for i, status := range subscriberStatuses {

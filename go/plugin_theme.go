@@ -15,7 +15,6 @@ import (
 	"halogenhq.dev/halogen/schema"
 )
 
-// themeStylesheet is the file of a theme's files that the page links.
 const themeStylesheet = "theme.css"
 
 // Theme is a theme that a Go module ships: a stylesheet of overrides of the
@@ -82,9 +81,6 @@ func (p *Panel[U]) ThemePreset(theme *Theme) *Panel[U] {
 	return p
 }
 
-// themeProblems returns what keeps the panel's presets from loading: an ID
-// that isn't a plain name of its own, or that an asset module's namespace
-// takes, and files without theme.css.
 func (p *Panel[U]) themeProblems() []error {
 	var problems []error
 	for _, theme := range p.presets {
@@ -101,10 +97,7 @@ func (p *Panel[U]) themeProblems() []error {
 	return problems
 }
 
-// registerThemes serves the presets' files, each once per application, and
-// returns the hashes of their stylesheets, which join the panel's Inertia
-// version. It layers the presets' colors under the panel's own and gives
-// the panel the last preset's density unless the panel sets one.
+// The presets' colors go under the panel's own, and their density only where the panel sets none.
 func (p *Panel[U]) registerThemes(app *laravel.Registrar) ([]string, error) {
 	hashes := make([]string, 0, len(p.presets))
 	var colors []*Colors
@@ -129,7 +122,6 @@ func (p *Panel[U]) registerThemes(app *laravel.Registrar) ([]string, error) {
 	return hashes, nil
 }
 
-// themeLinks returns the URLs of the presets' stylesheets, in their order.
 func (p *Panel[U]) themeLinks(r *web.Request) []string {
 	links := make([]string, 0, len(p.presets))
 	for _, theme := range p.presets {
@@ -139,8 +131,6 @@ func (p *Panel[U]) themeLinks(r *web.Request) []string {
 	return links
 }
 
-// layeredColors returns layers' colors, each layer's replacing those of the
-// layers before it, by name.
 func layeredColors(layers ...*Colors) *Colors {
 	layered := NewColors()
 	for _, layer := range layers {

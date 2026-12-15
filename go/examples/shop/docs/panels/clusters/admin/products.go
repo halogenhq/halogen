@@ -3,6 +3,7 @@ package admin
 //#region panels/clusters/2
 import (
 	"halogenhq.dev/halogen"
+	"halogenhq.dev/halogen/schema"
 
 	"shop/models"
 )
@@ -11,7 +12,7 @@ import (
 func Products() *halogen.Resource[models.Product, models.User] {
 	return shopProducts().
 		Cluster(CatalogCluster).
-		NavigationIcon("package").
+		NavigationIcon(schema.IconPackage).
 		NavigationSort(1)
 }
 
@@ -19,5 +20,5 @@ func Products() *halogen.Resource[models.Product, models.User] {
 
 // Categories files the products' shelves in the catalog after them.
 func Categories() *halogen.Resource[models.Category, models.User] {
-	return shopCategories().Cluster(CatalogCluster).NavigationIcon("folder-tree").NavigationSort(2)
+	return shopCategories().Cluster(CatalogCluster).NavigationIcon(schema.IconFolderTree).NavigationSort(2)
 }

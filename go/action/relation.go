@@ -59,7 +59,6 @@ func (a *CreateAction) BindAction(target bind.ActionTarget) (bind.ActionItem, er
 	return bind.ActionItem{Action: action}, nil
 }
 
-// picker is what an Attach or an Associate picks its records from.
 type picker[T any] struct {
 	self   T
 	picked bind.Picker

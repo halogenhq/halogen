@@ -32,8 +32,6 @@ func (p *RowPatch) Set[V any](field *V, value V) *RowPatch {
 	return p
 }
 
-// columns returns the patch's values by column name, over probe, the
-// record whose fields the patch points into.
 func (p *RowPatch) columns(probe *bind.Probe) (map[string]jsontext.Value, error) {
 	if p == nil || len(p.fields) == 0 {
 		return nil, errors.New("the patch sets no value: Set at least one")
@@ -101,8 +99,6 @@ func (d *Definition[M, I]) Atomic() *Definition[M, I] {
 	return d
 }
 
-// bindOptimistic sets action's patch, or the function that gives each
-// record's.
 func (d *Definition[M, I]) bindOptimistic(action *bind.Action) error {
 	if d.optimistic == nil && d.optimisticFunc == nil {
 		return nil

@@ -17,7 +17,7 @@ var colors = map[string]schema.Color{
 }
 
 var icons = map[string]schema.Icon{
-	"draft": "pencil", "active": "circle-check", "archived": "archive",
+	"draft": schema.IconPencil, "active": schema.IconCircleCheck, "archived": schema.IconArchive,
 }
 
 // Products returns the shop's product resource.
@@ -73,7 +73,7 @@ func GiftWrap(o *models.Order) *form.Form {
 //#region forms/toggle-buttons/5
 
 var newsletterIcons = map[string]schema.Icon{
-	"new_arrivals": "sparkles", "offers": "badge-percent", "back_in_stock": "package-check",
+	"new_arrivals": schema.IconSparkles, "offers": schema.IconBadgePercent, "back_in_stock": schema.IconPackageCheck,
 }
 
 // Newsletters builds the customer form.

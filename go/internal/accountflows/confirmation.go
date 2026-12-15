@@ -54,8 +54,6 @@ func (a *Accounts[U]) Scope(r *web.Request, next web.Next) *web.Response {
 	return web.Redirect(urls.To(r, a.services.Path+"/confirm-password")).WithStatus(http.StatusSeeOther)
 }
 
-// isPasswordConfirmed reports whether the user of ctx confirmed their
-// password within the panel's window.
 func isPasswordConfirmed(ctx context.Context) bool {
 	scope := accountsession.From(ctx)
 

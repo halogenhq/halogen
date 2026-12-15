@@ -139,7 +139,6 @@ func fieldRules(ctx context.Context, field bind.Input, value reflect.Value, oper
 	return Field{Ptr: value.Addr().Interface(), Rules: WithMessages(own, field.MessagesIn(ctx)), Label: field.AttributeIn(ctx)}, nil
 }
 
-// chosenKey is the context key of what gives a relationship select's rule.
 type chosenKey struct{}
 
 // Chosen gives the rule of a relationship select's value, such as that it
@@ -153,8 +152,6 @@ func WithChosen(ctx context.Context, chosen Chosen) context.Context {
 	return context.WithValue(ctx, chosenKey{}, chosen)
 }
 
-// chosenRule returns the rule of field's value that ctx's Chosen gives, or
-// else its Exists rule.
 func chosenRule(ctx context.Context, field bind.Input) (validation.Rule, error) {
 	if chosen, ok := ctx.Value(chosenKey{}).(Chosen); ok {
 		return chosen(ctx, field)
@@ -163,8 +160,6 @@ func chosenRule(ctx context.Context, field bind.Input) (validation.Rule, error) 
 	return field.Exists, nil
 }
 
-// check binds the request's body, or its member, into wire and runs rules
-// on it, with the errors under the fields' names either way.
 func check(r *web.Request, member string, wire reflect.Value, submitted map[string]any, rules []validation.FieldRules) error {
 	if member == "" {
 		return r.ValidateInto(wire.Interface(), rules...)
@@ -194,8 +189,6 @@ func check(r *web.Request, member string, wire reflect.Value, submitted map[stri
 	return nil
 }
 
-// withoutMember returns err, a failure to bind the body, with its fields'
-// errors under their names within member.
 func withoutMember(err error, member string) error {
 	invalid, ok := errors.AsType[*web.InputError](err)
 	if !ok {
@@ -210,9 +203,6 @@ func withoutMember(err error, member string) error {
 	return &web.InputError{Fields: fields, Bag: invalid.Bag}
 }
 
-// startValues returns the defaults of the fields that submitted leaves out,
-// by the fields' places, and the values that the fields' expressions read:
-// submitted's, and those defaults.
 func startValues(ctx context.Context, inputs []bind.Input, submitted map[string]any, defaulted bool) (map[int]jsontext.Value, map[string]any, error) {
 	defaults := map[int]jsontext.Value{}
 	values := map[string]any{}
@@ -333,8 +323,7 @@ func WithMessages(rules []validation.Rule, messages map[string]string) []validat
 	return wrapped
 }
 
-// messageRule is a rule whose failure takes the message that messages give
-// its rule's name, keeping what the validator reads of the rule itself.
+// It keeps what the validator reads of the rule itself.
 type messageRule struct {
 	inner    validation.Rule
 	messages map[string]string

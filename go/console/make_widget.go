@@ -121,9 +121,7 @@ func (m *MakeWidget) Run(ctx context.Context, c *console.Console) error {
 	return nil
 }
 
-// dateField returns the field of the model named name, in the models
-// directory dir, that a chart of its records buckets them by, created_at
-// or else its first time field, with its type.
+// created_at, or else the model's first time field.
 func dateField(dir, name string) (string, string, error) {
 	models, err := readModels(dir)
 	if err != nil {

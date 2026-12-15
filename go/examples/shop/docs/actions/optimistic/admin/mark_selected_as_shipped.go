@@ -9,6 +9,7 @@ import (
 	"go.laravel.com/model"
 
 	"halogenhq.dev/halogen/action"
+	"halogenhq.dev/halogen/schema"
 
 	"shop/models"
 	"shop/policies"
@@ -20,7 +21,7 @@ type MarkSelectedAsShipped struct{}
 
 func (MarkSelectedAsShipped) Definition(d *action.Definition[models.Order, struct{}]) *action.Definition[models.Order, struct{}] {
 	return d.Label("Mark as shipped").
-		Icon("truck").
+		Icon(schema.IconTruck).
 		DeselectRecordsAfterCompletion().
 		Optimistic(func(o *models.Order) *action.RowPatch {
 			return action.NewRowPatch().Set(&o.Status, models.OrderStatusShipped)

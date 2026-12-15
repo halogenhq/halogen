@@ -7,6 +7,7 @@ import (
 	"go.laravel.com/model"
 
 	"halogenhq.dev/halogen/action"
+	"halogenhq.dev/halogen/schema"
 
 	"shop/models"
 	"shop/policies"
@@ -19,7 +20,7 @@ type Restock struct{}
 
 // Definition explains why a product cannot receive stock.
 func (Restock) Definition(d *action.Definition[models.Product, struct{}]) *action.Definition[models.Product, struct{}] {
-	return d.Label("Receive ten units").Icon("package-plus").AuthorizationTooltip().
+	return d.Label("Receive ten units").Icon(schema.IconPackagePlus).AuthorizationTooltip().
 		DisabledFunc(func(p *models.Product) bool { return p.Status == models.ProductStatusArchived }).
 		Tooltip("An archived product takes no stock.")
 }

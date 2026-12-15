@@ -16,8 +16,7 @@ import (
 	"halogenhq.dev/halogen/table"
 )
 
-// discussed is a resource whose records have discussions, and whose title
-// is a collaborative editor, a fixture of a panel that keeps neither.
+// Its records have discussions, and its title is a collaborative editor, in a panel that keeps neither.
 func discussed() *halogen.Resource[post, user] {
 	return halogen.NewResource[post, user]().
 		Policy(open[post]()).

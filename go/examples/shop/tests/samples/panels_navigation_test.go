@@ -26,13 +26,11 @@ import (
 	"shop/tests"
 )
 
-// completeResources adds what Shop's resources need beside the example's own.
+// Shop's resources need them beside the example's own.
 func completeResources(panel *halogen.Panel[models.User]) *halogen.Panel[models.User] {
 	return panel.DatabaseNotifications(shop.Notifications).Resources(shop.OrderItems(), shop.Tags())
 }
 
-// sidebar returns the navigation that user sees on panel's dashboard, as
-// JSON.
 func sidebar(t *testing.T, panel *halogen.Panel[models.User], staff bool) string {
 	t.Helper()
 	client := tests.New(t, laraveltest.OptionFunc(func(_ testing.TB, o *laravel.Options) {

@@ -84,7 +84,6 @@ func AssertNotificationBroadcast(t testing.TB, fake *broadcasttest.Fake, user au
 	t.Errorf("no notification titled %q was broadcast on %s; the notifications there were: %s", title, channel, notificationsListed(heard))
 }
 
-// encoded returns message as JSON, for a failure's list.
 func encoded(message any) string {
 	text, err := json.Marshal(message)
 	if err != nil {
@@ -94,7 +93,6 @@ func encoded(message any) string {
 	return string(text)
 }
 
-// notificationsListed returns lines as an indented list, or "none".
 func notificationsListed(lines []string) string {
 	if len(lines) == 0 {
 		return "none"

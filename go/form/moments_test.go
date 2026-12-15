@@ -22,7 +22,6 @@ import (
 	"halogenhq.dev/halogen/schema"
 )
 
-// meetup is a meetup's columns that the pickers and the slider write.
 type meetup struct {
 	ID       int64           `json:"id"`
 	StartsAt *time.Time      `json:"starts_at"`
@@ -43,15 +42,14 @@ func bindMeetup(t *testing.T, build func(m *meetup) *form.Form) bind.Form {
 	return bound
 }
 
-// at returns the context of an application whose clock reads now.
+// The application's clock reads now.
 func at(t *testing.T, now time.Time) context.Context {
 	t.Helper()
 
 	return laraveltest.New(t, laravel.Options{}).TravelTo(now).Context()
 }
 
-// failure returns the rule that fails on value among input's, by its name,
-// with its :date, or "" when every rule passes.
+// The rule's name with its :date, or "" when every rule passes.
 func failure(ctx context.Context, input bind.Input, value any) (string, string) {
 	for _, rule := range input.Rules {
 		var failed *validation.Failure
@@ -104,8 +102,6 @@ func TestAPickerComparesItsValueWithTodayAndNowInItsZone(t *testing.T) {
 	}
 }
 
-// meetupErrors validates body against the create rules of the form that
-// build returns, as a resource validates a create.
 func meetupErrors(t *testing.T, build func(m *meetup) *form.Form, body string) map[string][]string {
 	t.Helper()
 	bound := bindMeetup(t, build)

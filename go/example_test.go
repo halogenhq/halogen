@@ -2,6 +2,7 @@ package halogen_test
 
 import (
 	"context"
+	"fmt"
 	"strconv"
 
 	laravel "go.laravel.com"
@@ -9,6 +10,7 @@ import (
 
 	"halogenhq.dev/halogen"
 	"halogenhq.dev/halogen/form"
+	"halogenhq.dev/halogen/halogentest"
 	"halogenhq.dev/halogen/table"
 )
 
@@ -38,6 +40,7 @@ func ManageProduct(*Product) auth.Ability[User] {
 	return func(_ context.Context, user *User) error { return auth.Allow(user.IsStaff) }
 }
 
+// A panel with one resource, which its staff alone open.
 func Example() {
 	products := halogen.NewResource[Product, User]().
 		Form(func(p *Product) *form.Form {
@@ -60,16 +63,11 @@ func Example() {
 			Delete:  ManageProduct,
 		})
 
-	// The renderer's package constructs it.
-	var renderer interface {
-		laravel.Package
-		halogen.Renderer
-	}
+	// An application lists the renderer that its renderer's package constructs.
+	renderer := halogentest.NewFixtureRenderer()
+	panel := halogen.NewPanel("admin", ViewPanel).Renderer(renderer).Resources(products)
+	_ = laravel.Options{Packages: []laravel.Package{renderer, panel}}
 
-	_ = laravel.Options{
-		Packages: []laravel.Package{
-			renderer,
-			halogen.NewPanel("admin", ViewPanel).Renderer(renderer).Resources(products),
-		},
-	}
+	fmt.Println(panel.Check())
+	// Output: <nil>
 }

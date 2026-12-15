@@ -40,7 +40,7 @@ type Settings struct {
 // only the editors save it. It sits in the Website cluster.
 func SettingsPage() *halogen.Page[Settings, models.User] {
 	return halogen.NewPage[Settings, models.User]("Settings", policies.ViewSettings).AccessAbility("AdminPolicy::view_settings").
-		NavigationIcon("settings").
+		NavigationIcon(schema.IconSettings).
 		// The settings lead the Website cluster's sub-navigation.
 		NavigationSort(1).
 		Cluster(Website).
@@ -72,7 +72,7 @@ func SettingsPage() *halogen.Page[Settings, models.User] {
 		// less often than the form.
 		HeaderActions(action.NewActionGroup(action.NewPageAction(PurgeCache{}), action.NewPageAction(InviteStaff{})).
 			Label("Tools").
-			Icon("wrench").
+			Icon(schema.IconWrench).
 			Button().
 			Outlined()).
 		MountFunc(func(ctx context.Context, _ *models.User) (*Settings, error) {
@@ -115,18 +115,22 @@ const PageCacheGeneration = "website:pages:generation"
 // readers get fresh pages, such as after a correction.
 type PurgeCache struct{}
 
+// Definition warns that the website slows down for a while, and tells a user
+// who may not purge it why.
 func (PurgeCache) Definition(d *action.Definition[struct{}, struct{}]) *action.Definition[struct{}, struct{}] {
 	return d.Label("Purge the website's cache").
-		Icon("refresh-cw").
+		Icon(schema.IconRefreshCw).
 		RequiresConfirmation().
 		ModalDescription("Every page renders afresh on its next visit, which slows the website for a while.").
 		AuthorizationTooltip()
 }
 
+// Authorize admits the staff who may change the settings.
 func (PurgeCache) Authorize(ctx context.Context, user *models.User) error {
 	return policies.UpdateSettings()(ctx, user)
 }
 
+// Handle moves the website to the next generation of its cache.
 func (PurgeCache) Handle(ctx context.Context, _ *models.User, _ struct{}) (*action.Result, error) {
 	if _, err := cache.IncrementOrAdd(ctx, PageCacheGeneration, 1, 365*24*time.Hour); err != nil {
 		return nil, err
@@ -141,6 +145,7 @@ func (PurgeCache) Handle(ctx context.Context, _ *models.User, _ struct{}) (*acti
 // never takes the publication for a spammer.
 type SendTestEmail struct{}
 
+// Definition allows five emails an hour and says when the next one may go.
 func (SendTestEmail) Definition(d *action.Definition[Settings, struct{}]) *action.Definition[Settings, struct{}] {
 	return d.Label("Send a test email").RateLimit(rate.PerHour(5)).
 		RateLimitedNotificationFunc(func(wait time.Duration) action.Notification {
@@ -150,10 +155,13 @@ func (SendTestEmail) Definition(d *action.Definition[Settings, struct{}]) *actio
 		})
 }
 
+// Authorize admits the staff who may change the settings.
 func (SendTestEmail) Authorize(ctx context.Context, user *models.User, _ *Settings) error {
 	return policies.UpdateSettings()(ctx, user)
 }
 
+// Handle validates the contact address the form holds, then mails the user
+// from it.
 func (SendTestEmail) Handle(ctx context.Context, state *form.State, s *Settings, user *models.User) (*action.Result, error) {
 	from, _ := state.Get(&s.ContactEmail)
 	sender := struct {
@@ -189,7 +197,7 @@ func (m TestEmail) Build() mail.Message {
 	}
 }
 
-// currentSetting returns the publication's settings, the seed's one row.
+// The seed's one row.
 func currentSetting(ctx context.Context) (*models.Setting, error) {
 	setting, err := model.Query[models.Setting]().OrderBy("id").First(ctx)
 	if err != nil {

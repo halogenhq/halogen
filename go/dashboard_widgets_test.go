@@ -14,8 +14,7 @@ import (
 	"halogenhq.dev/halogen/schema"
 )
 
-// searched is a fixture of a cached widget on a list's page, which counts
-// the records that the list's search finds.
+// It counts the records that the list's search finds.
 type searched struct{}
 
 func TestACachedWidgetOnAListKeepsItsDataForEachOfTheListsQueries(t *testing.T) {

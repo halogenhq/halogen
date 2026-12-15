@@ -10,6 +10,7 @@ import (
 
 	"halogenhq.dev/halogen"
 	"halogenhq.dev/halogen/form"
+	"halogenhq.dev/halogen/schema"
 
 	"shop/models"
 	"shop/policies"
@@ -26,7 +27,7 @@ type StoreSettings struct {
 // admin changes.
 func SettingsPage() *halogen.Page[StoreSettings, models.User] {
 	return halogen.NewPage[StoreSettings, models.User]("Settings", policies.ViewPanel).
-		NavigationIcon("settings").
+		NavigationIcon(schema.IconSettings).
 		Form(func(s *StoreSettings) *form.Form {
 			return form.New(
 				form.NewSection("Store").Aside().Schema(

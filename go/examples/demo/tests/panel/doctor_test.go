@@ -117,9 +117,8 @@ func TestTheImportsTablesAreFlaggedWhenTheDatabaseLacksThem(t *testing.T) {
 		AssertErrorOutputContains("The database has no `workflow_waits` table, which the imports' workflow runs in: run `halogen:install --imports` and migrate.")
 }
 
-// restoreAfter runs restore once the test ends on MySQL and MariaDB, where a
-// schema change commits the test's transaction, so that what the test drops
-// doesn't outlive it in the package's copy of the database.
+// A schema change commits the test's transaction on MySQL and MariaDB, so what the test drops would outlive it in the
+// package's copy of the database.
 func restoreAfter(t *testing.T, client *laraveltest.Client, restore func(context.Context) error) {
 	t.Helper()
 	ctx := client.Context()
@@ -133,8 +132,6 @@ func restoreAfter(t *testing.T, client *laraveltest.Client, restore func(context
 	})
 }
 
-// migrate returns a restore that runs The Forge's migrations of the names
-// again.
 func migrate(names ...string) func(context.Context) error {
 	return func(ctx context.Context) error {
 		for _, migration := range migrations.All {

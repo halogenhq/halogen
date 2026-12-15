@@ -31,7 +31,7 @@ type clipping struct {
 	Note string `json:"note"`
 }
 
-// clippings lists its records and does nothing else.
+// A store that only lists.
 type clippings struct{ rows []clipping }
 
 func (clippings) Capabilities() halogen.SourceCapabilities {
@@ -39,12 +39,10 @@ func (clippings) Capabilities() halogen.SourceCapabilities {
 }
 
 func (c clippings) Records(context.Context, halogen.SourceQuery, *staffer) (halogen.SourcePage[clipping], error) {
-	total := len(c.rows)
-
-	return halogen.SourcePage[clipping]{Rows: c.rows, Total: &total}, nil
+	return halogen.SourcePage[clipping]{Rows: c.rows, Total: new(len(c.rows))}, nil
 }
 
-// editableClippings finds and saves its records, each with a version.
+// A store that finds and saves, with versions.
 type editableClippings struct {
 	clippings
 	versions map[string]string
@@ -112,7 +110,6 @@ func TestAStoreResourceRefusesPagesAndActionsThatItsStoreCantServe(t *testing.T)
 	}
 }
 
-// star is a record action that runs on a clipping as the page showed it.
 type star struct{}
 
 func (star) Definition(d *action.Definition[clipping, struct{}]) *action.Definition[clipping, struct{}] {
@@ -125,15 +122,13 @@ func (star) Handle(context.Context, *clipping, *staffer, struct{}) (*action.Resu
 	return nil, nil
 }
 
-// unstar is a record action whose run its user may undo.
 type unstar struct{ star }
 
 func (unstar) Definition(d *action.Definition[clipping, struct{}]) *action.Definition[clipping, struct{}] {
 	return d.Undoable()
 }
 
-// archiveClippings is a bulk action whose run writes every clipping or
-// none.
+// Its run writes every clipping or none.
 type archiveClippings struct{}
 
 func (archiveClippings) Definition(d *action.Definition[clipping, struct{}]) *action.Definition[clipping, struct{}] {
@@ -166,8 +161,6 @@ func TestAStoreResourceRefusesAnUndoableActionAndAnAtomicBulkAction(t *testing.T
 	}
 }
 
-// renote is a bulk action that notes each clipping it runs on, as the list
-// showed it.
 type renote struct{ store editableClippings }
 
 func (renote) Definition(d *action.Definition[clipping, struct{}]) *action.Definition[clipping, struct{}] {
@@ -220,7 +213,6 @@ func TestAStoreResourcesBulkActionRunsOnEachRecordAsTheListShowedIt(t *testing.T
 	halogentest.AssertNotNotified(t, current)
 }
 
-// listedClippings lists no clippings, and does nothing else.
 type listedClippings struct{}
 
 func (listedClippings) Capabilities() halogen.SourceCapabilities {
@@ -269,7 +261,7 @@ type scan struct {
 	Path *string `json:"path"`
 }
 
-// scans keeps the scans that it creates in memory.
+// Its scans stay in memory.
 type scans struct{ rows *[]scan }
 
 func (scans) Capabilities() halogen.SourceCapabilities {
@@ -277,9 +269,7 @@ func (scans) Capabilities() halogen.SourceCapabilities {
 }
 
 func (s scans) Records(context.Context, halogen.SourceQuery, *staffer) (halogen.SourcePage[scan], error) {
-	total := len(*s.rows)
-
-	return halogen.SourcePage[scan]{Rows: *s.rows, Total: &total}, nil
+	return halogen.SourcePage[scan]{Rows: *s.rows, Total: new(len(*s.rows))}, nil
 }
 
 func (s scans) Find(_ context.Context, key string, _ *staffer) (*scan, error) {
@@ -390,7 +380,6 @@ func TestAStoreResourcesRecordsCarryTheirTitleAndTheirPagesTheirHeadings(t *test
 		AssertProp("heading.breadcrumb", "Seen")
 }
 
-// clippingNote is the note of a clipping that its record page edits.
 type clippingNote struct {
 	Note string `json:"note"`
 }
@@ -447,7 +436,7 @@ func TestARecordPageOpensToItsAbilityAndKeepsToItsRecordsVersion(t *testing.T) {
 	}
 }
 
-// foundClippings lists and finds its clippings, and changes none.
+// A store that lists and finds, and changes none.
 type foundClippings struct{ clippings }
 
 func (c foundClippings) Find(_ context.Context, key string, _ *staffer) (*clipping, error) {

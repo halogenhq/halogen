@@ -468,8 +468,7 @@ func TestARepeatableEntrysChildrenAndHeadersReadInTheRequestsLocale(t *testing.T
 	}
 }
 
-// desk is a fixture of aggregate entries: a desk's posts, whose count and
-// newest ID it holds where the View page loads them.
+// The View page loads the desk's count and newest ID into it.
 type desk struct {
 	ID          int64  `json:"id"`
 	Name        string `json:"name"`

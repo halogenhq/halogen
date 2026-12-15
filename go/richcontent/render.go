@@ -103,8 +103,6 @@ func (r *Renderer) Document(ctx context.Context, document map[string]any) (strin
 	return r.HTML(ctx, written.String())
 }
 
-// replaceNodes returns content with each custom block replaced by its HTML
-// and each merge tag by its value.
 func (r *Renderer) replaceNodes(ctx context.Context, content string) (string, error) {
 	var rendered strings.Builder
 	tokens := html.NewTokenizer(strings.NewReader(content))
@@ -157,9 +155,7 @@ func (r *Renderer) replaceNodes(ctx context.Context, content string) (string, er
 	}
 }
 
-// writeNode writes the HTML of node, a TipTap JSON document's node, as the
-// editor's getHTML writes it. A node that the editor doesn't write keeps
-// only its content.
+// As the editor's getHTML writes it; a node that the editor doesn't write keeps only its content.
 func writeNode(node map[string]any, colors []*TextColor, out *strings.Builder) {
 	attrs, _ := node["attrs"].(map[string]any)
 	text := func(name string) (string, bool) {
@@ -292,8 +288,7 @@ func writeChildren(node map[string]any, colors []*TextColor, out *strings.Builde
 	}
 }
 
-// writeText writes a text node inside the elements of its marks, the first
-// outermost.
+// The first mark is the outermost.
 func writeText(node map[string]any, colors []*TextColor, out *strings.Builder) {
 	type element struct {
 		name       string

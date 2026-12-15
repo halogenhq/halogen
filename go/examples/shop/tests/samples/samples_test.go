@@ -18,14 +18,12 @@ import (
 	"shop/tests"
 )
 
-// client returns a client of Shop whose panel is panel.
 func client(t *testing.T, panel *halogen.Panel[models.User]) *laraveltest.Client {
 	return tests.New(t, laraveltest.OptionFunc(func(_ testing.TB, o *laravel.Options) {
 		o.Packages[len(o.Packages)-1] = panel
 	}))
 }
 
-// serve returns a client of Shop whose panel holds resources alone.
 func serve(t *testing.T, resources ...halogen.PanelResource[models.User]) *laraveltest.Client {
 	t.Helper()
 

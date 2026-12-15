@@ -75,7 +75,7 @@ func NewDashboard[U auth.Authenticatable, F any](slug string) *Dashboard[U, F] {
 // show: words, or a catalog's label, which reads in the request's locale.
 // The home dashboard's defaults to the catalog's Dashboard.
 func (d *Dashboard[U, F]) Title[T i18n.Words](title T) *Dashboard[U, F] {
-	d.title, d.titleKey = wordsOf(title)
+	d.title, d.titleKey = i18n.WordsOf(title)
 
 	return d
 }
@@ -83,7 +83,7 @@ func (d *Dashboard[U, F]) Title[T i18n.Words](title T) *Dashboard[U, F] {
 // NavigationLabel sets the text of the dashboard's sidebar item, its title
 // unless set: words, or a catalog's label.
 func (d *Dashboard[U, F]) NavigationLabel[T i18n.Words](label T) *Dashboard[U, F] {
-	d.navigationLabel, d.navigationLabelKey = wordsOf(label)
+	d.navigationLabel, d.navigationLabelKey = i18n.WordsOf(label)
 
 	return d
 }
@@ -106,8 +106,7 @@ func (d *Dashboard[U, F]) NavigationGroup[T i18n.Words](group T) *Dashboard[U, F
 // NavigationSort sets the place of the dashboard's item in its group,
 // lowest first.
 func (d *Dashboard[U, F]) NavigationSort(sort int) *Dashboard[U, F] {
-	place := int64(sort)
-	d.navigationSort = &place
+	d.navigationSort = new(int64(sort))
 
 	return d
 }
@@ -246,7 +245,6 @@ func (d *Dashboard[U, F]) Declared(ctx context.Context) (schema.Dashboard, error
 	return declared, nil
 }
 
-// boot binds the dashboard's filters, widgets and header actions, once.
 func (d *Dashboard[U, F]) boot() error {
 	if d.booted {
 		return d.bootErr
@@ -308,12 +306,10 @@ func (d *Dashboard[U, F]) boot() error {
 	return d.bootErr
 }
 
-// isHome reports whether the dashboard is the panel's home.
 func (d *Dashboard[U, F]) isHome() bool {
 	return d.slug == ""
 }
 
-// path returns the dashboard's path under the panel's base.
 func (d *Dashboard[U, F]) path() string {
 	if d.isHome() {
 		return ""
@@ -325,10 +321,6 @@ func (d *Dashboard[U, F]) path() string {
 	return "/" + d.slug
 }
 
-// routes registers the dashboard's routes, named dashboards.<slug> or, for
-// the home, dashboard: its page, but the home's, which the panel's own path
-// answers, the options of its filters that load them, and the runs of its
-// header actions.
 func (d *Dashboard[U, F]) routes(route *routing.Router, panel *Panel[U]) {
 	name := "dashboard."
 	if !d.isHome() {
@@ -340,7 +332,6 @@ func (d *Dashboard[U, F]) routes(route *routing.Router, panel *Panel[U]) {
 		Name(name + "actions").Middleware(web.MiddlewareFunc(handlePrecognitiveRequests))
 }
 
-// authorize checks that the user may see the dashboard.
 func (d *Dashboard[U, F]) authorize(ctx context.Context) error {
 	if d.visible == nil {
 		return nil
@@ -378,19 +369,13 @@ func (p *Panel[U]) HomeURLFunc(url func(ctx context.Context, user *U) (string, e
 	return p
 }
 
-// homeURL is where the panel's own path and its logo lead in place of a
-// home dashboard: url, or the URL that build gives for the user. setter
-// names the setter that set it, which a boot problem quotes.
 type homeURL[U any] struct {
 	url    string
 	build  func(ctx context.Context, user *U) (string, error)
 	setter string
 }
 
-// homeURLFor returns where the panel's own path and its logo lead user, nil
-// for a guest or a user whom the panel doesn't let in: absent without a
-// home URL, and null outside a tenant in a panel with tenants, whose home is
-// a tenant's, and for a nil user when HomeURLFunc builds the URL.
+// Absent without a home URL, and null where the user has no home: outside a tenant, or a guest of HomeURLFunc.
 func (p *Panel[U]) homeURLFor(r *web.Request, user *U) (schema.Nullable[string], error) {
 	switch {
 	case p.home == nil:
@@ -410,8 +395,6 @@ func (p *Panel[U]) homeURLFor(r *web.Request, user *U) (schema.Nullable[string],
 	return schema.NewNullable(url), nil
 }
 
-// dashboard answers the panel's home: its home dashboard, or else a
-// redirect to its home URL, or a page without widgets when it has neither.
 func (p *Panel[U]) dashboard(r *web.Request) *web.Response {
 	for _, dashboard := range p.dashboards {
 		if dashboard.isHome() {
@@ -429,9 +412,6 @@ func (p *Panel[U]) dashboard(r *web.Request) *web.Response {
 	return inertia.RenderPage(pages.Dashboard{})
 }
 
-// show answers the dashboard's page, under its ability: its widgets that
-// the user may see, with the filters that the query string sets, validated,
-// and its header actions.
 func (d *Dashboard[U, F]) show(r *web.Request, panel *Panel[U]) *web.Response {
 	if err := d.authorize(r); err != nil {
 		return web.Fail(err)
@@ -492,8 +472,6 @@ func (d *Dashboard[U, F]) show(r *web.Request, panel *Panel[U]) *web.Response {
 	return d.renderDashboard(r, panel, page, data)
 }
 
-// homeWidgets returns the panel's widgets that its home dashboard shows
-// after own: those that own doesn't list and without doesn't name.
 func (p *Panel[U]) homeWidgets(own []bind.Widget, without []string) []bind.Widget {
 	var added []bind.Widget
 	for _, widget := range p.boundWidgets {
@@ -505,10 +483,7 @@ func (p *Panel[U]) homeWidgets(own []bind.Widget, without []string) []bind.Widge
 	return added
 }
 
-// readFilters returns the dashboard's filters that the query string sets,
-// validated, with their values by field and no errors; or else, when they
-// are invalid, the defaults for the widgets, with the request's values and
-// each field's first error, which the form shows.
+// Invalid filters give the widgets the defaults, and the form the request's values with their errors.
 func (d *Dashboard[U, F]) readFilters(r *web.Request) (*F, map[string]jsontext.Value, map[string]string, error) {
 	errs := map[string]string{}
 	if len(d.form.Inputs) == 0 {
@@ -538,8 +513,6 @@ func (d *Dashboard[U, F]) readFilters(r *web.Request) (*F, map[string]jsontext.V
 	return filters, values, errs, err
 }
 
-// filterTexts returns the dashboard's filters in rawQuery, filters[name] as
-// a text and filters[name][] as a list, by name.
 func filterTexts(rawQuery string) map[string]any {
 	values, err := url.ParseQuery(rawQuery)
 	texts := map[string]any{}
@@ -567,8 +540,6 @@ func filterTexts(rawQuery string) map[string]any {
 	return texts
 }
 
-// filtersFor returns the filters' form as the user sees it, and the labels
-// of the records that its relationship selects hold in values.
 func (d *Dashboard[U, F]) filtersFor(ctx context.Context, values map[string]jsontext.Value) (schema.Form, schema.OptionLabels, error) {
 	access, err := bind.ResolveAccess(ctx, d.form.Inputs)
 	if err != nil {
@@ -611,13 +582,6 @@ func (d *Dashboard[U, F]) filtersFor(ctx context.Context, values map[string]json
 	return form, labels, nil
 }
 
-// options answers GET {dashboard}/fields/{field}/options with the options
-// of the filter that loads them, [{ "value", "label" }]: a relationship
-// select's are the records that ?search= finds, within the scope of the
-// related model's resource in the panel, which must let the user list them;
-// a select whose options follow other filters' gets them for ?parent=. A
-// filter hidden from the user, or one they may not change, is a 403, and
-// any other field a 404.
 func (d *Dashboard[U, F]) options(r *web.Request, panel *Panel[U]) *web.Response {
 	if err := d.authorize(r); err != nil {
 		return web.Fail(err)
@@ -660,10 +624,6 @@ func (d *Dashboard[U, F]) options(r *web.Request, panel *Panel[U]) *web.Response
 	return web.JSON(nonNil(found))
 }
 
-// runAction answers POST {dashboard}/actions/{action}, which runs a header
-// action of the dashboard: an action that it doesn't have is a 404, one
-// that it doesn't offer the user a 403, invalid input a 422 and a run over
-// the action's rate limit a 429.
 func (d *Dashboard[U, F]) runAction(r *web.Request, panel *Panel[U]) *web.Response {
 	if err := d.authorize(r); err != nil {
 		return web.Fail(err)
@@ -701,9 +661,6 @@ func (d *Dashboard[U, F]) runAction(r *web.Request, panel *Panel[U]) *web.Respon
 	return panel.respond(r, result)
 }
 
-// navigationEntry returns the dashboard's sidebar item for the user, and
-// false for the home, which is the panel's own item, for a dashboard
-// without one, and for a user who may not see it.
 func (d *Dashboard[U, F]) navigationEntry(ctx context.Context, base string) (navigationEntry, bool, error) {
 	if d.isHome() || d.withoutNavigation {
 		return navigationEntry{}, false, nil
@@ -724,8 +681,6 @@ func (d *Dashboard[U, F]) navigationEntry(ctx context.Context, base string) (nav
 	}}, true, nil
 }
 
-// dashboardProblems boots the panel's dashboards and its widgets, and
-// refuses two homes, two dashboards of one slug, or one at a resource's.
 func (p *Panel[U]) dashboardProblems() []error {
 	var problems []error
 	slugs := map[string]bool{}
@@ -764,15 +719,10 @@ func (p *Panel[U]) dashboardProblems() []error {
 	return append(problems, p.leftOutProblems()...)
 }
 
-// base returns the path of the panel's pages for the request: the panel's
-// own, under the request's tenant in a panel with tenants, whose host holds
-// the tenant with a tenant domain.
 func (p *Panel[U]) base(r *web.Request) string {
 	return p.path + p.tenantPath(r)
 }
 
-// sidebarPlace names the dashboard in a boot problem and returns the
-// group of its item.
 func (d *Dashboard[U, F]) sidebarPlace() (name string, group i18n.Label) {
 	if d.isHome() {
 		return "the home dashboard", d.navigationGroup
@@ -781,14 +731,11 @@ func (d *Dashboard[U, F]) sidebarPlace() (name string, group i18n.Label) {
 	return "the " + d.slug + " dashboard", d.navigationGroup
 }
 
-// navigationPage is a page of the panel that may have an item in the
-// sidebar.
 type navigationPage interface {
 	navigationEntry(ctx context.Context, base string) (navigationEntry, bool, error)
 	sidebarPlace() (name string, group i18n.Label)
 }
 
-// dashboardRoutes registers each dashboard's routes.
 func (p *Panel[U]) dashboardRoutes(route *routing.Router) {
 	for _, dashboard := range p.dashboards {
 		dashboard.routes(route, p)

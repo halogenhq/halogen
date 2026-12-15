@@ -20,8 +20,6 @@ import (
 	"halogenhq.dev/halogen/schema"
 )
 
-// issue is a newsletter's issue, with the fields that the choices, the
-// pickers and the editors write.
 type issue struct {
 	ID          int64                      `json:"id"`
 	Status      string                     `json:"status"`
@@ -46,8 +44,6 @@ func bindIssue(t *testing.T, build func(i *issue) *form.Form) (bind.Form, error)
 	return build(i).BindForm(probe)
 }
 
-// mustBindIssue binds the form that build declares, failing the test on a
-// problem.
 func mustBindIssue(t *testing.T, build func(i *issue) *form.Form) bind.Form {
 	t.Helper()
 	bound, err := bindIssue(t, build)
@@ -58,8 +54,6 @@ func mustBindIssue(t *testing.T, build func(i *issue) *form.Form) bind.Form {
 	return bound
 }
 
-// messages runs input's rules over value, held as the request binds it, and
-// returns what they say of it.
 func messages[V any](t *testing.T, input bind.Input, value V) []string {
 	t.Helper()
 	if input.WireType() != reflect.TypeFor[V]() {
@@ -76,7 +70,6 @@ func messages[V any](t *testing.T, input bind.Input, value V) []string {
 	return invalid.Messages("value")
 }
 
-// component returns the JSON of a form's component.
 func component(t *testing.T, bound bind.Form, i int) map[string]any {
 	t.Helper()
 	data, err := json.Marshal(bound.Schema.Components[i])
@@ -267,7 +260,6 @@ func TestPairsAndListsInAJSONColumnBindAsTheirValues(t *testing.T) {
 	}
 }
 
-// section is a magazine's section, which nests under another.
 type section struct {
 	ID       int64    `json:"id"`
 	Name     string   `json:"name"`

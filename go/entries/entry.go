@@ -23,37 +23,28 @@ import (
 	"halogenhq.dev/halogen/i18n"
 	"halogenhq.dev/halogen/internal/bind"
 	"halogenhq.dev/halogen/internal/grid"
+	"halogenhq.dev/halogen/internal/optional"
 	"halogenhq.dev/halogen/internal/safeurl"
 	"halogenhq.dev/halogen/schema"
 )
 
-// carrier makes an entry a form.Component, under a name that its type
-// doesn't export.
+// Its own name keeps the embedded form.Component's type unexported.
 type carrier = form.Entry
 
-// operations is the pages that an entry shows on, or not.
 var operations = []schema.Operation{schema.OperationCreate, schema.OperationEdit, schema.OperationView}
 
-// source is where an entry's value comes from.
 type source int
 
 const (
-	// sourceField is a column of the record.
 	sourceField source = iota
-	// sourceRelationship is a column of the records that a relationship
-	// relates to the record.
+	// A column of the records that a relationship relates to the record.
 	sourceRelationship
-	// sourceComputed is what a function computes from the record.
+	// What a function computes from the record.
 	sourceComputed
-	// sourceAggregate is a count, a sum, an average or the existence of the
-	// records that a relationship relates to the record.
+	// A count, a sum, an average or the existence of the records that a relationship relates to the record.
 	sourceAggregate
 )
 
-// entry is what every entry shares: where its value comes from, its label,
-// the pages and the users it shows to, its URL and its suffix action, and
-// its place in its parent's grid. An entry type embeds it over itself, C,
-// which each setter returns.
 type entry[C any] struct {
 	carrier
 	self C
@@ -78,8 +69,7 @@ type entry[C any] struct {
 	placeholder  string
 	helperText   string
 	tooltip      string
-	// texts are the catalog's labels of the entry's texts by their prop,
-	// which each request reads in its locale.
+	// The catalog's labels of the entry's texts by their prop, which each request reads in its locale.
 	texts           map[string]*i18n.Label
 	alignment       schema.Alignment
 	url             func(record any) string
@@ -95,27 +85,18 @@ type entry[C any] struct {
 	problems []error
 }
 
-// of sets up the entry of self, whose value is the column of field, a
-// pointer to a field of the probe.
 func (e *entry[C]) of(self C, binder form.EntryBinder, field any) {
 	e.self, e.carrier, e.source, e.ptr = self, form.EntryOf(binder), sourceField, field
 }
 
-// ofRelationship sets up the entry of self, whose value is column of the
-// records that relation relates to the record.
 func (e *entry[C]) ofRelationship(self C, binder form.EntryBinder, relation any, column string) {
 	e.self, e.carrier, e.source, e.ptr, e.column = self, form.EntryOf(binder), sourceRelationship, relation, column
 }
 
-// ofAggregate sets up the entry of self over fn, an aggregate function as
-// Laravel for Go's model tags name it, of column of the records that
-// relation relates, none for a count or an existence.
 func (e *entry[C]) ofAggregate(self C, binder form.EntryBinder, relation any, fn, column string) {
 	e.self, e.carrier, e.source, e.ptr, e.aggregate, e.column = self, form.EntryOf(binder), sourceAggregate, relation, fn, column
 }
 
-// ofComputed sets up the entry of self, named name, whose value is what
-// state computes from a record of M.
 func ofComputed[M any, C any](e *entry[C], self C, binder form.EntryBinder, name string, state func(record *M) any) {
 	e.self, e.carrier, e.source, e.name = self, form.EntryOf(binder), sourceComputed, name
 	e.model = reflect.TypeFor[M]()
@@ -125,23 +106,11 @@ func ofComputed[M any, C any](e *entry[C], self C, binder form.EntryBinder, name
 // Label sets the label, words or a catalog's key, which defaults to the
 // entry's name in words.
 func (e *entry[C]) Label[T i18n.Words](label T) C {
-	e.label, e.labelKey = wordsOf(label)
+	e.label, e.labelKey = i18n.WordsOf(label)
 
 	return e.self
 }
 
-// wordsOf returns words as they read at boot, a catalog's label's message
-// in en, with the label that a request reads in its locale.
-func wordsOf[T i18n.Words](words T) (string, *i18n.Label) {
-	if label, ok := any(words).(i18n.Label); ok {
-		return label.Message(context.Background()), &label
-	}
-
-	return any(words).(string), nil
-}
-
-// setText records label as the entry's text of prop, nil for words, the
-// same in every locale.
 func (e *entry[C]) setText(prop string, label *i18n.Label) {
 	if e.texts == nil {
 		e.texts = map[string]*i18n.Label{}
@@ -200,7 +169,7 @@ func (e *entry[C]) VisibleFunc[M any](visible func(record *M) bool) C {
 // catalog's label, which reads in the request's locale.
 func (e *entry[C]) Placeholder[T i18n.Words](placeholder T) C {
 	var key *i18n.Label
-	e.placeholder, key = wordsOf(placeholder)
+	e.placeholder, key = i18n.WordsOf(placeholder)
 	e.setText("placeholder", key)
 
 	return e.self
@@ -210,7 +179,7 @@ func (e *entry[C]) Placeholder[T i18n.Words](placeholder T) C {
 // label.
 func (e *entry[C]) HelperText[T i18n.Words](text T) C {
 	var key *i18n.Label
-	e.helperText, key = wordsOf(text)
+	e.helperText, key = i18n.WordsOf(text)
 	e.setText("helperText", key)
 
 	return e.self
@@ -220,7 +189,7 @@ func (e *entry[C]) HelperText[T i18n.Words](text T) C {
 // catalog's label.
 func (e *entry[C]) Tooltip[T i18n.Words](tooltip T) C {
 	var key *i18n.Label
-	e.tooltip, key = wordsOf(tooltip)
+	e.tooltip, key = i18n.WordsOf(tooltip)
 	e.setText("tooltip", key)
 
 	return e.self
@@ -308,9 +277,7 @@ func (e *entry[C]) ColumnOrder(order schema.Responsive[int]) C {
 	return e.self
 }
 
-// bound is an entry's base as it binds: its schema's shared props, what the
-// panel reads of it for each record, the type of its value's field, or nil
-// for a computed or related value, and the relationship it reads, if any.
+// field is nil for a computed or related value.
 type bound struct {
 	base     schema.EntryBase
 	entry    bind.Entry
@@ -318,7 +285,6 @@ type bound struct {
 	relation *bind.Relation
 }
 
-// bind binds the entry's base over probe in place.
 func (e *entry[C]) bind(probe *bind.Probe, place bind.EntryPlace) (bound, error) {
 	var b bound
 	problems := slices.Clone(e.problems)
@@ -434,14 +400,14 @@ func (e *entry[C]) bind(probe *bind.Probe, place bind.EntryPlace) (bound, error)
 	b.base = schema.EntryBase{
 		Name:            name,
 		Label:           e.label,
-		HiddenLabel:     flagOn(e.hiddenLabel),
-		InlineLabel:     flagOn(e.inlineLabel),
+		HiddenLabel:     optional.Of(e.hiddenLabel),
+		InlineLabel:     optional.Of(e.inlineLabel),
 		HiddenOn:        b.entry.HiddenOn,
-		Placeholder:     textOrNil(e.placeholder),
-		HelperText:      textOrNil(e.helperText),
-		Tooltip:         textOrNil(e.tooltip),
+		Placeholder:     optional.Of(e.placeholder),
+		HelperText:      optional.Of(e.helperText),
+		Tooltip:         optional.Of(e.tooltip),
 		Alignment:       e.alignment,
-		OpenURLInNewTab: flagOn(e.openURLInNewTab),
+		OpenURLInNewTab: optional.Of(e.openURLInNewTab),
 		ColumnSpan:      e.columnSpan,
 		ColumnStart:     e.columnStart,
 		ColumnOrder:     e.columnOrder,
@@ -453,8 +419,6 @@ func (e *entry[C]) bind(probe *bind.Probe, place bind.EntryPlace) (bound, error)
 	return b, errors.Join(problems...)
 }
 
-// props returns the props that the entry takes for each request: its label
-// and its texts in the request's locale, when a catalog's key gives them.
 func (e *entry[C]) props() func(ctx context.Context) (map[string]any, error) {
 	labels := map[string]i18n.Label{}
 	if e.labelKey != nil {
@@ -478,8 +442,6 @@ func (e *entry[C]) props() func(ctx context.Context) (map[string]any, error) {
 	}
 }
 
-// finish records b's entry on probe, and converts component, the entry's
-// built-in, into the open component that a form or an infolist carries.
 func (e *entry[C]) finish(probe *bind.Probe, b bound, component schema.BuiltinComponent, err error) (schema.Component, func(ctx context.Context) (map[string]any, error), error) {
 	converted, convertErr := schema.ComponentOf(component)
 	if err = errors.Join(err, convertErr); err != nil {
@@ -490,8 +452,6 @@ func (e *entry[C]) finish(probe *bind.Probe, b bound, component schema.BuiltinCo
 	return converted, e.props(), nil
 }
 
-// attribute returns the state of an entry of a record's column: the
-// column's value, as the browser receives it.
 func attribute(column string) func(context.Context, any, schema.ResourceRecord) (any, error) {
 	return func(_ context.Context, _ any, attributes schema.ResourceRecord) (any, error) {
 		if value, ok := attributes[column]; ok {
@@ -501,10 +461,6 @@ func attribute(column string) func(context.Context, any, schema.ResourceRecord) 
 	}
 }
 
-// related returns the state of an entry of column of the records that the
-// relationship named relation relates: the column of the related record, or
-// a list of the column of each, which the page reads from the relationship
-// that it loads.
 func related(relation, column string) func(context.Context, any, schema.ResourceRecord) (any, error) {
 	return func(_ context.Context, _ any, attributes schema.ResourceRecord) (any, error) {
 		value, ok := attributes[relation]
@@ -520,8 +476,6 @@ func related(relation, column string) func(context.Context, any, schema.Resource
 	}
 }
 
-// columnOf returns column of record, a related record's JSON, or of each
-// record of a list, leaving out those without one.
 func columnOf(record any, column string) any {
 	switch record := record.(type) {
 	case map[string]any:
@@ -539,7 +493,6 @@ func columnOf(record any, column string) any {
 	return nil
 }
 
-// textOf returns state as text, and whether it is text.
 func textOf(state any) (string, bool) {
 	switch state := state.(type) {
 	case string:
@@ -554,8 +507,6 @@ func textOf(state any) (string, bool) {
 	return "", false
 }
 
-// allowedBy returns the check that every one of checks allows, or nil
-// without any.
 func allowedBy(checks ...func(ctx context.Context) (bool, error)) func(ctx context.Context) (bool, error) {
 	checks = slices.DeleteFunc(checks, func(check func(ctx context.Context) (bool, error)) bool { return check == nil })
 	if len(checks) == 0 {
@@ -572,8 +523,6 @@ func allowedBy(checks ...func(ctx context.Context) (bool, error)) func(ctx conte
 	}
 }
 
-// labelFor returns name in words: its words split at underscores, the first
-// one capitalized.
 func labelFor(name string) string {
 	words := strings.Join(strings.FieldsFunc(name, func(c rune) bool { return c == '_' }), " ")
 	if words == "" {
@@ -584,42 +533,6 @@ func labelFor(name string) string {
 	return strings.ToUpper(string(first)) + words[size:]
 }
 
-// flagOn returns a pointer to true when on, for a prop that is off unless
-// set.
-func flagOn(on bool) *bool {
-	if !on {
-		return nil
-	}
-
-	return new(true)
-}
-
-// textOrNil returns a pointer to text, or nil when it is empty.
-func textOrNil(text string) *string {
-	if text == "" {
-		return nil
-	}
-
-	return &text
-}
-
-// valueOf returns t, a column's type, without its pointer and without
-// Laravel for Go's db.JSON around the value it holds.
-func valueOf(t reflect.Type) reflect.Type {
-	if t.Kind() == reflect.Pointer {
-		t = t.Elem()
-	}
-	if t.Kind() == reflect.Struct && t.PkgPath() == "go.laravel.com/db" && strings.HasPrefix(t.Name(), "JSON[") {
-		if value, ok := t.FieldByName("V"); ok {
-			t = value.Type
-		}
-	}
-
-	return t
-}
-
-// joinProps returns the props that every one of props gives for a request,
-// or nil when none gives any.
 func joinProps(props ...func(ctx context.Context) (map[string]any, error)) func(ctx context.Context) (map[string]any, error) {
 	props = slices.DeleteFunc(props, func(give func(ctx context.Context) (map[string]any, error)) bool { return give == nil })
 	if len(props) == 0 {
@@ -639,7 +552,6 @@ func joinProps(props ...func(ctx context.Context) (map[string]any, error)) func(
 	}
 }
 
-// joinErrors joins problems, nil without any.
 func joinErrors(problems []error) error {
 	return errors.Join(problems...)
 }

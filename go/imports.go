@@ -33,20 +33,14 @@ import (
 	"halogenhq.dev/halogen/schema"
 )
 
-// importLimit is how many imports a user starts a minute.
+// A minute, for one user.
 var importLimit = rate.PerMinute(5)
 
-// importBody is the body of POST {resource}/imports: the file, and the
-// header of the file's column that each column of the import reads, null
-// for none, by column.
 type importBody struct {
 	File    *web.Upload        `json:"file"`
 	Mapping map[string]*string `json:"mapping"`
 }
 
-// queuedImport is an import that a workflow writes, in chunks of its rows,
-// ChunkSize each, whose files it keeps on the disk named Disk, "" for the
-// default disk.
 type queuedImport struct {
 	ID        string         `json:"id"`
 	Origin    origin         `json:"origin"`
@@ -58,13 +52,11 @@ type queuedImport struct {
 	Disk      string         `json:"disk,omitzero"`
 }
 
-// importLine is a row of an import's file, with its line in the file.
 type importLine struct {
 	Line  int      `json:"line"`
 	Cells []string `json:"cells"`
 }
 
-// importFailure is a row of an import that failed, with why.
 type importFailure struct {
 	Line   int      `json:"line"`
 	Cells  []string `json:"cells"`
@@ -75,15 +67,10 @@ func (i *queuedImport) work() string {
 	return i.Origin.directory() + "/imports/" + i.ID
 }
 
-// importFailuresFile is the path of the failed rows' file of the import id
-// that started at at.
 func importFailuresFile(at origin, id string) string {
 	return at.directory() + "/" + id + "-failures.csv"
 }
 
-// importExample answers GET {resource}/imports/example with a CSV file of
-// the import's columns' labels and examples, each kept from running as a
-// formula.
 func (r *Resource[M, U]) importExample(p *Panel[U], req *web.Request) *web.Response {
 	if r.imports == nil {
 		return web.Abort(http.StatusNotFound)
@@ -104,12 +91,6 @@ func (r *Resource[M, U]) importExample(p *Panel[U], req *web.Request) *web.Respo
 	return web.Attachment(r.originAt(req, p).fileName(r.labels.Slug)+"-example.csv", strings.NewReader(file)).WithHeader("Content-Type", "text/csv; charset=utf-8")
 }
 
-// storeImport answers POST {resource}/imports: it reads the file, maps its
-// columns, keeps a file for each chunk of its rows and starts the import's
-// workflow, then goes back with a toast. A user whom the policy doesn't let
-// import gets a 403, and starts five imports a minute; a file that the
-// import can't read, a mapping without a required column, and an import
-// while the user's last one into the same list still runs are a 422.
 func (r *Resource[M, U]) storeImport(p *Panel[U], req *web.Request) *web.Response {
 	if r.imports == nil {
 		return web.Abort(http.StatusNotFound)
@@ -169,8 +150,6 @@ func (r *Resource[M, U]) storeImport(p *Panel[U], req *web.Request) *web.Respons
 	return web.Back()
 }
 
-// unmapped returns the 422 of a mapping that leaves the required columns
-// missing without a column of the file.
 func unmapped[U auth.Authenticatable](ctx context.Context, p *Panel[U], missing []bind.ImportColumn) error {
 	var invalid validation.Errors
 	for _, column := range missing {
@@ -180,18 +159,7 @@ func unmapped[U auth.Authenticatable](ctx context.Context, p *Panel[U], missing 
 	return &web.InputError{Fields: invalid}
 }
 
-// writeImportRow writes one row of the import of the resource whose slug is
-// resource, under the tenant whose route key is tenant, "" in a panel
-// without tenants, as user, as a job of the import's batch writes it, with
-// no file, queue or notification: headers are the file's headers, cells the
-// row's, and mapping the header of the file's column that each of the
-// import's columns reads, by column, the import guessing those that it
-// leaves out. It reports whether it wrote the row, and else why not, as the
-// file of failed rows says it. It fails as the import's request does: with
-// a 404 for a resource without an import, a 403 for a user whom the panel
-// or the policy refuses, a 422 for a row without a column that the import
-// requires, and on a server's error of the write. halogentest.ImportRow runs
-// it in a test.
+// halogentest.ImportRow runs it in a test.
 func (p *Panel[U]) writeImportRow(ctx context.Context, tenant, resource string, user any, headers, cells []string, mapping map[string]string) (bool, string, error) {
 	importer, ok := user.(*U)
 	if !ok {
@@ -214,9 +182,6 @@ func (p *Panel[U]) writeImportRow(ctx context.Context, tenant, resource string, 
 	return moves.importOne(ctx, p, at, headers, cells, chosen)
 }
 
-// importOne writes cells, a row of a file whose header is headers, as a job
-// of the import writes it, once the user on ctx may import: with the file's
-// columns that mapping and the import's guesses choose.
 func (r *Resource[M, U]) importOne(ctx context.Context, p *Panel[U], at origin, headers, cells []string, mapping map[string]*string) (bool, string, error) {
 	if r.imports == nil {
 		return false, "", web.Errorf(http.StatusNotFound, "Not Found")
@@ -232,7 +197,6 @@ func (r *Resource[M, U]) importOne(ctx context.Context, p *Panel[U], at origin, 
 	return r.importRow(ctx, p, &queuedImport{Origin: at, Header: headers, Positions: positions}, nil, cells)
 }
 
-// refuseFile returns the 422 that refuses the import's file with message.
 func refuseFile(message string) error {
 	var invalid validation.Errors
 	invalid.Add("file", message)
@@ -240,8 +204,6 @@ func refuseFile(message string) error {
 	return &web.InputError{Fields: invalid}
 }
 
-// readImport returns the rows of upload, the header's first, or the 422
-// that says why the import refuses it.
 func (r *Resource[M, U]) readImport(ctx context.Context, p *Panel[U], upload *web.Upload) ([][]string, error) {
 	if upload == nil {
 		return nil, refuseFile(p.trans(ctx, "imports.file.unreadable", nil))
@@ -280,8 +242,6 @@ func (r *Resource[M, U]) readImport(ctx context.Context, p *Panel[U], upload *we
 	return rows, nil
 }
 
-// importFiles returns where the import keeps its files: its own disk, or
-// the panel's files disk.
 func (r *Resource[M, U]) importFiles(p *Panel[U]) files.Storage {
 	if r.imports != nil && r.imports.Disk != "" {
 		return files.Storage{Disk: r.imports.Disk}
@@ -290,17 +250,12 @@ func (r *Resource[M, U]) importFiles(p *Panel[U]) files.Storage {
 	return p.files()
 }
 
-// importedRow is a row of a queued import, which its write records in
-// importedRowsTable: the import's ID and the row's line below the file's
-// header, from 0.
 type importedRow struct {
 	importID string
 	line     int
 }
 
-// importChunk writes the rows of an import's chunk, each through the
-// resource's form, but those that an earlier try of the chunk wrote, then
-// keeps those that failed, which marks the chunk done.
+// The rows that an earlier try of the chunk wrote are skipped.
 func (r *Resource[M, U]) importChunk(ctx context.Context, p *Panel[U], run *queuedImport, chunk int) error {
 	if err := r.authorizeImport(ctx); err != nil {
 		return err
@@ -344,11 +299,6 @@ func (r *Resource[M, U]) importChunk(ctx context.Context, p *Panel[U], run *queu
 	return disk.Put(ctx, run.resultFile(chunk), encoded)
 }
 
-// importRow writes cells, a row of the file: it updates the record that the
-// import's ResolveRecord column finds in the resource's scope, or creates
-// one, as writeImported does, recording a queued import's row with its
-// write. It returns false with the reason that a row failed, or an error
-// that isn't the row's.
 func (r *Resource[M, U]) importRow(ctx context.Context, p *Panel[U], run *queuedImport, row *importedRow, cells []string) (bool, string, error) {
 	input := map[string]jsontext.Value{}
 	for _, column := range r.imports.Columns {
@@ -407,15 +357,9 @@ func (r *Resource[M, U]) importRow(ctx context.Context, p *Panel[U], run *queued
 	return written, reason, locked
 }
 
-// importRowLock is how long a row of an import waits for another row of
-// the same record, and holds it at most.
 const importRowLock = time.Minute
 
-// writeImported writes input, a row of the import: it updates record, with
-// the file's columns alone, or creates one with the import's FillOnCreate
-// values when record is nil, as the resource's form does, with its policy,
-// validation, hooks and events. A queued import's row, which row names, is
-// recorded in the transaction that writes it.
+// A queued import's row is recorded in the transaction that writes it, so that no retry writes it twice.
 func (r *Resource[M, U]) writeImported(ctx context.Context, p *Panel[U], input map[string]jsontext.Value, record *M, row *importedRow) (bool, string, error) {
 	if record == nil && r.imports.UpdateOnly {
 		return false, p.trans(ctx, "imports.row.no_record", nil), nil
@@ -484,9 +428,7 @@ func (r *Resource[M, U]) writeImported(ctx context.Context, p *Panel[U], input m
 	return false, "", err
 }
 
-// writtenValue returns the value that the form's field of column writes
-// of value, as its record holds it, such as an address lowercased, which
-// the import finds its record by.
+// The import finds its record by the value as the field stores it, such as an address lowercased.
 func (r *Resource[M, U]) writtenValue(ctx context.Context, column string, value jsontext.Value) (any, error) {
 	field, ok := r.input(column, schema.OperationCreate)
 	var state any
@@ -517,13 +459,10 @@ func (r *Resource[M, U]) writtenValue(ctx context.Context, column string, value 
 	return written.Interface(), nil
 }
 
-// importedKey is the context key of a row of an import, which holds the
-// columns that the row writes.
+// The context key of the columns that an import's row writes.
 type importedKey struct{}
 
-// imported returns fields as the request on ctx writes them: a row of an
-// import writes its columns even when the page shows their fields disabled
-// or read-only, as a column that only an import sets.
+// An import writes its columns even where the page locks their fields, as one that only an import sets.
 func imported(ctx context.Context, fields []bind.Input) []bind.Input {
 	columns, ok := ctx.Value(importedKey{}).([]string)
 	if !ok {
@@ -539,10 +478,6 @@ func imported(ctx context.Context, fields []bind.Input) []bind.Input {
 	return fields
 }
 
-// relatedKey returns, as JSON, the key of the record of column's related
-// model whose title is value, or the fallback's when none is: among the
-// records that the related model's resource in the panel lets the user
-// reach, or else, in a panel without that resource, among the model's.
 func (r *Resource[M, U]) relatedKey(ctx context.Context, column bind.ImportColumn, value jsontext.Value) (jsontext.Value, bool, error) {
 	var title string
 	if err := json.Unmarshal(value, &title); err != nil {
@@ -581,16 +516,10 @@ func (r *Resource[M, U]) relatedKey(ctx context.Context, column bind.ImportColum
 	return nil, false, nil
 }
 
-// keysByTitle returns the key column's value of the first record in the
-// resource's scope for the user on ctx whose title column holds title.
 func (r *Resource[M, U]) keysByTitle(ctx context.Context, title, key, value string) ([]any, error) {
 	return r.scoped(ctx).Where(title, "=", value).Limit(1).Pluck[any](ctx, key)
 }
 
-// rowReason returns why a row failed, as the file of the failed rows says
-// it: the messages of its invalid fields, that its record no longer exists
-// or that the user may not write it, or a client error's message. It
-// reports false for a server's error.
 func (r *Resource[M, U]) rowReason(ctx context.Context, p *Panel[U], err error) (string, bool) {
 	if invalid, ok := errors.AsType[*web.InputError](err); ok {
 		var messages []string
@@ -616,9 +545,7 @@ func (r *Resource[M, U]) rowReason(ctx context.Context, p *Panel[U], err error) 
 	return p.trans(ctx, "imports.row.failed", nil), false
 }
 
-// finishImport writes the file of the rows that failed, if any, and tells
-// the user who started the import what it wrote, once: a retry after the
-// notification does nothing. The run's forget step deletes the chunks.
+// A retry after the notification does nothing.
 func (r *Resource[M, U]) finishImport(ctx context.Context, p *Panel[U], run *queuedImport) error {
 	disk := run.storage().Use(ctx)
 	notified := run.work() + "/notified"
@@ -659,8 +586,6 @@ func (r *Resource[M, U]) finishImport(ctx context.Context, p *Panel[U], run *que
 	return disk.Put(ctx, notified, nil)
 }
 
-// failuresCSV returns the file of the rows that failed: the file's columns
-// and why each row failed, with a sensitive column's cells left blank.
 func (r *Resource[M, U]) failuresCSV(ctx context.Context, p *Panel[U], run *queuedImport, failures []importFailure) []byte {
 	sensitive := map[int]bool{}
 	for _, column := range r.imports.Columns {
@@ -690,9 +615,6 @@ func (r *Resource[M, U]) failuresCSV(ctx context.Context, p *Panel[U], run *queu
 	return []byte(file.String())
 }
 
-// importFailures answers the link to an import's failed rows, for the user
-// who started it, through this resource, in this panel and under this
-// tenant, while they may import.
 func (r *Resource[M, U]) importFailures(p *Panel[U], req *web.Request) *web.Response {
 	if r.imports == nil {
 		return web.Abort(http.StatusNotFound)

@@ -7,11 +7,10 @@ import (
 	"halogenhq.dev/halogen/schema"
 )
 
-// columnFloorRem is the narrowest a grid's column gets, in rem.
+// In rem.
 const columnFloorRem = 14
 
-// sizes are the container sizes with their widths in rem, from the
-// narrowest.
+// From the narrowest, with their widths in rem.
 var sizes = []struct {
 	size schema.ContainerSize
 	rem  int

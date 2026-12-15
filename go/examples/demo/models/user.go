@@ -252,8 +252,7 @@ func (u *User) CanAccessTenant(ctx context.Context, publication *Publication) (b
 	return u.publications().Where("id", "=", publication.ID).Exists(ctx)
 }
 
-// publications returns the titles that the staff member works for: every
-// title for an admin, whether or not it lists them.
+// An admin works for every title, whether or not it lists them.
 func (u *User) publications() *model.Builder[Publication] {
 	if u.IsAdmin() {
 		return model.Query[Publication]()

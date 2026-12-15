@@ -21,14 +21,12 @@ import (
 	"halogenhq.dev/halogen/schema"
 )
 
-// vault keeps a secret encrypted.
 type vault struct {
 	ID     int64                    `json:"id"`
 	Secret *crypt.Encrypted[string] `json:"-"`
 }
 
-// device is a model of the column types that a text input edits beside
-// text and the signed integers.
+// The column types that a text input edits beside text and the signed integers.
 type device struct {
 	ID       int64       `json:"id"`
 	Serial   uint64      `json:"serial"`
@@ -38,9 +36,6 @@ type device struct {
 	Hostname string      `json:"hostname"`
 }
 
-// validated validates body against the create rules of the device form that
-// build returns, and returns the device that it binds and the messages by
-// field.
 func validated(t *testing.T, build func(d *device) *form.Form, body string) (*device, map[string][]string) {
 	t.Helper()
 	probe, d := bind.NewProbe[device]()

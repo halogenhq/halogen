@@ -49,7 +49,6 @@ func (s *StatsOverview) Schema(ctx context.Context) schema.StatsOverview {
 	return overview
 }
 
-// messageOrNil returns label's message in the locale of ctx, or nil for none.
 func messageOrNil(ctx context.Context, label i18n.Label) *string {
 	if message := label.Message(ctx); message != "" {
 		return &message
@@ -62,7 +61,6 @@ func (*StatsOverview) component() string   { return "StatsOverviewWidget" }
 func (*StatsOverview) whenVisible() bool   { return false }
 func (*StatsOverview) model() reflect.Type { return nil }
 
-// columnSpan is every column of the grid, as the stats lay out side by side.
 func (*StatsOverview) columnSpan() schema.Responsive[schema.ColumnSpan] {
 	return schema.Responsive[schema.ColumnSpan]{Default: new(schema.ColumnSpanFull)}
 }
@@ -100,8 +98,6 @@ type Number interface {
 	~int | ~int8 | ~int16 | ~int32 | ~int64 | ~uint | ~uint8 | ~uint16 | ~uint32 | ~uint64 | ~float32 | ~float64
 }
 
-// wire returns value as JSON: an integer past what a JavaScript number holds
-// exactly as its text, as every other integer the panel sends.
 func wire(value any) jsontext.Value {
 	switch number := reflect.ValueOf(value); {
 	case number.CanInt() && (number.Int() > 1<<53 || number.Int() < -(1<<53)):
@@ -200,7 +196,6 @@ func (s *Stat) Chart(points ...float64) *Stat {
 	return s
 }
 
-// numeric returns the stat's number format, which it starts.
 func (s *Stat) numeric() *schema.NumberFormat {
 	if s.stat.Numeric == nil {
 		s.stat.Numeric = &schema.NumberFormat{}
@@ -249,8 +244,6 @@ func (e *EmptyState) Action[T i18n.Words](label T, url string) *EmptyState {
 	return e
 }
 
-// schema returns the empty state with its catalogs' labels in the locale of
-// ctx.
 func (e *EmptyState) schema(ctx context.Context) schema.WidgetEmptyState {
 	state := e.state
 	state.Heading, state.Description = e.heading.Message(ctx), messageOrNil(ctx, e.description)

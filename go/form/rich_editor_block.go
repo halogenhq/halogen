@@ -134,8 +134,6 @@ func (b *CustomBlock[C]) BlockConfig(r *web.Request) (jsontext.Value, error) {
 	return json.Marshal(config)
 }
 
-// bindForm builds the block's form for the request on ctx and binds it,
-// with the inputs of its fields.
 func (b *CustomBlock[C]) bindForm(ctx context.Context) (schema.Form, []bind.Input, error) {
 	var built error
 	items := newItemForm(func(config *C) []Component {

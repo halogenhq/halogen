@@ -125,7 +125,6 @@ func Attach(format Format, content any, rules *Rules, base string, resolve Resol
 	return content
 }
 
-// attachHTML settles the images of content, HTML that rules kept.
 func attachHTML(content string, rules *Rules, resolve Resolve) string {
 	approved := map[string]bool{}
 	rewritten := rewriteImages(content, func(token *html.Token) {
@@ -152,13 +151,10 @@ func attachHTML(content string, rules *Rules, resolve Resolve) string {
 	})
 }
 
-// eachImage calls visit with each image of content, HTML.
 func eachImage(content string, visit func(token *html.Token)) {
 	rewriteImages(content, visit)
 }
 
-// rewriteImages returns content, HTML that the sanitizer wrote, with each
-// image as change leaves it, and the rest as it was.
 func rewriteImages(content string, change func(token *html.Token)) string {
 	var rewritten strings.Builder
 	tokens := html.NewTokenizer(strings.NewReader(content))
@@ -182,7 +178,6 @@ func rewriteImages(content string, change func(token *html.Token)) string {
 	}
 }
 
-// takeAttribute removes the attribute key from token, and returns its value.
 func takeAttribute(token *html.Token, key string) (string, bool) {
 	for i, a := range token.Attr {
 		if a.Key == key {
@@ -194,8 +189,6 @@ func takeAttribute(token *html.Token, key string) (string, bool) {
 	return "", false
 }
 
-// eachImageNode calls visit with the attrs of each image node of node, a
-// document's, down to the depth that a document keeps.
 func eachImageNode(node map[string]any, depth int, visit func(attrs map[string]any)) {
 	if depth > maxDepth {
 		return
@@ -213,12 +206,9 @@ func eachImageNode(node map[string]any, depth int, visit func(attrs map[string]a
 	}
 }
 
-// markdown parses Markdown as GitHub writes it, which a Markdown editor's
-// preview renders.
+// A Markdown editor's preview renders it as GitHub does.
 var markdown = goldmark.New(goldmark.WithExtensions(extension.GFM))
 
-// markdownImages returns the destinations of the images of content, in
-// order, a reference image's resolved.
 func markdownImages(content string) []string {
 	source := []byte(content)
 	var destinations []string
@@ -232,9 +222,6 @@ func markdownImages(content string) []string {
 	return destinations
 }
 
-// markdownAttachment returns the attachment that an image's destination
-// is: an upload's token, or the path of a file on the disk whose URLs start
-// with base. An image from anywhere else is none.
 func markdownAttachment(destination, base string) (string, bool) {
 	if isToken(destination) {
 		return destination, true
@@ -247,8 +234,7 @@ func markdownAttachment(destination, base string) (string, bool) {
 	return path, true
 }
 
-// isToken reports whether destination is an upload's token: an encrypted
-// payload in standard base64, which no image's URL or file name is.
+// A token is an encrypted payload in standard base64, which no image's URL or file name is.
 func isToken(destination string) bool {
 	if len(destination) < 64 {
 		return false

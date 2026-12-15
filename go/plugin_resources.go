@@ -93,7 +93,7 @@ func NewPanelColumn[U auth.Authenticatable](name string, values func(ctx context
 // Label sets the column's header in place of the one its name gives: words,
 // or a catalog's label, which reads in the request's locale.
 func (c *PanelColumn[U]) Label[T i18n.Words](label T) *PanelColumn[U] {
-	c.label, c.labelKey = wordsOf(label)
+	c.label, c.labelKey = i18n.WordsOf(label)
 
 	return c
 }
@@ -113,7 +113,6 @@ func (c *PanelColumn[U]) ToggleableHiddenByDefault() *PanelColumn[U] {
 	return c
 }
 
-// schema returns the column as the table shows it in the locale of ctx.
 func (c *PanelColumn[U]) schema(ctx context.Context) (schema.Column, error) {
 	label := c.label
 	if c.labelKey != nil {
@@ -148,16 +147,11 @@ func (p *Panel[U]) ResourcesFunc(add func(resource PanelResource[U], additions *
 	return p
 }
 
-// boundAdditions is what the panel added to one of its resources, bound
-// over it: the actions in each place, and the columns.
 type boundAdditions[U auth.Authenticatable] struct {
 	actions [places][]bind.ActionItem
 	columns []*PanelColumn[U]
 }
 
-// bindAdditions runs the panel's ResourcesFunc for each resource that
-// booted and binds what it adds over the resource, with the problems of a
-// name that the resource's own actions or columns take.
 func (p *Panel[U]) bindAdditions(booted map[anyResource]bool) []error {
 	p.additions = map[anyResource]*boundAdditions[U]{}
 	if len(p.resourcesFuncs) == 0 {
@@ -183,7 +177,6 @@ func (p *Panel[U]) bindAdditions(booted map[anyResource]bool) []error {
 	return problems
 }
 
-// bindAddition binds additions over resource.
 func (p *Panel[U]) bindAddition(resource anyResource, additions *ResourceAdditions[U]) (*boundAdditions[U], error) {
 	target := bind.ActionTarget{User: reflect.TypeFor[U](), Resource: &bind.PanelResource{Slug: resource.Labels().Slug, RouteKey: resource.routeKeyOf}}
 	ownActions, ownColumns := ownNames(resource)
@@ -222,8 +215,6 @@ func (p *Panel[U]) bindAddition(resource anyResource, additions *ResourceAdditio
 	return bound, errors.Join(problems...)
 }
 
-// ownNames returns the names of resource's own actions, in every place,
-// and of its table's columns.
 func ownNames(resource anyResource) (actions, columns []string) {
 	if lists, ok := resource.(actionLists); ok {
 		for place := range places {
@@ -236,7 +227,6 @@ func ownNames(resource anyResource) (actions, columns []string) {
 	return actions, resource.columnNames()
 }
 
-// columnNames returns the names of the resource's table's columns.
 func (r *Resource[M, U]) columnNames() []string {
 	var names []string
 	for _, column := range r.list.Schema.Columns {
@@ -249,8 +239,6 @@ func (r *Resource[M, U]) columnNames() []string {
 	return names
 }
 
-// authorizeAddition makes bound, which a panel adds to resource, ask the
-// resource's policy for its ability before its own Authorize.
 func authorizeAddition(resource anyResource, bound *bind.Action) {
 	own, ability := bound.Authorize, bound.Ability
 	bound.Authorize = func(ctx context.Context, record any) error {
@@ -269,8 +257,6 @@ func authorizeAddition(resource anyResource, bound *bind.Action) {
 	}
 }
 
-// authorizeResource returns nil when the user on ctx may do ability with
-// resource's records.
 func authorizeResource(ctx context.Context, resource anyResource, ability action.ResourceAbility) error {
 	switch ability {
 	case action.ResourceAbilityViewAny:
@@ -286,13 +272,10 @@ func authorizeResource(ctx context.Context, resource anyResource, ability action
 	return auth.DenyAsNotFound()
 }
 
-// addedTo returns what the panel added to resource, nil for nothing.
 func (p *Panel[U]) addedTo(resource anyResource) *boundAdditions[U] {
 	return p.additions[resource]
 }
 
-// additionsOf returns what the panel of ctx's request added to resource,
-// as a resource's schema reads it.
 func additionsOf[U auth.Authenticatable](ctx context.Context, resource anyResource) *boundAdditions[U] {
 	if panel, ok := ctx.Value(panelKey{}).(*Panel[U]); ok {
 		return panel.addedTo(resource)
@@ -301,8 +284,6 @@ func additionsOf[U auth.Authenticatable](ctx context.Context, resource anyResour
 	return nil
 }
 
-// declareAdditions adds to declared, the resource's schema, the actions and
-// columns that the panel of ctx's request adds to it.
 func (r *Resource[M, U]) declareAdditions(ctx context.Context, declared *schema.Resource) error {
 	added := additionsOf[U](ctx, r)
 	if added == nil {
@@ -326,8 +307,6 @@ func (r *Resource[M, U]) declareAdditions(ctx context.Context, declared *schema.
 	return nil
 }
 
-// addedValues sets the values of the panel's columns on rows, the records
-// of the list's page, by their route keys.
 func (pg *resourcePages[U]) addedValues(r *web.Request, rows []schema.ResourceRecord, keys []string) error {
 	added := pg.panel.addedTo(pg.resource)
 	if added == nil || pg.manager != nil || len(added.columns) == 0 {
@@ -355,7 +334,6 @@ func (pg *resourcePages[U]) addedValues(r *web.Request, rows []schema.ResourceRe
 	return nil
 }
 
-// recordRows returns the rows of records, a list's page.
 func recordRows(records schema.Records) []schema.ResourceRecord {
 	switch {
 	case records.Paginator != nil:

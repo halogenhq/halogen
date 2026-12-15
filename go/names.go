@@ -24,12 +24,10 @@ type Labels struct {
 	catalog labelCatalog
 }
 
-// labelCatalog is the catalog's labels among a resource's labels.
 type labelCatalog struct {
 	model, plural, navigation *i18n.Label
 }
 
-// labelsOf returns the slug and labels that a model named name derives.
 func labelsOf(name string) Labels {
 	derived := names.LabelsOf(name)
 
@@ -46,14 +44,4 @@ func (l Labels) In(ctx context.Context) Labels {
 	}
 
 	return l
-}
-
-// wordsOf returns words as a label shows at boot, its message in en for a
-// catalog's label, with the label that a request reads in its locale.
-func wordsOf[T i18n.Words](words T) (string, *i18n.Label) {
-	if label, ok := any(words).(i18n.Label); ok {
-		return label.Message(context.Background()), &label
-	}
-
-	return any(words).(string), nil
 }

@@ -32,7 +32,7 @@ func AgendaItems(meetups *halogen.Resource[models.Meetup, models.User]) *halogen
 			}
 			return &schema.NavigationBadge{Label: strconv.Itoa(n), Color: schema.ColorWarning}, nil
 		}).
-		NavigationIcon("list-ordered").
+		NavigationIcon(schema.IconListOrdered).
 		GloballySearchableAttributes(func(p *models.AgendaItem) []any { return []any{&p.Title} }).GlobalSearchResultDetailsFunc(searchAgendaItemDetails).
 		RecordTitleAttribute(func(a *models.AgendaItem) *string { return &a.Title }).
 		Policy(halogen.Policy[models.AgendaItem, models.User]{

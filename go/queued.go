@@ -30,45 +30,27 @@ import (
 	"halogenhq.dev/halogen/schema"
 )
 
-// The bounds of a queued action's run.
 const (
-	// queuedChunk is how many records each job of a queued bulk run runs on.
-	queuedChunk = 100
-	// maxQueuedRecords is how many records a queued bulk run takes at most,
-	// in place of the table's MaxSelectableRecords.
+	queuedChunk      = 100
 	maxQueuedRecords = 100_000
-	// inRequestBudget is how long a bulk run during the request runs on its
-	// records: it stops between two records once it is spent, rather than
-	// meet the request's timeout halfway, and its toast tells what it didn't
-	// get to.
-	inRequestBudget = 20 * time.Second
-	// queuedRunLifetime is how long the cache keeps a run's outcomes, the
-	// user's runs and an import's progress.
+	// A bulk run stops between two records once it is spent, rather than meet the request's timeout halfway.
+	inRequestBudget   = 20 * time.Second
 	queuedRunLifetime = 24 * time.Hour
-	// queuedRunsLock is how long a change to a user's runs holds their lock
-	// at most, and waits for it.
+	// A change waits as long for the lock as it holds it at most.
 	queuedRunsLock = 5 * time.Second
-	// queuedRunEvent is the event that tells the user's pages that one of
-	// their runs went on.
 	queuedRunEvent = "halogen.queued-run"
-	// queuedMarker is the hidden context value of a queued run's job.
+	// The hidden context value of a queued run's job.
 	queuedMarker = "halogen.queued"
 )
 
-// queuedKind is what a queued run runs on.
 type queuedKind string
 
-// The kinds of queued runs.
 const (
 	queuedRecord queuedKind = "record"
 	queuedBulk   queuedKind = "bulk"
 )
 
-// queuedRun is a run of a queued action, as the request froze it: the
-// records' route keys and the versions that the list showed, the modal's
-// input as the request sent it, and where it started. A nested resource's
-// run names its parent resource and record and its own slug, unbound, and a
-// relation manager's its owner in its origin.
+// The records' keys and versions and the modal's input stay as the request froze them.
 type queuedRun struct {
 	ID        string `json:"id"`
 	Origin    origin `json:"origin"`
@@ -89,8 +71,6 @@ type queuedRun struct {
 	Chunk        int            `json:"chunk"`
 }
 
-// batchName names the run's batch: halogen.action.{resource}.{action}, or
-// halogen.action.{resource}.{relation}.{action} for a relation manager's.
 func (run *queuedRun) batchName() string {
 	name := "halogen.action." + run.Origin.Resource
 	if run.Origin.Relation != "" {
@@ -100,19 +80,16 @@ func (run *queuedRun) batchName() string {
 	return name + "." + run.Action
 }
 
-// chunks returns how many jobs the run takes.
 func (run *queuedRun) chunks() int {
 	return max(1, (len(run.Keys)+run.Chunk-1)/run.Chunk)
 }
 
-// chunkKeys returns the keys of the job chunk.
 func (run *queuedRun) chunkKeys(chunk int) []string {
 	start := chunk * run.Chunk
 
 	return run.Keys[start:min(start+run.Chunk, len(run.Keys))]
 }
 
-// part returns the part of the run that the job chunk runs.
 func (run queuedRun) part(chunk int) queuedRun {
 	run.Keys = run.chunkKeys(chunk)
 	if len(run.Versions) > 0 {
@@ -128,24 +105,19 @@ func (run queuedRun) part(chunk int) queuedRun {
 	return run
 }
 
-// outcomeKey is the cache key of what the job chunk did.
 func (run *queuedRun) outcomeKey(chunk int) string {
 	return fmt.Sprintf("halogen.queued-run.%s.%d", run.ID, chunk)
 }
 
-// queuedOutcomes is what a job of a queued run did: its outcome on each of
-// its records, and a record run's own toast.
 type queuedOutcomes struct {
 	Records []schema.RecordOutcome `json:"records"`
 	Toast   *schema.Notification   `json:"toast,omitzero"`
 }
 
-// isQueued reports whether action runs on the queue.
 func isQueued(action *bind.Action) bool {
 	return action.Schema.Queued != nil && *action.Schema.Queued
 }
 
-// queuedProblem returns why action can't run on the queue in place, or "".
 // A job has no session, which the uploads of a modal belong to.
 func queuedProblem(action *bind.Action) string {
 	if isQueued(action) && slices.ContainsFunc(action.Inputs, upload.TakesUploads) {
@@ -155,11 +127,6 @@ func queuedProblem(action *bind.Action) string {
 	return ""
 }
 
-// queue runs a queued action, once the user may run it and its input is
-// valid: it freezes the run, queues a batch of a job per 100 of its records,
-// or one job for a collection or an atomic action, in one
-// transaction, follows the run among the user's, and goes back at once with
-// a toast that says so.
 func (pg *resourcePages[U]) queue(r *web.Request, action *bind.Action, kind queuedKind, keys []string, versions map[string]any) *web.Response {
 	// A record run's body is its modal's input, and a bulk run's is under
 	// input, beside the selection that the keys freeze.
@@ -227,13 +194,10 @@ func chunkOf(action *bind.Action, records int) int {
 	return queuedChunk
 }
 
-// placeManaged records where mp sits, the relation manager of the request's
-// record of pg's resource, which a queued run of its action starts from.
 func (pg *resourcePages[U]) placeManaged(r *web.Request, mp *managed[U]) {
 	mp.resource.placeTransfers(origin{Resource: pg.resource.Labels().Slug, Record: r.PathValue("record"), Relation: r.PathValue("relation")})
 }
 
-// actionLabel returns action's label in the request's words.
 func (p *Panel[U]) actionLabel(ctx context.Context, action *bind.Action) string {
 	if action.LabelFunc != nil {
 		return action.LabelFunc(ctx)
@@ -245,8 +209,6 @@ func (p *Panel[U]) actionLabel(ctx context.Context, action *bind.Action) string 
 	return action.Schema.Label
 }
 
-// queuedRunChunk is the job that runs a queued run on a chunk of its
-// records.
 type queuedRunChunk[U auth.Authenticatable] struct {
 	Run   queuedRun `json:"run"`
 	Chunk int       `json:"chunk"`
@@ -287,10 +249,6 @@ func (j queuedRunChunk[U]) Handle(ctx context.Context) error {
 	return nil
 }
 
-// reachRun returns the pages of the run's resource and a request on ctx as
-// the one that queued it had them, once the panel admits user still and they
-// may still access the tenant: a nested resource bound under its parent
-// record and a relation manager to its owner record again.
 func reachRun[U auth.Authenticatable](ctx context.Context, run *queuedRun, user *U) (*resourcePages[U], *web.Request, error) {
 	p, req, err := restoreRequest(ctx, run.Origin, user)
 	if err != nil {
@@ -329,9 +287,7 @@ func reachRun[U auth.Authenticatable](ctx context.Context, run *queuedRun, user 
 	return pages, req, nil
 }
 
-// runQueued runs run's action on run's records, with the modal's input
-// validated again, as a run during the request does but for its throttle,
-// which the request counted, and its time budget.
+// The input is validated again, but the request already counted the run against the throttle.
 func (pg *resourcePages[U]) runQueued(r *web.Request, run *queuedRun) (queuedOutcomes, error) {
 	body := run.Input
 	if run.Kind == queuedBulk && len(body) > 0 {
@@ -391,10 +347,6 @@ func (pg *resourcePages[U]) runQueued(r *web.Request, run *queuedRun) (queuedOut
 	return outcomes, nil
 }
 
-// runQueuedRecord runs a queued record action on its record, which a
-// denial, a missing record, a stale version or invalid input fails with
-// the reason, and its toast. Its run dispatches ActionRan, as a run during
-// the request does.
 func (pg *resourcePages[U]) runQueuedRecord(r *web.Request, run *queuedRun) (queuedOutcomes, error) {
 	action, ok := pg.recordAction(run.Action)
 	if !ok {
@@ -458,17 +410,13 @@ func (pg *resourcePages[U]) queuedToast(ctx context.Context, result *bind.Result
 	return result.Notification
 }
 
-// isDenial reports whether err is a policy's denial.
 func isDenial(err error) bool {
 	denial, _ := denialOf(err)
 
 	return denial != nil
 }
 
-// queuedRunFinished is the callback of a queued run's batch, once each of
-// its jobs has run, or the user cancelled it. A callback runs once, and the
-// queue only logs its error, so it queues queuedRunFinish, which the queue
-// runs again when it fails.
+// A callback runs once and its error is only logged, so it queues queuedRunFinish, which the queue retries.
 type queuedRunFinished[U auth.Authenticatable] struct {
 	Run  queuedRun `json:"run"`
 	User *U        `json:"user" queue:"model"`
@@ -489,8 +437,6 @@ func (j queuedRunFinished[U]) Finally(ctx context.Context, batch *queue.Batch) e
 	return err
 }
 
-// queuedRunFinish is the job that tells the user how a queued run went, in
-// a database notification, once its batch has run.
 type queuedRunFinish[U auth.Authenticatable] struct {
 	Run       queuedRun `json:"run"`
 	Batch     string    `json:"batch"`
@@ -536,11 +482,7 @@ func (j queuedRunFinish[U]) Handle(ctx context.Context) error {
 	return nil
 }
 
-// finishRun returns the notification that sums run up once its batch has
-// run: a record run's own toast, or a bulk run's count of what it did with
-// its records, grouped by reason, as a run during the request words it.
-// The records of a job that didn't run, because the user cancelled the run
-// or the job failed, weren't attempted.
+// The records of a job that didn't run, cancelled or failed, count as not attempted.
 func (p *Panel[U]) finishRun(ctx context.Context, run *queuedRun, cancelled bool) (*Notification, error) {
 	notRun := p.trans(ctx, "actions.queued.not_run", nil)
 	if cancelled {
@@ -578,18 +520,13 @@ func (p *Panel[U]) finishRun(ctx context.Context, run *queuedRun, cancelled bool
 	return p.bulkSummary(ctx, run.Label, false, outcome, run.SuccessTitle, run.FailureTitle), nil
 }
 
-// progressed tells the pages of user that the run whose ID is id, a queued
-// run's batch or an import, went on, as announceRun does.
 func (p *Panel[U]) progressed(ctx context.Context, user *U, id string) {
 	if user != nil {
 		p.announceRun(ctx, (*user).AuthIdentifier(), id)
 	}
 }
 
-// announceRun tells the pages of the user whose key is key that the run
-// whose ID is id went on, in a panel that broadcasts, so that their
-// queuedRuns prop reloads. Progress is a hint: the run's notification tells
-// how it went, so a broadcast that fails only reports.
+// Progress is a hint, as the run's notification tells how it went, so a broadcast that fails is only reported.
 func (p *Panel[U]) announceRun(ctx context.Context, key, id string) {
 	if !p.broadcasting.isConnected() || key == "" || id == "" {
 		return
@@ -599,8 +536,6 @@ func (p *Panel[U]) announceRun(ctx context.Context, key, id string) {
 	}
 }
 
-// queuedRunBroadcast is the event that one of the user's runs went on,
-// which reloads their queuedRuns prop.
 type queuedRunBroadcast struct{}
 
 // BroadcastOn returns no channel: the live prop names the user's.
@@ -613,8 +548,6 @@ func (queuedRunBroadcast) BroadcastAs() string {
 	return queuedRunEvent
 }
 
-// followedRun is a run of a user's that the queuedRuns prop shows: a queued
-// action's batch, or an import and the workflow's run that writes it.
 type followedRun struct {
 	Batch   string `json:"batch,omitzero"`
 	Import  string `json:"import,omitzero"`
@@ -623,7 +556,6 @@ type followedRun struct {
 	Records int64  `json:"records"`
 }
 
-// id returns the run's ID on the wire: its batch's, or its import's.
 func (f followedRun) id() string {
 	if f.Import != "" {
 		return f.Import
@@ -632,22 +564,17 @@ func (f followedRun) id() string {
 	return f.Batch
 }
 
-// queuedRunsKey is the cache key of the runs of the user whose files'
-// directory is owner.
 func queuedRunsKey(owner string) string {
 	return "halogen.queued-runs." + owner
 }
 
-// followRun follows run among the runs of the user on ctx.
 func followRun(ctx context.Context, run followedRun) error {
 	return changeRuns(ctx, queuedRunsKey(files.Owner(auth.ID(ctx))), func(runs []followedRun) []followedRun {
 		return append(runs, run)
 	})
 }
 
-// changeRuns changes the runs that the cache keeps under key with change,
-// behind a lock, so that the runs that two tabs start at once, or that a
-// page stops following while another starts one, are all kept.
+// The lock keeps the runs that two tabs start at once.
 func changeRuns(ctx context.Context, key string, change func([]followedRun) []followedRun) error {
 	locked := cache.Lock(key+":lock", queuedRunsLock).BlockRun(ctx, queuedRunsLock, func(ctx context.Context) error {
 		runs, _, err := cache.Get[[]followedRun](ctx, key)
@@ -663,14 +590,11 @@ func changeRuns(ctx context.Context, key string, change func([]followedRun) []fo
 	return locked
 }
 
-// runState is how far a followed run has gone.
 type runState struct {
 	progress            int
 	finished, cancelled bool
 }
 
-// state returns how far the run has gone, and false once its batch or its
-// import's run is gone.
 func (f followedRun) state(ctx context.Context) (runState, bool, error) {
 	if f.Import == "" {
 		batch, ok, err := queue.FindBatch(ctx, queue.BatchID(f.Batch))
@@ -701,10 +625,7 @@ func (f followedRun) state(ctx context.Context) (runState, bool, error) {
 	return state, true, nil
 }
 
-// queuedRuns returns the runs of the user whose key is user that go on, with
-// their progress, and those that ended since the last time, once, after
-// which they are no longer followed. Each cancels at its URL under base,
-// the path that the page reaches the panel's routes by.
+// A run that ended shows once, after which it is no longer followed.
 func (p *Panel[U]) queuedRuns(ctx context.Context, user, base string) ([]schema.QueuedRun, error) {
 	key := queuedRunsKey(files.Owner(user))
 	followed, _, err := cache.Get[[]followedRun](ctx, key)
@@ -748,11 +669,7 @@ func (p *Panel[U]) queuedRuns(ctx context.Context, user, base string) ([]schema.
 	return shown, nil
 }
 
-// shareQueuedRuns shares the queuedRuns of the member whose key is user, on
-// a page under base, which each job of their runs reloads in a panel that
-// broadcasts. A panel with tenants cancels a run under a tenant, so a page
-// outside them, such as the verification prompt, whose base is "", shows
-// none.
+// A panel with tenants cancels a run under a tenant, so a page outside them shows none.
 func (p *Panel[U]) shareQueuedRuns(props inertia.Props, user, base string) {
 	if base == "" {
 		return
@@ -766,19 +683,11 @@ func (p *Panel[U]) shareQueuedRuns(props inertia.Props, user, base string) {
 	props["queuedRuns"] = runs
 }
 
-// queuedRunRoutes registers DELETE queued-runs/{run}, which cancels one of
-// the user's runs, as the queuedRuns prop links it. A panel with tenants
-// registers it under {tenant}, as its notifications: the router takes
-// /queued-runs/{run} and /{tenant}/database-notifications as equally
-// specific.
+// The router takes /queued-runs/{run} and /{tenant}/database-notifications as equally specific.
 func (p *Panel[U]) queuedRunRoutes(route *routing.Router) {
 	route.Delete("/queued-runs/{run}", p.cancelQueuedRun).Name("queued-runs.destroy")
 }
 
-// cancelQueuedRun cancels the user's run whose ID is the path's run, then
-// goes back: a queued action's jobs that haven't started are skipped, and
-// an import's run stops before its next chunk. A run that isn't one of the
-// user's runs is a 404.
 func (p *Panel[U]) cancelQueuedRun(r *web.Request) *web.Response {
 	id := r.PathValue("run")
 	followed, _, err := cache.Get[[]followedRun](r, queuedRunsKey(files.Owner(auth.ID(r))))
@@ -802,8 +711,6 @@ func (p *Panel[U]) cancelQueuedRun(r *web.Request) *web.Response {
 	return web.Back()
 }
 
-// queuedActions returns the resource's actions that run on the queue, which
-// tell their user how they went in a database notification.
 func (r *Resource[M, U]) queuedActions() []string {
 	var names []string
 	for place := range places {

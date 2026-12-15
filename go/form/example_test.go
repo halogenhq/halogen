@@ -1,0 +1,78 @@
+package form_test
+
+import (
+	"context"
+	"fmt"
+	"strconv"
+
+	"go.laravel.com/auth"
+
+	"halogenhq.dev/halogen"
+	"halogenhq.dev/halogen/form"
+	"halogenhq.dev/halogen/halogentest"
+	"halogenhq.dev/halogen/schema"
+	"halogenhq.dev/halogen/table"
+)
+
+type Post struct {
+	ID      int64   `json:"id"`
+	Title   string  `json:"title"`
+	Summary *string `json:"summary"`
+	Status  Status  `json:"status"`
+}
+
+type Status string
+
+const (
+	StatusDraft     Status = "draft"
+	StatusPublished Status = "published"
+)
+
+func (s Status) Label() string {
+	if s == StatusPublished {
+		return "Published"
+	}
+
+	return "Draft"
+}
+
+type User struct {
+	ID      int64 `json:"id"`
+	IsStaff bool  `json:"is_staff"`
+}
+
+func (u User) AuthIdentifier() string  { return strconv.FormatInt(u.ID, 10) }
+func (User) AuthPassword() string      { return "" }
+func (User) AuthRememberToken() string { return "" }
+
+func Staff() auth.Ability[User] {
+	return func(_ context.Context, user *User) error { return auth.Allow(user.IsStaff) }
+}
+
+func StaffOnPost(*Post) auth.Ability[User] { return Staff() }
+
+// Panel returns the blog's panel, whose posts build writes the form of.
+func Panel(build func(p *Post) *form.Form) *halogen.Panel[User] {
+	posts := halogen.NewResource[Post, User]().
+		Policy(halogen.Policy[Post, User]{ViewAny: Staff, Create: Staff, Update: StaffOnPost, Delete: StaffOnPost}).
+		Table(func(p *Post) *table.Table { return table.New(table.NewTextColumn(&p.Title)) }).
+		Form(build)
+
+	return halogen.NewPanel("admin", Staff).Renderer(halogentest.NewFixtureRenderer()).Resources(posts)
+}
+
+// Each field points to a column, and a section lays fields out.
+func Example() {
+	panel := Panel(func(p *Post) *form.Form {
+		return form.New(
+			form.NewSection("Post").Icon(schema.IconNewspaper).Schema(
+				form.NewTextInput(&p.Title).Required().MaxLength(255),
+				form.NewTextarea(&p.Summary).Rows(3),
+			),
+			form.NewSelect(&p.Status).EnumOptions(StatusDraft, StatusPublished).Required(),
+		)
+	})
+
+	fmt.Println(panel.Check())
+	// Output: <nil>
+}

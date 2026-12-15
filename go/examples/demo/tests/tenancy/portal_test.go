@@ -17,7 +17,6 @@ import (
 	"demo/tests"
 )
 
-// labels returns the labels of the portal's top bar, in their order.
 func labels(page *webtest.Response) []string {
 	var labels []string
 	for _, group := range page.Prop[[]schema.NavigationGroup]("panel.navigation") {
@@ -162,8 +161,7 @@ func TestThePortalsLabelsAndTitlesFollowTheWritersLanguage(t *testing.T) {
 	}
 	writer.Get("/write/forge/calendar").AssertOK().AssertProp("title", "Lịch gặp mặt")
 
-	english := "en"
-	bao.PortalLocale = &english
+	bao.PortalLocale = new("en")
 	reader := client.Client.NewBrowser().WithContext(func(ctx context.Context) context.Context {
 		return halogentest.WithMultiFactorChallengePassed(ctx, &bao)
 	})

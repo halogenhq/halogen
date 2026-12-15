@@ -4,6 +4,7 @@ package admin
 import (
 	"halogenhq.dev/halogen"
 	"halogenhq.dev/halogen/form"
+	"halogenhq.dev/halogen/schema"
 	"halogenhq.dev/halogen/table"
 
 	"shop/models"
@@ -19,7 +20,7 @@ func Contacts() *halogen.Resource[models.Customer, models.User] {
 			Update:  policies.UpdateCustomer,
 			Delete:  policies.DeleteCustomer,
 		}).
-		NavigationIcon("users").
+		NavigationIcon(schema.IconUsers).
 		NavigationGroup("Sales").
 		NavigationSort(2).
 		RecordTitleAttribute(func(c *models.Customer) *string { return &c.Name }).

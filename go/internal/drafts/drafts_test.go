@@ -16,7 +16,6 @@ import (
 	"halogenhq.dev/halogen/internal/upload"
 )
 
-// fromBase64 returns text, base64, as bytes.
 func fromBase64(t *testing.T, text string) []byte {
 	t.Helper()
 	bytes, err := base64.StdEncoding.DecodeString(text)
@@ -27,7 +26,6 @@ func fromBase64(t *testing.T, text string) []byte {
 	return bytes
 }
 
-// paragraphs returns the text of each paragraph of the document state.
 func paragraphs(t *testing.T, state []byte) []string {
 	t.Helper()
 	doc := crdt.New()
@@ -48,10 +46,8 @@ func paragraphs(t *testing.T, state []byte) []string {
 	return texts
 }
 
-// The updates are those that yjs 13.6.33 writes for a "default" XML
-// fragment, as the browser's TipTap sends them: a paragraph, "Begin small.",
-// then " Measure first." appended to it, and the state vector after the
-// first.
+// The updates are those that yjs 13.6.33 writes for a "default" XML fragment, as the browser's TipTap sends them:
+// a paragraph, "Begin small.", then " Measure first." appended to it, and the state vector after the first.
 const (
 	browserStart = "AQMBAAcBB2RlZmF1bHQDCXBhcmFncmFwaAcAAQAGBAABAQxCZWdpbiBzbWFsbC4A"
 	browserEdit  = "AQEBDoQBDQ8gTWVhc3VyZSBmaXJzdC4A"
@@ -100,9 +96,7 @@ func TestBytesThatArentAnUpdateAreRefused(t *testing.T) {
 	}
 }
 
-// article returns a document as the editor writes it: a paragraph, then an
-// image whose id is each of ids, the last one in a grid's column, each shown
-// from a preview.
+// An image for each of ids follows a paragraph, the last one in a grid's column.
 func article(t *testing.T, ids ...string) []byte {
 	t.Helper()
 	doc := crdt.New()
@@ -133,8 +127,6 @@ func article(t *testing.T, ids ...string) []byte {
 	return crdt.EncodeStateAsUpdateV1(doc, nil)
 }
 
-// imagesOf returns the id, src and alt of each image of the document state,
-// "" for one it lacks.
 func imagesOf(t *testing.T, state []byte) [][3]string {
 	t.Helper()
 	doc := crdt.New()
@@ -192,8 +184,7 @@ func TestADraftWithoutTheSavesTokensIsLeftAsItIs(t *testing.T) {
 	}
 }
 
-// heldDraft is a store of one draft, whose Replace fails with failure, or
-// loses to another update each time when overtaken.
+// Replace fails with failure, or loses to another update each time when overtaken.
 type heldDraft struct {
 	draft     collaboration.Draft
 	failure   error
@@ -201,9 +192,7 @@ type heldDraft struct {
 }
 
 func (d *heldDraft) Find(context.Context, collaboration.Document) (*collaboration.Draft, error) {
-	found := d.draft
-
-	return &found, nil
+	return new(d.draft), nil
 }
 
 func (d *heldDraft) Replace(_ context.Context, _ collaboration.Document, version int64, state []byte) (bool, error) {

@@ -11,9 +11,7 @@ import (
 	"halogenhq.dev/halogen/schema"
 )
 
-// postsList returns an Inertia response with the contract's list page of the posts, which the user
-// may create in, with the errors and the head that the framework adds to every page, which the
-// props' type leaves out.
+// The framework adds the errors and the head to every page, which the props' type leaves out.
 func postsList(t *testing.T) *webtest.Response {
 	t.Helper()
 	data, err := os.ReadFile("../../conformance/contract/v1/resources-index-props.json")

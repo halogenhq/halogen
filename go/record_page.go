@@ -68,7 +68,7 @@ func (rp *RecordPage[D, M, U]) Slug(slug string) *RecordPage[D, M, U] {
 // NavigationLabel sets the text of the page's item in the record's
 // sub-navigation, in place of its title: words, or a catalog's label.
 func (rp *RecordPage[D, M, U]) NavigationLabel[T i18n.Words](label T) *RecordPage[D, M, U] {
-	rp.label, rp.labelKey = wordsOf(label)
+	rp.label, rp.labelKey = i18n.WordsOf(label)
 
 	return rp
 }
@@ -166,8 +166,6 @@ func (rp *RecordPage[D, M, U]) HeadingFunc(heading func(user *U, record *M, data
 	return rp
 }
 
-// allowsOn reports whether the user on ctx may open the page on record, as
-// its VisibleFor says.
 func (rp *RecordPage[D, M, U]) allowsOn(ctx context.Context, record any) (bool, error) {
 	if rp.access == nil {
 		return true, nil
@@ -176,15 +174,12 @@ func (rp *RecordPage[D, M, U]) allowsOn(ctx context.Context, record any) (bool, 
 	return isAllowed(rp.access(record.(*M))(ctx, auth.User[U](ctx)))
 }
 
-// recordOf returns the record of the page that ctx's request shows.
 func recordOf[M any](ctx context.Context) *M {
 	record, _ := ctx.Value(bind.RecordOnPage{}).(*M)
 
 	return record
 }
 
-// anyRecordPage is a record page of the model M's resource for the users
-// of type U.
 type anyRecordPage[U auth.Authenticatable] interface {
 	pageSlug() string
 	recordForm() recordForm
@@ -220,13 +215,10 @@ func (rp *RecordPage[D, M, U]) bootFor() error {
 	return errors.Join(problems...)
 }
 
-// showOn renders the page of record, whose version its form carries when
-// the user may submit it.
 func (rp *RecordPage[D, M, U]) showOn(p *Panel[U], r *web.Request, record any) *web.Response {
 	return rp.page.show(p, onRecord(r, record))
 }
 
-// updateOn submits the page's form for record.
 func (rp *RecordPage[D, M, U]) updateOn(p *Panel[U], r *web.Request, record any) *web.Response {
 	if rp.submit == nil {
 		return web.Abort(404)
@@ -235,33 +227,21 @@ func (rp *RecordPage[D, M, U]) updateOn(p *Panel[U], r *web.Request, record any)
 	return rp.page.update(p, onRecord(r, record))
 }
 
-// pageVersions is how a record page's form keeps to its record's version:
-// version returns the version of the record on ctx, which the form carries,
-// and lock reads it again for a save that sends the version sent, as
-// RecordPage's lock does.
 type pageVersions struct {
 	version func(ctx context.Context) (schema.RecordVersion, error)
 	lock    func(r *web.Request, sent string) (*web.Request, error)
-	// inDatabase reports whether the record lives in the database, whose
-	// transaction holds its row's lock until the save ends, rather than in
-	// a store.
+	// A transaction holds the row's lock until the save ends, which a store has none of.
 	inDatabase func(ctx context.Context) bool
 }
 
-// recordInDatabase reports whether the record of the record page that
-// ctx's request shows lives in the database.
 func recordInDatabase(ctx context.Context) bool {
 	return !ctx.Value(recordFrameKey{}).(recordFrame).resource.isStored()
 }
 
-// isStored reports whether a store keeps the resource's records, in place
-// of a model's table.
 func (r *Resource[M, U]) isStored() bool {
 	return r.records != nil
 }
 
-// recordVersionOf returns the version of the record of the record page that
-// ctx's request shows.
 func recordVersionOf[M any](ctx context.Context) (schema.RecordVersion, error) {
 	frame := ctx.Value(recordFrameKey{}).(recordFrame)
 	versioned, ok := frame.resource.(recordLocks)
@@ -272,11 +252,6 @@ func recordVersionOf[M any](ctx context.Context) (schema.RecordVersion, error) {
 	return versioned.recordVersion(ctx, recordOf[M](ctx))
 }
 
-// lock reads the page's record again with its row locked, as a save that
-// came first left it, authorizes it again and compares its version with
-// sent, the version that the page showed: a record that changed since is a
-// *ConflictError with the form's current values, and r carries the record
-// as it is otherwise.
 func (rp *RecordPage[D, M, U]) lock(r *web.Request, sent string) (*web.Request, error) {
 	frame := r.Context().Value(recordFrameKey{}).(recordFrame)
 	versioned, ok := frame.resource.(recordLocks)
@@ -319,13 +294,10 @@ func (rp *RecordPage[D, M, U]) lock(r *web.Request, sent string) (*web.Request, 
 	return nil, &ConflictError{Conflict: schema.Conflict{Theirs: theirs, Version: version}}
 }
 
-// onRecord returns r with record as the record of the page it shows.
 func onRecord(r *web.Request, record any) *web.Request {
 	return r.WithContext(context.WithValue(r.Context(), bind.RecordOnPage{}, record))
 }
 
-// recordFrame is what a record page's request knows of its record: the
-// pages that the record's path leads to and where the page sits.
 type recordFrame struct {
 	resource    anyResource
 	path        string
@@ -335,13 +307,8 @@ type recordFrame struct {
 	badges      *inertia.Prop
 }
 
-// recordFrameKey keeps a record page's frame on its request's context.
 type recordFrameKey struct{}
 
-// recordPage answers the record page at slug of the record whose route key
-// is record, GET or PATCH with update: a 404 for no such page or a record
-// outside the resource's scope, and a 403 for a user whom the resource's
-// policy doesn't let view it.
 func (pg *resourcePages[U]) recordPage(r *web.Request, record, slug string, update bool) *web.Response {
 	if manager := pg.relationPage(slug); manager != nil && !update {
 		return pg.relatedPage(r, manager, record)
@@ -369,7 +336,6 @@ func (pg *resourcePages[U]) recordPage(r *web.Request, record, slug string, upda
 	return page.showOn(pg.panel, r, found)
 }
 
-// recordPageAt returns the resource's record page at slug, or nil.
 func (pg *resourcePages[U]) recordPageAt(slug string) anyRecordPage[U] {
 	for _, page := range pg.recordPages() {
 		if page.pageSlug() == slug {
@@ -380,9 +346,6 @@ func (pg *resourcePages[U]) recordPageAt(slug string) anyRecordPage[U] {
 	return nil
 }
 
-// recordFrame returns the frame of record's page at active, titled title,
-// whose route key is key: its path, its breadcrumbs, the resource's list,
-// the record and the page's own, and the record's sub-navigation.
 func (pg *resourcePages[U]) recordFrame(r *web.Request, record any, key, active, title string) (recordFrame, error) {
 	base := pg.panel.base(r)
 	declared, err := pg.resource.declaredFor(r)
@@ -412,10 +375,7 @@ func (pg *resourcePages[U]) recordFrame(r *web.Request, record any, key, active,
 	return recordFrame{resource: pg.resource, path: path + "/" + active, title: title, breadcrumbs: crumbs, items: items, badges: badges}, nil
 }
 
-// recordPageRoutes registers GET and PATCH {record}/{page}, the record pages
-// of pages' resource, and the download of an export's file, at
-// {exports}/{file}, which shares their shape: exports.show, when download
-// serves one.
+// The download of an export's file, {exports}/{file}, shares the shape of {record}/{page}.
 func (p *Panel[U]) recordPageRoutes(route *routing.Router, pages *resourcePages[U], download web.Handler) {
 	if len(pages.recordPages()) == 0 && pages.relationPage("") == nil {
 		if download != nil {
@@ -444,7 +404,6 @@ func (p *Panel[U]) recordPageRoutes(route *routing.Router, pages *resourcePages[
 	}).Middleware(web.MiddlewareFunc(handlePrecognitiveRequests))
 }
 
-// recordPages returns the record pages of the resource's sub-navigation.
 func (pg *resourcePages[U]) recordPages() []anyRecordPage[U] {
 	return pg.resource.recordPages()
 }

@@ -23,7 +23,6 @@ import (
 	"demo/tests"
 )
 
-// meetup returns the input of a meetup titled Rust Hanoi with speakers.
 func meetup(speakers any) map[string]any {
 	return map[string]any{
 		"title":     "Rust Hanoi",
@@ -33,12 +32,10 @@ func meetup(speakers any) map[string]any {
 	}
 }
 
-// speaker returns the input of a speaker named name.
 func speaker(name string) map[string]any {
 	return map[string]any{"name": name, "topic": "Async Rust", "minutes": 30, "keynote": false}
 }
 
-// errors returns a 422's errors, by field.
 func errors(t *testing.T, response *webtest.Response) map[string][]string {
 	t.Helper()
 	response.AssertUnprocessable()
@@ -48,7 +45,6 @@ func errors(t *testing.T, response *webtest.Response) map[string][]string {
 	}]().Errors
 }
 
-// errorNames returns the fields of a 422's errors, sorted.
 func errorNames(t *testing.T, response *webtest.Response) []string {
 	t.Helper()
 
@@ -176,8 +172,6 @@ func must[T any](value T, err error) T {
 	return value
 }
 
-// portrait uploads a portrait for the field at path of the resource's
-// create form, as browser, and returns its token.
 func portrait(browser *webtest.Client, resource, path string) string {
 	return browser.WithHeader("Accept", "application/json").
 		Upload("/admin/forge/uploads", url.Values{"resource": {resource}, "field": {path}}, webtest.FakeImage("file", "portrait.png", 64, 64)).

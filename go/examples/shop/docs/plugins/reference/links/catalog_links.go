@@ -11,6 +11,7 @@ import (
 	"halogenhq.dev/halogen"
 	"halogenhq.dev/halogen/navigation"
 	"halogenhq.dev/halogen/react"
+	"halogenhq.dev/halogen/schema"
 
 	"shop/models"
 	"shop/policies"
@@ -55,7 +56,7 @@ func (c *CatalogLinks) Register(panel *halogen.Panel[models.User]) {
 		URLFunc(func(ctx context.Context, _ *models.User) (string, error) {
 			return laravel.ServicesOf[*Storefront](ctx).URL, nil
 		}).
-		Icon("store").
+		Icon(schema.IconStore).
 		OpenURLInNewTab()
 	if c.group != "" {
 		storefront.Group(c.group)

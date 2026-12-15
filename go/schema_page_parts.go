@@ -69,8 +69,6 @@ func (pg *Page[D, U]) FooterWidgets(widgets ...WidgetItem) *Page[D, U] {
 	return pg
 }
 
-// bootParts binds the page's header actions, its form's actions and its
-// widgets, and returns their problems.
 func (pg *Page[D, U]) bootParts(form bind.Form) []error {
 	user := reflect.TypeFor[U]()
 	var problems []error
@@ -124,8 +122,6 @@ func (pg *Page[D, U]) bootParts(form bind.Form) []error {
 	return problems
 }
 
-// partRoutes registers the routes of the page's header actions, and with a
-// submit, of its form's actions and its live fields' changes.
 func (pg *Page[D, U]) partRoutes(p *Panel[U], route *routing.Router) {
 	path, name := "/"+pg.path(), dotted(pg.path())
 	route.Post(path+"/actions/{action}", func(r *web.Request) *web.Response {
@@ -141,9 +137,6 @@ func (pg *Page[D, U]) partRoutes(p *Panel[U], route *routing.Router) {
 	route.Post(path+"/form-state", pg.formState).Name(name + ".form-state").Middleware(precognitionThrottle)
 }
 
-// submitter returns the operation of the form for the user on ctx, who may
-// open the page and submit it: a 403 with the denial's message for one who
-// may not.
 func (pg *Page[D, U]) submitter(ctx context.Context) (schema.Operation, error) {
 	if err := pg.allows(ctx); err != nil {
 		return "", err
@@ -159,13 +152,6 @@ func (pg *Page[D, U]) submitter(ctx context.Context) (schema.Operation, error) {
 	return pg.operation(data != nil, true), nil
 }
 
-// formAction runs a form action of the page's form on the server, POST
-// {panel}/{slug}/form-actions/{action}, over the form's state, and answers
-// what it changed, a FormActionResult, as a resource's form does. It runs
-// under the page's ability and the submit's, then the action's own
-// Authorize, and writes nothing of the form. An action that the page
-// doesn't show the user, such as one beside a field hidden from them, is a
-// 404.
 func (pg *Page[D, U]) formAction(p *Panel[U], r *web.Request) *web.Response {
 	operation, err := pg.submitter(r)
 	if err != nil {
@@ -213,10 +199,7 @@ func (pg *Page[D, U]) formAction(p *Panel[U], r *web.Request) *web.Response {
 	return web.JSON(result)
 }
 
-// formState answers POST {panel}/{slug}/form-state, a live field's change,
-// with what its AfterStateUpdated changed in the form, a FormStatePatch,
-// under the page's ability and the submit's. A field without the hook is a
-// 404. The route shares Precognition's throttle.
+// The route shares Precognition's throttle.
 func (pg *Page[D, U]) formState(r *web.Request) *web.Response {
 	operation, err := pg.submitter(r)
 	if err != nil {
@@ -238,8 +221,6 @@ func (pg *Page[D, U]) formState(r *web.Request) *web.Response {
 	return web.JSON(patch)
 }
 
-// reach returns what the user on ctx may read and change of the page's form
-// on operation's page.
 func (pg *Page[D, U]) reach(ctx context.Context, operation schema.Operation) (reach, error) {
 	access, err := bind.ResolveAccess(ctx, pg.inputs)
 	if err != nil {
@@ -249,9 +230,6 @@ func (pg *Page[D, U]) reach(ctx context.Context, operation schema.Operation) (re
 	return reach{inputs: pg.inputs, access: access, operation: operation}, nil
 }
 
-// formActionStates returns what each of the form's actions that run on the
-// server is for the user on operation's page, by name, as a resource's
-// form's are.
 func (pg *Page[D, U]) formActionStates(r *web.Request, operation schema.Operation) (map[string]schema.RecordActionState, error) {
 	states := map[string]schema.RecordActionState{}
 	if operation == schema.OperationView {
@@ -289,10 +267,6 @@ func (pg *Page[D, U]) formActionStates(r *web.Request, operation schema.Operatio
 	return states, nil
 }
 
-// showParts gives page and props what the page shows the user beside its
-// form: its heading, subheading and submit label for them, its header
-// actions and their states, its form's actions' states, and its widgets
-// with the props of their data.
 func (pg *Page[D, U]) showParts(p *Panel[U], r *web.Request, data *D, operation schema.Operation, props *pages.PagesShow) (inertia.Props, error) {
 	user, page := auth.User[U](r), &props.Page
 	if pg.heading != nil {

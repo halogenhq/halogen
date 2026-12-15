@@ -9,6 +9,7 @@ import (
 	"go.laravel.com/model"
 
 	"halogenhq.dev/halogen/action"
+	"halogenhq.dev/halogen/schema"
 
 	"shop/models"
 	"shop/policies"
@@ -24,7 +25,7 @@ type Selection struct {
 
 // Definition receives route keys from the products table.
 func (CopyCategoryToSelected) Definition(d *action.Definition[models.Product, Selection]) *action.Definition[models.Product, Selection] {
-	return d.Label("Copy category to selected").Icon("folder-input").RequiresConfirmation().
+	return d.Label("Copy category to selected").Icon(schema.IconFolderInput).RequiresConfirmation().
 		AccessSelectedRecords(func(in *Selection) *[]string { return &in.Products })
 }
 

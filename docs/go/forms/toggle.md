@@ -77,7 +77,7 @@ These options change how the switch looks. They don't change the value that the 
 
 ### Active icon [#on_icon]
 
-`OnIcon` draws the icon in the switch's thumb while the switch is on. An icon is a name from the contract's icon set, such as `"star"`.
+`OnIcon` draws the icon in the switch's thumb while the switch is on. Pass one of the [built-in icons](../panels/icons.md#built-in-names), such as `schema.IconStar`, or a custom one.
 
 [`Toggle.OnIcon` on pkg.go.dev](https://pkg.go.dev/halogenhq.dev/halogen/form#Toggle.OnIcon)
 

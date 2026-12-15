@@ -6,6 +6,7 @@ package plugins
 import (
 	"halogenhq.dev/halogen"
 	"halogenhq.dev/halogen/navigation"
+	"halogenhq.dev/halogen/schema"
 
 	"shop/models"
 )
@@ -20,10 +21,10 @@ func (SupplierCatalog) Schema() int { return 1 }
 
 func (SupplierCatalog) Register(panel *halogen.Panel[models.User]) {
 	panel.
-		NavigationGroups(navigation.NewGroup("Catalog").Icon("package")).
+		NavigationGroups(navigation.NewGroup("Catalog").Icon(schema.IconPackage)).
 		NavigationItems(navigation.NewItem[models.User]("Supplier catalog").
 			URL("https://supplier.example/catalog").
-			Icon("truck").
+			Icon(schema.IconTruck).
 			Group("Catalog").
 			OpenURLInNewTab()).
 		ContentSecurityPolicy(halogen.DirectiveImgSrc, "https://images.supplier.example")

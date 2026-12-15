@@ -38,7 +38,6 @@ func DeleteAgendaItem(item *models.AgendaItem) auth.Ability[models.User] {
 	}
 }
 
-// programmes allows the editors, and denies the rest.
 func programmes(_ context.Context, user *models.User) error {
 	if user.Role.CanEdit() {
 		return nil

@@ -23,14 +23,12 @@ type LinksOverview struct {
 	Kept      int    `json:"kept"`
 }
 
-// checkLinkPage is where a link leads, for the staff who answer a reader
-// whose link no longer works: the header's Check a link takes the link as
-// the reader pasted it.
+// For the staff who answer a reader whose link no longer works, as the reader pasted it.
 func checkLinkPage[U User]() *halogen.Page[LinksOverview, U] {
 	return halogen.NewPage[LinksOverview, U]("Check a link", ViewAny[U]).
 		AccessAbility("RedirectPolicy::view_any").
 		Slug("check-link").
-		NavigationIcon("search").
+		NavigationIcon(schema.IconSearch).
 		Form(func(o *LinksOverview) *form.Form {
 			return form.New(
 				entries.NewTextEntry(&o.PostLinks).Label("Post links"),
@@ -60,7 +58,7 @@ type CheckLink[U User] struct{}
 // Definition asks for the link as the reader sent it.
 func (CheckLink[U]) Definition(d *action.Definition[struct{}, CheckLinkInput]) *action.Definition[struct{}, CheckLinkInput] {
 	return d.Label("Check a link").
-		Icon("search").
+		Icon(schema.IconSearch).
 		ModalDescription("Paste the link that the reader sent, such as https://theforge.example/posts/a-headline.").
 		ModalSubmitActionLabel("Check").
 		Schema(func(i *CheckLinkInput) []form.Component {
@@ -111,7 +109,6 @@ func PathOf(link string) string {
 	return path
 }
 
-// configOf returns the plugin's settings that the application installed.
 func configOf(ctx context.Context) *Config {
 	return laravel.ServicesOf[*Config](ctx)
 }

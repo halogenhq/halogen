@@ -13,8 +13,6 @@ import (
 	"halogenhq.dev/halogen/tenancy"
 )
 
-// billingSlug is the billing route's path segment under a tenant unless
-// TenantBillingRouteSlug sets another.
 const billingSlug = "billing"
 
 // TenantBillingProvider gives the tenants billing through the host's
@@ -66,7 +64,6 @@ func (p *Panel[U]) RequiresTenantSubscription() *Panel[U] {
 	return p
 }
 
-// billingSlug returns the billing route's path segment under a tenant.
 func (p *Panel[U]) billingSlug() string {
 	if p.tenantOptions.billingSlug != "" {
 		return p.tenantOptions.billingSlug
@@ -75,14 +72,9 @@ func (p *Panel[U]) billingSlug() string {
 	return billingSlug
 }
 
-// tenantBilling is a panel's billing provider, its tenants' type erased: it
-// reads the tenant that identifyTenant found.
 type tenantBilling interface {
-	// model returns the provider's tenants' model.
 	model() reflect.Type
-	// billing answers the billing page of r's tenant.
 	billing(r *web.Request) *web.Response
-	// isSubscribed reports whether ctx's tenant is subscribed.
 	isSubscribed(ctx context.Context) (bool, error)
 }
 
@@ -94,8 +86,6 @@ func (b providedBilling[T]) model() reflect.Type {
 	return reflect.TypeFor[T]()
 }
 
-// record returns the tenant that ctx's request found, or a 404 outside a
-// tenant of the type T.
 func (b providedBilling[T]) record(ctx context.Context) (*T, error) {
 	current, _ := tenantOf(ctx)
 	record, ok := current.Record.(*T)
@@ -124,10 +114,7 @@ func (b providedBilling[T]) isSubscribed(ctx context.Context) (bool, error) {
 	return b.provider.IsSubscribed(ctx, record)
 }
 
-// showBilling answers the tenant's billing page, GET
-// {panel}/{tenant}/billing: the provider's response, and for an Inertia
-// visit that it redirects, the same place through a full page load, since a
-// provider's portal is no page of the panel.
+// A provider's portal is no page of the panel, so an Inertia visit loads it in full.
 func (p *Panel[U]) showBilling(r *web.Request) *web.Response {
 	res := p.tenantOptions.billing.billing(r)
 	location := res.Header.Get("Location")
@@ -138,12 +125,7 @@ func (p *Panel[U]) showBilling(r *web.Request) *web.Response {
 	return res
 }
 
-// subscriptionGate returns the middleware that keeps a tenant whose
-// subscription the billing provider doesn't confirm out of a route that
-// needs one, when required reports that r's does: the request never reaches
-// its handler, so a write runs nothing. A request that expects JSON gets a
-// 402, and any other a 303 to the tenant's billing page with a warning toast
-// that says why. Without a billing provider, it lets every request through.
+// Without a billing provider it lets every request through.
 func (p *Panel[U]) subscriptionGate(required func(r *web.Request) bool) web.Middleware {
 	return web.MiddlewareFunc(func(r *web.Request, next web.Next) *web.Response {
 		billing := p.tenantOptions.billing
@@ -174,9 +156,7 @@ func (p *Panel[U]) subscriptionGate(required func(r *web.Request) bool) web.Midd
 	})
 }
 
-// requiresSubscription reports whether a resource or a page whose own
-// requirement is own, nil to follow the panel's, needs the tenant's
-// subscription.
+// A nil own follows the panel's.
 func (p *Panel[U]) requiresSubscription(own *bool) bool {
 	if own != nil {
 		return *own
@@ -185,15 +165,11 @@ func (p *Panel[U]) requiresSubscription(own *bool) bool {
 	return p.tenantOptions.requires
 }
 
-// panelGate returns the middleware of the routes that need the tenant's
-// subscription in a panel that requires one, such as the dashboard's.
 func (p *Panel[U]) panelGate() web.Middleware {
 	return p.subscriptionGate(func(*web.Request) bool { return p.tenantOptions.requires })
 }
 
-// pageGate returns the middleware of page's routes, which need the tenant's
-// subscription when the page requires it, or the panel does and the page
-// doesn't say otherwise. The tenant's profile stays open.
+// The tenant's profile stays open.
 func (p *Panel[U]) pageGate(page any) web.Middleware {
 	own := subscriptionOf(page)
 	return p.subscriptionGate(func(*web.Request) bool {
@@ -201,14 +177,7 @@ func (p *Panel[U]) pageGate(page any) web.Middleware {
 	})
 }
 
-// resourceGate returns the middleware of resource's routes, which need the
-// tenant's subscription when any resource that the route reaches requires
-// it: the resource, its parent's when nested, the nested resource whose
-// create or View page the route answers under the resource's record, the
-// related resource of the relation manager that the route's {relation}
-// names, and on the routes of its form's fields, {field}, the related
-// resources of its relationships, whose records their options and option
-// forms read and write.
+// A route needs the subscription when any resource that it reaches does: a parent, a nested or a related one.
 func (p *Panel[U]) resourceGate(resource resourceFor[U]) web.Middleware {
 	return p.subscriptionGate(func(r *web.Request) bool {
 		reached := []anyResource{resource}
@@ -248,9 +217,7 @@ func (p *Panel[U]) resourceGate(resource resourceFor[U]) web.Middleware {
 	})
 }
 
-// subscriptionOf returns what a resource or a page says of the tenant's
-// subscription: true with RequiresTenantSubscription, false with
-// WithoutTenantSubscription, and nil to follow the panel.
+// Nil follows the panel.
 func subscriptionOf(item any) *bool {
 	if subscribing, ok := item.(subscriptionHolder); ok {
 		return subscribing.tenantSubscription()
@@ -259,8 +226,6 @@ func subscriptionOf(item any) *bool {
 	return nil
 }
 
-// subscriptionHolder is a resource or a page that says whether it needs the
-// tenant's subscription.
 type subscriptionHolder interface {
 	tenantSubscription() *bool
 }

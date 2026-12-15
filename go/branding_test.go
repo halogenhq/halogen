@@ -13,7 +13,7 @@ import (
 	"halogenhq.dev/halogen/schema"
 )
 
-// brandedClient returns a guest's client of a panel with branding.
+// A guest's client, whose login page shows the brand.
 func brandedClient(t *testing.T, brand func(panel *halogen.Panel[user]) *halogen.Panel[user]) *laraveltest.Client {
 	t.Helper()
 	renderer := halogentest.NewFixtureRenderer()

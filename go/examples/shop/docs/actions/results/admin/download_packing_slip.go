@@ -9,6 +9,7 @@ import (
 	"go.laravel.com/model"
 
 	"halogenhq.dev/halogen/action"
+	"halogenhq.dev/halogen/schema"
 
 	"shop/models"
 )
@@ -17,7 +18,7 @@ import (
 type DownloadPackingSlip struct{}
 
 func (DownloadPackingSlip) Definition(d *action.Definition[models.Order, struct{}]) *action.Definition[models.Order, struct{}] {
-	return d.Label("Packing slip").Icon("download").Downloads()
+	return d.Label("Packing slip").Icon(schema.IconDownload).Downloads()
 }
 
 func (DownloadPackingSlip) Authorize(context.Context, *models.User, *models.Order) error {

@@ -18,7 +18,6 @@ func init() {
 	})
 }
 
-// feature is a post with its files: a cover and a gallery of images.
 type feature struct {
 	ID      int64             `json:"id"`
 	Title   string            `json:"title"`

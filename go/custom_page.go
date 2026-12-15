@@ -112,13 +112,10 @@ type CustomPage[U auth.Authenticatable] struct {
 	bound           []bind.ActionItem
 	handlers        []pageHandler[U]
 	problems        []error
-	// subscription is whether the page needs the tenant's subscription,
-	// nil to follow the panel.
+	// Nil follows the panel.
 	subscription *bool
 }
 
-// pageHandler is a handler of a custom page: its name, and its run for the
-// request's user, which validates the request's input.
 type pageHandler[U any] struct {
 	name string
 	run  func(r *web.Request, user *U) (any, error)
@@ -128,7 +125,7 @@ type pageHandler[U any] struct {
 // panel's CustomPages registers, with its setters for the panel's sidebar
 // and the page's header:
 //
-//	halogen.NewCustomPage(CalendarPage{}).NavigationIcon("calendar").NavigationGroup("Events")
+//	halogen.NewCustomPage(CalendarPage{}).NavigationIcon(schema.IconCalendar).NavigationGroup("Events")
 func NewCustomPage[U auth.Authenticatable, P, Q any](page CustomPageDefinition[U, P, Q]) *CustomPage[U] {
 	c := &CustomPage[U]{
 		component:    page.Component(),
@@ -159,7 +156,7 @@ func NewCustomPage[U auth.Authenticatable, P, Q any](page CustomPageDefinition[U
 // panel, in place of the page's Title: words, or a catalog's label, which
 // reads in the request's locale.
 func (c *CustomPage[U]) Title[T i18n.Words](title T) *CustomPage[U] {
-	c.title = wordsFunc(title)
+	c.title = i18n.LabelOf(title).Message
 
 	return c
 }
@@ -167,19 +164,9 @@ func (c *CustomPage[U]) Title[T i18n.Words](title T) *CustomPage[U] {
 // NavigationLabel sets the label of the page's item in the sidebar, its
 // title unless set: words, or a catalog's label.
 func (c *CustomPage[U]) NavigationLabel[T i18n.Words](label T) *CustomPage[U] {
-	c.navigationLabel = wordsFunc(label)
+	c.navigationLabel = i18n.LabelOf(label).Message
 
 	return c
-}
-
-// wordsFunc returns the function that reads words in a request's locale.
-func wordsFunc[T i18n.Words](words T) func(ctx context.Context) string {
-	if label, ok := any(words).(i18n.Label); ok {
-		return label.Message
-	}
-	text := any(words).(string)
-
-	return func(context.Context) string { return text }
 }
 
 // Cluster puts the page in cl, under its path, as website/redirect-check,
@@ -255,7 +242,6 @@ func (c *CustomPage[U]) HeaderActions(items ...action.Item) *CustomPage[U] {
 	return c
 }
 
-// handlerAuthorizer is a custom page's handler that says who may run it.
 type handlerAuthorizer[U auth.Authenticatable] interface {
 	Authorize(ctx context.Context, user *U) error
 }
@@ -325,8 +311,6 @@ func (p *Panel[U]) CustomPages(pages ...*CustomPage[U]) *Panel[U] {
 	return p
 }
 
-// boot binds the page's header actions for the user type U, and returns
-// every problem of the page.
 func (c *CustomPage[U]) boot() []error {
 	problems := slices.Clone(c.problems)
 	if slices.ContainsFunc(strings.Split(c.slug, "/"), func(segment string) bool { return !names.IsKebab(segment) }) {
@@ -344,10 +328,6 @@ func (c *CustomPage[U]) boot() []error {
 	return append(problems, actionProblems...)
 }
 
-// bindHeaderActions binds items, the header actions of a custom page, a
-// schema page or a dashboard, for the user type user, and refuses an action
-// that isn't a page's or that the header holds twice, and key bindings that
-// clash.
 func bindHeaderActions(items []action.Item, user reflect.Type) ([]bind.ActionItem, []error) {
 	var bound []bind.ActionItem
 	var problems []error
@@ -379,9 +359,6 @@ func bindHeaderActions(items []action.Item, user reflect.Type) ([]bind.ActionIte
 	return bound, append(problems, keyBindingClashes("header", header, nil)...)
 }
 
-// navigationEntry returns the page's item in the sidebar of the panel whose
-// pages are under base, for the user on ctx, and false when the sidebar
-// leaves it out or the user may not open the page.
 func (c *CustomPage[U]) navigationEntry(ctx context.Context, base string) (navigationEntry, bool, error) {
 	if c.navigation.hidden {
 		return navigationEntry{}, false, nil
@@ -409,8 +386,6 @@ func (c *CustomPage[U]) sidebarPlace() (name string, group i18n.Label) {
 	return "the " + c.slug + " page", c.navigation.group
 }
 
-// navigationBadge returns the badge of the page's item for the user on ctx,
-// with the item's URL under base, or nil.
 func (c *CustomPage[U]) navigationBadge(ctx context.Context, base string) (string, *schema.NavigationBadge, error) {
 	if c.badge == nil || c.navigation.hidden {
 		return "", nil, nil
@@ -425,9 +400,6 @@ func (c *CustomPage[U]) navigationBadge(ctx context.Context, base string) (strin
 	return base + "/" + c.slug, badge, err
 }
 
-// routes registers the page's routes, named halogen.<panel>.<slug>.<verb>:
-// show, actions for its header actions' runs, and handlers for its
-// handlers.
 func (c *CustomPage[U]) routes(p *Panel[U], route *routing.Router) {
 	route.Prefix("/" + c.slug).Name(dotted(c.slug) + ".").Group(func(route *routing.Router) {
 		route.Get("/", func(r *web.Request) *web.Response { return c.show(p, r) }).Name("show")
@@ -439,10 +411,6 @@ func (c *CustomPage[U]) routes(p *Panel[U], route *routing.Router) {
 	})
 }
 
-// show renders the page under its Authorize: its component with its title,
-// its content's width, the header actions that the user may see and the
-// props that the page gives the user for the query string, which a partial
-// reload of props asks for alone.
 func (c *CustomPage[U]) show(p *Panel[U], r *web.Request) *web.Response {
 	user := auth.User[U](r)
 	if err := c.authorize(r, user); err != nil {
@@ -476,8 +444,6 @@ func (c *CustomPage[U]) show(p *Panel[U], r *web.Request) *web.Response {
 	return inertia.RenderPage(page)
 }
 
-// headerActionStates returns what each of a page's header actions, bound,
-// is for the user, by name.
 func headerActionStates[U auth.Authenticatable](p *Panel[U], r *web.Request, bound []bind.ActionItem) (map[string]schema.RecordActionState, error) {
 	pages := &resourcePages[U]{panel: p}
 	states := map[string]schema.RecordActionState{}
@@ -494,14 +460,6 @@ func headerActionStates[U auth.Authenticatable](p *Panel[U], r *web.Request, bou
 	return states, nil
 }
 
-// runAction runs a header action, POST actions/{action}, with the modal's
-// input as the body, under the page's Authorize and the action's own, in a
-// transaction when the panel runs its writes in one, then shows its toast
-// and goes where it leads, or back. A precognitive run validates the modal's
-// input and runs nothing. An action that the page doesn't have is a 404,
-// one that the page doesn't offer the user a 403, invalid input a 422 and a
-// run over the action's rate limit a 429; any other error of the action's
-// own that the user caused shows as a danger toast.
 func (c *CustomPage[U]) runAction(p *Panel[U], r *web.Request) *web.Response {
 	if err := c.authorize(r, auth.User[U](r)); err != nil {
 		return web.Fail(err)
@@ -510,8 +468,6 @@ func (c *CustomPage[U]) runAction(p *Panel[U], r *web.Request) *web.Response {
 	return runHeaderAction(p, r, c.bound, c.slug)
 }
 
-// runHeaderAction runs the header action of bound that the path names, on
-// the page at slug, whose access the caller checked.
 func runHeaderAction[U auth.Authenticatable](p *Panel[U], r *web.Request, bound []bind.ActionItem, slug string) *web.Response {
 	action, ok := findAction(bound, r.PathValue("action"))
 	if !ok {
@@ -550,10 +506,6 @@ func runHeaderAction[U auth.Authenticatable](p *Panel[U], r *web.Request, bound 
 	return p.respond(r, result)
 }
 
-// handle runs the handler that the path names for the user, under the
-// page's Authorize, in a transaction when the panel runs its writes in one,
-// and answers its output as JSON. A name that the page has no handler of is
-// a 404.
 func (c *CustomPage[U]) handle(p *Panel[U], r *web.Request) *web.Response {
 	index := slices.IndexFunc(c.handlers, func(handler pageHandler[U]) bool { return handler.name == r.PathValue("handler") })
 	if index < 0 {
@@ -576,8 +528,6 @@ func (c *CustomPage[U]) handle(p *Panel[U], r *web.Request) *web.Response {
 	return web.JSON(output)
 }
 
-// inPanelTransaction runs run in a database transaction when the panel runs
-// its writes in one.
 func inPanelTransaction[U auth.Authenticatable](p *Panel[U], r *web.Request, run func(r *web.Request) error) error {
 	if !p.databaseTransactions {
 		return run(r)

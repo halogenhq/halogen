@@ -8,8 +8,7 @@ import (
 	"go.laravel.com/schema"
 )
 
-// indexTheOrderLookups indexes the orders' member, whom an order's team
-// looks up, and the categories' position, which sorts their list.
+// An order's team looks up its member, and the categories' list sorts by their position.
 var indexTheOrderLookups = db.Migration{
 	Name: "2026_12_10_019000_index_the_order_lookups",
 	Run: func(ctx context.Context) error {

@@ -26,9 +26,7 @@ func (r *Resource[M, U]) scopedKeys(ctx context.Context, column string) any {
 	return r.scoped(ctx).Select(column)
 }
 
-// The palette and the Activity page both read nested records without a
-// parent in the request URL. Scope the parents before taking a page and
-// check their View policy before returning any child.
+// No URL names the parent here, so the parents' scope and View policy are checked before any child is returned.
 func (r *Resource[M, U]) underParents(ctx context.Context, q *model.Builder[M]) *model.Builder[M] {
 	if r.nested != nil {
 		q = q.WhereIn(r.search.parent.ForeignKey, r.nested.parent.scopedKeys(ctx, r.search.parent.OwnerKey)).With(r.search.parent.Name)
@@ -85,7 +83,7 @@ type panelActivity[U auth.Authenticatable] struct {
 // ActivityLog records the panel's writes and shows their timelines on View pages.
 func (p *Panel[U]) ActivityLog(log ActivityLog[U]) *Panel[U] {
 	p.checks.sets("ActivityLog")
-	p.activity.log = optional(log)
+	p.activity.log = storeOrNone(log)
 	return p
 }
 
@@ -135,7 +133,6 @@ type ActivityResource struct {
 	Schema func(ctx context.Context) (schema.Resource, func(schema.ResourceRecord), error)
 }
 
-// activityResourceOf returns resource as the activity log reads it.
 func activityResourceOf(resource anyResource) ActivityResource {
 	return ActivityResource{
 		Labels:           resource.Labels(),
@@ -204,7 +201,6 @@ func ActivityURL(ctx context.Context, actors ...auth.Authenticatable) (string, e
 	return withActors(location, actors), err
 }
 
-// withActors returns location, an Activity page's URL, filtered by actors.
 func withActors(location string, actors []auth.Authenticatable) string {
 	for i, actor := range actors {
 		if i == 0 {
@@ -259,10 +255,8 @@ func ActivityResourceSlug(slug string) string {
 	return slug[strings.LastIndexByte(slug, '/')+1:]
 }
 
-// hasActivityLog reports whether this resource participates in the log.
 func (r *Resource[M, U]) hasActivityLog() bool { return !r.withoutActivityLog }
 
-// authorizeActivity checks the optional timeline policy after View has passed.
 func (r *Resource[M, U]) authorizeActivity(ctx context.Context, record any) error {
 	if r.policy.ViewActivity == nil {
 		return nil
@@ -270,7 +264,6 @@ func (r *Resource[M, U]) authorizeActivity(ctx context.Context, record any) erro
 	return auth.Authorize(ctx, r.policy.ViewActivity(record.(*M)))
 }
 
-// activitySchema returns the viewer's form and the narrowing to apply to both sides of a change.
 func (r *Resource[M, U]) activitySchema(ctx context.Context) (schema.Resource, func(schema.ResourceRecord), error) {
 	access, err := r.fieldAccess(ctx)
 	if err != nil {
@@ -292,8 +285,7 @@ type ActivityReach struct {
 	Gone bool
 }
 
-// activityReach omits live records outside the scope or View policy.
-// Only deleted records fall back to the tenant recorded at write time.
+// Only a deleted record falls back to the tenant recorded at write time.
 func (r *Resource[M, U]) activityReach(ctx context.Context, keys []string) (map[string]ActivityReach, error) {
 	rows, err := r.underParents(ctx, r.scoped(ctx)).WhereIn(r.keyColumn, keys).Get(ctx)
 	if err != nil {

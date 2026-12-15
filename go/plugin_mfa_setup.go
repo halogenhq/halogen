@@ -28,9 +28,6 @@ func (p *Panel[U]) profileFactors(r *web.Request, props *pages.PagesShow) error 
 	return err
 }
 
-// factorState returns what the user's profile and the set-up page show of
-// their second factors, the host's and the plugins' own providers among
-// them.
 func (p *Panel[U]) factorState(ctx context.Context, user *U) (schema.MultiFactorAuthenticationState, error) {
 	state := p.factors.State(user)
 	providers, err := p.factorStates(ctx, user)

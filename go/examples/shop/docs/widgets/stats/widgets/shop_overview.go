@@ -44,8 +44,8 @@ func (ShopOverview) Content(ctx context.Context, c *widgets.Context[models.User,
 	}
 
 	return widgets.NewStatsOverview(
-		revenueStat.Money("USD").Icon("dollar-sign").ChartColor(schema.ColorSuccess).Chart(revenue...),
-		ordersStat.Icon("shopping-cart"),
+		revenueStat.Money("USD").Icon(schema.IconDollarSign).ChartColor(schema.ColorSuccess).Chart(revenue...),
+		ordersStat.Icon(schema.IconShoppingCart),
 	), nil
 }
 

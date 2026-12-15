@@ -23,7 +23,6 @@ var lastNames = []string{
 	"Ly", "Tan", "Lim", "Wong", "Singh", "Kumar", "Silva", "Garcia", "Muller", "Smith",
 }
 
-// issue is an issue of the seed: its subject, preheader and editor's note.
 type issue struct {
 	subject   string
 	preheader string
@@ -39,7 +38,7 @@ var issues = []issue{
 	{"The year in review", "Our best stories of the year", "A draft of the year's last issue."},
 }
 
-// anvilIssues are The Anvil's issues, numbered from 1 as The Forge's are.
+// Numbered from 1, as The Forge's are.
 var anvilIssues = []issue{
 	{
 		"Rust on the ESP32", "Plus: six RISC-V boards on our bench",
@@ -48,10 +47,8 @@ var anvilIssues = []issue{
 	{"Firmware that updates itself", "Over the air, and back again", "A draft of our second issue."},
 }
 
-// launchYear is when The Forge's first readers joined, in its launch year,
-// 2024, at the edges of the year in Hanoi, which a year's filter in the
-// panel's zone and one in UTC count apart: 14 as the year began, 14 in its
-// last minute and 7 as 2025 began. The rest joined over the last year.
+// The Forge's first readers joined at the edges of 2024 in Hanoi, which a filter in the panel's zone and one in UTC
+// count apart: 14 as the year began, 14 in its last minute and 7 as 2025 began.
 var launchYear = func() []time.Time {
 	hanoi := time.FixedZone("Asia/Ho_Chi_Minh", 7*60*60)
 	var joined []time.Time
@@ -71,12 +68,7 @@ var launchYear = func() []time.Time {
 	return joined
 }()
 
-// audience seeds the audience desk: The Forge's 500 subscribers across
-// statuses, editions and languages, the first of them from its launch year,
-// six issues of its newsletter (four sent, one scheduled, one draft), the
-// editors' thread on the scheduled one, and the publication's settings; then
-// The Anvil's 60 readers, whose addresses also read The Forge, and its two
-// issues, one sent and one draft.
+// The Anvil's readers also read The Forge, under the same addresses.
 func audience(ctx context.Context) error {
 	forge, err := title(ctx, "forge")
 	if err != nil {
@@ -175,8 +167,6 @@ func audience(ctx context.Context) error {
 	return model.Create(ctx, &settings)
 }
 
-// planningThread seeds the editors' thread on the next issue, which leads
-// with the Hanoi meetup.
 func planningThread(ctx context.Context, next *models.Issue) error {
 	admin, err := member(ctx, "test@example.com")
 	if err != nil {
@@ -200,9 +190,7 @@ func planningThread(ctx context.Context, next *models.Issue) error {
 	return err
 }
 
-// subscribers returns count readers of a title: most are subscribed, the
-// rest pending, unsubscribed or bounced, and they joined over the last year,
-// the newest last.
+// Most are subscribed, and the newest are last.
 func subscribers(ctx context.Context, publication int64, count int) []models.Subscriber {
 	rows := make([]models.Subscriber, count)
 	for index := range rows {
@@ -255,7 +243,6 @@ func subscribers(ctx context.Context, publication int64, count int) []models.Sub
 	return rows
 }
 
-// sections returns an issue's blocks: a heading, two stories and a sponsor.
 func sections(subject string) []models.IssueSection {
 	return []models.IssueSection{
 		{Type: models.IssueSectionHeading, Data: models.HeadingBlock{Content: subject}},

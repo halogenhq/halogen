@@ -9,6 +9,7 @@ import (
 	"go.laravel.com/auth"
 
 	"halogenhq.dev/halogen"
+	"halogenhq.dev/halogen/schema"
 	halogenwidgets "halogenhq.dev/halogen/widgets"
 
 	"shop/admin/widgets"
@@ -30,7 +31,7 @@ func ReadReports() auth.Ability[models.User] {
 func ReportsDashboard() *halogen.Dashboard[models.User, struct{}] {
 	return halogen.NewDashboard[models.User, struct{}]("reports").
 		Title("Reports").
-		NavigationIcon("chart-line").
+		NavigationIcon(schema.IconChartLine).
 		NavigationGroup("Sales").
 		NavigationSort(3).
 		VisibleFor(ReadReports).

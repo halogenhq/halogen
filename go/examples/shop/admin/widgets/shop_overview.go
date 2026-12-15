@@ -21,6 +21,8 @@ import (
 // Cancelled orders count for none of them.
 type ShopOverview struct{}
 
+// Content reads each stat's figure and its sparkline apart: the sparkline is
+// the trend's days, the figure the whole 30 days.
 func (ShopOverview) Content(ctx context.Context, c *widgets.Context[models.User, struct{}]) (*widgets.StatsOverview, error) {
 	paid := c.Scope(model.Query[models.Order]()).WhereNe("status", models.OrderStatusCancelled)
 	customers := c.Scope(model.Query[models.Customer]())
@@ -60,20 +62,18 @@ func (ShopOverview) Content(ctx context.Context, c *widgets.Context[models.User,
 	}
 
 	return widgets.NewStatsOverview(
-		revenueStat.Money("USD").Icon("dollar-sign").ChartColor(schema.ColorSuccess).Chart(points(revenue)...),
-		ordersStat.Icon("shopping-cart").ChartColor(schema.ColorPrimary).Chart(points(orders)...),
-		customersStat.Icon("user-plus").ChartColor(schema.ColorInfo).Chart(points(signups)...),
-		averageStat.Money("USD").Icon("receipt").ChartColor(schema.ColorWarning).Chart(points(average)...),
+		revenueStat.Money("USD").Icon(schema.IconDollarSign).ChartColor(schema.ColorSuccess).Chart(points(revenue)...),
+		ordersStat.Icon(schema.IconShoppingCart).ChartColor(schema.ColorPrimary).Chart(points(orders)...),
+		customersStat.Icon(schema.IconUserPlus).ChartColor(schema.ColorInfo).Chart(points(signups)...),
+		averageStat.Money("USD").Icon(schema.IconReceipt).ChartColor(schema.ColorWarning).Chart(points(average)...),
 	), nil
 }
 
-// lastMonth returns the trend of query's rows by date on each of the last 30
-// days, the sparkline of a stat.
+// The sparkline of a stat.
 func lastMonth[M any](query *model.Builder[M], date func(m *M) *time.Time) *widgets.Trend[M] {
 	return widgets.NewTrend(query, date).Per(schema.IntervalDay).Last(30)
 }
 
-// points returns the trend's values, in order.
 func points(days []widgets.TrendValue) []float64 {
 	values := make([]float64, len(days))
 	for i, day := range days {
@@ -83,14 +83,10 @@ func points(days []widgets.TrendValue) []float64 {
 	return values
 }
 
-// placedAt is when an order was placed, which the overview's windows and
-// trends read.
 func placedAt(o *models.Order) *time.Time { return &o.PlacedAt }
 
-// total is what the customer paid for an order.
 func total(o *models.Order) *numeric.Decimal { return &o.Total }
 
-// joinedAt is when a customer first ordered from the shop.
 func joinedAt(c *models.Customer) *time.Time { return &c.CreatedAt }
 
 //#endregion tutorial/dashboard/1

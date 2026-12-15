@@ -94,8 +94,6 @@ func (p *Panel[U]) Plugins(plugins ...Plugin[U]) *Panel[U] {
 	return p
 }
 
-// install installs plugin, unless another plugin has its ID or it was built
-// for another schema version, and notes what it adds as its.
 func (p *Panel[U]) install(plugin Plugin[U]) {
 	id, name := plugin.ID(), reflect.TypeOf(plugin).String()
 	for _, other := range p.checks.plugins {
@@ -148,8 +146,6 @@ func (p *Panel[U]) PluginIDs() []string {
 	return ids
 }
 
-// pluginValues returns the values of the panel's plugins, in the order they
-// were added.
 func (p *Panel[U]) pluginValues() []any {
 	values := make([]any, 0, len(p.checks.plugins))
 	for _, plugin := range p.checks.plugins {
@@ -159,7 +155,6 @@ func (p *Panel[U]) pluginValues() []any {
 	return values
 }
 
-// pluginIn returns the first of values that is a P.
 func pluginIn[P any](values []any) (P, bool) {
 	for _, value := range values {
 		if plugin, ok := value.(P); ok {

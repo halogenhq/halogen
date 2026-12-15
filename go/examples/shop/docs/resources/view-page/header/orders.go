@@ -11,6 +11,7 @@ import (
 	"halogenhq.dev/halogen"
 	"halogenhq.dev/halogen/action"
 	"halogenhq.dev/halogen/form"
+	"halogenhq.dev/halogen/schema"
 	"halogenhq.dev/halogen/table"
 
 	"shop/models"
@@ -40,7 +41,7 @@ func Orders() *halogen.Resource[models.Order, models.User] {
 // for printing.
 func packingSlip() *action.URLAction[models.Order] {
 	return action.NewURLAction[models.Order]("Packing slip").
-		Icon("printer").
+		Icon(schema.IconPrinter).
 		URLFunc(func(_ context.Context, o *models.Order) (string, error) {
 			return fmt.Sprintf("/orders/%s/packing-slip", o.Number), nil
 		}).

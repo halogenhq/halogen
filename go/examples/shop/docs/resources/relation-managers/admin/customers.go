@@ -17,7 +17,7 @@ import (
 func OrdersManager() *halogen.RelationManager[models.Customer, models.Order, models.User] {
 	return halogen.NewRelationManager[models.User](func(c *models.Customer) *[]models.Order { return &c.Orders }).
 		RecordTitleAttribute(func(o *models.Order) *string { return &o.Number }).
-		Icon("shopping-cart").
+		Icon(schema.IconShoppingCart).
 		Form(func(o *models.Order) *form.Form {
 			return form.New(
 				form.NewTextInput(&o.Number).Prefix("#").Required().MaxLength(20).Unique(),

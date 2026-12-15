@@ -30,8 +30,7 @@ import (
 	"redirects"
 )
 
-// user is the tests' user: the editor, 1, keeps the links, the viewer, 2,
-// reads them, and the writer, 3, has no need of them.
+// The editor, 1, keeps the links, the viewer, 2, reads them, and the writer, 3, has no need of them.
 type user struct{ ID int64 }
 
 func (u user) AuthIdentifier() string  { return strconv.FormatInt(u.ID, 10) }
@@ -42,7 +41,6 @@ func (u user) CanReadLinks() bool      { return u.ID <= 2 }
 
 var editor, viewer, writer = &user{ID: 1}, &user{ID: 2}, &user{ID: 3}
 
-// post is a post of the tests' website, as a host's.
 type post struct {
 	ID        int64     `json:"id"`
 	Title     string    `json:"title"`
@@ -51,7 +49,6 @@ type post struct {
 	UpdatedAt time.Time `json:"updated_at"`
 }
 
-// links serves each post at the slug of its title.
 type links struct{}
 
 func (links) TitleField() string       { return "title" }
@@ -60,8 +57,6 @@ func (links) Slugs(ctx context.Context) ([]string, error) {
 	return model.Query[post]().Pluck[string](ctx, "slug")
 }
 
-// posts is the host's resource of its posts, whose renames the plugin
-// follows, which every user writes.
 func posts() *halogen.Resource[post, user] {
 	allow := func() auth.Ability[user] { return func(context.Context, *user) error { return nil } }
 	each := func(*post) auth.Ability[user] { return allow() }
@@ -72,8 +67,6 @@ func posts() *halogen.Resource[post, user] {
 		Table(func(p *post) *table.Table { return table.New(table.NewTextColumn(&p.Title)) })
 }
 
-// panel returns the panel of the tests' application: the host's posts, and
-// the plugin.
 func panel() *halogen.Panel[user] {
 	posts := posts()
 
@@ -86,8 +79,7 @@ func panel() *halogen.Panel[user] {
 		Plugins(redirects.New[user](posts, links{}))
 }
 
-// fixtures are the tests' posts table, and the foreign key that a host adds
-// to the plugin's table, after the plugin's migration.
+// The host's foreign key to the plugin's table comes after the plugin's migration.
 var fixtures = []db.Migration{
 	{Name: "0001_01_01_000000_create_posts_table", Run: func(ctx context.Context) error {
 		return schema.Create(ctx, "posts", func(table *schema.Blueprint) {
@@ -104,8 +96,7 @@ var fixtures = []db.Migration{
 	}},
 }
 
-// options returns the tests' application, on SQLite in memory or on the
-// PostgreSQL, MySQL or MariaDB database that DATABASE_URL names.
+// SQLite in memory, or the PostgreSQL, MySQL or MariaDB database that DATABASE_URL names.
 func options() laravel.Options {
 	return laravel.Options{
 		Drivers:    []db.Driver{sqlite.Driver, postgres.Driver, mysql.Driver},
@@ -124,7 +115,6 @@ func newApp(t *testing.T, env map[string]string) *laraveltest.Client {
 	return laraveltest.New(t, options(), laraveltest.Env(vars), laraveltest.RefreshDatabase)
 }
 
-// create stores a post titled title.
 func create(t *testing.T, client *laraveltest.Client, title string) post {
 	t.Helper()
 	p := post{Title: title, Slug: str.Slug(title)}
@@ -135,8 +125,7 @@ func create(t *testing.T, client *laraveltest.Client, title string) post {
 	return p
 }
 
-// rename saves the post with title as the writer, through the posts' edit
-// page.
+// As the writer, through the posts' edit page.
 func rename(t *testing.T, client *laraveltest.Client, p post, title string) {
 	t.Helper()
 	client.ActingAs(writer).WithoutRedirects().PatchJSON("/admin/posts/"+strconv.FormatInt(p.ID, 10), map[string]any{"title": title}).AssertFound()

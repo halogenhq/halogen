@@ -24,7 +24,6 @@ func init() {
 	})
 }
 
-// formOf binds the form that build declares over a probe of M.
 func formOf[M any](t testing.TB, build func(p *M) *form.Form) schema.Form {
 	t.Helper()
 	probe, p := bind.NewProbe[M]()

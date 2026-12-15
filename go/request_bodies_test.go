@@ -13,8 +13,6 @@ import (
 	"halogenhq.dev/halogen/schema"
 )
 
-// sent reads body, a value of the contract's type, into T, as a handler
-// binds the request that the renderer sends.
 func sent[T any](t *testing.T, body any) T {
 	t.Helper()
 	encoded, err := json.Marshal(body)

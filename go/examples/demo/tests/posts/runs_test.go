@@ -110,15 +110,12 @@ func TestARunThatComparesVersionsHoldsEachRecordInATransactionOfItsOwn(t *testin
 	}
 }
 
-// run is a run of lockedRun on the post whose key is key, which held is
-// whether a transaction held the post's lock through.
+// held is whether a transaction held the post's lock through.
 type run struct {
 	key  int64
 	held bool
 }
 
-// lockedRun is a bulk action that compares each post's version with the
-// list's, and notes its runs.
 type lockedRun struct {
 	runs *[]run
 }
@@ -137,7 +134,6 @@ func (a lockedRun) Handle(ctx context.Context, post *models.Post, _ *models.User
 	return nil
 }
 
-// waiveFee clears the fee of the post's form, from beside the fee.
 type waiveFee struct{}
 
 func (waiveFee) Definition(d *action.Definition[models.Post, struct{}]) *action.Definition[models.Post, struct{}] {
@@ -154,16 +150,14 @@ func (waiveFee) Handle(_ context.Context, state *form.State, p *models.Post, _ *
 	return action.None(), nil
 }
 
-// onWire returns the Forge's client with the wire panel beside its own.
 func onWire(t *testing.T) *laraveltest.Client {
 	return tests.New(t, laraveltest.OptionFunc(func(_ testing.TB, options *laravel.Options) {
 		options.Packages = append(options.Packages, wire(new([]run)))
 	}))
 }
 
-// wire is a panel of runs that the page hides or that race: it runs no
-// transaction of its own, the fee's action is the admins' alone, as the fee
-// is, and its toolbar's run compares versions and notes its runs in runs.
+// Its runs race or are hidden: it runs no transaction of its own, the fee's action is the admins' alone, and its
+// toolbar's run compares versions.
 func wire(runs *[]run) *halogen.Panel[models.User] {
 	return halogen.NewPanel("wire", policies.ViewPanel).
 		Renderer(react.New()).

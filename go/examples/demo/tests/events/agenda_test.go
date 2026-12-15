@@ -96,7 +96,6 @@ func TestAModeratorReadsTheProgrammeButTheEditorsSetIt(t *testing.T) {
 		AssertForbidden()
 }
 
-// subURLs returns the URLs of a sub-navigation's items, in order.
 func subURLs(items []schema.SubNavigationItem) []string {
 	found := make([]string, len(items))
 	for i, item := range items {

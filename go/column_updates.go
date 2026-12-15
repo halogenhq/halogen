@@ -12,36 +12,31 @@ import (
 	"strconv"
 	"strings"
 
+	"go.laravel.com/str"
 	"go.laravel.com/validation"
 	"go.laravel.com/web"
 
 	"halogenhq.dev/halogen/internal/bind"
+	"halogenhq.dev/halogen/internal/optional"
 	"halogenhq.dev/halogen/schema"
 )
 
-// cellWrites is a resource whose list writes a column from its cells.
 type cellWrites interface {
 	editableColumn(ctx context.Context, name string) (bind.Editable, bool, error)
 	formInputs() []bind.Input
 }
 
-// editableColumn returns the editable column name of the resource's table
-// as the user on ctx sees it, or false when the user's table doesn't edit
-// it.
 func (r *Resource[M, U]) editableColumn(ctx context.Context, name string) (bind.Editable, bool, error) {
 	table, _, err := r.list.For(ctx)
 	if err != nil {
 		return bind.Editable{}, false, err
 	}
 	column, ok := table.Editable[name]
-	column.InfiniteScroll = deref(table.Schema.InfiniteScroll)
+	column.InfiniteScroll = optional.Value(table.Schema.InfiniteScroll)
 
 	return column, ok, nil
 }
 
-// editableProblems returns a problem for each editable column of the table
-// that no field of the form writes on the edit page, since a cell's write is
-// that field's save.
 func (r *Resource[M, U]) editableProblems() []error {
 	var problems []error
 	for _, name := range slices.Sorted(maps.Keys(r.list.Editable)) {
@@ -55,22 +50,7 @@ func (r *Resource[M, U]) editableProblems() []error {
 	return problems
 }
 
-// updateColumn writes one column of a record from its cell in the list,
-// PATCH {record}/columns/{column} with {"value", "version"}, for a toggle,
-// checkbox, select or input column that the user's table shows.
-//
-// The write is the edit page's save of that field alone, through the form's
-// field of the column: it checks the policy's update, the field's rules and
-// its VisibleFor and EditableFor, the column's DisabledFunc on the record,
-// the save's hooks and event, and the row's version, so that a write over a
-// change made since the list loaded writes nothing. A select column's value
-// is one of its options but the disabled ones.
-//
-// It goes back with a toast: the panel's saved toast, or, on a version
-// conflict, one that tells the record changed. A column that the user's
-// table doesn't edit is a 404; a policy, a field that the user may not
-// change, or a read-only cell, a 403; and an invalid value a 422 with the
-// field's error, so that the cell rolls back.
+// A cell's write is the edit page's save of that field alone, with its policy, rules, conditions, hooks and version.
 func (pg *resourcePages[U]) updateColumn(r *web.Request) *web.Response {
 	cells, ok := pg.resource.(cellWrites)
 	if !ok {
@@ -137,7 +117,7 @@ func (pg *resourcePages[U]) updateColumn(r *web.Request) *web.Response {
 	case err != nil:
 		return pg.failed(r, err)
 	default:
-		toast = NewNotification(upperFirst(pg.panel.trans(r, "resources.notifications.saved", map[string]string{"label": labels.ModelLabel}))).Status(schema.StatusSuccess)
+		toast = NewNotification(str.UpperFirst(pg.panel.trans(r, "resources.notifications.saved", map[string]string{"label": labels.ModelLabel}))).Status(schema.StatusSuccess)
 		if hooks, ok := pg.resource.(savingHooks); ok {
 			title, err := hooks.recordTitle(record)
 			if err != nil {
@@ -155,8 +135,6 @@ func (pg *resourcePages[U]) updateColumn(r *web.Request) *web.Response {
 	return columnRedirect(r, column)
 }
 
-// cellRequest returns r as the edit page's save of the column name alone,
-// with value and the row's version, unless it sent none.
 func cellRequest(r *web.Request, name string, value, version any) (*web.Request, error) {
 	input := map[string]any{name: value}
 	if version != nil {
@@ -173,8 +151,6 @@ func cellRequest(r *web.Request, name string, value, version any) (*web.Request,
 	return builtRequest(written), nil
 }
 
-// isChoice reports whether value is one of a select column's options but
-// the disabled ones, or null on a column whose choice may be cleared.
 func isChoice(column bind.Editable, value any) bool {
 	switch value := value.(type) {
 	case nil:

@@ -29,7 +29,7 @@ func Comments() *halogen.Resource[models.Comment, models.User] {
 	comments := halogen.NewResource[models.Comment, models.User]()
 	return comments.TenantOwnershipRelationship(func(c *models.Comment) **models.Post { return &c.Post }).
 		SoftDeletes(func(c *models.Comment) **time.Time { return &c.DeletedAt }).
-		NavigationGroup(deskNewsroom).NavigationIcon("message-square").NavigationSort(2).
+		NavigationGroup(deskNewsroom).NavigationIcon(schema.IconMessageSquare).NavigationSort(2).
 		NavigationBadgeFunc(func(ctx context.Context, _ *models.User) (*schema.NavigationBadge, error) {
 			pending, err := comments.ScopedQuery(ctx)
 			if err != nil {
@@ -71,11 +71,11 @@ func Comments() *halogen.Resource[models.Comment, models.User] {
 				table.NewDateFilter(&c.CreatedAt).Label("Received").Time(),
 				table.NewTrashedFilter().Label("Deleted comments"),
 			).Tabs(
-				table.NewTab("pending").Icon("clock").Filter(&c.Status, models.CommentStatusPending).BadgeCount().BadgeColor(schema.ColorWarning),
-				table.NewTab("approved").Icon("check").Filter(&c.Status, models.CommentStatusApproved),
-				table.NewTab("spam").Icon("shield-x").Filter(&c.Status, models.CommentStatusSpam).BadgeCount().BadgeColor(schema.ColorDanger),
+				table.NewTab("pending").Icon(schema.IconClock).Filter(&c.Status, models.CommentStatusPending).BadgeCount().BadgeColor(schema.ColorWarning),
+				table.NewTab("approved").Icon(schema.IconCheck).Filter(&c.Status, models.CommentStatusApproved),
+				table.NewTab("spam").Icon(schema.IconShieldX).Filter(&c.Status, models.CommentStatusSpam).BadgeCount().BadgeColor(schema.ColorDanger),
 			).DefaultSort(&c.CreatedAt, table.SortDirectionDesc).DefaultGroup(table.NewDateGroup(&c.CreatedAt).Label("Received").Descending()).
-				EmptyStateHeading("No comments yet").EmptyStateDescription("Comments show here once a reader writes one.").EmptyStateIcon("message-square").
+				EmptyStateHeading("No comments yet").EmptyStateDescription("Comments show here once a reader writes one.").EmptyStateIcon(schema.IconMessageSquare).
 				LiveOnChannel[events.CommentPosted]("comments.{tenant}").Poll(30 * time.Second).PollingToggle().
 				WithoutSplitSearchTerms().InfiniteScroll().MaxSelectableRecords(500).RecordClick(schema.RecordClickSelect).
 				Expand(entries.New(entries.NewTextEntry(&c.Body).Label("Comment"))).ExpandSingle().
@@ -95,7 +95,7 @@ func Comments() *halogen.Resource[models.Comment, models.User] {
 // PostComments moderates a single thread under its post.
 func PostComments() *halogen.RelationManager[models.Post, models.Comment, models.User] {
 	return halogen.NewRelationManager[models.User](func(p *models.Post) *[]models.Comment { return &p.Comments }).
-		Icon("message-square").RecordTitleAttribute(func(c *models.Comment) *string { return &c.AuthorName }).
+		Icon(schema.IconMessageSquare).RecordTitleAttribute(func(c *models.Comment) *string { return &c.AuthorName }).
 		Form(func(c *models.Comment) *form.Form {
 			return form.New(form.NewTextInput(&c.AuthorName).Label("Author").Required().MaxLength(255), form.NewMarkdownEditor(&c.Body).Required())
 		}).
@@ -133,7 +133,7 @@ type Approve struct{ moderate }
 // Definition shows the comment and when it was posted in the modal, and
 // offers to undo an approval.
 func (Approve) Definition(d *action.Definition[models.Comment, struct{}]) *action.Definition[models.Comment, struct{}] {
-	return decision(d, models.CommentStatusApproved).Icon("check").Color(schema.ColorSuccess).IconButton().Tooltip("Show on the website").
+	return decision(d, models.CommentStatusApproved).Icon(schema.IconCheck).Color(schema.ColorSuccess).IconButton().Tooltip("Show on the website").
 		ModalHeadingFunc(func(c *models.Comment) string { return "Approve " + c.AuthorName + "'s comment?" }).
 		Content(func(c *models.Comment) *entries.Infolist {
 			return entries.New(
@@ -141,7 +141,7 @@ func (Approve) Definition(d *action.Definition[models.Comment, struct{}]) *actio
 				entries.NewTextEntry(&c.CreatedAt).Label("Posted").Since(),
 			)
 		}).
-		ModalSubmitActionLabel("Approve").ModalIcon("check").ModalIconColor(schema.ColorSuccess).
+		ModalSubmitActionLabel("Approve").ModalIcon(schema.IconCheck).ModalIconColor(schema.ColorSuccess).
 		KeyBindings(action.NewKeyBinding(action.KeyA)).
 		RequiresVersion()
 }
@@ -170,7 +170,7 @@ type MarkAsSpam struct{ moderate }
 // Definition hides the action on spam, and sets it apart from a deletion
 // in the warning color.
 func (MarkAsSpam) Definition(d *action.Definition[models.Comment, struct{}]) *action.Definition[models.Comment, struct{}] {
-	return decision(d, models.CommentStatusSpam).Icon("shield-x").Color(schema.ColorWarning).IconButton().Tooltip("Hide from the website as spam")
+	return decision(d, models.CommentStatusSpam).Icon(schema.IconShieldX).Color(schema.ColorWarning).IconButton().Tooltip("Hide from the website as spam")
 }
 
 // Handle marks one comment as spam.

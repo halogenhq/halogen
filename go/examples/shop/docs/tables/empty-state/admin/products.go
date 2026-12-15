@@ -6,6 +6,7 @@ package admin
 import (
 	"halogenhq.dev/halogen"
 	"halogenhq.dev/halogen/form"
+	"halogenhq.dev/halogen/schema"
 	"halogenhq.dev/halogen/table"
 
 	"shop/models"
@@ -29,7 +30,7 @@ func Products() *halogen.Resource[models.Product, models.User] {
 			return table.New(table.NewTextColumn(&p.Name)).
 				EmptyStateHeading("No products in the catalog").
 				EmptyStateDescription("Products show here once an admin adds them.").
-				EmptyStateIcon("package-open")
+				EmptyStateIcon(schema.IconPackageOpen)
 		})
 }
 

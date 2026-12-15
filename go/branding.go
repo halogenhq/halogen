@@ -20,9 +20,6 @@ import (
 	"halogenhq.dev/halogen/schema"
 )
 
-// panelLook is how the panel looks beyond its shell's props: its icons,
-// theme, fonts, colors and stylesheet, the sidebar, the user menu's avatar,
-// and the asset modules that it loads.
 type panelLook[U any] struct {
 	favicon         string
 	touchIcon       string
@@ -219,8 +216,7 @@ func (c *ThemeColor) Dark(color string) *ThemeColor {
 	return c
 }
 
-// cssColorProblem refuses a value that no CSS color is, which would break
-// out of the attribute or the rule it goes in.
+// Any other value would break out of the attribute or the rule it goes in.
 func cssColorProblem(color string) []error {
 	if strings.TrimSpace(color) == "" || strings.ContainsAny(color, ";{}<>") {
 		return []error{fmt.Errorf("%q isn't a CSS color: give one such as #f8f9fb or oklch(0.982 0.003 265)", color)}
@@ -256,8 +252,6 @@ func (f *Font) URL(url string) *Font {
 	return f
 }
 
-// builtinColors are the six colors that every panel has, which no
-// registered color takes.
 var builtinColors = []string{"primary", "gray", "success", "warning", "danger", "info"}
 
 // Colors are the colors that replace the default theme's, each derived from
@@ -332,8 +326,6 @@ func (c *Colors) set(token, color string) *Colors {
 	return c
 }
 
-// declarations returns the tokens of the colors in light or dark mode, as
-// CSS declarations.
 func (c *Colors) declarations(dark bool) []string {
 	var tokens []string
 	for i, name := range c.names {
@@ -343,15 +335,12 @@ func (c *Colors) declarations(dark bool) []string {
 	return tokens
 }
 
-// fontFallbacks are the families that each of the fonts falls back to.
 var fontFallbacks = [3][2]string{
 	{"sans", "ui-sans-serif, system-ui, sans-serif"},
 	{"mono", "ui-monospace, SFMono-Regular, Menlo, monospace"},
 	{"serif", "ui-serif, Georgia, Cambria, 'Times New Roman', Times, serif"},
 }
 
-// css returns the rules that set the fonts' and the colors' tokens under
-// :root and .dark, and each registered color's tone, or "" without either.
 func (l *panelLook[U]) css() string {
 	var root, dark []string
 	for i, font := range l.fonts {
@@ -386,10 +375,7 @@ func (l *panelLook[U]) css() string {
 	return css + tones
 }
 
-// head returns the tags that the first page's head adds after the page's
-// stylesheet, so that the fonts and the colors override its tokens, and the
-// page's icons and theme color in the mode it paints in. They stay outside
-// Inertia's head, whose updates in the browser would remove them.
+// These tags stay outside Inertia's head, whose updates in the browser would remove them.
 func (l *panelLook[U]) head(ctx context.Context, path string, dark bool) template.HTML {
 	var head strings.Builder
 	attribute := html.EscapeString
@@ -427,8 +413,6 @@ func (l *panelLook[U]) head(ctx context.Context, path string, dark bool) templat
 	return template.HTML(head.String()) //nolint:gosec // Every attribute is escaped, and the CSS's values were checked at boot.
 }
 
-// webManifest is a panel's web app manifest, in the order that the
-// browser reads it.
 type webManifest struct {
 	Name       string         `json:"name"`
 	ShortName  string         `json:"short_name"`
@@ -439,13 +423,11 @@ type webManifest struct {
 	ThemeColor string         `json:"theme_color,omitempty"`
 }
 
-// manifestIcon is an icon of a web app manifest.
 type manifestIcon struct {
 	Src   string `json:"src"`
 	Sizes string `json:"sizes"`
 }
 
-// webManifest returns the panel's web app manifest.
 func (p *Panel[U]) webManifest() webManifest {
 	manifest := webManifest{Name: p.brandName, ShortName: p.brandName, StartURL: p.path, Scope: p.path, Display: "standalone"}
 	if p.look.touchIcon != "" {
@@ -458,9 +440,7 @@ func (p *Panel[U]) webManifest() webManifest {
 	return manifest
 }
 
-// showManifest answers GET <panel>/manifest.webmanifest with the panel's
-// web app manifest, which a browser fetches without the user's cookies, so
-// it is the same for everyone, or 404 for a panel without Manifest.
+// A browser fetches the manifest without the user's cookies, so it is the same for everyone.
 func (p *Panel[U]) showManifest(*web.Request) *web.Response {
 	if !p.look.manifest {
 		return web.Abort(http.StatusNotFound)
@@ -469,27 +449,17 @@ func (p *Panel[U]) showManifest(*web.Request) *web.Response {
 	return web.JSON(p.webManifest()).WithHeader("Content-Type", "application/manifest+json")
 }
 
-// The cookies that the browser writes for the panel's pages, which the
-// panel reads as they are: the user menu's Light, Dark or System choice, the
-// system's color scheme as the bundle last found it, for the System choice
-// where the browser sends no client hint, and whether the user collapsed
-// the sidebar.
+// The cookies that the browser writes itself, which the panel reads as they are.
 const (
 	appearanceCookie = "appearance"
 	schemeCookie     = "prefers_color_scheme"
 	sidebarCookie    = "sidebar_state"
-	// schemeHint is the client hint of the system's color scheme.
-	schemeHint = "Sec-CH-Prefers-Color-Scheme"
+	schemeHint       = "Sec-CH-Prefers-Color-Scheme"
 )
 
-// plainCookies are the cookies that the browser writes, which the panel's
-// EncryptCookies leaves as they are.
 var plainCookies = []string{appearanceCookie, schemeCookie, sidebarCookie}
 
-// appearance returns the user's choice and whether the page renders dark:
-// the appearance cookie's choice, or else the panel's default mode, which
-// alone counts without the theme switcher. The System choice follows the
-// client hint, or else the scheme cookie that the bundle wrote.
+// The System choice follows the client hint, or else the cookie that the bundle wrote of the system's scheme.
 func (l *panelLook[U]) appearance(r *web.Request) (schema.ThemeMode, bool) {
 	choice := schema.ThemeModeSystem
 	if l.defaultMode != "" {
@@ -515,8 +485,6 @@ func (l *panelLook[U]) appearance(r *web.Request) (schema.ThemeMode, bool) {
 	return choice, err == nil && scheme.Value == "dark"
 }
 
-// sidebarSchema returns the sidebar as the user's page receives it,
-// collapsed when its cookie says so.
 func (l *panelLook[U]) sidebarSchema(r *web.Request) schema.Sidebar {
 	if l.sidebar == nil {
 		return schema.Sidebar{}
@@ -531,9 +499,6 @@ func (l *panelLook[U]) sidebarSchema(r *web.Request) schema.Sidebar {
 	return sidebar
 }
 
-// shareLook gives panel what the panel's look adds to its prop: the theme's
-// default mode and switcher, the sidebar, and the asset modules that the
-// page loads.
 func (p *Panel[U]) shareLook(r *web.Request, panel *schema.Panel) {
 	if p.look.defaultMode != "" && p.look.defaultMode != schema.ThemeModeSystem {
 		panel.DefaultThemeMode = p.look.defaultMode
@@ -547,8 +512,6 @@ func (p *Panel[U]) shareLook(r *web.Request, panel *schema.Panel) {
 	}
 }
 
-// avatarOf returns the URL of user's avatar, as UserAvatarFunc gives it, or
-// else their avatar_url attribute.
 func (p *Panel[U]) avatarOf(user *U, attribute *string) *string {
 	if p.look.userAvatar != nil {
 		return p.look.userAvatar(user)
@@ -557,11 +520,6 @@ func (p *Panel[U]) avatarOf(user *U, attribute *string) *string {
 	return attribute
 }
 
-// rootView gives the root view what it reads beside the page: the
-// renderer's vendor namespace, the theme's class and the user's choice, the
-// asset modules' import map and stylesheets, the host's theme, the
-// branding's tags and the chunks that the page preloads. It answers with
-// the client hint that the System choice follows.
 func (p *Panel[U]) rootViewData(r *web.Request) {
 	choice, dark := p.look.appearance(r)
 	class := "h-full"
@@ -593,9 +551,6 @@ func (p *Panel[U]) rootViewData(r *web.Request) {
 	})
 }
 
-// askForScheme asks the browser for the client hint of the system's color
-// scheme on the next requests, which the System choice follows, and tells
-// caches that the page varies with it.
 func askForScheme(res *web.Response) *web.Response {
 	res.Header.Set("Accept-CH", schemeHint)
 	vary := append(res.Header.Values("Vary"), schemeHint)

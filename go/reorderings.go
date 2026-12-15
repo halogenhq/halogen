@@ -18,8 +18,6 @@ import (
 	"halogenhq.dev/halogen/schema"
 )
 
-// reorderHooks are the hooks that run around a reorder, over the records
-// in their new order.
 type reorderHooks[M any] struct {
 	before func(ctx context.Context, records []*M) error
 	after  func(ctx context.Context, records []*M) error
@@ -44,18 +42,11 @@ func (r *Resource[M, U]) AfterReorder(hook func(ctx context.Context, records []*
 	return r
 }
 
-// reorderer is a resource whose list the user puts in order.
 type reorderer interface {
 	reorder(r *web.Request) (changed bool, err error)
 }
 
-// reorder puts the records of the scope in the order of the request's
-// keys, the route keys of every one of them, writing each record's position
-// in the table's order column within one transaction, between its
-// BeforeReorder and AfterReorder. It reports whether the scope holds other
-// records than the keys, as when one was added since the list loaded, and
-// writes nothing then. A key that names no record of the scope is a 404,
-// and a user whose table is read-only gets a 403.
+// It writes nothing when the scope holds other records than the keys, as when one was added since the list loaded.
 func (r *Resource[M, U]) reorder(req *web.Request) (bool, error) {
 	if err := authorizeWith(req, grantedWith(req, r.ability("reorder", false), r.policy.Reorder)); err != nil {
 		return false, err
@@ -133,9 +124,7 @@ func (r *Resource[M, U]) reorder(req *web.Request) (bool, error) {
 	return changed, err
 }
 
-// place writes position to record's order column when it holds another,
-// with no model hooks, as the order is the list's and not an edit of the
-// record, and dispatches the change as a RecordUpdated.
+// No model hooks run, as the order is the list's and not an edit of the record.
 func (r *Resource[M, U]) place(ctx context.Context, record *M, position int64) error {
 	order := r.list.Reorder
 	current := reflect.ValueOf(record).Elem().FieldByIndex(order.Index)
@@ -164,15 +153,6 @@ func (r *Resource[M, U]) place(ctx context.Context, record *M, position int64) e
 	})
 }
 
-// reorderings puts the records of a reorderable list in order:
-// POST {resource}/reorderings with {"keys"}, the route keys of every record
-// that the user's scope holds, in the order that the list shows them.
-//
-// It goes back without a toast, as the list already shows the order. When
-// the keys aren't every record of the scope, it writes nothing and goes back
-// with a toast that tells the list changed, over the list's fresh rows. The
-// policy's Reorder is a 403, a key that names no record of the scope a 404,
-// and keys that are none, repeat one or outnumber a selection a 422.
 func (pg *resourcePages[U]) reorderings(r *web.Request) *web.Response {
 	resource, ok := pg.resource.(reorderer)
 	if !ok {

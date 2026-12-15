@@ -54,13 +54,11 @@ func TestAPageNeedsATitleAndAnAbility(t *testing.T) {
 	}
 }
 
-// greeting is the data of a page whose message fills in from its name.
 type greeting struct {
 	Name    string `json:"name"`
 	Message string `json:"message"`
 }
 
-// greet fills the greeting's message in from the name it greets.
 func greet(p *greeting) func(ctx context.Context, state *form.State) error {
 	return func(_ context.Context, state *form.State) error {
 		if name, ok := state.Get(&p.Name); ok {
@@ -70,7 +68,6 @@ func greet(p *greeting) func(ctx context.Context, state *form.State) error {
 	}
 }
 
-// shout is a form action of the greeting that shouts its message.
 type shout struct{}
 
 func (shout) Definition(d *action.Definition[greeting, struct{}]) *action.Definition[greeting, struct{}] {
@@ -86,7 +83,6 @@ func (shout) Handle(_ context.Context, state *form.State, p *greeting, _ *staffe
 	return nil, nil
 }
 
-// wave is a header action of the greetings page.
 type wave struct{ waves *int }
 
 func (wave) Definition(d *action.Definition[struct{}, struct{}]) *action.Definition[struct{}, struct{}] {
@@ -101,8 +97,7 @@ func (w wave) Handle(context.Context, *staffer, struct{}) (*action.Result, error
 	return action.Success("Waved."), nil
 }
 
-// greetingsClient returns a browser of the user who on a panel with the
-// greetings page, which only the user 7 submits.
+// Only the user 7 submits the page.
 func greetingsClient(t *testing.T, waves *int) func(who staffer) *webtest.Client {
 	t.Helper()
 	renderer := halogentest.NewFixtureRenderer()
@@ -137,7 +132,6 @@ func greetingsClient(t *testing.T, waves *int) func(who staffer) *webtest.Client
 	}
 }
 
-// sent and received are the greetings page's widgets.
 type (
 	sent     struct{}
 	received struct{}
@@ -230,8 +224,6 @@ func TestAReadOnlyPageRefusesWhatSendsItsState(t *testing.T) {
 	}
 }
 
-// overview is the data of a read-only page whose entries show what its
-// mount reads.
 type overview struct {
 	Visits int `json:"visits"`
 }

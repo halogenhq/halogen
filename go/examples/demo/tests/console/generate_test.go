@@ -26,7 +26,6 @@ import (
 	"demo/models"
 )
 
-// read returns the file at path under base.
 func read(t *testing.T, base, path string) string {
 	t.Helper()
 	data, err := os.ReadFile(filepath.Join(base, path))
@@ -37,7 +36,6 @@ func read(t *testing.T, base, path string) string {
 	return string(data)
 }
 
-// assertHolds fails t unless source holds each of wants.
 func assertHolds(t *testing.T, source string, wants ...string) {
 	t.Helper()
 	for _, want := range wants {

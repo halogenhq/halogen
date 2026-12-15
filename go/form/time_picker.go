@@ -55,9 +55,7 @@ func (t *TimePicker) Seconds() *TimePicker {
 	return t
 }
 
-// followsSeconds reports whether the panel's FormDefaults decide whether the
-// picker shows its seconds, as they do when neither the picker nor its
-// steps say.
+// The panel's FormDefaults decide when neither the picker nor its steps say.
 func (t *TimePicker) followsSeconds() bool {
 	return t.seconds == nil && !t.steps.isSet()
 }
@@ -104,8 +102,6 @@ func (t *TimePicker) Default(at string) *TimePicker {
 	return t
 }
 
-// clock returns at as HH:MM:SS, recording a problem when it isn't a time of
-// day.
 func (t *TimePicker) clock(at string) string {
 	read, ok := momentOf(at, time.UTC)
 	if !ok || read.hasDay {
@@ -148,9 +144,7 @@ func (t *TimePicker) bind(probe *bind.Probe) (schema.Component, []bind.Input, er
 	return component, []bind.Input{input}, errors.Join(err, kindOf(resolved.field.Column, resolved.field.Type, reflect.String, "a time picker writes text"))
 }
 
-// formatClock writes a time column's value as HH:MM:SS, which the picker
-// shows and its rule takes. MySQL and MariaDB read the column with its
-// fractional seconds, as 18:30:00.000000.
+// MySQL and MariaDB read a time column with its fractional seconds, as 18:30:00.000000.
 func formatClock(stored jsontext.Value) (jsontext.Value, error) {
 	var at *string
 	if len(stored) == 0 {
@@ -167,8 +161,6 @@ func formatClock(stored jsontext.Value) (jsontext.Value, error) {
 	return json.Marshal(read.clock.Format(clockLayouts[0]))
 }
 
-// timeBound is the rule that a time of day is at or after at, or at or
-// before it, both as HH:MM:SS.
 type timeBound struct {
 	at  string
 	max bool
@@ -191,8 +183,6 @@ func (r timeBound) Validate(_ context.Context, field validation.Field) error {
 	return nil
 }
 
-// kindOf returns a problem when a column of type t isn't of kind, saying
-// why.
 func kindOf(column string, t reflect.Type, kind reflect.Kind, why string) error {
 	if valueType(t).Kind() == kind {
 		return nil

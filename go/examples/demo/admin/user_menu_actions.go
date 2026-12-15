@@ -10,14 +10,13 @@ import (
 
 	"halogenhq.dev/halogen/action"
 	"halogenhq.dev/halogen/navigation"
+	"halogenhq.dev/halogen/schema"
 	"halogenhq.dev/halogen/tenancy"
 
 	"demo/models"
 	"demo/policies"
 )
 
-// userMenuActions returns the user menu's actions, a group apart from its
-// links: writers start their pitches over.
 func userMenuActions() []*navigation.MenuItem[models.User] {
 	return []*navigation.MenuItem[models.User]{
 		navigation.NewActionMenuItem[models.User](action.NewUserMenuAction(ClearMyDrafts{})),
@@ -32,7 +31,7 @@ type ClearMyDrafts struct{}
 // Definition asks the writer to confirm, and says what stays.
 func (ClearMyDrafts) Definition(d *action.Definition[struct{}, struct{}]) *action.Definition[struct{}, struct{}] {
 	return d.Label("Clear my drafts").
-		Icon("trash").
+		Icon(schema.IconTrash).
 		Color("danger").
 		RequiresConfirmation().
 		ModalDescription("Your unpublished posts are deleted. Your published posts stay.")

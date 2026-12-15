@@ -22,7 +22,6 @@ import (
 	"shop/tests"
 )
 
-// products edits a product's stock with the stepper.
 func products() *halogen.Resource[models.Product, models.User] {
 	return shop.Products().
 		Form(func(p *models.Product) *form.Form {
@@ -31,7 +30,6 @@ func products() *halogen.Resource[models.Product, models.User] {
 		Table(func(p *models.Product) *table.Table { return table.New(table.NewTextColumn(&p.Name)) })
 }
 
-// elements is the module that registers the stepper's element.
 var elements = fstest.MapFS{"elements.js": {Data: []byte("export {};\n")}}
 
 func TestTheStepperGetsTheStepItsSchemaDescribes(t *testing.T) {

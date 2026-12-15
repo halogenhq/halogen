@@ -79,9 +79,6 @@ func QueuedExportFinish(t testing.TB, fake *queuetest.Fake, slug string) any {
 	return queuedTransfer(t, fake, "halogen.exports.finish:", slug, "no export of %s was finished: run its batch's callback with RunBatchThen or RunBatchCatch")
 }
 
-// queuedTransfer returns the last job whose name starts with prefix that
-// fake recorded for the resource whose slug is slug, or fails the test
-// with missing.
 func queuedTransfer(t testing.TB, fake *queuetest.Fake, prefix, slug, missing string) any {
 	t.Helper()
 	pushed := fake.Pushed[any]()
@@ -155,7 +152,6 @@ func RunBatchCatch(t testing.TB, ctx context.Context, batch queue.Batched, err e
 	}
 }
 
-// transferJob is a job of a queued export or of a queued action's run.
 type transferJob interface {
 	JobName() string
 	Resource() string

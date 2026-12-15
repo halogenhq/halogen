@@ -19,12 +19,12 @@ func Panel() *halogen.Panel[models.User] {
 	return halogen.NewPanel("admin", policies.ViewPanel).
 		Renderer(react.New()).
 		NavigationGroups(
-			navigation.NewGroup("Sales").Icon("shopping-cart"),
-			navigation.NewGroup("Catalog").Icon("store"),
+			navigation.NewGroup("Sales").Icon(schema.IconShoppingCart),
+			navigation.NewGroup("Catalog").Icon(schema.IconStore),
 		).
 		Icons(map[schema.IconAlias]schema.Icon{
-			schema.IconAliasDashboardNavigationItem: "chart-no-axes-column",
-			schema.IconAliasTablesSearchField:       "text-search",
+			schema.IconAliasDashboardNavigationItem: schema.IconChartNoAxesColumn,
+			schema.IconAliasTablesSearchField:       schema.IconTextSearch,
 		})
 }
 

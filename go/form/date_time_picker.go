@@ -92,9 +92,7 @@ func (d *DateTimePicker) Seconds() *DateTimePicker {
 	return d
 }
 
-// followsSeconds reports whether the panel's FormDefaults decide whether the
-// picker shows its seconds, as they do when neither the picker nor its
-// steps say.
+// The panel's FormDefaults decide when neither the picker nor its steps say.
 func (d *DateTimePicker) followsSeconds() bool {
 	return !d.withoutTime && d.seconds == nil && !d.steps.isSet()
 }
@@ -268,8 +266,6 @@ func (d *DateTimePicker) BeforeOrEqual[V Moment](other *V) *DateTimePicker {
 	return d.datedWith(other, rule.BeforeOrEqual)
 }
 
-// datedWith adds the rule that compare gives over other's field once other
-// resolves to its column.
 func (d *DateTimePicker) datedWith(other any, compare func(other any) rule.Check) *DateTimePicker {
 	d.columnRules = append(d.columnRules, func(probe *bind.Probe) (validation.Rule, error) {
 		column, err := probe.Resolve(other)
@@ -413,8 +409,6 @@ func (d *DateTimePicker) bind(probe *bind.Probe) (schema.Component, []bind.Input
 	return component, []bind.Input{input}, err
 }
 
-// dehydrateWallTime writes a wall time, as the browser sends it, to an
-// instant column as that time in UTC.
 func dehydrateWallTime(wire, column reflect.Value) error {
 	if wire.Kind() == reflect.Pointer {
 		if wire.IsNil() {
@@ -437,8 +431,6 @@ func dehydrateWallTime(wire, column reflect.Value) error {
 	return nil
 }
 
-// formatWallTime writes an instant column's value, UTC, as the wall time
-// that the picker shows.
 func formatWallTime(stored jsontext.Value) (jsontext.Value, error) {
 	var at *time.Time
 	if len(stored) == 0 {
@@ -451,10 +443,7 @@ func formatWallTime(stored jsontext.Value) (jsontext.Value, error) {
 	return json.Marshal(at.UTC().Format(wallLayouts[0]))
 }
 
-// bounds returns the rules of MinDate and MaxDate: on dates, the days
-// themselves, and on instants, the first instant of the minimum's day and of
-// the day after the maximum's, in the picker's time zone, or else in the
-// request's, which the panel's Timezone or TimezoneFunc chose.
+// An instant is bounded by the first instant of MinDate's day and of the day after MaxDate's, in the picker's time zone.
 func (d *DateTimePicker) bounds(calendar bool) []validation.Rule {
 	var rules []validation.Rule
 	zone := time.UTC
@@ -501,20 +490,13 @@ const (
 	RelativeDateNow
 )
 
-// relative is the rule of a picker's AfterDate or BeforeDate. Laravel for
-// Go's AfterToday reads today in UTC and has no rule for the current
-// moment, so it reads the application's clock itself, in the zone that the
-// picker shows. A value that is no moment is left for the picker's other
-// rules.
+// Laravel for Go's AfterToday reads today in UTC and has no rule for the current moment, so it reads the clock itself.
 type relative struct {
 	after bool
 	date  RelativeDate
-	// read is the zone that the value is read in, nil for the request's,
-	// and shown the zone whose today and now it compares with, nil for the
-	// request's.
+	// read is the zone that the value is in, and shown the one whose today and now it compares with, nil for the request's.
 	read, shown *time.Location
-	// day is whether the picker picks a date alone, and wall whether it
-	// picks a wall time.
+	// day is whether the picker picks a date alone, and wall whether it picks a wall time.
 	day, wall bool
 }
 
@@ -560,7 +542,6 @@ func (r relative) Validate(ctx context.Context, field validation.Field) error {
 	return &validation.Failure{Rule: string(name), Message: message, Replace: map[string]string{"date": words}}
 }
 
-// compareDays returns -1, 0 or 1 as a is before, on or after b.
 func compareDays(a, b date.Date) int {
 	switch {
 	case a.Before(b):
@@ -572,8 +553,6 @@ func compareDays(a, b date.Date) int {
 	return 0
 }
 
-// requestDayRule compares an instant with the first instant of day in the
-// request's time zone, which each request may set apart.
 type requestDayRule struct {
 	day   date.Date
 	check func(other any) rule.Check

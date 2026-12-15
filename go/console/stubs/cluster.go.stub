@@ -1,6 +1,9 @@
 package {{.Package}}
 
-import "halogenhq.dev/halogen"
+import (
+	"halogenhq.dev/halogen"
+	"halogenhq.dev/halogen/schema"
+)
 
 // {{.Name}} groups the panel's {{.Title}} pages under /{{.Slug}}.
-var {{.Name}} = halogen.NewCluster("{{.Title}}").NavigationIcon("layout-grid")
+var {{.Name}} = halogen.NewCluster("{{.Title}}").NavigationIcon(schema.IconLayoutGrid)

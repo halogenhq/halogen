@@ -26,8 +26,7 @@ func AddLabels(labels, added []schema.ValueLabel) []schema.ValueLabel {
 	return byValue(labels, added, func(label schema.ValueLabel) jsontext.Value { return label.Value })
 }
 
-// byValue adds each of added to pairs after removing the earlier pair of
-// its value, since the renderer shows a value by the first pair it finds.
+// The renderer shows a value by the first pair it finds, so an earlier pair of the value goes.
 func byValue[P any](pairs, added []P, value func(P) jsontext.Value) []P {
 	for _, pair := range added {
 		pairs = slices.DeleteFunc(pairs, func(earlier P) bool { return bytes.Equal(value(earlier), value(pair)) })

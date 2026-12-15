@@ -178,10 +178,7 @@ func (page *listing[U]) reach(ctx context.Context, chunk []Entry) (map[string]ma
 	return result, nil
 }
 
-// records returns the page of entries that number and size ask for, linked
-// to the pages around it with the request's search and filters. Apply the
-// offset only after policy checks: a hidden record must not shorten a page
-// or tell that another follows.
+// Apply the offset only after policy checks: a hidden record must not shorten a page or tell that another follows.
 func (page *listing[U]) records(r *web.Request, l *Log[U], q *db.Query, number, size int64) (schema.Records, schema.RecordURLs, error) {
 	var rows []schema.ResourceRecord
 	links := schema.RecordURLs{}

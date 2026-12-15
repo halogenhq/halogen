@@ -14,8 +14,6 @@ import (
 	"go.laravel.com/str"
 )
 
-// The panel's theme: the entry that Tailwind compiles, where it writes it,
-// and the URL that the panel loads it from.
 const (
 	themeEntry  = "resources/css/halogen/theme.css"
 	themeOutput = "public/build/halogen/theme.css"
@@ -92,11 +90,6 @@ func (m *MakeTheme) Run(ctx context.Context, c *console.Console) error {
 	return nil
 }
 
-// makeModule writes the theme name as a repository of its own in
-// packages/: the Go module in go/, which embeds the stylesheet in go/dist,
-// its test, the npm package that exports the same stylesheet for an
-// application's own theme, its README, changelog and licence, and its CI
-// and release workflows.
 func (m *MakeTheme) makeModule(c *console.Console, base, name, stylesheet string) error {
 	theme := strings.TrimSuffix(str.Studly(name), "Theme")
 	if !token.IsIdentifier(theme) {

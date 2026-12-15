@@ -51,7 +51,7 @@ func (c *ColorColumn) bind(probe *bind.Probe) (bound, error) {
 	}
 	var problems []error
 	field := shown.field
-	list := isList(field.Type)
+	list := bind.IsList(field.Type)
 	text := field.Type
 	if text.Kind() == reflect.Pointer {
 		text = text.Elem()

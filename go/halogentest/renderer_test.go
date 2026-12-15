@@ -7,7 +7,7 @@ import (
 	"halogenhq.dev/halogen"
 )
 
-// misnamed is the fixture renderer under another ID than its bundle's, as an asset module's target.
+// Its ID is another than its bundle's, as an asset module's target.
 type misnamed struct {
 	*FixtureRenderer
 }
@@ -16,7 +16,7 @@ func (misnamed) ID() string {
 	return "other"
 }
 
-// misplaced is the fixture renderer, whose pages are elsewhere than its manifest keys them, with no stubs.
+// Its pages are elsewhere than its manifest keys them.
 type misplaced struct {
 	*FixtureRenderer
 }
@@ -28,7 +28,6 @@ func (r misplaced) Bundle() halogen.RendererBundle {
 	return built
 }
 
-// unbuilt is the fixture renderer with no assets.
 type unbuilt struct {
 	*FixtureRenderer
 }

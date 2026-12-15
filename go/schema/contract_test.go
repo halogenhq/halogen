@@ -22,10 +22,8 @@ import (
 	"halogenhq.dev/halogen/schema"
 )
 
-// conformance is the repository's conformance directory, which the tests read in place.
 const conformance = "../../conformance"
 
-// roundTrip reads value into a T and writes it back, which must give value again.
 func roundTrip[T any](value jsontext.Value) error {
 	var read T
 	if err := json.Unmarshal(value, &read); err != nil {
@@ -39,8 +37,7 @@ func roundTrip[T any](value jsontext.Value) error {
 	return same(value, written)
 }
 
-// propRoundTrip reads value, the prop key of the page props T, into a T alone and writes it back,
-// which must give value again as the prop.
+// The prop alone reads into a T, which must write it back as the prop.
 func propRoundTrip[T any](key string, value jsontext.Value) error {
 	document, err := json.Marshal(map[string]jsontext.Value{key: value})
 	if err != nil {
@@ -66,7 +63,6 @@ func propRoundTrip[T any](key string, value jsontext.Value) error {
 	return same(value, prop)
 }
 
-// same reports where written differs from read, as JSON.
 func same(read, written []byte) error {
 	var want, got any
 	if err := json.Unmarshal(read, &want); err != nil {
@@ -121,7 +117,6 @@ func differ(at string, read, written any, differences *[]string) {
 	}
 }
 
-// partReader returns how a part of the corpus reads into its Go type and writes back.
 func partReader(part halogentest.CorpusPart) (func(jsontext.Value) error, error) {
 	if part.Prop != "" {
 		read, ok := map[string]func(string, jsontext.Value) error{
@@ -214,8 +209,6 @@ func TestEveryCorpusCaseIsWhatTheContractDescribesAndWhatTheTypesReadAndWrite(t 
 	}
 }
 
-// presenceReader returns how the presence cases of the definition name read into its Go type and
-// write back.
 func presenceReader(t *testing.T, name string) func(jsontext.Value) error {
 	t.Helper()
 	read, ok := map[string]func(jsontext.Value) error{
@@ -289,7 +282,6 @@ func TestEveryPresenceCaseKeepsAbsentNullAndAValueApart(t *testing.T) {
 	}
 }
 
-// pageProps is the Go type of each page's props that the contract defines, by its definition.
 var pageProps = map[string]reflect.Type{
 	"ActivityIndexProps":                              reflect.TypeFor[schema.ActivityIndexProps](),
 	"AuthConfirmPasswordProps":                        reflect.TypeFor[schema.AuthConfirmPasswordProps](),
@@ -312,14 +304,11 @@ var pageProps = map[string]reflect.Type{
 	"ResourcesViewProps":                              reflect.TypeFor[schema.ResourcesViewProps](),
 }
 
-// definition is what the tests read of a contract's definition: its properties, and those of each
-// schema that it is all of.
 type definition struct {
 	Properties map[string]jsontext.Value `json:"properties"`
 	AllOf      []definition              `json:"allOf"`
 }
 
-// definitions returns the definitions of the contract's file name, by their names.
 func definitions(t *testing.T, name string) map[string]definition {
 	t.Helper()
 	data, err := fs.ReadFile(schema.Contract(), name)
@@ -336,8 +325,7 @@ func definitions(t *testing.T, name string) map[string]definition {
 	return file.Defs
 }
 
-// jsonNames returns the names that encoding/json/v2 gives the fields of the struct t, in order,
-// without those of an embedded struct or of an embedded fallback.
+// Without those of an embedded struct or of an embedded fallback.
 func jsonNames(t reflect.Type) []string {
 	var names []string
 	for field := range t.Fields() {

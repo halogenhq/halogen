@@ -29,12 +29,12 @@ Go runs in `go/` and in each example app's directory, a module of its own, and n
 | `go/form`, `go/table`, `go/entries` | The builders of a resource's form, table and infolist |
 | `go/action`, `go/widgets` | The actions as types, with the built-in View, Edit and Delete, groups and URL and client actions, and the widgets of dashboards and resource pages. Like the builders, they never import the root package |
 | `go/internal` | The engines that the panel and its builders share, one package each, among them the naming rule and reserved segments (`names`), the probe that resolves a builder's field to its column and the pages of a list (`bind`), the Content-Security-Policy (`csp`), the colors' shades (`palette`), the renderer's bundle and the asset modules (`bundle`, `assets`), the root view's first paint (`layout`), uploads (`upload`), the discussions' deliveries and the collaborative drafts (`discussion`, `drafts`), and what `halogentest` reads of a panel and its resources (`testhook`) |
-| `go/schema` | The contract's types and enums, such as `schema.OperationEdit`, tested against the copy of the contract that the package embeds |
+| `go/schema` | The contract's types and enums, such as `schema.OperationEdit`, with a constant for each built-in icon, tested against the copy of the contract that the package embeds |
 | `go/react` | The React renderer's package, `react.New()`, and its copy of the bundle in `dist/`, which CI builds and commits |
 | `go/lang` | The `en` catalog, CI's copy of core's |
 | `go/console` | `halogen:install`, `halogen:doctor`, `halogen:stubs`, `halogen:prune` and the `make:halogen-*` generators, with their stubs |
 | `go/halogentest` | The test kit: the contract's checks, the HTTP case runner, the boot checks of a panel and a resource, the action calls and their assertions, the write and security events' assertions, and builder parity in `parity/` |
-| `go/examples/demo` | The Forge in Go: its domain and seed, and the HTTP cases' runner with its `known-missing.json` |
+| `go/examples/demo` | The Forge in Go: its domain and seed, the HTTP cases' runner with its `known-missing.json`, and the Redirects plugin, a module of its own in `plugins/redirects` |
 | `go/examples/shop` | Go Shop: the documentation's samples as regions of its files, its factories, the smoke cases' runner and the scene test, which compares each previewed sample with `conformance/previews` |
 | `go/tools` | The tools module: golangci-lint and govulncheck at pinned versions |
 | `packages/core` | Framework-free types, logic, registry, custom-element contracts, styles and the English catalog, `lang/en.json` |
@@ -47,7 +47,7 @@ Go runs in `go/` and in each example app's directory, a module of its own, and n
 
 Use the toolchain that `go.mod`'s `go 1.27` selects, whose `gofmt` reads generic methods. The module embeds the renderer's bundle and the catalog, so nothing compiles until `go/react/dist` and `go/lang/en.json` hold their copies. The build workflow commits them after each merge to `main`, and [Leave the build output to CI](#leave-the-build-output-to-ci) makes them from your checkout.
 
-Run the module's checks in `go/`, then each example app's. The apps' tests use SQLite in memory unless `DATABASE_URL` names a PostgreSQL database.
+Run the module's checks in `go/`, then each example app's and the Redirects plugin's. The apps' tests use SQLite in memory unless `DATABASE_URL` names a PostgreSQL database.
 
 ```shell
 cd go
@@ -61,13 +61,16 @@ go test ./...
 cd ../demo
 go tool -modfile=../../tools/go.mod golangci-lint run ./...
 go test ./...
+cd plugins/redirects
+go tool -modfile=../../../../tools/go.mod golangci-lint run ./...
+go test ./...
 ```
 
-golangci-lint runs the standard linters that `go/.golangci.yml` names, govet among them, in each module.
+One configuration, `go/.golangci.yml`, covers every module. It runs golangci-lint's standard linters, govet among them, errorlint and revive's `exported` rule, which asks for a doc comment on each exported name, and checks the format that gofmt and goimports write. The docs' samples in Shop need no such comments, since a page prints them as a reader writes them.
 
-In `go/`, `go test ./...` runs the contract's suite in `schema`, which validates and round-trips the corpus and the presence cases, and builder parity in `halogentest/parity`, which builds each corpus file's cases and compares the form, infolist, resource, dashboard and widget data that the builders make with the frozen file. The Forge runs the HTTP cases with `HTTPCases.RunEach`, each case as a subtest on a seeded client that the case's `env` configures. Its `known-missing.json` lists the cases it doesn't pass yet, each with the phase that passes it, and the runner runs those as well and fails on a listed case that passes, which keeps the list true. Shop runs the smoke cases on the same runner and passes every one.
+In `go/`, `go test ./...` runs the contract's suite in `schema`, which validates and round-trips the corpus and the presence cases, and builder parity in `halogentest/parity`, which builds each corpus file's cases and compares the form, infolist, resource, dashboard and widget data that the builders make with the frozen file. It also compiles each package's `Example` functions and compares the output of those that state one. The Forge runs the HTTP cases with `HTTPCases.RunEach`, each case as a subtest on a seeded client that the case's `env` configures. Its `known-missing.json` lists the cases it doesn't pass yet, each with the phase that passes it, and the runner runs those as well and fails on a listed case that passes, which keeps the list true. Shop runs the smoke cases on the same runner and passes every one.
 
-A local `go.work` that uses the module and an app is fine, as long as it stays uncommitted. Each pull request runs the module and both apps on SQLite and PostgreSQL against Laravel for Go's minimum, which `go.mod` requires, and a nightly run adds MySQL, MariaDB and other PostgreSQL releases, Laravel for Go's latest tag and its `0.x` branch.
+A local `go.work` that uses the module and an app is fine, as long as it stays uncommitted. Each pull request runs the module, both apps and the plugin on SQLite and PostgreSQL against Laravel for Go's minimum, which `go.mod` requires, and a nightly run adds MySQL, MariaDB and other PostgreSQL releases, Laravel for Go's latest tag and its `0.x` branch.
 
 ## Run the frontend checks
 
@@ -98,6 +101,7 @@ Generated types go in the same commit as their sources. The frozen corpus, the H
 | Command or test | Output to review |
 |---|---|
 | `npm run contract:types --workspace @halogenhq/core`, which `npm run check` runs | `packages/core/src/contract.gen.ts`, generated from `contract/v1` |
+| `go generate ./schema` in `go/` | `go/schema/icons.go`, the `schema.Icon` constants of the contract's icon names |
 | `go test ./halogentest/parity` in `go/` | Each built case against its frozen corpus file, and every corpus file built or listed as known missing |
 | `go test ./tests/scenes` in Go Shop | Each previewed Go sample against its frozen scene in `conformance/previews` |
 
@@ -116,6 +120,7 @@ Start from the writing skill, the outline and Shop's inventory. A change rewrite
 | Application code | A region of the Go Shop file that holds it |
 | Test | A region of a `_test.go` file of Go Shop, which `go test` runs |
 | Code the compiler rejects | The compiler's output in a `text` fence, with the code named in the prose |
+| A package's use on pkg.go.dev | An `Example` function in the package's `example_test.go`, over a small model of its own |
 | An API that Go doesn't have | No Go page: the page stays in `docs/go/known-missing.json` with the phase that writes it |
 
 The docs test reads every Go page and every region of Go Shop beside the Rust edition's. It is a test of Rust Shop, so it runs in `rust/`:
@@ -131,7 +136,7 @@ A sample's ID is the name of its Rust region, which keeps its name when the Rust
 
 One concept has one name in every language and on the wire. A constructor is `NewX` in its area's package and returns `*X`, and a builder chains through pointer receivers and takes a pointer to a field of the probe. Setters tell apart a fixed value, an operation, an expression, a callback, an ability and a size as `X`, `XOn`, `XWhen`, `XFunc`, `XFor` and `XFrom`, with `WithoutX` for an opt-out, and none takes a `bool`. A builder records its problems for `Register`, which joins them, and never panics.
 
-Format with `gofmt`, start the doc comment of every exported name with that name, and keep golangci-lint clean. Schema props are camelCase, record attributes keep their column names and query strings are snake_case. A change deletes the code and dependencies it supersedes.
+Format with `gofmt`, start the doc comment of every exported name with that name, and keep golangci-lint clean. An unexported name takes a comment only for a reason that its code doesn't show. Name a built-in icon by its constant, such as `schema.IconStar`. Schema props are camelCase, record attributes keep their column names and query strings are snake_case. A change deletes the code and dependencies it supersedes.
 
 ## Open the pull request
 

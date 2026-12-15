@@ -15,8 +15,7 @@ import (
 	pluralize "github.com/gertd/go-pluralize"
 )
 
-// plurals is the plural of the npm package pluralize's English rules, which
-// gertd/go-pluralize ports as pluralizer 0.6 does for Rust.
+// gertd/go-pluralize ports the npm package pluralize's English rules, as pluralizer 0.6 does for Rust.
 var plurals = pluralize.NewClient()
 
 // Words returns the words of a declared name: each run of letters and
@@ -144,11 +143,7 @@ func LabelsOf(name string) Labels {
 	return Labels{Slug: Plural(Kebab(name)), Model: model, Plural: plural, Navigation: Title(plural)}
 }
 
-// reserved are the first segments of a panel's own paths, which a resource's,
-// a page's or a tenant's slug would answer in their place: the panel's
-// routes, the login pages' default slugs, the page that registers a tenant,
-// the web manifest's, and those that the Rust edition's panel has, which the
-// Go edition takes as it ports them.
+// The first segments of a panel's own paths, those that only the Rust edition's panel has yet included.
 var reserved = []string{
 	"new", "login", "register", "forgot-password", "reset-password", "manifest.webmanifest", "api",
 	"logout", "auth", "email-change", "impersonation", "uploads", "verify-email", "password",
@@ -163,8 +158,7 @@ func IsReserved(segment string) bool {
 	return slices.ContainsFunc(reserved, func(path string) bool { return strings.EqualFold(path, segment) })
 }
 
-// recordSegments are the second segments of a record's own paths, which a
-// nested resource's or a record page's slug would answer in their place.
+// The second segments of a record's own paths, which a nested resource or a record page would answer in their place.
 var recordSegments = []string{
 	"create", "edit", "action-modal", "expansion", "record-view", "columns", "fields", "actions", "action-downloads",
 	"relations", "discussion", "access-tokens", "ai-clients",

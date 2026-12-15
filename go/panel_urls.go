@@ -11,18 +11,11 @@ import (
 	"halogenhq.dev/halogen/form"
 )
 
-// urlIn returns the URL of the route verb, with params, of the resource or
-// the page at slug in the panel, which may be another than the request's
-// on ctx: under the request's tenant when the request is the panel's, on
-// the panel's domain when it has one. A panel with tenants answers its
-// pages under a tenant alone, which a request of another panel names none
-// of, so its URLs fail there.
+// A panel with tenants answers under a tenant alone, so a request of another panel gets an error.
 func (p *Panel[U]) urlIn(ctx context.Context, slug, verb string, params ...any) (string, error) {
 	return p.routeIn(ctx, dotted(slug)+"."+verb, params...)
 }
 
-// routeIn returns the URL of the panel's route halogen.<panel>.<name>, with
-// params, as urlIn does.
 func (p *Panel[U]) routeIn(ctx context.Context, name string, params ...any) (string, error) {
 	if ctx.Value(panelKey{}) == any(p) {
 		return urls.Route(ctx, "halogen."+p.id+"."+name, routeParams(ctx, params...)...)
@@ -78,7 +71,6 @@ func (r *Resource[M, U]) ViewURLIn(ctx context.Context, panel *Panel[U], record 
 	return pageURLIn(ctx, panel, r, "show", key)
 }
 
-// pageURLIn returns pageURL's URL in panel.
 func pageURLIn[U auth.Authenticatable](ctx context.Context, panel *Panel[U], resource anyResource, verb, key string) (string, error) {
 	return resourcePageURL(func(slug, verb string, params ...any) (string, error) {
 		return panel.urlIn(ctx, slug, verb, params...)

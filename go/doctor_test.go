@@ -21,8 +21,6 @@ import (
 	"halogenhq.dev/halogen/schema"
 )
 
-// checkup returns the findings of panel's checkup in an application whose
-// local disk change sets.
 func checkup(t *testing.T, panel *halogen.Panel[user], local func(disk *config.LocalDisk)) []string {
 	t.Helper()
 	renderer := halogentest.NewFixtureRenderer()
@@ -78,8 +76,7 @@ func TestANilNotificationOrSavedViewStoreLeavesItsFeatureOff(t *testing.T) {
 	}
 }
 
-// bannerPlugin is a plugin with an asset module of the fixture renderer's
-// and one of custom elements, whose settings the panel checks.
+// One module is of the fixture renderer's and one of custom elements.
 type bannerPlugin struct{}
 
 func (bannerPlugin) ID() string           { return "banner" }
@@ -102,13 +99,12 @@ func TestTheDoctorListsThePanelsPluginsWithTheirModules(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	fixture := "fixture"
 	// The test binary builds the plugins from this module's own source.
 	devel := "(devel)"
 	want := []doctor.Plugin{
 		{
 			ID: "banner", Name: "halogen_test.bannerPlugin", Version: &devel, Schema: schema.VersionNumber, Settings: "checked",
-			AssetModules: []doctor.AssetModule{{Module: "banner/banner.js", Renderer: &fixture}, {Module: "banner/notice.js"}},
+			AssetModules: []doctor.AssetModule{{Module: "banner/banner.js", Renderer: new("fixture")}, {Module: "banner/notice.js"}},
 		},
 		{ID: "redirects", Name: "halogen_test.otherRedirects", Version: &devel, Schema: 1, Settings: "none", AssetModules: []doctor.AssetModule{}},
 	}

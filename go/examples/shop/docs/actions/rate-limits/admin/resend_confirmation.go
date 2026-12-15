@@ -30,7 +30,7 @@ type ResendConfirmation struct{}
 // hour, and words the toast of a fourth attempt.
 func (ResendConfirmation) Definition(d *action.Definition[models.Order, struct{}]) *action.Definition[models.Order, struct{}] {
 	return d.Label("Resend confirmation").
-		Icon("mail-check").
+		Icon(schema.IconMailCheck).
 		RateLimit(rate.PerHour(3)).
 		RateLimitedNotificationFunc(func(wait time.Duration) action.Notification {
 			return halogen.NewNotification("Three confirmations an hour").

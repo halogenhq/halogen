@@ -39,7 +39,6 @@ const TemporaryDirectory = "halogen-tmp"
 // this is stale, and the prune deletes its file.
 const UploadLifetime = 24 * time.Hour
 
-// previewLifetime is how long the signed URL of a private file lasts.
 const previewLifetime = 30 * time.Minute
 
 // The visibilities of a Storage.
@@ -124,8 +123,6 @@ func (u Upload) Destination(name, temporary string) string {
 	return u.Directory + "/" + file
 }
 
-// safeName returns name as one segment of a path: its last segment, or a
-// random name when nothing of it is left.
 func safeName(name string) string {
 	name = strings.TrimSpace(name[strings.LastIndexAny(name, `/\`)+1:])
 	if name == "" || name == "." || name == ".." {
@@ -208,8 +205,6 @@ func (r Rules) Problem(ctx context.Context, disk *storage.Disk, path, attribute 
 	return message, nil
 }
 
-// shapeProblem returns why the image that file holds is out of the rules'
-// bounds, or nil.
 func (r Rules) shapeProblem(file io.Reader) *validation.Failure {
 	config, _, err := image.DecodeConfig(file)
 	if err != nil {
@@ -248,7 +243,6 @@ func (r Rules) shapeProblem(file io.Reader) *validation.Failure {
 	return nil
 }
 
-// shapeRule checks an uploaded image's width, height and shape.
 type shapeRule struct {
 	rules Rules
 }

@@ -20,7 +20,6 @@ func init() {
 	})
 }
 
-// presented is a post with what the presentation cases' columns show.
 type presented struct {
 	ID          int64             `json:"id"`
 	Title       string            `json:"title"`
@@ -38,8 +37,6 @@ type presented struct {
 	AccentColor *string           `json:"accent_color"`
 }
 
-// tableOf returns the posts' resource with the table over M that build
-// declares, as listOf does over the posts.
 func tableOf[M any](t testing.TB, build func(m *M) *table.Table) schema.Resource {
 	t.Helper()
 	probe, m := bind.NewProbe[M]()
@@ -60,8 +57,6 @@ func tableOf[M any](t testing.TB, build func(m *M) *table.Table) schema.Resource
 	}
 }
 
-// featureOf returns the posts' resource with the table over the posts'
-// features that build declares.
 func featureOf(t testing.TB, build func(f *feature) *table.Table) schema.Resource {
 	return tableOf(t, build)
 }

@@ -20,7 +20,6 @@ import (
 	"demo/tests"
 )
 
-// widgetsOf returns the names of the widgets that a dashboard lists.
 func widgetsOf(page *webtest.Response) []string {
 	var names []string
 	for _, widget := range page.Prop[[]schema.Widget]("dashboard.widgets") {
@@ -30,7 +29,6 @@ func widgetsOf(page *webtest.Response) []string {
 	return names
 }
 
-// statValue returns a stat's value as a number.
 func statValue(t *testing.T, stat schema.Stat) float64 {
 	t.Helper()
 	var value *float64
@@ -44,7 +42,6 @@ func statValue(t *testing.T, stat schema.Stat) float64 {
 	return *value
 }
 
-// total returns the sum of a chart's first dataset.
 func total(chart schema.Chart) float64 {
 	var sum float64
 	for _, point := range chart.Datasets[0].Data {

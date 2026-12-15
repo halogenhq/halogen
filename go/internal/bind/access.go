@@ -18,11 +18,7 @@ import (
 type Access struct {
 	hidden   map[string]bool
 	readOnly map[string]bool
-	// items is what the user may do with the fields of a list's items, by
-	// the list's column, or for a builder's blocks of one type, the column
-	// and the type, as sections.sponsor, for each list whose items hide or
-	// lock a field from them. Such a list is read-only for them, as its
-	// EditableFor says, since a JSON list is written whole.
+	// A JSON list is written whole, so one with an item's field that the user may not see or change is read-only.
 	items map[string]Access
 }
 
@@ -72,8 +68,6 @@ func ResolveAccess(ctx context.Context, inputs []Input) (Access, error) {
 	return access, nil
 }
 
-// itemsKey returns the key of the access to the items of the list column,
-// or of its blocks of the type block.
 func itemsKey(column, block string) string {
 	if block == "" {
 		return column
@@ -82,8 +76,6 @@ func itemsKey(column, block string) string {
 	return column + "." + block
 }
 
-// isRestricted reports whether the access hides or locks a field, or one of
-// a list's items' fields.
 func (a Access) isRestricted() bool {
 	return len(a.hidden) > 0 || len(a.readOnly) > 0 || len(a.items) > 0
 }
@@ -153,9 +145,6 @@ func (a Access) Form(form schema.Form) schema.Form {
 	return form
 }
 
-// itemsForm gives component, the field of column, the items' forms as the
-// user sees them: a repeater's children, or the children of each of a
-// builder's blocks.
 func (a Access) itemsForm(column string, component *schema.Component) {
 	shown := func(encoded jsontext.Value, items Access) (jsontext.Value, bool) {
 		var children []schema.Component
@@ -242,10 +231,7 @@ func Fill(form schema.Form, values map[string]jsontext.Value) schema.Form {
 	return form
 }
 
-// eachField returns components with change applied to each field of the
-// form, by its column, and without those that change drops. A field's own
-// children, such as a repeater's, are named within it, so only those of a
-// component that names no column, a layout, are fields of the form.
+// A field's own children, such as a repeater's, are named within it, so only a layout's are fields of the form.
 func eachField(components []schema.Component, change func(column string, component *schema.Component) bool) []schema.Component {
 	var changed []schema.Component
 	for _, component := range components {
@@ -267,14 +253,11 @@ func eachField(components []schema.Component, change func(column string, compone
 	return changed
 }
 
-// setProp sets a prop of component, on a copy of its props.
 func setProp(component *schema.Component, name string, value jsontext.Value) {
 	component.Props = maps.Clone(component.Props)
 	component.Props[name] = value
 }
 
-// nameOf returns the column that a field's component writes, its name prop,
-// or "" for a component that writes none.
 func nameOf(component schema.Component) string {
 	var name string
 	if value, ok := component.Props["name"]; ok && json.Unmarshal(value, &name) == nil {

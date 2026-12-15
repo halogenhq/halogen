@@ -20,8 +20,7 @@ import (
 	"demo/policies"
 )
 
-// starts are the stages a writer starts a post at: the editors take it on
-// from there.
+// The editors take a post on from there.
 var starts = []models.Stage{models.StagePitch, models.StageDraft}
 
 // Drafts returns a contributor's own pitches and drafts in the portal,
@@ -44,7 +43,7 @@ func Drafts() *halogen.Resource[models.Post, models.User] {
 		ModelLabel(Words.Label(PortalPost)).
 		PluralModelLabel(Words.Label(PortalPosts)).
 		NavigationLabel(Words.Label(PortalMyPosts)).
-		NavigationIcon("pen-line").
+		NavigationIcon(schema.IconPenLine).
 		NavigationSort(1).
 		Version(func(p *models.Post) *int64 { return &p.LockVersion }).
 		RecordTitleAttribute(func(p *models.Post) *string { return &p.Title }).
@@ -97,7 +96,7 @@ func Drafts() *halogen.Resource[models.Post, models.User] {
 		)
 }
 
-// capDrafts keeps a writer to as many unpublished posts here as in /admin.
+// As in /admin.
 func capDrafts(ctx context.Context) error {
 	user := auth.User[models.User](ctx)
 	drafts, err := model.Query[models.Post]().WhereEq("user_id", user.ID).WhereEq("published", false).Count(ctx)
@@ -111,9 +110,8 @@ func capDrafts(ctx context.Context) error {
 	return nil
 }
 
-// uniqueSlug refuses a post whose slug, which the model's hooks derive from
-// its title and the website addresses it by, another post has: only the
-// saved draft tells, and the panel's transaction rolls the save back.
+// The model's hooks derive the slug as the post saves, so only the saved draft tells, and the panel's transaction rolls
+// the save back.
 func uniqueSlug(ctx context.Context, post *models.Post) error {
 	taken, err := model.Query[models.Post]().WhereEq("slug", post.Slug).Where("id", "!=", post.ID).Exists(ctx)
 	if err != nil {
@@ -126,8 +124,6 @@ func uniqueSlug(ctx context.Context, post *models.Post) error {
 	return nil
 }
 
-// stageColors returns the color of each starting stage's button, by its
-// value.
 func stageColors() map[string]schema.Color {
 	colors := map[string]schema.Color{}
 	for _, stage := range starts {
@@ -137,7 +133,6 @@ func stageColors() map[string]schema.Color {
 	return colors
 }
 
-// stageIcons returns the icon of each starting stage's button, by its value.
 func stageIcons() map[string]schema.Icon {
 	icons := map[string]schema.Icon{}
 	for _, stage := range starts {
@@ -147,10 +142,8 @@ func stageIcons() map[string]schema.Icon {
 	return icons
 }
 
-// workflow is every stage of a post, whose badge the list shows.
 var workflow = []models.Stage{models.StagePitch, models.StageDraft, models.StageInReview, models.StageReady}
 
-// stageLabels returns the name of each stage, by its value.
 func stageLabels() []schema.ValueLabel {
 	labels := make([]schema.ValueLabel, len(workflow))
 	for i, stage := range workflow {
@@ -160,7 +153,6 @@ func stageLabels() []schema.ValueLabel {
 	return labels
 }
 
-// stageValueColors returns the color of each stage's badge, by its value.
 func stageValueColors() []schema.ValueColor {
 	colors := make([]schema.ValueColor, len(workflow))
 	for i, stage := range workflow {

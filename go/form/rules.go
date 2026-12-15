@@ -271,8 +271,6 @@ func (t *TextInput) LTE[V any](other *V) *TextInput {
 	return t.comparedWith(other, "LTE", rule.LTE[V])
 }
 
-// comparedWith adds the rule that compare gives over other's field, which
-// setter names, once other resolves to a number's column.
 func (t *TextInput) comparedWith[V any](other *V, setter string, compare func(other *V) rule.Check) *TextInput {
 	t.numbersOnly = append(t.numbersOnly, setter)
 	t.columnRules = append(t.columnRules, func(probe *bind.Probe) (validation.Rule, error) {
@@ -300,8 +298,6 @@ func (t *TextInput) CurrentPassword() *TextInput {
 	return t
 }
 
-// isNumber reports whether t, a column's type, holds a number: an integer,
-// a float or a decimal, or a pointer to one.
 func isNumber(t reflect.Type) bool {
 	switch valueType(t).Kind() {
 	case reflect.Int, reflect.Int8, reflect.Int16, reflect.Int32, reflect.Int64,
@@ -328,8 +324,6 @@ func (f *field[F]) Different[V any](other *V) F {
 	})
 }
 
-// ruleOver adds the rule name, which fails as fails says over the field and
-// other's field, once other resolves to its column.
 func (f *field[F]) ruleOver(other any, name string, value any, fails func(field, other validation.Field) bool) F {
 	f.columnRules = append(f.columnRules, func(probe *bind.Probe) (validation.Rule, error) {
 		column, err := probe.Resolve(other)
@@ -342,8 +336,6 @@ func (f *field[F]) ruleOver(other any, name string, value any, fails func(field,
 	return f.self
 }
 
-// otherRule is a rule of Laravel's over the field's value and the submitted
-// value of another field, other, whose message names that field as :other.
 type otherRule struct {
 	name  string
 	other string
@@ -364,8 +356,6 @@ func (r otherRule) Validate(_ context.Context, field validation.Field) error {
 	return &validation.Failure{Rule: r.name, Replace: map[string]string{"other": other.Label(), "value": valueText(r.value), "values": valueText(r.value)}}
 }
 
-// sameValue reports whether a submitted value is value, as their JSON is
-// alike, or their text for a number or a flag sent as text.
 func sameValue(submitted, value any) bool {
 	if reflect.DeepEqual(submitted, value) {
 		return true
@@ -377,8 +367,6 @@ func sameValue(submitted, value any) bool {
 	return valueText(submitted) == valueText(value)
 }
 
-// valueText returns a value as a message shows it: text as it is, and any
-// other value as its JSON.
 func valueText(value any) string {
 	if text, ok := value.(string); ok {
 		return text
@@ -394,10 +382,7 @@ func valueText(value any) string {
 	return string(encoded)
 }
 
-// sentBoolean is rule.Boolean over the value that the request sent: Laravel
-// for Go's rules read the value that its binder bound, which takes "on" and
-// "yes" for true, so a boolean field would otherwise take a value that isn't
-// one.
+// Laravel for Go's rules read the value that its binder bound, which takes "on" and "yes" for true.
 var sentBoolean validation.Rule = sentBooleanRule{}
 
 type sentBooleanRule struct{}
@@ -410,8 +395,6 @@ func (sentBooleanRule) Validate(ctx context.Context, field validation.Field) err
 	return rule.Boolean.Validate(ctx, field)
 }
 
-// sentAt returns the value at path, such as speakers.1.confirmed, of the
-// request's input.
 func sentAt(input map[string]any, path string) (any, bool) {
 	var node any = input
 	for segment := range strings.SplitSeq(path, ".") {

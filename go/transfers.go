@@ -60,8 +60,6 @@ func (r *Resource[M, U]) Import[I ImportSchema](build func(p *M) I) *Resource[M,
 	return r
 }
 
-// bootTransfers resolves the resource's export and import, and refuses an
-// import column that no field of form writes.
 func (r *Resource[M, U]) bootTransfers(probe *bind.Probe, p *M, form bind.Form) []error {
 	var problems []error
 	if r.exporter != nil {
@@ -99,8 +97,7 @@ func (r *Resource[M, U]) bootTransfers(probe *bind.Probe, p *M, form bind.Form) 
 	return problems
 }
 
-// bindTransfer gives a built-in Export or Import its policy's check, and
-// refuses one of a resource without an export or an import.
+// Export and Import are checked by the policy, so one of a resource without either is refused at boot.
 func (r *Resource[M, U]) bindTransfer(action *bind.Action) string {
 	switch action.Builtin {
 	case bind.BuiltinExport:
@@ -118,9 +115,6 @@ func (r *Resource[M, U]) bindTransfer(action *bind.Action) string {
 	return ""
 }
 
-// defaultTransfers returns the actions that place shows by default beside
-// its own: the list's header shows the import and the export that the
-// resource has, unless the toolbar shows them.
 func (r *Resource[M, U]) defaultTransfers(place actionPlace) []bind.ActionItem {
 	if place != placeIndexHeader {
 		return nil
@@ -140,27 +134,19 @@ func (r *Resource[M, U]) defaultTransfers(place actionPlace) []bind.ActionItem {
 	return items
 }
 
-// declareTransfers adds the export, with the columns of the table that the
-// user sees, and the import to declared.
 func (r *Resource[M, U]) declareTransfers(ctx context.Context, declared *schema.Resource, withheld []string) {
 	if r.export != nil {
-		exporter := r.export.Schema(r.sheet(ctx, declared.Table, withheld))
-		declared.Table.Exporter = &exporter
+		declared.Table.Exporter = new(r.export.Schema(r.sheet(ctx, declared.Table, withheld)))
 	}
 	if r.imports != nil {
-		importer := r.imports.Schema(ctx)
-		declared.Table.Importer = &importer
+		declared.Table.Importer = new(r.imports.Schema(ctx))
 	}
 }
 
-// sheet returns the columns that the export may write of table, the table
-// that the user sees.
 func (r *Resource[M, U]) sheet(ctx context.Context, table schema.Table, withheld []string) bind.Sheet {
 	return bind.NewSheet(ctx, table.Columns, r.export.Columns, !r.export.Unselected, withheld)
 }
 
-// authorizeExport returns nil when the user may export the list: list it,
-// and export it when the policy says who may.
 func (r *Resource[M, U]) authorizeExport(ctx context.Context) error {
 	if err := r.authorizeViewAny(ctx); err != nil {
 		return err
@@ -169,9 +155,6 @@ func (r *Resource[M, U]) authorizeExport(ctx context.Context) error {
 	return authorizeWith(ctx, grantedWith(ctx, r.ability("export", false), r.policy.Export))
 }
 
-// authorizeImport returns nil when the user may import records: by the
-// policy's Import, else its Create, or its ViewAny for an import that only
-// updates records.
 func (r *Resource[M, U]) authorizeImport(ctx context.Context) error {
 	switch {
 	case r.policy.Import != nil:
@@ -183,8 +166,6 @@ func (r *Resource[M, U]) authorizeImport(ctx context.Context) error {
 	return r.authorizeCreate(ctx)
 }
 
-// authorizeTransfer returns nil when the user may run builtin, the export
-// or the import.
 func (r *Resource[M, U]) authorizeTransfer(ctx context.Context, builtin bind.Builtin) error {
 	if builtin == bind.BuiltinImport {
 		return r.authorizeImport(ctx)
@@ -193,8 +174,6 @@ func (r *Resource[M, U]) authorizeTransfer(ctx context.Context, builtin bind.Bui
 	return r.authorizeExport(ctx)
 }
 
-// transfers is a resource that exports and imports its records, whose
-// routes the panel registers.
 type transfers[U auth.Authenticatable] interface {
 	storeExport(p *Panel[U], req *web.Request) *web.Response
 	streamExport(p *Panel[U], req *web.Request) *web.Response
@@ -211,9 +190,6 @@ type transfers[U auth.Authenticatable] interface {
 	exportFiles(p *Panel[U]) files.Storage
 }
 
-// transferRoutes registers the routes of a resource's export and import:
-// POST exports, the signed stream of a streamed export, a queued export's
-// file, the import's example, POST imports and an import's failed rows.
 func (p *Panel[U]) transferRoutes(route *routing.Router, pages *resourcePages[U]) {
 	resource := pages.resource
 	_, ok := resource.(transfers[U])
@@ -234,24 +210,17 @@ func (p *Panel[U]) transferRoutes(route *routing.Router, pages *resourcePages[U]
 	})
 }
 
-// The names of an export's and an import's routes under their resource's,
-// as exports.store.
 const (
 	exportsRoute = "exports"
 	importsRoute = "imports"
 )
 
-// importRoute lets the import's route take a file as large as the
-// resource's import reads.
 func (p *Panel[U]) importRoute(route *routing.Route, resource anyResource) {
 	if limit := resource.importBytes(); limit > 0 {
 		route.Limits(web.Limits{Uploads: limit + 1<<20})
 	}
 }
 
-// notifiedTransfers returns the resource's work that tells its user how it
-// went in a database notification: an import, an export that may run over a
-// queue, and each queued action.
 func (r *Resource[M, U]) notifiedTransfers() []string {
 	var transfers []string
 	if r.export != nil && r.export.CanQueue() {
@@ -267,8 +236,6 @@ func (r *Resource[M, U]) notifiedTransfers() []string {
 	return transfers
 }
 
-// hasTransfers reports whether the resource, or one of its relation
-// managers, exports or imports records.
 func (r *Resource[M, U]) hasTransfers() bool {
 	return r.exporter != nil || r.importer != nil ||
 		slices.ContainsFunc(r.managers, func(entry registeredManager) bool { return entry.manager.hasTransfers() })
@@ -282,9 +249,6 @@ func (r *Resource[M, U]) importBytes() int64 {
 	return r.imports.MaxBytes
 }
 
-// registerTransfers registers the panel for the jobs of its background work
-// to find, the jobs of the queued actions' runs, and those of the queued
-// exports and the imports' workflow when a resource exports or imports.
 func (p *Panel[U]) registerTransfers(app *laravel.Registrar) {
 	p.remember(app.Config())
 	app.Jobs(queuedRunChunk[U]{}, queuedRunFinished[U]{}, queuedRunFinish[U]{})
@@ -295,9 +259,7 @@ func (p *Panel[U]) registerTransfers(app *laravel.Registrar) {
 	app.Workflows(importWorkflow[U]{})
 }
 
-// panels holds each application's panels, by its configuration and the
-// panel's ID, for the jobs of the queued exports and imports, which find
-// their panel by the application they run in.
+// The jobs of the queued work find their panel by the application that they run in.
 var panels sync.Map
 
 type panelEntry struct {
@@ -305,8 +267,7 @@ type panelEntry struct {
 	id  string
 }
 
-// remember records p as a panel of the application whose configuration is
-// app, until the application is gone.
+// An application leaves the map once it is gone.
 func (p *Panel[U]) remember(app *config.Config) {
 	key := panelEntry{app: weak.Make(app), id: p.id}
 	if _, loaded := panels.Swap(key, p); !loaded {
@@ -314,8 +275,6 @@ func (p *Panel[U]) remember(app *config.Config) {
 	}
 }
 
-// registeredPanel returns the panel whose ID is id in the application of
-// ctx, whatever its users.
 func registeredPanel(ctx context.Context, id string) (any, error) {
 	found, ok := panels.Load(panelEntry{app: weak.Make(config.From(ctx)), id: id})
 	if !ok {
@@ -325,7 +284,6 @@ func registeredPanel(ctx context.Context, id string) (any, error) {
 	return found, nil
 }
 
-// panelFor returns the panel whose ID is id in the application of ctx.
 func panelFor[U auth.Authenticatable](ctx context.Context, id string) (*Panel[U], error) {
 	found, err := registeredPanel(ctx, id)
 	if err != nil {
@@ -339,9 +297,6 @@ func panelFor[U auth.Authenticatable](ctx context.Context, id string) (*Panel[U]
 	return p, nil
 }
 
-// transferRoute returns the name of the route of verb, such as
-// exports.show, of the list or the relation manager that the run started
-// from.
 func (p *Panel[U]) transferRoute(at origin, verb string) string {
 	if at.Relation != "" {
 		verb = "relations." + verb
@@ -352,9 +307,6 @@ func (p *Panel[U]) transferRoute(at origin, verb string) string {
 
 func (p *Panel[U]) panelID() string { return p.id }
 
-// managerTransfers returns the records' resource of the relation manager
-// that at names, before it is bound to its owner record, which tells where
-// the manager's export and import keep their files.
 func (p *Panel[U]) managerTransfers(at origin) (transfers[U], bool) {
 	pages := &resourcePages[U]{panel: p, resource: p.transferResource(at)}
 	if pages.resource == nil {
@@ -374,9 +326,6 @@ func (p *Panel[U]) managerTransfers(at origin) (transfers[U], bool) {
 	return resource, ok
 }
 
-// managedTransfers returns the records' resource of the owner's relation
-// manager named relation, bound to the owner record of the request's
-// record as the owner's edit page binds it, for its export and import.
 func (pg *resourcePages[U]) managedTransfers(r *web.Request, relation string) (transfers[U], error) {
 	mp, err := pg.bindManagerNamed(r, relation, recordEdit)
 	if err != nil {
@@ -389,15 +338,10 @@ func (pg *resourcePages[U]) managedTransfers(r *web.Request, relation string) (t
 	return mp.resource, nil
 }
 
-// placeTransfers records where the relation manager that r's records are
-// bound to sits, which its export's and import's routes and files name.
 func (r *Resource[M, U]) placeTransfers(at origin) {
 	r.relation.at = at
 }
 
-// relationTransferRoutes registers the routes of the export and the import
-// of each relation manager of pages' resource under
-// {record}/relations/{relation}, as transferRoutes does a resource's.
 func (p *Panel[U]) relationTransferRoutes(route *routing.Router, pages *resourcePages[U]) {
 	handle := pages.transferHandler(true)
 	route.Name(exportsRoute + ".").Group(func(route *routing.Router) {
@@ -423,10 +367,7 @@ func (p *Panel[U]) relationTransferRoutes(route *routing.Router, pages *resource
 	})
 }
 
-// builtRequest wraps request, which Halogen builds on a context of the
-// application's, such as a job's, as the request that the resource's reads
-// and writes take. Its context stays the application's, where
-// web.NewRequest's carries a bare kernel's, whose services shadow it.
+// web.NewRequest's context carries a bare kernel's services, which would shadow the application's.
 func builtRequest(request *http.Request) *web.Request {
 	return web.NewRequest(request).WithContext(request.Context())
 }

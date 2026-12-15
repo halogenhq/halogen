@@ -42,13 +42,13 @@ func (a Amenity) Label() string {
 func (a Amenity) Icon() schema.Icon {
 	switch a {
 	case AmenityWifi:
-		return "wifi"
+		return schema.IconWifi
 	case AmenityStepFreeAccess:
-		return "person-wheelchair"
+		return schema.IconPersonWheelchair
 	case AmenityProjector:
-		return "projector"
+		return schema.IconProjector
 	case AmenityParking:
-		return "car"
+		return schema.IconCar
 	}
 
 	return ""

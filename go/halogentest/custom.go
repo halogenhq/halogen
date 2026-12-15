@@ -63,7 +63,6 @@ func AssertCustomProps(t testing.TB, component string, schema []byte, props ...a
 	}
 }
 
-// compileProps compiles schema, the <name>.schema.json of component's props.
 func compileProps(t testing.TB, component string, schema []byte) *jsonschema.Schema {
 	t.Helper()
 	document, err := jsonschema.UnmarshalJSON(bytes.NewReader(schema))
@@ -83,8 +82,6 @@ func compileProps(t testing.TB, component string, schema []byte) *jsonschema.Sch
 	return compiled
 }
 
-// violations returns what compiled refuses of the props of the component at
-// owner, each with its JSON pointer and the schema's rule.
 func violations(compiled *jsonschema.Schema, props any, owner string) []string {
 	encoded, err := json.Marshal(props)
 	if err != nil {

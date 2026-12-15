@@ -20,8 +20,6 @@ import (
 	"halogenhq.dev/halogen/schema"
 )
 
-// checkRegistration returns the problem of a sign-up form whose users log
-// in with login.
 func checkRegistration[U any](page accountsession.Registration[U], login string) error {
 	if page.Err != nil {
 		return page.Err

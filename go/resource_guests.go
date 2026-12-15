@@ -12,11 +12,6 @@ import (
 	"halogenhq.dev/halogen/schema"
 )
 
-// guestForm gives page, a guest's View page of record, the resource's form
-// in place of an infolist, which the page shows read-only, with no action,
-// the labels of the records that its relationship selects hold of the
-// related resources whose policies let a guest list them, and its files'
-// URLs.
 func (pg *resourcePages[U]) guestForm(r *web.Request, record any, page *pages.ResourcesView) error {
 	shown, err := pg.resource.declaredFor(r)
 	if err != nil {
@@ -46,9 +41,6 @@ func (pg *resourcePages[U]) guestForm(r *web.Request, record any, page *pages.Re
 	return nil
 }
 
-// guestForm returns the resource's form as the guest on ctx sees it, which
-// a guest's View page shows read-only in place of an infolist: the fields
-// that their access lets them see.
 func (r *Resource[M, U]) guestForm(ctx context.Context) (schema.Form, error) {
 	access, err := bind.ResolveAccess(ctx, r.inputs)
 	if err != nil {

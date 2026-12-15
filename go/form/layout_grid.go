@@ -5,6 +5,7 @@ import (
 
 	"halogenhq.dev/halogen/internal/bind"
 	"halogenhq.dev/halogen/internal/grid"
+	"halogenhq.dev/halogen/internal/optional"
 	"halogenhq.dev/halogen/schema"
 )
 
@@ -71,7 +72,7 @@ func (g *Grid) bindWithin(probe *bind.Probe, outer visibility) (schema.Component
 		ColumnSpan:  g.columnSpan,
 		ColumnStart: g.columnStart,
 		Columns:     g.columns,
-		InlineLabel: flagOn(g.inlineLabel),
+		InlineLabel: optional.Of(g.inlineLabel),
 	}}, inputs, err, childErr)
 }
 
@@ -148,7 +149,7 @@ func (g *Group) bindWithin(probe *bind.Probe, outer visibility) (schema.Componen
 		ColumnStart: g.columnStart,
 		Columns:     g.columns,
 		Grow:        grows(g.withoutGrow),
-		InlineLabel: flagOn(g.inlineLabel),
+		InlineLabel: optional.Of(g.inlineLabel),
 	}}, inputs, err, childErr)
 }
 

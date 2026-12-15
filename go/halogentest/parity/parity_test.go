@@ -18,7 +18,6 @@ import (
 	"halogenhq.dev/halogen/halogentest"
 )
 
-// conformance is the repository's neutral test data, read where it lives.
 var conformance = filepath.Join("..", "..", "..", "conformance")
 
 func TestEveryFileOfTheCorpusIsBuiltOrKnownMissing(t *testing.T) {

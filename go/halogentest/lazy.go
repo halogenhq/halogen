@@ -32,8 +32,6 @@ func LoadTable(t testing.TB, response *webtest.Response) *webtest.Response {
 	return loaded
 }
 
-// deferredProps returns the props that the page that response holds
-// defers, by group.
 func deferredProps(response *webtest.Response) (map[string][]string, error) {
 	body := response.Body
 	if response.Header.Get("X-Inertia") == "" {

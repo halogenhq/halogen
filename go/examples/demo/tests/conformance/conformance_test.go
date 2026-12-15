@@ -21,7 +21,7 @@ import (
 	"demo/tests"
 )
 
-// cases is the directory of the HTTP cases, read where it lives.
+// Read where they live.
 var cases = filepath.Join("..", "..", "..", "..", "..", "conformance", "http")
 
 func TestTheForgeAnswersEveryCase(t *testing.T) {

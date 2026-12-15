@@ -8,21 +8,18 @@ import (
 	"reflect"
 	"slices"
 	"strconv"
-	"strings"
 
 	"go.laravel.com/validation"
 	"go.laravel.com/validation/rule"
 
+	"halogenhq.dev/halogen/internal/bind"
 	"halogenhq.dev/halogen/internal/grid"
 	"halogenhq.dev/halogen/schema"
 )
 
-// maxItemsForProcessing is how many items a list field takes by default
-// before the panel refuses it unread, as Filament's maxItemsForProcessing.
+// As Filament's maxItemsForProcessing.
 const maxItemsForProcessing = 500
 
-// choices is what the fields that choose among fixed options share: the
-// options, those that a function disables, and the grid they sit in.
 type choices struct {
 	options       []schema.SelectOption
 	boolean       bool
@@ -31,8 +28,7 @@ type choices struct {
 	gridDirection schema.GridDirection
 }
 
-// values returns the options' values: "true" and "false" for a boolean
-// field without options.
+// A boolean field has "true" and "false" without options.
 func (c *choices) values() []string {
 	if c.boolean && len(c.options) == 0 {
 		return []string{"true", "false"}
@@ -45,7 +41,6 @@ func (c *choices) values() []string {
 	return values
 }
 
-// disabledValues returns the values of the options that the function disables.
 func (c *choices) disabledValues() []string {
 	if c.disabledFunc == nil {
 		return nil
@@ -54,9 +49,6 @@ func (c *choices) disabledValues() []string {
 	return slices.DeleteFunc(c.values(), func(value string) bool { return !c.disabledFunc(value) })
 }
 
-// check returns the problems of the options of the field of column, a
-// field of type t: options that its column can't hold or that repeat, and
-// keys of keyed that aren't the value of an option, each named by what.
 func (c *choices) check(column string, t reflect.Type, keyed map[string]map[string]bool) []error {
 	var problems []error
 	seen := map[string]bool{}
@@ -81,17 +73,13 @@ func (c *choices) check(column string, t reflect.Type, keyed map[string]map[stri
 	return problems
 }
 
-// rule returns the shared rule of the options: the value is one of the
-// options that aren't disabled, or for a list, each of its items is.
 func (c *choices) rule() validation.Rule {
 	disabled := c.disabledValues()
 
 	return in(slices.DeleteFunc(c.values(), func(value string) bool { return slices.Contains(disabled, value) })...)
 }
 
-// in is the rule that a value is one of values, or for a list, that each of
-// its items is, so an empty list passes as Laravel's in rule passes it:
-// Laravel for Go's rule.In refuses an empty list.
+// Laravel for Go's rule.In refuses an empty list, which Laravel's in rule passes.
 func in(values ...string) validation.Rule {
 	return listIn{in: rule.In(values...)}
 }
@@ -110,11 +98,9 @@ func (l listIn) Validate(ctx context.Context, field validation.Field) error {
 	return l.in.Validate(ctx, field)
 }
 
-// holds reports whether a column of type t, or of its items for a list,
-// holds value as the browser sends an option's.
 func holds(t reflect.Type, value string) bool {
 	t = valueType(t)
-	if inner, ok := jsonInner(t); ok {
+	if inner, ok := bind.JSONValue(t); ok {
 		t = inner
 	}
 	if t.Kind() == reflect.Slice || t.Kind() == reflect.Array {
@@ -135,42 +121,13 @@ func holds(t reflect.Type, value string) bool {
 	return err == nil && json.Unmarshal(quoted, target) == nil
 }
 
-// columnsOf returns the grid of a bare count of columns, as a form's.
 func columnsOf(columns int) *schema.Responsive[int] {
 	return new(grid.Columns(columns))
 }
 
-// isList reports whether a column of type t holds a list: a slice, an
-// array, or Laravel for Go's db.JSON over one.
-func isList(t reflect.Type) bool {
-	t = valueType(t)
-	if inner, ok := jsonInner(t); ok {
-		t = inner
-	}
-
-	return t.Kind() == reflect.Slice || t.Kind() == reflect.Array
-}
-
-// jsonInner returns the type that t, Laravel for Go's db.JSON over a Go
-// type, wraps.
-func jsonInner(t reflect.Type) (reflect.Type, bool) {
-	if t.Kind() != reflect.Struct || t.PkgPath() != "go.laravel.com/db" || !strings.HasPrefix(t.Name(), "JSON[") {
-		return nil, false
-	}
-	value, ok := t.FieldByName("V")
-	if !ok {
-		return nil, false
-	}
-
-	return value.Type, true
-}
-
-// unwrapped returns the type that a request's value for a column of type t
-// binds to, the value itself rather than its db.JSON, so that the rules see
-// a list or a map, and the dehydration that wraps it back. A column of any
-// other type binds as it is.
+// The rules must see a list or a map rather than its db.JSON, which the dehydration wraps back.
 func unwrapped(t reflect.Type) (reflect.Type, func(wire, column reflect.Value) error) {
-	inner, ok := jsonInner(valueType(t))
+	inner, ok := bind.JSONValue(valueType(t))
 	if !ok {
 		return nil, nil
 	}
@@ -194,8 +151,7 @@ func unwrapped(t reflect.Type) (reflect.Type, func(wire, column reflect.Value) e
 	}
 }
 
-// itemsCap is the rule that a list holds at most max items, which the
-// panel checks before any other rule reads them.
+// The panel checks it before any other rule reads the items.
 type itemsCap struct {
 	max int
 }

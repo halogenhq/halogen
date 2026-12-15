@@ -203,7 +203,7 @@ func FixedWidth(p *models.Product) *table.Table {
 
 // Country marks the destination with a pin.
 func Country(o *models.Order) *table.Table {
-	return table.New(table.NewTextColumn(&o.ShippingCountry).Icon("map-pin"))
+	return table.New(table.NewTextColumn(&o.ShippingCountry).Icon(schema.IconMapPin))
 }
 
 //#endregion tables/text-column/21

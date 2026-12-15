@@ -7,9 +7,7 @@ import (
 	"go.laravel.com/schema"
 )
 
-// createUnaccentExtension lets the panel's search ignore accents on
-// PostgreSQL through unaccent. MySQL, MariaDB and SQLite need no extension
-// for it.
+// MySQL, MariaDB and SQLite need no extension to ignore accents.
 func createUnaccentExtension(ctx context.Context) error {
 	if db.From(ctx).Dialect() != db.Postgres {
 		return nil
@@ -19,26 +17,15 @@ func createUnaccentExtension(ctx context.Context) error {
 	return err
 }
 
-// createSearchIndexes creates the indexes that the lists' searches read,
-// which find a word among a million rows without reading each one.
+// The posts search in full: PostgreSQL in english_unaccent, which folds accents so that "pho" finds "Phở", MySQL and
+// MariaDB through a FULLTEXT index's collation, and SQLite through posts_fts, which triggers keep in step.
 //
-// The posts search their title, slug, excerpt and content in full: on
-// PostgreSQL through a full-text index in english_unaccent, the english
-// configuration that folds accents through unaccent, so that "pho" finds
-// "Phở"; on MySQL and MariaDB through a FULLTEXT index, whose collation folds
-// them; and on SQLite through posts_fts, an FTS5 table of the posts whose
-// unicode61 tokenizer removes them, which triggers keep in step with the
-// posts.
+// The subscribers' searches look inside an address or a name, which a trigram index holds on PostgreSQL alone. An index
+// may call only an immutable function, so immutable_unaccent wraps unaccent, and names its schema since PostgreSQL
+// builds an index with no schema on its search path.
 //
-// The subscribers' searches look inside an address or a name, which a
-// trigram index holds on PostgreSQL. It indexes immutable_unaccent(column),
-// unaccent marked immutable, which an index may call where unaccent itself
-// can't be, naming unaccent's schema since PostgreSQL builds an index with no
-// schema on its search path. Elsewhere, the subscribers search without an
-// index.
-//
-// Dropping the tables leaves the configuration and the function behind, so
-// the migration replaces them when it runs again on a fresh database.
+// Dropping the tables leaves the configuration and the function behind, so the migration replaces them when it runs
+// again on a fresh database.
 func createSearchIndexes(ctx context.Context) error {
 	switch db.From(ctx).Dialect() {
 	case db.Postgres:
@@ -88,7 +75,6 @@ func createSearchIndexes(ctx context.Context) error {
 	}
 }
 
-// exec runs statements in order, stopping at the first that fails.
 func exec(ctx context.Context, statements ...string) error {
 	for _, statement := range statements {
 		if _, err := db.Exec(ctx, statement); err != nil {

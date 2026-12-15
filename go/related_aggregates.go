@@ -31,8 +31,6 @@ func (r *Resource[M, U]) aggregateQueries(ctx context.Context, aggregates []bind
 	return filtered
 }
 
-// aggregateOf returns the subquery of a over rows, the related records that
-// it aggregates, whose key column is key, for each record of the list.
 func (r *Resource[M, U]) aggregateOf(ctx context.Context, a bind.Aggregate, rows *db.Query, key string) *db.Query {
 	rel := a.Relation
 	q := db.TableSub(rows, "halogen_related")
@@ -59,19 +57,11 @@ func (r *Resource[M, U]) aggregateOf(ctx context.Context, a bind.Aggregate, rows
 	return q
 }
 
-// scopedRows returns the rows of the records that the user may reach in
-// ctx's request, outside the trash, of the model's scope method named
-// scope, if any, and their key column, which another resource's aggregates
-// over them read.
 func (r *Resource[M, U]) scopedRows(ctx context.Context, scope string) (*db.Query, string) {
 	return withScope(r.scoped(ctx), scope).Select().Reorder(), r.keyColumn
 }
 
-// entryAggregates fills the fields of stored that aggregates load, as the
-// View page shows them: over the records of the related model's resource in
-// the panel, of its scope outside its trash, and none for a user whom that
-// resource doesn't let list them, whose entry shows no value. A relation
-// whose model has no resource in the panel aggregates every related record.
+// A user whom the related resource doesn't let list its records sees no aggregate of them.
 func (r *Resource[M, U]) entryAggregates(ctx context.Context, stored *M, aggregates []bind.Aggregate) error {
 	if len(aggregates) == 0 || r.records != nil {
 		return nil
@@ -125,8 +115,6 @@ func (r *Resource[M, U]) aggregateRows(scope string) (*db.Query, string) {
 	return r.untrashed(withScope(model.Query[M](), scope)).Select().Reorder(), r.keyColumn
 }
 
-// withScope returns q narrowed by the model's scope method named scope, a
-// relationship's, or q for none.
 func withScope[M any](q *model.Builder[M], scope string) *model.Builder[M] {
 	if scope == "" {
 		return q

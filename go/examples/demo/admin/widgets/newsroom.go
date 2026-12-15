@@ -52,6 +52,7 @@ func (f *DashboardFilters) Days(ctx context.Context) (date.Date, date.Date) {
 // meetups still to come.
 type AudienceOverview struct{}
 
+// Content leaves the readers out for staff who may not manage subscribers.
 func (AudienceOverview) Content(ctx context.Context, c *widgets.Context[models.User, DashboardFilters]) (*widgets.StatsOverview, error) {
 	var stats []*widgets.Stat
 	if auth.Authorize(ctx, policies.ManageSubscribers()) == nil {
@@ -71,24 +72,26 @@ func (AudienceOverview) Content(ctx context.Context, c *widgets.Context[models.U
 		for i, day := range days {
 			points[i] = day.Aggregate
 		}
-		stats = append(stats, stat.Icon("users").Color(schema.ColorSuccess).Chart(points...))
+		stats = append(stats, stat.Icon(schema.IconUsers).Color(schema.ColorSuccess).Chart(points...))
 	}
 	upcoming, err := widgets.NewStatAggregate(model.Query[models.Meetup]().WhereGe("starts_at", date.Now(ctx).UTC())).Label("Upcoming meetups").Count(ctx)
 	if err != nil {
 		return nil, err
 	}
 
-	return widgets.NewStatsOverview(append(stats, upcoming.Icon("calendar-days"))...), nil
+	return widgets.NewStatsOverview(append(stats, upcoming.Icon(schema.IconCalendarDays))...), nil
 }
 
 // WriterFees is what the newsroom pays its writers this month: the fees of
 // the posts published since the month began, and the highest of them.
 type WriterFees struct{}
 
+// Heading says the month, which the dashboard's days don't change.
 func (WriterFees) Heading(*widgets.Context[models.User, DashboardFilters]) string {
 	return "Writer fees this month"
 }
 
+// Content sums the fees in VND since the first of the month in UTC.
 func (WriterFees) Content(ctx context.Context, c *widgets.Context[models.User, DashboardFilters]) (*widgets.StatsOverview, error) {
 	today := date.Today(ctx)
 	month := time.Date(today.Year, today.Month, 1, 0, 0, 0, 0, time.UTC)
@@ -112,6 +115,8 @@ func (WriterFees) Content(ctx context.Context, c *widgets.Context[models.User, D
 // or per subsection of the section that the filters choose.
 type PostsByCategory struct{}
 
+// Heading follows the section filter: a chosen section splits into its
+// subsections.
 func (PostsByCategory) Heading(c *widgets.Context[models.User, DashboardFilters]) string {
 	if c.Filters().CategoryID != nil {
 		return "Published posts by subsection"
@@ -120,6 +125,8 @@ func (PostsByCategory) Heading(c *widgets.Context[models.User, DashboardFilters]
 	return "Published posts by section"
 }
 
+// Content counts the posts by section, or by the chosen section's
+// subsections.
 func (PostsByCategory) Content(ctx context.Context, c *widgets.Context[models.User, DashboardFilters]) (*widgets.Chart, error) {
 	filters := c.Filters()
 	posts := c.Scope(model.Query[models.Post]()).WhereEq("published", true)
@@ -145,10 +152,12 @@ func (PostsByCategory) Content(ctx context.Context, c *widgets.Context[models.Us
 // the list keeps to their own posts.
 type PostsPerWeek struct{}
 
+// Heading says what counts: a draft has no week.
 func (PostsPerWeek) Heading(*widgets.Context[models.User, struct{}]) string {
 	return "Published per week"
 }
 
+// Content draws one series per section, and follows the list's Mine filter.
 func (PostsPerWeek) Content(ctx context.Context, c *widgets.Context[models.User, struct{}]) (*widgets.Chart, error) {
 	// An unpublished post keeps its publication time, but no longer counts
 	// as published.

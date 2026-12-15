@@ -9,6 +9,7 @@ import (
 
 	"halogenhq.dev/halogen"
 	"halogenhq.dev/halogen/form"
+	"halogenhq.dev/halogen/schema"
 
 	"demo/models"
 )
@@ -28,7 +29,7 @@ type Contact struct {
 // who changes them.
 func ContactDetails() *halogen.RecordPage[Contact, models.User, models.User] {
 	return halogen.NewRecordPage[Contact, models.User, models.User]("Contact details").
-		NavigationIcon("mail").
+		NavigationIcon(schema.IconMail).
 		Form(func(c *Contact) *form.Form {
 			return form.New(
 				form.NewTextInput(&c.Email).Email().Required().MaxLength(255).

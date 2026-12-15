@@ -71,8 +71,7 @@ type AssetModule struct {
 	pages       []string
 	schema      int
 	stylesheets []string
-	// loaded is the module's version and chunks, as Register reads them.
-	loaded assets.Module
+	loaded      assets.Module
 }
 
 // NewAssetModule returns the module at url, a path of the application's
@@ -163,38 +162,26 @@ func (p *Panel[U]) AssetModules(modules ...*AssetModule) *Panel[U] {
 	return p
 }
 
-// isEmbedded reports whether the module is a file of a bundle that the
-// panel serves under its namespace.
 func (m *AssetModule) isEmbedded() bool {
 	return m.files != nil
 }
 
-// serve serves the embedded module's bundle under its namespace, unless a
-// module of the same owner, the host or the same plugin, serves it already
-// in the application. Another owner's is left to Registrar.Assets, which
-// refuses a namespace that is taken.
+// A namespace that another owner serves is left to Registrar.Assets, which refuses it.
 func (m *AssetModule) serve(app *laravel.Registrar) {
 	assets.Serve(app, m.namespace, m.plugin, m.files)
 }
 
-// isCustomElements reports whether the module's components are custom
-// elements.
 func (m *AssetModule) isCustomElements() bool {
 	_, ok := m.target.(CustomElements)
 
 	return ok
 }
 
-// isOf reports whether the module is written for the renderer whose ID is
-// renderer.
 func (m *AssetModule) isOf(renderer string) bool {
 	return !m.isCustomElements() && m.target.ID() == renderer
 }
 
-// isLoadedBy reports whether a panel that the renderer renderer draws loads
-// the module, whose owner, a plugin, has a module of that renderer when
-// hasRendererModule: a module of the renderer, and a custom-element module
-// whose owner has none, since the two would register the same names.
+// A custom-element module stands down for its owner's module of the renderer, since both would register the same names.
 func (m *AssetModule) isLoadedBy(renderer string, hasRendererModule bool) bool {
 	if m.isCustomElements() {
 		return !hasRendererModule
@@ -203,8 +190,6 @@ func (m *AssetModule) isLoadedBy(renderer string, hasRendererModule bool) bool {
 	return m.isOf(renderer)
 }
 
-// name returns the module's name in the boot's problems: its URL, or its
-// namespace and path.
 func (m *AssetModule) name() string {
 	if m.isEmbedded() {
 		return m.namespace + "/" + m.path
@@ -213,8 +198,6 @@ func (m *AssetModule) name() string {
 	return m.url
 }
 
-// targetName returns the name of the renderer that the module is written
-// for, such as fixture (Fixture).
 func (m *AssetModule) targetName() string {
 	if _, ok := m.target.(RendererID); ok {
 		return m.target.ID()
@@ -223,10 +206,6 @@ func (m *AssetModule) targetName() string {
 	return fmt.Sprintf("%s (%s)", m.target.ID(), typeName(m.target))
 }
 
-// problems returns what keeps the module from loading: a URL that isn't a
-// path of the public directory, or an embedded bundle that the panel can't
-// serve, whose manifest has no entry of the module, or that lacks a chunk
-// that the manifest lists.
 func (m *AssetModule) problems() []error {
 	switch {
 	case m.target == nil:
@@ -257,16 +236,10 @@ func (m *AssetModule) problems() []error {
 	return problems
 }
 
-// manifestProblem returns the boot's problem of a module whose manifest is
-// err.
 func (m *AssetModule) manifestProblem(err error) error {
 	return fmt.Errorf("the asset module %s %w: build it with the renderer's extensions.vite.config, which writes the module's own manifest beside it", m.name(), err)
 }
 
-// read reads the module's version and chunks from public, the
-// application's public directory, or its bundle, and fails when the
-// module's file or a stylesheet of the public directory isn't there, or its
-// manifest has no entry of it or names a chunk that isn't there.
 func (m *AssetModule) read(public string) error {
 	files := m.files
 	entry := m.path
@@ -290,8 +263,6 @@ func (m *AssetModule) read(public string) error {
 	return nil
 }
 
-// stylesheetHashes returns the content hashes of the module's
-// stylesheets, as the page loads them.
 func (m *AssetModule) stylesheetHashes(public string) []string {
 	return assets.Hashes(m.stylesheets, func(path string) []byte {
 		if m.isEmbedded() {
@@ -303,10 +274,6 @@ func (m *AssetModule) stylesheetHashes(public string) []string {
 	})
 }
 
-// load returns the module's URL with its version and the URLs of the
-// chunks that it imports statically, which the page preloads, and adds to
-// imports the entries that load each chunk of an embedded module at its
-// content hash, with its stylesheets' URLs, on the request ctx.
 func (m *AssetModule) load(ctx context.Context, stylesheetHashes []string, imports *assets.ImportMap) (urls, stylesheets []string) {
 	if m.isEmbedded() {
 		// The vendor route serves each file as immutable at its own hash only.
@@ -337,10 +304,7 @@ func (m *AssetModule) load(ctx context.Context, stylesheetHashes []string, impor
 	return urls, stylesheets
 }
 
-// panelAssets is what the panel's pages load beside the renderer's bundle,
-// as Register reads it once: the bundle's manifest, the asset modules that
-// the panel loads with their stylesheets' hashes, the host's theme, and the
-// Inertia version that folds the hashes of them all.
+// version is the Inertia version, which folds the hashes of everything the panel loads.
 type panelAssets struct {
 	bundle           *bundle.Bundle
 	modules          []*AssetModule
@@ -349,11 +313,6 @@ type panelAssets struct {
 	version          string
 }
 
-// loadedModules returns the asset modules that the panel loads on its
-// renderer: those of the renderer, and the custom-element modules, but a
-// plugin's when the plugin has a module of the renderer, whose components
-// it stands in for. A plugin's module for another renderer is left out, and
-// so is a host's, which fails the boot.
 func (p *Panel[U]) loadedModules() []*AssetModule {
 	if p.renderer == nil {
 		return p.look.modules
@@ -372,9 +331,6 @@ func (p *Panel[U]) loadedModules() []*AssetModule {
 	return loaded
 }
 
-// registerAssets reads the renderer's bundle and the asset modules that the
-// panel loads, serves the embedded ones under their namespaces, and folds
-// their hashes and the theme's into the panel's Inertia version.
 func (p *Panel[U]) registerAssets(app *laravel.Registrar) error {
 	read, err := bundle.Read(p.rendererBundle.Assets, p.rendererBundle.Pages, p.rendererBundle.Extension)
 	if err != nil {
@@ -422,8 +378,6 @@ func (p *Panel[U]) registerAssets(app *laravel.Registrar) error {
 	return nil
 }
 
-// moduleURLs returns the URLs of the asset modules that the page loads, as
-// the panel prop's assetModules lists them.
 func (a *panelAssets) moduleURLs(ctx context.Context) []string {
 	urls := make([]string, 0, len(a.modules))
 	for i, module := range a.modules {
@@ -434,12 +388,6 @@ func (a *panelAssets) moduleURLs(ctx context.Context) []string {
 	return urls
 }
 
-// head returns the import map and the module preloads that the page loads
-// the asset modules with, and the links of their stylesheets, or nothing
-// for a panel without modules. The import map resolves Halogen's and the
-// renderer's bare specifiers to the bundle's entries, and each chunk of an
-// embedded module to its URL at its content hash; the preloads are each
-// module's and the chunks that it imports statically.
 func (a *panelAssets) head(ctx context.Context, renderer RendererBundle) (modules template.HTML, stylesheets []string) {
 	if len(a.modules) == 0 {
 		return "", nil
@@ -458,9 +406,6 @@ func (a *panelAssets) head(ctx context.Context, renderer RendererBundle) (module
 	return imports.Head(ctx, urls), stylesheets
 }
 
-// renderedComponent is a component that the panel renders, which an asset
-// module that it loads must list: a resource's custom entry, a render
-// hook's component or a custom page's.
 type renderedComponent struct {
 	owner     string
 	component string
@@ -468,9 +413,6 @@ type renderedComponent struct {
 	plugin    string
 }
 
-// renderedComponents returns the host's and the plugins' components that
-// the panel renders, each with what renders it, for the resources that
-// booted.
 func (p *Panel[U]) renderedComponents(booted map[anyResource]bool) []renderedComponent {
 	var rendered []renderedComponent
 	for i, resource := range p.resources {
@@ -508,12 +450,10 @@ func (p *Panel[U]) renderedComponents(booted map[anyResource]bool) []renderedCom
 	return rendered
 }
 
-// hostComponentOwner is a page that renders host components.
 type hostComponentOwner interface {
 	hostComponents() []string
 }
 
-// lists reports whether module lists component, as a page or a component.
 func (m *AssetModule) lists(component string, isPage bool) bool {
 	if isPage {
 		return slices.Contains(m.pages, component)
@@ -522,11 +462,6 @@ func (m *AssetModule) lists(component string, isPage bool) bool {
 	return slices.Contains(m.components, component)
 }
 
-// moduleProblems returns what keeps the panel's asset modules from loading
-// what it renders: a host's module for another renderer or of another
-// schema version, a name that two modules list, a plugin's module that
-// doesn't say its schema version, and a component that it renders and that
-// no module it loads lists.
 func (p *Panel[U]) moduleProblems(booted map[anyResource]bool) []error {
 	var problems []error
 	for _, module := range p.look.modules {
@@ -575,8 +510,6 @@ func (p *Panel[U]) moduleProblems(booted map[anyResource]bool) []error {
 	return problems
 }
 
-// pluginRenderProblems returns the problem of a plugin's component that none
-// of the plugin's modules that the panel loads lists.
 func (p *Panel[U]) pluginRenderProblems(rendered renderedComponent, method string) []error {
 	var own []*AssetModule
 	for _, module := range p.look.modules {
@@ -604,8 +537,6 @@ func (p *Panel[U]) pluginRenderProblems(rendered renderedComponent, method strin
 	return []error{fmt.Errorf("halogen: %s renders the component %s, which none of the plugin's asset modules for the renderer %s or for custom elements lists: register it in one, and list it, as in NewAssetModule(renderer, url).%s(%q) or NewAssetModule(halogen.CustomElements{}, url).%s(%q)", rendered.owner, rendered.component, renderer, method, rendered.component, method, rendered.component)}
 }
 
-// listedTwice returns a problem for each name that two of the loaded
-// modules list, which the page would register twice.
 func (p *Panel[U]) listedTwice(loaded []*AssetModule) []error {
 	var problems []error
 	seen := map[string]*AssetModule{}
@@ -625,7 +556,6 @@ func (p *Panel[U]) listedTwice(loaded []*AssetModule) []error {
 	return problems
 }
 
-// moduleOwner names module with the plugin that added it, if any.
 func (p *Panel[U]) moduleOwner(module *AssetModule) string {
 	if module.plugin != "" {
 		return module.plugin + " plugin's asset module " + module.name()
@@ -634,20 +564,14 @@ func (p *Panel[U]) moduleOwner(module *AssetModule) string {
 	return "asset module " + module.name()
 }
 
-// hostComponents returns the host's components that the resource's form,
-// table and infolist render, each once.
 func (r *Resource[M, U]) hostComponents() []string {
 	return hostComponentsOf(r.declared)
 }
 
-// hostComponents returns the host's components that the page's form
-// renders, each once.
 func (pg *Page[D, U]) hostComponents() []string {
 	return hostComponentsOf(pg.declared)
 }
 
-// hostComponentsOf returns the host's components that declared, a schema,
-// renders, each once.
 func hostComponentsOf(declared any) []string {
 	encoded, err := json.Marshal(declared)
 	if err != nil {
@@ -663,8 +587,6 @@ func hostComponentsOf(declared any) []string {
 	return found
 }
 
-// walkHostComponents adds the component of each object of value that names
-// a host's component, one with a custom kind, to found, each once.
 func walkHostComponents(value any, found *[]string) {
 	switch value := value.(type) {
 	case map[string]any:

@@ -69,9 +69,7 @@ type Probe struct {
 	formActions []FormAction
 	entries     []Entry
 	stepHooks   []StepHook
-	// stepHooksAllowed is whether the form that binds over the probe is a
-	// resource's create and edit form, whose wizard steps may run an
-	// AfterValidation.
+	// Only a resource's create and edit form has wizard steps that may run an AfterValidation.
 	stepHooksAllowed bool
 }
 
@@ -174,7 +172,6 @@ func (p *Probe) Resolve(ptr any) (Field, error) {
 	return Field{}, fmt.Errorf("a field of type %s isn't a column of %s: pass a pointer to one of its columns' fields, such as &p.Name", target.Type().Elem(), p.Model())
 }
 
-// isEncrypted reports whether t is a crypt.Encrypted, or a pointer to one.
 func isEncrypted(t reflect.Type) bool {
 	if t.Kind() == reflect.Pointer {
 		t = t.Elem()
@@ -183,7 +180,6 @@ func isEncrypted(t reflect.Type) bool {
 	return t.PkgPath() == "go.laravel.com/crypt" && strings.HasPrefix(t.Name(), "Encrypted[")
 }
 
-// jsonName returns the name that encoding/json/v2 gives the field at index.
 func jsonName(t reflect.Type, index []int) string {
 	field := t.FieldByIndex(index)
 	name, _, _ := strings.Cut(field.Tag.Get("json"), ",")

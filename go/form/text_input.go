@@ -29,10 +29,9 @@ type Scalar interface {
 		*float32 | *float64 | *numeric.Decimal | *uuid.UUID | *netip.Addr
 }
 
-// tel is Filament's pattern of a phone number.
+// Filament's pattern of a phone number.
 const tel = `^[+]*[(]{0,1}[0-9]{1,4}[)]{0,1}[-\s\./0-9]*$`
 
-// numberRule is the rule that checks that the input is a number.
 type numberRule int
 
 const (
@@ -278,7 +277,7 @@ func (t *TextInput) SuffixAction(action Action) *TextInput {
 // It isn't part of the value.
 func (t *TextInput) Prefix[T i18n.Words](prefix T) *TextInput {
 	var key *i18n.Label
-	t.prefix, key = wordsOf(prefix)
+	t.prefix, key = i18n.WordsOf(prefix)
 	t.set("prefix", key)
 
 	return t
@@ -288,7 +287,7 @@ func (t *TextInput) Prefix[T i18n.Words](prefix T) *TextInput {
 // value.
 func (t *TextInput) Suffix[T i18n.Words](suffix T) *TextInput {
 	var key *i18n.Label
-	t.suffix, key = wordsOf(suffix)
+	t.suffix, key = i18n.WordsOf(suffix)
 	t.set("suffix", key)
 
 	return t
@@ -387,8 +386,6 @@ func (t *TextInput) bind(probe *bind.Probe) (schema.Component, []bind.Input, err
 	return component, []bind.Input{resolved.input}, err
 }
 
-// check returns what the input's setters ask of its column that the column
-// can't give.
 func (t *TextInput) check(column bind.Field) error {
 	numeric := isNumber(column.Type)
 	switch {
@@ -409,8 +406,6 @@ func (t *TextInput) check(column bind.Field) error {
 	return nil
 }
 
-// dehydrateText parses the input's text into a column that reads itself
-// from text, such as a UUID, which holds its zero value for no text.
 func dehydrateText(wire, column reflect.Value) error {
 	if wire.Kind() == reflect.Pointer {
 		if wire.IsNil() {
@@ -431,10 +426,7 @@ func dehydrateText(wire, column reflect.Value) error {
 	return column.Addr().Interface().(encoding.TextUnmarshaler).UnmarshalText([]byte(wire.String()))
 }
 
-// patternRegex returns the regular expressions that a value of a mask's
-// pattern matches: the browser's, which writes each literal character as
-// \u{hex}, as a JavaScript pattern with the v flag reads it, and the
-// server's, which writes it as Go's \x{hex}.
+// A JavaScript pattern with the v flag reads \u{hex}, and Go's regexp \x{hex}.
 func patternRegex(pattern string) (browser, server string) {
 	var b, g strings.Builder
 	for _, r := range pattern {

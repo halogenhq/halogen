@@ -9,6 +9,7 @@ import (
 	"halogenhq.dev/halogen/navigation"
 	"halogenhq.dev/halogen/react"
 	"halogenhq.dev/halogen/savedviews"
+	"halogenhq.dev/halogen/schema"
 
 	"shop/admin/plugins"
 	"shop/models"
@@ -38,8 +39,8 @@ func Panel() *halogen.Panel[models.User] {
 		Favicon("/favicon.svg").
 		Colors(halogen.NewColors().Primary("#3654d5")).
 		NavigationGroups(
-			navigation.NewGroup(sales).Icon("shopping-cart"),
-			navigation.NewGroup(catalog).Icon("store"),
+			navigation.NewGroup(sales).Icon(schema.IconShoppingCart),
+			navigation.NewGroup(catalog).Icon(schema.IconStore),
 		).
 		PasswordReset().
 		Profile(ProfilePage()).
@@ -51,7 +52,7 @@ func Panel() *halogen.Panel[models.User] {
 		SavedViews(savedviews.New("saved_views")).
 		Dashboards(ShopDashboard()).
 		Resources(Orders(), Customers(), Products(), Categories(), OrderItems(), Tags()).
-		Pages(SettingsPage().Cluster(halogen.NewCluster("Store").NavigationIcon("settings"))).
+		Pages(SettingsPage().Cluster(halogen.NewCluster("Store").NavigationIcon(schema.IconSettings))).
 		Plugins(plugins.New())
 }
 

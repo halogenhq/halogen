@@ -70,9 +70,6 @@ type AnyAccountPage interface {
 	validated(r *web.Request) (func(context.Context) error, error)
 }
 
-// bootAccount binds the page's form over D once, and returns its problems:
-// a field of D that takes one of the names of the panel's fields, whose
-// values would mix.
 func (a *AccountPage[D]) bootAccount() error {
 	if a.booted {
 		return a.bootErr
@@ -89,12 +86,10 @@ func (a *AccountPage[D]) bootAccount() error {
 	return err
 }
 
-// components returns the components of the page's own form.
 func (a *AccountPage[D]) components() []schema.Component {
 	return a.declared.Components
 }
 
-// columns returns the names of the page's own fields.
 func (a *AccountPage[D]) columns() []string {
 	names := make([]string, len(a.inputs))
 	for i, input := range a.inputs {
@@ -104,8 +99,6 @@ func (a *AccountPage[D]) columns() []string {
 	return names
 }
 
-// validated validates the page's own fields, and returns the check that
-// runs its authenticate hook on their values.
 func (a *AccountPage[D]) validated(r *web.Request) (func(context.Context) error, error) {
 	var data D
 	if len(a.inputs) > 0 {
@@ -143,9 +136,6 @@ func (p *Panel[U]) PasswordResetPages(request, reset AnyAccountPage) *Panel[U] {
 	return p
 }
 
-// accountPageProblems returns the problems of the panel's own account
-// pages: a form that doesn't bind, or a field that takes the name of one of
-// the panel's.
 func (p *Panel[U]) accountPageProblems() []error {
 	var problems []error
 	for _, page := range []struct {
@@ -174,8 +164,6 @@ func (p *Panel[U]) accountPageProblems() []error {
 	return problems
 }
 
-// accountForm returns the form of an account page: page's components, if
-// it has its own, above the panel's fields.
 func accountForm(page AnyAccountPage, fields schema.Form) schema.Form {
 	if page == nil {
 		return fields
@@ -185,8 +173,6 @@ func accountForm(page AnyAccountPage, fields schema.Form) schema.Form {
 	return fields
 }
 
-// accountCheck validates the fields of page, when the panel has a page of
-// its own, and returns the check of its authenticate hook.
 func accountCheck(r *web.Request, page AnyAccountPage) (func(context.Context) error, error) {
 	if page == nil {
 		return func(context.Context) error { return nil }, nil
@@ -195,8 +181,6 @@ func accountCheck(r *web.Request, page AnyAccountPage) (func(context.Context) er
 	return page.validated(r)
 }
 
-// checkAccount validates the fields of page and runs its authenticate hook,
-// when the panel has a page of its own.
 func checkAccount(r *web.Request, page AnyAccountPage) error {
 	authenticate, err := accountCheck(r, page)
 	if err != nil {

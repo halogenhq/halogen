@@ -63,7 +63,6 @@ func (s *Sidebar) Breakpoint(breakpoint schema.ScreenSize) *Sidebar {
 	return s
 }
 
-// length returns width, noting a problem when it is no CSS length.
 func (s *Sidebar) length(width string) *string {
 	if strings.TrimSpace(width) == "" || strings.ContainsAny(width, ";{}<>") {
 		s.problems = append(s.problems, fmt.Errorf("the sidebar's width %q isn't a CSS length: give one such as 18rem or 280px", width))

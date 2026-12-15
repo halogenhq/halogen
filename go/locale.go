@@ -17,8 +17,6 @@ import (
 	"halogenhq.dev/halogen/internal/bind"
 )
 
-// languages is the panel's locale, translations, time zone and formatting
-// locale, fixed or per request.
 type languages[U any] struct {
 	locale               string
 	localeFunc           func(r *web.Request, user *U) (string, error)
@@ -36,19 +34,15 @@ type languages[U any] struct {
 	panelLocale string
 	zone        *time.Location
 	catalogs    map[string]catalog
-	// offered is the tags of the catalogs of the locales that the user menu
-	// offers, none when it offers fewer than two.
-	offered []string
+	offered     []string
 }
 
-// translation is a locale's messages, as Translations takes them.
 type translation struct {
 	locale  string
 	catalog []byte
 }
 
-// catalog is a locale's messages over en's, as the pages share them, and
-// the key that the browser keeps them under until one changes.
+// key is what the browser keeps the messages under until one changes.
 type catalog struct {
 	messages map[string]string
 	key      string
@@ -199,8 +193,6 @@ func (p *Panel[U]) FormattingLocaleFunc(locale func(r *web.Request, user *U) (st
 	return p
 }
 
-// boot builds the panel's catalogs and resolves its locale and time zone,
-// with every problem of them.
 func (l *languages[U]) boot() []error {
 	var problems []error
 	translator, err := i18n.NewTranslator()
@@ -250,10 +242,6 @@ func (l *languages[U]) boot() []error {
 	return problems
 }
 
-// offeredLocales returns the tags of the catalogs of locales, those that the
-// user menu offers, none for fewer than two, with the problems of a locale
-// without messages and of locales that leave out the panel's own, locale,
-// whose catalog is own, so that the menu would show none of them chosen.
 func offeredLocales(translator *i18n.Translator, locales []string, locale, own string) ([]string, []error) {
 	var problems []error
 	var offered []string
@@ -279,8 +267,6 @@ func offeredLocales(translator *i18n.Translator, locales []string, locale, own s
 	return offered, problems
 }
 
-// offeredLocale returns the tag of the catalog of the offered locale that
-// requested stands for, such as vi for VI, if the user menu offers one.
 func (l *languages[U]) offeredLocale(requested string) (string, bool) {
 	tag, ok := l.translator.Negotiate(requested)
 	if !ok || !slices.Contains(l.offered, tag) {
@@ -290,10 +276,7 @@ func (l *languages[U]) offeredLocale(requested string) (string, bool) {
 	return tag, true
 }
 
-// localize puts the request's locale, time zone and formatting locale on
-// its context, with the panel's FormDefaults, which the shared props, the
-// handlers and the jobs that it dispatches read. It runs after the user's guard and before Inertia, which
-// computes the shared props before the handler runs.
+// localize runs after the user's guard and before Inertia, which computes the shared props before the handler runs.
 func (p *Panel[U]) localize(r *web.Request, next web.Next) *web.Response {
 	ctx, err := p.languages.resolve(r, auth.User[U](r))
 	if err != nil {
@@ -303,10 +286,6 @@ func (p *Panel[U]) localize(r *web.Request, next web.Next) *web.Response {
 	return next(r.WithContext(bind.WithFormDefaults(ctx, p.formDefaults)))
 }
 
-// resolve returns r's context with the locale, the time zone and the
-// formatting locale of r, whose user is user, nil for a guest: the locale
-// that LocaleFunc picks, or without it the one that the user chose in the
-// user menu, when the menu offers it, or else the panel's.
 func (l *languages[U]) resolve(r *web.Request, user *U) (context.Context, error) {
 	locale := l.panelLocale
 	if l.localeFunc != nil {
@@ -346,12 +325,7 @@ func (l *languages[U]) resolve(r *web.Request, user *U) (context.Context, error)
 	return ctx, nil
 }
 
-// updateLocale switches the panel to one of the locales that its user menu
-// offers, PUT {panel}/locale with {"locale": "vi"}, which a guest reaches
-// too, then goes back to the page it came from, whose unsaved input the
-// renderer keeps. The browser keeps the choice in a cookie of the panel's
-// path, and a logged-in user's goes to the panel's OnLocaleChanged as well.
-// Another locale is invalid input on locale.
+// A guest switches the locale too, and an OnLocaleChanged hook keeps a user's choice beside the cookie.
 func (p *Panel[U]) updateLocale(r *web.Request) *web.Response {
 	var input struct {
 		Locale string `json:"locale"`
@@ -374,8 +348,6 @@ func (p *Panel[U]) updateLocale(r *web.Request) *web.Response {
 	return web.Back().WithCookie(chosen)
 }
 
-// localeRoute registers the language switcher under route, in a panel whose
-// user menu offers locales.
 func (p *Panel[U]) localeRoute(route *routing.Router) *routing.Route {
 	if len(p.languages.offered) == 0 {
 		return nil
@@ -384,7 +356,6 @@ func (p *Panel[U]) localeRoute(route *routing.Router) *routing.Route {
 	return route.Put("/locale", p.updateLocale)
 }
 
-// catalog returns the messages of the request's locale over en's.
 func (l *languages[U]) catalog(ctx context.Context) catalog {
 	if found, ok := l.catalogs[i18n.Locale(ctx)]; ok {
 		return found
@@ -393,14 +364,10 @@ func (l *languages[U]) catalog(ctx context.Context) catalog {
 	return l.catalogs[i18n.English]
 }
 
-// trans returns the message of key in the request's locale, with each :name
-// placeholder replaced by its value in replace.
 func (p *Panel[U]) trans(ctx context.Context, key string, replace map[string]string) string {
 	return i18n.Replace(p.languages.translator.Message(i18n.Locale(ctx), key), replace)
 }
 
-// transChoice returns the form of the plural message key for count in the
-// request's locale, with its :count replaced.
 func (p *Panel[U]) transChoice(ctx context.Context, key string, count int) string {
 	return i18n.Replace(p.languages.translator.Choice(i18n.Locale(ctx), key, count), map[string]string{"count": strconv.Itoa(count)})
 }

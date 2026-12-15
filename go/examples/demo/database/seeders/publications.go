@@ -8,11 +8,7 @@ import (
 	"demo/models"
 )
 
-// publications seeds the publisher's titles: The Forge, the magazine, with
-// its anvil logo on the public disk, and The Anvil, its sister title, which
-// shows its initials. Each lists the staff who work for it. The writers work
-// for one title, while the section editor, the community manager and the
-// board serve both, and the admins run every title without a row.
+// The section editor, the community manager and the board serve both titles, and the admins run every title without a row.
 func publications(ctx context.Context) error {
 	if err := store(ctx, "public", "publications/forge.svg"); err != nil {
 		return err
@@ -49,8 +45,6 @@ func publications(ctx context.Context) error {
 	return attachStaff(ctx, &anvil, "editor@example.com", "moderator@example.com", "viewer@example.com")
 }
 
-// attachStaff lists the staff members whose emails are emails as working
-// for publication, in that order.
 func attachStaff(ctx context.Context, publication *models.Publication, emails ...string) error {
 	for _, email := range emails {
 		user, err := member(ctx, email)

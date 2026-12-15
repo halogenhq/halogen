@@ -12,8 +12,6 @@ import (
 	"halogenhq.dev/halogen/schema"
 )
 
-// footerStates returns what each footer action of action's modal is on
-// record for the user, by name: the modal hides one without a state.
 func (pg *resourcePages[U]) footerStates(r *web.Request, action *bind.Action, record any) (map[string]schema.RecordActionState, error) {
 	states := map[string]schema.RecordActionState{}
 	for _, footer := range action.Footers {
@@ -29,11 +27,7 @@ func (pg *resourcePages[U]) footerStates(r *web.Request, action *bind.Action, re
 	return states, nil
 }
 
-// footerModal returns what the modal of footer, a footer action, shows of
-// record, filled from its parent's input that the query string's input
-// sends as JSON, which its parent's modal validates first, its relationship
-// selects within their related resources' scope: invalid input is a 422
-// with its fields' errors, and input that isn't JSON a 400.
+// footerModal checks input with the parent's modal first, as the parent's run would.
 func (pg *resourcePages[U]) footerModal(r *web.Request, footer *bind.Action, record any) (schema.ActionModal, error) {
 	body := r.URL.Query().Get("input")
 	if body == "" {

@@ -7,10 +7,6 @@ import (
 	"halogenhq.dev/halogen/internal/bind"
 )
 
-// textCleaning is how a text field cleans its text before the form
-// validates it: without the characters that it strips, and without the
-// whitespace at its start and end unless it keeps it, as it says or else as
-// the panel's FormDefaults do.
 type textCleaning[F any] struct {
 	self  F
 	trim  *bool
@@ -43,11 +39,7 @@ func (c *textCleaning[F]) StripCharacters(characters ...string) F {
 	return c.self
 }
 
-// cleaner returns what the field makes of a submitted text for the request
-// on ctx: without the characters it strips and, when it trims, the
-// whitespace at its ends, which a password's never loses. A nullable
-// column's text that nothing is left of is nil, as the browser sends an
-// empty one.
+// A password keeps the whitespace at its ends, and a nullable column's text that nothing is left of is nil.
 func (c *textCleaning[F]) cleaner(nullable, password bool) func(ctx context.Context, value any) any {
 	if (password || (c.trim != nil && !*c.trim)) && len(c.strip) == 0 {
 		return nil

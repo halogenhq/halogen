@@ -12,20 +12,13 @@ import (
 	"halogenhq.dev/halogen/schema"
 )
 
-// adjustProp is the prop that marks a component with what it changes for
-// each request while its form binds, which no prop of the contract starts
-// with a hyphen to clash with.
+// No prop of the contract starts with a hyphen to clash with it.
 const adjustProp = "-adjust"
 
-// adjusting gathers what a form's components change for each request while
-// the form binds, each marked on its component until the form knows where
-// the component sits.
 type adjusting struct {
 	adjustments []bind.Adjustment
 }
 
-// mark registers adjustment for component, adding to the one that it holds
-// already.
 func (a *adjusting) mark(component *schema.Component, adjustment bind.Adjustment) {
 	if value, ok := component.Props[adjustProp]; ok {
 		if i, err := strconv.Atoi(string(value)); err == nil {
@@ -38,8 +31,6 @@ func (a *adjusting) mark(component *schema.Component, adjustment bind.Adjustment
 	a.adjustments = append(a.adjustments, adjustment)
 }
 
-// placed returns the adjustments of components, each at the place of the
-// component that it marks, and components without their marks.
 func (a *adjusting) placed(components []schema.Component) ([]bind.Adjustment, []schema.Component, error) {
 	if len(a.adjustments) == 0 {
 		return nil, components, nil
@@ -50,8 +41,6 @@ func (a *adjusting) placed(components []schema.Component) ([]bind.Adjustment, []
 	return adjustments, unmarked, err
 }
 
-// unmark returns components, at path in the form, without their marks, and
-// whether any held one, adding the adjustment of each marked one to placed.
 func (a *adjusting) unmark(components []schema.Component, path []int, placed *[]bind.Adjustment) ([]schema.Component, bool, error) {
 	unmarked := slices.Clone(components)
 	marked := false
@@ -91,8 +80,6 @@ func (a *adjusting) unmark(components []schema.Component, path []int, placed *[]
 	return unmarked, marked, nil
 }
 
-// joinAdjustments returns one adjustment that does what a and b do: shows
-// the component when both allow it, with the props of both.
 func joinAdjustments(a, b bind.Adjustment) bind.Adjustment {
 	joined := bind.Adjustment{VisibleFor: allowedBy(a.VisibleFor, b.VisibleFor), VisibleOn: shownOn(a.VisibleOn, b.VisibleOn), Header: append(slices.Clone(a.Header), b.Header...)}
 	switch {
@@ -122,8 +109,6 @@ func joinAdjustments(a, b bind.Adjustment) bind.Adjustment {
 	return joined
 }
 
-// shownOn returns a check of a record that passes what each of checks
-// passes, or nil without any.
 func shownOn(checks ...func(record any) bool) func(record any) bool {
 	checks = slices.DeleteFunc(slices.Clone(checks), func(check func(record any) bool) bool { return check == nil })
 	switch len(checks) {
@@ -143,8 +128,6 @@ func shownOn(checks ...func(record any) bool) func(record any) bool {
 	}
 }
 
-// allowedBy returns a check that allows what each of checks allows, or nil
-// without any.
 func allowedBy(checks ...func(ctx context.Context) (bool, error)) func(ctx context.Context) (bool, error) {
 	checks = slices.DeleteFunc(slices.Clone(checks), func(check func(ctx context.Context) (bool, error)) bool { return check == nil })
 	switch len(checks) {

@@ -40,8 +40,6 @@ func init() {
 	})
 }
 
-// story is a story of the magazine with the fields that the choices, the
-// pickers and the editors write.
 type story struct {
 	ID            int64                      `json:"id"`
 	Title         string                     `json:"title"`
@@ -69,13 +67,11 @@ type story struct {
 	Author        *staff                     `json:"author,omitzero" model:"belongs_to"`
 }
 
-// coauthored is a story written by several of the staff, its authors.
 type coauthored struct {
 	ID     int64   `json:"id"`
 	Author []staff `json:"author,omitzero" model:"belongs_to_many"`
 }
 
-// meetup is an event of the magazine, from its start to its end.
 type meetup struct {
 	ID       int64     `json:"id"`
 	Title    string    `json:"title"`
@@ -127,8 +123,6 @@ func selectField(t testing.TB) []halogentest.Parts {
 	}
 }
 
-// selectSearchResults finds a category as the user types, and labels the
-// category that the record holds.
 func selectSearchResults(t testing.TB) []halogentest.Parts {
 	return []halogentest.Parts{
 		{Form: new(formOf(t, func(p *story) *form.Form {

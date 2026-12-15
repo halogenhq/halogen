@@ -9,9 +9,7 @@ import (
 	"go.laravel.com/log"
 )
 
-// The hidden context values of a request under a tenant, which Laravel for
-// Go's queued jobs and workflows carry (queue/payload.go), as Rust's
-// tenancy::KEY, CURRENT and ROUTING.
+// Hidden, since Laravel for Go's queued jobs and workflows carry them (queue/payload.go), as Rust's tenancy::KEY does.
 const (
 	keyValue     = "halogen.tenant"
 	currentValue = "halogen.tenant_current"

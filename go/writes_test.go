@@ -23,9 +23,7 @@ import (
 	"halogenhq.dev/halogen/schema"
 )
 
-// story is a fixture of forged and partial submissions: a post whose
-// publication date shows only while it is published, and a note that the
-// form leaves to its default.
+// Forged and partial submissions: its date shows only while it is published, and the form leaves its note to a default.
 type story struct {
 	ID          int64   `json:"id"`
 	Title       string  `json:"title"`
@@ -42,7 +40,6 @@ func (storyUser) AuthIdentifier() string    { return "" }
 func (storyUser) AuthPassword() string      { return "" }
 func (storyUser) AuthRememberToken() string { return "" }
 
-// expr returns the expression that text writes.
 func expr(t *testing.T, text string) *schema.Expr {
 	t.Helper()
 	var expression schema.Expr
@@ -53,8 +50,7 @@ func expr(t *testing.T, text string) *schema.Expr {
 	return &expression
 }
 
-// stories returns the resource of stories with inputs, which configure
-// each field over the probe's resolved columns.
+// configure sets each field over the probe's resolved columns.
 func stories(t *testing.T, configure func(inputs map[string]*bind.Input)) *Resource[story, storyUser] {
 	t.Helper()
 	probe, p := bind.NewProbe[story]()
@@ -75,7 +71,6 @@ func stories(t *testing.T, configure func(inputs map[string]*bind.Input)) *Resou
 	return &Resource[story, storyUser]{inputs: inputs, labels: labelsOf("Story")}
 }
 
-// submit returns a request that sends body as JSON.
 func submit(method, body string) *web.Request {
 	request := httptest.NewRequest(method, "/admin/stories", strings.NewReader(body))
 	request.Header.Set("Content-Type", "application/json")
@@ -84,15 +79,13 @@ func submit(method, body string) *web.Request {
 	return web.NewRequest(request)
 }
 
-// validating returns a precognitive request that sends body as JSON and
-// validates the fields that only names.
+// A precognitive request, which validates the fields that only names.
 func validating(body string, only ...string) *web.Request {
 	request := submit(http.MethodPost, body)
 
 	return request.WithContext(context.WithValue(request.Context(), precognitionKey{}, precognition{only: only, named: true}))
 }
 
-// columns returns the columns that a write writes.
 func columns(w written) []string {
 	var written []string
 	for _, input := range w.inputs {
@@ -157,7 +150,6 @@ func TestExpressionsThatNeverSettleFailOnTheirFields(t *testing.T) {
 	}
 }
 
-// deny is a field's ability that the user hasn't.
 func deny(context.Context) (bool, error) {
 	return false, nil
 }
@@ -610,7 +602,6 @@ func TestACreatePagesURLFillsTheFieldsThatACreateWritesWithValuesOfTheirTypes(t 
 	}
 }
 
-// nameOf returns the column that a field's component writes.
 func nameOf(component schema.Component) string {
 	var name string
 	_ = json.Unmarshal(component.Props["name"], &name)

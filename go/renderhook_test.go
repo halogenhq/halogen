@@ -64,8 +64,7 @@ func TestAGuestSeesOnlyTheDocumentsAndTheGuestFormsPublicHooks(t *testing.T) {
 	}
 }
 
-// storyPage is a record page of a story, which serves the panel's hooks the
-// page of the story it shows.
+// It serves the panel's hooks the page of the story it shows.
 type storyPage struct {
 	panel   *Panel[storyUser]
 	stories *Resource[story, storyUser]

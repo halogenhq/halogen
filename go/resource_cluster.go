@@ -12,7 +12,6 @@ func (r *Resource[M, U]) Cluster(c *Cluster) *Resource[M, U] {
 	return r
 }
 
-// cluster returns the cluster that the resource joins, or nil.
 func (r *Resource[M, U]) cluster() *Cluster {
 	return r.in
 }

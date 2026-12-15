@@ -25,15 +25,13 @@ func TestAnImportMapsTheFilesHeadersToItsColumns(t *testing.T) {
 		t.Errorf("missing %v, want first_name", missing)
 	}
 
-	name := "Name"
-	positions, missing = importer.Map(t.Context(), header, map[string]*string{"first_name": &name, "locale": nil})
+	positions, missing = importer.Map(t.Context(), header, map[string]*string{"first_name": new("Name"), "locale": nil})
 	if want := map[string]int{"email": 0, "first_name": 2}; !reflect.DeepEqual(positions, want) || len(missing) != 0 {
 		t.Errorf("mapped %v and missed %v, want %v", positions, missing, want)
 	}
 }
 
 func TestAnImportColumnReadsACellAsItsFieldsValue(t *testing.T) {
-	semicolon := ";"
 	for _, test := range []struct {
 		column ImportColumn
 		cell   string
@@ -46,7 +44,7 @@ func TestAnImportColumnReadsACellAsItsFieldsValue(t *testing.T) {
 		{ImportColumn{Type: reflect.TypeFor[*string]()}, "  ", `null`, true},
 		{ImportColumn{Type: reflect.TypeFor[*string](), IgnoreBlank: true}, "", `null`, false},
 		{ImportColumn{Type: reflect.TypeFor[db.JSON[[]string]]()}, "weekly, events,", `["weekly","events"]`, true},
-		{ImportColumn{Type: reflect.TypeFor[[]int](), Separator: &semicolon}, "1; 2", `[1,2]`, true},
+		{ImportColumn{Type: reflect.TypeFor[[]int](), Separator: new(";")}, "1; 2", `[1,2]`, true},
 		{ImportColumn{Type: reflect.TypeFor[string](), Cast: func(text string) string { return text + "!" }}, "hi", `"hi!"`, true},
 		{ImportColumn{Type: reflect.TypeFor[*int64](), Related: &RelatedTitle{}}, "Rust", `"Rust"`, true},
 	} {

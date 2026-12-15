@@ -5,6 +5,7 @@ import (
 	"halogenhq.dev/halogen"
 	"halogenhq.dev/halogen/navigation"
 	"halogenhq.dev/halogen/react"
+	"halogenhq.dev/halogen/schema"
 
 	"shop/models"
 	"shop/policies"
@@ -22,10 +23,10 @@ func Panel() *halogen.Panel[models.User] {
 		Colors(halogen.NewColors().Primary("#3654d5")).
 		Dashboards(ShopDashboard())
 
-	panel.NavigationGroups(navigation.NewGroup("Sales").Icon("shopping-cart")).
+	panel.NavigationGroups(navigation.NewGroup("Sales").Icon(schema.IconShoppingCart)).
 		FormDefaults(halogen.NewFormDefaults().WithoutSeconds())
 	//#region tutorial/products/11
-	panel.NavigationGroups(navigation.NewGroup("Catalog").Icon("store")).
+	panel.NavigationGroups(navigation.NewGroup("Catalog").Icon(schema.IconStore)).
 		Resources(Products(), Categories())
 	//#endregion tutorial/products/11
 	//#region tutorial/view-page/7

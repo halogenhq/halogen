@@ -72,7 +72,7 @@ func FeaturedInfolist(p *models.Product) *entries.Infolist {
 func StarredInfolist(p *models.Product) *entries.Infolist {
 	return entries.New(
 		//#region infolists/icon-entry/5
-		entries.NewIconEntry(&p.Featured).TrueIcon("star").FalseIcon("minus"),
+		entries.NewIconEntry(&p.Featured).TrueIcon(schema.IconStar).FalseIcon(schema.IconMinus),
 		//#endregion infolists/icon-entry/5
 	)
 }

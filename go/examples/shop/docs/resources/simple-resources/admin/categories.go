@@ -23,7 +23,7 @@ func Categories() *halogen.Resource[models.Category, models.User] {
 			Update:  policies.UpdateCategory,
 			Delete:  policies.DeleteCategory,
 		}).
-		NavigationIcon("folder-tree").
+		NavigationIcon(schema.IconFolderTree).
 		NavigationGroup("Catalog").
 		NavigationSort(2).
 		RecordTitleAttribute(func(c *models.Category) *string { return &c.Name }).

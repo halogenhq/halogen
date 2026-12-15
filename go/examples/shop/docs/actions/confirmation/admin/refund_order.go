@@ -19,7 +19,7 @@ type RefundOrder struct{}
 
 // Definition requires a recent identity check to close the order.
 func (RefundOrder) Definition(d *action.Definition[models.Order, struct{}]) *action.Definition[models.Order, struct{}] {
-	return d.Label("Refund").Icon("undo-2").Color(schema.ColorDanger).
+	return d.Label("Refund").Icon(schema.IconUndo2).Color(schema.ColorDanger).
 		RequiresConfirmation().ModalDescription("The customer gets back what they paid.").
 		RequiresPasswordConfirmation().
 		VisibleFunc(func(o *models.Order) bool { return o.Status != models.OrderStatusCancelled })

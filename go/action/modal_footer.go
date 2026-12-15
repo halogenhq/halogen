@@ -42,7 +42,6 @@ func (a *RecordAction[M, U, I]) ExtraFooterAction[F any](footer Footer[M, U, F, 
 	return a
 }
 
-// bindFooter binds footer, a footer action of a modal whose input is P.
 func bindFooter[M, U, I, P any](footer Footer[M, U, I, P], target bind.ActionTarget) (*bind.Action, error) {
 	item, err := NewRecordAction(footer).BindAction(target)
 	if err != nil {
@@ -69,8 +68,6 @@ func bindFooter[M, U, I, P any](footer Footer[M, U, I, P], target bind.ActionTar
 	return bound, nil
 }
 
-// bindFooters binds the action's footer actions under bound, the action
-// whose modal offers them.
 func (a *RecordAction[M, U, I]) bindFooters(bound *bind.Action, target bind.ActionTarget) error {
 	var problems []error
 	for _, bindFooter := range a.footers {

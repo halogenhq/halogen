@@ -22,7 +22,7 @@ func Tags() *halogen.Resource[models.Tag, models.User] {
 			Update:  policies.UpdateTag,
 			Delete:  policies.DeleteTag,
 		}).
-		NavigationIcon("tags").
+		NavigationIcon(schema.IconTags).
 		NavigationGroup(catalog).
 		NavigationSort(3).
 		Form(func(t *models.Tag) *form.Form {

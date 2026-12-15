@@ -23,7 +23,7 @@ func AboutOrder(ctx context.Context, orders *halogen.Resource[models.Order, mode
 	return notification.
 		Body("Order #" + order.Number).
 		Status(schema.StatusInfo).
-		Icon("shopping-cart").
+		Icon(schema.IconShoppingCart).
 		Actions(halogen.NewNotificationAction("Open the order").URL(url).MarkAsRead()), nil
 }
 

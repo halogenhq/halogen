@@ -19,9 +19,7 @@ import (
 	"halogenhq.dev/halogen/i18n"
 )
 
-// preferencesFailing returns a browser of an editor of a panel, which
-// configure changes, whose Preferences page's submit fails with failure,
-// under APP_DEBUG when debug holds.
+// debug sets APP_DEBUG.
 func preferencesFailing(t *testing.T, failure error, debug bool, configure func(*halogen.Panel[staffer]) *halogen.Panel[staffer]) *webtest.Client {
 	t.Helper()
 	renderer := halogentest.NewFixtureRenderer()

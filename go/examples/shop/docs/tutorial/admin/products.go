@@ -22,7 +22,7 @@ func Products() *halogen.Resource[models.Product, models.User] {
 			Update:  policies.UpdateProduct,
 			Delete:  policies.DeleteProduct,
 		}).
-		NavigationIcon("package").
+		NavigationIcon(schema.IconPackage).
 		NavigationGroup("Catalog").
 		NavigationSort(1).
 		RecordTitleAttribute(func(p *models.Product) *string { return &p.Name }).

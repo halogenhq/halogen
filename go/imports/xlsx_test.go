@@ -16,8 +16,7 @@ import (
 
 var uncapped = caps{rows: math.MaxInt, columns: math.MaxInt, cellBytes: math.MaxInt}
 
-// workbook returns a workbook whose first sheet write fills, followed by
-// another sheet.
+// write fills the first of two sheets.
 func workbook(t *testing.T, write func(file *excelize.File, sheet string)) []byte {
 	t.Helper()
 	file := excelize.NewFile()
@@ -63,8 +62,7 @@ func TestTheFirstSheetReadsAsRowsOfText(t *testing.T) {
 		set(t, file, sheet, "A3", "ann@example.com")
 		set(t, file, sheet, "B3", 42)
 		set(t, file, sheet, "C3", time.Date(2026, time.December, 7, 0, 0, 0, 0, time.UTC))
-		format := "dd/mm/yyyy"
-		style, err := file.NewStyle(&excelize.Style{CustomNumFmt: &format})
+		style, err := file.NewStyle(&excelize.Style{CustomNumFmt: new("dd/mm/yyyy")})
 		if err != nil {
 			t.Fatal(err)
 		}

@@ -29,7 +29,6 @@ func TestThePaletteOpensWithBothKeysAndWaits300Milliseconds(t *testing.T) {
 		AssertProp("panel.globalSearch.debounce", 300.0)
 }
 
-// searchableProducts finds Shop's products by name in the palette.
 func searchableProducts() *halogen.Resource[models.Product, models.User] {
 	return shop.Products().GloballySearchableAttributes(func(p *models.Product) []any { return []any{&p.Name} })
 }

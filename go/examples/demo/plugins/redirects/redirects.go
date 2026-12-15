@@ -53,10 +53,7 @@ import (
 //go:embed all:dist
 var dist embed.FS
 
-// bundle is the plugin's asset module and the files it imports, the same
-// files as the Rust crate's dist, which the panel serves at
-// /vendor/redirects/. fs.Sub fails only on a path that isn't valid, which
-// this one is.
+// The same files as the Rust crate's dist. fs.Sub fails only on a path that isn't valid, which this one is.
 var bundle, _ = fs.Sub(dist, "dist")
 
 // User is what the plugin needs of the application's user: who keeps the
@@ -107,15 +104,12 @@ type Config struct {
 // Console, where editors find the links that readers fail to reach. Its
 // setters hold what the application decides in code for one panel.
 type Plugin[U User] struct {
-	posts halogen.PanelResource[U]
-	links PostLinks
-	// cluster or group files the plugin's resource, page and link.
+	posts   halogen.PanelResource[U]
+	links   PostLinks
 	cluster *halogen.Cluster
 	group   i18n.Label
-	// panel is the ID of the panel that registered the plugin.
-	panel string
-	// config is the configuration that the plugin read as it installed,
-	// nil when another panel's value installed it.
+	panel   string
+	// What the plugin read as it installed, nil when another panel's value installed it.
 	config *Config
 }
 
@@ -191,7 +185,7 @@ func (p *Plugin[U]) Register(panel *halogen.Panel[U]) {
 			return "https://search.google.com/search-console/index?resource_id=" + configOf(ctx).SearchConsoleProperty, nil
 		}).
 		OpenURLInNewTab().
-		Icon("search-check").
+		Icon(schema.IconSearchCheck).
 		VisibleFor(Create[U])
 	if p.group.Key() != "" {
 		searchConsole.Group(p.group)
@@ -256,9 +250,7 @@ type NoticeProps struct {
 	OldLinks []string `json:"oldLinks"`
 }
 
-// notice returns the banner's props on page, a post's edit page, which each
-// visit computes: the old links that the post kept, read once the page read
-// the post under its policy.
+// Read once the page read the post under its policy.
 func (p *Plugin[U]) notice(ctx context.Context, page halogen.HookPage) (NoticeProps, error) {
 	props := NoticeProps{PostPath: configOf(ctx).PostPath, OldLinks: []string{}}
 	postID := keyOf(page.RecordKey)
@@ -273,8 +265,7 @@ func (p *Plugin[U]) notice(ctx context.Context, page halogen.HookPage) (NoticePr
 	return props, err
 }
 
-// keepOldPostLink keeps the old link of a post whose title, and with it its
-// slug, a save of the resource posts changed, in the save's transaction.
+// A rename changes the slug. It runs in the save's transaction.
 func (p *Plugin[U]) keepOldPostLink(ctx context.Context, posts string, e halogen.RecordUpdated) error {
 	if e.Resource != posts {
 		return nil
@@ -295,8 +286,7 @@ func (p *Plugin[U]) keepOldPostLink(ctx context.Context, posts string, e halogen
 	return keep(ctx, keyOf(e.Key), from, to)
 }
 
-// reserveOldLinks refuses a new post of the resource posts a link that
-// leads elsewhere, in the save's transaction.
+// It runs in the save's transaction.
 func (p *Plugin[U]) reserveOldLinks(ctx context.Context, posts string, e halogen.RecordCreated) error {
 	if e.Resource != posts {
 		return nil
@@ -313,14 +303,12 @@ func (p *Plugin[U]) reserveOldLinks(ctx context.Context, posts string, e halogen
 	return claim(ctx, keyOf(e.Key), p.postLink(ctx, title))
 }
 
-// postLink returns where the website serves the post titled title.
 func (p *Plugin[U]) postLink(ctx context.Context, title string) string {
 	return configOf(ctx).PostPath + p.links.Slug(title)
 }
 
-// keep leads from to to: the links that led to from lead to to directly, so
-// that a reader takes one redirect, and to, a live link again, leads nowhere
-// else. An editor's redirect of from stays as the editor set it.
+// A reader takes one redirect: the links that led to from lead to to directly, and to, a live link again, leads nowhere.
+// An editor's redirect of from stays as the editor set it.
 func keep(ctx context.Context, postID *int64, from, to string) error {
 	if err := claim(ctx, postID, to); err != nil {
 		return err
@@ -336,10 +324,8 @@ func keep(ctx context.Context, postID *int64, from, to string) error {
 	return model.Create(ctx, &Redirect{PostID: postID, FromPath: from, ToPath: to, Status: StatusMovedPermanently})
 }
 
-// claim gives the post postID the link path, which stops leading elsewhere
-// when it is the post's own old link. Another post's old link, or an
-// editor's redirect, refuses it: its readers would land on this post, and
-// only an editor changes where a link leads.
+// The post's own old link stops leading elsewhere. Another post's, or an editor's redirect, refuses the path, since its
+// readers would land on this post and only an editor changes where a link leads.
 func claim(ctx context.Context, postID *int64, path string) error {
 	redirect, err := model.Query[Redirect]().WhereEq("from_path", path).First(ctx)
 	switch {
@@ -355,15 +341,13 @@ func claim(ctx context.Context, postID *int64, path string) error {
 	return err
 }
 
-// keyOf returns the post's key that a write event or a hook's page carries,
-// or nil for a key that isn't an integer.
+// Nil for a key that isn't an integer.
 func keyOf(key any) *int64 {
 	switch key := key.(type) {
 	case int64:
 		return &key
 	case int:
-		id := int64(key)
-		return &id
+		return new(int64(key))
 	}
 
 	return nil

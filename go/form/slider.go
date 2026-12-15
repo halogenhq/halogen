@@ -65,9 +65,9 @@ func (s *Slider) bind(probe *bind.Probe) (schema.Component, []bind.Input, error)
 		return schema.Component{}, nil, err
 	}
 	var problems []error
-	ranged := isList(column.Type)
+	ranged := bind.IsList(column.Type)
 	t := valueType(column.Type)
-	if inner, ok := jsonInner(t); ok {
+	if inner, ok := bind.JSONValue(t); ok {
 		t = inner
 	}
 	number := func(t reflect.Type) bool {
@@ -99,9 +99,6 @@ func (s *Slider) bind(probe *bind.Probe) (schema.Component, []bind.Input, error)
 	return component, []bind.Input{input}, err
 }
 
-// sliderBounds is the rule that a slider's value, or each end of a range,
-// is within its lowest and highest values, and that a range's low end isn't
-// above its high end.
 type sliderBounds struct {
 	min, max float64
 	ranged   bool
@@ -148,7 +145,6 @@ func (r sliderBounds) Validate(_ context.Context, field validation.Field) error 
 	return nil
 }
 
-// toFloat returns a number's value as a float64.
 func toFloat(value reflect.Value) float64 {
 	if decimal, ok := value.Interface().(numeric.Decimal); ok {
 		return decimal.Float64()

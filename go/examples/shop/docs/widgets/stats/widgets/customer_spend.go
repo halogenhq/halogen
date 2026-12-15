@@ -8,6 +8,7 @@ import (
 	"go.laravel.com/model"
 	"go.laravel.com/numeric"
 
+	"halogenhq.dev/halogen/schema"
 	"halogenhq.dev/halogen/widgets"
 
 	"shop/admin"
@@ -35,7 +36,7 @@ func (CustomerSpend) Content(ctx context.Context, c *widgets.Context[models.User
 		return widgets.NewStatsOverview().EmptyState(
 			widgets.NewEmptyState("No orders yet").
 				Description("What the customer spends shows here.").
-				Icon("shopping-cart").
+				Icon(schema.IconShoppingCart).
 				Action("New order", create),
 		), nil
 	}

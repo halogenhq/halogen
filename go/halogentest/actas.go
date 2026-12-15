@@ -44,7 +44,6 @@ func ActAsFirst[U auth.Authenticatable](t testing.TB, ctx context.Context, colum
 	}
 }
 
-// keyColumn returns the column of U's key, by which a seed creates its users in order.
 func keyColumn[U any](t testing.TB) string {
 	t.Helper()
 	key, err := model.KeyField(reflect.TypeFor[U]())

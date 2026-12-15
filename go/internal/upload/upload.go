@@ -51,10 +51,6 @@ func FieldAt(ctx context.Context, inputs []bind.Input, path string, operation sc
 	return field, nil
 }
 
-// locateField returns the field at path among inputs, through the items of
-// their lists: a field of the form's own, or one of a repeater's items,
-// list.field, or of a builder's blocks of one type, list.block.field, and
-// the form's own field that holds it.
 func locateField(inputs []bind.Input, path string, operation schema.Operation) (owner, field bind.Input, found bool) {
 	head, rest, nested := strings.Cut(path, ".")
 	owner, found = InputAt(inputs, head, operation)
@@ -166,7 +162,6 @@ func FileURLs(ctx context.Context, inputs []bind.Input, attributes schema.Resour
 	return urls, nil
 }
 
-// decoded returns value, JSON, decoded, or nil when it is none.
 func decoded(value jsontext.Value) any {
 	var held any
 	if len(value) > 0 {
@@ -187,9 +182,6 @@ func Paths(value jsontext.Value) (paths []string, one, ok bool) {
 	return paths, one, ok
 }
 
-// filePaths returns the paths or tokens that value, a file field's decoded
-// JSON value, holds: none for null or an empty text, one for a text, and
-// each of a list's, or false for any other value.
 func filePaths(value any) ([]string, bool) {
 	switch value := value.(type) {
 	case nil:
@@ -214,10 +206,7 @@ func filePaths(value any) ([]string, bool) {
 	return nil, false
 }
 
-// fileIDs returns the paths and tokens of the files that value, the decoded
-// JSON value of input, a field that takes uploads, holds: an editor's
-// attachments, whose Markdown holds a stored image by its URL under base, or
-// a file field's paths, or false when it holds something else.
+// An editor's Markdown holds a stored image by its URL under base.
 func fileIDs(input bind.Input, value any, base string) ([]string, bool) {
 	if input.Content != nil {
 		return richcontent.Attachments(input.Content.Format, value, base), true
@@ -226,9 +215,6 @@ func fileIDs(input bind.Input, value any, base string) ([]string, bool) {
 	return filePaths(value)
 }
 
-// attachmentBase returns the URL of the root of a Markdown editor's
-// attachments' disk, which the Markdown holds its stored images under, or
-// "" for any other field.
 func attachmentBase(ctx context.Context, input bind.Input) (string, error) {
 	if input.Content == nil || input.Content.Format != richcontent.FormatMarkdown {
 		return "", nil
@@ -257,9 +243,7 @@ type Stored struct {
 	uploads  []File
 	stored   []File
 	replaced []File
-	// held is whether the database may hold the stored files whatever comes
-	// after: a write reached it outside a transaction that the failure rolls
-	// back.
+	// The database may hold the files whatever comes after: a write reached it outside a transaction that rolls back.
 	held bool
 }
 
@@ -295,8 +279,7 @@ func (s *Stored) Settle(ctx context.Context, err error) error {
 	return committed
 }
 
-// writeTransaction is the key of the context of a transaction that Halogen
-// opened around a write, which the write's failure rolls back.
+// The write's failure rolls back the transaction, and the files that it names with it.
 type writeTransaction struct{}
 
 // InWriteTransaction runs write in a transaction whose failure rolls back
@@ -307,8 +290,6 @@ func InWriteTransaction(ctx context.Context, write func(ctx context.Context) err
 	})
 }
 
-// rollsBack reports whether ctx is inside a transaction that Halogen opened
-// around a write, which the write's failure rolls back.
 func rollsBack(ctx context.Context) bool {
 	inside, _ := ctx.Value(writeTransaction{}).(bool)
 
@@ -427,8 +408,6 @@ func StoreForm(req *web.Request, target files.Target, written []bind.Input, name
 	return settled, written, nil
 }
 
-// plain returns value as its JSON decodes, which the settling of its files
-// reads and changes.
 func plain(value any) (any, error) {
 	encoded, err := json.Marshal(value)
 	if err != nil {
@@ -438,8 +417,6 @@ func plain(value any) (any, error) {
 	return decoded(encoded), nil
 }
 
-// setPlain sets field to value, a decoded JSON value, as field's type reads
-// its JSON.
 func setPlain(field reflect.Value, value any) error {
 	encoded, err := json.Marshal(value)
 	if err != nil {
@@ -454,9 +431,6 @@ func setPlain(field reflect.Value, value any) error {
 	return nil
 }
 
-// settling is what the file fields of one save, or of one run of an
-// action's modal, settle: the uploads that it copies, the files that the
-// record no longer holds, and the errors of the values that it refuses.
 type settling struct {
 	req      *web.Request
 	target   files.Target
@@ -468,8 +442,6 @@ type settling struct {
 	attached *Attached
 }
 
-// pendingCopy is an upload that a save copies: its token, as the form sent
-// it and read, where it waits, and where the save stores it.
 type pendingCopy struct {
 	storage     files.Storage
 	id          string
@@ -477,9 +449,7 @@ type pendingCopy struct {
 	destination string
 }
 
-// newSettling returns the settling of a save of req for target, whose
-// uploads are those of req's session, by its CSRF token: none outside a
-// session.
+// None outside a session, whose CSRF token names its uploads.
 func newSettling(req *web.Request, target files.Target) *settling {
 	session := ""
 	if req.HasSession() {
@@ -491,13 +461,6 @@ func newSettling(req *web.Request, target files.Target) *settling {
 	return &settling{req: req, target: target, session: session, now: date.Now(req).Unix(), attached: attached}
 }
 
-// field settles value, the decoded value of input, a field that takes
-// uploads, at path within the form, such as cover or speakers.headshot,
-// whose errors go under key. stored holds the paths that the record being
-// edited holds for the field, and kept gathers those that the save keeps.
-// It returns the value with the stored paths in place of their tokens, and
-// for a public editor, the files' URLs, with the names that the uploads had
-// on the user's computer, by stored path.
 func (s *settling) field(input bind.Input, path, key string, value any, stored []string, kept map[string]bool) (any, map[string]string, error) {
 	upload := input.Upload
 	attribute := input.AttributeIn(s.req)
@@ -565,12 +528,7 @@ func (s *settling) field(input bind.Input, path, key string, value any, stored [
 	return nil, uploaded, nil
 }
 
-// take returns where the save stores the upload that id, a token, stands
-// for, once it is one that this session uploaded for binding within its day,
-// that still waits and still passes upload's rules, or else why it refuses
-// id, as a message that names the field attribute. A token that the save
-// takes twice is stored once. uploaded gathers the name that each stored
-// upload had on the user's computer.
+// A token that the save takes twice is stored once.
 func (s *settling) take(upload *files.Upload, binding, id, attribute string, uploaded map[string]string) (string, string, error) {
 	rejected := fmt.Sprintf("The selected %s is invalid.", attribute)
 	token, ok := files.Read(s.req, id)
@@ -598,8 +556,6 @@ func (s *settling) take(upload *files.Upload, binding, id, attribute string, upl
 	return destination, "", nil
 }
 
-// replace adds the files of held, which upload stored, that the save
-// doesn't keep to those that it replaces.
 func (s *settling) replace(upload *files.Upload, held []string, kept map[string]bool) {
 	for _, path := range held {
 		if !kept[path] {
@@ -608,11 +564,6 @@ func (s *settling) replace(upload *files.Upload, held []string, kept map[string]
 	}
 }
 
-// items settles the fields that take uploads of the items of lists, whose
-// values values holds by column, whose paths within the form start with
-// path and whose errors' keys start with key, and of the lists within those
-// items. held holds what the record's items held, and kept gathers what the
-// save keeps, both by the path of their field, such as speakers.headshot.
 func (s *settling) items(lists []bind.Input, values map[string]any, path, key string, held map[string]*heldFiles, kept map[string]map[string]bool) error {
 	for _, list := range lists {
 		entries, _ := values[list.Field.Column].([]any)
@@ -657,11 +608,7 @@ func (s *settling) items(lists []bind.Input, values map[string]any, path, key st
 	return nil
 }
 
-// copy copies each upload that the save takes to its field's disk, and
-// returns the files that it stored, or deletes them all when one copy
-// fails. An upload of the collaborative document of the record that the
-// save writes waits for its draft to hold its stored path, which
-// settleAttachments deletes it after.
+// An upload of a collaborative document waits for the draft to hold its path, and settleAttachments deletes it.
 func (s *settling) copy() (*Stored, error) {
 	settled := &Stored{replaced: s.replaced}
 	for _, pending := range s.pending {
@@ -685,11 +632,6 @@ func (s *settling) copy() (*Stored, error) {
 	return settled, nil
 }
 
-// itemOf returns the kind of entry, the item at index of list, whose values
-// it holds, the path within the form of its kind's fields, as speakers. or
-// sections.sponsor., and the key of its errors, as speakers.1 or
-// sections.2.data: false for an item that isn't an object, or a block of no
-// type that the list declares.
 func itemOf(list bind.Input, entry any, path, key string, index int) (*bind.ItemKind, map[string]any, string, string, bool) {
 	values, ok := entry.(map[string]any)
 	if !ok {
@@ -711,17 +653,12 @@ func itemOf(list bind.Input, entry any, path, key string, index int) (*bind.Item
 	return kind, values, kindPath, itemKey, ok
 }
 
-// heldFiles is what a record holds for one field that takes uploads, of
-// the form's own or of its lists' items: the field's upload, every path that
-// it holds, and the name of each, from the field's names column.
 type heldFiles struct {
 	upload *files.Upload
 	paths  []string
 	names  map[string]string
 }
 
-// hold adds the files that value, the decoded value of input, a field that
-// takes uploads, holds at path, and names, its names column's value, to held.
 func hold(ctx context.Context, held map[string]*heldFiles, input bind.Input, path string, value, names any) error {
 	base, err := attachmentBase(ctx, input)
 	if err != nil {
@@ -743,9 +680,6 @@ func hold(ctx context.Context, held map[string]*heldFiles, input bind.Input, pat
 	return nil
 }
 
-// holdItems adds the files that the items of lists hold, as values, a
-// stored record's by column, holds them, to held, by the path of their
-// field, which starts with path.
 func holdItems(ctx context.Context, held map[string]*heldFiles, lists []bind.Input, values map[string]any, path string) error {
 	for _, list := range lists {
 		entries, _ := values[list.Field.Column].([]any)
@@ -779,9 +713,7 @@ func holdItems(ctx context.Context, held map[string]*heldFiles, lists []bind.Inp
 	return nil
 }
 
-// storedNames returns the names that a names column's decoded value holds,
-// by path: a list's object, or one file's name, which belongs to the one
-// path of retained, the stored paths that the save keeps.
+// One file's name belongs to the one path of retained.
 func storedNames(value any, retained []string) map[string]string {
 	names := map[string]string{}
 	switch value := value.(type) {
@@ -800,9 +732,6 @@ func storedNames(value any, retained []string) map[string]string {
 	return names
 }
 
-// fileNames returns what the names column holds once a save settles value,
-// the field's paths: the name of each path that uploaded names or previous
-// held, as an object for a list, or one file's name.
 func fileNames(value any, uploaded, previous map[string]string) any {
 	name := func(path string) (string, bool) {
 		if name, ok := uploaded[path]; ok {
@@ -850,7 +779,6 @@ type Attached struct {
 	Waiting   map[string]File
 }
 
-// attachedKey is the context key of the attachments that a save settles.
 type attachedKey struct{}
 
 // WithAttached returns ctx with the attachments that the save on it
@@ -869,9 +797,7 @@ func AttachedOf(ctx context.Context) (*Attached, bool) {
 	return attached, ok
 }
 
-// holds reports whether the save may take token: one that the
-// collaborative document of the record that it saves holds, or else one
-// that its session uploaded.
+// A token is the session's own, or one that the record's collaborative document holds.
 func (s *settling) holds(token files.Token) bool {
 	if token.Document != "" {
 		return s.attached != nil && s.attached.Key != "" && token.Document == s.attached.Key
@@ -880,9 +806,6 @@ func (s *settling) holds(token files.Token) bool {
 	return s.session != "" && token.Session == s.session
 }
 
-// attach records the upload that id stood for, which the save stored at
-// destination, when the collaborative document of the field at path holds
-// it, with the URL that shows it.
 func (s *settling) attach(upload *files.Upload, path, id, destination string) {
 	token, ok := files.Read(s.req, id)
 	if !ok || token.Document == "" || s.attached == nil || token.Document != s.attached.Key {

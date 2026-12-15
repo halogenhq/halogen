@@ -26,6 +26,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - `halogen`'s `testing` feature: `halogen::testing::FakeIdentityProvider` signs ID-JAGs and serves its JWK set, and with `passkeys`, `FakeAuthenticator` answers the panel's passkey ceremonies at `APP_URL`'s relying party.
 - `@halogenhq/core/date-time` and `@halogenhq/core/grid` hold the date, time and grid logic of the field controls, and core's `fields.css` has the `inline-label`, `editor-content` and `time-segments` utilities.
 - `@halogenhq/core` exports `isPanelUrl`, `pathOf` and `initials`, and `@halogenhq/core/multi-factor-authentication` holds `isPasskeySupported`, `createPasskey`, `getPasskey` and `qrCode`.
+- Go: `i18n.WordsOf` returns a builder's words as they read at boot, with the catalog's label that a request reads.
 
 ### Changed
 
@@ -102,6 +103,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - `@halogenhq/core`'s formatters take the value, then one options object: `formatNumber(value, { locale, ...format })`, `formatDate(value, { format, locale, timeZone })`, `formatBucket(label, { interval, locale, timeZone })` and `comparisonChange(comparison, { locale })`.
 - `halogen::PanelUser` bounds the panel's and the test kit's generic methods, and every `Authenticatable + Serialize` type implements it.
 - A record's version token, the asset version and the once keys are SHA-256 hashes, the same from one Rust release to the next.
+- Go: CSV files are written and read with `encoding/csv`. An export quotes a cell that starts with white space, an import reads a `\r\n` inside a quoted cell as `\n`, and text after a closing quote makes the file unreadable.
+- Go: `make:halogen-cluster` names its icon by its constant, `schema.IconLayoutGrid`.
 
 ### Removed
 

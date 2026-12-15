@@ -18,7 +18,6 @@ import (
 	"demo/tests"
 )
 
-// hall returns a new venue called name.
 func hall(t *testing.T, client *laraveltest.Client, name string) models.Venue {
 	t.Helper()
 	place := models.Venue{Name: name, Address: "1 Trang Tien", City: "Hanoi", CountryCode: "VN", Capacity: 80}
@@ -29,8 +28,6 @@ func hall(t *testing.T, client *laraveltest.Client, name string) models.Venue {
 	return place
 }
 
-// hosts holds a meetup at venue, starting at startsAt, with reserved seats
-// taken.
 func hosts(t *testing.T, client *laraveltest.Client, venue models.Venue, startsAt time.Time, reserved int32) {
 	t.Helper()
 	meetup := models.Meetup{
@@ -76,7 +73,7 @@ func TestAVenueThatHasHeldNoMeetupOffersToPlanOne(t *testing.T) {
 		t.Fatalf("the venue's activity is %+v", empty)
 	}
 	state := *empty.EmptyState
-	if state.Heading != "No meetups held yet" || state.Icon != schema.Icon("calendar-days") || state.Action == nil || state.Action.Label != "Plan a meetup" {
+	if state.Heading != "No meetups held yet" || state.Icon != schema.IconCalendarDays || state.Action == nil || state.Action.Label != "Plan a meetup" {
 		t.Fatalf("the empty state is %+v", state)
 	}
 	if create, err := url.Parse(state.Action.URL); err != nil || !create.IsAbs() || create.Path != "/admin/forge/meetups/create" {

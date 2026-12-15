@@ -18,8 +18,6 @@ import (
 // member's profile there manages their second factor under its own path.
 // The Forge's titles take no prefix, so the reference app places none.
 
-// prefixedDesk returns the fixture panel, whose staff manage an
-// authenticator app from their profile.
 func prefixedDesk() *halogen.Panel[models.User] {
 	return halogen.NewPanel("press", policies.ViewPanel).Renderer(react.New()).
 		Tenant[models.Publication]().

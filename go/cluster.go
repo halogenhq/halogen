@@ -22,7 +22,7 @@ import (
 // Each member's page shows the cluster's members in a sub-navigation and
 // starts its breadcrumbs with the cluster's:
 //
-//	website := halogen.NewCluster("Website").NavigationIcon("globe")
+//	website := halogen.NewCluster("Website").NavigationIcon(schema.IconGlobe)
 //	halogen.NewPage[Settings, models.User]("Settings", policies.ViewSettings).Cluster(website)
 //
 // A member's path is the cluster's slug, then its own, as website/settings.
@@ -31,8 +31,7 @@ type Cluster struct {
 	slug       string
 	label      string
 	breadcrumb string
-	// The catalog's labels of the title, the label and the breadcrumb,
-	// which a request reads in its locale.
+	// The catalog's labels of the title, the label and the breadcrumb, which a request reads in its locale.
 	titleKey, labelKey, breadcrumbKey *i18n.Label
 	icon                              schema.Icon
 	group                             i18n.Label
@@ -44,7 +43,7 @@ type Cluster struct {
 // gives the title's words.
 func NewCluster[T i18n.Words](title T) *Cluster {
 	c := &Cluster{}
-	c.title, c.titleKey = wordsOf(title)
+	c.title, c.titleKey = i18n.WordsOf(title)
 	c.slug = names.Kebab(c.title)
 
 	return c
@@ -61,7 +60,7 @@ func (c *Cluster) Slug(slug string) *Cluster {
 // NavigationLabel sets the text of the cluster's item in the sidebar, in
 // place of its title: words, or a catalog's label.
 func (c *Cluster) NavigationLabel[T i18n.Words](label T) *Cluster {
-	c.label, c.labelKey = wordsOf(label)
+	c.label, c.labelKey = i18n.WordsOf(label)
 
 	return c
 }
@@ -99,19 +98,15 @@ func (c *Cluster) NavigationSort(sort int) *Cluster {
 // Breadcrumb sets the breadcrumb that its members' pages start with, in
 // place of its title: words, or a catalog's label.
 func (c *Cluster) Breadcrumb[T i18n.Words](label T) *Cluster {
-	c.breadcrumb, c.breadcrumbKey = wordsOf(label)
+	c.breadcrumb, c.breadcrumbKey = i18n.WordsOf(label)
 
 	return c
 }
 
-// navigationLabel returns the text of the cluster's item, in the locale of
-// ctx.
 func (c *Cluster) navigationLabel(ctx context.Context) string {
 	return cmp.Or(message(ctx, c.label, c.labelKey), message(ctx, c.title, c.titleKey))
 }
 
-// message returns words, or the catalog's label's message in the locale of
-// ctx when there is one.
 func message(ctx context.Context, words string, label *i18n.Label) string {
 	if label != nil {
 		return label.Message(ctx)
@@ -120,25 +115,20 @@ func message(ctx context.Context, words string, label *i18n.Label) string {
 	return words
 }
 
-// path returns the path of the member at slug: {cluster}/{slug}.
 func (c *Cluster) path(slug string) string {
 	return c.slug + "/" + slug
 }
 
-// crumb returns the breadcrumb that its members' pages under base start
-// with, in the locale of ctx, which leads to the cluster.
 func (c *Cluster) crumb(ctx context.Context, base string) schema.Breadcrumb {
 	title := cmp.Or(message(ctx, c.breadcrumb, c.breadcrumbKey), message(ctx, c.title, c.titleKey))
 
 	return schema.Breadcrumb{Title: title, URL: new(base + "/" + c.slug)}
 }
 
-// clusterMember is a resource or a page that joins a cluster.
 type clusterMember interface {
 	cluster() *Cluster
 }
 
-// clusterOf returns the cluster that member joins, or nil.
 func clusterOf(member any) *Cluster {
 	if joined, ok := member.(clusterMember); ok {
 		return joined.cluster()
@@ -147,8 +137,6 @@ func clusterOf(member any) *Cluster {
 	return nil
 }
 
-// clusters returns the clusters that the panel's resources and pages join,
-// in the order of their first members.
 func (p *Panel[U]) clusters() []*Cluster {
 	var clusters []*Cluster
 	for _, member := range p.clusterMembers() {
@@ -160,8 +148,6 @@ func (p *Panel[U]) clusters() []*Cluster {
 	return clusters
 }
 
-// clusterMembers returns the panel's resources, then its pages, then its
-// custom pages, any of which may join a cluster.
 func (p *Panel[U]) clusterMembers() []any {
 	members := make([]any, 0, len(p.resources)+len(p.pages)+len(p.customPages))
 	for _, resource := range p.resources {
@@ -180,22 +166,13 @@ func (p *Panel[U]) clusterMembers() []any {
 	return members
 }
 
-// subNavigationItem is a member's item of its cluster's sub-navigation,
-// with its sort and its badge.
 type subNavigationItem struct {
-	item  schema.SubNavigationItem
-	sort  *int64
-	badge func(ctx context.Context) (*schema.NavigationBadge, error)
-	// resource is the resource whose badge the item shows, whose writes
-	// reload it in a panel that broadcasts.
+	item     schema.SubNavigationItem
+	sort     *int64
+	badge    func(ctx context.Context) (*schema.NavigationBadge, error)
 	resource anyResource
 }
 
-// subNavigation returns the items of c's sub-navigation that the user on
-// ctx may open under base: each resource that they may list and each page
-// that they may open, of those with an item in the sidebar, those with a
-// sort first, lowest first, then in the panel's order. The item at active
-// is the page that shows.
 func (p *Panel[U]) subNavigation(ctx context.Context, c *Cluster, base, active string) ([]subNavigationItem, error) {
 	var items []subNavigationItem
 	for _, member := range p.clusterMembers() {
@@ -255,11 +232,6 @@ func (p *Panel[U]) subNavigation(ctx context.Context, c *Cluster, base, active s
 	return items, nil
 }
 
-// clusterProps returns the props of c's member page at path under base: its
-// sub-navigation, and its items' badges as the deferred subNavigationBadges
-// when one of them has a badge, which the page loads after it shows, and
-// which the writes of the resources whose badges it shows reload in a panel
-// that broadcasts, or else nil.
 func (p *Panel[U]) clusterProps(r *web.Request, c *Cluster, path string) ([]schema.SubNavigationItem, *inertia.Prop, error) {
 	base := p.base(r)
 	items, err := p.subNavigation(r, c, base, path)
@@ -289,8 +261,6 @@ func (p *Panel[U]) clusterProps(r *web.Request, c *Cluster, path string) ([]sche
 	return shown, badges, nil
 }
 
-// subNavigationBadges returns the badges of items that show one, by their
-// URLs.
 func subNavigationBadges(ctx context.Context, items []subNavigationItem) (map[string]schema.NavigationBadge, error) {
 	badges := map[string]schema.NavigationBadge{}
 	for _, item := range items {
@@ -309,9 +279,6 @@ func subNavigationBadges(ctx context.Context, items []subNavigationItem) (map[st
 	return badges, nil
 }
 
-// clusterRoutes registers each cluster's own path, halogen.<panel>.<cluster>,
-// which leads to the first member of its sub-navigation, or answers 403 when
-// the user may open none.
 func (p *Panel[U]) clusterRoutes(route *routing.Router) {
 	for _, c := range p.clusters() {
 		route.Get("/"+c.slug, func(r *web.Request) *web.Response {
@@ -327,8 +294,6 @@ func (p *Panel[U]) clusterRoutes(route *routing.Router) {
 	}
 }
 
-// clusterTarget returns c's item in the sidebar under base, which stands for
-// its members and shows to the users who may open one of them.
 func (p *Panel[U]) clusterTarget(c *Cluster, base string) navigationTarget {
 	return navigationTarget{value: c, name: "the " + c.slug + " cluster", group: c.group, own: true, entry: func(ctx context.Context) (navigationEntry, bool, error) {
 		items, err := p.subNavigation(ctx, c, base, "")
@@ -347,9 +312,6 @@ func (p *Panel[U]) clusterTarget(c *Cluster, base string) navigationTarget {
 	}}
 }
 
-// clusterProblems returns what keeps the panel's clusters from booting: two
-// clusters at one slug, one with no label, and a nested resource that joins
-// one, whose pages live under its parent record.
 func (p *Panel[U]) clusterProblems() []error {
 	var problems []error
 	clusters := p.clusters()

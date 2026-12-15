@@ -81,8 +81,6 @@ func Items(r *web.Request, inputs []bind.Input, validated []int, wire reflect.Va
 	return &web.InputError{Fields: invalid, Bag: bag}
 }
 
-// validateList validates list, the items of field, in place, and returns
-// their errors under the list's name.
 func validateList(r *web.Request, field bind.Input, list []any, operation schema.Operation) (validation.Errors, error) {
 	column, items := field.Field.Column, field.Items
 	attribute := field.AttributeIn(r)
@@ -144,15 +142,7 @@ func validateList(r *web.Request, field bind.Input, list []any, operation schema
 	return invalid, nil
 }
 
-// validateItem validates values, an item's, with the form of kind, as a
-// create's or a save's form validates its own input, and returns the item
-// that they make and their errors by the item's fields. A field cleans its
-// value first; one that the item's expressions hide or disable submits
-// nothing; the others pass their rules, and each one that the values hold
-// reaches the item. Laravel for Go binds and validates the values as a
-// request's body of their own, since its validator gathers nested rules
-// only from a type of its own, which an item's wire, a struct that reflect
-// builds, can't be (LG2).
+// Laravel for Go gathers nested rules only from a type of its own, so each item validates as a request's body (LG2).
 func validateItem(r *web.Request, kind *bind.ItemKind, values map[string]any, operation schema.Operation) (bind.Item, validation.Errors, error) {
 	values = cleaned(r, kind.Inputs, values, operation)
 	states, _, _ := bind.ResolveStates(kind.Inputs, values, operation, bind.Access{})
@@ -199,9 +189,6 @@ func validateItem(r *web.Request, kind *bind.ItemKind, values map[string]any, op
 	return item, invalid.Fields, nil
 }
 
-// cleaned returns values with the values of the fields of inputs that
-// operation writes as each field cleans them, such as a text without the
-// whitespace at its ends.
 func cleaned(ctx context.Context, inputs []bind.Input, values map[string]any, operation schema.Operation) map[string]any {
 	clean := make(map[string]any, len(values))
 	for column, value := range values {
@@ -217,10 +204,7 @@ func cleaned(ctx context.Context, inputs []bind.Input, values map[string]any, op
 	return clean
 }
 
-// distinct returns the error of each value of a distinct field of the items
-// of list, column's, that an earlier item of the same kind holds already: a
-// true that one did, or any other value that isn't empty, or for a list of
-// values, one of them, under the later item's path.
+// A true, or any other value that isn't empty, that an earlier item of the same kind holds is an error on the later one.
 func distinct(ctx context.Context, column string, items *bind.Items, list []any) validation.Errors {
 	var invalid validation.Errors
 	for k := range items.Kinds {
@@ -251,9 +235,6 @@ func distinct(ctx context.Context, column string, items *bind.Items, list []any)
 	return invalid
 }
 
-// heldValues returns the values that value, a field's bound value, holds for
-// the distinct rule, as JSON: none for false, null or blank text, each item
-// of a list, or the value itself.
 func heldValues(value reflect.Value) []string {
 	for value.Kind() == reflect.Pointer {
 		if value.IsNil() {

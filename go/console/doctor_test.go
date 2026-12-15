@@ -14,7 +14,6 @@ import (
 	"halogenhq.dev/halogen/schema"
 )
 
-// uptime is a plugin with a custom-element module.
 type uptime struct{}
 
 func (uptime) ID() string  { return "uptime" }

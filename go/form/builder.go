@@ -14,6 +14,7 @@ import (
 	"halogenhq.dev/halogen/i18n"
 	"halogenhq.dev/halogen/internal/bind"
 	"halogenhq.dev/halogen/internal/grid"
+	"halogenhq.dev/halogen/internal/optional"
 	"halogenhq.dev/halogen/schema"
 )
 
@@ -28,8 +29,6 @@ type Builder struct {
 	list
 	textKeys
 
-	// blockProps returns the blocks as each request shows them: the labels and
-	// the groups that a catalog gives, and the form of each.
 	blockProps func(ctx context.Context) (map[string]any, error)
 
 	blocks             []*BuilderBlock
@@ -99,7 +98,7 @@ func (b *Builder) WithoutMaxItemsForProcessing() *Builder {
 // a catalog's label.
 func (b *Builder) AddActionLabel[T i18n.Words](label T) *Builder {
 	var key *i18n.Label
-	b.addActionLabel, key = wordsOf(label)
+	b.addActionLabel, key = i18n.WordsOf(label)
 	b.set("addActionLabel", key)
 
 	return b
@@ -280,7 +279,7 @@ func (b *Builder) bind(probe *bind.Probe) (schema.Component, []bind.Input, error
 		if block.labelKey != nil {
 			label = *block.labelKey
 		}
-		schemaBlock := schema.BuilderBlock{Name: block.name, Label: label.Message(context.Background()), Icon: block.icon, Group: textOrNil(block.group), Columns: block.items.columns, Children: items.components}
+		schemaBlock := schema.BuilderBlock{Name: block.name, Label: label.Message(context.Background()), Icon: block.icon, Group: optional.Of(block.group), Columns: block.items.columns, Children: items.components}
 		if block.maxItems > 0 {
 			schemaBlock.MaxItems = new(block.maxItems)
 		}
@@ -309,7 +308,7 @@ func (b *Builder) bind(probe *bind.Probe) (schema.Component, []bind.Input, error
 	builder := &schema.Builder{
 		FieldBase:          resolved.base,
 		Blocks:             blocks,
-		AddActionLabel:     textOrNil(b.addActionLabel),
+		AddActionLabel:     optional.Of(b.addActionLabel),
 		AddActionAlignment: b.addActionAlignment,
 		BlockPickerColumns: b.blockPickerColumns,
 		BlockPickerWidth:   b.blockPickerWidth,
@@ -351,7 +350,6 @@ func (b *Builder) bind(probe *bind.Probe) (schema.Component, []bind.Input, error
 	return component, []bind.Input{input}, err
 }
 
-// jsonField returns the field of t, a struct, whose JSON name is name.
 func jsonField(t reflect.Type, name string) (reflect.StructField, bool) {
 	for _, field := range reflect.VisibleFields(t) {
 		tag, _, _ := strings.Cut(field.Tag.Get("json"), ",")
@@ -363,13 +361,10 @@ func jsonField(t reflect.Type, name string) (reflect.StructField, bool) {
 	return reflect.StructField{}, false
 }
 
-// canHold reports whether a data field of type data holds a block's data of
-// type block: as it is, or as JSON.
 func canHold(data, block reflect.Type) bool {
 	return block.AssignableTo(data) || data == reflect.TypeFor[jsontext.Value]()
 }
 
-// setData sets field, a block's data field, to data.
 func setData(field, data reflect.Value) error {
 	if data.Type().AssignableTo(field.Type()) {
 		field.Set(data)
@@ -408,7 +403,7 @@ func NewBuilderBlock[B any](name string, build func(block *B) []Component) *Buil
 // Label names the block label in the picker and on its blocks: words, or a
 // catalog's label, which reads in the request's locale.
 func (b *BuilderBlock) Label[T i18n.Words](label T) *BuilderBlock {
-	b.label, b.labelKey = wordsOf(label)
+	b.label, b.labelKey = i18n.WordsOf(label)
 
 	return b
 }
@@ -425,7 +420,7 @@ func (b *BuilderBlock) Icon(icon schema.Icon) *BuilderBlock {
 // label, in the picker, after the blocks of no group, with the other blocks
 // of that group.
 func (b *BuilderBlock) Group[T i18n.Words](group T) *BuilderBlock {
-	b.group, b.groupKey = wordsOf(group)
+	b.group, b.groupKey = i18n.WordsOf(group)
 
 	return b
 }
@@ -447,8 +442,6 @@ func (b *BuilderBlock) Columns(columns int) *BuilderBlock {
 	return b
 }
 
-// requestOwnProps returns the blocks as each request shows them, which the
-// field's requestProps adds.
 func (b *Builder) requestOwnProps() func(ctx context.Context) (map[string]any, error) {
 	return b.blockProps
 }

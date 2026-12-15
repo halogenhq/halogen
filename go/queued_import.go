@@ -23,43 +23,28 @@ import (
 	"halogenhq.dev/halogen/schema"
 )
 
-// importedRowsTable is the table where each row of a queued import is
-// recorded, by the import's import_id and the row's line below the file's
-// header from 0, in the transaction that writes the row, so that a chunk
-// that runs again skips the rows that it wrote. The application's migration
-// creates it.
+// Each row is recorded in the transaction that writes it, so that a chunk that runs again skips it.
 const importedRowsTable = "imported_rows"
 
-// importBatchChunks is how many of an import's chunks one batch runs. The
-// run waits once for each batch, so that an import of many chunks waits a
-// few times rather than once for each chunk.
+// The run waits once for each batch rather than once for each chunk.
 const importBatchChunks = 10
 
-// importBatchCheck is how long an import's run waits for a batch's callback
-// before it reads the batch itself: the queue runs a callback once and only
-// logs its error, so a callback that failed leaves a batch that finished
-// without resuming the run.
+// A batch's callback runs once and its error is only logged, so the run also reads the batch at this interval.
 const importBatchCheck = 10 * time.Minute
 
-// importMarker is the hidden context value of an import's run, which names
-// its panel, its user and the import, whose end their pages hear of.
+// The hidden context value names the import, so that the pages of its user hear of its end.
 const importMarker = "halogen.import"
 
-// importStart is what importMarker holds.
 type importStart struct {
 	Panel  string `json:"panel"`
 	Owner  string `json:"owner"`
 	Import string `json:"import"`
 }
 
-// importProgressKey is the cache key of the count of the rows of the
-// import id that its jobs went through.
 func importProgressKey(id string) string {
 	return "halogen.import-progress." + id
 }
 
-// batches returns the chunks of each of the import's batches, in order, as
-// [first, end) ranges of at most importBatchChunks each.
 func (i *queuedImport) batches() [][2]int {
 	var batches [][2]int
 	for first := 0; first < i.Chunks; first += importBatchChunks {
@@ -69,15 +54,11 @@ func (i *queuedImport) batches() [][2]int {
 	return batches
 }
 
-// batchToken is the token that the import's batch n resumes once each of its
-// jobs has run.
 func (i *queuedImport) batchToken(n int) workflow.Token[bool] {
 	return workflow.Token[bool]("halogen.import." + i.ID + ".batch." + strconv.Itoa(n))
 }
 
-// tokens returns the tokens of the import's batches, which its run claims
-// at its start, so that a batch that finishes before the run waits for it
-// isn't lost.
+// The run claims the tokens at its start, so that a batch that finishes before the run waits for it isn't lost.
 func (i *queuedImport) tokens() []string {
 	tokens := make([]string, len(i.batches()))
 	for n := range tokens {
@@ -87,8 +68,6 @@ func (i *queuedImport) tokens() []string {
 	return tokens
 }
 
-// batchName names each of the import's batches, halogen.import.{resource},
-// or halogen.import.{resource}.{relation} for a relation manager's.
 func (i *queuedImport) batchName() string {
 	name := "halogen.import." + i.Origin.Resource
 	if i.Origin.Relation != "" {
@@ -98,19 +77,15 @@ func (i *queuedImport) batchName() string {
 	return name
 }
 
-// uniqueKey keeps one import of a user's into a list or a relation manager,
-// under one panel and tenant, running at a time.
+// One import of a user's into a list runs at a time, under one panel and tenant.
 func (i *queuedImport) uniqueKey() string {
 	return "halogen.import." + files.Owner(i.Origin.Owner) + "." + i.Origin.path()
 }
 
-// storage returns the disk that the import keeps its files on.
 func (i *queuedImport) storage() files.Storage {
 	return files.Storage{Disk: i.Disk}
 }
 
-// chunkFile and resultFile are the paths of the rows of the import's chunk
-// and of the rows of it that failed, which mark it done.
 func (i *queuedImport) chunkFile(chunk int) string {
 	return fmt.Sprintf("%s/%06d.json", i.work(), chunk)
 }
@@ -119,14 +94,10 @@ func (i *queuedImport) resultFile(chunk int) string {
 	return fmt.Sprintf("%s/%06d.result", i.work(), chunk)
 }
 
-// chunkRows returns how many rows the import's chunk holds.
 func (i *queuedImport) chunkRows(chunk int) int {
 	return min(i.ChunkSize, i.Rows-chunk*i.ChunkSize)
 }
 
-// forget deletes the import's work files, the record of its rows and the
-// count of its progress, as a run that finished, that was cancelled or that
-// another import of the user's kept from starting leaves them.
 func (i *queuedImport) forget(ctx context.Context) error {
 	if err := i.storage().Use(ctx).DeleteDirectory(ctx, i.work()); err != nil {
 		return err
@@ -138,8 +109,6 @@ func (i *queuedImport) forget(ctx context.Context) error {
 	return cache.Forget(ctx, importProgressKey(i.ID))
 }
 
-// importOfWorkFile returns the ID of the import that a work file at path
-// belongs to, {directory}/imports/{id}/{file}, as work names its directory.
 func importOfWorkFile(file string) (string, bool) {
 	directory := path.Dir(file)
 	id := path.Base(directory)
@@ -153,12 +122,7 @@ func importOfWorkFile(file string) (string, bool) {
 	return id, true
 }
 
-// pruneImportedRows deletes the record of the rows of the panel's imports
-// among imports, whose work files its prune found, that started more than
-// its ExportsRetention ago, which a run that failed keeps for
-// workflow:retry, in an application whose migration created
-// importedRowsTable. Another panel's imports keep theirs for as long as
-// that panel's retention says.
+// A run that failed keeps its rows' record for workflow:retry until the panel's ExportsRetention passes.
 func (p *Panel[U]) pruneImportedRows(ctx context.Context, imports []string) error {
 	cutoff := date.Now(ctx).Add(-p.retention())
 	var stale []any
@@ -179,11 +143,6 @@ func (p *Panel[U]) pruneImportedRows(ctx context.Context, imports []string) erro
 	return err
 }
 
-// startImport starts the durable run of run as the user of req, unique to
-// the user and the list or the relation manager, and follows it among the
-// user's runs, labelled label. An import of the user's that still runs
-// there keeps it from starting: its files go, and the file is refused with
-// a 422.
 func startImport[U auth.Authenticatable](req *web.Request, p *Panel[U], run queuedImport, label string) error {
 	start := workflow.Attribute("resource", run.Origin.Resource)
 	if run.Origin.Relation != "" {
@@ -212,27 +171,7 @@ func startImport[U auth.Authenticatable](req *web.Request, p *Panel[U], run queu
 	})
 }
 
-// importWorkflow is the durable run of a queued import:
-//
-//  1. plan: the import's chunks, in batches of at most importBatchChunks;
-//  2. for each batch, dispatch batch {n} queues a job for each of its
-//     chunks, whose batch's callback resumes the run's token for the batch,
-//     which the run waits for, reading the batch itself each
-//     importBatchCheck that no callback resumes it (check batch {n} #{k}),
-//     and complete batch {n} then writes, in the run, each chunk whose job
-//     stopped before it finished;
-//  3. finish writes the file of the failed rows and notifies the user who
-//     started the import, keeping the files until it has, so that a
-//     notification that fails sends again from them;
-//  4. forget deletes the import's work files, the record of its rows and
-//     the count of its progress.
-//
-// A worker that stops mid-run leaves the run where it was: the next advance
-// replays the recorded steps and goes on from the pending batch, and a
-// chunk that runs again skips the rows that it wrote. A user who lost access
-// to the panel, the tenant or the import fails the run at once.
-// workflow:cancel stops the run and its jobs, and workflow:retry resumes a
-// failed run from the step that failed.
+// Each step is recorded, so the run resumes at the batch it waited for, and the files go last, once the user is told.
 type importWorkflow[U auth.Authenticatable] struct {
 	Import queuedImport `json:"import"`
 }
@@ -300,11 +239,7 @@ func (w importWorkflow[U]) Failed(ctx context.Context, _ error) error {
 	return p.notifyQueued(req, notification)
 }
 
-// importListeners returns the listeners that tell the pages of the user
-// who started one of the panel's imports that its run completed or failed,
-// once its status is stored: the last chunk's progress comes before the
-// run finishes, so the pages would show it running at 100% until the next
-// visit.
+// The last chunk's progress comes before the run finishes, so its end is told too.
 func (p *Panel[U]) importListeners() []laravel.Listener {
 	return []laravel.Listener{
 		laravel.Listen(func(ctx context.Context, e workflow.RunCompleted) error {
@@ -318,9 +253,6 @@ func (p *Panel[U]) importListeners() []laravel.Listener {
 	}
 }
 
-// importEnded tells the pages of the user who started the import whose
-// run, of the workflow named name, ended on ctx, which carries the run's
-// context values, when the import is the panel's.
 func (p *Panel[U]) importEnded(ctx context.Context, name string) {
 	started, ok := log.Hidden[importStart](ctx, importMarker)
 	if !ok || started.Panel != p.id || name != (importWorkflow[U]{}).WorkflowName() {
@@ -329,7 +261,6 @@ func (p *Panel[U]) importEnded(ctx context.Context, name string) {
 	p.announceRun(ctx, started.Owner, started.Import)
 }
 
-// importUser returns the user who started the import.
 func importUser[U auth.Authenticatable](ctx context.Context, im *queuedImport) (*U, error) {
 	user, err := model.Find[U](ctx, im.Origin.Owner)
 	if err != nil {
@@ -339,9 +270,6 @@ func importUser[U auth.Authenticatable](ctx context.Context, im *queuedImport) (
 	return &user, nil
 }
 
-// dispatchImportBatch queues a job for each chunk of the import's batch n,
-// for the run whose ID is id, in a batch whose callback resumes the run,
-// and returns the batch's ID.
 func dispatchImportBatch[U auth.Authenticatable](ctx context.Context, id workflow.RunID, im *queuedImport, n int, chunks [2]int) (queue.BatchID, error) {
 	user, err := importUser[U](ctx, im)
 	if err != nil {
@@ -359,12 +287,7 @@ func dispatchImportBatch[U auth.Authenticatable](ctx context.Context, id workflo
 		Dispatch(ctx)
 }
 
-// awaitImportBatch waits until the import's batch n, whose ID is batch, has
-// run: its callback resumes the batch's token, and once importBatchCheck
-// passes with no resume, the run reads the batch and goes on when it
-// finished, or is gone, as after queue:prune-batches, and waits again
-// otherwise. The token's inbox keeps a resume that arrives while the run
-// reads the batch.
+// The token's inbox keeps a resume that arrives while the run reads the batch.
 func awaitImportBatch(run *workflow.Run, im *queuedImport, n int, batch queue.BatchID) error {
 	resumes := run.Inbox(im.batchToken(n))
 	for check := 1; ; check++ {
@@ -382,9 +305,7 @@ func awaitImportBatch(run *workflow.Run, im *queuedImport, n int, batch queue.Ba
 	}
 }
 
-// completeImportBatch writes, in the run whose ID is id, each chunk of
-// chunks whose job stopped before it finished, such as on a worker that
-// stopped: each skips the rows that it wrote before.
+// A worker that stopped leaves a chunk unfinished, and the chunk skips the rows that it wrote.
 func completeImportBatch[U auth.Authenticatable](ctx context.Context, id workflow.RunID, im *queuedImport, chunks [2]int) error {
 	disk := im.storage().Use(ctx)
 	var user *U
@@ -408,10 +329,6 @@ func completeImportBatch[U auth.Authenticatable](ctx context.Context, id workflo
 	return nil
 }
 
-// runImportChunk writes the rows of the import's chunk as user, for the run
-// whose ID is id, once the panel admits them still, they may still access
-// the tenant and the policy lets them import, then counts its rows towards
-// the import's progress. A cancelled run writes nothing more.
 func runImportChunk[U auth.Authenticatable](ctx context.Context, id workflow.RunID, im *queuedImport, chunk int, user *U) error {
 	info, found, err := workflow.Find(ctx, id)
 	if err != nil {
@@ -437,8 +354,6 @@ func runImportChunk[U auth.Authenticatable](ctx context.Context, id workflow.Run
 	return nil
 }
 
-// finishQueuedImport writes the file of the import's failed rows and tells
-// the user who started it how it went.
 func finishQueuedImport[U auth.Authenticatable](ctx context.Context, im *queuedImport) error {
 	user, err := importUser[U](ctx, im)
 	if err != nil {
@@ -452,8 +367,6 @@ func finishQueuedImport[U auth.Authenticatable](ctx context.Context, im *queuedI
 	return resource.finishImport(ctx, p, im)
 }
 
-// importChunk is the job that writes one chunk of an import's rows, for
-// its workflow's run.
 type importChunk[U auth.Authenticatable] struct {
 	Import queuedImport   `json:"import"`
 	Chunk  int            `json:"chunk"`
@@ -479,9 +392,6 @@ func (j importChunk[U]) Handle(ctx context.Context) error {
 	return jobError(runImportChunk(ctx, j.Run, &j.Import, j.Chunk, j.User))
 }
 
-// importBatchFinished is the callback of a batch of an import, which
-// resumes the run that waits for it, or, once the run is gone, as after
-// it was cancelled, deletes the import's files.
 type importBatchFinished struct {
 	Import queuedImport `json:"import"`
 	Batch  int          `json:"batch"`

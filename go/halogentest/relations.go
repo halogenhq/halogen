@@ -154,8 +154,6 @@ func (m *RelationManager) Options(browser *webtest.Client, field, search string)
 	return browser.GetJSON(m.url("/fields/"+url.PathEscape(field)+"/options") + "?" + url.Values{"search": {search}}.Encode())
 }
 
-// openQuery returns the query string that opens the manager's tab, with its
-// table's state.
 func (m *RelationManager) openQuery() string {
 	query := url.Values{"relation": {m.relation}}
 	for key, values := range m.query {
@@ -165,7 +163,6 @@ func (m *RelationManager) openQuery() string {
 	return query.Encode()
 }
 
-// url returns the URL of the manager's route at path.
 func (m *RelationManager) url(path string) string {
 	return m.record + "/relations/" + url.PathEscape(m.relation) + path
 }

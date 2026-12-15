@@ -22,11 +22,9 @@ type TextEntry struct {
 	withoutWrap  bool
 }
 
-// formatter gives a text entry its format's setters, under a name that its
-// type doesn't export.
+// Its own name keeps the embedded setters' type unexported.
 type formatter = textformat.Formatter[*TextEntry]
 
-// newTextEntry returns an entry whose format's setters return it.
 func newTextEntry() *TextEntry {
 	e := &TextEntry{}
 	textformat.Init(&e.formatter, e)

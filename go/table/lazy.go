@@ -27,8 +27,6 @@ func (c *TextColumn) Lazy() *TextColumn {
 	return c
 }
 
-// lazyColumn makes text, a column over shown, load its values after the
-// rows when the column is Lazy, which only a computed column can.
 func (c *TextColumn) lazyColumn(text *schema.TextColumn, shown source) error {
 	if !c.lazy {
 		return nil

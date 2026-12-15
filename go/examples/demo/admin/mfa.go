@@ -21,7 +21,7 @@ func hasSecondFactor(u *models.User) bool {
 }
 
 func staffForm(beats *models.User, profile ...form.Component) *form.Form {
-	security := form.NewSection("Multi-factor authentication").Description("Set up on their own profile.").Icon("shield-check").
+	security := form.NewSection("Multi-factor authentication").Description("Set up on their own profile.").Icon(schema.IconShieldCheck).
 		HiddenOn(schema.OperationCreate).Schema(
 		entries.NewComputedTextEntry("multi_factor_authentication", func(u *models.User) any { return hasSecondFactor(u) }).
 			Label("Second factor").Badge().Labels(table.ValueLabel(true, "Set up"), table.ValueLabel(false, "Not set up")),
@@ -31,9 +31,9 @@ func staffForm(beats *models.User, profile ...form.Component) *form.Form {
 	// they are ticked.
 	return form.New(form.NewTabs().
 		Vertical().
-		Tab(form.NewTab("Profile").Icon("user").Schema(profile...)).
-		Tab(form.NewTab("Security").Icon("key-round").HiddenOn(schema.OperationCreate).Schema(security)).
-		Tab(form.NewTab("Beats").Icon("folder").BadgeCount(&beats.Categories).Schema(
+		Tab(form.NewTab("Profile").Icon(schema.IconUser).Schema(profile...)).
+		Tab(form.NewTab("Security").Icon(schema.IconKeyRound).HiddenOn(schema.OperationCreate).Schema(security)).
+		Tab(form.NewTab("Beats").Icon(schema.IconFolder).BadgeCount(&beats.Categories).Schema(
 			form.NewBelongsToManyCheckboxList(&beats.Categories, "name").
 				Label("Beats").
 				HelperText("The sections they cover.").
@@ -47,7 +47,7 @@ type ResetMultiFactorAuthentication struct{}
 
 // Definition offers the reset only for a colleague who has a second factor.
 func (ResetMultiFactorAuthentication) Definition(d *action.Definition[models.User, struct{}]) *action.Definition[models.User, struct{}] {
-	return d.Label("Reset multi-factor authentication").Icon("shield-off").Color(schema.ColorDanger).
+	return d.Label("Reset multi-factor authentication").Icon(schema.IconShieldOff).Color(schema.ColorDanger).
 		RequiresConfirmation().ModalDescription("They set up a second factor as they next log in.").VisibleFunc(hasSecondFactor)
 }
 

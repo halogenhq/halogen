@@ -38,7 +38,7 @@ func ShippingCountryHintForm(o *models.Order) *form.Form {
 
 // StoreNumberForm marks the order's number as the store's, with a lock.
 func StoreNumberForm(o *models.Order) *form.Form {
-	return form.New(form.NewTextInput(&o.Number).Hint("Set by the store").HintIcon("lock"))
+	return form.New(form.NewTextInput(&o.Number).Hint("Set by the store").HintIcon(schema.IconLock))
 }
 
 //#endregion forms/field-basics/8
@@ -50,7 +50,7 @@ func StoreNumberForm(o *models.Order) *form.Form {
 func ExplainedNumberForm(o *models.Order) *form.Form {
 	return form.New(
 		form.NewTextInput(&o.Number).
-			HintIcon("lock").
+			HintIcon(schema.IconLock).
 			HintIconTooltip("The store numbers orders as customers place them."),
 	)
 }

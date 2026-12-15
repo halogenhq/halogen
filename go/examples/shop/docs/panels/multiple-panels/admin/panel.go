@@ -8,6 +8,7 @@ import (
 	"halogenhq.dev/halogen"
 	"halogenhq.dev/halogen/navigation"
 	"halogenhq.dev/halogen/react"
+	"halogenhq.dev/halogen/schema"
 
 	"shop/docs/panels/multiple-panels/warehouse"
 	"shop/models"
@@ -27,7 +28,7 @@ func Panel() *halogen.Panel[models.User] {
 			URLFunc(func(ctx context.Context, _ *models.User) (string, error) {
 				return orders.IndexURLIn(ctx, packing)
 			}).
-			Icon("package").
+			Icon(schema.IconPackage).
 			Group(sales))
 }
 

@@ -10,6 +10,7 @@ import (
 	"go.laravel.com/model"
 
 	"halogenhq.dev/halogen/action"
+	"halogenhq.dev/halogen/schema"
 
 	"shop/models"
 	"shop/policies"
@@ -23,7 +24,7 @@ type ArchiveSelected struct{}
 // still on sale or in draft, and runs it on the queue.
 func (ArchiveSelected) Definition(d *action.Definition[models.Product, struct{}]) *action.Definition[models.Product, struct{}] {
 	return d.Label("Archive").
-		Icon("archive").
+		Icon(schema.IconArchive).
 		RequiresConfirmation().
 		VisibleFunc(func(product *models.Product) bool { return product.Status != models.ProductStatusArchived }).
 		Queued()

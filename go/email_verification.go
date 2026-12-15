@@ -19,13 +19,10 @@ import (
 	"halogenhq.dev/halogen/schema"
 )
 
-// sendLinkKey is the session key that asks the prompt to send a link as it
-// shows, which a save of the profile puts, since the save may have changed
-// the address.
+// A save of the profile puts it, since the save may have changed the address.
 const sendLinkKey = "halogen.verification.send_link"
 
-// verificationLimit is how many links one user may ask for a minute, as
-// Filament's EmailVerificationPrompt allows.
+// A minute, as Filament's EmailVerificationPrompt allows.
 var verificationLimit = rate.PerMinute(2)
 
 // EmailVerification keeps a user who hasn't verified their email address
@@ -51,8 +48,6 @@ func (p *Panel[U]) EmailVerification() *Panel[U] {
 	return p
 }
 
-// emailVerificationProblems returns what keeps the email verification from
-// working: a user type that can't verify its address or receive mail.
 func (p *Panel[U]) emailVerificationProblems() []error {
 	if !p.account.emailVerification {
 		return nil
@@ -69,9 +64,6 @@ func (p *Panel[U]) emailVerificationProblems() []error {
 	return problems
 }
 
-// emailVerificationRoutes registers the prompt and its resend under
-// signedIn, the routes of a logged-in user whom the panel lets in, and
-// returns the router of the routes that a verified user opens.
 func (p *Panel[U]) emailVerificationRoutes(signedIn *routing.Router) *routing.Router {
 	if !p.account.emailVerification {
 		return signedIn
@@ -82,10 +74,6 @@ func (p *Panel[U]) emailVerificationRoutes(signedIn *routing.Router) *routing.Ro
 	return signedIn.Middleware(web.MiddlewareFunc(p.requireVerifiedEmail))
 }
 
-// requireVerifiedEmail keeps a user who hasn't verified their email address
-// on the panel's prompt. A GET that isn't a prefetch is kept as the page to
-// return to once the address is verified, and a request that expects JSON
-// gets a 403.
 func (p *Panel[U]) requireVerifiedEmail(r *web.Request, next web.Next) *web.Response {
 	if user := auth.User[U](r); user == nil || isVerified(user) {
 		// A profile's save that kept the address verified needs no link.
@@ -104,9 +92,6 @@ func (p *Panel[U]) requireVerifiedEmail(r *web.Request, next web.Next) *web.Resp
 	return web.Redirect(p.emailVerificationURL(r))
 }
 
-// showEmailVerificationPrompt answers the prompt to verify the user's email
-// address, GET {panel}/verify-email. A verified user goes on to the page
-// they asked for. After a save of the profile, it sends a link first.
 func (p *Panel[U]) showEmailVerificationPrompt(r *web.Request) *web.Response {
 	user := auth.User[U](r)
 	if isVerified(user) {
@@ -123,9 +108,6 @@ func (p *Panel[U]) showEmailVerificationPrompt(r *web.Request) *web.Response {
 	return inertia.RenderPage(pages.AuthEmailVerificationPrompt{Email: verifiable.EmailForVerification()})
 }
 
-// resendVerificationLink emails the user a new link, POST
-// {panel}/verify-email, twice a minute at most. A verified user goes on to
-// the page they asked for.
 func (p *Panel[U]) resendVerificationLink(r *web.Request) *web.Response {
 	user := auth.User[U](r)
 	if isVerified(user) {
@@ -144,8 +126,6 @@ func (p *Panel[U]) resendVerificationLink(r *web.Request) *web.Response {
 	return web.Back()
 }
 
-// sendVerificationLink queues Laravel for Go's verification email to user,
-// and tells them it went.
 func (p *Panel[U]) sendVerificationLink(r *web.Request, user *U) error {
 	verifiable, _ := any(*user).(auth.MustVerifyEmail)
 	recipient, _ := any(user).(mail.Recipient)
@@ -160,16 +140,12 @@ func (p *Panel[U]) sendVerificationLink(r *web.Request, user *U) error {
 	return nil
 }
 
-// askVerificationLink asks the prompt to send a link as it shows, after a
-// save of the profile, in a panel that verifies email addresses.
 func (p *Panel[U]) askVerificationLink(r *web.Request) {
 	if p.account.emailVerification && r.HasSession() {
 		r.Session().Put(sendLinkKey, true)
 	}
 }
 
-// redirectIntended sends the user to the page they asked for before the
-// panel stopped them, or else to the panel.
 func (p *Panel[U]) redirectIntended(r *web.Request) *web.Response {
 	target := urls.To(r, p.path)
 	if intended, ok := r.Session().Pull[string](p.intendedKey()); ok && intended != "" {
@@ -179,19 +155,15 @@ func (p *Panel[U]) redirectIntended(r *web.Request) *web.Response {
 	return web.Redirect(target)
 }
 
-// emailVerificationURL returns the prompt's URL.
 func (p *Panel[U]) emailVerificationURL(ctx context.Context) string {
 	return p.ownURL(ctx, p.path+"/verify-email")
 }
 
-// mayUsePanel returns whether the panel's checks past its access ability
-// let user in: with EmailVerification, a verified address.
 func (p *Panel[U]) mayUsePanel(user *U) bool {
 	return !p.account.emailVerification || isVerified(user)
 }
 
-// isVerified returns whether user verified their email address, or has
-// none to verify.
+// A user type without an address to verify counts as verified.
 func isVerified[U any](user *U) bool {
 	verifiable, ok := any(*user).(auth.MustVerifyEmail)
 
