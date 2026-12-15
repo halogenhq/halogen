@@ -342,23 +342,24 @@ export function runElements({ mount }: ElementsOptions): void {
         registerHalogenElement(names[kind], tags[kind], () => import('../elements'));
     }
     const scene = stage(mount);
-    // The requests that the panel sends through Inertia's HTTP client, which every renderer's adapter shares, such as a
-    // live field's state, which the server answers with no change.
-    const requests: HttpRequestConfig[] = [];
-    let client: ReturnType<typeof http.getClient>;
-    beforeEach(() => {
-        requests.length = 0;
-        client = http.getClient();
-        http.setClient({
-            request: (config) => {
-                requests.push(config);
-                return Promise.resolve({ status: 200, data: '{}', headers: {} });
-            },
-        });
-    });
-    afterEach(() => http.setClient(client));
 
     describe('a custom element', { timeout: 20_000 }, () => {
+        // The requests that the panel sends through Inertia's HTTP client, which every renderer's adapter shares, such
+        // as a live field's state, which the server answers with no change.
+        const requests: HttpRequestConfig[] = [];
+        let client: ReturnType<typeof http.getClient>;
+        beforeEach(() => {
+            requests.length = 0;
+            client = http.getClient();
+            http.setClient({
+                request: (config) => {
+                    requests.push(config);
+                    return Promise.resolve({ status: 200, data: '{}', headers: {} });
+                },
+            });
+        });
+        afterEach(() => http.setClient(client));
+
         it("as a field's control: labelled by the field, given its value, writing it, and sending it once left", async () => {
             await scene.show(field);
             const [control] = await find({ role: 'textbox', name: 'Headline' });

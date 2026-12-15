@@ -42,6 +42,9 @@ const live: LiveFields = {
     record: { url: '/admin/posts/7', presence: 'halogen.admin.posts.7' },
 };
 
+// The body of a write to the draft, which Inertia's client sends as JSON.
+type DraftWrite = { update: string; initial: boolean };
+
 /** A draft that holds `text` in one paragraph, as another browser started it. */
 function draft(text: string): string {
     const doc = new Y.Doc();
@@ -122,9 +125,8 @@ describe('a collaborative RichEditor', () => {
         const editor = () => screen.getByRole('textbox', { name: 'Body' });
         await waitFor(() => expect(editor().innerHTML).toContain('Saved'));
         await waitFor(() => expect(editor().getAttribute('contenteditable')).toBe('true'));
-        const sent = request.mock.calls.map(([config]) => config as { method: string; data?: string });
-        const initial = sent.find(({ method }) => method === 'post');
-        const update = JSON.parse(initial!.data!) as { update: string; initial: boolean };
+        const sent = request.mock.calls.map(([config]) => config as { method: string; data?: DraftWrite });
+        const update = sent.find(({ method }) => method === 'post')!.data!;
         expect(update.initial).toBe(true);
         const seeded = new Y.Doc();
         Y.applyUpdate(seeded, fromBase64(update.update));
@@ -141,8 +143,8 @@ describe('a collaborative RichEditor', () => {
 
         await waitFor(() => expect(screen.getByRole('img', { name: 'A diagram' }).getAttribute('src')).toBe(signed));
         await waitFor(() => expect(request.mock.calls.some(([config]) => config.method === 'post')).toBe(true));
-        const initial = request.mock.calls.map(([config]) => config as { method: string; data?: string });
-        const update = JSON.parse(initial.find(({ method }) => method === 'post')!.data!) as { update: string };
+        const sent = request.mock.calls.map(([config]) => config as { method: string; data?: DraftWrite });
+        const update = sent.find(({ method }) => method === 'post')!.data!;
         const seeded = new Y.Doc();
         Y.applyUpdate(seeded, fromBase64(update.update));
         const stored = seeded.getXmlFragment('default').toString();
@@ -179,7 +181,7 @@ class DraftServer {
     private readonly browsers: Handlers[] = [];
 
     readonly request = vi.fn(
-        async ({ method, data, params }: { method: string; data?: string; params?: { state_vector?: string } }) => {
+        async ({ method, data, params }: { method: string; data?: DraftWrite; params?: { state_vector?: string } }) => {
             if (method === 'get') {
                 const update =
                     this.draft && params?.state_vector
@@ -187,7 +189,7 @@ class DraftServer {
                         : this.draft;
                 return { data: JSON.stringify({ update: update && toBase64(update) }) };
             }
-            const sent = JSON.parse(data!) as { update: string; initial: boolean };
+            const sent = data!;
             if (sent.initial === (this.draft !== null)) return { data: JSON.stringify({ accepted: false }) };
             const update = fromBase64(sent.update);
             this.draft = this.draft ? Y.mergeUpdates([this.draft, update]) : update;

@@ -40,11 +40,13 @@ pub use crate::schema::SearchMode;
 /// shows the first ones and asks the user to refine the search.
 pub const MAX_ENGINE_RESULTS: u64 = 1000;
 
+type KeysFn<K> = dyn Fn(String, u64) -> BoxFuture<'static, Vec<K>> + Send + Sync;
+
 /// A model's search engine, which `Table::search_engine` keeps, erased, in its table: the keys of
 /// the records that it finds for a search, at most a number of them, and the text fields of its
 /// index.
 struct Engine<M: Model> {
-    keys: Arc<dyn Fn(String, u64) -> BoxFuture<'static, Vec<M::Key>> + Send + Sync>,
+    keys: Arc<KeysFn<M::Key>>,
     text_fields: Vec<&'static str>,
 }
 
@@ -201,8 +203,7 @@ impl<M: 'static> Table<M> {
             .filter(|field| field.text.is_some())
             .map(|field| field.name)
             .collect();
-        let keys: Arc<dyn Fn(String, u64) -> BoxFuture<'static, Vec<M::Key>> + Send + Sync> =
-            Arc::new(move |terms, limit| Box::pin(search(terms).limit(limit).keys()));
+        let keys: Arc<KeysFn<M::Key>> = Arc::new(move |terms, limit| Box::pin(search(terms).limit(limit).keys()));
         self.search_mode = SearchMode::Engine;
         self.search_engine = Some(Arc::new(Engine::<M> { keys, text_fields }));
         self

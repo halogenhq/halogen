@@ -531,7 +531,7 @@ impl<R: ModelResource> std::fmt::Debug for BulkActions<R> {
 
 enum BulkEntry<R: ModelResource> {
     Action(Box<BulkRecordAction<R>>),
-    Group(BulkActionGroup<R>),
+    Group(Box<BulkActionGroup<R>>),
     RecordLess(Box<RecordLessAction<R::User>>),
 }
 
@@ -632,7 +632,7 @@ impl<R: ModelResource> BulkActions<R> {
         for action in &group.actions {
             assert_new("bulk action", self.ids_in(None), action.id());
         }
-        self.entries.push((None, BulkEntry::Group(group)));
+        self.entries.push((None, BulkEntry::Group(Box::new(group))));
         self
     }
 

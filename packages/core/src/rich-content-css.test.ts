@@ -24,9 +24,7 @@ it('clamps to the lines that an element sets', async () => {
 it("drops the margins of its first and last blocks after every block's own", () => {
     expect(declarations(css, '.rich-content > :first-child').has('margin-top')).toBe(true);
     expect(declarations(css, '.rich-content > :last-child').has('margin-bottom')).toBe(true);
-    expect(css.indexOf('.rich-content > :first-child {')).toBeGreaterThan(
-        css.lastIndexOf(".rich-content [data-type='grid'] {"),
-    );
+    expect(css.indexOf('& > :first-child {')).toBeGreaterThan(css.indexOf("& [data-type='grid'] {"));
 });
 
 it("draws links, quotes, code and highlights in the theme's colours", () => {
