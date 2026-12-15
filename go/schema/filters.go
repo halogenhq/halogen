@@ -118,18 +118,20 @@ func (o *FilterOptions) UnmarshalJSONFrom(dec *jsontext.Decoder) error {
 	}
 	options := FilterOptions{}
 	for dec.PeekKind() != jsontext.KindEndObject {
-		value, err := dec.ReadToken()
+		name, err := dec.ReadToken()
 		if err != nil {
 			return err
 		}
+		// The next read voids name, so its text is kept first.
+		value := name.String()
 		label, err := dec.ReadToken()
 		if err != nil {
 			return err
 		}
 		if label.Kind() != jsontext.KindString {
-			return fmt.Errorf("schema: the label of the filter's option %q isn't a string", value.String())
+			return fmt.Errorf("schema: the label of the filter's option %q isn't a string", value)
 		}
-		options = append(options, SelectOption{Value: value.String(), Label: label.String()})
+		options = append(options, SelectOption{Value: value, Label: label.String()})
 	}
 	if _, err := dec.ReadToken(); err != nil {
 		return err
