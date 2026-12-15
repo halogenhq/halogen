@@ -9,7 +9,7 @@ import {
     type ResourceRecord,
 } from '@halogenhq/core';
 import { usePage } from '@inertiajs/react';
-import { Fragment, lazy, useRef, useState, type ReactNode } from 'react';
+import { Fragment, useRef, useState, type ReactNode } from 'react';
 import { Suspense } from '@/components/suspense';
 import { ActionGroupMenu, actionsOf, MenuItems } from '@/components/actions/action-group-menu';
 import { useActionRunner, type ActionRunner } from '@/components/actions/action-runner';
@@ -20,17 +20,14 @@ import { Toolbar, type ToolbarItem } from '@/components/patterns/toolbar';
 import { DropdownMenuGroup, DropdownMenuLabel, DropdownMenuSeparator } from '@/components/ui/dropdown-menu';
 import { useActionKeyBindings } from '@/hooks/use-key-bindings';
 import { useTranslator } from '@/lib/i18n';
+import { lazyExport } from '@/lib/lazy';
 import { toast } from '@/lib/toast';
 
 // Loaded when the import first opens, since it brings the CSV reader and the mapping form.
-const ImportDialog = lazy(() =>
-    import('@/components/import-dialog').then((module) => ({ default: module.ImportDialog })),
-);
+const ImportDialog = lazyExport(() => import('@/components/import-dialog'), 'ImportDialog');
 
 // Loaded when the export first opens, with its choice of columns and formats.
-const ExportDialog = lazy(() =>
-    import('@/components/export-dialog').then((module) => ({ default: module.ExportDialog })),
-);
+const ExportDialog = lazyExport(() => import('@/components/export-dialog'), 'ExportDialog');
 
 /**
  * Which of a page's actions is its primary one, filled: none, as on a form's page, whose Save is; the built-in action

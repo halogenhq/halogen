@@ -5,7 +5,7 @@ import type { FormDataConvertible } from '@inertiajs/core';
 import { usePage } from '@inertiajs/react';
 import type { ImageCrop } from '@ui-sdk/react/image-cropper';
 import { ArrowDownIcon, ArrowUpIcon, UserIcon, XIcon } from 'lucide-react';
-import { lazy, useId, useRef, useState } from 'react';
+import { useId, useLayoutEffect, useRef, useState } from 'react';
 import { Suspense } from '@/components/suspense';
 import { FieldHeading, FieldHelperText } from '@/components/fields/field-label';
 import { accepted, FileDropZone } from '@/components/fields/file-drop-zone';
@@ -16,13 +16,10 @@ import { Button } from '@/components/ui/button';
 import { Field, FieldError } from '@/components/ui/field';
 import { cn } from '@/lib/cn';
 import { useTranslator } from '@/lib/i18n';
+import { lazyExport } from '@/lib/lazy';
 
 // The image editor brings UI SDK's cropper, so it loads the first time a field opens it.
-const ImageEditor = lazy(() =>
-    import('@/components/fields/image-editor').then((module) => ({
-        default: module.ImageEditor,
-    })),
-);
+const ImageEditor = lazyExport(() => import('@/components/fields/image-editor'), 'ImageEditor');
 
 type Props = FieldProps<FileUpload> & {
     /** What the field's uploads are for, which their tokens bind to. Without it, the field uploads nothing. */

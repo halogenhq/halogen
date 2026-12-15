@@ -31,11 +31,12 @@ import { FieldHeading, FieldHelperText, hasHelperText, hasHint } from '@/compone
 import * as textInput from '@/components/fields/text-input';
 import * as textarea from '@/components/fields/textarea';
 import * as toggle from '@/components/fields/toggle';
-import { chunks, lazyExport, valueChunk } from '@/components/form/form-chunks';
+import { chunks, valueChunk } from '@/components/form/form-chunks';
 import { HostComponent } from '@/components/host-component';
 import { Field, FieldError, FieldLegend, FieldSet } from '@/components/ui/field';
 import { useLiveField } from '@/hooks/use-live-field';
 import { useTranslator } from '@/lib/i18n';
+import { lazyExport } from '@/lib/lazy';
 
 /**
  * What a form's file fields upload for: a resource's form or a schema page's, or an action's modal; and the URLs of the

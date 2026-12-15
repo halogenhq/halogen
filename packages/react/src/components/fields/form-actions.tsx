@@ -1,9 +1,10 @@
 import type { FormAction, FormStore } from '@halogenhq/core';
-import { createContext, lazy, useContext } from 'react';
+import { createContext, useContext } from 'react';
 import { Suspense } from '@/components/suspense';
 import { InputGroupAddon } from '@/components/ui/input-group';
 import { Skeleton } from '@/components/ui/skeleton';
 import { cn } from '@/lib/cn';
+import { lazyExport } from '@/lib/lazy';
 
 /**
  * The store of the form whose fields render, which their actions run on. A repeater's and a builder's items show no
@@ -19,9 +20,7 @@ export function useIsViewPage() {
 
 // The triggers, with the action's menu, tooltip and confirmation, load with the first form action that shows, so that a
 // form without actions, such as the login form, loads none of them.
-const FormActionTrigger = lazy(() =>
-    import('@/components/fields/form-action-trigger').then((module) => ({ default: module.FormActionTrigger })),
-);
+const FormActionTrigger = lazyExport(() => import('@/components/fields/form-action-trigger'), 'FormActionTrigger');
 
 /** The actions of `actions` that the page shows, as triggers in `place`, or nothing when it shows none. */
 function useShown(actions: FormAction[] | null | undefined) {

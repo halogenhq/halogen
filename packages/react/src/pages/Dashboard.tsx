@@ -11,20 +11,19 @@ import {
     type SharedProps,
 } from '@halogenhq/core';
 import { Link, router, usePage } from '@inertiajs/react';
-import { lazy, useEffect, useRef } from 'react';
+import { useEffect, useEffectEvent, useRef } from 'react';
 import { SubNavigation } from '@/components/sub-navigation';
 import { Suspense } from '@/components/suspense';
 import { Card, CardHeader, CardTitle } from '@/components/ui/card';
 import { DashboardFilters, DashboardFilterTrigger } from '@/components/widgets/dashboard-filters';
 import { Widgets } from '@/components/widgets/widget';
+import { lazyExport } from '@/lib/lazy';
 import type { LayoutProps } from '@/types';
 
 type Props = DashboardProps;
 
 // Loaded with the first dashboard that has header actions.
-const PageHeaderActions = lazy(() =>
-    import('@/components/actions/page-header-actions').then((module) => ({ default: module.PageHeaderActions })),
-);
+const PageHeaderActions = lazyExport(() => import('@/components/actions/page-header-actions'), 'PageHeaderActions');
 
 // The panel's home page without a dashboard shows a card for each page of its navigation instead.
 export default function Dashboard({ dashboard, filterErrors, subNavigation }: Props) {

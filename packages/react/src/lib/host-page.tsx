@@ -7,9 +7,10 @@ import {
 } from '@halogenhq/core';
 import { describeMissing, registeredElement, registeredPage } from '@halogenhq/core/registry';
 import { setLayoutProps, usePage } from '@inertiajs/react';
-import { createElement, lazy, type ComponentType, type ReactNode } from 'react';
+import { createElement, type ComponentType, type ReactNode } from 'react';
 import { Suspense } from '@/components/suspense';
 import { HostElement } from '@/components/host-element';
+import { lazyExport } from '@/lib/lazy';
 import { pages } from '@/lib/pages';
 import type { CustomPage } from '@/lib/registry';
 import type { LayoutProps } from '@/types';
@@ -18,14 +19,10 @@ import type { LayoutProps } from '@/types';
 const hostPages = new Map<string, CustomPage<never>>();
 
 // Loaded with the first host page that has header actions, since the shell draws no action of its own.
-const PageHeaderActions = lazy(() =>
-    import('@/components/actions/page-header-actions').then((module) => ({ default: module.PageHeaderActions })),
-);
+const PageHeaderActions = lazyExport(() => import('@/components/actions/page-header-actions'), 'PageHeaderActions');
 
 // Loaded with the first host page in a cluster.
-const SubNavigation = lazy(() =>
-    import('@/components/sub-navigation').then((module) => ({ default: module.SubNavigation })),
-);
+const SubNavigation = lazyExport(() => import('@/components/sub-navigation'), 'SubNavigation');
 
 function HostContent({ items, children }: { items?: SubNavigationItem[]; children: ReactNode }) {
     if (!items?.length) return children;

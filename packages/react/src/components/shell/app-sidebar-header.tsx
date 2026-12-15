@@ -2,7 +2,7 @@ import type { BreadcrumbItem as Crumb, NavigationPlace, Panel } from '@halogenhq
 import { Link, usePage } from '@inertiajs/react';
 import { useShortcutHint } from '@ui-sdk/react/shortcuts';
 import { ArrowLeftIcon, SearchIcon } from 'lucide-react';
-import { Fragment, lazy } from 'react';
+import { Fragment } from 'react';
 import { Suspense } from '@/components/suspense';
 import { SidebarToggle, TenantMenu, TenantMenuPlaceholder } from '@/components/shell/app-sidebar';
 import { BrandLogo, BrandMonogram } from '@/components/brand-logo';
@@ -24,11 +24,10 @@ import { Separator } from '@/components/ui/separator';
 import { useShellSidebar } from '@/hooks/use-shell-sidebar';
 import { cn } from '@/lib/cn';
 import { useTranslator } from '@/lib/i18n';
+import { lazyExport } from '@/lib/lazy';
 
 // Only a panel with its navigation in the topbar draws it, and only from the sidebar's breakpoint up.
-const TopNavigation = lazy(() =>
-    import('@/components/shell/top-navigation').then((module) => ({ default: module.TopNavigation })),
-);
+const TopNavigation = lazyExport(() => import('@/components/shell/top-navigation'), 'TopNavigation');
 
 // The sticky bar above a page (U9). Below the sidebar's breakpoint, a panel with its navigation in the topbar keeps the
 // toggle of the sidebar that opens over the page, which then holds the tenant menu.

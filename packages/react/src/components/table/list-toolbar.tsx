@@ -14,7 +14,7 @@ import {
 import { LIST_SEARCH, RECORD_PROPS, searchDebounce, searchPlaceholder } from '@halogenhq/core/table';
 import { usePage } from '@inertiajs/react';
 import { SearchIcon } from 'lucide-react';
-import { lazy, useEffect, useState, type ComponentProps, type KeyboardEvent } from 'react';
+import { useEffect, useEffectEvent, useState, type ComponentProps, type KeyboardEvent } from 'react';
 import { fieldSurface } from '@/components/fields/control-state';
 import { FiltersTrigger } from '@/components/filters/filters-button';
 import type { FiltersProps } from '@/components/filters/table-filters';
@@ -29,21 +29,12 @@ import { Input } from '@/components/ui/input';
 import type { BulkSelection } from '@/hooks/use-bulk-selection';
 import { cn } from '@/lib/cn';
 import { useTranslator } from '@/lib/i18n';
+import { lazyExport } from '@/lib/lazy';
 
 // The toolbar's actions and the selection bar load apart from the list's own code, as the list shows.
-const DataTableBulkBar = lazy(() =>
-    import('@/components/table/data-table-bulk-bar').then((module) => ({
-        default: module.DataTableBulkBar,
-    })),
-);
-const DataTableLive = lazy(() =>
-    import('@/components/table/data-table-live').then((module) => ({ default: module.DataTableLive })),
-);
-const DataTablePolling = lazy(() =>
-    import('@/components/table/data-table-polling').then((module) => ({
-        default: module.DataTablePolling,
-    })),
-);
+const DataTableBulkBar = lazyExport(() => import('@/components/table/data-table-bulk-bar'), 'DataTableBulkBar');
+const DataTableLive = lazyExport(() => import('@/components/table/data-table-live'), 'DataTableLive');
+const DataTablePolling = lazyExport(() => import('@/components/table/data-table-polling'), 'DataTablePolling');
 
 // How often a live list polls in a panel that no Reverb server reaches, in milliseconds.
 const LIVE_POLLING = 15_000;

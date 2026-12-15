@@ -18,7 +18,7 @@ import {
     type LazyStateRows,
 } from '@halogenhq/core/table';
 import { Deferred, Link, usePage, WhenVisible } from '@inertiajs/react';
-import { lazy, useMemo, useState, type ComponentProps } from 'react';
+import { useMemo, useState, type ComponentProps } from 'react';
 import { Suspense } from '@/components/suspense';
 import { actionsOf } from '@/components/actions/action-group-menu';
 import { builtinName } from '@/components/actions/builtin-actions';
@@ -30,12 +30,13 @@ import { SubNavigation } from '@/components/sub-navigation';
 import { Widgets, widgetProp } from '@/components/widgets/widget';
 import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/cn';
+import { lazyExport } from '@/lib/lazy';
 import type { LayoutProps } from '@/types';
 
 type Props = WithOnceProps<ResourcesIndexProps, 'resource'>;
 
 // A simple resource's create and edit modal, whose form loads once the list opens it.
-const RecordModal = lazy(() => import('@/components/record-modal').then((module) => ({ default: module.RecordModal })));
+const RecordModal = lazyExport(() => import('@/components/record-modal'), 'RecordModal');
 
 // The props that a lazily loaded table's page receives after it paints.
 const TABLE_PROPS = ['records', 'can', 'query'];

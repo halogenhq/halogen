@@ -2,16 +2,15 @@ import { colorClass, type Discussion } from '@halogenhq/core';
 import { fetchThread, lastSeenKey, readLastSeen } from '@halogenhq/core/discussions';
 import { usePage } from '@inertiajs/react';
 import { MessageCircleIcon } from 'lucide-react';
-import { lazy, useEffect, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { controlSurface } from '@/components/fields/control-state';
 import { Suspense } from '@/components/suspense';
 import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/cn';
 import { useTranslator } from '@/lib/i18n';
+import { lazyExport } from '@/lib/lazy';
 
-const DiscussionSheet = lazy(() =>
-    import('@/components/discussions/discussion-sheet').then((module) => ({ default: module.DiscussionSheet })),
-);
+const DiscussionSheet = lazyExport(() => import('@/components/discussions/discussion-sheet'), 'DiscussionSheet');
 
 /**
  * The Discussion button of a page's header, with how many of the others' messages the user hasn't seen, which opens

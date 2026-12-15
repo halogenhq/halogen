@@ -7,7 +7,6 @@ import {
     type WithOnceProps,
 } from '@halogenhq/core';
 import { withHeading } from '@halogenhq/core/heading';
-import { lazy } from 'react';
 import { Suspense } from '@/components/suspense';
 import { HeaderActions } from '@/components/actions/header-actions';
 import { DiscussionButton } from '@/components/discussions/discussion-button';
@@ -20,12 +19,13 @@ import { SubNavigation } from '@/components/sub-navigation';
 import { Widgets } from '@/components/widgets/widget';
 import { cn } from '@/lib/cn';
 import { useTranslator } from '@/lib/i18n';
+import { lazyExport } from '@/lib/lazy';
 import type { LayoutProps } from '@/types';
 
 type Props = WithOnceProps<ResourcesViewProps, 'resource'>;
 
 // Only a user's View page, for an admin who may revoke their AI access, draws it.
-const AiAccess = lazy(() => import('@/components/ai-access').then((module) => ({ default: module.AiAccess })));
+const AiAccess = lazyExport(() => import('@/components/ai-access'), 'AiAccess');
 
 /**
  * The record's infolist, or its form read-only, above its relation managers, or as the first of their tabs when the

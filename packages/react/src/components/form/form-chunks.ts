@@ -8,7 +8,6 @@ import {
     type BuiltinComponent,
     type Operation,
 } from '@halogenhq/core';
-import { lazy, type ComponentType } from 'react';
 
 // A text input, a textarea, a checkbox and a toggle, the light layouts and the content render with the form. Every
 // other control, the tabs and the wizard load on first use, each from a chunk of its own, as do the entries and the
@@ -43,14 +42,6 @@ export const chunks = {
 } satisfies Partial<Record<BuiltinComponent['component'], () => Promise<unknown>>>;
 export const entryChunk = () => import('@/components/entries/entry');
 export const valueChunk = () => import('@/components/entries/field-value');
-
-/** The component that `load`'s module exports as `name`, loaded on first use. */
-export function lazyExport<M extends Record<K, ComponentType<any>>, K extends keyof M>(
-    load: () => Promise<M>,
-    name: K,
-) {
-    return lazy(() => load().then((module) => ({ default: module[name] })));
-}
 
 /**
  * Starts loading the chunk of each component among `components` and their children that renders from a chunk of its

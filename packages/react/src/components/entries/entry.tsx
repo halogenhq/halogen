@@ -9,7 +9,7 @@ import {
     type EntryComponent,
 } from '@halogenhq/core';
 import { Link, usePage } from '@inertiajs/react';
-import { lazy, type ReactNode } from 'react';
+import { type ReactNode } from 'react';
 import { Suspense } from '@/components/suspense';
 import { isPanelUrl } from '@/components/actions/action-trigger';
 import { ColorEntryContent } from '@/components/entries/color-entry';
@@ -24,11 +24,10 @@ import { Field, FieldDescription, FieldTitle } from '@/components/ui/field';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
 import { cn } from '@/lib/cn';
+import { lazyExport } from '@/lib/lazy';
 
 // Loaded on the first page that shows code, since it brings CodeMirror.
-const CodeEntryContent = lazy(() =>
-    import('@/components/entries/code-entry').then((module) => ({ default: module.CodeEntryContent })),
-);
+const CodeEntryContent = lazyExport(() => import('@/components/entries/code-entry'), 'CodeEntryContent');
 
 // A value lies in a flex box, which `items-*` aligns, and its text lines, which `text-*` aligns.
 const alignments: Record<Alignment, string> = {

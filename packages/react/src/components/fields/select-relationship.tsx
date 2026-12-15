@@ -2,7 +2,7 @@ import type { SelectOption, SelectOptionPaginator } from '@halogenhq/core';
 import { useAsyncOptions } from '@ui-sdk/react/async-options';
 import { ComboboxCreate } from '@ui-sdk/react/combobox';
 import { PencilIcon, PlusIcon } from 'lucide-react';
-import { lazy, useState } from 'react';
+import { useState } from 'react';
 import { Suspense } from '@/components/suspense';
 import type { ListProps, SingleProps } from '@/components/fields/select';
 import { Chips, labelOf, Options, SearchInput } from '@/components/fields/select-parts';
@@ -11,10 +11,9 @@ import { InputGroupButton } from '@/components/ui/input-group';
 import { useListAnnouncement } from '@/hooks/use-list-announcement';
 import { getJson } from '@/lib/http';
 import { useTranslator } from '@/lib/i18n';
+import { lazyExport } from '@/lib/lazy';
 
-const OptionFormDialog = lazy(() =>
-    import('@/components/fields/option-form').then((module) => ({ default: module.OptionFormDialog })),
-);
+const OptionFormDialog = lazyExport(() => import('@/components/fields/option-form'), 'OptionFormDialog');
 
 export type Related = {
     url: string;

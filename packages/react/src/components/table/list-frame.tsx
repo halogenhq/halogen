@@ -1,24 +1,17 @@
 import type { Resource, SavedViews, TableLayout } from '@halogenhq/core';
-import { lazy, type ReactNode } from 'react';
+import { type ReactNode } from 'react';
 import { RenderHook } from '@/components/render-hook';
 import { Suspense } from '@/components/suspense';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Tabs, TabsContent } from '@/components/ui/tabs';
 import { cn } from '@/lib/cn';
 import { useTranslator } from '@/lib/i18n';
+import { lazyExport } from '@/lib/lazy';
 
 // A list's tabs load with the first list that has them.
-const DataTableTabs = lazy(() =>
-    import('@/components/table/data-table-tabs').then((module) => ({
-        default: module.DataTableTabs,
-    })),
-);
+const DataTableTabs = lazyExport(() => import('@/components/table/data-table-tabs'), 'DataTableTabs');
 // The saved views' code, which lays the columns out as the user's default view does, loads with a list that keeps them.
-const SavedViewLayout = lazy(() =>
-    import('@/components/table/saved-views-menu').then((module) => ({
-        default: module.SavedViewLayout,
-    })),
-);
+const SavedViewLayout = lazyExport(() => import('@/components/table/saved-views-menu'), 'SavedViewLayout');
 
 type Props = {
     resource: Resource;

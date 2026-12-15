@@ -10,7 +10,7 @@ import {
 } from '@halogenhq/core';
 import { gridColumns, gridItem } from '@halogenhq/core/grid';
 import { Deferred, router, usePage, usePoll } from '@inertiajs/react';
-import { type CSSProperties, lazy, type ReactNode, useEffect } from 'react';
+import { type CSSProperties, type ReactNode, useEffect } from 'react';
 import { controlSurface } from '@/components/fields/control-state';
 import { Suspense } from '@/components/suspense';
 import { GridLayout } from '@/components/fields/grid';
@@ -23,12 +23,11 @@ import { WhenShown } from '@/components/when-shown';
 import { TableWidget } from '@/components/widgets/table';
 import { cn } from '@/lib/cn';
 import { useTranslator } from '@/lib/i18n';
+import { lazyExport } from '@/lib/lazy';
 import { useIsWriting } from '@/lib/writes';
 
 // Loaded on first use, since Recharts brings its weight to its chunk.
-const ChartWidget = lazy(() =>
-    import('@/components/widgets/chart').then((module) => ({ default: module.ChartWidget })),
-);
+const ChartWidget = lazyExport(() => import('@/components/widgets/chart'), 'ChartWidget');
 
 /** The page prop that holds the data of the widget named `name`. */
 export function widgetProp(name: string) {

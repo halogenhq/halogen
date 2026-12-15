@@ -33,7 +33,7 @@ import { Suspense } from '@/components/suspense';
 import { ActionsRow, FormActionsProvider } from '@/components/fields/form-actions';
 import { GridLayout } from '@/components/fields/grid';
 import * as section from '@/components/fields/section';
-import { chunks, entryChunk, lazyExport, preload } from '@/components/form/form-chunks';
+import { chunks, entryChunk, preload } from '@/components/form/form-chunks';
 import {
     BuiltinField,
     HostField,
@@ -57,6 +57,7 @@ import { SectionBody } from '@/components/patterns/section';
 import { Skeleton } from '@/components/ui/skeleton';
 import { useFocusFirstError } from '@/hooks/use-focus-first-error';
 import { cn } from '@/lib/cn';
+import { lazyExport } from '@/lib/lazy';
 
 type Props = {
     store: FormStore;

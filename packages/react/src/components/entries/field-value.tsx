@@ -8,16 +8,16 @@ import type {
     SelectOption,
     TextEntry,
 } from '@halogenhq/core';
-import { lazy } from 'react';
 import { Suspense } from '@/components/suspense';
 import { isBlank } from '@/components/columns/placeholder';
 import { EntryView } from '@/components/entries/entry';
 import { ENTRY_LABEL } from '@/components/entries/entry-label';
 import { Skeleton } from '@/components/ui/skeleton';
 import { cn } from '@/lib/cn';
+import { lazyExport } from '@/lib/lazy';
 
 // Loaded on the first View page that shows Markdown or rich text, since it brings marked and DOMPurify.
-const RichText = lazy(() => import('@/components/entries/rich-text').then((module) => ({ default: module.RichText })));
+const RichText = lazyExport(() => import('@/components/entries/rich-text'), 'RichText');
 
 /**
  * A field of a View page without an infolist, as an entry shows it: its value as text, the label of the option it

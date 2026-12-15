@@ -1,18 +1,11 @@
 import { recordKey, recordTitle, type Resource, type ResourceRecord } from '@halogenhq/core';
-import { lazy, useCallback, useId, useMemo, useState, type ReactNode } from 'react';
+import { useCallback, useId, useMemo, useState, type ReactNode } from 'react';
 import { Suspense } from '@/components/suspense';
+import { lazyExport } from '@/lib/lazy';
 
 // A row's expansion, with the entries it shows, loads as it first shows.
-const RowExpansion = lazy(() =>
-    import('@/components/table/data-table-expansion').then((module) => ({
-        default: module.RowExpansion,
-    })),
-);
-const ExpandToggle = lazy(() =>
-    import('@/components/table/data-table-expansion').then((module) => ({
-        default: module.ExpandToggle,
-    })),
-);
+const RowExpansion = lazyExport(() => import('@/components/table/data-table-expansion'), 'RowExpansion');
+const ExpandToggle = lazyExport(() => import('@/components/table/data-table-expansion'), 'ExpandToggle');
 
 type Options = {
     resource: Resource;

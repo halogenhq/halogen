@@ -11,7 +11,7 @@ import { usePage } from '@inertiajs/react';
 import { LockIcon } from 'lucide-react';
 import { Suspense, useMemo } from 'react';
 import { PageHeaderActions } from '@/components/actions/page-header-actions';
-import { chunks, lazyExport } from '@/components/form/form-chunks';
+import { chunks } from '@/components/form/form-chunks';
 import { FormRenderer } from '@/components/form/form-renderer';
 import { MultiFactorAuthentication } from '@/components/multi-factor-authentication';
 import { WizardActions } from '@/components/layouts/wizard';
@@ -28,6 +28,7 @@ import { useFormStore } from '@/hooks/use-form-store';
 import { useUnsavedChanges } from '@/hooks/use-unsaved-changes';
 import { DiscussionButton } from '@/components/discussions/discussion-button';
 import { useTranslator } from '@/lib/i18n';
+import { lazyExport } from '@/lib/lazy';
 import type { LayoutProps } from '@/types';
 
 type Props = PagesShowProps;

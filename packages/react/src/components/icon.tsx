@@ -2,11 +2,11 @@ import type { IconAlias, Icon as IconName } from '@halogenhq/core';
 import { registeredIcon } from '@halogenhq/core/registry';
 import { usePage } from '@inertiajs/react';
 import { Icon as NodeIcon, type LucideIcon, type LucideIconNode, type LucideProps } from 'lucide-react';
-import { lazy } from 'react';
 import { Loading, Suspense } from '@/components/suspense';
+import { lazyExport } from '@/lib/lazy';
 
 // Loaded on first use, since `DynamicIcon` brings the map of every icon to its chunk.
-const DynamicIcon = lazy(() => import('lucide-react/dynamic').then((module) => ({ default: module.DynamicIcon })));
+const DynamicIcon = lazyExport(() => import('lucide-react/dynamic'), 'DynamicIcon');
 
 /** What the name of an icon of the host's asset module starts with (`Icon::custom`). */
 const CUSTOM = 'custom:';

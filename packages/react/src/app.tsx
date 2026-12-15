@@ -15,10 +15,11 @@ import {
 import { defineHalogenElement, loadAssetModules, registeredElement } from '@halogenhq/core/registry';
 import { xhrHttpClient, type Page, type SharedPageProps } from '@inertiajs/core';
 import { createInertiaApp, router } from '@inertiajs/react';
-import { lazy, useSyncExternalStore, type ComponentType, type ReactNode } from 'react';
+import { useSyncExternalStore, type ComponentType, type ReactNode } from 'react';
 import { Suspense } from '@/components/suspense';
 import { needsHeadingProps, renderHooksOn } from '@/components/render-hook';
 import { initializeAppearance } from '@/hooks/use-appearance';
+import { lazyExport } from '@/lib/lazy';
 import { loadHostComponent } from '@/lib/registry';
 import { isHalogenPage, pages } from '@/lib/pages';
 import { toast } from '@/lib/toast';
@@ -77,7 +78,7 @@ router.on('httpException', ({ detail: { response } }) => {
     return false;
 });
 
-const Toaster = lazy(() => import('@/components/toaster').then(({ Toaster }) => ({ default: Toaster })));
+const Toaster = lazyExport(() => import('@/components/toaster'), 'Toaster');
 
 /** The `Toaster`, mounted with the first toast (`requestToaster`). */
 function Toasts() {

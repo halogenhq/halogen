@@ -1,14 +1,13 @@
 import { recordKey, type Action, type RecordModal as Modal, type Resource } from '@halogenhq/core';
 import { RECORD_MODAL, recordModalUrl } from '@halogenhq/core/record-modal';
 import { router, usePage } from '@inertiajs/react';
-import { lazy } from 'react';
 import { Suspense } from '@/components/suspense';
+import { lazyExport } from '@/lib/lazy';
 
 /** The relation managers' modal form, which loads once the list opens the modal. */
-const RelationManagerForm = lazy(() =>
-    import('@/components/relation-managers/relation-manager-form').then((module) => ({
-        default: module.RelationManagerForm,
-    })),
+const RelationManagerForm = lazyExport(
+    () => import('@/components/relation-managers/relation-manager-form'),
+    'RelationManagerForm',
 );
 
 type Props = {

@@ -27,7 +27,7 @@ import { EditorContent, useEditor, type Editor, type JSONContent } from '@tiptap
 import StarterKit from '@tiptap/starter-kit';
 import { createFileInputController, FileInput } from '@ui-sdk/react/file-input';
 import { TriggerMenu } from '@ui-sdk/react/trigger-menu';
-import { lazy, use, useEffect, useMemo, useRef, useState } from 'react';
+import { use, useEffect, useEffectEvent, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { MentionList } from '@/components/patterns/mention-list';
 import { Suspense } from '@/components/suspense';
 import { controlState } from '@/components/fields/control-state';
@@ -36,6 +36,7 @@ import { useLiveFields } from '@/components/presence-avatars';
 import { Field, FieldError } from '@/components/ui/field';
 import { cn } from '@/lib/cn';
 import { useTranslator } from '@/lib/i18n';
+import { lazyExport } from '@/lib/lazy';
 import { CustomBlock, type BlockEdit } from './custom-block';
 import { AttachedImage, Grid, GridColumn, Lead, Small, TextColorMark } from './extensions';
 import {
@@ -51,7 +52,7 @@ import { ToolsProvider } from './tools-context';
 import { documentKey, useCollaboration, type CollaborationTarget } from './use-collaboration';
 
 /** A custom block's modal, which loads the form renderer, so it loads as it first opens. */
-const BlockDialog = lazy(() => import('./block-dialog').then((module) => ({ default: module.BlockDialog })));
+const BlockDialog = lazyExport(() => import('./block-dialog'), 'BlockDialog');
 
 type Props = FieldProps<RichEditor> & {
     /** What an attachment uploads for, which its token binds to. Without it, the editor attaches no file. */
