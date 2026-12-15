@@ -22,7 +22,8 @@
         "src",
         "!src/test",
         "!src/**/*.test.ts",
-        "!src/**/*.test.tsx"
+        "!src/**/*.test.tsx",
+        "!src/**/*.test-d.ts"
     ],
     "type": "module",
     "exports": {

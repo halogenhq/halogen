@@ -11,7 +11,14 @@ const external = [...Object.keys(pkg.peerDependencies), ...Object.keys(pkg.depen
 
 export default defineConfig({
     publicDir: false,
-    plugins: [dts({ tsconfigPath: './tsconfig.json', entryRoot: '.', include: ['src', 'elements'] })],
+    plugins: [
+        dts({
+            tsconfigPath: './tsconfig.json',
+            entryRoot: '.',
+            include: ['src', 'elements'],
+            exclude: ['src/**/*.test.*'],
+        }),
+    ],
     build: {
         outDir: 'dist',
         emptyOutDir: true,
