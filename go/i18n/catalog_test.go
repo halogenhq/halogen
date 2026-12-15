@@ -42,6 +42,20 @@ func TestAnApplicationsKeyReadsInTheRequestsLocale(t *testing.T) {
 	}
 }
 
+func TestALabelIsNamedByItsKeyInEveryLocale(t *testing.T) {
+	label := forgeCatalog().Label(forgeCalendar)
+	if got := label.Key(); got != "calendar" {
+		t.Errorf("a catalog's label is named %q", got)
+	}
+	if got := i18n.LabelOf(label).Message(i18n.WithLocale(context.Background(), "vi")); got != "Lịch" {
+		t.Errorf("LabelOf keeps a catalog's label, which reads %q", got)
+	}
+	words := i18n.LabelOf("Newsroom")
+	if words.Key() != "Newsroom" || words.Message(i18n.WithLocale(context.Background(), "vi")) != "Newsroom" {
+		t.Errorf("words are their own key and message: %q, %q", words.Key(), words.Message(context.Background()))
+	}
+}
+
 func TestACatalogHasEveryKeyInEveryLocaleOfThePanel(t *testing.T) {
 	if problems := forgeCatalog().Problems([]string{"en", "vi"}); len(problems) > 0 {
 		t.Errorf("the catalog has problems: %v", problems)

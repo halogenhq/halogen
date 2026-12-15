@@ -161,8 +161,25 @@ func (l Label) Message(ctx context.Context) string {
 	return l.message(ctx)
 }
 
+// Key returns what names the label in every locale: a catalog's key, or the
+// words of a label that LabelOf made of words. A navigation group is matched
+// by it, as Filament matches an enum's group by its case.
+func (l Label) Key() string {
+	return l.key
+}
+
 // Words is what a builder shows as a label or a placeholder: words, the same
 // in every locale, or a catalog's Label.
 type Words interface {
 	string | Label
+}
+
+// LabelOf returns words as a Label: a catalog's label as it is, and words as
+// a label whose message they are in every locale.
+func LabelOf[T Words](words T) Label {
+	if label, ok := any(words).(Label); ok {
+		return label
+	}
+
+	return Label{key: any(words).(string)}
 }

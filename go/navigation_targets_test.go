@@ -15,6 +15,7 @@ import (
 	"halogenhq.dev/halogen"
 	"halogenhq.dev/halogen/form"
 	"halogenhq.dev/halogen/halogentest"
+	"halogenhq.dev/halogen/i18n"
 	"halogenhq.dev/halogen/navigation"
 	"halogenhq.dev/halogen/schema"
 	"halogenhq.dev/halogen/table"
@@ -222,6 +223,42 @@ func TestAGroupDeclaredTwiceMergesItsSettings(t *testing.T) {
 	}
 	if got := groups[desk]; got.Icon != "newspaper" || got.Collapsible == nil || !*got.Collapsible || got.Collapsed == nil || !*got.Collapsed {
 		t.Errorf("Desk is %+v", got)
+	}
+}
+
+type desk string
+
+const deskNewsroom desk = "desk.newsroom"
+
+func TestAGroupIsMatchedByItsKeyAndHeadedInTheRequestsLocale(t *testing.T) {
+	desks := i18n.NewCatalog("desks", deskNewsroom).
+		Messages("en", []byte(`{"desk.newsroom": "Newsroom"}`)).
+		Messages("vi", []byte(`{"desk.newsroom": "Tòa soạn"}`))
+	newsroom := desks.Label(deskNewsroom)
+	headings := func(declared bool) []string {
+		as := sidebar(t, func(panel *halogen.Panel[staffer], preferences halogen.PanelPage[staffer]) *halogen.Panel[staffer] {
+			panel = panel.Locale("vi").Translations("vi", []byte("{}")).Catalog(desks).
+				Resources(lister("articles", anyone).NavigationGroup(newsroom)).Pages(preferences).
+				NavigationItems(navigation.NewItem[staffer]("Style guide").URL("/style").Group(newsroom))
+			if declared {
+				panel = panel.NavigationGroups(navigation.NewGroup(newsroom).Icon("newspaper"))
+			}
+			return panel
+		})
+		groups := as(1).Get("/admin/preferences").AssertOK().Prop[[]schema.NavigationGroup]("panel.navigation")
+		var labels []string
+		for _, group := range groups {
+			if group.Label != nil {
+				labels = append(labels, *group.Label+"/"+string(group.Icon))
+			}
+		}
+		return labels
+	}
+	if got := headings(true); !slices.Equal(got, []string{"Tòa soạn/newspaper"}) {
+		t.Errorf("the declared group's headings are %q", got)
+	}
+	if got := headings(false); !slices.Equal(got, []string{"Tòa soạn/"}) {
+		t.Errorf("a group that the panel doesn't declare is headed %q", got)
 	}
 }
 

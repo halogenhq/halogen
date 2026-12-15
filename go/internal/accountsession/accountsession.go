@@ -87,7 +87,7 @@ type App struct {
 
 // Email is the settings of codes by email.
 type Email struct {
-	CodeExpiryMinutes int
+	CodeExpiry time.Duration
 }
 
 // Factors is a panel's multi-factor authentication as its builder sets it,

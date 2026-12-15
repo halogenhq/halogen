@@ -206,7 +206,7 @@ func (c *CustomPage[U]) NavigationIcon(icon schema.Icon) *CustomPage[U] {
 // label, words or a catalog's label, which the panel's NavigationGroups
 // declares.
 func (c *CustomPage[U]) NavigationGroup[T i18n.Words](label T) *CustomPage[U] {
-	c.navigation.group, _ = wordsOf(label)
+	c.navigation.group = i18n.LabelOf(label)
 
 	return c
 }
@@ -405,7 +405,7 @@ func (c *CustomPage[U]) navigationEntry(ctx context.Context, base string) (navig
 	}}, true, nil
 }
 
-func (c *CustomPage[U]) sidebarPlace() (name, group string) {
+func (c *CustomPage[U]) sidebarPlace() (name string, group i18n.Label) {
 	return "the " + c.slug + " page", c.navigation.group
 }
 

@@ -44,8 +44,9 @@ func (m *MultiFactor[U]) SendEmailCode(r *web.Request, panel string, user *U) er
 	if err != nil {
 		return err
 	}
-	minutes := m.settings.Email.CodeExpiryMinutes
-	ttl := time.Duration(minutes) * time.Minute
+	ttl := m.settings.Email.CodeExpiry
+	// The mail says how many minutes the code lasts, a part of one as a whole.
+	minutes := int((ttl + time.Minute - 1) / time.Minute)
 	key := m.emailKey(r, panel, user)
 
 	return cache.Lock(key+":lock", 10*time.Second).BlockRun(r, 10*time.Second, func(ctx context.Context) error {

@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"slices"
+	"time"
 
 	"go.laravel.com/auth"
 	"go.laravel.com/mail"
@@ -133,12 +134,13 @@ type EmailAuthentication struct {
 
 // NewEmailAuthentication gives a code four minutes to pass.
 func NewEmailAuthentication() *EmailAuthentication {
-	return &EmailAuthentication{settings: accountsession.Email{CodeExpiryMinutes: 4}}
+	return &EmailAuthentication{settings: accountsession.Email{CodeExpiry: 4 * time.Minute}}
 }
 
-// CodeExpiryMinutes sets how long a mailed code lasts.
-func (e *EmailAuthentication) CodeExpiryMinutes(minutes int) *EmailAuthentication {
-	e.settings.CodeExpiryMinutes = minutes
+// CodeExpiry sets how long a mailed code lasts, such as 10 * time.Minute.
+// The panel fails to boot when it is shorter than a second.
+func (e *EmailAuthentication) CodeExpiry(expiry time.Duration) *EmailAuthentication {
+	e.settings.CodeExpiry = expiry
 
 	return e
 }
