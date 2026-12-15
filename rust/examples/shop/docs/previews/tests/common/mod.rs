@@ -27,11 +27,13 @@ use serde_json::{Map, Value, json};
 /// What a scene's test compares with the frozen scene, by its key there.
 type Parts = Map<String, Value>;
 
+type PageRequest = Box<dyn FnOnce(&Value) -> Result<Parts, String> + Send>;
+
 /// A previewed sample's parts: what its builders give, or a page of Shop's app, which the
 /// test requests as the frozen scene's page and record say.
 pub enum Scene {
     Built(Parts),
-    Page(Box<dyn FnOnce(&Value) -> Result<Parts, String> + Send>),
+    Page(PageRequest),
 }
 
 fn built<const N: usize>(parts: [(&str, Value); N]) -> Scene {
