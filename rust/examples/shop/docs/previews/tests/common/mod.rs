@@ -136,7 +136,7 @@ where
 }
 
 /// A resource page's sample whose resource relates to `C`'s model, in a panel that registers
-/// Shop's `C` beside it, as the panel needs for each relationship.
+/// `C` beside it, as the panel needs for each relationship.
 pub fn resource_page_scene_beside<R, C>() -> Scene
 where
     R: ModelResource + Resource<User> + Default + 'static,

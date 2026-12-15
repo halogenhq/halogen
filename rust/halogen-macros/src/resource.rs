@@ -256,10 +256,6 @@ pub(crate) fn generate(args: Args, block: ItemImpl, manager: Option<Manager>) ->
     let user = &declared_user(args.user.as_ref(), user_parameter.as_ref())?;
     let model = &args.model;
     let model_name = &model.segments.last().expect("a path has a segment").ident;
-    let user_name = match &user_parameter {
-        Some(parameter) => &parameter.declared,
-        None => &user.segments.last().expect("a path has a segment").ident,
-    };
     let declaration = &Declaration {
         args: &args,
         resource,

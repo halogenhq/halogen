@@ -20,7 +20,6 @@ import (
 
 	"halogenhq.dev/halogen/halogentest"
 
-	"demo/admin"
 	"demo/models"
 	"demo/tests"
 )
