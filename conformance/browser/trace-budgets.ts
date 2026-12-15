@@ -10,15 +10,15 @@ type Budget = Omit<Counts, 'kB'> & { kB: Record<Backend, number> };
 
 export const budgets = {
     Dashboard: {
-        cold: { usable: 3, complete: 8, requests: 98, kB: { rust: 1_140, go: 1_210 } },
-        repeat: { usable: 1, complete: 5, requests: 19, kB: { rust: 35, go: 100 } },
+        cold: { usable: 3, complete: 8, requests: 55, kB: { rust: 1_090, go: 1_160 } },
+        repeat: { usable: 1, complete: 5, requests: 19, kB: { rust: 28, go: 100 } },
     },
     'Posts list': {
-        cold: { usable: 3, complete: 10, requests: 84, kB: { rust: 1_145, go: 1_230 } },
-        repeat: { usable: 1, complete: 6, requests: 15, kB: { rust: 35, go: 115 } },
+        cold: { usable: 3, complete: 10, requests: 42, kB: { rust: 1_095, go: 1_180 } },
+        repeat: { usable: 1, complete: 6, requests: 15, kB: { rust: 28, go: 115 } },
     },
     'Post edit': {
-        cold: { usable: 4, complete: 10, requests: 95, kB: { rust: 1_215, go: 1_290 } },
-        repeat: { usable: 1, complete: 7, requests: 18, kB: { rust: 58, go: 130 } },
+        cold: { usable: 4, complete: 10, requests: 52, kB: { rust: 1_165, go: 1_240 } },
+        repeat: { usable: 1, complete: 7, requests: 18, kB: { rust: 51, go: 130 } },
     },
 } satisfies Record<string, Record<'cold' | 'repeat', Budget>>;

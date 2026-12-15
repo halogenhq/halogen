@@ -22,8 +22,8 @@ export type Translator = (key: MessageKey, replacements?: Replacements) => strin
 // The part of a page's shared props that its `t()` reads.
 type Localized = { panel?: Partial<Pick<SharedProps['panel'], 'locale' | 'catalogUrl'>> };
 
-// Reads the messages that `loadCatalog` loaded for the page. A plural message takes the form of `count`'s CLDR plural category in the locale, such as `key.one`, or else
-// `key.other`.
+// Reads the messages that `loadCatalog` loaded for the page. A plural message takes the form of `count`'s CLDR plural
+// category in the locale, such as `key.one`, or else `key.other`.
 export function translator({ panel }: Localized): Translator {
     const rules = new Intl.PluralRules(panel?.locale ?? 'en');
     const messages = catalogAt(panel?.catalogUrl);
