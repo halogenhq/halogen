@@ -4,6 +4,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+[Upgrade to 0.4](https://halogenhq.dev/rust/docs/0.x/upgrade/0-4).
+
 ### Added
 
 - Go's `schema` package has a `schema.Icon` constant for each Lucide icon of the contract, such as `schema.IconEye`, which `go generate` writes from `icons.schema.json`.
@@ -33,6 +35,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - Resource, relation manager, store and page hooks are trait methods of `ResourceHooks`, `RelationManagerHooks`, `StoreHooks`, `Page` and `RecordPage`, so a misspelt hook or a wrong signature fails to compile.
 - Each hook has one signature: a hook that does I/O is an `async fn`, the create and save hooks take the form's extra input before the user, and `query` takes the user as an `Option` and the resource's configuration.
 - `#[halogen::page]` goes on an `impl halogen::Page` or `impl halogen::RecordPage` block.
+- A schema page's `mount` returns its starting values in an `Option`, and its `table` an `Option<PageTable>`.
 - A resource's `record_heading` words its edit and View pages with their record, where `page_heading` words the list and the create page alone.
 - Custom pages run their handlers and actions in the panel's transaction.
 - The MCP server and the HTTP API count calls through one limiter, keyed by an OAuth client rather than its token.
@@ -140,6 +143,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - A modal's scrolling fields, a filter panel of a fixed height and a table's title show the whole focus ring of their controls.
 - A numeric or end-aligned column shows its value, its description and its list's items on the same side, and a short description keeps to one line.
 - A bulk run that sends `keys` beside `all`, or `except` without it, is refused: a `400` in the panel and a `422` on `selection` in the HTTP API.
+- A `DateTimePicker` on an instant column refuses a value that isn't a date and time with its offset, under the field's label.
 - A repeater's and a builder's fields read their labels in the request's locale, as does the error over a type of block's `max_items`.
 - A relation manager that takes `AttachAction`, `DetachAction` or their kin from another function is a boot problem rather than an action that writes nothing.
 - Go: a simple page of a table source or of the Activity page links its next and previous pages with the list's search, sort and filters.
