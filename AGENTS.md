@@ -74,6 +74,7 @@ A published package carries only its own directory, so each backend holds copies
 | `packages/react/dist/panel` | `rust/halogen-react/dist`, `go/react/dist` | CI |
 | `packages/react/stubs` | `rust/halogen-react/stubs`, `go/react/stubs` | CI |
 | `packages/core/lang/en.json` | `rust/halogen/resources/lang/en.json`, `go/lang/en.json` | CI |
+| `lucide-static`'s `icon-nodes.json`, at the root's pinned version | `rust/halogen/resources/icon-nodes.json`, `go/internal/icons/icon-nodes.json` | CI |
 | `rust/examples/demo/resources/lang/halogen` | `go/examples/demo/resources/lang/halogen` | CI |
 | The Forge's theme and asset module | `rust/examples/demo/public/build`, which the Go Forge links | CI |
 

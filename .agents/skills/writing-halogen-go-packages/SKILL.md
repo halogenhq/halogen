@@ -134,19 +134,23 @@ An action is a host's type whose methods declare it (`Definition`, `Authorize`, 
 
 A page's props are a type of `internal/pages`, named after the contract's definition and rendered with `inertia.RenderPage`, or with `pages.Render` when some names are known only as the page renders, such as `widget:{name}` (LG22). A field is a type of `schema`, or an `*inertia.Prop` with `omitzero` where the prop is lazy, deferred, optional, once or live. It never repeats a shared prop, which it would replace.
 
+A prop that names icons carries their drawings, as `contract/README.md` says: `icons.Of(values...)` of `internal/icons` finds them by the contract's names of properties, `icons.Named` takes the icons themselves, and `icons.Prop` makes the page's `iconNodes`. A prop that loads by itself fills a map of its own, and `recordIconNodes` reads only the columns whose functions may name an icon and the states of the record actions.
+
 Props that read the same rows share one `sync.OnceValues`, so a partial reload of a badge reads no record. A once prop's key is a hash of its contents, never a value of the process, so that every instance of a deploy agrees on it. `share` leaves the user out until the panel admits them, since an error page shares the same props.
 
 `halogen.NewNotification(title).Send(ctx)` adds a toast to the request's list, which the collector flashes as `toasts`. Never flash one yourself. Its words are a key of core's catalog, read in the request's locale. `go/lang/en.json` is CI's copy of it, and another locale's file belongs to the application, as The Forge's `resources/lang/halogen/vi.json` does.
 
 ## The root view and the renderer
 
-`views/app.html` paints the panel's layout, or the login card, before the bundle runs, from the props that `layout.Of` reads. It preloads the chunks of the entry and of the first page from Vite's manifest (`Bundle.Preloads` in `internal/bundle`), prefetches those of the panel's other pages (`Bundle.Prefetches`), and writes the import map that gives every asset module the panel's one core, registry and framework.
+`views/app.html` paints the panel's layout, or the login card, before the bundle runs, from the props that `layout.Of` reads, with the navigation's icons drawn from the `iconNodes` of its groups. It preloads the module of the page's messages, then the chunks of the entry and of the first page from Vite's manifest (`Bundle.Preloads` in `internal/bundle`), prefetches those of the panel's other pages (`Bundle.Prefetches`), and writes the import map that gives every asset module the panel's one core, registry and framework.
 
 A `Renderer` returns its `RendererBundle`: an ID, its npm package, its built files and the stubs of the generators. `Check` refuses a bundle built for another schema version, which `version.json` records. The package itself serves the files under `/vendor/halogen-<id>/`. `react.React` does so on a route of its own: a browser that accepts Brotli gets the copy that the build wrote beside a file (`bundle.Brotli`), and any other file is compressed with gzip on the request. Nothing in the module outside `react` and the examples names a UI framework, which `npm run neutrality:check` holds.
 
 The host's files that the panel's pages load from the public directory get routes too (`assets.ServePublic`): the theme, the stylesheets, and a public asset module with its chunks. The framework would serve them uncompressed and with no `Cache-Control`. Each is compressed with gzip once, and immutable at its content hash, or at its own name when that holds one. In debug mode a file is read again, and `assets.CurrentURL` gives the page its hash of the moment.
 
-Both kinds answer through `bundle.File`, and `conformance/http/assets/` holds what both editions answer.
+A locale's messages are an asset that no file holds (`assets.Generated`): `export default` and the messages as JSON, sorted by key, with the application's `Translations` over Halogen's. It is built, hashed and compressed once, and `panel.catalogUrl` names it as `{panel}/lang/{locale}.js?id={hash}`, where it is immutable. Another `?id=`, or none, gets the current messages with `no-cache`, which is what a tab of an older deploy asks for. A tenant domain has the route too.
+
+All three answer through `bundle.File`, and `conformance/http/assets/` holds what both editions answer.
 
 The panel's Inertia version is a hash of the bundle, its stylesheets, its theme and its asset modules.
 

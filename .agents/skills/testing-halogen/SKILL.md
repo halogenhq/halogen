@@ -68,7 +68,7 @@ Read `ci.yml` for the exact flags. The other workflows:
 
 ### Before a test that reads the bundle
 
-Tests embed the bundle, the catalogs and the stubs. The committed copies lag behind a change to `packages/`, so a local run of such a change builds them first with `npm run copies` and puts them back with `npm run copies:restore` before the commit. `halogen-frontend` lists the copies.
+Tests embed the bundle, the catalogs, Lucide's drawings and the stubs. The committed copies lag behind a change to `packages/`, so a local run of such a change builds them first with `npm run copies` and puts them back with `npm run copies:restore` before the commit. `halogen-frontend` lists the copies.
 
 ### What a test may write
 
