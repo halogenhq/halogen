@@ -1394,12 +1394,13 @@ func (pg *resourcePages[U]) reach(ctx context.Context, operation schema.Operatio
 	if pg.resource == nil {
 		return reach{operation: operation}, nil
 	}
-	access, err := bind.ResolveAccess(ctx, pg.resource.formInputs())
+	inputs := pg.resource.formInputs()
+	access, err := bind.ResolveAccess(ctx, inputs)
 	if err != nil {
 		return reach{}, err
 	}
 
-	return reach{inputs: inputs.formInputs(), access: access, operation: operation}, nil
+	return reach{inputs: inputs, access: access, operation: operation}, nil
 }
 
 // formActionStates returns what each of the form's actions that run on the
