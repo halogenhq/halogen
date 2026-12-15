@@ -8,12 +8,17 @@ import { cn } from '@/lib/cn';
 // A card, a card with tighter padding, or the content alone under its title.
 export type SectionVariant = 'card' | 'compact' | 'flat';
 
+// Names the section, which is a group that assistive technology announces by it, and the toggle that `collapsible`
+// shows in its header, so a collapsible section has one. A collapsed section keeps its content mounted, so that its
+// fields still submit.
+type SectionTitle =
+    | { title?: ReactNode; collapsible?: false }
+    | { title: Exclude<ReactNode, boolean | null | undefined>; collapsible?: boolean };
+
 export type SectionProps = Omit<
     ComponentProps<typeof Collapsible>,
     'title' | 'render' | 'open' | 'defaultOpen' | 'onOpenChange'
 > & {
-    // Names the section, which is a group that assistive technology announces by it.
-    title?: ReactNode;
     icon?: ReactNode;
     // 3 for a section inside another, whose title sits a level down.
     headingLevel?: 2 | 3;
@@ -27,12 +32,10 @@ export type SectionProps = Omit<
     secondary?: boolean;
     // Sets the title beside the content once the section is wide enough for both.
     aside?: boolean;
-    // Shows a toggle in the header. A collapsed section keeps its content mounted, so that its fields still submit.
-    collapsible?: boolean;
     open?: boolean;
     defaultOpen?: boolean;
     onOpenChange?: (open: boolean) => void;
-};
+} & SectionTitle;
 
 export function Section({
     title,
