@@ -9,6 +9,7 @@ import {
     todayIn,
     type DatePreset,
 } from '@halogenhq/core/date-filter';
+import type { FilterOf } from '@halogenhq/core/filters';
 import {
     createDatePickerController,
     DatePicker,
@@ -47,7 +48,7 @@ const PRESET_LABELS: Record<DatePreset, MessageKey> = {
  * where it hasn't, and the calendar opens in a sheet on a small touch screen. A range that the query string leaves open
  * at one end shows in the filter's chip, and the calendar picks both ends.
  */
-export function DateFilter({ filter, value, onChange, labelId }: FilterProps) {
+export function DateFilter({ filter, value, onChange, labelId }: FilterProps<FilterOf<'DateFilter'>>) {
     const t = useTranslator();
     const timeZone = useTimeZone();
     const locale = useFormattingLocale();

@@ -281,7 +281,7 @@ func (s *smoke[M, U]) lists(browser *webtest.Client) {
 		}
 	}
 	for _, tab := range schema.Table.Tabs {
-		s.visit(browser, s.urls.index("filter[tab]", tab.Name), pageIndex, "the list's tab "+tab.Name)
+		s.visit(browser, s.urls.index("tab", tab.Name), pageIndex, "the list's tab "+tab.Name)
 	}
 }
 

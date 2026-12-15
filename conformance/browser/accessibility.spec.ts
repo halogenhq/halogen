@@ -5,7 +5,7 @@
 // `focus-and-announcements.spec.ts` holds the focus, and `reflow.spec.ts` the targets on every page, in WebKit too.
 import type { Locator, Page } from '@playwright/test';
 
-import { audit, cards, expect, logIn, records, smallTargets, test, toast } from './support';
+import { audit, cards, expect, records, signIn, smallTargets, test, toast } from './support';
 
 /** The href of the first record's first link in `resource`'s table or cards, which leads to the record's edit page. */
 const editLink = async (page: Page, resource: string) =>
@@ -30,7 +30,7 @@ for (const colorScheme of ['light', 'dark'] as const) {
         test('axe finds no violation', async ({ page, run }) => {
             await page.goto('/admin/login');
             await audit(page, 'the login page');
-            await logIn(page);
+            await signIn(page, 'admin');
             await page.goto('/admin/forge/posts');
             await audit(page, 'the list');
             const edit = await editLink(page, 'Posts');
@@ -88,7 +88,7 @@ for (const colorScheme of ['light', 'dark'] as const) {
             await audit(guest, 'the forgotten password page');
             await guest.context().close();
 
-            await logIn(page);
+            await signIn(page, 'admin');
             await page.goto('/admin/forge');
             // The widgets load as they scroll into view, and the comment queue's rows grow once their selects load.
             for (const region of await page.getByRole('region').all()) await region.scrollIntoViewIfNeeded();
@@ -157,7 +157,7 @@ for (const colorScheme of ['light', 'dark'] as const) {
                 hasTouch: true,
             });
             const page = await context.newPage();
-            await logIn(page);
+            await signIn(page, 'admin');
             await page.goto('/admin/forge/comments');
             await page.getByRole('button', { name: 'View', exact: true }).click();
             await page.getByRole('dialog').getByRole('textbox', { name: 'From', exact: true }).waitFor();
@@ -385,7 +385,7 @@ for (const colorScheme of ['light', 'dark'] as const) {
         test(`boundaries and focus rings stand out at 3:1${targets ? ', and no control is under 24 px' : ''}`, async ({
             page,
         }) => {
-            await logIn(page);
+            await signIn(page, 'admin');
             await walkControls(page, async (view) => {
                 expect.soft(await faintIndicators(page), `every boundary on ${view} is 3:1`).toEqual([]);
                 if (targets) {
@@ -407,7 +407,7 @@ test.describe('on a phone', () => {
         expect(await page.evaluate(() => matchMedia('(pointer: coarse)').matches), 'the pointer is coarse').toBe(true);
         await page.getByLabel('Password', { exact: true }).waitFor();
         expect.soft(await smallTargets(page, 44), 'every control on the login page is 44 px').toEqual([]);
-        await logIn(page);
+        await signIn(page, 'admin');
         await walkControls(page, async (view) =>
             expect.soft(await smallTargets(page, 44), `every control on ${view} is 44 px`).toEqual([]),
         );
@@ -436,7 +436,7 @@ test.describe('with reduced motion', () => {
         });
 
     test('dialogs, menus and sheets neither slide nor zoom', async ({ page }) => {
-        await logIn(page);
+        await signIn(page, 'admin');
         await page.goto('/admin/forge/posts');
         const posts = records(page.getByRole('table', { name: 'Posts', exact: true }));
         await posts.first().waitFor();

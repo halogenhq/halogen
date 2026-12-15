@@ -2,11 +2,12 @@
 // of the subscribers' `after_create` hook, which mailed the reader the link that confirms their address, with its
 // Markdown body rendered, tinted in its color. The server runs with `QUEUE_CONNECTION=sync`, so the mail goes out with
 // the create. It adds a reader whose email is unique to the run.
-import { expect, logIn, test, toast } from './support';
+import { expect, staff, test, toast } from './support';
+
+test.use({ storageState: staff('admin') });
 
 test("a create shows its own toast and its hook's together", async ({ page, run }) => {
     const email = `toasts-${run}@example.com`;
-    await logIn(page);
     await page.goto('/admin/forge/subscribers/create');
     await page.getByLabel('Email', { exact: true }).fill(email);
     await page.getByLabel('First name').fill('Toast');

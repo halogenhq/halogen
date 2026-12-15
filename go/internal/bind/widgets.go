@@ -100,7 +100,10 @@ type TableDefaults struct {
 	WithoutPagination bool
 	// RecordActions offers the table's record actions on each row.
 	RecordActions bool
-	// Filters are the table's filters' values, by name, the open tab's
-	// under TabKey, unless the query string sets them.
+	// Filters are the table's filters' values, by name, unless the query
+	// string sets them.
 	Filters map[string]schema.FilterValue
+	// Tab is the table's tab that the table opens, unless the query string
+	// names one, "" for its default tab.
+	Tab string
 }

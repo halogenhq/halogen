@@ -6,7 +6,9 @@
 // the form's left and right edges. It writes nothing.
 import type { Locator, Page } from '@playwright/test';
 
-import { expect, logIn, records, test } from './support';
+import { expect, records, staff, test } from './support';
+
+test.use({ storageState: staff('admin') });
 
 const section = (page: Page, name: string) => page.getByRole('group', { name, exact: true });
 
@@ -29,7 +31,6 @@ async function box(locator: Locator) {
 
 test('the post form lays its sections out in two columns on a wide screen', async ({ page }) => {
     await page.setViewportSize({ width: 1440, height: 900 });
-    await logIn(page);
     await editFirst(page, 'posts', 'Posts');
 
     // The page's deferred props can still move the form as it opens, so both columns are measured together until
@@ -73,7 +74,6 @@ test('the post form lays its sections out in two columns on a wide screen', asyn
 
 test("a record's relation managers share its form's edges", async ({ page }) => {
     await page.setViewportSize({ width: 1440, height: 900 });
-    await logIn(page);
     // A writer's record, which has both tabs.
     await editFirst(page, 'staff?search=author%40example.com', 'Staff');
 

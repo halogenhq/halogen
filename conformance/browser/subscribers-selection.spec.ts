@@ -3,12 +3,13 @@
 // matches and no other. The search finds the subscribed readers whose address has a name ending in "h", more than a
 // page of them, and the scenario unsubscribes every one but the first, counting from the matches it reads. Unsubscribe
 // runs on the queue, which the E2E server runs at once, so the page shows the run done under the top bar.
-import { expect, logIn, records, test, toast } from './support';
+import { expect, records, staff, test, toast } from './support';
+
+test.use({ storageState: staff('admin') });
 
 test('Unsubscribe on every reader that an Email search matches but one runs on those readers alone', async ({
     page,
 }) => {
-    await logIn(page);
     await page.goto('/admin/forge/subscribers?per_page=25');
     const readers = records(page.getByRole('table', { name: 'Subscribers', exact: true }));
     const bar = page.getByRole('region', { name: 'Selected subscribers' });

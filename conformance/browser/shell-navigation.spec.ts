@@ -4,7 +4,7 @@
 import AxeBuilder from '@axe-core/playwright';
 import type { Page } from '@playwright/test';
 
-import { audit, expect, logIn, records, test } from './support';
+import { audit, expect, openDashboard, records, signIn, test } from './support';
 
 const sidebar = (page: Page) => page.getByRole('complementary', { name: 'Sidebar' });
 const toggle = (page: Page) => page.getByRole('main').getByRole('button', { name: 'Toggle Sidebar' });
@@ -13,7 +13,8 @@ const width = async (page: Page) => (await sidebar(page).boundingBox())?.width ?
 const group = (page: Page, name: string) => sidebar(page).getByRole('button', { name, exact: true });
 
 test('the collapsed sidebar and a folded group survive a reload', async ({ page }) => {
-    await logIn(page);
+    await signIn(page, 'admin');
+    await openDashboard(page);
     await expect(sidebar(page).getByRole('navigation', { name: 'Navigation' })).toBeVisible();
     await expect(sidebar(page).getByRole('link', { name: 'Dashboard' }), 'the current page is marked').toHaveAttribute(
         'aria-current',
@@ -51,7 +52,7 @@ test('the collapsed sidebar and a folded group survive a reload', async ({ page 
 test("a viewer's 403 renders inside the panel's layout", async ({ browser, errors }) => {
     const context = await browser.newContext();
     const page = await context.newPage();
-    await logIn(page, 'viewer@example.com');
+    await signIn(page, 'viewer');
     await page.goto('/admin/forge/posts');
     const view = await records(page.getByRole('table', { name: 'Posts', exact: true }))
         .first()

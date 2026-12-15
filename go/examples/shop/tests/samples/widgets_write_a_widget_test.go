@@ -40,7 +40,7 @@ func TestTheOrdersToShipCountTheQueueAndTheRevenueIsTheAdmins(t *testing.T) {
 	page := client.ActingAs(&admin).Get("/admin").AssertOK()
 	halogentest.AssertWidgetVisible[shopwidgets.ShopOverview](t, page)
 	stats := halogentest.StatsOverviewData[widgets.OrdersToShip](t, page)
-	if len(stats.Stats) != 2 || stats.Stats[0].Label != "Pending" || !strings.Contains(*stats.Stats[0].URL, "/admin/orders?filter%5Btab%5D=pending") {
+	if len(stats.Stats) != 2 || stats.Stats[0].Label != "Pending" || !strings.Contains(*stats.Stats[0].URL, "/admin/orders?tab=pending") {
 		t.Errorf("the orders to ship are %+v, the first at %s", stats, *stats.Stats[0].URL)
 	}
 	halogentest.AssertWidgetHidden[shopwidgets.ShopOverview](t, client.ActingAs(&staff).Get("/admin").AssertOK())

@@ -8,7 +8,9 @@
 // moves no card.
 import type { Page } from '@playwright/test';
 
-import { cards, expect, logIn, navigation, records, test, toast } from './support';
+import { cards, expect, navigation, openDashboard, records, staff, test, toast } from './support';
+
+test.use({ storageState: staff('admin') });
 
 const sidebarLink = (page: Page, name: string) => navigation(page).getByRole('link', { name, exact: true });
 const rows = (page: Page) => records(page.getByRole('table', { name: 'Comments' }));
@@ -43,7 +45,7 @@ async function fileSpam(page: Page, name: string) {
 }
 
 test("the comments queue's tabs, remembered query and filter", async ({ page, run }) => {
-    await logIn(page);
+    await openDashboard(page);
 
     // The tabs: the first one opens, and the queues that need a moderator count their comments.
     await sidebarLink(page, 'Comments').click();
@@ -133,7 +135,6 @@ test("on a phone, the selection bar takes the toolbar's row, and selecting moves
     page,
 }) => {
     await page.setViewportSize({ width: 390, height: 844 });
-    await logIn(page);
     await page.goto('/admin/forge/comments?group=');
     // A phone shows the queue as cards.
     const queue = cards(page, 'Comments');

@@ -31,6 +31,7 @@ func TestAViewsQueryWritesBackAsTheListReadsItWithoutItsPage(t *testing.T) {
 func TestWhatTheTableDroppedStaysDroppedAndWhatTheViewChoseStaysChosen(t *testing.T) {
 	for raw, want := range map[string]string{
 		"tab=gone&group=&filter[gone]=1": "group=&filter%5B%5D=",
+		"filter[tab]=spam":               "filter%5B%5D=",
 		"sort=gone&group=gone&page=2":    "",
 		"":                               "",
 	} {

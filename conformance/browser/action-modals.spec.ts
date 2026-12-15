@@ -5,12 +5,13 @@
 // and "Schedule instead" opens its own modal over it. Closing a modal returns the focus to its trigger, and in a short
 // window a modal stays within it and scrolls. It creates drafts named for the run, as Linh Tran, the seeded admin,
 // hands one over to An Pham, the seeded author, and publishes it.
-import { cards, expect, logIn, records, test, toast } from './support';
+import { cards, expect, records, staff, test, toast } from './support';
+
+test.use({ storageState: staff('admin') });
 
 test("a draft's actions and their modals", async ({ page, run }) => {
     const title = `Handed over ${run}`;
     const row = records(page.getByRole('table', { name: 'Posts', exact: true })).filter({ hasText: title });
-    await logIn(page);
 
     await page.goto('/admin/forge/posts/create');
     await page.getByLabel('Title', { exact: true }).fill(title);
@@ -103,7 +104,6 @@ test("a draft's actions and their modals", async ({ page, run }) => {
 // all stay within reach while the page behind it is locked.
 test('a modal in a short window stays within it and scrolls to its buttons', async ({ page, run }) => {
     const title = `Short window ${run}`;
-    await logIn(page);
     await page.goto('/admin/forge/posts/create');
     await page.getByLabel('Title', { exact: true }).fill(title);
     await page.getByRole('button', { name: 'Create', exact: true }).click();
@@ -130,7 +130,6 @@ test('a modal in a short window stays within it and scrolls to its buttons', asy
 // in place among the header's children keeps its own layout.
 test("the page header's rules leave its other buttons and open confirmations alone", async ({ page, run }) => {
     const title = `Header ${run}`;
-    await logIn(page);
     await page.goto('/admin/forge/posts/create');
     await page.getByLabel('Title', { exact: true }).fill(title);
     await page.getByRole('button', { name: 'Create', exact: true }).click();
@@ -173,7 +172,6 @@ test("the page header's rules leave its other buttons and open confirmations alo
 // and stacked on a phone with the action's own on top. A confirmation's icon sits beside its heading.
 test("modals share one footer order, and a confirmation's icon sits by its heading", async ({ page, run }) => {
     const title = `Footers ${run}`;
-    await logIn(page);
     await page.goto('/admin/forge/posts/create');
     await page.getByLabel('Title', { exact: true }).fill(title);
     await page.getByRole('button', { name: 'Create', exact: true }).click();

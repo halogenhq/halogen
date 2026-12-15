@@ -5,12 +5,12 @@
 // goes through; and a delete tells the other form that the post is gone. The scenario writes a draft for the run.
 import type { Browser, Page } from '@playwright/test';
 
-import { expect, logIn, test, toast } from './support';
+import { expect, openDashboard, type Role, staff, test, toast } from './support';
 
-/** A browser of its own, logged in as the seeded staff member whose email is `email`. */
-async function staffPage(browser: Browser, email: string) {
-    const page = await (await browser.newContext()).newPage();
-    await logIn(page, email);
+/** A browser of its own, with the session of the seeded staff member who has `role`. */
+async function staffPage(browser: Browser, role: Role) {
+    const page = await (await browser.newContext({ storageState: staff(role) })).newPage();
+    await openDashboard(page);
     return page;
 }
 
@@ -31,13 +31,13 @@ async function save(page: Page, label = 'Save changes') {
 }
 
 test("another editor's save goes into the fields the user left alone", async ({ browser, run }) => {
-    const linh = await staffPage(browser, 'test@example.com');
+    const linh = await staffPage(browser, 'admin');
     await linh.goto('/admin/forge/posts/create');
     await title(linh).fill(`Live draft ${run}`);
     await linh.getByRole('button', { name: 'Create', exact: true }).click();
     await linh.waitForURL(/\/admin\/forge\/posts\/\d+\/edit(\?|$)/);
     const edit = linh.url().split('?')[0];
-    const minh = await staffPage(browser, 'editor@example.com');
+    const minh = await staffPage(browser, 'editor');
     await minh.goto(edit);
     await expect(linh.getByRole('group', { name: 'Also here' }), 'the other editor is shown').toBeVisible();
 

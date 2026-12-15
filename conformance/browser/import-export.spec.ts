@@ -8,12 +8,13 @@
 // and two read notifications.
 import type { Browser, Page } from '@playwright/test';
 
-import { audit, expect, logIn, records, test, toast } from './support';
+import { audit, expect, openDashboard, records, signIn, test, toast } from './support';
 
 async function newPage(browser: Browser, colorScheme: 'light' | 'dark' = 'light') {
     const context = await browser.newContext({ colorScheme });
     const page = await context.newPage();
-    await logIn(page);
+    await signIn(page, 'admin');
+    await openDashboard(page);
     return page;
 }
 

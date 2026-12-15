@@ -4,12 +4,12 @@
 // through the version check like any other and shows in Bao's form. The scenario writes a draft for the run.
 import type { Browser, Page } from '@playwright/test';
 
-import { expect, logIn, test, toast } from './support';
+import { expect, openDashboard, type Role, staff, test, toast } from './support';
 
-/** A browser of its own, logged in as the seeded staff member whose email is `email`. */
-async function staffPage(browser: Browser, email: string) {
-    const page = await (await browser.newContext()).newPage();
-    await logIn(page, email);
+/** A browser of its own, with the session of the seeded staff member who has `role`. */
+async function staffPage(browser: Browser, role: Role) {
+    const page = await (await browser.newContext({ storageState: staff(role) })).newPage();
+    await openDashboard(page);
     return page;
 }
 
@@ -17,7 +17,7 @@ const content = (page: Page) => page.getByRole('textbox', { name: 'Content' });
 
 /** Bao's new draft, open in his browser and in Minh's, with its edit page's URL. */
 async function coWritten(browser: Browser, title: string) {
-    const bao = await staffPage(browser, 'contributor@example.com');
+    const bao = await staffPage(browser, 'contributor');
     await bao.goto('/admin/forge/posts/create');
     await bao.getByLabel('Title', { exact: true }).fill(title);
     await content(bao).click();
@@ -26,7 +26,7 @@ async function coWritten(browser: Browser, title: string) {
     await bao.getByRole('button', { name: 'Tạo', exact: true }).click();
     await bao.waitForURL(/\/admin\/forge\/posts\/\d+\/edit(\?|$)/);
     const edit = bao.url().split('?')[0];
-    const minh = await staffPage(browser, 'editor@example.com');
+    const minh = await staffPage(browser, 'editor');
     await minh.goto(edit);
     await expect(content(minh)).toContainText('Begin small.');
     return { bao, minh, edit };
@@ -34,7 +34,7 @@ async function coWritten(browser: Browser, title: string) {
 
 /** The post's article as the editor-in-chief reads it on its View page, which shows the record as saved. */
 async function savedArticle(browser: Browser, edit: string) {
-    const linh = await staffPage(browser, 'test@example.com');
+    const linh = await staffPage(browser, 'admin');
     await linh.goto(edit.replace(/\/edit$/, ''));
     return linh.getByRole('main');
 }

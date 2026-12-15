@@ -5,7 +5,7 @@
 // polished, at 1440 px in both densities and at 390 px with touch, in both schemes. It changes nothing.
 import type { Browser, Locator, Page } from '@playwright/test';
 
-import { cards, compactDensity, expect, logIn, records, redirectsNotice, smallTargets, test } from './support';
+import { cards, compactDensity, expect, openDashboard, records, redirectsNotice, type Role, signIn, smallTargets, staff, test } from './support';
 
 /** The widths of the walk, the phone's and the tablet's with touch. */
 const WIDTHS = [
@@ -78,11 +78,12 @@ async function clusterPages(page: Page): Promise<string[]> {
 }
 
 /**
- * Every page of the panel that the staff member whose email is `email` reaches from the sidebar, the user menu, the
- * lists and the clusters.
+ * Every page of the panel that the staff member who has `role` reaches from the sidebar, the user menu, the lists and
+ * the clusters.
  */
-async function everyPage(page: Page, email: string): Promise<string[]> {
-    await logIn(page, email);
+async function everyPage(page: Page, role: Role): Promise<string[]> {
+    await signIn(page, role);
+    await openDashboard(page);
     // The page's own data, which a visit after the login rewrites, holds the member's sidebar.
     await page.reload();
     const pages = ['/admin/forge', ...(await panelPages(page))];
@@ -318,16 +319,16 @@ function layout(page: Page) {
     });
 }
 
-async function holdEveryWidth(browser: Browser, pages: string[], email: string) {
+async function holdEveryWidth(browser: Browser, pages: string[], role: Role) {
     for (const touch of [true, false]) {
         const widths = WIDTHS.filter((width) => width.touch === touch);
         const context = await browser.newContext({
             viewport: { width: widths[0].width, height: 900 },
             isMobile: touch,
             hasTouch: touch,
+            storageState: staff(role),
         });
         const walker = await context.newPage();
-        await logIn(walker, email);
         for (const url of pages) {
             await walker.setViewportSize({ width: widths[0].width, height: 900 });
             const response = await walker.goto(url);
@@ -349,26 +350,27 @@ async function holdEveryWidth(browser: Browser, pages: string[], email: string) 
 
 test('every page holds every width', async ({ browser, page }) => {
     test.setTimeout(1_800_000);
-    const pages = await everyPage(page, 'test@example.com');
+    const pages = await everyPage(page, 'admin');
     expect(pages, 'every list, form and page of the panel').toEqual(
         expect.arrayContaining(['/admin/forge/posts', '/admin/forge/posts/create', '/admin/forge/meetups', '/admin/forge/website/settings']),
     );
-    await holdEveryWidth(browser, pages, 'test@example.com');
+    await holdEveryWidth(browser, pages, 'admin');
 });
 
 // Minh Nguyen, the seeded editor, works in Vietnamese, whose labels run longer than English ones: no text clips, the
 // record's tabs scroll rather than clip, and every badge, toast and target holds.
 test('every page that the editor reaches holds every width in Vietnamese', async ({ browser, page }) => {
     test.setTimeout(1_800_000);
-    const pages = await everyPage(page, 'editor@example.com');
+    const pages = await everyPage(page, 'editor');
     expect(pages, "the editor's lists, forms and pages").toEqual(
         expect.arrayContaining(['/admin/forge/posts', '/admin/forge/posts/create', '/admin/forge/comments']),
     );
-    await holdEveryWidth(browser, pages, 'editor@example.com');
+    await holdEveryWidth(browser, pages, 'editor');
 });
 
 test('the sidebar opens over the page below 1024 px, the default lg breakpoint', async ({ page }) => {
-    await logIn(page);
+    await signIn(page, 'admin');
+    await openDashboard(page);
     const sidebar = page.getByRole('complementary', { name: 'Sidebar' });
     const toggle = page.getByRole('main').getByRole('button', { name: 'Toggle Sidebar' });
 
@@ -384,7 +386,8 @@ test('the sidebar opens over the page below 1024 px, the default lg breakpoint',
 });
 
 test("the top bar stays on screen and an issue's tools fit a phone", async ({ page }) => {
-    await logIn(page);
+    await signIn(page, 'admin');
+    await openDashboard(page);
     await page.setViewportSize({ width: 390, height: 800 });
     await page.goto('/admin/forge/posts');
     // A phone shows the posts as cards.
@@ -436,7 +439,7 @@ test("the Calendar holds a phone's width with its month, its links and its days"
 }) => {
     const context = await browser.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
     const page = await context.newPage();
-    await logIn(page);
+    await signIn(page, 'admin');
     await page.goto('/admin/forge/calendar');
     const month = new Date().toLocaleString('en-US', { month: 'long', year: 'numeric', timeZone: 'UTC' });
     const main = page.getByRole('main');
@@ -458,7 +461,7 @@ test("the Calendar holds a phone's width with its month, its links and its days"
 
 test("the comment queue's status and time sit level with each comment", async ({ page }) => {
     await page.setViewportSize({ width: 1440, height: 900 });
-    await logIn(page, 'moderator@example.com');
+    await signIn(page, 'moderator');
     await page.goto('/admin/forge/comments');
     await page.waitForLoadState('networkidle');
     const row = records(page.getByRole('table', { name: 'Comments', exact: true })).first();
@@ -477,7 +480,7 @@ test("the comment queue's status and time sit level with each comment", async ({
 // the border's whole top edge with it.
 test("a contained fieldset's legend is as wide as its text, so the border runs on beside it", async ({ page }) => {
     await page.setViewportSize({ width: 1440, height: 900 });
-    await logIn(page, 'test@example.com');
+    await signIn(page, 'admin');
     await page.goto('/admin/forge/venues/create');
     const address = page.getByRole('group', { name: 'Address', exact: true });
     const [legend, text] = await address.evaluate((fieldset) => {
@@ -503,16 +506,17 @@ const DETAILS = (['light', 'dark'] as const).flatMap((colorScheme) =>
 );
 type Variant = (typeof DETAILS)[number];
 
-async function open(browser: Browser, variant: Variant, email = 'test@example.com') {
+async function open(browser: Browser, variant: Variant, role: Role = 'admin') {
     const context = await browser.newContext({
         viewport: { width: variant.width, height: 900 },
         isMobile: variant.touch,
         hasTouch: variant.touch,
         colorScheme: variant.colorScheme,
+        storageState: staff(role),
     });
     const page = await context.newPage();
     if (variant.density === 'compact') await compactDensity(page);
-    await logIn(page, email);
+    await openDashboard(page);
     return page;
 }
 
@@ -1086,7 +1090,7 @@ test.describe("the panel's details hold (P72)", () => {
     }
 
     test("a record's tabs take the focus on Tab, move it with the arrows and visit on Enter", async ({ page }) => {
-        await logIn(page);
+        await signIn(page, 'admin');
         await page.goto('/admin/forge/posts/1/edit');
         await page.waitForLoadState('networkidle');
         const tabs = page.getByRole('main').getByRole('navigation', { name: 'Pages' });

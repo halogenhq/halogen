@@ -1,0 +1,19 @@
+{
+    "$schema": "../case.schema.json",
+    "description": "Only `tab` opens a list's tab. A `filter[tab]` is a filter that the posts table doesn't have, which the list drops, so it opens on its first tab, \"All\", with every post.",
+    "persona": "editor",
+    "steps": [
+        {
+            "request": { "method": "GET", "path": "/admin/forge/posts", "query": { "filter[tab]": "needs_review" } },
+            "response": {
+                "status": 200,
+                "component": "Halogen/Resources/Index",
+                "props": {
+                    "records": { "total": 60, "$etc": true },
+                    "query": { "tab": "all", "filters": {}, "$etc": true },
+                    "$etc": true
+                }
+            }
+        }
+    ]
+}

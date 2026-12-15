@@ -1,11 +1,8 @@
 package table
 
 import (
-	"bytes"
 	"cmp"
 	"context"
-	"encoding/json/jsontext"
-	"encoding/json/v2"
 	"errors"
 	"fmt"
 	"reflect"
@@ -22,9 +19,9 @@ import (
 	"halogenhq.dev/halogen/schema"
 )
 
-// emptyOption is the value of a select filter's choice that keeps the
+// emptyChoice is the value of a select filter's choice that keeps the
 // records without a value.
-const emptyOption = "__empty"
+const emptyChoice = "__empty"
 
 // Filter is a filter of a table, which ?filter[name]= sets, such as a
 // [TernaryFilter].
@@ -39,13 +36,13 @@ type Filter interface {
 }
 
 // filter is what every filter shares: its column, its label, from a
-// catalog or not, and the props that its renderer reads.
+// catalog or not, and whether it always shows.
 type filter struct {
 	ptr      any
 	name     string
 	label    string
 	labelKey *i18n.Label
-	props    []prop
+	alwaysOn bool
 }
 
 func (f *filter) key() string { return f.name }
@@ -66,30 +63,30 @@ func columnOf(own bool, column string) string {
 	return column
 }
 
-// prop is a prop of a filter's schema, in the order its setter set it.
-type prop struct {
-	name  string
-	value any
-}
-
-// set sets the prop name to value, in place of an earlier value.
-func (f *filter) set(name string, value any) {
-	f.props = slices.DeleteFunc(f.props, func(p prop) bool { return p.name == name })
-	f.props = append(f.props, prop{name: name, value: value})
-}
-
-// schema returns the filter's schema as its renderer component reads it.
-func (f *filter) schema(component, name, label string) (schema.Filter, error) {
-	filter := schema.Filter{Component: component, Name: name, Label: label, Props: map[string]jsontext.Value{}}
-	for _, prop := range f.props {
-		encoded, err := json.Marshal(prop.value)
-		if err != nil {
-			return filter, fmt.Errorf("the %s filter's %s: %w", name, prop.name, err)
-		}
-		filter.Props[prop.name] = encoded
+// base returns the props of the filter named name, labelled label, that
+// every built-in filter has.
+func (f *filter) base(name, label string) schema.FilterBase {
+	base := schema.FilterBase{Name: name, Label: label}
+	if f.alwaysOn {
+		base.AlwaysOn = new(true)
 	}
 
-	return filter, nil
+	return base
+}
+
+// defaultOf returns the filter value of a filter's default, or nil for a
+// filter without one.
+func defaultOf(value string) *schema.FilterValue {
+	if value == "" {
+		return nil
+	}
+
+	return &schema.FilterValue{Value: value}
+}
+
+// isSet reports whether a schema's flag is on.
+func isSet(flag *bool) bool {
+	return flag != nil && *flag
 }
 
 // TernaryFilter keeps the records whose bool column is true or false, or
@@ -98,6 +95,7 @@ func (f *filter) schema(component, name, label string) (schema.Filter, error) {
 type TernaryFilter struct {
 	filter
 
+	shown schema.TernaryFilter
 	query *bind.Callback
 	scope func(ctx context.Context, query any, value bool) (any, error)
 }
@@ -147,7 +145,7 @@ func (f *TernaryFilter) Name(name string) *TernaryFilter {
 // table's filters is always visible, each of the others shows as the user
 // adds it from an "Add filter" menu, or while it filters the list.
 func (f *TernaryFilter) AlwaysVisible() *TernaryFilter {
-	f.set("alwaysOn", true)
+	f.alwaysOn = true
 
 	return f
 }
@@ -162,21 +160,21 @@ func (f *TernaryFilter) Label[T i18n.Words](label T) *TernaryFilter {
 
 // Placeholder sets the label of the choice that keeps every record.
 func (f *TernaryFilter) Placeholder(placeholder string) *TernaryFilter {
-	f.set("placeholder", placeholder)
+	f.shown.Placeholder = &placeholder
 
 	return f
 }
 
 // TrueLabel sets the label of the choice that keeps the true records.
 func (f *TernaryFilter) TrueLabel(label string) *TernaryFilter {
-	f.set("trueLabel", label)
+	f.shown.TrueLabel = &label
 
 	return f
 }
 
 // FalseLabel sets the label of the choice that keeps the false records.
 func (f *TernaryFilter) FalseLabel(label string) *TernaryFilter {
-	f.set("falseLabel", label)
+	f.shown.FalseLabel = &label
 
 	return f
 }
@@ -184,7 +182,7 @@ func (f *TernaryFilter) FalseLabel(label string) *TernaryFilter {
 // Default keeps the records that are value while the query string sets none
 // of the table's filters, as when the list first opens.
 func (f *TernaryFilter) Default(value bool) *TernaryFilter {
-	f.set("default", ternary(value))
+	f.shown.Default = ternary(value)
 
 	return f
 }
@@ -195,6 +193,14 @@ func ternary(value bool) string {
 	}
 
 	return "0"
+}
+
+// schema returns the filter's schema, named name and labelled label.
+func (f *TernaryFilter) schema(name, label string) (schema.Filter, error) {
+	shown := f.shown
+	shown.FilterBase = f.base(name, label)
+
+	return schema.FilterOf(schema.BuiltinFilter{TernaryFilter: &shown})
 }
 
 // choice returns the choice that a ternary filter's value makes, and false
@@ -230,11 +236,11 @@ func (f *TernaryFilter) bind(probe *bind.Probe) (schema.Filter, bind.Filter, err
 	if label == "" {
 		label = field.Label()
 	}
-	filter, err := f.schema("TernaryFilter", field.Column, label)
+	filter, err := f.schema(field.Column, label)
 	bound := bind.Filter{
 		Name:    field.Column,
 		Column:  field.Column,
-		Default: defaultOf(f.props),
+		Default: defaultOf(f.shown.Default),
 		Constrain: func(_ context.Context, value schema.FilterValue) ([]bind.Constraint, error) {
 			keep, ok := choice(value)
 			switch {
@@ -255,11 +261,11 @@ func (f *TernaryFilter) bind(probe *bind.Probe) (schema.Filter, bind.Filter, err
 // bindQuery binds a ternary filter of a query of its own.
 func (f *TernaryFilter) bindQuery() (schema.Filter, bind.Filter, error) {
 	label := cmp.Or(f.label, bind.Field{Column: f.name}.Label())
-	filter, err := f.schema("TernaryFilter", f.name, label)
+	filter, err := f.schema(f.name, label)
 	scope := f.scope
 	bound := bind.Filter{
 		Name:         f.name,
-		Default:      defaultOf(f.props),
+		Default:      defaultOf(f.shown.Default),
 		Query:        f.query,
 		WithoutQuery: scope == nil,
 		Constrain: func(_ context.Context, value schema.FilterValue) ([]bind.Constraint, error) {
@@ -284,9 +290,7 @@ func (f *TernaryFilter) bindQuery() (schema.Filter, bind.Filter, error) {
 type SelectFilter struct {
 	filter
 
-	options      []string
-	multiple     bool
-	emptyOption  bool
+	shown        schema.SelectFilter
 	relationship func(probe *bind.Probe) (relationshipFilter, error)
 	// narrow and narrowed are QueryFunc's function and the records it
 	// narrows a query of.
@@ -414,7 +418,7 @@ func (f *SelectFilter) Name(name string) *SelectFilter {
 // table's filters is always visible, each of the others shows as the user
 // adds it from an "Add filter" menu, or while it filters the list.
 func (f *SelectFilter) AlwaysVisible() *SelectFilter {
-	f.set("alwaysOn", true)
+	f.alwaysOn = true
 
 	return f
 }
@@ -442,21 +446,7 @@ func (f *SelectFilter) EnumOptions[E form.Labeled](values ...E) *SelectFilter {
 
 // Options sets the options, in the order the filter shows them.
 func (f *SelectFilter) Options(options ...schema.SelectOption) *SelectFilter {
-	labels := bytes.NewBufferString("{")
-	f.options = f.options[:0]
-	for i, option := range options {
-		if i > 0 {
-			labels.WriteByte(',')
-		}
-		value, _ := json.Marshal(option.Value)
-		label, _ := json.Marshal(option.Label)
-		labels.Write(value)
-		labels.WriteByte(':')
-		labels.Write(label)
-		f.options = append(f.options, option.Value)
-	}
-	labels.WriteByte('}')
-	f.set("options", jsontext.Value(labels.Bytes()))
+	f.shown.Options = slices.Clone(options)
 
 	return f
 }
@@ -464,7 +454,7 @@ func (f *SelectFilter) Options(options ...schema.SelectOption) *SelectFilter {
 // Placeholder sets the text of the filter's select while it keeps every
 // record.
 func (f *SelectFilter) Placeholder(placeholder string) *SelectFilter {
-	f.set("placeholder", placeholder)
+	f.shown.Placeholder = &placeholder
 
 	return f
 }
@@ -472,15 +462,14 @@ func (f *SelectFilter) Placeholder(placeholder string) *SelectFilter {
 // Multiple chooses several options, and keeps the records that hold one of
 // them.
 func (f *SelectFilter) Multiple() *SelectFilter {
-	f.multiple = true
-	f.set("multiple", true)
+	f.shown.Multiple = new(true)
 
 	return f
 }
 
 // Searchable lets the user type to narrow the options.
 func (f *SelectFilter) Searchable() *SelectFilter {
-	f.set("searchable", true)
+	f.shown.Searchable = new(true)
 
 	return f
 }
@@ -488,7 +477,7 @@ func (f *SelectFilter) Searchable() *SelectFilter {
 // Preload loads a relationship's first options with the list, rather than
 // as the user types.
 func (f *SelectFilter) Preload() *SelectFilter {
-	f.set("preload", true)
+	f.shown.Preload = new(true)
 
 	return f
 }
@@ -497,31 +486,43 @@ func (f *SelectFilter) Preload() *SelectFilter {
 // the posts without an author, which the renderer labels "None" unless
 // EmptyOptionLabel says otherwise.
 func (f *SelectFilter) EmptyOption() *SelectFilter {
-	f.emptyOption = true
-	f.set("emptyOption", true)
+	f.shown.EmptyOption = new(true)
 
 	return f
 }
 
 // EmptyOptionLabel sets the label of the choice that EmptyOption adds.
 func (f *SelectFilter) EmptyOptionLabel(label string) *SelectFilter {
-	f.set("emptyOptionLabel", label)
+	f.shown.EmptyOptionLabel = &label
 
 	return f
 }
 
 // Default keeps the records that hold value, an option's value, or for a
-// multiple filter a list of them, while the query string sets none of the
-// table's filters.
+// multiple filter a slice of them, while the query string sets none of the
+// table's filters. Each value is its text, as fmt.Sprint writes it and as
+// EnumOptions writes an option's value.
 func (f *SelectFilter) Default(value any) *SelectFilter {
-	f.set("default", value)
+	list := reflect.ValueOf(value)
+	if list.Kind() != reflect.Slice && list.Kind() != reflect.Array {
+		f.shown.Default = &schema.FilterValue{Value: fmt.Sprint(value)}
+
+		return f
+	}
+	texts := make([]string, list.Len())
+	for i := range texts {
+		texts[i] = fmt.Sprint(list.Index(i).Interface())
+	}
+	f.shown.Default = &schema.FilterValue{Values: texts}
 
 	return f
 }
 
 func (f *SelectFilter) bind(probe *bind.Probe) (schema.Filter, bind.Filter, error) {
 	var problems []error
-	if f.multiple && f.emptyOption {
+	shown := f.shown
+	emptyOption := isSet(shown.EmptyOption)
+	if isSet(shown.Multiple) && emptyOption {
 		problems = append(problems, errors.New("a multiple select filter can't have an empty option"))
 	}
 	var name, label, column string
@@ -534,7 +535,7 @@ func (f *SelectFilter) bind(probe *bind.Probe) (schema.Filter, bind.Filter, erro
 		}
 		relation = found
 		name, column = found.name, found.foreignKey
-		f.set("relationship", map[string]string{"name": found.name, "titleAttribute": found.title})
+		shown.Relationship = &schema.FilterRelationship{Name: found.name, TitleAttribute: found.title}
 		label = f.label
 		if label == "" {
 			label = bind.Field{Column: found.name}.Label()
@@ -549,25 +550,29 @@ func (f *SelectFilter) bind(probe *bind.Probe) (schema.Filter, bind.Filter, erro
 		if label == "" {
 			label = field.Label()
 		}
-		if len(f.options) == 0 {
+		if len(shown.Options) == 0 {
 			problems = append(problems, fmt.Errorf("the %s select filter offers no option: call Options", name))
 		}
 	}
-	filter, err := f.schema("SelectFilter", name, label)
+	shown.FilterBase = f.base(name, label)
+	filter, err := schema.FilterOf(schema.BuiltinFilter{SelectFilter: &shown})
 	problems = append(problems, err)
-	options := f.options
+	options := make([]string, len(shown.Options))
+	for i, option := range shown.Options {
+		options[i] = option.Value
+	}
 	choices := options
-	if f.emptyOption {
-		choices = append(slices.Clone(options), emptyOption)
+	if emptyOption {
+		choices = append(slices.Clone(options), emptyChoice)
 	}
 	bound := bind.Filter{
 		Choices:  choices,
 		Name:     name,
 		Column:   columnOf(f.relationship == nil, column),
-		Default:  defaultOf(f.props),
-		Preloads: f.preloads(),
+		Default:  shown.Default,
+		Preloads: f.relationship != nil && (!isSet(shown.Searchable) || isSet(shown.Preload)),
 		Constrain: func(_ context.Context, value schema.FilterValue) ([]bind.Constraint, error) {
-			if f.emptyOption && value.Value == emptyOption {
+			if emptyOption && value.Value == emptyChoice {
 				return []bind.Constraint{{Column: column, Op: bind.ConstraintNull}}, nil
 			}
 			var values []any
@@ -603,21 +608,6 @@ func (f *SelectFilter) bind(probe *bind.Probe) (schema.Filter, bind.Filter, erro
 	return filter, bound, errors.Join(problems...)
 }
 
-// preloads reports whether the list page sends a relationship filter's
-// first options: one that isn't searchable, or that preloads them.
-func (f *SelectFilter) preloads() bool {
-	if f.relationship == nil {
-		return false
-	}
-	searchable, preload := false, false
-	for _, prop := range f.props {
-		searchable = searchable || prop.name == "searchable"
-		preload = preload || prop.name == "preload"
-	}
-
-	return !searchable || preload
-}
-
 // decode returns text as a value of a column of type t, or text itself for
 // a relationship's key, and whether it is one.
 func decode(text string, t reflect.Type) (any, bool) {
@@ -643,35 +633,4 @@ func decode(text string, t reflect.Type) (any, bool) {
 	}
 
 	return text, true
-}
-
-// defaultOf returns the filter value of a filter's default prop, if any.
-func defaultOf(props []prop) *schema.FilterValue {
-	for _, prop := range props {
-		if prop.name != "default" {
-			continue
-		}
-		switch value := prop.value.(type) {
-		case string:
-			return &schema.FilterValue{Value: value}
-		case []string:
-			return &schema.FilterValue{Values: value}
-		default:
-			encoded, err := json.Marshal(value)
-			if err != nil {
-				return nil
-			}
-			var list []any
-			if json.Unmarshal(encoded, &list) == nil {
-				texts := make([]string, len(list))
-				for i, item := range list {
-					texts[i] = fmt.Sprint(item)
-				}
-				return &schema.FilterValue{Values: texts}
-			}
-			return &schema.FilterValue{Value: fmt.Sprint(value)}
-		}
-	}
-
-	return nil
 }

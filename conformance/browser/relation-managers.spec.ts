@@ -6,7 +6,9 @@
 // then not; attaches the "Rust" tag to it and detaches it; and deletes it.
 import type { Page } from '@playwright/test';
 
-import { expect, logIn, records, test, toast } from './support';
+import { expect, records, staff, test, toast } from './support';
+
+test.use({ storageState: staff('admin') });
 
 const managers = (page: Page) => page.getByRole('region', { name: 'Related records' });
 const tab = (page: Page, name: string) => managers(page).getByRole('tab', { name });
@@ -41,8 +43,6 @@ test('relation managers on staff and posts', async ({ page, run }) => {
         await panel(page).getByRole('textbox', { name: 'Search' }).fill(run);
         await expect(rows(page)).toHaveCount(1);
     }
-
-    await logIn(page);
 
     // A writer's edit page: the first response lists the tabs, and the open tab's table loads as it shows.
     await editStaff(page, 'author@example.com');

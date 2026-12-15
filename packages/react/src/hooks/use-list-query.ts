@@ -38,7 +38,6 @@ type Options = {
     query: TableQuery;
     records: Records;
     searchCapped: boolean;
-    // The query's filters, without its tab.
     filters: Record<string, FilterValue>;
     tab: string | undefined;
     // An embedded table's namespace in its page's query string, and the page's prop that holds it.

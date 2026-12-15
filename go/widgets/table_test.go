@@ -45,7 +45,7 @@ func TestATableWidgetHandsThePanelWhatItsQueryStringReadsWhereItSetsNothing(t *t
 	defaults, err := tableDefaults(NewTableWidget[order]().
 		Columns(func(o *order) []any { return []any{&o.Number, &o.PlacedAt} }).
 		DefaultSort(func(o *order) *time.Time { return &o.PlacedAt }, table.SortDirectionAsc).
-		Filter(table.TabKey, "processing").
+		Tab("processing").
 		Filter("status", []status{"open", "paid"}).
 		PerPage(25).
 		RecordActions())
@@ -58,8 +58,8 @@ func TestATableWidgetHandsThePanelWhatItsQueryStringReadsWhereItSetsNothing(t *t
 	if defaults.Sort == nil || *defaults.Sort != (schema.SortLevel{Name: "placed_at"}) {
 		t.Errorf("the widget sorts by %v, not by placed_at from the oldest", defaults.Sort)
 	}
-	if defaults.Filters[table.TabKey].Value != "processing" || !slices.Equal(defaults.Filters["status"].Values, []string{"open", "paid"}) {
-		t.Errorf("the widget's filters are %v", defaults.Filters)
+	if defaults.Tab != "processing" || !slices.Equal(defaults.Filters["status"].Values, []string{"open", "paid"}) {
+		t.Errorf("the widget opens %q with the filters %v", defaults.Tab, defaults.Filters)
 	}
 	if defaults.PerPage != 25 || !defaults.RecordActions || defaults.WithoutPagination {
 		t.Errorf("the widget pages by %d, with record actions %t and without pagination %t", defaults.PerPage, defaults.RecordActions, defaults.WithoutPagination)

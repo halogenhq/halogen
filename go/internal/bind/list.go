@@ -75,10 +75,9 @@ type Tab struct {
 }
 
 // Callback is the type of a builder's function over the list's query: the
-// model whose query it narrows, the user it reads, and the input of a
-// filter's form that it reads, if any.
+// model whose query it narrows, and the user it reads.
 type Callback struct {
-	Model, User, Input reflect.Type
+	Model, User reflect.Type
 }
 
 // Check returns the problem of a callback of owner, such as "the mine

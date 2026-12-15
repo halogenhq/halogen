@@ -70,8 +70,8 @@ func TestTheOrdersToPackAreTheProcessingOnesOldestFirstWithTheirActions(t *testi
 	if !slices.IsSorted(placed) {
 		t.Errorf("the orders to pack were placed at %v, not oldest first", placed)
 	}
-	if toPack.Query.Filters["tab"].Value != "processing" || !toPack.Paginated {
-		t.Errorf("the orders to pack are under %+v, paginated %t", toPack.Query.Filters, toPack.Paginated)
+	if tab := toPack.Query.Tab; tab == nil || *tab != "processing" || !toPack.Paginated {
+		t.Errorf("the orders to pack are under the tab %v, paginated %t", tab, toPack.Paginated)
 	}
 	if len(toPack.RecordActions) == 0 {
 		t.Error("the orders to pack have no record actions")

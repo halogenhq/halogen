@@ -5,12 +5,12 @@
 // leaves the seeded threads as they are. Bao and Minh read the panel in Vietnamese.
 import type { Browser, Page } from '@playwright/test';
 
-import { audit, expect, logIn, test } from './support';
+import { audit, expect, openDashboard, type Role, staff, test } from './support';
 
-/** A browser of its own, logged in as the seeded staff member whose email is `email`. */
-async function staffPage(browser: Browser, email: string) {
-    const page = await (await browser.newContext()).newPage();
-    await logIn(page, email);
+/** A browser of its own, with the session of the seeded staff member who has `role`. */
+async function staffPage(browser: Browser, role: Role) {
+    const page = await (await browser.newContext({ storageState: staff(role) })).newPage();
+    await openDashboard(page);
     return page;
 }
 
@@ -23,14 +23,14 @@ async function openDiscussion(page: Page) {
 }
 
 test("a writer's message reaches his editor's open sheet without a reload", async ({ browser, run }) => {
-    const bao = await staffPage(browser, 'contributor@example.com');
+    const bao = await staffPage(browser, 'contributor');
     await bao.goto('/admin/forge/posts/create');
     await bao.getByLabel('Title', { exact: true }).fill(`Review thread ${run}`);
     await bao.getByRole('button', { name: 'Tạo', exact: true }).click();
     await bao.waitForURL(/\/admin\/forge\/posts\/\d+\/edit(\?|$)/);
     const edit = bao.url().split('?')[0];
 
-    const minh = await staffPage(browser, 'editor@example.com');
+    const minh = await staffPage(browser, 'editor');
     await minh.goto(edit);
     const minhSheet = await openDiscussion(minh);
     await expect(minhSheet.getByText('Chưa có tin nhắn nào')).toBeVisible();
@@ -66,7 +66,7 @@ test("a writer's message reaches his editor's open sheet without a reload", asyn
 });
 
 test("a message's script shows as text, and its javascript: link is dropped", async ({ browser, run }) => {
-    const bao = await staffPage(browser, 'contributor@example.com');
+    const bao = await staffPage(browser, 'contributor');
     await bao.goto('/admin/forge/posts/create');
     await bao.getByLabel('Title', { exact: true }).fill(`Hostile thread ${run}`);
     await bao.getByRole('button', { name: 'Tạo', exact: true }).click();
@@ -86,7 +86,7 @@ test("a message's script shows as text, and its javascript: link is dropped", as
 });
 
 test('the editors plan the next issue in its thread, which the seed starts', async ({ browser }) => {
-    const minh = await staffPage(browser, 'editor@example.com');
+    const minh = await staffPage(browser, 'editor');
     // The seed's next issue, #5, which is scheduled.
     await minh.goto('/admin/forge/issues/5/edit');
 

@@ -770,20 +770,6 @@ type FieldSlot struct {
 	Text *string `json:"text,omitzero"`
 }
 
-// Filter is a table filter, read from `filter[name]=value`. `component` names the renderer, for
-// example `TernaryFilter`, and the remaining keys are its props. The props beside the typed ones
-// are the filter's own: an extension point.
-type Filter struct {
-	// Component is the name of the renderer, such as `SelectFilter`.
-	Component string `json:"component"`
-	// Label is the filter's label.
-	Label string `json:"label"`
-	// Name is the filter's key in `filter[name]`.
-	Name string `json:"name"`
-	// Props holds the props beside the typed ones, the extension point's own.
-	Props map[string]jsontext.Value `json:",embed"`
-}
-
 // FilterIndicator is a chip above a list that says what a custom filter keeps, which the filter's
 // `indicators` give for its value.
 type FilterIndicator struct {

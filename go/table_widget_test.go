@@ -59,21 +59,27 @@ func TestATableWidgetsPageSizeIsOneThatItsTableOffers(t *testing.T) {
 }
 
 func TestATableWidgetsFiltersGiveWayToThoseThatItsQueryStringSets(t *testing.T) {
-	filters := map[string]schema.FilterValue{bind.TabKey: {Value: "pending"}, "status": {Value: "open"}}
+	filters := map[string]schema.FilterValue{"status": {Value: "open"}, "mine": {Value: "1"}}
 	for _, test := range []struct {
 		query string
 		want  []string
 	}{
-		{"", []string{"status", "tab"}},
-		{"page=2&sort=-created_at", []string{"status", "tab"}},
-		{"tab=approved", []string{"status"}},
-		{"filter%5Btab%5D=approved", []string{"status"}},
-		{"filter%5Bauthor%5D=3", []string{"tab"}},
+		{"", []string{"mine", "status"}},
+		{"page=2&sort=-created_at&tab=approved", []string{"mine", "status"}},
+		{"filter%5Bauthor%5D=3", nil},
 		{"tab=approved&filter%5Bauthor%5D%5B%5D=3", nil},
 	} {
 		got := slices.Sorted(maps.Keys(unaskedFilters(filters, test.query)))
 		if !slices.Equal(got, test.want) {
 			t.Errorf("?%s leaves the widget's filters %v, not %v", test.query, got, test.want)
+		}
+	}
+}
+
+func TestATableWidgetsTabGoesInTheQueryStringAsAClickOnItSendsIt(t *testing.T) {
+	for raw, want := range map[string]string{"": "tab=pending", "page=2": "page=2&tab=pending"} {
+		if got := withTab(widgetRequest(raw), "pending").URL.RawQuery; got != want {
+			t.Errorf("?%s opens the tab with ?%s, not ?%s", raw, got, want)
 		}
 	}
 }

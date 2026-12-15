@@ -6,7 +6,7 @@
 import type { Browser, Page } from '@playwright/test';
 
 import { catalog } from './backend';
-import { SECRETS, expect, freshCode, logIn, records, test, toast } from './support';
+import { appCode, expect, records, SECRETS, signIn, test, toast } from './support';
 
 const rows = (page: Page) => records(page.getByRole('table', { name: 'Comments' }));
 
@@ -34,7 +34,7 @@ async function filePending(page: Page, name: string) {
  */
 async function assignModeratorRole(browser: Browser, role: string) {
     const admin = await browser.newPage();
-    await logIn(admin);
+    await signIn(admin, 'admin');
     await admin.goto(`/admin/forge/staff?search=${encodeURIComponent('moderator@example.com')}`);
     const modal = admin.getByRole('dialog', { name: 'Change their role' });
     const change = async () => {
@@ -52,7 +52,7 @@ async function assignModeratorRole(browser: Browser, role: string) {
     const confirm = admin.getByRole('heading', { name: "Confirm it's you" });
     await changed.or(confirm).first().waitFor();
     if (await confirm.isVisible()) {
-        await admin.getByLabel('Code', { exact: true }).fill(await freshCode(admin, SECRETS['test@example.com']));
+        await admin.getByLabel('Code', { exact: true }).fill(appCode(admin, SECRETS['test@example.com']));
         await admin.waitForURL((url) => url.pathname === '/admin/forge/staff');
         await change();
     }
@@ -69,7 +69,7 @@ test("a moderator's approval shows at once, and rolls back with a toast when the
     // The browser reports the run's 403, which the scenario causes.
     errors.allow(/403/);
     const reader = `Optimistic reader ${run}`;
-    await logIn(page, 'moderator@example.com');
+    await signIn(page, 'moderator');
     await filePending(page, reader);
     await page.goto(`/admin/forge/comments?tab=pending&search=${encodeURIComponent(run)}`);
     const row = rows(page).filter({ hasText: reader });

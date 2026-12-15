@@ -3,7 +3,9 @@
 // tooltip, which a tap opens on a touch screen. It changes nothing.
 import type { Locator } from '@playwright/test';
 
-import { columnIndex, expect, logIn, records, test } from './support';
+import { columnIndex, expect, records, staff, test } from './support';
+
+test.use({ storageState: staff('admin') });
 
 async function cells(table: Locator, header: string) {
     const index = await columnIndex(table, header);
@@ -15,7 +17,6 @@ async function cells(table: Locator, header: string) {
 const firstLine = async (cell: Locator) => (await cell.innerText()).split('\n')[0].trim();
 
 test("a screen reader hears each post row's link by the post's title", async ({ page }) => {
-    await logIn(page);
     await page.goto('/admin/forge/posts');
     const posts = page.getByRole('table', { name: 'Posts', exact: true });
     await records(posts).first().waitFor();
@@ -40,7 +41,6 @@ test("a screen reader hears each post row's link by the post's title", async ({ 
 });
 
 test("the meetups' Agenda shows a check or a cross", async ({ page }) => {
-    await logIn(page);
     await page.goto('/admin/forge/meetups');
     const meetups = page.getByRole('table', { name: 'Meetups', exact: true });
     await records(meetups).first().waitFor();
@@ -58,7 +58,6 @@ test("a tap opens the Staff list's Fees tooltip on a touch screen", async ({ bro
     // A tablet, wide enough for the list's table, whose headers hold the help buttons that a phone's cards leave out.
     const context = await browser.newContext({ hasTouch: true, isMobile: true, viewport: { width: 834, height: 1112 } });
     const page = await context.newPage();
-    await logIn(page);
     await page.goto('/admin/forge/staff');
     const tip = 'What the magazine paid for their posts';
     const help = page.getByRole('columnheader').getByRole('button', { name: tip, exact: true });

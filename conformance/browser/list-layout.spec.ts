@@ -6,14 +6,15 @@
 // changes no data.
 import type { Locator } from '@playwright/test';
 
-import { expect, logIn, test } from './support';
+import { expect, staff, test } from './support';
+
+test.use({ storageState: staff('admin') });
 
 function style(locator: Locator, property: string) {
     return locator.evaluate((element, name) => getComputedStyle(element).getPropertyValue(name), property);
 }
 
 test("a list's headers and rows", async ({ page }) => {
-    await logIn(page);
     await page.goto('/admin/forge/categories');
     // The list settles first, so that nothing redraws a header while it is measured.
     await page.waitForLoadState('networkidle');
@@ -55,7 +56,6 @@ test("a list's headers and rows", async ({ page }) => {
 
 test('a cut title and the column manager', async ({ page }) => {
     await page.setViewportSize({ width: 768, height: 900 });
-    await logIn(page);
     await page.goto('/admin/forge/posts');
     const overflow = await page
         .getByRole('table')
@@ -82,7 +82,6 @@ test.describe('on a phone', () => {
     test.use({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
 
     test("a phone's cards", async ({ page }) => {
-        await logIn(page);
         await page.goto('/admin/forge/comments');
         // The queue groups its comments by day, a list for each.
         const card = page.getByRole('tabpanel').getByRole('listitem').first();
@@ -111,7 +110,6 @@ test.describe('on a phone', () => {
 });
 
 test("the import's selects line up", async ({ page }) => {
-    await logIn(page);
     await page.goto('/admin/forge/posts');
     await page.getByRole('button', { name: /^Import/ }).click();
     const dialog = page.getByRole('dialog');

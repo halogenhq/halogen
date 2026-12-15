@@ -28,6 +28,8 @@ A table's URL carries its search, sort, filters, group, tab and pagination. The 
 
 Browsers percent-encode the brackets. A request can use their encoded spelling without changing their meaning.
 
+Only `tab` opens a tab. Under `filter`, `tab` is a filter's name like any other, which a table without a filter of that name drops.
+
 Sort reads at most five levels. Filters nest at most 16 levels and take at most 1000 values. A query builder accepts at most 100 rules and nesting five levels deep. These parser limits also apply to bracketed input; an arbitrary JSON object isn't a way around them.
 
 ## Clearing defaults
@@ -38,7 +40,7 @@ Tables embedded in a page namespace their state. An items relation manager uses 
 
 ## Returned state
 
-Every `TableQuery` contains `search`, `searchColumns`, `sort`, `group`, `page`, `cursor`, `perPage` and `filters`. Nullable scalar props stay present even when unused. The tab lives under `filters.tab`.
+Every `TableQuery` contains `search`, `searchColumns`, `sort`, `group`, `page`, `cursor`, `perPage`, `filters` and `tab`. Nullable scalar props stay present even when unused. `filters` holds the filters' values alone, by filter name. `tab` names the open tab: the one the URL asks for, or else the table's default tab or its first, and `null` for a table without tabs.
 
 ```json
 {
@@ -49,7 +51,8 @@ Every `TableQuery` contains `search`, `searchColumns`, `sort`, `group`, `page`, 
   "page": 1,
   "cursor": null,
   "perPage": 25,
-  "filters": { "status": ["pending", "processing"], "tab": "pending" }
+  "filters": { "status": ["pending", "processing"] },
+  "tab": "pending"
 }
 ```
 

@@ -6,6 +6,7 @@ import {
     searchesServer,
     toList,
     VIRTUALIZE_THRESHOLD,
+    type FilterOf,
     type FilterOption,
 } from '@halogenhq/core/filters';
 import { http } from '@inertiajs/react';
@@ -43,7 +44,7 @@ export function FilterCombobox({
     optionsUrl,
     labelId,
     options,
-}: FilterProps & { options: FilterOption[] }) {
+}: FilterProps<FilterOf<'SelectFilter'>> & { options: FilterOption[] }) {
     const t = useTranslator();
     const announcement = useListAnnouncement();
     const multiple = filter.multiple === true;

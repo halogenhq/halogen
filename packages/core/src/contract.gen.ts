@@ -5036,7 +5036,7 @@ export interface TableQuery {
      */
     cursor: string | null;
     /**
-     * The filters' values, by filter name, and the open tab under `tab`.
+     * The filters' values, by filter name.
      */
     filters: {
         [k: string]: FilterValue;
@@ -5070,6 +5070,11 @@ export interface TableQuery {
      * records that the ones before it order alike.
      */
     sort: SortLevel[];
+    /**
+     * The open tab, `?tab=..`: one of the table's tabs, or else its default tab or its first; `null`
+     * for a table without tabs.
+     */
+    tab: string | null;
 }
 /**
  * A table's query string as its brackets read: `?search=ann&sort=-name,email&group=role&filter[verified]=1&filter[status][]=draft&tab=mine&page=2`. An empty `filter[]` clears the filters, so that their defaults don't apply. A key that a relation manager's name prefixes, `posts[search]=ann`, is that manager's table's, under its namespace. The server ignores an empty value and a key it doesn't know.
@@ -8143,6 +8148,158 @@ export type OneTimeCodeInput = FieldBase & {
     submitOnCompletion?: boolean;
 };
 /**
+ * A filter that Halogen ships, with typed props. The renderer tells built-ins apart by their
+ * `component`.
+ *
+ * This interface was referenced by `HalogenContractV1Schema`'s JSON-Schema
+ * via the `definition` "BuiltinFilter".
+ */
+export type BuiltinFilter =
+    | (TernaryFilter & {
+          component: 'TernaryFilter';
+      })
+    | (TrashedFilter & {
+          component: 'TrashedFilter';
+      })
+    | (SelectFilter & {
+          component: 'SelectFilter';
+      })
+    | (QueryFilter & {
+          component: 'QueryFilter';
+      })
+    | (QueryBuilder & {
+          component: 'QueryBuilder';
+      })
+    | (DateFilter & {
+          component: 'DateFilter';
+      });
+/**
+ * A filter of three choices: the records whose column is true, or holds a value, those whose column
+ * is false, or holds none, and all of them, `filter[name]=1`, `0` or nothing.
+ *
+ * This interface was referenced by `HalogenContractV1Schema`'s JSON-Schema
+ * via the `definition` "TernaryFilter".
+ */
+export type TernaryFilter = FilterBase & {
+    /**
+     * The choice that the list keeps while its query string sets none of the table's filters,
+     * `1` for true and `0` for false.
+     */
+    default?: '1' | '0';
+    /**
+     * The label of the choice that keeps the false records. It defaults to "No".
+     */
+    falseLabel?: string;
+    /**
+     * The label of the choice that keeps every record. It defaults to "All".
+     */
+    placeholder?: string;
+    /**
+     * The label of the choice that keeps the true records. It defaults to "Yes".
+     */
+    trueLabel?: string;
+};
+/**
+ * The filter of a soft-deleting resource's trash: the list without its deleted records, with them,
+ * `filter[name]=1`, or only them, `0`.
+ *
+ * This interface was referenced by `HalogenContractV1Schema`'s JSON-Schema
+ * via the `definition` "TrashedFilter".
+ */
+export type TrashedFilter = FilterBase & {};
+/**
+ * A filter of the records whose column holds the chosen option, or one of the chosen options, or
+ * that relate the chosen record, `filter[name]=value` or `filter[name][]=value`.
+ *
+ * This interface was referenced by `HalogenContractV1Schema`'s JSON-Schema
+ * via the `definition` "SelectFilter".
+ */
+export type SelectFilter = FilterBase & {
+    /**
+     * The option that the list keeps while its query string sets none of the table's filters, or a
+     * `multiple` filter's options.
+     */
+    default?: string | string[];
+    /**
+     * Whether the filter offers a choice that keeps the records without a value, `filter[name]=__empty`.
+     */
+    emptyOption?: boolean;
+    /**
+     * The label of the choice that `emptyOption` adds. It defaults to "None".
+     */
+    emptyOptionLabel?: string;
+    /**
+     * Whether the user chooses several options, which keep the records that hold one of them.
+     */
+    multiple?: boolean;
+    /**
+     * The options, labels keyed by value, in the order the filter shows them. A relationship filter
+     * without them searches the related records as the user types.
+     */
+    options?: {
+        [k: string]: string;
+    };
+    /**
+     * The text of the filter's select while it keeps every record.
+     */
+    placeholder?: string;
+    /**
+     * Whether a relationship filter's first options load with the list, rather than as the user
+     * types.
+     */
+    preload?: boolean;
+    /**
+     * The belongs-to relationship whose related record the filter chooses.
+     */
+    relationship?: FilterRelationship;
+    /**
+     * Whether the user types to narrow the options.
+     */
+    searchable?: boolean;
+};
+/**
+ * A filter of a query of its own: a checkbox, or a toggle, that keeps the records of its query while
+ * `filter[name]=1`, or with `form`, the values of a form of its own, `filter[name][field]=value`,
+ * which its fields' rules validate.
+ *
+ * This interface was referenced by `HalogenContractV1Schema`'s JSON-Schema
+ * via the `definition` "QueryFilter".
+ */
+export type QueryFilter = FilterBase & {
+    /**
+     * Whether the filter is on while the list's query string sets none of the table's filters.
+     */
+    default?: '1';
+    /**
+     * The form whose values the filter takes, in place of a checkbox.
+     */
+    form?: Form;
+    /**
+     * Whether the filter shows a toggle rather than a checkbox.
+     */
+    toggle?: boolean;
+};
+/**
+ * A filter of the records that a tree of rules keeps, each over one of its constraints.
+ *
+ * This interface was referenced by `HalogenContractV1Schema`'s JSON-Schema
+ * via the `definition` "QueryBuilder".
+ */
+export type QueryBuilder = FilterBase & QueryBuilderProps;
+/**
+ * A filter of the records whose date or instant column falls in a range of days,
+ * `filter[name]=from..until`, either end of which may be open, or with `hasTime`, of minutes.
+ *
+ * This interface was referenced by `HalogenContractV1Schema`'s JSON-Schema
+ * via the `definition` "DateFilter".
+ */
+export type DateFilter = FilterBase & {
+    /**
+     * Whether either end takes a time of day, to the minute, beside its day.
+     */
+    hasTime?: boolean;
+};
+/**
  * The place a column takes on a record's card, which shows the few values that tell records apart,
  * so that a phone shows five to seven of them at once.
  *
@@ -8620,6 +8777,14 @@ export type FieldSlot =
     | {
           type: 'characterCount';
       };
+/**
+ * A table filter, read from `filter[name]=value`: a built-in, by its `component`, a host's filter, or a
+ * plugin's filter, the open branch.
+ *
+ * This interface was referenced by `HalogenContractV1Schema`'s JSON-Schema
+ * via the `definition` "Filter".
+ */
+export type Filter = BuiltinFilter | CustomFilter | OpenFilter;
 /**
  * A part of a table's filters form, which lays out the filters it names.
  *
@@ -10633,6 +10798,75 @@ export interface Summarizer {
     locale?: string;
 }
 /**
+ * The props every built-in filter has.
+ *
+ * This interface was referenced by `HalogenContractV1Schema`'s JSON-Schema
+ * via the `definition` "FilterBase".
+ */
+export interface FilterBase {
+    /**
+     * Whether the filter shows whatever the user chose, which `always_visible` sets. Once one of a
+     * table's filters does, each of the others shows as the user adds it, or while it filters the list.
+     */
+    alwaysOn?: boolean;
+    /**
+     * The filter's label.
+     */
+    label: string;
+    /**
+     * The filter's key in `filter[name]`.
+     */
+    name: string;
+}
+/**
+ * The belongs-to relationship of a `SelectFilter`, whose related records it offers.
+ *
+ * This interface was referenced by `HalogenContractV1Schema`'s JSON-Schema
+ * via the `definition` "FilterRelationship".
+ */
+export interface FilterRelationship {
+    /**
+     * The relationship's name, which the options endpoint reads.
+     */
+    name: string;
+    /**
+     * The related model's column that labels each option.
+     */
+    titleAttribute: string;
+}
+/**
+ * The create and edit form of a resource.
+ *
+ * This interface was referenced by `HalogenContractV1Schema`'s JSON-Schema
+ * via the `definition` "Form".
+ */
+export interface Form {
+    /**
+     * The columns that the form lays its components out in. Each spans all of them unless it sets
+     * its `columnSpan`.
+     */
+    columns: ResponsiveCount;
+    /**
+     * The form's fields, entries and layouts, in order.
+     */
+    components: Component[];
+    /**
+     * Whether the record can't be saved as it stands, as a resource's `form_locked` or the form's
+     * `disabled_when` decides. The renderer then offers no Save and no save shortcut, since the
+     * server refuses the save with a `409`.
+     */
+    locked?: boolean;
+    /**
+     * How wide the form is at most. Without it, the form fills the page's content width.
+     */
+    maxWidth?: Width;
+    /**
+     * Whether the form lists the headings of its sections that show above them, as links that
+     * jump to each one.
+     */
+    tableOfContents?: boolean;
+}
+/**
  * What a column's closures, such as `tooltip_with` or an editable column's `disabled_with`, give one
  * record's cell. The list's row carries it under `CELL_STATES`, and it wins over the column's own
  * props.
@@ -11040,38 +11274,6 @@ export interface Dashboard {
     widgets: Widget[];
 }
 /**
- * The create and edit form of a resource.
- *
- * This interface was referenced by `HalogenContractV1Schema`'s JSON-Schema
- * via the `definition` "Form".
- */
-export interface Form {
-    /**
-     * The columns that the form lays its components out in. Each spans all of them unless it sets
-     * its `columnSpan`.
-     */
-    columns: ResponsiveCount;
-    /**
-     * The form's fields, entries and layouts, in order.
-     */
-    components: Component[];
-    /**
-     * Whether the record can't be saved as it stands, as a resource's `form_locked` or the form's
-     * `disabled_when` decides. The renderer then offers no Save and no save shortcut, since the
-     * server refuses the save with a `409`.
-     */
-    locked?: boolean;
-    /**
-     * How wide the form is at most. Without it, the form fills the page's content width.
-     */
-    maxWidth?: Width;
-    /**
-     * Whether the form lists the headings of its sections that show above them, as links that
-     * jump to each one.
-     */
-    tableOfContents?: boolean;
-}
-/**
  * A widget of the dashboard, or of the header or footer of a resource's page. Its data is the
  * page prop `widget:{name}`, which loads right after the page, in a group of its own, unless the
  * widget is eager.
@@ -11228,17 +11430,22 @@ export interface FieldPatch {
     required?: boolean;
 }
 /**
- * A table filter, read from `filter[name]=value`. `component` names the renderer, for example
- * `TernaryFilter`, and the remaining keys are its props. The props beside the typed ones are the filter's own: an extension point.
+ * A plugin's table filter, which its renderer package registers under its `component`: the props that every filter has, typed, and its own beside them, the extension point of the filter union. Its name is none of the built-ins', and it has no `custom` key.
  *
  * This interface was referenced by `HalogenContractV1Schema`'s JSON-Schema
- * via the `definition` "Filter".
+ * via the `definition` "OpenFilter".
  */
-export interface Filter {
+export interface OpenFilter {
     /**
-     * The name of the renderer, such as `SelectFilter`.
+     * Whether the filter shows whatever the user chose, which `always_visible` sets. Once one of a
+     * table's filters does, each of the others shows as the user adds it, or while it filters the list.
+     */
+    alwaysOn?: boolean;
+    /**
+     * The name that the plugin registers the filter under.
      */
     component: string;
+    custom?: never;
     /**
      * The filter's label.
      */

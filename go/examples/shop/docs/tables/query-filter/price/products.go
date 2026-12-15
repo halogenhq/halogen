@@ -26,15 +26,14 @@ type PriceRange struct {
 func ProductsTable(p *models.Product) *table.Table {
 	return table.New(table.NewTextColumn(&p.Name).Searchable()).
 		Filters(
-			table.NewQueryFilter("price").
+			table.NewFormQueryFilter("price", func(r *PriceRange) *form.Form {
+				return form.New(
+					form.NewTextInput(&r.Min).Label("From").Prefix("$").MinValue(0),
+					form.NewTextInput(&r.Max).Label("To").Prefix("$").MinValue(0),
+				).Columns(2)
+			}).
 				Label("Price").
-				Schema(func(r *PriceRange) *form.Form {
-					return form.New(
-						form.NewTextInput(&r.Min).Label("From").Prefix("$").MinValue(0),
-						form.NewTextInput(&r.Max).Label("To").Prefix("$").MinValue(0),
-					).Columns(2)
-				}).
-				QueryWithFunc(price).
+				QueryFunc(price).
 				IndicatorsFunc(func(r *PriceRange) []*table.Indicator {
 					var chips []*table.Indicator
 					if r.Min != nil {

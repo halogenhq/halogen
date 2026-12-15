@@ -4,7 +4,9 @@
 // ends and opens the calendar from either (UX-018). It changes no data.
 import type { Locator } from '@playwright/test';
 
-import { expect, logIn, test } from './support';
+import { expect, openDashboard, staff, test } from './support';
+
+test.use({ storageState: staff('admin') });
 
 async function box(locator: Locator) {
     const found = await locator.boundingBox();
@@ -13,7 +15,7 @@ async function box(locator: Locator) {
 }
 
 test("the calendar's month is seven equal columns", async ({ page }) => {
-    await logIn(page);
+    await openDashboard(page);
     await page
         .getByRole('form', { name: 'Filters' })
         .getByRole('button', { name: /^Choose a date for/ })
@@ -44,7 +46,7 @@ test("the calendar's month is seven equal columns", async ({ page }) => {
 });
 
 test("the dates' rings and ranges", async ({ page }) => {
-    await logIn(page);
+    await openDashboard(page);
     const filters = page.getByRole('form', { name: 'Filters' });
     await filters.getByRole('textbox', { name: 'From' }).fill('12/01/2026');
     await filters.getByRole('button', { name: 'Apply' }).click();
@@ -71,7 +73,6 @@ test("the dates' rings and ranges", async ({ page }) => {
 });
 
 test("the date filter's ends", async ({ page }) => {
-    await logIn(page);
     await page.goto('/admin/forge/comments');
     await page.getByRole('button', { name: /^Filters/ }).click();
     const received = page.getByRole('group', { name: 'Received' });

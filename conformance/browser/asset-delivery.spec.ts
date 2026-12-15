@@ -5,7 +5,9 @@
 // panel's own React and Inertia router. It changes nothing on the server.
 import type { Page, Response } from '@playwright/test';
 
-import { expect, logIn, test } from './support';
+import { expect, openDashboard, staff, test } from './support';
+
+test.use({ storageState: staff('admin') });
 
 /** The renderers that React DOM registers with React's DevTools hook, which the test installs before the page loads. */
 declare global {
@@ -40,7 +42,7 @@ async function expectCompressedAndImmutable(responses: Response[]): Promise<void
  * the chunks.
  */
 async function calendarScripts(page: Page, renderer: string): Promise<URL[]> {
-    await logIn(page);
+    await openDashboard(page);
     await page.waitForLoadState('networkidle');
     const responses = bundle(page, renderer);
     await page.goto('/admin/forge/calendar');
@@ -54,7 +56,7 @@ const entries = (scripts: URL[], renderer: string) =>
     scripts.filter((url) => new RegExp(`^/vendor/halogen-${renderer}/(app|runtime/[\\w-]+)\\.js$`).test(url.pathname));
 
 test("the bundle's delivery", async ({ page, renderer }) => {
-    await logIn(page);
+    await openDashboard(page);
     const responses = bundle(page, renderer);
 
     // The search field, the column and filter menus, the sidebar's toggle and the user menu show their icons, each a

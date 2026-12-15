@@ -4,7 +4,9 @@
 // It files three pending comments from readers named for the run, approves one and marks the others as spam.
 import type { Page, Request } from "@playwright/test";
 
-import { expect, logIn, records, test, toast } from "./support";
+import { expect, records, staff, test, toast } from "./support";
+
+test.use({ storageState: staff("admin") });
 
 /** Files a pending comment from `name` on a seeded post. */
 async function filePending(page: Page, name: string) {
@@ -45,7 +47,6 @@ test("the pending comments are moderated from the dashboard without reloading it
   const [first, ...others] = ["one", "two", "three"].map(
     (reader) => `Dashboard reader ${run} ${reader}`,
   );
-  await logIn(page);
   for (const reader of [first, ...others]) await filePending(page, reader);
   await page.goto("/admin/forge");
   const widget = page.getByRole("region", { name: "Pending comments" });

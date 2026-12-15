@@ -109,6 +109,7 @@ describe('a right-to-left page', () => {
             cursor: null,
             perPage: 1,
             filters: {},
+            tab: null,
         };
         const link = (page: number | null) => ({
             url: null,

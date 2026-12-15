@@ -419,7 +419,7 @@ func scenePart(key string, value jsontext.Value) (CorpusPart, error) {
 		query := map[string]jsontext.Value{
 			"search": jsontext.Value("null"), "searchColumns": jsontext.Value("{}"), "sort": jsontext.Value("[]"),
 			"group": jsontext.Value("null"), "page": jsontext.Value("1"), "cursor": jsontext.Value("null"),
-			"perPage": jsontext.Value("10"), "filters": jsontext.Value("{}"),
+			"perPage": jsontext.Value("10"), "filters": jsontext.Value("{}"), "tab": jsontext.Value("null"),
 		}
 		var shown map[string]jsontext.Value
 		if err := json.Unmarshal(value, &shown); err != nil {

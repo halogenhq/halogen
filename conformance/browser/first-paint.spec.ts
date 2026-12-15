@@ -6,7 +6,9 @@
 // that a slow visit leaves; and the subscribers' table frame, whose readers arrive after the page.
 import type { Locator, Page, Request, Route } from '@playwright/test';
 
-import { expect, logIn, navigation, records, test } from './support';
+import { expect, navigation, openDashboard, records, staff, test } from './support';
+
+test.use({ storageState: staff('admin') });
 
 /** Holds the requests that `url` matches until the returned function releases them, as a throttled network would. */
 async function hold(page: Page, url: string | RegExp) {
@@ -20,7 +22,7 @@ async function hold(page: Page, url: string | RegExp) {
 }
 
 test('a cold load of the posts list paints the shell before the bundle runs', async ({ page, renderer }) => {
-    await logIn(page);
+    await openDashboard(page);
     const release = await hold(page, new RegExp(`/vendor/halogen-${renderer}/app\\.js`));
     await page.goto('/admin/forge/posts', { waitUntil: 'commit' });
 
@@ -41,7 +43,7 @@ test("a cold load of the posts list fetches the list's chunk while the bundle is
     page,
     renderer,
 }) => {
-    await logIn(page);
+    await openDashboard(page);
     const release = await hold(page, new RegExp(`/vendor/halogen-${renderer}/app\\.js`));
     const chunk = page.waitForRequest(new RegExp(`/vendor/halogen-${renderer}/assets/Index-[^/?]+\\.js$`));
     await page.goto('/admin/forge/posts', { waitUntil: 'commit' });
@@ -56,7 +58,7 @@ test("a cold load of the posts list fetches the list's chunk while the bundle is
 });
 
 test('New post paints the empty form before the create page arrives', async ({ page, renderer }) => {
-    await logIn(page);
+    await openDashboard(page);
     const reloads: Request[] = [];
     let reloading!: () => void;
     const reloadHeld = new Promise<void>((resolve) => (reloading = resolve));
@@ -111,7 +113,6 @@ function busyAncestors(content: Locator) {
 }
 
 test('a slow visit to another page shows a skeleton in its place until it lands', async ({ page }) => {
-    await logIn(page);
     await page.goto('/admin/forge/posts');
     await page.getByRole('table', { name: 'Posts', exact: true }).waitFor();
     const release = await hold(page, /\/admin\/forge\/categories$/);
@@ -132,7 +133,7 @@ test('a slow visit to another page shows a skeleton in its place until it lands'
 });
 
 test("the subscribers' table paints its frame before its readers arrive", async ({ page }) => {
-    await logIn(page);
+    await openDashboard(page);
     let release!: () => void;
     const released = new Promise<void>((resolve) => (release = resolve));
     await page.route(/\/admin\/forge\/subscribers(\?.*)?$/, async (route: Route) => {

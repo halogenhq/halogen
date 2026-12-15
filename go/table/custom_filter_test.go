@@ -22,9 +22,9 @@ type near struct {
 func TestACustomFilterNarrowsTheListByTheInputItsComponentWrites(t *testing.T) {
 	var narrowed []near
 	bound, err := bindTable(t, func(*story) *table.Table {
-		return table.New().Filters(table.NewCustomFilter("near", "VenueRadius").Label("Near a venue").AlwaysVisible().
+		return table.New().Filters(table.NewCustomFilter[near]("near", "VenueRadius").Label("Near a venue").AlwaysVisible().
 			Props(map[string]int{"zoom": 11}).
-			QueryWithFunc(func(query *model.Builder[story], _ *staff, input *near) *model.Builder[story] {
+			QueryFunc(func(query *model.Builder[story], _ *staff, input *near) *model.Builder[story] {
 				narrowed = append(narrowed, *input)
 				return query
 			}).
@@ -75,7 +75,7 @@ func TestACustomFilterNarrowsTheListByTheInputItsComponentWrites(t *testing.T) {
 	}
 
 	if _, err := bindTable(t, func(*story) *table.Table {
-		return table.New().Filters(table.NewCustomFilter("near", "VenueRadius"))
+		return table.New().Filters(table.NewCustomFilter[near]("near", "VenueRadius"))
 	}); err == nil {
 		t.Error("a custom filter without a query binds")
 	}

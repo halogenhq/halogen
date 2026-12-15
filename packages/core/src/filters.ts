@@ -1,26 +1,43 @@
 import { isObject, sameJson } from './json';
 import { dateRange } from './date-filter';
 import type { Translator } from './i18n';
-import type { CustomFilter, Filter, FilterValue, FiltersFormComponent, FiltersLayout, Table } from './contract.gen';
+import type {
+    BuiltinFilter,
+    CustomFilter,
+    Filter,
+    FilterValue,
+    FiltersFormComponent,
+    FiltersLayout,
+    SelectFilter,
+    Table,
+} from './contract.gen';
 
-/** The filters that Halogen draws itself, whose names no host's component takes. */
-const builtinFilters = new Set([
-    'TernaryFilter',
-    'TrashedFilter',
-    'SelectFilter',
-    'QueryFilter',
-    'QueryBuilder',
-    'DateFilter',
-]);
+/** The built-in filter whose `component` is `C`, with the props that its `component` types. */
+export type FilterOf<C extends BuiltinFilter['component']> = Extract<BuiltinFilter, { component: C }>;
+
+/** The filters that Halogen draws itself, whose names no host's or plugin's filter takes. */
+const builtinFilters: Record<BuiltinFilter['component'], true> = {
+    TernaryFilter: true,
+    TrashedFilter: true,
+    SelectFilter: true,
+    QueryFilter: true,
+    QueryBuilder: true,
+    DateFilter: true,
+};
 
 /** Whether `name` is one of the filters that Halogen draws itself. */
-export function isBuiltinFilter(name: string): boolean {
-    return builtinFilters.has(name);
+export function isBuiltinFilterName(name: string): name is BuiltinFilter['component'] {
+    return Object.hasOwn(builtinFilters, name);
+}
+
+/** Whether `filter` is one that Halogen draws itself, whose props narrow once its `component` is known. */
+export function isBuiltinFilter(filter: Filter): filter is BuiltinFilter {
+    return isBuiltinFilterName(filter.component);
 }
 
 /** A filter whose control a component of the host's asset module renders (`halogen::custom::CustomFilter`). */
-export function isCustomFilter(filter: Filter): filter is Filter & CustomFilter {
-    return !isBuiltinFilter(filter.component) && filter.custom === 'filter';
+export function isCustomFilter(filter: Filter): filter is CustomFilter {
+    return !isBuiltinFilter(filter) && filter.custom === 'filter';
 }
 
 /** A choice of a select or ternary filter. */
@@ -126,16 +143,21 @@ export function filterParams(key: string, value: FilterValue): [string, string][
     return Object.entries(value).flatMap(([field, item]) => filterParams(`${key}[${field}]`, item));
 }
 
-/** A filter prop that the server sends as a string, such as `placeholder`. */
-export function stringProp(filter: Filter, key: string): string | undefined {
-    const value = filter[key];
-    return typeof value === 'string' ? value : undefined;
-}
-
-/** The label of a filter's choice that doesn't filter: a trashed filter's "Without deleted records", or its `placeholder`, or "All". */
+/**
+ * The label of a filter's choice that doesn't filter: a trashed filter's "Without deleted records", or a ternary or
+ * select filter's `placeholder`, or "All".
+ */
 export function placeholder(filter: Filter, t: Translator): string {
-    if (filter.component === 'TrashedFilter') return t('table.filters.trashed.without');
-    return stringProp(filter, 'placeholder') ?? t('table.filters.all');
+    if (!isBuiltinFilter(filter)) return t('table.filters.all');
+    switch (filter.component) {
+        case 'TrashedFilter':
+            return t('table.filters.trashed.without');
+        case 'TernaryFilter':
+        case 'SelectFilter':
+            return filter.placeholder ?? t('table.filters.all');
+        default:
+            return t('table.filters.all');
+    }
 }
 
 /**
@@ -177,7 +199,7 @@ export function toList(value: FilterValue | undefined): string[] {
  * Whether a relationship filter searches the related records on the server: one whose options the page doesn't carry,
  * or a `searchable` one, whose preloaded options are only its first choices.
  */
-export function searchesServer(filter: Filter): boolean {
+export function searchesServer(filter: SelectFilter): boolean {
     return filter.relationship !== undefined && (filter.options === undefined || filter.searchable === true);
 }
 
@@ -185,18 +207,17 @@ export function searchesServer(filter: Filter): boolean {
  * A select filter's options that the page carries, which the server sends as labels keyed by value, after the choice
  * that keeps the records without a value when the filter has one.
  */
-export function selectOptions(filter: Filter, t: Translator): FilterOption[] {
+export function selectOptions(filter: SelectFilter, t: Translator): FilterOption[] {
     const empty =
         filter.emptyOption === true
-            ? [{ value: EMPTY_OPTION, label: stringProp(filter, 'emptyOptionLabel') ?? t('table.filters.none') }]
+            ? [{ value: EMPTY_OPTION, label: filter.emptyOptionLabel ?? t('table.filters.none') }]
             : [];
-    const options = filter.options;
-    if (!isObject(options)) return empty;
-    return [...empty, ...Object.entries(options).map(([value, label]) => ({ value, label: String(label) }))];
+    const options = Object.entries(filter.options ?? {}).map(([value, label]) => ({ value, label }));
+    return [...empty, ...options];
 }
 
-/** A ternary filter's choices but the one that doesn't filter. */
-export function ternaryOptions(filter: Filter, t: Translator): FilterOption[] {
+/** A ternary or trashed filter's choices but the one that doesn't filter. */
+export function ternaryOptions(filter: FilterOf<'TernaryFilter' | 'TrashedFilter'>, t: Translator): FilterOption[] {
     if (filter.component === 'TrashedFilter') {
         return [
             { value: '1', label: t('table.filters.trashed.with') },
@@ -204,8 +225,8 @@ export function ternaryOptions(filter: Filter, t: Translator): FilterOption[] {
         ];
     }
     return [
-        { value: '1', label: stringProp(filter, 'trueLabel') ?? t('values.true') },
-        { value: '0', label: stringProp(filter, 'falseLabel') ?? t('values.false') },
+        { value: '1', label: filter.trueLabel ?? t('values.true') },
+        { value: '0', label: filter.falseLabel ?? t('values.false') },
     ];
 }
 
@@ -213,7 +234,7 @@ export function ternaryOptions(filter: Filter, t: Translator): FilterOption[] {
  * Whether a select filter searches its options in a field above them: a `searchable` one, a relationship filter that
  * searches the server, and one with more than `SEARCH_THRESHOLD` options.
  */
-export function searchesOptions(filter: Filter, options: FilterOption[]): boolean {
+export function searchesOptions(filter: SelectFilter, options: FilterOption[]): boolean {
     return filter.searchable === true || searchesServer(filter) || options.length > SEARCH_THRESHOLD;
 }
 
@@ -235,22 +256,19 @@ export function chosenSummary(
 
 /** What a filter's chip says it keeps, such as "Status: Draft, Published" or "Created from 2026-01-01". */
 export function indicatorOf(filter: Filter, value: FilterValue, labels: Record<string, string>, t: Translator): string {
-    switch (filter.component) {
-        case 'QueryFilter':
-        case 'QueryBuilder':
-            return filter.label;
-        case 'DateFilter': {
-            const [from, until] = dateRange(value).map((end) => end.replace('T', ' '));
-            if (from && until) return t('table.filters.date.range_indicator', { label: filter.label, from, until });
-            if (from) return t('table.filters.date.from_indicator', { label: filter.label, from });
-            return t('table.filters.date.until_indicator', { label: filter.label, until });
-        }
-        default: {
-            const shown = toList(value).map((key) => labels[key] ?? key);
-            return t('table.filters.indicator', {
-                label: filter.label,
-                value: shown.join(', ') || placeholder(filter, t),
-            });
+    if (isBuiltinFilter(filter)) {
+        switch (filter.component) {
+            case 'QueryFilter':
+            case 'QueryBuilder':
+                return filter.label;
+            case 'DateFilter': {
+                const [from, until] = dateRange(value).map((end) => end.replace('T', ' '));
+                if (from && until) return t('table.filters.date.range_indicator', { label: filter.label, from, until });
+                if (from) return t('table.filters.date.from_indicator', { label: filter.label, from });
+                return t('table.filters.date.until_indicator', { label: filter.label, until });
+            }
         }
     }
+    const shown = toList(value).map((key) => labels[key] ?? key);
+    return t('table.filters.indicator', { label: filter.label, value: shown.join(', ') || placeholder(filter, t) });
 }

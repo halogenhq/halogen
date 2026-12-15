@@ -2,10 +2,11 @@
 // sweep", which a visit to the queue from the sidebar opens it on, with the view's query in the address; and the
 // editor's "This week's tutorials" on the Posts list, which they share with the newsroom, and which the admin applies
 // and may copy but not change. It saves nothing.
-import { expect, logIn, navigation, test } from './support';
+import { expect, navigation, openDashboard, signIn, test } from './support';
 
 test("the moderator's default view opens the comments queue", async ({ page }) => {
-    await logIn(page, 'moderator@example.com');
+    await signIn(page, 'moderator');
+    await openDashboard(page);
     // The moderator works in Vietnamese, the language of their profile.
     await navigation(page, 'Điều hướng').getByRole('link', { name: 'Comments', exact: true }).click();
 
@@ -23,7 +24,7 @@ test("the moderator's default view opens the comments queue", async ({ page }) =
 });
 
 test("a shared view applies for the newsroom, which copies it but doesn't change it", async ({ page }) => {
-    await logIn(page);
+    await signIn(page, 'admin');
     await page.goto('/admin/forge/posts');
     await page.getByRole('button', { name: 'View', exact: true }).click();
     await page.getByRole('button', { name: 'Views', exact: true }).click();

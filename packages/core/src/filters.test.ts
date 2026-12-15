@@ -1,3 +1,4 @@
+import { readdirSync, readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import {
     besideFrom,
@@ -10,6 +11,8 @@ import {
     formFilterValue,
     filtersFormParts,
     indicatorOf,
+    isBuiltinFilter,
+    isBuiltinFilterName,
     isCollapsible,
     isCustomFilter,
     opensFilters,
@@ -19,6 +22,7 @@ import {
     selectOptions,
     ternaryOptions,
     toList,
+    type FilterOf,
 } from './filters';
 import type { MessageKey } from './i18n';
 import type { Filter } from './contract.gen';
@@ -28,7 +32,7 @@ const t = (key: MessageKey, replacements: Record<string, string | number> = {}) 
         .map(([name, value]) => ` ${name}=${value}`)
         .join('')}`;
 
-const stage: Filter = {
+const stage: FilterOf<'SelectFilter'> = {
     component: 'SelectFilter',
     name: 'stage',
     label: 'Stage',
@@ -36,12 +40,38 @@ const stage: Filter = {
     options: { pitch: 'Pitch', ready: 'Ready' },
 };
 
-describe('isCustomFilter', () => {
-    it("tells a host's filter from Halogen's own", () => {
-        const near = { component: 'VenueRadius', name: 'near', label: 'Near', custom: 'filter', props: {} } as Filter;
-        expect(isCustomFilter(near)).toBe(true);
-        expect(isCustomFilter({ component: 'QueryFilter', name: 'mine', label: 'Mine' } as Filter)).toBe(false);
-        expect(isCustomFilter({ component: 'acme::Stars', name: 'stars', label: 'Stars' } as Filter)).toBe(false);
+/** Every table filter of the schema corpus, as the builders emit them. */
+function corpusFilters(): Filter[] {
+    const corpus = new URL('../../../conformance/corpus/v1/', import.meta.url);
+    return readdirSync(corpus)
+        .filter((file) => file.endsWith('.json'))
+        .flatMap((file) => {
+            const { cases } = JSON.parse(readFileSync(new URL(file, corpus), 'utf8')) as {
+                cases: { resource?: { table: { filters: Filter[] } } }[];
+            };
+            return cases.flatMap((testCase) => testCase.resource?.table.filters ?? []);
+        });
+}
+
+describe('the filter guards', () => {
+    const near: Filter = { component: 'VenueRadius', name: 'near', label: 'Near', custom: 'filter', props: {} };
+    const stars: Filter = { component: 'acme::Stars', name: 'stars', label: 'Stars', max: 5 };
+
+    it("tell Halogen's filters by their component, which every built-in of the corpus has", () => {
+        const builtins = corpusFilters();
+        expect(new Set(builtins.map((filter) => filter.component))).toEqual(
+            new Set(['TernaryFilter', 'TrashedFilter', 'SelectFilter', 'QueryFilter', 'QueryBuilder', 'DateFilter']),
+        );
+        for (const filter of builtins) {
+            expect([filter.name, isBuiltinFilter(filter), isCustomFilter(filter)]).toEqual([filter.name, true, false]);
+        }
+        expect(isBuiltinFilterName('QueryBuilder')).toBe(true);
+        expect(isBuiltinFilterName('constructor')).toBe(false);
+    });
+
+    it("tell a host's filter from a plugin's, which neither is a built-in", () => {
+        expect([isBuiltinFilter(near), isCustomFilter(near)]).toEqual([false, true]);
+        expect([isBuiltinFilter(stars), isCustomFilter(stars)]).toEqual([false, false]);
     });
 });
 
@@ -128,7 +158,11 @@ describe('filters', () => {
     });
 
     it('word a trashed filter’s choices in the panel’s words', () => {
-        const trashed: Filter = { component: 'TrashedFilter', name: 'trashed', label: 'Deleted comments' };
+        const trashed: FilterOf<'TrashedFilter'> = {
+            component: 'TrashedFilter',
+            name: 'trashed',
+            label: 'Deleted comments',
+        };
         expect(ternaryOptions(trashed, t)).toEqual([
             { value: '1', label: 'table.filters.trashed.with' },
             { value: '0', label: 'table.filters.trashed.only' },
@@ -147,7 +181,8 @@ describe('filters', () => {
         expect(searchesOptions(stage, eight)).toBe(true);
         expect(searchesOptions({ ...stage, searchable: true }, [])).toBe(true);
         const { options: _, ...withoutOptions } = stage;
-        expect(searchesOptions({ ...withoutOptions, relationship: 'user' }, [])).toBe(true);
+        const relationship = { name: 'user', titleAttribute: 'name' };
+        expect(searchesOptions({ ...withoutOptions, relationship }, [])).toBe(true);
     });
 
     it('sum up their chosen values: one by its label, several by their count', () => {
@@ -159,7 +194,7 @@ describe('filters', () => {
     });
 
     it('say what each chip keeps', () => {
-        const received: Filter = { component: 'DateFilter', name: 'created_at', label: 'Received' };
+        const received: FilterOf<'DateFilter'> = { component: 'DateFilter', name: 'created_at', label: 'Received' };
         expect(indicatorOf(received, '2026-01-01T09:00..2026-01-02', {}, t)).toBe(
             'table.filters.date.range_indicator label=Received from=2026-01-01 09:00 until=2026-01-02',
         );
@@ -169,7 +204,14 @@ describe('filters', () => {
         expect(indicatorOf(stage, ['pitch', 'gone'], { pitch: 'Pitch' }, t)).toBe(
             'table.filters.indicator label=Stage value=Pitch, gone',
         );
-        const segment: Filter = { component: 'QueryBuilder', name: 'builder', label: 'Segment' };
+        const segment: FilterOf<'QueryBuilder'> = {
+            component: 'QueryBuilder',
+            name: 'builder',
+            label: 'Segment',
+            constraints: [{ name: 'email', label: 'Email', kind: 'text', operators: ['contains'] }],
+            maxRules: 100,
+            maxDepth: 5,
+        };
         expect(indicatorOf(segment, { '0': { constraint: 'email', operator: 'contains', value: 'a' } }, {}, t)).toBe(
             'Segment',
         );

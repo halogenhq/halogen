@@ -9,7 +9,7 @@
 // impersonation banner keeps its button on its row (UX-084). It changes no data.
 import type { Page } from '@playwright/test';
 
-import { expect, logIn, redirectsNotice, test } from './support';
+import { expect, openDashboard, redirectsNotice, signIn, test } from './support';
 
 /**
  * How much of the focused element's box the elements over it hide, as the share of its middle and corners they cover,
@@ -45,7 +45,7 @@ async function walk(page: Page, count: number, key = 'Tab') {
 
 test('the focus stays clear of the sticky layers', async ({ page }) => {
     await page.setViewportSize({ width: 1440, height: 900 });
-    await logIn(page);
+    await signIn(page, 'admin');
     await page.goto('/admin/forge/posts/create');
     await page.getByLabel('Title', { exact: true }).focus();
     await walk(page, 60);
@@ -66,7 +66,8 @@ test('the focus stays clear of the sticky layers', async ({ page }) => {
 });
 
 test("the user menu leaves the top bar's actions in place", async ({ page }) => {
-    await logIn(page);
+    await signIn(page, 'admin');
+    await openDashboard(page);
     // The top bar sits in the page's main landmark, so it is no banner.
     const search = page.getByRole('button', { name: 'Search', exact: true });
     const before = (await search.boundingBox())!.x;
@@ -82,7 +83,7 @@ test.describe('on a phone', () => {
     test.use({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
 
     test('targets, the sub-navigation and the badges', async ({ page }) => {
-        await logIn(page);
+        await signIn(page, 'admin');
         await page.goto('/admin/forge/posts/create');
         for (const link of await page.getByRole('navigation', { name: 'Contents' }).getByRole('link').all())
             expect((await link.boundingBox())!.height, 'a section link reaches 44 px').toBeGreaterThanOrEqual(44);
@@ -123,7 +124,8 @@ test.describe('on a phone', () => {
 
 test('the shell, avatars, banner and action bar', async ({ page, renderer }) => {
     await page.setViewportSize({ width: 1440, height: 900 });
-    await logIn(page);
+    await signIn(page, 'admin');
+    await openDashboard(page);
     const sidebar = page.getByRole('complementary', { name: 'Sidebar' });
     const width = (await sidebar.boundingBox())!.width;
     const first = (await sidebar.getByRole('link', { name: 'Dashboard' }).boundingBox())!.y;
@@ -152,7 +154,8 @@ test('the shell, avatars, banner and action bar', async ({ page, renderer }) => 
 });
 
 test("a render hook's element paints with its page", async ({ page }) => {
-    await logIn(page);
+    await signIn(page, 'admin');
+    await openDashboard(page);
     // Whether the page's heading ever showed without the notice under it, from a hard load on.
     await page.addInitScript(() => {
         const seen = { alone: false };
@@ -173,13 +176,13 @@ test("a render hook's element paints with its page", async ({ page }) => {
 test('error pages lead home by name', async ({ page, errors }) => {
     // The missing pages answer 404, which the browser logs.
     errors.allow(/status of 404/);
-    await logIn(page);
+    await signIn(page, 'admin');
     await page.goto('/admin/nope');
     await expect(page.getByRole('link', { name: /^Go to / }), 'a way back in a new tab').toBeVisible();
 
     // The contributor's session replaces the admin's.
     await page.context().clearCookies();
-    await logIn(page, 'contributor@example.com');
+    await signIn(page, 'contributor');
     await page.goto('/write/forge/nope');
     await expect(page.getByRole('link', { name: /^(Go to|Về) / })).not.toHaveText(/dashboard|bảng điều khiển/i);
 });

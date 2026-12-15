@@ -4,24 +4,24 @@
 // alone, never what is typed in it. The scenario writes a draft for the run.
 import type { Browser, WebSocket } from '@playwright/test';
 
-import { expect, logIn, test } from './support';
+import { expect, openDashboard, type Role, staff, test } from './support';
 
-/** A browser of its own, logged in as the seeded staff member whose email is `email`. */
-async function staffPage(browser: Browser, email: string) {
-    const page = await (await browser.newContext()).newPage();
-    await logIn(page, email);
+/** A browser of its own, with the session of the seeded staff member who has `role`. */
+async function staffPage(browser: Browser, role: Role) {
+    const page = await (await browser.newContext({ storageState: staff(role) })).newPage();
+    await openDashboard(page);
     return page;
 }
 
 test('each editor sees the other, and the field the other is in', async ({ browser, run }) => {
-    const linh = await staffPage(browser, 'test@example.com');
+    const linh = await staffPage(browser, 'admin');
     await linh.goto('/admin/forge/posts/create');
     await linh.getByLabel('Title', { exact: true }).fill(`Present draft ${run}`);
     await linh.getByRole('button', { name: 'Create', exact: true }).click();
     await linh.waitForURL(/\/admin\/forge\/posts\/\d+\/edit(\?|$)/);
     const edit = linh.url().split('?')[0];
 
-    const minh = await staffPage(browser, 'editor@example.com');
+    const minh = await staffPage(browser, 'editor');
     const frames: string[] = [];
     minh.on('websocket', (socket: WebSocket) => socket.on('framesent', ({ payload }) => frames.push(String(payload))));
     await minh.goto(edit);

@@ -3,7 +3,9 @@
 // that it keeps: the refused cover never uploads.
 import type { Page } from '@playwright/test';
 
-import { expect, logIn, test } from './support';
+import { expect, staff, test } from './support';
+
+test.use({ storageState: staff('admin') });
 
 async function png(page: Page, width: number, height: number) {
     const url = await page.evaluate(
@@ -19,7 +21,6 @@ async function png(page: Page, width: number, height: number) {
 
 test("a cover's refusal names the field by its label", async ({ page, errors }) => {
     errors.allow(/status of 422/);
-    await logIn(page);
     await page.goto('/admin/forge/posts/create');
     const chooser = page.waitForEvent('filechooser');
     await page.getByRole('button', { name: 'Cover', exact: true }).click();
@@ -31,7 +32,6 @@ test("a cover's refusal names the field by its label", async ({ page, errors }) 
 });
 
 test("a venue's photos show as square tiles", async ({ page }) => {
-    await logIn(page);
     await page.goto('/admin/forge/venues/1/edit');
     const photos = page.getByText('Photos', { exact: true });
     // The previews draw once their images load.

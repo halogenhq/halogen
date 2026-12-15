@@ -7,7 +7,9 @@
 // running, and the Staff form's save fails.
 import type { Locator, Page } from '@playwright/test';
 
-import { audit, expect, logIn, navigation, records, test } from './support';
+import { audit, expect, navigation, records, staff, test } from './support';
+
+test.use({ storageState: staff('admin') });
 
 /** Whether the focus is inside `container`. */
 const holds = (container: Locator) => container.evaluate((element) => element.contains(document.activeElement));
@@ -64,7 +66,6 @@ async function createCategory(page: Page, name: string) {
 test('the focus follows visits, saves, dialogs and deletes', async ({ page, errors, run }) => {
     // The taken slug checks itself as the user leaves it, and the server answers 422.
     errors.allow(/status of 422/);
-    await logIn(page);
 
     // The skip link is the first stop, and leads past the sidebar to the page's heading.
     await page.goto('/admin/forge/posts');
@@ -160,7 +161,6 @@ test('the focus follows visits, saves, dialogs and deletes', async ({ page, erro
 });
 
 test('modals hold the focus and the page behind them is inert', async ({ page }) => {
-    await logIn(page);
 
     // A draft offers Publish in its row, a dialog with a field, which Escape closes back to its trigger.
     await page.goto('/admin/forge/posts?search=in%20practice');
@@ -194,7 +194,8 @@ test('modals hold the focus and the page behind them is inert', async ({ page })
 });
 
 test("a search announces the list's result summary once", async ({ page }) => {
-    await logIn(page);
+    // The page's clock, which the check that no second announcement comes runs on past the debounce.
+    await page.clock.install();
     await page.goto('/admin/forge/posts');
     await records(page.getByRole('table', { name: 'Posts', exact: true }))
         .first()
@@ -227,7 +228,7 @@ test("a search announces the list's result summary once", async ({ page }) => {
     const text = (await summary.textContent())!;
     await expect.poll(announced, 'a live region reads the summary').toContain(text);
     // Longer than the announcement's debounce, so that a second one would have come.
-    await page.waitForTimeout(1500);
+    await page.clock.runFor(1500);
     expect(
         (await announced()).filter((each) => each.startsWith('Showing')),
         'the summary is announced once',
@@ -243,7 +244,6 @@ test("a search announces the list's result summary once", async ({ page }) => {
 test("a tab's name tells its errors apart from its label", async ({ page, errors, run }) => {
     // The rejected save answers 422.
     errors.allow(/status of 422/);
-    await logIn(page);
     await page.goto('/admin/forge/staff/create');
     await page.getByLabel('Name', { exact: true }).fill(`Named Tab ${run}`);
     // Taken by the seeded admin, which only the server knows.

@@ -1,22 +1,30 @@
 // @vitest-environment jsdom
 import type { Filter, FilterValue } from '@halogenhq/core';
+import type { FilterOf } from '@halogenhq/core/filters';
 import translations from '@halogenhq/core/lang/en.json';
 import { usePage } from '@inertiajs/react';
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
-import { useState } from 'react';
+import { useState, type ComponentType } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { DateFilter } from '@/components/filters/date-filter';
 import { FilterCombobox } from '@/components/filters/filter-combobox';
-import { FilterSelect } from '@/components/filters/filter-select';
+import { FilterSelect, type FilterProps } from '@/components/filters/filter-select';
 import { FiltersButton } from '@/components/filters/filters-button';
 import { FiltersPanel } from '@/components/filters/table-filters';
 
 afterEach(cleanup);
 
 // Renders a filter over its value in React state, labelled by a heading as the filters' form labels it.
-function Filtered({ filter, initial, control }: { filter: Filter; initial?: FilterValue; control: typeof DateFilter }) {
+function Filtered<F extends Filter>({
+    filter,
+    initial,
+    control: Control,
+}: {
+    filter: F;
+    initial?: FilterValue;
+    control: ComponentType<FilterProps<F>>;
+}) {
     const [value, setValue] = useState(initial);
-    const Control = control;
     return (
         <>
             <span id="label">{filter.label}</span>
@@ -33,7 +41,12 @@ function Filtered({ filter, initial, control }: { filter: Filter; initial?: Filt
 }
 
 describe('DateFilter', () => {
-    const received: Filter = { component: 'DateFilter', name: 'received', label: 'Received', hasTime: true };
+    const received: FilterOf<'DateFilter'> = {
+        component: 'DateFilter',
+        name: 'received',
+        label: 'Received',
+        hasTime: true,
+    };
 
     it('names each end where it shows, and opens the calendar from either end (UX-018)', async () => {
         render(<Filtered filter={received} control={DateFilter} />);
@@ -57,7 +70,12 @@ describe('DateFilter', () => {
 });
 
 describe('FilterSelect, multiple', () => {
-    const stage: Filter = { component: 'SelectFilter', name: 'stage', label: 'Stage', multiple: true };
+    const stage: FilterOf<'SelectFilter'> = {
+        component: 'SelectFilter',
+        name: 'stage',
+        label: 'Stage',
+        multiple: true,
+    };
     const options = [
         { value: 'draft', label: 'Draft' },
         { value: 'published', label: 'Published' },
@@ -84,7 +102,12 @@ describe('FilterSelect, multiple', () => {
 
 // T35.9: a searchable filter announces what its search finds in the panel's language, not UI SDK's English.
 describe('FilterCombobox', () => {
-    const stage: Filter = { component: 'SelectFilter', name: 'stage', label: 'Stage', searchable: true };
+    const stage: FilterOf<'SelectFilter'> = {
+        component: 'SelectFilter',
+        name: 'stage',
+        label: 'Stage',
+        searchable: true,
+    };
     const options = [
         { value: 'draft', label: 'Draft' },
         { value: 'published', label: 'Published' },

@@ -8,7 +8,9 @@
 // clicked, gets its typed props, marks the coordinate that half a point lacks and round-trips its value through a
 // save, which the location column in the venue's card and the View page's location entry then show. The seed's meetups fall in every month. The React scenario
 // creates a venue named for the run.
-import { audit, cards, expect, logIn, redirectsNotice, test } from './support';
+import { audit, cards, expect, openDashboard, redirectsNotice, staff, test } from './support';
+
+test.use({ storageState: staff('admin') });
 
 declare global {
     interface Window {
@@ -17,7 +19,7 @@ declare global {
 }
 
 test("the plugin's custom element, the host's icon and the panel's hooks", async ({ page }) => {
-    await logIn(page);
+    await openDashboard(page);
     const sidebar = page.getByRole('complementary', { name: 'Sidebar' });
 
     const anyNotice = redirectsNotice(page, false);
@@ -62,7 +64,7 @@ test("the plugin's custom element, the host's icon and the panel's hooks", async
 
 test("the host's page, field, column, entry and theme", { tag: '@react' }, async ({ page, renderer, run }) => {
     const venue = `The Anvil Room ${run}`;
-    await logIn(page);
+    await openDashboard(page);
 
     // The host page arrives by an Inertia visit: the document, its sidebar and React's tree stay.
     const sidebar = page.getByRole('complementary', { name: 'Sidebar' });

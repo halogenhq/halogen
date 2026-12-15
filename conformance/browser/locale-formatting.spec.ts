@@ -6,7 +6,9 @@
 // English, where the same fee reads "₫2,500,000". It saves a seeded post's fee as the value it had.
 import type { Page } from '@playwright/test';
 
-import { expect, logIn, records, test } from './support';
+import { expect, records, staff, test } from './support';
+
+test.use({ storageState: staff('admin') });
 
 test.use({ locale: 'en-US' });
 
@@ -32,7 +34,6 @@ async function chooseLanguage(page: Page, language: string, save: string, saved:
 }
 
 test("an admin reads and types the writers' fees in her language", async ({ page }) => {
-    await logIn(page);
     await chooseLanguage(page, 'Tiếng Việt', 'Save changes', 'Lưu thay đổi');
 
     await page.goto('/admin/forge');

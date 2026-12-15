@@ -9,7 +9,7 @@
 // its View page. It creates a category under the run's name.
 import type { BrowserContext, Page } from '@playwright/test';
 
-import { cards, expect, logIn, navigation, records, test, toast } from './support';
+import { cards, expect, navigation, openDashboard, records, signIn, test, toast } from './support';
 
 type Violation = { directive: string; blocked: string; source: string; page: string };
 
@@ -82,7 +82,8 @@ test('every response carries a strict script policy with a nonce of its own', as
 test('the panel runs with no violation', async ({ browser, page, context, run, errors }) => {
     const reported = await violations(context);
     for (const path of ['/admin/login', '/admin/forgot-password']) await visit(page, path);
-    await logIn(page);
+    await signIn(page, 'admin');
+    await openDashboard(page);
     await page.waitForLoadState('networkidle');
     for (const path of [
         '/admin/forge/posts',
@@ -132,7 +133,7 @@ test('the panel runs with no violation', async ({ browser, page, context, run, e
     const viewer = await browser.newContext();
     const reportedToViewer = await violations(viewer);
     const viewing = await viewer.newPage();
-    await logIn(viewing, 'viewer@example.com');
+    await signIn(viewing, 'viewer');
     await visit(viewing, '/admin/forge/posts');
     const view = await posts(viewing).first().getByRole('link').first().getAttribute('href');
     errors.allow(/403/);
@@ -186,7 +187,7 @@ test('a script that the page did not nonce is refused and reported', async ({ pa
 
 test("an article's script never runs on its View page", async ({ page, context }) => {
     const reported = await violations(context);
-    await logIn(page);
+    await signIn(page, 'admin');
     // The seed's "A field guide to query planning" keeps the script that its partner's copy came with.
     await visit(page, '/admin/forge/posts?search=a-field-guide-to-query-planning');
     const href = await records(page.getByRole('table', { name: 'Posts', exact: true }))

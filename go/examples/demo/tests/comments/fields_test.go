@@ -368,7 +368,7 @@ func TestAListsOwnQueriesKeepToTheTenantTheResourceAndTheTrash(t *testing.T) {
 	halogentest.AssertCanSeeTableRecords(t, searched, approved.ID, spam.ID)
 	halogentest.AssertCanNotSeeTableRecords(t, searched, outside...)
 
-	tab := editor.Get("/fixture/forge/comments?filter[tab]=flagged&search=either@example.test").AssertOK()
+	tab := editor.Get("/fixture/forge/comments?tab=flagged&search=either@example.test").AssertOK()
 	halogentest.AssertCountTableRecords(t, tab, 1)
 	halogentest.AssertCanSeeTableRecords(t, tab, spam.ID)
 	halogentest.AssertCanNotSeeTableRecords(t, tab, outside...)

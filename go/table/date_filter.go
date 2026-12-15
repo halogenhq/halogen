@@ -46,7 +46,7 @@ func (f *DateFilter) Name(name string) *DateFilter {
 // AlwaysVisible shows the filter whatever the user chooses, as a select
 // filter's AlwaysVisible does.
 func (f *DateFilter) AlwaysVisible() *DateFilter {
-	f.set("alwaysOn", true)
+	f.alwaysOn = true
 
 	return f
 }
@@ -63,7 +63,6 @@ func (f *DateFilter) Label[T i18n.Words](label T) *DateFilter {
 // which a column of dates holds none of.
 func (f *DateFilter) Time() *DateFilter {
 	f.time = true
-	f.set("hasTime", true)
 
 	return f
 }
@@ -84,7 +83,11 @@ func (f *DateFilter) bind(probe *bind.Probe) (schema.Filter, bind.Filter, error)
 	case days && f.time:
 		return schema.Filter{}, bind.Filter{}, fmt.Errorf("the %s date filter takes no time: its column holds dates, so drop Time", field.Column)
 	}
-	filter, err := f.schema("DateFilter", field.Column, cmpLabel(f.label, field))
+	shown := schema.DateFilter{FilterBase: f.base(field.Column, cmpLabel(f.label, field))}
+	if f.time {
+		shown.HasTime = new(true)
+	}
+	filter, err := schema.FilterOf(schema.BuiltinFilter{DateFilter: &shown})
 	withTime := f.time
 	bound := bind.Filter{
 		Name:   field.Column,

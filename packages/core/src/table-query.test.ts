@@ -21,6 +21,7 @@ const query: TableQuery = {
     cursor: null,
     perPage: null,
     filters: {},
+    tab: null,
 };
 
 describe('table query', () => {
@@ -94,7 +95,7 @@ describe('listsTableOrder', () => {
             { search: 'news' },
             { searchColumns: { name: 'news' } },
             { filters: { status: 'draft' } },
-            { filters: { tab: 'drafts' } },
+            { tab: 'drafts' },
             { group: { name: 'parent_id', descending: false } },
             { sort: [{ name: 'name', descending: false }] },
             { sort: [{ name: 'position', descending: true }] },

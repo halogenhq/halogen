@@ -1,6 +1,6 @@
 {
     "$schema": "../case.schema.json",
-    "description": "`tab` opens a list's tab, which narrows it by its constraints: \"Needs review\" keeps the posts in review that no editor took on, which the seed has none of, as each of its seven has a reviewer. The counts of the tabs that show one come in a deferred prop, each counted under its own tab's constraints alone.",
+    "description": "`tab` opens a list's tab, which narrows it by its constraints and which the page's query carries as its `tab`, apart from the filters: \"Needs review\" keeps the posts in review that no editor took on, which the seed has none of, as each of its seven has a reviewer. The counts of the tabs that show one come in a deferred prop, each counted under its own tab's constraints alone.",
     "persona": "editor",
     "steps": [
         {
@@ -8,7 +8,11 @@
             "response": {
                 "status": 200,
                 "component": "Halogen/Resources/Index",
-                "props": { "records": { "data": [], "total": 0, "$etc": true }, "$etc": true }
+                "props": {
+                    "records": { "data": [], "total": 0, "$etc": true },
+                    "query": { "tab": "needs_review", "filters": {}, "$etc": true },
+                    "$etc": true
+                }
             }
         },
         {

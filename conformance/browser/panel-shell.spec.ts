@@ -4,7 +4,7 @@
 // nothing.
 import type { Page, Route } from '@playwright/test';
 
-import { expect, logIn, test, toast } from './support';
+import { expect, openDashboard, signIn, test, toast } from './support';
 
 test.use({ colorScheme: 'light' });
 
@@ -52,7 +52,8 @@ test('the first paint follows the appearance cookie, with no script', async ({ b
 });
 
 test('the theme choice, the prompt before leaving and a failed save', async ({ page, context }) => {
-    await logIn(page);
+    await signIn(page, 'admin');
+    await openDashboard(page);
     expect(await isDark(page), 'the System theme follows a light system').toBe(false);
 
     // The user menu's choice applies at once, and the next page arrives in it from the server.
@@ -79,8 +80,9 @@ test('the theme choice, the prompt before leaving and a failed save', async ({ p
         void dialog.dismiss();
     });
     await page.getByRole('link', { name: 'Posts', exact: true }).click();
-    await page.waitForTimeout(300);
-    expect(asked, 'a visit away from a dirty form asks').toEqual(["Leave this page? Your changes aren't saved."]);
+    await expect
+        .poll(() => asked, 'a visit away from a dirty form asks')
+        .toEqual(["Leave this page? Your changes aren't saved."]);
     await expect(page, 'staying keeps the form').toHaveURL('/admin/forge/venues/create');
     await expect(venueName, 'the form keeps what the user typed').toHaveValue('Unsaved shell');
 

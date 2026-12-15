@@ -4,7 +4,7 @@
 // email addresses. It creates a draft named for the run.
 import type { Page, Request } from '@playwright/test';
 
-import { expect, logIn, navigation, test, toast } from './support';
+import { expect, logInThroughForm, navigation, openDashboard, signIn, test, toast } from './support';
 
 /** The sidebar's link to `name`, in the navigation that `label` names in the user's language. */
 const sidebarLink = (page: Page, name: string, label?: string) =>
@@ -28,7 +28,8 @@ test('the posts list reloads only what changes, and a save invalidates its prefe
         'request',
         (request) => request.resourceType() === 'script' && scripts.push(new URL(request.url()).pathname),
     );
-    await logIn(page);
+    await signIn(page, 'admin');
+    await openDashboard(page);
 
     // The sidebar's icons come from their own chunks, not from the layout's: the Newsroom's shows instead of its
     // items' own.
@@ -89,7 +90,7 @@ test('the posts list reloads only what changes, and a save invalidates its prefe
 });
 
 test("a list returns to the user's last search, which a logout forgets for the next user", async ({ page }) => {
-    await logIn(page);
+    await logInThroughForm(page, 'admin');
     await page.goto('/admin/forge/posts?search=rust');
     await page.getByText(/^Showing 1 to \d+ of \d+ results?/).waitFor();
     await sidebarLink(page, 'Dashboard').click();
@@ -117,7 +118,7 @@ test("a list returns to the user's last search, which a logout forgets for the n
         'the logout forgets the lists of the last user',
     ).toEqual([]);
     // The editor works in Vietnamese.
-    await logIn(page, 'editor@example.com');
+    await logInThroughForm(page, 'editor');
     await sidebarLink(page, 'Posts', 'Điều hướng').click();
     await page.waitForURL('/admin/forge/posts');
     await expect(
