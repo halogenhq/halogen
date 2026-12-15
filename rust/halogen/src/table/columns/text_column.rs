@@ -1003,6 +1003,10 @@ impl<M: 'static, V: 'static, S: 'static> TableColumn<M> for TextColumn<M, V, S> 
         self.cells.of(record)
     }
 
+    fn has_cell_icons(&self) -> bool {
+        self.cells.has_icons()
+    }
+
     fn summaries(&self) -> &[Summary] {
         &self.summaries
     }

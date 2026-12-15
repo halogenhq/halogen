@@ -8,6 +8,7 @@ use super::items::{NavigationItem, NavigationParent, Registered, Target};
 use super::{NavigationBuilder, NavigationGroup};
 use crate::cluster::ClusterInfo;
 use crate::i18n::Label;
+use crate::icon_nodes;
 use crate::page::AnyPage;
 use crate::panel::AnyPanel;
 use crate::resource::BoxAbility;
@@ -330,7 +331,7 @@ pub(super) fn group(declared: &[NavigationGroup], mut entries: Vec<Entry>) -> Ve
             icon: group.icon,
             collapsible: group.collapsible,
             collapsed: group.collapsed,
-            items: Vec::new(),
+            ..schema::NavigationGroup::default()
         });
     }
     for Entry { group, item, .. } in nest(entries) {
@@ -348,6 +349,9 @@ pub(super) fn group(declared: &[NavigationGroup], mut entries: Vec<Entry>) -> Ve
         groups[index].items.push(item);
     }
     groups.retain(|group| !group.items.is_empty());
+    for group in &mut groups {
+        group.icon_nodes = icon_nodes::of(&*group);
+    }
     groups
 }
 

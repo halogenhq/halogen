@@ -36,7 +36,7 @@ pub(super) fn resource_schema(
                 max_content_width: #max_content_width,
                 form_actions_are_sticky: #form_actions_are_sticky,
                 autosave: #autosave,
-                breadcrumbs: ::std::vec::Vec::new(),
+                ..::halogen::schema::Resource::default()
             }
         }
     }

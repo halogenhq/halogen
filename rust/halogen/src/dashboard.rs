@@ -14,6 +14,7 @@ use crate::cluster::ClusterInfo;
 use crate::form::options::{form_option_labels, form_options, related_models, related_resources};
 use crate::form::state::{after_validation_problem, live_fields_problem};
 use crate::form::{FileRules, Form};
+use crate::icon_nodes;
 use crate::navigation::Badge;
 use crate::page::{AnyPage, Navigation, PanelPage, navigation};
 use crate::panel::AnyPanel;
@@ -305,6 +306,14 @@ impl<D: Dashboard> AnyDashboard<D::User> for RegisteredDashboard<D> {
             let header = self.actions.header_for(user).await?;
             schema.header_actions = header.actions;
             schema.widgets = widgets;
+            let cluster = D::CLUSTER.filter(|_| !Self::is_home());
+            props.insert(
+                "iconNodes",
+                icon_nodes::prop(
+                    icon_nodes::of(&(&schema, &header.states)),
+                    crate::cluster::icon_nodes(panel, user, cluster, &self.path),
+                ),
+            );
             props.insert("dashboard", schema);
             props.insert("actionStates", header.states);
             props.insert("filters", filters.values);

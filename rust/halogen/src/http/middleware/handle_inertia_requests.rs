@@ -10,7 +10,7 @@ use crate::http::middleware::{appearance, is_dark, is_held, panel_access, reques
 use crate::panel::AnyPanel;
 use crate::panel::attribute;
 use crate::plugin::Versioned;
-use crate::{Admin, AssetModule, Panel, PanelId, PanelUser, i18n, navigation, render_hook, schema};
+use crate::{Admin, AssetModule, Panel, PanelId, PanelUser, i18n, icon_nodes, navigation, render_hook, schema};
 
 pub(crate) struct HandleInertiaRequests<U, P: PanelId = Admin>(pub Panel<U, P>);
 
@@ -127,6 +127,7 @@ impl<U: PanelUser, P: PanelId> inertia::Middleware for HandleInertiaRequests<U, 
             unsaved_changes_alerts: self.0.layout.unsaved_changes_alerts,
             has_navigation_badges: has_badges,
             icons: self.0.branding.icons.clone(),
+            icon_nodes: icon_nodes::of_icons(self.0.branding.icons.values().copied()),
             asset_modules: self.versioned_modules().into_iter().map(|module| module.url).collect(),
             render_hooks: render_hook::visible(&self.0.assets.render_hooks, &self.0.resource_slugs, member.as_ref())
                 .await?,

@@ -18,6 +18,7 @@ use super::{Action, Definition, Footer, Model, User};
 use crate::auth::confirmation;
 use crate::form::StoredFiles;
 use crate::i18n::Label;
+use crate::icon_nodes;
 use crate::resource::{BoxFuture, ModelResource, ReplacedDelete, ReplacedSave};
 use crate::{NotificationAction, PanelUser, schema};
 
@@ -310,6 +311,7 @@ impl<R: ModelResource> RecordAction<R> {
                     states.insert(footer.name().to_owned(), state);
                 }
             }
+            modal.icon_nodes = icon_nodes::of(&states);
             modal.footer_actions = Some(states);
         }
         Ok(modal)

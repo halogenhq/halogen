@@ -11,6 +11,7 @@ use crate::events::{Registered, dispatch_security};
 use crate::form::Form;
 use crate::http::handlers::auth::throttled;
 use crate::http::handlers::{dashboard, verification};
+use crate::icon_nodes;
 use crate::panel::AnyPanel;
 use crate::schema::PageComponent;
 use crate::{Panel, auth};
@@ -34,10 +35,12 @@ pub(crate) struct NewPassword {
 }
 
 pub(crate) async fn create<P: Registration, I: PanelId>(panel: Inject<Panel<P::User, I>>) -> Page {
+    let form = form::<P>(&panel).to_schema();
     inertia::render(
         PageComponent::AuthRegister,
         props! {
-            form => form::<P>(&panel).to_schema(),
+            iconNodes => icon_nodes::of(&form),
+            form,
             url => url(&panel),
             loginUrl => panel.login_url(),
         },

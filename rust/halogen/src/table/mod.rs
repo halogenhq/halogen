@@ -125,6 +125,12 @@ pub trait TableColumn<M>: Send + Sync + 'static {
         None
     }
 
+    /// Whether a closure of the column, such as `icon_with`, gives its cells an icon, whose drawing the
+    /// list then sends beside its records.
+    fn has_cell_icons(&self) -> bool {
+        false
+    }
+
     /// Renders `value`, the record's value of the column, as the row carries it, such as a Markdown
     /// column's text as sanitized HTML.
     fn render_value(&self, _value: &mut Value) {}
@@ -221,6 +227,10 @@ impl<M: 'static> TableColumn<M> for Box<dyn TableColumn<M>> {
 
     fn cell_state(&self, record: &M) -> Option<schema::CellState> {
         (**self).cell_state(record)
+    }
+
+    fn has_cell_icons(&self) -> bool {
+        (**self).has_cell_icons()
     }
 
     fn render_value(&self, value: &mut Value) {

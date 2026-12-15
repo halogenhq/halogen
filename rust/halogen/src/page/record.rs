@@ -16,6 +16,7 @@ use crate::form::{
 use crate::http::precognition::Precognition;
 use crate::http::routes::RECORD_SEGMENTS;
 use crate::i18n::Label;
+use crate::icon_nodes;
 use crate::panel::AnyPanel;
 use crate::resource::{BoxFuture, ErasedRecord};
 use crate::schema::{self, Icon, SelectOption, Width};
@@ -261,6 +262,7 @@ where
             shown.insert("version".into(), version);
         }
         let mut props = Props::new()
+            .with("iconNodes", icon_nodes::of(&(&schema, &frame.sub_navigation)))
             .with("page", schema)
             .with("record", shown)
             .with("fileUrls", file_urls)

@@ -6,6 +6,7 @@ use serde::Serialize;
 use serde_json::Value;
 
 use super::widget::{Data, DataKind, WidgetContent, sealed};
+use crate::icon_nodes;
 use crate::model_column::{HasQuery, IntoModelColumns, ModelColumn};
 use crate::panel::AnyPanel;
 use crate::relation_manager::ModelQuery;
@@ -210,6 +211,8 @@ pub(crate) struct TablePage {
     records: Value,
     can: BTreeMap<String, crate::resource::Abilities>,
     record_actions: BTreeMap<String, BTreeMap<String, schema::RecordActionState>>,
+    #[serde(skip_serializing_if = "schema::IconNodes::is_empty")]
+    record_icon_nodes: schema::IconNodes,
     query: TableQuery,
     paginated: bool,
 }
@@ -286,8 +289,10 @@ pub(crate) async fn page<U: PanelUser>(
         records,
         can,
         record_actions,
+        record_icon_nodes,
         ..
     } = resource.reads().index(Some(user), query.clone(), narrowing).await?;
+    schema.icon_nodes = icon_nodes::of(&schema);
     Ok(TablePage {
         resource: schema,
         records,
@@ -297,6 +302,7 @@ pub(crate) async fn page<U: PanelUser>(
         } else {
             BTreeMap::new()
         },
+        record_icon_nodes,
         query,
         paginated: defaults.paginated,
     })

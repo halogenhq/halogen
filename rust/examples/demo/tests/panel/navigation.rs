@@ -174,7 +174,7 @@ async fn the_sidebar_stays_collapsed_as_its_cookie_says(app: Application) -> lar
 }
 
 #[laravel::test]
-async fn the_first_paint_shows_categories_under_posts(app: Application) -> laravel::Result<()> {
+async fn the_first_paint_draws_the_posts_icon_and_shows_categories_under_them(app: Application) -> laravel::Result<()> {
     let masthead = Masthead::hire().await?;
     let html = app
         .get("/admin/forge")
@@ -182,7 +182,9 @@ async fn the_first_paint_shows_categories_under_posts(app: Application) -> larav
         .await
         .assert_ok()
         .text();
-    assert!(html.contains(r#"<div class="item">Posts</div><div class="item child">Categories</div>"#));
+    // Lucide's newspaper ends with its picture.
+    let newspaper = r#"<rect height="4" rx="1" width="8" x="10" y="6"/></svg>Posts</div>"#;
+    assert!(html.contains(&format!(r#"{newspaper}<div class="item child">Categories</div>"#)));
     Ok(())
 }
 

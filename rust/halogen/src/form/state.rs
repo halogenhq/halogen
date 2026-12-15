@@ -7,6 +7,7 @@ use serde::Serialize;
 use serde_json::{Map, Value};
 
 use super::{Field, FieldAccess, Form, FormValue, IntoInput, Operation, item_form_fields};
+use crate::icon_nodes;
 use crate::model_column::ModelColumn;
 use crate::resource::BoxFuture;
 use crate::schema::{FieldPatch, FormStatePatch, SelectOption};
@@ -247,6 +248,8 @@ impl<'a> Reach<'a> {
         let mut patch = state.patch;
         patch.state.retain(|name, _| self.is_writable(name));
         patch.fields.retain(|name, _| self.is_shown(name));
+        let options = patch.fields.values().filter_map(|field| field.options.as_ref());
+        patch.icon_nodes = icon_nodes::of_icons(options.flatten().filter_map(|option| option.icon));
         patch
     }
 }
@@ -323,6 +326,7 @@ fn within(path: &str, patch: FormStatePatch) -> FormStatePatch {
             .into_iter()
             .map(|(name, field)| (format!("{path}.{name}"), field))
             .collect(),
+        ..patch
     }
 }
 

@@ -316,6 +316,10 @@ impl<M: 'static, V: 'static, S: 'static> TableColumn<M> for IconColumn<M, V, S> 
     fn cell_state(&self, record: &M) -> Option<CellState> {
         self.cells.of(record)
     }
+
+    fn has_cell_icons(&self) -> bool {
+        self.cells.has_icons()
+    }
 }
 
 #[cfg(test)]
