@@ -481,20 +481,30 @@ function cellStyles({ schemaColumns, columnSizing, startEdge, endEdge }: CellLay
 
 function rowCells(cells: TableCells, tint: string | undefined, layout: CellLayout) {
     const { cellStyle, pinnedProps, pinnedClassName, cellClassName, fixedWidth } = cellStyles(layout);
-    return cells.map((cell) => (
-        <TableCell
-            key={cell.id}
-            data-column={layout.schemaColumns.has(cell.column.id) ? cell.column.id : undefined}
-            data-halogen-table-cell={layout.schemaColumns.has(cell.column.id) ? cell.column.id : ''}
-            {...pinnedProps(cell.column)}
-            className={cn(cellClassName(cell.column), pinnedClassName(cell.column, 'z-1', cn(PINNED_CELL, tint)))}
-            style={cellStyle(cell.column)}
-        >
-            <Fixed width={layout.schemaColumns.has(cell.column.id) ? fixedWidth(cell.column) : undefined}>
-                <FlexRender cell={cell} />
-            </Fixed>
-        </TableCell>
-    ));
+    return cells.map((cell) => {
+        const column = layout.schemaColumns.get(cell.column.id);
+        const width = column && fixedWidth(cell.column);
+        return (
+            <TableCell
+                key={cell.id}
+                data-column={column && cell.column.id}
+                data-halogen-table-cell={column ? cell.column.id : ''}
+                data-align={column?.alignment ?? undefined}
+                data-fluid={column && width === undefined && !column.width ? '' : undefined}
+                {...pinnedProps(cell.column)}
+                className={cn(
+                    'group/cell',
+                    cellClassName(cell.column),
+                    pinnedClassName(cell.column, 'z-1', cn(PINNED_CELL, tint)),
+                )}
+                style={cellStyle(cell.column)}
+            >
+                <Fixed width={width}>
+                    <FlexRender cell={cell} />
+                </Fixed>
+            </TableCell>
+        );
+    });
 }
 
 type RecordTableRowProps = {

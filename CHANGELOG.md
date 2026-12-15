@@ -125,6 +125,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Fixed
 
+- A modal's scrolling fields, a filter panel of a fixed height and a table's title show the whole focus ring of their controls.
+- A numeric or end-aligned column shows its value, its description and its list's items on the same side, and a short description keeps to one line.
 - A bulk run that sends `keys` beside `all`, or `except` without it, is refused: a `400` in the panel and a `422` on `selection` in the HTTP API.
 - A repeater's and a builder's fields read their labels in the request's locale, as does the error over a type of block's `max_items`.
 - A relation manager that takes `AttachAction`, `DetachAction` or their kin from another function is a boot problem rather than an action that writes nothing.

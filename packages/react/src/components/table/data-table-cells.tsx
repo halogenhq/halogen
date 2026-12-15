@@ -21,10 +21,10 @@ export const ACTIONS = 'actions';
 // In pixels, where a pinned column after it starts.
 export const SELECT_WIDTH = 40;
 
-const TITLE_ALIGNMENTS: Record<Alignment, string | undefined> = {
-    start: undefined,
+const TITLE_ALIGNMENTS: Record<Alignment, string> = {
+    start: '-mx-1',
     center: 'mx-auto',
-    end: 'ms-auto',
+    end: 'ms-auto -me-1',
 };
 
 // Changes with each visit while the columns don't.
@@ -119,9 +119,15 @@ export function DataCell({
     const kept = ownClick ? <div data-without-click="">{cell}</div> : cell;
     if (!title) return kept;
     // The title's width keeps to the side of the cell that the column aligns its content to, as its header does, and
-    // its text cuts itself with an ellipsis, which a box around its lines can't draw.
+    // its text cuts itself with an ellipsis, which a box around its lines can't draw. The padding holds the outline of a
+    // link in it.
     return (
-        <div className={cn('max-w-48 overflow-hidden @3xl:max-w-80', TITLE_ALIGNMENTS[column.alignment ?? 'start'])}>
+        <div
+            className={cn(
+                '-my-1 max-w-50 overflow-hidden p-1 @3xl:max-w-82',
+                TITLE_ALIGNMENTS[column.alignment ?? 'start'],
+            )}
+        >
             {kept}
         </div>
     );

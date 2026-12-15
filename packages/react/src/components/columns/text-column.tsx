@@ -49,6 +49,14 @@ export const LINE_CLAMP = 'line-clamp-(--lines)';
 
 export const lines = (count: number) => ({ '--lines': count }) as CSSProperties;
 
+// A cell's `text-align` doesn't reach the items of a flex box, so each box follows the alignment that its cell states.
+export const CELL_ITEMS =
+    'items-start group-data-[align=center]/cell:items-center group-data-[align=end]/cell:items-end';
+
+// A crowded table would squeeze a description to its longest word, so it keeps to the title's measure.
+export const CELL_DESCRIPTION =
+    'whitespace-normal group-data-fluid/cell:w-max group-data-fluid/cell:max-w-48 @3xl:group-data-fluid/cell:max-w-80';
+
 // A `truncate` cell, such as a table's title, keeps its value and description to one line each.
 export function TextColumnCell({
     column,
@@ -130,7 +138,7 @@ export function TextColumnCell({
         // Wrapped text flows as lines, which `lineClamp` counts, rather than as a row of boxes, and so does cut text,
         // whose last line the ellipsis ends.
         const layout = column.list
-            ? 'flex flex-col items-start gap-1'
+            ? cn('flex flex-col gap-1', CELL_ITEMS)
             : column.wrap
               ? 'block whitespace-normal break-words'
               : truncate
@@ -178,12 +186,12 @@ export function TextColumnCell({
     }
 
     const block = (
-        <span className={cn('inline-flex flex-col items-start', truncate && 'min-w-0 *:max-w-full')}>
+        <span className={cn('inline-flex flex-col', CELL_ITEMS, truncate && 'min-w-0 *:max-w-full')}>
             {wrap(content)}
             {!isBlank(descriptionValue) && (
                 <span
                     data-cell-description=""
-                    className={cn('text-xs text-muted-foreground', truncate ? 'truncate' : 'whitespace-normal')}
+                    className={cn('text-xs text-muted-foreground', truncate ? 'truncate' : CELL_DESCRIPTION)}
                 >
                     {valueText(descriptionValue)}
                 </span>

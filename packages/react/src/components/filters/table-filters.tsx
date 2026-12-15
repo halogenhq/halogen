@@ -158,7 +158,7 @@ export function FiltersForm({ table, values, labels, optionsUrl, onApply, deferr
                 onApplied?.();
             }}
         >
-            <div className={cn('flex flex-col gap-4', maxHeight && 'overflow-y-auto')} style={{ maxHeight }}>
+            <div className={cn('flex flex-col gap-4', maxHeight && '-m-1 overflow-y-auto p-1')} style={{ maxHeight }}>
                 {filtersFormParts(shown, table.filtersFormSchema).map(({ part, filters }, index) => {
                     const grid = (columns: ResponsiveCount) => (
                         <GridLayout columns={gridColumns(columns)} className="gap-x-4 gap-y-3">
