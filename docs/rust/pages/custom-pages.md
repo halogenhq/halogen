@@ -25,7 +25,7 @@ A custom page is two impls on one unit struct. `PanelPage` gives what every page
 
 Register `.custom_page::<ScanToShipPage>()` on the panel. The slug gives the page its `scan-to-ship` path. The boot check refuses a path that another page takes or the panel reserves, and an empty title.
 
-`title` gives the heading, the browser's title and the sidebar item's text, which `navigation_label` overrides. Both return a `Label`: words, or a [catalog key](../panels/languages.md#label-your-own-fields-from-a-catalog) worded for the request.
+`title` gives the heading, the browser's title and the sidebar item's text, which `navigation_label` overrides, and `navigation_group` names the item's group. Each returns a `Label`, the group an optional one: words, or a [catalog key](../panels/languages.md#label-your-own-fields-from-a-catalog) worded for the request.
 
 Both reads start from `OrderResource::scoped_query`. The list sends the order numbers and shipping countries alone. The handler finds one order in the same scope and checks `OrderPolicy::ship` before it changes the order's status and shipment time.
 
@@ -69,7 +69,13 @@ Scaffold another station with the custom page generator.
 laravel make:halogen-page ScanToShip --custom
 ```
 
-It writes the page's `PanelPage` and `CustomPage`, the component, its registration and a test. On the `PanelPage`, `NAVIGATION_ICON`, `NAVIGATION_GROUP` and `NAVIGATION_SORT` set the sidebar item, `NAVIGATION_PARENT_ITEM` nests it, `SHOULD_REGISTER_NAVIGATION = false` leaves it out, and `CLUSTER` files the page in a [cluster](../panels/clusters.md). On the `CustomPage`, `MAX_CONTENT_WIDTH` and `REQUIRES_TENANT_SUBSCRIPTION` override the panel's defaults.
+It writes the page's `PanelPage` and `CustomPage`, the component, its registration and a test. The `PanelPage` shapes the sidebar item:
+
+- `NAVIGATION_ICON`, `NAVIGATION_SORT` and `fn navigation_group` set its icon, its position and its group.
+- `NAVIGATION_PARENT_ITEM` nests it, and `SHOULD_REGISTER_NAVIGATION = false` leaves it out.
+- `CLUSTER` files the page in a [cluster](../panels/clusters.md).
+
+On the `CustomPage`, `MAX_CONTENT_WIDTH` and `REQUIRES_TENANT_SUBSCRIPTION` override the panel's defaults.
 
 On [several panels](../panels/multiple-panels.md), `custom_page_with` and `PageOptions` set the slug, the title, the navigation label, the group, the sort and the badge in each.
 
